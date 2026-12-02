@@ -44,7 +44,7 @@ class WordCounter(QWidget):
 
 
 def register(api):
-    api.add_tab("Word Count | عداد", WordCounter(api))
+    api.add_tab("Hello Sample | عينة", WordCounter(api))
 '''
 
 
