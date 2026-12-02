@@ -53,6 +53,32 @@ BROKEN = {
     "d": ("void main() { if (x) {", "void main() {}"),
     "php2": None,
 }
+BROKEN.update({
+    "asm": ("mov eax ebx\n", "section .text\nglobal _start\n_start:\n  mov eax, 1\n  int 0x80\n"),
+    "batch": ("goto :nope\n", "@echo off\nif exist C:\\x (\necho yes\n)\n"),
+    "cmake": ("if(WIN32)\nmessage(STATUS x)\n", "cmake_minimum_required(VERSION 3.20)\nproject(demo)\nif(WIN32)\nmessage(STATUS x)\nendif()\n"),
+    "diff": ("--- a/f\n+++ b/f\n@@ -1 +1 @@\nold\n", "--- a/f\n+++ b/f\n@@ -1 +1 @@\n-old\n+new\n"),
+    "elixir": ("defmodule M do\n  def f(x) do\n    x\n  end\n", "defmodule M do\n  def f(x) do\n    x\n  end\nend\n"),
+    "fortran": ("print *, 1\nend program p\n", "program p\ninteger :: i\ndo i = 1, 3\nprint *, i\nend do\nend program p\n"),
+    "graphql": ("query {\n  user {\n", "query {\n  user(id: 1) {\n    name\n  }\n}\n"),
+    "haskell": ('main = putStrLn ("hi"\n', 'main = putStrLn "hi"\nadd x y = x + y\n'),
+    "hcl": ('resource "a" {\n', 'resource "aws_s3_bucket" "b" {\n  bucket = "x"\n}\n'),
+    "makefile": ("all:\n  echo hi\n", "all:\n\techo hi\n"),
+    "matlab": ("function y = f(x)\nif x > 0\ny = x;\nend\n", "function y = f(x)\nif x > 0\ny = x;\nend\nend\na = v(end);\n"),
+    "nginx": ("server {\n  listen 80\n}\n", "server {\n  listen 80;\n}\n"),
+    "pascal": ("begin\nx := 1;\n", "begin\nx := 1;\nend.\n"),
+    "powershell": ("if ($x {\n", "if ($x) {\n  Write-Host hi\n}\n"),
+    "terraform": ('resource "a" {\n', 'resource "aws_s3_bucket" "b" {\n  bucket = "x"\n}\n'),
+    "tex": ("\\begin{itemize}\n\\item a\n\\end{document}\n", "\\begin{document}\nHello $x+1$.\n\\end{document}\n"),
+    "verilog": ("module m;\nalways @(*) begin\nx = 1;\nendmodule\n", "module m;\nalways @(*) begin\nx = 1;\nend\nendmodule\n"),
+    "vhdl": ("entity e is\nend architecture;\n", "entity e is\nend entity;\n"),
+    "text": ("hello\x07world\n", "hello world\n"),
+    "julia": ("x = (1", "x = 1"),
+    "coffee": ("x = (1", "x = 1"),
+    "tcl": ("set x (1", "set x 1"),
+    "rust": ("fn main() { if x {", "fn main() {}"),
+})
+
 CONFIG_BROKEN = {
     ".toml": ("[x\na=1", "[x]\na=1"),
     ".ini": ("[s]\njust text", "[s]\na=1"),

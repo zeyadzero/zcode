@@ -75,6 +75,7 @@ class CodeEditor(QsciScintilla):
         self._path_mode = False
         self._setup_ui()
         self.set_lexer_for_lang()
+        self.SCN_CHARADDED.connect(self._on_char_auto_close)
         self.SCN_CHARADDED.connect(lambda _c: self._after_edit())
         self.cursorPositionChanged.connect(self._on_cursor)
         self.setText("")
@@ -534,6 +535,114 @@ class CodeEditor(QsciScintilla):
         except Exception:
             return
         self._doc_words = set(comp.WORD_RE.findall(txt)) - {"self", "None", "True"}
+
+    # ---------------- 3.69.0: HTML/Vue/XML tag auto-close ----------------
+    VOID_TAGS = frozenset("area base br col embed hr img input link meta param source track wbr".split())
+    TAG_CLOSE_LANGS = ("html", "vue", "xml", "php")
+    _OPEN_TAG_END = re.compile(r"<([A-Za-z][\w:.-]*)((?:[^>\"']|\"[^\"]*\"|'[^']*')*)>$")
+    _ANY_TAG = re.compile(r"</?([A-Za-z][\w:.-]*)((?:[^>\"']|\"[^\"]*\"|'[^']*')*)/?>")
+
+    def _text_before_cursor(self, max_lines=60):
+        line, index = self.getCursorPosition()
+        start = max(0, line - max_lines)
+        parts = [self.text(i) for i in range(start, line)]
+        parts.append(self.text(line)[:index])
+        return "".join(parts)
+
+    def _on_char_auto_close(self, ch):
+        if self._guard or self.lang not in self.TAG_CLOSE_LANGS:
+            return
+        line, index = self.getCursorPosition()
+        text_before = self._text_before_cursor()
+        pos = int(self.SendScintilla(self.SCI_GETCURRENTPOS))
+        if ch == ord(">"):
+            m = self._OPEN_TAG_END.search(text_before)
+            if not m:
+                return
+            tag = m.group(1)
+            attrs = m.group(2) or ""
+            if attrs.rstrip().endswith("/"):
+                return  # self-closed <foo/>
+            if self.lang != "xml" and tag.lower() in self.VOID_TAGS:
+                return  # void element: no closing tag
+            after = self.text(line)[index:index + len(tag) + 4]
+            if after.lower().startswith("</" + tag.lower()):
+                return  # closing tag already there
+            ins = ("</" + tag + ">").encode("utf-8")
+            self._guard = True
+            try:
+                self.SendScintilla(self.SCI_INSERTTEXT, pos, ins)
+                self.SendScintilla(self.SCI_GOTOPOS, pos)
+            finally:
+                self._guard = False
+        elif ch == ord("/"):
+            if not text_before.endswith("</"):
+                return
+            tag = self._nearest_unclosed_tag(text_before[:-2])
+            if not tag:
+                return
+            closing = "</" + tag + ">"
+            after = self.text(line)[index:index + len(closing)]
+            if after.lower() == closing:
+                # the closing tag is already right after the caret (auto-close
+                # put it there): drop the just-typed "</" and step past it
+                self._guard = True
+                try:
+                    self.SendScintilla(self.SCI_SETTARGETSTART, pos - 2)
+                    self.SendScintilla(self.SCI_SETTARGETEND, pos)
+                    self.SendScintilla(self.SCI_REPLACETARGET, 0, b"")
+                    self.SendScintilla(self.SCI_GOTOPOS, pos - 2 + len(closing.encode("utf-8")))
+                finally:
+                    self._guard = False
+                return
+            ins = (tag + ">").encode("utf-8")
+            self._guard = True
+            try:
+                self.SendScintilla(self.SCI_INSERTTEXT, pos, ins)
+                self.SendScintilla(self.SCI_GOTOPOS, pos + len(ins))
+            finally:
+                self._guard = False
+
+    def _nearest_unclosed_tag(self, text):
+        stack = []
+        for m in self._ANY_TAG.finditer(text):
+            whole = m.group(0)
+            tag = m.group(1).lower()
+            if whole.startswith("</"):
+                for i in range(len(stack) - 1, -1, -1):
+                    if stack[i] == tag:
+                        del stack[i:]
+                        break
+            elif whole.endswith("/>"):
+                continue
+            elif self.lang != "xml" and tag in self.VOID_TAGS:
+                continue
+            else:
+                stack.append(tag)
+        return stack[-1] if stack else None
+
+    def _emmet_expand(self):
+        line, index = self.getCursorPosition()
+        tail = self._text_before_cursor(1)
+        m = re.search(r"([A-Za-z.#][\w.#>+*=-]*)$", tail)
+        if not m:
+            return False
+        from . import emmet
+        out = emmet.expand(m.group(1))
+        if not out:
+            return False
+        pos = int(self.SendScintilla(self.SCI_GETCURRENTPOS))
+        self._guard = True
+        try:
+            self.SendScintilla(self.SCI_SETTARGETSTART, pos - len(m.group(1).encode("utf-8")))
+            self.SendScintilla(self.SCI_SETTARGETEND, pos)
+            enc = out.encode("utf-8")
+            self.SendScintilla(self.SCI_REPLACETARGET, len(enc), enc)
+            inner = out.find("</")
+            self.SendScintilla(self.SCI_GOTOPOS, pos - len(m.group(1)) + (inner if inner >= 0 else len(out)))
+        finally:
+            self._guard = False
+        return True
 
     def _after_edit(self):
         if self._guard:
@@ -1231,7 +1340,11 @@ class CodeEditor(QsciScintilla):
             if self._ghost_pos is not None:
                 self.commit_ghost()
                 return
-            # 3) no suggestions -> normal tab
+            # 3) Emmet-style expansion in markup langs (div.x>ul>li*3)
+            if self.lang in self.TAG_CLOSE_LANGS and self._emmet_expand():
+                self._after_edit()
+                return
+            # 4) no suggestions -> normal tab
             super().keyPressEvent(ev)
             return
         if self._popup.isVisible():

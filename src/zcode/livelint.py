@@ -371,8 +371,7 @@ def _lint_sql(text):
 _C_FAMILY = ("java", "csharp", "kotlin", "swift", "scala", "dart", "groovy",
              "zig", "proto", "solidity", "d", "php", "rust")
 # no braces but parens/quotes still balance: end-block and shell-ish languages
-_BALANCE_ONLY = ("lua", "ruby", "r", "julia", "elixir", "coffee", "tcl",
-                 "matlab", "fortran", "pascal", "verilog", "vhdl", "asm")
+_BALANCE_ONLY = ("lua", "ruby", "r", "julia", "coffee", "tcl", "asm")
 _COMMENT_RE = {"lua": r"--[^\n]*", "ruby": r"#[^\n]*", "r": r"#[^\n]*",
                "julia": r"#[^\n]*", "elixir": r"#[^\n]*", "coffee": r"#[^\n]*",
                "tcl": r"#[^\n]*", "matlab": r"%[^\n]*", "fortran": r"![^\n]*",
@@ -478,6 +477,48 @@ def lint_text_368(lang, text, file_path=None):
         return _lint_markdown(text)
     if lang == "sql":
         return _lint_sql(text)
+    # 3.69.0: dedicated checkers for the remaining languages
+    if lang == "asm":
+        ext = _ext_nasm(text)
+        if ext is not None:
+            return ext
+    if lang == "makefile":
+        return _lint_makefile(text)
+    if lang == "cmake":
+        return _lint_cmake(text)
+    if lang == "batch":
+        return _lint_batch(text)
+    if lang == "nginx":
+        return _lint_nginx(text)
+    if lang == "powershell":
+        ext = _ext_pwsh(text)
+        if ext is not None:
+            return ext
+        return _lint_powershell(text)
+    if lang in ("hcl", "terraform"):
+        return _lint_hcl(text)
+    if lang == "graphql":
+        return _lint_graphql(text)
+    if lang == "haskell":
+        return _lint_haskell(text)
+    if lang == "tex":
+        return _lint_tex(text)
+    if lang == "diff":
+        return _lint_diff(text)
+    if lang == "text":
+        return _lint_text(text)
+    if lang == "elixir":
+        return _lint_tokens(text, _ELIXIR_TOKENS, r"#[^\n]*", r'(""".*?"""|\'\'\'.*?\'\'\')')
+    if lang == "matlab":
+        return _lint_tokens(text, _MATLAB_TOKENS, r"%[^\n]*", end_guard=_matlab_end_guard)
+    if lang == "fortran":
+        return _lint_tokens(text, _FORTRAN_TOKENS, r"![^\n]*")
+    if lang == "pascal":
+        return _lint_tokens(text, _PASCAL_TOKENS, r"//[^\n]*", r"(\{[^}]*\}|\(\*.*?\*\))")
+    if lang == "vhdl":
+        return _lint_tokens(text, _VHDL_TOKENS, r"--[^\n]*")
+    if lang == "verilog":
+        return _lint_tokens(text, _VERILOG_TOKENS, r"//[^\n]*", r"/\*.*?\*/")
     ext = _ext_check(lang, text)
     if ext is not None:
         return ext
@@ -486,3 +527,450 @@ def lint_text_368(lang, text, file_path=None):
     if lang in _BALANCE_ONLY:
         return _lint_cfamily(text, braces=False, comment_re=_COMMENT_RE.get(lang))
     return None
+
+
+# ================= 3.69.0: live checks for the remaining languages ==========
+
+def _clean_text(text, comment_re=None, block_re=None):
+    """Blank out comments and string bodies, preserving newlines and columns."""
+    if block_re:
+        text = re.sub(block_re, lambda m: re.sub(r"[^\n]", " ", m.group(0)), text, flags=re.S)
+    if comment_re:
+        text = re.sub(comment_re, "", text)
+    out = []
+    in_str = None
+    esc = False
+    for ch in text:
+        if in_str:
+            if esc:
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif ch == in_str:
+                in_str = None
+            out.append("\n" if ch == "\n" else " ")
+            continue
+        if ch in "\"'":
+            in_str = ch
+            out.append(" ")
+            continue
+        out.append(ch)
+    return "".join(out)
+
+
+def _lint_tokens(text, tokens, comment_re=None, block_re=None, end_guard=None):
+    """Token-stream keyword-block balance.
+    tokens: [(kind, action, regex)] tried in order; action open/close.
+    A close token carries the allowed opener kinds as kind=tuple.
+    end_guard: optional fn(text, start, end) -> True if the match is NOT a closer
+    (e.g. matlab's `end` used as an array index)."""
+    clean = _clean_text(text, comment_re, block_re)
+    master = re.compile("|".join("(?P<g%d>%s)" % (i, rx) for i, (_, _, rx) in enumerate(tokens)))
+    rows = []
+    stack = []
+    line0 = 0
+    pos = 0
+    for m in master.finditer(clean):
+        line0 = clean.count("\n", 0, m.start())
+        for i, (kind, action, _rx) in enumerate(tokens):
+            if m.group("g%d" % i) is None:
+                continue
+            if action == "open":
+                stack.append((kind, line0))
+            else:
+                if end_guard and not end_guard(clean, m.start(), m.end()):
+                    break
+                if not stack:
+                    rows.append((line0, 0, 1, "'%s' with no open block" % m.group(0).strip()))
+                elif kind == "any":
+                    stack.pop()
+                elif stack[-1][0] in (kind if isinstance(kind, tuple) else (kind,)):
+                    stack.pop()
+                else:
+                    okind, oln = stack[-1]
+                    rows.append((line0, 0, 1, "'%s' does not match '%s' opened on line %d"
+                                 % (m.group(0).strip(), okind, oln + 1)))
+                    stack.pop()
+            break
+    for kind, ln in stack[:5]:
+        rows.append((ln, 0, 1, "unclosed '%s' block" % kind))
+    return rows[:50]
+
+
+def _matlab_end_guard(clean, start, _end):
+    """`end` is an array index when it sits inside ( ) [ ] { } or after , or :."""
+    ls = clean.rfind("\n", 0, start) + 1
+    prev = clean[ls:start].rstrip()
+    nxt = clean[_end:clean.find("\n", _end) if clean.find("\n", _end) != -1 else len(clean)].lstrip()
+    if prev and prev[-1] in "(:,[":
+        return False
+    if nxt and nxt[0] in ",)]}":
+        return False
+    return True
+
+
+_MATLAB_TOKENS = [
+    ("block", "open", r"\b(?:function|if|for|while|switch|try|parfor|classdef|methods|properties|events|enumeration|arguments)\b"),
+    ("block", "close", r"\bend\b"),
+]
+_ELIXIR_TOKENS = [
+    ("do", "open", r"\bdo\b(?!\s*:)"),
+    ("do", "open", r"\bfn\b"),
+    ("do", "close", r"\bend\b"),
+]
+_FORTRAN_TOKENS = [
+    ("if", "open", r"\bif\s*\(.*\bthen\b"),
+    ("do", "open", r"(?<![\w])do\s+(?:while\b|[\w']+\s*=)"),
+    ("select", "open", r"\bselect\s+(?:case|type|rank)\b"),
+    ("mod", "open", r"(?<![\w])(?:module\s+(?!procedure\b|endmodule)|program\s+)\w"),
+    ("sub", "open", r"\b(?:subroutine|function|interface|associate|critical|block)\b"),
+    ("type", "open", r"(?<![\w])type\s+(?![\s:(=]|is\b)\w"),
+    ("any", "close", r"\bend\s*(?:program|module|subroutine|function|interface|select|do|if|block|associate|type|critical|team)?\b"),
+]
+_PASCAL_TOKENS = [
+    ("block", "open", r"\b(?:begin|record|case|try|asm)\b"),
+    ("block", "close", r"\bend\b"),
+]
+_VERILOG_TOKENS = [
+    ("ifdef", "open", r"`(?:ifdef|ifndef)\b"),
+    ("ifdef", "close", r"`endif\b"),
+    ("module", "close", r"\bendmodule\b"),
+    ("case", "close", r"\bendcase\b"),
+    ("function", "close", r"\bendfunction\b"),
+    ("task", "close", r"\bendtask\b"),
+    ("generate", "close", r"\bendgenerate\b"),
+    ("misc", "close", r"\bend(?:primitive|specify|table|config)\b"),
+    ("begin", "close", r"\bend\b"),
+    ("module", "open", r"(?<![\w])(?:macromodule|module)\b"),
+    ("case", "open", r"\b(?:case|casex|casez)\b"),
+    ("function", "open", r"\bfunction\b"),
+    ("task", "open", r"\btask\b"),
+    ("generate", "open", r"\bgenerate\b"),
+    ("misc", "open", r"\b(?:primitive|specify|table|config)\b"),
+    ("begin", "open", r"\bbegin\b"),
+]
+_VHDL_TOKENS = [
+    ("if", "close", r"\bend\s+if\b"),
+    ("case", "close", r"\bend\s+case\b"),
+    ("loop", "close", r"\bend\s+loop\b"),
+    ("process", "close", r"\bend\s+process\b"),
+    ("generate", "close", r"\bend\s+generate\b"),
+    ("record", "close", r"\bend\s+record\b"),
+    ("block", "close", r"\bend\s+block\b"),
+    ("package", "close", r"\bend\s+package\b"),
+    ("arch", "close", r"\bend\s+architecture\b"),
+    ("entity", "close", r"\bend\s+entity\b"),
+    ("any", "close", r"\bend\s*(?:\w+\s+)?(?:\w+)?\s*;"),
+    ("entity", "open", r"\bentity\s+\w+\s+is\b"),
+    ("arch", "open", r"\barchitecture\s+\w+\s+of\b"),
+    ("package", "open", r"\bpackage\s+(?:body\s+)?\w+\s+is\b"),
+    ("process", "open", r"\bprocess\b"),
+    ("record", "open", r"\brecord\b"),
+    ("block", "open", r"\bblock\b"),
+    ("generate", "open", r"\bgenerate\b"),
+    ("case", "open", r"\bcase\b"),
+    ("loop", "open", r"\bloop\b"),
+    ("if", "open", r"\bif\b"),
+]
+_HASKELL_COMMENT = r"--[^\n]*"
+_HASKELL_BLOCK = r"\{-.*?-\}"
+_PS_BLOCK = r"@\".*?\"@|@'.*?'@"
+
+
+def _lint_haskell(text):
+    return _lint_cfamily(_clean_text(text, _HASKELL_COMMENT, _HASKELL_BLOCK), braces=True, comment_re=None)
+
+
+def _lint_graphql(text):
+    return _lint_cfamily(_clean_text(text, r"#[^\n]*", r'""".*?"""'), braces=True, comment_re=None)
+
+
+def _lint_powershell(text):
+    return _lint_cfamily(_clean_text(text, r"#[^\n]*", _PS_BLOCK), braces=True, comment_re=None)
+
+
+def _lint_nginx(text):
+    rows = []
+    clean = _clean_text(text, r"#[^\n]*")
+    depth = 0
+    for ln, line in enumerate(clean.splitlines()):
+        s = line.strip()
+        if not s:
+            continue
+        depth += s.count("{")
+        closers = s.count("}")
+        if depth - closers < 0:
+            rows.append((ln, 0, 1, "stray } with no matching {"))
+        depth -= closers
+        body = s.strip("{}").strip()
+        if body and "{" not in s and "}" not in s and not s.endswith(";"):
+            rows.append((ln, 0, 1, "directive missing terminating ;"))
+    if depth > 0:
+        rows.append((len(clean.splitlines()) - 1, 0, 1, "%d unclosed { block%s" % (depth, "s" if depth > 1 else "")))
+    if re.search(r'"[^"\n]*$|\'[^\'\n]*$', text, flags=re.M):
+        rows.append((0, 0, 1, "unterminated quoted value"))
+    return rows[:50]
+
+
+def _lint_cmake(text):
+    rows = []
+    depth = 0
+    stack = []
+    defined = set(re.findall(r"(?im)^\s*(?:function|macro)\s*\(\s*([\w-]+)", text))
+    block_open = {"if": "endif", "foreach": "endforeach", "while": "endwhile",
+                  "function": "endfunction", "macro": "endmacro", "block": "endblock"}
+    block_close = {"endif": "if", "endforeach": "foreach", "endwhile": "while",
+                   "endfunction": "function", "endmacro": "macro", "endblock": "block"}
+    builtin = set("""add_executable add_library add_subdirectory add_custom_command add_custom_target
+add_definitions add_dependencies add_test add_compile_options add_compile_definitions add_link_options
+cmake_minimum_required project set unset option message include find_package find_library find_path
+find_file find_program find_path install target_link_libraries target_include_directories
+target_compile_definitions target_compile_options target_compile_features target_sources
+target_link_options target_link_directories set_target_properties set_property get_property
+get_filename_component file string list math configure_file execute_process include_directories
+link_directories link_libraries enable_testing return break continue foreach endforeach if elseif
+else endif while endwhile function endfunction macro endmacro block endblock mark_as_advanced
+try_compile try_run separate_arguments unset variable_watch aux_source_directory build_name
+export fltk_wrap_ui qt_wrap_cpp qt_wrap_ui source_group define_property""".split())
+    orig_lines = text.splitlines()
+    for ln, line in enumerate(_clean_text(text, r"#[^\n]*").splitlines()):
+        s = line.strip()
+        orig = orig_lines[ln] if ln < len(orig_lines) else ""
+        if not s:
+            continue
+        m = re.match(r"([A-Za-z_][\w]*)\s*\(", s)
+        if m:
+            cmd = m.group(1).lower()
+            if cmd in block_open:
+                stack.append((cmd, ln))
+            elif cmd in block_close:
+                if stack and stack[-1][0] == block_close[cmd]:
+                    stack.pop()
+                elif cmd != "else" and cmd != "elseif":
+                    rows.append((ln, 0, 1, "%s() with no open %s()" % (cmd, block_close[cmd])))
+            elif cmd not in builtin and cmd not in defined and not cmd.startswith("_"):
+                rows.append((ln, 0, 1, "unknown command '%s'" % m.group(1)))
+        depth += s.count("(") - s.count(")")
+        if orig.count('"') % 2:
+            rows.append((ln, 0, 1, "unterminated quoted argument"))
+    for cmd, ln in stack[:5]:
+        rows.append((ln, 0, 1, "unclosed %s() block" % cmd))
+    if depth != 0:
+        rows.append((0, 0, 1, "unbalanced ( ) across the file"))
+    return rows[:50]
+
+
+def _lint_batch(text):
+    rows = []
+    labels = {m.group(1).lower() for m in re.finditer(r"(?im)^\s*:([A-Za-z_][\w]*)\s*$", text)}
+    depth = 0
+    for ln, line in enumerate(text.splitlines()):
+        s = line.strip()
+        if not s or s.lower().startswith("rem ") or s.startswith("::"):
+            continue
+        if s.count('"') % 2:
+            rows.append((ln, 0, 1, "odd number of quotes on this line"))
+        depth += s.count("(") - s.count(")")
+        for lbl in re.findall(r"(?i)\b(?:goto|call)\s+:([\w-]+)", s):
+            if lbl.lower() not in labels and lbl.lower() != "eof":
+                rows.append((ln, 0, 1, "goto/call target :%s is not defined" % lbl))
+    if depth != 0:
+        rows.append((0, 0, 1, "unbalanced ( ) blocks"))
+    return rows[:50]
+
+
+_HUNK_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
+
+
+def _lint_diff(text):
+    rows = []
+    in_hunk = False
+    need_old = need_new = 0
+    hunk_ln = 0
+    for ln, line in enumerate(text.splitlines()):
+        m = _HUNK_RE.match(line)
+        if m:
+            if in_hunk and (need_old or need_new):
+                rows.append((hunk_ln, 0, 1, "hunk header counts do not match its content"))
+            in_hunk = True
+            hunk_ln = ln
+            need_old = int(m.group(2) or 1)
+            need_new = int(m.group(4) or 1)
+            continue
+        if in_hunk:
+            if line.startswith("\\"):
+                continue
+            if not line:
+                ch = " "
+            else:
+                ch = line[0]
+            if ch == " ":
+                need_old -= 1
+                need_new -= 1
+            elif ch == "-":
+                need_old -= 1
+            elif ch == "+":
+                need_new -= 1
+            elif line.startswith(("diff ", "--- ", "+++ ", "index ", "new file", "deleted file", "similarity", "rename ", "Binary")):
+                if need_old or need_new:
+                    rows.append((hunk_ln, 0, 1, "hunk header counts do not match its content"))
+                in_hunk = False
+            else:
+                rows.append((ln, 0, 1, "line inside a hunk must start with space, + or -"))
+        elif line.startswith(("diff ", "--- ", "+++ ", "index ", "new file", "deleted file", "Binary", "similarity", "rename ")) or not line.strip():
+            continue
+        else:
+            rows.append((ln, 0, 1, "expected a diff header (diff ---, ---, +++ or @@ hunk)"))
+    if in_hunk and (need_old or need_new):
+        rows.append((hunk_ln, 0, 1, "hunk header counts do not match its content"))
+    return rows[:50]
+
+
+def _lint_text(text):
+    rows = []
+    for ln, line in enumerate(text.splitlines()):
+        for col, ch in enumerate(line):
+            o = ord(ch)
+            if (o < 32 and ch != "\t") or 0x202A <= o <= 0x202E or 0x2066 <= o <= 0x2069 or o == 0xFEFF:
+                rows.append((ln, col, 1, "invisible control character U+%04X" % o))
+                break
+    return rows[:50]
+
+
+def _vendor_hcl2():
+    import sys
+    vd = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_vendor")
+    if vd not in sys.path:
+        sys.path.insert(0, vd)
+    try:
+        import hcl2  # vendored python-hcl2 (MIT)
+        return hcl2
+    except Exception:
+        return None
+
+
+def _lint_hcl(text):
+    hcl2 = _vendor_hcl2()
+    if hcl2 is None:
+        return _lint_cfamily(_clean_text(text, r"#[^\n]*|//[^\n]*", r"/\*.*?\*/"), braces=True, comment_re=None)
+    try:
+        hcl2.loads(text)
+        return []
+    except Exception as ex:
+        m = re.search(r"line\s+(\d+)", str(ex))
+        ln = int(m.group(1)) - 1 if m else 0
+        msg = str(ex).splitlines()[0][:140] if str(ex) else "HCL parse error"
+        return [(max(ln, 0), 0, 1, msg)]
+
+
+def _ext_nasm(text):
+    nasm = _tool("nasm")
+    if not nasm:
+        return None
+    if re.search(r"(?m)^\s*\.(globl|section|text|data|intel_syntax)\b", text):
+        return None  # AT&T / gas dialect — nasm would false-alarm
+    with tempfile.NamedTemporaryFile("w", suffix=".asm", delete=False) as f:
+        f.write(text)
+        tmp = f.name
+    out = _run([nasm, "-f", "bin", "-o", os.devnull, tmp])
+    os.unlink(tmp)
+    rows = []
+    for line in out.splitlines():
+        m = re.search(r":(\d+):\s*(?:error|warning):?\s*(.*)", line)
+        if m and "error" in line.lower():
+            rows.append((int(m.group(1)) - 1, 0, 1, m.group(2).strip()[:120] or "nasm error"))
+    return rows[:50]
+
+
+def _ext_make(text):
+    make = _tool("zmake") or _tool("make")
+    if not make:
+        return None
+    tmpdir = tempfile.mkdtemp()
+    path = os.path.join(tmpdir, "Makefile")
+    with open(path, "w") as f:
+        f.write(text)
+    out = _run([make, "-n", "-C", tmpdir, "__zlint_no_such_target__"])
+    shutil.rmtree(tmpdir, ignore_errors=True)
+    rows = []
+    for line in out.splitlines():
+        m = re.match(r"(?:.*[Mm]akefile):(\d+):\s*(.*)", line)
+        if m and "***" in line:
+            rows.append((int(m.group(1)) - 1, 0, 1, m.group(2).strip(" *")[:120]))
+    return rows[:50]
+
+
+def _lint_makefile(text):
+    ext = _ext_make(text)
+    if ext is not None:
+        return ext
+    rows = []
+    seen_rule = False
+    for ln, line in enumerate(text.splitlines()):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        if line.startswith("\t"):
+            continue
+        if line.startswith(" ") and seen_rule and re.match(r"\S", line[1:2] or ""):
+            rows.append((ln, 0, 1, "recipe line starts with spaces — make requires a TAB"))
+        if re.match(r"^[\w%.-]+\s*:", line):
+            seen_rule = True
+    return rows[:50]
+
+
+def _ext_pwsh(text):
+    pwsh = shutil.which("pwsh") or shutil.which("powershell")
+    if not pwsh:
+        return None
+    with tempfile.NamedTemporaryFile("w", suffix=".ps1", delete=False) as f:
+        f.write(text)
+        tmp = f.name
+    out = _run([pwsh, "-NoProfile", "-NonInteractive", "-Command",
+                "try { $null = [scriptblock]::Create((Get-Content -Raw $args[0])) } "
+                "catch { $_.Exception.Message }", tmp], timeout=15)
+    os.unlink(tmp)
+    rows = []
+    for line in out.splitlines():
+        m = re.search(r"line\s+(\d+)", line)
+        if m:
+            rows.append((int(m.group(1)) - 1, 0, 1, line.strip()[:140]))
+    return rows[:50]
+
+
+def _lint_tex(text):
+    rows = []
+    clean = _clean_text(text, r"(?<!\\)%[^\n]*")
+    env_stack = []
+    for m in re.finditer(r"\\(begin|end)\{([\w*]+)\}", clean):
+        ln = clean.count("\n", 0, m.start())
+        if m.group(1) == "begin":
+            env_stack.append((m.group(2), ln))
+        else:
+            if not env_stack:
+                rows.append((ln, 0, 1, "\\end{%s} with no matching \\begin" % m.group(2)))
+            else:
+                env, oln = env_stack.pop()
+                if env != m.group(2):
+                    rows.append((ln, 0, 1, "\\end{%s} does not match \\begin{%s} on line %d"
+                                 % (m.group(2), env, oln + 1)))
+    for env, ln in env_stack[:5]:
+        rows.append((ln, 0, 1, "\\begin{%s} never closed" % env))
+    depth = 0
+    open_ln = 0
+    for m in re.finditer(r"[{}]", re.sub(r"\\[{}]", "", clean)):
+        ln = clean.count("\n", 0, m.start())
+        if m.group(0) == "{":
+            if depth == 0:
+                open_ln = ln
+            depth += 1
+        else:
+            depth -= 1
+            if depth < 0:
+                rows.append((ln, 0, 1, "stray } with no matching {"))
+                depth = 0
+    if depth > 0:
+        rows.append((open_ln, 0, 1, "%d unclosed { brace%s" % (depth, "s" if depth > 1 else "")))
+    for ln, line in enumerate(re.sub(r"\\?\$[^$]*\$", "", re.sub(r"\\\$", "", text)).splitlines()):
+        if line.count("$") % 2:
+            rows.append((ln, 0, 1, "unclosed inline math $"))
+    return rows[:50]
