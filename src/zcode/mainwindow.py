@@ -2253,9 +2253,10 @@ class MainWindow(HubHost, QMainWindow):
             os.makedirs(cache, exist_ok=True)
             ar = lang == "ar"
             title = "دليل Z Code" if ar else "Z Code guide"
+            import base64
             imgs = "\n".join(
-                '<img class="pg" loading="lazy" src="%s" alt="%d">'
-                % (QUrl.fromLocalFile(os.path.join(gdir, f)).toString(), i + 1)
+                '<img class="pg" loading="lazy" alt="%d" src="data:image/jpeg;base64,%s">'
+                % (i + 1, base64.b64encode(open(os.path.join(gdir, f), "rb").read()).decode())
                 for i, f in enumerate(pages))
             html = """<!doctype html><html lang="%(lang)s" dir="%(dir)s"><meta charset="utf-8">
 <title>%(title)s</title><style>
