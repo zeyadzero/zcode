@@ -600,6 +600,8 @@ class MainWindow(HubHost, QMainWindow):
         self.act_history = A("Local History | السجل المحلي", self.open_history)
         self.act_diffdisk = A("Diff with saved file | قارن بالمحفوظ", self.diff_with_disk)
         self.act_pdf = A("Open PDF externally | فتح PDF", self.open_pdf_external)
+        self.act_guide_ar = A("Guide AR | الدليل العربي", lambda: self.open_guide("ar"))
+        self.act_guide_en = A("Guide EN | الدليل الإنجليزي", lambda: self.open_guide("en"))
         self.act_zin = A("Zoom In | تكبير الخط", lambda: self.zoom(1), "Ctrl+=")
         self.act_zout = A("Zoom Out | تصغير الخط", lambda: self.zoom(-1), "Ctrl+-")
         self.act_zreset = A("Zoom Reset | حجم الخط الأصلي", lambda: self.zoom(0), "Ctrl+0")
@@ -808,6 +810,9 @@ class MainWindow(HubHost, QMainWindow):
             a = QAction(g["name"], self)
             a.triggered.connect(lambda _=False, gg=g: self.run_generator(gg))
             m_gen.addAction(a)
+        m_guide = _menu("Guide | دليل")
+        m_guide.addAction(self.act_guide_ar)
+        m_guide.addAction(self.act_guide_en)
         m_help = _menu("Help | مساعدة")
         m_help.addAction(self.act_cheatsheet)
         shot_a = QAction("صورة للكود | Code screenshot", self)
@@ -2226,6 +2231,71 @@ class MainWindow(HubHost, QMainWindow):
         if path:
             subprocess.Popen(["xdg-open", path])
 
+    # ---------- bundled user guide ----------
+    def guide_pdf_path(self, lang):
+        """Path of the bundled guide PDF for this UI language (ar / en)."""
+        return os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "guide",
+                            "ZCode-User-Guide-%s.pdf" % lang.upper())
+
+    def guide_page(self, lang):
+        """Build (once per guide version) the in-app viewer page for a guide PDF.
+        The PDF and the pdf.js scripts are inlined, so the page needs no network
+        and no file access from inside the web view."""
+        import base64
+        here = os.path.dirname(os.path.abspath(__file__))
+        pdf = self.guide_pdf_path(lang)
+        tpl = os.path.join(here, "data", "pdfjs", "viewer.html")
+        cache = os.path.join(os.path.expanduser("~"), ".cache", "z-code", "guide")
+        out = os.path.join(cache, "guide-%s-%s.html" % (lang, os.path.getsize(pdf)))
+        if os.path.exists(out) and os.path.getmtime(out) >= os.path.getmtime(pdf):
+            return out
+        try:
+            os.makedirs(cache, exist_ok=True)
+            title = ("دليل Z Code — عربي" if lang == "ar" else "Z Code guide — English")
+            with open(tpl, encoding="utf-8") as f:
+                html = f.read()
+            with open(os.path.join(here, "data", "pdfjs", "pdf.min.js"), encoding="utf-8") as f:
+                lib = f.read()
+            with open(os.path.join(here, "data", "pdfjs", "pdf.worker.min.js"), encoding="utf-8") as f:
+                worker = f.read()
+            with open(pdf, "rb") as f:
+                b64 = base64.b64encode(f.read()).decode()
+            html = (html.replace("%%TITLE%%", title).replace("%%WORKER%%", worker)
+                        .replace("%%PDFJS%%", lib).replace("%%B64%%", b64))
+            tmp = out + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                f.write(html)
+            os.replace(tmp, out)
+            return out
+        except Exception:
+            return None
+
+    def open_guide(self, lang=None):
+        """Open the bundled guide inside Z Code (web preview dock)."""
+        if not lang:
+            from .i18n import current_lang
+            lang = current_lang()
+        path = self.guide_pdf_path(lang)
+        if not os.path.exists(path):
+            self.statusBar().showMessage(
+                T("the guide PDF is missing from this install | ملف الدليل مش موجود في التثبيت ده"),
+                6000)
+            return
+        page = self.guide_page(lang)
+        if page and self.preview.load_file(page):
+            self.preview_dock.show()
+            self.preview_dock.raise_()
+            if self.preview_dock.width() < 620:
+                self.resizeDocks([self.preview_dock], [720], Qt.Horizontal)
+            self.statusBar().showMessage(
+                T("opened the guide | الدليل اتفتح") + ": %s" % os.path.basename(path), 5000)
+            return
+        from PyQt5.QtGui import QDesktopServices
+        QDesktopServices.openUrl(QUrl.fromLocalFile(path))
+        self.statusBar().showMessage(
+            T("in-app viewer needs Qt WebEngine, so the guide opened outside | "
+              "العارض جوه البرنامج محتاج Qt WebEngine، فالدليل اتفتح بره"), 6000)
+
     # ---------- generators ----------
     def run_generator(self, g):
         d = QInputDialog(self)
@@ -2260,7 +2330,7 @@ class MainWindow(HubHost, QMainWindow):
         if not logo.isNull():
             box.setIconPixmap(logo.scaled(96, 96, Qt.KeepAspectRatio,
                                           Qt.SmoothTransformation))
-        box.setText("Z Code 3.59.4\n" + T(
+        box.setText("Z Code 3.60.0\n" + T(
             "A DevOps IDE with smart completion, terminal and tools. | "
             "بيئة DevOps متكاملة: محرر بإكمال ذكي وطرفية وأدوات.") +
             "\n\nDevelop By Zeyad Hossam")
