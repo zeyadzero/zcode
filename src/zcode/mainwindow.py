@@ -2255,7 +2255,7 @@ class MainWindow(HubHost, QMainWindow):
         if not logo.isNull():
             box.setIconPixmap(logo.scaled(96, 96, Qt.KeepAspectRatio,
                                           Qt.SmoothTransformation))
-        box.setText("Z Code 3.58.11\n" + T(
+        box.setText("Z Code 3.58.12\n" + T(
             "A DevOps IDE with smart completion, terminal and tools. | "
             "بيئة DevOps متكاملة: محرر بإكمال ذكي وطرفية وأدوات.") +
             "\n\nDevelop By Zeyad Hossam")
@@ -2477,10 +2477,14 @@ class MainWindow(HubHost, QMainWindow):
         if t is not None:
             t.write(text.encode("utf-8") + (b"\r" if enter else b""))
 
-    def _devcmd_term(self, action):
-        """Terminal strip of the Command tab: stop / kill / clear / external / hide."""
+    def _devcmd_term(self, action, text=None, enter=False):
+        """Terminal strip of the Command tab: run / stop / kill / clear / external / hide."""
         td = self.terminal_dock
         t = self.terminal.current()
+        if action == "run" and t is not None:
+            td.show()
+            t.write(text.encode("utf-8") + (b"\r" if enter else b""))
+            return
         if action == "toggle":
             td.setVisible(not td.isVisible())
             return
@@ -2620,5 +2624,8 @@ class MainWindow(HubHost, QMainWindow):
         self._lsp_shutdown()
         self._save_session()
         self._save_settings()
+        dc = getattr(self, "devcmd_panel", None)
+        if dc is not None and hasattr(dc, "shutdown"):
+            dc.shutdown()
         self.terminal.shutdown()
         super().closeEvent(ev)

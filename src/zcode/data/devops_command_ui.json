@@ -65,7 +65,13 @@
    "selected": "مختار",
    "shell": "ترمنال",
    "theme": "الثيم",
-   "optional": "اختياري"
+   "optional": "اختياري",
+   "tmEmbed": "جوه الأداة",
+   "tmIde": "ترمنال الـ IDE",
+   "tmExt": "نافذة خارجية",
+   "tmLabel": "الأوامر تتنفّذ فين",
+   "tmHint": "لسه مفيش حاجة اتنفّذت. الأوامر اللي هتشغّلها هتظهر هنا.",
+   "tmNoExt": "مفيش تطبيق ترمنال خارجي متسطّب، نُفّذ في ترمنال الـ IDE"
   },
   "en": {
    "ph": "Search every command… (e.g. docker run, firewall, pod, ssh)",
@@ -132,7 +138,13 @@
    "selected": "selected",
    "shell": "Terminal",
    "theme": "Theme",
-   "optional": "optional"
+   "optional": "optional",
+   "tmEmbed": "Inside the tool",
+   "tmIde": "IDE terminal",
+   "tmExt": "External window",
+   "tmLabel": "Where commands run",
+   "tmHint": "Nothing ran yet. Commands you run show up here.",
+   "tmNoExt": "No external terminal app found, ran it in the IDE terminal"
   }
  },
  "CATS": [

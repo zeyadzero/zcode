@@ -306,9 +306,12 @@ class CommandPanel(QWidget):
     def __init__(self, runner=None, parent=None, term=None):
         super().__init__(parent)
         self.setObjectName("dcRoot")
-        self.runner = runner or (lambda text, enter: None)
-        self.term = term
+        self.ide_runner = runner or (lambda text, enter: None)
+        self.runner = self._run          # every card calls this: it picks the target
+        self.term = term                 # callback into the IDE terminal dock
         self.store = Store()
+        self.term_mode = self.store.get("term_mode", "embed")
+        self.eterm = None                # embedded terminal, created on first use
         self.tools = E.load_tools()
         self.tby = {t["id"]: t for t in self.tools}
         self.cby = {c["id"]: c for t in self.tools for c in t["cmds"]}
@@ -329,6 +332,7 @@ class CommandPanel(QWidget):
         self._rt.timeout.connect(self.render)
         self.setStyleSheet(QSS())
         self._build()
+        self._sync_strip()
         self._shortcuts()
         self.render()
 
@@ -399,12 +403,20 @@ class CommandPanel(QWidget):
         self.lvl_box.currentIndexChanged.connect(self.set_lvl)
         h.addWidget(self.lvl_box)
 
+        self.term_box = QComboBox()
+        self.term_box.setObjectName("dcLvl")
+        self.term_box.setToolTip(I("tmLabel"))
+        for key in ("embed", "ide", "ext"):
+            self.term_box.addItem(I("tm" + key.capitalize() if key != "ide" else "tmIde"), key)
+        self.term_box.setCurrentIndex(max(self.term_box.findData(self.term_mode), 0))
+        self.term_box.currentIndexChanged.connect(
+            lambda _i: self.set_term_mode(self.term_box.currentData()))
+        h.addWidget(self.term_box)
         self.term_btn = QPushButton(G_TERM + " " + I("term"))
         self.term_btn.setObjectName("dcTb")
         self.term_btn.setCheckable(True)
         self.term_btn.clicked.connect(lambda: self._term("toggle"))
-        if self.term is not None:
-            h.addWidget(self.term_btn)
+        h.addWidget(self.term_btn)
         lay.addWidget(hd)
 
         sp = QSplitter(Qt.Horizontal)
@@ -427,36 +439,49 @@ class CommandPanel(QWidget):
         sp.setSizes([240, 900])
         lay.addWidget(sp, 1)
 
-        if self.term is not None:
-            tb = QFrame()
-            tb.setObjectName("dcTerm")
-            th = QHBoxLayout(tb)
-            th.setContentsMargins(10, 5, 10, 5)
-            th.setSpacing(6)
-            tab = QLabel("bash 1")
-            tab.setObjectName("dcTab")
-            tab.setLayoutDirection(Qt.LeftToRight)
-            th.addWidget(tab)
-            th.addStretch(1)
-            self.strip = {}
-            for key, obj in (("stop", "dcStop"), ("kill", "dcKill")):
-                b = QPushButton(I(key))
-                b.setObjectName(obj)
-                b.clicked.connect(lambda _c=False, k=key: self._term(k))
-                self.strip[key] = b
-                th.addWidget(b)
-            for key in ("clear", "ext"):
-                b = QPushButton(I(key))
-                b.setObjectName("dcTermBtn")
-                b.clicked.connect(lambda _c=False, k=key: self._term(k))
-                self.strip[key] = b
-                th.addWidget(b)
-            b = QPushButton(G_X)
-            b.setObjectName("dcTermBtn")
-            b.setFixedWidth(28)
-            b.clicked.connect(lambda: self._term("hide"))
+        self.embox = QFrame()
+        self.embox.setObjectName("dcTerm")
+        self.embox.setMinimumHeight(200)
+        self.embox.setMaximumHeight(300)
+        self.embox.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        ev = QVBoxLayout(self.embox)
+        ev.setContentsMargins(8, 6, 8, 6)
+        self.emb_hint = QLabel(I("tmHint"))
+        self.emb_hint.setObjectName("dcTermLbl")
+        self.emb_hint.setWordWrap(True)
+        ev.addWidget(self.emb_hint)
+        self.embox.setVisible(False)
+        lay.addWidget(self.embox, 0)
+        tb = QFrame()
+        tb.setObjectName("dcTerm")
+        th = QHBoxLayout(tb)
+        th.setContentsMargins(10, 5, 10, 5)
+        th.setSpacing(6)
+        self.tab_lbl = QLabel("bash")
+        self.tab_lbl.setObjectName("dcTab")
+        self.tab_lbl.setLayoutDirection(Qt.LeftToRight)
+        th.addWidget(self.tab_lbl)
+        th.addStretch(1)
+        self.strip = {}
+        for key, obj in (("stop", "dcStop"), ("kill", "dcKill")):
+            b = QPushButton(I(key))
+            b.setObjectName(obj)
+            b.clicked.connect(lambda _c=False, k=key: self._term(k))
+            self.strip[key] = b
             th.addWidget(b)
-            lay.addWidget(tb)
+        for key in ("clear", "ext"):
+            b = QPushButton(I(key))
+            b.setObjectName("dcTermBtn")
+            b.clicked.connect(lambda _c=False, k=key: self._term(k))
+            self.strip[key] = b
+            th.addWidget(b)
+        b = QPushButton(G_X)
+        b.setObjectName("dcTermBtn")
+        b.setFixedWidth(28)
+        b.clicked.connect(lambda: self._term("hide"))
+        th.addWidget(b)
+        self.tb = tb
+        lay.addWidget(tb)
 
         self.toast = QLabel("")
         self.toast.setObjectName("dcToast")
@@ -470,9 +495,24 @@ class CommandPanel(QWidget):
         self._tt.setSingleShot(True)
         self._tt.timeout.connect(lambda: self.toast.setVisible(False))
 
+    def shutdown(self):
+        """Stop the in-tool terminal's shell (called when the app closes)."""
+        if self.eterm is not None:
+            try:
+                self.eterm.shutdown()
+            except Exception:
+                pass
+            self.eterm = None
+
     def refresh_theme(self):
         """Called by MainWindow.apply_theme on every theme switch."""
         self.setStyleSheet(QSS())
+        if self.eterm is not None:
+            from . import theme as TH
+            try:
+                self.eterm.set_colors(TH.current())
+            except Exception:
+                pass
         self._rt.start(120)
 
     def _shortcuts(self):
@@ -494,9 +534,96 @@ class CommandPanel(QWidget):
         self.q.setFocus()
         self.q.selectAll()
 
+    def ensure_embed(self):
+        """Create the in-tool terminal on first use (works detached too: it lives in this panel)."""
+        if self.eterm is None:
+            from .terminal import PtyTerminal
+            from . import theme as TH
+            self.eterm = PtyTerminal(os.path.expanduser("~"), theme=TH.current(), parent=self.embox)
+            self.embox.layout().addWidget(self.eterm, 1)
+            self.emb_hint.hide()
+        self.embox.setVisible(True)
+        return self.eterm
+
+    def set_term_mode(self, mode, save=True):
+        self.term_mode = mode if mode in ("embed", "ide", "ext") else "embed"
+        if save:
+            self.store.set("term_mode", self.term_mode)
+        i = self.term_box.findData(self.term_mode)
+        if i >= 0 and i != self.term_box.currentIndex():
+            self.term_box.blockSignals(True)
+            self.term_box.setCurrentIndex(i)
+            self.term_box.blockSignals(False)
+        if self.term_mode == "embed":
+            if self.eterm is not None:
+                self.embox.setVisible(True)
+        else:
+            self.embox.setVisible(False)
+        self._sync_strip()
+
+    def _sync_strip(self):
+        m = self.term_mode
+        self.tab_lbl.setText({"embed": "bash", "ide": "bash 1", "ext": "ext"}.get(m, "bash"))
+        if m == "ext":
+            self.strip["stop"].setVisible(False)
+            self.strip["kill"].setVisible(False)
+            self.strip["clear"].setVisible(False)
+            self.strip["ext"].setVisible(False)
+        else:
+            self.strip["stop"].setVisible(True)
+            self.strip["kill"].setVisible(True)
+            self.strip["clear"].setVisible(True)
+            self.strip["ext"].setVisible(m == "ide")
+
+    def _run(self, text, enter):
+        """Run a command where the user chose: inside the tool, the IDE terminal, or an OS window."""
+        m = self.term_mode
+        if m == "ext":
+            ok = False
+            try:
+                from .pinning import launch_external
+                ok = launch_external(["bash", "-lc", text])
+            except Exception:
+                ok = False
+            if ok:
+                return
+            self.say(I("tmNoExt"), raw=True)
+            m = "ide"
+        if m == "ide":
+            if self.term is not None:
+                self.term("run", text, enter)
+            else:
+                self.ide_runner(text, enter)
+            return
+        t = self.ensure_embed()
+        if enter:
+            t.run_command(text)
+        else:
+            t.write(text.encode("utf-8"))
+        t.focus_view()
+
     def _term(self, action):
-        if self.term is not None:
-            self.term(action)
+        if self.term_mode == "embed" or self.term is None:
+            if action == "toggle":
+                if self.embox.isVisible():
+                    self.embox.setVisible(False)
+                else:
+                    self.ensure_embed()
+                return
+            if action == "hide":
+                self.embox.setVisible(False)
+                return
+            t = self.eterm
+            if t is None:
+                return
+            if action == "clear":
+                t.clear()
+            elif action == "stop":
+                t.write(b"\x03")
+            elif action == "kill":
+                t.restart_shell()
+            return
+        self.term(action)
 
     def say(self, key_or_text, raw=False):
         txt = key_or_text if raw else I(key_or_text)
@@ -519,6 +646,10 @@ class CommandPanel(QWidget):
         self.lvl_box.blockSignals(False)
         self.lvl_box._i18n_items = None
         self.term_btn.setText(G_TERM + " " + I("term"))
+        for i, key in enumerate(("embed", "ide", "ext")):
+            self.term_box.setItemText(i, I("tm" + key.capitalize() if key != "ide" else "tmIde"))
+        self.term_box.setToolTip(I("tmLabel"))
+        self.emb_hint.setText(I("tmHint"))
         for k, b in getattr(self, "strip", {}).items():
             b.setText(I(k))
         self.setStyleSheet(QSS())

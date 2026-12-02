@@ -12,6 +12,8 @@ from zcode import devcmd_engine as E
 sent = []
 p = CommandPanel(lambda t, e: sent.append((t, e)))
 p.confirm = lambda t: False
+chk(p.term_mode == "embed", "terminal target defaults to inside the tool (%s)" % p.term_mode)
+p.set_term_mode("ide")
 p.show(); app.processEvents()
 chk(p.nav.count() > 30, "nav has home/fav/gen + categories + 27 tools (%d)" % p.nav.count())
 p.go("tool", "docker"); app.processEvents()
@@ -44,4 +46,30 @@ p.set_dist("rpm"); chk(all(t["distro"] != "deb" for t in p.tools if p.vis_tool(t
 p.go("gen"); app.processEvents(); g = p.scroll.widget()
 chk("FROM" in g.out.toPlainText() or len(g.out.toPlainText()) > 10, "generator fills preview")
 g.sel.setCurrentIndex(20); app.processEvents(); chk(len(g.out.toPlainText()) > 10, "other template renders")
+# ---- terminal target: inside the tool / IDE / external ----
+p.set_term_mode("embed")
+p.go("tool", "linux"); app.processEvents()
+pw = next(x for x in p.scroll.widget().findChildren(CommandCard) if x.c["tpl"].startswith("pwd"))
+n = len(sent)
+pw.go(); app.processEvents()
+chk(p.eterm is not None and p.embox.isVisible(), "embedded terminal opens inside the tool")
+chk(len(sent) == n, "embedded mode does not touch the IDE terminal")
+chk(p.tab_lbl.text() == "bash", "strip shows the in-tool terminal")
+p.set_term_mode("ide")
+pw.go(); app.processEvents()
+chk(len(sent) == n + 1, "IDE mode sends the command to the IDE terminal")
+p.set_term_mode("ext")
+n2 = len(sent)
+pw.go(); app.processEvents()
+chk(p.term_mode == "ext", "external mode is selected and kept")
+chk(len(sent) >= n2, "external mode never raises (falls back when no terminal app)")
+q = CommandPanel(lambda t, e: None)
+chk(q.term_mode == "ext", "terminal target is remembered between sessions (%s)" % q.term_mode)
+q.set_term_mode("embed")
+chk(q.term_mode == "embed" and q.store.get("term_mode", "") == "embed", "target change is saved")
+p.set_term_mode("ide")
+if p.eterm is not None:
+    p.eterm.shutdown()
+    p.eterm = None
+
 print("FAILS:", bad); sys.exit(1 if bad else 0)
