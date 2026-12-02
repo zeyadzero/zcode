@@ -90,18 +90,20 @@ class GuideViewer(QWidget):
             pw, ph = self.dims[i]
             lb.setFixedHeight(max(60, int(ph * w / pw)))
 
+    def _visible_index(self):
+        """Index of the page at the top of the viewport."""
+        y = self.scroll.verticalScrollBar().value()
+        h = self.scroll.viewport().height()
+        for i, lb in enumerate(self.labels):
+            if lb.y() + lb.height() >= y - h * 2:
+                return i
+        return 0
+
     def _fill(self):
         if not self.pages:
             return
         w = self._page_width()
-        y = self.scroll.verticalScrollBar().value()
-        h = self.scroll.viewport().height()
-        cur = 0
-        for i, lb in enumerate(self.labels):
-            top = lb.y()
-            if top + lb.height() >= y - h * 2:
-                cur = i
-                break
+        cur = self._visible_index()
         lo = max(0, cur - self.KEEP)
         hi = min(len(self.pages) - 1, cur + self.KEEP)
         for i in range(lo, hi + 1):
@@ -117,6 +119,7 @@ class GuideViewer(QWidget):
         self.pos_lbl.setText("%d / %d" % (cur + 1, len(self.pages)))
 
     def set_zoom(self, z):
+        cur = self._visible_index()
         self.zoom = max(0.4, min(3.0, z))
         w = self._page_width()
         for i in list(self._pix):
@@ -125,6 +128,11 @@ class GuideViewer(QWidget):
                 self._pix[i] = pm.scaledToWidth(w, Qt.SmoothTransformation)
                 self.labels[i].setPixmap(self._pix[i])
         self._heights()
+        # stay on the page the reader was looking at (layout must run first,
+        # otherwise the label positions are still the old ones)
+        self.body_lay.activate()
+        self.body.adjustSize()
+        self.scroll.verticalScrollBar().setValue(self.labels[cur].y())
         self._later()
 
     def resizeEvent(self, ev):
