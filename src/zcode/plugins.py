@@ -119,6 +119,16 @@ def describe(path):
     return ""
 
 
+def split_desc(fn, desc):
+    """('Name | الاسم', 'what it does | بيعمل إيه') from 'Name: what | الاسم: بيعمل' docstrings."""
+    parts = desc.split(" | ")
+    if len(parts) == 2 and ":" in parts[0] and ":" in parts[1]:
+        en_n, en_d = parts[0].split(":", 1)
+        ar_n, ar_d = parts[1].split(":", 1)
+        return "%s | %s" % (en_n.strip(), ar_n.strip()), "%s | %s" % (en_d.strip(), ar_d.strip())
+    return fn, desc
+
+
 def bundled_catalog():
     """[(filename, description)] of the plugins that ship inside the package."""
     out = []
@@ -380,11 +390,13 @@ class PluginManagerWidget(QWidget):
                 "مفيش إضافات لسه. اختار واحدة من الدليل اللي تحت.")))
         for fn in files:
             row = QHBoxLayout()
-            cb = QCheckBox(fn)
+            desc = describe(os.path.join(PLUGIN_DIR, fn))
+            nm, desc = split_desc(fn, desc)
+            cb = QCheckBox(nm)
+            cb.setToolTip(fn)
             cb.setChecked(fn not in disabled)
             cb.toggled.connect(lambda on, f=fn: self._toggle(f, on))
             row.addWidget(cb, 1)
-            desc = describe(os.path.join(PLUGIN_DIR, fn))
             dl = QLabel(T(desc) if desc else "—")
             dl.setObjectName("hint")
             dl.setWordWrap(True)
@@ -408,7 +420,8 @@ class PluginManagerWidget(QWidget):
         dl_ = QVBoxLayout(dg)
         for fn, desc in bundled_catalog():
             row = QHBoxLayout()
-            row.addWidget(QLabel(fn), 1)
+            nm, desc = split_desc(fn, desc)
+            row.addWidget(QLabel(nm), 1)
             dd = QLabel(T(desc))
             dd.setObjectName("hint")
             dd.setWordWrap(True)
