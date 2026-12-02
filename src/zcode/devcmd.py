@@ -208,6 +208,11 @@ QLabel#dcTermLbl { color: #cbd5e1; font-size: 12px; }
                         margin: 0 2px 0 0; border-radius: 7px 7px 0 0; font-size: 12px; }
 #dcEtabs QTabBar::tab:selected { background: @ac; color: @on_ac; }
 #dcEtabs QTabBar::tab:hover { color: #ffffff; }
+#dcSub::pane { border: 0; background: @bg; }
+#dcSub QTabBar::tab { background: @sf2; color: @mu; border: 0; padding: 6px 16px;
+                      margin: 0 2px 0 0; border-radius: 8px 8px 0 0; font-size: 12px; }
+#dcSub QTabBar::tab:selected { background: @ac; color: @on_ac; font-weight: 600; }
+#dcSub QTabBar::tab:hover { color: @tx; }
 QLabel#dcToast { background: @ac2; color: @on_ac; border-radius: 10px; padding: 3px 12px; }
 QLabel#dcEmpty { color: @mu; font-size: 13px; }
 QLabel#dcHint { color: @mu; font-size: 12px; }
@@ -461,7 +466,17 @@ class CommandPanel(QWidget):
         sp.addWidget(self.scroll)
         sp.setStretchFactor(1, 1)
         sp.setSizes([240, 900])
-        lay.addWidget(sp, 1)
+
+        # Command tab holds two sub-tabs: the commands + file generator, and the
+        # template library (its own Templates / Bundles tabs).
+        self.subtabs = QTabWidget()
+        self.subtabs.setObjectName("dcSub")
+        self.subtabs._i18n_skip = True   # set_lang owns these two labels
+        self.subtabs.addTab(sp, I("subCmd"))
+        from .tpllib import TemplateLibrary
+        self.tpl_lib = TemplateLibrary()
+        self.subtabs.addTab(self.tpl_lib, I("subTpl"))
+        lay.addWidget(self.subtabs, 1)
 
         self.embox = QFrame()
         self.embox.setObjectName("dcTerm")
@@ -739,6 +754,13 @@ class CommandPanel(QWidget):
             self.term_box.setItemText(i, I("tm" + key.capitalize() if key != "ide" else "tmIde"))
         self.term_box.setToolTip(I("tmLabel"))
         self.emb_hint.setText(I("tmHint"))
+        st = getattr(self, "subtabs", None)
+        if st is not None:
+            st.setTabText(0, I("subCmd"))
+            st.setTabText(1, I("subTpl"))
+        tl = getattr(self, "tpl_lib", None)
+        if tl is not None and hasattr(tl, "set_lang"):
+            tl.set_lang(lang)
         for k, b in getattr(self, "strip", {}).items():
             b.setText(I(k))
         self.setStyleSheet(QSS())

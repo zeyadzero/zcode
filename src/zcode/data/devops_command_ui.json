@@ -105,7 +105,9 @@
    "genSearch": "ابحث في القوالب",
    "genAllCats": "كل الأنواع",
    "genPath": "الهدف: ",
-   "genPathNoDir": "   (اختار مجلد وقت الحفظ)"
+   "genPathNoDir": "   (اختار مجلد وقت الحفظ)",
+   "subCmd": "الأوامر",
+   "subTpl": "مكتبة القوالب"
   },
   "en": {
    "ph": "Search every command… (e.g. docker run, firewall, pod, ssh)",
@@ -212,7 +214,9 @@
    "genSearch": "Search templates",
    "genAllCats": "All categories",
    "genPath": "Target: ",
-   "genPathNoDir": "   (choose a folder when you save)"
+   "genPathNoDir": "   (choose a folder when you save)",
+   "subCmd": "Commands",
+   "subTpl": "Template library"
   }
  },
  "CATS": [

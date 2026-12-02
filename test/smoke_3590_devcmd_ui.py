@@ -1,3 +1,4 @@
+import inspect
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -208,5 +209,28 @@ q.set_term_mode("embed")
 chk(q.term_mode == "embed" and q.store.get("term_mode", "") == "embed", "target change is saved")
 p.set_term_mode("ide")
 p.shutdown()
+
+# --- Command tab: two sub-tabs (commands + generator, then the template library) ---
+p.set_lang("en")
+chk(p.subtabs.count() == 2, "Command tab has two sub-tabs (%d)" % p.subtabs.count())
+chk(p.subtabs.tabText(0) == "Commands" and p.subtabs.tabText(1) == "Template library",
+    "sub-tab labels in English (%s / %s)" % (p.subtabs.tabText(0), p.subtabs.tabText(1)))
+chk(p.subtabs.currentWidget() is not p.tpl_lib, "commands stay the first sub-tab")
+p.set_lang("ar")
+chk(p.subtabs.tabText(0) == "\u0627\u0644\u0623\u0648\u0627\u0645\u0631"
+    and p.subtabs.tabText(1) == "\u0645\u0643\u062a\u0628\u0629 \u0627\u0644\u0642\u0648\u0627\u0644\u0628",
+    "sub-tab labels follow the language (%s / %s)" % (p.subtabs.tabText(0), p.subtabs.tabText(1)))
+chk(len(p.tpl_lib.tpls) == 89, "library inside the Command tab holds all 89 templates (%d)" % len(p.tpl_lib.tpls))
+chk(p.tpl_lib.tabs.count() == 2, "library keeps its Templates and Bundles tabs")
+chk(p.tpl_lib.tabs.tabText(0) == "\u0627\u0644\u0642\u0648\u0627\u0644\u0628",
+    "library inner tabs follow the language too (%s)" % p.tpl_lib.tabs.tabText(0))
+p.subtabs.setCurrentIndex(1); app.processEvents()
+chk(p.subtabs.currentWidget() is p.tpl_lib, "switching to the second sub-tab shows the library")
+p.subtabs.setCurrentIndex(0); app.processEvents()
+chk(p.subtabs.currentWidget() is not p.tpl_lib, "switching back shows the commands")
+p.set_lang("en")
+from zcode import snippetpanel as _snip
+chk("TemplateLibrary" not in inspect.getsource(_snip),
+    "Snippets no longer duplicates the template library (no TemplateLibrary in snippetpanel)")
 
 print("FAILS:", bad); sys.exit(1 if bad else 0)

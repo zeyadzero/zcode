@@ -380,7 +380,7 @@ class ReadmePage(QWidget):
 
 
 class SnippetTabsPanel(QWidget):
-    """Snippets tab: library + templates + Arabic cheat-sheet + README gen."""
+    """Snippets tab: library + Arabic cheat-sheet + README gen."""
 
     def __init__(self, parent=None):
         super().__init__()
@@ -388,12 +388,9 @@ class SnippetTabsPanel(QWidget):
         lay.setContentsMargins(0, 0, 0, 0)
         self.tabs = QTabWidget()
         self.library = SnippetPanel(parent)
-        from .tpllib import TemplateLibrary
-        self.templates = TemplateLibrary()
         self.cheatsheet = CheatSheetPage()
         self.readme = ReadmePage()
         self.tabs.addTab(self.library, icons.icon("snippet"), "Library | مكتبة")
-        self.tabs.addTab(self.templates, icons.icon("box"), "Templates | قوالب")
         self.tabs.addTab(self.cheatsheet, icons.icon("cheatsheet"), "Cheat-sheet | شيت")
         self.tabs.addTab(self.readme, icons.icon("doc"), "README")
         lay.addWidget(self.tabs)
