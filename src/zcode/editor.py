@@ -203,6 +203,16 @@ class CodeEditor(QsciScintilla):
             "html": QsciLexerHTML, "css": QsciLexerCSS,
             "js": QsciLexerJavaScript,
         }
+        from PyQt5 import Qsci as _Q
+        for _k, _n in (("java", "Java"), ("csharp", "CSharp"), ("lua", "Lua"), ("perl", "Perl"),
+                       ("ruby", "Ruby"), ("makefile", "Makefile"), ("cmake", "CMake"),
+                       ("batch", "Batch"), ("properties", "Properties"), ("tcl", "TCL"),
+                       ("tex", "TeX"), ("matlab", "Matlab"), ("fortran", "Fortran"),
+                       ("pascal", "Pascal"), ("d", "D"), ("verilog", "Verilog"),
+                       ("vhdl", "VHDL"), ("coffee", "CoffeeScript"), ("asm", "NASM")):
+            _c = getattr(_Q, "QsciLexer" + _n, None)
+            if _c is not None:
+                _FACTORY[_k] = _c
         if QsciLexerSQL is not None:
             _FACTORY["sql"] = QsciLexerSQL
         if QsciLexerDiff is not None:
@@ -399,6 +409,22 @@ class CodeEditor(QsciScintilla):
         if tints:
             for style, token in tints.items():
                 col = c.get(token)
+                if col:
+                    lexer.setColor(QColor(col), style)
+        if not tints and not (QsciLexerDiff is not None and isinstance(lexer, QsciLexerDiff)):
+            # no hand-made table for this lexer: color every named style by role
+            for style in range(128):
+                desc = lexer.description(style)
+                if not desc:
+                    continue
+                low = desc.lower()
+                key = "error" if ("error" in low or "unclosed" in low) else "text"
+                if key == "text":
+                    for pat, tok in self._CONTRAST_MAP:
+                        if pat in low:
+                            key = tok
+                            break
+                col = c.get(key)
                 if col:
                     lexer.setColor(QColor(col), style)
         if QsciLexerDiff is not None and isinstance(lexer, QsciLexerDiff):

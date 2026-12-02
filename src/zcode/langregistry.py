@@ -80,9 +80,9 @@ _L("nginx", "Nginx | إنجنكس", extensions=(".nginx", ".conf"),
 _L("cpp", "C/C++ | سي/سي++",
    extensions=(".c", ".h", ".cpp", ".cc", ".cxx", ".hpp"), lexer="cpp",
    comment="//")
-_L("java", "Java | جافا", extensions=(".java",), lexer="cpp", comment="//")
+_L("java", "Java | جافا", extensions=(".java",), lexer="java", comment="//")
 _L("php", "PHP | بي إتش بي", extensions=(".php", ".phtml"), lexer="html", comment="//")
-_L("csharp", "C# | سي شارب", extensions=(".cs",), lexer="cpp", comment="//")
+_L("csharp", "C# | سي شارب", extensions=(".cs",), lexer="csharp", comment="//")
 _L("go", "Go | جو", extensions=(".go",), lexer="cpp", comment="//", icon="go")
 _L("sql", "SQL | إس كيو إل", extensions=(".sql",), lexer="sql", icon="mysql")
 _L("json", "JSON | جيسون", extensions=(".json",), lexer="json", icon="json")
@@ -97,6 +97,46 @@ _L("js", "JavaScript | جافاسكربت",
    comment="//", icon="javascript")
 _L("diff", "Diff | فرق", extensions=(".diff", ".patch"), lexer="diff",
    comment=None)
+
+# ---- 3.65: wider language coverage (lexer keys map to QScintilla lexers in editor.py)
+_L("lua", "Lua | لوا", extensions=(".lua",), lexer="lua", comment="--")
+_L("perl", "Perl | بيرل", extensions=(".pl", ".pm", ".t"), lexer="perl")
+_L("ruby", "Ruby | روبي", extensions=(".rb", ".rake", ".gemspec", ".ru"),
+   filenames=("gemfile", "rakefile"), lexer="ruby")
+_L("elixir", "Elixir | إليكسير", extensions=(".ex", ".exs"), lexer="ruby")
+_L("kotlin", "Kotlin | كوتلن", extensions=(".kt", ".kts"), lexer="cpp", comment="//")
+_L("swift", "Swift | سويفت", extensions=(".swift",), lexer="cpp", comment="//")
+_L("scala", "Scala | سكالا", extensions=(".scala", ".sc"), lexer="cpp", comment="//")
+_L("dart", "Dart | دارت", extensions=(".dart",), lexer="cpp", comment="//")
+_L("groovy", "Groovy / Gradle | جرووفي", extensions=(".groovy", ".gradle"), lexer="cpp", comment="//")
+_L("zig", "Zig | زيج", extensions=(".zig",), lexer="cpp", comment="//")
+_L("proto", "Protobuf | بروتوبف", extensions=(".proto",), lexer="cpp", comment="//")
+_L("solidity", "Solidity | سوليديتي", extensions=(".sol",), lexer="cpp", comment="//")
+_L("r", "R | آر", extensions=(".r",), lexer="bash")
+_L("julia", "Julia | جوليا", extensions=(".jl",), lexer="python")
+_L("powershell", "PowerShell | باورشيل", extensions=(".ps1", ".psm1", ".psd1"), lexer="bash")
+_L("batch", "Batch | باتش", extensions=(".bat", ".cmd"), lexer="batch", comment="REM ")
+_L("makefile", "Makefile | ميك فايل", extensions=(".mk",),
+   filenames=("makefile", "gnumakefile"), lexer="makefile")
+_L("cmake", "CMake | سي ميك", extensions=(".cmake",), filenames=("cmakelists.txt",), lexer="cmake")
+_L("config", "Config / INI / TOML | إعدادات", extensions=(".ini", ".cfg", ".properties", ".toml", ".env", ".editorconfig"),
+   filenames=(".env", ".editorconfig"), lexer="properties")
+_L("hcl", "HCL | إتش سي إل", extensions=(".hcl", ".tfvars"), lexer="bash")
+_L("graphql", "GraphQL | جراف كيو إل", extensions=(".graphql", ".gql"), lexer="bash")
+_L("tcl", "Tcl | تي سي إل", extensions=(".tcl",), lexer="tcl")
+_L("tex", "TeX / LaTeX | تيك", extensions=(".tex", ".sty"), lexer="tex", comment="%")
+_L("matlab", "MATLAB / Octave | ماتلاب", extensions=(".m",), lexer="matlab", comment="%")
+_L("fortran", "Fortran | فورتران", extensions=(".f90", ".f95", ".f", ".for"), lexer="fortran", comment="!")
+_L("pascal", "Pascal | باسكال", extensions=(".pas", ".pp"), lexer="pascal", comment="//")
+_L("d", "D | دي", extensions=(".d",), lexer="d", comment="//")
+_L("verilog", "Verilog | فيريلوج", extensions=(".v", ".sv", ".vh"), lexer="verilog", comment="//")
+_L("vhdl", "VHDL | في إتش دي إل", extensions=(".vhd", ".vhdl"), lexer="vhdl", comment="--")
+_L("coffee", "CoffeeScript | كوفي سكربت", extensions=(".coffee",), lexer="coffee")
+_L("asm", "Assembly | أسمبلي", extensions=(".asm", ".s", ".nasm"), lexer="asm", comment=";")
+_L("vue", "Vue / Svelte | فيو", extensions=(".vue", ".svelte"), lexer="html", comment=None)
+_L("scss", "SCSS / Less | إس إس إس", extensions=(".scss", ".sass", ".less"), lexer="css", comment="//")
+_L("haskell", "Haskell | هاسكل", extensions=(".hs",), comment="--")
+_L("jsonc", "JSON with comments | جيسون", extensions=(".jsonc", ".json5"), lexer="json", comment="//")
 
 def lang_for_path(path):
     """Language id for a path; unknown types get 'text' (word-based floor)."""

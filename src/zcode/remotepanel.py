@@ -190,7 +190,12 @@ class WorkspacePanel(QWidget):
             self.path.setText(path)
             self.list.clear()
             for name, is_dir in res:
-                it = QListWidgetItem(("📁 " if False else "") + name + ("/" if is_dir else ""))
+                it = QListWidgetItem(name + ("/" if is_dir else ""))
+                try:
+                    from .fileicons import file_icon
+                    it.setIcon(file_icon(name, is_dir=is_dir, theme=getattr(self.window(), "mode", "Z Dark")))
+                except Exception:
+                    pass
                 it.setData(Qt.UserRole, (name, is_dir))
                 self.list.addItem(it)
             self._say("%s  %s  (%d)" % (t.label(), path, len(res)))

@@ -86,6 +86,11 @@ RUN_CMD = {
     ".php": "php '{f}'",
     ".ts": "d=$(mktemp -d) && tsc --outDir \"$d\" '{f}'; node \"$d\"/$(basename '{f}' .ts).js",
     ".cs": "dotnet run",
+    ".lua": "lua '{f}'", ".pl": "perl '{f}'", ".rb": "ruby '{f}'", ".r": "Rscript '{f}'",
+    ".ps1": "pwsh -File '{f}'", ".jl": "julia '{f}'", ".exs": "elixir '{f}'",
+    ".kts": "kotlin '{f}'", ".swift": "swift '{f}'", ".groovy": "groovy '{f}'",
+    ".dart": "dart run '{f}'", ".scala": "scala '{f}'", ".tcl": "tclsh '{f}'",
+    ".coffee": "coffee '{f}'", ".hs": "runghc '{f}'", ".m": "octave '{f}'",
 }
 DEBUG_CMD = {
     ".sh": "bash -x '{f}'", ".bash": "bash -x '{f}'",
@@ -2330,7 +2335,7 @@ class MainWindow(HubHost, QMainWindow):
         if not logo.isNull():
             box.setIconPixmap(logo.scaled(96, 96, Qt.KeepAspectRatio,
                                           Qt.SmoothTransformation))
-        box.setText("Z Code 3.64.0\n" + T(
+        box.setText("Z Code 3.65.0\n" + T(
             "A DevOps IDE with smart completion, terminal and tools. | "
             "بيئة DevOps متكاملة: محرر بإكمال ذكي وطرفية وأدوات.") +
             "\n\nDevelop By Zeyad Hossam")

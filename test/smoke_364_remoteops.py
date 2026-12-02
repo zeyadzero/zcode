@@ -58,5 +58,7 @@ chk("delete file", wait(lambda: "up load.txt" not in items()) and not os.path.ex
 rp.list.setCurrentRow(items().index("renamed dir/")); rp.delete_selected(confirm=False)
 chk("delete folder", wait(lambda: "renamed dir/" not in items()))
 chk("other files untouched", os.path.exists(os.path.join(app_dir, "main.py")))
+rp.browse(app_dir); wait(lambda: "main.py" in items())
+chk("remote list rows carry file-type icons", all(not rp.list.item(i).icon().isNull() for i in range(rp.list.count())))
 rp.cwd = "/"; rp.path.setText("/"); rp.list.clear()
 print("FAILS", fails); print("fails=%d" % len(fails)); sys.exit(1 if fails else 0)

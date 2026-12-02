@@ -104,6 +104,11 @@ class SearchPanel(QWidget):
             by_file.setdefault(path, []).append((ln, text))
         for path, rows in by_file.items():
             top = QTreeWidgetItem([f"{os.path.relpath(path, self.get_root())}  ({len(rows)})"])
+            try:
+                from .fileicons import file_icon
+                top.setIcon(0, file_icon(path, is_dir=False, theme=getattr(self.window(), "mode", "Z Dark")))
+            except Exception:
+                pass
             self.tree.addTopLevelItem(top)
             for ln, text in rows:
                 it = QTreeWidgetItem([f"  {ln}: {text.strip()}"])
