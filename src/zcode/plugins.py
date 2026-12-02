@@ -3,7 +3,8 @@
 Plugin contract — the file defines:
     def register(api):
         api.add_tab("My tool | أداتي", MyWidget)   # QWidget subclass or instance
-api also has: api.current_editor(), api.open_path(path), api.run_in_terminal(cmd)
+api also has: api.current_editor(), api.open_path(path), api.run_in_terminal(cmd),
+    api.get_setting(key, default), api.set_setting(key, value), api.version, api.plugin_file
 """
 import importlib.util
 import json
@@ -18,7 +19,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
 PLUGIN_DIR = os.path.expanduser("~/.zcode/plugins")
 DISABLED_FILE = os.path.join(PLUGIN_DIR, "_disabled.json")
 
-SAMPLE = '''"""Sample Z Code plugin: word counter tab."""
+SAMPLE = '''"""Hello sample: a word counter tab | عينة: تاب عداد كلمات"""
 from PyQt5.QtWidgets import QWidget, QVBoxLayout, QPushButton, QLabel
 
 
@@ -48,11 +49,19 @@ def register(api):
 
 
 class PluginAPI:
-    def __init__(self):
+    version = 2
+
+    def __init__(self, plugin_file=""):
         self.tabs = []          # (title, widget)
+        self.plugin_file = plugin_file
         self._editor_getter = None
         self._opener = None
         self._terminal = None
+
+    def clone_for(self, fn):
+        c = PluginAPI(fn)
+        c._editor_getter, c._opener, c._terminal = self._editor_getter, self._opener, self._terminal
+        return c
 
     def add_tab(self, title, widget):
         self.tabs.append((title, widget))
@@ -67,6 +76,98 @@ class PluginAPI:
     def run_in_terminal(self, cmd):
         if self._terminal:
             self._terminal(cmd)
+
+    def _settings_path(self):
+        return os.path.join(PLUGIN_DIR, "_settings.json")
+
+    def _all_settings(self):
+        try:
+            with open(self._settings_path(), "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            return {}
+
+    def get_setting(self, key, default=None):
+        return self._all_settings().get(self.plugin_file, {}).get(key, default)
+
+    def set_setting(self, key, value):
+        d = self._all_settings()
+        d.setdefault(self.plugin_file, {})[key] = value
+        ensure_dir()
+        try:
+            with open(self._settings_path(), "w", encoding="utf-8") as f:
+                json.dump(d, f)
+        except OSError:
+            pass
+
+
+BUNDLED_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bundled_plugins")
+
+
+def describe(path):
+    """First line of the module docstring: 'Name | الاسم: what it does'."""
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            txt = f.read(2000)
+        i = txt.find('"""')
+        if i >= 0:
+            j = txt.find('"""', i + 3)
+            if j > 0:
+                return txt[i + 3:j].strip().splitlines()[0]
+    except OSError:
+        pass
+    return ""
+
+
+def bundled_catalog():
+    """[(filename, description)] of the plugins that ship inside the package."""
+    out = []
+    try:
+        for fn in sorted(os.listdir(BUNDLED_DIR)):
+            if fn.endswith(".py") and not fn.startswith("_"):
+                out.append((fn, describe(os.path.join(BUNDLED_DIR, fn))))
+    except OSError:
+        pass
+    return out
+
+
+def install_file(src, name=None):
+    """Copy a .py file into the plugin folder. Returns the installed filename."""
+    import shutil
+    ensure_dir()
+    fn = name or os.path.basename(src)
+    if not fn.endswith(".py") or fn.startswith("_"):
+        raise ValueError("a plugin must be a .py file not starting with _")
+    shutil.copyfile(src, os.path.join(PLUGIN_DIR, fn))
+    d = load_disabled()
+    d.discard(fn)
+    save_disabled(d)
+    return fn
+
+
+def remove_plugin(fn):
+    try:
+        os.remove(os.path.join(PLUGIN_DIR, fn))
+    except OSError:
+        pass
+    d = load_disabled()
+    d.discard(fn)
+    save_disabled(d)
+
+
+def load_one(base_api, fn):
+    """Load a single plugin file. Returns (tabs, error_or_None)."""
+    path = os.path.join(PLUGIN_DIR, fn)
+    papi = base_api.clone_for(fn)
+    try:
+        spec = importlib.util.spec_from_file_location("zcode_plugin_" + fn[:-3], path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        if hasattr(mod, "register"):
+            mod.register(papi)
+    except Exception:
+        return [], traceback.format_exc(limit=2)
+    return list(papi.tabs), None
 
 
 def ensure_dir():
@@ -114,124 +215,233 @@ def load_plugins(editor_getter=None, opener=None, terminal=None):
         if fn in disabled:
             api.entries[fn] = []
             continue
-        before = len(api.tabs)
-        path = os.path.join(PLUGIN_DIR, fn)
-        try:
-            spec = importlib.util.spec_from_file_location("zcode_plugin_" + fn[:-3], path)
-            mod = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(mod)
-            if hasattr(mod, "register"):
-                mod.register(api)
-        except Exception:
-            errors.append((fn, traceback.format_exc(limit=2)))
-        api.entries[fn] = api.tabs[before:]
+        tabs, err = load_one(api, fn)
+        if err:
+            errors.append((fn, err))
+        api.tabs.extend(tabs)
+        api.entries[fn] = tabs
     return api, errors
 
 
 class PluginManagerWidget(QWidget):
-    """The Plugins tab: what plugins are, what is loaded, enable/disable,
-    where the folder is, and how to write one."""
-    def __init__(self, api, errors, parent=None):
+    """The Plugins tab: installed plugins (enable / disable / remove, applied
+    live), install from a file, the bundled plugin directory, and how to write one."""
+    def __init__(self, api, errors, parent=None, tools_tabs=None, translate=None):
         super().__init__(parent)
+        self.api = api
+        self.errors = list(errors)
+        self.tools_tabs = tools_tabs
+        self._T = translate or (lambda t: t)
+        self._msg_text = ""
         outer = QVBoxLayout(self)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
+        self._inner = None
+        self._scroll = scroll
+        outer.addWidget(scroll)
+        self.rebuild()
+
+    # ----- live apply -----
+    def _tab_add(self, fn, tabs):
+        if self.tools_tabs is not None:
+            for title, w in tabs:
+                i = self.tools_tabs.indexOf(self)
+                if i < 0:
+                    i = self.tools_tabs.count()
+                self.tools_tabs.insertTab(i, w, self._T(title))
+        try:
+            from .i18n import apply_language, current_lang
+            from PyQt5.QtWidgets import QApplication
+            for _t, w in tabs:
+                apply_language(w, current_lang(), QApplication.instance())
+        except Exception:
+            pass
+        self.api.entries[fn] = tabs
+        self.api.tabs.extend(tabs)
+
+    def _tab_drop(self, fn):
+        for title, w in self.api.entries.get(fn, []):
+            if self.tools_tabs is not None:
+                i = self.tools_tabs.indexOf(w)
+                if i >= 0:
+                    self.tools_tabs.removeTab(i)
+            if (title, w) in self.api.tabs:
+                self.api.tabs.remove((title, w))
+            w.deleteLater()
+        self.api.entries[fn] = []
+
+    def _enable(self, fn):
+        self.errors = [e for e in self.errors if e[0] != fn]
+        tabs, err = load_one(self.api, fn)
+        if err:
+            self.errors.append((fn, err))
+        else:
+            self._tab_add(fn, tabs)
+        return err is None
+
+    def _toggle(self, fn, on):
+        d = load_disabled()
+        if on:
+            d.discard(fn)
+            save_disabled(d)
+            self._enable(fn)
+            self._msg_text = "enabled %s | اتفعّلت %s" % (fn, fn)
+        else:
+            d.add(fn)
+            save_disabled(d)
+            self._tab_drop(fn)
+            self._msg_text = "disabled %s | اتعطّلت %s" % (fn, fn)
+        self.rebuild()
+
+    def _remove(self, fn):
+        self._tab_drop(fn)
+        remove_plugin(fn)
+        self.api.entries.pop(fn, None)
+        self.errors = [e for e in self.errors if e[0] != fn]
+        self._msg_text = "removed %s | اتمسحت %s" % (fn, fn)
+        self.rebuild()
+
+    def _install_bundled(self, fn):
+        try:
+            install_file(os.path.join(BUNDLED_DIR, fn))
+            ok = self._enable(fn)
+            self._msg_text = ("installed %s | اتسطّبت %s" if ok else "installed with errors %s | اتسطّبت وفيها أخطاء %s") % (fn, fn)
+        except (OSError, ValueError) as e:
+            self._msg_text = "install failed: %s | فشل التسطيب: %s" % (e, e)
+        self.rebuild()
+
+    def _install_file(self):
+        from PyQt5.QtWidgets import QFileDialog
+        path, _ = QFileDialog.getOpenFileName(self, "Plugin (.py)", os.path.expanduser("~"), "Python (*.py)")
+        if not path:
+            return
+        self.install_path(path)
+
+    def install_path(self, path):
+        try:
+            fn = install_file(path)
+            self._tab_drop(fn)
+            ok = self._enable(fn)
+            self._msg_text = ("installed %s | اتسطّبت %s" if ok else "installed with errors %s | اتسطّبت وفيها أخطاء %s") % (fn, fn)
+        except (OSError, ValueError) as e:
+            self._msg_text = "install failed: %s | فشل التسطيب: %s" % (e, e)
+        self.rebuild()
+
+    def _sample(self):
+        path = os.path.join(PLUGIN_DIR, "hello_plugin.py")
+        ensure_dir()
+        if os.path.exists(path):
+            self._msg_text = "sample already exists: hello_plugin.py | العينة موجودة: hello_plugin.py"
+        self.rebuild()
+
+    # ----- UI -----
+    def rebuild(self):
+        T = self._T
+        from PyQt5.QtWidgets import QApplication
         inner = QWidget()
         lay = QVBoxLayout(inner)
-        scroll.setWidget(inner)
-        outer.addWidget(scroll)
-        self._disabled = load_disabled()
+        disabled = load_disabled()
+        ensure_dir()
 
-        head = QLabel(
+        head = QLabel(T(
             "Plugins are small Python files that add their own tool tabs to Z Code. "
-            "They load from the folder below at startup. | "
+            "Install, enable, disable or remove them here, no restart needed. | "
             "الإضافات ملفات بايثون صغيرة بتضيف تابات أدوات خاصة بيها لـ Z Code. "
-            "بتتحمل من الفولدر اللي تحت وقت التشغيل.")
+            "سطّبها وفعّلها وعطّلها وامسحها من هنا، من غير إعادة تشغيل."))
         head.setWordWrap(True)
         lay.addWidget(head)
 
         frow = QHBoxLayout()
-        frow.addWidget(QLabel("Folder | المجلد:"))
+        frow.addWidget(QLabel(T("Folder | المجلد:")))
         path_lbl = QLabel(PLUGIN_DIR)
         path_lbl.setTextInteractionFlags(Qt.TextSelectableByMouse)
         path_lbl.setObjectName("hint")
         frow.addWidget(path_lbl, 1)
-        ob = QPushButton("Open folder | افتح المجلد")
+        ob = QPushButton(T("Open folder | افتح المجلد"))
         ob.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(PLUGIN_DIR)))
         frow.addWidget(ob)
+        ib = QPushButton(T("Install from file | سطّب من ملف"))
+        ib.clicked.connect(self._install_file)
+        frow.addWidget(ib)
         lay.addLayout(frow)
 
-        gb = QGroupBox("Installed plugins | الإضافات المتسطبة")
+        self._msg = QLabel(T(self._msg_text) if self._msg_text else "")
+        self._msg.setObjectName("hint")
+        self._msg.setWordWrap(True)
+        lay.addWidget(self._msg)
+
+        gb = QGroupBox(T("Installed plugins | الإضافات المتسطبة"))
         gl = QVBoxLayout(gb)
-        entries = getattr(api, "entries", {})
-        if not entries:
-            gl.addWidget(QLabel(
-                "No plugins yet. Press 'Create sample plugin' below, or drop any .py file "
-                "with a register(api) function in the folder. | "
-                "مفيش إضافات لسه. دوس 'اعمل إضافة تجريبية' تحت، أو حط أي ملف .py "
-                "فيه دالة register(api) في الفولدر."))
-        for fn, tabs in entries.items():
+        files = sorted(fn for fn in os.listdir(PLUGIN_DIR)
+                       if fn.endswith(".py") and not fn.startswith("_"))
+        if not files:
+            gl.addWidget(QLabel(T(
+                "No plugins yet. Pick one from the directory below. | "
+                "مفيش إضافات لسه. اختار واحدة من الدليل اللي تحت.")))
+        for fn in files:
             row = QHBoxLayout()
             cb = QCheckBox(fn)
-            cb.setChecked(fn not in self._disabled)
+            cb.setChecked(fn not in disabled)
             cb.toggled.connect(lambda on, f=fn: self._toggle(f, on))
             row.addWidget(cb, 1)
-            desc = ", ".join(t for t, _w in tabs) if tabs else ("disabled | معطّلة" if fn in self._disabled else "—")
-            dl = QLabel(desc)
+            desc = describe(os.path.join(PLUGIN_DIR, fn))
+            dl = QLabel(T(desc) if desc else "—")
             dl.setObjectName("hint")
-            row.addWidget(dl, 1)
+            dl.setWordWrap(True)
+            row.addWidget(dl, 2)
+            rb = QPushButton(T("Remove | امسح"))
+            rb.clicked.connect(lambda _c=False, f=fn: self._remove(f))
+            row.addWidget(rb)
             gl.addLayout(row)
-        if entries:
-            note = QLabel("Enable/disable applies after restarting Z Code. | التفعيل/التعطيل بيشتغل بعد إعادة تشغيل Z Code.")
-            note.setObjectName("hint")
-            gl.addWidget(note)
         lay.addWidget(gb)
 
-        if errors:
-            ge = QGroupBox("Plugins with errors | إضافات فيها أخطاء")
+        if self.errors:
+            ge = QGroupBox(T("Plugins with errors | إضافات فيها أخطاء"))
             el = QVBoxLayout(ge)
-            for fn, err in errors:
+            for fn, err in self.errors:
                 lbl = QLabel(fn + ":\n" + err.strip().splitlines()[-1])
                 lbl.setWordWrap(True)
                 el.addWidget(lbl)
             lay.addWidget(ge)
 
-        how = QLabel(
-            "Write your own: create a .py file in the folder above with\n\n"
+        dg = QGroupBox(T("Plugin directory (bundled) | دليل الإضافات (مرفقة)"))
+        dl_ = QVBoxLayout(dg)
+        for fn, desc in bundled_catalog():
+            row = QHBoxLayout()
+            row.addWidget(QLabel(fn), 1)
+            dd = QLabel(T(desc))
+            dd.setObjectName("hint")
+            dd.setWordWrap(True)
+            row.addWidget(dd, 2)
+            have = os.path.exists(os.path.join(PLUGIN_DIR, fn))
+            b = QPushButton(T("Installed | متسطّبة") if have else T("Install | سطّب"))
+            b.setEnabled(not have)
+            b.clicked.connect(lambda _c=False, f=fn: self._install_bundled(f))
+            row.addWidget(b)
+            dl_.addLayout(row)
+        lay.addWidget(dg)
+
+        how = QLabel(T(
+            "Write your own: create a .py file with\n\n"
             "    def register(api):\n"
             "        api.add_tab('My tool', MyWidget)\n\n"
-            "api gives you: api.current_editor(), api.open_path(path), api.run_in_terminal(cmd). "
-            "Restart Z Code and the tab appears next to the other tools. | "
-            "اعمل إضافتك: أنشئ ملف .py في الفولدر اللي فوق فيه\n\n"
+            "api gives you: api.current_editor(), api.open_path(path), api.run_in_terminal(cmd), "
+            "api.get_setting(key, default), api.set_setting(key, value). Then press Install from file. | "
+            "اعمل إضافتك: أنشئ ملف .py فيه\n\n"
             "    def register(api):\n"
             "        api.add_tab('أداتي', MyWidget)\n\n"
-            "الـ api بيديك: api.current_editor() و api.open_path('/tmp/a.py') و api.run_in_terminal('make'). "
-            "أعد تشغيل Z Code والتاب هيظهر جنب باقي الأدوات.")
+            "الـ api بيديك: api.current_editor() و api.open_path('/tmp/a.py') و api.run_in_terminal('make') و "
+            "api.get_setting(key, default) و api.set_setting(key, value). وبعدين دوس سطّب من ملف."))
         how.setWordWrap(True)
         how.setObjectName("hint")
         lay.addWidget(how)
-        sb = QPushButton("Create sample plugin | اعمل إضافة تجريبية")
-        sb.clicked.connect(self._sample)
-        lay.addWidget(sb)
-        self._sample_msg = QLabel("")
-        self._sample_msg.setObjectName("hint")
-        lay.addWidget(self._sample_msg)
         lay.addStretch(1)
-
-    def _toggle(self, fn, on):
-        if on:
-            self._disabled.discard(fn)
-        else:
-            self._disabled.add(fn)
-        save_disabled(self._disabled)
-
-    def _sample(self):
-        path = os.path.join(PLUGIN_DIR, "hello_plugin.py")
-        if os.path.exists(path):
-            self._sample_msg.setText(
-                "sample already exists: hello_plugin.py | العينة موجودة: hello_plugin.py")
-            return
-        ensure_dir()
-        self._sample_msg.setText(
-            "created hello_plugin.py - restart Z Code to load it | "
-            "اتعمل hello_plugin.py - أعد تشغيل Z Code عشان يتحمل")
+        old = self._scroll.takeWidget()
+        self._scroll.setWidget(inner)
+        if old is not None:
+            old.deleteLater()
+        try:
+            from .i18n import apply_language, current_lang
+            apply_language(inner, current_lang(), QApplication.instance())
+        except Exception:
+            pass
