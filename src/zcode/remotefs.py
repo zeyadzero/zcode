@@ -150,3 +150,26 @@ def list_targets(kind, namespace=""):
         raise RemoteError(p.stderr.decode("utf-8", "replace").strip() or "failed")
     names = [l.strip() for l in p.stdout.decode().splitlines() if l.strip()]
     return [n.split("/", 1)[-1] for n in names]
+
+
+def rename_path(target, old, new):
+    run(target, "mv -- %s %s" % (shlex.quote(old), shlex.quote(new)))
+
+
+def exists(target, path):
+    try:
+        run(target, "test -e %s" % shlex.quote(path))
+        return True
+    except RemoteError:
+        return False
+
+
+def read_bytes(target, path, limit=200_000_000):
+    data = run(target, "cat -- %s" % shlex.quote(path), timeout=600)
+    if len(data) > limit:
+        raise RemoteError("file is larger than %d MB" % (limit // 1_000_000))
+    return data
+
+
+def write_bytes(target, path, data):
+    run(target, "cat > %s" % shlex.quote(path), data=data, timeout=600)

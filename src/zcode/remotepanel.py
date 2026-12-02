@@ -90,10 +90,27 @@ class WorkspacePanel(QWidget):
         prow.addWidget(self.up_btn); prow.addWidget(self.path, 1)
         prow.addWidget(self.reload_btn); prow.addWidget(self.new_btn)
         lay.addLayout(prow)
+        orow = QHBoxLayout()
+        self.dir_btn = QPushButton("New folder | فولدر جديد")
+        self.dir_btn.clicked.connect(self.new_folder)
+        self.ren_btn = QPushButton("Rename | تغيير الاسم")
+        self.ren_btn.clicked.connect(self.rename_selected)
+        self.del_btn = QPushButton("Delete | مسح")
+        self.del_btn.clicked.connect(self.delete_selected)
+        self.up_file_btn = QPushButton("Upload | ارفع")
+        self.up_file_btn.clicked.connect(self.upload)
+        self.down_btn = QPushButton("Download | نزّل")
+        self.down_btn.clicked.connect(self.download)
+        for b in (self.dir_btn, self.ren_btn, self.del_btn, self.up_file_btn, self.down_btn):
+            orow.addWidget(b)
+        orow.addStretch(1)
+        lay.addLayout(orow)
 
         self.list = QListWidget()
         self.list.setMinimumHeight(150)
         self.list.itemDoubleClicked.connect(self._open_item)
+        self.list.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.list.customContextMenuRequested.connect(self._menu)
         lay.addWidget(self.list, 1)
         self.status = QLabel("")
         self.status.setWordWrap(True)
@@ -227,3 +244,130 @@ class WorkspacePanel(QWidget):
             return
         if self.run_in_terminal:
             self.run_in_terminal(t.shell_command())
+
+    # ---- file operations (3.64)
+    def _selected(self):
+        it = self.list.currentItem()
+        return it.data(Qt.UserRole) if it else None
+
+    def _menu(self, pos):
+        from PyQt5.QtWidgets import QMenu
+        m = QMenu(self)
+        for label, fn in (("Open | افتح", lambda: self._open_item(self.list.currentItem())),
+                          ("New folder | فولدر جديد", self.new_folder),
+                          ("Rename | تغيير الاسم", self.rename_selected),
+                          ("Delete | مسح", self.delete_selected),
+                          ("Download | نزّل", self.download),
+                          ("Copy path | انسخ المسار", self.copy_path)):
+            m.addAction(label).triggered.connect(lambda _=False, f=fn: f())
+        m.exec_(self.list.mapToGlobal(pos))
+
+    def copy_path(self):
+        sel = self._selected()
+        if sel:
+            from PyQt5.QtWidgets import QApplication
+            QApplication.clipboard().setText(posixpath.join(self.cwd, sel[0]))
+
+    def _need_target(self):
+        if self.target is None:
+            self._say(T("connect first | اتصل الأول"))
+            return False
+        return True
+
+    def _after(self, ok_msg, err_msg):
+        def done(res):
+            if isinstance(res, Exception):
+                self._say(err_msg + ": " + str(res))
+                return
+            self._say(ok_msg)
+            self.browse(self.cwd)
+        return done
+
+    def new_folder(self, name=None):
+        if not self._need_target():
+            return
+        if not name:
+            from PyQt5.QtWidgets import QInputDialog
+            name, ok = QInputDialog.getText(self, "Z Code", T("New folder name | اسم الفولدر الجديد"))
+            if not ok or not name.strip():
+                return
+        t, p = self.target, posixpath.join(self.cwd, name.strip())
+        self._bg(lambda: remotefs.make_dir(t, p), self._after(T("folder created | اتعمل الفولدر"),
+                                                             T("cannot create | مش قادر أنشئ")))
+
+    def rename_selected(self, new=None):
+        sel = self._selected()
+        if not sel or not self._need_target():
+            return
+        if not new:
+            from PyQt5.QtWidgets import QInputDialog
+            new, ok = QInputDialog.getText(self, "Z Code", T("New name | الاسم الجديد"), text=sel[0])
+            if not ok or not new.strip() or new.strip() == sel[0]:
+                return
+        t = self.target
+        old, dst = posixpath.join(self.cwd, sel[0]), posixpath.join(self.cwd, new.strip())
+
+        def work():
+            if remotefs.exists(t, dst):
+                raise remotefs.RemoteError(T("a file with that name already exists | فيه حاجة بنفس الاسم"))
+            remotefs.rename_path(t, old, dst)
+        self._bg(work, self._after(T("renamed | اتغير الاسم"), T("cannot rename | مش قادر أغيّر الاسم")))
+
+    def delete_selected(self, confirm=True):
+        sel = self._selected()
+        if not sel or not self._need_target():
+            return
+        if confirm:
+            from PyQt5.QtWidgets import QMessageBox
+            r = QMessageBox.question(self, "Z Code", T("Delete %s from %s? This cannot be undone. | "
+                                                       "تمسح %s من %s؟ مفيش رجوع." % (sel[0], self.target.label(),
+                                                                                    sel[0], self.target.label())))
+            if r != QMessageBox.Yes:
+                return
+        t, p = self.target, posixpath.join(self.cwd, sel[0])
+        if p.rstrip("/") in ("", "/"):
+            return
+        self._bg(lambda: remotefs.remove_path(t, p), self._after(T("deleted | اتمسح"),
+                                                                T("cannot delete | مش قادر أمسح")))
+
+    def upload(self, local=None):
+        if not self._need_target():
+            return
+        if not local:
+            from PyQt5.QtWidgets import QFileDialog
+            local, _ = QFileDialog.getOpenFileName(self, "Z Code", "")
+            if not local:
+                return
+        import os
+        t, p = self.target, posixpath.join(self.cwd, os.path.basename(local))
+
+        def work():
+            with open(local, "rb") as f:
+                remotefs.write_bytes(t, p, f.read())
+        self._bg(work, self._after(T("uploaded | اترفع"), T("cannot upload | مش قادر أرفع")))
+
+    def download(self, local_dir=None):
+        sel = self._selected()
+        if not sel or sel[1] or not self._need_target():
+            if sel and sel[1]:
+                self._say(T("pick a file, not a folder | اختار ملف مش فولدر"))
+            return
+        if not local_dir:
+            from PyQt5.QtWidgets import QFileDialog
+            local_dir = QFileDialog.getExistingDirectory(self, "Z Code", "")
+            if not local_dir:
+                return
+        import os
+        t, p = self.target, posixpath.join(self.cwd, sel[0])
+        dst = os.path.join(local_dir, sel[0])
+
+        def work():
+            data = remotefs.read_bytes(t, p)
+            with open(dst, "wb") as f:
+                f.write(data)
+            return dst
+
+        def done(res):
+            self._say((T("cannot download | مش قادر أنزّل") + ": " + str(res)) if isinstance(res, Exception)
+                      else T("saved to | اتحفظ في") + " " + res)
+        self._bg(work, done)
