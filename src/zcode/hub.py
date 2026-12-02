@@ -97,6 +97,12 @@ def _tool_icon(title, color):
     """Official logo where one exists and may ship; otherwise an original
     themed glyph; a neutral letter badge only as a last resort."""
     from .fileicons import _render_svg
+    from . import logos as _logos
+    _lg = _match(_logos.TOOL, title)
+    if _lg:
+        _pm = _logos.render(_lg, "#FFFFFF", 32)
+        if _pm is not None:
+            return QIcon(_pm)
     name = _match(_OFFICIAL, title)
     if name:
         pm = _render_svg(name, "#FFFFFF", 32)

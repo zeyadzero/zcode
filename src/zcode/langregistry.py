@@ -66,7 +66,7 @@ _L("text", "Plain text | نص عادي",
    extensions=(".txt", ".text"), comment=None)
 _L("python", "Python | بايثون", extensions=(".py",), lexer="python",
    icon="python")
-_L("bash", "Bash | باش", extensions=(".sh", ".bash"), lexer="bash",
+_L("bash", "Bash | باش", extensions=(".sh", ".bash", ".zeroshell"), lexer="bash",
    icon="bash")
 _L("yaml", "YAML | يامل", extensions=(".yml", ".yaml"), lexer="yaml",
    icon="yaml")

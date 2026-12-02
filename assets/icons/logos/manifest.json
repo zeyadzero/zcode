@@ -1,0 +1,1641 @@
+{
+ "icons": [
+  {
+   "name": "Ruby",
+   "file": "svg/ruby.svg",
+   "source": "devicon",
+   "source_path": "icons/ruby/ruby-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Kotlin",
+   "file": "svg/kotlin.svg",
+   "source": "devicon",
+   "source_path": "icons/kotlin/kotlin-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Swift",
+   "file": "svg/swift.svg",
+   "source": "devicon",
+   "source_path": "icons/swift/swift-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Lua",
+   "file": "svg/lua.svg",
+   "source": "devicon",
+   "source_path": "icons/lua/lua-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Perl",
+   "file": "svg/perl.svg",
+   "source": "devicon",
+   "source_path": "icons/perl/perl-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "R",
+   "file": "svg/r.svg",
+   "source": "devicon",
+   "source_path": "icons/r/r-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "C#",
+   "file": "svg/c.svg",
+   "source": "devicon",
+   "source_path": "icons/csharp/csharp-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "PowerShell",
+   "file": "svg/powershell.svg",
+   "source": "devicon",
+   "source_path": "icons/powershell/powershell-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "SQL",
+   "file": "svg/sql.svg",
+   "source": "devicon",
+   "source_path": "icons/mysql/mysql-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Bash",
+   "file": "svg/bash.svg",
+   "source": "devicon",
+   "source_path": "icons/bash/bash-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Go",
+   "file": "svg/go.svg",
+   "source": "devicon",
+   "source_path": "icons/go/go-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Rust",
+   "file": "svg/rust.svg",
+   "source": "devicon",
+   "source_path": "icons/rust/rust-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Docker",
+   "file": "svg/docker.svg",
+   "source": "devicon",
+   "source_path": "icons/docker/docker-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Git",
+   "file": "svg/git.svg",
+   "source": "devicon",
+   "source_path": "icons/git/git-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Terraform",
+   "file": "svg/terraform.svg",
+   "source": "devicon",
+   "source_path": "icons/terraform/terraform-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Kubernetes",
+   "file": "svg/kubernetes.svg",
+   "source": "devicon",
+   "source_path": "icons/kubernetes/kubernetes-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Ansible",
+   "file": "svg/ansible.svg",
+   "source": "devicon",
+   "source_path": "icons/ansible/ansible-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Python",
+   "file": "svg/python.svg",
+   "source": "devicon",
+   "source_path": "icons/python/python-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "JavaScript",
+   "file": "svg/javascript.svg",
+   "source": "devicon",
+   "source_path": "icons/javascript/javascript-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "TypeScript",
+   "file": "svg/typescript.svg",
+   "source": "devicon",
+   "source_path": "icons/typescript/typescript-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "HTML",
+   "file": "svg/html.svg",
+   "source": "devicon",
+   "source_path": "icons/html5/html5-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "CSS",
+   "file": "svg/css.svg",
+   "source": "devicon",
+   "source_path": "icons/css3/css3-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Java",
+   "file": "svg/java.svg",
+   "source": "devicon",
+   "source_path": "icons/java/java-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "PHP",
+   "file": "svg/php.svg",
+   "source": "devicon",
+   "source_path": "icons/php/php-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Node.js",
+   "file": "svg/node-js.svg",
+   "source": "devicon",
+   "source_path": "icons/nodejs/nodejs-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "C",
+   "file": "svg/c.svg",
+   "source": "devicon",
+   "source_path": "icons/c/c-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "C++",
+   "file": "svg/c.svg",
+   "source": "devicon",
+   "source_path": "icons/cplusplus/cplusplus-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Dart",
+   "file": "svg/dart.svg",
+   "source": "devicon",
+   "source_path": "icons/dart/dart-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Scala",
+   "file": "svg/scala.svg",
+   "source": "devicon",
+   "source_path": "icons/scala/scala-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Haskell",
+   "file": "svg/haskell.svg",
+   "source": "devicon",
+   "source_path": "icons/haskell/haskell-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Elixir",
+   "file": "svg/elixir.svg",
+   "source": "devicon",
+   "source_path": "icons/elixir/elixir-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Erlang",
+   "file": "svg/erlang.svg",
+   "source": "devicon",
+   "source_path": "icons/erlang/erlang-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Clojure",
+   "file": "svg/clojure.svg",
+   "source": "devicon",
+   "source_path": "icons/clojure/clojure-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Julia",
+   "file": "svg/julia.svg",
+   "source": "devicon",
+   "source_path": "icons/julia/julia-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Groovy",
+   "file": "svg/groovy.svg",
+   "source": "devicon",
+   "source_path": "icons/groovy/groovy-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "OCaml",
+   "file": "svg/ocaml.svg",
+   "source": "devicon",
+   "source_path": "icons/ocaml/ocaml-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Zig",
+   "file": "svg/zig.svg",
+   "source": "devicon",
+   "source_path": "icons/zig/zig-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Nim",
+   "file": "svg/nim.svg",
+   "source": "devicon",
+   "source_path": "icons/nim/nim-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Crystal",
+   "file": "svg/crystal.svg",
+   "source": "devicon",
+   "source_path": "icons/crystal/crystal-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Fortran",
+   "file": "svg/fortran.svg",
+   "source": "devicon",
+   "source_path": "icons/fortran/fortran-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Objective-C",
+   "file": "svg/objective-c.svg",
+   "source": "devicon",
+   "source_path": "icons/objectivec/objectivec-plain.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "MATLAB",
+   "file": "svg/matlab.svg",
+   "source": "devicon",
+   "source_path": "icons/matlab/matlab-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Solidity",
+   "file": "svg/solidity.svg",
+   "source": "devicon",
+   "source_path": "icons/solidity/solidity-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Elm",
+   "file": "svg/elm.svg",
+   "source": "devicon",
+   "source_path": "icons/elm/elm-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Haxe",
+   "file": "svg/haxe.svg",
+   "source": "devicon",
+   "source_path": "icons/haxe/haxe-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Racket",
+   "file": "svg/racket.svg",
+   "source": "devicon",
+   "source_path": "icons/racket/racket-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Vim",
+   "file": "svg/vim.svg",
+   "source": "devicon",
+   "source_path": "icons/vim/vim-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Markdown",
+   "file": "svg/markdown.svg",
+   "source": "devicon",
+   "source_path": "icons/markdown/markdown-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "JSON",
+   "file": "svg/json.svg",
+   "source": "devicon",
+   "source_path": "icons/json/json-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "YAML",
+   "file": "svg/yaml.svg",
+   "source": "devicon",
+   "source_path": "icons/yaml/yaml-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "XML",
+   "file": "svg/xml.svg",
+   "source": "devicon",
+   "source_path": "icons/xml/xml-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "TOML",
+   "file": "svg/toml.svg",
+   "source": "devicon",
+   "source_path": "icons/toml/toml-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "GraphQL",
+   "file": "svg/graphql.svg",
+   "source": "devicon",
+   "source_path": "icons/graphql/graphql-plain.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Sass",
+   "file": "svg/sass.svg",
+   "source": "devicon",
+   "source_path": "icons/sass/sass-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "SCSS",
+   "file": "svg/scss.svg",
+   "source": "devicon",
+   "source_path": "icons/sass/sass-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Less",
+   "file": "svg/less.svg",
+   "source": "simple-icons",
+   "source_path": "icons/less.svg",
+   "license": "CC0-1.0 (simple-icons 16.39.0); brand trademarks belong to their owners"
+  },
+  {
+   "name": "Stylus",
+   "file": "svg/stylus.svg",
+   "source": "devicon",
+   "source_path": "icons/stylus/stylus-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Pug",
+   "file": "svg/pug.svg",
+   "source": "devicon",
+   "source_path": "icons/pug/pug-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Handlebars",
+   "file": "svg/handlebars.svg",
+   "source": "simple-icons",
+   "source_path": "icons/handlebarsdotjs.svg",
+   "license": "CC0-1.0 (simple-icons 16.39.0); brand trademarks belong to their owners"
+  },
+  {
+   "name": "React",
+   "file": "svg/react.svg",
+   "source": "devicon",
+   "source_path": "icons/react/react-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Vue",
+   "file": "svg/vue.svg",
+   "source": "simple-icons",
+   "source_path": "icons/vuedotjs.svg",
+   "license": "CC0-1.0 (simple-icons 16.39.0); brand trademarks belong to their owners"
+  },
+  {
+   "name": "Angular",
+   "file": "svg/angular.svg",
+   "source": "devicon",
+   "source_path": "icons/angular/angular-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Svelte",
+   "file": "svg/svelte.svg",
+   "source": "devicon",
+   "source_path": "icons/svelte/svelte-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "jQuery",
+   "file": "svg/jquery.svg",
+   "source": "devicon",
+   "source_path": "icons/jquery/jquery-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Next.js",
+   "file": "svg/next-js.svg",
+   "source": "devicon",
+   "source_path": "icons/nextjs/nextjs-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Nuxt",
+   "file": "svg/nuxt.svg",
+   "source": "devicon",
+   "source_path": "icons/nuxtjs/nuxtjs-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Express",
+   "file": "svg/express.svg",
+   "source": "devicon",
+   "source_path": "icons/express/express-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Django",
+   "file": "svg/django.svg",
+   "source": "devicon",
+   "source_path": "icons/django/django-plain.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Flask",
+   "file": "svg/flask.svg",
+   "source": "devicon",
+   "source_path": "icons/flask/flask-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "FastAPI",
+   "file": "svg/fastapi.svg",
+   "source": "devicon",
+   "source_path": "icons/fastapi/fastapi-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Spring",
+   "file": "svg/spring.svg",
+   "source": "devicon",
+   "source_path": "icons/spring/spring-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Laravel",
+   "file": "svg/laravel.svg",
+   "source": "devicon",
+   "source_path": "icons/laravel/laravel-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Rails",
+   "file": "svg/rails.svg",
+   "source": "devicon",
+   "source_path": "icons/rails/rails-plain.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": ".NET",
+   "file": "svg/net.svg",
+   "source": "simple-icons",
+   "source_path": "icons/dotnet.svg",
+   "license": "CC0-1.0 (simple-icons 16.39.0); brand trademarks belong to their owners"
+  },
+  {
+   "name": "Flutter",
+   "file": "svg/flutter.svg",
+   "source": "devicon",
+   "source_path": "icons/flutter/flutter-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Deno",
+   "file": "svg/deno.svg",
+   "source": "simple-icons",
+   "source_path": "icons/deno.svg",
+   "license": "CC0-1.0 (simple-icons 16.39.0); brand trademarks belong to their owners"
+  },
+  {
+   "name": "Bun",
+   "file": "svg/bun.svg",
+   "source": "devicon",
+   "source_path": "icons/bun/bun-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "npm",
+   "file": "svg/npm.svg",
+   "source": "devicon",
+   "source_path": "icons/npm/npm-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Yarn",
+   "file": "svg/yarn.svg",
+   "source": "devicon",
+   "source_path": "icons/yarn/yarn-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "pnpm",
+   "file": "svg/pnpm.svg",
+   "source": "devicon",
+   "source_path": "icons/pnpm/pnpm-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Webpack",
+   "file": "svg/webpack.svg",
+   "source": "devicon",
+   "source_path": "icons/webpack/webpack-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Vite",
+   "file": "svg/vite.svg",
+   "source": "devicon",
+   "source_path": "icons/vite/vite-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Babel",
+   "file": "svg/babel.svg",
+   "source": "devicon",
+   "source_path": "icons/babel/babel-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "ESLint",
+   "file": "svg/eslint.svg",
+   "source": "devicon",
+   "source_path": "icons/eslint/eslint-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Prettier",
+   "file": "svg/prettier.svg",
+   "source": "simple-icons",
+   "source_path": "icons/prettier.svg",
+   "license": "CC0-1.0 (simple-icons 16.39.0); brand trademarks belong to their owners"
+  },
+  {
+   "name": "Jest",
+   "file": "svg/jest.svg",
+   "source": "devicon",
+   "source_path": "icons/jest/jest-plain.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Tailwind CSS",
+   "file": "svg/tailwind-css.svg",
+   "source": "devicon",
+   "source_path": "icons/tailwindcss/tailwindcss-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Bootstrap",
+   "file": "svg/bootstrap.svg",
+   "source": "devicon",
+   "source_path": "icons/bootstrap/bootstrap-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Linux",
+   "file": "svg/linux.svg",
+   "source": "devicon",
+   "source_path": "icons/linux/linux-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Ubuntu",
+   "file": "svg/ubuntu.svg",
+   "source": "devicon",
+   "source_path": "icons/ubuntu/ubuntu-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Debian",
+   "file": "svg/debian.svg",
+   "source": "devicon",
+   "source_path": "icons/debian/debian-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Fedora",
+   "file": "svg/fedora.svg",
+   "source": "devicon",
+   "source_path": "icons/fedora/fedora-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "CentOS",
+   "file": "svg/centos.svg",
+   "source": "devicon",
+   "source_path": "icons/centos/centos-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "RedHat",
+   "file": "svg/redhat.svg",
+   "source": "devicon",
+   "source_path": "icons/redhat/redhat-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Arch Linux",
+   "file": "svg/arch-linux.svg",
+   "source": "devicon",
+   "source_path": "icons/archlinux/archlinux-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Alpine",
+   "file": "svg/alpine.svg",
+   "source": "simple-icons",
+   "source_path": "icons/alpinelinux.svg",
+   "license": "CC0-1.0 (simple-icons 16.39.0); brand trademarks belong to their owners"
+  },
+  {
+   "name": "Kali",
+   "file": "svg/kali.svg",
+   "source": "devicon",
+   "source_path": "icons/kalilinux/kalilinux-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Nginx",
+   "file": "svg/nginx.svg",
+   "source": "devicon",
+   "source_path": "icons/nginx/nginx-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Apache",
+   "file": "svg/apache.svg",
+   "source": "devicon",
+   "source_path": "icons/apache/apache-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Redis",
+   "file": "svg/redis.svg",
+   "source": "devicon",
+   "source_path": "icons/redis/redis-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "PostgreSQL",
+   "file": "svg/postgresql.svg",
+   "source": "devicon",
+   "source_path": "icons/postgresql/postgresql-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "MySQL",
+   "file": "svg/mysql.svg",
+   "source": "devicon",
+   "source_path": "icons/mysql/mysql-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "MariaDB",
+   "file": "svg/mariadb.svg",
+   "source": "devicon",
+   "source_path": "icons/mariadb/mariadb-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "MongoDB",
+   "file": "svg/mongodb.svg",
+   "source": "devicon",
+   "source_path": "icons/mongodb/mongodb-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "SQLite",
+   "file": "svg/sqlite.svg",
+   "source": "devicon",
+   "source_path": "icons/sqlite/sqlite-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Elasticsearch",
+   "file": "svg/elasticsearch.svg",
+   "source": "devicon",
+   "source_path": "icons/elasticsearch/elasticsearch-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Kafka",
+   "file": "svg/kafka.svg",
+   "source": "devicon",
+   "source_path": "icons/apachekafka/apachekafka-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "RabbitMQ",
+   "file": "svg/rabbitmq.svg",
+   "source": "devicon",
+   "source_path": "icons/rabbitmq/rabbitmq-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Prometheus",
+   "file": "svg/prometheus.svg",
+   "source": "devicon",
+   "source_path": "icons/prometheus/prometheus-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Grafana",
+   "file": "svg/grafana.svg",
+   "source": "devicon",
+   "source_path": "icons/grafana/grafana-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Jenkins",
+   "file": "svg/jenkins.svg",
+   "source": "devicon",
+   "source_path": "icons/jenkins/jenkins-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "GitHub",
+   "file": "svg/github.svg",
+   "source": "devicon",
+   "source_path": "icons/github/github-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "GitLab",
+   "file": "svg/gitlab.svg",
+   "source": "devicon",
+   "source_path": "icons/gitlab/gitlab-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Bitbucket",
+   "file": "svg/bitbucket.svg",
+   "source": "devicon",
+   "source_path": "icons/bitbucket/bitbucket-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "GitHub Actions",
+   "file": "svg/github-actions.svg",
+   "source": "devicon",
+   "source_path": "icons/githubactions/githubactions-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "CircleCI",
+   "file": "svg/circleci.svg",
+   "source": "devicon",
+   "source_path": "icons/circleci/circleci-plain.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Travis CI",
+   "file": "svg/travis-ci.svg",
+   "source": "devicon",
+   "source_path": "icons/travis/travis-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "ArgoCD",
+   "file": "svg/argocd.svg",
+   "source": "devicon",
+   "source_path": "icons/argocd/argocd-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Helm",
+   "file": "svg/helm.svg",
+   "source": "devicon",
+   "source_path": "icons/helm/helm-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Vagrant",
+   "file": "svg/vagrant.svg",
+   "source": "devicon",
+   "source_path": "icons/vagrant/vagrant-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Packer",
+   "file": "svg/packer.svg",
+   "source": "devicon",
+   "source_path": "icons/packer/packer-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Vault",
+   "file": "svg/vault.svg",
+   "source": "devicon",
+   "source_path": "icons/vault/vault-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Consul",
+   "file": "svg/consul.svg",
+   "source": "devicon",
+   "source_path": "icons/consul/consul-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Pulumi",
+   "file": "svg/pulumi.svg",
+   "source": "devicon",
+   "source_path": "icons/pulumi/pulumi-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Puppet",
+   "file": "svg/puppet.svg",
+   "source": "simple-icons",
+   "source_path": "icons/puppet.svg",
+   "license": "CC0-1.0 (simple-icons 16.39.0); brand trademarks belong to their owners"
+  },
+  {
+   "name": "Chef",
+   "file": "svg/chef.svg",
+   "source": "simple-icons",
+   "source_path": "icons/chef.svg",
+   "license": "CC0-1.0 (simple-icons 16.39.0); brand trademarks belong to their owners"
+  },
+  {
+   "name": "AWS",
+   "file": "svg/aws.svg",
+   "source": "devicon",
+   "source_path": "icons/amazonwebservices/amazonwebservices-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Azure",
+   "file": "svg/azure.svg",
+   "source": "devicon",
+   "source_path": "icons/azure/azure-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Google Cloud",
+   "file": "svg/google-cloud.svg",
+   "source": "devicon",
+   "source_path": "icons/googlecloud/googlecloud-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "DigitalOcean",
+   "file": "svg/digitalocean.svg",
+   "source": "devicon",
+   "source_path": "icons/digitalocean/digitalocean-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Cloudflare",
+   "file": "svg/cloudflare.svg",
+   "source": "devicon",
+   "source_path": "icons/cloudflare/cloudflare-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Heroku",
+   "file": "svg/heroku.svg",
+   "source": "devicon",
+   "source_path": "icons/heroku/heroku-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Vercel",
+   "file": "svg/vercel.svg",
+   "source": "devicon",
+   "source_path": "icons/vercel/vercel-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Netlify",
+   "file": "svg/netlify.svg",
+   "source": "devicon",
+   "source_path": "icons/netlify/netlify-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "OpenStack",
+   "file": "svg/openstack.svg",
+   "source": "devicon",
+   "source_path": "icons/openstack/openstack-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Podman",
+   "file": "svg/podman.svg",
+   "source": "devicon",
+   "source_path": "icons/podman/podman-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Istio",
+   "file": "svg/istio.svg",
+   "source": "devicon",
+   "source_path": "icons/istio/istio-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Kibana",
+   "file": "svg/kibana.svg",
+   "source": "devicon",
+   "source_path": "icons/kibana/kibana-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Logstash",
+   "file": "svg/logstash.svg",
+   "source": "devicon",
+   "source_path": "icons/logstash/logstash-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Datadog",
+   "file": "svg/datadog.svg",
+   "source": "devicon",
+   "source_path": "icons/datadog/datadog-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Ceph",
+   "file": "svg/ceph.svg",
+   "source": "devicon",
+   "source_path": "icons/ceph/ceph-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Nix",
+   "file": "svg/nix.svg",
+   "source": "devicon",
+   "source_path": "icons/nixos/nixos-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "VSCode",
+   "file": "svg/vscode.svg",
+   "source": "devicon",
+   "source_path": "icons/vscode/vscode-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Neovim",
+   "file": "svg/neovim.svg",
+   "source": "devicon",
+   "source_path": "icons/neovim/neovim-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "JetBrains",
+   "file": "svg/jetbrains.svg",
+   "source": "devicon",
+   "source_path": "icons/jetbrains/jetbrains-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Emacs",
+   "file": "svg/emacs.svg",
+   "source": "simple-icons",
+   "source_path": "icons/gnuemacs.svg",
+   "license": "CC0-1.0 (simple-icons 16.39.0); brand trademarks belong to their owners"
+  },
+  {
+   "name": "Docker Compose",
+   "file": "svg/docker-compose.svg",
+   "source": "devicon",
+   "source_path": "icons/docker/docker-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Zsh",
+   "file": "svg/zsh.svg",
+   "source": "devicon",
+   "source_path": "icons/zsh/zsh-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Fish",
+   "file": "svg/fish.svg",
+   "source": "devicon",
+   "source_path": "icons/fish/fish-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Tmux",
+   "file": "svg/tmux.svg",
+   "source": "devicon",
+   "source_path": "icons/tmux/tmux-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Wireshark",
+   "file": "svg/wireshark.svg",
+   "source": "simple-icons",
+   "source_path": "icons/wireshark.svg",
+   "license": "CC0-1.0 (simple-icons 16.39.0); brand trademarks belong to their owners"
+  },
+  {
+   "name": "Postman",
+   "file": "svg/postman.svg",
+   "source": "devicon",
+   "source_path": "icons/postman/postman-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Swagger",
+   "file": "svg/swagger.svg",
+   "source": "devicon",
+   "source_path": "icons/swagger/swagger-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "OpenAPI",
+   "file": "svg/openapi.svg",
+   "source": "simple-icons",
+   "source_path": "icons/openapiinitiative.svg",
+   "license": "CC0-1.0 (simple-icons 16.39.0); brand trademarks belong to their owners"
+  },
+  {
+   "name": "Selenium",
+   "file": "svg/selenium.svg",
+   "source": "devicon",
+   "source_path": "icons/selenium/selenium-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Cypress",
+   "file": "svg/cypress.svg",
+   "source": "simple-icons",
+   "source_path": "icons/cypress.svg",
+   "license": "CC0-1.0 (simple-icons 16.39.0); brand trademarks belong to their owners"
+  },
+  {
+   "name": "Pytest",
+   "file": "svg/pytest.svg",
+   "source": "devicon",
+   "source_path": "icons/pytest/pytest-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Gradle",
+   "file": "svg/gradle.svg",
+   "source": "devicon",
+   "source_path": "icons/gradle/gradle-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Maven",
+   "file": "svg/maven.svg",
+   "source": "devicon",
+   "source_path": "icons/maven/maven-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "CMake",
+   "file": "svg/cmake.svg",
+   "source": "devicon",
+   "source_path": "icons/cmake/cmake-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Make",
+   "file": "svg/make.svg",
+   "source": "simple-icons",
+   "source_path": "icons/gnu.svg",
+   "license": "CC0-1.0 (simple-icons 16.39.0); brand trademarks belong to their owners"
+  },
+  {
+   "name": "Cargo",
+   "file": "svg/cargo.svg",
+   "source": "devicon",
+   "source_path": "icons/rust/rust-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Conda",
+   "file": "svg/conda.svg",
+   "source": "devicon",
+   "source_path": "icons/anaconda/anaconda-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Jupyter",
+   "file": "svg/jupyter.svg",
+   "source": "devicon",
+   "source_path": "icons/jupyter/jupyter-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "pip",
+   "file": "svg/pip.svg",
+   "source": "devicon",
+   "source_path": "icons/pypi/pypi-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "PyPI",
+   "file": "svg/pypi.svg",
+   "source": "devicon",
+   "source_path": "icons/pypi/pypi-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Composer",
+   "file": "svg/composer.svg",
+   "source": "devicon",
+   "source_path": "icons/composer/composer-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Cobol",
+   "file": "svg/cobol.svg",
+   "source": "devicon",
+   "source_path": "icons/cobol/cobol-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Ada",
+   "file": "svg/ada.svg",
+   "source": "simple-icons",
+   "source_path": "icons/ada.svg",
+   "license": "CC0-1.0 (simple-icons 16.39.0); brand trademarks belong to their owners"
+  },
+  {
+   "name": "D",
+   "file": "svg/d.svg",
+   "source": "simple-icons",
+   "source_path": "icons/d.svg",
+   "license": "CC0-1.0 (simple-icons 16.39.0); brand trademarks belong to their owners"
+  },
+  {
+   "name": "Delphi",
+   "file": "svg/delphi.svg",
+   "source": "devicon",
+   "source_path": "icons/delphi/delphi-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "VisualBasic",
+   "file": "svg/visualbasic.svg",
+   "source": "devicon",
+   "source_path": "icons/visualbasic/visualbasic-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "F#",
+   "file": "svg/f.svg",
+   "source": "devicon",
+   "source_path": "icons/fsharp/fsharp-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Prolog",
+   "file": "svg/prolog.svg",
+   "source": "devicon",
+   "source_path": "icons/prolog/prolog-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Gleam",
+   "file": "svg/gleam.svg",
+   "source": "devicon",
+   "source_path": "icons/gleam/gleam-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "V",
+   "file": "svg/v.svg",
+   "source": "simple-icons",
+   "source_path": "icons/v.svg",
+   "license": "CC0-1.0 (simple-icons 16.39.0); brand trademarks belong to their owners"
+  },
+  {
+   "name": "WebAssembly",
+   "file": "svg/webassembly.svg",
+   "source": "simple-icons",
+   "source_path": "icons/webassembly.svg",
+   "license": "CC0-1.0 (simple-icons 16.39.0); brand trademarks belong to their owners"
+  },
+  {
+   "name": "Ruby on Rails",
+   "file": "svg/ruby-on-rails.svg",
+   "source": "devicon",
+   "source_path": "icons/rails/rails-plain.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Hugo",
+   "file": "svg/hugo.svg",
+   "source": "devicon",
+   "source_path": "icons/hugo/hugo-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Jekyll",
+   "file": "svg/jekyll.svg",
+   "source": "devicon",
+   "source_path": "icons/jekyll/jekyll-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Gatsby",
+   "file": "svg/gatsby.svg",
+   "source": "devicon",
+   "source_path": "icons/gatsby/gatsby-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Astro",
+   "file": "svg/astro.svg",
+   "source": "devicon",
+   "source_path": "icons/astro/astro-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Remix",
+   "file": "svg/remix.svg",
+   "source": "devicon",
+   "source_path": "icons/remix/remix-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Electron",
+   "file": "svg/electron.svg",
+   "source": "devicon",
+   "source_path": "icons/electron/electron-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Qt",
+   "file": "svg/qt.svg",
+   "source": "devicon",
+   "source_path": "icons/qt/qt-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "GTK",
+   "file": "svg/gtk.svg",
+   "source": "simple-icons",
+   "source_path": "icons/gtk.svg",
+   "license": "CC0-1.0 (simple-icons 16.39.0); brand trademarks belong to their owners"
+  },
+  {
+   "name": "Tauri",
+   "file": "svg/tauri.svg",
+   "source": "devicon",
+   "source_path": "icons/tauri/tauri-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Unity",
+   "file": "svg/unity.svg",
+   "source": "devicon",
+   "source_path": "icons/unity/unity-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Unreal",
+   "file": "svg/unreal.svg",
+   "source": "devicon",
+   "source_path": "icons/unrealengine/unrealengine-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Godot",
+   "file": "svg/godot.svg",
+   "source": "devicon",
+   "source_path": "icons/godot/godot-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Android",
+   "file": "svg/android.svg",
+   "source": "devicon",
+   "source_path": "icons/android/android-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Apple",
+   "file": "svg/apple.svg",
+   "source": "devicon",
+   "source_path": "icons/apple/apple-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Raspberry Pi",
+   "file": "svg/raspberry-pi.svg",
+   "source": "devicon",
+   "source_path": "icons/raspberrypi/raspberrypi-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Arduino",
+   "file": "svg/arduino.svg",
+   "source": "devicon",
+   "source_path": "icons/arduino/arduino-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Odoo",
+   "file": "svg/odoo.svg",
+   "source": "simple-icons",
+   "source_path": "icons/odoo.svg",
+   "license": "CC0-1.0 (simple-icons 16.39.0); brand trademarks belong to their owners"
+  },
+  {
+   "name": "Ionic",
+   "file": "svg/ionic.svg",
+   "source": "devicon",
+   "source_path": "icons/ionic/ionic-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Cordova",
+   "file": "svg/cordova.svg",
+   "source": "simple-icons",
+   "source_path": "icons/apachecordova.svg",
+   "license": "CC0-1.0 (simple-icons 16.39.0); brand trademarks belong to their owners"
+  },
+  {
+   "name": "Gulp",
+   "file": "svg/gulp.svg",
+   "source": "devicon",
+   "source_path": "icons/gulp/gulp-plain.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Grunt",
+   "file": "svg/grunt.svg",
+   "source": "devicon",
+   "source_path": "icons/grunt/grunt-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Mocha",
+   "file": "svg/mocha.svg",
+   "source": "devicon",
+   "source_path": "icons/mocha/mocha-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Redux",
+   "file": "svg/redux.svg",
+   "source": "devicon",
+   "source_path": "icons/redux/redux-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Apollo",
+   "file": "svg/apollo.svg",
+   "source": "devicon",
+   "source_path": "icons/apollographql/apollographql-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Firebase",
+   "file": "svg/firebase.svg",
+   "source": "devicon",
+   "source_path": "icons/firebase/firebase-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Supabase",
+   "file": "svg/supabase.svg",
+   "source": "devicon",
+   "source_path": "icons/supabase/supabase-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "SQLServer",
+   "file": "svg/sqlserver.svg",
+   "source": "devicon",
+   "source_path": "icons/microsoftsqlserver/microsoftsqlserver-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Oracle",
+   "file": "svg/oracle.svg",
+   "source": "devicon",
+   "source_path": "icons/oracle/oracle-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Cassandra",
+   "file": "svg/cassandra.svg",
+   "source": "simple-icons",
+   "source_path": "icons/apachecassandra.svg",
+   "license": "CC0-1.0 (simple-icons 16.39.0); brand trademarks belong to their owners"
+  },
+  {
+   "name": "CouchDB",
+   "file": "svg/couchdb.svg",
+   "source": "devicon",
+   "source_path": "icons/couchdb/couchdb-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Neo4j",
+   "file": "svg/neo4j.svg",
+   "source": "devicon",
+   "source_path": "icons/neo4j/neo4j-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "InfluxDB",
+   "file": "svg/influxdb.svg",
+   "source": "devicon",
+   "source_path": "icons/influxdb/influxdb-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Snowflake",
+   "file": "svg/snowflake.svg",
+   "source": "simple-icons",
+   "source_path": "icons/snowflake.svg",
+   "license": "CC0-1.0 (simple-icons 16.39.0); brand trademarks belong to their owners"
+  },
+  {
+   "name": "Spark",
+   "file": "svg/spark.svg",
+   "source": "devicon",
+   "source_path": "icons/apachespark/apachespark-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Hadoop",
+   "file": "svg/hadoop.svg",
+   "source": "simple-icons",
+   "source_path": "icons/apachehadoop.svg",
+   "license": "CC0-1.0 (simple-icons 16.39.0); brand trademarks belong to their owners"
+  },
+  {
+   "name": "Airflow",
+   "file": "svg/airflow.svg",
+   "source": "devicon",
+   "source_path": "icons/apacheairflow/apacheairflow-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "TensorFlow",
+   "file": "svg/tensorflow.svg",
+   "source": "devicon",
+   "source_path": "icons/tensorflow/tensorflow-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "PyTorch",
+   "file": "svg/pytorch.svg",
+   "source": "devicon",
+   "source_path": "icons/pytorch/pytorch-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "NumPy",
+   "file": "svg/numpy.svg",
+   "source": "devicon",
+   "source_path": "icons/numpy/numpy-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Pandas",
+   "file": "svg/pandas.svg",
+   "source": "devicon",
+   "source_path": "icons/pandas/pandas-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "OpenCV",
+   "file": "svg/opencv.svg",
+   "source": "devicon",
+   "source_path": "icons/opencv/opencv-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Scikit-learn",
+   "file": "svg/scikit-learn.svg",
+   "source": "devicon",
+   "source_path": "icons/scikitlearn/scikitlearn-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Tomcat",
+   "file": "svg/tomcat.svg",
+   "source": "simple-icons",
+   "source_path": "icons/apachetomcat.svg",
+   "license": "CC0-1.0 (simple-icons 16.39.0); brand trademarks belong to their owners"
+  },
+  {
+   "name": "Caddy",
+   "file": "svg/caddy.svg",
+   "source": "simple-icons",
+   "source_path": "icons/caddy.svg",
+   "license": "CC0-1.0 (simple-icons 16.39.0); brand trademarks belong to their owners"
+  },
+  {
+   "name": "Traefik",
+   "file": "svg/traefik.svg",
+   "source": "devicon",
+   "source_path": "icons/traefikproxy/traefikproxy-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "HAProxy",
+   "file": "svg/haproxy.svg",
+   "source": "devicon",
+   "source_path": "icons/haproxy/haproxy-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "WordPress",
+   "file": "svg/wordpress.svg",
+   "source": "devicon",
+   "source_path": "icons/wordpress/wordpress-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Drupal",
+   "file": "svg/drupal.svg",
+   "source": "devicon",
+   "source_path": "icons/drupal/drupal-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Joomla",
+   "file": "svg/joomla.svg",
+   "source": "simple-icons",
+   "source_path": "icons/joomla.svg",
+   "license": "CC0-1.0 (simple-icons 16.39.0); brand trademarks belong to their owners"
+  },
+  {
+   "name": "Magento",
+   "file": "svg/magento.svg",
+   "source": "devicon",
+   "source_path": "icons/magento/magento-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Shopify",
+   "file": "svg/shopify.svg",
+   "source": "simple-icons",
+   "source_path": "icons/shopify.svg",
+   "license": "CC0-1.0 (simple-icons 16.39.0); brand trademarks belong to their owners"
+  },
+  {
+   "name": "Slack",
+   "file": "svg/slack.svg",
+   "source": "devicon",
+   "source_path": "icons/slack/slack-original.svg",
+   "license": "MIT (devicon 2.18.0); logos are trademarks of their owners"
+  },
+  {
+   "name": "Discord",
+   "file": "svg/discord.svg",
+   "source": "simple-icons",
+   "source_path": "icons/discord.svg",
+   "license": "CC0-1.0 (simple-icons 16.39.0); brand trademarks belong to their owners"
+  },
+  {
+   "name": "Telegram",
+   "file": "svg/telegram.svg",
+   "source": "simple-icons",
+   "source_path": "icons/telegram.svg",
+   "license": "CC0-1.0 (simple-icons 16.39.0); brand trademarks belong to their owners"
+  }
+ ],
+ "not_found": [
+  "Assembly",
+  "Lisp",
+  "SaltStack",
+  "Zabbix",
+  "Nagios",
+  "Tcl",
+  "Scheme",
+  "Raku",
+  "Windows",
+  "Rollup",
+  "Parcel"
+ ]
+}

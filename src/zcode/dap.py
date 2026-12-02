@@ -218,7 +218,7 @@ JS_EXT = (".js", ".mjs", ".cjs", ".ts")
 C_EXT = (".c", ".cpp", ".cc", ".cxx")
 JAVA_EXT = (".java",)
 PHP_EXT = (".php",)
-BASH_EXT = (".sh", ".bash")
+BASH_EXT = (".sh", ".bash", ".zeroshell")
 
 
 def js_adapter_cmd():

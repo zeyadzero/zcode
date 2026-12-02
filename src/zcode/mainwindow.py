@@ -75,7 +75,7 @@ from . import icons, zrunbook
 from .hub import HubHost
 
 RUN_CMD = {
-    ".py": "python3 '{f}'", ".sh": "bash '{f}'", ".bash": "bash '{f}'",
+    ".py": "python3 '{f}'", ".sh": "bash '{f}'", ".bash": "bash '{f}'", ".zeroshell": "bash '{f}'",
     ".js": "node '{f}'", ".mjs": "node '{f}'", ".go": "go run '{f}'",
     ".c": "gcc '{f}' -o /tmp/zcode-run && /tmp/zcode-run",
     ".cpp": "g++ '{f}' -o /tmp/zcode-run && /tmp/zcode-run",
@@ -93,7 +93,7 @@ RUN_CMD = {
     ".coffee": "coffee '{f}'", ".hs": "runghc '{f}'", ".m": "octave '{f}'",
 }
 DEBUG_CMD = {
-    ".sh": "bash -x '{f}'", ".bash": "bash -x '{f}'",
+    ".sh": "bash -x '{f}'", ".bash": "bash -x '{f}'", ".zeroshell": "bash -x '{f}'",
     ".py": "python3 -m pdb '{f}'",
     ".js": "node inspect '{f}'", ".mjs": "node inspect '{f}'",
     ".go": "dlv debug '{f}'",
@@ -2064,7 +2064,7 @@ class MainWindow(HubHost, QMainWindow):
         self.save_current()
         f = ed.file_path
         ext = os.path.splitext(f)[1].lower()
-        if ext in (".sh", ".bash"):
+        if ext in (".sh", ".bash", ".zeroshell"):
             cmd = ["bash", "-n", f]
         elif ext == ".py":
             cmd = ["python3", "-m", "py_compile", f]
@@ -2335,7 +2335,7 @@ class MainWindow(HubHost, QMainWindow):
         if not logo.isNull():
             box.setIconPixmap(logo.scaled(96, 96, Qt.KeepAspectRatio,
                                           Qt.SmoothTransformation))
-        box.setText("Z Code 3.66.0\n" + T(
+        box.setText("Z Code 3.66.1\n" + T(
             "A DevOps IDE with smart completion, terminal and tools. | "
             "بيئة DevOps متكاملة: محرر بإكمال ذكي وطرفية وأدوات.") +
             "\n\nDevelop By Zeyad Hossam")

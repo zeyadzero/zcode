@@ -181,11 +181,20 @@ def file_icon(path, is_dir=None, theme=DEFAULT_THEME, size=16):
         return _cache[key]
     pm = None
     if is_dir:
+        from . import logos
+        pm = logos.render(logos.DIR.get(name), fg, size)
         svg = _DIR_SVG.get(name)
-        pm = _render_svg(svg, fg, size) if svg else None
+        if pm is None and svg:
+            pm = _render_svg(svg, fg, size)
         if pm is None:
             pm = _folder(fg, size)
     else:
+        from . import logos, langregistry as _lg0
+        pm = logos.render(logos.stem_for_file(name, ext, _lg0.lang_for_path(path)), fg, size)
+        if pm is not None:
+            ic = QIcon(pm)
+            _cache[key] = ic
+            return ic
         svg = _NAME_SVG.get(name) or _EXT_SVG.get(ext)
         if svg in _FORCE_BADGE or name == "makefile" or ext in (".sh", ".bash", ".sql"):
             svg = None

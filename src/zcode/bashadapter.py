@@ -19,7 +19,7 @@ import threading
 
 from .jsadapter import DAPIO
 
-BASH_EXT = (".sh", ".bash")
+BASH_EXT = (".sh", ".bash", ".zeroshell")
 _DRIVER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "zcbashdbg.sh")
 
 

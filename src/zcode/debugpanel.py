@@ -38,7 +38,17 @@ class DebugPanel(QWidget):
         from .editor import CodeEditor
         CodeEditor.breakpoints_changed = self._bp_changed
 
-        lay = QVBoxLayout(self)
+        # 3.66.1: scroll instead of squashing, so short docks never clip or overlap the controls
+        from PyQt5.QtWidgets import QScrollArea, QFrame
+        _outer = QVBoxLayout(self)
+        _outer.setContentsMargins(0, 0, 0, 0)
+        _sa = QScrollArea()
+        _sa.setWidgetResizable(True)
+        _sa.setFrameShape(QFrame.NoFrame)
+        _body = QWidget()
+        _sa.setWidget(_body)
+        _outer.addWidget(_sa)
+        lay = QVBoxLayout(_body)
         row = QHBoxLayout()
         self.start_btn = QPushButton("start | ابدأ")
         self.start_btn.setObjectName("accent")
@@ -89,6 +99,7 @@ class DebugPanel(QWidget):
         left.addWidget(QLabel("call stack | الاستدعاءات:"))
         self.stack = QListWidget()
         self.stack.currentRowChanged.connect(self._frame_picked)
+        self.stack.setMinimumHeight(60)
         left.addWidget(self.stack, 1)
         # 3.59.3: every breakpoint in the open files, with its condition / log message
         brow = QHBoxLayout()
@@ -98,15 +109,17 @@ class DebugPanel(QWidget):
         brm.clicked.connect(self._bp_remove_selected)
         brall = QPushButton("remove all | احذف الكل")
         brall.clicked.connect(self._bp_remove_all)
+        for _b in (brm, brall):
+            _b.setMinimumHeight(28)
         brow.addWidget(brm)
         brow.addWidget(brall)
         left.addLayout(brow)
         self.bps = QTreeWidget()
         self.bps.setHeaderLabels(["file:line | الملف", "condition / log | الشرط"])
-        self.bps.setFixedHeight(150)
+        self.bps.setMinimumHeight(60)
         self.bps.setRootIsDecorated(False)
         self.bps.itemClicked.connect(self._bp_activate)
-        left.addWidget(self.bps, 0)
+        left.addWidget(self.bps, 1)
         split.addWidget(split_left)
         rightw = QVBoxLayout()
         split_right = QWidget(); split_right.setLayout(rightw)
@@ -122,6 +135,7 @@ class DebugPanel(QWidget):
         wl.addWidget(QLabel("watch | مراقبة:"))
         self.watch_in = QLineEdit()
         self.watch_in.setPlaceholderText("expression, Enter to add | اكتب تعبير واضغط Enter")
+        self.watch_in.setMinimumHeight(28)
         self.watch_in.returnPressed.connect(self._add_watch)
         wl.addWidget(self.watch_in)
         self.watch = QTreeWidget()
@@ -133,6 +147,7 @@ class DebugPanel(QWidget):
         wl.addWidget(rm)
         split.addWidget(split_watch)
         split.setSizes([260, 320, 260])
+        split.setMinimumHeight(290)
         lay.addWidget(split, 1)
 
         self.out = OutputBox()
