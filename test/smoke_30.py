@@ -79,7 +79,7 @@ check("jwt decoded", "zeyad" in edits[1].toPlainText(), edits[1].toPlainText()[:
 b64_page = innertabs.widget(1)
 e2 = b64_page.findChildren(QPlainTextEdit)
 e2[0].setPlainText("hello zcode")
-b64_page.findChildren(QPushButton)[0].click()
+app.processEvents()  # encoding is live (textChanged -> refresh), no button
 check("base64 enc", e2[1].toPlainText().strip() == "aGVsbG8gemNvZGU=")
 
 # regex live

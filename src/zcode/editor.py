@@ -219,6 +219,14 @@ class CodeEditor(QsciScintilla):
             _FACTORY["diff"] = QsciLexerDiff
         cls = _FACTORY.get(langregistry.lexer_for(self.lang))
         lexer = cls(self) if cls else None
+        if lexer is None and self.lang == "haskell":
+            from .haskelllex import HaskellLexer
+            lexer = HaskellLexer(self)
+            lexer.set_theme(colors)
+            lexer.setDefaultPaper(QColor(colors["paper"]))
+            lexer.setDefaultColor(QColor(colors["text"]))
+            lexer.setFont(_mono_font())
+            self.setLexer(lexer)
         if lexer:
             lexer.setDefaultPaper(QColor(colors["paper"]))
             lexer.setDefaultColor(QColor(colors["text"]))
@@ -680,7 +688,11 @@ class CodeEditor(QsciScintilla):
                 self._popup.hide_popup()
             return
         self._path_mode = False
-        sugg = comp.code_suggestions(self.lang, text_before, self._doc_words)
+        doc_prefix = ""
+        if self.lang in ("css", "scss"):
+            start = max(0, line - 300)
+            doc_prefix = "\n".join(self.text(i) for i in range(start, line))
+        sugg = comp.code_suggestions(self.lang, text_before, self._doc_words, doc_prefix)
         if not sugg:
             self._popup.hide_popup()
             return

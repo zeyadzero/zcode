@@ -53,7 +53,16 @@ class ToolWindow(QMainWindow):
         super().__init__()
         self.mgr, self.key, self.title, self.page, self.index, self.icon = mgr, key, title, page, index, icon
         self.setWindowTitle("%s - Z Code" % title)
-        self.setCentralWidget(page)
+        # resizable scroll area: a tall tool must not push the window's
+        # minimum size past the screen (which disables Maximize)
+        from PyQt5.QtWidgets import QScrollArea, QFrame
+        sa = QScrollArea(self)
+        sa.setObjectName("pinScroll")
+        sa.setWidgetResizable(True)
+        sa.setFrameShape(QFrame.NoFrame)
+        sa.setWidget(page)
+        sa._page = page
+        self.setCentralWidget(sa)
         if icon is not None and not icon.isNull():
             self.setWindowIcon(icon)
         self.resize(900, 650)
@@ -181,7 +190,12 @@ class PinManager:
         if win.centralWidget() is None and page.parent() is not win:
             # already taken back (double close): never insert twice
             self.windows.pop(win.key, None); self.refresh(); return
+        sa = win.centralWidget()
+        if hasattr(sa, "takeWidget") and sa.widget() is page:
+            sa.takeWidget()
         win.takeCentralWidget()
+        if sa is not None:
+            sa.deleteLater()
         idx = min(win.index, self.tabs.count())
         self._insert_raw(idx, page, win)
         self.windows.pop(win.key, None)

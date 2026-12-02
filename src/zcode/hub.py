@@ -118,14 +118,25 @@ def _tool_icon(title, color):
 
 
 class DetachedWindow(QMainWindow):
-    """External window hosting one detached tool panel."""
+    """External window hosting one detached tool panel. The page sits in a
+    resizable scroll area: without it a tall tool (e.g. Data) forced the
+    window's minimum size past the screen, so the WM disabled Maximize and
+    only part of the tool showed."""
 
     def __init__(self, hub_host, title, widget):
         super().__init__()
         self._host = hub_host
         self.title = title
+        self._page = widget
         self.setWindowTitle("Z Code - " + title)
-        self.setCentralWidget(widget)
+        from PyQt5.QtWidgets import QScrollArea, QFrame
+        sa = QScrollArea(self)
+        sa.setObjectName("detachedScroll")
+        sa.setWidgetResizable(True)
+        sa.setFrameShape(QFrame.NoFrame)
+        sa.setWidget(widget)
+        sa._page = widget
+        self.setCentralWidget(sa)
         widget.show()
         tb = QToolBar("dock", self)
         tb.setMovable(False)
@@ -212,7 +223,11 @@ class HubHost:
         win = getattr(self, "_detached", {}).pop(title, None)
         if not win:
             return
-        widget = win.centralWidget()
+        widget = getattr(win, "_page", None) or win.centralWidget()
+        # take the page out of the scroll area before the window is deleted
+        cw = win.centralWidget()
+        if hasattr(cw, "takeWidget") and cw.widget() is widget:
+            cw.takeWidget()
         st = QSettings("Zeyad", "Z Code")
         st.setValue(SET_GEO + title, win.saveGeometry())
         cur = list(st.value(SET_DETACHED, []) or [])

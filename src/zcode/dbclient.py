@@ -704,12 +704,40 @@ class QueryTab(QWidget):
         lay.addWidget(self.results, 1)
         self._last = ([], [])
 
+    _SQL_OPEN_MAX = 20 * 1024 * 1024   # bigger dumps belong in the code editor
+
     def open_sql_file(self):
         path, _ = QFileDialog.getOpenFileName(self, "افتح | open .sql", "", "SQL (*.sql)")
         if not path:
             return
-        with open(path, encoding="utf-8") as f:
-            self.sql.setText(f.read())
+        try:
+            size = os.path.getsize(path)
+        except OSError as ex:
+            QMessageBox.warning(self, "SQL", "مش قادر أقرا الملف | cannot read: " + str(ex))
+            return
+        if size > self._SQL_OPEN_MAX:
+            QMessageBox.warning(
+                self, "SQL",
+                "الملف كبير أوي (%.1f MB) لمحرر الاستعلامات — افتحه في المحرر العادي | "
+                "file too large for the query editor (%.1f MB); open it in the code editor"
+                % (size / 1048576.0, size / 1048576.0))
+            return
+        try:
+            with open(path, "rb") as f:
+                raw = f.read()
+        except OSError as ex:
+            QMessageBox.warning(self, "SQL", "مش قادر أقرا الملف | cannot read: " + str(ex))
+            return
+        text = None
+        for enc in ("utf-8", "utf-8-sig", "cp1256", "latin-1"):
+            try:
+                text = raw.decode(enc)
+                break
+            except (UnicodeDecodeError, LookupError):
+                continue
+        if text is None:
+            text = raw.decode("utf-8", "replace")
+        self.sql.setText(text)
         self.count.setText("اتفتح ✓ | loaded: " + os.path.basename(path))
 
     def save_sql_file(self):
@@ -718,8 +746,12 @@ class QueryTab(QWidget):
             return
         if not path.lower().endswith(".sql"):
             path += ".sql"
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(self.sql.text())
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(self.sql.text())
+        except OSError as ex:
+            QMessageBox.warning(self, "SQL", "الحفظ فشل | save failed: " + str(ex))
+            return
         self.count.setText("اتحفظ ✓ | saved: " + os.path.basename(path))
 
     def seed_autocomplete(self, words):
@@ -1540,19 +1572,27 @@ class DBPanel(QWidget):
             path, _ = QFileDialog.getSaveFileName(self, "CSV", "result.csv", "CSV (*.csv)")
             if not path:
                 return
-            with open(path, "w", newline="", encoding="utf-8") as f:
-                w = csv.writer(f)
-                w.writerow([str(c) for c in cols])
-                for r in rows:
-                    w.writerow(["" if v is None else v for v in r])
+            try:
+                with open(path, "w", newline="", encoding="utf-8") as f:
+                    w = csv.writer(f)
+                    w.writerow([str(c) for c in cols])
+                    for r in rows:
+                        w.writerow(["" if v is None else v for v in r])
+            except OSError as ex:
+                QMessageBox.warning(self, "CSV", "الحفظ فشل | save failed: " + str(ex))
+                return
         elif fmt == "json":
             path, _ = QFileDialog.getSaveFileName(self, "JSON", "result.json", "JSON (*.json)")
             if not path:
                 return
-            with open(path, "w", encoding="utf-8") as f:
-                json.dump([dict(zip([str(c) for c in cols],
-                                    [None if v is None else str(v) for v in r])) for r in rows],
-                          f, indent=2, ensure_ascii=False, default=str)
+            try:
+                with open(path, "w", encoding="utf-8") as f:
+                    json.dump([dict(zip([str(c) for c in cols],
+                                        [None if v is None else str(v) for v in r])) for r in rows],
+                              f, indent=2, ensure_ascii=False, default=str)
+            except OSError as ex:
+                QMessageBox.warning(self, "JSON", "الحفظ فشل | save failed: " + str(ex))
+                return
         else:
             table, ok = QInputDialog.getText(self, "SQL inserts", "table name | اسم الجدول:")
             if not ok or not table.strip():
@@ -1560,7 +1600,11 @@ class DBPanel(QWidget):
             path, _ = QFileDialog.getSaveFileName(self, "SQL", "result.sql", "SQL (*.sql)")
             if not path:
                 return
-            with open(path, "w", encoding="utf-8") as f:
-                f.write(inserts_sql(table.strip(), [str(c) for c in cols], rows,
-                                    sqlite_style=self._backends.get(tab._conn, DBBackend({})).kind == "SQLite"))
+            try:
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(inserts_sql(table.strip(), [str(c) for c in cols], rows,
+                                        sqlite_style=self._backends.get(tab._conn, DBBackend({})).kind == "SQLite"))
+            except OSError as ex:
+                QMessageBox.warning(self, "SQL", "الحفظ فشل | save failed: " + str(ex))
+                return
         tab.count.setText("اتصدر ✓ | exported: " + os.path.basename(path))
