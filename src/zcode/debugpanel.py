@@ -9,7 +9,7 @@ Nothing is simulated: every stack frame and variable comes from the adapter.
 from PyQt5.QtCore import Qt, pyqtSignal, QObject
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QListWidget,
-    QListWidgetItem, QTreeWidget, QTreeWidgetItem, QSplitter,
+    QListWidgetItem, QTreeWidget, QTreeWidgetItem, QSplitter, QLineEdit,
 )
 from .i18n import T, set_textT
 from .panels import OutputBox
@@ -29,6 +29,12 @@ class DebugPanel(QWidget):
         self._frames = []
         self._bridge = _Bridge()
         self._bridge.event.connect(self._on_event)
+        self._stopped = False
+        self._frame_id = None
+        self._watches = []
+        self._bp_paths = set()
+        from .editor import CodeEditor
+        CodeEditor.breakpoints_changed = self._bp_changed
 
         lay = QVBoxLayout(self)
         row = QHBoxLayout()
@@ -67,7 +73,23 @@ class DebugPanel(QWidget):
         self.vars.itemExpanded.connect(self._expand_var)
         rightw.addWidget(self.vars, 1)
         split.addWidget(split_right)
-        split.setSizes([300, 400])
+        # watch expressions (3.57): re-evaluated in the selected frame at every stop
+        wl = QVBoxLayout()
+        split_watch = QWidget(); split_watch.setLayout(wl)
+        wl.addWidget(QLabel("watch | مراقبة:"))
+        self.watch_in = QLineEdit()
+        self.watch_in.setPlaceholderText("expression, Enter to add | اكتب تعبير واضغط Enter")
+        self.watch_in.returnPressed.connect(self._add_watch)
+        wl.addWidget(self.watch_in)
+        self.watch = QTreeWidget()
+        self.watch.setHeaderLabels(["expression | التعبير", "value | القيمة"])
+        self.watch.itemDoubleClicked.connect(lambda it, _c: self._remove_watch(it))
+        wl.addWidget(self.watch, 1)
+        rm = QLabel("double-click a watch to remove it | دوس مرتين على مراقبة لحذفها")
+        rm.setObjectName("hint")
+        wl.addWidget(rm)
+        split.addWidget(split_watch)
+        split.setSizes([260, 320, 260])
         lay.addWidget(split, 1)
 
         self.out = OutputBox()
@@ -118,8 +140,35 @@ class DebugPanel(QWidget):
         self.out.setPlainText(
             T("debugging | تصحيح") + ": " + path +
             (T(" - %d breakpoint(s) | - %d نقطة توقف" % (len(lines), len(lines))) if lines else ""))
+        self._set_session_ui(True)
+        try:
+            self.mw.bottom_tabs.setCurrentWidget(self)
+        except Exception:
+            pass
+
+    def start_or_continue(self):
+        """F5: continue a live session, else start one on the current file."""
+        if self.client is not None:
+            self.step("continue")
+        else:
+            self.start()
+
+    def restart(self):
+        if self.client is not None:
+            self.stop()
+        self.start()
+
+    def session_active(self):
+        return self.client is not None
+
+    def _set_session_ui(self, alive):
         for b in self._step_buttons:
-            b.setEnabled(True)
+            b.setEnabled(bool(alive))
+        tb = getattr(self.mw, "debug_toolbar", None)
+        if tb is not None:
+            tb.setVisible(bool(alive))
+        from .editor import CodeEditor
+        CodeEditor.hover_provider = self._hover_value if alive else None
 
     def stop(self):
         if self.client is not None:
@@ -128,15 +177,23 @@ class DebugPanel(QWidget):
             except Exception:
                 pass
             self.client = None
-        for b in self._step_buttons:
-            b.setEnabled(False)
+        self._set_session_ui(False)
+        self._stopped = False
+        self._frame_id = None
         self.stack.clear()
         self.vars.clear()
         self._clear_current_line()
+        for i in range(self.watch.topLevelItemCount()):
+            self.watch.topLevelItem(i).setText(1, "")
+
+    def step(self, command):
+        self._step(command)
 
     def _step(self, command):
         if self.client is None:
             return
+        self._stopped = False
+        self._clear_current_line()
         try:
             args = {} if command == "pause" else {"threadId": self._thread_id()}
             self.client.request(command, args)
@@ -167,6 +224,7 @@ class DebugPanel(QWidget):
             except DAPError as ex:
                 self.out.setPlainText(str(ex))
         elif name == "stopped":
+            self._stopped = True
             self._refresh_stack(body.get("threadId") or self._thread_id())
         elif name == "output":
             if body.get("category") == "telemetry":
@@ -176,9 +234,15 @@ class DebugPanel(QWidget):
                 self.out.setPlainText(self.out.toPlainText() + ("\n" if self.out.toPlainText() else "") + text)
         elif name in ("terminated", "exited"):
             self.out.setPlainText(T("debug session ended | انتهت جلسة التصحيح"))
-            for b in self._step_buttons:
-                b.setEnabled(False)
+            self._set_session_ui(False)
+            self._stopped = False
             self._clear_current_line()
+            if name == "terminated" and self.client is not None:
+                cl, self.client = self.client, None
+                try:
+                    cl.disconnect()
+                except Exception:
+                    pass
 
     def _refresh_stack(self, thread_id):
         if self.client is None:
@@ -206,6 +270,8 @@ class DebugPanel(QWidget):
         if self.client is None or row >= len(self._frames):
             return
         fr = self._frames[row]
+        self._frame_id = fr.get("id")
+        self._refresh_watches()
         self.vars.clear()
         try:
             for sc in self.client.scopes(fr["id"]):
@@ -259,3 +325,43 @@ class DebugPanel(QWidget):
             except Exception:
                 pass
             self._marked = None
+
+    # ---------------- breakpoints, watch, hover (3.57) ----------------
+    def _bp_changed(self, ed):
+        """Gutter / F9 toggle while a session is live: push the file's full set."""
+        path = getattr(ed, "file_path", None)
+        if self.client is None or not path:
+            return
+        try:
+            self.client.set_breakpoints(path, [l + 1 for l in ed.breakpoint_lines()])
+        except DAPError as ex:
+            self.out.setPlainText(str(ex))
+
+    def _eval(self, expr, context):
+        if self.client is None or not self._stopped or self._frame_id is None:
+            return None
+        try:
+            body = self.client.evaluate(expr, self._frame_id, context)
+        except DAPError as ex:
+            return "<%s>" % str(ex).splitlines()[0][:120]
+        return body.get("result", "")
+
+    def _hover_value(self, expr):
+        return self._eval(expr, "hover")
+
+    def _add_watch(self):
+        expr = self.watch_in.text().strip()
+        if not expr:
+            return
+        self.watch_in.clear()
+        QTreeWidgetItem(self.watch, [expr, ""])
+        self._refresh_watches()
+
+    def _remove_watch(self, item):
+        self.watch.takeTopLevelItem(self.watch.indexOfTopLevelItem(item))
+
+    def _refresh_watches(self):
+        for i in range(self.watch.topLevelItemCount()):
+            it = self.watch.topLevelItem(i)
+            v = self._eval(it.text(0), "watch")
+            it.setText(1, "" if v is None else v)

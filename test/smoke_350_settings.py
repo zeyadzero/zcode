@@ -94,8 +94,8 @@ apply_language(w, "en")
 # --- shortcut registry --------------------------------------------------------
 from zcode.settingspanel import SHORTCUT_TABLE, SettingsDialog
 
-chk(len(w._shortcut_objs) == len(SHORTCUT_TABLE) == 23, "every shortcut registered")
-chk(w._shortcut_objs["fullscreen"].key().toString() == "F11", "default sequence loaded")
+chk(len(w._shortcut_objs) == len(SHORTCUT_TABLE) == 24, "every shortcut registered")
+chk(w._shortcut_objs["fullscreen"].key().toString() == "Ctrl+F11", "default sequence loaded")
 w.rebind_shortcut("fullscreen", "Ctrl+Alt+F")
 chk(w._shortcut_objs["fullscreen"].key().toString() == "Ctrl+Alt+F", "rebind applies live")
 chk(str(QSettings("Zeyad", "Z Code").value("shortcut/fullscreen")) == "Ctrl+Alt+F",
@@ -103,8 +103,8 @@ chk(str(QSettings("Zeyad", "Z Code").value("shortcut/fullscreen")) == "Ctrl+Alt+
 w2 = MainWindow(tempfile.mkdtemp())
 chk(w2._shortcut_objs["fullscreen"].key().toString() == "Ctrl+Alt+F", "override survives restart")
 w2.reset_shortcuts()
-chk(w2._shortcut_objs["fullscreen"].key().toString() == "F11", "reset restores defaults")
-chk(str(QSettings("Zeyad", "Z Code").value("shortcut/fullscreen", "")) in ("", "F11"),
+chk(w2._shortcut_objs["fullscreen"].key().toString() == "Ctrl+F11", "reset restores defaults")
+chk(str(QSettings("Zeyad", "Z Code").value("shortcut/fullscreen", "")) in ("", "Ctrl+F11"),
     "reset clears the override")
 
 # --- settings dialog -----------------------------------------------------------
@@ -139,7 +139,7 @@ dlg.lang.setCurrentText("ar")
 chk(w2.lang == "ar", "language applies live")
 dlg.lang.setCurrentText("en")
 edit = dlg._edits["fullscreen"]
-chk(edit.keySequence().toString() == "F11", "keybinding editor shows current sequence")
+chk(edit.keySequence().toString() == "Ctrl+F11", "keybinding editor shows current sequence")
 from PyQt5.QtGui import QKeySequence
 edit.setKeySequence(QKeySequence("Ctrl+F12"))
 chk(w2._shortcut_objs["fullscreen"].key().toString() == "Ctrl+F12", "editor capture rebinds live")

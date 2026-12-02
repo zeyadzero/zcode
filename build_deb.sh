@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 cd "$(dirname "$0")"
-PKG=z-code_3.56.1_all
+PKG=z-code_3.57.0_all
 rm -rf dist/$PKG dist/$PKG.deb
 mkdir -p dist/$PKG/DEBIAN dist/$PKG/opt/z-code dist/$PKG/usr/bin \
   dist/$PKG/usr/share/applications \
@@ -34,13 +34,13 @@ StartupNotify=true
 DESK
 cat > dist/$PKG/DEBIAN/control <<'CTRL'
 Package: z-code
-Version: 3.56.1
+Version: 3.57.0
 Section: devel
 Priority: optional
 Architecture: all
 Maintainer: Zeyad Hossam
 Depends: python3 (>= 3.8), python3-pyqt5, python3-pyqt5.qsci, python3-pyqt5.qtsvg, python3-yaml
-Recommends: python3-psycopg2, python3-pymysql, python3-pymongo, python3-redis, python3-pyqt5.qtwebengine
+Recommends: python3-debugpy, python3-psycopg2, python3-pymysql, python3-pymongo, python3-redis, python3-pyqt5.qtwebengine
 Suggests: python3-pyqt5.qtwebengine, python3-paramiko
 Description: Z Code - native DevOps IDE
  A native desktop IDE for DevOps and web: smart completion with ghost text,

@@ -4,7 +4,7 @@ import os
 import re
 from PyQt5.QtCore import Qt, QTimer, QPoint
 from PyQt5.QtGui import QColor, QFont, QFontMetrics, QKeyEvent, QPalette
-from PyQt5.QtWidgets import QFrame
+from PyQt5.QtWidgets import QFrame, QToolTip
 from PyQt5.Qsci import (QsciScintilla, QsciLexerPython, QsciLexerBash,
                         QsciLexerYAML, QsciLexerJSON,
                         QsciLexerMarkdown, QsciLexerCPP, QsciLexerHTML,
@@ -754,6 +754,10 @@ class CodeEditor(QsciScintilla):
         elif margin == 3:
             self.toggle_bookmark(line)
 
+    # 3.57: debugger hooks, set once by the Debug panel (class level, shared by all editors)
+    hover_provider = None      # callable(expr:str) -> str|None, only while a session is stopped
+    breakpoints_changed = None  # callable(editor) after any gutter/F9 toggle
+
     def toggle_breakpoint(self, line=None):
         if line is None:
             line = self.getCursorPosition()[0]
@@ -761,6 +765,57 @@ class CodeEditor(QsciScintilla):
             self.SendScintilla(self.SCI_MARKERDELETE, line, BREAK_MARK)
         else:
             self.SendScintilla(self.SCI_MARKERADD, line, BREAK_MARK)
+        cb = CodeEditor.breakpoints_changed
+        if cb is not None:
+            try:
+                cb(self)
+            except Exception:
+                pass
+
+    # ---- hover value while debugging (3.57) ----
+    def mouseMoveEvent(self, ev):
+        super().mouseMoveEvent(ev)
+        if CodeEditor.hover_provider is None:
+            return
+        self._hover_pt = ev.pos()
+        t = getattr(self, "_hover_timer", None)
+        if t is None:
+            t = self._hover_timer = QTimer(self, singleShot=True, interval=350)
+            t.timeout.connect(self._hover_fire)
+            self.setMouseTracking(True)
+        t.start()
+
+    def expression_at(self, pt):
+        pos = int(self.SendScintilla(self.SCI_POSITIONFROMPOINTCLOSE, pt.x(), pt.y()))
+        if pos < 0:
+            return None
+        line, idx = self.lineIndexFromPosition(pos)
+        text = self.text(line)
+        if idx >= len(text) or not (text[idx].isalnum() or text[idx] in "_."):
+            return None
+        a = idx
+        while a > 0 and (text[a - 1].isalnum() or text[a - 1] in "_."):
+            a -= 1
+        b = idx
+        while b < len(text) and (text[b].isalnum() or text[b] == "_"):
+            b += 1
+        expr = text[a:b].strip(".")
+        return expr if expr and not expr[0].isdigit() else None
+
+    def _hover_fire(self):
+        prov = CodeEditor.hover_provider
+        pt = getattr(self, "_hover_pt", None)
+        if prov is None or pt is None:
+            return
+        expr = self.expression_at(pt)
+        if not expr:
+            return
+        try:
+            val = prov(expr)
+        except Exception:
+            val = None
+        if val is not None:
+            QToolTip.showText(self.mapToGlobal(pt), "%s = %s" % (expr, val), self)
 
     def breakpoint_lines(self):
         out, ln = [], self.SendScintilla(self.SCI_MARKERNEXT, 0, BREAK_MASK)

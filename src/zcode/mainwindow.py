@@ -531,8 +531,8 @@ class MainWindow(HubHost, QMainWindow):
         self.sb_file = QLabel("—")
         self.sb_pos = QLabel("Ln 1, Col 1")
         self.sb_lang = QLabel("")
-        hint = QLabel("Tab: accept suggestion · Alt+←/→: panes · Ctrl+`: terminal · Ctrl+P: quick open · F5: run | "
-                      "Tab: يقبل الاقتراح · Alt+←/→: تنقل · Ctrl+`: الطرفية · Ctrl+P: فتح سريع · F5: تشغيل")
+        hint = QLabel("Tab: accept suggestion · Alt+←/→: panes · Ctrl+`: terminal · Ctrl+P: quick open · F5: debug · Ctrl+F5: run | "
+                      "Tab: يقبل الاقتراح · Alt+←/→: تنقل · Ctrl+`: الطرفية · Ctrl+P: فتح سريع · F5: تتبع · Ctrl+F5: تشغيل")
         hint.setObjectName("hint")
         self.statusBar().addWidget(self.sb_file, 1)
         self.statusBar().addWidget(hint, 2)
@@ -557,8 +557,14 @@ class MainWindow(HubHost, QMainWindow):
         self.act_save = A("Save | حفظ", self.save_current, "Ctrl+S", "save")
         self.act_saveas = A("Save As | حفظ باسم", self.save_as, "Ctrl+Shift+S")
         self.act_close = A("Close Tab | قفل التاب", lambda: self.close_tab(), "Ctrl+W")
-        self.act_run = A("Run | تشغيل", self.run_current, "F5", "run")
-        self.act_debug = A("Debug | تتبع", self.debug_current, "Shift+F5", "debug")
+        self.act_run = A("Run without debugging | تشغيل", self.run_current, "Ctrl+F5", "run")
+        self.act_debug = A("Debug / Continue | تتبع", lambda: self.debug_panel.start_or_continue(), "F5", "debug")
+        self.act_dbg_over = A("Step over | فوق", lambda: self.debug_panel.step("next"), "F10")
+        self.act_dbg_into = A("Step into | جوّا", lambda: self.debug_panel.step("stepIn"), "F11")
+        self.act_dbg_out = A("Step out | برّا", lambda: self.debug_panel.step("stepOut"), "Shift+F11")
+        self.act_dbg_stop = A("Stop debugging | وقّف التتبع", lambda: self.debug_panel.stop(), "Shift+F5")
+        self.act_dbg_restart = A("Restart debugging | أعد التتبع", lambda: self.debug_panel.restart(), "Ctrl+Shift+F5")
+        self.act_dbg_cont = A("Continue | كمّل", lambda: self.debug_panel.step("continue"))
         self.act_lint = A("Lint | فحص", self.lint_current, "F7", "lint")
         self.act_theme = A("Next theme | الثيم التالي", self.cycle_theme, "Ctrl+Shift+T", "theme")
         self.act_explorer = self.explorer_dock.toggleViewAction()
@@ -839,6 +845,16 @@ class MainWindow(HubHost, QMainWindow):
             tb.addAction(a)
         tb.addAction(self.act_tools)
         self.addToolBar(tb)
+        # 3.57: step toolbar, visible only while a debug session is alive
+        self.debug_toolbar = dbt = QToolBar("debug", self)
+        dbt.setObjectName("debugToolBar")
+        dbt.setMovable(True)
+        dbt.setFloatable(False)
+        for a in (self.act_dbg_cont, self.act_dbg_over, self.act_dbg_into, self.act_dbg_out,
+                  self.act_dbg_restart, self.act_dbg_stop):
+            dbt.addAction(a)
+        self.addToolBar(Qt.TopToolBarArea, dbt)
+        dbt.hide()
 
     def _retint_icons(self):
         c = THEMES.get(self.mode, THEMES[DEFAULT_THEME])
@@ -1004,7 +1020,7 @@ class MainWindow(HubHost, QMainWindow):
             QSettings("Zeyad", "Z Code").setValue("editor/" + k, v)
         for ed in self._all_editors():
             ed.apply_prefs()
-        self.set_render_ws(True)   # 3.56.1: whitespace dots default on
+        self.set_render_ws(True)   # 3.57.0: whitespace dots default on
 
     def set_editor_zoom(self, z):
         self.editor_zoom = z
@@ -1095,8 +1111,10 @@ class MainWindow(HubHost, QMainWindow):
 
     def command_palette(self):
         cmds = [
-            ("Run current file | تشغيل", "F5", self.run_current),
-            ("Debug (bash -x / pdb) | تتبع", "Shift+F5", self.debug_current),
+            ("Run without debugging | تشغيل", "Ctrl+F5", self.run_current),
+            ("Debug / Continue | تتبع", "F5", lambda: self.debug_panel.start_or_continue()),
+            ("Stop debugging | وقّف التتبع", "Shift+F5", lambda: self.debug_panel.stop()),
+            ("Step over / into / out | خطوات", "F10 / F11 / Shift+F11", lambda: self.debug_panel.step("next")),
             ("Lint | فحص", "F7", self.lint_current),
             ("Run + capture errors | تشغيل مع التقاط الأخطاء", "Ctrl+F5", self.run_capture_current),
             ("Toggle Bookmark | علامة", "Ctrl+F2", lambda: self.current_editor() and self.current_editor().toggle_bookmark()),
@@ -2219,7 +2237,7 @@ class MainWindow(HubHost, QMainWindow):
         if not logo.isNull():
             box.setIconPixmap(logo.scaled(96, 96, Qt.KeepAspectRatio,
                                           Qt.SmoothTransformation))
-        box.setText("Z Code 3.56.1\n" + T(
+        box.setText("Z Code 3.57.0\n" + T(
             "A DevOps IDE with smart completion, terminal and tools. | "
             "بيئة DevOps متكاملة: محرر بإكمال ذكي وطرفية وأدوات.") +
             "\n\nDevelop By Zeyad Hossam")
@@ -2251,7 +2269,8 @@ class MainWindow(HubHost, QMainWindow):
             ("Ctrl+Shift+V", "معاينة الويب · web preview"),
             ("Ctrl+= / Ctrl+- / Ctrl+0", "تكبير/تصغير/أصلي · zoom"),
             ("Ctrl+Scroll", "تكبير في المحرر والطرفية · zoom"),
-            ("F5 / Shift+F5", "تشغيل / ديبج · run / debug"),
+            ("F5 / Ctrl+F5 / Shift+F5", "ديبج · debug / تشغيل · run / إيقاف · stop"),
+            ("F9 / F10 / F11 / Shift+F11", "نقطة توقف / خطوات · breakpoint / step"),
             ("F7", "فحص الأخطاء · lint"),
             ("F1", "الشيت ده · this sheet"),
         ]

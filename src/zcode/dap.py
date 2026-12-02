@@ -177,6 +177,12 @@ class DAPClient:
         body = self.request("variables", {"variablesReference": variables_reference})
         return body.get("variables") or []
 
+    def evaluate(self, expression, frame_id=None, context="watch"):
+        args = {"expression": expression, "context": context}
+        if frame_id is not None:
+            args["frameId"] = frame_id
+        return self.request("evaluate", args, timeout=5.0)
+
     def threads(self):
         return (self.request("threads").get("threads")) or []
 
