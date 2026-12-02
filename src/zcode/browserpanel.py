@@ -244,14 +244,10 @@ class BrowserPanel(QWidget):
         lay.setContentsMargins(0, 0, 0, 0)
         if not HAS_WEBENGINE:
             lay.addStretch(1)
-            t = "The browser needs the Qt WebEngine package. | المتصفح محتاج حزمة إضافية من Qt."
+            t = "The browser needs Qt WebEngine, which comes with the Z Code package. Reinstall Z Code. | المتصفح محتاج Qt WebEngine وبييجي مع حزمة Z Code. أعد تثبيت Z Code."
             l = QLabel(t)
             l.setAlignment(Qt.AlignCenter)
             lay.addWidget(l)
-            cmd = QLabel("sudo apt install python3-pyqt5.qtwebengine")
-            cmd.setAlignment(Qt.AlignCenter)
-            cmd.setTextInteractionFlags(Qt.TextSelectableByMouse)
-            lay.addWidget(cmd)
             lay.addStretch(1)
             self.tabs = None
             return

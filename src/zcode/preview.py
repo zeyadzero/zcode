@@ -52,10 +52,10 @@ class WebPreview(QWidget):
         # WebEngine is heavy: create it only when the panel is first shown
         if not HAS_WEBENGINE:
             msg = QLabel(
-                "Web preview needs the Qt WebEngine package.\n"
-                "Install it with:  sudo apt install python3-pyqt5.qtwebengine"
-                " | معاينة الويب محتاجة حزمة Qt WebEngine.\n"
-                "ثبّتها كده:  sudo apt install python3-pyqt5.qtwebengine")
+                "Web preview needs the Qt WebEngine component. It comes with the Z Code package, "
+                "so it looks like it is missing on this system: reinstall the Z Code package. | "
+                "معاينة الويب محتاجة مكوّن Qt WebEngine. هو بييجي مع حزمة Z Code، "
+                "فشكله ناقص على الجهاز ده: أعد تثبيت حزمة Z Code.")
             msg.setAlignment(Qt.AlignCenter)
             msg.setWordWrap(True)
             lay.addWidget(msg, 1)

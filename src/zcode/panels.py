@@ -869,6 +869,17 @@ class SSHPanel(CmdRunner):
         info.setObjectName("hint")
         lay.addWidget(info)
 
+        trow = QHBoxLayout()
+        trow.addWidget(QLabel("SSH terminal | طرفية SSH"))
+        self.term_mode = QComboBox()
+        self.term_mode.addItem("Internal (Z Code terminal) | داخلية (طرفية Z Code)", "internal")
+        self.term_mode.addItem("External (system terminal window) | خارجية (نافذة طرفية النظام)", "external")
+        from .pinning import ssh_terminal_mode, set_ssh_terminal_mode
+        self.term_mode.setCurrentIndex(1 if ssh_terminal_mode() == "external" else 0)
+        self.term_mode.currentIndexChanged.connect(lambda _i: set_ssh_terminal_mode(self.term_mode.currentData()))
+        trow.addWidget(self.term_mode, 1)
+        lay.addLayout(trow)
+
         form = QFormLayout()
         self.f_host = QLineEdit()
         self.f_host.setPlaceholderText("example.com or 192.168.1.10 | example.com أو 192.168.1.10")

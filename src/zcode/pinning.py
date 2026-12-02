@@ -1,0 +1,188 @@
+"""Pin any tool tab to a sidebar list; clicking a pinned tool opens it in its own window.
+Also: the external system-terminal launcher used by the SSH 'external terminal' choice."""
+import json
+import os
+import shlex
+import shutil
+from PyQt5.QtCore import Qt, QSettings, QProcess
+from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QListWidget, QListWidgetItem, QMenu, QLabel,
+                             QDockWidget, QMainWindow)
+
+TERMINALS = (
+    ("x-terminal-emulator", lambda c: ["-e"] + c),
+    ("gnome-terminal", lambda c: ["--"] + c),
+    ("konsole", lambda c: ["-e"] + c),
+    ("xfce4-terminal", lambda c: ["-x"] + c),
+    ("mate-terminal", lambda c: ["-x"] + c),
+    ("tilix", lambda c: ["-e"] + [" ".join(shlex.quote(x) for x in c)]),
+    ("kitty", lambda c: c),
+    ("alacritty", lambda c: ["-e"] + c),
+    ("xterm", lambda c: ["-e"] + c),
+)
+
+
+def external_terminal_cmd(argv, which=shutil.which):
+    """Full command line that opens a system terminal window running argv, and keeps the
+    window open afterwards. Returns None if no terminal emulator is installed."""
+    keep = ["sh", "-c", "%s; echo; echo '[press Enter to close]'; read _" % " ".join(shlex.quote(a) for a in argv)]
+    for name, wrap in TERMINALS:
+        path = which(name)
+        if path:
+            return [path] + wrap(keep)
+    return None
+
+
+def launch_external(argv, which=shutil.which, starter=QProcess.startDetached):
+    cmd = external_terminal_cmd(argv, which)
+    if cmd is None:
+        return False
+    return bool(starter(cmd[0], cmd[1:]))
+
+
+def ssh_terminal_mode():
+    return str(QSettings("Zeyad", "Z Code").value("ssh/terminal", "internal"))
+
+
+def set_ssh_terminal_mode(mode):
+    QSettings("Zeyad", "Z Code").setValue("ssh/terminal", "external" if mode == "external" else "internal")
+
+
+class ToolWindow(QMainWindow):
+    """Separate window holding one tool page; on close the page goes back to its tab."""
+    def __init__(self, mgr, key, title, page, index, icon):
+        super().__init__()
+        self.mgr, self.key, self.title, self.page, self.index, self.icon = mgr, key, title, page, index, icon
+        self.setWindowTitle("%s - Z Code" % title)
+        self.setCentralWidget(page)
+        if icon is not None and not icon.isNull():
+            self.setWindowIcon(icon)
+        self.resize(900, 650)
+
+    def closeEvent(self, e):
+        self.mgr._return_page(self)
+        e.accept()
+
+
+class PinManager:
+    def __init__(self, main, tabs):
+        self.main, self.tabs = main, tabs
+        self.pins = []            # [{"key":..., "title":...}]
+        self.windows = {}         # key -> ToolWindow
+        self.dock = QDockWidget("Pinned | المثبّتة", main)
+        self.dock.setObjectName("pinnedDock")
+        box = QWidget(); lay = QVBoxLayout(box); lay.setContentsMargins(4, 4, 4, 4)
+        self.hint = QLabel("Right-click a tool tab and choose Pin. Click a pinned tool to open it in its own window. | "
+                           "كليك يمين على تبويب أداة واختار تثبيت. اضغط على الأداة المثبّتة تفتح في نافذة لوحدها.")
+        self.hint.setObjectName("hint"); self.hint.setWordWrap(True); lay.addWidget(self.hint)
+        self.list = QListWidget(); lay.addWidget(self.list, 1)
+        self.dock.setWidget(box)
+        main.addDockWidget(Qt.LeftDockWidgetArea, self.dock)
+        try:
+            main.splitDockWidget(main.explorer_dock, self.dock, Qt.Vertical)
+        except Exception:
+            pass
+        self.list.itemClicked.connect(lambda it: self.open_window(it.data(Qt.UserRole)))
+        self.list.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.list.customContextMenuRequested.connect(self._list_menu)
+        bar = tabs.tabBar()
+        bar.setContextMenuPolicy(Qt.CustomContextMenu)
+        bar.customContextMenuRequested.connect(self._tab_menu)
+        self.load()
+
+    # ---- keys / persistence ----
+    @staticmethod
+    def key_of(page):
+        inner = page
+        for _ in range(3):
+            inner = getattr(inner, "_page", None) or getattr(inner, "_zc_inner", None) or inner
+        return type(inner).__name__
+
+    def load(self):
+        try:
+            self.pins = json.loads(str(QSettings("Zeyad", "Z Code").value("pins/list", "[]")))
+        except Exception:
+            self.pins = []
+        self.refresh()
+
+    def save(self):
+        QSettings("Zeyad", "Z Code").setValue("pins/list", json.dumps(self.pins))
+
+    def _find_index(self, key):
+        for i in range(self.tabs.count()):
+            if self.key_of(self.tabs.widget(i)) == key:
+                return i
+        return -1
+
+    def is_pinned(self, key):
+        return any(p["key"] == key for p in self.pins)
+
+    def pin(self, key, title):
+        if not self.is_pinned(key):
+            self.pins.append({"key": key, "title": title}); self.save(); self.refresh()
+
+    def unpin(self, key):
+        self.pins = [p for p in self.pins if p["key"] != key]
+        self.save(); self.refresh()
+
+    def refresh(self):
+        self.list.clear()
+        for p in self.pins:
+            it = QListWidgetItem(p["title"] + ("  \u2197" if p["key"] in self.windows else ""))
+            it.setData(Qt.UserRole, p["key"]); self.list.addItem(it)
+
+    # ---- menus ----
+    def _tab_menu(self, pos):
+        i = self.tabs.tabBar().tabAt(pos)
+        if i < 0:
+            return
+        key, title = self.key_of(self.tabs.widget(i)), self.tabs.tabText(i)
+        from .i18n import T
+        m = QMenu(self.tabs)
+        if self.is_pinned(key):
+            m.addAction(T("Unpin from sidebar | شيل التثبيت"), lambda: self.unpin(key))
+        else:
+            m.addAction(T("Pin to sidebar | ثبّت في القايمة"), lambda: self.pin(key, title))
+        m.addAction(T("Open in a separate window | افتح في نافذة منفصلة"), lambda: self.open_window(key, title))
+        m.exec_(self.tabs.tabBar().mapToGlobal(pos))
+
+    def _list_menu(self, pos):
+        it = self.list.itemAt(pos)
+        if it is None:
+            return
+        key = it.data(Qt.UserRole)
+        from .i18n import T
+        m = QMenu(self.list)
+        m.addAction(T("Open in a separate window | افتح في نافذة منفصلة"), lambda: self.open_window(key))
+        m.addAction(T("Unpin from sidebar | شيل التثبيت"), lambda: self.unpin(key))
+        m.exec_(self.list.mapToGlobal(pos))
+
+    # ---- external windows ----
+    def open_window(self, key, title=None):
+        if key in self.windows:
+            w = self.windows[key]; w.showNormal(); w.raise_(); w.activateWindow(); return w
+        i = self._find_index(key)
+        if i < 0:
+            return None
+        title = title or next((p["title"] for p in self.pins if p["key"] == key), self.tabs.tabText(i))
+        page, icon = self.tabs.widget(i), self.tabs.tabIcon(i)
+        self.tabs.removeTab(i)
+        w = ToolWindow(self, key, title, page, i, icon)
+        self.windows[key] = w
+        w.show(); self.refresh()
+        return w
+
+    def _return_page(self, win):
+        page = win.page
+        win.takeCentralWidget()
+        idx = min(win.index, self.tabs.count())
+        self._insert_raw(idx, page, win)
+        self.windows.pop(win.key, None)
+        self.refresh()
+
+    def _insert_raw(self, idx, page, win):
+        from PyQt5.QtWidgets import QTabWidget
+        QTabWidget.insertTab(self.tabs, idx, page, win.icon, win.title)
+
+    def close_all(self):
+        for w in list(self.windows.values()):
+            w.close()

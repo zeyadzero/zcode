@@ -290,6 +290,8 @@ class MainWindow(HubHost, QMainWindow):
         self.tools_dock.setObjectName("toolsDock")
         self.tools_dock.setWidget(self.tools_tabs)
         self.addDockWidget(Qt.RightDockWidgetArea, self.tools_dock)
+        from .pinning import PinManager
+        self.pin_mgr = PinManager(self, self.tools_tabs)
 
         # embedded web preview (HTML/CSS/JS), tabbed next to the tools dock
         self.preview = WebPreview("Web preview | معاينة الويب")
@@ -1022,7 +1024,7 @@ class MainWindow(HubHost, QMainWindow):
             QSettings("Zeyad", "Z Code").setValue("editor/" + k, v)
         for ed in self._all_editors():
             ed.apply_prefs()
-        self.set_render_ws(True)   # 3.58.7: whitespace dots default on
+        self.set_render_ws(True)   # 3.58.8: whitespace dots default on
 
     def set_editor_zoom(self, z):
         self.editor_zoom = z
@@ -1988,6 +1990,13 @@ class MainWindow(HubHost, QMainWindow):
 
     def _open_ssh_terminal(self, user, host, port="22", key=""):
         target = (user + "@" if user else "") + host
+        from .pinning import ssh_terminal_mode, launch_external
+        if ssh_terminal_mode() == "external":
+            argv = ["ssh", "-p", str(port)] + (["-i", key] if key else []) + [target]
+            if launch_external(argv):
+                self.statusBar().showMessage(T("Opened ssh in a separate terminal window | فتحت ssh في نافذة طرفية منفصلة"), 4000)
+                return
+            self.statusBar().showMessage(T("No system terminal found, using the built-in one | مفيش طرفية نظام، هستخدم الطرفية الداخلية"), 5000)
         self.terminal_dock.setVisible(True)
         self.bottom_tabs.setCurrentWidget(self.terminal)
         t = self.terminal.new_tab()
@@ -2239,7 +2248,7 @@ class MainWindow(HubHost, QMainWindow):
         if not logo.isNull():
             box.setIconPixmap(logo.scaled(96, 96, Qt.KeepAspectRatio,
                                           Qt.SmoothTransformation))
-        box.setText("Z Code 3.58.7\n" + T(
+        box.setText("Z Code 3.58.8\n" + T(
             "A DevOps IDE with smart completion, terminal and tools. | "
             "بيئة DevOps متكاملة: محرر بإكمال ذكي وطرفية وأدوات.") +
             "\n\nDevelop By Zeyad Hossam")
@@ -2563,6 +2572,10 @@ class MainWindow(HubHost, QMainWindow):
         self._lsp_clients = {}
 
     def closeEvent(self, ev):
+        try:
+            self.pin_mgr.close_all()
+        except Exception:
+            pass
         self._lsp_shutdown()
         self._save_session()
         self._save_settings()
