@@ -27,6 +27,8 @@ BOOKMARK_MARK = 7
 BOOKMARK_MASK = 1 << BOOKMARK_MARK
 BREAK_MARK = 6
 BREAK_MASK = 1 << BREAK_MARK
+BP_COND_MARK = 7          # amber dot: this breakpoint has a condition or a log message
+BP_COND_MASK = 1 << BP_COND_MARK
 DEBUG_LINE_MARK = 11  # current line while stopped (3.48); high number draws over the breakpoint dot
 GIT_ADD_MARK, GIT_MOD_MARK, GIT_DEL_MARK = 8, 9, 10
 RAINBOW_INDICS = (24, 25, 26, 27, 28)
@@ -153,6 +155,11 @@ class CodeEditor(QsciScintilla):
         self.SendScintilla(self.SCI_MARKERSETFORE, BREAK_MARK, QColor("#E5484D"))
         self.SendScintilla(self.SCI_SETMARGINWIDTHN, 2, 16)
         self.SendScintilla(self.SCI_SETMARGINSENSITIVEN, 2, True)
+        # 3.59: a second dot marks a conditional / log breakpoint on the same line
+        self.SendScintilla(self.SCI_MARKERDEFINE, BP_COND_MARK, self.SC_MARK_CIRCLE)
+        self.SendScintilla(self.SCI_MARKERSETBACK, BP_COND_MARK, QColor("#E8B33C"))
+        self.SendScintilla(self.SCI_MARKERSETFORE, BP_COND_MARK, QColor("#E8B33C"))
+        self._bp_meta = {}   # line (0-based) -> {"condition": str, "logMessage": str}
         # debugger current line (yellow arrow next to the red breakpoint dots)
         self.SendScintilla(self.SCI_MARKERDEFINE, DEBUG_LINE_MARK, self.SC_MARK_ARROW)
         self.SendScintilla(self.SCI_MARKERSETBACK, DEBUG_LINE_MARK, QColor("#E8B33C"))
@@ -768,10 +775,15 @@ class CodeEditor(QsciScintilla):
     def toggle_breakpoint(self, line=None):
         if line is None:
             line = self.getCursorPosition()[0]
-        if self.SendScintilla(self.SCI_MARKERGET, line) & BREAK_MASK:
+        if self._bp_mask(line):
             self.SendScintilla(self.SCI_MARKERDELETE, line, BREAK_MARK)
+            self.SendScintilla(self.SCI_MARKERDELETE, line, BP_COND_MARK)
+            self._bp_meta.pop(line, None)
         else:
             self.SendScintilla(self.SCI_MARKERADD, line, BREAK_MARK)
+        self._notify_bps()
+
+    def _notify_bps(self):
         cb = CodeEditor.breakpoints_changed
         if cb is not None:
             try:
@@ -825,11 +837,98 @@ class CodeEditor(QsciScintilla):
             QToolTip.showText(self.mapToGlobal(pt), "%s = %s" % (expr, val), self)
 
     def breakpoint_lines(self):
-        out, ln = [], self.SendScintilla(self.SCI_MARKERNEXT, 0, BREAK_MASK)
+        """Every line with a breakpoint: plain (red) or conditional / log (amber)."""
+        mask = BREAK_MASK | BP_COND_MASK
+        out, ln = [], self.SendScintilla(self.SCI_MARKERNEXT, 0, mask)
         while ln >= 0:
             out.append(ln)
-            ln = self.SendScintilla(self.SCI_MARKERNEXT, ln + 1, BREAK_MASK)
+            ln = self.SendScintilla(self.SCI_MARKERNEXT, ln + 1, mask)
         return out
+
+    def _bp_mask(self, line):
+        return self.SendScintilla(self.SCI_MARKERGET, line) & (BREAK_MASK | BP_COND_MASK)
+
+    # ---- conditional / log breakpoints (3.59) ----
+    def breakpoint_meta(self):
+        """line -> {condition, logMessage} for the breakpoints that are still set."""
+        live = set(self.breakpoint_lines())
+        return {l: dict(m) for l, m in self._bp_meta.items() if l in live and m}
+
+    def set_breakpoint_meta(self, line, condition="", log_message=""):
+        """Attach a condition and/or a log message to the breakpoint on this line."""
+        if not self._bp_mask(line):
+            self.SendScintilla(self.SCI_MARKERADD, line, BREAK_MARK)
+        m = {}
+        if (condition or "").strip():
+            m["condition"] = condition.strip()
+        if (log_message or "").strip():
+            m["logMessage"] = log_message.strip()
+        if m:
+            self._bp_meta[line] = m
+        else:
+            self._bp_meta.pop(line, None)
+        self._mark_bp_cond(line)
+        self._notify_bps()
+
+    def _mark_bp_cond(self, line):
+        """One dot per line: amber while it carries a condition or a log message."""
+        if not self._bp_mask(line):
+            return
+        if self._bp_meta.get(line):
+            self.SendScintilla(self.SCI_MARKERDELETE, line, BREAK_MARK)
+            if not (self.SendScintilla(self.SCI_MARKERGET, line) & BP_COND_MASK):
+                self.SendScintilla(self.SCI_MARKERADD, line, BP_COND_MARK)
+        else:
+            self.SendScintilla(self.SCI_MARKERDELETE, line, BP_COND_MARK)
+            if not (self.SendScintilla(self.SCI_MARKERGET, line) & BREAK_MASK):
+                self.SendScintilla(self.SCI_MARKERADD, line, BREAK_MARK)
+
+    def edit_breakpoint(self, parent=None):
+        """Shift+F9: condition / log message for the breakpoint on the cursor line."""
+        from PyQt5.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel,
+                                     QLineEdit, QPushButton)
+        from .i18n import T
+        line = self.getCursorPosition()[0]
+        cur = self._bp_meta.get(line, {})
+        dlg = QDialog(parent or self)
+        dlg.setWindowTitle(T("Breakpoint | نقطة توقف"))
+        dlg.setMinimumWidth(460)
+        v = QVBoxLayout(dlg)
+        v.addWidget(QLabel(T("Line %d" % (line + 1)) + "  ·  " + self.file_path.rsplit("/", 1)[-1]
+                           if getattr(self, "file_path", None) else T("Line %d" % (line + 1))))
+        v.addWidget(QLabel(T("Condition: stop only when it is true (empty = always stop) | "
+                             "الشرط: يقف بس لما يكون صح (فاضي = يقف دايماً)")))
+        cond = QLineEdit(cur.get("condition", ""))
+        cond.setPlaceholderText(T("i == 3 | x > 10"))
+        v.addWidget(cond)
+        v.addWidget(QLabel(T("Log message: prints and keeps running, never stops (use {name} for a value) | "
+                             "رسالة: بتتطبع والبرنامج بيكمّل، مش بيقف (استخدم {name} لقيمة متغير)")))
+        logm = QLineEdit(cur.get("logMessage", ""))
+        logm.setPlaceholderText(T("i is {i}"))
+        v.addWidget(logm)
+        row = QHBoxLayout()
+        ok = QPushButton(T("OK | تمام"))
+        ok.setObjectName("accent")
+        cancel = QPushButton(T("Cancel | إلغاء"))
+        rm = QPushButton(T("Remove breakpoint | احذف نقطة التوقف"))
+        row.addWidget(ok); row.addWidget(cancel); row.addStretch(1); row.addWidget(rm)
+        v.addLayout(row)
+        out = {"remove": False}
+        ok.clicked.connect(dlg.accept)
+        cancel.clicked.connect(dlg.reject)
+        rm.clicked.connect(lambda: (out.__setitem__("remove", True), dlg.accept()))
+        if dlg.exec_() != QDialog.Accepted:
+            return False
+        if out["remove"]:
+            if self._bp_mask(line):
+                self.toggle_breakpoint(line)
+            else:
+                self._bp_meta.pop(line, None)
+                self._mark_bp_cond(line)
+                self._notify_bps()
+            return True
+        self.set_breakpoint_meta(line, cond.text(), logm.text())
+        return True
 
     def toggle_bookmark(self, line=None):
         if line is None:

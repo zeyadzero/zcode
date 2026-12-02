@@ -134,12 +134,15 @@ class DebugPanel(QWidget):
         self.mw.save_current()
         lines = [l + 1 for l in ed.breakpoint_lines()]  # scintilla is 0-based
         self._all_bps = {}
+        self._all_bps_meta = {}
         try:
             for i in range(self.mw.tabs.count()):
                 e2 = self.mw.tabs.widget(i)
                 fp = getattr(e2, "file_path", None)
                 if fp and hasattr(e2, "breakpoint_lines") and e2.breakpoint_lines():
                     self._all_bps[fp] = [l + 1 for l in e2.breakpoint_lines()]
+                    if hasattr(e2, "breakpoint_meta"):
+                        self._all_bps_meta[fp] = {l + 1: m for l, m in e2.breakpoint_meta().items()}
         except Exception:
             pass
         self._all_bps.setdefault(path, lines) if lines else None
@@ -269,9 +272,10 @@ class DebugPanel(QWidget):
                 bps = dict(getattr(self, "_all_bps", {}) or {})
                 if lines:
                     bps.setdefault(path, lines)
+                metas = getattr(self, "_all_bps_meta", {}) or {}
                 for fp, ls in bps.items():
                     if ls:
-                        self.client.set_breakpoints(fp, ls)
+                        self.client.set_breakpoints(fp, ls, metas.get(fp))
                 try:   # stop where an uncaught exception happens instead of just dying with a traceback
                     self.client.request("setExceptionBreakpoints", {"filters": ["uncaught"]})
                 except DAPError:
@@ -395,7 +399,8 @@ class DebugPanel(QWidget):
         if self.client is None or not path:
             return
         try:
-            self.client.set_breakpoints(path, [l + 1 for l in ed.breakpoint_lines()])
+            self.client.set_breakpoints(path, [l + 1 for l in ed.breakpoint_lines()],
+                                        {l + 1: m for l, m in ed.breakpoint_meta().items()})
         except DAPError as ex:
             self.out.setPlainText(str(ex))
 

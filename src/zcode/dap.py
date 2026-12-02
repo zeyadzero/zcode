@@ -160,13 +160,27 @@ class DAPClient:
             "supportsVariableType": True, "supportsRunInTerminalRequest": False,
         })
 
-    def set_breakpoints(self, path, lines):
+    def set_breakpoints(self, path, lines, metas=None):
+        """Push a file's breakpoints. metas: line -> {condition, hitCondition, logMessage}."""
+        metas = metas or {}
+        bps = []
+        for l in lines:
+            b = {"line": int(l)}
+            for key in ("condition", "hitCondition", "logMessage"):
+                v = (metas.get(int(l)) or {}).get(key)
+                if v:
+                    b[key] = v
+            bps.append(b)
         body = self.request("setBreakpoints", {
             "source": {"path": path, "name": path.rsplit("/", 1)[-1]},
-            "breakpoints": [{"line": int(l)} for l in lines],
+            "breakpoints": bps,
             "sourceModified": False,
         })
         return body.get("breakpoints") or []
+
+    def set_exception_breakpoints(self, filters):
+        """filters: ['raised'], ['uncaught'] or ['userUncaught'] (debugpy names)."""
+        return self.request("setExceptionBreakpoints", {"filters": list(filters)})
 
     def stack_trace(self, thread_id, levels=30):
         body = self.request("stackTrace", {

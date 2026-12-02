@@ -40,6 +40,8 @@ chk(key(w.act_debug) == "F5" and key(w.act_dbg_over) == "F10" and key(w.act_dbg_
     and key(w.act_dbg_out) == "Shift+F11" and key(w.act_dbg_stop) == "Shift+F5", "F5/F10/F11/Shift+F11/Shift+F5 bound")
 chk(key(w.act_run) == "Ctrl+F5", "run without debugging moved to Ctrl+F5")
 chk(not w.debug_toolbar.isVisible(), "step toolbar hidden before a session")
+chk(w.act_dbg_cond.shortcut().toString() == "Shift+F9", "Shift+F9 opens the breakpoint editor")
+chk(hasattr(ed, "edit_breakpoint") and hasattr(ed, "set_breakpoint_meta"), "editor exposes the breakpoint editor")
 # breakpoint at line 6 (0-based 5) via the F9 path
 ed.toggle_breakpoint(5)
 chk(ed.breakpoint_lines() == [5], "gutter breakpoint set")
@@ -82,6 +84,35 @@ w.act_debug.trigger()
 wait(lambda: dp._stopped, 8)   # 3.58.2: no breakpoints -> pauses on the first line; F5 then runs on
 w.act_debug.trigger()
 chk(wait(lambda: not dp.session_active(), 15), "session ends by itself when the program exits")
+# --- 3.59.1: conditional breakpoints and logpoints ---
+open(proj + "/cond.py", "w").write("total = 0\nfor i in range(6):\n    total += i\nprint(total)\n")
+w.open_path(proj + "/cond.py"); ed2 = w.current_editor(); app.processEvents()
+ed2.toggle_breakpoint(2)
+chk(ed2.breakpoint_lines() == [2], "breakpoint set on the loop line")
+ed2.set_breakpoint_meta(2, "i == 4", "")
+chk(ed2.breakpoint_meta().get(2, {}).get("condition") == "i == 4", "condition stored on the breakpoint")
+chk(bool(ed2.SendScintilla(ed2.SCI_MARKERGET, 2) & (1 << 7)), "the amber conditional marker is drawn")
+seen = {}
+class _Fake:
+    def set_breakpoints(self, path, lines, metas=None):
+        seen["lines"], seen["metas"] = lines, metas
+        return []
+real_client = dp.client
+dp.client = _Fake()
+dp._bp_changed(ed2)
+dp.client = real_client
+chk((seen.get("metas") or {}).get(3, {}).get("condition") == "i == 4",
+    "the condition reaches the adapter payload on line 3 (1-based): %r" % (seen.get("metas"),))
+w.act_debug.trigger()
+chk(wait(lambda: dp._stopped), "session starts with a conditional breakpoint")
+chk(dp._hover_value("i") == "4", "it stopped on the iteration where i == 4 (got %r)" % dp._hover_value("i"))
+dp._stopped = False
+ed2.toggle_breakpoint(2)      # drop the conditional breakpoint, keep only the logpoint
+ed2.toggle_breakpoint(3)
+ed2.set_breakpoint_meta(3, "", "total is {total}")
+w.act_debug.trigger()
+chk(wait(lambda: not dp.session_active(), 15), "a logpoint never stops the program")
+chk("total is" in dp.out.toPlainText(), "the logpoint message reached the console: %r" % dp.out.toPlainText()[-90:])
 # hover expression extraction
 ed.setCursorPosition(1, 4)
 print("FAILS:", fails)
