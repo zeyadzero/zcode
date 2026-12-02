@@ -2335,7 +2335,7 @@ class MainWindow(HubHost, QMainWindow):
         if not logo.isNull():
             box.setIconPixmap(logo.scaled(96, 96, Qt.KeepAspectRatio,
                                           Qt.SmoothTransformation))
-        box.setText("Z Code 3.66.1\n" + T(
+        box.setText("Z Code 3.67.0\n" + T(
             "A DevOps IDE with smart completion, terminal and tools. | "
             "بيئة DevOps متكاملة: محرر بإكمال ذكي وطرفية وأدوات.") +
             "\n\nDevelop By Zeyad Hossam")

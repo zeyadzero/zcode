@@ -141,6 +141,35 @@ if tops:
     chk("bash: locals who=zcode and name=zcode", names.get("who") == "zcode" and names.get("name") == "zcode")
 else:
     chk("bash: locals who=zcode and name=zcode", False)
+# ---- Go through the panel (REAL delve + Go toolchain)
+dp.stop()
+gd = os.path.join(d, "gp"); os.makedirs(gd, exist_ok=True)
+gp_ = os.path.join(gd, "main.go")
+open(os.path.join(gd, "go.mod"), "w").write("module gp\n\ngo 1.20\n")
+open(gp_, "w").write("package main\n\nimport \"fmt\"\n\nfunc add(a, b int) int {\n\ts := a + b\n\treturn s\n}\n\nfunc main() {\n\tx := 3\n\ty := add(x, 4)\n\tfmt.Println(\"sum\", y)\n}\n")
+w.open_path(gp_); app.processEvents()
+w.current_editor().toggle_breakpoint(5)
+w.act_debug.trigger()
+ok_ = wait(lambda: dp._stopped, 60)
+chk("go: session stops at a breakpoint", ok_)
+chk("go: status names main.go:6", "main.go:6" in dp.status.text())
+chk("go: stack shows add", dp.stack.count() >= 1 and "add" in dp.stack.item(0).text())
+allt = []
+for i in range(dp.vars.topLevelItemCount()):
+    t = dp.vars.topLevelItem(i); dp._expand_var(t); app.processEvents()
+    allt += [(t.child(j).text(0), t.child(j).text(1)) for j in range(t.childCount())]
+chk("go: locals a=3 b=4", ("a", "3") in allt and ("b", "4") in allt)
+if os.environ.get("ZC_SHOT"):
+    w.resize(1300, 850); app.processEvents(); w.grab().save(os.environ["ZC_SHOT"])
+dp.step("next")
+ok_ = wait(lambda: dp._stopped and "main.go:7" in dp.status.text(), 30)
+chk("go: step over lands on main.go:7", ok_)
+dp.step("stepOut")
+ok_ = wait(lambda: dp._stopped and dp.stack.count() >= 1 and "main" in dp.stack.item(0).text() and "add" not in dp.stack.item(0).text(), 30)
+chk("go: step out returns to main", ok_)
+dp.step("continue")
+ok_ = wait(lambda: dp.client is None or not dp._stopped, 30)
+chk("go: continue runs to the end", ok_)
 if os.environ.get("ZC_SHOT"):
     w.resize(1300, 850); w.grab().save(os.environ["ZC_SHOT"])
 dp.stop()

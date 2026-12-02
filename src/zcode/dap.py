@@ -245,6 +245,18 @@ def c_adapter_cmd():
     return [sys.executable, "-c", boot]
 
 
+def go_adapter_cmd():
+    """Delve (bundled) through a stdio relay."""
+    import sys
+    import os
+    from .goadapter import go_available
+    if not go_available():
+        return None
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    boot = ("import sys; sys.path.insert(0, %r); from zcode.goadapter import main; main()" % root)
+    return [sys.executable, "-c", boot]
+
+
 def java_adapter_cmd():
     """Our own Java adapter (pure stdlib, speaks JDWP to a JVM it starts)."""
     import sys
