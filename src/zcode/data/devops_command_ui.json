@@ -99,7 +99,8 @@
    "b_mon_d": "إعداد Prometheus و قواعد التنبيه و حاوية Grafana",
    "tplCopy": "نسخ",
    "tplSaveAs": "حفظ كملف",
-   "tplWriteDir": "حفظ في مجلد"
+   "tplWriteDir": "حفظ في مجلد",
+   "tplOver": "الملف موجود بالفعل، أستبدله؟ "
   },
   "en": {
    "ph": "Search every command… (e.g. docker run, firewall, pod, ssh)",
@@ -200,7 +201,8 @@
    "b_mon_d": "prometheus.yml, alert rules and a Prometheus + Grafana compose",
    "tplCopy": "Copy",
    "tplSaveAs": "Save as file",
-   "tplWriteDir": "Save to folder"
+   "tplWriteDir": "Save to folder",
+   "tplOver": "Already there, overwrite? "
   }
  },
  "CATS": [

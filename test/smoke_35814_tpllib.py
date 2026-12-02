@@ -28,9 +28,14 @@ body = w.preview.toPlainText()
 chk(body and "\u0001" not in body and "\u0002" not in body, "preview renders with values filled in (%d chars)" % len(body))
 if t["k"]:
     k = t["k"][0]
-    w.vals[k] = "MYVALUE"
-    w.draw()
+    cell = w.form.itemAt(0).widget()
+    cell.findChild(__import__("PyQt5.QtWidgets", fromlist=["QLineEdit"]).QLineEdit).setText("MYVALUE")
+    app.processEvents()
     chk("MYVALUE" in w.preview.toPlainText(), "editing a variable updates the preview")
+    first = t
+    w.list.setCurrentRow(1); app.processEvents()
+    w.list.setCurrentRow(0); app.processEvents()
+    chk(w.values(first)[k] == "MYVALUE", "a template keeps its own values when you come back")
 chk(len(tpllib.BUNDLES) == 7, "7 bundles offered (%d)" % len(tpllib.BUNDLES))
 chk(w.bundles.count() == 7, "bundles list filled (%d)" % w.bundles.count())
 d = tempfile.mkdtemp()

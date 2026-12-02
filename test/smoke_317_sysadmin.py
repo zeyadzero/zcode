@@ -71,7 +71,7 @@ check("preset runs and shows output", bool(done))
 # rpm build script present, declares noarch + deps, fails loudly without rpmbuild
 spec = open("build_rpm.sh").read()
 check("rpm script exists with spec", "%description" in spec and "BuildArch" in spec)
-check("rpm version matches", "VER=3.58.14" in spec)
+check("rpm version matches", "VER=3.58.15" in spec)
 r = subprocess.run(["bash", "-n", "build_rpm.sh"])
 check("rpm script syntax valid", r.returncode == 0)
 

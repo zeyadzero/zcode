@@ -289,8 +289,13 @@ class TemplateLibrary(QWidget):
             return None
         return self.tpls[it.data(Qt.UserRole)]
 
+    def store(self, tpl):
+        """One value set per template, so edits survive switching templates."""
+        return self.vals.setdefault(tpl["f"], {})
+
     def values(self, tpl):
-        return {k: self.vals.get(k, self.fields.get(k, ["", ""])[1]) for k in tpl["k"]}
+        saved = self.store(tpl)
+        return {k: saved.get(k, self.fields.get(k, ["", ""])[1]) for k in tpl["k"]}
 
     def show_tpl(self):
         t = self.cur()
@@ -315,7 +320,7 @@ class TemplateLibrary(QWidget):
             e = QLineEdit(self.values(t)[k])
             e.setObjectName("tlInput")
             e.setLayoutDirection(Qt.LeftToRight)
-            e.textChanged.connect(lambda txt, kk=k: (self.vals.__setitem__(kk, txt), self.draw()))
+            e.textChanged.connect(lambda txt, kk=k, tt=t: (self.store(tt).__setitem__(kk, txt), self.draw()))
             cv.addWidget(e)
             self.form.addWidget(cell, i // 2, i % 2)
         rows = (len(t["k"]) + 1) // 2
@@ -353,10 +358,17 @@ class TemplateLibrary(QWidget):
         if not d:
             return
         path = os.path.join(d, safe_name(t["f"]))
+        if os.path.exists(path) and not self._overwrite(path):
+            return
         os.makedirs(os.path.dirname(path) or d, exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:
             f.write(self.preview.toPlainText())
         self._done(path)
+
+    def _overwrite(self, what):
+        r = QMessageBox.question(self, I("tplTitle"), I("tplOver") + str(what),
+                                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        return r == QMessageBox.Yes
 
     def _done(self, path):
         QMessageBox.information(self, I("tplTitle"), I("savedTo") + path)
@@ -399,6 +411,13 @@ class TemplateLibrary(QWidget):
         if it is None or not d:
             return
         made = []
+        existing = []
+        for i in it.data(Qt.UserRole):
+            path = os.path.join(d, safe_name(self.tpls[int(i)]["f"]))
+            if os.path.exists(path):
+                existing.append(safe_name(self.tpls[int(i)]["f"]))
+        if existing and not self._overwrite("%d %s" % (len(existing), I("tplFiles"))):
+            return
         for i in it.data(Qt.UserRole):
             t = self.tpls[int(i)]
             rel = safe_name(t["f"])
