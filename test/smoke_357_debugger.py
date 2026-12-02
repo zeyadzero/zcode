@@ -158,6 +158,26 @@ chk(2 not in w.current_editor().breakpoint_lines(), "remove takes the breakpoint
 chk(dp.bps.topLevelItemCount() == 1, "the list drops the removed breakpoint (%d)" % dp.bps.topLevelItemCount())
 dp._bp_remove_all()
 chk(dp.bps.topLevelItemCount() == 0 and not w.current_editor().breakpoint_lines(), "remove all clears every breakpoint")
+# --- 3.59.4: run to cursor ---
+w.open_path(proj + "/cond.py"); app.processEvents()
+ed4 = w.current_editor()
+for l in list(ed4.breakpoint_lines()):
+    ed4.toggle_breakpoint(l)
+dp._temp_bp = None
+dp.entry_chk.setChecked(False)
+chk(w.act_dbg_tocursor.shortcut().toString() == "Ctrl+F10", "Ctrl+F10 is bound to run to cursor")
+ed4.toggle_breakpoint(1)
+w.act_debug.trigger()
+chk(wait(lambda: dp._stopped), "session stops on the loop breakpoint first")
+ed4.toggle_breakpoint(1)      # clear the loop breakpoint so only the temporary one can stop it
+ed4.setCursorPosition(3, 0)
+dp.run_to_cursor()
+chk(wait(lambda: dp._stopped and dp.stack.count() and ":4" in dp.stack.item(0).text()),
+    "run to cursor stops on the cursor line: " + (dp.stack.item(0).text() if dp.stack.count() else "-"))
+chk(3 not in ed4.breakpoint_lines(), "the temporary breakpoint is removed once it is hit")
+chk(getattr(dp, "_temp_bp", None) is None, "no temporary breakpoint is left over")
+w.act_dbg_stop.trigger()
+chk(not dp.session_active(), "session stops cleanly after run to cursor")
 # hover expression extraction
 ed.setCursorPosition(1, 4)
 print("FAILS:", fails)

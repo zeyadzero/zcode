@@ -571,6 +571,8 @@ class MainWindow(HubHost, QMainWindow):
         self.act_dbg_cont = A("Continue | كمّل", lambda: self.debug_panel.step("continue"))
         self.act_dbg_cond = A("Edit breakpoint (condition / log) | تعديل نقطة توقف (شرط / رسالة)",
                               self._edit_breakpoint, "Shift+F9")
+        self.act_dbg_tocursor = A("Run to cursor | كمّل لحد السطر",
+                                  lambda: self.debug_panel.run_to_cursor(), "Ctrl+F10")
         self.act_lint = A("Lint | فحص", self.lint_current, "F7", "lint")
         self.act_theme = A("Next theme | الثيم التالي", self.cycle_theme, "Ctrl+Shift+T", "theme")
         self.act_explorer = self.explorer_dock.toggleViewAction()
@@ -778,7 +780,8 @@ class MainWindow(HubHost, QMainWindow):
         m_file = _menu("File | ملف")
         for a in (self.act_new, self.act_new_project, self.act_open, self.act_open_folder,
                   self.act_save, self.act_saveas, self.act_autosave,
-                  self.act_close, self.act_run, self.act_debug, self.act_dbg_cond, self.act_lint,
+                  self.act_close, self.act_run, self.act_debug, self.act_dbg_cond,
+                  self.act_dbg_tocursor, self.act_lint,
                   self.act_quick):
             m_file.addAction(a)
         self.m_recent = m_file.addMenu("Recent Files | ملفات قريبة")
@@ -2257,7 +2260,7 @@ class MainWindow(HubHost, QMainWindow):
         if not logo.isNull():
             box.setIconPixmap(logo.scaled(96, 96, Qt.KeepAspectRatio,
                                           Qt.SmoothTransformation))
-        box.setText("Z Code 3.59.3\n" + T(
+        box.setText("Z Code 3.59.4\n" + T(
             "A DevOps IDE with smart completion, terminal and tools. | "
             "بيئة DevOps متكاملة: محرر بإكمال ذكي وطرفية وأدوات.") +
             "\n\nDevelop By Zeyad Hossam")

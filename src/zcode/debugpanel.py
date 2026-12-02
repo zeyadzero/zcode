@@ -276,6 +276,7 @@ class DebugPanel(QWidget):
             except Exception:
                 pass
             self.client = None
+        self._drop_temp_bp()
         self._set_session_ui(False)
         self._stopped = False
         self._frame_id = None
@@ -302,6 +303,36 @@ class DebugPanel(QWidget):
                 self.out.setPlainText(T("running... | شغّال..."))
         except DAPError as ex:
             self.out.setPlainText(str(ex))
+
+    def run_to_cursor(self):
+        """Ctrl+F10: continue and stop on the cursor line, leaving no breakpoint behind."""
+        ed = self.mw.current_editor()
+        if ed is None or not getattr(ed, "file_path", None):
+            return False
+        line = ed.getCursorPosition()[0]
+        if self.client is None or not self._stopped:
+            if line not in ed.breakpoint_lines():
+                ed.toggle_breakpoint(line)
+            self.out.setPlainText(T("no live session - a breakpoint is set on line %d | "
+                                    "مفيش جلسة شغالة - حطيت نقطة توقف على السطر %d" % (line + 1, line + 1)))
+            return False
+        self._temp_bp = None
+        if line not in ed.breakpoint_lines():
+            ed.toggle_breakpoint(line)   # pushed through _bp_changed
+            self._temp_bp = (ed.file_path, line)
+        self._stopped = False
+        self._step("continue")
+        return True
+
+    def _drop_temp_bp(self):
+        """Remove the breakpoint run-to-cursor added, once it has done its job."""
+        tb = getattr(self, "_temp_bp", None)
+        if not tb:
+            return
+        self._temp_bp = None
+        ed = self._editor_for(tb[0])
+        if ed is not None and tb[1] in ed.breakpoint_lines():
+            ed.toggle_breakpoint(tb[1])
 
     def _thread_id(self):
         try:
@@ -339,6 +370,7 @@ class DebugPanel(QWidget):
             self._refresh_stack(body.get("threadId") or self._thread_id())
             self._set_stepping(True)
             self._update_status(body)
+            self._drop_temp_bp()
         elif name == "output":
             if body.get("category") == "telemetry":
                 return  # adapter internals (ptvsd/debugpy banners), not the program's output
