@@ -1455,8 +1455,10 @@ class GenView(QWidget):
                 it.widget().deleteLater()
         F = E.template_fields()
         en = ui()["GEN_EN"]
+        from .tpllib import LBL
         for i, k in enumerate(self.tpl()["k"]):
-            lab = QLabel(en.get(k, k))
+            pair = LBL.get(k)
+            lab = QLabel(pair[1] if pair and current_lang() == "ar" else en.get(k, k))
             lab.setObjectName("dcHint")
             self.form.addWidget(lab, i // 2 * 2, i % 2)
             e = QLineEdit(self.vals.get(k, F[k][1]))

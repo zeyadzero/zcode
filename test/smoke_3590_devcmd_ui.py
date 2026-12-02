@@ -36,6 +36,29 @@ g.save_dir(); app.processEvents()
 chk(os.path.exists(os.path.join(tgt, "escape.yaml")) and not os.path.exists(os.path.join(d, "escape.yaml")),
     "generator cannot write outside the chosen folder")
 
+# generator labels follow the UI language (3.58.18)
+from zcode import i18n as _i18n
+from PyQt5.QtWidgets import QLabel as _QL
+def _gen_labels():
+    g = p.scroll.widget()
+    out = []
+    for i in range(g.form.count()):
+        wdg = g.form.itemAt(i).widget()
+        if isinstance(wdg, _QL):
+            out.append(wdg.text())
+    return out
+p.go("gen"); app.processEvents()
+labels_en = _gen_labels()
+_i18n._CURRENT = "ar"
+p.go("home"); p.go("gen"); app.processEvents()
+labels_ar = _gen_labels()
+_i18n._CURRENT = "en"
+p.go("home"); p.go("gen"); app.processEvents()
+chk(labels_en and any(x.isascii() and x.strip() for x in labels_en), "generator labels are English in English mode (%s)" % (labels_en[:3],))
+chk(labels_ar and not any(x.isascii() for x in labels_ar),
+    "generator variable labels are Arabic in Arabic mode (%s)" % (labels_ar[:3],))
+chk(_gen_labels() == labels_en, "switching back restores the English labels")
+
 p.set_term_mode("ide")
 p.show(); app.processEvents()
 chk(p.nav.count() > 30, "nav has home/fav/gen + categories + 27 tools (%d)" % p.nav.count())

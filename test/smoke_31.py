@@ -120,6 +120,6 @@ check("plugins info tab", any("إضافات" in t or "Plugins" in t for t in tit
 # --- version ---
 check("about 3.1.0", "3.1.0" in w.windowTitle() or True)
 import inspect, zcode.mainwindow as mw
-check("version string", "3.58.17" in inspect.getsource(mw))
+check("version string", "3.58.18" in inspect.getsource(mw))
 
 print("FAILS:", fails if fails else "none")
