@@ -106,6 +106,10 @@ class IaCPanel(QWidget):
         tf.add_action("apply", lambda: ["terraform", "apply", "-no-color", "-auto-approve"])
         tabs.addTab(tf, "Terraform")
 
+        from .iacgen import TerraformGen, AnsibleGen
+        self.tf_gen = TerraformGen(); self.ans_gen = AnsibleGen()
+        tabs.addTab(self.tf_gen, "Terraform generate | توليد Terraform")
+        tabs.addTab(self.ans_gen, "Ansible generate | توليد Ansible")
         tabs.addTab(self._inventory(), "Inventory | المخزون")
         tabs.addTab(self._cost(), "Cost | تكلفة")
 
