@@ -13,6 +13,29 @@ sent = []
 p = CommandPanel(lambda t, e: sent.append((t, e)))
 p.confirm = lambda t: False
 chk(p.term_mode == "embed", "terminal target defaults to inside the tool (%s)" % p.term_mode)
+# generator: safe paths, nested folders, and no silent overwrite (3.58.17)
+import tempfile
+from PyQt5.QtWidgets import QFileDialog, QMessageBox
+p.go("gen"); app.processEvents(); g = p.scroll.widget()
+d = tempfile.mkdtemp(); tgt = os.path.join(d, "sub"); os.makedirs(tgt, exist_ok=True)
+QFileDialog.getExistingDirectory = staticmethod(lambda *a, **k: tgt)
+asked = []
+QMessageBox.question = staticmethod(lambda *a, **k: (asked.append(1), QMessageBox.No)[1])
+g.tpl = lambda: {"c": "x", "n": "x", "f": "app.yaml", "k": [], "body": "a: 1"}
+g.out.setPlainText("a: 1")
+g.save_dir(); app.processEvents()
+first = os.path.join(tgt, "app.yaml")
+chk(os.path.exists(first), "generator writes a plain file name into the folder")
+g.save_dir(); app.processEvents()
+chk(bool(asked), "generator asks before overwriting an existing file")
+QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.Yes)
+g.save_dir(); app.processEvents()
+chk(os.path.exists(first), "generator writes when the overwrite is confirmed")
+g.tpl = lambda: {"c": "x", "n": "x", "f": "../../escape.yaml", "k": [], "body": "b: 2"}
+g.save_dir(); app.processEvents()
+chk(os.path.exists(os.path.join(tgt, "escape.yaml")) and not os.path.exists(os.path.join(d, "escape.yaml")),
+    "generator cannot write outside the chosen folder")
+
 p.set_term_mode("ide")
 p.show(); app.processEvents()
 chk(p.nav.count() > 30, "nav has home/fav/gen + categories + 27 tools (%d)" % p.nav.count())

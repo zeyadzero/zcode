@@ -1478,16 +1478,31 @@ class GenView(QWidget):
     def save_as(self):
         name = os.path.basename(self.tpl()["f"])
         path, _ = QFileDialog.getSaveFileName(self, name, os.path.join(os.path.expanduser("~"), name))
-        if path:
+        if path and self._keep(path):
             with open(path, "w", encoding="utf-8") as f:
                 f.write(self.out.toPlainText())
             self.p.say(I("savedTo") + path, raw=True)
 
+    def _keep(self, path):
+        """Never overwrite an existing file without asking."""
+        if not os.path.exists(path):
+            return True
+        from PyQt5.QtWidgets import QMessageBox
+        r = QMessageBox.question(self, I("tplTitle"), I("tplOver") + os.path.basename(path),
+                                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        return r == QMessageBox.Yes
+
     def save_dir(self):
+        from .tpllib import safe_name
         d = QFileDialog.getExistingDirectory(self, "", os.path.expanduser("~"))
         if d:
-            path = os.path.join(d, self.tpl()["f"])
-            os.makedirs(os.path.dirname(path), exist_ok=True)
+            rel = safe_name(self.tpl()["f"])
+            path = os.path.join(d, rel)
+            if not self._keep(path):
+                return
+            parent = os.path.dirname(path)
+            if parent:
+                os.makedirs(parent, exist_ok=True)
             with open(path, "w", encoding="utf-8") as f:
                 f.write(self.out.toPlainText())
             self.p.say(I("savedTo") + path, raw=True)
