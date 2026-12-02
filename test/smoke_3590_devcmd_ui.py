@@ -22,6 +22,7 @@ QFileDialog.getExistingDirectory = staticmethod(lambda *a, **k: tgt)
 asked = []
 QMessageBox.question = staticmethod(lambda *a, **k: (asked.append(1), QMessageBox.No)[1])
 g.tpl = lambda: {"c": "x", "n": "x", "f": "app.yaml", "k": [], "body": "a: 1"}
+g.fname.setText("app.yaml")
 g.out.setPlainText("a: 1")
 g.save_dir(); app.processEvents()
 first = os.path.join(tgt, "app.yaml")
@@ -32,6 +33,7 @@ QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.Yes)
 g.save_dir(); app.processEvents()
 chk(os.path.exists(first), "generator writes when the overwrite is confirmed")
 g.tpl = lambda: {"c": "x", "n": "x", "f": "../../escape.yaml", "k": [], "body": "b: 2"}
+g.fname.setText("../../escape.yaml")
 g.save_dir(); app.processEvents()
 chk(os.path.exists(os.path.join(tgt, "escape.yaml")) and not os.path.exists(os.path.join(d, "escape.yaml")),
     "generator cannot write outside the chosen folder")
@@ -58,6 +60,23 @@ chk(labels_en and any(x.isascii() and x.strip() for x in labels_en), "generator 
 chk(labels_ar and not any(x.isascii() for x in labels_ar),
     "generator variable labels are Arabic in Arabic mode (%s)" % (labels_ar[:3],))
 chk(_gen_labels() == labels_en, "switching back restores the English labels")
+
+# the edited file name is honoured (3.58.19)
+g = p.scroll.widget() if p.scroll.widget() is not None else None
+p.go("gen"); app.processEvents(); g = p.scroll.widget()
+import tempfile as _tf
+d2 = _tf.mkdtemp()
+QFileDialog.getExistingDirectory = staticmethod(lambda *a, **k: d2)
+QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.Yes)
+g.tpl = lambda: {"c": "x", "n": "x", "f": "deployment.yaml", "k": [], "body": "kind: Deployment"}
+g.out.setPlainText("kind: Deployment")
+g.fname.setText("my-app.yaml")
+g.save_dir(); app.processEvents()
+chk(os.path.exists(os.path.join(d2, "my-app.yaml")), "generator writes the file name you typed")
+g.fname.setText("../../evil.yaml")
+g.save_dir(); app.processEvents()
+chk(os.path.exists(os.path.join(d2, "evil.yaml")) and not os.path.exists(os.path.join(os.path.dirname(d2), "evil.yaml")),
+    "an edited name still cannot escape the folder")
 
 p.set_term_mode("ide")
 p.show(); app.processEvents()

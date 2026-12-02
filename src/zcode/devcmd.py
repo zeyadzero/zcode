@@ -1477,8 +1477,13 @@ class GenView(QWidget):
         QApplication.clipboard().setText(self.out.toPlainText())
         self.p.say("copied")
 
+    def _fname(self):
+        """The name box is editable: whatever is in it is what gets written."""
+        from .tpllib import safe_name
+        return safe_name((self.fname.text() or "").strip() or self.tpl()["f"])
+
     def save_as(self):
-        name = os.path.basename(self.tpl()["f"])
+        name = os.path.basename(self._fname())
         path, _ = QFileDialog.getSaveFileName(self, name, os.path.join(os.path.expanduser("~"), name))
         if path and self._keep(path):
             with open(path, "w", encoding="utf-8") as f:
@@ -1495,10 +1500,9 @@ class GenView(QWidget):
         return r == QMessageBox.Yes
 
     def save_dir(self):
-        from .tpllib import safe_name
         d = QFileDialog.getExistingDirectory(self, "", os.path.expanduser("~"))
         if d:
-            rel = safe_name(self.tpl()["f"])
+            rel = self._fname()
             path = os.path.join(d, rel)
             if not self._keep(path):
                 return
