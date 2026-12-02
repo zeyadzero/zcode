@@ -80,6 +80,8 @@ _L("nginx", "Nginx | إنجنكس", extensions=(".nginx", ".conf"),
 _L("cpp", "C/C++ | سي/سي++",
    extensions=(".c", ".h", ".cpp", ".cc", ".cxx", ".hpp"), lexer="cpp",
    comment="//")
+_L("java", "Java | جافا", extensions=(".java",), lexer="cpp", comment="//")
+_L("php", "PHP | بي إتش بي", extensions=(".php", ".phtml"), lexer="html", comment="//")
 _L("csharp", "C# | سي شارب", extensions=(".cs",), lexer="cpp", comment="//")
 _L("go", "Go | جو", extensions=(".go",), lexer="cpp", comment="//", icon="go")
 _L("sql", "SQL | إس كيو إل", extensions=(".sql",), lexer="sql", icon="mysql")
@@ -91,7 +93,7 @@ _L("html", "HTML | إتش تي إم إل", extensions=(".html", ".htm", ".xml"),
 _L("css", "CSS | سي إس إس", extensions=(".css",), lexer="css", comment="//",
    icon="css3")
 _L("js", "JavaScript | جافاسكربت",
-   extensions=(".js", ".mjs", ".jsx", ".ts", ".tsx"), lexer="js",
+   extensions=(".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx"), lexer="js",
    comment="//", icon="javascript")
 _L("diff", "Diff | فرق", extensions=(".diff", ".patch"), lexer="diff",
    comment=None)

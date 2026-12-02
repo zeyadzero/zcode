@@ -80,6 +80,11 @@ RUN_CMD = {
     ".c": "gcc '{f}' -o /tmp/zcode-run && /tmp/zcode-run",
     ".cpp": "g++ '{f}' -o /tmp/zcode-run && /tmp/zcode-run",
     ".cc": "g++ '{f}' -o /tmp/zcode-run && /tmp/zcode-run",
+    ".cxx": "g++ '{f}' -o /tmp/zcode-run && /tmp/zcode-run",
+    ".cjs": "node '{f}'",
+    ".java": "java '{f}'",
+    ".php": "php '{f}'",
+    ".ts": "d=$(mktemp -d) && tsc --outDir \"$d\" '{f}'; node \"$d\"/$(basename '{f}' .ts).js",
     ".cs": "dotnet run",
 }
 DEBUG_CMD = {
@@ -2303,7 +2308,7 @@ class MainWindow(HubHost, QMainWindow):
         if not logo.isNull():
             box.setIconPixmap(logo.scaled(96, 96, Qt.KeepAspectRatio,
                                           Qt.SmoothTransformation))
-        box.setText("Z Code 3.61.3\n" + T(
+        box.setText("Z Code 3.62.0\n" + T(
             "A DevOps IDE with smart completion, terminal and tools. | "
             "بيئة DevOps متكاملة: محرر بإكمال ذكي وطرفية وأدوات.") +
             "\n\nDevelop By Zeyad Hossam")
