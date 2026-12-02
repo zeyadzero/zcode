@@ -72,6 +72,115 @@ def I(key):
     return _clean(v) if not key.startswith("ph") else v
 
 
+_AR = re.compile(r"[\u0600-\u06FF]")
+_NON_AR = re.compile(r"[^\u0600-\u06FF\s]+")
+
+
+def bidi(s):
+    """Keep Latin names and their punctuation in reading order inside an RTL line.
+
+    Arabic UI: every Latin/digit run is wrapped in a Unicode isolate (FSI..PDI),
+    and a string with no Arabic at all is isolated whole, so ".dockerignore"
+    keeps its dot on the left and "(multi-stage)" keeps its brackets in order.
+    English UI: returned unchanged. Zero-width, so the stored name is untouched.
+    """
+    if not s or current_lang() != "ar":
+        return s
+    if not _AR.search(s):
+        return "\u2068" + s + "\u2069"
+    return _NON_AR.sub(lambda m: ("\u2068" + m.group(0) + "\u2069")
+                       if re.search(r"[0-9A-Za-z]", m.group(0)) else m.group(0), s)
+
+
+def split_pair(name):
+    """'English/العربية' -> (english, arabic); None when the name is one language.
+
+    A slash inside a plain name ("Dockerfile — Python (Flask/FastAPI)") is not a
+    separator, so the split only happens where the right-hand side is Arabic.
+    """
+    if "/" not in name:
+        return None
+    for i, ch in enumerate(name):
+        if ch == "/" and _AR.search(name[i + 1:]):
+            return name[:i].strip(), name[i + 1:].strip()
+    return None
+
+
+CSS = """
+#tlRoot { background: @bg; }
+#tlRoot QLabel { color: @tx; }
+#tlRoot QCheckBox { color: @tx; }
+#tlHead { background: @sf; border-bottom: 1px solid @bd; }
+QLabel#tlTitle { color: @tx; font-size: 15px; font-weight: 700; }
+QLabel#tlHint { color: @mu; font-size: 12px; }
+QLabel#tlSec { color: @mu; font-size: 11px; font-weight: 700; }
+QLineEdit#tlInput, QComboBox#tlInput { background: @sf2; border: 1px solid @bd; border-radius: 9px;
+                                       padding: 4px 9px; color: @tx; }
+QLineEdit#tlInput:focus, QComboBox#tlInput:focus { border: 1px solid @ac; }
+QListWidget#tlList { background: @sf; border: 1px solid @bd; border-radius: 10px; outline: 0; }
+QListWidget#tlList::item { padding: 6px 8px; border-radius: 8px; margin: 1px 4px; color: @tx; }
+QListWidget#tlList::item:selected { background: @acs; color: @ac2; font-weight: 600; }
+QPlainTextEdit#tlPrev { background: @code; color: @cd; border: 1px solid @bd; border-radius: 10px;
+                        font-family: monospace; font-size: 12px; }
+QFrame#tlPanel { background: @sf; border: 1px solid @bd; border-radius: 12px; }
+#tlBtn { background: @sf2; color: @tx; border: 1px solid @bd; border-radius: 8px; padding: 4px 11px; }
+#tlBtn:hover { border-color: @ac; }
+#tlGo { background: @ac2; color: @on_ac; border: 1px solid @ac2; border-radius: 8px;
+        padding: 4px 12px; font-weight: 600; }
+#tlGo:hover { background: @ac; border-color: @ac; }
+QTabWidget#tlTabs::pane { border: 0; background: @bg; }
+QTabWidget#tlTabs QTabBar::tab { background: @sf2; color: @mu; border: 0; padding: 6px 14px;
+                                 border-radius: 9px; margin: 2px; }
+QTabWidget#tlTabs QTabBar::tab:selected { background: @ac; color: @on_ac; font-weight: 600; }
+"""
+
+# 7 bundles, each a set of template indexes written into one folder
+BUNDLES = [
+    ("b_docker", ["0", "6", "7"]),
+    ("b_k8s", ["80", "14", "21"]),
+    ("b_prod", ["11", "12", "13", "21", "25", "22"]),
+    ("b_ci", ["52", "86", "6"]),
+    ("b_aws", ["49", "46", "48"]),
+    ("b_linux", ["55", "57", "61"]),
+    ("b_mon", ["69", "70", "73"]),
+]
+
+
+# field labels in each language (the shipped library labels are Arabic only)
+LBL = {
+    "name": ("Application name", "اسم التطبيق"), "port": ("Port", "المنفذ"),
+    "ver": ("Version", "الإصدار"), "image": ("Image", "الصورة"),
+    "dbpw": ("DB password", "كلمة مرور قاعدة البيانات"), "replicas": ("Replicas", "عدد النسخ"),
+    "ns": ("Namespace", "النطاق"), "cpu": ("CPU limit", "حد المعالج"),
+    "mem": ("Memory limit", "حد الذاكرة"), "host": ("Domain", "الدومين"),
+    "env": ("Environment", "البيئة"), "size": ("Size", "الحجم"),
+    "sched": ("Cron schedule", "الجدولة"), "repo": ("Git repository", "رابط المستودع"),
+    "branch": ("Branch", "الفرع"), "path": ("Manifest path", "مسار المانيفست"),
+    "pkg": ("Package", "الحزمة"), "user": ("User", "المستخدم"),
+    "region": ("Region", "المنطقة"), "itype": ("Instance type", "نوع السيرفر"),
+    "cidr": ("CIDR range", "نطاق الشبكة"), "bucket": ("Bucket", "الخزنة"),
+    "reg": ("Registry", "مستودع الصور"), "cmd": ("Run command", "أمر التشغيل"),
+    "dir": ("Folder", "المجلد"),
+}
+
+
+def qss():
+    t = theme()
+    css = CSS
+    for k in sorted(t, key=len, reverse=True):
+        css = css.replace("@" + k, str(t[k]))
+    return css
+
+
+def safe_name(name):
+    """File name from a template: keep the folder part, drop anything dangerous."""
+    name = (name or "file").replace("\\", "/")
+    while "/../" in "/" + name + "/" or name.startswith("../"):
+        name = re.sub(r"(^|/)\.\.(/|$)", "/", name)
+    name = name.lstrip("/")
+    return name or "file"
+
+
 def L(pair):
     """[en, ar] -> the current language side."""
     if not pair:
@@ -1434,7 +1543,9 @@ class GenView(QWidget):
         self.sel = QComboBox()
         self.sel.setObjectName("dcInput")
         for i, t in enumerate(panel.tpls):
-            self.sel.addItem("%s: %s  (%s)" % (t["c"], t["n"], t["f"]), i)
+            pair = split_pair(t["n"])
+            nm = (pair[1] if current_lang() == "ar" else pair[0]) if pair else t["n"]
+            self.sel.addItem("%s: %s  (%s)" % (t["c"], nm, t["f"]), i)
         self.sel.setEditable(True)
         self.sel.setInsertPolicy(QComboBox.NoInsert)
         comp = QCompleter([self.sel.itemText(i) for i in range(self.sel.count())])

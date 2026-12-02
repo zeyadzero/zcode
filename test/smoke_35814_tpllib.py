@@ -77,6 +77,24 @@ p = os.path.join(d2, "sub", "x.yaml")
 w.tpls[0]["f"]
 chk(tpllib.safe_name("../../etc/passwd") == "etc/passwd", "paths cannot escape the target folder (%s)" % tpllib.safe_name("../../etc/passwd"))
 chk(tpllib.safe_name(".github/workflows/ci.yml") == ".github/workflows/ci.yml", "nested template paths kept")
+# 3.58.23: bidi isolation keeps Latin names in reading order inside an Arabic line
+i18n._CURRENT = "ar"
+chk(tpllib.bidi(".dockerignore").startswith("\u2068") and tpllib.bidi(".dockerignore").endswith("\u2069"),
+    "a pure-Latin name is isolated whole in Arabic")
+chk(tpllib.bidi("Dockerfile \u2014 Node.js (multi-stage)") == "\u2068Dockerfile \u2014 Node.js (multi-stage)\u2069",
+    "dots and brackets stay in reading order")
+m = tpllib.bidi("\u062a\u0637\u0628\u064a\u0642 Docker")
+chk("\u2068Docker\u2069" in m and "\u062a\u0637\u0628\u064a\u0642" in m,
+    "only the Latin run is isolated inside an Arabic line")
+chk(tpllib.bidi("\u062a\u0637\u0628\u064a\u0642") == "\u062a\u0637\u0628\u064a\u0642", "pure Arabic is left alone")
+w.set_lang("ar"); app.processEvents()
+txt = w.list.item(0).text()
+chk("\u2068" in txt and "\u2069" in txt, "the Arabic list isolates its names")
+raw = w.tpls[w.list.item(0).data(Qt.UserRole)]["f"]
+chk(raw in txt.replace("\u2068", "").replace("\u2069", ""), "the stored file name itself is unchanged")
+w.set_lang("en"); app.processEvents()
+chk("\u2068" not in w.list.item(0).text(), "English list carries no isolate characters")
+
 print("\n%d failure(s)" % len(bad))
 for b in bad: print(" - " + b)
 sys.exit(1 if bad else 0)

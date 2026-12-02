@@ -15,7 +15,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushBut
                              QMessageBox)
 
 from . import devcmd_engine as E
-from .devcmd import theme, I, L
+from .devcmd import theme, I, L, bidi, split_pair
 from .i18n import current_lang
 
 CSS = """
@@ -274,13 +274,14 @@ class TemplateLibrary(QWidget):
         self.list.clear()
         for i, t in self.visible():
             name = t["n"].replace("|", "/")
-            if "/" in name:   # library names ship as "English/العربية"
-                en, ar = name.split("/", 1)
-                name = ar.strip() if self.lang == "ar" else en.strip()
+            pair = split_pair(name)   # only splits where the right side is Arabic
+            if pair is not None:
+                en, ar = pair
+                name = ar if self.lang == "ar" else en
             short = name if len(name) <= 34 else name[:33].rstrip() + "\u2026"
-            it = QListWidgetItem("%s\n%s" % (short, t["f"]))
+            it = QListWidgetItem("%s\n%s" % (bidi(short), bidi(t["f"])))
             it.setData(Qt.UserRole, i)
-            it.setToolTip("%s\n%s" % (name, t["c"]))
+            it.setToolTip("%s\n%s" % (bidi(name), bidi(t["c"])))
             self.list.addItem(it)
         self.list.blockSignals(False)
         self.count.setText("%d / %d" % (self.list.count(), len(self.tpls)))
@@ -332,7 +333,7 @@ class TemplateLibrary(QWidget):
             self.form.addWidget(cell, i // 2, i % 2)
         rows = (len(t["k"]) + 1) // 2
         self.form_box.setMinimumHeight(rows * 62 + 20)
-        self.file_lbl.setText("%s  ·  %s" % (t["c"], t["f"]))
+        self.file_lbl.setText("%s  ·  %s" % (bidi(t["c"]), bidi(t["f"])))
         self.draw()
 
     def draw(self):
@@ -388,7 +389,7 @@ class TemplateLibrary(QWidget):
             return
         self.bundles.clear()
         for key, idxs in BUNDLES:
-            it = QListWidgetItem(I(key))
+            it = QListWidgetItem(bidi(I(key)))
             it.setData(Qt.UserRole, idxs)
             self.bundles.addItem(it)
         if self.bundles.count():
@@ -400,11 +401,12 @@ class TemplateLibrary(QWidget):
         if it is None:
             return
         idxs = it.data(Qt.UserRole)
-        self.bdesc.setText("%s\n%s\n%d %s" % (it.text(), I(BUNDLES[self.bundle][0] + "_d"), len(idxs), I("tplFiles")))
+        self.bdesc.setText("%s\n%s\n%d %s" % (bidi(it.text()), bidi(I(BUNDLES[self.bundle][0] + "_d")),
+                                                 len(idxs), I("tplFiles")))
         self.blist.blockSignals(True)
         self.blist.clear()
         for i in idxs:
-            li = QListWidgetItem(safe_name(self.tpls[int(i)]["f"]))
+            li = QListWidgetItem(bidi(safe_name(self.tpls[int(i)]["f"])))
             li.setData(Qt.UserRole, int(i))
             self.blist.addItem(li)
         self.blist.blockSignals(False)
