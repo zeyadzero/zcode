@@ -165,6 +165,8 @@ class MainWindow(HubHost, QMainWindow):
         self.k8s_panel = K8sLivePanel(lambda: self.explorer.root_path, self._pick_project_root,
                                      run_in_terminal=lambda c: self.terminal.run_command(c))
         self.ssh_panel = SSHPanel()
+        from .remotepanel import WorkspacePanel
+        self.remote_ws = WorkspacePanel()
         from .dotnetpanel import DotNetTabs
         self.dotnet_panel = DotNetTabs(run_in_terminal=lambda c, cwd=None: self.terminal.run_command(c))
         from .cloudpanel import CloudTabsPanel
@@ -240,7 +242,7 @@ class MainWindow(HubHost, QMainWindow):
         self.outline_panel.tree.itemClicked.connect(self._outline_jump)
         for w, t in ((self.git_panel, "Git"), (self.docker_panel, "Docker"),
                      (self.compose_panel, "Compose"), (self.k8s_panel, "K8s"),
-                     (self.ssh_panel, "SSH"), (self.cloud_panel, "Cloud | سحابة"),
+                     (self.ssh_panel, "SSH"), (self.remote_ws, "Workspace | مساحة عن بعد"), (self.cloud_panel, "Cloud | سحابة"),
                      (self.link_panel, "Link"), (self.cron_panel, "Cron"),
                      (self.runbook_panel, "Runbook"),
                      (self.sysadmin_panel, "Linux | لينكس"),
@@ -278,6 +280,10 @@ class MainWindow(HubHost, QMainWindow):
                      (self.utils_panel, "Tools | أدوات")):
             self.tools_tabs.addTab(_scrolled(w), t)
         self.ssh_panel.open_remote.connect(self.open_remote_file)
+        self.remote_ws.open_remote.connect(self.open_remote_target)
+        self.remote_ws.run_in_terminal = lambda c: (self.terminal_dock.setVisible(True),
+                                                       self.bottom_tabs.setCurrentWidget(self.terminal),
+                                                       self.terminal.new_tab(), self.terminal.run_command(c))
         self.ssh_panel.term_requested = self._open_ssh_terminal
         self.ssh_panel.run_in_terminal = lambda c: self.terminal.run_command(c)
         self.k8s_panel.live.term_command.connect(
@@ -1533,6 +1539,19 @@ class MainWindow(HubHost, QMainWindow):
             ed.SendScintilla(ed.SCI_GOTOLINE, max(0, line - 1))
             ed.setFocus()
 
+    def open_remote_target(self, target, path, content):
+        """A file from a Remote-tab target (ssh / docker / podman / k8s)."""
+        label = "%s:%s" % (target.label(), os.path.basename(path))
+        ed = self.new_tab(title=label)
+        if ed:
+            ed.setText(content)
+            ed.setModified(False)
+            ed.set_lang(__import__("zcode.completion", fromlist=["lang_for_path"]).lang_for_path(path))
+            ed.set_lexer_for_lang()
+            ed._remote = (target, path)
+            ed._title = label
+            self._update_tab_title(ed)
+
     def open_remote_file(self, conn, path, content):
         ed = self.new_tab(title=f"{conn}:{os.path.basename(path)}")
         if ed:
@@ -1658,14 +1677,17 @@ class MainWindow(HubHost, QMainWindow):
             pass
 
     def _save_remote(self, ed, conn, path):
-        p = subprocess.run(["ssh", "-o", "BatchMode=yes", conn, "cat > " + path],
-                           input=ed.text().encode("utf-8"), capture_output=True)
-        if p.returncode == 0:
-            ed.setModified(False)
-            self._update_tab_title(ed)
-            self.statusBar().showMessage("saved over ssh ✓", 3000)
-        else:
-            QMessageBox.warning(self, "Z Code", "ssh save failed:\n" + p.stderr.decode("utf-8", "replace"))
+        """conn is a Remote-tab Target, or the 'user@host' text of the SSH tab."""
+        from . import remotefs
+        target = conn if hasattr(conn, "argv") else remotefs.Target("ssh", host=conn)
+        try:
+            remotefs.write_file(target, path, ed.text())
+        except remotefs.RemoteError as ex:
+            QMessageBox.warning(self, "Z Code", "remote save failed | فشل الحفظ عن بعد:\n" + str(ex))
+            return
+        ed.setModified(False)
+        self._update_tab_title(ed)
+        self.statusBar().showMessage("saved on %s ✓ | اتحفظ على %s" % (target.label(), target.label()), 3000)
 
     def save_as(self):
         ed = self.current_editor()
@@ -2308,7 +2330,7 @@ class MainWindow(HubHost, QMainWindow):
         if not logo.isNull():
             box.setIconPixmap(logo.scaled(96, 96, Qt.KeepAspectRatio,
                                           Qt.SmoothTransformation))
-        box.setText("Z Code 3.62.0\n" + T(
+        box.setText("Z Code 3.63.0\n" + T(
             "A DevOps IDE with smart completion, terminal and tools. | "
             "بيئة DevOps متكاملة: محرر بإكمال ذكي وطرفية وأدوات.") +
             "\n\nDevelop By Zeyad Hossam")

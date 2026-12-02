@@ -1,0 +1,152 @@
+"""Remote workspaces: browse, read and write files on an SSH host, inside a
+Docker/Podman container or inside a Kubernetes pod, using only the client
+tools the user already has (ssh, docker, podman, kubectl). Nothing is stored
+except host names; passwords are never handled here (key / agent auth)."""
+import shlex
+import subprocess
+
+KINDS = ("ssh", "docker", "podman", "k8s")
+
+
+class Target:
+    def __init__(self, kind, host="", user="", port="", key="", container="", pod="",
+                 namespace="", k8s_container=""):
+        if kind not in KINDS:
+            raise ValueError("unknown remote kind: %s" % kind)
+        self.kind = kind
+        self.host, self.user, self.port, self.key = host, user, str(port or ""), key
+        self.container, self.pod = container, pod
+        self.namespace, self.k8s_container = namespace, k8s_container
+
+    def label(self):
+        if self.kind == "ssh":
+            return "%s%s" % ((self.user + "@") if self.user else "", self.host)
+        if self.kind in ("docker", "podman"):
+            return "%s:%s" % (self.kind, self.container)
+        return "k8s:%s/%s" % (self.namespace or "default", self.pod)
+
+    def valid(self):
+        if self.kind == "ssh":
+            return bool(self.host)
+        if self.kind in ("docker", "podman"):
+            return bool(self.container)
+        return bool(self.pod)
+
+    def argv(self, cmd, interactive=False):
+        """argv that runs `cmd` (a /bin/sh command line) on the target."""
+        if self.kind == "ssh":
+            a = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8"]
+            if self.port:
+                a += ["-p", self.port]
+            if self.key:
+                a += ["-i", self.key]
+            return a + [self.label(), cmd]
+        if self.kind in ("docker", "podman"):
+            return [self.kind, "exec", "-i", self.container, "sh", "-c", cmd]
+        a = ["kubectl", "exec", "-i"]
+        if self.namespace:
+            a += ["-n", self.namespace]
+        a.append(self.pod)
+        if self.k8s_container:
+            a += ["-c", self.k8s_container]
+        return a + ["--", "sh", "-c", cmd]
+
+    def shell_argv(self):
+        """argv for an interactive shell on the target (for a terminal tab)."""
+        if self.kind == "ssh":
+            a = ["ssh"]
+            if self.port:
+                a += ["-p", self.port]
+            if self.key:
+                a += ["-i", self.key]
+            return a + [self.label()]
+        if self.kind in ("docker", "podman"):
+            return [self.kind, "exec", "-it", self.container, "sh"]
+        a = ["kubectl", "exec", "-it"]
+        if self.namespace:
+            a += ["-n", self.namespace]
+        a.append(self.pod)
+        if self.k8s_container:
+            a += ["-c", self.k8s_container]
+        return a + ["--", "sh"]
+
+    def shell_command(self):
+        return " ".join(shlex.quote(x) for x in self.shell_argv())
+
+
+class RemoteError(Exception):
+    pass
+
+
+def run(target, cmd, data=None, timeout=30):
+    try:
+        p = subprocess.run(target.argv(cmd), input=data, stdout=subprocess.PIPE,
+                           stderr=subprocess.PIPE, timeout=timeout)
+    except FileNotFoundError:
+        raise RemoteError("%s is not installed on this machine" % target.argv(cmd)[0])
+    except subprocess.TimeoutExpired:
+        raise RemoteError("timed out after %ds" % timeout)
+    if p.returncode != 0:
+        raise RemoteError(p.stderr.decode("utf-8", "replace").strip() or ("exit %d" % p.returncode))
+    return p.stdout
+
+
+def home(target):
+    return run(target, "cd ~ 2>/dev/null && pwd || pwd").decode().strip() or "/"
+
+
+def listdir(target, path):
+    """[(name, is_dir)] sorted dirs first. Names with newlines are not supported."""
+    out = run(target, "ls -1Ap -- %s" % shlex.quote(path)).decode("utf-8", "replace")
+    rows = []
+    for line in out.splitlines():
+        if not line:
+            continue
+        if line.endswith("/"):
+            rows.append((line[:-1], True))
+        else:
+            rows.append((line, False))
+    rows.sort(key=lambda r: (not r[1], r[0].lower()))
+    return rows
+
+
+def read_file(target, path, limit=5_000_000):
+    data = run(target, "cat -- %s" % shlex.quote(path), timeout=60)
+    if len(data) > limit:
+        raise RemoteError("file is larger than %d MB" % (limit // 1_000_000))
+    if b"\0" in data[:8192]:
+        raise RemoteError("binary file")
+    return data.decode("utf-8", "replace")
+
+
+def write_file(target, path, text):
+    run(target, "cat > %s" % shlex.quote(path), data=text.encode("utf-8"), timeout=60)
+
+
+def make_dir(target, path):
+    run(target, "mkdir -p -- %s" % shlex.quote(path))
+
+
+def remove_path(target, path):
+    run(target, "rm -rf -- %s" % shlex.quote(path))
+
+
+def list_targets(kind, namespace=""):
+    """Names of running containers / pods the local client can see."""
+    me = Target(kind if kind != "ssh" else "docker")
+    if kind in ("docker", "podman"):
+        cmd = [kind, "ps", "--format", "{{.Names}}"]
+    elif kind == "k8s":
+        cmd = ["kubectl", "get", "pods", "-o", "name"] + (["-n", namespace] if namespace else [])
+    else:
+        return []
+    try:
+        p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=15)
+    except FileNotFoundError:
+        raise RemoteError("%s is not installed on this machine" % cmd[0])
+    except subprocess.TimeoutExpired:
+        raise RemoteError("timed out")
+    if p.returncode != 0:
+        raise RemoteError(p.stderr.decode("utf-8", "replace").strip() or "failed")
+    names = [l.strip() for l in p.stdout.decode().splitlines() if l.strip()]
+    return [n.split("/", 1)[-1] for n in names]
