@@ -71,7 +71,9 @@
    "tmExt": "نافذة خارجية",
    "tmLabel": "الأوامر تتنفّذ فين",
    "tmHint": "لسه مفيش حاجة اتنفّذت. الأوامر اللي هتشغّلها هتظهر هنا.",
-   "tmNoExt": "مفيش تطبيق ترمنال خارجي متسطّب، نُفّذ في ترمنال الـ IDE"
+   "tmNoExt": "مفيش تطبيق ترمنال خارجي متسطّب، نُفّذ في ترمنال الـ IDE",
+   "newTab": "تاب ترمنال جديد",
+   "renameTab": "اسم التاب"
   },
   "en": {
    "ph": "Search every command… (e.g. docker run, firewall, pod, ssh)",
@@ -144,7 +146,9 @@
    "tmExt": "External window",
    "tmLabel": "Where commands run",
    "tmHint": "Nothing ran yet. Commands you run show up here.",
-   "tmNoExt": "No external terminal app found, ran it in the IDE terminal"
+   "tmNoExt": "No external terminal app found, ran it in the IDE terminal",
+   "newTab": "New terminal tab",
+   "renameTab": "Tab name"
   }
  },
  "CATS": [

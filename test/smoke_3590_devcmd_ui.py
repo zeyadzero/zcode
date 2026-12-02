@@ -52,9 +52,19 @@ p.go("tool", "linux"); app.processEvents()
 pw = next(x for x in p.scroll.widget().findChildren(CommandCard) if x.c["tpl"].startswith("pwd"))
 n = len(sent)
 pw.go(); app.processEvents()
-chk(p.eterm is not None and p.embox.isVisible(), "embedded terminal opens inside the tool")
+chk(p.etabs is not None and p.embox.isVisible(), "embedded terminal opens inside the tool")
+chk(p.etabs.count() == 1, "in-tool terminal starts with one tab")
+p.new_etab(); p.new_etab(); app.processEvents()
+chk(p.etabs.count() == 3, "the + button adds terminal tabs (%d)" % p.etabs.count())
+chk(p.cur_etab() is p.etabs.widget(2), "the new tab becomes the active one")
+p.rename_etab(2) if False else None
+p.etabs.setTabText(2, "logs"); p._sync_strip()
+chk(p.tab_lbl.text() == "logs", "strip follows the active tab name (%s)" % p.tab_lbl.text())
+p.close_etab(0); app.processEvents()
+chk(p.etabs.count() == 2, "closing a tab leaves the rest")
+p.setCurrentIndex = None
 chk(len(sent) == n, "embedded mode does not touch the IDE terminal")
-chk(p.tab_lbl.text() == "bash", "strip shows the in-tool terminal")
+chk(p.etabs.count() == 2 and p.cur_etab() is not None, "active tab still usable after a close")
 p.set_term_mode("ide")
 pw.go(); app.processEvents()
 chk(len(sent) == n + 1, "IDE mode sends the command to the IDE terminal")
@@ -68,8 +78,6 @@ chk(q.term_mode == "ext", "terminal target is remembered between sessions (%s)" 
 q.set_term_mode("embed")
 chk(q.term_mode == "embed" and q.store.get("term_mode", "") == "embed", "target change is saved")
 p.set_term_mode("ide")
-if p.eterm is not None:
-    p.eterm.shutdown()
-    p.eterm = None
+p.shutdown()
 
 print("FAILS:", bad); sys.exit(1 if bad else 0)

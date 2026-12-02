@@ -16,7 +16,8 @@ from PyQt5.QtGui import QColor, QFont, QFontMetrics, QKeySequence
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QLineEdit,
                              QComboBox, QListWidget, QListWidgetItem, QScrollArea, QFrame,
                              QSplitter, QCheckBox, QPlainTextEdit, QGridLayout, QFileDialog,
-                             QMessageBox, QApplication, QSizePolicy, QShortcut)
+                             QMessageBox, QApplication, QSizePolicy, QShortcut, QTabWidget, QTabBar,
+                             QInputDialog)
 
 from . import devcmd_engine as E
 from .i18n import current_lang
@@ -202,6 +203,11 @@ QLabel#dcTermLbl { color: #cbd5e1; font-size: 12px; }
              padding: 2px 9px; font-size: 12px; }
 #dcTermBtn:hover { border-color: @ac; }
 #dcFlag { border-radius: 7px; }
+#dcEtabs::pane { border: 0; background: @termbg; }
+#dcEtabs QTabBar::tab { background: #1b2430; color: #cbd5e1; border: 0; padding: 3px 10px;
+                        margin: 0 2px 0 0; border-radius: 7px 7px 0 0; font-size: 12px; }
+#dcEtabs QTabBar::tab:selected { background: @ac; color: @on_ac; }
+#dcEtabs QTabBar::tab:hover { color: #ffffff; }
 QLabel#dcToast { background: @ac2; color: @on_ac; border-radius: 10px; padding: 3px 12px; }
 QLabel#dcEmpty { color: @mu; font-size: 13px; }
 QLabel#dcHint { color: @mu; font-size: 12px; }
@@ -214,6 +220,24 @@ def QSS(t=None):
     for k in sorted(t, key=len, reverse=True):   # @ac2 before @ac, @sf2 before @sf
         css = css.replace("@" + k, str(t[k]))
     return css
+
+
+# extra rc for the in-tool terminals: colour-friendly defaults
+TERM_RC = """
+export CLICOLOR=1
+export TERM=xterm-256color
+export COLORTERM=truecolor
+alias ls='ls --color=auto'
+alias ll='ls -lh --color=auto'
+alias la='ls -lah --color=auto'
+alias grep='grep --color=auto'
+alias egrep='egrep --color=auto'
+alias fgrep='fgrep --color=auto'
+alias diff='diff --color=auto'
+alias ip='ip -color=auto'
+alias dmesg='dmesg --color=auto'
+export LESS='-R'
+"""
 
 
 class Store:
@@ -311,7 +335,7 @@ class CommandPanel(QWidget):
         self.term = term                 # callback into the IDE terminal dock
         self.store = Store()
         self.term_mode = self.store.get("term_mode", "embed")
-        self.eterm = None                # embedded terminal, created on first use
+        self.etabs = None                # in-tool terminal tabs, created on first use
         self.tools = E.load_tools()
         self.tby = {t["id"]: t for t in self.tools}
         self.cby = {c["id"]: c for t in self.tools for c in t["cmds"]}
@@ -461,6 +485,12 @@ class CommandPanel(QWidget):
         self.tab_lbl.setObjectName("dcTab")
         self.tab_lbl.setLayoutDirection(Qt.LeftToRight)
         th.addWidget(self.tab_lbl)
+        self.new_btn = QPushButton("+")
+        self.new_btn.setObjectName("dcTermBtn")
+        self.new_btn.setFixedWidth(26)
+        self.new_btn.setToolTip(I("newTab"))
+        self.new_btn.clicked.connect(lambda: self.new_etab())
+        th.addWidget(self.new_btn)
         th.addStretch(1)
         self.strip = {}
         for key, obj in (("stop", "dcStop"), ("kill", "dcKill")):
@@ -496,23 +526,27 @@ class CommandPanel(QWidget):
         self._tt.timeout.connect(lambda: self.toast.setVisible(False))
 
     def shutdown(self):
-        """Stop the in-tool terminal's shell (called when the app closes)."""
-        if self.eterm is not None:
-            try:
-                self.eterm.shutdown()
-            except Exception:
-                pass
-            self.eterm = None
+        """Stop every in-tool terminal tab (called when the app closes)."""
+        if getattr(self, "etabs", None) is not None:
+            for i in range(self.etabs.count()):
+                w = self.etabs.widget(i)
+                try:
+                    w.shutdown()
+                except Exception:
+                    pass
+            self.etabs = None
 
     def refresh_theme(self):
         """Called by MainWindow.apply_theme on every theme switch."""
         self.setStyleSheet(QSS())
-        if self.eterm is not None:
+        if getattr(self, "etabs", None) is not None:
             from . import theme as TH
-            try:
-                self.eterm.set_colors(TH.current())
-            except Exception:
-                pass
+            for i in range(self.etabs.count()):
+                w = self.etabs.widget(i)
+                try:
+                    w.set_colors(TH.current())
+                except Exception:
+                    pass
         self._rt.start(120)
 
     def _shortcuts(self):
@@ -535,15 +569,63 @@ class CommandPanel(QWidget):
         self.q.selectAll()
 
     def ensure_embed(self):
-        """Create the in-tool terminal on first use (works detached too: it lives in this panel)."""
-        if self.eterm is None:
-            from .terminal import PtyTerminal
-            from . import theme as TH
-            self.eterm = PtyTerminal(os.path.expanduser("~"), theme=TH.current(), parent=self.embox)
-            self.embox.layout().addWidget(self.eterm, 1)
+        """Create the in-tool terminal area on first use (it lives in this panel, so detaching keeps it)."""
+        if getattr(self, "etabs", None) is None:
+            self.etabs = QTabWidget()
+            self.etabs.setObjectName("dcEtabs")
+            self.etabs.setTabsClosable(True)
+            self.etabs.setMovable(True)
+            self.etabs.setDocumentMode(True)
+            self.etabs.tabCloseRequested.connect(self.close_etab)
+            self.etabs.tabBar().tabBarDoubleClicked.connect(self.rename_etab)
+            self.etabs.currentChanged.connect(lambda _i: self._sync_strip())
+            self.embox.layout().addWidget(self.etabs, 1)
             self.emb_hint.hide()
+            self.new_etab()
         self.embox.setVisible(True)
-        return self.eterm
+        return self.etabs
+
+    def new_etab(self, name=None):
+        from .terminal import PtyTerminal, BASH_RC
+        from . import theme as TH
+        if getattr(self, "etabs", None) is None:
+            self.ensure_embed()
+            return self.etabs.currentWidget() if self.etabs is not None else None
+        t = PtyTerminal(os.path.expanduser("~"), theme=TH.current(), parent=self.etabs)
+        # coloured prompt + colour-aware tools: ls/grep/diff/ip paint only on a real tty,
+        # and TERM/COLORTERM are already xterm-256color / truecolor
+        t.spawn_shell(rc_content=(BASH_RC + TERM_RC).replace("@@BANNER@@", "Command tab"), force=True)
+        idx = self.etabs.addTab(t, name or ("bash %d" % (self.etabs.count() + 1)))
+        self.etabs.setCurrentIndex(idx)
+        t.view.setFocus()
+        self._sync_strip()
+        return t
+
+    def close_etab(self, i):
+        if self.etabs.count() <= 1:
+            t = self.etabs.currentWidget()
+            if t is not None:
+                t.restart_shell()
+            return
+        w = self.etabs.widget(i)
+        try:
+            w.shutdown()
+        except Exception:
+            pass
+        self.etabs.removeTab(i)
+        w.deleteLater()
+        self._sync_strip()
+
+    def rename_etab(self, i):
+        if i < 0:
+            return
+        name, ok = QInputDialog.getText(self, I("term"), I("renameTab"), text=self.etabs.tabText(i))
+        if ok and name.strip():
+            self.etabs.setTabText(i, name.strip())
+            self._sync_strip()
+
+    def cur_etab(self):
+        return self.etabs.currentWidget() if getattr(self, "etabs", None) is not None else None
 
     def set_term_mode(self, mode, save=True):
         self.term_mode = mode if mode in ("embed", "ide", "ext") else "embed"
@@ -555,7 +637,7 @@ class CommandPanel(QWidget):
             self.term_box.setCurrentIndex(i)
             self.term_box.blockSignals(False)
         if self.term_mode == "embed":
-            if self.eterm is not None:
+            if getattr(self, "etabs", None) is not None:
                 self.embox.setVisible(True)
         else:
             self.embox.setVisible(False)
@@ -563,7 +645,11 @@ class CommandPanel(QWidget):
 
     def _sync_strip(self):
         m = self.term_mode
-        self.tab_lbl.setText({"embed": "bash", "ide": "bash 1", "ext": "ext"}.get(m, "bash"))
+        if m == "embed" and getattr(self, "etabs", None) is not None:
+            i = self.etabs.currentIndex()
+            self.tab_lbl.setText(self.etabs.tabText(i) if i >= 0 else "bash")
+        else:
+            self.tab_lbl.setText({"ide": "bash 1", "ext": "ext"}.get(m, "bash"))
         if m == "ext":
             self.strip["stop"].setVisible(False)
             self.strip["kill"].setVisible(False)
@@ -595,12 +681,15 @@ class CommandPanel(QWidget):
             else:
                 self.ide_runner(text, enter)
             return
-        t = self.ensure_embed()
+        self.ensure_embed()
+        t = self.cur_etab()
+        if t is None:
+            return
         if enter:
             t.run_command(text)
         else:
             t.write(text.encode("utf-8"))
-        t.focus_view()
+        t.view.setFocus()
 
     def _term(self, action):
         if self.term_mode == "embed" or self.term is None:
@@ -613,7 +702,7 @@ class CommandPanel(QWidget):
             if action == "hide":
                 self.embox.setVisible(False)
                 return
-            t = self.eterm
+            t = self.cur_etab()
             if t is None:
                 return
             if action == "clear":
