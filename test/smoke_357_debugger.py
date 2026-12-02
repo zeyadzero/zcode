@@ -134,6 +134,30 @@ chk(dp._stop_reason == "exception", "stop reason is exception (%r)" % dp._stop_r
 chk(dp.stack.count() >= 1 and ":2" in dp.stack.item(0).text(), "stopped on the raising line: " + (dp.stack.item(0).text() if dp.stack.count() else "-"))
 w.act_dbg_stop.trigger()
 chk(not dp.session_active(), "session stops cleanly after the exception stop")
+# --- 3.59.3: the breakpoints list ---
+w.open_path(proj + "/cond.py"); app.processEvents()
+ed3 = w.current_editor()
+for l in list(ed3.breakpoint_lines()):
+    ed3.toggle_breakpoint(l)
+ed3.toggle_breakpoint(2); ed3.set_breakpoint_meta(2, "i == 4", "")
+ed3.toggle_breakpoint(3); ed3.set_breakpoint_meta(3, "", "total is {total}")
+dp.refresh_breakpoints()
+chk(dp.bps.topLevelItemCount() == 2, "breakpoints list shows both breakpoints (%d)" % dp.bps.topLevelItemCount())
+row0 = dp.bps.topLevelItem(0)
+chk(row0.text(0).endswith("cond.py:3") and row0.text(1) == "if i == 4",
+    "first row is cond.py:3 with its condition (%r / %r)" % (row0.text(0), row0.text(1)))
+chk(dp.bps.topLevelItem(1).text(1) == "log: total is {total}",
+    "a log breakpoint shows its message (%r)" % dp.bps.topLevelItem(1).text(1))
+w.open_path(proj + "/exc.py"); app.processEvents()
+dp._bp_activate(row0)
+chk(w.current_editor().file_path == proj + "/cond.py", "clicking a breakpoint opens its file")
+chk(w.current_editor().getCursorPosition()[0] == 2, "the cursor lands on the breakpoint line")
+dp.bps.setCurrentItem(row0)
+dp._bp_remove_selected()
+chk(2 not in w.current_editor().breakpoint_lines(), "remove takes the breakpoint off the editor")
+chk(dp.bps.topLevelItemCount() == 1, "the list drops the removed breakpoint (%d)" % dp.bps.topLevelItemCount())
+dp._bp_remove_all()
+chk(dp.bps.topLevelItemCount() == 0 and not w.current_editor().breakpoint_lines(), "remove all clears every breakpoint")
 # hover expression extraction
 ed.setCursorPosition(1, 4)
 print("FAILS:", fails)

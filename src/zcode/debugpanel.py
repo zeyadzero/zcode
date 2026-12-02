@@ -88,6 +88,23 @@ class DebugPanel(QWidget):
         self.stack = QListWidget()
         self.stack.currentRowChanged.connect(self._frame_picked)
         left.addWidget(self.stack, 1)
+        # 3.59.3: every breakpoint in the open files, with its condition / log message
+        brow = QHBoxLayout()
+        brow.addWidget(QLabel("breakpoints | نقاط التوقف:"))
+        brow.addStretch(1)
+        brm = QPushButton("remove | احذف")
+        brm.clicked.connect(self._bp_remove_selected)
+        brall = QPushButton("remove all | احذف الكل")
+        brall.clicked.connect(self._bp_remove_all)
+        brow.addWidget(brm)
+        brow.addWidget(brall)
+        left.addLayout(brow)
+        self.bps = QTreeWidget()
+        self.bps.setHeaderLabels(["file:line | الملف", "condition / log | الشرط"])
+        self.bps.setFixedHeight(150)
+        self.bps.setRootIsDecorated(False)
+        self.bps.itemClicked.connect(self._bp_activate)
+        left.addWidget(self.bps, 0)
         split.addWidget(split_left)
         rightw = QVBoxLayout()
         split_right = QWidget(); split_right.setLayout(rightw)
@@ -123,6 +140,7 @@ class DebugPanel(QWidget):
         self.note.setObjectName("hint")
         self.note.setWordWrap(True)
         lay.addWidget(self.note)
+        self.refresh_breakpoints()
         if python_adapter_cmd() is None:
             set_textT(self.note,
                       "The bundled debugpy is missing: reinstall Z Code. Until then Start uses the terminal "
@@ -425,8 +443,80 @@ class DebugPanel(QWidget):
             self._marked = None
 
     # ---------------- breakpoints, watch, hover (3.57) ----------------
+    def refresh_breakpoints(self):
+        """List every breakpoint in the open files: name, line, condition or log text."""
+        self.bps.clear()
+        try:
+            editors = [self.mw.tabs.widget(i) for i in range(self.mw.tabs.count())]
+        except Exception:
+            editors = []
+        for ed in editors:
+            fp = getattr(ed, "file_path", None)
+            if not fp or not hasattr(ed, "breakpoint_lines"):
+                continue
+            metas = ed.breakpoint_meta() if hasattr(ed, "breakpoint_meta") else {}
+            for line in ed.breakpoint_lines():
+                m = metas.get(line, {}) or {}
+                if m.get("condition"):
+                    label = "if " + m["condition"]
+                elif m.get("logMessage"):
+                    label = "log: " + m["logMessage"]
+                else:
+                    label = ""
+                it = QTreeWidgetItem(["%s:%d" % (fp.rsplit("/", 1)[-1], line + 1), label])
+                it.setData(0, Qt.UserRole, (fp, line))
+                it.setToolTip(0, fp)
+                self.bps.addTopLevelItem(it)
+
+    def _bp_activate(self, item, _col=0):
+        """Click a breakpoint: open its file and put the cursor on the line."""
+        data = item.data(0, Qt.UserRole) if item is not None else None
+        if not data:
+            return
+        fp, line = data
+        try:
+            self.mw.open_path(fp)
+            ed = self.mw.current_editor()
+            if ed is not None:
+                ed.setCursorPosition(line, 0)
+                ed.setFocus()
+        except Exception as ex:
+            self.out.setPlainText(str(ex))
+
+    def _editor_for(self, fp):
+        try:
+            for i in range(self.mw.tabs.count()):
+                ed = self.mw.tabs.widget(i)
+                if getattr(ed, "file_path", None) == fp:
+                    return ed
+        except Exception:
+            pass
+        return None
+
+    def _bp_remove_selected(self):
+        it = self.bps.currentItem()
+        data = it.data(0, Qt.UserRole) if it is not None else None
+        if not data:
+            return
+        ed = self._editor_for(data[0])
+        if ed is not None:
+            ed.toggle_breakpoint(data[1])
+        else:
+            self.refresh_breakpoints()
+
+    def _bp_remove_all(self):
+        for i in range(self.bps.topLevelItemCount()):
+            data = self.bps.topLevelItem(i).data(0, Qt.UserRole)
+            if not data:
+                continue
+            ed = self._editor_for(data[0])
+            if ed is not None and data[1] in ed.breakpoint_lines():
+                ed.toggle_breakpoint(data[1])
+        self.refresh_breakpoints()
+
     def _bp_changed(self, ed):
         """Gutter / F9 toggle while a session is live: push the file's full set."""
+        self.refresh_breakpoints()
         path = getattr(ed, "file_path", None)
         if self.client is None or not path:
             return
