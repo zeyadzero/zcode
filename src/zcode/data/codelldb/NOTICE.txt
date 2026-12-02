@@ -1,0 +1,4 @@
+CodeLLDB - Copyright (c) Vadim Chugunov
+Licensed under the MIT License.
+Source: https://github.com/vadimcn/codelldb (vsix v1.12.3)
+Bundled components: codelldb adapter, LLDB (Apache-2.0 WITH LLVM-exception), Python 3.12 stdlib (PSF-2.0).

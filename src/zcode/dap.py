@@ -219,6 +219,7 @@ C_EXT = (".c", ".cpp", ".cc", ".cxx")
 JAVA_EXT = (".java",)
 PHP_EXT = (".php",)
 BASH_EXT = (".sh", ".bash", ".zeroshell")
+RUST_EXT = (".rs",)
 
 
 def js_adapter_cmd():
@@ -290,6 +291,18 @@ def bash_adapter_cmd():
         return None
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     boot = ("import sys; sys.path.insert(0, %r); from zcode.bashadapter import main; main()" % root)
+    return [sys.executable, "-c", boot]
+
+
+def rust_adapter_cmd():
+    """CodeLLDB (bundled) through a stdio relay; builds with rustc -g first."""
+    import sys
+    import os
+    from .rustadapter import rust_available
+    if not rust_available():
+        return None
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    boot = ("import sys; sys.path.insert(0, %r); from zcode.rustadapter import main; main()" % root)
     return [sys.executable, "-c", boot]
 
 
