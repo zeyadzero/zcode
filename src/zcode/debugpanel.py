@@ -60,6 +60,20 @@ class DebugPanel(QWidget):
         self.entry_chk = QCheckBox("Pause on the first line when there is no breakpoint | وقّف عند أول سطر لو مفيش نقطة توقف")
         self.entry_chk.setChecked(True)
         lay.addWidget(self.entry_chk)
+        # 3.59.2: exception breakpoints - the adapter stops the program when it raises
+        from PyQt5.QtCore import QSettings
+        self._qset = QSettings("Zeyad", "Z Code")
+        self.uncaught_chk = QCheckBox("Stop on an uncaught exception | وقّف على خطأ مش متعالج")
+        self.raised_chk = QCheckBox("Stop on every raised exception (even if caught) | وقّف على كل خطأ بيتولد حتى لو متعالج")
+        self.uncaught_chk.setChecked(self._qset.value("dbg/uncaught", True, type=bool))
+        self.raised_chk.setChecked(self._qset.value("dbg/raised", False, type=bool))
+        self.uncaught_chk.toggled.connect(lambda _c=False: self._ex_changed())
+        self.raised_chk.toggled.connect(lambda _c=False: self._ex_changed())
+        ex_row = QHBoxLayout()
+        ex_row.addWidget(self.uncaught_chk)
+        ex_row.addWidget(self.raised_chk)
+        ex_row.addStretch(1)
+        lay.addLayout(ex_row)
         self.status = QLabel("")
         self.status.setObjectName("hint")
         self.status.setWordWrap(True)
@@ -195,6 +209,24 @@ class DebugPanel(QWidget):
             alive = self.client is not None
             b.setEnabled(alive and (stopped if i != 1 else not stopped))
 
+    def exception_filters(self):
+        """The adapter's exception filters that match the two checkboxes."""
+        f = []
+        if self.uncaught_chk.isChecked():
+            f.append("uncaught")
+        if self.raised_chk.isChecked():
+            f.append("raised")
+        return f
+
+    def _ex_changed(self):
+        self._qset.setValue("dbg/uncaught", self.uncaught_chk.isChecked())
+        self._qset.setValue("dbg/raised", self.raised_chk.isChecked())
+        if self.client is not None:
+            try:
+                self.client.set_exception_breakpoints(self.exception_filters())
+            except DAPError as ex:
+                self.out.setPlainText(str(ex))
+
     def _update_status(self, body):
         fr = self._frames[0] if self._frames else {}
         src = (fr.get("source") or {})
@@ -276,8 +308,8 @@ class DebugPanel(QWidget):
                 for fp, ls in bps.items():
                     if ls:
                         self.client.set_breakpoints(fp, ls, metas.get(fp))
-                try:   # stop where an uncaught exception happens instead of just dying with a traceback
-                    self.client.request("setExceptionBreakpoints", {"filters": ["uncaught"]})
+                try:   # 3.59.2: stop on exceptions according to the two switches
+                    self.client.set_exception_breakpoints(self.exception_filters())
                 except DAPError:
                     pass
                 self.client.request("configurationDone")
