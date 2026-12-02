@@ -9,6 +9,7 @@ def chk(c, n):
     print(("PASS " if c else "FAIL ") + n)
     if not c: fails.append(n)
 from PyQt5.QtWidgets import QApplication
+from PyQt5.QtCore import QSettings
 from PyQt5.QtGui import QFont, QFontMetrics
 from zcode.i18n import install_guards
 install_guards()
@@ -94,5 +95,18 @@ chk(not any(re.search("[A-Za-z]{2,}", t) and " | " in t for t in dlg_texts(d2)),
 chk("الخط:" in " ".join(dlg_texts(d2)) and not any("font |" in t or "font size" in t for t in dlg_texts(d2)), "settings dialog AR: Arabic only")
 d2.lang.setCurrentText("en")
 chk(w.lang == "en" and not any(AR.search(t) for t in dlg_texts(d2)), "live switch from the dialog to EN leaves no Arabic")
+
+# ---- 3.56.1 whitespace dots: default on, toggle in Editor tab, live on all editors
+from PyQt5.QtWidgets import QCheckBox as _C
+w.reset_editor_prefs()
+chk(w._render_ws is True and ed._ws_on and ed.whitespaceVisibility() != 0, "whitespace visible by default (3.56.1)")
+dws = SettingsDialog(w)
+chk(dws.render_ws.parent() is dws.tabs.widget(1) and dws.render_ws.isChecked(), "whitespace toggle lives in the Editor tab, checked")
+dws.render_ws.setChecked(False)
+chk(ed.whitespaceVisibility() == 0 and str(QSettings("Zeyad", "Z Code").value("render_ws")) == "false", "toggle off applies live and persists")
+w.new_tab(content="a b\tc", title="m")
+chk(w.current_editor().whitespaceVisibility() == 0, "new editors follow the saved toggle")
+dws.render_ws.setChecked(True)
+chk(all(e.whitespaceVisibility() != 0 for e in w._all_editors()), "toggle on reaches every open editor")
 print("FAILS:", fails)
 sys.exit(1 if fails else 0)

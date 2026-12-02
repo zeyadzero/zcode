@@ -170,9 +170,9 @@ class CodeEditor(QsciScintilla):
             self.SendScintilla(self.SCI_INDICSETUNDER, ind, True)
         self._rainbow_timer = QTimer(self, singleShot=True, interval=250)
         self._rainbow_timer.timeout.connect(self._rainbow_refresh)
-        self._ws_on = getattr(self.__class__, "_ws_default", False)
+        self._ws_on = getattr(self.__class__, "_ws_default", True)
         self.setWhitespaceForegroundColor(QColor("#3A4A6B"))
-        self.setWhitespaceSize(2)
+        self.setWhitespaceSize(3)
         if self._ws_on:
             self.setWhitespaceVisibility(QsciScintilla.WsVisible)
         self.SendScintilla(self.SCI_SETINDICATORCURRENT, GHOST_INDIC)

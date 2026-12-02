@@ -1004,6 +1004,7 @@ class MainWindow(HubHost, QMainWindow):
             QSettings("Zeyad", "Z Code").setValue("editor/" + k, v)
         for ed in self._all_editors():
             ed.apply_prefs()
+        self.set_render_ws(True)   # 3.56.1: whitespace dots default on
 
     def set_editor_zoom(self, z):
         self.editor_zoom = z
@@ -1017,7 +1018,7 @@ class MainWindow(HubHost, QMainWindow):
         self.act_autosave.setChecked(on)
 
     def set_render_ws(self, on):
-        if bool(getattr(self, "_render_ws", False)) != on:
+        if bool(getattr(self, "_render_ws", True)) != on:
             self.toggle_whitespace()
 
     def _focus_chain(self):
@@ -2133,7 +2134,7 @@ class MainWindow(HubHost, QMainWindow):
             self.statusBar().showMessage("التفاف السطور: " + ("شغال | on" if on else "مقفول | off"), 2000)
 
     def toggle_whitespace(self):
-        on = not getattr(self, "_render_ws", False)
+        on = not getattr(self, "_render_ws", True)
         self._render_ws = on
         CodeEditor._ws_default = on
         st = QSettings("Zeyad", "Z Code")
@@ -2218,7 +2219,7 @@ class MainWindow(HubHost, QMainWindow):
         if not logo.isNull():
             box.setIconPixmap(logo.scaled(96, 96, Qt.KeepAspectRatio,
                                           Qt.SmoothTransformation))
-        box.setText("Z Code 3.56.0\n" + T(
+        box.setText("Z Code 3.56.1\n" + T(
             "A DevOps IDE with smart completion, terminal and tools. | "
             "بيئة DevOps متكاملة: محرر بإكمال ذكي وطرفية وأدوات.") +
             "\n\nDevelop By Zeyad Hossam")
@@ -2521,7 +2522,7 @@ class MainWindow(HubHost, QMainWindow):
         self.editor_zoom = int(st.value("editor_zoom", 0) or 0)
         self._autosave_on = str(st.value("autosave", "false")).lower() in ("true", "1")
         self.act_autosave.setChecked(self._autosave_on)
-        self._render_ws = str(st.value("render_ws", "false")).lower() in ("true", "1")
+        self._render_ws = str(st.value("render_ws", "true")).lower() in ("true", "1")
         CodeEditor._ws_default = self._render_ws
         self.lang = st.value("lang", "en")
         if self.lang not in ("ar", "en"):

@@ -100,8 +100,7 @@ class SettingsDialog(QDialog):
         self.autosave.setChecked(bool(getattr(mainwindow, "_autosave_on", False)))
         form.addRow(self.autosave)
         self.render_ws = QCheckBox("show whitespace | أظهر المسافات")
-        self.render_ws.setChecked(bool(getattr(mainwindow, "_render_ws", False)))
-        form.addRow(self.render_ws)
+        self.render_ws.setChecked(bool(getattr(mainwindow, "_render_ws", True)))
         tabs.addTab(gen, "General | عام")
 
         # ---------- editor (3.56): typography + switchable extras ----------
@@ -124,6 +123,8 @@ class SettingsDialog(QDialog):
                       "تباعد الحروف: محرك المحرر ما بيدعمهوش فمش معروض")
         note.setWordWrap(True)
         ef.addRow(note)
+        self.render_ws.setText("show whitespace (dots for spaces, arrows for tabs) | أظهر المسافات (نقط للمسافات وأسهم للتاب)")
+        ef.addRow(self.render_ws)
         self.ed_rb = QCheckBox("rainbow brackets | أقواس ملونة")
         self.ed_rb.setChecked(bool(P["rainbow_brackets"]))
         ef.addRow(self.ed_rb)
@@ -218,6 +219,7 @@ class SettingsDialog(QDialog):
             w_.blockSignals(True)
             (w_.setChecked if isinstance(w_, QCheckBox) else w_.setValue)(v)
             w_.blockSignals(False)
+        self.render_ws.blockSignals(True); self.render_ws.setChecked(True); self.render_ws.blockSignals(False)
         self.ed_family.blockSignals(True); self.ed_family.setCurrentFont(_ed._mono_font()); self.ed_family.blockSignals(False)
 
     def _reset_shortcuts(self):
