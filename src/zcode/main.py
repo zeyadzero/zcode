@@ -141,6 +141,8 @@ def _run(app):
         app.processEvents()
     from zcode.i18n import install_guards
     install_guards()
+    from zcode.pathcomplete import install_auto
+    install_auto()
     from zcode.mainwindow import MainWindow
     start = sys.argv[1] if len(sys.argv) > 1 and os.path.isdir(sys.argv[1]) else None
     w = MainWindow(start)

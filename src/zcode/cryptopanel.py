@@ -3,6 +3,8 @@ JWT HMAC is pure stdlib; RSA/ECDSA/EdDSA and key generation use the openssl CLI.
 SSH key generation uses ssh-keygen. Passphrases are never stored anywhere."""
 import json
 import os
+import shutil
+import subprocess
 import time
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QTabWidget,
                              QPlainTextEdit, QPushButton, QLabel, QLineEdit,
@@ -51,6 +53,15 @@ class JwtStudio(QWidget):
         note.setWordWrap(True)
         note.setObjectName("hint")
         lay.addWidget(note)
+        steps = QLabel(
+            "How to make a JWT: 1) pick an algorithm. 2) press Generate (HS = random secret, others = key pair). "
+            "3) edit the claims JSON (exp +1h adds an expiry). 4) press Sign: the token appears in the Token box. "
+            "To check a token: paste it, paste the key, press Verify. | "
+            "إزاي تعمل JWT: 1) اختار الخوارزمية. 2) اضغط ولّد (أول نوع بيولّد سر عشوائي، والباقي زوج مفاتيح). "
+            "3) عدّل البيانات (زر انتهاء بيضيف مدة صلاحية). 4) اضغط وقّع: التوكن بيظهر في خانة التوكن. "
+            "للتحقق: الصق التوكن والمفتاح واضغط تحقق.")
+        steps.setWordWrap(True)
+        lay.addWidget(steps)
 
         alrow = QHBoxLayout()
         alrow.addWidget(QLabel("Algorithm | الخوارزمية:"))
@@ -98,6 +109,7 @@ class JwtStudio(QWidget):
         lay.addWidget(self.key, 2)
         krow = QHBoxLayout()
         self.gen = QPushButton("Generate key pair | ولّد مفتاح")
+        self.gen.setObjectName("genbtn")
         self.gen.clicked.connect(self.generate)
         krow.addWidget(self.gen)
         self.show_pub = QCheckBox("keep private key visible | أظهر المفتاح الخاص")
@@ -107,19 +119,26 @@ class JwtStudio(QWidget):
         signb.setObjectName("accent")
         signb.clicked.connect(self.sign)
         krow.addWidget(signb)
+        cpt = QPushButton("Copy token | انسخ التوكن")
+        cpt.clicked.connect(self.copy_token)
+        krow.addWidget(cpt)
         krow.addStretch(1)
         lay.addLayout(krow)
         self.out = OutputBox()
         self.out.setFont(QFont("Monospace", 9))
+        self.out.setMinimumHeight(90)
         lay.addWidget(self.out, 2)
         self._alg_changed(self.alg.currentText())
 
     def _alg_changed(self, alg):
+        from .i18n import set_textT
         if alg.startswith("HS"):
-            self.gen.setEnabled(False)
-            self.gen.setToolTip("HMAC uses any secret you type | HMAC بيستخدم أي سر تكتبه")
+            set_textT(self.gen, "Generate secret | ولّد سر")
+            self.gen.setEnabled(True)
+            self.gen.setToolTip("Random 256-bit secret | سر عشوائي 256 بت")
         else:
-            self.gen.setEnabled(_which("openssl") is not None)
+            set_textT(self.gen, "Generate key pair | ولّد مفتاح")
+            self.gen.setEnabled(True)
             self.gen.setToolTip("")
 
     def _set_claim(self, name, delta):
@@ -177,6 +196,16 @@ class JwtStudio(QWidget):
 
     def generate(self):
         alg = self.alg.currentText()
+        if alg.startswith("HS"):
+            self.key.setPlainText(jwtlib.gen_secret())
+            self.out.setPlainText("random secret generated in the Key box - use the same value to sign and verify | "
+                                  "اتولّد سر عشوائي في خانة المفتاح - استخدم نفس القيمة للتوقيع والتحقق")
+            self.status.setText("secret generated ✓ | اتولّد السر ✓")
+            return
+        if _which("openssl") is None:
+            self.status.setText("openssl was not found on this machine; the Z Code package depends on it, "
+                                "reinstall Z Code | openssl مش موجود؛ بكدج Z Code بتعتمد عليه، أعد تثبيت Z Code")
+            return
         self.status.setText("generating… | بيولّد…")
         self.gen.setEnabled(False)
         self._gen_thread = _GenKeyThread(alg, self)
@@ -190,10 +219,20 @@ class JwtStudio(QWidget):
             self.status.setText("key generation failed | فشل توليد المفتاح: " + pub[:150])
             return
         self.key.setPlainText(priv if self.show_pub.isChecked() else pub)
-        self.out.setPlainText(pub)
+        self.out.setPlainText("PRIVATE KEY (sign with this, keep it secret | للتوقيع، سرّي):\n" + priv +
+                              "\nPUBLIC KEY (share / verify with this | للتحقق، تتشارك):\n" + pub)
         self.status.setText(
             "generated ✓ private key in the key box, public key below - save them yourself, Z Code keeps nothing | "
             "اتولّد ✓ الخاص في خانة المفتاح والعام تحت - احفظهم بنفسك، Z Code مبيحفظش حاجة")
+
+    def copy_token(self):
+        from PyQt5.QtWidgets import QApplication
+        t = self.token.toPlainText().strip()
+        if not t:
+            self.status.setText("no token yet: press Sign first | مفيش توكن لسه: اضغط وقّع الأول")
+            return
+        QApplication.clipboard().setText(t)
+        self.status.setText("token copied ✓ | التوكن اتنسخ ✓")
 
     def sign(self):
         alg = self.alg.currentText()
@@ -212,7 +251,8 @@ class JwtStudio(QWidget):
             self.status.setText("sign failed | فشل التوقيع: " + str(e)[:150])
             return
         self.token.setPlainText(tok)
-        self.status.setText("signed ✓ | اتوقّع ✓")
+        self.out.setPlainText("JWT:\n" + tok)
+        self.status.setText("signed ✓ the token is in the Token box (and below) | اتوقّع ✓ التوكن في خانة التوكن (وتحت)")
         for _c, text, bad in jwtlib.expiry_info(payload):
             self.exp_lbl.setText(("⚠ " if bad else "✓ ") + text)
             break
@@ -253,6 +293,12 @@ class SshKeysTab(CmdRunner):
             krow.addWidget(b)
         lay.addLayout(krow)
 
+        lay.addWidget(QLabel(
+            "Steps: pick type + file name, optional passphrase, press Generate; the fingerprint and public key "
+            "appear in the box at the bottom. Then Copy to server. | "
+            "الخطوات: اختار النوع واسم الملف وباسفراز (اختياري) واضغط ولّد؛ البصمة والمفتاح العام بيظهروا في الصندوق اللي تحت. "
+            "بعدها انسخ لسيرفر."))
+        lay.itemAt(lay.count() - 1).widget().setWordWrap(True)
         sep = QLabel("Generate a new key | ولّد مفتاح جديد:")
         lay.addWidget(sep)
         form = QFormLayout()
@@ -292,6 +338,7 @@ class SshKeysTab(CmdRunner):
 
         self.out = OutputBox()
         self.out.setFont(QFont("Monospace", 9))
+        self.out.setMinimumHeight(110)
         lay.addWidget(self.out, 1)
         self.refresh()
 
@@ -383,7 +430,17 @@ class SshKeysTab(CmdRunner):
     def generate(self):
         name = self.k_name.text().strip()
         if not name:
+            self.out.setPlainText("type a file name first (e.g. id_ed25519) | اكتب اسم ملف الأول (مثلا id_ed25519)")
             return
+        if "/" in name or name.startswith("."):
+            self.out.setPlainText("file name only, no folders | اسم ملف بس من غير مسار")
+            return
+        if shutil.which("ssh-keygen") is None:
+            self.out.setPlainText("ssh-keygen not found; the Z Code package depends on openssh-client, reinstall Z Code | "
+                                  "ssh-keygen مش موجود؛ أعد تثبيت Z Code")
+            return
+        os.makedirs(self.ssh_dir, mode=0o700, exist_ok=True)
+        self.out.setPlainText("generating… | بيولّد…")
         path = os.path.join(self.ssh_dir, name)
         if os.path.exists(path):
             r = QMessageBox.question(
@@ -413,7 +470,15 @@ class SshKeysTab(CmdRunner):
             self.refresh()
             if c == 0:
                 os.chmod(path, 0o600)
-                self.out.setPlainText("key generated ✓ permissions 600 ✓ | المفتاح اتولّد ✓\n" + o)
+                try:
+                    pub = open(path + ".pub").read().strip()
+                except OSError:
+                    pub = ""
+                fp = subprocess.run(["ssh-keygen", "-lf", path + ".pub"], capture_output=True, text=True).stdout.strip()
+                self.out.setPlainText(
+                    "key generated ✓ permissions 600 ✓ | المفتاح اتولّد ✓\n\n"
+                    "Private: %s\nPublic: %s.pub\nFingerprint: %s\n\nPublic key (paste into the server's authorized_keys "
+                    "or use the Copy to server button) | المفتاح العام:\n%s" % (path, path, fp, pub))
             else:
                 self.out.setPlainText("ssh-keygen failed | فشل: " + o)
         self.run(args, input_text=stdin, on_done=done)

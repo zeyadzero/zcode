@@ -3,7 +3,7 @@
 # UNTESTED in the current dev environment (no rpmbuild there) - verify on Fedora.
 set -e
 cd "$(dirname "$0")"
-VER=3.58.0
+VER=3.58.1
 TOP=$(pwd)/dist/rpmbuild
 rm -rf "$TOP"
 mkdir -p "$TOP"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
@@ -22,7 +22,7 @@ Release:        1%{?dist}
 Summary:        Z Code - native DevOps IDE
 License:        Proprietary
 BuildArch:      noarch
-Requires:       python3 >= 3.8, python3-qt5, python3-qscintilla-qt5, python3-PyYAML, python3-qt5-webengine
+Requires:       python3 >= 3.8, python3-qt5, python3-qscintilla-qt5, python3-PyYAML, python3-qt5-webengine, openssl, openssh-clients
 
 %description
 A native desktop IDE for DevOps and web: smart completion with ghost text,

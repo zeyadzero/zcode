@@ -660,8 +660,15 @@ class CodeEditor(QsciScintilla):
         y = int(self.SendScintilla(self.SCI_POINTYFROMPOSITION, 0, pos))
         line_h = int(self.SendScintilla(self.SCI_TEXTHEIGHT, self.getCursorPosition()[0]))
         self._popup.show_at(self.mapToGlobal(QPoint(x, y + line_h + 4)))
+        self._path_suggs = suggestions if is_path else []
         if not is_path and suggestions and suggestions[0].ghost:
             self._set_ghost(suggestions[0].ghost)
+        elif is_path and suggestions:
+            # preview the part every match shares (the whole name when there is only one match)
+            import os as _os
+            cp = _os.path.commonprefix([s.insert for s in suggestions]) if len(suggestions) > 1 else suggestions[0].insert
+            if cp:
+                self._set_ghost(cp)
 
     def accept_suggestion(self, s):
         self._guard = True
@@ -1064,6 +1071,23 @@ class CodeEditor(QsciScintilla):
         if key == Qt.Key_Tab and not (mods & (Qt.ControlModifier | Qt.AltModifier | Qt.ShiftModifier)):
             # 1) dropdown visible -> accept selection
             if self._popup.isVisible():
+                ps = getattr(self, "_path_suggs", [])
+                if self._path_mode and len(ps) > 1:
+                    # shell-style: complete what every match shares first; then pick from the list
+                    import os as _os
+                    cp = _os.path.commonprefix([s.insert for s in ps])
+                    if cp:
+                        self._guard = True
+                        try:
+                            self._clear_ghost()
+                            pos = self._caret_byte()
+                            data = cp.encode("utf-8")
+                            self.SendScintilla(self.SCI_INSERTTEXT, pos, data)
+                            self.SendScintilla(self.SCI_GOTOPOS, pos + len(data))
+                        finally:
+                            self._guard = False
+                        QTimer.singleShot(0, self._retrigger)
+                        return
                 self._popup.accept_current()
                 return
             # 2) ghost visible -> complete it (no tab space)

@@ -6,6 +6,8 @@ import json
 import os
 import re
 import time
+from PyQt5.QtCore import QThread, pyqtSignal
+from .i18n import T
 from PyQt5.QtWidgets import (QWidget, QTabWidget, QVBoxLayout, QHBoxLayout, QComboBox,
                              QPlainTextEdit, QPushButton, QLabel, QLineEdit,
                              QFileDialog, QTreeWidget, QTreeWidgetItem)
@@ -17,9 +19,79 @@ def _page(lay_parent):
     return w, w.layout()
 
 
-class QuickTools(QWidget):
-    def __init__(self, parent=None):
+SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build", ".cache", ".npm",
+             ".cargo", ".rustup", "site-packages", ".gradle", ".m2", "vendor", ".tox", ".mypy_cache"}
+BINARY_EXT = {".png", ".jpg", ".jpeg", ".gif", ".ico", ".pdf", ".zip", ".gz", ".tar", ".xz", ".bz2", ".7z", ".so",
+              ".o", ".a", ".pyc", ".class", ".jar", ".exe", ".dll", ".bin", ".iso", ".mp4", ".mp3", ".woff",
+              ".woff2", ".ttf", ".deb", ".rpm", ".sqlite", ".db", ".lock", ".svg", ".webp"}
+MAX_FILES = 20000
+MAX_SECONDS = 60
+
+
+def scan_secrets(root, rules, should_stop=lambda: False, on_hit=None, on_progress=None,
+                 max_files=MAX_FILES, max_seconds=MAX_SECONDS):
+    """Bounded, interruptible secrets scan. Returns {'files', 'hits', 'capped', 'stopped'}."""
+    t0 = time.time()
+    files = hits = 0
+    capped = stopped = False
+    for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS and not d.startswith(".cache")]
+        for fn in filenames:
+            if should_stop():
+                return {"files": files, "hits": hits, "capped": capped, "stopped": True}
+            if files >= max_files or time.time() - t0 > max_seconds:
+                return {"files": files, "hits": hits, "capped": True, "stopped": False}
+            if os.path.splitext(fn)[1].lower() in BINARY_EXT:
+                continue
+            fp = os.path.join(dirpath, fn)
+            try:
+                if os.path.islink(fp) or not os.path.isfile(fp) or os.path.getsize(fp) > 1_000_000:
+                    continue
+                with open(fp, "rb") as f:
+                    raw = f.read()
+                if b"\0" in raw[:4096]:
+                    continue
+                files += 1
+                if on_progress and files % 200 == 0:
+                    on_progress(files)
+                for i, line in enumerate(raw.decode("utf-8", "ignore").splitlines(), 1):
+                    if len(line) > 2000:
+                        continue
+                    for name, rx in rules:
+                        if rx.search(line):
+                            hits += 1
+                            if on_hit:
+                                on_hit(name, "%s:%d" % (fp, i))
+                            break
+                    if hits >= 500:
+                        return {"files": files, "hits": hits, "capped": True, "stopped": False}
+            except OSError:
+                continue
+    return {"files": files, "hits": hits, "capped": capped, "stopped": stopped}
+
+
+class _SecretScanThread(QThread):
+    hit = pyqtSignal(str, str)
+    prog = pyqtSignal(int)
+    done = pyqtSignal(object)
+
+    def __init__(self, root, rules, parent=None):
         super().__init__(parent)
+        self.root, self.rules, self._stop = root, rules, False
+
+    def stop(self):
+        self._stop = True
+
+    def run(self):
+        res = scan_secrets(self.root, self.rules, lambda: self._stop,
+                           lambda n, l: self.hit.emit(n, l), lambda n: self.prog.emit(n))
+        self.done.emit(res)
+
+
+class QuickTools(QWidget):
+    def __init__(self, parent=None, get_cwd=None):
+        super().__init__(parent)
+        self._get_cwd = get_cwd or (lambda: os.getcwd())
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         tabs = QTabWidget()
@@ -189,41 +261,69 @@ class QuickTools(QWidget):
 
     def _secrets(self):
         w, lay = _page(self)
+        lay.addWidget(self._info(
+            "Scans a folder for committed secrets (keys, passwords, tokens). Runs in the background, skips "
+            "binaries and dependency folders, stops at 20,000 files. Pick the PROJECT folder, not your whole home. "
+            "Result: a list of file:line hits; empty = clean. | "
+            "بيفحص فولدر عن أسرار متخزنة (مفاتيح، باسوردات، توكنز). بيشتغل في الخلفية وبيتخطى الملفات الثنائية "
+            "وفولدرات المكتبات وبيقف عند 20,000 ملف. اختار فولدر المشروع مش الهوم كله. النتيجة: قايمة ملف:سطر، فاضية = نضيف."))
         row = QHBoxLayout()
-        path = QLineEdit(os.path.expanduser("~"))
+        path = QLineEdit(self._get_cwd() or os.getcwd())
         pick = QPushButton("…")
         pick.clicked.connect(lambda: path.setText(
             QFileDialog.getExistingDirectory(w, "المجلد | directory", path.text()) or path.text()))
         go = QPushButton("Scan | افحص")
         go.setObjectName("accent")
-        row.addWidget(path, 1); row.addWidget(pick); row.addWidget(go)
+        stop = QPushButton("Stop | وقّف")
+        stop.setEnabled(False)
+        row.addWidget(path, 1); row.addWidget(pick); row.addWidget(go); row.addWidget(stop)
         tree = QTreeWidget()
         tree.setHeaderLabels(["Type | النوع", "File:line | الملف"])
-        status = QLabel("")
+        status = QLabel("Pick a folder and press Scan. | اختار فولدر واضغط افحص.")
+        state = {"th": None}
+
+        def hit(name, loc):
+            if tree.topLevelItemCount() < 500:
+                tree.addTopLevelItem(QTreeWidgetItem([name, loc]))
+
+        def progress(n):
+            status.setText(T("scanning... | بيفحص...") + " %d" % n)
+
+        def done(res):
+            th, state["th"] = state["th"], None
+            if th:
+                th.wait(1000)
+            go.setEnabled(True); stop.setEnabled(False)
+            n = tree.topLevelItemCount()
+            tail = ""
+            if res.get("capped"):
+                tail = " — " + T("stopped at the 20,000-file limit, pick a smaller folder | وقف عند حد 20,000 ملف، اختار فولدر أصغر")
+            elif res.get("stopped"):
+                tail = " — " + T("stopped | اتوقف")
+            msg = (T("found | لقيت") + " %d" % n) if n else T("clean ✓ | نظيف ✓")
+            status.setText(msg + " (%d files)" % res.get("files", 0) + tail)
+
         def scan():
+            if state["th"] is not None:
+                return
+            root = path.text().strip()
+            if not os.path.isdir(root):
+                status.setText(T("folder not found | الفولدر مش موجود"))
+                return
             tree.clear()
-            root = path.text()
-            count = 0
-            for dirpath, dirnames, filenames in os.walk(root):
-                dirnames[:] = [d for d in dirnames if d not in
-                               (".git", "node_modules", "__pycache__", ".venv", "dist")]
-                for fn in filenames:
-                    fp = os.path.join(dirpath, fn)
-                    try:
-                        if os.path.getsize(fp) > 2_000_000:
-                            continue
-                        with open(fp, "r", encoding="utf-8", errors="ignore") as f:
-                            for i, line in enumerate(f, 1):
-                                for name, rx in self.SECRET_RES:
-                                    if rx.search(line):
-                                        it = QTreeWidgetItem([name, f"{fp}:{i}"])
-                                        tree.addTopLevelItem(it)
-                                        count += 1
-                    except OSError:
-                        continue
-                    if count > 300:
-                        break
-            status.setText(f"لقيت {count} | found {count}" if count else "نظيف ✓ | clean")
+            th = _SecretScanThread(root, self.SECRET_RES, w)
+            th.hit.connect(hit); th.prog.connect(progress); th.done.connect(done)
+            state["th"] = th
+            go.setEnabled(False); stop.setEnabled(True)
+            status.setText(T("scanning... | بيفحص..."))
+            th.start()
         go.clicked.connect(scan)
+        stop.clicked.connect(lambda: state["th"] and state["th"].stop())
         lay.addLayout(row); lay.addWidget(tree, 1); lay.addWidget(status)
         return w
+
+    def _info(self, text):
+        lb = QLabel(text)
+        lb.setWordWrap(True)
+        lb.setStyleSheet("padding:4px 2px;")
+        return lb

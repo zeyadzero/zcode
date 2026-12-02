@@ -571,6 +571,16 @@ class ComposePanel(CmdRunner):
         lay = QVBoxLayout(self)
         self.acts = ActsOnBar(get_cwd, pick_dir)
         lay.addWidget(self.acts)
+        info = QLabel(
+            "Runs docker compose in the project folder above (needs a compose.yaml / docker-compose.yml). "
+            "Up -d starts the services, ps lists them (empty = nothing running yet), Logs shows output, Down stops. "
+            "If your compose file uses ${VARS}, Z Code checks .env first and tells you what is missing. | "
+            "بيشغّل docker في فولدر المشروع اللي فوق (لازم يكون فيه ملف كومبوز). "
+            "زرار التشغيل بيشغّل الخدمات، وزرار العرض بيعرضها (فاضي = مفيش حاجة شغالة لسه)، وزرار المخرجات بيعرض اللوج، "
+            "وزرار الإيقاف بيوقفها. لو الملف فيه متغيرات بنفحص ملف البيئة الأول ونقولك إيه الناقص.")
+        info.setWordWrap(True)
+        info.setObjectName("hint")
+        lay.addWidget(info)
         if not _which("docker"):
             lay.addWidget(QLabel(
                 "Docker is not installed. Compose commands run in the project folder above once Docker is available. | "
@@ -584,13 +594,81 @@ class ComposePanel(CmdRunner):
             b.clicked.connect(lambda _=False, c=cmd: self._run(c))
             row.addWidget(b)
         lay.addLayout(row)
+        erow = QHBoxLayout()
+        chk = QPushButton("Check .env | افحص .env")
+        chk.clicked.connect(self.check_env)
+        erow.addWidget(chk)
+        mk = QPushButton("Create .env from .env.example | اعمل .env من .env.example")
+        mk.clicked.connect(self.make_env)
+        erow.addWidget(mk)
+        erow.addStretch(1)
+        lay.addLayout(erow)
         self.out = OutputBox()
         lay.addWidget(self.out, 1)
 
+    def _env_report(self, a):
+        """Human text for missing variables, or '' when all is fine."""
+        from .composehelp import find_compose_file
+        if not a["compose"]:
+            return T("No compose.yaml / docker-compose.yml in this folder. Pick the project folder above. | "
+                     "مفيش compose.yaml أو docker-compose.yml في الفولدر ده. اختار فولدر المشروع من فوق.")
+        if not a["required_missing"] and not a["blank_missing"]:
+            return ""
+        lines = []
+        if a["required_missing"]:
+            lines.append(T("Required variables with no value: | متغيرات مطلوبة ومفيش ليها قيمة:") + " " + ", ".join(a["required_missing"]))
+        if a["blank_missing"]:
+            lines.append(T("Used but not set (will be blank): | مستخدمة ومش متظبطة (هتبقى فاضية):") + " " + ", ".join(a["blank_missing"]))
+        if not a["has_env"]:
+            lines.append(T("There is no .env file in this folder. | مفيش ملف .env في الفولدر ده."))
+        if a["example"] and not a["has_env"]:
+            lines.append(T("Press \"Create .env from .env.example\", then open .env and fill the values. | "
+                           "اضغط \"اعمل .env من .env.example\" وبعدها افتح .env واملا القيم."))
+        elif not a["example"]:
+            lines.append(T("Create a .env file next to the compose file with NAME=value lines. | "
+                           "اعمل ملف .env جنب ملف compose فيه سطور NAME=value."))
+        return "\n".join(lines)
+
+    def check_env(self):
+        from .composehelp import analyse
+        a = analyse(self.get_cwd() or "")
+        rep = self._env_report(a)
+        self.out.setPlainText(rep or T(".env OK: every variable the compose file uses has a value. | "
+                                       ".env تمام: كل متغير في ملف compose ليه قيمة."))
+
+    def make_env(self):
+        from .composehelp import create_env_from_example
+        ok, msg = create_env_from_example(self.get_cwd() or "")
+        self.out.setPlainText(T(msg))
+        if ok:
+            self.check_env_after = True
+            self.out.appendPlainText("\n" + T("Still empty values will be listed when you press Check .env. | "
+                                              "القيم الفاضية هتتعرض لما تضغط افحص .env."))
+
     def _run(self, args):
+        from .composehelp import analyse, humanize, is_empty_ps
+        cwd = self.get_cwd() or ""
+        a = analyse(cwd)
+        if not a["compose"]:
+            self.out.setPlainText(self._env_report(a))
+            return
+        if a["required_missing"]:
+            self.out.setPlainText(self._env_report(a))
+            return
         base = ["docker", "compose"] if _which("docker") else ["docker-compose"]
-        self.run(base + args, cwd=self.get_cwd(),
-                 on_done=lambda o, c: self.out.setPlainText(o or "(done)"))
+
+        def done(o, c, args=args):
+            miss = humanize(o)
+            if miss:
+                self.out.setPlainText(T("Compose could not start: missing variables | Compose مقدرش يشتغل: متغيرات ناقصة")
+                                      + " " + ", ".join(miss) + "\n" + (self._env_report(analyse(cwd)) or ""))
+                return
+            if args == ["ps"] and is_empty_ps(o):
+                self.out.setPlainText(T("No containers yet. Press Up -d to start the services. | "
+                                        "مفيش كونتينرز لسه. اضغط Up -d عشان تشغّل الخدمات."))
+                return
+            self.out.setPlainText(o or T("(done) | (تم)"))
+        self.run(base + args, cwd=cwd, on_done=done)
 
 
 class K8sPanel(CmdRunner):
@@ -736,6 +814,25 @@ class SSHKeyGenDialog(QDialog):
         self.k_pass.clear()
         self.k_pass2.clear()
         self.accept()
+
+
+def explain_ssh_error(out):
+    """Plain-language reason for an ssh/scp failure (key auth only here). '' when unknown."""
+    o = (out or "").lower()
+    if "permission denied" in o:
+        return T("The server refused your key (or this account has no key set up) - it is not a Z Code permission problem. "
+                 "Fix: SSH Keys tab > Copy to server (ssh-copy-id) once, or set the Key field. For a password login use "
+                 "\"Run in terminal\" below. | "
+                 "السيرفر رفض المفتاح (أو الحساب ده مفيهوش مفتاح) - مش مشكلة صلاحيات في Z Code. "
+                 "الحل: تاب مفاتيح SSH > انسخ لسيرفر (ssh-copy-id) مرة واحدة، أو حدد خانة المفتاح. "
+                 "لو بتدخل بباسورد استخدم \"شغّل في الطرفية\" تحت.")
+    if "host key verification failed" in o:
+        return T("Host key not trusted yet. Connect once with the Connect button (answer yes) then retry. | "
+                 "مفتاح الهوست مش متأكد منه لسه. اتصل مرة بزرار Connect (اكتب yes) وبعدها جرّب تاني.")
+    if "connection timed out" in o or "no route to host" in o or "connection refused" in o or "could not resolve" in o:
+        return T("Cannot reach the server: check the host, the port and that sshd is running. | "
+                 "مش قادر يوصل للسيرفر: راجع الهوست والبورت وإن sshd شغال.")
+    return ""
 
 
 class SSHPanel(CmdRunner):
@@ -932,7 +1029,8 @@ class SSHPanel(CmdRunner):
         if code == 0 and "z-ssh-ok" in out:
             self.out.setPlainText("reachable ✓ | السيرفر متاح ✓")
         else:
-            self.out.setPlainText("ssh failed (key/password? timeouts?) | فشل ssh (مفتاح/باسورد؟):\n" + out)
+            why = explain_ssh_error(out)
+            self.out.setPlainText(T("Test failed | الاختبار فشل") + "\n" + (why + "\n\n" if why else "") + out)
 
     # ----- saved servers -----
     def _load(self):
@@ -1119,9 +1217,28 @@ class SSHPanel(CmdRunner):
         self.dl_dir = QLineEdit(os.path.expanduser("~/Downloads"))
         lay.addWidget(self.dl_dir)
 
+        trm = QPushButton("Run last transfer in terminal (password login) | شغّل آخر نقل في الطرفية (باسورد)")
+        trm.clicked.connect(self.scp_in_terminal)
+        lay.addWidget(trm)
         self.tout = OutputBox()
+        self.tout.setPlaceholderText(T("The scp command and its result appear here. | أمر scp ونتيجته بيظهروا هنا."))
         lay.addWidget(self.tout, 1)
         return w
+
+    def scp_in_terminal(self):
+        import shlex
+        last = getattr(self, "_last_scp", None)
+        runner = getattr(self, "run_in_terminal", None)
+        if not last:
+            self.tout.setPlainText(T("Press Upload or Download first, then use this to retry with a password prompt. | "
+                                     "اضغط ارفع أو نزّل الأول وبعدها استخدم ده لو عايز تعيد بباسورد."))
+            return
+        if not runner:
+            self.tout.setPlainText(T("Terminal not available. | الطرفية مش متاحة."))
+            return
+        _u, _h, port, key = self._target()
+        argv = ["scp", "-P", port] + (["-i", os.path.expanduser(key)] if key else []) + list(last)
+        runner(" ".join(shlex.quote(a) if i not in () else a for i, a in enumerate(argv)))
 
     def _pick_upload_file(self):
         from PyQt5.QtWidgets import QFileDialog
@@ -1147,8 +1264,9 @@ class SSHPanel(CmdRunner):
         dst = (user + "@" if user else "") + host + ":" + remote
         args = self._scp_argv(local, dst)
         self.tout.setPlainText("$ " + " ".join(args))
+        self._last_scp = (local, dst)
         self.run(args, on_done=lambda o, c: self.tout.setPlainText(
-            "$ " + " ".join(args) + ("\n\nuploaded ✓ | اترفع ✓" if c == 0 else "\n\n" + o)))
+            "$ " + " ".join(args) + ("\n\n" + T("uploaded ✓ | اترفع ✓") if c == 0 else "\n\n" + (explain_ssh_error(o) + "\n\n" if explain_ssh_error(o) else "") + o)))
 
     def do_download(self):
         user, host, _port, _key = self._target()
@@ -1160,8 +1278,9 @@ class SSHPanel(CmdRunner):
         src = (user + "@" if user else "") + host + ":" + remote
         args = self._scp_argv(src, localdir)
         self.tout.setPlainText("$ " + " ".join(args))
+        self._last_scp = (src, localdir)
         self.run(args, on_done=lambda o, c: self.tout.setPlainText(
-            "$ " + " ".join(args) + ("\n\ndownloaded ✓ | اتنزّل ✓" if c == 0 else "\n\n" + o)))
+            "$ " + " ".join(args) + ("\n\n" + T("downloaded ✓ | اتنزّل ✓") if c == 0 else "\n\n" + (explain_ssh_error(o) + "\n\n" if explain_ssh_error(o) else "") + o)))
 
     # ================= Tunnels tab =================
     def _build_tunnels_tab(self):

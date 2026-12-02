@@ -265,7 +265,7 @@ def path_context(text_before, home_fallback):
     if not m:
         return None
     token = m.group(1)
-    if not token or token in (".", ".."):
+    if not token or token in (".", "..", "~"):
         return None
     start_col = len(text_before) - len(token)
     expanded = os.path.expanduser(token)
