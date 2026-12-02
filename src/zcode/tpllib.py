@@ -220,7 +220,7 @@ class TemplateLibrary(QWidget):
         self.blist.setObjectName("tlList")
         self.blist._i18n_items = {}
         self.blist.setProperty("i18n_data", True)
-        self.blist.setMaximumHeight(120)
+        self.blist.setMaximumHeight(200)
         self.blist.currentRowChanged.connect(lambda _r: self._file_changed())
         rl.addWidget(self.blist)
         self.bprev = QPlainTextEdit()
