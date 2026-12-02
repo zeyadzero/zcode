@@ -73,6 +73,8 @@ g.out.setPlainText("kind: Deployment")
 g.fname.setText("my-app.yaml")
 g.save_dir(); app.processEvents()
 chk(os.path.exists(os.path.join(d2, "my-app.yaml")), "generator writes the file name you typed")
+from PyQt5.QtWidgets import QLineEdit as _QLE
+chk(isinstance(g.fname, _QLE), "the file name field is editable")
 g.fname.setText("../../evil.yaml")
 g.save_dir(); app.processEvents()
 chk(os.path.exists(os.path.join(d2, "evil.yaml")) and not os.path.exists(os.path.join(os.path.dirname(d2), "evil.yaml")),

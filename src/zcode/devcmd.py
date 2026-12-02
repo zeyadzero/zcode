@@ -1418,8 +1418,10 @@ class GenView(QWidget):
         self.form = QGridLayout()
         self.form.setSpacing(8)
         lay.addLayout(self.form)
-        self.fname = QLabel("")
-        self.fname.setObjectName("dcFname")
+        self.fname = QLineEdit("")   # editable: this is the name that gets written
+        self.fname.setObjectName("dcInput")
+        self.fname.setLayoutDirection(Qt.LeftToRight)
+        self.fname.setToolTip(I("genNameTip"))
         lay.addWidget(self.fname)
         bar = QHBoxLayout()
         bar.setSpacing(6)

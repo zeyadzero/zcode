@@ -100,7 +100,8 @@
    "tplCopy": "نسخ",
    "tplSaveAs": "حفظ كملف",
    "tplWriteDir": "حفظ في مجلد",
-   "tplOver": "الملف موجود بالفعل، أستبدله؟ "
+   "tplOver": "الملف موجود بالفعل، أستبدله؟ ",
+   "genNameTip": "اسم الملف اللي هيتكتب (ينفع مسار زي configs/app.yaml)"
   },
   "en": {
    "ph": "Search every command… (e.g. docker run, firewall, pod, ssh)",
@@ -202,7 +203,8 @@
    "tplCopy": "Copy",
    "tplSaveAs": "Save as file",
    "tplWriteDir": "Save to folder",
-   "tplOver": "Already there, overwrite? "
+   "tplOver": "Already there, overwrite? ",
+   "genNameTip": "File name to write (a path like configs/app.yaml works too)"
   }
  },
  "CATS": [
