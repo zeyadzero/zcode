@@ -217,6 +217,7 @@ class DAPClient:
 JS_EXT = (".js", ".mjs", ".cjs", ".ts")
 C_EXT = (".c", ".cpp", ".cc", ".cxx")
 JAVA_EXT = (".java",)
+PHP_EXT = (".php",)
 
 
 def js_adapter_cmd():
@@ -252,6 +253,18 @@ def java_adapter_cmd():
         return None
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     boot = ("import sys; sys.path.insert(0, %r); from zcode.javaadapter import main; main()" % root)
+    return [sys.executable, "-c", boot]
+
+
+def php_adapter_cmd():
+    """Our own PHP adapter (pure stdlib, speaks DBGp to Xdebug)."""
+    import sys
+    import os
+    from .phpadapter import php_has_xdebug
+    if not php_has_xdebug():
+        return None
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    boot = ("import sys; sys.path.insert(0, %r); from zcode.phpadapter import main; main()" % root)
     return [sys.executable, "-c", boot]
 
 

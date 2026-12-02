@@ -109,5 +109,20 @@ if java_adapter_cmd():
     else:
         chk("java: locals n=21", False)
     dp.stop()
+
+# ---- PHP through the panel (scripted Xdebug stand-in: no php in the build sandbox)
+fp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "fake_php.py")
+os.chmod(fp, 0o755)
+os.environ["ZC_PHP"] = fp
+os.environ["FAKE_PHP_LOG"] = os.path.join(d, "p.log")
+pp = os.path.join(d, "calc.php")
+open(pp, "w").write("<?php\nfunction add($a, $b) {\n  $s = $a + $b;\n  return $s;\n}\necho add(2, 3);\n")
+w.open_path(pp); app.processEvents()
+w.current_editor().toggle_breakpoint(2)
+w.act_debug.trigger()
+chk("php: session stops at a breakpoint", wait(lambda: dp._stopped))
+chk("php: status names calc.php", "calc.php:" in dp.status.text())
+chk("php: stack shows add", dp.stack.count() >= 1 and "add" in dp.stack.item(0).text())
+dp.stop()
 print("FAILS", len(fails))
 sys.exit(1 if fails else 0)
