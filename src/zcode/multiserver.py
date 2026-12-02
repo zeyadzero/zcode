@@ -7,7 +7,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushBut
 from PyQt5.QtCore import QProcess, QTimer
 from PyQt5.QtGui import QColor
 
-SERVERS_FILE = os.path.expanduser("~/.zcode/servers.json")
+SERVERS_FILE = __import__("zcode.userfile", fromlist=["userfile"]).userfile("servers.json")
 
 
 def load_servers():

@@ -12,7 +12,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushBut
 from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QFont
 
-HIST_FILE = os.path.expanduser("~/.zcode/http_history.json")
+HIST_FILE = __import__("zcode.userfile", fromlist=["userfile"]).userfile("http_history.json")
 
 
 def do_request(method, url, headers, body, timeout=15):

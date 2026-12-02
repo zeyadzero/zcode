@@ -64,7 +64,7 @@ with open(os.path.join(proj, ".env"), "w") as f:
     f.write("K=y1\nOTHER=2\n")
 
 panel = K8sLivePanel(lambda: proj)
-check("four sub-tabs", panel.tabs.count() == 4)
+check("five sub-tabs", panel.tabs.count() == 5)
 
 from PyQt5.QtCore import QEventLoop, QTimer
 lp = panel.live

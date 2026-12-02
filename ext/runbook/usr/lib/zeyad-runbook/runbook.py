@@ -143,6 +143,15 @@ SECRET_RULES = [
  (re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{16,}|sk-[A-Za-z0-9_-]{16,}|xox[abprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,})\b"), MASK),
 ]
 
+def _rich(text):
+    """HTML for a step title / explanation line (3.67.1): `code` spans become
+    <code dir=ltr><bdi>..</bdi></code> (no literal backticks) and the whole
+    line is bidi-isolated so mixed Arabic/English text keeps its order."""
+    t = html.escape(str(text), quote=False)
+    t = re.sub(r"`([^`]+)`", lambda m: "<code dir=ltr><bdi>%s</bdi></code>" % m.group(1), t)
+    return "<bdi>%s</bdi>" % t
+
+
 def mask(text):
     if not isinstance(text, str): return text
     for rx, rep in SECRET_RULES:
@@ -285,7 +294,7 @@ def build(log, title=None, keep_failed=False):
     steps = clean_steps(load(log), keep_failed)
     date = datetime.datetime.fromtimestamp(steps[0]["t"] if steps else time.time()).strftime("%Y-%m-%d %H:%M")
     md = [f"# {title}", "", f"{date}  |  Zeyad Runbook v{VERSION}", ""]
-    hs = [f"<h1>{html.escape(title)}</h1><p class=meta>{date} &middot; Zeyad Runbook v{VERSION}</p>"]
+    hs = [f"<h1>{_rich(title)}</h1><p class=meta>{date} &middot; Zeyad Runbook v{VERSION}</p>"]
     prev_cwd = None
     n = 0
     for r in steps:
@@ -300,14 +309,14 @@ def build(log, title=None, keep_failed=False):
             md += [f"> Failed with exit code {r['exit']} / فشل بكود {r['exit']}", ""]
         for we, wa in ws:
             md += [f"> WARNING / تحذير: {we} / {wa}", ""]
-        h = f"<section><h2>{n}. {html.escape(en)}<br><span dir=rtl class=ar>{html.escape(ar)}</span></h2>"
+        h = f"<section><h2>{n}. {_rich(en)}<br><span dir=rtl class=ar>{_rich(ar)}</span></h2>"
         if r["cwd"] != prev_cwd:
             h += f"<p class=cwd>Directory / المجلد: <code>{html.escape(r['cwd'])}</code></p>"
         h += f"<pre dir=ltr><code>{html.escape(r['cmd'])}</code></pre>"
         if r["exit"] != 0:
             h += f"<p class=bad>Failed, exit code {r['exit']} / فشل بكود {r['exit']}</p>"
         for we, wa in ws:
-            h += f"<p class=warn>WARNING / تحذير: {html.escape(we)} / <span dir=rtl>{html.escape(wa)}</span></p>"
+            h += f"<p class=warn>WARNING / تحذير: {_rich(we)} / <span dir=rtl>{_rich(wa)}</span></p>"
         hs.append(h + "</section>")
         prev_cwd = r["cwd"]
     if n == 0:

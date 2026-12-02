@@ -377,12 +377,16 @@ class K8sLivePanel(QWidget):
         super().__init__(parent)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
+        from .kubectx import ContextBar
+        self.ctxbar = ContextBar(which)
+        lay.addWidget(self.ctxbar)
         self.tabs = QTabWidget()
         lay.addWidget(self.tabs)
         self.resources = K8sPanel(get_cwd, pick_dir)
         self.live = LivePage(which)
         self.pf = PortForwardPage(which)
         self.secrets = SecretsEnvPage(get_cwd, which)
+        self.ctxbar.context_changed.connect(self._ctx_switched)
         self.tabs.addTab(self.resources, "Resources | الموارد")
         self.tabs.addTab(self.live, "Live | لايف")
         self.tabs.addTab(self.pf, "Port-forward | بورت فورورد")
@@ -390,3 +394,17 @@ class K8sLivePanel(QWidget):
         from .galaxykube import KubeadmPage
         self.kubeadm = KubeadmPage(run_in_terminal=run_in_terminal, get_cwd=get_cwd)
         self.tabs.addTab(self.kubeadm, "kubeadm | كيوب ادم")
+
+
+def _ctx_switched(self):
+    """After a context or namespace switch the live views follow it."""
+    try:
+        self.live.ns.setText(self.ctxbar.current_namespace())
+        self.pf.ns.setText(self.ctxbar.current_namespace())
+        self.secrets.ns.setText(self.ctxbar.current_namespace())
+        self.live.refresh()
+    except Exception:
+        pass
+
+
+K8sLivePanel._ctx_switched = _ctx_switched

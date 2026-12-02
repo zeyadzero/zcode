@@ -160,7 +160,7 @@ def parse_remote(text):
         return None
 
 
-HOSTS_FILE = os.path.expanduser("~/.zcode/ssh_hosts.json")
+HOSTS_FILE = __import__("zcode.userfile", fromlist=["userfile"]).userfile("ssh_hosts.json")
 
 
 def load_hosts():

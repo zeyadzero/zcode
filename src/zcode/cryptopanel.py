@@ -10,7 +10,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QTabWidget,
                              QPlainTextEdit, QPushButton, QLabel, QLineEdit,
                              QComboBox, QSpinBox, QListWidget, QFileDialog,
                              QMessageBox, QFormLayout, QCheckBox)
-from PyQt5.QtCore import Qt, QThread, pyqtSignal
+from PyQt5.QtCore import Qt, QThread, QTimer, QProcess, pyqtSignal
 from PyQt5.QtGui import QFont
 from .panels import CmdRunner, OutputBox, _which
 from . import jwtlib
@@ -440,7 +440,6 @@ class SshKeysTab(CmdRunner):
                                   "ssh-keygen مش موجود؛ أعد تثبيت Z Code")
             return
         os.makedirs(self.ssh_dir, mode=0o700, exist_ok=True)
-        self.out.setPlainText("generating… | بيولّد…")
         path = os.path.join(self.ssh_dir, name)
         if os.path.exists(path):
             r = QMessageBox.question(
@@ -455,6 +454,8 @@ class SshKeysTab(CmdRunner):
             return
         args = ["ssh-keygen", "-q", "-t", self.k_type.currentText(),
                 "-f", path, "-C", self.k_comment.text().strip()]
+        if not p1:
+            args += ["-N", ""]
         if self.k_type.currentText() != "ed25519":
             args += ["-b", str(self.k_bits.value())]
         if os.path.exists(path):
@@ -467,7 +468,10 @@ class SshKeysTab(CmdRunner):
         self.k_pass.clear()
         self.k_pass2.clear()
         def done(o, c):
-            self.refresh()
+            try:
+                self.refresh()
+            except Exception:
+                pass
             if c == 0:
                 os.chmod(path, 0o600)
                 try:
@@ -481,7 +485,19 @@ class SshKeysTab(CmdRunner):
                     "or use the Copy to server button) | المفتاح العام:\n%s" % (path, path, fp, pub))
             else:
                 self.out.setPlainText("ssh-keygen failed | فشل: " + o)
-        self.run(args, input_text=stdin, on_done=done)
+        self.out.setPlainText("generating… | بيولّد…")
+        self.run(args, input_text=stdin, on_done=done, no_tty=True)
+        # never leave "generating…" on screen: a stuck ssh-keygen is killed after 60 s
+        proc = self.proc
+        def _watchdog(pr=proc):
+            try:
+                if pr is not None and pr.state() != QProcess.NotRunning:
+                    pr.kill()
+                    self.out.setPlainText("ssh-keygen did not finish in 60 s and was stopped | "
+                                          "ssh-keygen ماخلصش في 60 ثانية واتوقف")
+            except RuntimeError:
+                pass
+        QTimer.singleShot(60000, _watchdog)
 
 
 class CertInspector(CmdRunner):

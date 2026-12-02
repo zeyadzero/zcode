@@ -29,7 +29,7 @@ htmldoc = open(paths[1]).read()
 check("edit step rendered bilingual", "Edit file `" in md and "تعديل" in md)
 check("consecutive same-file edits coalesced into one step", md.count("## ") == 4 and "+2 / -1" in md)
 check("diff block in md", "```diff" in md and "+new" in md and "+extra" in md)
-check("edit step in html", "Edit file <code>" in htmldoc and "تعديل" in htmldoc)
+check("edit step in html", "Edit file</bdi> <code>" in htmldoc and "تعديل" in htmldoc)
 check("zrunbook bundle written", os.path.exists(paths[3]))
 
 title2, events = zrunbook.load_bundle(paths[3])

@@ -169,6 +169,15 @@ class MainWindow(HubHost, QMainWindow):
         self.compose_panel = ComposePanel(lambda: self.explorer.root_path, self._pick_project_root)
         self.k8s_panel = K8sLivePanel(lambda: self.explorer.root_path, self._pick_project_root,
                                      run_in_terminal=lambda c: self.terminal.run_command(c))
+        self._k8s_lbl = QLabel()
+        self._k8s_lbl.setToolTip("Kubernetes: current context / cluster / namespace | الكونتكست الحالي")
+
+        def _k8s_status(text, lbl=self._k8s_lbl):
+            lbl.setText(text)
+            lbl.setVisible(not text.startswith("⎈ no") and "kubeconfig" not in text)
+        self.k8s_panel.ctxbar.state_changed.connect(_k8s_status)
+        _k8s_status(self.k8s_panel.ctxbar.label.text())
+        self.statusBar().addPermanentWidget(self._k8s_lbl)
         self.ssh_panel = SSHPanel()
         from .remotepanel import WorkspacePanel
         self.remote_ws = WorkspacePanel()
@@ -600,6 +609,7 @@ class MainWindow(HubHost, QMainWindow):
         self.act_tools.setText("Tools panel | لوحة الأدوات")
         self.act_tools.setShortcut("Ctrl+J")
         self.act_term = A("Terminal | الطرفية", self.toggle_terminal, "Ctrl+`", "terminal")
+        self.act_restore_tools = A("Restore all tools | استرجاع كل الأدوات", self.restore_all_tools)
         self.act_reset_layout = A("Reset layout | إعادة ضبط التخطيط", self.reset_layout, "Ctrl+Alt+0")
         self.act_fullscreen = A("Full screen | ملء الشاشة", self.toggle_fullscreen)
         self.act_max_tools = A("Maximize tools panel | تكبير لوحة الأدوات", self.toggle_tools_maximized)
@@ -820,7 +830,7 @@ class MainWindow(HubHost, QMainWindow):
                   self.act_preview, self.act_find, self.act_replace,
                   self.act_find_files, self.act_lang_menu,
                   self.act_md, self.act_pdf, self.act_palette, self.act_goto,
-                  self.act_newterm, self.act_max_tools, self.act_reset_layout, self.act_fullscreen,
+                  self.act_newterm, self.act_max_tools, self.act_reset_layout, self.act_restore_tools, self.act_fullscreen,
                   self.act_settings, self.act_history, self.act_diffdisk):
             m_view.addAction(a)
         m_gen = _menu("Generate | توليد")
@@ -1769,9 +1779,17 @@ class MainWindow(HubHost, QMainWindow):
         w = self.tools_dock.width() + delta
         self.resizeDocks([self.tools_dock], [max(220, w)], Qt.Horizontal)
 
+    def restore_all_tools(self):
+        n = self.restore_tools()
+        self.statusBar().showMessage(T("Tools restored | الأدوات اترجعت") + " (%d)" % n, 4000)
+
     def reset_layout(self):
         """Back to the default arrangement, always fully on screen: every main
         panel visible and docked, window clamped to the available screen."""
+        try:
+            self.restore_tools()
+        except Exception:
+            pass
         if self.isFullScreen():
             self.showNormal()
         if self.isMaximized():
@@ -2335,7 +2353,7 @@ class MainWindow(HubHost, QMainWindow):
         if not logo.isNull():
             box.setIconPixmap(logo.scaled(96, 96, Qt.KeepAspectRatio,
                                           Qt.SmoothTransformation))
-        box.setText("Z Code 3.67.0\n" + T(
+        box.setText("Z Code 3.67.1\n" + T(
             "A DevOps IDE with smart completion, terminal and tools. | "
             "بيئة DevOps متكاملة: محرر بإكمال ذكي وطرفية وأدوات.") +
             "\n\nDevelop By Zeyad Hossam")
@@ -2702,6 +2720,7 @@ class MainWindow(HubHost, QMainWindow):
         self._lsp_clients = {}
 
     def closeEvent(self, ev):
+        self._closing_app = True
         try:
             self.pin_mgr.close_all()
         except Exception:

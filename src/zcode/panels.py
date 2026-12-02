@@ -64,7 +64,7 @@ class CmdRunner(QWidget):
                 pass  # underlying C++ object already gone
         cls._live.clear()
 
-    def run(self, args, cwd=None, on_done=None, input_text=None, replace=False):
+    def run(self, args, cwd=None, on_done=None, input_text=None, replace=False, no_tty=False):
         # concurrent by default: a refresh often fans out several commands and
         # killing the previous one silently ate their results
         if replace:
@@ -73,7 +73,20 @@ class CmdRunner(QWidget):
                     self.proc.kill()
             except RuntimeError:
                 self.proc = None
+        if no_tty and shutil.which("setsid"):
+            # 3.67.1: no controlling terminal, so ssh-keygen reads the passphrase from
+            # stdin instead of waiting on /dev/tty forever (the 'generating...' hang)
+            args = ["setsid", "-w"] + list(args)
         proc = QProcess(self)
+        if no_tty:
+            # with a display set and no tty, ssh-keygen asks an askpass program instead of
+            # reading stdin: it hangs (popup) or silently ignores the passphrase. Never.
+            from PyQt5.QtCore import QProcessEnvironment
+            env = QProcessEnvironment.systemEnvironment()
+            for k in ("DISPLAY", "WAYLAND_DISPLAY", "SSH_ASKPASS"):
+                env.remove(k)
+            env.insert("SSH_ASKPASS_REQUIRE", "never")
+            proc.setProcessEnvironment(env)
         self.proc = proc
         CmdRunner._live.add(proc)
         proc.setProcessChannelMode(QProcess.MergedChannels)
@@ -979,6 +992,8 @@ class SSHPanel(CmdRunner):
             if os.path.exists(path + ".pub"):
                 os.unlink(path + ".pub")
         args = ["ssh-keygen", "-q", "-t", ktype, "-f", path]
+        if not passphrase:
+            args += ["-N", ""]
         if comment:
             args += ["-C", comment]
         if ktype != "ed25519":
@@ -996,7 +1011,7 @@ class SSHPanel(CmdRunner):
                 self.out.setPlainText(T("key generated ✓ | المفتاح اتولّد ✓") + " -> " + path + "\n" + o)
             else:
                 self.out.setPlainText(T("ssh-keygen failed | فشل ssh-keygen") + ": " + o)
-        self.run(args, input_text=stdin, on_done=done)
+        self.run(args, input_text=stdin, on_done=done, no_tty=True)
 
     def _target(self):
         host = self.f_host.text().strip()

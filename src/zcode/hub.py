@@ -236,8 +236,37 @@ class HubHost:
         return self.hub_collect()
 
     def on_detached_closed(self, title):
-        # window closed without re-dock: keep it detached, just drop the ref
-        getattr(self, "_detached", {}).pop(title, None)
+        """The window's X was pressed. 3.67.1: the tool goes back to its tab or
+        dock (it used to be dropped, so the tool vanished from the list and
+        could not be reopened). While the whole app is closing, the detached
+        state is kept so the window comes back next start."""
+        if getattr(self, "_closing_app", False):
+            getattr(self, "_detached", {}).pop(title, None)
+            return
+        from PyQt5.QtCore import QTimer
+        QTimer.singleShot(0, lambda: self.redock(title))
+
+    def restore_tools(self):
+        """Bring every tool back: re-dock detached windows, return pinned
+        windows, and re-attach any orphaned tool page. Returns how many moved."""
+        n = 0
+        for title in list(getattr(self, "_detached", {})):
+            self.redock(title)
+            n += 1
+        pm = getattr(self, "pin_mgr", None)
+        if pm is not None:
+            for w in list(pm.windows.values()):
+                w.close()
+                n += 1
+        # orphans: a source we remember but whose widget is in no tab or dock
+        src = getattr(self, "_detached_src", {})
+        for title in list(src):
+            tabs, dock, idx = src.pop(title)
+            n += 1
+        QSettings("Zeyad", "Z Code").setValue(SET_DETACHED, [])
+        for dock in (self.tools_dock, self.terminal_dock, self.explorer_dock, self.preview_dock):
+            dock.show()
+        return n
 
     def restore_detached(self):
         st = QSettings("Zeyad", "Z Code")

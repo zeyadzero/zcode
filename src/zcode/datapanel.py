@@ -312,8 +312,7 @@ class ERDiagramPage(QWidget):
             "بصيغة Mermaid تلزقه في تاب Mermaid."))
         row = QHBoxLayout()
         self.conn = QComboBox()
-        for c in load_conns():
-            self.conn.addItem(c.get("name") or c.get("dbtype") or "?", c)
+        self._fill_conns()
         row.addWidget(self.conn, 1)
         go = QPushButton("Introspect | اقرأ المخطط")
         go.setObjectName("accent")
@@ -323,6 +322,20 @@ class ERDiagramPage(QWidget):
         self.out = QPlainTextEdit()
         self.out.setReadOnly(True)
         lay.addWidget(self.out, 1)
+
+    def _fill_conns(self):
+        keep = self.conn.currentText()
+        self.conn.clear()
+        for c in load_conns():
+            self.conn.addItem(c.get("name") or c.get("dbtype") or "?", c)
+        i = self.conn.findText(keep)
+        if i >= 0:
+            self.conn.setCurrentIndex(i)
+
+    def showEvent(self, ev):
+        # 3.67.1: connections saved after startup show up when the tab is opened
+        self._fill_conns()
+        super().showEvent(ev)
 
     def introspect(self):
         cfg = self.conn.currentData()

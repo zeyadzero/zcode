@@ -23,7 +23,7 @@ def check(name, cond):
 
 
 p = CryptoPanel()
-check("three sub-tabs", p.tabs.count() == 3)
+check("six sub-tabs", p.tabs.count() == 6)
 
 j = p.jwt
 # HS256 sign -> token filled -> decode -> verify

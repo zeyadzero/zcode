@@ -162,6 +162,11 @@ class PinManager:
             w = self.windows[key]; w.showNormal(); w.raise_(); w.activateWindow(); return w
         i = self._find_index(key)
         if i < 0:
+            # 3.67.1: the page may be sitting in a hub-detached window
+            for t, w in list(getattr(self.main, "_detached", {}).items()):
+                if self.key_of(w.centralWidget()) == key:
+                    w.show(); w.raise_(); w.activateWindow()
+                    return w
             return None
         title = title or next((p["title"] for p in self.pins if p["key"] == key), self.tabs.tabText(i))
         page, icon = self.tabs.widget(i), self.tabs.tabIcon(i)
@@ -173,6 +178,9 @@ class PinManager:
 
     def _return_page(self, win):
         page = win.page
+        if win.centralWidget() is None and page.parent() is not win:
+            # already taken back (double close): never insert twice
+            self.windows.pop(win.key, None); self.refresh(); return
         win.takeCentralWidget()
         idx = min(win.index, self.tabs.count())
         self._insert_raw(idx, page, win)

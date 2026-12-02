@@ -29,7 +29,7 @@ DEVICES = [
 ]
 KIND_COLOR = dict((k, c) for k, _l, c in DEVICES)
 
-MAP_FILE = os.path.expanduser("~/.zcode/netlab_icon_map.json")
+MAP_FILE = __import__("zcode.userfile", fromlist=["userfile"]).userfile("netlab_icon_map.json")
 # device kind -> bundled affinity icon (ecceman/affinity, Unlicense); "" = built-in vector glyph
 DEFAULT_ICON_MAP = {"router": "net/router.svg", "switch": "net/switch.svg",
                     "pc": "net/client.svg", "server": "net/server.svg",

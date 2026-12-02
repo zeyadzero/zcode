@@ -17,8 +17,10 @@ from PyQt5.QtWidgets import (QSizePolicy, QWidget, QVBoxLayout, QHBoxLayout, QLa
                              QLineEdit, QInputDialog, QSplitter, QHeaderView, QFormLayout,
                              QDialog, QDialogButtonBox, QAbstractItemView)
 from PyQt5.QtCore import Qt
+from PyQt5.QtWidgets import QMessageBox
 from PyQt5.QtGui import QFont
 from . import drivers
+from . import userfile as _uf
 
 CONNS_FILE = os.path.expanduser("~/.zcode/db_connections.json")
 
@@ -38,22 +40,32 @@ DEFAULT_PORTS = {"MySQL": 3306, "PostgreSQL": 5432, "SQL Server": 1433, "MongoDB
 SQL_KINDS = ("SQLite", "MySQL", "PostgreSQL", "SQL Server")
 
 
+def _real(path):
+    """The default ~/.zcode files resolve through userfile() (writable fallback);
+    a path a test or the user set explicitly is used as is."""
+    if os.path.dirname(path) == _uf.PRIMARY_DIR:
+        return _uf.userfile(os.path.basename(path))
+    return path
+
+
 def load_conns():
     try:
-        with open(CONNS_FILE, "r", encoding="utf-8") as f:
+        with open(_real(CONNS_FILE), "r", encoding="utf-8") as f:
             return json.load(f)
     except Exception:
         return []
 
 
 def save_conns(rows):
-    os.makedirs(os.path.dirname(CONNS_FILE), exist_ok=True)
+    target = _real(CONNS_FILE)
+    os.makedirs(os.path.dirname(target), exist_ok=True)
     # defense in depth: strip any password-like key before persisting
     clean = [{k: v for k, v in r.items() if "pass" not in k.lower() and "pwd" not in k.lower()}
              for r in rows]
-    with open(CONNS_FILE, "w", encoding="utf-8") as f:
+    with open(target, "w", encoding="utf-8") as f:
         json.dump(clean, f, indent=2)
-    os.chmod(CONNS_FILE, 0o600)
+    os.chmod(target, 0o600)
+    return target
 
 
 def driver_missing(dbtype):
@@ -940,13 +952,14 @@ SAVED_FILE = os.path.expanduser("~/.zcode/db_saved_queries.json")
 
 def _load_json(path, default):
     try:
-        with open(path, encoding="utf-8") as f:
+        with open(_real(path), encoding="utf-8") as f:
             return json.load(f)
     except Exception:
         return default
 
 
 def _save_json(path, data):
+    path = _real(path)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
@@ -1109,9 +1122,26 @@ class DBPanel(QWidget):
         f.addRow(bb)
         if d.exec_():
             rows = load_conns()
-            rows.append(cfg())
-            save_conns(rows)
+            new = cfg()
+            rows = [r for r in rows if r.get("name") != new.get("name")] + [new]
+            try:
+                save_conns(rows)
+            except Exception as ex:
+                QMessageBox.warning(self, "Save failed | فشل الحفظ", "%s" % ex)
+                return
             self._reload()
+            # select the new connection so Connect works right away
+            for i in range(self.tree.topLevelItemCount()):
+                it = self.tree.topLevelItem(i)
+                if (it.data(0, Qt.UserRole) or {}).get("name") == new.get("name"):
+                    self.tree.setCurrentItem(it)
+            try:
+                self.conns_changed()
+            except Exception:
+                pass
+
+    def conns_changed(self):
+        pass
 
     def _remove(self):
         it = self.tree.currentItem()

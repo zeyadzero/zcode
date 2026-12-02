@@ -55,11 +55,26 @@ class ScrollTabs(QTabWidget):
             self.setCurrentIndex(i)
 
     def removeTab(self, i):
+        """3.67.1: hand back the REAL page, fully detached. Pages can sit in two
+        scroll wrappers; deleting a wrapper that still owned the page destroyed
+        the page the caller had just taken (a crash, or a tool that vanished
+        and could not be reopened after being closed from its own window)."""
         w = super().widget(i)
         super().removeTab(i)
-        if w is not None and hasattr(w, "_page"):
-            w._page.setParent(None)
-            w.deleteLater()
+        if w is None:
+            return
+        outer = getattr(w, "_page", None)
+        try:
+            if outer is not None:
+                w.takeWidget()                 # outer wrapper lets go of its child
+                if isinstance(outer, QScrollArea) and hasattr(outer, "_zc_inner"):
+                    outer.takeWidget()         # inner wrapper lets go of the real page
+                outer.setParent(None)
+        except RuntimeError:
+            pass
+        w.deleteLater()
+        if outer is not None and isinstance(outer, QScrollArea) and outer is not w:
+            outer.deleteLater()
 
     def minimumSizeHint(self):
         from PyQt5.QtCore import QSize
