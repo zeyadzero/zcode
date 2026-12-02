@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 cd "$(dirname "$0")"
-PKG=z-code_3.60.1_all
+PKG=z-code_3.61.0_all
 rm -rf dist/$PKG dist/$PKG.deb
 mkdir -p dist/$PKG/DEBIAN dist/$PKG/opt/z-code dist/$PKG/usr/bin \
   dist/$PKG/usr/share/applications \
@@ -18,6 +18,9 @@ for L in ar en; do
      -sOutputFile="$OUT/page-%03d.jpg" "dist/$PKG/opt/z-code/zcode/data/guide/ZCode-User-Guide-$U.pdf" \
      || { echo "GUIDE RENDER FAILED: ghostscript (gs) is needed to draw the guide pages" >&2; exit 1; }
 done
+python3 assets/trim_guide_pages.py \
+  dist/$PKG/opt/z-code/zcode/data/guide/ar dist/$PKG/opt/z-code/zcode/data/guide/en \
+  || echo "guide pages left untrimmed"
 find dist/$PKG/opt/z-code -name __pycache__ -type d -exec rm -rf {} + 2>/dev/null || true
 cp assets/z-code.png dist/$PKG/usr/share/icons/hicolor/256x256/apps/z-code.png
 cp assets/z-code.svg dist/$PKG/opt/z-code/assets/z-code.svg
@@ -43,7 +46,7 @@ StartupNotify=true
 DESK
 cat > dist/$PKG/DEBIAN/control <<'CTRL'
 Package: z-code
-Version: 3.60.1
+Version: 3.61.0
 Section: devel
 Priority: optional
 Architecture: all
