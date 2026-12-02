@@ -657,6 +657,11 @@ class MainWindow(HubHost, QMainWindow):
                 i = self.tools_tabs.indexOf(widget)
                 if i >= 0:
                     self.tools_tabs.setTabText(i, T(title))
+        dc = getattr(self, "devcmd_panel", None)
+        if dc is not None:
+            i = self.tools_tabs.indexOf(dc)
+            if i >= 0:
+                self.tools_tabs.setTabText(i, T("Command | الأوامر"))
         pi = getattr(self, "plugins_info", None)
         if pi is not None:
             i = self.tools_tabs.indexOf(pi)
@@ -2463,6 +2468,13 @@ class MainWindow(HubHost, QMainWindow):
             active.file_path if active else None,
             ["term"] * max(self.terminal.count() if hasattr(self.terminal, "count") else 1, 1))
 
+    # ---------- command builder ----------
+    def _devcmd_run(self, text, enter):
+        self.terminal_dock.show()
+        t = self.terminal.current()
+        if t is not None:
+            t.write(text.encode("utf-8") + (b"\r" if enter else b""))
+
     # ---------- plugins ----------
     def _build_plugins_info(self):
         return pluginsmod.PluginManagerWidget(self._plugin_api, self._plugin_errors,
@@ -2493,6 +2505,9 @@ class MainWindow(HubHost, QMainWindow):
             terminal=lambda c: self.terminal.run_command(c))
         for title, widget in self._plugin_api.tabs:
             self.tools_tabs.addTab(widget, T(title))
+        from .devcmd import CommandPanel
+        self.devcmd_panel = CommandPanel(self._devcmd_run)
+        self.tools_tabs.addTab(self.devcmd_panel, T("Command | الأوامر"))
         self.plugins_info = self._build_plugins_info()
         self.tools_tabs.addTab(self.plugins_info, T("Plugins | إضافات"))
         # widgets built after startup's apply_language: translate them now
