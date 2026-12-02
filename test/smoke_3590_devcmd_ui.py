@@ -80,6 +80,30 @@ g.save_dir(); app.processEvents()
 chk(os.path.exists(os.path.join(d2, "evil.yaml")) and not os.path.exists(os.path.join(os.path.dirname(d2), "evil.yaml")),
     "an edited name still cannot escape the folder")
 
+# per-template values in the generator (3.58.21)
+from PyQt5.QtWidgets import QLineEdit as _QLE2
+QLineEdit = _QLE2
+p.go("gen"); app.processEvents(); g = p.scroll.widget()
+g.sel.setCurrentIndex(0); app.processEvents()
+first_tpl = g.tpl()["f"]
+if g.form.count():
+    ed = None
+    for i in range(g.form.count()):
+        wdg = g.form.itemAt(i).widget()
+        if isinstance(wdg, QLineEdit):
+            ed = wdg
+            break
+    if ed is not None:
+        ed.setText("LEAKTEST"); app.processEvents()
+        g.sel.setCurrentIndex(1); app.processEvents()
+        leaked = any(g.form.itemAt(i).widget().text() == "LEAKTEST"
+                     for i in range(g.form.count()) if isinstance(g.form.itemAt(i).widget(), QLineEdit))
+        chk(not leaked, "a value typed for one template does not appear in another")
+        g.sel.setCurrentIndex(0); app.processEvents()
+        back = [g.form.itemAt(i).widget().text() for i in range(g.form.count())
+                if isinstance(g.form.itemAt(i).widget(), QLineEdit)]
+        chk("LEAKTEST" in back, "the first template still has its own value (%s)" % (back[:2],))
+
 p.set_term_mode("ide")
 p.show(); app.processEvents()
 chk(p.nav.count() > 30, "nav has home/fav/gen + categories + 27 tools (%d)" % p.nav.count())

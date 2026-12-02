@@ -1446,9 +1446,14 @@ class GenView(QWidget):
         self.idx = self.sel.currentData() or 0
         self.draw()
 
+    def store(self):
+        """One value set per template: edits must not leak into the next one."""
+        return self.vals.setdefault(self.idx, {})
+
     def values(self):
         F = E.template_fields()
-        return {k: self.vals.get(k, F[k][1]) for k in F}
+        saved = self.store()
+        return {k: saved.get(k, F[k][1]) for k in F}
 
     def draw(self):
         while self.form.count():
@@ -1463,10 +1468,10 @@ class GenView(QWidget):
             lab = QLabel(pair[1] if pair and current_lang() == "ar" else en.get(k, k))
             lab.setObjectName("dcHint")
             self.form.addWidget(lab, i // 2 * 2, i % 2)
-            e = QLineEdit(self.vals.get(k, F[k][1]))
+            e = QLineEdit(self.values()[k])
             e.setObjectName("dcInput")
             e.setLayoutDirection(Qt.LeftToRight)
-            e.textChanged.connect(lambda t, kk=k: (self.vals.__setitem__(kk, t), self.gen()))
+            e.textChanged.connect(lambda t, kk=k: (self.store().__setitem__(kk, t), self.gen()))
             self.form.addWidget(e, i // 2 * 2 + 1, i % 2)
         self.gen()
 

@@ -298,7 +298,7 @@ class TemplateLibrary(QWidget):
 
     def store(self, tpl):
         """One value set per template, so edits survive switching templates."""
-        return self.vals.setdefault(tpl["f"], {})
+        return self.vals.setdefault((tpl["c"], tpl["n"], tpl["f"]), {})
 
     def values(self, tpl):
         saved = self.store(tpl)
