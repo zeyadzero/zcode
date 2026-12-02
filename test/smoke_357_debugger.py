@@ -79,6 +79,8 @@ chk(dp._hover_value("x") is None, "no hover value without a session")
 ed.toggle_breakpoint(7)   # clear bp 8
 ed.toggle_breakpoint(5)   # clear bp 6
 w.act_debug.trigger()
+wait(lambda: dp._stopped, 8)   # 3.58.2: no breakpoints -> pauses on the first line; F5 then runs on
+w.act_debug.trigger()
 chk(wait(lambda: not dp.session_active(), 15), "session ends by itself when the program exits")
 # hover expression extraction
 ed.setCursorPosition(1, 4)

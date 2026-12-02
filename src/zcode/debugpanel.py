@@ -56,6 +56,16 @@ class DebugPanel(QWidget):
         row.addWidget(stop)
         row.addStretch(1)
         lay.addLayout(row)
+        from PyQt5.QtWidgets import QCheckBox
+        self.entry_chk = QCheckBox("Pause on the first line when there is no breakpoint | وقّف عند أول سطر لو مفيش نقطة توقف")
+        self.entry_chk.setChecked(True)
+        lay.addWidget(self.entry_chk)
+        self.status = QLabel("")
+        self.status.setObjectName("hint")
+        self.status.setWordWrap(True)
+        set_textT(self.status, "Press start: the program pauses at the first line (or at your breakpoint). Then use over / into / out to go line by line. | "
+                  "اضغط ابدأ: البرنامج بيقف عند أول سطر (أو عند نقطة التوقف). بعدها استخدم فوق / جوّا / برّا عشان تمشي سطر سطر.")
+        lay.addWidget(self.status)
 
         split = QSplitter(Qt.Horizontal)
         left = QVBoxLayout()
@@ -123,15 +133,30 @@ class DebugPanel(QWidget):
         self.stop()
         self.mw.save_current()
         lines = [l + 1 for l in ed.breakpoint_lines()]  # scintilla is 0-based
+        self._all_bps = {}
         try:
-            self.client = DAPClient(cmd, on_event=self._bridge.event.emit)
+            for i in range(self.mw.tabs.count()):
+                e2 = self.mw.tabs.widget(i)
+                fp = getattr(e2, "file_path", None)
+                if fp and hasattr(e2, "breakpoint_lines") and e2.breakpoint_lines():
+                    self._all_bps[fp] = [l + 1 for l in e2.breakpoint_lines()]
+        except Exception:
+            pass
+        self._all_bps.setdefault(path, lines) if lines else None
+        any_bp = any(self._all_bps.values())
+        stop_entry = bool(self.entry_chk.isChecked() and not any_bp)
+        try:
+            self._gen = getattr(self, "_gen", 0) + 1
+            gen = self._gen   # late events of a previous session must not touch this one
+            self.client = DAPClient(
+                cmd, on_event=lambda n, b, g=gen: self._bridge.event.emit(n, b) if g == self._gen else None)
             self.client.initialize()
             # debugpy: launch response is deferred, and setBreakpoints is only
             # accepted after the adapter's 'initialized' event - so launch is
             # async and the rest of the handshake happens in _on_event.
             self._pending_launch = (path, lines)
             self.client.request_async("launch",
-                                      {"program": path, "stopOnEntry": False,
+                                      {"program": path, "stopOnEntry": stop_entry,
                                        "console": "internalConsole", "justMyCode": True})
         except DAPError as ex:
             self.out.setPlainText(T("debug session failed | فشلت جلسة التصحيح") + ": " + str(ex))
@@ -161,9 +186,29 @@ class DebugPanel(QWidget):
     def session_active(self):
         return self.client is not None
 
+    def _set_stepping(self, stopped):
+        """continue/over/into/out only make sense while paused; pause only while running."""
+        for i, b in enumerate(self._step_buttons):
+            alive = self.client is not None
+            b.setEnabled(alive and (stopped if i != 1 else not stopped))
+
+    def _update_status(self, body):
+        fr = self._frames[0] if self._frames else {}
+        src = (fr.get("source") or {})
+        where = "%s:%s" % (src.get("name") or (src.get("path") or "?").rsplit("/", 1)[-1], fr.get("line", "?"))
+        reason = {"entry": "first line | أول سطر", "breakpoint": "breakpoint | نقطة توقف",
+                  "step": "step | خطوة", "exception": "exception | استثناء", "pause": "pause | إيقاف مؤقت"}.get(
+            body.get("reason", ""), body.get("reason", ""))
+        txt = body.get("text") or body.get("description") or ""
+        set_textT(self.status, "⏸ Paused (%s) at %s in %s() %s | ⏸ واقف (%s) في %s داخل %s() %s" % (
+            reason.split(" | ")[0], where, fr.get("name", "?"), txt,
+            reason.split(" | ")[-1], where, fr.get("name", "?"), txt))
+
     def _set_session_ui(self, alive):
         for b in self._step_buttons:
-            b.setEnabled(bool(alive))
+            b.setEnabled(False)
+        if alive:
+            self._set_stepping(bool(self._stopped))
         tb = getattr(self.mw, "debug_toolbar", None)
         if tb is not None:
             tb.setVisible(bool(alive))
@@ -171,6 +216,7 @@ class DebugPanel(QWidget):
         CodeEditor.hover_provider = self._hover_value if alive else None
 
     def stop(self):
+        self._gen = getattr(self, "_gen", 0) + 1
         if self.client is not None:
             try:
                 self.client.disconnect()
@@ -193,6 +239,8 @@ class DebugPanel(QWidget):
         if self.client is None:
             return
         self._stopped = False
+        self._set_stepping(False)
+        set_textT(self.status, "Running... | شغّال...")
         self._clear_current_line()
         try:
             args = {} if command == "pause" else {"threadId": self._thread_id()}
@@ -218,14 +266,25 @@ class DebugPanel(QWidget):
             path, lines = self._pending_launch
             self._pending_launch = None
             try:
+                bps = dict(getattr(self, "_all_bps", {}) or {})
                 if lines:
-                    self.client.set_breakpoints(path, lines)
+                    bps.setdefault(path, lines)
+                for fp, ls in bps.items():
+                    if ls:
+                        self.client.set_breakpoints(fp, ls)
+                try:   # stop where an uncaught exception happens instead of just dying with a traceback
+                    self.client.request("setExceptionBreakpoints", {"filters": ["uncaught"]})
+                except DAPError:
+                    pass
                 self.client.request("configurationDone")
             except DAPError as ex:
                 self.out.setPlainText(str(ex))
         elif name == "stopped":
             self._stopped = True
+            self._stop_reason = body.get("reason", "")
             self._refresh_stack(body.get("threadId") or self._thread_id())
+            self._set_stepping(True)
+            self._update_status(body)
         elif name == "output":
             if body.get("category") == "telemetry":
                 return  # adapter internals (ptvsd/debugpy banners), not the program's output
@@ -233,7 +292,10 @@ class DebugPanel(QWidget):
             if text:
                 self.out.setPlainText(self.out.toPlainText() + ("\n" if self.out.toPlainText() else "") + text)
         elif name in ("terminated", "exited"):
-            self.out.setPlainText(T("debug session ended | انتهت جلسة التصحيح"))
+            code = body.get("exitCode") if isinstance(body, dict) else None
+            self.out.appendPlainText("\n" + T("debug session ended | انتهت جلسة التصحيح")
+                                     + ("  (exit %s)" % code if code is not None else ""))
+            set_textT(self.status, "Session ended. Press start to debug again. | الجلسة خلصت. اضغط ابدأ عشان تبدأ تاني.")
             self._set_session_ui(False)
             self._stopped = False
             self._clear_current_line()
