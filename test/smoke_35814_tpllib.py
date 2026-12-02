@@ -38,9 +38,14 @@ if t["k"]:
     chk(w.values(first)[k] == "MYVALUE", "a template keeps its own values when you come back")
 chk(len(tpllib.BUNDLES) == 7, "7 bundles offered (%d)" % len(tpllib.BUNDLES))
 chk(w.bundles.count() == 7, "bundles list filled (%d)" % w.bundles.count())
+w.bundles.setCurrentRow(2); app.processEvents()
+w.blist.setCurrentRow(1); app.processEvents()
+pv = w.bprev.toPlainText()
+chk(pv and "\u0001" not in pv, "bundle dry run shows the rendered file before writing (%d chars)" % len(pv))
+chk(w.blist.count() == 6, "Kubernetes production bundle lists its 6 files (%d)" % w.blist.count())
 d = tempfile.mkdtemp()
 w.bundles.setCurrentRow(1); app.processEvents()
-names = w.bfiles.toPlainText().split()
+names = [w.blist.item(i).text() for i in range(w.blist.count())]
 w.dest.setText(d)
 w.write_bundle()
 made = []
@@ -53,7 +58,7 @@ chk(sorted(made) == sorted(names), "written files match the dry-run list")
 ok = True
 for i, (key, idxs) in enumerate(tpllib.BUNDLES):
     w.bundles.setCurrentRow(i); app.processEvents()
-    if str(len(idxs)) not in w.bdesc.text() or len(w.bfiles.toPlainText().split()) != len(idxs):
+    if str(len(idxs)) not in w.bdesc.text() or w.blist.count() != len(idxs):
         ok = False
     if w.bundles.item(i).text() != tpllib.I(key):
         ok = False

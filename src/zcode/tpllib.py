@@ -216,11 +216,18 @@ class TemplateLibrary(QWidget):
         self.bdesc.setObjectName("tlHint")
         self.bdesc.setWordWrap(True)
         rl.addWidget(self.bdesc)
-        self.bfiles = QPlainTextEdit()
-        self.bfiles.setObjectName("tlPrev")
-        self.bfiles.setReadOnly(True)
-        self.bfiles.setLayoutDirection(Qt.LeftToRight)
-        rl.addWidget(self.bfiles, 1)
+        self.blist = QListWidget()
+        self.blist.setObjectName("tlList")
+        self.blist._i18n_items = {}
+        self.blist.setProperty("i18n_data", True)
+        self.blist.setMaximumHeight(120)
+        self.blist.currentRowChanged.connect(lambda _r: self._file_changed())
+        rl.addWidget(self.blist)
+        self.bprev = QPlainTextEdit()
+        self.bprev.setObjectName("tlPrev")
+        self.bprev.setReadOnly(True)
+        self.bprev.setLayoutDirection(Qt.LeftToRight)
+        rl.addWidget(self.bprev, 1)
         row = QHBoxLayout()
         row.setSpacing(6)
         self.dest = QLineEdit()
@@ -393,12 +400,25 @@ class TemplateLibrary(QWidget):
         if it is None:
             return
         idxs = it.data(Qt.UserRole)
-        lines = []
-        for i in idxs:
-            t = self.tpls[int(i)]
-            lines.append(safe_name(t["f"]))
         self.bdesc.setText("%s\n%s\n%d %s" % (it.text(), I(BUNDLES[self.bundle][0] + "_d"), len(idxs), I("tplFiles")))
-        self.bfiles.setPlainText("\n".join(lines))
+        self.blist.blockSignals(True)
+        self.blist.clear()
+        for i in idxs:
+            li = QListWidgetItem(safe_name(self.tpls[int(i)]["f"]))
+            li.setData(Qt.UserRole, int(i))
+            self.blist.addItem(li)
+        self.blist.blockSignals(False)
+        if self.blist.count():
+            self.blist.setCurrentRow(0)
+        self._file_changed()
+
+    def _file_changed(self):
+        li = self.blist.currentItem()
+        if li is None:
+            self.bprev.setPlainText("")
+            return
+        t = self.tpls[li.data(Qt.UserRole)]
+        self.bprev.setPlainText(E.render_template(t, self.values(t)))
 
     def _pick_dest(self):
         d = QFileDialog.getExistingDirectory(self, "", os.path.expanduser("~"))
