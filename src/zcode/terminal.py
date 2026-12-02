@@ -56,12 +56,30 @@ echo "Z Code terminal - zsh ready"
 SH_PS1 = "z $(pwd) > "
 
 
-def available_shells():
-    out = []
+def available_shells(shells_file="/etc/shells", extra=("/usr/bin/zeroshell",)):
+    """Known shells first (bash, zsh, fish, sh), then every other shell listed in
+    /etc/shells that exists and is executable (so zeroshell, dash, ksh... appear)."""
+    out, seen = [], set()
+    def add(name, path):
+        if name not in seen and path and os.path.isfile(path) and os.access(path, os.X_OK):
+            seen.add(name)
+            out.append((name, path))
     for sh in ("bash", "zsh", "fish", "sh"):
-        path = shutil.which(sh)
-        if path:
-            out.append((sh, path))
+        add(sh, shutil.which(sh))
+    paths = []
+    try:
+        with open(shells_file, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                line = line.strip()
+                if line and not line.startswith("#") and line.startswith("/"):
+                    paths.append(line)
+    except OSError:
+        pass
+    for path in list(paths) + list(extra):
+        name = os.path.basename(path)
+        if name in ("nologin", "false", "true", "git-shell"):
+            continue
+        add(name, path)
     return out or [("sh", "/bin/sh")]
 
 

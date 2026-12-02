@@ -157,7 +157,8 @@ class MainWindow(HubHost, QMainWindow):
         self.git_panel.open_path = self.open_path
         self.docker_panel = DockerPanel(run_in_terminal=lambda c: self.terminal.run_command(c))
         self.compose_panel = ComposePanel(lambda: self.explorer.root_path, self._pick_project_root)
-        self.k8s_panel = K8sLivePanel(lambda: self.explorer.root_path, self._pick_project_root)
+        self.k8s_panel = K8sLivePanel(lambda: self.explorer.root_path, self._pick_project_root,
+                                     run_in_terminal=lambda c: self.terminal.run_command(c))
         self.ssh_panel = SSHPanel()
         from .dotnetpanel import DotNetTabs
         self.dotnet_panel = DotNetTabs(run_in_terminal=lambda c, cwd=None: self.terminal.run_command(c))
@@ -1021,7 +1022,7 @@ class MainWindow(HubHost, QMainWindow):
             QSettings("Zeyad", "Z Code").setValue("editor/" + k, v)
         for ed in self._all_editors():
             ed.apply_prefs()
-        self.set_render_ws(True)   # 3.58.5: whitespace dots default on
+        self.set_render_ws(True)   # 3.58.6: whitespace dots default on
 
     def set_editor_zoom(self, z):
         self.editor_zoom = z
@@ -2238,7 +2239,7 @@ class MainWindow(HubHost, QMainWindow):
         if not logo.isNull():
             box.setIconPixmap(logo.scaled(96, 96, Qt.KeepAspectRatio,
                                           Qt.SmoothTransformation))
-        box.setText("Z Code 3.58.5\n" + T(
+        box.setText("Z Code 3.58.6\n" + T(
             "A DevOps IDE with smart completion, terminal and tools. | "
             "بيئة DevOps متكاملة: محرر بإكمال ذكي وطرفية وأدوات.") +
             "\n\nDevelop By Zeyad Hossam")

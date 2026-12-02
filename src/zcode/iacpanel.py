@@ -110,6 +110,9 @@ class IaCPanel(QWidget):
         self.tf_gen = TerraformGen(); self.ans_gen = AnsibleGen()
         tabs.addTab(self.tf_gen, "Terraform generate | توليد Terraform")
         tabs.addTab(self.ans_gen, "Ansible generate | توليد Ansible")
+        from .galaxykube import GalaxyPage
+        self.galaxy = GalaxyPage(run_in_terminal=run_in_terminal, get_cwd=lambda: self.ansible.dir.text() or None)
+        tabs.addTab(self.galaxy, "Galaxy | جالاكسي")
         tabs.addTab(self._inventory(), "Inventory | المخزون")
         tabs.addTab(self._cost(), "Cost | تكلفة")
 

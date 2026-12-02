@@ -373,7 +373,7 @@ class SecretsEnvPage(CmdRunner):
 
 
 class K8sLivePanel(QWidget):
-    def __init__(self, get_cwd, pick_dir=None, which=shutil.which, parent=None):
+    def __init__(self, get_cwd, pick_dir=None, which=shutil.which, parent=None, run_in_terminal=None):
         super().__init__(parent)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
@@ -387,3 +387,6 @@ class K8sLivePanel(QWidget):
         self.tabs.addTab(self.live, "Live | لايف")
         self.tabs.addTab(self.pf, "Port-forward | بورت فورورد")
         self.tabs.addTab(self.secrets, "Secrets⇄.env | سيكرت")
+        from .galaxykube import KubeadmPage
+        self.kubeadm = KubeadmPage(run_in_terminal=run_in_terminal, get_cwd=get_cwd)
+        self.tabs.addTab(self.kubeadm, "kubeadm | كيوب ادم")
