@@ -1,0 +1,1551 @@
+"""Right-dock DevOps panels: Git, Docker, Compose, Kubernetes, SSH, AWS, Tools."""
+import json
+import os
+import shutil
+import subprocess
+from PyQt5.QtCore import Qt, QProcess, pyqtSignal
+from .gitgraph import CommitGraphView, parse_log
+from .i18n import set_textT, pick, current_lang, T
+from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
+                             QPushButton, QLineEdit, QPlainTextEdit, QComboBox,
+                             QListWidget, QTabWidget, QTableWidget, QTableWidgetItem,
+                             QHeaderView, QMessageBox, QInputDialog, QSpinBox,
+                             QCheckBox, QFormLayout, QDialog, QDialogButtonBox,
+                             QApplication)
+
+
+def _which(name):
+    return shutil.which(name) is not None
+
+
+def _is_err_line(line):
+    low = line.strip().lower()
+    return low.startswith(("fatal:", "error:", "warning:"))
+
+
+def _first_clean_line(out):
+    for line in out.splitlines():
+        if line.strip() and not _is_err_line(line):
+            return line.strip()
+    return ""
+
+
+def QTimer_singleShot_delete(proc):
+    from PyQt5.QtCore import QTimer
+    QTimer.singleShot(0, proc.deleteLater)
+
+
+class CmdRunner(QWidget):
+    """Base: run commands async, show output."""
+    _live = set()      # every in-flight QProcess, app-wide
+    _hooked = False
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.proc = None
+        # once per app: kill in-flight children before Qt tears us down
+        if not CmdRunner._hooked:
+            app = QApplication.instance()
+            if app is not None:
+                app.aboutToQuit.connect(CmdRunner.shutdown_all)
+                CmdRunner._hooked = True
+
+    @classmethod
+    def shutdown_all(cls):
+        """Disconnect + kill every in-flight child so no finished callback
+        touches torn-down widgets and Qt never warns about live children."""
+        for p in list(cls._live):
+            try:
+                p.disconnect()  # drop signal handlers first
+                if p.state() != QProcess.NotRunning:
+                    p.kill()
+                    p.waitForFinished(1500)
+            except RuntimeError:
+                pass  # underlying C++ object already gone
+        cls._live.clear()
+
+    def run(self, args, cwd=None, on_done=None, input_text=None, replace=False):
+        # concurrent by default: a refresh often fans out several commands and
+        # killing the previous one silently ate their results
+        if replace:
+            try:
+                if self.proc and self.proc.state() != QProcess.NotRunning:
+                    self.proc.kill()
+            except RuntimeError:
+                self.proc = None
+        proc = QProcess(self)
+        self.proc = proc
+        CmdRunner._live.add(proc)
+        proc.setProcessChannelMode(QProcess.MergedChannels)
+        out = []
+        def _read(p=proc):
+            try:
+                out.append(bytes(p.readAllStandardOutput()).decode("utf-8", "replace"))
+            except RuntimeError:
+                pass
+        proc.readyReadStandardOutput.connect(_read)
+        if cwd:
+            proc.setWorkingDirectory(cwd)
+        def _done(code, _status, p=proc):
+            CmdRunner._live.discard(p)
+            if on_done:
+                try:
+                    on_done("".join(out), code)
+                except RuntimeError:
+                    pass
+            QTimer_singleShot_delete(p)
+        proc.finished.connect(_done)
+        proc.start(args[0], args[1:])
+        if input_text:
+            proc.write(input_text.encode("utf-8"))
+            proc.closeWriteChannel()
+
+
+class OutputBox(QPlainTextEdit):
+    def __init__(self):
+        super().__init__()
+        self.setReadOnly(True)
+
+
+class ActsOnBar(QWidget):
+    """Top strip on resource tools: says clearly WHAT the tool acts on.
+    Folder tools show the current project folder, a Change button and an
+    empty state when no folder is open; `what` covers non-folder tools."""
+    def __init__(self, get_cwd=None, pick_dir=None, what="", parent=None):
+        super().__init__(parent)
+        self.get_cwd = get_cwd
+        self.pick_dir = pick_dir
+        self._what = what
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(2, 2, 2, 2)
+        self.lbl = QLabel()
+        self.lbl.setObjectName("hint")
+        self.lbl.setWordWrap(True)
+        self.lbl.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        lay.addWidget(self.lbl, 1)
+        if pick_dir is not None:
+            b = QPushButton("Change… | غيّر")
+            b.setToolTip("pick the folder this tool works on | اختار الفولدر اللي الأداة تشتغل عليه")
+            b.clicked.connect(self._pick)
+            lay.addWidget(b)
+        self.refresh()
+
+    def _pick(self):
+        if self.pick_dir:
+            self.pick_dir()
+        self.refresh()
+
+    def showEvent(self, ev):
+        self.refresh()
+        super().showEvent(ev)
+
+    def refresh(self):
+        if self._what == "docker":
+            set_textT(self.lbl,
+                      "Acts on: the Docker daemon of this machine (images and containers here, not a folder) | "
+                      "بيشتغل على: دوكر بتاع الجهاز ده (صور وكونتينرات الجهاز، مش فولدر)")
+            return
+        cwd = self.get_cwd() if self.get_cwd else None
+        if cwd:
+            set_textT(self.lbl,
+                      "Project: %s — every button below runs in this folder | "
+                      "المشروع: %s — كل زرار تحت بيشتغل جوه الفولدر ده" % (cwd, cwd))
+        else:
+            set_textT(self.lbl,
+                      "No project folder open. Open a folder (File > Open Folder or Change…) and this tool works on it. | "
+                      "مفيش فولدر مشروع مفتوح. افتح فولدر (من قايمة File أو زرار غيّر) والأداة دي هتشتغل عليه.")
+
+
+class GitPanel(CmdRunner):
+    def __init__(self, get_cwd, pick_dir=None):
+        super().__init__()
+        self.get_cwd = get_cwd
+        self.open_diff = None   # callable set by MainWindow
+        lay = QVBoxLayout(self)
+        self.acts = ActsOnBar(get_cwd, pick_dir)
+        lay.addWidget(self.acts)
+        self.branch = QLabel("—")
+        self.branch.setStyleSheet("font-weight:700;")
+        lay.addWidget(self.branch)
+        brow = QHBoxLayout()
+        self.branch_combo = QComboBox()
+        self.branch_combo.activated.connect(self.git_checkout)
+        newb = QPushButton("+ Branch | فرع")
+        newb.clicked.connect(self.git_new_branch)
+        diffb = QPushButton("Diff | فرق")
+        diffb.clicked.connect(self.git_diff_selected)
+        brow.addWidget(self.branch_combo, 1)
+        brow.addWidget(newb)
+        brow.addWidget(diffb)
+        lay.addLayout(brow)
+        row = QHBoxLayout()
+        for label, fn in (("Init | ابدأ", self.git_init), ("Add all | ضيف الكل", self.git_add),
+                          ("Pull | اسحب", self.git_pull), ("Push | ارفع", self.git_push),
+                          ("Refresh | تحديث", self.refresh)):
+            b = QPushButton(label)
+            b.clicked.connect(fn)
+            row.addWidget(b)
+        lay.addLayout(row)
+        crow = QHBoxLayout()
+        self.msg = QLineEdit()
+        self.msg.setPlaceholderText("commit message | رسالة الكوميت")
+        cb = QPushButton("Commit | سجّل")
+        cb.clicked.connect(self.git_commit)
+        crow.addWidget(self.msg, 1)
+        crow.addWidget(cb)
+        lay.addLayout(crow)
+        row2 = QHBoxLayout()
+        for label, fn in (("Fetch | هات التحديثات", lambda: self._git(["fetch"], lambda o, c: self.refresh())),
+                          ("Stash", self.git_stash),
+                          ("Stash pop | رجّع", self.git_stash_pop),
+                          ("Del branch | امسح فرع", self.git_del_branch)):
+            b2 = QPushButton(label)
+            b2.clicked.connect(fn)
+            row2.addWidget(b2)
+        lay.addLayout(row2)
+        row3 = QHBoxLayout()
+        for label, fn in (("Checkout… | انتقل", self.git_checkout_ask),
+                          ("Switch… | بدّل", self.git_switch_ask),
+                          ("Merge… | ادمج", self.git_merge),
+                          ("Tag… | تاج", self.git_tag)):
+            b3 = QPushButton(label)
+            b3.clicked.connect(fn)
+            row3.addWidget(b3)
+        lay.addLayout(row3)
+        row4 = QHBoxLayout()
+        for label, fn in (("Pull rebase | اسحب ريبيس", self.git_pull_rebase),
+                          ("Undo commit | تراجع عن كوميت", self.git_reset_soft),
+                          ("Clean | نظّف", self.git_clean)):
+            b4 = QPushButton(label)
+            b4.clicked.connect(fn)
+            row4.addWidget(b4)
+        lay.addLayout(row4)
+        from PyQt5.QtWidgets import QSplitter
+        split = QSplitter(Qt.Vertical)
+        self.graph = CommitGraphView()
+        self.graph.commit_selected.connect(self.show_commit)
+        self.graph.run_git = lambda args, done: self._git(args, done)
+        self.graph.current_branch = lambda: self.branch.text().replace("⎇ ", "").strip()
+        self.graph.refresh = self.refresh
+        split.addWidget(self.graph)
+        self.status_list = QListWidget()
+        self.status_list.setToolTip(
+            "double-click: stage/unstage | دبل كليك: ضيف/شيل من الستيج")
+        self.status_list.itemDoubleClicked.connect(self.git_toggle_stage)
+        split.addWidget(self.status_list)
+        self.out = OutputBox()
+        split.addWidget(self.out)
+        split.setSizes([220, 180, 220])
+        lay.addWidget(split, 1)
+        self.refresh()
+
+    def _git(self, args, on_done=None):
+        self.run(["git"] + args, cwd=self.get_cwd(),
+                 on_done=on_done or (lambda o, c: self.out.setPlainText(o)))
+
+    def refresh(self):
+        self.acts.refresh()
+        if not _which("git"):
+            self.out.setPlainText("git not installed | git مش متثبت")
+            return
+        self._gen = getattr(self, "_gen", 0) + 1
+        gen = self._gen
+        live = lambda fn: (lambda o, c, g=gen: g == self._gen and fn(o, c))
+        self._git(["rev-parse", "--abbrev-ref", "HEAD"],
+                  live(lambda o, c: self.branch.setText("⎇ " + (
+                      _first_clean_line(o) if c == 0 and _first_clean_line(o) else "no repo"))))
+        self._git(["status", "--porcelain"], live(self._fill_status))
+        self._git(["branch", "--format=%(refname:short) %(HEAD)"], live(self._fill_branches))
+        self._git(["log", "--all", "--decorate",
+                   "--topo-order", "--pretty=format:%H|%h|%P|%D|%s", "-n", "80"],
+                  live(self._fill_graph))
+
+    def _fill_branches(self, out, code):
+        cur = ""
+        names = []
+        if code == 0:
+            for line in out.splitlines():
+                if _is_err_line(line):
+                    continue
+                parts = line.split()
+                if not parts:
+                    continue
+                names.append(parts[0])
+                if len(parts) > 1 and parts[1] == "*":
+                    cur = parts[0]
+        self.branch_combo.blockSignals(True)
+        self.branch_combo.clear()
+        self.branch_combo.addItems(names)
+        if cur in names:
+            self.branch_combo.setCurrentText(cur)
+        self.branch_combo.blockSignals(False)
+
+    def git_checkout(self, _i):
+        name = self.branch_combo.currentText().strip()
+        if name:
+            self._git(["checkout", name], lambda o, c: self.refresh())
+
+    def git_new_branch(self):
+        from PyQt5.QtWidgets import QInputDialog
+        name, ok = QInputDialog.getText(self, "فرع جديد | new branch", "اسم الفرع | name:")
+        if ok and name.strip():
+            self._git(["checkout", "-b", name.strip()], lambda o, c: self.refresh())
+
+    def git_diff_selected(self):
+        it = self.status_list.currentItem()
+        if not it or not self.open_diff:
+            return
+        path = it.text()[3:].strip()
+        if " -> " in path:
+            path = path.split(" -> ")[-1]
+        root = self.get_cwd()
+        self.open_diff(os.path.join(root, path) if root else path)
+
+    def _fill_status(self, out, code):
+        self.status_list.clear()
+        if code != 0:
+            return
+        for line in out.splitlines():
+            if not _is_err_line(line):
+                self.status_list.addItem(line)
+
+    def git_init(self):
+        self._git(["init"], lambda o, c: self.refresh())
+
+    def git_add(self):
+        self._git(["add", "-A"], lambda o, c: self.refresh())
+
+    def git_commit(self):
+        m = self.msg.text().strip() or "update"
+        self._git(["commit", "-m", m], lambda o, c: (self.out.setPlainText(o), self.refresh()))
+
+    def git_pull(self):
+        self._git(["pull"], lambda o, c: self.refresh())
+
+    def git_push(self):
+        self._git(["push"], lambda o, c: self.refresh())
+
+    def _fill_graph(self, out, code):
+        if code == 0:
+            commits, nlanes, row_of = parse_log(out)
+            self.graph.set_rows(commits, nlanes, row_of)
+        else:
+            self.graph.set_rows([], 1, {})
+
+    def show_commit(self, ghash):
+        self._git(["show", "--stat", "--decorate", ghash],
+                  lambda o, c: self.out.setPlainText(o))
+
+    def git_toggle_stage(self, item):
+        line = item.text()
+        if len(line) < 4:
+            return
+        x, y = line[0], line[1]
+        path = line[3:].strip()
+        if " -> " in path:
+            path = path.split(" -> ")[-1]
+        if x == "?" or y != " ":
+            self._git(["add", "--", path], lambda o, c: self.refresh())
+        else:
+            self._git(["restore", "--staged", "--", path], lambda o, c: self.refresh())
+
+    def git_checkout_ask(self):
+        from PyQt5.QtWidgets import QInputDialog
+        name, ok = QInputDialog.getText(self, "Checkout | انتقال",
+                                        "branch or commit | الفرع أو الكوميت:")
+        if ok and name.strip():
+            self._git(["checkout", name.strip()], lambda o, c: (self.out.setPlainText(o), self.refresh()))
+
+    def git_switch_ask(self):
+        from PyQt5.QtWidgets import QInputDialog
+        name, ok = QInputDialog.getText(self, "Switch | تبديل",
+                                        "branch (new: prefix with +) | الفرع (جديد: ابدأ بـ +):")
+        if ok and name.strip():
+            n = name.strip()
+            if n.startswith("+"):
+                self._git(["switch", "-c", n[1:].strip()], lambda o, c: (self.out.setPlainText(o), self.refresh()))
+            else:
+                self._git(["switch", n], lambda o, c: (self.out.setPlainText(o), self.refresh()))
+
+    def git_merge(self):
+        name = self.branch_combo.currentText().strip()
+        cur = self.branch.text().replace("⎇ ", "").strip()
+        if not name or name == cur:
+            self.out.setPlainText("Pick another branch to merge | اختار فرع تاني للدمج")
+            return
+        r = QMessageBox.question(self, "Merge | دمج",
+                                 "This runs: git merge %s | هينفذ: git merge %s" % (name, name))
+        if r == QMessageBox.Yes:
+            self._git(["merge", name], lambda o, c: (self.out.setPlainText(o), self.refresh()))
+
+    def git_tag(self):
+        from PyQt5.QtWidgets import QInputDialog
+        name, ok = QInputDialog.getText(self, "Tag | تاج", "tag name | اسم التاج:")
+        if ok and name.strip():
+            self._git(["tag", name.strip()], lambda o, c: (self.out.setPlainText(o), self.refresh()))
+
+    def git_pull_rebase(self):
+        self._git(["pull", "--rebase"], lambda o, c: (self.out.setPlainText(o), self.refresh()))
+
+    def git_reset_soft(self):
+        r = QMessageBox.question(
+            self, "Undo commit | تراجع عن كوميت",
+            "This runs: git reset --soft HEAD~1 (last commit undone, changes stay staged) | "
+            "هينفذ: git reset --soft HEAD~1 (آخر كوميت يتلغي والتعديلات تفضل في الستيج)")
+        if r == QMessageBox.Yes:
+            self._git(["reset", "--soft", "HEAD~1"], lambda o, c: (self.out.setPlainText(o), self.refresh()))
+
+    def git_clean(self):
+        r = QMessageBox.question(
+            self, "Clean | تنظيف",
+            "This runs: git clean -fd - untracked files are DELETED forever | "
+            "هينفذ: git clean -fd - الملفات غير المتتبعة هتتمسح نهائي")
+        if r == QMessageBox.Yes:
+            self._git(["clean", "-fd"], lambda o, c: (self.out.setPlainText(o), self.refresh()))
+
+    def git_stash(self):
+        self._git(["stash", "push"], lambda o, c: (self.out.setPlainText(o), self.refresh()))
+
+    def git_stash_pop(self):
+        self._git(["stash", "pop"], lambda o, c: (self.out.setPlainText(o), self.refresh()))
+
+    def git_del_branch(self):
+        name = self.branch_combo.currentText().strip()
+        if not name:
+            return
+        cur = self.branch.text().replace("⎇ ", "").strip()
+        if name == cur:
+            self.out.setPlainText("مش هينفع تمسح الفرع الحالي | cannot delete the current branch")
+            return
+        r = QMessageBox.question(self, "Del branch | امسح فرع",
+                                 "Delete branch %s? | تمسح الفرع؟" % name)
+        if r == QMessageBox.Yes:
+            self._git(["branch", "-d", name], lambda o, c: (self.out.setPlainText(o), self.refresh()))
+
+
+class DockerPanel(CmdRunner):
+    """Zeyad Docker Manager inside Z Code: containers, images, prune."""
+
+    def __init__(self, run_in_terminal=None):
+        super().__init__()
+        self._run_in_terminal = run_in_terminal
+        lay = QVBoxLayout(self)
+        self.acts = ActsOnBar(what="docker")
+        lay.addWidget(self.acts)
+        if not _which("docker"):
+            lay.addWidget(QLabel(
+                "Docker is not installed. Install it (e.g. sudo apt install docker.io), then this panel "
+                "manages containers and images here. | Docker مش متسطب. سطّبه (مثلا sudo apt install docker.io)، "
+                "وبعدها البانل ده يدير الكونتينرات والصور من هنا."))
+            return
+        self.tabs = QTabWidget()
+        lay.addWidget(self.tabs)
+
+        # --- containers tab ---
+        containers = QWidget()
+        cl = QVBoxLayout(containers)
+        row = QHBoxLayout()
+        for label, fn in (("ps", self.refresh), ("Start", self.start), ("Stop", self.stop),
+                          ("Logs", self.logs), ("Remove", self.rm)):
+            b = QPushButton(label)
+            b.clicked.connect(fn)
+            row.addWidget(b)
+        cl.addLayout(row)
+        self.table = QTableWidget(0, 3)
+        self.table.setHorizontalHeaderLabels(["Name", "Image", "Status"])
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self.table.setSelectionBehavior(QTableWidget.SelectRows)
+        cl.addWidget(self.table, 1)
+        prow = QHBoxLayout()
+        self.pull_edit = QLineEdit()
+        self.pull_edit.setPlaceholderText("image:tag — e.g. nginx:alpine | مثال nginx:alpine")
+        pb = QPushButton("Pull")
+        pb.clicked.connect(self.pull)
+        prow.addWidget(self.pull_edit, 1)
+        prow.addWidget(pb)
+        cl.addLayout(prow)
+        self.out = OutputBox()
+        cl.addWidget(self.out, 1)
+        self.tabs.addTab(containers, "Containers | الحاويات")
+
+        # --- images tab ---
+        images = QWidget()
+        il = QVBoxLayout(images)
+        irow = QHBoxLayout()
+        for label, fn in (("Refresh", self.img_refresh), ("Remove", self.img_rm),
+                          ("Prune | تنظيف", self.img_prune)):
+            b = QPushButton(label)
+            b.clicked.connect(fn)
+            irow.addWidget(b)
+        il.addLayout(irow)
+        self.img_table = QTableWidget(0, 3)
+        self.img_table.setHorizontalHeaderLabels(["Repository", "Tag", "Size"])
+        self.img_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self.img_table.setSelectionBehavior(QTableWidget.SelectRows)
+        il.addWidget(self.img_table, 1)
+        self.tabs.addTab(images, "Images | الصور")
+
+        # --- layers + registry tabs (3.36.0) ---
+        from .dockerx import LayersPage, RegistryPage
+        self.layers_page = LayersPage()
+        self.tabs.addTab(self.layers_page, "Layers | الطبقات")
+        self.registry_page = RegistryPage(
+            run_pull=lambda img: self.run(["docker", "pull", img],
+                                          on_done=lambda o, c: self.out.setPlainText(o)))
+        self.tabs.addTab(self.registry_page, "Registry | السجل")
+        from .registrypanel import RegistriesTabs
+        self.registries = RegistriesTabs(run_in_terminal=run_in_terminal)
+        self.tabs.addTab(self.registries, "Registries | السجلات")
+
+        self.refresh()
+        self.img_refresh()
+
+    def _sel_name(self):
+        r = self.table.currentRow()
+        return self.table.item(r, 0).text() if r >= 0 else None
+
+    def refresh(self):
+        self.run(["docker", "ps", "-a", "--format", "{{.Names}}\t{{.Image}}\t{{.Status}}"],
+                 on_done=self._fill)
+
+    def _fill(self, out, code):
+        rows = [l.split("\t") for l in out.splitlines() if "\t" in l]
+        self.table.setRowCount(len(rows))
+        for i, r in enumerate(rows):
+            for j, cell in enumerate(r[:3]):
+                self.table.setItem(i, j, QTableWidgetItem(cell))
+
+    def start(self):
+        n = self._sel_name()
+        if n:
+            self.run(["docker", "start", n], on_done=lambda o, c: self.refresh())
+
+    def stop(self):
+        n = self._sel_name()
+        if n:
+            self.run(["docker", "stop", n], on_done=lambda o, c: self.refresh())
+
+    def rm(self):
+        n = self._sel_name()
+        if n:
+            self.run(["docker", "rm", "-f", n], on_done=lambda o, c: self.refresh())
+
+    def logs(self):
+        n = self._sel_name()
+        if n:
+            self.run(["docker", "logs", "--tail", "200", n],
+                     on_done=lambda o, c: self.out.setPlainText(o))
+
+    def pull(self):
+        img = self.pull_edit.text().strip()
+        if img:
+            self.run(["docker", "pull", img], on_done=lambda o, c: self.out.setPlainText(o))
+
+    def img_refresh(self):
+        self.run(["docker", "images", "--format", "{{.Repository}}\t{{.Tag}}\t{{.Size}}"],
+                 on_done=self._img_fill)
+
+    def _img_fill(self, out, code):
+        rows = [l.split("\t") for l in out.splitlines() if "\t" in l]
+        self.img_table.setRowCount(len(rows))
+        for i, r in enumerate(rows):
+            for j, cell in enumerate(r[:3]):
+                self.img_table.setItem(i, j, QTableWidgetItem(cell))
+
+    def img_rm(self):
+        r = self.img_table.currentRow()
+        if r < 0:
+            return
+        img = self.img_table.item(r, 0).text() + ":" + self.img_table.item(r, 1).text()
+        self.run(["docker", "rmi", img], on_done=lambda o, c: self.img_refresh())
+
+    def img_prune(self):
+        self.run(["docker", "system", "prune", "-af"],
+                 on_done=lambda o, c: (self.out.setPlainText(o), self.img_refresh()))
+
+
+class ComposePanel(CmdRunner):
+    def __init__(self, get_cwd, pick_dir=None):
+        super().__init__()
+        self.get_cwd = get_cwd
+        lay = QVBoxLayout(self)
+        self.acts = ActsOnBar(get_cwd, pick_dir)
+        lay.addWidget(self.acts)
+        if not _which("docker"):
+            lay.addWidget(QLabel(
+                "Docker is not installed. Compose commands run in the project folder above once Docker is available. | "
+                "Docker مش متسطب. أوامر Compose بتشتغل في فولدر المشروع اللي فوق أول ما دوكر يتسطب."))
+            return
+        row = QHBoxLayout()
+        for label, cmd in (("Up -d", ["up", "-d"]), ("Down", ["down"]),
+                           ("ps", ["ps"]), ("Logs", ["logs", "--tail", "100"]),
+                           ("Restart", ["restart"]), ("Build", ["build"])):
+            b = QPushButton(label)
+            b.clicked.connect(lambda _=False, c=cmd: self._run(c))
+            row.addWidget(b)
+        lay.addLayout(row)
+        self.out = OutputBox()
+        lay.addWidget(self.out, 1)
+
+    def _run(self, args):
+        base = ["docker", "compose"] if _which("docker") else ["docker-compose"]
+        self.run(base + args, cwd=self.get_cwd(),
+                 on_done=lambda o, c: self.out.setPlainText(o or "(done)"))
+
+
+class K8sPanel(CmdRunner):
+    def __init__(self, get_cwd, pick_dir=None):
+        super().__init__()
+        self.get_cwd = get_cwd
+        lay = QVBoxLayout(self)
+        self.acts = ActsOnBar(get_cwd, pick_dir)
+        lay.addWidget(self.acts)
+        if not _which("kubectl"):
+            lay.addWidget(QLabel(
+                "kubectl is not installed. Install it and configure a cluster (kubeconfig); this panel then reads "
+                "that cluster and applies YAML from the project folder above. | kubectl مش متسطب. سطّبه وظبّط الكلاستر "
+                "(kubeconfig)؛ البانل ده بعدها بيقرا من الكلاستر ده وبيعمل apply للـ YAML من فولدر المشروع اللي فوق."))
+            return
+        self.ctx = QLabel()
+        self.ctx.setObjectName("hint")
+        lay.addWidget(self.ctx)
+        self.run(["kubectl", "config", "current-context"],
+                 on_done=lambda o, c: set_textT(
+                     self.ctx, "Cluster context: %s — get/apply act on this cluster | سياق الكلاستر: %s — أوامر get/apply بتشتغل على الكلاستر ده"
+                     % (o.strip() or "(none configured)", o.strip() or "(لسه متظبطش)")))
+        nsrow = QHBoxLayout()
+        nsrow.addWidget(QLabel("namespace:"))
+        self.ns = QLineEdit("default")
+        nsrow.addWidget(self.ns, 1)
+        lay.addLayout(nsrow)
+        row = QHBoxLayout()
+        for label, res in (("Pods", "pods"), ("Services", "svc"), ("Deployments", "deploy"),
+                           ("Nodes", "nodes"), ("Events", "events")):
+            b = QPushButton(label)
+            b.clicked.connect(lambda _=False, r=res: self.get(r))
+            row.addWidget(b)
+        lay.addLayout(row)
+        ab = QPushButton("Apply current folder yaml | تطبيق")
+        ab.clicked.connect(self.apply)
+        lay.addWidget(ab)
+        krow = QHBoxLayout()
+        for label, args in (("kind: create", ["kind", "create", "cluster", "--name", "zeyad"]),
+                            ("kind: delete", ["kind", "delete", "cluster", "--name", "zeyad"])):
+            b = QPushButton(label)
+            b.clicked.connect(lambda _=False, a=args: self.run(a, on_done=lambda o, c: self.out.setPlainText(o)))
+            krow.addWidget(b)
+        lay.addLayout(krow)
+        self.out = OutputBox()
+        lay.addWidget(self.out, 1)
+
+    def get(self, res):
+        self.run(["kubectl", "get", res, "-n", self.ns.text().strip() or "default", "-o", "wide"],
+                 on_done=lambda o, c: self.out.setPlainText(o))
+
+    def apply(self):
+        self.run(["kubectl", "apply", "-f", self.get_cwd()],
+                 on_done=lambda o, c: self.out.setPlainText(o))
+
+
+class SSHKeyGenDialog(QDialog):
+    """Generate an SSH key pair: type/bits/comment/passphrase, saved where the user chooses.
+    The passphrase is passed to ssh-keygen over stdin only - never in argv, never stored."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(T("Generate SSH key | توليد مفتاح SSH"))
+        self.result = None  # (path, type, bits, comment, passphrase)
+        lay = QVBoxLayout(self)
+        info = QLabel(
+            T("The passphrase (optional) goes straight to ssh-keygen and is never stored. | "
+              "الباسفراز (اختياري) بيروح لـssh-keygen على طول ومش بيتخزن أبدا."))
+        info.setWordWrap(True)
+        info.setObjectName("hint")
+        lay.addWidget(info)
+        form = QFormLayout()
+        self.k_type = QComboBox()
+        self.k_type.addItems(["ed25519", "rsa", "ecdsa"])
+        self.k_type.currentTextChanged.connect(self._type_changed)
+        form.addRow(T("Type | النوع"), self.k_type)
+        self.k_bits = QSpinBox()
+        self.k_bits.setRange(256, 16384)
+        self.k_bits.setValue(4096)
+        self.k_bits.setEnabled(False)
+        form.addRow(T("Bits | البتات"), self.k_bits)
+        prow = QHBoxLayout()
+        self.k_path = QLineEdit(os.path.expanduser("~/.ssh/id_ed25519"))
+        pb = QPushButton("…")
+        pb.setFixedWidth(32)
+        pb.clicked.connect(self._pick_path)
+        prow.addWidget(self.k_path, 1)
+        prow.addWidget(pb)
+        pw = QWidget(); pw.setLayout(prow)
+        form.addRow(T("Save as | مكان الحفظ"), pw)
+        self.k_comment = QLineEdit()
+        self.k_comment.setPlaceholderText(T("zeyad@my-server (optional) | تعليق (اختياري)"))
+        form.addRow(T("Comment | تعليق"), self.k_comment)
+        self.k_pass = QLineEdit()
+        self.k_pass.setEchoMode(QLineEdit.Password)
+        form.addRow(T("Passphrase | الباسفراز"), self.k_pass)
+        self.k_pass2 = QLineEdit()
+        self.k_pass2.setEchoMode(QLineEdit.Password)
+        form.addRow(T("Again | تاني"), self.k_pass2)
+        lay.addLayout(form)
+        self.err = QLabel()
+        self.err.setWordWrap(True)
+        self.err.setObjectName("warn")
+        lay.addWidget(self.err)
+        bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        bb.button(QDialogButtonBox.Ok).setText(T("Generate | ولّد"))
+        bb.button(QDialogButtonBox.Cancel).setText(T("Cancel | إلغاء"))
+        bb.accepted.connect(self._accept)
+        bb.rejected.connect(self.reject)
+        lay.addWidget(bb)
+
+    def _type_changed(self, t):
+        self.k_bits.setEnabled(t != "ed25519")
+        if t == "rsa":
+            self.k_bits.setRange(2048, 16384)
+            self.k_bits.setValue(4096)
+        elif t == "ecdsa":
+            self.k_bits.setRange(256, 521)
+            self.k_bits.setValue(256)
+        p = self.k_path.text()
+        for old in ("id_ed25519", "id_rsa", "id_ecdsa"):
+            if p.endswith(old):
+                self.k_path.setText(p[:-len(old)] + "id_" + t)
+                break
+
+    def _pick_path(self):
+        from PyQt5.QtWidgets import QFileDialog
+        f, _ = QFileDialog.getSaveFileName(self, T("Save private key as | احفظ المفتاح فين"),
+                                           self.k_path.text())
+        if f:
+            self.k_path.setText(f)
+
+    def _accept(self):
+        path = self.k_path.text().strip()
+        if not path:
+            self.err.setText(T("choose where to save the key | اختر مكان الحفظ الأول"))
+            return
+        if self.k_pass.text() != self.k_pass2.text():
+            self.err.setText(T("passphrases do not match | الباسفرازين مش متطابقين"))
+            return
+        self.result = (os.path.expanduser(path), self.k_type.currentText(),
+                       self.k_bits.value(), self.k_comment.text().strip(), self.k_pass.text())
+        self.k_pass.clear()
+        self.k_pass2.clear()
+        self.accept()
+
+
+class SSHPanel(CmdRunner):
+    """SSH workbench: connect + saved servers + remote browse/edit (Connect),
+    scp upload/download (Transfers), local/remote port forwards (Tunnels),
+    ~/.ssh/config import. Passwords are never stored - key auth for transfers/tunnels."""
+    state_file = os.path.expanduser("~/.config/z-code/ssh.json")
+    open_remote = pyqtSignal(str, str, str)  # conn, path, content
+
+    def __init__(self):
+        super().__init__()
+        os.makedirs(os.path.dirname(self.state_file), exist_ok=True)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        self.tabs = QTabWidget()
+        lay.addWidget(self.tabs)
+        self._forwards = []  # [{"proc": QProcess, "desc": str, "row": QWidget}]
+        self.tabs.addTab(self._build_connect_tab(), "Connect | اتصال")
+        self.tabs.addTab(self._build_transfer_tab(), "Transfers | نقل")
+        self.tabs.addTab(self._build_tunnels_tab(), "Tunnels | تانلز")
+        self._load()
+
+    # ================= Connect tab =================
+    def _build_connect_tab(self):
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        info = QLabel(
+            "Connect to a server over SSH: fill the form and press Connect - a terminal opens and ssh asks "
+            "for the password THERE (Z Code never stores passwords). With key auth just pick your private key. "
+            "Saved entries keep host/user/port/key path only. | "
+            "اتصل بسيرفر عن طريق SSH: املا الفورم ودوس اتصل - بتفتح طرفية وssh بيسأل عن الباسورد جواها "
+            "(Z Code مبيخزنش باسورد أبدا). لو عندك مفتاح اختاره. المحفوظ بيبقى الهوست والمستخدم والبورت ومسار المفتاح بس.")
+        info.setWordWrap(True)
+        info.setObjectName("hint")
+        lay.addWidget(info)
+
+        form = QFormLayout()
+        self.f_host = QLineEdit()
+        self.f_host.setPlaceholderText("example.com or 192.168.1.10 | example.com أو 192.168.1.10")
+        self.f_user = QLineEdit()
+        self.f_user.setPlaceholderText("ubuntu or root | ubuntu أو root")
+        self.f_port = QSpinBox()
+        self.f_port.setRange(1, 65535)
+        self.f_port.setValue(22)
+        keyrow = QHBoxLayout()
+        self.f_key = QLineEdit()
+        self.f_key.setPlaceholderText("~/.ssh/id_ed25519 (optional) | ~/.ssh/id_ed25519 (اختياري)")
+        kb = QPushButton("…")
+        kb.setFixedWidth(32)
+        kb.clicked.connect(self._pick_key)
+        gb = QPushButton("Generate… | ولّد…")
+        gb.clicked.connect(self._gen_key)
+        keyrow.addWidget(self.f_key, 1)
+        keyrow.addWidget(kb)
+        keyrow.addWidget(gb)
+        kw = QWidget(); kw.setLayout(keyrow)
+        form.addRow("Host | الهوست", self.f_host)
+        form.addRow("User | المستخدم", self.f_user)
+        form.addRow("Port | البورت", self.f_port)
+        form.addRow("Key | المفتاح", kw)
+        lay.addLayout(form)
+
+        brow = QHBoxLayout()
+        conn = QPushButton("Connect | اتصل")
+        conn.setObjectName("accent")
+        conn.clicked.connect(self.connect_now)
+        save = QPushButton("Save | احفظ")
+        save.clicked.connect(self.save_conn)
+        rm = QPushButton("Delete | احذف")
+        rm.clicked.connect(self.rm_conn)
+        brow.addWidget(conn)
+        brow.addWidget(save)
+        brow.addWidget(rm)
+        lay.addLayout(brow)
+
+        brow2 = QHBoxLayout()
+        tst = QPushButton("Test | اختبار")
+        tst.clicked.connect(self.test_conn)
+        imp = QPushButton("Import ~/.ssh/config | استيراد الإعدادات")
+        imp.clicked.connect(self.import_ssh_config)
+        brow2.addWidget(tst)
+        brow2.addWidget(imp)
+        lay.addLayout(brow2)
+
+        self.saved = QListWidget()
+        self.saved.itemClicked.connect(self._load_into_form)
+        self.saved.itemDoubleClicked.connect(lambda _it: self.connect_now())
+        lay.addWidget(self.saved, 1)
+        self.saved_empty = QLabel(
+            "No saved servers yet - fill the form and press Save. Double-click a saved server to connect. | "
+            "مفيش سيرفرات محفوظة - املا الفورم ودوس احفظ. دبل-كليك على أي سيرفر محفوظ للاتصال.")
+        self.saved_empty.setWordWrap(True)
+        self.saved_empty.setObjectName("hint")
+        lay.addWidget(self.saved_empty)
+
+        sep = QLabel("Browse the server's files | استعرض ملفات السيرفر:")
+        lay.addWidget(sep)
+        prow = QHBoxLayout()
+        self.path = QLineEdit("~")
+        go = QPushButton("List | عرض")
+        go.clicked.connect(self.ls)
+        prow.addWidget(self.path, 1)
+        prow.addWidget(go)
+        lay.addLayout(prow)
+        self.list = QListWidget()
+        self.list.itemDoubleClicked.connect(self._open_item)
+        lay.addWidget(self.list, 1)
+        self.out = OutputBox()
+        lay.addWidget(self.out, 1)
+        return w
+
+    # ----- form helpers -----
+    def _pick_key(self):
+        from PyQt5.QtWidgets import QFileDialog
+        f, _ = QFileDialog.getOpenFileName(self, "SSH private key", os.path.expanduser("~/.ssh"))
+        if f:
+            self.f_key.setText(f)
+
+    def _gen_key(self):
+        """Generate a key pair with ssh-keygen and use it in the form. Passphrase over stdin only."""
+        dlg = SSHKeyGenDialog(self)
+        if not dlg.exec_() or not dlg.result:
+            return
+        path, ktype, bits, comment, passphrase = dlg.result
+        if os.path.exists(path):
+            r = QMessageBox.question(
+                self, T("Overwrite? | استبدال؟"),
+                T("%s exists - this runs ssh-keygen with OVERWRITE, old key is lost | "
+                  "الملف %s موجود - هيتبدل نهائيا" % (path, path)))
+            if r != QMessageBox.Yes:
+                return
+            os.unlink(path)
+            if os.path.exists(path + ".pub"):
+                os.unlink(path + ".pub")
+        args = ["ssh-keygen", "-q", "-t", ktype, "-f", path]
+        if comment:
+            args += ["-C", comment]
+        if ktype != "ed25519":
+            args += ["-b", str(bits)]
+        stdin = (passphrase + "\n" + passphrase + "\n") if passphrase else "\n\n"
+
+        def done(o, c):
+            if c == 0:
+                try:
+                    os.chmod(path, 0o600)
+                    os.chmod(path + ".pub", 0o644)
+                except OSError:
+                    pass
+                self.f_key.setText(path)
+                self.out.setPlainText(T("key generated ✓ | المفتاح اتولّد ✓") + " -> " + path + "\n" + o)
+            else:
+                self.out.setPlainText(T("ssh-keygen failed | فشل ssh-keygen") + ": " + o)
+        self.run(args, input_text=stdin, on_done=done)
+
+    def _target(self):
+        host = self.f_host.text().strip()
+        user = self.f_user.text().strip()
+        port = str(self.f_port.value())
+        key = self.f_key.text().strip()
+        return user, host, port, key
+
+    def _conn_label(self):
+        user, host, port, _k = self._target()
+        return (user + "@" if user else "") + host + ((":" + port) if port != "22" else "")
+
+    def _ssh_base(self):
+        user, host, port, key = self._target()
+        args = ["ssh", "-p", port]
+        if key:
+            args += ["-i", os.path.expanduser(key)]
+        args.append((user + "@" if user else "") + host)
+        return args
+
+    def connect_now(self):
+        user, host, port, key = self._target()
+        if not host:
+            self.out.setPlainText("Type the server host first | اكتب الهوست الأول")
+            return
+        if getattr(self, "term_requested", None):
+            self.term_requested(user, host, port, key)
+
+    def test_conn(self):
+        """Reachability check with key auth only (BatchMode) - no password prompt possible here."""
+        user, host, port, key = self._target()
+        if not host:
+            self.out.setPlainText("Type the server host first | اكتب الهوست الأول")
+            return
+        args = (self._ssh_base()[:1] + ["-o", "BatchMode=yes", "-o", "ConnectTimeout=6"]
+                + self._ssh_base()[1:] + ["echo z-ssh-ok"])
+        self.run(args, on_done=self._test_done)
+        self.out.setPlainText("testing… | بنجرّب…  " + " ".join(args))
+
+    def _test_done(self, out, code):
+        if code == 0 and "z-ssh-ok" in out:
+            self.out.setPlainText("reachable ✓ | السيرفر متاح ✓")
+        else:
+            self.out.setPlainText("ssh failed (key/password? timeouts?) | فشل ssh (مفتاح/باسورد؟):\n" + out)
+
+    # ----- saved servers -----
+    def _load(self):
+        try:
+            conns = json.load(open(self.state_file))
+        except Exception:
+            conns = []
+        self._conns = []
+        for c in conns:
+            if isinstance(c, str):  # legacy "user@host -p 2222"
+                user, port = "", "22"
+                cc = c
+                if " -p " in cc:
+                    cc, port = cc.rsplit(" -p ", 1)
+                user, _, host = cc.partition("@")
+                self._conns.append({"user": user, "host": host or cc, "port": port, "key": ""})
+            elif isinstance(c, dict) and c.get("host"):
+                self._conns.append(c)
+        self.saved.clear()
+        for c in self._conns:
+            label = (c["user"] + "@" if c.get("user") else "") + c["host"]
+            if str(c.get("port", "22")) != "22":
+                label += ":" + str(c["port"])
+            if c.get("key"):
+                label += "  [key]"
+            self.saved.addItem(label)
+        self.saved_empty.setVisible(not self._conns)
+
+    def _save_all(self):
+        json.dump(self._conns, open(self.state_file, "w"), indent=1)
+        self._load()
+
+    def save_conn(self):
+        user, host, port, key = self._target()
+        if not host:
+            return
+        rec = {"user": user, "host": host, "port": str(self.f_port.value()), "key": key}
+        if rec not in self._conns:
+            self._conns.append(rec)
+        self._save_all()
+
+    def rm_conn(self):
+        r = self.saved.currentRow()
+        if 0 <= r < len(self._conns):
+            del self._conns[r]
+            self._save_all()
+
+    def _load_into_form(self, item):
+        r = self.saved.row(item)
+        if 0 <= r < len(self._conns):
+            c = self._conns[r]
+            self.f_host.setText(c.get("host", ""))
+            self.f_user.setText(c.get("user", ""))
+            self.f_port.setValue(int(c.get("port", 22) or 22))
+            self.f_key.setText(c.get("key", ""))
+
+    def import_ssh_config(self):
+        """Import Host entries from ~/.ssh/config into the saved servers list."""
+        cfg = os.path.expanduser("~/.ssh/config")
+        if not os.path.exists(cfg):
+            self.out.setPlainText("no ~/.ssh/config | مفيش ملف إعدادات")
+            return
+        added = 0
+        try:
+            cur = None
+            hosts = []
+            for line in open(cfg, encoding="utf-8", errors="replace"):
+                line = line.strip()
+                if not line or line.startswith("#"):
+                    continue
+                k, _, v = line.partition(" ")
+                k, v = k.lower(), v.strip()
+                if k == "host":
+                    if cur and cur.get("host"):
+                        hosts.append(cur)
+                    cur = {"host": v, "user": "", "port": "22", "key": ""} if "*" not in v and "?" not in v else None
+                elif cur is not None:
+                    if k == "hostname":
+                        cur["_hostname"] = v
+                    elif k == "user":
+                        cur["user"] = v
+                    elif k == "port":
+                        cur["port"] = v
+                    elif k == "identityfile":
+                        cur["key"] = v
+            if cur and cur.get("host"):
+                hosts.append(cur)
+            for h in hosts:
+                rec = {"user": h.get("user", ""), "host": h.get("_hostname") or h["host"],
+                       "port": str(h.get("port", "22")), "key": h.get("key", "")}
+                if rec["host"] and rec not in self._conns:
+                    self._conns.append(rec)
+                    added += 1
+            if added:
+                self._save_all()
+            self.out.setPlainText(f"imported {added} host(s) | اتضاف {added} سيرفر")
+        except OSError as ex:
+            self.out.setPlainText(str(ex))
+
+    # ----- remote browsing -----
+    def ls(self):
+        user, host, port, key = self._target()
+        if not host:
+            self.out.setPlainText("Type the server host first | اكتب الهوست الأول")
+            return
+        p = self.path.text().strip() or "~"
+        self.run(self._ssh_base()[:1] + ["-o", "BatchMode=yes", "-o", "ConnectTimeout=6"]
+                 + self._ssh_base()[1:] + ["ls -la " + _q(p)], on_done=self._fill)
+
+    def _fill(self, out, code):
+        self.list.clear()
+        if code != 0:
+            self.out.setPlainText(out or "ssh failed (key/password?) | فشل ssh (مفتاح/باسورد؟)")
+            return
+        for line in out.splitlines()[1:]:
+            self.list.addItem(line)
+        self.out.setPlainText("")
+
+    def _open_item(self, item):
+        parts = item.text().split()
+        if len(parts) < 9:
+            return
+        name = " ".join(parts[8:])
+        base = self.path.text().strip() or "~"
+        p = base.rstrip("/") + "/" + name
+        if item.text().startswith("d"):
+            self.path.setText(p)
+            self.ls()
+        else:
+            c = self._conn_label()
+            self.run(self._ssh_base()[:1] + ["-o", "BatchMode=yes"] + self._ssh_base()[1:]
+                     + ["cat " + _q(p)],
+                     on_done=lambda o, code: self._opened(c, p, o, code))
+
+    def _opened(self, conn, path, content, code):
+        if code == 0:
+            self.open_remote.emit(conn, path, content)
+        else:
+            self.out.setPlainText(content)
+
+    # ================= Transfers tab =================
+    def _build_transfer_tab(self):
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        hint = QLabel(
+            "Copy files with scp. Key auth only: scp can't ask for a password here (Connect opens a terminal "
+            "for password logins). The exact command is always shown. | "
+            "انسخ ملفات بـ scp. بمفتاح بس: ميعرفش يسأل عن باسورد هنا (اتصل بيفتح طرفية للباسورد). "
+            "الأمر الكامل باين دايما.")
+        hint.setWordWrap(True)
+        hint.setObjectName("hint")
+        lay.addWidget(hint)
+
+        upbox = QLabel("Upload - local to server | رفع - من جهازك للسيرفر:")
+        lay.addWidget(upbox)
+        urow = QHBoxLayout()
+        self.up_local = QLineEdit()
+        self.up_local.setPlaceholderText("local file | ملف محلي")
+        ub = QPushButton("…")
+        ub.setFixedWidth(32)
+        ub.clicked.connect(self._pick_upload_file)
+        urow.addWidget(self.up_local, 1)
+        urow.addWidget(ub)
+        lay.addLayout(urow)
+        urow2 = QHBoxLayout()
+        self.up_remote = QLineEdit("~/")
+        urow2.addWidget(self.up_remote, 1)
+        up = QPushButton("Upload | ارفع")
+        up.setObjectName("accent")
+        up.clicked.connect(self.do_upload)
+        urow2.addWidget(up)
+        lay.addLayout(urow2)
+
+        dbox = QLabel("Download - server to local | تنزيل - من السيرفر لجهازك:")
+        lay.addWidget(dbox)
+        drow = QHBoxLayout()
+        self.dl_remote = QLineEdit("~/")
+        drow.addWidget(self.dl_remote, 1)
+        dl = QPushButton("Download | نزّل")
+        dl.setObjectName("accent")
+        dl.clicked.connect(self.do_download)
+        drow.addWidget(dl)
+        lay.addLayout(drow)
+        self.dl_dir = QLineEdit(os.path.expanduser("~/Downloads"))
+        lay.addWidget(self.dl_dir)
+
+        self.tout = OutputBox()
+        lay.addWidget(self.tout, 1)
+        return w
+
+    def _pick_upload_file(self):
+        from PyQt5.QtWidgets import QFileDialog
+        f, _ = QFileDialog.getOpenFileName(self, "Upload file | ملف الرفع")
+        if f:
+            self.up_local.setText(f)
+
+    def _scp_argv(self, src, dst):
+        """scp argv for the current form target; BatchMode so it never hangs on a password prompt."""
+        _user, _host, port, key = self._target()
+        args = ["scp", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-P", port]
+        if key:
+            args += ["-i", os.path.expanduser(key)]
+        return args + [src, dst]
+
+    def do_upload(self):
+        user, host, _port, _key = self._target()
+        local = self.up_local.text().strip()
+        remote = self.up_remote.text().strip() or "~/"
+        if not host or not local:
+            self.tout.setPlainText("Pick host + local file first | اختر الهوست والملف الأول")
+            return
+        dst = (user + "@" if user else "") + host + ":" + remote
+        args = self._scp_argv(local, dst)
+        self.tout.setPlainText("$ " + " ".join(args))
+        self.run(args, on_done=lambda o, c: self.tout.setPlainText(
+            "$ " + " ".join(args) + ("\n\nuploaded ✓ | اترفع ✓" if c == 0 else "\n\n" + o)))
+
+    def do_download(self):
+        user, host, _port, _key = self._target()
+        remote = self.dl_remote.text().strip()
+        localdir = self.dl_dir.text().strip() or os.path.expanduser("~/Downloads")
+        if not host or not remote:
+            self.tout.setPlainText("Type host + remote path first | اكتب الهوست والمسار الأول")
+            return
+        src = (user + "@" if user else "") + host + ":" + remote
+        args = self._scp_argv(src, localdir)
+        self.tout.setPlainText("$ " + " ".join(args))
+        self.run(args, on_done=lambda o, c: self.tout.setPlainText(
+            "$ " + " ".join(args) + ("\n\ndownloaded ✓ | اتنزّل ✓" if c == 0 else "\n\n" + o)))
+
+    # ================= Tunnels tab =================
+    def _build_tunnels_tab(self):
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        hint = QLabel(
+            "SSH port forwards. Local (-L): a port on YOUR machine forwards to a host the server can reach. "
+            "Remote (-R): a port on the SERVER forwards back to your machine. Key auth only (-N: no shell). "
+            "Tunnels close when Z Code quits. | "
+            "تمرير بورتات SSH. محلي (-L): بورت على جهازك بيوصل لهوست السيرفر شايفه. "
+            "عكسي (-R): بورت على السيرفر بيرجع لجهازك. بمفتاح بس (-N: من غير شل). "
+            "التانلز بتقفل لما Z Code يقفل.")
+        hint.setWordWrap(True)
+        hint.setObjectName("hint")
+        lay.addWidget(hint)
+
+        form = QFormLayout()
+        self.tn_dir = QComboBox()
+        self.tn_dir.addItems(["Local -L | محلي", "Remote -R | عكسي"])
+        self.tn_lport = QSpinBox(); self.tn_lport.setRange(1, 65535); self.tn_lport.setValue(8080)
+        self.tn_thost = QLineEdit("127.0.0.1")
+        self.tn_tport = QSpinBox(); self.tn_tport.setRange(1, 65535); self.tn_tport.setValue(80)
+        form.addRow("Direction | الاتجاه", self.tn_dir)
+        form.addRow("Listen port | بورت الاستماع", self.tn_lport)
+        form.addRow("Target host | هوست الهدف", self.tn_thost)
+        form.addRow("Target port | بورت الهدف", self.tn_tport)
+        lay.addLayout(form)
+        add = QPushButton("Start tunnel | شغّل التانل")
+        add.setObjectName("accent")
+        add.clicked.connect(self.add_tunnel)
+        lay.addWidget(add)
+
+        self.tn_list = QVBoxLayout()
+        lay.addLayout(self.tn_list, 1)
+        self.tn_empty = QLabel("no active tunnels | مفيش تانلز شغالة")
+        self.tn_empty.setObjectName("hint")
+        self.tn_list.addWidget(self.tn_empty)
+        self.fout = OutputBox()
+        lay.addWidget(self.fout, 1)
+        return w
+
+    def _tunnel_argv(self, direction, lport, thost, tport):
+        """ssh -N argv for one forward; ExitOnForwardFailure so a bad bind exits loudly."""
+        spec = f"{lport}:{thost}:{tport}"
+        args = (self._ssh_base()[:1] + ["-N", "-o", "BatchMode=yes", "-o", "ExitOnForwardFailure=yes"]
+                + self._ssh_base()[1:] + [direction, spec])
+        return args
+
+    def add_tunnel(self):
+        user, host, _port, _key = self._target()
+        if not host:
+            self.fout.setPlainText("Type the server host first | اكتب الهوست الأول")
+            return
+        direction = "-L" if self.tn_dir.currentIndex() == 0 else "-R"
+        args = self._tunnel_argv(direction, self.tn_lport.value(),
+                                 self.tn_thost.text().strip() or "127.0.0.1", self.tn_tport.value())
+        desc = f"{direction} {args[-1]}  ->  {self._conn_label()}"
+        proc = QProcess(self)
+        proc.setProcessChannelMode(QProcess.MergedChannels)
+        entry = {"proc": proc, "desc": desc}
+        out = []
+
+        def _read(p=proc, out=out):
+            try:
+                out.append(bytes(p.readAllStandardOutput()).decode("utf-8", "replace"))
+            except RuntimeError:
+                pass
+
+        def _done(code, _status, entry=entry, out=out):
+            self._remove_tunnel(entry, quiet=True)
+            txt = "".join(out).strip()
+            if txt or code != 0:
+                self.fout.setPlainText("tunnel ended | التانل قفل: " + entry["desc"] + "\n" + txt)
+
+        proc.readyReadStandardOutput.connect(_read)
+        proc.finished.connect(_done)
+        proc.start(args[0], args[1:])
+        self._forwards.append(entry)
+
+        row = QHBoxLayout()
+        lab = QLabel("● " + desc)
+        lab.setWordWrap(True)
+        row.addWidget(lab, 1)
+        stop = QPushButton("Stop | أوقف")
+        stop.clicked.connect(lambda _=False, e=entry: self._remove_tunnel(e))
+        row.addWidget(stop)
+        rw = QWidget()
+        rw.setLayout(row)
+        entry["row"] = rw
+        self.tn_list.addWidget(rw)
+        self.tn_empty.setVisible(False)
+        self.fout.setPlainText("$ " + " ".join(args))
+
+    def _remove_tunnel(self, entry, quiet=False):
+        if entry not in self._forwards:
+            return
+        self._forwards.remove(entry)
+        try:
+            if entry["proc"].state() != QProcess.NotRunning:
+                entry["proc"].kill()
+        except RuntimeError:
+            pass
+        rw = entry.get("row")
+        if rw is not None:
+            self.tn_list.removeWidget(rw)
+            rw.deleteLater()
+            entry["row"] = None
+        self.tn_empty.setVisible(not self._forwards)
+        if not quiet:
+            self.fout.setPlainText("stopped | اتوقف: " + entry["desc"])
+
+
+def _q(p):
+    return "'" + p.replace("'", "'\\''") + "'"
+
+
+class AWSPanel(CmdRunner):
+    REGIONS = ("eu-west-1", "eu-central-1", "us-east-1", "us-east-2", "us-west-1",
+               "us-west-2", "me-south-1", "me-central-1", "af-south-1",
+               "ap-southeast-1", "ap-southeast-2", "ap-northeast-1", "sa-east-1")
+
+    def __init__(self, run_in_terminal=None):
+        super().__init__()
+        self.run_in_terminal = run_in_terminal
+        lay = QVBoxLayout(self)
+        # acts-on bar: which identity and region every command hits
+        bar = QHBoxLayout()
+        bar.addWidget(QLabel("Acts on | بيشتغل على:"))
+        self.profile = QComboBox()
+        self.profile.setEditable(True)
+        self.profile.setToolTip("aws cli profile (from ~/.aws/credentials) | بروفايل aws cli")
+        self.region = QComboBox()
+        self.region.setEditable(True)
+        self.region.addItems(self.REGIONS)
+        self.region.setToolTip("AWS region every command uses | المنطقة اللي كل أمر بيستخدمها")
+        bar.addWidget(QLabel("profile | بروفايل:"))
+        bar.addWidget(self.profile, 1)
+        bar.addWidget(QLabel("region | المنطقة:"))
+        bar.addWidget(self.region, 1)
+        lay.addLayout(bar)
+        self.note = QLabel()
+        self.note.setObjectName("hint")
+        self.note.setWordWrap(True)
+        lay.addWidget(self.note)
+        self._load_profiles()
+        row = QHBoxLayout()
+        self._cmd_buttons = []
+        for label, args in (("Whoami | مين أنا", ["sts", "get-caller-identity"]),
+                            ("EC2", ["ec2", "describe-instances", "--query",
+                                     "Reservations[].Instances[].{id:InstanceId,state:State.Name,ip:PublicIpAddress,type:InstanceType}",
+                                     "--output", "table"]),
+                            ("S3", ["s3", "ls"]),
+                            ("Regions | المناطق", ["ec2", "describe-regions", "--output", "table"])):
+            b = QPushButton(label)
+            b.clicked.connect(lambda _=False, a=args: self._aws(a))
+            row.addWidget(b)
+            self._cmd_buttons.append(b)
+        lay.addLayout(row)
+        self.out = OutputBox()
+        lay.addWidget(self.out, 1)
+        if not _which("aws"):
+            set_textT(self.note,
+                      "aws cli is not installed. Install it (sudo apt install awscli or pip install awscli), "
+                      "then press Configure to run 'aws configure' in the terminal - credentials stay with the aws cli, "
+                      "Z Code never stores them. | aws cli مش متسطب. سطّبه (sudo apt install awscli أو pip install awscli)، "
+                      "وبعدين دوس 'ظبّط من الطرفية' عشان يشتغل aws configure في الطرفية - البيانات بتفضل عند aws cli، Z Code مبيخزنش حاجة.")
+            for b in self._cmd_buttons:
+                b.setEnabled(False)
+            cb = QPushButton("Configure in terminal | ظبّط من الطرفية")
+            cb.clicked.connect(self._configure)
+            lay.addWidget(cb)
+        elif not self._profiles:
+            set_textT(self.note,
+                      "aws cli is installed but no credentials are configured. Press Configure to run 'aws configure' "
+                      "in the terminal; Z Code never sees or stores the keys. | aws cli متسطب بس مفيش بيانات دخول متظبطة. "
+                      "دوس 'ظبّط من الطرفية' عشان يشتغل aws configure في الطرفية؛ Z Code مبيشوفش ولا بيخزن المفاتيح.")
+            cb = QPushButton("Configure in terminal | ظبّط من الطرفية")
+            cb.clicked.connect(self._configure)
+            lay.addWidget(cb)
+        else:
+            set_textT(self.note,
+                      "Commands run via the real aws cli with the profile and region above; Z Code never stores credentials. | "
+                      "الأوامر بتشتغل بـ aws cli الحقيقي بالبروفايل والمنطقة اللي فوق؛ Z Code مبيخزنش أي بيانات دخول.")
+
+    def _load_profiles(self):
+        import configparser
+        profs = []
+        for path, pat in ((os.path.expanduser("~/.aws/credentials"), None),
+                          (os.path.expanduser("~/.aws/config"), "profile ")):
+            if not os.path.isfile(path):
+                continue
+            try:
+                cp = configparser.ConfigParser()
+                cp.read(path)
+                for sec in cp.sections():
+                    name = sec[len(pat):] if pat and sec.startswith(pat) else (None if pat else sec)
+                    if name:
+                        profs.append(name)
+            except Exception:
+                pass
+        self._profiles = profs or []
+        self.profile.clear()
+        self.profile.addItems(self._profiles or ["default"])
+        env_region = os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION")
+        if env_region:
+            self.region.setCurrentText(env_region)
+
+    def _configure(self):
+        if self.run_in_terminal:
+            self.run_in_terminal("aws configure")
+
+    def _aws(self, args):
+        cmd = ["aws"] + args
+        prof = self.profile.currentText().strip()
+        reg = self.region.currentText().strip()
+        if prof:
+            cmd += ["--profile", prof]
+        if reg:
+            cmd += ["--region", reg]
+        self.out.setPlainText("$ " + " ".join(cmd) + "\n…")
+        self.run(cmd, on_done=lambda o, c: self.out.setPlainText("$ " + " ".join(cmd) + "\n" + o))
+
+
+class ToolsPanel(QWidget):
+    """Small utilities: base64, password, cron, subnet, json."""
+    def __init__(self):
+        super().__init__()
+        tabs = QTabWidget(self)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.addWidget(tabs)
+        tabs.addTab(self._base64_tab(), "Base64")
+        tabs.addTab(self._password_tab(), "Password | باسورد")
+        tabs.addTab(self._cron_tab(), "Cron")
+        tabs.addTab(self._subnet_tab(), "Subnet | شبكات")
+        tabs.addTab(self._json_tab(), "JSON")
+
+    def _base64_tab(self):
+        w = QWidget(); lay = QVBoxLayout(w)
+        self.b64_in = QPlainTextEdit(); lay.addWidget(self.b64_in, 2)
+        row = QHBoxLayout()
+        e = QPushButton("Encode | تشفير"); d = QPushButton("Decode | فك")
+        row.addWidget(e); row.addWidget(d); lay.addLayout(row)
+        self.b64_out = QPlainTextEdit(); self.b64_out.setReadOnly(True)
+        lay.addWidget(self.b64_out, 2)
+        import base64
+        def enc():
+            try:
+                self.b64_out.setPlainText(base64.b64encode(
+                    self.b64_in.toPlainText().encode()).decode())
+            except Exception as ex:
+                self.b64_out.setPlainText(str(ex))
+        def dec():
+            try:
+                self.b64_out.setPlainText(base64.b64decode(
+                    self.b64_in.toPlainText().strip()).decode())
+            except Exception as ex:
+                self.b64_out.setPlainText(str(ex))
+        e.clicked.connect(enc); d.clicked.connect(dec)
+        return w
+
+    def _password_tab(self):
+        w = QWidget(); lay = QVBoxLayout(w)
+        row = QHBoxLayout()
+        row.addWidget(QLabel("Length | الطول"))
+        self.pw_len = QSpinBox(); self.pw_len.setRange(6, 128); self.pw_len.setValue(20)
+        row.addWidget(self.pw_len)
+        self.pw_sym = QCheckBox("Symbols | رموز"); self.pw_sym.setChecked(True)
+        row.addWidget(self.pw_sym)
+        gen = QPushButton("Generate | توليد")
+        row.addWidget(gen)
+        lay.addLayout(row)
+        self.pw_out = QLineEdit(); self.pw_out.setReadOnly(True)
+        lay.addWidget(self.pw_out)
+        self.pw_strength = QLabel("")
+        lay.addWidget(self.pw_strength)
+        lay.addStretch(1)
+        def do():
+            import secrets, string
+            chars = string.ascii_letters + string.digits
+            if self.pw_sym.isChecked():
+                chars += "!@#$%^&*()-_=+[]{}"
+            pw = "".join(secrets.choice(chars) for _ in range(self.pw_len.value()))
+            self.pw_out.setText(pw)
+            pool = len(chars)
+            bits = self.pw_len.value() * (pool.bit_length() - 1)
+            self.pw_strength.setText(f"~{bits} bits entropy")
+        gen.clicked.connect(do)
+        return w
+
+    def _cron_tab(self):
+        w = QWidget(); lay = QVBoxLayout(w)
+        self.cron_in = QLineEdit(); self.cron_in.setPlaceholderText("*/5 * * * *")
+        lay.addWidget(self.cron_in)
+        b = QPushButton("Explain | اشرح"); lay.addWidget(b)
+        self.cron_out = QPlainTextEdit(); self.cron_out.setReadOnly(True)
+        lay.addWidget(self.cron_out, 1)
+        b.clicked.connect(self._explain_cron)
+        return w
+
+    def _explain_cron(self):
+        expr = self.cron_in.text().strip().split()
+        names = ["minute (0-59)", "hour (0-23)", "day of month (1-31)",
+                 "month (1-12)", "day of week (0-6, Sun=0)"]
+        if len(expr) < 5:
+            self.cron_out.setPlainText(pick("need 5 fields | اكتب 5 خانات", current_lang()))
+            return
+        lines = []
+        for name, field in zip(names, expr[:5]):
+            if field == "*":
+                lines.append(f"{name}: every | كل")
+            elif field.startswith("*/"):
+                lines.append(f"{name}: every {field[2:]} | كل {field[2:]}")
+            elif "," in field:
+                lines.append(f"{name}: at {field} | عند {field}")
+            elif "-" in field:
+                lines.append(f"{name}: from {field.replace('-', ' to ')} | من {field.replace('-', ' لـ ')}")
+            else:
+                lines.append(f"{name}: at {field} | عند {field}")
+        cmd = " ".join(expr[5:])
+        if cmd:
+            lines.append("command | الأمر: " + cmd)
+        self.cron_out.setPlainText("\n".join(pick(l, current_lang()) for l in lines))
+
+    def _subnet_tab(self):
+        w = QWidget(); lay = QVBoxLayout(w)
+        row = QHBoxLayout()
+        self.ip_in = QLineEdit("192.168.1.10")
+        self.cidr_in = QSpinBox(); self.cidr_in.setRange(0, 32); self.cidr_in.setValue(24)
+        row.addWidget(self.ip_in, 1)
+        row.addWidget(QLabel("/"))
+        row.addWidget(self.cidr_in)
+        b = QPushButton("Calc | احسب")
+        row.addWidget(b)
+        lay.addLayout(row)
+        self.sub_out = QPlainTextEdit(); self.sub_out.setReadOnly(True)
+        lay.addWidget(self.sub_out, 1)
+        b.clicked.connect(self._calc_subnet)
+        return w
+
+    def _calc_subnet(self):
+        import ipaddress
+        try:
+            net = ipaddress.ip_network(
+                f"{self.ip_in.text().strip()}/{self.cidr_in.value()}", strict=False)
+            lines = [
+                f"Network | الشبكة:      {net.network_address}",
+                f"Broadcast:             {net.broadcast_address}",
+                f"Netmask:               {net.netmask}",
+                f"Wildcard:              {net.hostmask}",
+                f"Hosts usable | الأجهزة: {max(net.num_addresses - 2, 0)}",
+                f"First host:            {net.network_address + 1 if net.num_addresses > 1 else net.network_address}",
+                f"Last host:             {net.broadcast_address - 1 if net.num_addresses > 2 else net.broadcast_address}",
+                f"Mask binary:           {'.'.join(bin(int(o))[2:].zfill(8) for o in net.netmask.packed)}",
+            ]
+            self.sub_out.setPlainText("\n".join(lines))
+        except Exception as ex:
+            self.sub_out.setPlainText(str(ex))
+
+    def _json_tab(self):
+        w = QWidget(); lay = QVBoxLayout(w)
+        self.js_in = QPlainTextEdit(); lay.addWidget(self.js_in, 2)
+        row = QHBoxLayout()
+        fmt = QPushButton("Format | تنسيق"); val = QPushButton("Validate | تحقق")
+        mini = QPushButton("Minify | ضغط")
+        row.addWidget(fmt); row.addWidget(val); row.addWidget(mini)
+        lay.addLayout(row)
+        self.js_out = QPlainTextEdit(); self.js_out.setReadOnly(True)
+        lay.addWidget(self.js_out, 2)
+        def do_fmt():
+            try:
+                self.js_out.setPlainText(json.dumps(json.loads(self.js_in.toPlainText()), indent=2, ensure_ascii=False))
+            except Exception as ex:
+                self.js_out.setPlainText("خطأ | error: " + str(ex))
+        def do_val():
+            try:
+                json.loads(self.js_in.toPlainText())
+                self.js_out.setPlainText("صالح | valid JSON ✓")
+            except Exception as ex:
+                self.js_out.setPlainText("غير صالح | invalid: " + str(ex))
+        def do_mini():
+            try:
+                self.js_out.setPlainText(json.dumps(json.loads(self.js_in.toPlainText()), separators=(",", ":"), ensure_ascii=False))
+            except Exception as ex:
+                self.js_out.setPlainText(str(ex))
+        fmt.clicked.connect(do_fmt); val.clicked.connect(do_val); mini.clicked.connect(do_mini)
+        return w

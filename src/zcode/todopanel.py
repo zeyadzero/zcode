@@ -1,0 +1,72 @@
+"""TODO tree: scan the workspace for TODO/FIXME/HACK/XXX; double-click jumps."""
+import os
+import re
+from PyQt5.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QTreeWidget, QTreeWidgetItem, QLabel
+from PyQt5.QtCore import Qt
+
+RX = re.compile(r"\b(TODO|FIXME|HACK|XXX|BUG)\b[:\s]?(.*)")
+SKIP = (".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build")
+EXTS = (".py", ".js", ".ts", ".go", ".c", ".cpp", ".cc", ".h", ".hpp", ".cs", ".sh",
+        ".java", ".rs", ".rb", ".php", ".yaml", ".yml", ".html", ".css", ".sql", ".md")
+
+
+def scan_todos(root, max_hits=2000):
+    hits = []
+    for dirpath, dirs, files in os.walk(root):
+        dirs[:] = [d for d in dirs if d not in SKIP]
+        for fn in files:
+            if not fn.lower().endswith(EXTS):
+                continue
+            fp = os.path.join(dirpath, fn)
+            try:
+                with open(fp, encoding="utf-8", errors="ignore") as f:
+                    for i, line in enumerate(f, 1):
+                        m = RX.search(line)
+                        if m:
+                            hits.append((fp, i, m.group(1), m.group(2).strip() or line.strip()))
+                            if len(hits) >= max_hits:
+                                return hits
+            except OSError:
+                continue
+    return hits
+
+
+class TodoPanel(QWidget):
+    def __init__(self, get_cwd, open_at_line, parent=None):
+        super().__init__()
+        self.get_cwd = get_cwd
+        self.open_at_line = open_at_line
+        lay = QVBoxLayout(self)
+        row = QHBoxLayout()
+        ref = QPushButton("امسح المشروع | rescan")
+        ref.setObjectName("accent")
+        ref.clicked.connect(self.scan)
+        row.addWidget(ref)
+        self.count = QLabel("")
+        row.addWidget(self.count, 1)
+        lay.addLayout(row)
+        hint = QLabel("Scans the project for TODO/FIXME comments; double-click a note to jump to it. | "
+                      "بيمسح المشروع يدور على تعليقات TODO/FIXME؛ دوس مرتين على أي ملاحظة توصلك ليها.")
+        hint.setWordWrap(True)
+        hint.setObjectName("hint")
+        lay.addWidget(hint)
+        self.tree = QTreeWidget()
+        self.tree.setHeaderLabels(["Tag | الوسم", "File:Ln | ملف:سطر", "Text | النص"])
+        self.tree.setColumnWidth(0, 60)
+        self.tree.itemDoubleClicked.connect(self._jump)
+        lay.addWidget(self.tree, 1)
+
+    def scan(self):
+        self.tree.clear()
+        root = self.get_cwd()
+        hits = scan_todos(root)
+        for fp, ln, tag, text in hits:
+            it = QTreeWidgetItem([tag, "%s:%d" % (os.path.relpath(fp, root), ln), text[:140]])
+            it.setData(0, Qt.UserRole, (fp, ln))
+            self.tree.addTopLevelItem(it)
+        self.count.setText("%d notes | %d ملاحظة" % (len(hits), len(hits)))
+
+    def _jump(self, item, _c=0):
+        data = item.data(0, Qt.UserRole)
+        if data:
+            self.open_at_line(data[0], data[1])

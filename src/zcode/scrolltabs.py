@@ -1,0 +1,73 @@
+"""Tab widget whose pages live in scroll areas.
+
+Why: a QTabWidget asks for the size of its LARGEST page, so one tall tool
+panel made the whole window's minimum size bigger than a laptop screen (the
+window manager then hides or disables Maximize). With scroll areas every page
+can be squeezed and scrolls instead. The public API keeps handing out the
+real page widgets, so existing code (indexOf, setCurrentWidget...) is unchanged.
+"""
+from PyQt5.QtWidgets import QTabWidget, QScrollArea, QFrame
+
+
+class ScrollTabs(QTabWidget):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._pages = {}      # id(scroll) -> page
+
+    def _wrap(self, page):
+        sa = QScrollArea()
+        sa.setObjectName("toolScroll")
+        sa.setWidgetResizable(True)
+        sa.setFrameShape(QFrame.NoFrame)
+        sa.setWidget(page)
+        sa._page = page
+        return sa
+
+    def addTab(self, page, *args):
+        return super().addTab(self._wrap(page), *args)
+
+    def insertTab(self, index, page, *args):
+        return super().insertTab(index, self._wrap(page), *args)
+
+    @staticmethod
+    def _inner(w):
+        # pages can be double-wrapped: mainwindow._scrolled (_zc_inner) inside
+        # ScrollTabs._wrap (_page) - unwrap both to reach the real page
+        w = getattr(w, "_page", w)
+        return getattr(w, "_zc_inner", w)
+
+    def widget(self, i):
+        w = super().widget(i)
+        return self._inner(w) if w is not None else None
+
+    def currentWidget(self):
+        return self.widget(self.currentIndex())
+
+    def indexOf(self, page):
+        for i in range(self.count()):
+            if super().widget(i) is page or self._inner(super().widget(i)) is page:
+                return i
+        return -1
+
+    def setCurrentWidget(self, page):
+        i = self.indexOf(page)
+        if i >= 0:
+            self.setCurrentIndex(i)
+
+    def removeTab(self, i):
+        w = super().widget(i)
+        super().removeTab(i)
+        if w is not None and hasattr(w, "_page"):
+            w._page.setParent(None)
+            w.deleteLater()
+
+    def minimumSizeHint(self):
+        from PyQt5.QtCore import QSize
+        return QSize(260, 180)
+
+
+class LooseTabs(QTabWidget):
+    """Plain tab widget that does not force the window to its biggest page's size."""
+    def minimumSizeHint(self):
+        from PyQt5.QtCore import QSize
+        return QSize(200, 130)

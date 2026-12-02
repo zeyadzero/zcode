@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""Zeyad Link - visual Docker map. Develop By Zeyad Hossam."""
+import json, subprocess, threading, time, sys, os, re, webbrowser, argparse
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+
+WEB = os.environ.get("ZEYAD_LINK_WEB", "/usr/lib/zeyad-link")
+STATS = {}
+DEMO = False
+
+def run(cmd, t=15):
+    return subprocess.run(cmd, capture_output=True, text=True, timeout=t)
+
+def size(s):
+    m = re.match(r"([\d.]+)\s*([a-zA-Z]*)", s.strip())
+    if not m: return 0
+    u = {"": 1, "b": 1, "kb": 1e3, "mb": 1e6, "gb": 1e9, "tb": 1e12,
+         "kib": 1024, "mib": 1024**2, "gib": 1024**3}.get(m.group(2).lower(), 1)
+    return float(m.group(1)) * u
+
+def stats_loop():
+    while True:
+        try:
+            r = run(["docker", "stats", "--no-stream", "--format", "{{json .}}"], 30)
+            out = {}
+            for line in r.stdout.splitlines():
+                d = json.loads(line)
+                rx, tx = [size(x) for x in d.get("NetIO", "0 / 0").split("/")]
+                out[d["ID"][:12]] = {"cpu": d.get("CPUPerc", ""), "mem": d.get("MemUsage", "").split("/")[0].strip(),
+                                     "rx": rx, "tx": tx}
+            STATS.clear(); STATS.update(out)
+        except Exception:
+            pass
+        time.sleep(2)
+
+def graph():
+    if DEMO:
+        return demo()
+    try:
+        r = run(["docker", "ps", "-q"])
+    except OSError:
+        return {"error": "docker_missing"}
+    if r.returncode != 0:
+        return {"error": "docker_denied", "detail": r.stderr.strip()[:300]}
+    ids = r.stdout.split()
+    containers, nets = [], {}
+    if ids:
+        info = json.loads(run(["docker", "inspect"] + ids).stdout)
+        for c in info:
+            cid = c["Id"][:12]
+            ns = c["NetworkSettings"]["Networks"] or {}
+            ports = [f"{v[0]['HostPort']}->{k}" for k, v in (c["NetworkSettings"].get("Ports") or {}).items() if v]
+            st = STATS.get(cid, {})
+            containers.append({"id": cid, "name": c["Name"].lstrip("/"), "image": c["Config"]["Image"],
+                               "status": c["State"]["Status"], "ports": ports,
+                               "ips": {n: v.get("IPAddress", "") for n, v in ns.items()},
+                               "cpu": st.get("cpu", ""), "mem": st.get("mem", ""),
+                               "rx": st.get("rx", 0), "tx": st.get("tx", 0)})
+            for n in ns: nets.setdefault(n, [])
+    for n in nets:
+        pass
+    try:
+        for n in json.loads("[" + ",".join(run(["docker", "network", "ls", "--format", "{{json .}}"]).stdout.split("\n")[:-1]) + "]"):
+            if n["Name"] in nets: nets[n["Name"]] = n.get("Driver", "")
+    except Exception:
+        pass
+    return {"containers": containers, "networks": [{"name": k, "driver": v or ""} for k, v in nets.items()]}
+
+def demo():
+    t = time.time()
+    def c(i, n, img, nets, ports, rx):
+        return {"id": f"demo{i:08d}", "name": n, "image": img, "status": "running", "ports": ports,
+                "ips": {x: f"172.20.{j}.{i+1}" for j, x in enumerate(nets)}, "cpu": f"{(i*3)%9}.1%", "mem": f"{40+i*13}MiB",
+                "rx": rx * t * 1000, "tx": rx * t * 700}
+    return {"demo": True, "containers": [
+        c(1, "nginx", "nginx:1.27", ["frontend"], ["80->80/tcp"], 5),
+        c(2, "odoo", "odoo:17", ["frontend", "backend"], ["8069->8069/tcp"], 3),
+        c(3, "postgres", "postgres:16", ["backend"], [], 4),
+        c(4, "redis", "redis:7", ["backend"], [], 0.2),
+        c(5, "prometheus", "prom/prometheus", ["monitoring", "backend"], ["9090->9090/tcp"], 1),
+        c(6, "grafana", "grafana/grafana", ["monitoring", "frontend"], ["3000->3000/tcp"], 0.5)],
+        "networks": [{"name": "frontend", "driver": "bridge"}, {"name": "backend", "driver": "bridge"},
+                     {"name": "monitoring", "driver": "bridge"}]}
+
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def do_GET(self):
+        if self.path.startswith("/api/graph"):
+            body = json.dumps(demo() if "demo=1" in self.path else graph()).encode(); ct = "application/json"
+        elif self.path in ("/", "/index.html"):
+            body = open(os.path.join(WEB, "index.html"), "rb").read(); ct = "text/html; charset=utf-8"
+        elif self.path == "/logo.png":
+            body = open(os.path.join(WEB, "logo.png"), "rb").read(); ct = "image/png"
+        else:
+            self.send_error(404); return
+        self.send_response(200)
+        self.send_header("Content-Type", ct); self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store"); self.end_headers(); self.wfile.write(body)
+
+def main():
+    global DEMO
+    ap = argparse.ArgumentParser(description="Zeyad Link - Docker visual map")
+    ap.add_argument("--demo", action="store_true", help="sample data, no Docker needed")
+    ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--no-open", action="store_true")
+    a = ap.parse_args(); DEMO = a.demo
+    if not DEMO: threading.Thread(target=stats_loop, daemon=True).start()
+    srv = None
+    for p in range(a.port, a.port + 20):
+        try: srv = ThreadingHTTPServer(("127.0.0.1", p), H); break
+        except OSError: continue
+    if not srv: sys.exit("no free port")
+    url = f"http://127.0.0.1:{srv.server_address[1]}/"
+    print("Zeyad Link:", url, "(Ctrl+C to stop)")
+    if not a.no_open: threading.Timer(0.6, lambda: webbrowser.open(url)).start()
+    try: srv.serve_forever()
+    except KeyboardInterrupt: pass
+
+if __name__ == "__main__": main()

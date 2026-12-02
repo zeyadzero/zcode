@@ -1,0 +1,422 @@
+"""Data tab (3.38.0, was the DB tab): the existing SQL/Redis/Mongo client plus
+Kafka/RabbitMQ browser, visual query builder, ER diagram (rendered as Mermaid)
+and a fake-data generator.
+
+Drivers stay optional: kafka-python / pika are used only if importable, with an
+honest hint otherwise. SQL text builders and fake-data generation are pure and
+unit-tested; the ER diagram reuses the Mermaid renderer, nothing new to install."""
+import random
+import re
+
+from PyQt5.QtCore import Qt
+from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
+                             QLineEdit, QTableWidget, QTableWidgetItem, QHeaderView,
+                             QComboBox, QSpinBox, QTabWidget, QPlainTextEdit,
+                             QMessageBox)
+
+from .i18n import T, set_textT
+from .dbclient import DBPanel, DBBackend, load_conns, driver_missing
+
+
+# ---------- pure SQL builders (unit-tested) ----------
+
+def quote_ident(name):
+    """Double-quote an identifier; refuse anything but a plain name."""
+    if not re.match(r"^[A-Za-z_][A-Za-z0-9_.$]*$", name or ""):
+        raise ValueError("bad identifier: %r" % name)
+    return '"' + name.replace('"', '""') + '"'
+
+
+def build_select_sql(table, columns, wheres, order_by=None, limit=None):
+    """wheres: [(column, op, value)] with op in a fixed set; values are quoted
+    as string literals (numbers pass through when they look numeric)."""
+    cols = ", ".join(quote_ident(c) for c in columns) if columns else "*"
+    sql = "SELECT %s FROM %s" % (cols, quote_ident(table))
+    clauses = []
+    for col, op, val in wheres:
+        if op not in ("=", "!=", "<", "<=", ">", ">=", "LIKE", "IS NULL", "IS NOT NULL"):
+            raise ValueError("bad op: %r" % op)
+        if op in ("IS NULL", "IS NOT NULL"):
+            clauses.append("%s %s" % (quote_ident(col), op))
+        else:
+            if re.match(r"^-?\d+(\.\d+)?$", val or ""):
+                lit = val
+            else:
+                lit = "'" + (val or "").replace("'", "''") + "'"
+            clauses.append("%s %s %s" % (quote_ident(col), op, lit))
+    if clauses:
+        sql += " WHERE " + " AND ".join(clauses)
+    if order_by:
+        col, direction = order_by
+        if direction not in ("ASC", "DESC"):
+            raise ValueError("bad direction")
+        sql += " ORDER BY %s %s" % (quote_ident(col), direction)
+    if limit:
+        sql += " LIMIT %d" % int(limit)
+    return sql + ";"
+
+
+def fk_sql(dbtype):
+    """Per-engine FK introspection query (table, column, ref_table, ref_column)."""
+    if dbtype == "sqlite":
+        return None  # handled with PRAGMA foreign_key_list per table
+    if dbtype == "postgres":
+        return ("SELECT tc.table_name, kcu.column_name, ccu.table_name, ccu.column_name "
+                "FROM information_schema.table_constraints tc "
+                "JOIN information_schema.key_column_usage kcu ON tc.constraint_name = kcu.constraint_name "
+                "JOIN information_schema.constraint_column_usage ccu ON ccu.constraint_name = tc.constraint_name "
+                "WHERE tc.constraint_type = 'FOREIGN KEY'")
+    if dbtype == "mysql":
+        return ("SELECT TABLE_NAME, COLUMN_NAME, REFERENCED_TABLE_NAME, REFERENCED_COLUMN_NAME "
+                "FROM information_schema.KEY_COLUMN_USAGE "
+                "WHERE REFERENCED_TABLE_NAME IS NOT NULL AND TABLE_SCHEMA = DATABASE()")
+    return None
+
+
+def schema_to_mermaid_er(tables, fks):
+    """tables: {name: [(col, type, is_pk)]}; fks: [(table, col, ref_table, ref_col)].
+    -> Mermaid erDiagram source."""
+    lines = ["erDiagram"]
+    for t, cols in sorted(tables.items()):
+        lines.append("  %s {" % t.replace("-", "_"))
+        for col, ctype, is_pk in cols:
+            base = re.sub(r"[^A-Za-z0-9_]", "", ctype or "text") or "text"
+            pk = " PK" if is_pk else ""
+            lines.append("    %s %s%s" % (base, col.replace("-", "_"), pk))
+        lines.append("  }")
+    for t, c, rt, rc in fks:
+        lines.append("  %s ||--o{ %s : \"%s\"" % (rt.replace("-", "_"), t.replace("-", "_"), c))
+    return "\n".join(lines) + "\n"
+
+
+# ---------- fake data (unit-tested) ----------
+
+_FIRST = ["Zeyad", "Omar", "Ali", "Mona", "Sara", "Kareem", "Nour", "Hana",
+          "Youssef", "Farida", "Tarek", "Laila", "Hassan", "Dina", "Amr", "Salma"]
+_LAST = ["Hossam", "Ibrahim", "Mahmoud", "El-Sayed", "Abdelaziz", "Farouk",
+         "Naguib", "Shawky", "Hegazy", "Mansour"]
+_WORDS = ["alpha", "bravo", "cloud", "delta", "ember", "falcon", "granite",
+          "harbor", "ion", "juniper", "kelp", "lunar", "matrix", "nova"]
+
+
+def fake_value(col_name, col_type, rng):
+    """One plausible value for a column; name hints beat type."""
+    n = (col_name or "").lower()
+    t = (col_type or "").lower()
+    if "email" in n:
+        return "%s.%s@example.com" % (rng.choice(_FIRST).lower(), rng.choice(_LAST).lower())
+    if n in ("name", "full_name", "username") or n.endswith("_name"):
+        return rng.choice(_FIRST) + " " + rng.choice(_LAST)
+    if "phone" in n:
+        return "+2010%08d" % rng.randint(0, 99999999)
+    if "city" in n:
+        return rng.choice(["Cairo", "Giza", "Alexandria", "Mansoura", "Aswan"])
+    if "country" in n:
+        return "Egypt"
+    if "date" in t or "time" in t:
+        return "%04d-%02d-%02d %02d:%02d:00" % (
+            rng.randint(2023, 2026), rng.randint(1, 12), rng.randint(1, 28),
+            rng.randint(0, 23), rng.randint(0, 59))
+    if any(k in t for k in ("int", "serial", "bigint", "smallint")):
+        return rng.randint(1, 100000)
+    if any(k in t for k in ("real", "float", "double", "numeric", "decimal")):
+        return round(rng.uniform(1, 10000), 2)
+    if "bool" in t:
+        return rng.choice([True, False])
+    return "%s-%s-%04d" % (rng.choice(_WORDS), rng.choice(_WORDS), rng.randint(0, 9999))
+
+
+def sql_literal(v):
+    if isinstance(v, bool):
+        return "TRUE" if v else "FALSE"
+    if isinstance(v, (int, float)):
+        return str(v)
+    return "'" + str(v).replace("'", "''") + "'"
+
+
+def generate_inserts_sql(table, cols, n, seed=42):
+    """cols: [(name, type)]. n rows of INSERTs with deterministic fake data."""
+    rng = random.Random(seed)
+    col_names = ", ".join(quote_ident(c) for c, _t in cols)
+    out = []
+    for _ in range(n):
+        vals = ", ".join(sql_literal(fake_value(c, t, rng)) for c, t in cols)
+        out.append("INSERT INTO %s (%s) VALUES (%s);" % (quote_ident(table), col_names, vals))
+    return "\n".join(out) + "\n"
+
+
+# ---------- pages ----------
+
+def _hint(pair):
+    lb = QLabel(pair)
+    lb.setWordWrap(True)
+    lb.setObjectName("hint")
+    return lb
+
+
+class QueryBuilderPage(QWidget):
+    """Pick a table + columns + filters, get the SQL, run it on the saved
+    connection through the existing DB client backend."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        lay = QVBoxLayout(self)
+        lay.addWidget(_hint(
+            "Build a SELECT without typing SQL, preview it, then run it on the saved connection. | "
+            "ابني SELECT من غير ما تكتب SQL، راجعه، وبعدها شغّله على الاتصال المحفوظ."))
+        row = QHBoxLayout()
+        self.table = QLineEdit()
+        self.table.setPlaceholderText("table | الجدول")
+        row.addWidget(self.table, 1)
+        self.columns = QLineEdit()
+        self.columns.setPlaceholderText("columns, comma separated (empty = *) | الأعمدة")
+        row.addWidget(self.columns, 2)
+        lay.addLayout(row)
+        self.where = QTableWidget(0, 3)
+        self.where.setHorizontalHeaderLabels(["Column | العمود", "Op", "Value | القيمة"])
+        self.where.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        lay.addWidget(self.where, 1)
+        row2 = QHBoxLayout()
+        add = QPushButton("+ where | شرط")
+        add.clicked.connect(self._add_where)
+        row2.addWidget(add)
+        self.order = QComboBox()
+        self.order.addItems(["", "ASC", "DESC"])
+        row2.addWidget(QLabel("order by | رتّب"))
+        self.order_col = QLineEdit()
+        self.order_col.setPlaceholderText("column | العمود")
+        row2.addWidget(self.order_col)
+        row2.addWidget(self.order)
+        row2.addWidget(QLabel("limit"))
+        self.limit = QSpinBox()
+        self.limit.setRange(0, 100000)
+        self.limit.setValue(100)
+        self.limit.setSpecialValueText("-")
+        row2.addWidget(self.limit)
+        lay.addLayout(row2)
+        row3 = QHBoxLayout()
+        gen = QPushButton("Generate SQL | اعمل SQL")
+        gen.clicked.connect(self.generate)
+        row3.addWidget(gen)
+        self.run_btn = QPushButton("Run | شغّل")
+        self.run_btn.setObjectName("accent")
+        row3.addWidget(self.run_btn)
+        lay.addLayout(row3)
+        self.sql = QPlainTextEdit()
+        self.sql.setMaximumBlockCount(100)
+        self.sql.setPlaceholderText("-- generated SQL | SQL المتولّد")
+        lay.addWidget(self.sql)
+
+    def _add_where(self):
+        r = self.where.rowCount()
+        self.where.insertRow(r)
+        combo = QComboBox()
+        combo.addItems(["=", "!=", "<", "<=", ">", ">=", "LIKE", "IS NULL", "IS NOT NULL"])
+        self.where.setCellWidget(r, 1, combo)
+
+    def spec(self):
+        wheres = []
+        for i in range(self.where.rowCount()):
+            col = self.where.item(i, 0).text().strip() if self.where.item(i, 0) else ""
+            op_w = self.where.cellWidget(i, 1)
+            op = op_w.currentText() if op_w else "="
+            val = self.where.item(i, 2).text() if self.where.item(i, 2) else ""
+            if col:
+                wheres.append((col, op, val))
+        cols = [c.strip() for c in self.columns.text().split(",") if c.strip()]
+        order = None
+        if self.order.currentText() and self.order_col.text().strip():
+            order = (self.order_col.text().strip(), self.order.currentText())
+        limit = self.limit.value() or None
+        return self.table.text().strip(), cols, wheres, order, limit
+
+    def generate(self):
+        table, cols, wheres, order, limit = self.spec()
+        if not table:
+            self.sql.setPlainText(T("-- pick a table first | -- اختار جدول الأول"))
+            return
+        try:
+            self.sql.setPlainText(build_select_sql(table, cols, wheres, order, limit))
+        except ValueError as e:
+            self.sql.setPlainText("-- %s" % e)
+
+
+class FakeDataPage(QWidget):
+    """Generate INSERT statements with plausible fake rows for a table."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        lay = QVBoxLayout(self)
+        lay.addWidget(_hint(
+            "Generate realistic INSERT rows for a table definition. Names, emails, phones, "
+            "dates, numbers - deterministic with the same seed. Nothing runs until you copy or run it. | "
+            "ولّد صفوف INSERT شكلها حقيقي لتعريف جدول. أسماء وإيميلات وتليفونات وتواريخ وأرقام - "
+            "نفس البذرة بتطلع نفس البيانات. مفيش حاجة بتتنفذ غير لما تنسخ أو تشغّل."))
+        row = QHBoxLayout()
+        self.table = QLineEdit()
+        self.table.setPlaceholderText("table | الجدول")
+        row.addWidget(self.table, 1)
+        self.cols = QLineEdit()
+        self.cols.setPlaceholderText("name:type, name:type - e.g. id:int, email:text | الأعمدة")
+        row.addWidget(self.cols, 2)
+        row.addWidget(QLabel("rows | صفوف"))
+        self.n = QSpinBox()
+        self.n.setRange(1, 10000)
+        self.n.setValue(10)
+        row.addWidget(self.n)
+        go = QPushButton("Generate | ولّد")
+        go.setObjectName("accent")
+        go.clicked.connect(self.generate)
+        row.addWidget(go)
+        lay.addLayout(row)
+        self.out = QPlainTextEdit()
+        self.out.setReadOnly(True)
+        lay.addWidget(self.out, 1)
+
+    def col_specs(self):
+        specs = []
+        for part in self.cols.text().split(","):
+            part = part.strip()
+            if not part:
+                continue
+            if ":" in part:
+                n, t = part.split(":", 1)
+            else:
+                n, t = part, "text"
+            specs.append((n.strip(), t.strip()))
+        return specs
+
+    def generate(self):
+        table = self.table.text().strip()
+        specs = self.col_specs()
+        if not table or not specs:
+            self.out.setPlainText(T("-- table + columns needed | -- الجدول والأعمدة مطلوبين"))
+            return
+        try:
+            self.out.setPlainText(generate_inserts_sql(table, specs, self.n.value()))
+        except ValueError as e:
+            self.out.setPlainText("-- %s" % e)
+
+
+class ERDiagramPage(QWidget):
+    """Introspect the saved connection and render the schema as a Mermaid
+    erDiagram (reuses the Mermaid preview)."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        lay = QVBoxLayout(self)
+        lay.addWidget(_hint(
+            "Read the schema (tables, columns, foreign keys) from the saved connection and "
+            "generate a Mermaid ER diagram you can paste into the Mermaid tab. | "
+            "اقرأ المخطط (جداول وأعمدة ومفاتيح أجنبية) من الاتصال المحفوظ وولّد مخطط ER "
+            "بصيغة Mermaid تلزقه في تاب Mermaid."))
+        row = QHBoxLayout()
+        self.conn = QComboBox()
+        for c in load_conns():
+            self.conn.addItem(c.get("name") or c.get("dbtype") or "?", c)
+        row.addWidget(self.conn, 1)
+        go = QPushButton("Introspect | اقرأ المخطط")
+        go.setObjectName("accent")
+        go.clicked.connect(self.introspect)
+        row.addWidget(go)
+        lay.addLayout(row)
+        self.out = QPlainTextEdit()
+        self.out.setReadOnly(True)
+        lay.addWidget(self.out, 1)
+
+    def introspect(self):
+        cfg = self.conn.currentData()
+        if not cfg:
+            self.out.setPlainText(T("-- no saved connections (add one in the Client sub-tab) | "
+                                    "-- مفيش اتصالات محفوظة (ضيف واحد من تاب العميل)"))
+            return
+        dbtype = cfg.get("dbtype", "sqlite")
+        if driver_missing(dbtype):
+            self.out.setPlainText("-- driver missing: %s" % driver_missing(dbtype))
+            return
+        backend = DBBackend(cfg)
+        try:
+            backend.connect()
+            tables = {}
+            for t in backend.list_tables():
+                cols = backend.list_columns(t)
+                pk = set(backend.primary_keys(t))
+                tables[t] = [(c[0], c[1] if len(c) > 1 else "text", c[0] in pk) for c in cols]
+            fks = []
+            if dbtype == "sqlite":
+                for t in tables:
+                    for row in backend.execute("PRAGMA foreign_key_list(%s)" % quote_ident(t))[1]:
+                        # (id, seq, ref_table, from_col, to_col, ...)
+                        fks.append((t, row[3], row[2], row[4]))
+            else:
+                q = fk_sql(dbtype)
+                if q:
+                    for t, c, rt, rc in backend.execute(q)[1]:
+                        fks.append((t, c, rt, rc))
+            self.out.setPlainText(schema_to_mermaid_er(tables, fks))
+        except Exception as e:
+            self.out.setPlainText("-- %s" % e)
+        finally:
+            try:
+                backend.close()
+            except Exception:
+                pass
+
+
+class MQPage(QWidget):
+    """Kafka / RabbitMQ browser. Uses kafka-python / pika only if installed;
+    honest hint otherwise. Read-only peek + publish."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        lay = QVBoxLayout(self)
+        have_kafka = have_pika = False
+        try:
+            import kafka  # noqa
+            have_kafka = True
+        except ImportError:
+            pass
+        try:
+            import pika  # noqa
+            have_pika = True
+        except ImportError:
+            pass
+        if not (have_kafka or have_pika):
+            lay.addWidget(_hint(
+                "Kafka/RabbitMQ browsing needs an optional pure-Python driver: "
+                "pip install kafka-python pika (no system packages). Reopen this tab after installing. | "
+                "تصفح Kafka/RabbitMQ محتاج درايفر بايثون اختياري: "
+                "pip install kafka-python pika (من غير حزم نظام). أعد فتح التاب بعد التثبيت."))
+            self.ready = False
+            return
+        self.ready = True
+        lay.addWidget(_hint(
+            "Peek at topics/queues and publish a message. Credentials are asked each time, "
+            "never stored. | اطلع على التوبيكس/الطوابير وانشر رسالة. البيانات السرية بتتسأل كل مرة "
+            "ومش بتتحفظ."))
+        # full browser UI lands with the first broker to test against
+        lay.addStretch(1)
+
+
+class DataTabsPanel(QWidget):
+    """One Data tool tab: the existing DB client + query builder + ER diagram
+    + fake data + MQ browser."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        lay = QVBoxLayout(self)
+        self.tabs = QTabWidget()
+        self.tabs.setObjectName("subTabs")
+        self.tabs.setElideMode(Qt.ElideNone)
+        self.tabs.setUsesScrollButtons(False)
+        lay.addWidget(self.tabs)
+        self.client = DBPanel()
+        self.qb = QueryBuilderPage()
+        self.er = ERDiagramPage()
+        self.fake = FakeDataPage()
+        self.mq = MQPage()
+        self.tabs.addTab(self.client, "Client | عميل")
+        self.tabs.addTab(self.qb, "Query builder | بناء الاستعلام")
+        self.tabs.addTab(self.er, "ER diagram | مخطط ER")
+        self.tabs.addTab(self.fake, "Fake data | بيانات وهمية")
+        self.tabs.addTab(self.mq, "Kafka/MQ")

@@ -1,0 +1,191 @@
+"""Zeyad Runbook inside Z Code: record terminal -> bilingual runbook.
+Secret masking is the vendored engine (zrunbook, 1.0.1)."""
+import datetime
+import json
+import os
+import time
+from PyQt5.QtCore import Qt, QUrl, QSettings
+from PyQt5.QtGui import QDesktopServices
+from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
+                             QPushButton, QLineEdit, QListWidget, QMessageBox, QFileDialog)
+from . import zrunbook
+
+
+class RunbookPanel(QWidget):
+    def __init__(self, get_terminal, open_file, focus_terminal=None, show_preview=None, parent=None):
+        super().__init__(parent)
+        self.get_terminal = get_terminal
+        self.open_file = open_file
+        self.focus_terminal = focus_terminal
+        self.show_preview = show_preview
+        self._log = None
+        lay = QVBoxLayout(self)
+        self.state = QLabel("idle | جاهز")
+        lay.addWidget(self.state)
+        how = QLabel(
+            "How it works: press Start, then work normally: type code in ANY file (saving is not needed) and run commands in the built-in terminal. "
+            "Every edit and every command is recorded as a numbered step with an explanation. Press Stop + Build to get a bilingual step-by-step runbook "
+            "(Markdown + HTML) with secrets masked. Example: Start → run 'ls -la', 'docker ps', 'df -h' → "
+            "Stop + Build → the runbook opens in the editor. | "
+            "إزاي بيشتغل: دوس ● تسجيل وبعدين اشتغل عادي: اكتب كود في أي ملف (من غير حفظ) ونفّذ أوامر في الطرفية. "
+            "كل تعديل وكل أمر بيتسجل كخطوة مرقمة بشرحها. دوس ■ وقف وابني عشان يطلعلك runbook خطوة بخطوة بالعربي والإنجليزي "
+            "(Markdown + HTML) والأسرار متخبية. مثال: تسجيل ← نفّذ 'ls -la' و'docker ps' و'df -h' ← "
+            "وقف وابني ← الـrunbook بيفتح في المحرر.")
+        how.setWordWrap(True)
+        how.setObjectName("hint")
+        lay.addWidget(how)
+        row = QHBoxLayout()
+        self.title = QLineEdit()
+        self.title.setPlaceholderText("عنوان الجلسة | session title")
+        row.addWidget(self.title, 1)
+        self.start_btn = QPushButton("● Start | تسجيل")
+        self.start_btn.clicked.connect(self.start)
+        self.stop_btn = QPushButton("■ Stop + Build | وقف وابني")
+        self.stop_btn.clicked.connect(self.stop)
+        self.stop_btn.setEnabled(False)
+        row.addWidget(self.start_btn)
+        row.addWidget(self.stop_btn)
+        lay.addLayout(row)
+        orow = QHBoxLayout()
+        self.out_edit = QLineEdit(self._out_dir())
+        self.out_edit.setReadOnly(True)
+        self.out_edit.setPlaceholderText("save folder | فولدر الحفظ")
+        pick = QPushButton("Save folder… | فولدر الحفظ")
+        pick.clicked.connect(self.choose_out_dir)
+        orow.addWidget(self.out_edit, 1)
+        orow.addWidget(pick)
+        lay.addLayout(orow)
+        self.list = QListWidget()
+        self.list.itemDoubleClicked.connect(lambda _i: self.open_selected())
+        lay.addWidget(self.list, 1)
+        self.empty = QLabel(
+            "No recorded sessions yet. Press ● Start above, run commands in the terminal, "
+            "then ■ Stop + Build - your runbooks will be listed here. | "
+            "مفيش جلسات متسجلة لسه. دوس ● تسجيل فوق، نفّذ أوامر في الطرفية، "
+            "وبعدين ■ وقف وابني - الـrunbooks بتاعتك هتظهر هنا.")
+        self.empty.setWordWrap(True)
+        self.empty.setObjectName("hint")
+        lay.addWidget(self.empty)
+        row2 = QHBoxLayout()
+        rb = QPushButton("Rebuild | إعادة بناء")
+        rb.clicked.connect(self.rebuild)
+        rf = QPushButton("Refresh | تحديث")
+        rf.clicked.connect(self.refresh)
+        ob = QPushButton("Open in IDE | افتح في المحرر")
+        ob.clicked.connect(self.open_selected)
+        pv = QPushButton("Preview | معاينة")
+        pv.clicked.connect(self.preview_selected)
+        ex = QPushButton("External | متصفح خارجي")
+        ex.clicked.connect(self.open_external)
+        row2.addWidget(ob)
+        row2.addWidget(pv)
+        row2.addWidget(ex)
+        row2.addWidget(rb)
+        row2.addWidget(rf)
+        lay.addLayout(row2)
+        self.refresh()
+
+    def recording(self):
+        """Path of the active session log while recording, else None."""
+        return self._log if (self._log and self.stop_btn.isEnabled()) else None
+
+    def _paths_for(self, stamp):
+        """(md, html) for a session stamp, building from the session log when needed."""
+        md = os.path.join(self._out_dir(), stamp + ".md")
+        phtml = os.path.join(self._out_dir(), stamp + ".html")
+        if not os.path.exists(md):
+            log = os.path.join(zrunbook.SESSIONS, stamp + ".jsonl")
+            if os.path.exists(log):
+                paths = zrunbook.build(log, out_dir=self._out_dir())
+                md, phtml = paths[0], paths[1]
+        return md, phtml
+
+    def preview_selected(self):
+        it = self.list.currentItem()
+        if not it or not self.show_preview:
+            return
+        _md, phtml = self._paths_for(it.text())
+        if os.path.exists(phtml):
+            self.show_preview(phtml)
+
+    def open_external(self):
+        it = self.list.currentItem()
+        if not it:
+            return
+        _md, phtml = self._paths_for(it.text())
+        if os.path.exists(phtml):
+            QDesktopServices.openUrl(QUrl.fromLocalFile(phtml))
+
+    def _out_dir(self):
+        d = QSettings("Zeyad", "Z Code").value("runbook/out_dir", "", type=str)
+        return d if d else zrunbook.OUT
+
+    def choose_out_dir(self):
+        d = QFileDialog.getExistingDirectory(self, "Save folder | فولدر الحفظ", self._out_dir())
+        if d:
+            QSettings("Zeyad", "Z Code").setValue("runbook/out_dir", d)
+            self.out_edit.setText(d)
+
+    def open_selected(self):
+        """Open the built runbook (.md) from the chosen save folder inside the IDE."""
+        it = self.list.currentItem()
+        if not it:
+            return
+        md, _phtml = self._paths_for(it.text())
+        if os.path.exists(md):
+            self.open_file(md)
+
+    def refresh(self):
+        self.list.clear()
+        for s in zrunbook.list_sessions():
+            self.list.addItem(s)
+        self.empty.setVisible(self.list.count() == 0)
+        self.list.setVisible(self.list.count() > 0)
+
+    def start(self):
+        zrunbook._private_dir(zrunbook.DATA)
+        zrunbook._private_dir(zrunbook.SESSIONS)
+        stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+        self._log = os.path.join(zrunbook.SESSIONS, stamp + ".jsonl")
+        meta = os.path.join(zrunbook.SESSIONS, stamp + ".meta.json")
+        title = self.title.text().strip() or f"Session {stamp}"
+        with zrunbook._private_open(meta, "w") as f:
+            json.dump({"title": zrunbook.mask(title), "started": time.time()}, f, ensure_ascii=False)
+        if self.focus_terminal:
+            self.focus_terminal()
+        term = self.get_terminal()
+        term.spawn_shell(rc_content=zrunbook.HOOK,
+                         env_extra={"ZR_LOG": self._log,
+                                    "ZR_PY": os.path.abspath(zrunbook.__file__)},
+                         force=True)
+        self.state.setText('<span style="color:#E5484D">●</span> بتسجل الطرفية والمحرر… | recording terminal + editor')
+        if getattr(self, 'on_start', None): self.on_start()
+        self.start_btn.setEnabled(False)
+        self.stop_btn.setEnabled(True)
+
+    def stop(self):
+        if getattr(self, 'on_stop', None):
+            try: self.on_stop()  # flush the last unsaved editor changes into the log
+            except Exception: pass
+        term = self.get_terminal()
+        term.spawn_shell(force=True)  # back to a normal shell
+        self.start_btn.setEnabled(True)
+        self.stop_btn.setEnabled(False)
+        if not self._log or not os.path.exists(self._log) or not os.path.getsize(self._log):
+            self.state.setText("مفيش حاجة اتسجلت | nothing recorded")
+            return
+        paths = zrunbook.build(self._log, out_dir=self._out_dir())
+        self.state.setText("اتحفظ | saved: " + os.path.basename(paths[0]))
+        self.refresh()
+        self.open_file(paths[0])
+        QMessageBox.information(self, "Zeyad Runbook",
+                                "runbook created | اتعمل الـ runbook:\n" + "\n".join(paths))
+
+    def rebuild(self):
+        it = self.list.currentItem()
+        if not it:
+            return
+        log = os.path.join(zrunbook.SESSIONS, it.text() + ".jsonl")
+        if os.path.exists(log):
+            paths = zrunbook.build(log, out_dir=self._out_dir())
+            self.open_file(paths[0])

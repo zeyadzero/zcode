@@ -1,0 +1,317 @@
+"""Hub: one launcher for every tool panel in Z Code.
+
+Grid/list of all tools with icons, live search filter, keyboard first
+(type to filter, arrows, Enter to open, Ctrl+D to detach). Any tool can
+be detached into its own external window and re-docked back; detached
+state and window geometry persist via QSettings. Bilingual EN | AR.
+"""
+from PyQt5.QtCore import Qt, QSettings, QByteArray
+from PyQt5.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLineEdit,
+                             QListWidget, QListWidgetItem, QPushButton,
+                             QMainWindow, QToolBar, QLabel, QShortcut,
+                             QApplication)
+from PyQt5.QtGui import QKeySequence
+
+from . import icons
+from .theme import THEMES, DEFAULT_THEME
+from .fileicons import _badge
+from PyQt5.QtGui import QIcon
+
+SET_DETACHED = "hub_detached"   # list of tab titles currently detached
+SET_GEO = "hubgeo/"             # + title -> window geometry
+
+
+def _accent(win):
+    return THEMES.get(getattr(win, "mode", DEFAULT_THEME),
+                      THEMES[DEFAULT_THEME])["accent"]
+
+
+# tools with an official, redistributable logo in the bundled packs
+# (devicon MIT / simple-icons CC0 - see assets/icons/*/LICENSE-*).
+# AWS/Azure/GCP consoles are NOT here: their brand terms disallow
+# redistribution, so those panels keep the generic badge (see
+# assets/icons/TRADEMARKS.txt).
+_OFFICIAL = {
+    "Git": "git", "Docker": "docker", "Compose": "docker",
+    "Docker build": "docker", "K8s": "kubernetes",
+    "SysAdmin | نظام": "linux", "Linux | لينكس": "linux", "Linux": "linux", "JSON⇄YAML": "json", "IaC": "terraform",
+    "Web | ويب": "nodejs", "DotNet | دوت نت": "dotnet", "ShTrace | تتبع": "bash",
+    "Terminal | الطرفية": "bash", "Vagrant": "vagrant",
+    "nginx": "nginx", "Apache": "apache", "Helm": "helm", "Trivy": "trivy", "SonarQube": "sonarqube", "Vault": "vault",
+    "pip": "python", "npm": "npm", "cargo": "rust", "go": "go", "Web preview | معاينة الويب": "html5",
+}
+
+
+# tools with no official logo get an original drawn glyph that says what
+# the tool does (never a lookalike of any company's mark)
+_GLYPHS = {
+    "AWS": "cloud", "Cloud": "cloud", "SSH": "sshkey", "Link": "link", "Cron": "clock",
+        "Runbook": "book", "Perms": "lock", "Quick": "bolt", "Logs": "doc",
+    "Ports": "plug", "Network": "net", "Monitor": "pulse", "Servers": "servers",
+    "SecScan": "shield", "Crypto": "lock", ".env": "tag", "DB": "db", "Data": "db", "HTTP": "globe", "API": "globe",
+    "Mermaid": "flow", "Z Draw": "pen", "Net Lab": "net",
+    "TODO": "checklist", "Outline": "outline", "Snippets": "snippet",
+    "Tools": "tools", "Tasks": "run", "Debug": "debug", "ShTrace": "terminal", "Search": "search", "Problems": "warn",
+        "Toolbox": "tools", "Diff": "split", "Metrics": "pulse",
+    "Errors": "errorx", "Files": "files", "Plugins": "puzzle",
+    "Browser": "compass", "Packages": "box", "Remote": "monitor", "Web Servers": "servers", "Charts": "tag", "Kustomize": "puzzle", "Releases": "tag", "Repos": "box", "Chart": "doc", "Sec Tools": "shield", "Security": "shield",
+    "Machines": "servers", "Sites": "globe", "Generator": "tools", "Modules": "puzzle", "Boxes": "box", "Vagrantfile": "doc",
+}
+
+
+# Arabic half of each tool title -> English key, so the icon is the same
+# whichever language a tab is currently showing.
+AR_EN = {"نظام": "SysAdmin", "لينكس": "Linux", "صلاحيات": "Perms", "سريعة": "Quick",
+         "لوجات": "Logs", "بورتات": "Ports", "شبكة": "Network", "مراقبة": "Monitor",
+         "سيرفرات": "Servers", "فحص": "SecScan", "قواعد": "DB", "بيانات": "Data",
+         "ويب": "Web", "رسم": "Z Draw", "شبكات": "Net Lab",
+         "الرموز": "Outline", "قوالب": "Snippets", "تتبع": "ShTrace",
+         "متصفح": "Browser", "مهام": "Tasks", "ديبجر": "Debug", "سحابة": "Cloud", "دوت نت": "DotNet", "حزم": "Packages", "أمان": "Security",
+         "أدوات": "Tools", "صندوق": "Toolbox", "مقارنة": "Diff", "مقاييس": "Metrics", "تشفير": "Crypto", "عداد": "Tools", "إضافات": "Plugins",
+         "الطرفية": "Terminal", "بحث": "Search", "مشاكل": "Problems",
+         "أخطاء": "Errors", "الملفات": "Files", "معاينة الويب": "Web preview",
+         "ريموت": "Remote", "سيرفرات الويب": "Web Servers", "شارتات": "Charts", "الإصدارات": "Releases", "الريبوهات": "Repos", "شارت": "Chart", "المواقع": "Sites", "مولّد": "Generator", "اللوجات": "Logs", "الموديولز": "Modules", "الأجهزة": "Machines", "الصناديق": "Boxes"}
+
+
+def _canon(title):
+    for part in title.split(" | "):
+        if part.strip() in AR_EN:
+            return AR_EN[part.strip()]
+    return title
+
+
+def _match(mapping, title):
+    for t in (title, _canon(title)):
+        if t in mapping:
+            return mapping[t]
+        short = t.split(" | ")[0]
+        if short in mapping:
+            return mapping[short]
+        for key, val in mapping.items():
+            if key.split(" | ")[0] in (t, short):
+                return val
+    return None
+
+
+def _tool_icon(title, color):
+    """Official logo where one exists and may ship; otherwise an original
+    themed glyph; a neutral letter badge only as a last resort."""
+    from .fileicons import _render_svg
+    name = _match(_OFFICIAL, title)
+    if name:
+        pm = _render_svg(name, "#FFFFFF", 32)
+        if pm is not None:
+            return QIcon(pm)
+    glyph = _match(_GLYPHS, title)
+    if glyph:
+        return icons.icon(glyph, color)
+    palette = ["#1F6F8B", "#6B3FA0", "#8B3A1F", "#3D6B1F", "#2F4B7C",
+               "#A80030", "#7A5C00", "#4F5B93", "#1E6B3C", "#B05C00"]
+    letters = "".join(ch for ch in title if ch.isalnum())[:2].upper() or "Z"
+    return QIcon(_badge(letters, palette[hash(title) % len(palette)], 32))
+
+
+class DetachedWindow(QMainWindow):
+    """External window hosting one detached tool panel."""
+
+    def __init__(self, hub_host, title, widget):
+        super().__init__()
+        self._host = hub_host
+        self.title = title
+        self.setWindowTitle("Z Code - " + title)
+        self.setCentralWidget(widget)
+        widget.show()
+        tb = QToolBar("dock", self)
+        tb.setMovable(False)
+        back = tb.addAction("⤺ " + "Re-dock | إرجاع")
+        back.triggered.connect(self.redock)
+        self.addToolBar(tb)
+        st = QSettings("Zeyad", "Z Code")
+        geo = st.value(SET_GEO + title)
+        if geo:
+            self.restoreGeometry(QByteArray(geo) if isinstance(geo, (bytes, QByteArray)) else geo)
+        else:
+            self.resize(720, 520)
+
+    def redock(self):
+        self._host.redock(self.title)
+
+    def closeEvent(self, ev):
+        st = QSettings("Zeyad", "Z Code")
+        st.setValue(SET_GEO + self.title, self.saveGeometry())
+        self._host.on_detached_closed(self.title)
+        super().closeEvent(ev)
+
+
+class HubHost:
+    """Owns detach/re-dock state. Mixed into use from MainWindow."""
+
+    def hub_collect(self):
+        """[(title, tabwidget, widget, dock)] for every tool tab."""
+        out = []
+        pairs = [(self.tools_tabs, self.tools_dock),
+                 (self.bottom_tabs, self.terminal_dock)]
+        for tabs, dock in pairs:
+            for i in range(tabs.count()):
+                out.append((tabs.tabText(i), tabs, tabs.widget(i), dock))
+        out.append(("Files | الملفات", None, self.explorer, self.explorer_dock))
+        out.append(("Web preview | معاينة الويب", None, self.preview,
+                    self.preview_dock))
+        return out
+
+    def open_tool(self, title):
+        if title in getattr(self, "_detached", {}):
+            w = self._detached[title]
+            w.show()
+            w.raise_()
+            w.activateWindow()
+            return
+        for t, tabs, widget, dock in self.hub_collect():
+            if t == title:
+                dock.show()
+                dock.raise_()
+                if tabs is not None:
+                    tabs.setCurrentWidget(widget)
+                return
+
+    def detach_tool(self, title):
+        if not hasattr(self, "_detached"):
+            self._detached = {}
+        if title in self._detached:
+            return
+        for t, tabs, widget, dock in self.hub_collect():
+            if t != title:
+                continue
+            if not hasattr(self, "_detached_src"):
+                self._detached_src = {}
+            if tabs is not None:
+                idx = tabs.indexOf(widget)
+                self._detached_src[title] = (tabs, None, idx)
+                tabs.removeTab(idx)
+            else:
+                self._detached_src[title] = (None, dock, 0)
+                dock.setWidget(None)
+                dock.hide()
+            win = DetachedWindow(self, title, widget)
+            self._detached[title] = win
+            win.show()
+            st = QSettings("Zeyad", "Z Code")
+            cur = list(st.value(SET_DETACHED, []) or [])
+            if title not in cur:
+                cur.append(title)
+            st.setValue(SET_DETACHED, cur)
+            return
+
+    def redock(self, title):
+        win = getattr(self, "_detached", {}).pop(title, None)
+        if not win:
+            return
+        widget = win.centralWidget()
+        st = QSettings("Zeyad", "Z Code")
+        st.setValue(SET_GEO + title, win.saveGeometry())
+        cur = list(st.value(SET_DETACHED, []) or [])
+        if title in cur:
+            cur.remove(title)
+        st.setValue(SET_DETACHED, cur)
+        # put the widget back where it came from
+        tabs, dock, idx = getattr(self, "_detached_src", {}).pop(
+            title, (None, None, 0))
+        if tabs is not None:
+            tabs.insertTab(min(idx, tabs.count()), widget, title)
+            tabs.setCurrentWidget(widget)
+        elif dock is not None:
+            dock.setWidget(widget)
+            dock.show()
+            dock.raise_()
+        win.hide()
+        win.deleteLater()
+
+    def _dock_targets(self):
+        return self.hub_collect()
+
+    def on_detached_closed(self, title):
+        # window closed without re-dock: keep it detached, just drop the ref
+        getattr(self, "_detached", {}).pop(title, None)
+
+    def restore_detached(self):
+        st = QSettings("Zeyad", "Z Code")
+        for title in list(st.value(SET_DETACHED, []) or []):
+            self.detach_tool(title)
+
+    def show_hub(self):
+        dlg = HubDialog(self)
+        dlg.exec_()
+
+
+class HubDialog(QDialog):
+    def __init__(self, host):
+        super().__init__(host)
+        self.host = host
+        self.setWindowTitle("Hub | المركز")
+        self.resize(640, 480)
+        lay = QVBoxLayout(self)
+        self.search = QLineEdit()
+        self.search.setPlaceholderText("Type to filter... | اكتب للبحث")
+        self.search.textChanged.connect(self._filter)
+        lay.addWidget(self.search)
+        self.list = QListWidget()
+        self.list.setViewMode(QListWidget.IconMode)
+        self.list.setIconSize(self.list.iconSize().__class__(40, 40))
+        self.list.setGridSize(self.list.gridSize().__class__(120, 84))
+        self.list.setResizeMode(QListWidget.Adjust)
+        self.list.setWordWrap(True)
+        self.list.itemActivated.connect(self._open)
+        lay.addWidget(self.list, 1)
+        row = QHBoxLayout()
+        self.hint = QLabel("Enter: open | افتح   Ctrl+D: detach | فصل   Esc: close")
+        row.addWidget(self.hint, 1)
+        self.btn_detach = QPushButton("Detach | فصل")
+        self.btn_detach.clicked.connect(self._detach)
+        row.addWidget(self.btn_detach)
+        lay.addLayout(row)
+        self._all = host.hub_collect()
+        self._detached = getattr(host, "_detached", {})
+        color = _accent(host)
+        for title, _t, _w, _d in self._all:
+            it = QListWidgetItem(_tool_icon(title, color),
+                                 title + ("  ⧉" if title in self._detached else ""))
+            it.setData(Qt.UserRole, title)
+            it.setToolTip(title)
+            self.list.addItem(it)
+        QShortcut(QKeySequence("Ctrl+D"), self, activated=self._detach)
+        if self.list.count():
+            self.list.setCurrentRow(0)
+        self.search.setFocus()
+
+    def _filter(self, text):
+        text = text.strip().lower()
+        for i in range(self.list.count()):
+            it = self.list.item(i)
+            it.setHidden(bool(text) and text not in
+                         it.data(Qt.UserRole).lower())
+
+    def _current_title(self):
+        it = self.list.currentItem()
+        return it.data(Qt.UserRole) if it else None
+
+    def _open(self, *_):
+        title = self._current_title()
+        if title:
+            self.host.open_tool(title)
+            self.accept()
+
+    def _detach(self):
+        title = self._current_title()
+        if title:
+            self.host.detach_tool(title)
+            self.accept()
+
+    def keyPressEvent(self, ev):
+        if ev.key() in (Qt.Key_Return, Qt.Key_Enter):
+            self._open()
+            return
+        if ev.key() in (Qt.Key_Up, Qt.Key_Down, Qt.Key_Left, Qt.Key_Right):
+            # move selection in the grid while typing in the search box
+            self.list.keyPressEvent(ev)
+            return
+        super().keyPressEvent(ev)

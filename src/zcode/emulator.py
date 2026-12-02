@@ -1,0 +1,586 @@
+"""Terminal emulator widget: a real xterm-style screen (pyte, vendored) painted
+with Qt. Handles colours (16/256/truecolor), the alternate screen (vim, less,
+htop), application cursor keys, bracketed paste, scrollback, selection,
+copy/paste, clickable links and resize. Theme colours come from theme.py."""
+import copy
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "_vendor"))
+import pyte  # noqa: E402  (vendored, MIT)
+
+from PyQt5.QtCore import Qt, QRect, QTimer, QEvent, QUrl, pyqtSignal
+from PyQt5.QtGui import QColor, QFont, QFontMetrics, QPainter, QGuiApplication, QDesktopServices
+from PyQt5.QtWidgets import QWidget, QMenu, QApplication
+
+from .theme import THEMES, DEFAULT_THEME, is_dark
+from .i18n import T
+
+URL_RE = re.compile(r"https?://[^\s<>\"')\]]+")
+
+DARK_ANSI = ["#5B6577", "#E06C75", "#7EC699", "#E5C07B", "#61AFEF", "#C678DD", "#56B6C2", "#ABB2BF",
+             "#5C6370", "#F48A93", "#9AE6B4", "#F2D49B", "#8FB8FF", "#D8A0E8", "#8FE8E0", "#FFFFFF"]
+LIGHT_ANSI = ["#2B2B2B", "#B3261E", "#1B7F3B", "#8A6100", "#1F5FBF", "#8E3FB0", "#0F7C86", "#5A5A5A",
+              "#6B6B6B", "#D13B32", "#2E9E52", "#A97800", "#3D7BE0", "#A95CC9", "#1F9AA6", "#111111"]
+NAMES = ["black", "red", "green", "brown", "blue", "magenta", "cyan", "white"]
+
+
+def mono_font(size=10):
+    """First real fixed-pitch family available; never a proportional fallback."""
+    from PyQt5.QtGui import QFontDatabase
+    db = QFontDatabase()
+    fams = set(db.families())
+    for name in ("JetBrains Mono", "DejaVu Sans Mono", "Liberation Mono", "Ubuntu Mono", "Noto Sans Mono",
+                 "Cascadia Mono", "Fira Mono", "Source Code Pro", "Hack", "Courier New", "FreeMono", "Monospace"):
+        if name in fams and db.isFixedPitch(name):
+            f = QFont(name)
+            break
+    else:
+        f = QFontDatabase.systemFont(QFontDatabase.FixedFont)
+    f.setStyleHint(QFont.Monospace)
+    f.setFixedPitch(True)
+    f.setPointSize(size)
+    return f
+
+
+_DECCKM = 1 << 5  # application cursor keys (private mode 1)
+
+
+class EmuScreen(pyte.HistoryScreen):
+    """pyte screen plus what xterm programs need: alternate screen, bracketed paste."""
+
+    def __init__(self, cols, lines, history=5000):
+        super().__init__(cols, lines, history=history, ratio=0.5)
+        self.alt = False
+        self.bracketed = False
+        self._saved = None
+
+    def set_mode(self, *modes, **kw):
+        if kw.get("private"):
+            for m in modes:
+                if m in (47, 1047, 1049):
+                    self._enter_alt()
+                elif m == 2004:
+                    self.bracketed = True
+        super().set_mode(*modes, **kw)
+
+    def reset_mode(self, *modes, **kw):
+        if kw.get("private"):
+            for m in modes:
+                if m in (47, 1047, 1049):
+                    self._leave_alt()
+                elif m == 2004:
+                    self.bracketed = False
+        super().reset_mode(*modes, **kw)
+
+    def _enter_alt(self):
+        if self.alt:
+            return
+        self.alt = True
+        self._saved = (copy.deepcopy(dict(self.buffer)), copy.copy(self.cursor), len(self.history.top))
+        self.cursor.x = self.cursor.y = 0
+        self.erase_in_display(2)
+
+    def _leave_alt(self):
+        if not self.alt:
+            return
+        self.alt = False
+        buf, cur, hlen = self._saved or ({}, None, len(self.history.top))
+        self._saved = None
+        self.buffer.clear()
+        self.buffer.update(buf)
+        if cur is not None:
+            self.cursor.x, self.cursor.y = cur.x, cur.y
+        while len(self.history.top) > hlen:
+            self.history.top.pop()
+        self.dirty.update(range(self.lines))
+
+
+class EmulatorView(QWidget):
+    send = pyqtSignal(bytes)          # bytes to write to the PTY
+    resized = pyqtSignal(int, int)    # cols, rows
+    zoom_request = pyqtSignal(int)
+
+    def __init__(self, parent=None):
+        self._font_cache = {}
+        super().__init__(parent)
+        self.setFocusPolicy(Qt.StrongFocus)
+        self.setAttribute(Qt.WA_OpaquePaintEvent)
+        self.setMouseTracking(True)
+        self.setCursor(Qt.IBeamCursor)
+        self._font = mono_font(10)
+        self._metrics()
+        self.cols, self.rows = 80, 24
+        self.screen = EmuScreen(self.cols, self.rows)
+        self.screen.write_process_input = lambda d: self.send.emit(d.encode("utf-8", "ignore"))
+        self.stream = pyte.ByteStream(self.screen)
+        self.scroll = 0               # lines scrolled back from the bottom
+        self.sel = None               # ((row, col), (row, col)) absolute rows
+        self._anchor = None
+        self._pending = False
+        self.set_colors(DEFAULT_THEME)
+
+    # ----- look -----
+    def _metrics(self):
+        fm = QFontMetrics(self._font)
+        self.cw = max(1, fm.horizontalAdvance("M"))
+        self.ch = max(1, fm.height())
+        self.asc = fm.ascent()
+
+    def setFont(self, f):
+        self._font = f
+        self._font_cache = {}   # 3.56: cached bold/italic copies kept the OLD size, so zoom only changed spacing
+        super().setFont(f)
+        self._metrics()
+        self._fit()
+        self.update()
+
+    def set_colors(self, theme=DEFAULT_THEME):
+        c = THEMES.get(theme, THEMES[DEFAULT_THEME])
+        self.bg = QColor(c["term_bg"])
+        self.fg = QColor(c["term_fg"])
+        self.palette16 = [QColor(x) for x in (DARK_ANSI if is_dark(theme) else LIGHT_ANSI)]
+        self.sel_color = QColor(c.get("accent", "#6699ff"))
+        self.sel_color.setAlpha(110)
+        self.update()
+
+    def _color(self, name, default):
+        if name == "default":
+            return default
+        if name in NAMES:
+            return self.palette16[NAMES.index(name)]
+        if name.startswith("bright") and name[6:] in NAMES:
+            return self.palette16[8 + NAMES.index(name[6:])]
+        if len(name) == 6:
+            try:
+                return QColor("#" + name)
+            except Exception:
+                pass
+        return default
+
+    # ----- data in -----
+    def feed_bytes(self, data):
+        self.stream.feed(data)
+        if self.scroll and not self.screen.alt:
+            pass
+        else:
+            self.scroll = 0
+        self._schedule()
+
+    def feed_text(self, text):
+        self.feed_bytes(text.replace("\r\n", "\n").replace("\n", "\r\n").encode("utf-8", "replace"))
+
+    def clear(self):
+        self.screen.reset()
+        self.screen.history.top.clear()
+        self.screen.history.bottom.clear()
+        self.scroll = 0
+        self.sel = None
+        self.update()
+
+    def _schedule(self):
+        if not self._pending:
+            self._pending = True
+            QTimer.singleShot(12, self._flush)
+
+    def _flush(self):
+        self._pending = False
+        self.screen.dirty.clear()
+        self.update()
+
+    # ----- geometry -----
+    def _fit(self):
+        cols = max(20, self.width() // self.cw)
+        rows = max(3, self.height() // self.ch)
+        if (cols, rows) != (self.cols, self.rows):
+            self.cols, self.rows = cols, rows
+            self.screen.resize(rows, cols)
+            self.resized.emit(cols, rows)
+
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        self._fit()
+
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        self._fit()
+
+    def viewport(self):
+        return self
+
+    def sizeHint(self):
+        from PyQt5.QtCore import QSize
+        return QSize(self.cw * 80, self.ch * 24)
+
+    def minimumSizeHint(self):
+        from PyQt5.QtCore import QSize
+        return QSize(self.cw * 20, self.ch * 3)
+
+    # ----- lines -----
+    def _hist(self):
+        return self.screen.history.top
+
+    def _total(self):
+        return len(self._hist()) + self.rows
+
+    def _line(self, absrow):
+        h = self._hist()
+        if absrow < len(h):
+            return h[absrow]
+        return self.screen.buffer[absrow - len(h)]
+
+    def _text_of(self, absrow):
+        ln = self._line(absrow)
+        return "".join((ln[x].data or " ") if x in ln else " " for x in range(self.cols)).rstrip()
+
+    def toPlainText(self):
+        return "\n".join(self._text_of(r) for r in range(self._total())).rstrip("\n")
+
+    def _top_row(self):
+        return max(0, self._total() - self.rows - self.scroll)
+
+    def _font_for(self, bold, ital, und, strike):
+        key = (bool(bold), bool(ital), bool(und), bool(strike))
+        f = self._font_cache.get(key)
+        if f is None:
+            f = QFont(self._font)
+            f.setBold(key[0]); f.setItalic(key[1])
+            f.setUnderline(key[2]); f.setStrikeOut(key[3])
+            self._font_cache[key] = f
+        return f
+
+    # ----- painting -----
+    def paintEvent(self, ev):
+        # batched renderer: consecutive same-style ASCII cells are drawn as ONE
+        # drawText run. Per-cell painting (~10k drawText on a big terminal) is
+        # what made typing feel like the whole IDE froze.
+        p = QPainter(self)
+        p.setFont(self._font)
+        p.fillRect(self.rect(), self.bg)
+        top = self._top_row()
+        h = self._hist()
+        sel = self._norm_sel()
+        cur = self.screen.cursor
+        cur_abs = len(h) + cur.y
+        has_focus = self.hasFocus()
+        for r in range(self.rows):
+            absrow = top + r
+            if absrow >= self._total():
+                break
+            ln = self._line(absrow)
+            y = r * self.ch
+            # resolve the row once: (data, fg, bg, stylekey, is_cur) per cell
+            datas, fgs, bgs, keys, curs = [], [], [], [], []
+            for x in range(self.cols):
+                chd = ln[x] if x in ln else None
+                data = chd.data if chd is not None else " "
+                if not data:
+                    data = " "
+                fg = self._color(chd.fg, self.fg) if chd is not None else self.fg
+                bg = self._color(chd.bg, self.bg) if chd is not None else self.bg
+                if chd is not None and chd.reverse:
+                    fg, bg = bg, fg
+                if chd is not None and chd.bold and chd.fg in NAMES:
+                    fg = self.palette16[8 + NAMES.index(chd.fg)]
+                is_cur = (absrow == cur_abs and x == cur.x and not cur.hidden and self.scroll == 0)
+                if is_cur and has_focus:
+                    fg, bg = self.bg, self.fg
+                datas.append(data)
+                fgs.append(fg)
+                bgs.append(bg)
+                keys.append((chd.bold, chd.italics, chd.underscore, chd.strikethrough)
+                            if chd is not None else (False, False, False, False))
+                curs.append(is_cur)
+            # pass 1: background runs (same bg) + cursor outline
+            x = 0
+            while x < self.cols:
+                bg = bgs[x]
+                if bg == self.bg and not curs[x]:
+                    x += 1
+                    continue
+                x0 = x
+                while x < self.cols and bgs[x] == bg and (bg != self.bg or curs[x]):
+                    x += 1
+                p.fillRect(x0 * self.cw, y, (x - x0) * self.cw, self.ch, bg)
+            for x in range(self.cols):
+                if curs[x] and not has_focus:
+                    p.setPen(self.fg)
+                    p.drawRect(x * self.cw, y, self.cw - 1, self.ch - 1)
+            # pass 2: text runs (same fg + same style, ASCII batchable)
+            x = 0
+            while x < self.cols:
+                data, fg, key = datas[x], fgs[x], keys[x]
+                if data == " " and not key[2]:
+                    x += 1
+                    continue
+                # batch the run of same-style ASCII cells into one drawText
+                x0 = x
+                run = []
+                while x < self.cols and fgs[x] == fg and keys[x] == key:
+                    d = datas[x]
+                    if (d == " " and run) or any(ord(c) >= 128 for c in d):
+                        break
+                    run.append(d)
+                    x += 1
+                if run:
+                    p.setFont(self._font_for(*key))
+                    p.setPen(fg)
+                    p.drawText(x0 * self.cw, y + self.asc, "".join(run))
+                else:
+                    p.setFont(self._font_for(*key))
+                    p.setPen(fg)
+                    if data != " ":
+                        p.drawText(x * self.cw, y + self.asc, data)
+                    elif key[2]:
+                        p.drawLine(x * self.cw, y + self.ch - 2, (x + 1) * self.cw, y + self.ch - 2)
+                    x += 1
+            # pass 3: selection overlay runs
+            if sel:
+                x = 0
+                while x < self.cols:
+                    if not self._in_sel(sel, absrow, x):
+                        x += 1
+                        continue
+                    x0 = x
+                    while x < self.cols and self._in_sel(sel, absrow, x):
+                        x += 1
+                    p.fillRect(x0 * self.cw, y, (x - x0) * self.cw, self.ch, self.sel_color)
+        p.end()
+
+    # ----- selection -----
+    def _norm_sel(self):
+        if not self.sel:
+            return None
+        a, b = self.sel
+        return (a, b) if a <= b else (b, a)
+
+    @staticmethod
+    def _in_sel(sel, row, col):
+        return sel[0] <= (row, col) <= sel[1]
+
+    def _cell(self, pos):
+        col = min(self.cols - 1, max(0, pos.x() // self.cw))
+        row = self._top_row() + min(self.rows - 1, max(0, pos.y() // self.ch))
+        return (row, col)
+
+    def selected_text(self):
+        s = self._norm_sel()
+        if not s:
+            return ""
+        (r0, c0), (r1, c1) = s
+        out = []
+        for r in range(r0, r1 + 1):
+            t = self._text_of(r)
+            a = c0 if r == r0 else 0
+            b = c1 + 1 if r == r1 else len(t) + 1
+            out.append(t[a:b].rstrip() if r != r1 else t[a:b])
+        return "\n".join(out)
+
+    def copy(self):
+        t = self.selected_text()
+        if t:
+            QApplication.clipboard().setText(t)
+
+    def paste(self):
+        t = QApplication.clipboard().text()
+        self._paste_text(t)
+
+    def _paste_text(self, t):
+        if not t:
+            return
+        data = t.replace("\r\n", "\n").replace("\n", "\r").encode("utf-8", "ignore")
+        if self.screen.bracketed:
+            data = b"\x1b[200~" + data + b"\x1b[201~"
+        self.send.emit(data)
+
+    def select_all(self):
+        self.sel = ((0, 0), (self._total() - 1, self.cols - 1))
+        self.update()
+
+    def _url_at(self, cell):
+        t = self._text_of(cell[0])
+        for m in URL_RE.finditer(t):
+            if m.start() <= cell[1] < m.end():
+                return m.group(0).rstrip(".,;:")
+        return None
+
+    def mousePressEvent(self, ev):
+        self.setFocus()
+        cell = self._cell(ev.pos())
+        if ev.button() == Qt.LeftButton:
+            if ev.modifiers() & Qt.ControlModifier:
+                u = self._url_at(cell)
+                if u:
+                    QDesktopServices.openUrl(QUrl(u))
+                    return
+            self._anchor = cell
+            self.sel = None
+            self.update()
+        elif ev.button() == Qt.MiddleButton:
+            cb = QApplication.clipboard()
+            self._paste_text(cb.text(cb.Selection) or cb.text())
+        elif ev.button() == Qt.RightButton:
+            self._menu(ev.globalPos())
+
+    def mouseMoveEvent(self, ev):
+        if ev.buttons() & Qt.LeftButton and self._anchor is not None:
+            self.sel = (self._anchor, self._cell(ev.pos()))
+            self.update()
+        elif ev.modifiers() & Qt.ControlModifier:
+            self.setCursor(Qt.PointingHandCursor if self._url_at(self._cell(ev.pos())) else Qt.IBeamCursor)
+        else:
+            self.setCursor(Qt.IBeamCursor)
+
+    def mouseReleaseEvent(self, ev):
+        if ev.button() == Qt.LeftButton and self.sel:
+            cb = QApplication.clipboard()
+            t = self.selected_text()
+            if t and cb.supportsSelection():
+                cb.setText(t, cb.Selection)
+
+    def mouseDoubleClickEvent(self, ev):
+        r, c = self._cell(ev.pos())
+        t = self._text_of(r)
+        if c >= len(t) or t[c].isspace():
+            return
+        a = c
+        while a > 0 and not t[a - 1].isspace():
+            a -= 1
+        b = c
+        while b + 1 < len(t) and not t[b + 1].isspace():
+            b += 1
+        self.sel = ((r, a), (r, b))
+        self.update()
+
+    def _menu(self, gpos):
+        m = QMenu(self)
+        a_copy = m.addAction(T("Copy | نسخ"))
+        a_copy.setEnabled(bool(self.selected_text()))
+        a_paste = m.addAction(T("Paste | لصق"))
+        a_all = m.addAction(T("Select all | تحديد الكل"))
+        m.addSeparator()
+        a_clear = m.addAction(T("Clear | مسح"))
+        act = m.exec_(gpos)
+        if act is a_copy:
+            self.copy()
+        elif act is a_paste:
+            self.paste()
+        elif act is a_all:
+            self.select_all()
+        elif act is a_clear:
+            self.send.emit(b"\x0c")
+
+    def wheelEvent(self, ev):
+        dy = ev.angleDelta().y()
+        if ev.modifiers() & Qt.ControlModifier:
+            self.zoom_request.emit(1 if dy > 0 else -1)
+            ev.accept()
+            return
+        steps = max(1, abs(dy) // 40)
+        if self.screen.alt:
+            self.send.emit((b"\x1b[A" if dy > 0 else b"\x1b[B") * steps)
+        else:
+            self.scroll = min(len(self._hist()), max(0, self.scroll + (3 * steps if dy > 0 else -3 * steps)))
+            self.update()
+        ev.accept()
+
+    # ----- keyboard -----
+    def focusNextPrevChild(self, nxt):
+        return False
+
+    def event(self, ev):
+        if ev.type() == QEvent.ShortcutOverride:
+            k, m = ev.key(), ev.modifiers()
+            ide = (k == Qt.Key_QuoteLeft and m & Qt.ControlModifier) or \
+                  (m & Qt.AltModifier and m & Qt.ControlModifier) or \
+                  (m & Qt.ControlModifier and m & Qt.ShiftModifier and k not in (Qt.Key_C, Qt.Key_V)) or \
+                  (Qt.Key_F1 <= k <= Qt.Key_F35 and k in (Qt.Key_F5, Qt.Key_F7, Qt.Key_F11))
+            if not ide:
+                ev.accept()
+                return True
+        return super().event(ev)
+
+    CSI = {Qt.Key_Up: "A", Qt.Key_Down: "B", Qt.Key_Right: "C", Qt.Key_Left: "D", Qt.Key_Home: "H", Qt.Key_End: "F"}
+    TILDE = {Qt.Key_Insert: 2, Qt.Key_Delete: 3, Qt.Key_PageUp: 5, Qt.Key_PageDown: 6}
+    FKEYS = {Qt.Key_F1: "OP", Qt.Key_F2: "OQ", Qt.Key_F3: "OR", Qt.Key_F4: "OS", Qt.Key_F5: "[15~",
+             Qt.Key_F6: "[17~", Qt.Key_F7: "[18~", Qt.Key_F8: "[19~", Qt.Key_F9: "[20~", Qt.Key_F10: "[21~",
+             Qt.Key_F11: "[23~", Qt.Key_F12: "[24~"}
+
+    def keyPressEvent(self, ev):
+        k, m = ev.key(), ev.modifiers()
+        ctrl, shift, alt = bool(m & Qt.ControlModifier), bool(m & Qt.ShiftModifier), bool(m & Qt.AltModifier)
+        if ctrl and shift and k == Qt.Key_C:
+            self.copy()
+            return
+        if (ctrl and shift and k == Qt.Key_V) or (shift and k == Qt.Key_Insert):
+            self.paste()
+            return
+        if shift and k in (Qt.Key_PageUp, Qt.Key_PageDown) and not self.screen.alt:
+            d = self.rows - 1
+            self.scroll = min(len(self._hist()), max(0, self.scroll + (d if k == Qt.Key_PageUp else -d)))
+            self.update()
+            return
+        if ctrl and k in (Qt.Key_Plus, Qt.Key_Equal):
+            self.zoom_request.emit(1)
+            return
+        if ctrl and k == Qt.Key_Minus:
+            self.zoom_request.emit(-1)
+            return
+        app = _DECCKM in self.screen.mode
+        data = None
+        mod = 1 + (1 if shift else 0) + (2 if alt else 0) + (4 if ctrl else 0)
+        if k in self.CSI:
+            if mod > 1:
+                data = "\x1b[1;%d%s" % (mod, self.CSI[k])
+            else:
+                data = ("\x1bO" if app else "\x1b[") + self.CSI[k]
+        elif k in self.TILDE:
+            data = "\x1b[%d%s~" % (self.TILDE[k], (";%d" % mod) if mod > 1 else "")
+        elif k in self.FKEYS:
+            f = self.FKEYS[k]
+            data = "\x1b" + f
+        elif k == Qt.Key_Backtab:
+            data = "\x1b[Z"
+        elif k in (Qt.Key_Return, Qt.Key_Enter):
+            data = "\x1b\r" if alt else "\r"
+        elif k == Qt.Key_Backspace:
+            data = "\x1b\x7f" if alt else ("\x08" if ctrl else "\x7f")
+        elif k == Qt.Key_Tab:
+            data = "\t"
+        elif k == Qt.Key_Escape:
+            data = "\x1b"
+        elif ctrl and Qt.Key_A <= k <= Qt.Key_Z:
+            data = chr(k - Qt.Key_A + 1)
+            if alt:
+                data = "\x1b" + data
+        elif ctrl and k == Qt.Key_Space:
+            data = "\x00"
+        elif ctrl and k == Qt.Key_BracketLeft:
+            data = "\x1b"
+        elif ctrl and k == Qt.Key_Backslash:
+            data = "\x1c"
+        elif ctrl and k == Qt.Key_BracketRight:
+            data = "\x1d"
+        else:
+            t = ev.text()
+            if t and not ctrl:
+                data = ("\x1b" + t) if alt else t
+        if data:
+            self.scroll = 0
+            self.send.emit(data.encode("utf-8", "ignore"))
+        else:
+            ev.ignore()
+
+    def inputMethodEvent(self, ev):
+        t = ev.commitString()
+        if t:
+            self.send.emit(t.encode("utf-8", "ignore"))
+
+    def focusInEvent(self, ev):
+        super().focusInEvent(ev)
+        self.update()
+
+    def focusOutEvent(self, ev):
+        super().focusOutEvent(ev)
+        self.update()

@@ -1,0 +1,241 @@
+""".NET toolchain + Azure App Service deploy (3.47).
+
+Real dotnet CLI for the toolchain side (info/templates/new/build/run/test/
+publish). The deploy side composes `az webapp up` and only runs it after a
+confirm that shows the exact command plus the resource, region and estimated
+monthly cost (App Service can bill). Login/credentials stay with the CLIs -
+Z Code never sees or stores them.
+"""
+import shutil
+from PyQt5.QtWidgets import (
+    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
+    QComboBox, QMessageBox, QTabWidget,
+)
+from .i18n import T, set_textT
+from .panels import CmdRunner, OutputBox
+
+
+def _have(tool):
+    return shutil.which(tool) is not None
+
+
+# approximate Linux App Service monthly prices, for the confirm dialog only;
+# the dialog says to check the portal for current pricing
+SKUS = [
+    ("F1 (free shared)", "F1", "$0"),
+    ("B1 (basic)", "B1", "~$13/month | حوالي $13 في الشهر"),
+    ("P1v3 (premium)", "P1V3", "~$73/month | حوالي $73 في الشهر"),
+]
+LOCATIONS = ["westeurope", "northeurope", "eastus", "eastus2", "uaenorth"]
+
+
+class DotNetPage(CmdRunner):
+    """Real dotnet CLI: info, templates, new, build, run, test, publish."""
+
+    def __init__(self, run_in_terminal=None):
+        super().__init__()
+        self._term = run_in_terminal
+        lay = QVBoxLayout(self)
+        lay.addWidget(QLabel(
+            "Real dotnet CLI. Run starts your app in the app terminal; the rest run here with output shown. | "
+            "أداة dotnet الحقيقية. Run بيشغّل التطبيق في الطرفية؛ الباقي بيشتغل هنا والناتج ظاهر."))
+        row = QHBoxLayout()
+        row.addWidget(QLabel("project folder | مجلد المشروع:"))
+        self.folder = QLineEdit()
+        self.folder.setPlaceholderText("/path/to/project | مجلد المشروع")
+        row.addWidget(self.folder, 1)
+        lay.addLayout(row)
+        row = QHBoxLayout()
+        row.addWidget(QLabel("template | القالب:"))
+        self.template = QComboBox()
+        self.template.addItems(["console", "web", "mvc", "webapi", "classlib", "xunit"])
+        self.template.setSizeAdjustPolicy(QComboBox.AdjustToContents)
+        row.addWidget(self.template)
+        row.addWidget(QLabel("name | الاسم:"))
+        self.name = QLineEdit("MyApp")
+        row.addWidget(self.name)
+        new = QPushButton("new | جديد")
+        new.clicked.connect(self._new)
+        row.addWidget(new)
+        row.addStretch(1)
+        lay.addLayout(row)
+        row = QHBoxLayout()
+        self._cmd_buttons = []
+        for label, args in (("info | معلومات", ["--info"]),
+                            ("templates | القوالب", ["new", "list"]),
+                            ("build | ابنِ", ["build"]),
+                            ("test | اختبارات", ["test"]),
+                            ("publish | نشر", ["publish", "-c", "Release"])):
+            b = QPushButton(label)
+            b.clicked.connect(lambda _=False, a=args: self._dotnet(a))
+            row.addWidget(b)
+            self._cmd_buttons.append(b)
+        runb = QPushButton("run | شغّل")
+        runb.setObjectName("accent")
+        runb.clicked.connect(self._run)
+        row.addWidget(runb)
+        self._cmd_buttons.append(runb)
+        row.addStretch(1)
+        lay.addLayout(row)
+        self.out = OutputBox()
+        lay.addWidget(self.out, 1)
+        self.note = QLabel()
+        self.note.setObjectName("hint")
+        self.note.setWordWrap(True)
+        lay.addWidget(self.note)
+        if not _have("dotnet"):
+            set_textT(self.note,
+                      "dotnet SDK is not installed. Debian/Ubuntu: sudo apt install dotnet-sdk-8.0. | "
+                      "dotnet SDK مش متسطب. دبيان/أوبونتو: sudo apt install dotnet-sdk-8.0.")
+            for b in self._cmd_buttons:
+                b.setEnabled(False)
+
+    def _cwd(self):
+        return self.folder.text().strip() or None
+
+    def _dotnet(self, args):
+        full = ["dotnet"] + args
+        self.run(full, cwd=self._cwd(), on_done=lambda o, c: self.out.setPlainText(
+            "$ " + " ".join(full) + "\n" + o))
+
+    def _new(self):
+        name = self.name.text().strip()
+        if not name:
+            self.out.setPlainText(T("enter a project name | اكتب اسم المشروع"))
+            return
+        self._dotnet(["new", self.template.currentText(), "-n", name])
+
+    def _run(self):
+        if not self._cwd():
+            self.out.setPlainText(T("pick a project folder first | اختار مجلد المشروع الأول"))
+            return
+        if self._term:
+            self._term("dotnet run", cwd=self._cwd())
+        else:
+            self._dotnet(["run"])
+
+
+class AzureDeployPage(CmdRunner):
+    """Compose + confirm + run `az webapp up` for a .NET project."""
+
+    def __init__(self, run_in_terminal=None):
+        super().__init__()
+        self._term = run_in_terminal
+        lay = QVBoxLayout(self)
+        lay.addWidget(QLabel(
+            "Deploys a .NET project to Azure App Service with the real az cli. App Service can bill, so the confirm "
+            "shows the resource, region and estimated cost before anything runs. Login stays with az. | "
+            "بينشر مشروع .NET على Azure App Service بأداة az الحقيقية. App Service ممكن يتكلف فلوس، عشان كده التأكيد "
+            "بيوريك المورد والمنطقة والتكلفة التقريبية قبل ما أي حاجة تشتغل. الدخول بيفضل عند az."))
+        row = QHBoxLayout()
+        row.addWidget(QLabel("app name | اسم التطبيق:"))
+        self.appname = QLineEdit("myapp")
+        row.addWidget(self.appname, 1)
+        lay.addLayout(row)
+        row = QHBoxLayout()
+        row.addWidget(QLabel("resource group | مجموعة الموارد:"))
+        self.rg = QLineEdit("rg-myapp")
+        row.addWidget(self.rg, 1)
+        lay.addLayout(row)
+        row = QHBoxLayout()
+        row.addWidget(QLabel("region | المنطقة:"))
+        self.location = QComboBox()
+        self.location.setEditable(True)
+        self.location.addItems(LOCATIONS)
+        self.location.setSizeAdjustPolicy(QComboBox.AdjustToContents)
+        row.addWidget(self.location)
+        row.addWidget(QLabel("SKU"))
+        self.sku = QComboBox()
+        for label, _, _ in SKUS:
+            self.sku.addItem(label)
+        self.sku.setSizeAdjustPolicy(QComboBox.AdjustToContents)
+        row.addWidget(self.sku)
+        row.addWidget(QLabel("runtime"))
+        self.runtime = QComboBox()
+        self.runtime.addItems(["DOTNETCORE:8.0", "DOTNETCORE:9.0"])
+        self.runtime.setSizeAdjustPolicy(QComboBox.AdjustToContents)
+        row.addWidget(self.runtime)
+        row.addStretch(1)
+        lay.addLayout(row)
+        row = QHBoxLayout()
+        row.addWidget(QLabel("project folder | مجلد المشروع:"))
+        self.folder = QLineEdit()
+        self.folder.setPlaceholderText("/path/to/project | مجلد المشروع")
+        row.addWidget(self.folder, 1)
+        lay.addLayout(row)
+        row = QHBoxLayout()
+        self.deploy = QPushButton("deploy | انشر")
+        self.deploy.setObjectName("accent")
+        self.deploy.clicked.connect(self._deploy)
+        row.addWidget(self.deploy)
+        login = QPushButton("az login via terminal | دخول az من الطرفية")
+        login.clicked.connect(self._login)
+        row.addWidget(login)
+        row.addStretch(1)
+        lay.addLayout(row)
+        self.out = OutputBox()
+        lay.addWidget(self.out, 1)
+        self.note = QLabel()
+        self.note.setObjectName("hint")
+        self.note.setWordWrap(True)
+        lay.addWidget(self.note)
+        if not _have("az"):
+            set_textT(self.note,
+                      "Azure CLI (az) is not installed. Install it (https://aka.ms/installazurecli). | "
+                      "Azure CLI (az) مش متسطب. سطّبه (https://aka.ms/installazurecli).")
+            self.deploy.setEnabled(False)
+
+    def deploy_args(self):
+        sku = SKUS[self.sku.currentIndex()][1]
+        return ["az", "webapp", "up",
+                "--name", self.appname.text().strip(),
+                "--resource-group", self.rg.text().strip(),
+                "--location", self.location.currentText().strip(),
+                "--sku", sku,
+                "--runtime", self.runtime.currentText(),
+                "--os-type", "linux"]
+
+    def _deploy(self):
+        if not self.appname.text().strip() or not self.rg.text().strip():
+            self.out.setPlainText(T("enter app name and resource group | اكتب اسم التطبيق ومجموعة الموارد"))
+            return
+        args = self.deploy_args()
+        sku_label, _, cost = SKUS[self.sku.currentIndex()]
+        r = QMessageBox.question(
+            self, T("confirm deploy | تأكيد النشر"),
+            T("Create/update this App Service (can bill)? | إنشاء/تحديث التطبيق ده (ممكن يتكلف فلوس)؟")
+            + "\n\n" + T("resource | المورد") + ": %s (%s)" % (self.appname.text().strip(), sku_label)
+            + "\n" + T("region | المنطقة") + ": " + self.location.currentText().strip()
+            + "\n" + T("estimated cost | التكلفة التقريبية") + ": " + T(cost)
+            + "\n" + T("check the Azure portal for current pricing | اتأكد من الأسعار الحالية في بوابة Azure")
+            + "\n\n$ " + " ".join(args))
+        if r != QMessageBox.Yes:
+            return
+        if self._term:
+            self.out.setPlainText(T(
+                "running in the terminal - az uses its own login; Z Code never stores credentials | "
+                "بيشتغل في الطرفية - az بيستخدم دخوله هو؛ Z Code مبيخزنش بيانات"))
+            self._term(" ".join(args), cwd=self.folder.text().strip() or None)
+        else:
+            self.out.setPlainText("$ " + " ".join(args))
+
+    def _login(self):
+        if self._term:
+            self._term("az login")
+        else:
+            self.out.setPlainText("$ az login")
+
+
+class DotNetTabs(QWidget):
+    """Inner tab set: Toolchain / Azure deploy."""
+
+    def __init__(self, parent=None, run_in_terminal=None):
+        super().__init__(parent)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        self.tabs = QTabWidget()
+        lay.addWidget(self.tabs)
+        self.toolchain = DotNetPage(run_in_terminal)
+        self.deploy = AzureDeployPage(run_in_terminal)
+        self.tabs.addTab(self.toolchain, "Toolchain | سلسلة الأدوات")
+        self.tabs.addTab(self.deploy, "Azure deploy | النشر")

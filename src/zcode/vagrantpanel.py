@@ -1,0 +1,578 @@
+"""Vagrant panel: a GUI over the real `vagrant` CLI.
+
+Machines (up/halt/suspend/resume/reload/provision/destroy/ssh/snapshots),
+Boxes (list/add/remove/update/prune), Vagrantfile editor with templates and
+`vagrant validate`, provider detection.  Output streams live from the real
+process; nothing blocks the UI.  If vagrant is missing, every action says so
+instead of pretending.  Z Code does not write a hypervisor and stores no
+credentials.
+"""
+import os
+import re
+import shutil
+
+from PyQt5.QtCore import Qt, QProcess, QProcessEnvironment
+from PyQt5.QtWidgets import (QHeaderView, QWidget, QVBoxLayout, QHBoxLayout, QLabel,
+                             QPushButton, QComboBox, QLineEdit, QTreeWidget,
+                             QTreeWidgetItem, QPlainTextEdit, QMessageBox,
+                             QInputDialog, QSplitter, QTabWidget, QFileDialog)
+
+TEMPLATES = {
+    "Ubuntu 22.04 (VirtualBox) | أوبونتو": '''Vagrant.configure("2") do |config|
+  config.vm.box = "ubuntu/jammy64"
+  config.vm.hostname = "dev"
+  config.vm.network "private_network", ip: "192.168.56.10"
+  config.vm.synced_folder ".", "/vagrant"
+  config.vm.provider "virtualbox" do |vb|
+    vb.memory = 2048
+    vb.cpus = 2
+  end
+end
+''',
+    "Ubuntu 22.04 (libvirt) | أوبونتو": '''Vagrant.configure("2") do |config|
+  config.vm.box = "generic/ubuntu2204"
+  config.vm.hostname = "dev"
+  config.vm.provider "libvirt" do |lv|
+    lv.memory = 2048
+    lv.cpus = 2
+  end
+end
+''',
+    "Docker provider | دوكر": '''Vagrant.configure("2") do |config|
+  config.vm.provider "docker" do |d|
+    d.image = "ubuntu:22.04"
+    d.cmd = ["sleep", "infinity"]
+    d.has_ssh = false
+  end
+end
+''',
+    "Shell-provisioned web server | سيرفر ويب": '''Vagrant.configure("2") do |config|
+  config.vm.box = "ubuntu/jammy64"
+  config.vm.network "forwarded_port", guest: 80, host: 8080
+  config.vm.provision "shell", inline: <<-SHELL
+    apt-get update
+    apt-get install -y nginx
+  SHELL
+end
+''',
+    "Multi-machine (web + db) | أكتر من جهاز": '''Vagrant.configure("2") do |config|
+  config.vm.box = "ubuntu/jammy64"
+  config.vm.define "web" do |web|
+    web.vm.hostname = "web"
+    web.vm.network "private_network", ip: "192.168.56.11"
+  end
+  config.vm.define "db" do |db|
+    db.vm.hostname = "db"
+    db.vm.network "private_network", ip: "192.168.56.12"
+  end
+end
+''',
+}
+
+PROVIDER_TOOLS = (("virtualbox", "VBoxManage"), ("libvirt", "virsh"),
+                  ("vmware", "vmrun"), ("docker", "docker"),
+                  ("hyperv", "powershell.exe"))
+
+
+def vagrant_path():
+    return shutil.which("vagrant")
+
+
+def detect_providers():
+    """[(provider, installed bool)] judged by the provider's own CLI on PATH."""
+    return [(p, shutil.which(t) is not None) for p, t in PROVIDER_TOOLS]
+
+
+def find_vagrantfile(folder):
+    p = os.path.join(folder or "", "Vagrantfile")
+    return p if os.path.isfile(p) else None
+
+
+def machine_rows(text):
+    """Parse `vagrant status --machine-readable` -> [(name, state, provider)]."""
+    names, state, prov = [], {}, {}
+    for line in (text or "").splitlines():
+        f = line.split(",", 3)
+        if len(f) < 4:
+            continue
+        _ts, target, typ, data = f
+        if not target:
+            continue
+        if target not in names:
+            names.append(target)
+        if typ == "state":
+            state[target] = data.strip()
+        elif typ == "provider-name":
+            prov[target] = data.strip()
+    return [(n, state.get(n, "?"), prov.get(n, "")) for n in names]
+
+
+def box_rows(text):
+    """Parse `vagrant box list --machine-readable` -> [(name, provider, version)]."""
+    out, cur = [], {}
+    for line in (text or "").splitlines():
+        f = line.split(",", 3)
+        if len(f) < 4:
+            continue
+        typ, data = f[2], f[3].strip().replace("%!(VAGRANT_COMMA)", ",")
+        if typ == "box-name":
+            if cur.get("name"):
+                out.append((cur["name"], cur.get("prov", ""), cur.get("ver", "")))
+            cur = {"name": data}
+        elif typ == "box-provider":
+            cur["prov"] = data
+        elif typ == "box-version":
+            cur["ver"] = data
+    if cur.get("name"):
+        out.append((cur["name"], cur.get("prov", ""), cur.get("ver", "")))
+    return out
+
+
+def snapshot_names(text):
+    out = []
+    for line in (text or "").splitlines():
+        t = line.strip()
+        if not t or t.lower().startswith(("no snapshots", "==>", "vagrant")):
+            continue
+        out.append(t)
+    return out
+
+
+def valid_name(s):
+    return bool(s) and not s.startswith("-") and not re.search(r"[\s;&|`$<>]", s)
+
+
+def machine_cmd(action, target="", extra=None):
+    """Argument list for a machine action. Destroy always passes -f only after
+    the GUI confirmed; ssh is handled by the terminal, not here."""
+    a = {"up": ["up"], "halt": ["halt"], "suspend": ["suspend"],
+         "resume": ["resume"], "reload": ["reload"],
+         "provision": ["provision"], "destroy": ["destroy", "-f"],
+         "status": ["status", "--machine-readable"],
+         "validate": ["validate"], "global": ["global-status"],
+         "snap-list": ["snapshot", "list"],
+         "snap-save": ["snapshot", "save"],
+         "snap-restore": ["snapshot", "restore"],
+         "snap-delete": ["snapshot", "delete"]}[action]
+    a = list(a)
+    if action.startswith("snap-") and action != "snap-list":
+        a = a[:2] + ([target] if target else []) + list(extra or [])
+        return a
+    if target:
+        a.append(target)
+    return a + list(extra or [])
+
+
+def box_cmd(action, name="", extra=None):
+    a = {"list": ["box", "list", "--machine-readable"],
+         "add": ["box", "add", name], "remove": ["box", "remove", "--force", name],
+         "update": ["box", "update"] + (["--box", name] if name else []),
+         "prune": ["box", "prune", "--force"],
+         "outdated": ["box", "outdated", "--global"]}[action]
+    return a + list(extra or [])
+
+
+class VagrantPanel(QWidget):
+    def __init__(self, get_cwd=lambda: os.getcwd(), run_in_terminal=None,
+                 open_file=None, parent=None):
+        super().__init__(parent)
+        self.get_cwd = get_cwd
+        self.run_in_terminal = run_in_terminal or (lambda cmd, cwd=None: None)
+        self.open_file = open_file or (lambda p: None)
+        self.proc = None
+        self._queued = None
+        self._job, self._buf = None, ""
+        lay = QVBoxLayout(self)
+        top = QHBoxLayout()
+        self.folder = QLineEdit()
+        self.folder.setPlaceholderText("Vagrant project folder | مجلد المشروع")
+        self.folder.editingFinished.connect(self.refresh)
+        b = QPushButton("…")
+        b.clicked.connect(self._pick)
+        self.refresh_btn = QPushButton("Refresh | تحديث")
+        self.refresh_btn.clicked.connect(self.refresh)
+        for w in (self.folder, b, self.refresh_btn):
+            top.addWidget(w)
+        top.setStretch(0, 1)
+        lay.addLayout(top)
+        self.status = QLabel("")
+        self.status.setWordWrap(True)
+        lay.addWidget(self.status)
+        prow = QHBoxLayout()
+        prow.addWidget(QLabel("Providers | المزودات"))
+        self.provider_lbl = QLabel("")
+        self.provider_lbl.setWordWrap(True)
+        prow.addWidget(self.provider_lbl, 1)
+        lay.addLayout(prow)
+        split = QSplitter(Qt.Vertical)
+        self.tabs = QTabWidget()
+        self.tabs.setObjectName("subTabs")
+        self.tabs.setElideMode(Qt.ElideNone)
+        self.tabs.setUsesScrollButtons(False)
+        self.tabs.tabBar().setExpanding(False)
+        split.addWidget(self.tabs)
+        self.out = QPlainTextEdit()
+        self.out.setReadOnly(True)
+        self.out.setMaximumBlockCount(5000)
+        split.addWidget(self.out)
+        split.setSizes([380, 110])
+        lay.addWidget(split, 1)
+        self._buttons = []
+        self._build_machines()
+        self._build_boxes()
+        self._build_file()
+        self.cancel_btn = QPushButton("Cancel | إلغاء")
+        self.cancel_btn.setEnabled(False)
+        self.cancel_btn.clicked.connect(self.cancel)
+        lay.addWidget(self.cancel_btn)
+        self._show_providers()
+
+    # ---------- UI ----------
+    def _btn(self, text, slot, group):
+        b = QPushButton(text)
+        b.clicked.connect(slot)
+        self._buttons.append(b)
+        group.addWidget(b)
+        return b
+
+    def _build_machines(self):
+        w = QWidget()
+        v = QVBoxLayout(w)
+        self.mtree = QTreeWidget()
+        self.mtree.setHeaderLabels(["Machine | الجهاز", "State | الحالة", "Provider | المزود"])
+        self.mtree.setRootIsDecorated(False)
+        self.mtree.setMinimumHeight(110)
+        self.mtree.header().setSectionResizeMode(0, QHeaderView.ResizeToContents)
+        self.mtree.header().setSectionResizeMode(1, QHeaderView.ResizeToContents)
+        self.mtree.header().setMinimumSectionSize(130)
+        self.mtree.itemSelectionChanged.connect(self._sel_changed)
+        v.addWidget(self.mtree, 1)
+        r1, r2 = QHBoxLayout(), QHBoxLayout()
+        for text, act in (("Up | شغّل", "up"), ("Halt | وقّف", "halt"),
+                          ("Suspend | تعليق", "suspend"), ("Resume | كمّل", "resume"),
+                          ("Reload | إعادة", "reload"), ("Provision | تجهيز", "provision")):
+            self._btn(text, lambda _=False, a=act: self.machine_action(a), r1)
+        self._btn("SSH", self.ssh, r2)
+        self._btn("Destroy | احذف", self.destroy, r2)
+        self._btn("Init… | جديد", self.init_project, r2)
+        self._btn("Global status | كل المشاريع", lambda: self._run("global", machine_cmd("global")), r2)
+        v.addLayout(r1)
+        v.addLayout(r2)
+        r3 = QHBoxLayout()
+        self.snaps = QComboBox()
+        self.snaps.setMinimumWidth(160)
+        r3.addWidget(self.snaps)
+        self._btn("List snapshots | اللقطات", self.snap_list, r3)
+        self._btn("Save | احفظ لقطة", self.snap_save, r3)
+        self._btn("Restore | رجّع", self.snap_restore, r3)
+        self._btn("Delete | امسح", self.snap_delete, r3)
+        v.addLayout(r3)
+        self.tabs.addTab(w, "Machines | الأجهزة")
+
+    def _build_boxes(self):
+        w = QWidget()
+        v = QVBoxLayout(w)
+        self.btree = QTreeWidget()
+        self.btree.setHeaderLabels(["Box | الصندوق", "Provider | المزود", "Version | النسخة"])
+        self.btree.setRootIsDecorated(False)
+        self.btree.header().setSectionResizeMode(0, QHeaderView.ResizeToContents)
+        self.btree.header().setSectionResizeMode(1, QHeaderView.ResizeToContents)
+        self.btree.header().setMinimumSectionSize(130)
+        v.addWidget(self.btree, 1)
+        r = QHBoxLayout()
+        self._btn("List | حدّث", self.box_list, r)
+        self._btn("Add… | ضيف", self.box_add, r)
+        self._btn("Remove | امسح", self.box_remove, r)
+        self._btn("Update | حدّث الصندوق", self.box_update, r)
+        self._btn("Prune | نضّف", self.box_prune, r)
+        v.addLayout(r)
+        self.tabs.addTab(w, "Boxes | الصناديق")
+
+    def _build_file(self):
+        w = QWidget()
+        v = QVBoxLayout(w)
+        r = QHBoxLayout()
+        self.tpl = QComboBox()
+        self.tpl.addItems(list(TEMPLATES))
+        r.addWidget(self.tpl)
+        self._btn("Insert template | قالب", self.insert_template, r)
+        self._btn("Load | افتح", self.load_file, r)
+        self._btn("Save | احفظ", self.save_file, r)
+        self._btn("Validate | تحقق", self.validate, r)
+        self._btn("Open in editor | في المحرر", self.open_in_editor, r)
+        v.addLayout(r)
+        self.editor = QPlainTextEdit()
+        self.editor.setPlaceholderText("Vagrantfile")
+        v.addWidget(self.editor, 1)
+        self.tabs.addTab(w, "Vagrantfile")
+
+    def _sel_changed(self):
+        if self.proc is None and self._target():
+            self.snap_list()
+
+    # ---------- state ----------
+    def project(self):
+        t = self.folder.text().strip()
+        return t if t else (self.get_cwd() or "")
+
+    def _pick(self):
+        d = QFileDialog.getExistingDirectory(self, "Vagrant", self.project())
+        if d:
+            self.folder.setText(d)
+            self.refresh()
+
+    def _show_providers(self):
+        ps = detect_providers()
+        self.provider_lbl.setText("  ".join(
+            "%s: %s" % (p, "+" if ok else "-") for p, ok in ps))
+
+    def _busy(self, on):
+        for b in self._buttons + [self.refresh_btn]:
+            b.setEnabled(not on)
+        self.cancel_btn.setEnabled(on)
+
+    def _need_vagrant(self):
+        if vagrant_path():
+            return True
+        self.status.setText("vagrant is not installed on this machine. | vagrant مش متسطب.")
+        return False
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        if not self.folder.text() and self.get_cwd():
+            self.folder.setText(self.get_cwd())
+            self.refresh()
+
+    # ---------- process ----------
+    def _run(self, job, args, quiet=False):
+        if not self._need_vagrant():
+            return False
+        if self.proc is not None:
+            if not quiet:                      # keep the user's action, run it next
+                self._queued = (job, args, quiet)
+            return False
+        cwd = self.project()
+        self._job, self._buf, self._quiet = job, "", quiet
+        self.proc = QProcess(self)
+        self.proc.setWorkingDirectory(cwd if os.path.isdir(cwd) else os.getcwd())
+        env = QProcessEnvironment.systemEnvironment()
+        env.insert("VAGRANT_NO_COLOR", "1")
+        env.insert("VAGRANT_FORCE_COLOR", "0")
+        self.proc.setProcessEnvironment(env)
+        self.proc.readyReadStandardOutput.connect(self._on_out)
+        self.proc.readyReadStandardError.connect(self._on_err)
+        self.proc.finished.connect(self._on_done)
+        self.proc.errorOccurred.connect(self._on_error)
+        if not quiet:
+            self.out.appendPlainText("$ vagrant " + " ".join(args))
+        self._busy(True)
+        self.proc.start(vagrant_path(), args)
+        return True
+
+    def _on_out(self):
+        d = bytes(self.proc.readAllStandardOutput()).decode("utf-8", "replace")
+        self._buf += d
+        if not self._quiet and d.strip():
+            self.out.appendPlainText(d.rstrip("\n"))
+
+    def _on_err(self):
+        d = bytes(self.proc.readAllStandardError()).decode("utf-8", "replace")
+        if d.strip():
+            self.out.appendPlainText(d.rstrip("\n"))
+
+    def _on_error(self, err):
+        if err == QProcess.FailedToStart:
+            self.status.setText("Could not start vagrant. | مقدرتش أشغل vagrant")
+            self._end()
+
+    def _end(self):
+        p, self.proc = self.proc, None
+        if p is not None:
+            p.deleteLater()
+        self._busy(False)
+        q, self._queued = self._queued, None
+        if q:
+            self._run(*q)
+
+    def _on_done(self, code, _st):
+        job, buf, quiet = self._job, self._buf, self._quiet
+        self._end()
+        if job == "status":
+            rows = machine_rows(buf)
+            keep = self._target()
+            self.mtree.clear()
+            for r in rows:
+                it = QTreeWidgetItem(list(r))
+                self.mtree.addTopLevelItem(it)
+                if r[0] == keep:
+                    it.setSelected(True)
+            self.status.setText("%d machine(s)." % len(rows) if code == 0 else
+                                "vagrant status failed (is there a Vagrantfile here?). | مفيش Vagrantfile؟")
+            if code == 0 and rows and self.proc is None:
+                self.snap_list()
+        elif job == "boxes":
+            self.btree.clear()
+            for r in box_rows(buf):
+                self.btree.addTopLevelItem(QTreeWidgetItem(list(r)))
+        elif job == "snaps":
+            keep = self.snaps.currentText()
+            self.snaps.clear()
+            self.snaps.addItems(snapshot_names(buf))
+            if keep:
+                i = self.snaps.findText(keep)
+                if i >= 0:
+                    self.snaps.setCurrentIndex(i)
+        elif job == "validate":
+            self.status.setText("Vagrantfile is valid. | الملف سليم" if code == 0
+                                else "Validation failed, see output. | في خطأ، شوف الأوتبوت")
+        else:
+            if not quiet:
+                self.out.appendPlainText("[exit %d] %s" % (code, "done | تمام" if code == 0 else "failed | فشل"))
+            if job in ("up", "halt", "suspend", "resume", "reload", "destroy", "provision"):
+                self.refresh()
+            elif job.startswith("box-"):
+                self.box_list()
+            elif job.startswith("snap-"):
+                self.snap_list()
+
+    def cancel(self):
+        if self.proc is not None:
+            self.proc.kill()
+            self.out.appendPlainText("[cancelled | اتلغى]")
+
+    # ---------- actions ----------
+    def refresh(self, *_):
+        self._show_providers()
+        if self.proc is not None:
+            return
+        if not find_vagrantfile(self.project()):
+            self.mtree.clear()
+            self.status.setText("No Vagrantfile in this folder: use Init or pick another folder. | "
+                                "مفيش Vagrantfile هنا.")
+            return
+        self.load_file(quiet=True)
+        self._run("status", machine_cmd("status"), quiet=True)
+
+    def _target(self):
+        it = self.mtree.selectedItems()
+        return it[0].text(0) if it else ""
+
+    def machine_action(self, act):
+        self._run(act, machine_cmd(act, self._target()))
+
+    def destroy(self):
+        t = self._target() or "all machines in this project | كل الأجهزة"
+        r = QMessageBox.question(self, "Destroy | حذف",
+                                 "Destroy %s? This deletes the VM and its disk. | هتحذف %s والديسك بتاعه؟" % (t, t))
+        if r == QMessageBox.Yes:
+            self._run("destroy", machine_cmd("destroy", self._target()))
+
+    def ssh(self):
+        if not self._need_vagrant():
+            return
+        t = self._target()
+        self.run_in_terminal("vagrant ssh" + (" " + t if t else ""), self.project())
+
+    def init_project(self):
+        d = self.project()
+        if not os.path.isdir(d):
+            self.status.setText("Pick a folder first. | اختار مجلد")
+            return
+        if find_vagrantfile(d):
+            self.status.setText("A Vagrantfile already exists here; Z Code will not overwrite it. | "
+                                "فيه Vagrantfile أصلاً، مش هستبدله.")
+            return
+        box, ok = QInputDialog.getText(self, "vagrant init", "Box (e.g. ubuntu/jammy64) | اسم الصندوق")
+        box = box.strip()
+        if ok and valid_name(box):
+            self._run("init", ["init", box])
+        elif ok:
+            self.status.setText("Invalid box name. | اسم غير صالح")
+
+    def _snap_name(self, title):
+        n, ok = QInputDialog.getText(self, title, "Snapshot name | اسم اللقطة")
+        n = n.strip()
+        if ok and not valid_name(n):
+            self.status.setText("Invalid snapshot name. | اسم غير صالح")
+            return ""
+        return n if ok else ""
+
+    def snap_list(self):
+        self._run("snaps", machine_cmd("snap-list", self._target()), quiet=True)
+
+    def snap_save(self):
+        n = self._snap_name("Snapshot")
+        if n:
+            self._run("snap-save", machine_cmd("snap-save", self._target(), [n]))
+
+    def snap_restore(self):
+        n = self.snaps.currentText().strip()
+        if not valid_name(n):
+            self.status.setText("Pick a snapshot first (List snapshots). | اختار لقطة")
+            return
+        self._run("snap-restore", machine_cmd("snap-restore", self._target(), [n]))
+
+    def snap_delete(self):
+        n = self.snaps.currentText().strip()
+        if not valid_name(n):
+            return
+        if QMessageBox.question(self, "Delete", "Delete snapshot %s? | تمسح اللقطة؟" % n) == QMessageBox.Yes:
+            self._run("snap-delete", machine_cmd("snap-delete", self._target(), [n]))
+
+    # boxes
+    def box_list(self):
+        self._run("boxes", box_cmd("list"), quiet=True)
+
+    def _box(self):
+        it = self.btree.selectedItems()
+        return it[0].text(0) if it else ""
+
+    def box_add(self):
+        n, ok = QInputDialog.getText(self, "box add", "Box name or URL | اسم الصندوق")
+        n = n.strip()
+        if ok and valid_name(n):
+            self._run("box-add", box_cmd("add", n))
+        elif ok:
+            self.status.setText("Invalid box name. | اسم غير صالح")
+
+    def box_remove(self):
+        n = self._box()
+        if n and QMessageBox.question(self, "box remove", "Remove box %s? | تمسح الصندوق؟" % n) == QMessageBox.Yes:
+            self._run("box-remove", box_cmd("remove", n))
+
+    def box_update(self):
+        self._run("box-update", box_cmd("update", self._box()))
+
+    def box_prune(self):
+        if QMessageBox.question(self, "box prune", "Remove old unused box versions? | تمسح النسخ القديمة؟") == QMessageBox.Yes:
+            self._run("box-prune", box_cmd("prune"))
+
+    # Vagrantfile
+    def insert_template(self):
+        if self.editor.toPlainText().strip():
+            if QMessageBox.question(self, "Template", "Replace the editor text? | تستبدل النص؟") != QMessageBox.Yes:
+                return
+        self.editor.setPlainText(TEMPLATES[self.tpl.currentText()])
+
+    def load_file(self, quiet=False, *_):
+        p = find_vagrantfile(self.project())
+        if p:
+            with open(p, encoding="utf-8", errors="replace") as f:
+                self.editor.setPlainText(f.read())
+
+    def save_file(self):
+        d = self.project()
+        if not os.path.isdir(d):
+            return
+        with open(os.path.join(d, "Vagrantfile"), "w", encoding="utf-8") as f:
+            f.write(self.editor.toPlainText())
+        self.status.setText("Saved Vagrantfile. | اتحفظ")
+
+    def validate(self):
+        self.save_file()
+        self._run("validate", machine_cmd("validate"))
+
+    def open_in_editor(self):
+        p = find_vagrantfile(self.project())
+        if p:
+            self.open_file(p)

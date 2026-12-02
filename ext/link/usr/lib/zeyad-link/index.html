@@ -1,0 +1,87 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>Zeyad Link</title>
+<style>
+*{box-sizing:border-box}body{margin:0;height:100vh;display:flex;flex-direction:column;background:#0b1320;color:#e2e8f0;font-family:system-ui,"Segoe UI",Tahoma,sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:8px 16px;background:#0d1b2a;border-bottom:1px solid #1e3a5f}
+header img{width:32px;height:32px}header h1{font-size:18px;margin:0;flex:1}
+button{background:#12304f;color:#e2e8f0;border:1px solid #2b5c8f;border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit}button:hover{background:#1b4672}
+main{flex:1;position:relative;min-height:0}canvas{width:100%;height:100%;display:block}
+#panel{position:absolute;top:12px;inset-inline-end:12px;width:260px;background:#0d1b2acc;border:1px solid #2b5c8f;border-radius:10px;padding:12px;font-size:13px;display:none;direction:ltr;text-align:left}
+#msg{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:30px;font-size:17px;line-height:1.8}
+#legend{position:absolute;bottom:10px;inset-inline-start:12px;font-size:12px;color:#94a3b8}
+footer{text-align:center;padding:7px;background:#0d1b2a;border-top:1px solid #1e3a5f;color:#38bdf8;font-size:13px;letter-spacing:.5px;direction:ltr}
+</style></head><body>
+<header><img src="/logo.png"><h1 id="title"></h1><span id="status" style="font-size:12px;color:#94a3b8"></span>
+<button id="demo"></button><button id="lang">EN</button></header>
+<main><canvas id="c"></canvas><div id="msg"></div><div id="panel"></div><div id="legend"></div></main>
+<footer>Develop By Zeyad Hossam</footer>
+<script>
+const T={ar:{title:"زياد لينك - خريطة Docker",legend:"المربع = container | الدائرة = شبكة | النقط المتحركة = بيانات داخلة وخارجة | اسحب أي عنصر",
+ demo:"تجربة بيانات وهمية",live:"بيانات حية",none:"مفيش containers شغالة دلوقتي. شغل واحد (مثلا docker run -d nginx) وهيظهر هنا.",
+ docker_missing:"Docker مش متسطب على الجهاز.",docker_denied:"مفيش صلاحية على Docker. شغل: sudo usermod -aG docker $USER ثم اعمل تسجيل خروج ودخول.",
+ err:"مش قادر أوصل للبرنامج.",image:"الصورة",status:"الحالة",ports:"البورتات",nets:"الشبكات",cpu:"المعالج",mem:"الذاكرة",net:"الشبكة",drv:"النوع",ct:"containers",btn:"EN"},
+en:{title:"Zeyad Link - Docker map",legend:"Box = container | Circle = network | Moving dots = traffic in/out | Drag anything",
+ demo:"Demo data",live:"Live data",none:"No running containers. Start one (e.g. docker run -d nginx) and it will appear here.",
+ docker_missing:"Docker is not installed.",docker_denied:"No permission for Docker. Run: sudo usermod -aG docker $USER then log out and in.",
+ err:"Cannot reach the app.",image:"Image",status:"Status",ports:"Ports",nets:"Networks",cpu:"CPU",mem:"Memory",net:"Network",drv:"Driver",ct:"containers",btn:"AR"}};
+let L="ar",demo=false,nodes=new Map(),links=[],parts=[],sel=null,drag=null,prev={};
+const cv=document.getElementById("c"),g=cv.getContext("2d"),$=id=>document.getElementById(id);
+function tr(k){return T[L][k]}
+function ui(){document.documentElement.lang=L;document.documentElement.dir=L=="ar"?"rtl":"ltr";$("title").textContent=tr("title");$("legend").textContent=tr("legend");
+ $("demo").textContent=demo?tr("live"):tr("demo");$("lang").textContent=tr("btn");panel()}
+$("lang").onclick=()=>{L=L=="ar"?"en":"ar";ui();poll()};
+$("demo").onclick=()=>{demo=!demo;ui();poll(true)};
+function fit(){const r=cv.getBoundingClientRect();cv.width=r.width*devicePixelRatio;cv.height=r.height*devicePixelRatio;g.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0)}
+addEventListener("resize",fit);
+const fmt=b=>b>1e6?(b/1e6).toFixed(1)+"MB/s":b>1e3?(b/1e3).toFixed(1)+"KB/s":Math.round(b)+"B/s";
+let lastT=0,data=null;
+async function poll(){
+ try{const d=await (await fetch(demo?"/api/graph?demo=1":"/api/graph")).json();data=d;
+  if(!demo&&d.demo){/* server is in demo mode */}
+  apply(d)}catch(e){showMsg(tr("err"))}}
+function showMsg(t){$("msg").style.display=t?"flex":"none";$("msg").textContent=t||""}
+function apply(d){
+ if(d.error){showMsg(tr(d.error));nodes.clear();links=[];return}
+ 
+ const now=Date.now()/1000,W=cv.clientWidth,H=cv.clientHeight,seen=new Set();
+ showMsg(d.containers.length?"":tr("none"));
+ $("status").textContent=d.containers.length+" "+tr("ct")+" | "+d.networks.length+" "+(L=="ar"?"شبكة":"networks");
+ const mk=(key,o)=>{seen.add(key);let n=nodes.get(key);if(!n){n={key,x:W/2+(Math.random()-.5)*W*.5,y:H/2+(Math.random()-.5)*H*.5,vx:0,vy:0};nodes.set(key,n)}Object.assign(n,o);return n};
+ d.networks.forEach(n=>mk("n:"+n.name,{kind:"net",name:n.name,driver:n.driver}));
+ links=[];
+ d.containers.forEach(c=>{mk("c:"+c.id,{kind:"ct",name:c.name,c});
+  const p=prev[c.id];let rate=0;if(p&&now>p.t){rate=Math.max(0,((c.rx-p.rx)+(c.tx-p.tx))/(now-p.t))}
+  prev[c.id]={rx:c.rx,tx:c.tx,t:now};nodes.get("c:"+c.id).rate=d.demo?(c.rx&&c.tx?rate:0):rate;
+  Object.keys(c.ips).forEach(n=>links.push({a:"c:"+c.id,b:"n:"+n,ip:c.ips[n]}))});
+ for(const k of [...nodes.keys()])if(!seen.has(k))nodes.delete(k);
+ if(sel&&!nodes.has(sel))sel=null;panel()}
+function panel(){const p=$("panel"),n=sel&&nodes.get(sel);if(!n){p.style.display="none";return}p.style.display="block";
+ const r=(k,v)=>`<div><b>${tr(k)}:</b> ${v}</div>`;
+ if(n.kind=="ct"){const c=n.c;p.innerHTML=`<h3 style="margin:0 0 6px">${c.name}</h3>`+r("image",c.image)+r("status",c.status)+r("ports",c.ports.join(", ")||"-")+r("nets",Object.entries(c.ips).map(([a,b])=>a+" ("+b+")").join(", "))+r("cpu",c.cpu||"-")+r("mem",c.mem||"-")+r("net",fmt(n.rate||0))}
+ else p.innerHTML=`<h3 style="margin:0 0 6px">${n.name}</h3>`+r("drv",n.driver||"-")+r("ct",links.filter(l=>l.b==n.key).length)}
+function size(n){if(n.kind=="net")return{w:0,h:0,r:34};g.font="bold 13px system-ui";const w=Math.max(90,g.measureText(n.name).width+28);return{w,h:46,r:0}}
+function step(){
+ const W=cv.clientWidth,H=cv.clientHeight,arr=[...nodes.values()];
+ for(const a of arr){for(const b of arr){if(a===b)continue;let dx=a.x-b.x,dy=a.y-b.y,d2=dx*dx+dy*dy+.1,d=Math.sqrt(d2),f=14000/d2;a.vx+=dx/d*f;a.vy+=dy/d*f}
+  a.vx+=(W/2-a.x)*.002;a.vy+=(H/2-a.y)*.002}
+ for(const l of links){const a=nodes.get(l.a),b=nodes.get(l.b);if(!a||!b)continue;const dx=b.x-a.x,dy=b.y-a.y,d=Math.sqrt(dx*dx+dy*dy)+.1,f=(d-170)*.012;a.vx+=dx/d*f;a.vy+=dy/d*f;b.vx-=dx/d*f;b.vy-=dy/d*f}
+ for(const a of arr){if(a===drag)continue;a.vx*=.8;a.vy*=.8;a.x=Math.min(W-60,Math.max(60,a.x+a.vx));a.y=Math.min(H-40,Math.max(40,a.y+a.vy))}
+ for(const l of links){const a=nodes.get(l.a);if(!a)continue;const rate=a.rate||0;
+  if(Math.random()<Math.min(.5,.04+Math.log10(1+rate)*.05)){parts.push({l,t:0,dir:Math.random()<.5?1:-1,sp:.008+Math.random()*.008})}}
+ parts=parts.filter(p=>{p.t+=p.sp;return p.t<1&&links.includes(p.l)})}
+function draw(){
+ g.clearRect(0,0,cv.clientWidth,cv.clientHeight);
+ for(const l of links){const a=nodes.get(l.a),b=nodes.get(l.b);if(!a||!b)continue;g.strokeStyle=(sel==l.a||sel==l.b)?"#38bdf8":"#27527d";g.lineWidth=(sel==l.a||sel==l.b)?3:1.8;g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke()}
+ for(const p of parts){const a=nodes.get(p.l.a),b=nodes.get(p.l.b);if(!a||!b)continue;const t=p.dir>0?p.t:1-p.t;g.fillStyle=p.dir>0?"#22d3ee":"#facc15";g.beginPath();g.arc(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,3.2,0,7);g.fill()}
+ for(const n of nodes.values()){const s=size(n);g.lineWidth=n.key==sel?3:1.5;
+  if(n.kind=="net"){g.fillStyle="#0e7490";g.strokeStyle=n.key==sel?"#fff":"#67e8f9";g.beginPath();g.arc(n.x,n.y,s.r,0,7);g.fill();g.stroke();g.fillStyle="#fff";g.font="bold 12px system-ui";g.textAlign="center";g.textBaseline="middle";g.fillText(n.name,n.x,n.y)}
+  else{const up=n.c.status=="running";g.fillStyle=up?"#14532d":"#7f1d1d";g.strokeStyle=n.key==sel?"#fff":(up?"#4ade80":"#f87171");g.beginPath();g.roundRect(n.x-s.w/2,n.y-s.h/2,s.w,s.h,10);g.fill();g.stroke();
+   g.fillStyle="#fff";g.font="bold 13px system-ui";g.textAlign="center";g.textBaseline="middle";g.fillText(n.name,n.x,n.y-6);g.fillStyle="#bbf7d0";g.font="10px system-ui";g.fillText(n.c.image.slice(0,22),n.x,n.y+10)}}}
+function loop(){step();draw();requestAnimationFrame(loop)}
+function hit(x,y){let f=null;for(const n of nodes.values()){const s=size(n);if(n.kind=="net"?Math.hypot(x-n.x,y-n.y)<s.r:Math.abs(x-n.x)<s.w/2&&Math.abs(y-n.y)<s.h/2)f=n}return f}
+function pos(e){const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]}
+cv.onmousedown=e=>{const[x,y]=pos(e),n=hit(x,y);sel=n?n.key:null;drag=n;panel()};
+cv.onmousemove=e=>{if(drag){const[x,y]=pos(e);drag.x=x;drag.y=y;drag.vx=drag.vy=0}};
+addEventListener("mouseup",()=>drag=null);
+fit();ui();poll();setInterval(poll,2000);loop();
+// demo toggle: server decides; ask the server for demo data via ?demo=1 handled client-side if server is live
+</script></body></html>

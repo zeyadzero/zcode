@@ -1,0 +1,1083 @@
+"""Z Code editor: QsciScintilla with inline ghost completion, path dropdown
+and the exact Tab behaviour Zeyad asked for."""
+import os
+import re
+from PyQt5.QtCore import Qt, QTimer, QPoint
+from PyQt5.QtGui import QColor, QFont, QFontMetrics, QKeyEvent, QPalette
+from PyQt5.QtWidgets import QFrame
+from PyQt5.Qsci import (QsciScintilla, QsciLexerPython, QsciLexerBash,
+                        QsciLexerYAML, QsciLexerJSON,
+                        QsciLexerMarkdown, QsciLexerCPP, QsciLexerHTML,
+                        QsciLexerCSS, QsciLexerJavaScript)
+try:
+    from PyQt5.Qsci import QsciLexerSQL
+except ImportError:
+    QsciLexerSQL = None
+try:
+    from PyQt5.Qsci import QsciLexerDiff
+except ImportError:
+    QsciLexerDiff = None
+from . import completion as comp
+from .popup import CompletionPopup
+from .theme import editor_colors, DEFAULT_THEME, LEGACY, is_dark
+
+GHOST_INDIC = 30
+LINT_INDIC = 29
+BOOKMARK_MARK = 7
+BOOKMARK_MASK = 1 << BOOKMARK_MARK
+BREAK_MARK = 6
+BREAK_MASK = 1 << BREAK_MARK
+DEBUG_LINE_MARK = 11  # current line while stopped (3.48); high number draws over the breakpoint dot
+GIT_ADD_MARK, GIT_MOD_MARK, GIT_DEL_MARK = 8, 9, 10
+RAINBOW_INDICS = (24, 25, 26, 27, 28)
+INDENT_INDICS = (18, 19, 20, 21, 22)   # rainbow indent guides (3.56)
+PREFS_DEFAULT = {"family": "", "size": 11, "line_height": 1.5, "rainbow_brackets": True, "rainbow_indent": False}
+PREFS = dict(PREFS_DEFAULT)   # editor typography + extras; persisted by MainWindow, live-applied by apply_prefs()
+RAINBOW_DARK = ("#E8B33C", "#C586C0", "#61AFEF", "#28C840", "#E59875")
+RAINBOW_LIGHT = ("#9A6A00", "#8E3FA3", "#1A6FBF", "#1E7E34", "#B03A2E")
+FULL = QsciScintilla.INDIC_TEXTFORE if hasattr(QsciScintilla, "INDIC_TEXTFORE") else 17
+
+
+def _mono_font(size=None):
+    if size is None:
+        size = int(PREFS.get("size", 11))
+    names = ("JetBrains Mono", "Fira Code", "Cascadia Code", "DejaVu Sans Mono")
+    if PREFS.get("family"):
+        names = (PREFS["family"],) + names
+    f = QFont()
+    for name in names:
+        f = QFont(name)
+        if f.family() == name:
+            break
+    f.setStyleHint(QFont.Monospace)
+    f.setStyleStrategy(QFont.PreferAntialias | QFont.PreferQuality)
+    f.setPointSize(size)
+    return f
+
+
+class CodeEditor(QsciScintilla):
+    def __init__(self, path=None, parent=None):
+        super().__init__(parent)
+        self.file_path = path
+        self.set_lang(comp.lang_for_path(path) if path else "bash")
+        self._ghost_pos = None      # byte pos where ghost starts
+        self._ghost_len = 0         # ghost length in bytes
+        self._guard = False
+        self._doc_words = set()
+        self._word_timer = QTimer(self, singleShot=True, interval=600)
+        self._word_timer.timeout.connect(self._rebuild_words)
+        self._lint_timer = QTimer(self, singleShot=True, interval=900)
+        self.lint_request = None   # callable set by MainWindow
+        self._lint_timer.timeout.connect(self._emit_lint)
+        self._popup = CompletionPopup(self)
+        self._path_mode = False
+        self._setup_ui()
+        self.set_lexer_for_lang()
+        self.SCN_CHARADDED.connect(lambda _c: self._after_edit())
+        self.cursorPositionChanged.connect(self._on_cursor)
+        self.setText("")
+        self.setModified(False)
+
+    # ---------------- UI / lexer ----------------
+    def _setup_ui(self):
+        self.setUtf8(True)
+        self.setFrameShape(QFrame.NoFrame)
+        vp = self.viewport()
+        vp.setAutoFillBackground(True)
+        pal = vp.palette()
+        pal.setColor(QPalette.Window, QColor("#0D1426"))
+        vp.setPalette(pal)
+        self.setFont(_mono_font())
+        self.setMarginsFont(_mono_font(max(7, int(PREFS.get("size", 11)) - 1)))
+        self._apply_leading()
+        self.setMarginWidth(0, "00000")
+        self.setMarginLineNumbers(0, True)
+        for m in (1, 2, 3, 4):
+            self.setMarginWidth(m, 0)
+        self.setMarginsBackgroundColor(QColor("#0A0F1E"))
+        self.setMarginsForegroundColor(QColor("#8B97B4"))
+        self.setFoldMarginColors(QColor("#0A0F1E"), QColor("#0A0F1E"))
+        self.setCaretForegroundColor(QColor("#E8B33C"))
+        self.setCaretWidth(2)
+        self.setCaretLineVisible(True)
+        self.setCaretLineBackgroundColor(QColor("#18223C"))
+        self.setSelectionBackgroundColor(QColor("#2A3A5F"))
+        self.setTabWidth(4)
+        self.setIndentationsUseTabs(False)
+        self.setAutoIndent(True)
+        self.setBraceMatching(QsciScintilla.SloppyBraceMatch)
+        self.setMatchedBraceBackgroundColor(QColor("#2A3A5F"))
+        self.setEdgeMode(QsciScintilla.EdgeLine)
+        self.setEdgeColumn(100)
+        self.setEdgeColor(QColor("#23304F"))
+        self.setWrapMode(QsciScintilla.WrapNone)
+        self.setAutoCompletionSource(QsciScintilla.AcsNone)  # custom completion
+        self.SendScintilla(self.SCI_SETBUFFEREDDRAW, 1)
+        # breathing room between lines, subtle indent guides, golden brace match
+        self.SendScintilla(self.SCI_SETEXTRAASCENT, 3)
+        self.SendScintilla(self.SCI_SETEXTRADESCENT, 2)
+        self.setIndentationGuides(True)
+        self._apply_guides(editor_colors(DEFAULT_THEME))
+        self.SendScintilla(self.SCI_SETCARETPERIOD, 530)
+        self.SendScintilla(self.SCI_SETMARGINLEFT, 0, 6)
+        self.SendScintilla(self.SCI_SETMARGINRIGHT, 0, 6)
+        self.SendScintilla(self.SCI_SETMULTIPLESELECTION, 1)
+        self.SendScintilla(self.SCI_SETADDITIONALSELECTIONTYPING, 1)
+        self.SendScintilla(self.SCI_SETMULTIPASTE, 1)
+        self.SendScintilla(self.SCI_SETSCROLLWIDTHTRACKING, 1)
+        # ghost indicator: draws text in indicator colour
+        self.SendScintilla(self.SCI_INDICSETSTYLE, GHOST_INDIC, FULL)
+        self.SendScintilla(self.SCI_INDICSETFORE, GHOST_INDIC, QColor("#6E7B9E"))
+        self.SendScintilla(self.SCI_INDICSETALPHA, GHOST_INDIC, 160)
+        self.SendScintilla(self.SCI_INDICSETSTYLE, LINT_INDIC, QsciScintilla.INDIC_SQUIGGLE)
+        self.SendScintilla(self.SCI_INDICSETFORE, LINT_INDIC, QColor("#E06C75"))
+        self.SendScintilla(self.SCI_INDICSETUNDER, LINT_INDIC, True)
+
+        # git gutter markers (margin 1)
+        self.SendScintilla(self.SCI_SETMARGINWIDTHN, 1, 6)
+        self.SendScintilla(self.SCI_SETMARGINSENSITIVEN, 1, False)
+        for mark, color in ((GIT_ADD_MARK, "#28C840"), (GIT_MOD_MARK, "#E8B33C"),
+                            (GIT_DEL_MARK, "#E06C75")):
+            self.SendScintilla(self.SCI_MARKERDEFINE, mark, self.SC_MARK_SMALLRECT)
+            self.SendScintilla(self.SCI_MARKERSETBACK, mark, QColor(color))
+            self.SendScintilla(self.SCI_MARKERSETFORE, mark, QColor(color))
+        # bookmarks (margin 3, clickable)
+        self.SendScintilla(self.SCI_MARKERDEFINE, BOOKMARK_MARK, self.SC_MARK_CIRCLE)
+        self.SendScintilla(self.SCI_MARKERSETBACK, BOOKMARK_MARK, QColor("#61AFEF"))
+        self.SendScintilla(self.SCI_MARKERSETFORE, BOOKMARK_MARK, QColor("#61AFEF"))
+        self.SendScintilla(self.SCI_SETMARGINWIDTHN, 3, 12)
+        self.SendScintilla(self.SCI_SETMARGINSENSITIVEN, 3, True)
+        # breakpoints (margin 2, red dots, click to toggle - VS Code style)
+        self.SendScintilla(self.SCI_MARKERDEFINE, BREAK_MARK, self.SC_MARK_CIRCLE)
+        self.SendScintilla(self.SCI_MARKERSETBACK, BREAK_MARK, QColor("#E5484D"))
+        self.SendScintilla(self.SCI_MARKERSETFORE, BREAK_MARK, QColor("#E5484D"))
+        self.SendScintilla(self.SCI_SETMARGINWIDTHN, 2, 16)
+        self.SendScintilla(self.SCI_SETMARGINSENSITIVEN, 2, True)
+        # debugger current line (yellow arrow next to the red breakpoint dots)
+        self.SendScintilla(self.SCI_MARKERDEFINE, DEBUG_LINE_MARK, self.SC_MARK_ARROW)
+        self.SendScintilla(self.SCI_MARKERSETBACK, DEBUG_LINE_MARK, QColor("#E8B33C"))
+        self.SendScintilla(self.SCI_MARKERSETFORE, DEBUG_LINE_MARK, QColor("#E8B33C"))
+        # folding markers (margin 4)
+        self.setFolding(QsciScintilla.BoxedTreeFoldStyle, 4)
+        self.SendScintilla(self.SCI_SETMARGINWIDTHN, 4, 14)
+        self.marginClicked.connect(self._margin_clicked)
+        # rainbow bracket pairs (VS Code), refreshed debounced after edits
+        for ind in RAINBOW_INDICS:
+            self.SendScintilla(self.SCI_INDICSETSTYLE, ind, FULL)
+        for ind in INDENT_INDICS:
+            self.SendScintilla(self.SCI_INDICSETSTYLE, ind, 16)   # INDIC_FULLBOX, translucent, drawn under text
+            self.SendScintilla(self.SCI_INDICSETALPHA, ind, 45)
+            self.SendScintilla(self.SCI_INDICSETUNDER, ind, True)
+        self._rainbow_timer = QTimer(self, singleShot=True, interval=250)
+        self._rainbow_timer.timeout.connect(self._rainbow_refresh)
+        self._ws_on = getattr(self.__class__, "_ws_default", False)
+        self.setWhitespaceForegroundColor(QColor("#3A4A6B"))
+        self.setWhitespaceSize(2)
+        if self._ws_on:
+            self.setWhitespaceVisibility(QsciScintilla.WsVisible)
+        self.SendScintilla(self.SCI_SETINDICATORCURRENT, GHOST_INDIC)
+        self.SendScintilla(self.SCI_SETUNDOCOLLECTION, 1)
+
+    def set_lang(self, lang):
+        """Assign the buffer language and everything the registry hangs off it:
+        auto-close pairs refresh, lexer/comment follow in set_lexer_for_lang
+        and comment_string."""
+        from . import langregistry
+        self.lang = lang
+        self.PAIRS = langregistry.pairs_for(lang)
+
+    def set_lexer_for_lang(self):
+        colors = editor_colors(LEGACY.get(getattr(self, "_mode", DEFAULT_THEME), getattr(self, "_mode", DEFAULT_THEME)))
+        from . import langregistry
+        _FACTORY = {
+            "python": QsciLexerPython, "bash": QsciLexerBash,
+            "yaml": QsciLexerYAML, "json": QsciLexerJSON,
+            "markdown": QsciLexerMarkdown, "cpp": QsciLexerCPP,
+            "html": QsciLexerHTML, "css": QsciLexerCSS,
+            "js": QsciLexerJavaScript,
+        }
+        if QsciLexerSQL is not None:
+            _FACTORY["sql"] = QsciLexerSQL
+        if QsciLexerDiff is not None:
+            _FACTORY["diff"] = QsciLexerDiff
+        cls = _FACTORY.get(langregistry.lexer_for(self.lang))
+        lexer = cls(self) if cls else None
+        if lexer:
+            lexer.setDefaultPaper(QColor(colors["paper"]))
+            lexer.setDefaultColor(QColor(colors["text"]))
+            lexer.setFont(_mono_font())
+            self.setLexer(lexer)
+            try:
+                self._tint_lexer(lexer, colors)
+                self._enforce_lexer_contrast(lexer, colors)
+            except Exception:
+                pass
+        for m in (1, 2, 3, 4):
+            self.setMarginWidth(m, 0)
+        self.SendScintilla(self.SCI_SETMARGINWIDTHN, 1, 6)  # git gutter strip
+        self.SendScintilla(self.SCI_SETMARGINWIDTHN, 2, 16)  # breakpoints
+        self.SendScintilla(self.SCI_SETMARGINWIDTHN, 3, 12)  # bookmarks
+        self.SendScintilla(self.SCI_SETMARGINWIDTHN, 4, 14)  # folding
+        self.setMarginsBackgroundColor(QColor(colors["gutter"]))
+        self.setMarginsForegroundColor(QColor(colors["margin_fg"]))
+        self.setFoldMarginColors(QColor(colors["gutter"]), QColor(colors["gutter"]))
+        self.setPaper(QColor(colors["paper"]))
+        self.setColor(QColor(colors["text"]))
+
+    _CONTRAST_MAP = (
+        ("comment", "comment"),
+        ("string", "string"), ("character", "string"), ("scalar", "string"),
+        ("here document", "string"), ("verbatim", "string"),
+        ("number", "number"), ("float", "number"),
+        ("keyword", "keyword"), ("header", "keyword"), ("preprocessor", "keyword"),
+        ("directive", "keyword"), ("tag", "keyword"), ("command", "keyword"),
+        ("class", "cls"), ("type", "cls"), ("entity", "cls"),
+        ("function", "func"), ("method", "func"), ("link", "func"),
+        ("emphasis", "cls"), ("code", "number"), ("quote", "string"),
+        ("rule", "operator"), ("list", "operator"), ("operator", "operator"),
+        ("delimiter", "operator"), ("marker", "operator"), ("punctuation", "operator"),
+        ("special", "func"),
+        ("identifier", "text"), ("property", "text"), ("attribute", "text"),
+        ("variable", "text"), ("reference", "text"), ("label", "text"),
+    )
+
+    def _enforce_lexer_contrast(self, lexer, c):
+        # WCAG: every named lexer style must sit >= 4.5:1 on the editor paper.
+        # Anything the explicit tinting missed (or a lexer-default color that
+        # fails on this theme) is remapped to the closest theme token.
+        import re
+        paper = QColor(c["paper"])
+
+        def ratio(fg, bg):
+            def lum(col):
+                def f(v):
+                    v = v / 255.0
+                    return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+                return 0.2126 * f(col.red()) + 0.7152 * f(col.green()) + 0.0722 * f(col.blue())
+            l1, l2 = lum(fg), lum(bg)
+            if l1 < l2:
+                l1, l2 = l2, l1
+            return (l1 + 0.05) / (l2 + 0.05)
+
+        for style in range(128):
+            desc = lexer.description(style)
+            if not desc:
+                continue
+            lexer.setPaper(paper, style)
+            col = lexer.color(style)
+            if ratio(col, paper) >= 4.5:
+                continue
+            low = desc.lower()
+            if "unclosed" in low:
+                key = "string"
+            elif "error" in low:
+                key = "error"
+            else:
+                key = "text"
+                for pat, tok in self._CONTRAST_MAP:
+                    if pat in low:
+                        key = tok
+                        break
+            lexer.setColor(QColor(c.get(key, c["text"])), style)
+
+    # style id -> theme token, per lexer class. Numeric ids are stable across
+    # QScintilla versions and avoid AttributeError on renamed constants.
+    # Goal: every token type in every language gets its own readable color.
+    _TINTS = {
+        "QsciLexerPython": {
+            0: "text", 11: "text", 1: "comment", 12: "comment", 2: "number",
+            3: "string", 4: "string", 6: "string", 7: "string", 16: "string",
+            17: "string", 18: "string", 19: "string", 5: "keyword",
+            15: "keyword", 8: "cls", 14: "cls", 9: "func", 10: "operator",
+            13: "error",
+        },
+        "QsciLexerBash": {
+            0: "text", 8: "text", 1: "error", 2: "comment", 3: "number",
+            4: "keyword", 5: "string", 6: "string", 11: "string",
+            13: "string", 7: "operator", 12: "operator", 9: "cls", 10: "cls",
+        },
+        "QsciLexerYAML": {
+            0: "text",       # values
+            1: "comment",
+            2: "cls",        # keys
+            3: "keyword",
+            4: "number",
+            5: "func",       # anchors/references
+            6: "operator", 7: "operator", 9: "operator",
+            8: "error",
+        },
+        "QsciLexerJSON": {
+            0: "text", 1: "number", 2: "string", 3: "error",
+            4: "cls",        # property keys
+            5: "operator", 8: "operator", 6: "comment", 7: "comment",
+            9: "func", 10: "func", 11: "keyword", 12: "keyword", 13: "error",
+        },
+        "QsciLexerMarkdown": {
+            0: "text", 1: "operator", 2: "cls", 3: "cls", 4: "func",
+            5: "func", 6: "keyword", 7: "keyword", 8: "keyword",
+            9: "keyword", 10: "keyword", 11: "keyword", 12: "operator",
+            13: "operator", 14: "operator", 16: "operator", 17: "operator",
+            15: "comment",   # block quote
+            18: "string",    # link
+            19: "number", 20: "number", 21: "number",  # code
+        },
+        "QsciLexerSQL": {
+            0: "text", 11: "text", 1: "comment", 2: "comment", 3: "comment",
+            13: "comment", 15: "comment", 4: "number", 5: "keyword",
+            8: "keyword", 17: "keyword", 6: "string", 7: "string",
+            9: "func", 19: "func", 20: "func", 21: "func", 22: "func",
+            10: "operator", 24: "operator", 18: "error", 23: "cls",
+        },
+        "QsciLexerCSS": {
+            0: "text", 1: "keyword", 12: "keyword", 22: "keyword",
+            2: "cls", 10: "cls", 16: "cls", 3: "number", 4: "number",
+            18: "number", 20: "number", 21: "number", 23: "number",
+            5: "operator", 6: "func", 7: "func", 15: "func", 17: "func",
+            19: "func", 8: "string", 13: "string", 14: "string",
+            9: "comment", 11: "error",
+        },
+    }
+
+    _HTML_TINT = {
+        0: "text", 8: "text", 21: "text", 31: "text", 41: "text",
+        56: "text", 71: "text", 76: "text", 81: "text", 86: "text",
+        91: "text", 102: "text", 106: "text", 117: "text", 118: "text",
+        1: "keyword", 2: "keyword", 11: "keyword", 12: "keyword",
+        13: "keyword", 14: "keyword", 18: "keyword", 22: "keyword",
+        47: "keyword", 62: "keyword", 74: "keyword", 84: "keyword",
+        96: "keyword", 111: "keyword", 121: "keyword",
+        3: "cls", 4: "cls", 46: "cls", 61: "cls", 99: "cls", 114: "cls",
+        123: "cls", 126: "cls",
+        10: "func", 23: "func", 27: "func", 100: "func", 115: "func",
+        5: "number", 45: "number", 52: "number", 60: "number",
+        67: "number", 73: "number", 83: "number", 93: "number",
+        108: "number", 122: "number",
+        6: "string", 7: "string", 17: "string", 19: "string",
+        24: "string", 25: "string", 48: "string", 49: "string",
+        63: "string", 64: "string", 75: "string", 85: "string",
+        94: "string", 95: "string", 97: "string", 98: "string",
+        109: "string", 110: "string", 112: "string", 113: "string",
+        119: "string", 120: "string",
+        9: "comment", 20: "comment", 29: "comment", 30: "comment",
+        42: "comment", 43: "comment", 44: "comment", 57: "comment",
+        58: "comment", 59: "comment", 72: "comment", 82: "comment",
+        92: "comment", 107: "comment", 124: "comment", 125: "comment",
+        40: "operator", 50: "operator", 55: "operator", 65: "operator",
+        70: "operator", 80: "operator", 90: "operator", 101: "operator",
+        105: "operator", 116: "operator", 127: "operator",
+        26: "error", 51: "error", 66: "error", 77: "error", 87: "error",
+    }
+
+    _CPPLIKE_TINT = {
+        0: "text", 8: "text", 11: "text", 25: "text",
+        1: "comment", 2: "comment", 3: "comment", 15: "comment",
+        23: "comment", 24: "comment",
+        4: "number", 14: "number",
+        5: "keyword", 17: "keyword",
+        9: "func", 26: "func",
+        6: "string", 7: "string", 13: "string", 20: "string",
+        21: "string", 22: "string",
+        10: "operator", 27: "operator",
+        12: "error", 18: "error",
+        16: "cls", 19: "cls",
+    }
+
+    def _tint_lexer(self, lexer, c):
+        name = type(lexer).__name__
+        tints = self._TINTS.get(name)
+        if tints is None and name == "QsciLexerHTML":
+            tints = self._HTML_TINT
+        if tints is None and name in ("QsciLexerCPP", "QsciLexerJavaScript"):
+            tints = self._CPPLIKE_TINT
+        if tints:
+            for style, token in tints.items():
+                col = c.get(token)
+                if col:
+                    lexer.setColor(QColor(col), style)
+        if QsciLexerDiff is not None and isinstance(lexer, QsciLexerDiff):
+            D = QsciLexerDiff
+            lexer.setColor(QColor(c["text"]), D.Default)
+            lexer.setColor(QColor(c["comment"]), D.Comment)
+            lexer.setColor(QColor(c["operator"]), D.Command)
+            lexer.setColor(QColor(c["keyword"]), D.Header)
+            lexer.setColor(QColor(c["func"]), D.Position)
+            lexer.setColor(QColor(c["string"]), D.LineAdded)
+            lexer.setColor(QColor(c["error"]), D.LineRemoved)
+            lexer.setColor(QColor(c["number"]), D.LineChanged)
+    def _apply_guides(self, c):
+        self.setIndentationGuidesBackgroundColor(QColor(c["paper"]))
+        self.setIndentationGuidesForegroundColor(QColor(c["indent_guide"]))
+        self.setMatchedBraceForegroundColor(QColor(c["accent"]))
+        self.setUnmatchedBraceForegroundColor(QColor(c["error"]))
+
+    def apply_mode(self, mode):
+        mode = LEGACY.get(mode, mode)
+        self._mode = mode
+        c = editor_colors(mode)
+        vp = self.viewport()
+        pal = vp.palette()
+        pal.setColor(QPalette.Window, QColor(c["paper"]))
+        vp.setPalette(pal)
+        self.setMarginsBackgroundColor(QColor(c["gutter"]))
+        self.setMarginsForegroundColor(QColor(c["margin_fg"]))
+        self.setCaretForegroundColor(QColor(c["caret"]))
+        self.setCaretLineBackgroundColor(QColor(c["panel"] if "panel" in c else c["gutter"]))
+        self.setSelectionBackgroundColor(QColor(c["sel"]))
+        self.setEdgeColor(QColor(c["border"]))
+        self.SendScintilla(self.SCI_INDICSETFORE, GHOST_INDIC, QColor(c["ghost"]))
+        self._apply_guides(c)
+        rb = RAINBOW_DARK if is_dark(mode) else RAINBOW_LIGHT
+        for ind, col in zip(INDENT_INDICS, rb):
+            self.SendScintilla(self.SCI_INDICSETFORE, ind, QColor(col))
+        for ind, col in zip(RAINBOW_INDICS, rb):
+            self.SendScintilla(self.SCI_INDICSETFORE, ind, QColor(col))
+        self.SendScintilla(self.SCI_MARKERSETBACK, BREAK_MARK, QColor(c["error"]))
+        self.SendScintilla(self.SCI_MARKERSETFORE, BREAK_MARK, QColor(c["error"]))
+        self.setFoldMarginColors(QColor(c["gutter"]), QColor(c["gutter"]))
+        for mk in range(25, 32):  # SC_MARKNUM_FOLDER* fold symbols
+            self.SendScintilla(self.SCI_MARKERSETBACK, mk, QColor(c["margin_fg"]))
+            self.SendScintilla(self.SCI_MARKERSETFORE, mk, QColor(c["gutter"]))
+        self.setWhitespaceForegroundColor(QColor(c["indent_guide"]))
+        self.set_lexer_for_lang()
+
+    # ---------------- ghost text ----------------
+    def _caret_byte(self):
+        return int(self.SendScintilla(self.SCI_GETCURRENTPOS))
+
+    def _clear_ghost(self):
+        if self._ghost_pos is None:
+            return
+        self.SendScintilla(self.SCI_SETUNDOCOLLECTION, 0)
+        self.SendScintilla(self.SCI_SETINDICATORCURRENT, GHOST_INDIC)
+        self.SendScintilla(self.SCI_INDICATORCLEARRANGE, self._ghost_pos, self._ghost_len)
+        self.SendScintilla(self.SCI_DELETERANGE, self._ghost_pos, self._ghost_len)
+        self.SendScintilla(self.SCI_SETUNDOCOLLECTION, 1)
+        self._ghost_pos = None
+        self._ghost_len = 0
+
+    def _set_ghost(self, text):
+        if not text:
+            return
+        pos = self._caret_byte()
+        data = text.encode("utf-8")
+        self.SendScintilla(self.SCI_SETUNDOCOLLECTION, 0)
+        self.SendScintilla(self.SCI_INSERTTEXT, pos, data)
+        self.SendScintilla(self.SCI_GOTOPOS, pos)
+        self.SendScintilla(self.SCI_SETINDICATORCURRENT, GHOST_INDIC)
+        self.SendScintilla(self.SCI_INDICATORFILLRANGE, pos, len(data))
+        self.SendScintilla(self.SCI_SETUNDOCOLLECTION, 1)
+        self._ghost_pos = pos
+        self._ghost_len = len(data)
+
+    def commit_ghost(self):
+        if self._ghost_pos is None:
+            return
+        self.SendScintilla(self.SCI_SETINDICATORCURRENT, GHOST_INDIC)
+        self.SendScintilla(self.SCI_INDICATORCLEARRANGE, self._ghost_pos, self._ghost_len)
+        end = self._ghost_pos + self._ghost_len
+        self.SendScintilla(self.SCI_GOTOPOS, end)
+        self._ghost_pos = None
+        self._ghost_len = 0
+        self._popup.hide_popup()
+        self._after_edit()
+
+    # ---------------- completion ----------------
+    def _base_dir(self):
+        if self.file_path:
+            return os.path.dirname(os.path.abspath(self.file_path))
+        return os.path.expanduser("~")
+
+    def _rebuild_words(self):
+        try:
+            txt = self.text()
+        except Exception:
+            return
+        self._doc_words = set(comp.WORD_RE.findall(txt)) - {"self", "None", "True"}
+
+    def _after_edit(self):
+        if self._guard:
+            return
+        self._guard = True
+        try:
+            self._clear_ghost()
+            self._refresh_completion()
+            self._word_timer.start()
+            self._lint_timer.start()
+            self._rainbow_timer.start()
+        finally:
+            self._guard = False
+
+    # ---------------- rainbow brackets / whitespace ----------------
+    def _rainbow_refresh(self):
+        SCI = self.SendScintilla
+        n = int(SCI(self.SCI_GETLENGTH))
+        for ind in RAINBOW_INDICS + INDENT_INDICS:
+            SCI(self.SCI_SETINDICATORCURRENT, ind)
+            SCI(self.SCI_INDICATORCLEARRANGE, 0, n)
+        SCI(self.SCI_SETINDICATORCURRENT, GHOST_INDIC)
+        want_b, want_i = PREFS.get("rainbow_brackets", True), PREFS.get("rainbow_indent", False)
+        if n > 400000 or not (want_b or want_i):
+            return  # off, or huge file: skip, keep typing fast
+        data = self.text().encode("utf-8")
+        if want_i:
+            self._rainbow_indent(data)
+        if not want_b:
+            return
+        depth = 0
+        fills = [[] for _ in RAINBOW_INDICS]
+        total = 0
+        for i, b in enumerate(data):
+            if b in (40, 91, 123):        # ( [ {
+                fills[depth % 5].append(i)
+                depth += 1
+                total += 1
+            elif b in (41, 93, 125):      # ) ] }
+                depth = max(0, depth - 1)
+                fills[depth % 5].append(i)
+                total += 1
+        if total > 30000:
+            return  # minified blobs: skip
+        for ind, ps in zip(RAINBOW_INDICS, fills):
+            if not ps:
+                continue
+            SCI(self.SCI_SETINDICATORCURRENT, ind)
+            for pos in ps:
+                SCI(self.SCI_INDICATORFILLRANGE, pos, 1)
+        SCI(self.SCI_SETINDICATORCURRENT, GHOST_INDIC)
+
+    def _rainbow_indent(self, data):
+        """Colour each indent level of leading whitespace (4 spaces or 1 tab = one level)."""
+        SCI = self.SendScintilla
+        tw = max(1, int(SCI(self.SCI_GETTABWIDTH)))
+        off = 0
+        for lineno, line in enumerate(data.split(b"\n")):
+            if lineno > 20000:
+                break
+            j, lvl, run = 0, 0, 0
+            while j < len(line) and line[j] in (32, 9):
+                if line[j] == 9:
+                    SCI(self.SCI_SETINDICATORCURRENT, INDENT_INDICS[lvl % 5])
+                    SCI(self.SCI_INDICATORFILLRANGE, off + j, 1)
+                    lvl += 1; run = 0
+                else:
+                    run += 1
+                    if run == tw:
+                        SCI(self.SCI_SETINDICATORCURRENT, INDENT_INDICS[lvl % 5])
+                        SCI(self.SCI_INDICATORFILLRANGE, off + j - tw + 1, tw)
+                        lvl += 1; run = 0
+                j += 1
+            off += len(line) + 1
+
+    def _apply_leading(self):
+        """Line height: split the extra space above and below the glyphs (VS Code-like)."""
+        fh = QFontMetrics(_mono_font()).height()
+        extra = max(0, int(round((float(PREFS.get("line_height", 1.5)) - 1.0) * fh)))
+        top = extra // 2
+        self.SendScintilla(2525, top)            # SCI_SETEXTRAASCENT
+        self.SendScintilla(2527, extra - top)    # SCI_SETEXTRADESCENT
+
+    def apply_prefs(self):
+        """Re-apply typography + rainbow switches live (Settings > Editor)."""
+        f = _mono_font()
+        self.setFont(f)
+        self.setMarginsFont(_mono_font(max(7, int(PREFS.get("size", 11)) - 1)))
+        lx = self.lexer()
+        if lx is not None:
+            lx.setFont(f)
+        self._apply_leading()
+        self._rainbow_refresh()
+
+    def set_whitespace_visible(self, on):
+        self._ws_on = bool(on)
+        self.setWhitespaceVisibility(
+            QsciScintilla.WsVisible if on else QsciScintilla.WsInvisible)
+
+    def _emit_lint(self):
+        if self.lint_request:
+            self.lint_request(self)
+
+    def set_lint_marks(self, rows):
+        """rows: [(line0, col0, length)] squiggles."""
+        self.SendScintilla(self.SCI_SETINDICATORCURRENT, LINT_INDIC)
+        self.SendScintilla(self.SCI_INDICATORCLEARRANGE, 0,
+                           int(self.SendScintilla(self.SCI_GETLENGTH)))
+        for line0, col0, ln in rows:
+            start = int(self.SendScintilla(self.SCI_POSITIONFROMLINE, line0)) + col0
+            if ln <= 1:
+                # a 1-char mark is nearly invisible: extend to the end of the line
+                line_len = int(self.SendScintilla(self.SCI_LINELENGTH, line0))
+                ln = max(line_len - col0 - 2, 1)
+            self.SendScintilla(self.SCI_INDICATORFILLRANGE, start, ln)
+
+    def set_git_marks(self, added, modified, deleted):
+        mask = (1 << GIT_ADD_MARK) | (1 << GIT_MOD_MARK) | (1 << GIT_DEL_MARK)
+        self.SendScintilla(self.SCI_MARKERDELETEALL, GIT_ADD_MARK)
+        self.SendScintilla(self.SCI_MARKERDELETEALL, GIT_MOD_MARK)
+        self.SendScintilla(self.SCI_MARKERDELETEALL, GIT_DEL_MARK)
+        for ln in added:
+            self.SendScintilla(self.SCI_MARKERADD, ln, GIT_ADD_MARK)
+        for ln in modified:
+            self.SendScintilla(self.SCI_MARKERADD, ln, GIT_MOD_MARK)
+        for ln in deleted:
+            self.SendScintilla(self.SCI_MARKERADD, ln, GIT_DEL_MARK)
+
+    def _on_cursor(self, _line, _index):
+        if self._guard:
+            return
+        # caret moved by arrows/click: drop ghost; keep popup only if caret at ghost pos
+        if self._ghost_pos is not None and self._caret_byte() != self._ghost_pos:
+            self._guard = True
+            try:
+                self._clear_ghost()
+                self._popup.hide_popup()
+            finally:
+                self._guard = False
+
+    def _refresh_completion(self):
+        line, index = self.getCursorPosition()
+        text_before = self.text(line)[:index]
+        ctx = comp.path_context(text_before, self._base_dir())
+        if ctx:
+            dir_part, prefix, start_col, token = ctx
+            sugg = comp.path_suggestions(dir_part, prefix, token)
+            self._path_mode = True
+            if sugg and (prefix or text_before.endswith("/")):
+                self._show(sugg, prefix, is_path=True)
+            else:
+                self._popup.hide_popup()
+            return
+        self._path_mode = False
+        sugg = comp.code_suggestions(self.lang, text_before, self._doc_words)
+        if not sugg:
+            self._popup.hide_popup()
+            return
+        self._show(sugg, "", is_path=False)
+
+    def _show(self, suggestions, prefix, is_path):
+        self._popup.set_suggestions(suggestions)
+        pos = self._caret_byte()
+        x = int(self.SendScintilla(self.SCI_POINTXFROMPOSITION, 0, pos))
+        y = int(self.SendScintilla(self.SCI_POINTYFROMPOSITION, 0, pos))
+        line_h = int(self.SendScintilla(self.SCI_TEXTHEIGHT, self.getCursorPosition()[0]))
+        self._popup.show_at(self.mapToGlobal(QPoint(x, y + line_h + 4)))
+        if not is_path and suggestions and suggestions[0].ghost:
+            self._set_ghost(suggestions[0].ghost)
+
+    def accept_suggestion(self, s):
+        self._guard = True
+        try:
+            self._clear_ghost()
+            if s.kind == "snippet":
+                # replace the typed trigger word with the snippet body
+                pos0 = self._caret_byte()
+                start = int(self.SendScintilla(self.SCI_WORDSTARTPOSITION, pos0, True))
+                self.SendScintilla(self.SCI_DELETERANGE, start, pos0 - start)
+                self.SendScintilla(self.SCI_GOTOPOS, start)
+            pos = self._caret_byte()
+            data = s.insert.encode("utf-8")
+            self.SendScintilla(self.SCI_INSERTTEXT, pos, data)
+            self.SendScintilla(self.SCI_GOTOPOS, pos + len(data))
+            if s.kind == "path" and s.is_dir:
+                # folders keep completing inside the path
+                QTimer.singleShot(0, self._retrigger)
+        finally:
+            self._guard = False
+        self._popup.hide_popup()
+        if not s.is_dir:
+            self._after_edit()
+
+    def _retrigger(self):
+        self._guard = True
+        try:
+            self._clear_ghost()
+            self._refresh_completion()
+        finally:
+            self._guard = False
+
+    def has_active_completion(self):
+        return self._popup.isVisible() or self._ghost_pos is not None
+
+    # ---------------- editing ops (VS Code-style) ----------------
+    PAIRS = {"(": ")", "[": "]", "{": "}", '"': '"', "'": "'"}
+    CLOSERS = {")", "]", "}", '"', "'"}
+
+    def _line_text(self):
+        line, idx = self.getCursorPosition()
+        return line, idx, self.text(line) or ""
+
+    def _insert_bytes(self, s, caret_off):
+        pos = self._caret_byte()
+        data = s.encode("utf-8")
+        self.SendScintilla(self.SCI_INSERTTEXT, pos, data)
+        self.SendScintilla(self.SCI_GOTOPOS, pos + caret_off)
+
+    def auto_pair(self, ch):
+        """Auto-close brackets/quotes, wrap selection, overtype closers.
+        Returns True when the key was consumed."""
+        line, idx, text = self._line_text()
+        prev = text[idx - 1] if idx > 0 else ""
+        nxt = text[idx] if idx < len(text) else ""
+        sel = self.selectedText()
+        if ch in self.PAIRS:
+            close = self.PAIRS[ch]
+            if ch in ("'", '"') and (prev.isalnum() or prev == "_"):
+                return False  # apostrophe inside a word: type it plain
+            if sel:
+                self.replaceSelectedText(ch + sel + close)
+                return True
+            self._insert_bytes(ch + close, len(ch.encode()))
+            return True
+        if ch in self.CLOSERS and not sel and nxt == ch:
+            self.SendScintilla(self.SCI_GOTOPOS, self._caret_byte() + 1)
+            return True
+        return False
+
+    def backspace_pair(self):
+        """Backspace between an empty pair deletes both. True when consumed."""
+        line, idx, text = self._line_text()
+        prev = text[idx - 1] if idx > 0 else ""
+        nxt = text[idx] if idx < len(text) else ""
+        if prev in self.PAIRS and nxt == self.PAIRS[prev] and not self.selectedText():
+            pos = self._caret_byte()
+            self.SendScintilla(self.SCI_DELETERANGE, pos - 1, 2)
+            return True
+        return False
+
+    def comment_string(self):
+        from . import langregistry
+        return langregistry.comment_for(self.lang)
+
+    # ---------- bookmarks ----------
+    def _margin_clicked(self, margin, line, _state):
+        if margin == 2:
+            self.toggle_breakpoint(line)
+        elif margin == 3:
+            self.toggle_bookmark(line)
+
+    def toggle_breakpoint(self, line=None):
+        if line is None:
+            line = self.getCursorPosition()[0]
+        if self.SendScintilla(self.SCI_MARKERGET, line) & BREAK_MASK:
+            self.SendScintilla(self.SCI_MARKERDELETE, line, BREAK_MARK)
+        else:
+            self.SendScintilla(self.SCI_MARKERADD, line, BREAK_MARK)
+
+    def breakpoint_lines(self):
+        out, ln = [], self.SendScintilla(self.SCI_MARKERNEXT, 0, BREAK_MASK)
+        while ln >= 0:
+            out.append(ln)
+            ln = self.SendScintilla(self.SCI_MARKERNEXT, ln + 1, BREAK_MASK)
+        return out
+
+    def toggle_bookmark(self, line=None):
+        if line is None:
+            line = self.getCursorPosition()[0]
+        if self.SendScintilla(self.SCI_MARKERGET, line) & BOOKMARK_MASK:
+            self.SendScintilla(self.SCI_MARKERDELETE, line, BOOKMARK_MARK)
+        else:
+            self.SendScintilla(self.SCI_MARKERADD, line, BOOKMARK_MARK)
+
+    def bookmark_lines(self):
+        out = []
+        ln = self.SendScintilla(self.SCI_MARKERNEXT, 0, BOOKMARK_MASK)
+        while ln >= 0:
+            out.append(ln)
+            ln = self.SendScintilla(self.SCI_MARKERNEXT, ln + 1, BOOKMARK_MASK)
+        return out
+
+    def next_bookmark(self, backwards=False):
+        cur = self.getCursorPosition()[0]
+        if backwards:
+            ln = self.SendScintilla(self.SCI_MARKERPREVIOUS, cur - 1, BOOKMARK_MASK)
+            if ln < 0:
+                ln = self.SendScintilla(self.SCI_MARKERPREVIOUS, self.lines(), BOOKMARK_MASK)
+        else:
+            ln = self.SendScintilla(self.SCI_MARKERNEXT, cur + 1, BOOKMARK_MASK)
+            if ln < 0:
+                ln = self.SendScintilla(self.SCI_MARKERNEXT, 0, BOOKMARK_MASK)
+        if ln >= 0:
+            self.SendScintilla(self.SCI_GOTOLINE, ln)
+            self.setFocus()
+
+    # ---------- line ops ----------
+    def duplicate_line(self):
+        self.SendScintilla(self.SCI_LINEDUPLICATE)
+
+    def move_lines(self, down=True):
+        self.SendScintilla(self.SCI_MOVESELECTEDLINESDOWN if down else self.SCI_MOVESELECTEDLINESUP)
+
+    def convert_indentation(self, to_spaces=True, width=4):
+        lines = (self.text() or "").split("\n")
+        out = []
+        for l in lines:
+            lead = l[:len(l) - len(l.lstrip())]
+            rest = l[len(lead):]
+            if to_spaces:
+                lead = lead.replace("\t", " " * width)
+            else:
+                lead = "\t" * (len(lead.replace("\t", " " * width)) // width)
+            out.append(lead + rest)
+        self.SendScintilla(self.SCI_BEGINUNDOACTION)
+        self.setText("\n".join(out))
+        self.SendScintilla(self.SCI_ENDUNDOACTION)
+
+    def sort_selected_lines(self, dedupe=False):
+        l1, _i1, l2, _i2 = self.getSelection()
+        if l1 < 0:
+            l1, l2 = 0, self.lines() - 1
+        lines = [(self.text(l) or "").rstrip("\n") for l in range(l1, l2 + 1)]
+        if len(lines) > 1 and lines[-1] == "":  # trailing pseudo-line from the final newline
+            lines.pop()
+            l2 -= 1
+        lines.sort()
+        if dedupe:
+            seen = set()
+            lines = [l for l in lines if not (l in seen or seen.add(l))]
+        pos1 = self.SendScintilla(self.SCI_POSITIONFROMLINE, l1)
+        pos2 = self.SendScintilla(self.SCI_POSITIONFROMLINE, l2) + len((self.text(l2) or "").rstrip("\n"))
+        tail_nl = pos2 < self.length()  # swallow the trailing newline too when there is one
+        if tail_nl:
+            pos2 += 1
+        payload = ("\n".join(lines) + ("\n" if tail_nl else "")).encode("utf-8")
+        self.SendScintilla(self.SCI_BEGINUNDOACTION)
+        self.SendScintilla(self.SCI_SETTARGETRANGE, pos1, pos2)
+        self.SendScintilla(self.SCI_REPLACETARGET, len(payload), payload)
+        self.SendScintilla(self.SCI_ENDUNDOACTION)
+
+    def toggle_comment(self):
+        cs = self.comment_string()
+        if not cs:
+            return
+        l1, i1, l2, i2 = self.getSelection()
+        if l1 < 0:
+            l1 = l2 = self.getCursorPosition()[0]
+        self.SendScintilla(self.SCI_BEGINUNDOACTION)
+        try:
+            lines = [self.text(l) or "" for l in range(l1, l2 + 1)]
+            stripped = [l.lstrip() for l in lines if l.strip()]
+            all_commented = bool(stripped) and all(l.startswith(cs) for l in stripped)
+            for l in range(l1, l2 + 1):
+                t = self.text(l) or ""
+                if not t.strip():
+                    continue
+                indent = len(t) - len(t.lstrip())
+                if all_commented:
+                    col = t.index(cs, indent)
+                    pos = self.SendScintilla(self.SCI_POSITIONFROMLINE, l) + col
+                    # drop the marker and one following space if present
+                    after = t[col + len(cs):col + len(cs) + 1]
+                    n = len(cs) + (1 if after == " " else 0)
+                    self.SendScintilla(self.SCI_DELETERANGE, pos, n)
+                else:
+                    pos = self.SendScintilla(self.SCI_POSITIONFROMLINE, l) + indent
+                    self.SendScintilla(self.SCI_INSERTTEXT, pos, (cs + " ").encode())
+        finally:
+            self.SendScintilla(self.SCI_ENDUNDOACTION)
+
+    def move_line(self, down):
+        line, idx = self.getCursorPosition()
+        last = self.lines() - 1
+        # strip trailing newline-only last line from navigation
+        if down and (line >= last or (line == last - 1 and not self.text(last).strip())):
+            return
+        if not down and line == 0:
+            return
+        self.SendScintilla(self.SCI_BEGINUNDOACTION)
+        if down:
+            self.SendScintilla(self.SCI_GOTOLINE, line + 1)
+            self.SendScintilla(self.SCI_LINETRANSPOSE)
+            self.SendScintilla(self.SCI_GOTOLINE, line + 1)
+        else:
+            self.SendScintilla(self.SCI_GOTOLINE, line)
+            self.SendScintilla(self.SCI_LINETRANSPOSE)
+            self.SendScintilla(self.SCI_GOTOLINE, line - 1)
+        self.SendScintilla(self.SCI_ENDUNDOACTION)
+        nl, _ = self.getCursorPosition()
+        pos = self.SendScintilla(self.SCI_POSITIONFROMLINE, nl) + idx
+        self.SendScintilla(self.SCI_GOTOPOS, pos)
+
+    def delete_line(self):
+        self.SendScintilla(self.SCI_LINEDELETE)
+
+    def duplicate_line(self):
+        self.SendScintilla(self.SCI_LINEDUPLICATE)
+
+    def select_next_occurrence(self):
+        sel = self.selectedText()
+        pos = self._caret_byte()
+        if not sel:
+            start = self.SendScintilla(self.SCI_WORDSTARTPOSITION, pos, True)
+            end = self.SendScintilla(self.SCI_WORDENDPOSITION, pos, True)
+            if end > start:
+                self.SendScintilla(self.SCI_SETSEL, start, end)
+            return
+        data = sel.encode("utf-8")
+        doc_len = int(self.SendScintilla(self.SCI_GETLENGTH))
+        n_sel = int(self.SendScintilla(self.SCI_GETSELECTIONS))
+        if n_sel <= 1:
+            search_from = pos
+        else:
+            # search past the END of the last selection, not its caret (the
+            # caret sits at the start, so the same occurrence was re-added)
+            last = n_sel - 1
+            search_from = max(int(self.SendScintilla(self.SCI_GETSELECTIONNCARET, last)),
+                              int(self.SendScintilla(self.SCI_GETSELECTIONNANCHOR, last)))
+        for span in ((search_from, doc_len), (0, search_from)):
+            self.SendScintilla(self.SCI_SETTARGETSTART, span[0])
+            self.SendScintilla(self.SCI_SETTARGETEND, span[1])
+            self.SendScintilla(self.SCI_SETSEARCHFLAGS, 0)
+            found = int(self.SendScintilla(self.SCI_SEARCHINTARGET, len(data), data))
+            if found >= 0 and (n_sel > 1 or found != pos - len(data)):
+                if n_sel <= 1:
+                    self.SendScintilla(self.SCI_ADDSELECTION, found, found + len(data))
+                else:
+                    self.SendScintilla(self.SCI_ADDSELECTION, found, found + len(data))
+                return
+        self.SendScintilla(self.SCI_SETEMPTYSELECTION, pos)
+
+    def select_all_occurrences(self):
+        """3.51: every occurrence of the selection (or word at caret) becomes a
+        cursor. Returns the number of cursors after the command."""
+        sel = self.selectedText()
+        if not sel:
+            self.select_next_occurrence()  # selects the word at the caret first
+            sel = self.selectedText()
+        if not sel:
+            return int(self.SendScintilla(self.SCI_GETSELECTIONS))
+        data = sel.encode("utf-8")
+        doc_len = int(self.SendScintilla(self.SCI_GETLENGTH))
+        main_start = int(self.SendScintilla(self.SCI_GETSELECTIONSTART))
+        pos = 0
+        while pos <= doc_len - len(data):
+            self.SendScintilla(self.SCI_SETTARGETSTART, pos)
+            self.SendScintilla(self.SCI_SETTARGETEND, doc_len)
+            self.SendScintilla(self.SCI_SETSEARCHFLAGS, 0)
+            found = int(self.SendScintilla(self.SCI_SEARCHINTARGET, len(data), data))
+            if found < 0:
+                break
+            if found != main_start:
+                self.SendScintilla(self.SCI_ADDSELECTION, found, found + len(data))
+            pos = found + max(1, len(data))
+        return int(self.SendScintilla(self.SCI_GETSELECTIONS))
+
+    # ---------------- folding / navigation (3.53) ----------------
+    def fold_toggle_current(self):
+        """Fold/unfold the block containing the caret."""
+        line, _idx = self.getCursorPosition()
+        parent = int(self.SendScintilla(self.SCI_GETFOLDPARENT, line))
+        target = parent if parent >= 0 else line
+        self.SendScintilla(self.SCI_FOLDLINE, target, 2)  # SC_FOLDACTION_TOGGLE
+
+    def fold_all(self):
+        self.SendScintilla(self.SCI_FOLDALL, 0)  # SC_FOLDACTION_CONTRACT
+
+    def unfold_all(self):
+        self.SendScintilla(self.SCI_FOLDALL, 1)  # SC_FOLDACTION_EXPAND
+
+    def goto_bracket(self):
+        """Jump to the matching bracket (VS Code Ctrl+Shift+backslash)."""
+        pos = self._caret_byte()
+        for p in (pos - 1, pos):
+            if p < 0:
+                continue
+            m = int(self.SendScintilla(self.SCI_BRACEMATCH, p, 0))
+            if m >= 0:
+                self.SendScintilla(self.SCI_GOTOPOS, m + 1)
+                return True
+        return False
+
+    def toggle_wrap(self):
+        on = self.wrapMode() == QsciScintilla.WrapNone
+        self.setWrapMode(QsciScintilla.WrapWord if on else QsciScintilla.WrapNone)
+        return on
+
+    # ---------------- keys ----------------
+    def keyPressEvent(self, ev: QKeyEvent):
+        key = ev.key()
+        mods = ev.modifiers()
+
+        # typing while a ghost is showing: drop the ghost first so the
+        # typed char never interleaves with it
+        if (self._ghost_pos is not None and ev.text()
+                and not (mods & (Qt.ControlModifier | Qt.AltModifier))):
+            if not (key == Qt.Key_Tab):
+                self._guard = True
+                try:
+                    self._clear_ghost()
+                finally:
+                    self._guard = False
+        if key == Qt.Key_Tab and not (mods & (Qt.ControlModifier | Qt.AltModifier | Qt.ShiftModifier)):
+            # 1) dropdown visible -> accept selection
+            if self._popup.isVisible():
+                self._popup.accept_current()
+                return
+            # 2) ghost visible -> complete it (no tab space)
+            if self._ghost_pos is not None:
+                self.commit_ghost()
+                return
+            # 3) no suggestions -> normal tab
+            super().keyPressEvent(ev)
+            return
+        if self._popup.isVisible():
+            if key == Qt.Key_Down:
+                self._popup.move_selection(1); return
+            if key == Qt.Key_Up:
+                self._popup.move_selection(-1); return
+            if key in (Qt.Key_Return, Qt.Key_Enter):
+                self._popup.accept_current(); return
+            if key == Qt.Key_Escape:
+                self._popup.hide_popup(); return
+            if key in (Qt.Key_Left, Qt.Key_Right, Qt.Key_Home, Qt.Key_End,
+                       Qt.Key_PageUp, Qt.Key_PageDown):
+                self._popup.hide_popup()
+        # VS Code-style editing keys
+        if mods & Qt.AltModifier and not (mods & Qt.ControlModifier):
+            if key == Qt.Key_Up:
+                self.move_line(down=False); return
+            if key == Qt.Key_Down:
+                self.move_line(down=True); return
+        if mods & Qt.ControlModifier and mods & Qt.ShiftModifier:
+            if key == Qt.Key_K:
+                self.delete_line(); return
+            if key == Qt.Key_D:
+                self.duplicate_line(); return
+        if mods & Qt.ControlModifier and not (mods & (Qt.AltModifier | Qt.ShiftModifier)):
+            if key == Qt.Key_Slash:
+                self.toggle_comment(); return
+            if key == Qt.Key_D:
+                self.select_next_occurrence(); return
+        if mods & Qt.AltModifier and mods & Qt.ShiftModifier and key == Qt.Key_Down:
+            self.duplicate_line(); return
+        # auto-pairs / overtype / pair delete (plain typing only)
+        if not (mods & (Qt.ControlModifier | Qt.AltModifier)):
+            txt = ev.text()
+            if txt and len(txt) == 1 and (txt in self.PAIRS or txt in self.CLOSERS):
+                self._guard = True
+                try:
+                    self._clear_ghost()
+                finally:
+                    self._guard = False
+                if self.auto_pair(txt):
+                    self._after_edit()
+                    return
+            if key == Qt.Key_Backspace and self.backspace_pair():
+                self._after_edit()
+                return
+        super().keyPressEvent(ev)
+
+    def wheelEvent(self, ev):
+        if ev.modifiers() & Qt.ControlModifier:
+            z = int(self.SendScintilla(self.SCI_GETZOOM)) + (1 if ev.angleDelta().y() > 0 else -1)
+            self.SendScintilla(self.SCI_SETZOOM, max(-8, min(20, z)))
+            ev.accept()
+            return
+        super().wheelEvent(ev)
+
+    def focusOutEvent(self, ev):
+        self._popup.hide_popup()
+        self._guard = True
+        try:
+            self._clear_ghost()
+        finally:
+            self._guard = False
+        super().focusOutEvent(ev)

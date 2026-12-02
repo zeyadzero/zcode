@@ -1,0 +1,321 @@
+"""Monitor tab | مونيتور: live CPU/RAM/disk sparklines from /proc. No dependencies."""
+import os
+import subprocess
+from PyQt5.QtCore import Qt, QTimer
+from .theme import ui
+from PyQt5.QtGui import QPainter, QColor, QPen, QFont
+from PyQt5.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel
+
+HIST = 60  # seconds of history
+
+
+def _cpu_percent(prev, cur):
+    def parts(line):
+        f = line.split()
+        idle = int(f[4]) + int(f[5])
+        total = sum(int(x) for x in f[1:8])
+        return idle, total
+    i1, t1 = parts(prev)
+    i2, t2 = parts(cur)
+    dt, di = t2 - t1, i2 - i1
+    return max(0.0, min(100.0, (1 - di / dt) * 100)) if dt else 0.0
+
+
+def _mem_percent():
+    info = {}
+    with open("/proc/meminfo") as f:
+        for line in f:
+            k, v = line.split(":", 1)
+            info[k] = int(v.split()[0])
+    total = info.get("MemTotal", 1)
+    avail = info.get("MemAvailable", 0)
+    return (1 - avail / total) * 100, total // 1024, (total - avail) // 1024
+
+
+def _disk_percent(path="/"):
+    try:
+        out = subprocess.run(["df", "-P", path], capture_output=True, text=True,
+                             timeout=2).stdout.splitlines()[-1].split()
+        return int(out[4].rstrip("%")), out[5]
+    except Exception:
+        return 0, path
+
+
+class Spark(QWidget):
+    def __init__(self, title, color, unit="%"):
+        super().__init__()
+        self.title, self.color, self.unit = title, QColor(color), unit
+        self.values = []
+        self.detail = ""
+        self.setMinimumHeight(110)
+
+    def push(self, v, detail=""):
+        self.values.append(v)
+        self.values = self.values[-HIST:]
+        self.detail = detail
+        self.update()
+
+    def paintEvent(self, _ev):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        W, H = self.width(), self.height()
+        p.setPen(QPen(QColor(ui()["dim"])))
+        f = QFont(); f.setPointSize(9); f.setBold(True)
+        p.setFont(f)
+        cur = self.values[-1] if self.values else 0
+        p.drawText(10, 20, f"{cur:.0f}{self.unit}  {self.title}  {self.detail}")
+        if len(self.values) > 1:
+            top, bot = 30, H - 12
+            n = len(self.values)
+            step = (W - 20) / (HIST - 1)
+            p.setPen(QPen(self.color, 2))
+            prev = None
+            for i, v in enumerate(self.values):
+                x = 10 + (HIST - n + i) * step
+                y = bot - (v / 100.0) * (bot - top)
+                if prev:
+                    p.drawLine(int(prev[0]), int(prev[1]), int(x), int(y))
+                prev = (x, y)
+            p.setPen(QPen(QColor(ui()["border"])))
+            p.drawLine(10, bot, W - 10, bot)
+        p.end()
+
+
+class MonitorPanel(QWidget):
+    def __init__(self, parent=None):
+        super().__init__()
+        lay = QVBoxLayout(self)
+        self.cpu = Spark("CPU", "#E8B33C")
+        self.mem = Spark("RAM", "#61AFEF")
+        self.dsk = Spark("Disk /", "#C678DD")
+        for s in (self.cpu, self.mem, self.dsk):
+            lay.addWidget(s)
+        note = QLabel("بيتجدد كل ثانية وهو ظاهر بس | refreshes only while visible")
+        note.setStyleSheet("color:%s;" % ui()["dim"])
+        lay.addWidget(note)
+        self._prev_cpu = None
+        self._timer = QTimer(self, interval=1000)
+        self._timer.timeout.connect(self.tick)
+
+    def showEvent(self, ev):
+        self._timer.start()
+        super().showEvent(ev)
+
+    def hideEvent(self, ev):
+        self._timer.stop()
+        super().hideEvent(ev)
+
+    def tick(self):
+        try:
+            with open("/proc/stat") as f:
+                cur = f.readline()
+            if self._prev_cpu:
+                self.cpu.push(_cpu_percent(self._prev_cpu, cur))
+            self._prev_cpu = cur
+            mp, total, used = _mem_percent()
+            self.mem.push(mp, f"{used}/{total} MB")
+            dp, mnt = _disk_percent("/")
+            self.dsk.push(dp, mnt)
+        except Exception:
+            pass
+
+
+import json
+import shutil
+from PyQt5.QtWidgets import (QApplication, QTabWidget, QTableWidget, QTableWidgetItem,
+                             QLineEdit, QPushButton, QHeaderView)
+from PyQt5.QtCore import QProcess
+
+REMOTE_CMD = ("echo LOAD; uptime; echo MEM; free -m; echo DISK; df -h /; "
+              "echo CPU; nproc; echo HOST; hostname")
+
+
+def parse_remote(text):
+    """Parse the REMOTE_CMD output into a dict. Returns None on garbage."""
+    if "LOAD" not in text or "MEM" not in text:
+        return None
+    out = {}
+    try:
+        up = text.split("LOAD", 1)[1].split("MEM", 1)[0]
+        if "load average:" in up:
+            out["load"] = up.split("load average:", 1)[1].strip().split("\n")[0]
+        elif "load averages:" in up:
+            out["load"] = up.split("load averages:", 1)[1].strip().split("\n")[0]
+        mem = text.split("MEM", 1)[1].split("DISK", 1)[0]
+        for line in mem.splitlines():
+            parts = line.split()
+            if parts and parts[0].rstrip(":") == "Mem":
+                out["mem"] = "%s/%s MB" % (parts[2], parts[1])
+                break
+        disk = text.split("DISK", 1)[1].split("CPU", 1)[0]
+        for line in disk.splitlines():
+            parts = line.split()
+            if len(parts) >= 6 and parts[-1] == "/":
+                out["disk"] = "%s used (%s/%s)" % (parts[4], parts[2], parts[1])
+                break
+        out["cpu"] = text.split("CPU", 1)[1].split("HOST", 1)[0].strip().splitlines()[0]
+        out["host"] = text.split("HOST", 1)[1].strip().splitlines()[0]
+        return out
+    except Exception:
+        return None
+
+
+HOSTS_FILE = os.path.expanduser("~/.zcode/ssh_hosts.json")
+
+
+def load_hosts():
+    try:
+        with open(HOSTS_FILE) as f:
+            return json.load(f)
+    except Exception:
+        return []
+
+
+def save_hosts(hosts):
+    os.makedirs(os.path.dirname(HOSTS_FILE), exist_ok=True)
+    with open(HOSTS_FILE, "w") as f:
+        json.dump(hosts, f, indent=1)
+
+
+class SSHRemotePage(QWidget):
+    """Remote server dashboard over system ssh (BatchMode: key auth only,
+    no passwords asked, typed or stored anywhere)."""
+
+    def __init__(self, parent=None):
+        super().__init__()
+        lay = QVBoxLayout(self)
+        lay.addWidget(QLabel(
+            "Uses your system ssh + keys (BatchMode, no passwords). Collects uptime, memory, disk via one ssh call. | "
+            "بيستخدم ssh بتاع جهازك ومفاتيحك (من غير باسوردات). بيجمع التشغيل والذاكرة والمساحة بمكالمة واحدة."))
+        row = QHBoxLayout()
+        self.host = QLineEdit()
+        self.host.setPlaceholderText("user@host or host | مستخدم@سيرفر")
+        row.addWidget(self.host, 1)
+        add = QPushButton("+ add | ضيف")
+        add.clicked.connect(self._add)
+        row.addWidget(add)
+        refresh = QPushButton("Refresh all | حدّث الكل")
+        refresh.clicked.connect(self.refresh_all)
+        row.addWidget(refresh)
+        lay.addLayout(row)
+        self.table = QTableWidget(0, 6)
+        self.table.setHorizontalHeaderLabels(
+            ["host | السيرفر", "load | الحمل", "mem | الذاكرة",
+             "disk / | المساحة", "cpus", ""])
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        lay.addWidget(self.table, 1)
+        self.status = QLabel("")
+        lay.addWidget(self.status)
+        self._procs = {}
+        self._closing = False
+        app = QApplication.instance()
+        if app is not None:
+            app.aboutToQuit.connect(self.shutdown)
+        for h in load_hosts():
+            self._append_row(h)
+
+    def shutdown(self):
+        """Kill and disconnect in-flight ssh processes so their finished
+        callbacks never touch a torn-down table."""
+        self._closing = True
+        for row, (p, host, buf) in list(self._procs.items()):
+            try:
+                p.disconnect()  # drop all signal handlers first
+                if p.state() != QProcess.NotRunning:
+                    p.kill()
+                    p.waitForFinished(1500)
+            except RuntimeError:
+                pass  # underlying C++ object already gone
+        self._procs.clear()
+
+    def _add(self):
+        h = self.host.text().strip()
+        if not h:
+            return
+        hosts = load_hosts()
+        if h not in hosts:
+            hosts.append(h)
+            save_hosts(hosts)
+        self._append_row(h)
+        self.host.clear()
+
+    def _append_row(self, host):
+        r = self.table.rowCount()
+        self.table.insertRow(r)
+        self.table.setItem(r, 0, QTableWidgetItem(host))
+        for c in range(1, 5):
+            self.table.setItem(r, c, QTableWidgetItem("-"))
+        b = QPushButton("x")
+        b.setMaximumWidth(32)
+        b.clicked.connect(lambda: self._remove(host))
+        self.table.setCellWidget(r, 5, b)
+
+    def _remove(self, host):
+        save_hosts([h for h in load_hosts() if h != host])
+        for r in range(self.table.rowCount()):
+            it = self.table.item(r, 0)
+            if it and it.text() == host:
+                self.table.removeRow(r)
+                break
+
+    def refresh_all(self):
+        if shutil.which("ssh") is None:
+            self.status.setText("ssh مش متسطب | ssh not installed")
+            return
+        for r in range(self.table.rowCount()):
+            host = self.table.item(r, 0).text()
+            self._collect(r, host)
+
+    def _collect(self, row, host):
+        if row in self._procs:
+            return  # already running
+        self.table.item(row, 1).setText("...")
+        p = QProcess(self)
+        p.setProcessChannelMode(QProcess.MergedChannels)
+        self._procs[row] = (p, host, [])
+        p.readyReadStandardOutput.connect(
+            lambda r=row: self._procs[r][2].append(
+                bytes(self._procs[r][0].readAllStandardOutput()).decode("utf-8", "replace")))
+        p.finished.connect(lambda code, _s, r=row: self._done(r, code))
+        p.start("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=8",
+                        host, REMOTE_CMD])
+
+    def _done(self, row, code):
+        if self._closing:
+            return
+        p, host, buf = self._procs.pop(row, (None, "?", []))
+        if row >= self.table.rowCount():
+            return
+        text = "".join(buf)
+        info = parse_remote(text) if code == 0 else None
+        if info:
+            self.table.item(row, 1).setText(info.get("load", "?"))
+            self.table.item(row, 2).setText(info.get("mem", "?"))
+            self.table.item(row, 3).setText(info.get("disk", "?"))
+            self.table.item(row, 4).setText(info.get("cpu", "?"))
+        else:
+            msg = "unreachable/auth" if code else "parse error"
+            for c in range(1, 5):
+                self.table.item(row, c).setText(msg)
+            self.status.setText("%s: %s (exit %d) | المشكلة" % (host, msg, code))
+
+
+class MonitorTabsPanel(QWidget):
+    """Monitor tab: local sparks + remote servers over SSH."""
+
+    def __init__(self, parent=None):
+        super().__init__()
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        self.tabs = QTabWidget()
+        self.local = MonitorPanel(parent)
+        self.remote = SSHRemotePage()
+        self.tabs.addTab(self.local, "Local | محلي")
+        self.tabs.addTab(self.remote, "Remote SSH | ريموت")
+        lay.addWidget(self.tabs)
+
+    def __getattr__(self, name):
+        # keep old attribute surface (cpu, mem, dsk, tick, _timer...)
+        if name in ("local", "remote", "tabs"):
+            raise AttributeError(name)
+        return getattr(self.local, name)

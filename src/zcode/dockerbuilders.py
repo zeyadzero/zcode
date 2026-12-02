@@ -1,0 +1,150 @@
+"""Visual Dockerfile builder (13) and docker-compose builder (30)."""
+import os
+from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
+                             QTabWidget, QLineEdit, QPlainTextEdit, QComboBox,
+                             QTableWidget, QTableWidgetItem, QFileDialog, QHeaderView,
+                             QSpinBox, QCheckBox)
+
+BASE_IMAGES = [
+    # (name, approx compressed MB)
+    ("alpine:3.20", 8), ("python:3.12-slim", 45), ("python:3.12-alpine", 19),
+    ("node:20-alpine", 42), ("node:20-slim", 75), ("golang:1.22-alpine", 90),
+    ("nginx:alpine", 16), ("postgres:16-alpine", 89), ("redis:7-alpine", 12),
+    ("ubuntu:24.04", 29), ("debian:bookworm-slim", 29),
+]
+
+
+class DockerBuilders(QWidget):
+    def __init__(self, parent=None):
+        super().__init__()
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        tabs = QTabWidget()
+        lay.addWidget(tabs)
+        tabs.addTab(self._dockerfile(), "Dockerfile")
+        tabs.addTab(self._compose(), "Compose")
+
+    # ---------- Dockerfile ----------
+    def _dockerfile(self):
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        row = QHBoxLayout()
+        row.addWidget(QLabel("الصورة | base:"))
+        self.base = QComboBox()
+        for name, mb in BASE_IMAGES:
+            self.base.addItem(f"{name}  (~{mb}MB)", (name, mb))
+        row.addWidget(self.base, 1)
+        row.addWidget(QLabel("بورت | port:"))
+        self.port = QLineEdit("8000")
+        self.port.setMaximumWidth(80)
+        row.addWidget(self.port)
+        lay.addLayout(row)
+        self.pkgs = QLineEdit()
+        self.pkgs.setPlaceholderText("apt/apk packages, space separated | حزم النظام، مسافات بينهم")
+        lay.addWidget(self.pkgs)
+        self.pip = QLineEdit()
+        self.pip.setPlaceholderText("حزم pip (اختياري) | pip packages")
+        lay.addWidget(self.pip)
+        self.cmd = QLineEdit('["python", "app.py"]')
+        self.cmd.setPlaceholderText('e.g. ["python", "app.py"] | مثال: ["python", "app.py"]')
+        lay.addWidget(self.cmd)
+        gen = QPushButton("ولّد | generate")
+        gen.setObjectName("accent")
+        gen.clicked.connect(self._gen_dockerfile)
+        lay.addWidget(gen)
+        self.df_out = QPlainTextEdit()
+        self.df_out.setReadOnly(True)
+        lay.addWidget(self.df_out, 1)
+        self.df_size = QLabel("")
+        lay.addWidget(self.df_size)
+        row2 = QHBoxLayout()
+        saveb = QPushButton("احفظ في المشروع | save to project")
+        saveb.clicked.connect(lambda: self._save(self.df_out.toPlainText(), "Dockerfile"))
+        row2.addWidget(saveb)
+        lay.addLayout(row2)
+        self._df_path = None
+        return w
+
+    def _gen_dockerfile(self):
+        name, mb = self.base.currentData()
+        apk = "alpine" in name
+        lines = [f"FROM {name}", "WORKDIR /app"]
+        pkgs = self.pkgs.text().strip()
+        if pkgs:
+            if apk:
+                lines.append(f"RUN apk add --no-cache {pkgs}")
+            else:
+                lines.append(f"RUN apt-get update && apt-get install -y --no-install-recommends {pkgs} && rm -rf /var/lib/apt/lists/*")
+        pip = self.pip.text().strip()
+        if pip:
+            lines.append(f"RUN pip install --no-cache-dir {pip}")
+        lines.append("COPY . .")
+        if self.port.text().strip():
+            lines.append(f"EXPOSE {self.port.text().strip()}")
+        cmd = self.cmd.text().strip() or '["python", "app.py"]'
+        lines.append("CMD " + cmd)
+        self.df_out.setPlainText("\n".join(lines) + "\n")
+        est = mb + (len(pkgs.split()) * 8 if pkgs else 0) + (len(pip.split()) * 6 if pip else 0) + 5
+        self.df_size.setText(f"الحجم التقريبي | approx size: ~{est} MB (تقدير | estimate)")
+
+    def _save(self, text, fname):
+        if not text.strip():
+            return
+        path, _ = QFileDialog.getSaveFileName(self, "احفظ | save", fname)
+        if path:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+            self.df_size.setText("اتحفظ ✓ | saved: " + path)
+
+    # ---------- Compose ----------
+    def _compose(self):
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        row = QHBoxLayout()
+        self.svc_name = QLineEdit(); self.svc_name.setPlaceholderText("اسم | name")
+        self.svc_image = QComboBox(); self.svc_image.setEditable(True)
+        for name, _mb in BASE_IMAGES:
+            self.svc_image.addItem(name)
+        self.svc_ports = QLineEdit(); self.svc_ports.setPlaceholderText("8000:8000")
+        self.svc_env = QLineEdit(); self.svc_env.setPlaceholderText("NAME=value,NAME2=value2 | الاسم=القيمة")
+        addb = QPushButton("+ خدمة | add service")
+        addb.setObjectName("accent")
+        addb.clicked.connect(self._add_svc)
+        for x in (self.svc_name, self.svc_image, self.svc_ports, self.svc_env, addb):
+            row.addWidget(x)
+        lay.addLayout(row)
+        self.compose_out = QPlainTextEdit()
+        self.compose_out.setReadOnly(True)
+        lay.addWidget(self.compose_out, 1)
+        saveb = QPushButton("احفظ docker-compose.yml | save")
+        saveb.clicked.connect(lambda: self._save(self.compose_out.toPlainText(), "docker-compose.yml"))
+        lay.addWidget(saveb)
+        self._services = []
+        return w
+
+    def _add_svc(self):
+        name = self.svc_name.text().strip()
+        if not name:
+            return
+        svc = {"name": name, "image": self.svc_image.currentText().strip(),
+               "ports": self.svc_ports.text().strip(), "env": self.svc_env.text().strip()}
+        self._services.append(svc)
+        self._render_compose()
+
+    def _render_compose(self):
+        lines = ['version: "3.8"', "services:"]
+        for s in self._services:
+            lines.append(f"  {s['name']}:")
+            lines.append(f"    image: {s['image']}")
+            if s["ports"]:
+                lines.append("    ports:")
+                lines.append(f'      - "{s["ports"]}"')
+            if s["env"]:
+                lines.append("    environment:")
+                for kv in s["env"].split(","):
+                    kv = kv.strip()
+                    if "=" in kv:
+                        k, v = kv.split("=", 1)
+                        lines.append(f"      - {k.strip()}={v.strip()}")
+            lines.append("    restart: unless-stopped")
+        self.compose_out.setPlainText("\n".join(lines) + "\n")

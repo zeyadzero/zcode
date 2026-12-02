@@ -1,0 +1,21 @@
+Trademark notice
+================
+Some icons bundled under devops/ and brands/ are logos of third-party
+products (Git, Docker, Kubernetes, Terraform, Node.js, HTML5, Linux,
+PostgreSQL, NGINX, Grafana, Prometheus, Jenkins, Ansible, Redis, MongoDB,
+MySQL, Go, Python, GitLab, GitHub Actions, Debian, Ubuntu, Wireshark,
+Cisco, Google Cloud, Microsoft Azure, Vagrant, Vault, Trivy, SonarQube, npm, Rust, .NET). Those logos are trademarks of their
+respective owners. They ship here under the devicon (MIT) and
+simple-icons (CC0-1.0) collections - see LICENSE-devicon.txt and
+LICENSE-simpleicons.txt - and are shown in Z Code only to identify the
+matching tool, never to imply endorsement.
+
+Z Code deliberately does NOT bundle the official AWS, Azure or GCP console
+icon packs: their license terms allow use in diagrams but not
+redistribution inside another product. Panels for those services use
+Z Code's own generic icons instead.
+
+The Z Code logo (assets/z-code.svg) is original artwork for this project.
+
+nginx is a trademark of F5, Inc. Apache and the Apache feather logo are trademarks of The Apache Software Foundation. The marks are used only to identify those tools; Z Code is not affiliated with or endorsed by them.
+Helm is a trademark of The Linux Foundation (CNCF project). Kubernetes and kustomize are CNCF/Kubernetes SIG projects. Used only to identify those tools; Z Code is not affiliated with or endorsed by them.

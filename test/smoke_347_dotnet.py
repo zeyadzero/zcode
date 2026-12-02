@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""Smoke for 3.47 DotNet tab: toolchain, Azure deploy composer and honesty."""
+import os, sys, tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC = os.path.join(ROOT, "src")
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
+sys.path.insert(0, SRC)
+
+from PyQt5.QtWidgets import QApplication, QMessageBox
+
+from zcode.i18n import install_guards
+
+install_guards()
+from zcode.dotnetpanel import DotNetTabs
+
+
+def main():
+    app = QApplication([])
+    ran = []
+    w = DotNetTabs(run_in_terminal=lambda cmd, cwd=None: ran.append(cmd))
+
+    t = w.toolchain
+    if not t._cmd_buttons[0].isEnabled():
+        assert "dotnet-sdk-8.0" in t.note.text(), "absent SDK needs an install hint"
+        assert not any(b.isEnabled() for b in t._cmd_buttons), "buttons disabled without SDK"
+    t.out.clear()
+    t.name.setText("")
+    t._new()
+    assert "enter a project name" in t.out.toPlainText(), "new without a name refused"
+    t.name.setText("Demo")
+    t.out.clear()
+    t._run()
+    assert "pick a project folder first" in t.out.toPlainText(), "run needs a folder"
+    t.folder.setText("/tmp/demo")
+    t._run()
+    assert ran[-1] == "dotnet run", ran[-1]
+
+    d = w.deploy
+    args = " ".join(d.deploy_args())
+    for token in ("az webapp up", "--name myapp", "--resource-group rg-myapp",
+                  "--location", "--sku", "--runtime", "--os-type linux"):
+        assert token in args, args
+    d.appname.setText("m")
+    d.rg.setText("rg-m")
+    d.sku.setCurrentIndex(1)
+    assert "B1" in " ".join(d.deploy_args())
+
+    calls = {}
+    real_q = QMessageBox.question
+
+    def fake_q(parent, title, text, *a):
+        calls["confirm"] = (title, text)
+        return QMessageBox.Yes
+
+    QMessageBox.question = fake_q
+    before = len(ran)
+    d._deploy()
+    assert "confirm" in calls, "deploy must confirm first"
+    title, text = calls["confirm"]
+    assert "westeurope" in text and "rg-m" in text, text
+    assert "estimated cost" in text and ("13" in text or "$0" in text or "73" in text), text
+    assert "az webapp up" in text, text
+    assert len(ran) == before + 1 and ran[-1].startswith("az webapp up"), "deploy runs in terminal only"
+
+    # declining runs nothing
+    def fake_no(parent, title, text, *a):
+        return QMessageBox.No
+
+    QMessageBox.question = fake_no
+    before = len(ran)
+    d._deploy()
+    assert len(ran) == before, "declined deploy runs nothing"
+    QMessageBox.question = real_q
+
+    d._login()
+    assert any(x.startswith("az login") for x in ran), "az login goes to the terminal"
+    if not d.deploy.isEnabled():
+        assert "aka.ms" in d.note.text(), "absent az needs an install hint"
+    assert w.tabs.tabText(0) == "Toolchain | سلسلة الأدوات"
+    print("smoke_347_dotnet OK")
+
+
+if __name__ == "__main__":
+    main()

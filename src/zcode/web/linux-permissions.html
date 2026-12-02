@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Linux Permissions - Zeyad</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;background:#0d1117;color:#e6edf3}
+header{display:flex;align-items:center;gap:12px;padding:14px 20px;background:#161b22}
+header h1{font-size:20px;margin:0;flex:1}
+button,select,input{font:inherit}
+.lang{background:#1f6feb;color:#fff;border:0;border-radius:6px;padding:6px 12px;cursor:pointer}
+main{max-width:860px;margin:auto;padding:16px}
+.card{background:#161b22;border:1px solid #30363d;border-radius:10px;padding:16px;margin-bottom:16px}
+table{border-collapse:collapse;width:100%;text-align:center}
+th,td{border:1px solid #30363d;padding:8px}
+td input[type=checkbox]{width:22px;height:22px}
+code,.out{font-family:monospace;background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:4px 8px;display:inline-block;margin:3px 0;direction:ltr;unicode-bidi:embed}
+.big{font-size:28px;color:#58a6ff}
+.row{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+.presets button{background:#21262d;color:#e6edf3;border:1px solid #30363d;border-radius:6px;padding:6px 10px;cursor:pointer;margin:2px}
+.copy{background:#238636;color:#fff;border:0;border-radius:6px;padding:4px 10px;cursor:pointer}
+footer{background:#1f6feb;color:#fff;text-align:center;padding:10px;font-weight:bold;position:sticky;bottom:0}
+input[type=text]{background:#0d1117;color:#e6edf3;border:1px solid #30363d;border-radius:6px;padding:6px;width:90px;direction:ltr}
+</style></head><body>
+<header><svg width="36" height="36" viewBox="0 0 128 128"><rect width="128" height="128" rx="26" fill="#1f6feb"/><text x="64" y="86" font-size="70" font-family="sans-serif" font-weight="bold" text-anchor="middle" fill="#fff">Z</text></svg>
+<h1 data-k="title"></h1><button class="lang" id="lb">عربي</button></header>
+<main>
+<div class="card"><p data-k="intro"></p>
+<table id="grid"><tr><th></th><th data-k="r"></th><th data-k="w"></th><th data-k="x"></th></tr></table>
+<div class="row" style="margin-top:12px">
+<label><input type="checkbox" id="suid"> setuid (4)</label>
+<label><input type="checkbox" id="sgid"> setgid (2)</label>
+<label><input type="checkbox" id="stk"> sticky (1)</label></div></div>
+<div class="card"><div class="row"><span data-k="octal"></span> <span class="big" id="oct"></span>
+<span data-k="sym"></span> <span class="big" id="sym"></span></div>
+<p><span data-k="cmd"></span> <code id="cmd"></code> <button class="copy" id="cp" data-k="copy"></button></p>
+<p><span data-k="ls"></span> <code id="ls"></code></p>
+<p id="exp"></p></div>
+<div class="card"><b data-k="fromoct"></b><div class="row"><input type="text" id="oin" maxlength="4" value="644"> <span id="oerr"></span></div>
+<div class="presets" id="pre"></div></div>
+<div class="card"><b data-k="umask"></b><div class="row"><input type="text" id="um" maxlength="4" value="022">
+<span><span data-k="files"></span> <code id="uf"></code></span><span><span data-k="dirs"></span> <code id="ud"></code></span></div></div>
+<div class="card"><b data-k="tips"></b><ul id="tl"></ul></div>
+</main><footer>Develop By Zeyad Hossam</footer>
+<script>
+const L={en:{title:"Linux Permissions, interactive",intro:"Tick the boxes. Everything updates live: octal, symbolic, chmod command.",r:"Read (4)",w:"Write (2)",x:"Execute (1)",owner:"Owner (u)",group:"Group (g)",other:"Others (o)",octal:"Octal:",sym:"Symbolic:",cmd:"Command:",copy:"Copy",ls:"Looks like in ls -l:",fromoct:"Type an octal mode (e.g. 755):",bad:"Invalid mode",umask:"umask calculator",files:"New files:",dirs:"New directories:",tips:"Quick notes",
+t:["Files: x means run it as a program. Directories: x means enter it (cd) and access its contents; r lists names, w creates or deletes entries.","Owner is checked first. If you are the owner, group and others bits do not help you.","644 is normal for files, 755 for directories and scripts, 600 for private keys (ssh requires it).","setuid runs a file as its owner, setgid as its group (on directories new files inherit the group), sticky on a directory (like /tmp) lets only the owner delete their files.","Avoid 777: anyone can modify the file."],
+who:["owner","group","others"],e1:"Owner can ",e2:"Group can ",e3:"Others can ",none:"do nothing",rr:"read",ww:"write",xx:"execute",and:" and "},
+ar:{title:"صلاحيات لينكس، تفاعلي",intro:"علّم على المربعات. كل حاجة بتتحدث فورًا: الرقم والرمز وأمر chmod.",r:"قراءة (4)",w:"كتابة (2)",x:"تنفيذ (1)",owner:"المالك (u)",group:"المجموعة (g)",other:"الباقي (o)",octal:"الرقم:",sym:"الرمز:",cmd:"الأمر:",copy:"نسخ",ls:"شكله في ls -l:",fromoct:"اكتب رقم الصلاحية (مثلا 755):",bad:"رقم غير صالح",umask:"حاسبة umask",files:"الملفات الجديدة:",dirs:"المجلدات الجديدة:",tips:"ملاحظات سريعة",
+t:["في الملفات: x معناها تشغيله كبرنامج. في المجلدات: x معناها تدخله (cd) وتوصل لمحتواه، وr تعرض الأسماء، وw تنشئ أو تمسح عناصر.","النظام بيبص على المالك الأول. لو انت المالك، صلاحيات المجموعة والباقي مش بتفيدك.","644 عادي للملفات، 755 للمجلدات والسكريبتات، 600 للمفاتيح الخاصة (ssh بيطلبها).","setuid بيشغل الملف بصلاحية صاحبه وsetgid بصلاحية مجموعته (في المجلد الملفات الجديدة بترث المجموعة)، وsticky على مجلد (زي /tmp) بيخلي كل واحد يمسح ملفاته بس.","تجنب 777: أي حد يقدر يعدل الملف."],
+who:["المالك","المجموعة","الباقي"],e1:"المالك يقدر ",e2:"المجموعة تقدر ",e3:"الباقي يقدر ",none:"مايعملش حاجة",rr:"يقرأ",ww:"يكتب",xx:"ينفذ",and:" و"}};
+let lang=localStorage.getItem("zlang")||"en",bits=[[1,1,0],[1,0,0],[1,0,0]],sp=[0,0,0];
+const g=document.getElementById("grid");
+["owner","group","other"].forEach((k,i)=>{const tr=document.createElement("tr");tr.innerHTML='<th data-k="'+k+'"></th>'+[0,1,2].map(j=>'<td><input type="checkbox" data-i="'+i+'" data-j="'+j+'"></td>').join("");g.appendChild(tr)});
+g.addEventListener("change",e=>{const t=e.target;bits[t.dataset.i][t.dataset.j]=t.checked?1:0;upd()});
+["suid","sgid","stk"].forEach((id,n)=>document.getElementById(id).onchange=e=>{sp[n]=e.target.checked?1:0;upd()});
+function digit(i){return bits[i][0]*4+bits[i][1]*2+bits[i][2]}
+function symb(){let s="";for(let i=0;i<3;i++){let c=bits[i].map((b,j)=>b?"rwx"[j]:"-");
+ if(i==0&&sp[0])c[2]=bits[0][2]?"s":"S";if(i==1&&sp[1])c[2]=bits[1][2]?"s":"S";if(i==2&&sp[2])c[2]=bits[2][2]?"t":"T";s+=c.join("")}return s}
+function upd(){const t=L[lang];const sd=sp[0]*4+sp[1]*2+sp[2];const o=(sd?sd:"")+""+digit(0)+digit(1)+digit(2);
+ document.getElementById("oct").textContent=o;document.getElementById("sym").textContent=symb();
+ document.getElementById("cmd").textContent="chmod "+o+" file";document.getElementById("ls").textContent="-"+symb()+" 1 user group 4096 file";
+ const ex=[0,1,2].map(i=>{const a=[];bits[i].forEach((b,j)=>b&&a.push(t[["rr","ww","xx"][j]]));return [t.e1,t.e2,t.e3][i]+(a.length?a.join(t.and):t.none)}).join(" | ");
+ document.getElementById("exp").textContent=ex;
+ document.querySelectorAll("#grid input").forEach(c=>c.checked=!!bits[c.dataset.i][c.dataset.j]);
+ ["suid","sgid","stk"].forEach((id,n)=>document.getElementById(id).checked=!!sp[n]);}
+function fromOct(v){if(!/^[0-7]{3,4}$/.test(v))return false;let d=v.slice(-3).split("").map(Number);let s=v.length==4?+v[0]:0;
+ bits=d.map(n=>[n>>2&1,n>>1&1,n&1]);sp=[s>>2&1,s>>1&1,s&1];return true}
+document.getElementById("oin").oninput=e=>{const ok=fromOct(e.target.value);document.getElementById("oerr").textContent=ok?"":L[lang].bad;if(ok)upd()};
+const pre=document.getElementById("pre");[["644","rw-r--r--"],["755","rwxr-xr-x"],["600","rw-------"],["700","rwx------"],["664","rw-rw-r--"],["777","rwxrwxrwx"],["1777","/tmp"]].forEach(([v,n])=>{const b=document.createElement("button");b.textContent=v+" "+n;b.onclick=()=>{fromOct(v);document.getElementById("oin").value=v;upd()};pre.appendChild(b)});
+function um(){const v=document.getElementById("um").value;const ok=/^[0-7]{3,4}$/.test(v);const m=ok?v.slice(-3).split("").map(Number):null;
+ document.getElementById("uf").textContent=ok?m.map(x=>6&~x).join(""):"?";document.getElementById("ud").textContent=ok?m.map(x=>7&~x).join(""):"?"}
+document.getElementById("um").oninput=um;
+document.getElementById("cp").onclick=()=>navigator.clipboard&&navigator.clipboard.writeText(document.getElementById("cmd").textContent);
+function setLang(l){lang=l;localStorage.setItem("zlang",l);document.documentElement.lang=l;document.documentElement.dir=l=="ar"?"rtl":"ltr";
+ document.querySelectorAll("[data-k]").forEach(e=>e.textContent=L[l][e.dataset.k]);document.title=L[l].title+" - Zeyad";
+ document.getElementById("lb").textContent=l=="ar"?"English":"عربي";
+ document.getElementById("tl").innerHTML=L[l].t.map(x=>"<li>"+x+"</li>").join("");upd()}
+document.getElementById("lb").onclick=()=>setLang(lang=="ar"?"en":"ar");
+um();setLang(lang);
+</script></body></html>

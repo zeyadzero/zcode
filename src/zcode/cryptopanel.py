@@ -1,0 +1,553 @@
+"""Crypto tab: JWT studio (all JWS algorithms), SSH key manager, certificate inspector.
+JWT HMAC is pure stdlib; RSA/ECDSA/EdDSA and key generation use the openssl CLI.
+SSH key generation uses ssh-keygen. Passphrases are never stored anywhere."""
+import json
+import os
+import time
+from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QTabWidget,
+                             QPlainTextEdit, QPushButton, QLabel, QLineEdit,
+                             QComboBox, QSpinBox, QListWidget, QFileDialog,
+                             QMessageBox, QFormLayout, QCheckBox)
+from PyQt5.QtCore import Qt, QThread, pyqtSignal
+from PyQt5.QtGui import QFont
+from .panels import CmdRunner, OutputBox, _which
+from . import jwtlib
+
+
+def _mono(placeholder=""):
+    e = QPlainTextEdit()
+    e.setFont(QFont("Monospace", 9))
+    if placeholder:
+        e.setPlaceholderText(placeholder)
+    return e
+
+
+class _GenKeyThread(QThread):
+    done = pyqtSignal(str, str, str)  # alg, private, public-or-error
+
+    def __init__(self, alg, parent=None):
+        super().__init__(parent)
+        self.alg = alg
+
+    def run(self):
+        try:
+            priv, pub = jwtlib.gen_keypair(self.alg)
+            self.done.emit(self.alg, priv, pub)
+        except Exception as e:
+            self.done.emit(self.alg, "", "ERROR: " + str(e))
+
+
+class JwtStudio(QWidget):
+    """Decode, verify, edit claims, and sign JWTs with any JWS algorithm."""
+
+    def __init__(self):
+        super().__init__()
+        lay = QVBoxLayout(self)
+        note = QLabel(
+            "Every JWS algorithm, including strong ones: HS/RS/ES/PS (256/384/512) and EdDSA. "
+            "HMAC runs locally in pure Python; the rest use your openssl. Keys never leave this machine. | "
+            "كل الخوارزميات بما فيها القوية: HS/RS/ES/PS وEdDSA. "
+            "HMAC بيشتغل محلي ببايثون بس، والباقي بيستخدم openssl بتاعك. المفاتيح مش بتسيب الجهاز.")
+        note.setWordWrap(True)
+        note.setObjectName("hint")
+        lay.addWidget(note)
+
+        alrow = QHBoxLayout()
+        alrow.addWidget(QLabel("Algorithm | الخوارزمية:"))
+        self.alg = QComboBox()
+        self.alg.addItems(jwtlib.ALGS)
+        self.alg.currentTextChanged.connect(self._alg_changed)
+        alrow.addWidget(self.alg)
+        self.status = QLabel("")
+        self.status.setWordWrap(True)
+        alrow.addWidget(self.status, 1)
+        lay.addLayout(alrow)
+
+        lay.addWidget(QLabel("Token | التوكن:"))
+        self.token = _mono("paste a JWT to decode/verify | الصق توكن للفك/التحقق…")
+        lay.addWidget(self.token, 2)
+        trow = QHBoxLayout()
+        for label, fn in (("Decode | فك", self.decode),
+                          ("Verify | تحقق", self.verify)):
+            b = QPushButton(label)
+            b.clicked.connect(fn)
+            trow.addWidget(b)
+        self.exp_lbl = QLabel("")
+        self.exp_lbl.setWordWrap(True)
+        trow.addWidget(self.exp_lbl, 1)
+        lay.addLayout(trow)
+
+        lay.addWidget(QLabel("Payload claims (JSON) | البيانات:"))
+        self.claims = _mono()
+        self.claims.setPlainText('{"sub": "123"}')
+        lay.addWidget(self.claims, 2)
+        crow = QHBoxLayout()
+        for label, fn in (("exp +15m", lambda: self._set_claim("exp", 900)),
+                          ("exp +1h", lambda: self._set_claim("exp", 3600)),
+                          ("iat now", lambda: self._set_claim("iat", 0)),
+                          ("nbf now", lambda: self._set_claim("nbf", 0))):
+            b = QPushButton(label)
+            b.clicked.connect(fn)
+            crow.addWidget(b)
+        crow.addStretch(1)
+        lay.addLayout(crow)
+
+        lay.addWidget(QLabel("Key - secret or PEM | المفتاح - سر أو PEM:"))
+        self.key = _mono("HS: any secret - RS/ES/PS/EdDSA: PEM private to sign, public to verify | "
+                         "HS: أي سر - RS/ES/PS/EdDSA: مفتاح PEM الخاص للتوقيع والعام للتحقق")
+        lay.addWidget(self.key, 2)
+        krow = QHBoxLayout()
+        self.gen = QPushButton("Generate key pair | ولّد مفتاح")
+        self.gen.clicked.connect(self.generate)
+        krow.addWidget(self.gen)
+        self.show_pub = QCheckBox("keep private key visible | أظهر المفتاح الخاص")
+        self.show_pub.setChecked(True)
+        krow.addWidget(self.show_pub)
+        signb = QPushButton("Sign → token | وقّع")
+        signb.setObjectName("accent")
+        signb.clicked.connect(self.sign)
+        krow.addWidget(signb)
+        krow.addStretch(1)
+        lay.addLayout(krow)
+        self.out = OutputBox()
+        self.out.setFont(QFont("Monospace", 9))
+        lay.addWidget(self.out, 2)
+        self._alg_changed(self.alg.currentText())
+
+    def _alg_changed(self, alg):
+        if alg.startswith("HS"):
+            self.gen.setEnabled(False)
+            self.gen.setToolTip("HMAC uses any secret you type | HMAC بيستخدم أي سر تكتبه")
+        else:
+            self.gen.setEnabled(_which("openssl") is not None)
+            self.gen.setToolTip("")
+
+    def _set_claim(self, name, delta):
+        try:
+            p = json.loads(self.claims.toPlainText() or "{}")
+        except Exception as e:
+            self.status.setText("claims JSON error | خطأ في الجيسون: " + str(e)[:100])
+            return
+        p[name] = int(time.time()) + delta
+        self.claims.setPlainText(json.dumps(p, ensure_ascii=False, indent=2))
+
+    def decode(self):
+        t = self.token.toPlainText().strip()
+        if not t:
+            return
+        try:
+            header, payload, _sig, _si = jwtlib.decode(t)
+        except Exception as e:
+            self.out.setPlainText("")
+            self.status.setText("invalid token ✗ | توكن غلط ✗ " + str(e)[:120])
+            return
+        self.alg.setCurrentText(header.get("alg", self.alg.currentText()))
+        self.claims.setPlainText(json.dumps(payload, ensure_ascii=False, indent=2))
+        self.out.setPlainText(json.dumps({"header": header}, ensure_ascii=False, indent=2))
+        parts = []
+        for _claim, text, bad in jwtlib.expiry_info(payload):
+            parts.append(("⚠ " if bad else "✓ ") + text)
+        self.exp_lbl.setText("  ".join(parts))
+        self.status.setText("decoded ✓ (signature not verified yet | التوقيع لسه متفحصش)")
+
+    def verify(self):
+        t = self.token.toPlainText().strip()
+        if not t:
+            return
+        try:
+            header, payload, sig, si = jwtlib.decode(t)
+        except Exception as e:
+            self.status.setText("invalid token ✗ | توكن غلط ✗ " + str(e)[:120])
+            return
+        alg = header.get("alg", "")
+        if alg not in jwtlib.ALGS:
+            self.status.setText("unknown alg | خوارزمية مش مدعومة: " + alg)
+            return
+        k = self.key.toPlainText().strip()
+        if not k:
+            self.status.setText("paste the secret or public key first | الصق السر أو المفتاح العام الأول")
+            return
+        try:
+            ok, err = jwtlib.verify(alg, si, sig, k)
+        except Exception as e:
+            ok, err = False, str(e)
+        self.decode()
+        self.status.setText(("VALID signature ✓ | توقيع سليم ✓" if ok
+                             else "INVALID ✗ | غير سليم ✗ " + err[:120]))
+
+    def generate(self):
+        alg = self.alg.currentText()
+        self.status.setText("generating… | بيولّد…")
+        self.gen.setEnabled(False)
+        self._gen_thread = _GenKeyThread(alg, self)
+        self._gen_thread.done.connect(self._gen_done)
+        self._gen_thread.finished.connect(self._gen_thread.deleteLater)
+        self._gen_thread.start()
+
+    def _gen_done(self, alg, priv, pub):
+        self.gen.setEnabled(True)
+        if not priv:
+            self.status.setText("key generation failed | فشل توليد المفتاح: " + pub[:150])
+            return
+        self.key.setPlainText(priv if self.show_pub.isChecked() else pub)
+        self.out.setPlainText(pub)
+        self.status.setText(
+            "generated ✓ private key in the key box, public key below - save them yourself, Z Code keeps nothing | "
+            "اتولّد ✓ الخاص في خانة المفتاح والعام تحت - احفظهم بنفسك، Z Code مبيحفظش حاجة")
+
+    def sign(self):
+        alg = self.alg.currentText()
+        k = self.key.toPlainText().strip()
+        if not k:
+            self.status.setText("type a secret or paste a private key first | اكتب سر أو الصق مفتاح خاص الأول")
+            return
+        try:
+            payload = json.loads(self.claims.toPlainText() or "{}")
+        except Exception as e:
+            self.status.setText("claims JSON error | خطأ في الجيسون: " + str(e)[:100])
+            return
+        try:
+            tok = jwtlib.encode_and_sign(alg, payload, k)
+        except Exception as e:
+            self.status.setText("sign failed | فشل التوقيع: " + str(e)[:150])
+            return
+        self.token.setPlainText(tok)
+        self.status.setText("signed ✓ | اتوقّع ✓")
+        for _c, text, bad in jwtlib.expiry_info(payload):
+            self.exp_lbl.setText(("⚠ " if bad else "✓ ") + text)
+            break
+
+
+class SshKeysTab(CmdRunner):
+    """List, generate and inspect SSH keys. Passphrases go to ssh-keygen over
+    stdin only and are cleared right after - never written anywhere."""
+
+    term_command = pyqtSignal(str)  # wired by mainwindow to run in the terminal
+
+    def __init__(self):
+        super().__init__()
+        self.ssh_dir = os.path.expanduser("~/.ssh")
+        lay = QVBoxLayout(self)
+        note = QLabel(
+            "Generate and manage SSH keys with ssh-keygen. Passphrases are passed to ssh-keygen directly "
+            "and never stored. ssh-add / ssh-copy-id run in the terminal so the password prompt stays there. | "
+            "ولّد وادير مفاتيح SSH بأداة ssh-keygen. الباسفراز بيتبعت لـssh-keygen على طول ومش بيتخزن أبدا. "
+            "ssh-add وssh-copy-id بيشتغلوا في الطرفية عشان الباسورد يتسأل هناك.")
+        note.setWordWrap(True)
+        note.setObjectName("hint")
+        lay.addWidget(note)
+
+        lay.addWidget(QLabel("Your keys (~/.ssh) | مفاتيحك:"))
+        self.keys = QListWidget()
+        self.keys.itemClicked.connect(lambda _i: self.fingerprint())
+        lay.addWidget(self.keys, 1)
+        krow = QHBoxLayout()
+        for label, fn in (("Refresh | تحديث", self.refresh),
+                          ("Fingerprint + art | البصمة", self.fingerprint),
+                          ("Copy public key | انسخ العام", self.copy_pub),
+                          ("Add to ssh-agent | ضيف للوكيل", self.agent_add),
+                          ("Fix permissions | ظبط الصلاحيات", self.fix_perms),
+                          ("Delete | امسح", self.delete_key)):
+            b = QPushButton(label)
+            b.clicked.connect(fn)
+            krow.addWidget(b)
+        lay.addLayout(krow)
+
+        sep = QLabel("Generate a new key | ولّد مفتاح جديد:")
+        lay.addWidget(sep)
+        form = QFormLayout()
+        self.k_type = QComboBox()
+        self.k_type.addItems(["ed25519", "rsa", "ecdsa"])
+        self.k_type.currentTextChanged.connect(self._type_changed)
+        form.addRow("Type | النوع", self.k_type)
+        self.k_bits = QSpinBox()
+        self.k_bits.setRange(256, 8192)
+        self.k_bits.setValue(4096)
+        self.k_bits.setEnabled(False)
+        form.addRow("Bits (rsa: 2048-8192, ecdsa: 256/384/521) | البتات", self.k_bits)
+        self.k_name = QLineEdit("id_ed25519")
+        form.addRow("File name | اسم الملف", self.k_name)
+        self.k_comment = QLineEdit(os.environ.get("USER", "user") + "@z-code")
+        form.addRow("Comment | تعليق", self.k_comment)
+        self.k_pass = QLineEdit()
+        self.k_pass.setEchoMode(QLineEdit.Password)
+        self.k_pass.setPlaceholderText("empty = no passphrase | فاضي = من غير باسفراز")
+        form.addRow("Passphrase | باسفراز", self.k_pass)
+        self.k_pass2 = QLineEdit()
+        self.k_pass2.setEchoMode(QLineEdit.Password)
+        form.addRow("Repeat | تاني", self.k_pass2)
+        lay.addLayout(form)
+        grow = QHBoxLayout()
+        gb = QPushButton("Generate | ولّد")
+        gb.setObjectName("accent")
+        gb.clicked.connect(self.generate)
+        grow.addWidget(gb)
+        cp = QPushButton("Copy to server (ssh-copy-id) | انسخ لسيرفر")
+        cp.clicked.connect(self.copy_id)
+        grow.addWidget(cp)
+        self.c_target = QLineEdit()
+        self.c_target.setPlaceholderText("user@host -p 22 | المستخدم@الهوست")
+        grow.addWidget(self.c_target, 1)
+        lay.addLayout(grow)
+
+        self.out = OutputBox()
+        self.out.setFont(QFont("Monospace", 9))
+        lay.addWidget(self.out, 1)
+        self.refresh()
+
+    def _type_changed(self, t):
+        self.k_bits.setEnabled(t != "ed25519")
+        if t == "rsa":
+            self.k_bits.setRange(2048, 8192)
+            self.k_bits.setValue(4096)
+        elif t == "ecdsa":
+            self.k_bits.setRange(0, 8192)
+            self.k_bits.setValue(256)
+        self.k_name.setText("id_" + t)
+
+    def refresh(self):
+        self.keys.clear()
+        if not os.path.isdir(self.ssh_dir):
+            return
+        for f in sorted(os.listdir(self.ssh_dir)):
+            full = os.path.join(self.ssh_dir, f)
+            if f.endswith(".pub"):
+                continue
+            if os.path.isfile(full) and os.path.isfile(full + ".pub"):
+                self.keys.addItem(f)
+
+    def _sel(self):
+        it = self.keys.currentItem()
+        return os.path.join(self.ssh_dir, it.text()) if it else None
+
+    def fingerprint(self):
+        path = self._sel()
+        if not path:
+            self.out.setPlainText("pick a key first | اختار مفتاح الأول")
+            return
+        self.run(["ssh-keygen", "-lf", path + ".pub"],
+                 on_done=lambda o, c: self.run(
+                     ["ssh-keygen", "-lvf", path + ".pub"],
+                     on_done=lambda o2, c2: self.out.setPlainText(o + "\n" + o2)))
+
+    def copy_pub(self):
+        path = self._sel()
+        if not path:
+            return
+        try:
+            pub = open(path + ".pub").read().strip()
+        except OSError as e:
+            self.out.setPlainText(str(e))
+            return
+        from PyQt5.QtWidgets import QApplication
+        QApplication.clipboard().setText(pub)
+        self.out.setPlainText("public key copied to clipboard | المفتاح العام اتنسخ ✓\n\n" + pub)
+
+    def agent_add(self):
+        path = self._sel()
+        if path:
+            self.term_command.emit("ssh-add " + path)
+
+    def copy_id(self):
+        path = self._sel()
+        target = self.c_target.text().strip()
+        if path and target:
+            cmd = "ssh-copy-id -i %s.pub %s" % (path, target)
+            self.term_command.emit(cmd)
+        else:
+            self.out.setPlainText("pick a key and type user@host first | اختار مفتاح واكتب المستخدم@الهوست")
+
+    def fix_perms(self):
+        path = self._sel()
+        if not path:
+            return
+        os.chmod(path, 0o600)
+        if os.path.isfile(path + ".pub"):
+            os.chmod(path + ".pub", 0o644)
+        self.out.setPlainText("permissions fixed: 600 private, 644 public ✓ | الصلاحيات اتظبطت ✓")
+
+    def delete_key(self):
+        path = self._sel()
+        if not path:
+            return
+        r = QMessageBox.question(
+            self, "Delete key | امسح المفتاح",
+            "This runs: rm %s %s.pub - there is no undo | هينفذ مسح نهائي: %s" % (path, path, path))
+        if r == QMessageBox.Yes:
+            for p in (path, path + ".pub"):
+                if os.path.isfile(p):
+                    os.unlink(p)
+            self.refresh()
+            self.out.setPlainText("deleted | اتمسح")
+
+    def generate(self):
+        name = self.k_name.text().strip()
+        if not name:
+            return
+        path = os.path.join(self.ssh_dir, name)
+        if os.path.exists(path):
+            r = QMessageBox.question(
+                self, "Overwrite? | استبدال؟",
+                "%s exists - this runs ssh-keygen with OVERWRITE, old key is lost | "
+                "الملف موجود - هيتبدل نهائيا: %s" % (path, path))
+            if r != QMessageBox.Yes:
+                return
+        p1, p2 = self.k_pass.text(), self.k_pass2.text()
+        if p1 != p2:
+            self.out.setPlainText("passphrases do not match | الباسفرازين مش متطابقين")
+            return
+        args = ["ssh-keygen", "-q", "-t", self.k_type.currentText(),
+                "-f", path, "-C", self.k_comment.text().strip()]
+        if self.k_type.currentText() != "ed25519":
+            args += ["-b", str(self.k_bits.value())]
+        if os.path.exists(path):
+            os.unlink(path)
+            if os.path.exists(path + ".pub"):
+                os.unlink(path + ".pub")
+        # passphrase goes over stdin (ssh-keygen reads it when there is no tty),
+        # never in argv, never stored
+        stdin = (p1 + "\n" + p1 + "\n") if p1 else "\n\n"
+        self.k_pass.clear()
+        self.k_pass2.clear()
+        def done(o, c):
+            self.refresh()
+            if c == 0:
+                os.chmod(path, 0o600)
+                self.out.setPlainText("key generated ✓ permissions 600 ✓ | المفتاح اتولّد ✓\n" + o)
+            else:
+                self.out.setPlainText("ssh-keygen failed | فشل: " + o)
+        self.run(args, input_text=stdin, on_done=done)
+
+
+class CertInspector(CmdRunner):
+    def __init__(self):
+        super().__init__()
+        lay = QVBoxLayout(self)
+        note = QLabel(
+            "Inspect TLS certificates: fetch from a live server with openssl, or open a .crt/.pem file. "
+            "Expiry is highlighted. | "
+            "افحص شهادات TLS: هاتها من سيرفر حي بـopenssl أو افتح ملف. الانتهاء بيتظلل.")
+        note.setWordWrap(True)
+        note.setObjectName("hint")
+        lay.addWidget(note)
+        row = QHBoxLayout()
+        self.host = QLineEdit()
+        self.host.setPlaceholderText("example.com | مثال: example.com")
+        self.port = QSpinBox()
+        self.port.setRange(1, 65535)
+        self.port.setValue(443)
+        fetch = QPushButton("Fetch & inspect | هات وافحص")
+        fetch.setObjectName("accent")
+        fetch.clicked.connect(self.fetch_cert)
+        op = QPushButton("Open file | افتح ملف")
+        op.clicked.connect(self.open_file)
+        row.addWidget(self.host, 1)
+        row.addWidget(self.port)
+        row.addWidget(fetch)
+        row.addWidget(op)
+        lay.addLayout(row)
+        self.summary = QLabel("")
+        self.summary.setWordWrap(True)
+        lay.addWidget(self.summary)
+        self.out = OutputBox()
+        self.out.setFont(QFont("Monospace", 9))
+        lay.addWidget(self.out, 1)
+
+    def fetch_cert(self):
+        host = self.host.text().strip()
+        if not host:
+            return
+        port = str(self.port.value())
+        self.summary.setText("connecting… | بيوصل…")
+        def got_pem(out, code):
+            cert = ""
+            start = out.find("-----BEGIN CERTIFICATE-----")
+            end = out.find("-----END CERTIFICATE-----")
+            if start >= 0 and end > start:
+                cert = out[start:end + len("-----END CERTIFICATE-----")] + "\n"
+            if not cert:
+                self.summary.setText("no certificate returned | مفيش شهادة رجعت")
+                self.out.setPlainText(out)
+                return
+            self._show_pem(cert.encode())
+        self.run(["openssl", "s_client", "-connect", host + ":" + port,
+                  "-servername", host], input_text="\n", on_done=got_pem, replace=True)
+
+    def open_file(self):
+        f, _ = QFileDialog.getOpenFileName(self, "Certificate file", os.path.expanduser("~"),
+                                           "Certificates (*.crt *.pem *.cer *.der);;All (*)")
+        if not f:
+            return
+        try:
+            data = open(f, "rb").read()
+        except OSError as e:
+            self.summary.setText(str(e))
+            return
+        if b"-----BEGIN" not in data:  # probably DER
+            self.run(["openssl", "x509", "-inform", "DER", "-in", f, "-noout", "-text"],
+                     on_done=self._show_text, replace=True)
+        else:
+            self._show_pem(data)
+
+    def _show_pem(self, pem_bytes):
+        import tempfile
+        fd, path = tempfile.mkstemp(prefix="zcode-cert-", suffix=".pem")
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(pem_bytes)
+        def done(out, code, p=path):
+            os.unlink(p)
+            self._show_text(out, code)
+        self.run(["openssl", "x509", "-in", path, "-noout", "-text", "-dates",
+                  "-fingerprint", "-sha256"], on_done=done, replace=True)
+
+    def _show_text(self, out, code):
+        if code != 0:
+            self.summary.setText("openssl could not read it | openssl مقدرش يقراها")
+            self.out.setPlainText(out)
+            return
+        self.out.setPlainText(out)
+        lines = {}
+        for line in out.splitlines():
+            ls = line.strip()
+            if ls.startswith("Subject:"):
+                lines["subject"] = ls[8:].strip()
+            elif ls.startswith("Issuer:"):
+                lines["issuer"] = ls[7:].strip()
+            elif ls.startswith("notBefore="):
+                lines["from"] = ls[10:]
+            elif ls.startswith("notAfter="):
+                lines["to"] = ls[9:]
+        days = ""
+        try:
+            import datetime
+            na = lines.get("to", "")
+            dt = datetime.datetime.strptime(na, "%b %d %H:%M:%S %Y %Z")
+            left = (dt - datetime.datetime.utcnow()).days
+            days = ("⚠ EXPIRES IN %d DAYS" % left) if left < 30 else ("✓ %d days left" % left)
+        except Exception:
+            pass
+        self.summary.setText("Subject: %s\nIssuer: %s\nValid: %s → %s  %s" % (
+            lines.get("subject", "?"), lines.get("issuer", "?"),
+            lines.get("from", "?"), lines.get("to", "?"), days))
+
+
+class CryptoPanel(QWidget):
+    def __init__(self, parent=None, run_in_terminal=None):
+        super().__init__(parent)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        self.tabs = QTabWidget()
+        lay.addWidget(self.tabs)
+        self.jwt = JwtStudio()
+        self.ssh = SshKeysTab()
+        self.certs = CertInspector()
+        self.tabs.addTab(self.jwt, "JWT")
+        self.tabs.addTab(self.ssh, "SSH Keys | مفاتيح")
+        self.tabs.addTab(self.certs, "Certificates | شهادات")
+        from .certpanel import CertbotPage, OpenSSLPage, WireGuardPage
+        self.certbot = CertbotPage()
+        self.openssl = OpenSSLPage()
+        self.wireguard = WireGuardPage(run_in_terminal)
+        self.tabs.addTab(self.certbot, "Certbot")
+        self.tabs.addTab(self.openssl, "OpenSSL")
+        self.tabs.addTab(self.wireguard, "WireGuard")

@@ -1,0 +1,2548 @@
+"""Z Code main window."""
+import os
+import shutil
+import subprocess
+import threading
+from PyQt5.QtCore import QSettings, Qt, QTimer, QProcess, QUrl
+from PyQt5.QtGui import QIcon, QKeySequence, QPixmap, QColor
+from PyQt5.QtWidgets import (QMainWindow, QTabWidget, QSplitter, QDockWidget,
+                             QToolBar, QAction, QFileDialog, QMessageBox,
+                             QLabel, QMenu, QInputDialog, QShortcut,
+                             QApplication, QWidget, QVBoxLayout, QHBoxLayout, QColorDialog,
+                             QLineEdit, QToolButton, QDialog, QScrollArea,
+                             QGridLayout, QTreeWidget, QTreeWidgetItem,
+                             QListWidget, QListWidgetItem)
+from .editor import CodeEditor
+from .explorer import FileExplorer
+from .terminal import TerminalTabs
+from .scrolltabs import ScrollTabs, LooseTabs
+from .panels import DockerPanel, ComposePanel, K8sPanel, SSHPanel, AWSPanel, ToolsPanel
+from .gittabs import GitTabsPanel
+from .k8slive import K8sLivePanel
+from .cryptopanel import CryptoPanel
+from .linkpanel import LinkPanel
+from .cronpanel import CronPanel
+from .runbookpanel import RunbookPanel
+from .linuxpanel import LinuxTabsPanel
+from .generators import GENERATORS
+from .preview import WebPreview, HAS_WEBENGINE
+from .permspanel import PermsPanel
+from .searchpanel import SearchPanel
+from .quicktools import QuickTools
+from . import gitplus, session as sessionmod, codeshot, plugins as pluginsmod
+from .dashboard import Dashboard
+from .logtabs import LogsTabsPanel
+from .netpanel import NetworkTabsPanel
+from .monitor import MonitorTabsPanel
+from .snippetpanel import SnippetTabsPanel
+from .toolbox import ToolboxPanel
+from .prompanel import MetricsPanel
+from .diffpanel import DiffPanel
+from .envmanager import EnvManager
+from .iacpanel import IaCPanel
+from .dockerbuilders import DockerBuilders
+from .securityscan import SecurityScanPanel
+from .multiserver import MultiServerPanel
+from .shelltrace import ShellTracePanel
+from .errorpanel import ErrorPanel
+from .dbclient import DBPanel
+from .httpclient import HttpClient
+from .npmpanel import NpmPanel
+from .mermaidpanel import MermaidPanel
+from .zdraw import DrawPanel
+from .netlab import NetLabPanel
+from .todopanel import TodoPanel
+from .outlinepanel import OutlinePanel, outline
+from . import errors as errmod
+from .livelint import LintWorker
+from .jsontool import JsonYamlTool
+from .palette import QuickOpenDialog, CommandPalette
+from .theme import qss, THEMES, DEFAULT_THEME, LEGACY, is_dark, set_current
+
+
+def _scrolled(w):
+    """Tools panels live in a short dock: let tall content scroll instead of clipping."""
+    from PyQt5.QtWidgets import QScrollArea
+    from PyQt5.QtCore import Qt as _Qt
+    sa = QScrollArea()
+    sa.setWidgetResizable(True)
+    sa.setFrameShape(QScrollArea.NoFrame)
+    sa.setWidget(w)
+    sa._zc_inner = w  # direct ref for tests/panels that reach in
+    return sa
+from .i18n import apply_language, pick, T
+from . import icons, zrunbook
+from .hub import HubHost
+
+RUN_CMD = {
+    ".py": "python3 '{f}'", ".sh": "bash '{f}'", ".bash": "bash '{f}'",
+    ".js": "node '{f}'", ".mjs": "node '{f}'", ".go": "go run '{f}'",
+    ".c": "gcc '{f}' -o /tmp/zcode-run && /tmp/zcode-run",
+    ".cpp": "g++ '{f}' -o /tmp/zcode-run && /tmp/zcode-run",
+    ".cc": "g++ '{f}' -o /tmp/zcode-run && /tmp/zcode-run",
+    ".cs": "dotnet run",
+}
+DEBUG_CMD = {
+    ".sh": "bash -x '{f}'", ".bash": "bash -x '{f}'",
+    ".py": "python3 -m pdb '{f}'",
+    ".js": "node inspect '{f}'", ".mjs": "node inspect '{f}'",
+    ".go": "dlv debug '{f}'",
+    ".c": "gcc -g '{f}' -o /tmp/zcode-dbg && gdb /tmp/zcode-dbg",
+    ".cpp": "g++ -g '{f}' -o /tmp/zcode-dbg && gdb /tmp/zcode-dbg",
+    ".cc": "g++ -g '{f}' -o /tmp/zcode-dbg && gdb /tmp/zcode-dbg",
+    ".cs": "dotnet run",
+}
+
+
+class EditorTabs(QTabWidget):
+    _i18n_skip = True  # tab titles are filenames/data
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setTabsClosable(True)
+        self.setMovable(True)
+        self.setDocumentMode(True)
+        # keep tabs readable when the bar is squeezed: natural width + scroll
+        # buttons, ellipsis at the end instead of clipping mid-filename
+        self.tabBar().setExpanding(False)
+        self.tabBar().setElideMode(Qt.ElideMiddle)
+        self.tabBar().setUsesScrollButtons(True)
+
+
+class MainWindow(HubHost, QMainWindow):
+    def __init__(self, start_dir=None):
+        super().__init__()
+        self.mode = DEFAULT_THEME
+        self.lang = "en"
+        try:   # language first, so panels built below (terminal banner) start in it
+            from . import i18n as _i18n
+            _l = QSettings("Zeyad", "Z Code").value("lang", "en")
+            _i18n._CURRENT = _l if _l in ("ar", "en") else "en"
+        except Exception:
+            pass
+        self._active_editor = None
+        self._icon_actions = []   # (action, icon_name) re-tinted per theme
+        self.setWindowTitle("Z Code")
+        scr = QApplication.primaryScreen().availableGeometry() if QApplication.primaryScreen() else None
+        self.resize(min(1440, scr.width() - 40) if scr else 1440, min(900, scr.height() - 60) if scr else 900)
+        home = start_dir or os.path.expanduser("~")
+
+        # center: two editor groups for split view
+        self.tabs = EditorTabs()
+        self.tabs.setElideMode(Qt.ElideNone)
+        self.tabs.setUsesScrollButtons(True)
+        self.tabs.tabCloseRequested.connect(self.close_tab)
+        self.tabs.currentChanged.connect(self._tab_changed)
+        self.tabs2 = EditorTabs()
+        self.tabs2.setElideMode(Qt.ElideNone)
+        self.tabs2.tabCloseRequested.connect(self.close_tab)
+        self.tabs2.currentChanged.connect(self._tab_changed)
+        self.tabs2.hide()
+
+        # left: explorer
+        self.explorer = FileExplorer(home)
+        self.explorer_dock = QDockWidget("Files | الملفات", self)
+        self.explorer_dock.setObjectName("explorerDock")
+        self.explorer_dock.setWidget(self.explorer)
+        self.addDockWidget(Qt.LeftDockWidgetArea, self.explorer_dock)
+        self.explorer.file_open.connect(self.open_path)
+        self.explorer.cwd_changed.connect(self._cwd_changed)
+        self.explorer.terminal_here.connect(lambda d: self._run_in_terminal("true", cwd=d))
+        self.explorer.path_renamed.connect(self._explorer_renamed)
+        self.explorer.path_deleted.connect(self._explorer_deleted)
+
+        # right: tools tabs
+        self.tools_tabs = ScrollTabs()
+        self.git_panel = GitTabsPanel(lambda: self.explorer.root_path, self._pick_project_root)
+        self.git_panel.open_diff = self.open_diff
+        self.git_panel.open_path = self.open_path
+        self.docker_panel = DockerPanel(run_in_terminal=lambda c: self.terminal.run_command(c))
+        self.compose_panel = ComposePanel(lambda: self.explorer.root_path, self._pick_project_root)
+        self.k8s_panel = K8sLivePanel(lambda: self.explorer.root_path, self._pick_project_root)
+        self.ssh_panel = SSHPanel()
+        from .dotnetpanel import DotNetTabs
+        self.dotnet_panel = DotNetTabs(run_in_terminal=lambda c, cwd=None: self.terminal.run_command(c))
+        from .cloudpanel import CloudTabsPanel
+        self.cloud_panel = CloudTabsPanel(run_in_terminal=lambda c: self.terminal.run_command(c))
+        self.aws_panel = self.cloud_panel.aws
+        self.utils_panel = ToolsPanel()
+        self.link_panel = LinkPanel()
+        self.cron_panel = CronPanel()
+        self.runbook_panel = RunbookPanel(lambda: self.terminal, self.open_path,
+                                          focus_terminal=self._focus_terminal,
+                                          show_preview=self._show_preview_file)
+        self._rb_seen = {}   # editor -> [label, baseline_text, last_tick_text]; live runbook capture (3.55)
+        self._rb_timer = QTimer(self)
+        self._rb_timer.setInterval(1500)
+        self._rb_timer.timeout.connect(self._runbook_tick)
+        self.runbook_panel.on_start = self._runbook_begin
+        self.runbook_panel.on_stop = lambda: self._runbook_tick(force=True)
+        self.sysadmin_panel = LinuxTabsPanel(run_in_terminal=lambda c: self.terminal.run_command(c))
+        self.perms_panel = self.sysadmin_panel.perms
+        self.json_tool = JsonYamlTool()
+        self.quick_tools = QuickTools()
+        self.crypto_panel = CryptoPanel(run_in_terminal=lambda c: self.terminal.run_command(c))
+        self.log_panel = LogsTabsPanel()
+        self.ports_panel = NetworkTabsPanel()
+        self.monitor_panel = MonitorTabsPanel()
+        self.env_manager = EnvManager()
+        self.iac_panel = IaCPanel(run_in_terminal=lambda c: self.terminal.run_command(c))
+        self.docker_builders = DockerBuilders()
+        self.security_scan = SecurityScanPanel()
+        self.multi_server = MultiServerPanel()
+        self.shell_trace = ShellTracePanel()
+        self.multi_server.ssh_requested = self._open_ssh_terminal
+        from .datapanel import DataTabsPanel
+        self.data_panel = DataTabsPanel()
+        self.db_panel = self.data_panel.client
+        from .apipanel import ApiTabsPanel
+        self.api_panel = ApiTabsPanel()
+        self.http_client = self.api_panel.client
+        self.npm_panel = NpmPanel(lambda: self.explorer.root_path,
+                                  self._run_in_terminal, self.show_web_preview_url)
+        from .packagespanel import PackagesPanel
+        self.packages_panel = PackagesPanel(lambda: self.explorer.root_path)
+        from .vagrantpanel import VagrantPanel
+        self.vagrant_panel = VagrantPanel(lambda: self.explorer.root_path,
+                                          self._run_in_terminal, self.open_path)
+        from .secpanel import SecurityTabsPanel
+        self.security_panel = SecurityTabsPanel(
+            lambda: self.explorer.root_path,
+            lambda p, line=0: self.open_at_line(p, line) if line else self.open_path(p),
+            self.show_web_preview_url,
+            run_in_terminal=lambda c: self.terminal.run_command(c))
+        self.sectools_panel = self.security_panel.sectools
+        self.security_scan = self.security_panel.secscan
+        from .webservers import WebServers
+        self.web_servers = WebServers(self.open_path, self._run_in_terminal)
+        from .helmpanel import ChartsPanel
+        self.charts_panel = ChartsPanel(lambda: self.explorer.root_path or os.getcwd(), self.open_path)
+        from .remotedesktop import RemotePanel
+        self.remote_panel = RemotePanel()
+        from .browserpanel import BrowserPanel
+        self.browser_panel = BrowserPanel(getattr(self, "lang", "en"))
+        self.mermaid_panel = MermaidPanel()
+        self.draw_panel = DrawPanel(lambda: self.explorer.root_path)
+        self.netlab_panel = NetLabPanel(run_in_terminal=lambda c: self.terminal.run_command(c))
+        self.todo_panel = TodoPanel(lambda: self.explorer.root_path, self.open_at_line)
+        self.outline_panel = OutlinePanel()
+        self.snippet_panel = SnippetTabsPanel()
+        self.toolbox_panel = ToolboxPanel()
+        self.metrics_panel = MetricsPanel(run_in_terminal=lambda c: self.terminal.run_command(c))
+        self.diff_panel = DiffPanel()
+        self.snippet_panel.insert_snippet = self._insert_snippet
+        self.outline_panel.tree.itemDoubleClicked.connect(self._outline_jump)
+        self.outline_panel.tree.itemClicked.connect(self._outline_jump)
+        for w, t in ((self.git_panel, "Git"), (self.docker_panel, "Docker"),
+                     (self.compose_panel, "Compose"), (self.k8s_panel, "K8s"),
+                     (self.ssh_panel, "SSH"), (self.cloud_panel, "Cloud | سحابة"),
+                     (self.link_panel, "Link"), (self.cron_panel, "Cron"),
+                     (self.runbook_panel, "Runbook"),
+                     (self.sysadmin_panel, "Linux | لينكس"),
+                     (self.json_tool, "JSON⇄YAML"),
+                     (self.quick_tools, "Quick | سريعة"),
+                     (self.crypto_panel, "Crypto | تشفير"),
+                     (self.log_panel, "Logs | لوجات"),
+                     (self.ports_panel, "Network | شبكة"),
+                     (self.monitor_panel, "Monitor | مراقبة"),
+                     (self.metrics_panel, "Metrics | مقاييس"),
+                     (self.multi_server, "Servers | سيرفرات"),
+                     (self.iac_panel, "IaC"),
+                     (self.docker_builders, "Docker build"),
+                     (self.security_panel, "Security | أمان"),
+                     (self.env_manager, ".env"),
+                     (self.data_panel, "Data | بيانات"),
+                     (self.api_panel, "API"),
+                     (self.npm_panel, "Web | ويب"),
+                     (self.dotnet_panel, "DotNet | دوت نت"),
+                     (self.mermaid_panel, "Mermaid"),
+                     (self.draw_panel, "Z Draw | رسم"),
+                     (self.netlab_panel, "Net Lab | شبكات"),
+                     (self.todo_panel, "TODO"),
+                     (self.outline_panel, "Outline | الرموز"),
+                     (self.snippet_panel, "Snippets | قوالب"),
+                     (self.toolbox_panel, "Toolbox | صندوق"),
+                     (self.diff_panel, "Diff | مقارنة"),
+                     (self.shell_trace, "ShTrace | تتبع"),
+                     (self.browser_panel, "Browser | متصفح"),
+                     (self.packages_panel, "Packages | حزم"),
+                     (self.vagrant_panel, "Vagrant"),
+                     (self.remote_panel, "Remote | ريموت"),
+                     (self.web_servers, "Web Servers | سيرفرات الويب"),
+                     (self.charts_panel, "Charts | شارتات"),
+                     (self.utils_panel, "Tools | أدوات")):
+            self.tools_tabs.addTab(_scrolled(w), t)
+        self.ssh_panel.open_remote.connect(self.open_remote_file)
+        self.ssh_panel.term_requested = self._open_ssh_terminal
+        self.k8s_panel.live.term_command.connect(
+            lambda c: (self.terminal_dock.setVisible(True),
+                       self.bottom_tabs.setCurrentWidget(self.terminal),
+                       self.terminal.new_tab(),
+                       self.terminal.run_command(c)))
+        self.crypto_panel.ssh.term_command.connect(
+            lambda c: (self.terminal_dock.setVisible(True),
+                       self.bottom_tabs.setCurrentWidget(self.terminal),
+                       self.terminal.new_tab(),
+                       self.terminal.run_command(c)))
+        self._apply_tool_tab_icons()
+        self.tools_dock = QDockWidget("DevOps | أدوات", self)
+        self.tools_dock.setObjectName("toolsDock")
+        self.tools_dock.setWidget(self.tools_tabs)
+        self.addDockWidget(Qt.RightDockWidgetArea, self.tools_dock)
+
+        # embedded web preview (HTML/CSS/JS), tabbed next to the tools dock
+        self.preview = WebPreview("Web preview | معاينة الويب")
+        self.preview_dock = QDockWidget("Web preview | معاينة الويب", self)
+        self.preview_dock.setObjectName("previewDock")
+        self.preview_dock.setWidget(self.preview)
+        self.addDockWidget(Qt.RightDockWidgetArea, self.preview_dock)
+        self.tabifyDockWidget(self.tools_dock, self.preview_dock)
+        self.tools_dock.raise_()
+        self._preview_file = None
+
+        # center layout: find bar + breadcrumbs + editor groups
+        editor_box = QWidget()
+        vb = QVBoxLayout(editor_box)
+        vb.setContentsMargins(0, 0, 0, 0)
+        vb.setSpacing(0)
+        vb.addWidget(self._build_find_bar())
+        self.crumbs = QLabel("—")
+        self.crumbs.setObjectName("crumbs")
+        self.crumbs.hide()
+        vb.addWidget(self.crumbs)
+        self.split = QSplitter(Qt.Horizontal)
+        self.split.addWidget(self.tabs)
+        self.split.addWidget(self.tabs2)
+        vb.addWidget(self.split, 1)
+        self.setCentralWidget(editor_box)
+
+        # bottom dock: terminal tabs + search + problems, like the VS Code panel
+        self.terminal = TerminalTabs(home)
+        self.search_panel = SearchPanel(lambda: self.explorer.root_path, self.open_at_line)
+        class _ProblemsTree(QTreeWidget):
+            def paintEvent(self, ev):
+                super().paintEvent(ev)
+                if self.topLevelItemCount() == 0:
+                    from PyQt5.QtGui import QPainter, QColor
+                    from PyQt5.QtCore import Qt as _Qt
+                    p = QPainter(self.viewport())
+                    c = self.palette().color(self.foregroundRole())
+                    c.setAlpha(150)
+                    p.setPen(c)
+                    p.drawText(self.viewport().rect(), _Qt.AlignCenter, T(
+                        "No problems found. Lint runs on save and on the Lint button; "
+                        "errors and warnings land here, double-click jumps to the line. | "
+                        "مفيش مشاكل. الفحص بيشتغل عند الحفظ ومن زرار Lint؛ الأخطاء والتحذيرات "
+                        "بتظهر هنا، والدوس المزدوج يوصلك للسطر."))
+                    p.end()
+        self.problems = _ProblemsTree()
+        self.problems.setHeaderLabels(["File | الملف", "Ln | سطر", "Issue | المشكلة"])
+        self.problems.setColumnWidth(0, 320)
+        self.problems.itemDoubleClicked.connect(self._problem_jump)
+        self._lsp_clients = {}     # lang -> LSPClient | False (missing server)
+        self._lsp_starting = set()
+        self._lsp_diags = {}       # uri -> [(line, message)]
+        self._lsp_debounce = {}    # id(editor) -> QTimer
+        from PyQt5.QtCore import QObject, pyqtSignal
+        class _LSPBridge(QObject):
+            diags = pyqtSignal(str, list)
+            started = pyqtSignal(str)
+        self._lsp_bridge = _LSPBridge(self)
+        self._lsp_bridge.diags.connect(self._lsp_on_diags)
+        self._lsp_bridge.started.connect(self._lsp_reopen_docs)
+        self.bottom_tabs = LooseTabs()
+        self.bottom_tabs.addTab(self.terminal, "Terminal | الطرفية")
+        self.bottom_tabs.addTab(self.search_panel, "Search | بحث")
+        self.bottom_tabs.addTab(self.problems, "Problems | مشاكل")
+        self.errors_panel = ErrorPanel()
+        self.errors_panel.jump_requested.connect(self._error_jump)
+        self.errors_panel.fix_requested.connect(self._apply_error_fix)
+        self.bottom_tabs.addTab(self.errors_panel, "Errors | أخطاء")
+        from .debugpanel import DebugPanel
+        self.debug_panel = DebugPanel(self)
+        self.bottom_tabs.addTab(self.debug_panel, "Debug | ديبجر")
+        from .taskpanel import TaskPanel
+        self.task_panel = TaskPanel(self)
+        self.bottom_tabs.addTab(self.task_panel, "Tasks | مهام")
+        self._apply_tool_tab_icons()
+        self.terminal_dock = QDockWidget("Terminal | الطرفية", self)
+        self.terminal_dock.setObjectName("terminalDock")
+        self.terminal_dock.setWidget(self.bottom_tabs)
+        self.addDockWidget(Qt.BottomDockWidgetArea, self.terminal_dock)
+
+        # docks behave like VS Code panels: move, stack, float, close
+        for d in (self.explorer_dock, self.tools_dock, self.preview_dock, self.terminal_dock):
+            d.setAllowedAreas(Qt.AllDockWidgetAreas)
+            d.setFeatures(QDockWidget.DockWidgetMovable |
+                          QDockWidget.DockWidgetClosable |
+                          QDockWidget.DockWidgetFloatable)
+        self._build_actions()
+        self._build_menus()
+        self._build_toolbar()
+        self._build_statusbar()
+        self._build_banner()
+        self._build_shortcuts()
+        self.editor_zoom = 0
+        self._restore_settings()
+        self.installEventFilter(self)
+        QTimer.singleShot(150, self._lazy_extras)  # after first paint: startup stays fast
+        self._build_activity_bar()
+        self.apply_theme(self.mode)
+        QTimer.singleShot(0, self.restore_detached)
+        from PyQt5.QtWidgets import QApplication as _QA
+        apply_language(self, self.lang, _QA.instance())
+        self.link_panel.set_lang(self.lang)
+        self._apply_lang_extras()
+        self._latin_digits()
+        self.new_tab()
+
+        # crash recovery: debounced backups of modified buffers (3.49)
+        from .recovery import RecoveryStore
+        self.recovery = RecoveryStore()
+        from .localhistory import HistoryStore
+        self.history = HistoryStore()
+        self._backup_timers = {}   # editor -> QTimer (debounce 2s after last edit)
+        QApplication.instance().aboutToQuit.connect(self._clean_exit)
+        QTimer.singleShot(1500, self._offer_recovery)
+
+        # autosave timer (off unless enabled in View menu)
+        self._autosave_timer = QTimer(self, interval=10000)
+        self._autosave_timer.timeout.connect(self._autosave)
+        if getattr(self, "_autosave_on", False):
+            self._autosave_timer.start()
+
+    # ---------- editors across groups ----------
+    def _groups(self):
+        return [g for g in (self.tabs, self.tabs2) if g.isVisible() or g.count()]
+
+    def _all_editors(self):
+        out = []
+        for g in (self.tabs, self.tabs2):
+            for i in range(g.count()):
+                w = g.widget(i)
+                if isinstance(w, CodeEditor):
+                    out.append(w)
+        return out
+
+    def _group_of(self, ed):
+        for g in (self.tabs, self.tabs2):
+            if g.indexOf(ed) >= 0:
+                return g
+        return None
+
+    def current_editor(self):
+        if self._active_editor is not None and self._group_of(self._active_editor) is not None:
+            return self._active_editor
+        w = self.tabs.currentWidget()
+        return w if isinstance(w, CodeEditor) else None
+
+    def _register_editor(self, ed):
+        ed.SCN_MODIFIED.connect(lambda *_a, e=ed: self._outline_maybe(e))
+        ed.textChanged.connect(lambda e=ed: self._schedule_backup(e))
+        orig_focus = ed.focusInEvent
+        def _focus(ev, e=ed, f=orig_focus):
+            self._active_editor = e
+            f(ev)
+        ed.focusInEvent = _focus
+        return ed
+
+    # ---------- crash recovery (3.49) ----------
+    def _schedule_backup(self, ed):
+        t = self._backup_timers.get(ed)
+        if t is None:
+            t = QTimer(self, singleShot=True, interval=2000)
+            t.timeout.connect(lambda e=ed: self._backup_editor(e))
+            self._backup_timers[ed] = t
+        t.start()  # restarting the singleshot debounces rapid typing
+
+    def _backup_editor(self, ed):
+        try:
+            if ed.file_path and ed.isModified():
+                self.recovery.save(ed.file_path, ed.text(), ed.getCursorPosition()[0])
+        except RuntimeError:
+            self._backup_timers.pop(ed, None)  # editor already deleted
+
+    def _clean_exit(self):
+        try:
+            self.debug_panel.stop()
+        except Exception:
+            pass
+        self.recovery.clear_all()  # a clean quit leaves nothing to restore
+
+    def _offer_recovery(self):
+        backups = self.recovery.backups()
+        if not backups:
+            return
+        from .i18n import ask_yes_no
+        if not ask_yes_no(
+                self, "Z Code",
+                "Z Code closed unexpectedly with %d unsaved file(s). Restore them? | "
+                "Z Code اتقفل فجأة وفيه %d ملف مش محفوظ. ترجّعهم؟" % (len(backups), len(backups))):
+            self.recovery.clear_all()
+            return
+        restored = 0
+        for meta in backups:
+            try:
+                with open(meta["backup"], encoding="utf-8", errors="replace") as f:
+                    text = f.read()
+                path = meta["path"]
+                ed = self.new_tab(path) if os.path.exists(path) else self.new_tab(
+                    title=os.path.basename(path) + " " + T("(recovered) | (مسترجع)"))
+                if ed is None:
+                    continue
+                ed.setText(text)
+                ed.setModified(True)
+                ed.setCursorPosition(int(meta.get("cursor", 0)), 0)
+                restored += 1
+            except Exception:
+                continue
+        self.recovery.clear_all()  # restored buffers re-backup themselves on edit
+        if restored:
+            self.statusBar().showMessage(
+                T("restored %d unsaved file(s) | رجّعنا %d ملف مش محفوظ" % (restored, restored)), 5000)
+
+    # ---------- zoom ----------
+    def _sync_zoom(self, ed):
+        self.editor_zoom = int(ed.SendScintilla(ed.SCI_GETZOOM))
+        for w in self._all_editors():
+            if w is not ed:
+                w.SendScintilla(w.SCI_SETZOOM, self.editor_zoom)
+
+    def zoom(self, delta):
+        fw = QApplication.focusWidget()
+        tv = self.terminal.view
+        if fw is not None and tv is not None and (fw is tv or tv.isAncestorOf(fw)):
+            if delta == 0:
+                self.terminal.zoom_reset()
+            else:
+                self.terminal.zoom(delta)
+            return
+        self.editor_zoom = max(-8, min(20, 0 if delta == 0 else self.editor_zoom + delta))
+        for w in self._all_editors():
+            w.SendScintilla(w.SCI_SETZOOM, self.editor_zoom)
+
+    # ---------- chrome ----------
+    def _build_banner(self):
+        banner = QLabel("Develop By Zeyad Hossam")
+        banner.setObjectName("banner")
+        banner.setAlignment(Qt.AlignCenter)
+        self.statusBar().addPermanentWidget(banner, 1)
+
+    def _build_statusbar(self):
+        self.sb_file = QLabel("—")
+        self.sb_pos = QLabel("Ln 1, Col 1")
+        self.sb_lang = QLabel("")
+        hint = QLabel("Tab: accept suggestion · Alt+←/→: panes · Ctrl+`: terminal · Ctrl+P: quick open · F5: run | "
+                      "Tab: يقبل الاقتراح · Alt+←/→: تنقل · Ctrl+`: الطرفية · Ctrl+P: فتح سريع · F5: تشغيل")
+        hint.setObjectName("hint")
+        self.statusBar().addWidget(self.sb_file, 1)
+        self.statusBar().addWidget(hint, 2)
+        self.statusBar().addWidget(self.sb_lang)
+        self.statusBar().addWidget(self.sb_pos)
+
+    def _mk_action(self, text, fn, sc=None, icon_name=None):
+        a = QAction(text, self)
+        a.triggered.connect(fn)
+        if sc:
+            a.setShortcut(QKeySequence(sc))
+        if icon_name:
+            self._icon_actions.append((a, icon_name))
+        return a
+
+    def _build_actions(self):
+        A = self._mk_action
+        self.act_new = A("New | جديد", lambda: self.new_tab(), "Ctrl+N")
+        self.act_open = A("Open | فتح", self.open_dialog, "Ctrl+O", "open")
+        self.act_new_project = A("New Project | مشروع جديد", self.new_project_dialog, "Ctrl+Shift+N", "plus")
+        self.act_open_folder = A("Open Folder | افتح فولدر", self._pick_project_root, "Ctrl+Shift+O", "open")
+        self.act_save = A("Save | حفظ", self.save_current, "Ctrl+S", "save")
+        self.act_saveas = A("Save As | حفظ باسم", self.save_as, "Ctrl+Shift+S")
+        self.act_close = A("Close Tab | قفل التاب", lambda: self.close_tab(), "Ctrl+W")
+        self.act_run = A("Run | تشغيل", self.run_current, "F5", "run")
+        self.act_debug = A("Debug | تتبع", self.debug_current, "Shift+F5", "debug")
+        self.act_lint = A("Lint | فحص", self.lint_current, "F7", "lint")
+        self.act_theme = A("Next theme | الثيم التالي", self.cycle_theme, "Ctrl+Shift+T", "theme")
+        self.act_explorer = self.explorer_dock.toggleViewAction()
+        self.act_explorer.setText("Explorer | الملفات")
+        self.act_explorer.setShortcut("Ctrl+B")
+        self.act_tools = self.tools_dock.toggleViewAction()
+        self.act_tools.setText("Tools panel | لوحة الأدوات")
+        self.act_tools.setShortcut("Ctrl+J")
+        self.act_term = A("Terminal | الطرفية", self.toggle_terminal, "Ctrl+`", "terminal")
+        self.act_reset_layout = A("Reset layout | إعادة ضبط التخطيط", self.reset_layout, "Ctrl+Alt+0")
+        self.act_fullscreen = A("Full screen | ملء الشاشة", self.toggle_fullscreen)
+        self.act_max_tools = A("Maximize tools panel | تكبير لوحة الأدوات", self.toggle_tools_maximized)
+        self.act_md = A("Markdown Preview | معاينة MD", self.md_preview)
+        self.act_preview = self.preview_dock.toggleViewAction()
+        self.act_preview.setText("Web Preview | معاينة الويب")
+        self.act_preview.setShortcut("Ctrl+Shift+V")
+        self.act_find = A("Find | بحث", self.show_find_bar, "Ctrl+F", "search")
+        self.act_replace = A("Replace | استبدال", self.show_replace_bar, "Ctrl+H", "replace")
+        self.act_find_files = A("Find in Files | بحث في الملفات", self.show_search_panel, "Ctrl+Shift+F", "search")
+        self.act_quick = A("Quick Open | فتح سريع", self.quick_open, "Ctrl+P", "files")
+        self.act_palette = A("Command Palette | قايمة الأوامر", self.command_palette, "Ctrl+Shift+P", "palette")
+        self.act_goto = A("Go to Line | روح لسطر", self.goto_line, "Ctrl+G")
+        self.act_lang_menu = A("Language | اللغة", self.toggle_language, "Ctrl+L")
+        self.act_settings = A("Settings | الإعدادات", self.open_settings, "Ctrl+,")
+        self.act_history = A("Local History | السجل المحلي", self.open_history)
+        self.act_diffdisk = A("Diff with saved file | قارن بالمحفوظ", self.diff_with_disk)
+        self.act_pdf = A("Open PDF externally | فتح PDF", self.open_pdf_external)
+        self.act_zin = A("Zoom In | تكبير الخط", lambda: self.zoom(1), "Ctrl+=")
+        self.act_zout = A("Zoom Out | تصغير الخط", lambda: self.zoom(-1), "Ctrl+-")
+        self.act_zreset = A("Zoom Reset | حجم الخط الأصلي", lambda: self.zoom(0), "Ctrl+0")
+        self.act_split = A("Split Editor | تقسيم المحرر", self.split_editor, "Ctrl+\\", "split")
+        self.act_unsplit = A("Close Split | قفل التقسيم", self.unsplit_editor)
+        self.act_wrap = A("Word Wrap | التفاف السطور", self.toggle_wrap, "Alt+Z")
+        self.act_ws = A("Render Whitespace | إظهار المسافات", self.toggle_whitespace)
+        self.act_autosave = A("Autosave | حفظ تلقائي", self.toggle_autosave)
+        self.act_autosave.setCheckable(True)
+        self.act_cheatsheet = A("Shortcuts Cheat Sheet | شيت الاختصارات", self._shortcuts_help, "F1", "cheatsheet")
+        self.act_newterm = A("New Terminal Tab | تاب طرفية جديد", lambda: self.terminal.new_tab(), "Ctrl+Shift+`", "plus")
+
+    def _build_activity_bar(self):
+        """VS Code-style icon rail on the far left: toggles the panels."""
+        self.act_bar = QToolBar("panels", self)
+        self.act_bar.setObjectName("activityBar")
+        self.act_bar.setMovable(False)
+        self.act_bar.setFloatable(False)
+        self.act_bar.setOrientation(Qt.Vertical)
+        self.act_bar.setToolButtonStyle(Qt.ToolButtonIconOnly)
+        self.act_bar.setIconSize(self.act_bar.iconSize() * 1.2)
+        for dock, name, tip in (
+                (self.explorer_dock, "files", "Files | الملفات"),
+                (self.terminal_dock, "terminal", "Terminal | الطرفية"),
+                (self.preview_dock, "preview", "Web preview | معاينة الويب"),
+                (self.tools_dock, "tools", "Tools | الأدوات")):
+            a = dock.toggleViewAction()
+            a._i18n_orig = dock.windowTitle()  # bilingual source before any pick
+            self._icon_actions.append((a, name))
+            a.setToolTip(pick(tip, self.lang))
+            self.act_bar.addAction(a)
+        self.act_hub = QAction(self)
+        self._icon_actions.append((self.act_hub, "palette"))
+        self.act_hub.setToolTip("Hub | المركز (Ctrl+Shift+H)")
+        self.act_hub.triggered.connect(self.show_hub)
+        self.act_bar.addAction(self.act_hub)
+        self.act_bar.addSeparator()
+        self.act_lang = QAction(self)
+        self._icon_actions.append((self.act_lang, "globe"))
+        self.act_lang.setToolTip("Language | اللغة")
+        self.act_lang.triggered.connect(self.toggle_language)
+        self.act_bar.addAction(self.act_lang)
+        self.addToolBar(Qt.LeftToolBarArea, self.act_bar)
+
+    def _apply_lang_extras(self):
+        dash = getattr(self, "dash", None)
+        if dash is not None:
+            i = self.tabs.indexOf(dash)
+            if i >= 0:
+                self.tabs.setTabText(i, T("البداية | Start"))
+        for m, title in self._menu_titles:
+            m.menuAction().setText(pick(title, self.lang))
+        for d in (self.explorer_dock, self.tools_dock, self.preview_dock, self.terminal_dock):
+            orig = getattr(d, "_i18n_orig", d.windowTitle())
+            d.toggleViewAction().setText(pick(orig, self.lang))
+        pa = getattr(self, "_plugin_api", None)
+        if pa is not None:
+            for title, widget in pa.tabs:
+                i = self.tools_tabs.indexOf(widget)
+                if i >= 0:
+                    self.tools_tabs.setTabText(i, T(title))
+        pi = getattr(self, "plugins_info", None)
+        if pi is not None:
+            i = self.tools_tabs.indexOf(pi)
+            if i >= 0:
+                self.tools_tabs.setTabText(i, T("Plugins | إضافات"))
+        ep = getattr(self, "errors_panel", None)
+        if ep is not None:
+            ep.retranslate()
+        self._apply_tool_tab_icons()
+
+    def toggle_language(self):
+        self.lang = "en" if self.lang == "ar" else "ar"
+        st = QSettings("Zeyad", "Z Code")
+        st.setValue("lang", self.lang)
+        from PyQt5.QtWidgets import QApplication as _QA
+        apply_language(self, self.lang, _QA.instance())
+        self._apply_lang_extras()
+        for i in range(self.tabs.count()):
+            ed = self.tabs.widget(i)
+            if getattr(ed, "file_path", "x") is None and self.tabs.tabText(i).lstrip("*● ") in ("untitled", "بدون اسم"):
+                self.tabs.setTabText(i, T("untitled | بدون اسم"))
+        self.link_panel.set_lang(self.lang)
+        self.act_lang.setText("English" if self.lang == "ar" else "العربية")
+
+    # ---------- find / replace ----------
+    def _build_find_bar(self):
+        self.find_bar = QWidget(self)
+        hb = QHBoxLayout(self.find_bar)
+        hb.setContentsMargins(8, 3, 8, 3)
+        hb.addWidget(QLabel("Find | بحث:"))
+        self.find_edit = QLineEdit()
+        self.find_edit.setPlaceholderText("اكتب وادخل Enter | type and press Enter")
+        self.find_edit.returnPressed.connect(self.find_next)
+        hb.addWidget(self.find_edit, 1)
+        self.replace_edit = QLineEdit()
+        self.replace_edit.setPlaceholderText("استبدال | replace")
+        self.replace_edit.returnPressed.connect(self.replace_one)
+        self.replace_edit.hide()
+        hb.addWidget(self.replace_edit, 1)
+        nxt = QToolButton(text="Next | التالي")
+        nxt.clicked.connect(self.find_next)
+        rep = QToolButton(text="Replace | استبدل")
+        rep.clicked.connect(self.replace_one)
+        rep.hide()
+        self._rep_btn = rep
+        rep_all = QToolButton(text="All | الكل")
+        rep_all.clicked.connect(self.replace_all)
+        rep_all.hide()
+        self._rep_all_btn = rep_all
+        close = QToolButton(text="✕")
+        close.clicked.connect(self.find_bar.hide)
+        for w in (nxt, rep, rep_all, close):
+            hb.addWidget(w)
+        self.find_bar.hide()
+        return self.find_bar
+
+    def show_find_bar(self):
+        self.replace_edit.hide()
+        self._rep_btn.hide()
+        self._rep_all_btn.hide()
+        self.find_bar.show()
+        self.find_edit.setFocus()
+        self.find_edit.selectAll()
+
+    def show_replace_bar(self):
+        self.replace_edit.show()
+        self._rep_btn.show()
+        self._rep_all_btn.show()
+        self.find_bar.show()
+        self.find_edit.setFocus()
+        self.find_edit.selectAll()
+
+    def find_next(self):
+        ed = self.current_editor()
+        q = self.find_edit.text()
+        if not ed or not q:
+            return
+        ok = ed.findFirst(q, False, False, False, True)
+        if not ok:
+            self.statusBar().showMessage("مش موجود | not found", 2500)
+
+    def replace_one(self):
+        ed = self.current_editor()
+        q = self.find_edit.text()
+        if not ed or not q:
+            return
+        if ed.selectedText() == q:
+            ed.replaceSelectedText(self.replace_edit.text())
+        self.find_next()
+
+    def replace_all(self):
+        ed = self.current_editor()
+        q = self.find_edit.text()
+        if not ed or not q:
+            return
+        r = self.replace_edit.text()
+        body = ed.text()
+        n = body.count(q)
+        if n:
+            ed.setText(body.replace(q, r))
+            self.statusBar().showMessage(f"اتبدلت {n} | replaced {n}", 3000)
+
+    # ---------- menus ----------
+    def _build_menus(self):
+        self._menu_titles = []
+        def _menu(title):
+            m = self.menuBar().addMenu(title)
+            self._menu_titles.append((m, title))
+            return m
+        m_file = _menu("File | ملف")
+        for a in (self.act_new, self.act_new_project, self.act_open, self.act_open_folder,
+                  self.act_save, self.act_saveas, self.act_autosave,
+                  self.act_close, self.act_run, self.act_debug, self.act_lint,
+                  self.act_quick):
+            m_file.addAction(a)
+        self.m_recent = m_file.addMenu("Recent Files | ملفات قريبة")
+        self._rebuild_recent_menu()
+        m_view = _menu("View | عرض")
+        m_theme = m_view.addMenu("Theme | الثيم")
+        for name in THEMES:
+            a = QAction(name, self)
+            a.setCheckable(True)
+            a.triggered.connect(lambda _=False, n=name: self.apply_theme(n))
+            m_theme.addAction(a)
+        self._theme_actions = list(m_theme.actions())
+        for a in (self.act_theme, self.act_explorer, self.act_tools, self.act_term,
+                  self.act_split, self.act_unsplit, self.act_wrap, self.act_autosave,
+                  self.act_zin, self.act_zout, self.act_zreset,
+                  self.act_preview, self.act_find, self.act_replace,
+                  self.act_find_files, self.act_lang_menu,
+                  self.act_md, self.act_pdf, self.act_palette, self.act_goto,
+                  self.act_newterm, self.act_max_tools, self.act_reset_layout, self.act_fullscreen,
+                  self.act_settings, self.act_history, self.act_diffdisk):
+            m_view.addAction(a)
+        m_gen = _menu("Generate | توليد")
+        for g in GENERATORS:
+            a = QAction(g["name"], self)
+            a.triggered.connect(lambda _=False, gg=g: self.run_generator(gg))
+            m_gen.addAction(a)
+        m_help = _menu("Help | مساعدة")
+        m_help.addAction(self.act_cheatsheet)
+        shot_a = QAction("صورة للكود | Code screenshot", self)
+        shot_a.triggered.connect(self.code_shot)
+        home_a = QAction("البداية | Home", self)
+        home_a.triggered.connect(self.show_home)
+        about = QAction("About Z Code | عن البرنامج", self)
+        about.triggered.connect(self._about)
+        m_help.addAction(shot_a)
+        m_help.addAction(home_a)
+        m_help.addAction(about)
+
+    def _rebuild_recent_menu(self):
+        self.m_recent.clear()
+        st = QSettings("Zeyad", "Z Code")
+        recents = st.value("recent_files", []) or []
+        if isinstance(recents, str):
+            recents = [recents]
+        for f in recents[:12]:
+            a = QAction(f, self)
+            a.triggered.connect(lambda _=False, p=f: self.open_path(p))
+            self.m_recent.addAction(a)
+        if not recents:
+            self.m_recent.addAction("(فاضي | empty)").setEnabled(False)
+
+    def _push_recent(self, path):
+        if not path:
+            return
+        st = QSettings("Zeyad", "Z Code")
+        recents = st.value("recent_files", []) or []
+        if isinstance(recents, str):
+            recents = [recents]
+        recents = [path] + [r for r in recents if r != path]
+        st.setValue("recent_files", recents[:15])
+        self._rebuild_recent_menu()
+
+    def _build_toolbar(self):
+        tb = QToolBar("main", self)
+        tb.setObjectName("mainToolBar")
+        tb.setMovable(True)
+        tb.setFloatable(False)
+        tb.setAllowedAreas(Qt.TopToolBarArea | Qt.LeftToolBarArea | Qt.RightToolBarArea | Qt.BottomToolBarArea)
+        from .zmark import BrandMark
+        self.brand_mark = BrandMark(self.mode, 24)
+        tb.addWidget(self.brand_mark)
+        tb.addSeparator()
+        for a in (self.act_open, self.act_save, self.act_run, self.act_debug, self.act_lint):
+            tb.addAction(a)
+        tb.addSeparator()
+        for a in (self.act_quick, self.act_find_files, self.act_term, self.act_theme, self.act_cheatsheet):
+            tb.addAction(a)
+        tb.addAction(self.act_tools)
+        self.addToolBar(tb)
+
+    def _retint_icons(self):
+        c = THEMES.get(self.mode, THEMES[DEFAULT_THEME])
+        for a, name in self._icon_actions:
+            a.setIcon(icons.icon(name, c["accent"]))
+
+    # ---------- shortcuts (registry-driven, rebindable in Settings, 3.50) ----------
+    def _build_shortcuts(self):
+        from .settingspanel import SHORTCUT_TABLE
+        self._shortcut_objs = {}
+        for key, _label, _default, make in SHORTCUT_TABLE:
+            sc = QShortcut(QKeySequence(self.shortcut_sequence(key)), self,
+                           activated=make(self))
+            self._shortcut_objs[key] = sc
+
+    def shortcut_sequence(self, key):
+        from .settingspanel import shortcut_sequence
+        return shortcut_sequence(key)
+
+    def rebind_shortcut(self, key, seq):
+        sc = self._shortcut_objs.get(key)
+        if sc is None or not seq:
+            return
+        sc.setKey(QKeySequence(seq))
+        QSettings("Zeyad", "Z Code").setValue("shortcut/" + key, seq)
+
+    def reset_shortcuts(self):
+        from .settingspanel import SHORTCUT_TABLE
+        st = QSettings("Zeyad", "Z Code")
+        for key, _label, default, _make in SHORTCUT_TABLE:
+            st.remove("shortcut/" + key)
+            sc = self._shortcut_objs.get(key)
+            if sc is not None:
+                sc.setKey(QKeySequence(default))
+
+    def open_settings(self):
+        from .settingspanel import SettingsDialog
+        SettingsDialog(self).exec_()
+
+    def open_history(self):
+        """3.52: local history of the current file (view, diff, restore)."""
+        ed = self.current_editor()
+        if not ed or not ed.file_path:
+            self.statusBar().showMessage(
+                T("no file open | مفيش ملف مفتوح"), 3000)
+            return
+        from .historypanel import HistoryDialog
+        HistoryDialog(self, ed.file_path, self.history).exec_()
+
+    def format_document(self):
+        """Shift+Alt+F: real formatter for the file type (see formatter.py)."""
+        ed = self.current_editor()
+        if ed is None:
+            return None
+        from .formatter import format_text
+        old = ed.text()
+        new, note = format_text(old, ed.file_path or "")
+        if new != old:
+            line, col = ed.getCursorPosition()
+            ed.beginUndoAction()
+            ed.selectAll()
+            ed.replaceSelectedText(new)
+            ed.endUndoAction()
+            ed.setCursorPosition(min(line, ed.lines() - 1), 0)
+        self.statusBar().showMessage(
+            T("%s: %s | %s: %s" % ("formatted" if new != old else "already formatted", note,
+                                    "اتنسّق" if new != old else "منسّق أصلا", note)), 5000)
+        return new != old
+
+    def goto_symbol(self):
+        """3.53: go to symbol in the current file (filterable popup)."""
+        ed = self.current_editor()
+        if not ed:
+            return
+        from .outlinepanel import outline
+        rows = outline(getattr(ed, "lang", "") or "", ed.text())
+        if not rows:
+            self.statusBar().showMessage(T("no symbols in this file | مفيش رموز في الملف ده"), 3000)
+            return
+        d = QDialog(self)
+        d.setWindowTitle(T("go to symbol | روح للرمز"))
+        v = QVBoxLayout(d)
+        filt = QLineEdit()
+        filt.setPlaceholderText(T("type to filter | اكتب للتصفية"))
+        lst = QListWidget()
+        v.addWidget(filt)
+        v.addWidget(lst, 1)
+
+        def fill(q=""):
+            lst.clear()
+            q = q.strip().lower()
+            for indent, kind, name, line0 in rows:
+                if q and q not in name.lower():
+                    continue
+                QListWidgetItem("  " * indent + name + "   :%d" % (line0 + 1), lst).setData(
+                    Qt.UserRole, line0)
+            if lst.count():
+                lst.setCurrentRow(0)
+        fill()
+        filt.textChanged.connect(fill)
+
+        def jump():
+            it = lst.currentItem()
+            if it is not None:
+                line0 = it.data(Qt.UserRole)
+                ed.SendScintilla(ed.SCI_GOTOPOS,
+                                 ed.SendScintilla(ed.SCI_POSITIONFROMLINE, line0))
+                ed.setFocus()
+            d.accept()
+        lst.itemActivated.connect(lambda _it: jump())
+        filt.returnPressed.connect(jump)
+        d.resize(420, 360)
+        d.exec_()
+
+    def diff_with_disk(self):
+        """3.52: unified diff, saved file vs the current (possibly unsaved) buffer."""
+        ed = self.current_editor()
+        if not ed or not ed.file_path:
+            self.statusBar().showMessage(
+                T("no file open | مفيش ملف مفتوح"), 3000)
+            return
+        try:
+            with open(ed.file_path, encoding="utf-8", errors="replace") as fh:
+                disk = fh.read()
+        except OSError:
+            disk = ""
+        from .historypanel import DiffDialog
+        import os as _os
+        DiffDialog(self, disk, ed.text(),
+                   _os.path.basename(ed.file_path) + T(" (saved) | (محفوظ)"),
+                   T("current buffer | المحتوى الحالي")).exec_()
+
+    # ---------- settings setters used by the dialog (3.50) ----------
+    def set_language(self, code):
+        if code != self.lang:
+            self.toggle_language()
+
+    def load_editor_prefs(self):
+        from . import editor as _ed
+        st = QSettings("Zeyad", "Z Code")
+        d = _ed.PREFS_DEFAULT
+        _ed.PREFS["family"] = str(st.value("editor/family", d["family"]) or "")
+        try:
+            _ed.PREFS["size"] = max(7, min(32, int(st.value("editor/size", d["size"]))))
+            _ed.PREFS["line_height"] = max(1.0, min(2.5, float(st.value("editor/line_height", d["line_height"]))))
+        except (TypeError, ValueError):
+            pass
+        for k in ("rainbow_brackets", "rainbow_indent"):
+            _ed.PREFS[k] = str(st.value("editor/" + k, d[k])).lower() in ("true", "1")
+
+    def set_editor_pref(self, key, value):
+        """Settings > Editor: change one typography/extras option, persist it, apply to every open editor now."""
+        from . import editor as _ed
+        _ed.PREFS[key] = value
+        QSettings("Zeyad", "Z Code").setValue("editor/" + key, value)
+        for ed in self._all_editors():
+            ed.apply_prefs()
+
+    def reset_editor_prefs(self):
+        from . import editor as _ed
+        for k, v in _ed.PREFS_DEFAULT.items():
+            _ed.PREFS[k] = v
+            QSettings("Zeyad", "Z Code").setValue("editor/" + k, v)
+        for ed in self._all_editors():
+            ed.apply_prefs()
+
+    def set_editor_zoom(self, z):
+        self.editor_zoom = z
+        for ed in self._all_editors():
+            ed.SendScintilla(ed.SCI_SETZOOM, z)
+        QSettings("Zeyad", "Z Code").setValue("editor_zoom", z)
+
+    def set_autosave(self, on):
+        if bool(getattr(self, "_autosave_on", False)) != on:
+            self.toggle_autosave()
+        self.act_autosave.setChecked(on)
+
+    def set_render_ws(self, on):
+        if bool(getattr(self, "_render_ws", False)) != on:
+            self.toggle_whitespace()
+
+    def _focus_chain(self):
+        chain = []
+        if self.explorer_dock.isVisible():
+            chain.append(("explorer", self.explorer.focus_tree))
+        chain.append(("editor", self._focus_editor))
+        if self.tools_dock.isVisible():
+            chain.append(("tools", lambda: self.tools_tabs.currentWidget().setFocus()))
+        return chain
+
+    def _focus_step(self, delta):
+        chain = self._focus_chain()
+        fw = QApplication.focusWidget()
+        names = [n for n, _ in chain]
+        cur = "editor"
+        if self.explorer.tree.hasFocus() or fw is self.explorer.path_edit:
+            cur = "explorer"
+        elif self.tools_tabs.isAncestorOf(fw) if fw else False:
+            cur = "tools"
+        try:
+            i = names.index(cur)
+        except ValueError:
+            i = names.index("editor")
+        chain[(i + delta) % len(chain)][1]()
+
+    def _focus_editor(self):
+        ed = self.current_editor()
+        if ed:
+            ed.setFocus()
+
+    def toggle_terminal(self):
+        self.terminal_dock.setVisible(not self.terminal_dock.isVisible())
+        if self.terminal_dock.isVisible():
+            self.bottom_tabs.setCurrentWidget(self.terminal)
+            self.terminal.focus_view()
+
+    def _focus_terminal(self):
+        if not self.terminal_dock.isVisible():
+            self.terminal_dock.setVisible(True)
+        self.terminal_dock.raise_()
+        self.bottom_tabs.setCurrentWidget(self.terminal)
+        self.terminal.focus_view()
+
+    def show_search_panel(self):
+        self.terminal_dock.setVisible(True)
+        self.terminal_dock.raise_()
+        self.bottom_tabs.setCurrentWidget(self.search_panel)
+        self.search_panel.query.setFocus()
+
+    def _show_problems(self, rows, reveal=True):
+        self.problems.clear()
+        for path, ln, msg in rows:
+            it = QTreeWidgetItem([os.path.basename(path), str(ln), msg])
+            it.setData(0, Qt.UserRole, (path, ln))
+            it.setToolTip(0, path)
+            self.problems.addTopLevelItem(it)
+        if rows and reveal:
+            self.terminal_dock.setVisible(True)
+            self.bottom_tabs.setCurrentWidget(self.problems)
+
+    def _problem_jump(self, item, _col):
+        data = item.data(0, Qt.UserRole)
+        if data:
+            self.open_at_line(data[0], data[1])
+
+    # ---------- quick open / palette / goto ----------
+    def quick_open(self):
+        st = QSettings("Zeyad", "Z Code")
+        recents = st.value("recent_files", []) or []
+        if isinstance(recents, str):
+            recents = [recents]
+        QuickOpenDialog(self, self.explorer.root_path, recents, self.open_path)
+
+    def command_palette(self):
+        cmds = [
+            ("Run current file | تشغيل", "F5", self.run_current),
+            ("Debug (bash -x / pdb) | تتبع", "Shift+F5", self.debug_current),
+            ("Lint | فحص", "F7", self.lint_current),
+            ("Run + capture errors | تشغيل مع التقاط الأخطاء", "Ctrl+F5", self.run_capture_current),
+            ("Toggle Bookmark | علامة", "Ctrl+F2", lambda: self.current_editor() and self.current_editor().toggle_bookmark()),
+            ("Next Bookmark | العلامة التالية", "F2", lambda: self.current_editor() and self.current_editor().next_bookmark()),
+            ("Duplicate Line | كرر السطر", "Ctrl+D", lambda: self.current_editor() and self.current_editor().duplicate_line()),
+            ("Move Line Up/Down | حرك السطر", "Alt+Up/Down", lambda: None),
+            ("Sort Lines | رتب الأسطر", "", lambda: self.current_editor() and self.current_editor().sort_selected_lines()),
+            ("Sort + Dedupe Lines | رتب بدون تكرار", "", lambda: self.current_editor() and self.current_editor().sort_selected_lines(dedupe=True)),
+            ("Diff Two Tabs | قارن تابين", "", self.diff_two_tabs),
+            ("Pick Color | اختر لون", "", self.pick_color),
+            ("Insert Snippet | أدخل قالب", "", lambda: (self.tools_dock.setVisible(True), self.tools_dock.raise_(), self.tools_tabs.setCurrentWidget(self.snippet_panel))),
+            ("Indent: tabs to spaces | مسافات", "", lambda: self.current_editor() and self.current_editor().convert_indentation(True)),
+            ("Indent: spaces to tabs | تابات", "", lambda: self.current_editor() and self.current_editor().convert_indentation(False)),
+            ("Refresh Outline | حدث الرموز", "", self.refresh_outline),
+            ("Scan TODOs | امسح الملاحظات", "", self.todo_panel.scan),
+            ("Quick Open | فتح سريع", "Ctrl+P", self.quick_open),
+            ("Find in Files | بحث في الملفات", "Ctrl+Shift+F", self.show_search_panel),
+            ("Toggle Terminal | الطرفية", "Ctrl+`", self.toggle_terminal),
+            ("New Terminal Tab | تاب طرفية", "Ctrl+Shift+`", lambda: self.terminal.new_tab()),
+            ("Toggle Explorer | الملفات", "Ctrl+B", lambda: self.explorer_dock.setVisible(not self.explorer_dock.isVisible())),
+            ("Toggle Tools | الأدوات", "Ctrl+J", lambda: self.tools_dock.setVisible(not self.tools_dock.isVisible())),
+            ("Split Editor | تقسيم", "Ctrl+\\", self.split_editor),
+            ("Close Split | قفل التقسيم", "", self.unsplit_editor),
+            ("Word Wrap | التفاف", "Alt+Z", self.toggle_wrap),
+            ("Render Whitespace | المسافات", "", self.toggle_whitespace),
+            ("Go to Line | سطر", "Ctrl+G", self.goto_line),
+            ("Next Theme | الثيم التالي", "Ctrl+Shift+T", self.cycle_theme),
+            ("Language AR/EN | اللغة", "Ctrl+L", self.toggle_language),
+            ("Settings | الإعدادات", "Ctrl+,", self.open_settings),  # opens the dialog (not a shortcut)
+            ("Shortcuts Cheat Sheet | الاختصارات", "F1", self._shortcuts_help),
+            ("Autosave on/off | حفظ تلقائي", "", self.toggle_autosave),
+            ("Web Preview | معاينة", "Ctrl+Shift+V", lambda: self.show_web_preview()),
+            ("Markdown Preview | MD", "", self.md_preview),
+        ]
+        CommandPalette(self, cmds)
+
+    def goto_line(self):
+        ed = self.current_editor()
+        if not ed:
+            return
+        n, ok = QInputDialog.getInt(self, "Go to line | روح لسطر", "Line | السطر:",
+                                    ed.getCursorPosition()[0] + 1, 1, ed.lines())
+        if ok:
+            ed.SendScintilla(ed.SCI_GOTOLINE, n - 1)
+            ed.setFocus()
+
+    # ---------- split editor ----------
+    def split_editor(self):
+        ed = self.current_editor()
+        if not ed or not ed.file_path:
+            self.statusBar().showMessage("افتح ملف الأول | open a file first", 2500)
+            return
+        self.tabs2.show()
+        new = self.new_tab(ed.file_path, group=self.tabs2)
+        if new:
+            line, idx = ed.getCursorPosition()
+            new.SendScintilla(new.SCI_GOTOPOS, ed.SendScintilla(ed.SCI_GETCURRENTPOS))
+
+    def unsplit_editor(self):
+        while self.tabs2.count():
+            w = self.tabs2.widget(0)
+            self.tabs2.removeTab(0)
+            w.deleteLater()
+        self.tabs2.hide()
+        self._active_editor = None
+        self._focus_editor()
+
+    # ---------- tabs / files ----------
+    def new_tab(self, path=None, content=None, title=None, group=None):
+        ed = CodeEditor(path)
+        self._register_editor(ed)
+        ed.apply_mode(self.mode)
+        ed.apply_prefs()
+        ed.SendScintilla(ed.SCI_SETZOOM, self.editor_zoom)
+        ed.SCN_ZOOM.connect(lambda: self._sync_zoom(ed))
+        if content is not None:
+            ed.setText(content)
+            ed.setModified(False)
+        if path and content is None:
+            try:
+                with open(path, "r", encoding="utf-8", errors="replace") as f:
+                    ed.setText(f.read(4_000_000))
+                ed.setModified(False)
+            except Exception as ex:
+                QMessageBox.warning(self, "Z Code", f"تعذر فتح الملف | cannot open:\n{ex}")
+                ed.deleteLater()
+                return None
+        ed._rainbow_timer.start()
+        ed.modificationChanged.connect(lambda _m, e=ed: self._update_tab_title(e))
+        ed.cursorPositionChanged.connect(self._update_pos)
+        ed.lint_request = self._lint_editor
+        ed.lsp_hover = self._lsp_hover
+        ed.textChanged.connect(lambda e=ed: self._lsp_changed(e))
+        name = title or (os.path.basename(path) if path else T("untitled | بدون اسم"))
+        g = group
+        if g is None:
+            g = self._group_of(self._active_editor)  # hidden widgets are falsy in PyQt!
+        if g is None:
+            g = self.tabs
+        idx = g.addTab(ed, name)
+        from .fileicons import file_icon
+        g.setTabIcon(idx, file_icon(path or "", theme=self.mode))
+        g.setCurrentIndex(idx)
+        ed.setFocus()
+        if path:
+            self._push_recent(path)
+            self._refresh_gutter(ed)
+            self._lsp_open(ed)
+        return ed
+
+    # ---------------- LSP ----------------
+    _LSP_LANG_IDS = {"python": "python", "bash": "shellscript", "yaml": "yaml",
+                     "js": "javascript", "json": "json"}
+
+    def _lsp_client_for(self, ed):
+        lang = self._LSP_LANG_IDS.get(ed.lang)
+        if not lang or not ed.file_path or getattr(ed, "_remote", None):
+            return None
+        state = self._lsp_clients.get(lang)
+        if state is False:
+            return None
+        if state is not None:
+            return state if state.ready else None
+        if lang in self._lsp_starting:
+            return None
+        from .lspclient import server_for, LSPClient
+        argv = server_for(ed.lang)
+        if not argv:
+            self._lsp_clients[lang] = False
+            return None
+        self._lsp_starting.add(lang)
+        root = self.explorer.root_path or os.path.dirname(ed.file_path)
+        client = LSPClient(argv, root,
+                           on_diagnostics=lambda u, dgs: self._lsp_bridge.diags.emit(u, dgs))
+
+        def _start():
+            try:
+                client.start()
+            except Exception:
+                self._lsp_clients[lang] = False
+                self._lsp_starting.discard(lang)
+                return
+            self._lsp_clients[lang] = client
+            self._lsp_starting.discard(lang)
+            # open docs that were waiting for the server: must run on the UI
+            # thread (reads editor text), never on this worker thread
+            self._lsp_bridge.started.emit(ed.lang)
+        threading.Thread(target=_start, daemon=True).start()
+        return None
+
+    def _lsp_reopen_docs(self, lang):
+        for e in self._all_editors():
+            if e.lang == lang and e.file_path:
+                self._lsp_open(e)
+
+    def _lsp_open(self, ed):
+        client = self._lsp_client_for(ed)
+        if not client:
+            return
+        uri = "file://" + ed.file_path
+        try:
+            client.did_open(uri, self._LSP_LANG_IDS[ed.lang], ed.text())
+        except Exception:
+            pass
+
+    def _lsp_changed(self, ed):
+        lang = self._LSP_LANG_IDS.get(ed.lang)
+        if not lang or self._lsp_clients.get(lang) in (None, False):
+            return
+        t = self._lsp_debounce.get(id(ed))
+        if t is None:
+            t = QTimer(self)
+            t.setSingleShot(True)
+            t.setInterval(600)
+            t.timeout.connect(lambda e=ed: self._lsp_send_change(e))
+            self._lsp_debounce[id(ed)] = t
+        t.start()
+
+    def _lsp_send_change(self, ed):
+        client = self._lsp_clients.get(self._LSP_LANG_IDS.get(ed.lang))
+        if client and client.ready and ed.file_path:
+            try:
+                client.did_change("file://" + ed.file_path, ed.text())
+            except Exception:
+                pass
+
+    def _lsp_on_diags(self, uri, diags):
+        rows = []
+        for d in diags:
+            rng = d.get("range", {}).get("start", {})
+            rows.append((rng.get("line", 0) + 1, d.get("message", "")))
+        self._lsp_diags[uri] = rows
+        ed = None
+        for e in self._all_editors():
+            if e.file_path and "file://" + e.file_path == uri:
+                ed = e
+                break
+        if ed:
+            # re-render directly: keep lint rows, replace this file's lsp rows
+            # (the lint flow's own re-render also merges _lsp_problem_rows)
+            keep = []
+            for i in range(self.problems.topLevelItemCount()):
+                it = self.problems.topLevelItem(i)
+                if not it.text(2).startswith("[lsp] "):
+                    try:
+                        ln = int(it.text(1))
+                    except ValueError:
+                        ln = 0
+                    keep.append((it.text(0), ln, it.text(2)))
+            keep += [(ed.file_path, ln, m)
+                     for ln, m in self._lsp_problem_rows(ed.file_path)]
+            self._show_problems(keep, reveal=False)
+
+    def _lsp_problem_rows(self, path):
+        return [(ln, "[lsp] " + msg) for ln, msg in
+                self._lsp_diags.get("file://" + path, [])]
+
+    def _lsp_hover(self, ed):
+        client = self._lsp_client_for(ed)
+        if not client or not ed.file_path:
+            return
+        line, col = ed.getCursorPosition()
+        uri = "file://" + ed.file_path
+
+        def _run():
+            try:
+                res = client.hover(uri, line, col)
+            except Exception:
+                res = None
+            text = ""
+            if res:
+                cont = res.get("contents", {})
+                if isinstance(cont, dict):
+                    text = cont.get("value", "")
+                elif isinstance(cont, list):
+                    text = " ".join(str(x.get("value", x) if isinstance(x, dict) else x)
+                                    for x in cont)
+                else:
+                    text = str(cont)
+            if text:
+                QTimer.singleShot(0, lambda t=text: self.statusBar().showMessage(t, 9000))
+        threading.Thread(target=_run, daemon=True).start()
+
+    # ---------- LSP rename (3.51) ----------
+    def _lsp_rename(self):
+        ed = self.current_editor()
+        if not ed or not ed.file_path:
+            return
+        client = self._lsp_client_for(ed)
+        if not client:
+            self.statusBar().showMessage(
+                T("no language server for this file | مفيش خادم لغة للملف ده"), 4000)
+            return
+        old = ed.selectedText()
+        if not old:
+            pos = ed._caret_byte()
+            s = ed.SendScintilla(ed.SCI_WORDSTARTPOSITION, pos, True)
+            e = ed.SendScintilla(ed.SCI_WORDENDPOSITION, pos, True)
+            old = ed.text()[s:e] if e > s else ""
+        new, ok = QInputDialog.getText(
+            self, T("Rename symbol | تغيير اسم الرمز"),
+            T("new name for '%s' | الاسم الجديد لـ '%s'" % (old, old)), text=old)
+        new = str(new).strip()
+        if not ok or not new or new == old:
+            return
+        line, col = ed.getCursorPosition()
+        uri = "file://" + ed.file_path
+        self.statusBar().showMessage(T("renaming... | بنغيّر الاسم..."), 2000)
+
+        def _run():
+            try:
+                res = client.rename(uri, line, col, new)
+            except Exception as ex:
+                res = {"__error": str(ex)}
+            QTimer.singleShot(0, lambda r=res: self._apply_rename(r))
+        threading.Thread(target=_run, daemon=True).start()
+
+    @staticmethod
+    def _edit_offsets(text, edits):
+        """Absolute offsets for LSP ranges; applied last-to-first so earlier
+        offsets stay valid. Columns are code points (right for BMP text)."""
+        lines = text.split("\n")
+        starts = [0]
+        for l in lines:
+            starts.append(starts[-1] + len(l) + 1)
+
+        def off(line, col):
+            line = min(line, len(lines) - 1)
+            return starts[line] + min(col, len(lines[line]))
+        out = []
+        for e in edits:
+            r = e["range"]
+            out.append((off(r["start"]["line"], r["start"]["character"]),
+                        off(r["end"]["line"], r["end"]["character"]),
+                        e.get("newText", "")))
+        out.sort(key=lambda t: t[0], reverse=True)
+        return out
+
+    def _apply_rename(self, res):
+        if not res or "__error" in res:
+            self.statusBar().showMessage(
+                T("rename failed | التغيير فشل") + (": " + res["__error"] if res else ""), 5000)
+            return
+        # normalize WorkspaceEdit: changes {uri: [edits]} or documentChanges
+        per_file = {}
+        if isinstance(res.get("changes"), dict):
+            per_file = res["changes"]
+        elif isinstance(res.get("documentChanges"), list):
+            for dc in res["documentChanges"]:
+                td = dc.get("textDocument") or {}
+                if td.get("uri") and isinstance(dc.get("edits"), list):
+                    per_file.setdefault(td["uri"], []).extend(dc["edits"])
+        total = 0
+        files = 0
+        for uri, edits in per_file.items():
+            path = uri[7:] if uri.startswith("file://") else uri
+            target = None
+            for w in self._all_editors():
+                if w.file_path == path:
+                    target = w
+                    break
+            if target is not None:
+                ops = self._edit_offsets(target.text(), edits)
+                target.SendScintilla(target.SCI_BEGINUNDOACTION)
+                try:
+                    for s, t, new_text in ops:
+                        b = new_text.encode("utf-8")
+                        target.SendScintilla(target.SCI_SETTARGETSTART, s)
+                        target.SendScintilla(target.SCI_SETTARGETEND, t)
+                        target.SendScintilla(target.SCI_REPLACETARGET, len(b), b)
+                finally:
+                    target.SendScintilla(target.SCI_ENDUNDOACTION)
+            else:
+                try:
+                    with open(path, encoding="utf-8") as fh:
+                        body = fh.read()
+                    for s, t, new_text in self._edit_offsets(body, edits):
+                        body = body[:s] + new_text + body[t:]
+                    with open(path, "w", encoding="utf-8") as fh:
+                        fh.write(body)
+                except OSError:
+                    continue
+            total += len(edits)
+            files += 1
+        self.statusBar().showMessage(
+            T("renamed: %d edit(s) in %d file(s) | اتغيّر: %d تعديل في %d ملف"
+              % (total, files, total, files)), 6000)
+
+    def _update_tab_title(self, ed):
+        g = self._group_of(ed)
+        if not g:
+            return
+        i = g.indexOf(ed)
+        base = os.path.basename(ed.file_path) if ed.file_path else getattr(ed, "_title", T("untitled | بدون اسم"))
+        g.setTabText(i, ("● " if ed.isModified() else "") + base)
+
+    def _update_pos(self, line, index):
+        self.sb_pos.setText(f"Ln {line + 1}, Col {index + 1}")
+
+    def open_path(self, path):
+        ext = os.path.splitext(path)[1].lower()
+        if ext == ".pdf":
+            subprocess.Popen(["xdg-open", path])
+            return
+        if ext == ".zrunbook":
+            # runbook bundle: rebuild, open the markdown in the editor, preview the html
+            try:
+                paths = zrunbook.build_bundle(path, out_dir=self.runbook_panel._out_dir())
+                self.open_path(paths[0])
+                self._show_preview_file(paths[1])
+            except Exception as ex:
+                QMessageBox.warning(self, "Z Code", f"تعذر فتح الـ runbook | cannot open runbook:\n{ex}")
+            return
+        for w in self._all_editors():
+            if w.file_path == path:
+                self._group_of(w).setCurrentWidget(w)
+                return
+        self.new_tab(path)
+
+    def open_at_line(self, path, line):
+        self.open_path(path)
+        ed = None
+        for w in self._all_editors():
+            if w.file_path == path:
+                ed = w
+                break
+        if ed:
+            ed.SendScintilla(ed.SCI_GOTOLINE, max(0, line - 1))
+            ed.setFocus()
+
+    def open_remote_file(self, conn, path, content):
+        ed = self.new_tab(title=f"{conn}:{os.path.basename(path)}")
+        if ed:
+            ed.setText(content)
+            ed.setModified(False)
+            ed.set_lang(__import__("zcode.completion", fromlist=["lang_for_path"]).lang_for_path(path))
+            ed.set_lexer_for_lang()
+            ed._remote = (conn, path)
+            ed._title = f"{conn}:{os.path.basename(path)}"
+            self._update_tab_title(ed)
+
+    def open_dialog(self):
+        path, _ = QFileDialog.getOpenFileName(self, "Open | فتح", self.explorer.root_path)
+        if path:
+            self.open_path(path)
+
+    def save_current(self):
+        ed = self.current_editor()
+        if not ed:
+            return
+        remote = getattr(ed, "_remote", None)
+        if remote:
+            self._save_remote(ed, *remote)
+            return
+        if not ed.file_path:
+            return self.save_as()
+        try:
+            self._runbook_tick(force=True)  # log pending typing before the disk copy changes
+            old_text = ""
+            try:
+                with open(ed.file_path, "r", encoding="utf-8", errors="replace") as f:
+                    old_text = f.read(1_000_000)
+            except OSError:
+                pass  # new file: the whole save is an addition
+            with open(ed.file_path, "w", encoding="utf-8") as f:
+                f.write(ed.text())
+            ed.setModified(False)
+            self.recovery.clear(ed.file_path)
+            self.history.snapshot(ed.file_path, ed.text())  # 3.52 local history
+            self._update_tab_title(ed)
+            self._push_recent(ed.file_path)
+            self._refresh_gutter(ed)
+            if ed.file_path == getattr(self, "_preview_file", None):
+                self.preview.reload()
+            self._runbook_tick(force=True)
+        except Exception as ex:
+            QMessageBox.warning(self, "Z Code", f"تعذر الحفظ | cannot save:\n{ex}")
+
+    def _rb_editors(self):
+        for i in range(self.tabs.count()):
+            ed = self.tabs.widget(i)
+            if hasattr(ed, "text") and hasattr(ed, "file_path"):
+                yield ed
+
+    def _runbook_begin(self):
+        """Recording started: remember every open editor's current text as its baseline."""
+        self._rb_seen = {}
+        for ed in self._rb_editors():
+            self._rb_seen[ed] = [self._rb_label(ed), ed.text(), ed.text()]
+        self._rb_timer.start()
+
+    def _rb_label(self, ed):
+        if ed.file_path:
+            return ed.file_path
+        n = 1 + sum(1 for e in self._rb_seen if e is not ed and not e.file_path)
+        return getattr(ed, "_rb_name", None) or setattr(ed, "_rb_name", "untitled-%d" % n) or ed._rb_name
+
+    def _runbook_tick(self, force=False):
+        """Every 1.5 s while recording: log editor changes in ANY open file once typing pauses
+        (or at once on save / stop / force). Edits are diffs against the last logged state."""
+        panel = getattr(self, "runbook_panel", None)
+        log = panel.recording() if panel else None
+        if not log:
+            if self._rb_timer.isActive():
+                self._rb_timer.stop()
+            return
+        live = set()
+        for ed in self._rb_editors():
+            live.add(ed)
+            try:
+                text = ed.text()
+            except RuntimeError:
+                continue
+            rec = self._rb_seen.get(ed)
+            if rec is None:
+                # opened/created after Record: baseline is what is on disk (or empty for a new file)
+                base = ""
+                if ed.file_path:
+                    try:
+                        with open(ed.file_path, "r", encoding="utf-8", errors="replace") as f:
+                            base = f.read(1_000_000)
+                    except OSError:
+                        base = ""
+                rec = self._rb_seen[ed] = [self._rb_label(ed), base, base]
+                if ed.file_path and not base and not text:
+                    continue
+            if ed.file_path and rec[0] != ed.file_path:  # untitled got saved under a name
+                rec[0] = ed.file_path
+            if text == rec[1]:
+                rec[2] = text
+                continue
+            if not force and text != rec[2]:
+                rec[2] = text   # still typing; wait for a quiet tick
+                continue
+            self._rb_log_change(log, rec[0], rec[1], text)
+            rec[1] = rec[2] = text
+        for ed in list(self._rb_seen):
+            if ed not in live:
+                del self._rb_seen[ed]
+
+    def _rb_log_change(self, log, path, old_text, new_text):
+        import difflib
+        base = os.path.basename(path)
+        diff = "\n".join(difflib.unified_diff(
+            old_text.splitlines(), new_text.splitlines(),
+            fromfile="a/" + base, tofile="b/" + base, lineterm=""))
+        added = sum(1 for l in diff.splitlines() if l.startswith("+") and not l.startswith("+++"))
+        removed = sum(1 for l in diff.splitlines() if l.startswith("-") and not l.startswith("---"))
+        try:
+            zrunbook.append_edit(log, path, diff, added, removed,
+                                 explain=zrunbook.explain_edit(path, old_text, new_text))
+        except OSError:
+            pass
+
+    def _save_remote(self, ed, conn, path):
+        p = subprocess.run(["ssh", "-o", "BatchMode=yes", conn, "cat > " + path],
+                           input=ed.text().encode("utf-8"), capture_output=True)
+        if p.returncode == 0:
+            ed.setModified(False)
+            self._update_tab_title(ed)
+            self.statusBar().showMessage("saved over ssh ✓", 3000)
+        else:
+            QMessageBox.warning(self, "Z Code", "ssh save failed:\n" + p.stderr.decode("utf-8", "replace"))
+
+    def save_as(self):
+        ed = self.current_editor()
+        if not ed:
+            return
+        path, _ = QFileDialog.getSaveFileName(self, "Save As | حفظ باسم", self.explorer.root_path)
+        if path:
+            ed.file_path = path
+            ed.set_lang(__import__("zcode.completion", fromlist=["lang_for_path"]).lang_for_path(path))
+            ed.set_lexer_for_lang()
+            self.save_current()
+
+    def close_tab(self, i=None):
+        g = self._group_of(self._active_editor) if i is None else None
+        if g is None:
+            # find which group the index belongs to: sender or active
+            snd = self.sender()
+            if isinstance(snd, EditorTabs):
+                g = snd
+            else:
+                g = self._group_of(self._active_editor)
+                if g is None:
+                    g = self.tabs
+            i = g.currentIndex() if i is None else i
+        if i is None or i < 0:
+            return
+        w = g.widget(i)
+        if isinstance(w, CodeEditor) and w.isModified():
+            r = QMessageBox.question(self, "Z Code",
+                                     "الملف متغير ومش محفوظ. تقفله من غير حفظ؟ | Close without saving?",
+                                     QMessageBox.Yes | QMessageBox.No)
+            if r != QMessageBox.Yes:
+                return
+            if w.file_path:
+                self.recovery.clear(w.file_path)  # discarded on purpose: nothing to recover
+        g.removeTab(i)
+        if self._active_editor is w:
+            self._active_editor = None
+        w.deleteLater()
+        if self.tabs.count() == 0 and self.tabs2.count() == 0:
+            self.new_tab()
+
+    def _tab_changed(self, _i):
+        ed = self.current_editor()
+        self.crumbs.setVisible(bool(ed))      # no stray "-" strip on the Start page
+        if ed:
+            self.sb_file.setText(ed.file_path or "untitled")
+            self.sb_lang.setText(ed.lang)
+            self._update_crumbs(ed)
+            self.refresh_outline()
+
+    def _update_crumbs(self, ed):
+        if ed.file_path:
+            rel = os.path.relpath(ed.file_path, self.explorer.root_path or "/")
+            parts = rel.split(os.sep)
+            self.crumbs.setText("  <b>" + "</b>  ›  <b>".join(parts[-4:]) + "</b>")
+        else:
+            self.crumbs.setText("untitled")
+
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        # narrow window: the Files dock steps aside so editor and terminal stay usable;
+        # it comes back when the window is wide again (unless the user closed it)
+        narrow = self.width() < 900
+        if narrow and not getattr(self, "_auto_hid", False) and self.explorer_dock.isVisible():
+            self._auto_hid = True
+            self.explorer_dock.hide()
+        elif not narrow and getattr(self, "_auto_hid", False):
+            self._auto_hid = False
+            self.explorer_dock.show()
+
+    # ----- dock sizing: drag the handles, double-click one to reset, or use the shortcuts -----
+    def resize_tools(self, delta):
+        w = self.tools_dock.width() + delta
+        self.resizeDocks([self.tools_dock], [max(220, w)], Qt.Horizontal)
+
+    def reset_layout(self):
+        """Back to the default arrangement, always fully on screen: every main
+        panel visible and docked, window clamped to the available screen."""
+        if self.isFullScreen():
+            self.showNormal()
+        if self.isMaximized():
+            self.showNormal()
+        for d, area in ((self.explorer_dock, Qt.LeftDockWidgetArea), (self.tools_dock, Qt.RightDockWidgetArea),
+                        (self.terminal_dock, Qt.BottomDockWidgetArea)):
+            d.setFloating(False)
+            self.addDockWidget(area, d)
+            d.setVisible(True)
+        scr = QApplication.primaryScreen()
+        if scr is not None:
+            a = scr.availableGeometry()
+            self.resize(min(1440, a.width() - 40), min(900, a.height() - 60))
+        self.fit_to_screen()
+        self.reset_dock_sizes()
+
+    def fit_to_screen(self):
+        scr = QApplication.primaryScreen()
+        if scr is None:
+            return
+        a = scr.availableGeometry()
+        w, h = min(self.width(), a.width() - 20), min(self.height(), a.height() - 40)
+        self.resize(max(w, 400), max(h, 300))
+        g = self.frameGeometry()
+        x = min(max(g.x(), a.x()), a.x() + a.width() - self.width())
+        y = min(max(g.y(), a.y()), a.y() + a.height() - self.height())
+        self.move(x, y)
+
+    def reset_dock_sizes(self):
+        avail = max(600, self.width())
+        self.resizeDocks([self.explorer_dock, self.tools_dock], [max(160, avail // 6), max(300, avail * 2 // 5)], Qt.Horizontal)
+        self.resizeDocks([self.terminal_dock], [max(120, self.height() // 4)], Qt.Vertical)
+
+    def toggle_tools_maximized(self):
+        if getattr(self, "_tools_saved", None):
+            ex, tl = self._tools_saved
+            self._tools_saved = None
+            self.resizeDocks([self.explorer_dock, self.tools_dock], [ex, tl], Qt.Horizontal)
+        else:
+            self._tools_saved = (self.explorer_dock.width(), self.tools_dock.width())
+            self.resizeDocks([self.explorer_dock, self.tools_dock], [120, self.width() - 240], Qt.Horizontal)
+
+    def eventFilter(self, obj, ev):
+        # double-click on a dock separator (it belongs to the window itself) resets the layout
+        from PyQt5.QtCore import QEvent
+        if ev.type() == QEvent.MouseButtonDblClick and obj is self and ev.button() == Qt.LeftButton:
+            if self.childAt(ev.pos()) is None:
+                self.reset_dock_sizes()
+        return super().eventFilter(obj, ev)
+
+    def toggle_fullscreen(self):
+        if self.isFullScreen():
+            self.showMaximized() if getattr(self, "_was_max", False) else self.showNormal()
+        else:
+            self._was_max = self.isMaximized()
+            self.showFullScreen()
+
+    def _explorer_renamed(self, old, new):
+        for w in self._all_editors():
+            if w.file_path == old:
+                w.file_path = new
+                self.statusBar().showMessage("renamed | اتغير الاسم", 3000)
+
+    def _explorer_deleted(self, path):
+        for w in self._all_editors():
+            fp = w.file_path
+            if fp and (fp == path or fp.startswith(path.rstrip(os.sep) + os.sep)):
+                self.statusBar().showMessage(
+                    "الملف المفتوح اتحذف من القرص — احفظ لو عايزه | open file was deleted from disk - save to keep it", 5000)
+                break
+
+    def _cwd_changed(self, path):
+        self.terminal.set_cwd(path)
+        if hasattr(self.git_panel, "refresh"):
+            self.git_panel.refresh()
+
+    # ---------- run / debug / lint ----------
+    def show_web_preview(self, path=None):
+        ed = self.current_editor()
+        f = path or (ed.file_path if ed else None)
+        if not f:
+            self.statusBar().showMessage("افتح ملف HTML الأول | open an HTML file first", 3000)
+            return
+        if self.preview.load_file(f):
+            self._preview_file = f
+            self.preview_dock.show()
+            self.preview_dock.raise_()
+        else:
+            self.statusBar().showMessage("web preview needs python3-pyqt5.qtwebengine | معاينة الويب محتاجة python3-pyqt5.qtwebengine", 5000)
+
+    def _show_preview_file(self, path):
+        if self.preview.load_file(path):
+            self.preview_dock.show()
+            self.preview_dock.raise_()
+
+    def show_web_preview_url(self, url):
+        if self.preview.load_url(url):
+            self.preview_dock.show()
+            self.preview_dock.raise_()
+        else:
+            self.statusBar().showMessage("معاينة الويب محتاجة python3-pyqt5.qtwebengine", 5000)
+
+    def _focus_terminal(self):
+        self.terminal_dock.show()
+        self.terminal_dock.raise_()
+        self.bottom_tabs.setCurrentWidget(self.terminal)
+
+    def _run_in_terminal(self, cmd, cwd=None):
+        if cwd:
+            self.terminal.set_cwd(cwd)
+        self.terminal_dock.setVisible(True)
+        self.bottom_tabs.setCurrentWidget(self.terminal)
+        self.terminal.run_command(cmd)
+
+    def _run_cwd(self, f):
+        """Run/debug always start in the OPEN PROJECT's root when the file is
+        inside it; a loose file outside any project runs in its own folder."""
+        root = getattr(self.explorer, "root_path", None)
+        d = os.path.dirname(os.path.abspath(f))
+        if root and os.path.isdir(root):
+            r = os.path.abspath(root)
+            if d == r or d.startswith(r.rstrip(os.sep) + os.sep):
+                return r
+        return d
+
+    def run_current(self):
+        ed = self.current_editor()
+        if not ed or not ed.file_path:
+            self.statusBar().showMessage("احفظ الملف الأول | save the file first", 3000)
+            return
+        self.save_current()
+        f = ed.file_path
+        ext = os.path.splitext(f)[1].lower()
+        if ext in (".html", ".htm"):
+            self.show_web_preview(f)
+            return
+        cmd = RUN_CMD.get(ext)
+        if cmd is None:
+            if ed.text().startswith("#!"):
+                cmd = "bash '{f}'"
+            else:
+                self.statusBar().showMessage("مفيش أمر تشغيل للنوع ده | no runner for this type", 3000)
+                return
+        self.terminal.set_cwd(self._run_cwd(f))
+        self._focus_terminal()
+        self.terminal.run_command(cmd.format(f=f))
+
+    def debug_current(self):
+        ed = self.current_editor()
+        if not ed or not ed.file_path:
+            self.statusBar().showMessage("احفظ الملف الأول | save the file first", 3000)
+            return
+        self.save_current()
+        f = ed.file_path
+        ext = os.path.splitext(f)[1].lower()
+        cmd = DEBUG_CMD.get(ext)
+        if cmd is None:
+            self.statusBar().showMessage("مفيش ديبجر للنوع ده | no debugger", 3000)
+            return
+        if ext == ".go" and not shutil.which("dlv"):
+            cmd = "go run '{f}'"
+            self.statusBar().showMessage("delve مش متثبت — شغلت عادي | dlv missing, plain run", 4000)
+        if ext == ".cs" and not shutil.which("dotnet"):
+            self.statusBar().showMessage("dotnet SDK مش متثبت | dotnet SDK missing", 4000)
+            return
+        if ext in (".c", ".cpp", ".cc") and not shutil.which("gdb"):
+            self.statusBar().showMessage("gdb مش متثبت | gdb missing", 4000)
+            return
+        self.terminal.set_cwd(self._run_cwd(f))
+        self._focus_terminal()
+        self.terminal.run_command(cmd.format(f=f))
+
+    def run_capture_current(self):
+        """Run the current file non-interactively, capture output, parse errors
+        into the Errors panel with explain + fix."""
+        ed = self.current_editor()
+        if not ed or not ed.file_path:
+            self.statusBar().showMessage("احفظ الملف الأول | save the file first", 3000)
+            return
+        self.save_current()
+        f = ed.file_path
+        ext = os.path.splitext(f)[1].lower()
+        cmd = RUN_CMD.get(ext)
+        if cmd is None:
+            self.statusBar().showMessage("مفيش أمر تشغيل للنوع ده | no runner for this type", 3000)
+            return
+        cwd = self._run_cwd(f)
+        self.terminal_dock.setVisible(True)
+        self.bottom_tabs.setCurrentWidget(self.errors_panel)
+        self.errors_panel.set_errors([])
+        self.errors_panel.set_result("بيشتغل… | running…")
+        proc = QProcess(self)
+        proc.setProcessChannelMode(QProcess.MergedChannels)
+        proc.setWorkingDirectory(cwd)
+        out = []
+        proc.readyReadStandardOutput.connect(
+            lambda p=proc: out.append(bytes(p.readAllStandardOutput()).decode("utf-8", "replace")))
+        proc.finished.connect(lambda code, _st, c=cwd, f=f:
+                              self._run_capture_done("".join(out), code, c, f))
+        self._run_capture_proc = proc
+        proc.start("bash", ["-c", cmd.format(f=f)])
+
+    def _run_capture_done(self, text, code, cwd, src_file):
+        errs = errmod.parse_errors(text, cwd)
+        # errors in the run file itself that parsers missed (e.g. bare bash line N)
+        if not errs and code != 0:
+            import re as _re
+            m = _re.search(r"line (\d+)", text)
+            if m:
+                errs = [{"file": src_file, "line": int(m.group(1)), "col": 0,
+                         "msg": text.strip().splitlines()[-1][:160], "lang": ""}]
+        self.errors_panel.set_errors(errs, cwd)
+        if errs:
+            self.errors_panel.set_result("%d خطأ — دوس مرتين للقفز، Explain+Fix للإصلاح | %d error(s)" % (len(errs), len(errs)))
+            self._error_jump(errs[0]["file"], errs[0]["line"])
+        else:
+            self.errors_panel.set_result("خلص بدون أخطاء ✓ | finished clean (exit %d)" % code)
+
+    def _error_jump(self, path, line):
+        self.open_at_line(path, line)
+        for w in self._all_editors():
+            if w.file_path == path:
+                ln = max(0, line - 1)
+                w.setSelection(ln, 0, ln, len(w.text(ln).rstrip("\n")) if w.text(ln) else 0)
+                break
+
+    def _apply_error_fix(self, path, line0, payload):
+        self.open_path(path)
+        ed = None
+        for w in self._all_editors():
+            if w.file_path == path:
+                ed = w
+                break
+        if not ed:
+            return
+        new_text, desc = errmod.apply_fix(ed.text(), line0, payload["fix"], payload.get("match"))
+        if new_text is None:
+            self.errors_panel.set_result(desc)
+            self.errors_panel.explain.appendPlainText("اقتراح | suggestion: " + desc)
+            return
+        ed.setText(new_text)
+        ed.setModified(True)
+        self.errors_panel.set_result("اتصلح ✓ (راجع واحفظ) | fixed - review and save: " + desc)
+        self._lint_editor(ed)
+
+    def _outline_maybe(self, ed):
+        if ed is not self.current_editor():
+            return
+        if not hasattr(self, "_outline_timer"):
+            from PyQt5.QtCore import QTimer as _QT
+            self._outline_timer = _QT(self, singleShot=True, interval=400)
+            self._outline_timer.timeout.connect(self.refresh_outline)
+        self._outline_timer.start()
+
+    def _outline_jump(self, item, _col=0):
+        data = item.data(0, Qt.UserRole)
+        if data:
+            self.open_at_line(data[0], data[1])
+
+    def refresh_outline(self):
+        ed = self.current_editor()
+        if not ed:
+            self.outline_panel.set_symbols("", [])
+            return
+        self.outline_panel.set_symbols(ed.file_path or "untitled",
+                                       outline(getattr(ed, "lang", "python"), ed.text() or ""))
+
+    def _open_ssh_terminal(self, user, host, port="22", key=""):
+        target = (user + "@" if user else "") + host
+        self.terminal_dock.setVisible(True)
+        self.bottom_tabs.setCurrentWidget(self.terminal)
+        t = self.terminal.new_tab()
+        cmd = "ssh -p %s " % port
+        if key:
+            cmd += "-i '%s' " % key.replace("'", "'\\''")
+        self.terminal.run_command(cmd + target)
+        self.terminal.tabs.setTabText(self.terminal.tabs.indexOf(t), "ssh:" + host)
+
+    def lint_current(self):
+        ed = self.current_editor()
+        if not ed or not ed.file_path:
+            return
+        self.save_current()
+        f = ed.file_path
+        ext = os.path.splitext(f)[1].lower()
+        if ext in (".sh", ".bash"):
+            cmd = ["bash", "-n", f]
+        elif ext == ".py":
+            cmd = ["python3", "-m", "py_compile", f]
+        elif ext == ".json":
+            cmd = ["python3", "-m", "json.tool", f]
+        elif ext in (".yml", ".yaml"):
+            cmd = ["python3", "-c",
+                   "import sys\n"
+                   "try:\n import yaml; yaml.safe_load(open(sys.argv[1])); print('yaml ok')\n"
+                   "except ImportError:\n print('pyyaml غير متثبت — مش متفحص')\n"
+                   "except Exception as e:\n print('yaml error:', e); sys.exit(1)", f]
+        else:
+            self.statusBar().showMessage("مفيش فحص للنوع ده | no linter", 3000)
+            return
+        p = subprocess.run(cmd, capture_output=True, text=True)
+        out = (p.stdout + p.stderr).strip()
+        rows = []
+        if out:
+            for line in out.splitlines():
+                ln = 1
+                msg = line
+                # "file: line N: msg" or "line N"
+                import re as _re
+                m = _re.search(r"line (\d+)", line)
+                if m:
+                    ln = int(m.group(1))
+                    msg = line
+                if "ok" not in line.lower() and "تمام" not in line:
+                    rows.append((f, ln, msg))
+        msg = out.splitlines()[-1][:200] if out else "تمام — مفيش أخطاء | no issues ✓"
+        if p.returncode == 0 and not rows:
+            self._show_problems([])
+            self.statusBar().showMessage("تمام — مفيش أخطاء | no issues ✓", 6000)
+        else:
+            self._show_problems(rows)
+            self.statusBar().showMessage(msg, 6000)
+        self.terminal.feed("\n[lint] " + (out or "no issues ✓") + "\n")
+
+    # ---------- live lint ----------
+    _lint_worker = None
+
+    def _lint_editor(self, ed):
+        if getattr(ed, "_remote", None):
+            return
+        w = self._lint_worker
+        if w is not None:
+            try:
+                running = w.isRunning()
+            except RuntimeError:
+                running, self._lint_worker = False, None  # wrapper outlived its QThread
+        else:
+            running = False
+        if running:
+            self._lint_pending = ed  # run the newest request when the worker frees up
+            return
+        self._lint_pending = None
+        text = ed.text()
+        if len(text) > 400_000:
+            return
+        self._lint_worker = LintWorker(id(ed), ed.lang, text, ed.file_path, self)
+        self._lint_worker.done.connect(lambda tok, rows, e=ed, t=text: self._lint_done(e, t, rows))
+        self._lint_worker.finished.connect(self._lint_worker.deleteLater)
+        self._lint_worker.start()
+
+    def _lint_done(self, ed, text_snapshot, rows):
+        try:
+            stale = ed.text() != text_snapshot
+        except Exception:
+            stale = True
+        if not stale:
+            ed.set_lint_marks([(r[0], r[1], r[2]) for r in rows])
+            if ed is self.current_editor():
+                path = ed.file_path or "untitled"
+                self._show_problems([(path, r[0] + 1, r[3]) for r in rows]
+                                    + [(path, ln, m) for ln, m in self._lsp_problem_rows(path)],
+                                    reveal=False)
+        pending = getattr(self, "_lint_pending", None)
+        self._lint_pending = None
+        if pending is not None:
+            QTimer.singleShot(0, lambda e=pending: self._lint_editor(e))
+
+    # ---------- view ----------
+    def _apply_tool_tab_icons(self):
+        from .hub import _tool_icon
+        from .theme import THEMES as _T, DEFAULT_THEME as _DT
+        color = _T.get(getattr(self, "mode", _DT), _T[_DT])["accent"]
+        for tabs in (getattr(self, "tools_tabs", None),
+                     getattr(self, "bottom_tabs", None)):
+            if tabs is None:
+                continue
+            for i in range(tabs.count()):
+                tabs.setTabIcon(i, _tool_icon(tabs.tabText(i), color))
+
+    def _refresh_file_icons(self, theme=None):
+        from .fileicons import file_icon
+        theme = theme or self.mode
+        explorer = getattr(self, "explorer", None)
+        model = getattr(explorer, "model", None) if explorer else None
+        if model is not None:
+            model._z_theme = theme
+            top = model.index(self.explorer.root_path)
+            idx0 = model.index(0, 0, top)
+            model.dataChanged.emit(idx0, idx0)
+            model.layoutChanged.emit()
+        for g in (self.tabs, self.tabs2):
+            for i in range(g.count()):
+                w = g.widget(i)
+                if isinstance(w, CodeEditor) and w.file_path:
+                    g.setTabIcon(i, file_icon(w.file_path, theme=theme))
+
+    def apply_theme(self, theme):
+        theme = LEGACY.get(theme, theme)
+        if theme not in THEMES:
+            theme = DEFAULT_THEME
+        self.mode = theme
+        set_current(theme)
+        QApplication.instance().setStyleSheet(qss(theme))
+        # custom-painted panels follow the theme live, no restart
+        from PyQt5.QtWidgets import QWidget as _W
+        for w in self.findChildren(_W):
+            w.update()
+            rt = getattr(w, "refresh_theme", None)
+            if callable(rt):
+                rt()
+        for w in self._all_editors():
+            w.apply_mode(theme)
+        self.terminal.set_colors(theme)
+        self._retint_icons()
+        self._refresh_file_icons(theme)
+        for a in getattr(self, "_theme_actions", []):
+            a.setChecked(a.text() == theme)
+        st = QSettings("Zeyad", "Z Code")
+        st.setValue("theme_name", theme)
+
+    def cycle_theme(self):
+        names = list(THEMES.keys())
+        i = names.index(self.mode) if self.mode in names else 0
+        self.apply_theme(names[(i + 1) % len(names)])
+
+    def toggle_theme(self):
+        self.cycle_theme()
+
+    def toggle_wrap(self):
+        ed = self.current_editor()
+        if ed:
+            on = ed.toggle_wrap()
+            self.statusBar().showMessage("التفاف السطور: " + ("شغال | on" if on else "مقفول | off"), 2000)
+
+    def toggle_whitespace(self):
+        on = not getattr(self, "_render_ws", False)
+        self._render_ws = on
+        CodeEditor._ws_default = on
+        st = QSettings("Zeyad", "Z Code")
+        st.setValue("render_ws", "true" if on else "false")
+        for ed in self._all_editors():
+            ed.set_whitespace_visible(on)
+        self.statusBar().showMessage(
+            "whitespace dots: " + ("on | شغال" if on else "off | مقفول"), 2000)
+
+    def toggle_autosave(self):
+        self._autosave_on = not getattr(self, "_autosave_on", False)
+        if self._autosave_on:
+            self._autosave_timer.start()
+        else:
+            self._autosave_timer.stop()
+        st = QSettings("Zeyad", "Z Code")
+        st.setValue("autosave", self._autosave_on)
+        self.statusBar().showMessage("حفظ تلقائي: " + ("شغال | on" if self._autosave_on else "مقفول | off"), 2500)
+
+    def _autosave(self):
+        for ed in self._all_editors():
+            if ed.isModified() and ed.file_path and not getattr(ed, "_remote", None):
+                try:
+                    with open(ed.file_path, "w", encoding="utf-8") as f:
+                        f.write(ed.text())
+                    ed.setModified(False)
+                    self._update_tab_title(ed)
+                except Exception:
+                    pass
+
+    def md_preview(self):
+        ed = self.current_editor()
+        if not ed:
+            return
+        d = QDialog(self)
+        d.setWindowTitle("Markdown Preview | معاينة")
+        d.resize(720, 640)
+        v = QVBoxLayout(d)
+        from PyQt5.QtWidgets import QTextBrowser
+        b = QTextBrowser()
+        b.setMarkdown(ed.text())
+        b.setOpenExternalLinks(True)
+        v.addWidget(b)
+        d.exec_()
+
+    def open_pdf_external(self):
+        path, _ = QFileDialog.getOpenFileName(self, "PDF", self.explorer.root_path, "PDF (*.pdf)")
+        if path:
+            subprocess.Popen(["xdg-open", path])
+
+    # ---------- generators ----------
+    def run_generator(self, g):
+        d = QInputDialog(self)
+        d.setWindowTitle("Generate | توليد")
+        d.setLabelText("المجلد | directory:")
+        d.setTextValue(self.explorer.root_path)
+        if not d.exec_():
+            return
+        directory = d.textValue().strip() or self.explorer.root_path
+        fname, ok = QInputDialog.getText(self, "Generate | توليد", "اسم الملف | filename:",
+                                         text=g["filename"])
+        if not ok or not fname.strip():
+            return
+        path = os.path.join(directory, fname.strip())
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            body = g["body"]
+            if path.lower().endswith((".html", ".htm", ".css")):
+                from .formatter import format_text
+                body = format_text(body, path)[0]
+            f.write(body)
+        self.open_path(path)
+        self.statusBar().showMessage("generated: " + path, 4000)
+
+    # ---------- help ----------
+    def _about(self):
+        box = QMessageBox(self)
+        box.setWindowTitle("Z Code")
+        light = self.palette().window().color().lightness() > 140
+        logo = QPixmap(os.path.join(os.path.dirname(os.path.abspath(__file__)), "logo",
+                                    "z-code-128-%s.png" % ("light" if light else "dark")))
+        if not logo.isNull():
+            box.setIconPixmap(logo.scaled(96, 96, Qt.KeepAspectRatio,
+                                          Qt.SmoothTransformation))
+        box.setText("Z Code 3.56.0\n" + T(
+            "A DevOps IDE with smart completion, terminal and tools. | "
+            "بيئة DevOps متكاملة: محرر بإكمال ذكي وطرفية وأدوات.") +
+            "\n\nDevelop By Zeyad Hossam")
+        box.exec_()
+
+    def _shortcuts_help(self):
+        rows = [
+            ("Tab", "قبول الاقتراح / إكمال النص الشبحي · accept suggestion"),
+            ("Esc", "قفل قايمة الاقتراحات · close completion"),
+            ("Ctrl+P", "فتح سريع لأي ملف · quick open"),
+            ("Ctrl+Shift+P", "قايمة الأوامر · command palette"),
+            ("Ctrl+F / Ctrl+H", "بحث / استبدال في الملف · find / replace"),
+            ("Ctrl+Shift+F", "بحث في كل الملفات · find in files"),
+            ("Ctrl+G", "روح لسطر · go to line"),
+            ("Ctrl+B / Ctrl+J", "الملفات / الأدوات · explorer / tools"),
+            ("Ctrl+` / Ctrl+Shift+`", "الطرفية / تاب طرفية جديد · terminal / new terminal tab"),
+            ("Ctrl+N/O/S/W", "جديد/فتح/حفظ/قفل · new/open/save/close"),
+            ("Ctrl+Shift+S", "حفظ باسم · save as"),
+            ("Ctrl+D", "تحديد الكلمة وتكرار التحديد · select word / next occurrence"),
+            ("Ctrl+/", "تعليق/فك تعليق · toggle comment"),
+            ("Ctrl+Shift+K", "مسح السطر · delete line"),
+            ("Ctrl+Shift+D أو Shift+Alt+↓", "نسخ السطر · duplicate line"),
+            ("Alt+↑ / Alt+↓", "تحريك السطر فوق/تحت · move line up/down"),
+            ("Alt+← / Alt+→", "التنقل بين الأقسام · switch panes"),
+            ("Alt+Z", "التفاف السطور · word wrap"),
+            ("Ctrl+\\", "تقسيم المحرر · split editor"),
+            ("Ctrl+Shift+T", "الثيم التالي · next theme"),
+            ("Ctrl+L", "عربي/إنجليزي · language"),
+            ("Ctrl+Shift+V", "معاينة الويب · web preview"),
+            ("Ctrl+= / Ctrl+- / Ctrl+0", "تكبير/تصغير/أصلي · zoom"),
+            ("Ctrl+Scroll", "تكبير في المحرر والطرفية · zoom"),
+            ("F5 / Shift+F5", "تشغيل / ديبج · run / debug"),
+            ("F7", "فحص الأخطاء · lint"),
+            ("F1", "الشيت ده · this sheet"),
+        ]
+        d = QDialog(self)
+        d.setWindowTitle("Shortcuts | الاختصارات")
+        d.resize(640, 560)
+        v = QVBoxLayout(d)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        inner = QWidget()
+        grid = QGridLayout(inner)
+        for r, (key, desc) in enumerate(rows):
+            k = QLabel("<b>" + key + "</b>")
+            grid.addWidget(k, r, 0)
+            if " · " in desc:  # stored as "AR · EN"; show the active language only
+                ar_d, en_d = desc.split(" · ", 1)
+                desc = ar_d if self.lang == "ar" else en_d
+            grid.addWidget(QLabel(desc), r, 1)
+        scroll.setWidget(inner)
+        v.addWidget(scroll)
+        d.exec_()
+
+    # ---------- git gutter / diff / branches ----------
+    _gutter_worker = None
+
+    def _refresh_gutter(self, ed):
+        if not ed.file_path or getattr(ed, "_remote", None):
+            return
+        d = os.path.dirname(ed.file_path)
+        if not gitplus.is_repo(d):
+            ed.set_git_marks(set(), set(), set())
+            return
+        self._gutter_worker = gitplus.GutterWorker(ed, ed.file_path, self)
+        self._gutter_worker.done.connect(self._gutter_done)
+        self._gutter_worker.finished.connect(self._gutter_worker.deleteLater)
+        self._gutter_worker.start()
+
+    def _gutter_done(self, ed, added, modified, deleted):
+        try:
+            ed.set_git_marks(added, modified, deleted)
+        except RuntimeError:
+            pass  # editor deleted while worker ran
+
+    def open_diff(self, path):
+        text = gitplus.file_diff(path)
+        if not text.strip():
+            self.statusBar().showMessage("مفيش فروق | no diff", 3000)
+            return
+        ed = self.new_tab(title="diff: " + os.path.basename(path))
+        if ed:
+            ed._title = "diff: " + os.path.basename(path)
+            ed.lang = "diff"
+            ed.set_lexer_for_lang()
+            ed.setText(text)
+            ed.setModified(False)
+            ed.setReadOnly(True)
+            self._update_tab_title(ed)
+
+    def _insert_snippet(self, lang, trig, body):
+        ed = self.current_editor()
+        if not ed:
+            return
+        pos = ed.SendScintilla(ed.SCI_GETCURRENTPOS)
+        payload = body.encode("utf-8")
+        ed.SendScintilla(ed.SCI_INSERTTEXT, pos, payload)
+        ed.SendScintilla(ed.SCI_GOTOPOS, pos + len(payload))
+        ed.setFocus()
+
+    def diff_two_tabs(self):
+        tabs = self.tabs
+        if tabs.count() < 2:
+            self.statusBar().showMessage("محتاج تابين مفتوحين | need two open tabs", 3000)
+            return
+        i = tabs.currentIndex()
+        j = i + 1 if i + 1 < tabs.count() else i - 1
+        a, b = tabs.widget(i), tabs.widget(j)
+        import difflib
+        text = "\n".join(difflib.unified_diff(
+            a.text().splitlines(), b.text().splitlines(),
+            fromfile=getattr(a, "_title", "left") or "left",
+            tofile=getattr(b, "_title", "right") or "right", lineterm=""))
+        if not text.strip():
+            self.statusBar().showMessage("التابين متطابقين | tabs are identical", 3000)
+            return
+        ed = self.new_tab(title="diff: tabs | تابين")
+        if ed:
+            ed._title = "diff: tabs"
+            ed.lang = "diff"
+            ed.set_lexer_for_lang()
+            ed.setText(text)
+            ed.setModified(False)
+            ed.setReadOnly(True)
+            self._update_tab_title(ed)
+
+    def pick_color(self):
+        import re as _re
+        ed = self.current_editor()
+        if not ed:
+            return
+        line, col = ed.getCursorPosition()
+        text = ed.text(line) or ""
+        m = None
+        for m in _re.finditer(r"#[0-9a-fA-F]{6}\b", text):
+            if m.start() <= col <= m.end():
+                break
+        else:
+            m = None
+        from PyQt5.QtGui import QColor
+        initial = QColor(m.group(0)) if m else QColor("#7aa2f7")
+        c = QColorDialog.getColor(initial, self, "Pick color | اختر لون")
+        if not c.isValid():
+            return
+        hexv = c.name()
+        if m:
+            ed.setSelection(line, m.start(), line, m.end())
+            ed.replaceSelectedText(hexv)
+        else:
+            pos = ed.SendScintilla(ed.SCI_GETCURRENTPOS)
+            ed.SendScintilla(ed.SCI_INSERTTEXT, pos, hexv.encode("utf-8"))
+            ed.SendScintilla(ed.SCI_GOTOPOS, pos + len(hexv))
+
+    # ---------- workspace sessions ----------
+    def _recent_roots(self):
+        st = QSettings("Zeyad", "Z Code")
+        return st.value("recent_files", []) or []
+
+    def new_project_dialog(self):
+        from . import projectwizard
+        dlg = projectwizard.ProjectWizardDialog(
+            self, base_dir=self.explorer.root_path or os.path.expanduser("~"))
+        if not dlg.exec_() or not dlg.result:
+            return
+        tpl_id, name, root, git_init = dlg.result
+        try:
+            main_file, written = projectwizard.scaffold(tpl_id, name, root, git_init)
+        except Exception as e:
+            QMessageBox.warning(self, T("New Project | مشروع جديد"),
+                                T("failed to create the project: %s | فشل إنشاء المشروع: %s" % (e, e)))
+            return
+        self.open_folder(root)
+        if os.path.isfile(main_file):
+            self.open_path(main_file)
+        self.statusBar().showMessage(
+            T("project created (%d files) ✓ | اتعمل المشروع (%d ملف) ✓" % (len(written), len(written))), 4000)
+
+    def _pick_project_root(self):
+        d = QFileDialog.getExistingDirectory(
+            self, "Project folder | فولدر المشروع",
+            self.explorer.root_path or os.path.expanduser("~"))
+        if d:
+            self.open_folder(d)
+
+    def open_folder(self, path):
+        self.explorer.set_root(path)
+        sess = sessionmod.load_session(path)
+        if sess:
+            for fp in sess.get("open_files", []):
+                if os.path.isfile(fp):
+                    self.open_path(fp)
+            active = sess.get("active_file")
+            if active:
+                for w in self._all_editors():
+                    if w.file_path == active:
+                        self._group_of(w).setCurrentWidget(w)
+                        break
+            for _ in sess.get("terminal_dirs", [])[1:]:
+                self.terminal.new_tab()
+        self.statusBar().showMessage(
+            "رجعت الجلسة زي ما كانت ✓ | session restored" if sess else "اتفتح المشروع | project opened", 4000)
+
+    def _save_session(self):
+        root = self.explorer.root_path
+        if not root or not os.path.isdir(root):
+            return
+        files = [w.file_path for w in self._all_editors() if w.file_path]
+        active = self.current_editor()
+        sessionmod.save_session(
+            root, files,
+            active.file_path if active else None,
+            ["term"] * max(self.terminal.count() if hasattr(self.terminal, "count") else 1, 1))
+
+    # ---------- plugins ----------
+    def _build_plugins_info(self):
+        return pluginsmod.PluginManagerWidget(self._plugin_api, self._plugin_errors)
+
+    # ---------- code screenshot ----------
+    def _latin_digits(self):
+        """Numeric fields must show Latin digits (0123), not Arabic-Indic (٠١٢٣),
+        so typed/copied values never depend on the UI locale."""
+        from PyQt5.QtCore import QLocale
+        from PyQt5.QtWidgets import QAbstractSpinBox
+        latin = QLocale(QLocale.English, QLocale.UnitedStates)
+        for sb in self.findChildren(QAbstractSpinBox):
+            sb.setLocale(latin)
+
+    def _lazy_extras(self):
+        """Deferred startup extras: keeps construction fast (dashboard + plugins
+        restyle the whole widget tree, so they land right after first show)."""
+        if getattr(self, "_extras_done", False):
+            return
+        self._extras_done = True
+        self.dash = Dashboard(self.open_folder, self._recent_roots)
+        self.tabs.insertTab(0, self.dash, T("البداية | Start"))
+        self.tabs.setCurrentIndex(0)
+        self._plugin_api, self._plugin_errors = pluginsmod.load_plugins(
+            editor_getter=self.current_editor,
+            opener=self.open_path,
+            terminal=lambda c: self.terminal.run_command(c))
+        for title, widget in self._plugin_api.tabs:
+            self.tools_tabs.addTab(widget, T(title))
+        self.plugins_info = self._build_plugins_info()
+        self.tools_tabs.addTab(self.plugins_info, T("Plugins | إضافات"))
+        # widgets built after startup's apply_language: translate them now
+        from PyQt5.QtWidgets import QApplication as _QA
+        apply_language(self, self.lang, _QA.instance())
+        self._apply_lang_extras()
+
+    def show_home(self):
+        dash = getattr(self, "dash", None)
+        if dash is None:
+            return
+        i = self.tabs.indexOf(dash)
+        if i < 0:
+            self.tabs.insertTab(0, dash, T("البداية | Start"))
+            dash.rebuild()
+            i = 0
+        self.tabs.setCurrentIndex(i)
+
+    def code_shot(self):
+        ed = self.current_editor()
+        if not ed:
+            return
+        res = codeshot.export_code_shot(self, ed)
+        if res:
+            self.statusBar().showMessage(
+                f"اتحفظت الصورة | saved: {res} (وفي الحافظة | and in clipboard)", 5000)
+
+    # ---------- settings ----------
+    def _save_settings(self):
+        st = QSettings("Zeyad", "Z Code")
+        st.setValue("theme_name", self.mode)
+        st.setValue("layout_ver", "2")
+        st.setValue("geometry", self.saveGeometry())
+        st.setValue("state", self.saveState())
+        st.setValue("editor_zoom", getattr(self, "editor_zoom", 0))
+
+    def _restore_settings(self):
+        st = QSettings("Zeyad", "Z Code")
+        # layouts saved by versions before 3.27.0 could be larger than the screen
+        # or hide the terminal, so they are dropped once
+        fresh = str(st.value("layout_ver", "")) != "2"
+        geo = None if fresh else st.value("geometry")
+        if geo is not None:
+            try:
+                self.restoreGeometry(geo)
+            except Exception:
+                pass
+        state = None if fresh else st.value("state")
+        if state is not None:
+            try:
+                self.restoreState(state)
+            except Exception:
+                pass
+        try:
+            self.fit_to_screen()
+        except Exception:
+            pass
+        self.editor_zoom = int(st.value("editor_zoom", 0) or 0)
+        self._autosave_on = str(st.value("autosave", "false")).lower() in ("true", "1")
+        self.act_autosave.setChecked(self._autosave_on)
+        self._render_ws = str(st.value("render_ws", "false")).lower() in ("true", "1")
+        CodeEditor._ws_default = self._render_ws
+        self.lang = st.value("lang", "en")
+        if self.lang not in ("ar", "en"):
+            self.lang = "en"
+        theme = st.value("theme_name", st.value("theme", DEFAULT_THEME))
+        theme = LEGACY.get(theme, theme)
+        if theme in THEMES:
+            self.mode = theme
+
+    def _lsp_shutdown(self):
+        for client in self._lsp_clients.values():
+            if client not in (None, False):
+                try:
+                    client.stop()
+                except Exception:
+                    pass
+        self._lsp_clients = {}
+
+    def closeEvent(self, ev):
+        self._lsp_shutdown()
+        self._save_session()
+        self._save_settings()
+        self.terminal.shutdown()
+        super().closeEvent(ev)

@@ -1,0 +1,55 @@
+#!/bin/bash
+set -e
+cd "$(dirname "$0")"
+PKG=z-code_3.56.0_all
+rm -rf dist/$PKG dist/$PKG.deb
+mkdir -p dist/$PKG/DEBIAN dist/$PKG/opt/z-code dist/$PKG/usr/bin \
+  dist/$PKG/usr/share/applications \
+  dist/$PKG/usr/share/icons/hicolor/256x256/apps \
+  dist/$PKG/usr/share/icons/hicolor/48x48/apps
+cp -r src/zcode dist/$PKG/opt/z-code/
+cp -r assets/icons dist/$PKG/opt/z-code/assets/icons 2>/dev/null || { mkdir -p dist/$PKG/opt/z-code/assets && cp -r assets/icons dist/$PKG/opt/z-code/assets/icons; }
+find dist/$PKG/opt/z-code -name __pycache__ -type d -exec rm -rf {} + 2>/dev/null || true
+cp assets/z-code.png dist/$PKG/usr/share/icons/hicolor/256x256/apps/z-code.png
+cp assets/z-code.svg dist/$PKG/opt/z-code/assets/z-code.svg
+cp assets/z-code.svg dist/$PKG/usr/share/icons/hicolor/scalable/apps/z-code.svg 2>/dev/null || { mkdir -p dist/$PKG/usr/share/icons/hicolor/scalable/apps && cp assets/z-code.svg dist/$PKG/usr/share/icons/hicolor/scalable/apps/z-code.svg; }
+cp assets/z-code-48.png dist/$PKG/usr/share/icons/hicolor/48x48/apps/z-code.png
+for S in 16 32 64 128 512; do mkdir -p dist/$PKG/usr/share/icons/hicolor/${S}x${S}/apps; cp assets/logo/z-code-$S-dark.png dist/$PKG/usr/share/icons/hicolor/${S}x${S}/apps/z-code.png; done
+cat > dist/$PKG/usr/bin/z-code <<'LAUNCH'
+#!/bin/bash
+exec python3 /opt/z-code/zcode/main.py "$@"
+LAUNCH
+chmod +x dist/$PKG/usr/bin/z-code
+cat > dist/$PKG/usr/share/applications/z-code.desktop <<'DESK'
+[Desktop Entry]
+Name=Z Code
+Comment=DevOps IDE - Develop By Zeyad Hossam
+Exec=z-code %F
+Icon=z-code
+Terminal=false
+Type=Application
+Categories=Development;IDE;
+Keywords=devops;editor;docker;kubernetes;
+StartupNotify=true
+DESK
+cat > dist/$PKG/DEBIAN/control <<'CTRL'
+Package: z-code
+Version: 3.56.0
+Section: devel
+Priority: optional
+Architecture: all
+Maintainer: Zeyad Hossam
+Depends: python3 (>= 3.8), python3-pyqt5, python3-pyqt5.qsci, python3-pyqt5.qtsvg, python3-yaml
+Recommends: python3-psycopg2, python3-pymysql, python3-pymongo, python3-redis, python3-pyqt5.qtwebengine
+Suggests: python3-pyqt5.qtwebengine, python3-paramiko
+Description: Z Code - native DevOps IDE
+ A native desktop IDE for DevOps and web: smart completion with ghost text,
+ path dropdowns, embedded terminal, file generators, Docker/K8s/Git/SSH
+ panels, Zeyad Link graph, cron manager, runbook recorder, Linux
+ permissions tool, and an embedded web preview.
+ .
+ Develop By Zeyad Hossam
+CTRL
+dpkg-deb --build dist/$PKG
+mv dist/$PKG.deb /downloads/$PKG.deb
+echo BUILT: $(ls -la /downloads/$PKG.deb)

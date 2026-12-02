@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Z Code</title>
+<link rel="icon" href="/static/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/bundle.css">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="dark">
+<div id="app">
+  <header id="topbar">
+    <div class="brand">
+      <img src="/static/logo.svg" alt="Z Code" class="logo">
+      <span class="appname">Z Code</span>
+    </div>
+    <div class="top-actions">
+      <button id="btn-newfile" class="tbtn" data-i18n-title="newfile" title="ملف جديد">📄+</button>
+      <button id="btn-newfolder" class="tbtn" data-i18n-title="newfolder" title="مجلد جديد">📁+</button>
+      <button id="btn-save" class="tbtn" data-i18n-title="save" title="حفظ (Ctrl+S)">💾</button>
+      <button id="btn-run" class="tbtn accent" data-i18n-title="run" title="تشغيل">▶</button>
+      <button id="btn-preview" class="tbtn" data-i18n-title="preview" title="معاينة Markdown">👁</button>
+      <span class="sep"></span>
+      <button id="btn-terminal" class="tbtn" data-i18n-title="terminal" title="الطرفية (Ctrl+`)">🖥</button>
+      <button id="btn-theme" class="tbtn" data-i18n-title="theme" title="داكن / فاتح">🌓</button>
+      <button id="btn-lang" class="tbtn wide">EN</button>
+    </div>
+  </header>
+
+  <div id="middle">
+    <nav id="activitybar">
+      <button class="abtn active" data-panel="files" title="Files">📁</button>
+      <button class="abtn" data-panel="generators" title="Generators">⚙️</button>
+      <button class="abtn" data-panel="tools" title="Tools">🧰</button>
+      <button class="abtn" data-panel="git" title="Git">🔀</button>
+      <button class="abtn" data-panel="docker" title="Docker">🐳</button>
+      <button class="abtn" data-panel="k8s" title="Kubernetes">☸️</button>
+      <button class="abtn" data-panel="ssh" title="SSH">🔐</button>
+      <button class="abtn" data-panel="cloud" title="Cloud">☁️</button>
+      <button class="abtn" data-panel="net" title="Network / CCNA">🌐</button>
+      <button class="abtn" data-panel="timer" title="Timer">⏱️</button>
+    </nav>
+
+    <aside id="sidebar">
+      <div id="panel-files" class="panel active">
+        <div class="panel-head">
+          <span data-i18n="files">الملفات</span>
+          <span class="panel-head-actions">
+            <button id="btn-up" class="mini" title="Up">⬆</button>
+            <button id="btn-refresh" class="mini" title="Refresh">⟳</button>
+            <button id="btn-hidden" class="mini" title="Hidden files">.</button>
+          </span>
+        </div>
+        <div id="cwd" class="cwd"></div>
+        <div id="tree" class="tree"></div>
+      </div>
+      <div id="panel-generators" class="panel"></div>
+      <div id="panel-tools" class="panel"></div>
+      <div id="panel-git" class="panel"></div>
+      <div id="panel-docker" class="panel"></div>
+      <div id="panel-k8s" class="panel"></div>
+      <div id="panel-ssh" class="panel"></div>
+      <div id="panel-cloud" class="panel"></div>
+      <div id="panel-net" class="panel"></div>
+      <div id="panel-timer" class="panel"></div>
+    </aside>
+
+    <main id="editorarea">
+      <div id="tabs"></div>
+      <div id="editorwrap">
+        <div id="editor"></div>
+        <div id="preview" class="hidden"></div>
+        <div id="emptyhint" class="emptyhint">
+          <img src="/static/logo.svg" alt="">
+          <p data-i18n="welcome">اختار ملف من الشجرة أو اعمل ملف جديد</p>
+        </div>
+      </div>
+      <div id="terminalpane" class="hidden">
+        <div id="terminalhead">
+          <span data-i18n="terminal">الطرفية</span>
+          <span class="panel-head-actions">
+            <button id="btn-term-clear" class="mini">🧹</button>
+            <button id="btn-term-close" class="mini">✕</button>
+          </span>
+        </div>
+        <div id="terminal"></div>
+      </div>
+    </main>
+  </div>
+
+  <footer id="statusbar">
+    <span id="st-branch" title="git"></span>
+    <span id="st-file"></span>
+    <span id="st-lang"></span>
+    <span id="st-pos"></span>
+    <span class="flexfill"></span>
+    <span class="devbanner">Develop By Zeyad Hossam</span>
+  </footer>
+</div>
+<div id="modal-root"></div>
+<script src="/static/bundle.js"></script>
+</body>
+</html>

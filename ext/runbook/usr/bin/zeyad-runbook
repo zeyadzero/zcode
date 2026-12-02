@@ -1,0 +1,2 @@
+#!/bin/sh
+exec env PYTHONPATH=/usr/lib/zeyad-runbook python3 /usr/lib/zeyad-runbook/runbook.py "$@"

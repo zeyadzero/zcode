@@ -1,0 +1,8 @@
+Package: z-code
+Version: 1.0.0
+Section: devel
+Priority: optional
+Architecture: all
+Depends: python3 (>= 3.8)
+Maintainer: Zeyad Hossam
+Description: Z Code - a complete DevOps IDE with integrated terminal, file generators and DevOps tools. Develop By Zeyad Hossam.

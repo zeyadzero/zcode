@@ -1,0 +1,239 @@
+"""File explorer dock."""
+import os
+import shutil
+import stat
+import time
+from PyQt5.QtCore import Qt, QDir, pyqtSignal, QUrl
+from PyQt5.QtGui import QDesktopServices
+from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QTreeView,
+                             QLineEdit, QToolButton, QFileSystemModel,
+                             QAbstractItemView, QMenu, QInputDialog,
+                             QApplication, QDialog, QFormLayout, QLabel,
+                             QDialogButtonBox, QMessageBox)
+from .fileicons import ZFileSystemModelMixin
+
+
+class ZFileSystemModel(ZFileSystemModelMixin, QFileSystemModel):
+    pass
+
+class FileExplorer(QWidget):
+    file_open = pyqtSignal(str)
+    cwd_changed = pyqtSignal(str)
+    terminal_here = pyqtSignal(str)
+    path_renamed = pyqtSignal(str, str)
+    path_deleted = pyqtSignal(str)
+
+    def __init__(self, start=None, parent=None):
+        super().__init__(parent)
+        self.root_path = start or os.path.expanduser("~")
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(6, 6, 6, 6)
+        lay.setSpacing(6)
+        top = QHBoxLayout()
+        self.path_edit = QLineEdit(self.root_path)
+        self.path_edit.returnPressed.connect(self._goto_edit)
+        up = QToolButton(text="↑")
+        up.clicked.connect(self._go_up)
+        top.addWidget(up)
+        top.addWidget(self.path_edit, 1)
+        lay.addLayout(top)
+        self.model = ZFileSystemModel(self)
+        self.model.setRootPath(self.root_path)
+        self.model.setFilter(QDir.AllEntries | QDir.NoDotAndDotDot)
+        self.model.setReadOnly(False)
+        self.tree = QTreeView(self)
+        self.tree.setModel(self.model)
+        self.tree.setRootIndex(self.model.index(self.root_path))
+        self.tree.setHeaderHidden(True)
+        for col in (1, 2, 3):
+            self.tree.hideColumn(col)
+        self.tree.setAnimated(False)
+        self.tree.setIndentation(16)
+        self.tree.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        # one click opens a file / toggles a folder (VS Code style)
+        self.tree.clicked.connect(self._double)
+        self.tree.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.tree.customContextMenuRequested.connect(self._menu)
+        lay.addWidget(self.tree, 1)
+        self._show_hidden = False
+
+    def _double(self, idx):
+        p = self.model.filePath(idx)
+        if os.path.isdir(p):
+            if self.tree.isExpanded(idx):
+                self.tree.collapse(idx)
+            else:
+                self.tree.expand(idx)
+        elif os.path.isfile(p):
+            self.file_open.emit(p)
+
+    def _goto_edit(self):
+        p = os.path.abspath(os.path.expanduser(self.path_edit.text().strip()))
+        if os.path.isdir(p):
+            self.set_root(p)
+        elif os.path.isfile(p):
+            self.file_open.emit(p)
+
+    def _go_up(self):
+        parent = os.path.dirname(self.root_path)
+        if parent and parent != self.root_path:
+            self.set_root(parent)
+
+    def set_root(self, path):
+        self.root_path = path
+        self.tree.setRootIndex(self.model.index(path))
+        self.path_edit.setText(path)
+        self.cwd_changed.emit(path)
+
+    def toggle_hidden(self):
+        self._show_hidden = not self._show_hidden
+        f = QDir.AllEntries | QDir.NoDotAndDotDot
+        if self._show_hidden:
+            f |= QDir.Hidden
+        self.model.setFilter(f)
+
+    def focus_tree(self):
+        self.tree.setFocus()
+
+    # ---------------- right-click menu (3.55) ----------------
+    def _target_dir(self, p):
+        if p and os.path.isdir(p):
+            return p
+        return os.path.dirname(p) if p else self.root_path
+
+    def _menu(self, pos):
+        idx = self.tree.indexAt(pos)
+        p = self.model.filePath(idx) if idx.isValid() else None
+        m = QMenu(self)
+        if p and os.path.isfile(p):
+            m.addAction("Open | افتح", lambda: self.file_open.emit(p))
+        m.addAction("New file... | ملف جديد...", lambda: self.new_file(self._target_dir(p)))
+        m.addAction("New folder... | فولدر جديد...", lambda: self.new_folder(self._target_dir(p)))
+        if p:
+            m.addSeparator()
+            m.addAction("Rename... | غيّر الاسم...", lambda: self.rename(p))
+            m.addAction("Delete... | احذف...", lambda: self.delete(p))
+            m.addSeparator()
+            m.addAction("Copy path | انسخ المسار", lambda: QApplication.clipboard().setText(p))
+            m.addAction("Copy relative path | انسخ المسار النسبي",
+                        lambda: QApplication.clipboard().setText(os.path.relpath(p, self.root_path)))
+            m.addAction("Reveal in file manager | اعرض في مدير الملفات",
+                        lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(self._target_dir(p))))
+            m.addAction("Open terminal here | افتح طرفية هنا",
+                        lambda: self.terminal_here.emit(self._target_dir(p)))
+            m.addSeparator()
+            m.addAction("Properties | خصائص", lambda: self.properties(p))
+        else:
+            m.addAction("Refresh | حدّث", lambda: self.set_root(self.root_path))
+        from .i18n import T
+        for a in m.actions():
+            if a.text():
+                a.setText(T(a.text()))
+        m.exec_(self.tree.viewport().mapToGlobal(pos))
+
+    def _ask_name(self, title, label, text=""):
+        from .i18n import T
+        name, ok = QInputDialog.getText(self, T(title), T(label), text=text)
+        name = name.strip()
+        if not ok or not name or "/" in name or name in (".", ".."):
+            return None
+        return name
+
+    def new_file(self, folder):
+        n = self._ask_name("New file | ملف جديد", "Name | الاسم:")
+        if not n:
+            return None
+        path = os.path.join(folder, n)
+        if os.path.exists(path):
+            return None
+        open(path, "w").close()
+        self.file_open.emit(path)
+        return path
+
+    def new_folder(self, folder):
+        n = self._ask_name("New folder | فولدر جديد", "Name | الاسم:")
+        if not n:
+            return None
+        path = os.path.join(folder, n)
+        os.makedirs(path, exist_ok=True)
+        return path
+
+    def rename(self, p, new_name=None):
+        n = new_name or self._ask_name("Rename | غيّر الاسم", "New name | الاسم الجديد:", os.path.basename(p))
+        if not n or n == os.path.basename(p):
+            return None
+        dest = os.path.join(os.path.dirname(p), n)
+        if os.path.exists(dest):
+            return None
+        os.rename(p, dest)
+        self.path_renamed.emit(p, dest)
+        return dest
+
+    def delete(self, p, confirmed=None):
+        from .i18n import ask_yes_no, T
+        if confirmed is None:
+            kind = T("folder and everything in it | الفولدر وكل اللي جواه") if os.path.isdir(p) else T("file | الملف")
+            confirmed = ask_yes_no(self, T("Delete | حذف"),
+                                   T("Permanently delete this %s? This cannot be undone.\n%s | "
+                                     "تحذف %s نهائيا؟ مفيش رجوع.\n%s" % (kind, p, kind, p)))
+        if not confirmed:
+            return False
+        if os.path.isdir(p) and not os.path.islink(p):
+            shutil.rmtree(p)
+        else:
+            os.remove(p)
+        self.path_deleted.emit(p)
+        return True
+
+    def file_info(self, p):
+        st = os.lstat(p)
+        info = {
+            "name": os.path.basename(p), "path": p,
+            "type": "folder" if os.path.isdir(p) else ("link" if os.path.islink(p) else "file"),
+            "size": st.st_size, "mode": stat.filemode(st.st_mode),
+            "modified": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(st.st_mtime)),
+        }
+        try:
+            import pwd
+            info["owner"] = pwd.getpwuid(st.st_uid).pw_name
+        except Exception:
+            info["owner"] = str(st.st_uid)
+        if os.path.isdir(p):
+            try:
+                info["items"] = len(os.listdir(p))
+            except OSError:
+                info["items"] = 0
+        else:
+            try:
+                with open(p, "rb") as fh:
+                    data = fh.read(4_000_000)
+                if b"\0" not in data:
+                    info["lines"] = data.count(b"\n") + (1 if data and not data.endswith(b"\n") else 0)
+            except OSError:
+                pass
+        return info
+
+    def properties(self, p):
+        from .i18n import T
+        info = self.file_info(p)
+        dlg = QDialog(self)
+        dlg.setWindowTitle(T("Properties | خصائص"))
+        form = QFormLayout(dlg)
+        rows = [("Name | الاسم", info["name"]), ("Path | المسار", info["path"]),
+                ("Type | النوع", info["type"]), ("Size | الحجم", "%d bytes" % info["size"]),
+                ("Permissions | الصلاحيات", info["mode"]), ("Owner | المالك", info["owner"]),
+                ("Modified | آخر تعديل", info["modified"])]
+        if "items" in info:
+            rows.append(("Items | العناصر", str(info["items"])))
+        if "lines" in info:
+            rows.append(("Lines | الأسطر", str(info["lines"])))
+        for k, v in rows:
+            val = QLabel(v)
+            val.setTextInteractionFlags(Qt.TextSelectableByMouse)
+            val.setWordWrap(True)
+            form.addRow(T(k), val)
+        bb = QDialogButtonBox(QDialogButtonBox.Close)
+        bb.rejected.connect(dlg.reject)
+        bb.button(QDialogButtonBox.Close).setText(T("Close | إغلاق"))
+        form.addRow(bb)
+        dlg.exec_()

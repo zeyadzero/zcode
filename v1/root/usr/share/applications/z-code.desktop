@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Z Code
+Comment=DevOps IDE - Develop By Zeyad Hossam
+Exec=z-code
+Icon=z-code
+Terminal=false
+Type=Application
+Categories=Development;IDE;
+Keywords=devops;ide;editor;docker;kubernetes;

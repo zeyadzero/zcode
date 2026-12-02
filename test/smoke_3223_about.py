@@ -1,0 +1,36 @@
+"""About dialog and runtime dialogs show exactly one language."""
+import os, sys, tempfile, re
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ.setdefault("XDG_CONFIG_HOME", tempfile.mkdtemp(prefix="zc-ab-"))
+from PyQt5.QtWebEngineWidgets import QWebEngineView
+from PyQt5.QtWidgets import QApplication, QMessageBox
+from PyQt5.QtCore import QTimer
+app = QApplication([])
+from zcode.i18n import install_guards, apply_language, AR_RE
+install_guards()
+from zcode.mainwindow import MainWindow
+w = MainWindow(None); w.show()
+fails = []
+texts = {}
+def grab(lang):
+    def f():
+        for b in app.topLevelWidgets():
+            if isinstance(b, QMessageBox) and b.isVisible():
+                texts[lang] = b.text()
+                if os.environ.get("SHOT"):
+                    b.grab().save(os.environ["SHOT"] % lang)
+                b.close()
+    return f
+for lang in ("en", "ar"):
+    w.lang = lang; apply_language(w, lang)
+    QTimer.singleShot(400, grab(lang)); w._about()
+en, ar = texts.get("en", ""), texts.get("ar", "")
+if AR_RE.search(en) or "|" in en: fails.append(("en has arabic", en))
+if "DevOps IDE" not in en or "Develop By Zeyad Hossam" not in en: fails.append(("en text", en))
+if re.search(r"\b(smart|completion|terminal|tools)\b", ar): fails.append(("ar has english words", ar))
+# runtime dialog guard
+QTimer.singleShot(300, lambda: [b.close() for b in app.topLevelWidgets() if isinstance(b, QMessageBox)])
+b = QMessageBox(); b.setText("Hello | مرحبا")
+if "|" in b.text() or ("Hello" in b.text() and AR_RE.search(b.text())): fails.append(("QMessageBox.setText not guarded", b.text()))
+print("FAILS:", fails or "none")

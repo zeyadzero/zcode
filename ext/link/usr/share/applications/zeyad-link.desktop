@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Zeyad Link
+Name[ar]=زياد لينك
+Comment=Visual map of Docker containers and networks
+Comment[ar]=خريطة مرئية لحاويات وشبكات Docker
+Exec=zeyad-link
+Icon=zeyad-link
+Terminal=false
+Categories=Development;System;

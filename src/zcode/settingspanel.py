@@ -1,0 +1,226 @@
+"""Settings dialog + keybinding editor (3.50).
+
+General tab: theme, language, editor zoom, autosave, render whitespace -
+all applied live and persisted through the same QSettings keys the app
+already uses. Shortcuts tab: every registered shortcut with a
+QKeySequenceEdit capture field and a reset; overrides persist under
+shortcut/<id> and apply to the live QShortcut objects immediately.
+"""
+from PyQt5.QtCore import Qt
+from PyQt5.QtWidgets import (
+    QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, QLabel, QComboBox,
+    QCheckBox, QSpinBox, QDoubleSpinBox, QFontComboBox, QPushButton, QTabWidget, QWidget, QTableWidget,
+    QTableWidgetItem, QKeySequenceEdit, QAbstractItemView, QHeaderView,
+)
+from PyQt5.QtGui import QKeySequence
+from PyQt5.QtCore import QSettings
+
+from .i18n import T
+from .theme import THEMES
+
+# id, label pair, default sequence, handler factory (takes the MainWindow)
+SHORTCUT_TABLE = [
+    ("toggle_bookmark", "toggle bookmark | بدّل العلامة", "Ctrl+F2",
+     lambda w: (lambda: w.current_editor() and w.current_editor().toggle_bookmark())),
+    ("hub", "tool hub | مركز الأدوات", "Ctrl+Shift+H", lambda w: w.show_hub),
+    ("fullscreen", "full screen | ملء الشاشة", "F11", lambda w: w.toggle_fullscreen),
+    ("tools_max", "maximize tools | تكبير الأدوات", "Ctrl+Alt+M", lambda w: w.toggle_tools_maximized),
+    ("tools_grow", "widen tools | وسّع الأدوات", "Ctrl+Alt+=", lambda w: (lambda: w.resize_tools(80))),
+    ("tools_shrink", "narrow tools | ضيّق الأدوات", "Ctrl+Alt+-", lambda w: (lambda: w.resize_tools(-80))),
+    ("hover_help", "symbol help | مساعدة الرمز", "Ctrl+F1",
+     lambda w: (lambda: w.current_editor() and w._lsp_hover(w.current_editor()))),
+    ("next_bookmark", "next bookmark | العلامة التالية", "F2",
+     lambda w: (lambda: w.current_editor() and w.current_editor().next_bookmark())),
+    ("prev_bookmark", "previous bookmark | العلامة السابقة", "Shift+F2",
+     lambda w: (lambda: w.current_editor() and w.current_editor().next_bookmark(backwards=True))),
+    ("duplicate_line", "duplicate line | كرّر السطر", "Ctrl+D",
+     lambda w: (lambda: w.current_editor() and w.current_editor().duplicate_line())),
+    ("move_down", "move lines down | حرّك الأسطر لتحت", "Alt+Down",
+     lambda w: (lambda: w.current_editor() and w.current_editor().move_lines(down=True))),
+    ("move_up", "move lines up | حرّك الأسطر لفوق", "Alt+Up",
+     lambda w: (lambda: w.current_editor() and w.current_editor().move_lines(down=False))),
+    ("focus_next", "focus next pane | ركّز اللوحة التالية", "Alt+Right", lambda w: (lambda: w._focus_step(1))),
+    ("focus_prev", "focus previous pane | ركّز اللوحة السابقة", "Alt+Left", lambda w: (lambda: w._focus_step(-1))),
+    ("add_occurrence", "add next occurrence | أضف التكرار التالي", "Ctrl+Alt+D",
+     lambda w: (lambda: w.current_editor() and w.current_editor().select_next_occurrence())),
+    ("all_occurrences", "select all occurrences | حدّد كل التكرارات", "Ctrl+Shift+L",
+     lambda w: (lambda: w.current_editor() and w.current_editor().select_all_occurrences())),
+    ("rename_symbol", "rename symbol | غيّر اسم الرمز", "Ctrl+R",
+     lambda w: w._lsp_rename),
+    ("fold_toggle", "fold/unfold block | اطوِ أو افرد البلوك", "Ctrl+Shift+[",
+     lambda w: (lambda: w.current_editor() and w.current_editor().fold_toggle_current())),
+    ("fold_all", "fold all | اطوِ الكل", "Ctrl+Alt+[",
+     lambda w: (lambda: w.current_editor() and w.current_editor().fold_all())),
+    ("unfold_all", "unfold all | افرد الكل", "Ctrl+Alt+]",
+     lambda w: (lambda: w.current_editor() and w.current_editor().unfold_all())),
+    ("goto_bracket", "go to matching bracket | روح للقوس المقابل", "Ctrl+Shift+\\",
+     lambda w: (lambda: w.current_editor() and w.current_editor().goto_bracket())),
+    ("goto_symbol", "go to symbol | روح للرمز", "Ctrl+Shift+O",
+     lambda w: w.goto_symbol),
+    ("format_doc", "format document | نسّق الملف", "Shift+Alt+F",
+     lambda w: w.format_document),
+]
+
+
+def shortcut_sequence(key):
+    """Persisted override or the default."""
+    for k, _label, default, _make in SHORTCUT_TABLE:
+        if k == key:
+            st = QSettings("Zeyad", "Z Code")
+            return str(st.value("shortcut/" + key, default))
+    raise KeyError(key)
+
+
+class SettingsDialog(QDialog):
+    def __init__(self, mainwindow):
+        super().__init__(mainwindow)
+        self.mw = mainwindow
+        self.setWindowTitle(T("Settings | الإعدادات"))
+        self.resize(640, 480)
+        lay = QVBoxLayout(self)
+        tabs = self.tabs = QTabWidget()
+        lay.addWidget(tabs)
+
+        # ---------- general ----------
+        gen = QWidget()
+        form = QFormLayout(gen)
+        self.theme = QComboBox()
+        self.theme.addItems(list(THEMES))
+        self.theme.setCurrentText(mainwindow.mode)
+        form.addRow(QLabel("theme | السمة:"), self.theme)
+        self.lang = QComboBox()
+        self.lang.addItems(["en", "ar"])
+        self.lang.setCurrentText(mainwindow.lang)
+        form.addRow(QLabel("language | اللغة:"), self.lang)
+        self.zoom = QSpinBox()
+        self.zoom.setRange(-8, 20)
+        self.zoom.setValue(int(mainwindow.editor_zoom))
+        form.addRow(QLabel("editor zoom | تكبير المحرر:"), self.zoom)
+        self.autosave = QCheckBox("autosave every 10s | حفظ تلقائي كل 10 ثواني")
+        self.autosave.setChecked(bool(getattr(mainwindow, "_autosave_on", False)))
+        form.addRow(self.autosave)
+        self.render_ws = QCheckBox("show whitespace | أظهر المسافات")
+        self.render_ws.setChecked(bool(getattr(mainwindow, "_render_ws", False)))
+        form.addRow(self.render_ws)
+        tabs.addTab(gen, "General | عام")
+
+        # ---------- editor (3.56): typography + switchable extras ----------
+        from . import editor as _ed
+        P = _ed.PREFS
+        edp = QWidget()
+        ef = QFormLayout(edp)
+        self.ed_family = QFontComboBox()
+        self.ed_family.setFontFilters(QFontComboBox.MonospacedFonts)
+        self.ed_family.setCurrentFont(_ed._mono_font())
+        ef.addRow(QLabel("font | الخط:"), self.ed_family)
+        self.ed_size = QSpinBox(); self.ed_size.setLocale(__import__("PyQt5.QtCore", fromlist=["QLocale"]).QLocale("en_US"))
+        self.ed_size.setRange(7, 32); self.ed_size.setValue(int(P["size"]))
+        ef.addRow(QLabel("font size | حجم الخط:"), self.ed_size)
+        self.ed_lh = QDoubleSpinBox(); self.ed_lh.setLocale(self.ed_size.locale())
+        self.ed_lh.setRange(1.0, 2.5); self.ed_lh.setSingleStep(0.05); self.ed_lh.setDecimals(2)
+        self.ed_lh.setValue(float(P["line_height"]))
+        ef.addRow(QLabel("line height | ارتفاع السطر:"), self.ed_lh)
+        note = QLabel("letter spacing: not supported by the editor engine, so it is not offered | "
+                      "تباعد الحروف: محرك المحرر ما بيدعمهوش فمش معروض")
+        note.setWordWrap(True)
+        ef.addRow(note)
+        self.ed_rb = QCheckBox("rainbow brackets | أقواس ملونة")
+        self.ed_rb.setChecked(bool(P["rainbow_brackets"]))
+        ef.addRow(self.ed_rb)
+        self.ed_ri = QCheckBox("rainbow indent guides | مستويات المسافة الملونة")
+        self.ed_ri.setChecked(bool(P["rainbow_indent"]))
+        ef.addRow(self.ed_ri)
+        rst = QPushButton("reset editor to defaults | رجّع الافتراضي")
+        rst.clicked.connect(self._reset_editor)
+        ef.addRow(rst)
+        tabs.addTab(edp, "Editor | المحرر")
+
+        # ---------- shortcuts ----------
+        sc_page = QWidget()
+        sc_lay = QVBoxLayout(sc_page)
+        self.table = QTableWidget(len(SHORTCUT_TABLE), 2)
+        self.table.setHorizontalHeaderLabels(["action | الإجراء", "shortcut | الاختصار"])
+        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
+        self.table.verticalHeader().setVisible(False)
+        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self._edits = {}
+        for row, (key, label, _default, _make) in enumerate(SHORTCUT_TABLE):
+            self.table.setItem(row, 0, QTableWidgetItem(T(label)))
+            edit = QKeySequenceEdit(QKeySequence(mainwindow.shortcut_sequence(key)))
+            edit.keySequenceChanged.connect(
+                lambda seq, k=key: self.mw.rebind_shortcut(k, seq.toString()))
+            self.table.setCellWidget(row, 1, edit)
+            self._edits[key] = edit
+        sc_lay.addWidget(self.table, 1)
+        row = QHBoxLayout()
+        reset = QPushButton("reset all shortcuts | صفّر كل الاختصارات")
+        reset.clicked.connect(self._reset_shortcuts)
+        row.addWidget(reset)
+        row.addStretch(1)
+        sc_lay.addLayout(row)
+        tabs.addTab(sc_page, "Shortcuts | الاختصارات")
+
+        close = QPushButton("close | اقفل")
+        close.clicked.connect(self.accept)
+        row = QHBoxLayout()
+        row.addStretch(1)
+        row.addWidget(close)
+        lay.addLayout(row)
+
+        # live apply
+        self.theme.currentTextChanged.connect(self._apply_theme)
+        self.lang.currentTextChanged.connect(self._apply_lang)
+        self.zoom.valueChanged.connect(self._apply_zoom)
+        self.autosave.toggled.connect(self._apply_autosave)
+        self.render_ws.toggled.connect(self._apply_render_ws)
+        self.ed_family.currentFontChanged.connect(lambda f: self.mw.set_editor_pref("family", f.family()))
+        self.ed_size.valueChanged.connect(lambda v: self.mw.set_editor_pref("size", int(v)))
+        self.ed_lh.valueChanged.connect(lambda v: self.mw.set_editor_pref("line_height", float(v)))
+        self.ed_rb.toggled.connect(lambda on: self.mw.set_editor_pref("rainbow_brackets", bool(on)))
+        self.ed_ri.toggled.connect(lambda on: self.mw.set_editor_pref("rainbow_indent", bool(on)))
+
+        # one language at a time: split every "EN | AR" pair in this dialog
+        from .i18n import apply_language
+        apply_language(self, mainwindow.lang)
+
+    # ---------- live apply ----------
+    def _apply_theme(self, name):
+        self.mw.apply_theme(name)
+
+    def _apply_lang(self, code):
+        if code != self.mw.lang:
+            self.mw.set_language(code)
+            self._retranslate()
+
+    def _retranslate(self):
+        """Runtime-built texts (title, shortcut names) follow the live language."""
+        self.setWindowTitle(T("Settings | الإعدادات"))
+        for row, (_k, label, _d, _m) in enumerate(SHORTCUT_TABLE):
+            it = self.table.item(row, 0)
+            if it is not None:
+                it.setText(T(label))
+
+    def _apply_zoom(self, z):
+        self.mw.set_editor_zoom(int(z))
+
+    def _apply_autosave(self, on):
+        self.mw.set_autosave(bool(on))
+
+    def _apply_render_ws(self, on):
+        self.mw.set_render_ws(bool(on))
+
+    def _reset_editor(self):
+        from . import editor as _ed
+        self.mw.reset_editor_prefs()
+        D = _ed.PREFS_DEFAULT
+        for w_, v in ((self.ed_size, D["size"]), (self.ed_lh, D["line_height"]),
+                      (self.ed_rb, D["rainbow_brackets"]), (self.ed_ri, D["rainbow_indent"])):
+            w_.blockSignals(True)
+            (w_.setChecked if isinstance(w_, QCheckBox) else w_.setValue)(v)
+            w_.blockSignals(False)
+        self.ed_family.blockSignals(True); self.ed_family.setCurrentFont(_ed._mono_font()); self.ed_family.blockSignals(False)
+
+    def _reset_shortcuts(self):
+        self.mw.reset_shortcuts()
+        for key, edit in self._edits.items():
+            edit.setKeySequence(QKeySequence(self.mw.shortcut_sequence(key)))

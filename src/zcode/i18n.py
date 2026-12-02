@@ -1,0 +1,361 @@
+"""Language split: every UI string is stored as "EN | AR" (either order).
+apply_language walks the widget tree and shows only the side for the
+selected language. Arabic switches the app to RTL."""
+import re
+
+from PyQt5.QtCore import Qt
+from PyQt5.QtWidgets import (QLabel, QAbstractButton, QTabWidget, QDockWidget,
+                             QComboBox, QLineEdit, QTableWidget, QGroupBox, QAction)
+
+AR_RE = re.compile(r"[؀-ۿ]")
+_CURRENT = "en"
+
+
+def current_lang():
+    return _CURRENT
+
+
+def T(text):
+    """Pick the active-language side of an 'EN | AR' string at creation time.
+    Use for strings built AFTER apply_language ran (status lines, dynamic
+    items, dialogs): they must never show both languages."""
+    return pick(text, _CURRENT)
+
+
+def pick(text, lang):
+    """Return only the Arabic or only the English side of an 'EN | AR' string."""
+    if " | " not in text:
+        return text
+    parts = text.split(" | ")
+    ar = [p for p in parts if AR_RE.search(p)]
+    en = [p for p in parts if not AR_RE.search(p)]
+    if not ar or not en:
+        return text
+    return " ".join(ar) if lang == "ar" else " ".join(en)
+
+
+def set_textT(w, text):
+    """Set a fresh 'EN | AR' pair on a widget whose text changes at runtime;
+    replaces the i18n seed so later language toggles re-translate it."""
+    w._i18n_orig = text
+    w.setText(pick(text, _CURRENT))
+
+
+from PyQt5 import sip as _sip
+
+_HOLD = []    # wrappers we pinned so their C++ pointer is never recycled
+_ORIGS = {}   # C++ pointer -> original "EN | AR" text
+
+
+def _orig_get(obj):
+    o = getattr(obj, "_i18n_orig", None)
+    if o is not None:
+        return o
+    try:
+        return _ORIGS.get(_sip.unwrapinstance(obj))
+    except Exception:
+        return None
+
+
+def _orig_set(obj, orig):
+    obj._i18n_orig = orig
+    try:
+        key = _sip.unwrapinstance(obj)
+    except Exception:
+        return
+    _ORIGS[key] = orig
+    _HOLD.append(obj)  # pin the wrapper: pointer stays valid, attr survives
+
+    def _drop(*_):
+        _ORIGS.pop(key, None)
+    try:
+        obj.destroyed.connect(_drop)
+    except Exception:
+        pass
+
+
+def _swap(getter, setter, obj, lang):
+    orig = _orig_get(obj)
+    if orig is None:
+        orig = getter()
+        _orig_set(obj, orig)
+    setter(pick(orig, lang))
+
+
+def apply_language(root, lang, app=None):
+    global _CURRENT
+    _CURRENT = lang
+    lp = getattr(root, "link_panel", None)
+    if lp is not None and hasattr(lp, "set_lang"):
+        lp.set_lang(lang)
+    def _lp_managed(w):
+        return lp is not None and (w is lp or lp.isAncestorOf(w))
+    from PyQt5.QtWidgets import QTreeWidget, QListWidget
+    for w in root.findChildren(QLabel):
+        if not _lp_managed(w):
+            _swap(w.text, w.setText, w, lang)
+    for w in root.findChildren(QAbstractButton):
+        if not _lp_managed(w):
+            _swap(w.text, w.setText, w, lang)
+    for w in root.findChildren(QGroupBox):
+        if not _lp_managed(w):
+            _swap(w.title, w.setTitle, w, lang)
+    for w in root.findChildren(QDockWidget):
+        if not _lp_managed(w):
+            _swap(w.windowTitle, w.setWindowTitle, w, lang)
+    from PyQt5.QtWidgets import QPlainTextEdit, QTextEdit
+    for cls in (QLineEdit, QPlainTextEdit, QTextEdit):
+        for w in root.findChildren(cls):
+            if not _lp_managed(w):
+                _swap(w.placeholderText, w.setPlaceholderText, w, lang)
+    for tw in root.findChildren(QTabWidget):
+        if getattr(tw, "_i18n_skip", False):
+            continue  # editor tabs: titles are filenames/data, translated at creation
+        origs = getattr(tw, "_i18n_tabs", None)
+        if origs is None:
+            origs = [tw.tabText(i) for i in range(tw.count())]
+            tw._i18n_tabs = origs
+        elif len(origs) < tw.count():  # tabs added later still hold raw pairs
+            origs.extend(tw.tabText(i) for i in range(len(origs), tw.count()))
+        for i, o in enumerate(origs):
+            if i < tw.count():
+                tw.setTabText(i, pick(o, lang))
+    for cb in root.findChildren(QComboBox):
+        origs = getattr(cb, "_i18n_items", None)
+        if origs is None:
+            origs = [cb.itemText(i) for i in range(cb.count())]
+            cb._i18n_items = origs
+        for i, o in enumerate(origs):
+            if i < cb.count():
+                cb.setItemText(i, pick(o, lang))
+    for tb in root.findChildren(QTableWidget):
+        origs = getattr(tb, "_i18n_headers", None)
+        if origs is None:
+            origs = [tb.horizontalHeaderItem(i).text() if tb.horizontalHeaderItem(i) else ""
+                     for i in range(tb.columnCount())]
+            tb._i18n_headers = origs
+        for i, o in enumerate(origs):
+            if tb.horizontalHeaderItem(i):
+                tb.horizontalHeaderItem(i).setText(pick(o, lang))
+    # menus, toolbar actions and menu-bar titles
+    for a in root.findChildren(QAction):
+        _swap(a.text, a.setText, a, lang)
+        _swap(a.toolTip, a.setToolTip, a, lang)
+    from PyQt5.QtWidgets import QWidget as _W
+    for w in root.findChildren(_W):
+        _swap(w.toolTip, w.setToolTip, w, lang)
+    # tree and list items (library lists, schema trees)
+    for tw in root.findChildren(QTreeWidget):
+        origs = getattr(tw, "_i18n_items", None)
+        if origs is None:
+            origs = {}
+            for i in range(tw.topLevelItemCount()):
+                it = tw.topLevelItem(i)
+                origs[id(it)] = [it.text(c) for c in range(it.columnCount())]
+            tw._i18n_items = origs
+        for i in range(tw.topLevelItemCount()):
+            it = tw.topLevelItem(i)
+            o = origs.get(id(it))
+            if o:
+                for c in range(min(len(o), it.columnCount())):
+                    it.setText(c, pick(o[c], lang))
+    for tw in root.findChildren(QTreeWidget):
+        hi = tw.headerItem()
+        if hi is None:
+            continue
+        ho = getattr(tw, "_i18n_hdr", None)
+        if ho is None:
+            ho = [hi.text(c) for c in range(tw.columnCount())]
+            tw._i18n_hdr = ho
+        elif len(ho) < tw.columnCount():
+            ho.extend(hi.text(c) for c in range(len(ho), tw.columnCount()))
+        for c, o in enumerate(ho):
+            if c < tw.columnCount():
+                hi.setText(c, pick(o, lang))
+    for lw in root.findChildren(QListWidget):
+        origs = getattr(lw, "_i18n_items", None)
+        if origs is None:
+            origs = {id(lw.item(i)): lw.item(i).text() for i in range(lw.count())}
+            lw._i18n_items = origs
+        for i in range(lw.count()):
+            o = origs.get(id(lw.item(i)))
+            if o is not None:
+                lw.item(i).setText(pick(o, lang))
+
+    # keep the IDE chrome LTR in both languages: code, terminal and docks stay put
+    if app is not None:
+        app.setLayoutDirection(Qt.LeftToRight)
+
+
+def install_guards():
+    """Dialogs, status lines and window titles are built at runtime from
+    'EN | AR' pairs: show only the active language side, never both."""
+    from PyQt5.QtWidgets import (QMessageBox, QInputDialog, QFileDialog,
+                                 QStatusBar, QWidget)
+    if getattr(QMessageBox, "_zc_guard", False):
+        return
+
+    def wrap_static(cls, name, idx):
+        orig = getattr(cls, name)
+        def f(*a, **k):
+            a = list(a)
+            for i in idx:
+                if i < len(a) and isinstance(a[i], str):
+                    a[i] = T(a[i])
+            return orig(*a, **k)
+        setattr(cls, name, staticmethod(f))
+
+    # The C++ statics (question/information/warning/critical) build and run
+    # the box natively, bypassing every Python patch - so rebuild them in
+    # Python: T() the pair text, relabel stock buttons, then exec_. (3.50 fix:
+    # close-without-saving in AR showed English Yes/No through this hole.)
+    _STATIC_ICONS = {"information": QMessageBox.Information, "warning": QMessageBox.Warning,
+                     "critical": QMessageBox.Critical, "question": QMessageBox.Question}
+
+    def _python_static(icon):
+        def f(parent, title, text, buttons=QMessageBox.Ok, default=QMessageBox.NoButton, **k):
+            box = QMessageBox(icon, T(title) if isinstance(title, str) else title,
+                              T(text) if isinstance(text, str) else text, buttons, parent)
+            if default != QMessageBox.NoButton:
+                box.setDefaultButton(default)
+            relabel_std_buttons(box)
+            return box.exec_()
+        return staticmethod(f)
+
+    for n, ic in _STATIC_ICONS.items():
+        setattr(QMessageBox, n, _python_static(ic))
+    for n in ("getText", "getItem", "getInt", "getDouble", "getMultiLineText"):
+        wrap_static(QInputDialog, n, (1, 2))
+    for n in ("getOpenFileName", "getSaveFileName", "getExistingDirectory",
+              "getOpenFileNames"):
+        wrap_static(QFileDialog, n, (1,))
+
+    def wrap_method(cls, name):
+        orig = getattr(cls, name)
+        def f(self, text, *a, **k):
+            return orig(self, T(text) if isinstance(text, str) else text, *a, **k)
+        setattr(cls, name, f)
+    for n in ("setText", "setInformativeText", "setDetailedText"):
+        wrap_method(QMessageBox, n)
+
+    # stock buttons (Yes/No/OK/Cancel...) come from Qt in English; relabel
+    # them in the app language whenever a message box runs (3.50 sweep)
+    _orig_exec = QMessageBox.exec_
+    _STD_BUTTON_TABLE.clear()
+    _STD_BUTTON_PAIRS = (
+        (QMessageBox.Yes, "Yes | نعم"), (QMessageBox.No, "No | لا"),
+        (QMessageBox.Ok, "OK | حسنا"), (QMessageBox.Cancel, "Cancel | إلغاء"),
+        (QMessageBox.Save, "Save | احفظ"), (QMessageBox.Discard, "Don't save | متتحفظش"),
+        (QMessageBox.Close, "Close | اقفل"), (QMessageBox.Retry, "Retry | حاول تاني"),
+        (QMessageBox.Abort, "Abort | أوقف"), (QMessageBox.Ignore, "Ignore | تجاهل"),
+    )
+    _STD_BUTTON_TABLE.extend(_STD_BUTTON_PAIRS)
+
+    def _exec_bilingual_buttons(self):
+        relabel_std_buttons(self)
+        return _orig_exec(self)
+
+    QMessageBox.exec_ = _exec_bilingual_buttons
+    if hasattr(QMessageBox, "exec"):
+        QMessageBox.exec = _exec_bilingual_buttons
+
+    # Late-built dialogs hold raw 'EN | AR' pairs (constructor text is not
+    # split); split the whole dialog in the current language as it opens.
+    from PyQt5.QtWidgets import QDialog
+    _orig_qdlg_exec = QDialog.exec_
+
+    def _qdlg_exec_bilingual(self):
+        apply_language(self, _CURRENT)
+        return _orig_qdlg_exec(self)
+
+    QDialog.exec_ = _qdlg_exec_bilingual
+    if hasattr(QDialog, "exec"):
+        QDialog.exec = _qdlg_exec_bilingual
+    wrap_method(QWidget, "setWindowTitle")
+    wrap_method(QStatusBar, "showMessage")
+
+    def _pair_seed(self, text, setter):
+        """Runtime text holding an 'EN | AR' pair: remember the pair for later
+        language toggles and show only the active side now."""
+        if isinstance(text, str) and " | " in text and AR_RE.search(text):
+            parts = text.split(" | ")
+            ar = [x for x in parts if AR_RE.search(x)]
+            en = [x for x in parts if not AR_RE.search(x)]
+            if ar and en:
+                _orig_set(self, text)
+                return setter(pick(text, _CURRENT))
+        return setter(text)
+
+    from PyQt5.QtWidgets import QLabel, QAbstractButton, QGroupBox, QPlainTextEdit
+    _lbl_set = QLabel.setText
+    def _label_set(self, text):
+        return _pair_seed(self, text, lambda t: _lbl_set(self, t))
+    QLabel.setText = _label_set
+    _btn_set = QAbstractButton.setText
+    def _abtn_set(self, text):
+        return _pair_seed(self, text, lambda t: _btn_set(self, t))
+    QAbstractButton.setText = _abtn_set
+    _grp_set = QGroupBox.setTitle
+    def _grp_title(self, text):
+        return _pair_seed(self, text, lambda t: _grp_set(self, t))
+    QGroupBox.setTitle = _grp_title
+
+    # Table cells: apply_language only re-splits headers, so pair text put in a
+    # cell would show BOTH languages forever (3.27.0 Hooks "yes | أيوه" bug).
+    # Split at creation like every other runtime string.
+    from PyQt5.QtWidgets import QTableWidgetItem
+    _twi_set = QTableWidgetItem.setText
+    def _twi_set_text(self, text):
+        return _twi_set(self, T(text) if isinstance(text, str) else text)
+    QTableWidgetItem.setText = _twi_set_text
+    _twi_init = QTableWidgetItem.__init__
+    def _twi_new_init(self, *a, **k):
+        if a and isinstance(a[0], str):
+            a = (T(a[0]),) + a[1:]
+        return _twi_init(self, *a, **k)
+    QTableWidgetItem.__init__ = _twi_new_init
+    _pte_set = QPlainTextEdit.setPlainText
+    def _pte_plain(self, text):
+        # multi-line blocks are data (command output, configs); leave them alone
+        if isinstance(text, str) and "\n" not in text and len(text) < 300:
+            return _pair_seed(self, text, lambda t: _pte_set(self, t))
+        return _pte_set(self, text)
+    QPlainTextEdit.setPlainText = _pte_plain
+    _pte_app = QPlainTextEdit.appendPlainText
+    def _pte_append(self, text):
+        if isinstance(text, str) and "\n" not in text and len(text) < 300:
+            parts = text.split(" | ")
+            ar = [x for x in parts if AR_RE.search(x)]
+            en = [x for x in parts if not AR_RE.search(x)]
+            if ar and en:
+                return _pte_app(self, pick(text, _CURRENT))
+        return _pte_app(self, text)
+    QPlainTextEdit.appendPlainText = _pte_append
+    QMessageBox._zc_guard = True
+
+
+def ask_yes_no(parent, title, text):
+    """Yes/No question whose buttons follow the app language (Qt's stock
+    buttons stay English otherwise, breaking the one-language rule)."""
+    from PyQt5.QtWidgets import QMessageBox
+    # NOTE: the constructor's text arg is not split by the language guards;
+    # setText is. Build empty, then set.
+    box = QMessageBox(QMessageBox.Question, title, "",
+                      QMessageBox.Yes | QMessageBox.No, parent)
+    box.setText(text)
+    box.button(QMessageBox.Yes).setText(T("Yes | نعم"))
+    box.button(QMessageBox.No).setText(T("No | لا"))
+    box.setDefaultButton(QMessageBox.No)
+    return box.exec_() == QMessageBox.Yes
+
+
+_STD_BUTTON_TABLE = []  # filled by install_guards: [(QMessageBox.Yes, "Yes | نعم"), ...]
+
+
+def relabel_std_buttons(box):
+    """Give a message box's stock buttons the app language (3.50)."""
+    from PyQt5.QtWidgets import QAbstractButton as _AB
+    for std, pair in _STD_BUTTON_TABLE:
+        b = box.button(std)
+        if b is not None:
+            _AB.setText(b, pick(pair, _CURRENT))

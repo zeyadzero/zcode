@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Zeyad Runbook
+Name[ar]=Zeyad Runbook - مولد الـ Runbook
+Comment=Record terminal commands and build a bilingual runbook
+Comment[ar]=سجل أوامر الترمنال واطلع منها runbook بالعربي والإنجليزي
+Exec=zeyad-runbook gui
+Icon=zeyad-runbook
+Terminal=false
+Categories=Development;System;Utility;
