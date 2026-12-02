@@ -7,11 +7,13 @@ starts, the IDE works as before (servers are optional pip/npm packages)."""
 import json
 import shutil
 import subprocess
+import sys
 import threading
+from .drivers import child_env
 
 # language -> (server argv, human install hint)
 SERVERS = {
-    "python": (["pylsp"], "pip install --user python-lsp-server"),
+    "python": ([sys.executable, "-m", "pylsp"], "bundled with Z Code"),
     "bash": (["bash-language-server", "start"], "npm i -g bash-language-server"),
     "yaml": (["yaml-language-server", "--stdio"], "npm i -g yaml-language-server"),
     "js": (["typescript-language-server", "--stdio"],
@@ -23,6 +25,9 @@ SERVERS = {
 
 def server_for(lang):
     spec = SERVERS.get(lang)
+    if lang == "python":
+        from .drivers import available
+        return spec[0] if available("pylsp") else None
     if spec and shutil.which(spec[0][0]):
         return spec[0]
     return None
@@ -52,7 +57,7 @@ class LSPClient:
     def start(self):
         self.proc = subprocess.Popen(
             self.argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL)
+            stderr=subprocess.DEVNULL, env=child_env())
         self._reader = threading.Thread(target=self._read_loop, daemon=True)
         self._reader.start()
         caps = self.request("initialize", {

@@ -2,7 +2,7 @@
 
 The editor's gutter breakpoints (3.24.5) are collected and sent through DAP
 setBreakpoints before launch. Python debugging runs through debugpy's adapter
-(optional: pip install debugpy) - when it is missing the panel says so plainly
+(bundled with Z Code) - when it is missing the panel says so plainly
 and Start falls back to the terminal debugger (pdb / bash -x / dlv / gdb).
 Nothing is simulated: every stack frame and variable comes from the adapter.
 """
@@ -101,8 +101,8 @@ class DebugPanel(QWidget):
         lay.addWidget(self.note)
         if python_adapter_cmd() is None:
             set_textT(self.note,
-                      "Python debugging needs debugpy: pip install debugpy. Until then Start uses the terminal "
-                      "debugger (pdb / bash -x / gdb). | تصحيح بايثون محتاج debugpy: pip install debugpy. "
+                      "The bundled debugpy is missing: reinstall Z Code. Until then Start uses the terminal "
+                      "debugger (pdb / bash -x / gdb). | debugpy المدمج ناقص: أعد تثبيت Z Code. "
                       "لحد ما يتسطب، ابدأ هيستخدم ديبجر الطرفية (pdb / bash -x / gdb).")
 
     # ---------------- session lifecycle ----------------

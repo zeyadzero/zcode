@@ -1,11 +1,16 @@
-"""SSMS-like DB client: SQLite (built-in), MySQL, PostgreSQL, SQL Server, MongoDB, Redis.
-Connections tree + query tabs + results grid + CSV/JSON export.
+"""DB client: SQLite, MySQL, PostgreSQL, SQL Server, MongoDB, Redis, Memcached, RabbitMQ.
+Connections tree + query tabs + results grid + CSV/JSON export, editable data grid, triggers,
+schema browsing and connection-string generation for every engine.
 Passwords are prompted at connect and kept in memory only - never written to disk.
-Non-SQLite drivers are optional (pip install --user); missing ones show a hint."""
+All drivers are bundled with Z Code (zcode/vendor, pure Python); nothing to pip-install."""
+import base64
 import csv
 import json
 import os
+import re
+import socket
 import sqlite3
+import urllib.request
 from PyQt5.QtWidgets import (QSizePolicy, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
                              QTreeWidget, QTreeWidgetItem, QTabWidget, QPlainTextEdit,
                              QTableWidget, QTableWidgetItem, QFileDialog, QComboBox,
@@ -13,21 +18,24 @@ from PyQt5.QtWidgets import (QSizePolicy, QWidget, QVBoxLayout, QHBoxLayout, QLa
                              QDialog, QDialogButtonBox, QAbstractItemView)
 from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QFont
+from . import drivers
 
 CONNS_FILE = os.path.expanduser("~/.zcode/db_connections.json")
 
+# type -> python module that must be importable (system copy first, bundled copy second)
 DRIVERS = {
     "SQLite": None,
     "MySQL": "pymysql",
-    "PostgreSQL": "psycopg2",
-    "SQL Server": "pymssql",
+    "PostgreSQL": ("psycopg2", "pg8000"),     # either one
+    "SQL Server": "pytds",
     "MongoDB": "pymongo",
     "Redis": "redis",
+    "Memcached": "pymemcache",
+    "RabbitMQ": None,                          # HTTP management API (stdlib)
 }
-PIP_NAMES = {
-    "pymysql": "pymysql", "psycopg2": "psycopg2-binary", "pymssql": "pymssql",
-    "pymongo": "pymongo", "redis": "redis",
-}
+DEFAULT_PORTS = {"MySQL": 3306, "PostgreSQL": 5432, "SQL Server": 1433, "MongoDB": 27017,
+                 "Redis": 6379, "Memcached": 11211, "RabbitMQ": 15672}
+SQL_KINDS = ("SQLite", "MySQL", "PostgreSQL", "SQL Server")
 
 
 def load_conns():
@@ -49,18 +57,102 @@ def save_conns(rows):
 
 
 def driver_missing(dbtype):
+    """None when usable. Drivers ship inside Z Code, so this only fires on a broken install."""
     mod = DRIVERS.get(dbtype)
     if mod is None:
         return None
-    try:
-        __import__(mod)
-        return None
-    except ImportError:
-        apt = {"pymongo": "python3-pymongo", "psycopg2": "python3-psycopg2",
-               "pymysql": "python3-pymysql", "redis": "python3-redis"}.get(mod)
-        if apt:
-            return "sudo apt install %s  (أو | or: pip install --user %s)" % (apt, PIP_NAMES.get(mod, mod))
-        return "pip install --user " + PIP_NAMES.get(mod, mod)
+    mods = mod if isinstance(mod, tuple) else (mod,)
+    for m in mods:
+        if drivers.available(m):
+            return None
+    return "الدرايفر المدمج مش موجود - أعد تثبيت Z Code | bundled driver missing - reinstall Z Code (%s)" % "/".join(mods)
+
+
+# ---------- SQL helpers (engine-specific quoting / paging) ----------
+def qident(kind, name):
+    if kind == "MySQL":
+        return "`" + name.replace("`", "``") + "`"
+    if kind == "SQL Server":
+        return "[" + name.replace("]", "]]") + "]"
+    return '"' + name.replace('"', '""') + '"'
+
+
+def qtable(kind, table):
+    """'dbo.Users' -> [dbo].[Users]; plain names are quoted whole."""
+    if kind in ("PostgreSQL", "SQL Server") and "." in table:
+        return ".".join(qident(kind, p) for p in table.split(".", 1))
+    return qident(kind, table)
+
+
+def select_sql(kind, table, n=100):
+    t = qtable(kind, table)
+    if kind == "SQL Server":
+        return "SELECT TOP %d * FROM %s;" % (n, t)
+    return "SELECT * FROM %s LIMIT %d;" % (t, n)
+
+
+def split_go(q):
+    """SQL Server batches are separated by lines holding only GO."""
+    parts = re.split(r"(?im)^\s*GO\s*;?\s*$", q)
+    return [p.strip() for p in parts if p.strip()] or [q]
+
+
+def connection_strings(cfg):
+    """[(label, string)] for the connection - the password is always a placeholder."""
+    t = cfg.get("type", "SQLite")
+    h = cfg.get("host") or "localhost"
+    p = cfg.get("port") or DEFAULT_PORTS.get(t, "")
+    u = cfg.get("user") or ""
+    d = cfg.get("db") or ""
+    pw = "<password>"
+    auth = (u + ":" + pw + "@") if u else ""
+    if t == "SQLite":
+        return [("SQLite URL", "sqlite:///" + (cfg.get("path") or ":memory:")),
+                ("Python", "sqlite3.connect(%r)" % (cfg.get("path") or ":memory:"))]
+    if t == "MySQL":
+        return [("URL", "mysql://%s%s:%s/%s" % (auth, h, p, d)),
+                ("SQLAlchemy", "mysql+pymysql://%s%s:%s/%s" % (auth, h, p, d)),
+                ("ADO.NET", "Server=%s;Port=%s;Database=%s;Uid=%s;Pwd=%s;" % (h, p, d, u, pw))]
+    if t == "PostgreSQL":
+        return [("URL", "postgresql://%s%s:%s/%s" % (auth, h, p, d or "postgres")),
+                ("libpq", "host=%s port=%s dbname=%s user=%s password=%s" % (h, p, d or "postgres", u, pw)),
+                ("JDBC", "jdbc:postgresql://%s:%s/%s" % (h, p, d or "postgres"))]
+    if t == "SQL Server":
+        return [("ADO.NET", "Server=%s,%s;Database=%s;User Id=%s;Password=%s;Encrypt=False;TrustServerCertificate=True;" % (h, p, d or "master", u, pw)),
+                ("SQLAlchemy", "mssql+pytds://%s%s:%s/%s" % (auth, h, p, d or "master")),
+                ("ODBC", "Driver={ODBC Driver 18 for SQL Server};Server=%s,%s;Database=%s;Uid=%s;Pwd=%s;TrustServerCertificate=yes;" % (h, p, d or "master", u, pw)),
+                ("JDBC", "jdbc:sqlserver://%s:%s;databaseName=%s;user=%s;password=%s;trustServerCertificate=true" % (h, p, d or "master", u, pw))]
+    if t == "MongoDB":
+        return [("URI", "mongodb://%s%s:%s/%s" % (auth, h, p, d))]
+    if t == "Redis":
+        return [("URL", "redis://%s%s:%s/%s" % ((":" + pw + "@") if u or True else "", h, p, d or 0)),
+                ("redis-cli", "redis-cli -h %s -p %s -a '<password>'" % (h, p))]
+    if t == "Memcached":
+        return [("host:port", "%s:%s" % (h, p)), ("telnet", "telnet %s %s" % (h, p))]
+    if t == "RabbitMQ":
+        return [("AMQP", "amqp://%s%s:5672/%s" % (auth, h, "%2F")),
+                ("Management API", "http://%s:%s/api/" % (h, p))]
+    return []
+
+
+def trigger_template(kind, table):
+    """Starter CREATE TRIGGER text for a table, per engine (user edits then runs)."""
+    t = qtable(kind, table)
+    base = table.split(".")[-1].replace(" ", "_")
+    if kind == "SQL Server":
+        return ("CREATE TRIGGER trg_%s_audit ON %s\nAFTER INSERT, UPDATE\nAS\nBEGIN\n"
+                "    SET NOCOUNT ON;\n    -- inserted / deleted pseudo-tables hold the new / old rows\n"
+                "    SELECT * FROM inserted;\nEND" % (base, t))
+    if kind == "MySQL":
+        return ("CREATE TRIGGER trg_%s_bi BEFORE INSERT ON %s\nFOR EACH ROW\nBEGIN\n"
+                "    -- SET NEW.col = ...;\nEND" % (base, t))
+    if kind == "PostgreSQL":
+        return ("CREATE OR REPLACE FUNCTION trg_%s_fn() RETURNS trigger AS $$\nBEGIN\n"
+                "    -- NEW / OLD hold the rows\n    RETURN NEW;\nEND;\n$$ LANGUAGE plpgsql;\n\n"
+                "CREATE TRIGGER trg_%s BEFORE INSERT OR UPDATE ON %s\n"
+                "FOR EACH ROW EXECUTE FUNCTION trg_%s_fn();" % (base, base, t, base))
+    return ("CREATE TRIGGER trg_%s_ai AFTER INSERT ON %s\nBEGIN\n"
+            "    -- NEW.col / OLD.col\n    SELECT 1;\nEND;" % (base, t))
 
 
 class DBBackend:
@@ -70,43 +162,97 @@ class DBBackend:
         self.password = password
         self.kind = conn_cfg.get("type", "SQLite")
         self._db = None
+        self._pg8000 = False
+
+    @property
+    def is_sql(self):
+        return self.kind in SQL_KINDS
+
+    def _port(self):
+        return int(self.cfg.get("port") or DEFAULT_PORTS.get(self.kind, 0) or 0)
 
     def connect(self):
         t = self.kind
+        host = self.cfg.get("host") or "localhost"
         if t == "SQLite":
             self._db = sqlite3.connect(self.cfg.get("path") or ":memory:")
         elif t == "MySQL":
-            import pymysql
-            self._db = pymysql.connect(host=self.cfg.get("host", "localhost"),
-                                       port=int(self.cfg.get("port") or 3306),
+            pymysql = drivers.use("pymysql")
+            self._db = pymysql.connect(host=host, port=self._port(),
                                        user=self.cfg.get("user", ""), password=self.password,
                                        database=self.cfg.get("db") or None, connect_timeout=6)
         elif t == "PostgreSQL":
-            import psycopg2
-            self._db = psycopg2.connect(host=self.cfg.get("host", "localhost"),
-                                        port=int(self.cfg.get("port") or 5432),
-                                        user=self.cfg.get("user", ""), password=self.password,
-                                        dbname=self.cfg.get("db") or "postgres", connect_timeout=6)
+            try:
+                psycopg2 = drivers.use("psycopg2")
+                self._db = psycopg2.connect(host=host, port=self._port(),
+                                            user=self.cfg.get("user", ""), password=self.password,
+                                            dbname=self.cfg.get("db") or "postgres", connect_timeout=6)
+            except ImportError:
+                pg = drivers.use("pg8000.dbapi")
+                self._pg8000 = True
+                self._db = pg.connect(user=self.cfg.get("user", ""), host=host, port=self._port(),
+                                      database=self.cfg.get("db") or "postgres",
+                                      password=self.password, timeout=6)
         elif t == "SQL Server":
-            import pymssql
-            self._db = pymssql.connect(server=self.cfg.get("host", "localhost"),
-                                       port=str(self.cfg.get("port") or 1433),
-                                       user=self.cfg.get("user", ""), password=self.password,
-                                       database=self.cfg.get("db") or "master", login_timeout=6)
+            pytds = drivers.use("pytds")
+            self._db = pytds.connect(server=host, port=self._port(),
+                                     user=self.cfg.get("user", ""), password=self.password,
+                                     database=self.cfg.get("db") or "master",
+                                     login_timeout=6, timeout=30, autocommit=False)
         elif t == "MongoDB":
-            import pymongo
+            pymongo = drivers.use("pymongo")
             uri = "mongodb://"
             if self.cfg.get("user"):
-                uri += self.cfg["user"] + (":" + self.password if self.password else "") + "@"
-            uri += self.cfg.get("host", "localhost") + ":" + str(self.cfg.get("port") or 27017)
+                from urllib.parse import quote_plus
+                uri += quote_plus(self.cfg["user"]) + (":" + quote_plus(self.password) if self.password else "") + "@"
+            uri += host + ":" + str(self._port())
             self._db = pymongo.MongoClient(uri, serverSelectionTimeoutMS=6000)
+            self._db.admin.command("ping")
         elif t == "Redis":
-            import redis
-            self._db = redis.Redis(host=self.cfg.get("host", "localhost"),
-                                   port=int(self.cfg.get("port") or 6379),
+            redis = drivers.use("redis")
+            self._db = redis.Redis(host=host, port=self._port(),
                                    password=self.password or None,
                                    db=int(self.cfg.get("db") or 0), socket_timeout=6)
+            self._db.ping()
+        elif t == "Memcached":
+            pm = drivers.use("pymemcache.client.base")
+            self._db = pm.Client((host, self._port()), connect_timeout=6, timeout=6)
+            self._db.version()
+        elif t == "RabbitMQ":
+            self._db = {"base": "http://%s:%d/api/" % (host, self._port()),
+                        "auth": "Basic " + base64.b64encode(
+                            ("%s:%s" % (self.cfg.get("user", "guest"), self.password)).encode()).decode()}
+            self._http("overview")
         return self
+
+    # ---------- RabbitMQ / Memcached raw helpers ----------
+    def _http(self, path):
+        req = urllib.request.Request(self._db["base"] + path, headers={"Authorization": self._db["auth"]})
+        with urllib.request.urlopen(req, timeout=8) as r:
+            return json.loads(r.read().decode("utf-8", "replace"))
+
+    def _mc_raw(self, cmd):
+        s = socket.create_connection((self.cfg.get("host") or "localhost", self._port()), timeout=6)
+        try:
+            s.sendall(cmd.encode() + b"\r\n")
+            buf = b""
+            while not buf.endswith(b"END\r\n") and not buf.endswith(b"ERROR\r\n"):
+                chunk = s.recv(65536)
+                if not chunk:
+                    break
+                buf += chunk
+            return buf.decode("utf-8", "replace")
+        finally:
+            s.close()
+
+    def _mc_keys(self):
+        keys = []
+        for line in self._mc_raw("stats items").splitlines():
+            m = re.match(r"STAT items:(\d+):number", line)
+            if m:
+                out = self._mc_raw("stats cachedump %s 200" % m.group(1))
+                keys += re.findall(r"ITEM (\S+)", out)
+        return keys
 
     def execute(self, query):
         """Return (columns, rows, message)."""
@@ -128,8 +274,52 @@ class DBBackend:
             docs = list(coll.find(spec).limit(500))
             cols = sorted({k for d in docs for k in d})[:20]
             return cols, [[str(d.get(c, "")) for c in cols] for d in docs], ""
+        if t == "Memcached":
+            p = query.strip().split(None, 2)
+            if not p:
+                return [], [], "أمر فاضي | empty command"
+            c = p[0].lower()
+            if c == "keys":
+                return ["key"], [(k,) for k in self._mc_keys()], ""
+            if c == "stats":
+                return ["stat", "value"], [(k.decode() if isinstance(k, bytes) else k,
+                                            v.decode() if isinstance(v, bytes) else v)
+                                           for k, v in self._db.stats().items()], ""
+            if c == "get" and len(p) > 1:
+                v = self._db.get(p[1])
+                return ["key", "value"], [(p[1], v.decode("utf-8", "replace") if isinstance(v, bytes) else v)], ""
+            if c == "set" and len(p) > 2:
+                self._db.set(p[1], p[2])
+                return [], [], "STORED"
+            if c == "delete" and len(p) > 1:
+                return [], [], "DELETED" if self._db.delete(p[1]) else "NOT_FOUND"
+            if c == "flush_all":
+                self._db.flush_all()
+                return [], [], "OK"
+            if c == "version":
+                return ["version"], [(self._db.version().decode(),)], ""
+            return [], [], "أوامر | commands: keys, stats, get K, set K V, delete K, flush_all, version"
+        if t == "RabbitMQ":
+            path = query.strip().lstrip("/") or "overview"
+            data = self._http(path)
+            if isinstance(data, dict):
+                flat = [(k, json.dumps(v) if isinstance(v, (dict, list)) else v) for k, v in data.items()]
+                return ["key", "value"], flat, ""
+            cols = []
+            for d in data:
+                for k, v in d.items():
+                    if not isinstance(v, (dict, list)) and k not in cols:
+                        cols.append(k)
+            cols = cols[:14]
+            return cols, [[d.get(c, "") for c in cols] for d in data], ""
         cur = self._db.cursor()
-        cur.execute(query)
+        if t == "SQL Server":
+            batches = split_go(query)
+        else:
+            batches = [query]
+        for b in batches[:-1]:
+            cur.execute(b)
+        cur.execute(batches[-1])
         if cur.description:
             cols = [d[0] for d in cur.description]
             rows = cur.fetchmany(1000)
@@ -139,12 +329,12 @@ class DBBackend:
 
     def close(self):
         try:
-            self._db.close()
+            if self.kind != "RabbitMQ":
+                self._db.close()
         except Exception:
             pass
 
-
-    # ---------- introspection (pro) ----------
+    # ---------- introspection ----------
     def list_databases(self):
         t = self.kind
         if t == "SQLite":
@@ -159,6 +349,8 @@ class DBBackend:
             return self._db.list_database_names()
         if t == "Redis":
             return ["db%d" % int(self.cfg.get("db") or 0)]
+        if t == "RabbitMQ":
+            return [v["name"] for v in self._http("vhosts")]
         return []
 
     def list_tables(self):
@@ -169,41 +361,80 @@ class DBBackend:
         if t == "MySQL":
             return [r[0] for r in self.execute("SHOW FULL TABLES")[1]]
         if t == "PostgreSQL":
-            return [r[0] for r in self.execute(
-                "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name")[1]]
+            return [(r[1] if r[0] == "public" else "%s.%s" % (r[0], r[1])) for r in self.execute(
+                "SELECT table_schema, table_name FROM information_schema.tables "
+                "WHERE table_schema NOT IN ('pg_catalog','information_schema') ORDER BY 1, 2")[1]]
         if t == "SQL Server":
-            return [r[0] for r in self.execute("SELECT name FROM sys.tables ORDER BY name")[1]]
+            return ["%s.%s" % (r[0], r[1]) for r in self.execute(
+                "SELECT s.name, o.name FROM sys.objects o JOIN sys.schemas s ON s.schema_id = o.schema_id "
+                "WHERE o.type IN ('U','V') AND o.is_ms_shipped = 0 ORDER BY s.name, o.name")[1]]
         if t == "MongoDB":
             return self._db[self.cfg.get("db") or "test"].list_collection_names()
         if t == "Redis":
             return [k.decode() if isinstance(k, bytes) else k
                     for k in self._db.keys("*")[:200]]
+        if t == "Memcached":
+            return self._mc_keys()
+        if t == "RabbitMQ":
+            return ["%s  [%s]" % (q["name"], q.get("vhost", "/")) for q in self._http("queues")]
         return []
+
+    def list_routines(self):
+        """Stored procedures / functions (SQL Server, MySQL, PostgreSQL)."""
+        try:
+            if self.kind == "SQL Server":
+                return ["%s.%s" % (r[0], r[1]) for r in self.execute(
+                    "SELECT s.name, o.name FROM sys.objects o JOIN sys.schemas s ON s.schema_id = o.schema_id "
+                    "WHERE o.type IN ('P','FN','IF','TF') AND o.is_ms_shipped = 0 ORDER BY 1, 2")[1]]
+            if self.kind == "MySQL":
+                return [r[0] for r in self.execute("SELECT ROUTINE_NAME FROM information_schema.ROUTINES "
+                                                   "WHERE ROUTINE_SCHEMA = DATABASE()")[1]]
+            if self.kind == "PostgreSQL":
+                return [r[0] for r in self.execute("SELECT routine_name FROM information_schema.routines "
+                                                   "WHERE routine_schema NOT IN ('pg_catalog','information_schema')")[1]]
+        except Exception:
+            pass
+        return []
+
+    def _split_schema(self, table, default):
+        if "." in table:
+            s, n = table.split(".", 1)
+            return s, n
+        return default, table
 
     def list_columns(self, table):
         """Return [(name, type, notnull, pk)]."""
         t = self.kind
+        esc = lambda s: s.replace("'", "''")
         if t == "SQLite":
             rows = self.execute('PRAGMA table_info("%s")' % table.replace('"', ''))[1]
             return [(r[1], r[2], bool(r[3]), bool(r[5])) for r in rows]
         if t == "MySQL":
             rows = self.execute(
                 "SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_KEY FROM information_schema.COLUMNS "
-                "WHERE TABLE_NAME = '%s' ORDER BY ORDINAL_POSITION" % table.replace("'", "''"))[1]
+                "WHERE TABLE_NAME = '%s' AND TABLE_SCHEMA = DATABASE() ORDER BY ORDINAL_POSITION" % esc(table))[1]
             return [(r[0], r[1], r[2] == "NO", r[3] == "PRI") for r in rows]
         if t == "PostgreSQL":
+            sch, name = self._split_schema(table, "public")
             rows = self.execute(
                 "SELECT column_name, data_type, is_nullable FROM information_schema.columns "
-                "WHERE table_name = '%s' ORDER BY ordinal_position" % table.replace("'", "''"))[1]
+                "WHERE table_schema = '%s' AND table_name = '%s' ORDER BY ordinal_position" % (esc(sch), esc(name)))[1]
             pks = {r[0] for r in self.execute(
                 "SELECT a.attname FROM pg_index i JOIN pg_attribute a ON a.attrelid = i.indrelid "
-                "AND a.attnum = ANY(i.indkey) WHERE i.indrelid = '%s'::regclass AND i.indisprimary" % table.replace("'", "''"))[1]}
+                "AND a.attnum = ANY(i.indkey) WHERE i.indrelid = '%s'::regclass AND i.indisprimary"
+                % esc(qtable("PostgreSQL", table)))[1]}
             return [(r[0], r[1], r[2] == "NO", r[0] in pks) for r in rows]
         if t == "SQL Server":
+            sch, name = self._split_schema(table, "dbo")
             rows = self.execute(
-                "SELECT COLUMN_NAME, DATA_TYPE, IS_NULLABLE FROM INFORMATION_SCHEMA.COLUMNS "
-                "WHERE TABLE_NAME = '%s' ORDER BY ORDINAL_POSITION" % table.replace("'", "''"))[1]
-            return [(r[0], r[1], r[2] == "NO", False) for r in rows]
+                "SELECT c.name, ty.name, c.is_nullable, "
+                "CASE WHEN EXISTS (SELECT 1 FROM sys.index_columns ic JOIN sys.indexes i "
+                "ON i.object_id = ic.object_id AND i.index_id = ic.index_id "
+                "WHERE i.is_primary_key = 1 AND ic.object_id = c.object_id AND ic.column_id = c.column_id) THEN 1 ELSE 0 END "
+                "FROM sys.columns c JOIN sys.types ty ON ty.user_type_id = c.user_type_id "
+                "WHERE c.object_id = OBJECT_ID('%s') ORDER BY c.column_id"
+                % esc(qtable("SQL Server", "%s.%s" % (sch, name))))[1]
+            return [(r[0], r[1], not r[2], bool(r[3])) for r in rows]
         if t == "MongoDB":
             docs = list(self._db[self.cfg.get("db") or "test"][table].find().limit(20))
             keys = sorted({k for d in docs for k in d})
@@ -212,6 +443,7 @@ class DBBackend:
 
     def list_indexes(self, table):
         t = self.kind
+        esc = lambda s: s.replace("'", "''")
         try:
             if t == "SQLite":
                 out = []
@@ -220,13 +452,79 @@ class DBBackend:
                     out.append((r[1], ", ".join(cols), bool(r[2])))
                 return out
             if t == "PostgreSQL":
+                sch, name = self._split_schema(table, "public")
                 return [(r[0], r[1], False) for r in self.execute(
-                    "SELECT indexname, indexdef FROM pg_indexes WHERE tablename = '%s'" % table.replace("'", "''"))[1]]
+                    "SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = '%s' AND tablename = '%s'" % (esc(sch), esc(name)))[1]]
             if t == "MySQL":
                 return [(r[2], r[4], not r[1]) for r in self.execute('SHOW INDEX FROM `%s`' % table.replace("`", ""))[1]]
+            if t == "SQL Server":
+                sch, name = self._split_schema(table, "dbo")
+                return [(r[0], r[1], bool(r[2])) for r in self.execute(
+                    "SELECT i.name, STRING_AGG(c.name, ', '), i.is_unique FROM sys.indexes i "
+                    "JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id "
+                    "JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id "
+                    "WHERE i.object_id = OBJECT_ID('%s') AND i.name IS NOT NULL GROUP BY i.name, i.is_unique"
+                    % esc(qtable("SQL Server", "%s.%s" % (sch, name))))[1]]
         except Exception:
             pass
         return []
+
+    # ---------- triggers ----------
+    def list_triggers(self, table=None):
+        """[(trigger_name, table, detail)] - for one table or the whole database."""
+        t = self.kind
+        esc = lambda s: s.replace("'", "''")
+        if t == "SQLite":
+            q = "SELECT name, tbl_name, '' FROM sqlite_master WHERE type = 'trigger'"
+            if table:
+                q += " AND tbl_name = '%s'" % esc(table)
+            return [tuple(r) for r in self.execute(q)[1]]
+        if t == "SQL Server":
+            q = ("SELECT s.name + '.' + tr.name, OBJECT_SCHEMA_NAME(tr.parent_id) + '.' + OBJECT_NAME(tr.parent_id), "
+                 "CASE WHEN tr.is_disabled = 1 THEN 'disabled' ELSE 'enabled' END "
+                 "FROM sys.triggers tr JOIN sys.objects o ON o.object_id = tr.object_id "
+                 "JOIN sys.schemas s ON s.schema_id = o.schema_id WHERE tr.parent_class = 1")
+            if table:
+                sch, name = self._split_schema(table, "dbo")
+                q += " AND tr.parent_id = OBJECT_ID('%s')" % esc(qtable("SQL Server", "%s.%s" % (sch, name)))
+            return [tuple(r) for r in self.execute(q)[1]]
+        if t == "MySQL":
+            rows = self.execute("SHOW TRIGGERS")[1]
+            return [(r[0], r[2], "%s %s" % (r[4], r[1])) for r in rows if not table or r[2] == table]
+        if t == "PostgreSQL":
+            q = ("SELECT trigger_name, event_object_schema || '.' || event_object_table, action_timing || ' ' || event_manipulation "
+                 "FROM information_schema.triggers")
+            rows = [tuple(r) for r in self.execute(q)[1]]
+            if table:
+                full = table if "." in table else "public." + table
+                rows = [r for r in rows if r[1] == full]
+            return rows
+        return []
+
+    def trigger_definition(self, name, table=None):
+        t = self.kind
+        esc = lambda s: s.replace("'", "''")
+        if t == "SQLite":
+            r = self.execute("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = '%s'" % esc(name))[1]
+            return r[0][0] if r else ""
+        if t == "SQL Server":
+            r = self.execute("SELECT OBJECT_DEFINITION(OBJECT_ID('%s'))" % esc(qtable("SQL Server", name)))[1]
+            return (r[0][0] or "") if r else ""
+        if t == "MySQL":
+            r = self.execute("SHOW CREATE TRIGGER `%s`" % name.replace("`", ""))[1]
+            return r[0][2] if r else ""
+        if t == "PostgreSQL":
+            tbl = (table or "")
+            r = self.execute("SELECT pg_get_triggerdef(t.oid) FROM pg_trigger t WHERE t.tgname = '%s' AND NOT t.tgisinternal" % esc(name))[1]
+            return r[0][0] if r else ""
+        return ""
+
+    def drop_trigger_sql(self, name, table=None):
+        if self.kind == "SQL Server":
+            return "DROP TRIGGER %s;" % qtable("SQL Server", name)
+        if self.kind == "PostgreSQL":
+            return "DROP TRIGGER %s ON %s;" % (qident("PostgreSQL", name), qtable("PostgreSQL", table or ""))
+        return "DROP TRIGGER %s;" % qident(self.kind, name)
 
     def explain(self, query):
         t = self.kind
@@ -241,33 +539,59 @@ class DBBackend:
     def primary_keys(self, table):
         return [c[0] for c in self.list_columns(table) if c[3]]
 
-    def update_row(self, table, pk_cols, pk_vals, col, new_val):
-        where = " AND ".join('"%s" = ?' % c for c in pk_cols) if self.kind == "SQLite" else                 " AND ".join("%s = %%s" % c for c in pk_cols)
-        sql = 'UPDATE "%s" SET "%s" = ? WHERE %s' % (table, col, where) if self.kind == "SQLite" else               "UPDATE %s SET %s = %%s WHERE %s" % (table, col, where)
+    # ---------- row editing (originals-based, rowcount-checked) ----------
+    def _ph(self):
+        return "?" if self.kind == "SQLite" else "%s"
+
+    def _where(self, where):
+        parts, params = [], []
+        for c, v in where:
+            if v is None:
+                parts.append("%s IS NULL" % qident(self.kind, c))
+            else:
+                parts.append("%s = %s" % (qident(self.kind, c), self._ph()))
+                params.append(v)
+        return " AND ".join(parts), params
+
+    def update_cells(self, table, changes, where):
+        """UPDATE table SET changes WHERE where. changes: [(col, val)], where: [(col, original)].
+        Commits only when exactly one row matched; otherwise rolls back. Returns rowcount."""
+        ph = self._ph()
+        sets = ", ".join("%s = %s" % (qident(self.kind, c), ph) for c, _ in changes)
+        w, wp = self._where(where)
+        sql = "UPDATE %s SET %s WHERE %s" % (qtable(self.kind, table), sets, w)
         cur = self._db.cursor()
-        cur.execute(sql, [new_val] + list(pk_vals))
-        self._db.commit()
-        return cur.rowcount
+        cur.execute(sql, [v for _, v in changes] + wp)
+        n = cur.rowcount
+        if n == 1:
+            self._db.commit()
+        else:
+            self._db.rollback()
+        return n
+
+    def update_row(self, table, pk_cols, pk_vals, col, new_val):
+        return self.update_cells(table, [(col, new_val)], list(zip(pk_cols, pk_vals)))
 
     def insert_row(self, table, cols, vals):
-        if self.kind == "SQLite":
-            sql = 'INSERT INTO "%s" ("%s") VALUES (%s)' % (table, '", "'.join(cols), ", ".join("?" * len(vals)))
-        else:
-            sql = "INSERT INTO %s (%s) VALUES (%s)" % (table, ", ".join(cols), ", ".join(["%s"] * len(vals)))
+        ph = self._ph()
+        sql = "INSERT INTO %s (%s) VALUES (%s)" % (
+            qtable(self.kind, table), ", ".join(qident(self.kind, c) for c in cols), ", ".join([ph] * len(vals)))
         cur = self._db.cursor()
         cur.execute(sql, list(vals))
         self._db.commit()
         return cur.rowcount
 
     def delete_row(self, table, pk_cols, pk_vals):
-        ph = "?" if self.kind == "SQLite" else "%s"
-        q = '"' if self.kind == "SQLite" else ""
-        where = (" AND ".join('%s%s%s = %s' % (q, c, q, ph) for c in pk_cols))
-        sql = "DELETE FROM %s%s%s WHERE %s" % (q, table, q, where)
+        w, wp = self._where(list(zip(pk_cols, pk_vals)))
+        sql = "DELETE FROM %s WHERE %s" % (qtable(self.kind, table), w)
         cur = self._db.cursor()
-        cur.execute(sql, list(pk_vals))
-        self._db.commit()
-        return cur.rowcount
+        cur.execute(sql, wp)
+        n = cur.rowcount
+        if n == 1:
+            self._db.commit()
+        else:
+            self._db.rollback()
+        return n
 
 
 def inserts_sql(table, cols, rows, sqlite_style=True):
@@ -464,15 +788,19 @@ class DataTab(QWidget):
 
     def reload(self):
         self._dirty = set()
+        b = self.backend
         try:
-            cols, rows, _m = self.backend.execute(
-                'SELECT * FROM "%s" LIMIT 500' % self.table if self.backend.kind == "SQLite"
-                else "SELECT * FROM %s LIMIT 500" % self.table)
+            cols, rows, _m = b.execute(select_sql(b.kind, self.table, 500).rstrip(";"))
         except Exception as e:
             self.msg.setText("خطأ | error: %s" % e)
             return
         self._cols = [str(c) for c in cols]
-        self._pk = self.backend.primary_keys(self.table) or (self._cols[:1] if self._cols else [])
+        try:
+            self._pk = b.primary_keys(self.table)
+        except Exception:
+            self._pk = []
+        # originals are remembered so Save matches the row as it WAS read (PK edits and no-PK tables work)
+        self._orig = [tuple(r) for r in rows]
         self.grid.blockSignals(True)
         self.grid.setColumnCount(len(self._cols))
         self.grid.setHorizontalHeaderLabels(
@@ -483,40 +811,63 @@ class DataTab(QWidget):
                 self.grid.setItem(i, j, QTableWidgetItem("" if v is None else str(v)))
         self.grid.blockSignals(False)
         self.grid.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
-        self.msg.setText("%d صف | rows — PK: %s" % (len(rows), ", ".join(self._pk) or "?"))
+        self.msg.setText("%d صف | rows — PK: %s" % (len(rows), ", ".join(self._pk) or
+                         "مفيش - هيتطابق بكل الأعمدة | none, matching on all columns"))
 
     def _mark(self, item):
         self._dirty.add(item.row())
         self.msg.setText("تعديلات غير محفوظة | unsaved edits")
 
+    def _where_for(self, row):
+        orig = self._orig[row] if row < len(self._orig) else None
+        if orig is None:
+            return None
+        keys = self._pk or self._cols
+        return [(c, orig[self._cols.index(c)]) for c in keys]
+
     def _pk_vals(self, row):
-        vals = []
-        for c in self._pk:
-            it = self.grid.item(row, self._cols.index(c))
-            vals.append(it.text() if it else "")
-        return vals
+        orig = self._orig[row] if row < len(self._orig) else ()
+        return [orig[self._cols.index(c)] for c in self._pk]
 
     def save_edits(self):
-        if not self._pk:
-            self.msg.setText("مفيش PK — مش هينفع الحفظ | no PK, edit-in-grid unavailable")
-            return
-        done = 0
+        ok_n, fail = 0, []
         for row in sorted(self._dirty):
+            changes = []
+            orig = self._orig[row] if row < len(self._orig) else None
+            if orig is None:
+                continue
             for j, c in enumerate(self._cols):
-                if c in self._pk:
-                    continue
                 it = self.grid.item(row, j)
                 if it is None:
                     continue
+                old = "" if orig[j] is None else str(orig[j])
+                if it.text() != old:
+                    changes.append((c, it.text()))
+            if not changes:
+                continue
+            try:
+                n = self.backend.update_cells(self.table, changes, self._where_for(row))
+            except Exception as e:
+                fail.append("صف %d | row %d: %s" % (row + 1, row + 1, e))
                 try:
-                    done += self.backend.update_row(self.table, self._pk,
-                                                    self._pk_vals(row), c, it.text())
-                except Exception as e:
-                    self.msg.setText("خطأ صف %d | row error: %s" % (row + 1, e))
-                    return
-        self._dirty = set()
-        self.msg.setText("اتحفظ ✓ | saved")
-        self.panel.record_history("-- edit %s" % self.table)
+                    self.backend._db.rollback()
+                except Exception:
+                    pass
+                continue
+            if n == 1:
+                ok_n += 1
+            elif n == 0:
+                fail.append("صف %d | row %d: ما اتغيرش (الصف اتغير في الداتابيز) | not changed (row no longer matches)" % (row + 1, row + 1))
+            else:
+                fail.append("صف %d | row %d: اتلغى - هيعدل %d صف (مفيش PK مميز) | cancelled - would touch %d rows" % (row + 1, row + 1, n, n))
+        if fail:
+            self.msg.setText("اتحفظ %d وفشل %d | saved %d, failed %d — %s" % (ok_n, len(fail), ok_n, len(fail), fail[0]))
+            self._dirty = set()
+            return
+        self.reload()
+        self.msg.setText("اتحفظ ✓ %d صف | saved %d row(s)" % (ok_n, ok_n) if ok_n else "مفيش تعديلات | nothing to save")
+        if ok_n:
+            self.panel.record_history("-- edit %s" % self.table)
 
     def add_row(self):
         vals = {}
@@ -533,10 +884,14 @@ class DataTab(QWidget):
 
     def delete_row(self):
         row = self.grid.currentRow()
-        if row < 0 or not self._pk:
+        if row < 0:
             return
         try:
-            self.backend.delete_row(self.table, self._pk, self._pk_vals(row))
+            w = self._where_for(row)
+            n = self.backend.delete_row(self.table, [c for c, _ in w], [v for _, v in w])
+            if n != 1:
+                self.msg.setText("ما اتمسحش | not deleted (%d rows matched)" % n)
+                return
             self.reload()
         except Exception as e:
             self.msg.setText("خطأ | error: %s" % e)
@@ -737,6 +1092,17 @@ class DBPanel(QWidget):
         tb = QPushButton("اختبر | test")
         tb.clicked.connect(test)
         f.addRow(tb)
+        csb = QPushButton("Connection string | سلسلة الاتصال")
+        csb.clicked.connect(lambda: self.show_connection_strings(cfg()))
+        f.addRow(csb)
+
+        def on_type(tn):
+            dp = DEFAULT_PORTS.get(tn)
+            port.setPlaceholderText(str(dp) if dp else "")
+            res.setText("SQL Server: بنستخدم SQL login (Windows auth مش مدعوم) | SQL login only, Windows auth unsupported"
+                        if tn == "SQL Server" else "")
+        typ.currentTextChanged.connect(on_type)
+        on_type(typ.currentText())
         bb = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
         bb.accepted.connect(d.accept)
         bb.rejected.connect(d.reject)
@@ -840,15 +1206,80 @@ class DBPanel(QWidget):
         if isinstance(data, dict) and data.get("table") and not data.get("cols"):
             menu.addAction("افتح البيانات | open data",
                            lambda: self.open_table(data["conn"], data["table"]))
+            k = self._backends[data["conn"]].kind if data["conn"] in self._backends else "SQLite"
             menu.addAction("SELECT top 100",
-                           lambda: self.run_snippet(data["conn"],
-                               'SELECT * FROM "%s" LIMIT 100;' % data["table"]))
+                           lambda: self.run_snippet(data["conn"], select_sql(k, data["table"], 100)))
             menu.addAction("عدّ الصفوف | count rows",
                            lambda: self.run_snippet(data["conn"],
-                               'SELECT COUNT(*) FROM "%s";' % data["table"]))
+                               "SELECT COUNT(*) FROM %s;" % qtable(k, data["table"])))
+            menu.addAction("التريجرز | triggers",
+                           lambda: self.show_triggers(data["conn"], data["table"]))
+            menu.addAction("تريجر جديد | new trigger (template)",
+                           lambda: self.open_query(data["conn"], trigger_template(k, data["table"])))
             menu.addAction("أضف عمود | add column",
                            lambda: self._alter_add_column(data["conn"], data["table"]))
+        if isinstance(data, dict) and data.get("trigger"):
+            menu.addAction("اعرض التعريف | show definition",
+                           lambda: self.open_query(data["conn"], data.get("sql") or "-- (empty)"))
+            menu.addAction("امسح التريجر | drop trigger",
+                           lambda: self.open_query(data["conn"], self._backends[data["conn"]].drop_trigger_sql(data["trigger"], data.get("table"))))
+        if item is not None and not item.parent():
+            cfg = data if isinstance(data, dict) else {}
+            menu.addAction("Connection string | سلسلة الاتصال",
+                           lambda: self.show_connection_strings(cfg))
+            menu.addAction("كل التريجرز | all triggers",
+                           lambda: self.show_triggers(cfg.get("name"), None))
         menu.exec_(self.tree.viewport().mapToGlobal(pos))
+
+    def show_triggers(self, conn_name, table):
+        b = self._backends.get(conn_name)
+        if not b or not b.is_sql:
+            self.status.setText("التريجرز للـ SQL بس | triggers are SQL-only")
+            return
+        tab = self.open_query(conn_name, "-- triggers%s\n-- right-click a trigger in the tree to view / drop it" % (" on " + table if table else ""))
+        try:
+            rows = b.list_triggers(table)
+            tab.show_result(["trigger", "table", "detail"], rows,
+                            "%d trigger(s)" % len(rows) if rows else "مفيش تريجرز | no triggers")
+            ci = self._conn_item(conn_name)
+            if ci is not None:
+                for r in rows:
+                    nm = r[0]
+                    ti = QTreeWidgetItem(["⚡ " + nm])
+                    try:
+                        sqltxt = b.trigger_definition(nm, r[1])
+                    except Exception as e:
+                        sqltxt = "-- %s" % e
+                    ti.setData(0, Qt.UserRole, {"conn": conn_name, "trigger": nm, "table": r[1], "sql": sqltxt})
+                    ci.addChild(ti)
+        except Exception as e:
+            tab.show_result([], [], "خطأ | error: %s" % e)
+
+    def _conn_item(self, name):
+        for i in range(self.tree.topLevelItemCount()):
+            it = self.tree.topLevelItem(i)
+            d = it.data(0, Qt.UserRole)
+            if isinstance(d, dict) and d.get("name") == name:
+                return it
+        return None
+
+    def show_connection_strings(self, cfg):
+        d = QDialog(self)
+        d.setWindowTitle("Connection strings | سلاسل الاتصال")
+        lay = QVBoxLayout(d)
+        lay.addWidget(QLabel("الباسورد مش بيتحفظ - استبدل <password> | password is never stored: replace <password>"))
+        for label, text in connection_strings(cfg):
+            row = QHBoxLayout()
+            row.addWidget(QLabel(label))
+            le = QLineEdit(text)
+            le.setReadOnly(True)
+            le.setMinimumWidth(520)
+            row.addWidget(le, 1)
+            cp = QPushButton("نسخ | copy")
+            cp.clicked.connect(lambda _c=False, t=text: __import__("PyQt5.QtWidgets", fromlist=["QApplication"]).QApplication.clipboard().setText(t))
+            row.addWidget(cp)
+            lay.addLayout(row)
+        d.exec_()
 
     # ---------- tabs ----------
     def open_query(self, conn_name, sql_text=""):
@@ -875,6 +1306,12 @@ class DBPanel(QWidget):
         b = self._backends.get(conn_name)
         if not b:
             return
+        if not b.is_sql:
+            snip = {"MongoDB": json.dumps({"$collection": table}), "Redis": "GET " + table,
+                    "Memcached": "get " + table,
+                    "RabbitMQ": "queues/" + (table.split("[")[1].rstrip("]").replace("/", "%2F") if "[" in table else "%2F") + "/" + table.split("  [")[0]}.get(b.kind, "")
+            self.run_snippet(conn_name, snip)
+            return
         tab = DataTab(self, b, table)
         self.tabs.addTab(tab, table)
         self.tabs.setCurrentWidget(tab)
@@ -891,12 +1328,12 @@ class DBPanel(QWidget):
         if not q:
             return
         try:
-            if b.kind == "Redis" or b.kind == "MongoDB":
+            if not b.is_sql:
                 cols, rows, msg = b.execute(q)
                 tab.show_result(cols, rows, msg)
             else:
                 sets = []
-                stmts = _split_sql(q) if b.kind == "SQLite" else [q]
+                stmts = _split_sql(q) if b.kind == "SQLite" else (split_go(q) if b.kind == "SQL Server" else [q])
                 n = 0
                 for stmt in stmts:
                     cur = b._db.cursor()

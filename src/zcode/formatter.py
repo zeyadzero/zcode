@@ -149,16 +149,23 @@ def format_xml(text):
 
 
 def format_python(text, path=None):
-    for exe, args in (("black", ["-q", "-"]), ("ruff", ["format", "-"])):
-        if shutil.which(exe):
+    import sys
+    from .drivers import available, child_env
+    cands = []
+    if available("black"):
+        cands.append(("black", [sys.executable, "-m", "black", "-q", "-"]))
+    if shutil.which("ruff"):
+        cands.append(("ruff", ["ruff", "format", "-"]))
+    for exe, argv in cands:
+        if True:
             try:
-                r = subprocess.run([exe] + args, input=text, capture_output=True, text=True, timeout=30)
+                r = subprocess.run(argv, input=text, capture_output=True, text=True, timeout=30, env=child_env())
                 if r.returncode == 0 and r.stdout.strip():
                     return r.stdout, exe
                 return text, "%s could not format this file: %s" % (exe, (r.stderr or "").strip().splitlines()[-1:] or "error")
             except (OSError, subprocess.SubprocessError) as e:
                 return text, "%s failed: %s" % (exe, e)
-    return _tidy(text), "whitespace only (install black or ruff for full Python formatting)"
+    return _tidy(text), "whitespace only"
 
 
 def format_text(text, path):

@@ -372,21 +372,21 @@ class MQPage(QWidget):
         lay = QVBoxLayout(self)
         have_kafka = have_pika = False
         try:
-            import kafka  # noqa
+            from .drivers import use
+            use('kafka')  # noqa
             have_kafka = True
         except ImportError:
             pass
         try:
-            import pika  # noqa
+            from .drivers import use
+            use('pika')  # noqa
             have_pika = True
         except ImportError:
             pass
         if not (have_kafka or have_pika):
             lay.addWidget(_hint(
-                "Kafka/RabbitMQ browsing needs an optional pure-Python driver: "
-                "pip install kafka-python pika (no system packages). Reopen this tab after installing. | "
-                "تصفح Kafka/RabbitMQ محتاج درايفر بايثون اختياري: "
-                "pip install kafka-python pika (من غير حزم نظام). أعد فتح التاب بعد التثبيت."))
+                "The bundled Kafka/RabbitMQ drivers are missing: reinstall Z Code. | "
+                "درايفرات Kafka/RabbitMQ المدمجة ناقصة: أعد تثبيت Z Code."))
             self.ready = False
             return
         self.ready = True

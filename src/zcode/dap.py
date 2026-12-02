@@ -16,6 +16,9 @@ class DAPError(Exception):
     """Protocol or transport failure (adapter died, timeout, error response)."""
 
 
+from .drivers import child_env
+
+
 class DAPClient:
     """One debug-adapter process. Requests are synchronous per caller; the
     reader thread demultiplexes responses and events."""
@@ -31,7 +34,7 @@ class DAPClient:
         self._evcond = threading.Condition()
         self.proc = subprocess.Popen(
             self.argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL, cwd=cwd or None)
+            stderr=subprocess.DEVNULL, cwd=cwd or None, env=child_env())
         self._reader = threading.Thread(target=self._read_loop, daemon=True)
         self._reader.start()
 
@@ -199,11 +202,8 @@ class DAPClient:
 
 def python_adapter_cmd():
     """debugpy's DAP adapter, if the user installed it (pip install debugpy)."""
-    import shutil, sys
-    if shutil.which("python3") is None:
-        return None
-    try:
-        import debugpy  # noqa: F401
-    except ImportError:
+    import sys
+    from .drivers import available
+    if not available("debugpy"):
         return None
     return [sys.executable, "-m", "debugpy.adapter"]

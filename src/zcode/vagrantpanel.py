@@ -11,7 +11,7 @@ import os
 import re
 import shutil
 
-from PyQt5.QtCore import Qt, QProcess, QProcessEnvironment
+from PyQt5.QtCore import Qt, QProcess, QProcessEnvironment, QThread, pyqtSignal
 from PyQt5.QtWidgets import (QHeaderView, QWidget, QVBoxLayout, QHBoxLayout, QLabel,
                              QPushButton, QComboBox, QLineEdit, QTreeWidget,
                              QTreeWidgetItem, QPlainTextEdit, QMessageBox,
@@ -81,6 +81,104 @@ def vagrant_path():
 def detect_providers():
     """[(provider, installed bool)] judged by the provider's own CLI on PATH."""
     return [(p, shutil.which(t) is not None) for p, t in PROVIDER_TOOLS]
+
+
+SKIP_DIRS = {"/proc", "/sys", "/dev", "/run", "/snap", "/var/lib/docker", "/var/lib/snapd", "/lost+found"}
+SKIP_NAMES = {"node_modules", ".cache", "__pycache__", ".git", ".npm", ".cargo", ".rustup", "site-packages"}
+
+
+def machine_index_entries(home=None):
+    """Machines Vagrant itself knows about (~/.vagrant.d/data/machine-index/index): includes
+    every machine ever `up`-ed, wherever its project lives."""
+    import json
+    p = os.path.join(home or os.path.expanduser("~"), ".vagrant.d", "data", "machine-index", "index")
+    try:
+        with open(p, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except Exception:
+        return []
+    out = []
+    for uid, m in (data.get("machines") or {}).items():
+        out.append({"project": m.get("vagrantfile_path", ""), "name": m.get("name", ""),
+                    "provider": m.get("provider", ""), "state": m.get("state", ""), "id": uid})
+    return out
+
+
+def scan_disk(roots=("/",), should_stop=lambda: False, on_found=None, max_dirs=2000000):
+    """Walk the whole disk for Vagrant projects: any folder holding a Vagrantfile and/or a
+    .vagrant/machines tree. Finds projects Z Code never created. Returns a list of dicts
+    {project, vagrantfile, machines:[(name, provider)], source}."""
+    found = {}
+
+    def add(proj, **kw):
+        d = found.setdefault(proj, {"project": proj, "vagrantfile": False, "machines": [], "source": "disk"})
+        if kw.get("vagrantfile"):
+            d["vagrantfile"] = True
+        for m in kw.get("machines", []):
+            if m not in d["machines"]:
+                d["machines"].append(m)
+        if on_found:
+            on_found(d)
+
+    seen = 0
+    for root in roots:
+        for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+            if should_stop():
+                break
+            seen += 1
+            if seen > max_dirs:
+                break
+            if dirpath in SKIP_DIRS:
+                dirnames[:] = []
+                continue
+            dirnames[:] = [d for d in dirnames if os.path.join(dirpath, d) not in SKIP_DIRS
+                           and d not in SKIP_NAMES]
+            has_vf = any(f.lower() == "vagrantfile" for f in filenames)
+            machines = []
+            if ".vagrant" in dirnames:
+                mroot = os.path.join(dirpath, ".vagrant", "machines")
+                try:
+                    for name in sorted(os.listdir(mroot)):
+                        for prov in sorted(os.listdir(os.path.join(mroot, name))):
+                            machines.append((name, prov))
+                except OSError:
+                    pass
+                dirnames[:] = [d for d in dirnames if d != ".vagrant"]
+            if has_vf or machines:
+                add(dirpath, vagrantfile=has_vf, machines=machines)
+    for e in machine_index_entries():
+        proj = e["project"]
+        if proj and os.path.isdir(proj):
+            d = found.setdefault(proj, {"project": proj, "vagrantfile": bool(find_vagrantfile(proj)),
+                                        "machines": [], "source": "vagrant index"})
+            m = (e["name"], e["provider"] + (" / " + e["state"] if e["state"] else ""))
+            if not any(x[0] == e["name"] for x in d["machines"]):
+                d["machines"].append(m)
+            if d["source"] == "disk":
+                d["source"] = "disk + vagrant index"
+            if on_found:
+                on_found(d)
+        elif proj:
+            d = found.setdefault(proj, {"project": proj, "vagrantfile": False,
+                                        "machines": [(e["name"], e["provider"])], "source": "vagrant index (folder missing)"})
+    return sorted(found.values(), key=lambda d: d["project"])
+
+
+class _ScanThread(QThread):
+    found = pyqtSignal(object)
+    done = pyqtSignal(object)
+
+    def __init__(self, roots, parent=None):
+        super().__init__(parent)
+        self.roots = roots
+        self._stop = False
+
+    def stop(self):
+        self._stop = True
+
+    def run(self):
+        res = scan_disk(self.roots, lambda: self._stop, lambda d: self.found.emit(dict(d)))
+        self.done.emit(res)
 
 
 def find_vagrantfile(folder):
@@ -221,6 +319,7 @@ class VagrantPanel(QWidget):
         self._build_machines()
         self._build_boxes()
         self._build_file()
+        self._build_scan()
         self.cancel_btn = QPushButton("Cancel | إلغاء")
         self.cancel_btn.setEnabled(False)
         self.cancel_btn.clicked.connect(self.cancel)
@@ -305,6 +404,84 @@ class VagrantPanel(QWidget):
         self.editor.setPlaceholderText("Vagrantfile")
         v.addWidget(self.editor, 1)
         self.tabs.addTab(w, "Vagrantfile")
+
+    def _build_scan(self):
+        w = QWidget()
+        v = QVBoxLayout(w)
+        r = QHBoxLayout()
+        self.scan_root = QLineEdit("/")
+        self.scan_root.setPlaceholderText("Scan root (default: whole disk /) | الجذر (الافتراضي: القرص كله /)")
+        r.addWidget(self.scan_root, 1)
+        self.scan_btn = QPushButton("Scan whole disk | افحص القرص كله")
+        self.scan_btn.clicked.connect(self.scan_start)
+        r.addWidget(self.scan_btn)
+        self.scan_stop_btn = QPushButton("Stop | وقّف")
+        self.scan_stop_btn.setEnabled(False)
+        self.scan_stop_btn.clicked.connect(self.scan_stop)
+        r.addWidget(self.scan_stop_btn)
+        v.addLayout(r)
+        self.scan_status = QLabel("Finds every Vagrant project on disk, including ones Z Code did not create. "
+                                  "Double-click a result to open it. | بيلاقي كل مشاريع Vagrant على القرص حتى اللي مش من Z Code. اضغط مرتين لفتح مشروع.")
+        self.scan_status.setWordWrap(True)
+        v.addWidget(self.scan_status)
+        self.scan_tree = QTreeWidget()
+        self.scan_tree.setHeaderLabels(["Project | المشروع", "Machines | الأجهزة", "Vagrantfile", "Source | المصدر"])
+        self.scan_tree.setRootIsDecorated(False)
+        self.scan_tree.header().setSectionResizeMode(0, QHeaderView.ResizeToContents)
+        self.scan_tree.itemDoubleClicked.connect(self._scan_open)
+        v.addWidget(self.scan_tree, 1)
+        self._scan_items = {}
+        self._scan_thread = None
+        self.tabs.addTab(w, "Scan disk | فحص القرص")
+
+    def _scan_row(self, d):
+        it = self._scan_items.get(d["project"])
+        if it is None:
+            it = QTreeWidgetItem(["", "", "", ""])
+            self._scan_items[d["project"]] = it
+            self.scan_tree.addTopLevelItem(it)
+        it.setText(0, d["project"])
+        it.setText(1, ", ".join("%s (%s)" % (n, p) for n, p in d["machines"]) or "-")
+        it.setText(2, "yes" if d["vagrantfile"] else "no")
+        it.setText(3, d["source"])
+        return it
+
+    def scan_start(self, roots=None):
+        if self._scan_thread is not None:
+            return
+        self.scan_tree.clear()
+        self._scan_items = {}
+        rt = [self.scan_root.text().strip() or "/"]
+        self._scan_thread = _ScanThread(rt, self)
+        self._scan_thread.found.connect(self._scan_row)
+        self._scan_thread.done.connect(self._scan_done)
+        self.scan_btn.setEnabled(False)
+        self.scan_stop_btn.setEnabled(True)
+        self.scan_status.setText("Scanning %s ... | بيفحص" % rt[0])
+        self._scan_thread.start()
+
+    def scan_stop(self):
+        if self._scan_thread:
+            self._scan_thread.stop()
+
+    def _scan_done(self, res):
+        for d in res:
+            self._scan_row(d)
+        t = self._scan_thread
+        self._scan_thread = None
+        if t:
+            t.wait(2000)
+        self.scan_btn.setEnabled(True)
+        self.scan_stop_btn.setEnabled(False)
+        n_m = sum(len(d["machines"]) for d in res)
+        self.scan_status.setText("%d project(s), %d machine(s) found | لقى %d مشروع و %d جهاز" % (len(res), n_m, len(res), n_m))
+
+    def _scan_open(self, item, _c=0):
+        proj = item.text(0)
+        if os.path.isdir(proj):
+            self.folder.setText(proj)
+            self.tabs.setCurrentIndex(0)
+            self.refresh()
 
     def _sel_changed(self):
         if self.proc is None and self._target():
