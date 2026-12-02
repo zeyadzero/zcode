@@ -15,7 +15,7 @@ from PyQt5.QtWidgets import (
 )
 from .i18n import T, set_textT
 from .panels import OutputBox
-from .dap import DAPClient, DAPError, python_adapter_cmd, js_adapter_cmd, JS_EXT, c_adapter_cmd, C_EXT
+from .dap import DAPClient, DAPError, python_adapter_cmd, js_adapter_cmd, JS_EXT, c_adapter_cmd, C_EXT, java_adapter_cmd, JAVA_EXT
 
 
 class _Bridge(QObject):
@@ -186,6 +186,13 @@ class DebugPanel(QWidget):
                 self.out.setPlainText(T(
                     "gdb is not installed (sudo apt install gdb), so C/C++ cannot be debugged here | "
                     "gdb مش متسطّب (sudo apt install gdb)، فمش هنقدر نصحح C/C++ هنا"))
+                return
+        elif ext in JAVA_EXT:
+            cmd = java_adapter_cmd()
+            if cmd is None:
+                self.out.setPlainText(T(
+                    "Java needs a JDK (sudo apt install default-jdk), so Java cannot be debugged here | "
+                    "جافا محتاجة JDK (sudo apt install default-jdk)، فمش هنقدر نصحح جافا هنا"))
                 return
         else:
             cmd = python_adapter_cmd() if ext == ".py" else None

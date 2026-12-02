@@ -216,6 +216,7 @@ class DAPClient:
 
 JS_EXT = (".js", ".mjs", ".cjs", ".ts")
 C_EXT = (".c", ".cpp", ".cc", ".cxx")
+JAVA_EXT = (".java",)
 
 
 def js_adapter_cmd():
@@ -239,6 +240,18 @@ def c_adapter_cmd():
         return None
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     boot = ("import sys; sys.path.insert(0, %r); from zcode.cppadapter import main; main()" % root)
+    return [sys.executable, "-c", boot]
+
+
+def java_adapter_cmd():
+    """Our own Java adapter (pure stdlib, speaks JDWP to a JVM it starts)."""
+    import sys
+    import os
+    from .javaadapter import java_available
+    if not java_available():
+        return None
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    boot = ("import sys; sys.path.insert(0, %r); from zcode.javaadapter import main; main()" % root)
     return [sys.executable, "-c", boot]
 
 

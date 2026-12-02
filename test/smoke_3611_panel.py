@@ -89,5 +89,25 @@ else:
     chk("c: locals shown", False)
 dp.stop()
 chk("c: session ends cleanly", dp.client is None)
+
+# ---- Java through the panel
+from zcode.dap import java_adapter_cmd
+if java_adapter_cmd():
+    jp = os.path.join(d, "Hello.java")
+    open(jp, "w").write("public class Hello {\n  static int twice(int n) {\n    int r = n * 2;\n    return r;\n  }\n  public static void main(String[] a) {\n    System.out.println(twice(21));\n  }\n}\n")
+    w.open_path(jp); app.processEvents()
+    w.current_editor().toggle_breakpoint(2)
+    w.act_debug.trigger()
+    chk("java: session stops at the breakpoint", wait(lambda: dp._stopped, 40))
+    chk("java: status shows Hello.java:3", "Hello.java:3" in dp.status.text())
+    chk("java: stack names Hello.twice", dp.stack.count() > 0 and "twice" in dp.stack.item(0).text())
+    top = dp.vars.topLevelItem(0)
+    if top is not None:
+        dp._expand_var(top); app.processEvents()
+        names = {top.child(i).text(0): top.child(i).text(1) for i in range(top.childCount())}
+        chk("java: locals n=21", names.get("n") == "21")
+    else:
+        chk("java: locals n=21", False)
+    dp.stop()
 print("FAILS", len(fails))
 sys.exit(1 if fails else 0)
