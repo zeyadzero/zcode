@@ -1029,7 +1029,7 @@ class MainWindow(HubHost, QMainWindow):
             QSettings("Zeyad", "Z Code").setValue("editor/" + k, v)
         for ed in self._all_editors():
             ed.apply_prefs()
-        self.set_render_ws(True)   # 3.58.9: whitespace dots default on
+        self.set_render_ws(True)   # 3.58.10: whitespace dots default on
 
     def set_editor_zoom(self, z):
         self.editor_zoom = z
@@ -2253,7 +2253,7 @@ class MainWindow(HubHost, QMainWindow):
         if not logo.isNull():
             box.setIconPixmap(logo.scaled(96, 96, Qt.KeepAspectRatio,
                                           Qt.SmoothTransformation))
-        box.setText("Z Code 3.58.9\n" + T(
+        box.setText("Z Code 3.58.10\n" + T(
             "A DevOps IDE with smart completion, terminal and tools. | "
             "بيئة DevOps متكاملة: محرر بإكمال ذكي وطرفية وأدوات.") +
             "\n\nDevelop By Zeyad Hossam")

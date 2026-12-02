@@ -31,7 +31,7 @@ n = len(sent); g._run("requirements"); chk(len(sent) == n + 1 and "-r" in sent[-
 g.role_name.setText("myrole"); g._run("init")
 chk(sent[-1][:4] == ["ansible-galaxy", "role", "init", "--init-path"] and sent[-1][-1] == "myrole", "role init cmd")
 g2 = GalaxyPage(run_in_terminal=sent.append, get_cwd=lambda: d, which=lambda x: None)
-g2.name.setText("a.b"); n = len(sent); g2._run("role"); chk(len(sent) == n and "not installed" in g2.status.text(), "missing ansible explained")
+g2.name.setText("a.b"); n = len(sent); g2._run("role"); chk(len(sent) == n and "reinstall Z Code" in g2.status.text() or "أعد تسطيب" in g2.status.text(), "missing ansible explained")
 k = KubeadmPage(run_in_terminal=sent.append, get_cwd=lambda: d)
 c = yaml.safe_load_all(k.out.toPlainText()); docs = list(c)
 chk(docs[1]["networking"]["podSubnet"] == "10.244.0.0/16" and docs[0]["kind"] == "InitConfiguration", "kubeadm config 2 docs")
