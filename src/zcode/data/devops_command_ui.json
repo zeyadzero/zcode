@@ -101,7 +101,11 @@
    "tplSaveAs": "حفظ كملف",
    "tplWriteDir": "حفظ في مجلد",
    "tplOver": "الملف موجود بالفعل، أستبدله؟ ",
-   "genNameTip": "اسم الملف اللي هيتكتب (ينفع مسار زي configs/app.yaml)"
+   "genNameTip": "اسم الملف اللي هيتكتب (ينفع مسار زي configs/app.yaml)",
+   "genSearch": "ابحث في القوالب",
+   "genAllCats": "كل الأنواع",
+   "genPath": "الهدف: ",
+   "genPathNoDir": "   (اختار مجلد وقت الحفظ)"
   },
   "en": {
    "ph": "Search every command… (e.g. docker run, firewall, pod, ssh)",
@@ -204,7 +208,11 @@
    "tplSaveAs": "Save as file",
    "tplWriteDir": "Save to folder",
    "tplOver": "Already there, overwrite? ",
-   "genNameTip": "File name to write (a path like configs/app.yaml works too)"
+   "genNameTip": "File name to write (a path like configs/app.yaml works too)",
+   "genSearch": "Search templates",
+   "genAllCats": "All categories",
+   "genPath": "Target: ",
+   "genPathNoDir": "   (choose a folder when you save)"
   }
  },
  "CATS": [

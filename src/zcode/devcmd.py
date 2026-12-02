@@ -13,7 +13,7 @@ import re
 
 from PyQt5.QtCore import Qt, QSettings, QTimer, QEvent
 from PyQt5.QtGui import QColor, QFont, QFontMetrics, QKeySequence
-from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QLineEdit,
+from PyQt5.QtWidgets import (QCompleter, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QLineEdit,
                              QComboBox, QListWidget, QListWidgetItem, QScrollArea, QFrame,
                              QSplitter, QCheckBox, QPlainTextEdit, QGridLayout, QFileDialog,
                              QMessageBox, QApplication, QSizePolicy, QShortcut, QTabWidget, QTabBar,
@@ -1413,6 +1413,12 @@ class GenView(QWidget):
         self.sel.setObjectName("dcInput")
         for i, t in enumerate(panel.tpls):
             self.sel.addItem("%s: %s  (%s)" % (t["c"], t["n"], t["f"]), i)
+        self.sel.setEditable(True)
+        self.sel.setInsertPolicy(QComboBox.NoInsert)
+        comp = QCompleter([self.sel.itemText(i) for i in range(self.sel.count())])
+        comp.setFilterMode(Qt.MatchContains)
+        comp.setCaseSensitivity(Qt.CaseInsensitive)
+        self.sel.setCompleter(comp)
         self.sel.currentIndexChanged.connect(self.pick)
         lay.addWidget(self.sel)
         self.form = QGridLayout()
@@ -1421,8 +1427,12 @@ class GenView(QWidget):
         self.fname = QLineEdit("")   # editable: this is the name that gets written
         self.fname.setObjectName("dcInput")
         self.fname.setLayoutDirection(Qt.LeftToRight)
-        self.fname.setToolTip(I("genNameTip"))
+        self.fname.textChanged.connect(lambda _t: self.path())
         lay.addWidget(self.fname)
+        self.path_lbl = QLabel("")
+        self.path_lbl.setObjectName("dcHint")
+        self.path_lbl.setWordWrap(True)
+        lay.addWidget(self.path_lbl)
         bar = QHBoxLayout()
         bar.setSpacing(6)
         for key, fn in (("copy", self.copy), ("saveAs", self.save_as), ("writeDir", self.save_dir)):
@@ -1437,10 +1447,22 @@ class GenView(QWidget):
         self.out.setMinimumHeight(340)
         self.out.setLayoutDirection(Qt.LeftToRight)
         lay.addWidget(self.out, 1)
+        self.last_dir = ""
         self.draw()
 
     def tpl(self):
         return self.p.tpls[self.idx]
+
+    def path(self):
+        """Where the file will actually land, before you save."""
+        from .tpllib import safe_name
+        name = (self.fname.text() or "").strip() or self.tpl()["f"]
+        name = safe_name(name)
+        target = os.path.join(self.last_dir, name) if self.last_dir else name
+        txt = "%s %s" % (I("genPath").strip(), target)
+        if not self.last_dir:
+            txt += "   " + I("genPathNoDir").strip()
+        self.path_lbl.setText(txt)
 
     def pick(self, _i):
         self.idx = self.sel.currentData() or 0
@@ -1479,6 +1501,7 @@ class GenView(QWidget):
         t = self.tpl()
         self.out.setPlainText(E.render_template(t, self.values()))
         self.fname.setText(t["f"])
+        self.path()
 
     def copy(self):
         QApplication.clipboard().setText(self.out.toPlainText())
@@ -1495,6 +1518,8 @@ class GenView(QWidget):
         if path and self._keep(path):
             with open(path, "w", encoding="utf-8") as f:
                 f.write(self.out.toPlainText())
+            self.last_dir = d
+            self.path()
             self.p.say(I("savedTo") + path, raw=True)
 
     def _keep(self, path):
@@ -1518,4 +1543,6 @@ class GenView(QWidget):
                 os.makedirs(parent, exist_ok=True)
             with open(path, "w", encoding="utf-8") as f:
                 f.write(self.out.toPlainText())
+            self.last_dir = d
+            self.path()
             self.p.say(I("savedTo") + path, raw=True)

@@ -104,6 +104,27 @@ if g.form.count():
                 if isinstance(g.form.itemAt(i).widget(), QLineEdit)]
         chk("LEAKTEST" in back, "the first template still has its own value (%s)" % (back[:2],))
 
+# template picker search + resolved path (3.58.21)
+p.go("gen"); app.processEvents(); g = p.scroll.widget()
+total = g.sel.count()
+comp = g.sel.completer()
+chk(g.sel.isEditable() and comp is not None, "the template picker accepts typing")
+chk(comp.model().rowCount() == total, "the picker search covers all %d templates (%d)" % (total, comp.model().rowCount()))
+comp.setCompletionPrefix("ingress")
+app.processEvents()
+hits = [comp.completionModel().index(i, 0).data() for i in range(comp.completionCount())]
+chk(0 < len(hits) < total and all("ingress" in h.lower() for h in hits),
+    "typing ingress narrows to the matching templates (%d)" % len(hits))
+comp.setCompletionPrefix("")
+g.fname.setText("my-app.yaml"); app.processEvents()
+chk("my-app.yaml" in g.path_lbl.text(), "the target path shows the file name before saving (%s)" % g.path_lbl.text())
+d3 = tempfile.mkdtemp()
+QFileDialog.getExistingDirectory = staticmethod(lambda *a, **k: d3)
+QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.Yes)
+g.save_dir(); app.processEvents()
+chk(d3 in g.path_lbl.text() and "my-app.yaml" in g.path_lbl.text(),
+    "after saving, the target path shows the real folder (%s)" % g.path_lbl.text())
+
 p.set_term_mode("ide")
 p.show(); app.processEvents()
 chk(p.nav.count() > 30, "nav has home/fav/gen + categories + 27 tools (%d)" % p.nav.count())
