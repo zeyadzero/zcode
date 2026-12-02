@@ -86,7 +86,7 @@ class DotNetPage(CmdRunner):
         if not _have("dotnet"):
             set_textT(self.note,
                       "dotnet SDK is a separate Microsoft package that Z Code cannot bundle; install it from your system software center, then reopen this tab. | "
-                      "dotnet SDK حزمة منفصلة من Microsoft ومينفعش تتضمّن جوه Z Code؛ سطّبها من مركز البرامج بتاع النظام وبعدين افتح التاب تاني.")
+                      "dotnet SDK حزمة منفصلة من مايكروسوفت ومينفعش تتضمّن جوه Z Code؛ سطّبها من مركز البرامج بتاع النظام وبعدين افتح التاب تاني.")
             for b in self._cmd_buttons:
                 b.setEnabled(False)
 
