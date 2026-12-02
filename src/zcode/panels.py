@@ -1523,33 +1523,8 @@ class ToolsPanel(QWidget):
         return Base64Widget()
 
     def _password_tab(self):
-        w = QWidget(); lay = QVBoxLayout(w)
-        row = QHBoxLayout()
-        row.addWidget(QLabel("Length | الطول"))
-        self.pw_len = QSpinBox(); self.pw_len.setRange(6, 128); self.pw_len.setValue(20)
-        row.addWidget(self.pw_len)
-        self.pw_sym = QCheckBox("Symbols | رموز"); self.pw_sym.setChecked(True)
-        row.addWidget(self.pw_sym)
-        gen = QPushButton("Generate | توليد")
-        row.addWidget(gen)
-        lay.addLayout(row)
-        self.pw_out = QLineEdit(); self.pw_out.setReadOnly(True)
-        lay.addWidget(self.pw_out)
-        self.pw_strength = QLabel("")
-        lay.addWidget(self.pw_strength)
-        lay.addStretch(1)
-        def do():
-            import secrets, string
-            chars = string.ascii_letters + string.digits
-            if self.pw_sym.isChecked():
-                chars += "!@#$%^&*()-_=+[]{}"
-            pw = "".join(secrets.choice(chars) for _ in range(self.pw_len.value()))
-            self.pw_out.setText(pw)
-            pool = len(chars)
-            bits = self.pw_len.value() * (pool.bit_length() - 1)
-            self.pw_strength.setText(f"~{bits} bits entropy")
-        gen.clicked.connect(do)
-        return w
+        from .pwwidget import PasswordWidget
+        return PasswordWidget()
 
     def _cron_tab(self):
         w = QWidget(); lay = QVBoxLayout(w)
