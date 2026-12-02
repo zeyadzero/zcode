@@ -199,18 +199,9 @@ def file_icon(path, is_dir=None, theme=DEFAULT_THEME, size=16):
             from . import icons as _icons
             pm = _icons.icon("book", fg, size).pixmap(size, size)
         if pm is None:
-            badge = _NAME_BADGE.get(name) or _EXT_BADGE.get(ext)
-            if not badge:
-                from . import langregistry as _lr
-                lid = _lr.lang_for_path(path)
-                if lid != "text":
-                    badge = _LANG_BADGE.get(lid) or (_lr.get(lid).label.split("|")[0].strip()[:3].upper(),
-                                                      _hash_color(lid))
-            if badge:
-                pm = _badge(badge[0], badge[1], size)
-            else:
-                pm = _badge(os.path.splitext(name)[1].lstrip(".")[:4].upper()
-                            or "FILE", "#4A5568", size)
+            from . import glyphs, langregistry as _lr
+            motif, col = glyphs.lookup(name, ext.lstrip("."), _lr.lang_for_path(path))
+            pm = glyphs.render(motif, col, size)
     ic = QIcon(pm)
     if len(_cache) > 800:
         _cache.clear()

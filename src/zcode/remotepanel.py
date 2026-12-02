@@ -110,6 +110,8 @@ class WorkspacePanel(QWidget):
         self.list.setMinimumHeight(150)
         self.list.itemDoubleClicked.connect(self._open_item)
         self.list.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.list.keyPressEvent_orig = self.list.keyPressEvent
+        self.list.keyPressEvent = self._list_key
         self.list.customContextMenuRequested.connect(self._menu)
         lay.addWidget(self.list, 1)
         self.status = QLabel("")
@@ -207,6 +209,7 @@ class WorkspacePanel(QWidget):
     def _open_item(self, item):
         name, is_dir = item.data(Qt.UserRole)
         p = posixpath.join(self.cwd, name)
+        name = posixpath.basename(name)
         if is_dir:
             self.browse(p)
             return
@@ -250,6 +253,55 @@ class WorkspacePanel(QWidget):
         if self.run_in_terminal:
             self.run_in_terminal(t.shell_command())
 
+    # ---- expandable tree (3.65.1): folders open in place with Right / Left or the menu
+    def _list_key(self, ev):
+        it = self.list.currentItem()
+        if it is not None and it.data(Qt.UserRole) and it.data(Qt.UserRole)[1]:
+            if ev.key() == Qt.Key_Right and not it.data(Qt.UserRole + 1):
+                self.toggle_current(); return
+            if ev.key() == Qt.Key_Left and it.data(Qt.UserRole + 1):
+                self.toggle_current(); return
+        self.list.keyPressEvent_orig(ev)
+
+    def toggle_current(self):
+        it = self.list.currentItem()
+        if it is None or not self._need_target():
+            return
+        rel, is_dir = it.data(Qt.UserRole)
+        if not is_dir:
+            return
+        row = self.list.row(it)
+        depth = it.data(Qt.UserRole + 2) or 0
+        if it.data(Qt.UserRole + 1):                     # collapse
+            while row + 1 < self.list.count() and (self.list.item(row + 1).data(Qt.UserRole + 2) or 0) > depth:
+                self.list.takeItem(row + 1)
+            it.setData(Qt.UserRole + 1, False)
+            return
+        t, p = self.target, posixpath.join(self.cwd, rel)
+
+        def done(res):
+            if isinstance(res, Exception):
+                self._say(T("cannot open the folder | مش قادر أفتح الفولدر") + ": " + str(res))
+                return
+            try:
+                if self.list.row(it) < 0 or it.data(Qt.UserRole + 1):
+                    return
+            except RuntimeError:        # the list was refreshed while we were listing
+                return
+            at = self.list.row(it) + 1
+            for name, d in res:
+                child = QListWidgetItem("    " * (depth + 1) + name + ("/" if d else ""))
+                child.setData(Qt.UserRole, (posixpath.join(rel, name), d))
+                child.setData(Qt.UserRole + 2, depth + 1)
+                try:
+                    from .fileicons import file_icon
+                    child.setIcon(file_icon(name, is_dir=d, theme=getattr(self.window(), "mode", "Z Dark")))
+                except Exception:
+                    pass
+                self.list.insertItem(at, child); at += 1
+            it.setData(Qt.UserRole + 1, True)
+        self._bg(lambda: remotefs.listdir(t, p), done)
+
     # ---- file operations (3.64)
     def _selected(self):
         it = self.list.currentItem()
@@ -259,6 +311,7 @@ class WorkspacePanel(QWidget):
         from PyQt5.QtWidgets import QMenu
         m = QMenu(self)
         for label, fn in (("Open | افتح", lambda: self._open_item(self.list.currentItem())),
+                          ("Expand / collapse | افتح / اقفل الفولدر", self.toggle_current),
                           ("New folder | فولدر جديد", self.new_folder),
                           ("Rename | تغيير الاسم", self.rename_selected),
                           ("Delete | مسح", self.delete_selected),
@@ -306,11 +359,12 @@ class WorkspacePanel(QWidget):
             return
         if not new:
             from PyQt5.QtWidgets import QInputDialog
-            new, ok = QInputDialog.getText(self, "Z Code", T("New name | الاسم الجديد"), text=sel[0])
-            if not ok or not new.strip() or new.strip() == sel[0]:
+            new, ok = QInputDialog.getText(self, "Z Code", T("New name | الاسم الجديد"), text=posixpath.basename(sel[0]))
+            if not ok or not new.strip() or new.strip() == posixpath.basename(sel[0]):
                 return
         t = self.target
-        old, dst = posixpath.join(self.cwd, sel[0]), posixpath.join(self.cwd, new.strip())
+        old = posixpath.join(self.cwd, sel[0])
+        dst = posixpath.join(posixpath.dirname(old), new.strip())
 
         def work():
             if remotefs.exists(t, dst):
@@ -324,9 +378,10 @@ class WorkspacePanel(QWidget):
             return
         if confirm:
             from PyQt5.QtWidgets import QMessageBox
+            nm = posixpath.basename(sel[0])
             r = QMessageBox.question(self, "Z Code", T("Delete %s from %s? This cannot be undone. | "
-                                                       "تمسح %s من %s؟ مفيش رجوع." % (sel[0], self.target.label(),
-                                                                                    sel[0], self.target.label())))
+                                                       "تمسح %s من %s؟ مفيش رجوع." % (nm, self.target.label(),
+                                                                                    nm, self.target.label())))
             if r != QMessageBox.Yes:
                 return
         t, p = self.target, posixpath.join(self.cwd, sel[0])
@@ -364,7 +419,7 @@ class WorkspacePanel(QWidget):
                 return
         import os
         t, p = self.target, posixpath.join(self.cwd, sel[0])
-        dst = os.path.join(local_dir, sel[0])
+        dst = os.path.join(local_dir, posixpath.basename(sel[0]))
 
         def work():
             data = remotefs.read_bytes(t, p)

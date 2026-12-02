@@ -2,7 +2,7 @@
 All templates are plain text written directly - no network, no package installs."""
 import os
 
-from PyQt5.QtCore import Qt
+from PyQt5.QtCore import Qt, QSize
 from PyQt5.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, QLabel,
                              QLineEdit, QPushButton, QListWidget, QListWidgetItem,
                              QFileDialog, QCheckBox, QDialogButtonBox, QWidget)
@@ -25,6 +25,9 @@ if __name__ == "__main__":
     main()
 '''
 
+_ICON_FILE = {"python-cli": "x.py", "python-package": "x.py", "flask": "x.py", "fastapi": "x.py",
+              "node-cli": "package.json", "express": "package.json", "static-site": "x.html",
+              "bash": "x.sh", "c": "x.c", "go": "x.go", "rust": "x.rs", "docker-app": "Dockerfile"}
 _TEMPLATES = [
     {
         "id": "python-cli",
@@ -213,8 +216,15 @@ class ProjectWizardDialog(QDialog):
 
         split = QHBoxLayout()
         self.types = QListWidget()
+        self.types.setIconSize(QSize(22, 22))
         for t in _TEMPLATES:
             it = QListWidgetItem(T(t["label"]))
+            try:
+                from .fileicons import file_icon
+                it.setIcon(file_icon(_ICON_FILE.get(t["id"], "x.txt"), is_dir=False,
+                                     theme=getattr(parent, "mode", "Z Dark") if parent else "Z Dark", size=22))
+            except Exception:
+                pass
             it.setData(Qt.UserRole, t["id"])
             self.types.addItem(it)
         self.types.setCurrentRow(0)
