@@ -214,6 +214,21 @@ class DAPClient:
             pass
 
 
+JS_EXT = (".js", ".mjs", ".cjs")
+
+
+def js_adapter_cmd():
+    """Our own Node adapter (pure stdlib, talks to node --inspect over CDP)."""
+    import sys
+    import shutil
+    if not shutil.which("node"):
+        return None
+    import os
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    boot = ("import sys; sys.path.insert(0, %r); from zcode.jsadapter import main; main()" % root)
+    return [sys.executable, "-c", boot]
+
+
 def python_adapter_cmd():
     """debugpy's DAP adapter, if the user installed it (pip install debugpy)."""
     import sys

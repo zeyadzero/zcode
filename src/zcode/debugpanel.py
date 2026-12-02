@@ -6,6 +6,8 @@ setBreakpoints before launch. Python debugging runs through debugpy's adapter
 and Start falls back to the terminal debugger (pdb / bash -x / dlv / gdb).
 Nothing is simulated: every stack frame and variable comes from the adapter.
 """
+import os
+
 from PyQt5.QtCore import Qt, pyqtSignal, QObject
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QListWidget,
@@ -13,7 +15,7 @@ from PyQt5.QtWidgets import (
 )
 from .i18n import T, set_textT
 from .panels import OutputBox
-from .dap import DAPClient, DAPError, python_adapter_cmd
+from .dap import DAPClient, DAPError, python_adapter_cmd, js_adapter_cmd, JS_EXT
 
 
 class _Bridge(QObject):
@@ -154,8 +156,17 @@ class DebugPanel(QWidget):
             self.out.setPlainText(T("save the file first | احفظ الملف الأول"))
             return
         path = ed.file_path
-        cmd = python_adapter_cmd()
-        if cmd is None or not path.lower().endswith(".py"):
+        ext = os.path.splitext(path)[1].lower()
+        if ext in JS_EXT:
+            cmd = js_adapter_cmd()
+            if cmd is None:
+                self.out.setPlainText(T(
+                    "Node is not installed, so JavaScript cannot be debugged here | "
+                    "Node مش متسطّب، فمش هنقدر نصحح جافاسكريبت هنا"))
+                return
+        else:
+            cmd = python_adapter_cmd() if ext == ".py" else None
+        if cmd is None:
             # honest fallback: the terminal debugger we already had
             self.out.setPlainText(T(
                 "no DAP adapter for this file - using the terminal debugger | "
