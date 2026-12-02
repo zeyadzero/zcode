@@ -124,5 +124,25 @@ chk("php: session stops at a breakpoint", wait(lambda: dp._stopped))
 chk("php: status names calc.php", "calc.php:" in dp.status.text())
 chk("php: stack shows add", dp.stack.count() >= 1 and "add" in dp.stack.item(0).text())
 dp.stop()
+# ---- bash through the panel (REAL bash, no stand-in)
+bp_ = os.path.join(d, "greet.sh")
+open(bp_, "w").write("#!/bin/bash\ngreet() {\n  local who=$1\n  echo \"hello $who\"\n}\nname=zcode\ngreet \"$name\"\n")
+w.open_path(bp_); app.processEvents()
+w.current_editor().toggle_breakpoint(3)
+w.act_debug.trigger()
+ok_ = wait(lambda: dp._stopped, 20)
+chk("bash: session stops at a breakpoint", ok_)
+chk("bash: status names greet.sh:4", "greet.sh:4" in dp.status.text())
+chk("bash: stack shows greet", dp.stack.count() >= 1 and "greet" in dp.stack.item(0).text())
+tops = [dp.vars.topLevelItem(i) for i in range(dp.vars.topLevelItemCount())]
+if tops:
+    dp._expand_var(tops[0]); app.processEvents()
+    names = {tops[0].child(i).text(0): tops[0].child(i).text(1) for i in range(tops[0].childCount())}
+    chk("bash: locals who=zcode and name=zcode", names.get("who") == "zcode" and names.get("name") == "zcode")
+else:
+    chk("bash: locals who=zcode and name=zcode", False)
+if os.environ.get("ZC_SHOT"):
+    w.resize(1300, 850); w.grab().save(os.environ["ZC_SHOT"])
+dp.stop()
 print("FAILS", len(fails))
 sys.exit(1 if fails else 0)

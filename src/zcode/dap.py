@@ -218,6 +218,7 @@ JS_EXT = (".js", ".mjs", ".cjs", ".ts")
 C_EXT = (".c", ".cpp", ".cc", ".cxx")
 JAVA_EXT = (".java",)
 PHP_EXT = (".php",)
+BASH_EXT = (".sh", ".bash")
 
 
 def js_adapter_cmd():
@@ -265,6 +266,18 @@ def php_adapter_cmd():
         return None
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     boot = ("import sys; sys.path.insert(0, %r); from zcode.phpadapter import main; main()" % root)
+    return [sys.executable, "-c", boot]
+
+
+def bash_adapter_cmd():
+    """Our own bash adapter (pure stdlib, DEBUG-trap driver inside the real bash)."""
+    import sys
+    import os
+    from .bashadapter import bash_binary
+    if not bash_binary():
+        return None
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    boot = ("import sys; sys.path.insert(0, %r); from zcode.bashadapter import main; main()" % root)
     return [sys.executable, "-c", boot]
 
 

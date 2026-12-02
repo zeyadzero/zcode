@@ -15,7 +15,7 @@ from PyQt5.QtWidgets import (
 )
 from .i18n import T, set_textT
 from .panels import OutputBox
-from .dap import DAPClient, DAPError, python_adapter_cmd, js_adapter_cmd, JS_EXT, c_adapter_cmd, C_EXT, java_adapter_cmd, JAVA_EXT, php_adapter_cmd, PHP_EXT
+from .dap import DAPClient, DAPError, python_adapter_cmd, js_adapter_cmd, JS_EXT, c_adapter_cmd, C_EXT, java_adapter_cmd, JAVA_EXT, php_adapter_cmd, PHP_EXT, bash_adapter_cmd, BASH_EXT
 
 
 class _Bridge(QObject):
@@ -193,6 +193,11 @@ class DebugPanel(QWidget):
                 self.out.setPlainText(T(
                     "Java needs a JDK (sudo apt install default-jdk), so Java cannot be debugged here | "
                     "جافا محتاجة JDK (sudo apt install default-jdk)، فمش هنقدر نصحح جافا هنا"))
+                return
+        elif ext in BASH_EXT:
+            cmd = bash_adapter_cmd()
+            if cmd is None:
+                self.out.setPlainText(T("bash is not installed | bash مش متسطّب"))
                 return
         elif ext in PHP_EXT:
             cmd = php_adapter_cmd()
