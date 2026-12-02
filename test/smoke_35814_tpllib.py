@@ -1,0 +1,72 @@
+import os, sys, tempfile
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+from PyQt5.QtWidgets import QApplication
+from PyQt5.QtCore import Qt
+app = QApplication(sys.argv)
+bad = []
+def chk(c, m):
+    print(("PASS " if c else "FAIL ") + m)
+    if not c: bad.append(m)
+from zcode import tpllib, i18n
+tpllib.QMessageBox.information = staticmethod(lambda *a, **k: None)
+w = tpllib.TemplateLibrary()
+w.show(); app.processEvents()
+chk(len(w.tpls) == 89, "library holds all 89 shipped templates (%d)" % len(w.tpls))
+chk(len(w.cats()) == 11, "templates grouped in 11 categories (%s)" % ", ".join(w.cats()))
+chk(w.list.count() == 89, "list shows every template on first open (%d)" % w.list.count())
+w.q.setText("ingress"); app.processEvents()
+n = w.list.count()
+chk(0 < n < 89, "search narrows the list (%d for ingress)" % n)
+w.q.setText(""); app.processEvents()
+w.cat_box.setCurrentIndex(w.cat_box.findData("Kubernetes")); app.processEvents()
+chk(w.list.count() == 21, "category filter shows Kubernetes only (%d)" % w.list.count())
+w.cat_box.setCurrentIndex(0); app.processEvents()
+t = w.cur()
+chk(t is not None and w.form.count() == len(t["k"]), "variables form built for %s (%d fields)" % (t["n"], len(t["k"])))
+body = w.preview.toPlainText()
+chk(body and "\u0001" not in body and "\u0002" not in body, "preview renders with values filled in (%d chars)" % len(body))
+if t["k"]:
+    k = t["k"][0]
+    w.vals[k] = "MYVALUE"
+    w.draw()
+    chk("MYVALUE" in w.preview.toPlainText(), "editing a variable updates the preview")
+chk(len(tpllib.BUNDLES) == 7, "7 bundles offered (%d)" % len(tpllib.BUNDLES))
+chk(w.bundles.count() == 7, "bundles list filled (%d)" % w.bundles.count())
+d = tempfile.mkdtemp()
+w.bundles.setCurrentRow(1); app.processEvents()
+names = w.bfiles.toPlainText().split()
+w.dest.setText(d)
+w.write_bundle()
+made = []
+for root, _dirs, files in os.walk(d):
+    for f in files:
+        made.append(os.path.relpath(os.path.join(root, f), d))
+chk(len(made) == 3 and all(os.path.getsize(os.path.join(d, m)) > 20 for m in made),
+    "bundle writes its files into the folder (%s)" % ", ".join(sorted(made)))
+chk(sorted(made) == sorted(names), "written files match the dry-run list")
+ok = True
+for i, (key, idxs) in enumerate(tpllib.BUNDLES):
+    w.bundles.setCurrentRow(i); app.processEvents()
+    if str(len(idxs)) not in w.bdesc.text() or len(w.bfiles.toPlainText().split()) != len(idxs):
+        ok = False
+    if w.bundles.item(i).text() != tpllib.I(key):
+        ok = False
+chk(ok, "every bundle row shows its own name, description and file count")
+w.bundles.setCurrentRow(1); app.processEvents()
+w.set_lang("ar"); app.processEvents()
+chk(w.tabs.tabText(0).strip() == "\u0627\u0644\u0642\u0648\u0627\u0644\u0628", "Arabic labels: %s / %s" % (w.tabs.tabText(0), w.tabs.tabText(1)))
+chk(w.layoutDirection() == Qt.RightToLeft, "Arabic mirrors the layout")
+chk("\u0645\u0644\u0641" in w.bdesc.text(), "bundle description in Arabic: %s" % w.bdesc.text()[:40])
+w.set_lang("en"); app.processEvents()
+chk(w.layoutDirection() == Qt.LeftToRight and w.tabs.tabText(0) == "Templates", "English restores")
+w.refresh_theme()
+chk(True, "theme refresh runs")
+d2 = tempfile.mkdtemp()
+p = os.path.join(d2, "sub", "x.yaml")
+w.tpls[0]["f"]
+chk(tpllib.safe_name("../../etc/passwd") == "etc/passwd", "paths cannot escape the target folder (%s)" % tpllib.safe_name("../../etc/passwd"))
+chk(tpllib.safe_name(".github/workflows/ci.yml") == ".github/workflows/ci.yml", "nested template paths kept")
+print("\n%d failure(s)" % len(bad))
+for b in bad: print(" - " + b)
+sys.exit(1 if bad else 0)

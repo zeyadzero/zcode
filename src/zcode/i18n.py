@@ -91,12 +91,17 @@ def apply_language(root, lang, app=None):
     dc = getattr(root, "devcmd_panel", None)
     if dc is not None and hasattr(dc, "set_lang"):
         dc.set_lang(lang)
+    tl = getattr(getattr(root, "snippet_panel", None), "templates", None)
+    if tl is not None and hasattr(tl, "set_lang"):
+        tl.set_lang(lang)
 
     def _managed(w):
         """Panels that translate themselves own every string inside them."""
         if lp is not None and (w is lp or lp.isAncestorOf(w)):
             return True
         if dc is not None and (w is dc or dc.isAncestorOf(w)):
+            return True
+        if tl is not None and (w is tl or tl.isAncestorOf(w)):
             return True
         return False
     from PyQt5.QtWidgets import QTreeWidget, QListWidget

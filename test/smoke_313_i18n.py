@@ -23,7 +23,7 @@ ALLOW = re.compile(
     r"Tab|Esc|Del|Ins|Home|End|PgUp|PgDn|Backspace|Enter|Space|F[0-9]+|"
     r"sudo|install|regex|playbook|python|app|tier|alpine|slim|golang|nginx|web|MB|GB|devops|"
     r"\.NET|dotnet-sdk-8\.0|dotnet|webapp|az|Run|DOTNETCORE|App Service|App|Service|SDK|SKU|aka\.ms|portal|azure|Azure|MyApp|dotnet run|"
-    r"ss|tulpn|prune|stash|journalctl|systemctl|restic|borg|bak|hadolint|syft|sops|ansible-vault|gitleaks|SecScan|INSERT|SELECT|UPDATE|DELETE|Kafka|RabbitMQ|kafka-python|pika|ER|Toolbox|Diff|epoch|cron|TOML|Scaffold|LIKE|Dashboards|Import|New|PromQL|Grafana|Prometheus|certbot|wireguard-tools|dry-run|jsonschema|iptables|nft -c|check file|nft|venv|--user|user|gcloud|Google Cloud|Google|Azure|azure|cloud\.google\.com|aka\.ms|installazurecli|sdk|docs|az|traefik\.yml|traefik|Traefik|haproxy\.cfg|haproxy|routers|services|offline|docker run|docker|run|dynamic\.yml|chmod|pods|namespaces|pop|tail|get|py|register|yml|"
+    r"compose|Deployment|Ingress|ConfigMap|HPA|Actions|EC2|ss|tulpn|prune|stash|journalctl|systemctl|restic|borg|bak|hadolint|syft|sops|ansible-vault|gitleaks|SecScan|INSERT|SELECT|UPDATE|DELETE|Kafka|RabbitMQ|kafka-python|pika|ER|Toolbox|Diff|epoch|cron|TOML|Scaffold|LIKE|Dashboards|Import|New|PromQL|Grafana|Prometheus|certbot|wireguard-tools|dry-run|jsonschema|iptables|nft -c|check file|nft|venv|--user|user|gcloud|Google Cloud|Google|Azure|azure|cloud\.google\.com|aka\.ms|installazurecli|sdk|docs|az|traefik\.yml|traefik|Traefik|haproxy\.cfg|haproxy|routers|services|offline|docker run|docker|run|dynamic\.yml|chmod|pods|namespaces|pop|tail|get|py|register|yml|"
     r"crontab|python[0-9.]*|pyqt[0-9.]*|qtwebengine|Rust|Markdown|Makefile|awscli|kubeconfig|router|switch|cable|traffic|ping|traceroute|iperf3?|hping3?|curl|eth0|shutdown|ps|df|ls|sync|def|register|add_tab|MyWidget|widget|"
     r"Unlicense|ecceman|affinity|icons?|symbols?|domain|public|"
     r"cmd|current_editor|open_path|run_in_terminal|address|interface|runbooks|"
@@ -58,6 +58,8 @@ def collect(root):
             for c in range(tw.topLevelItem(i).columnCount()):
                 texts.append(("tree", tw.topLevelItem(i).text(c)))
     for lw in root.findChildren(QListWidget):
+        if lw.property("i18n_data"):
+            continue   # template-library names and file names are shipped data
         for i in range(lw.count()):
             texts.append(("list", lw.item(i).text()))
     for tb in root.findChildren(QTableWidget):
