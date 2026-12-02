@@ -15,7 +15,7 @@ from PyQt5.QtWidgets import (
 )
 from .i18n import T, set_textT
 from .panels import OutputBox
-from .dap import DAPClient, DAPError, python_adapter_cmd, js_adapter_cmd, JS_EXT
+from .dap import DAPClient, DAPError, python_adapter_cmd, js_adapter_cmd, JS_EXT, c_adapter_cmd, C_EXT
 
 
 class _Bridge(QObject):
@@ -150,6 +150,22 @@ class DebugPanel(QWidget):
                       "لحد ما يتسطب، ابدأ هيستخدم ديبجر الطرفية (pdb / bash -x / gdb).")
 
     # ---------------- session lifecycle ----------------
+    def attach_node(self, port=None):
+        """Attach to a Node process that was started with --inspect."""
+        if port is None:
+            from PyQt5.QtWidgets import QInputDialog
+            port, ok = QInputDialog.getInt(
+                self, T("Attach to Node | اربط مع Node"),
+                T("Inspector port of the running node (node --inspect) | "
+                  "بورت الـ inspector للـ node الشغال (node --inspect)"), 9229, 1, 65535)
+            if not ok:
+                return
+        self._attach_port = int(port)
+        try:
+            self.start()
+        finally:
+            self._attach_port = None
+
     def start(self):
         ed = self.mw.current_editor()
         if not ed or not ed.file_path:
@@ -164,8 +180,20 @@ class DebugPanel(QWidget):
                     "Node is not installed, so JavaScript cannot be debugged here | "
                     "Node مش متسطّب، فمش هنقدر نصحح جافاسكريبت هنا"))
                 return
+        elif ext in C_EXT:
+            cmd = c_adapter_cmd()
+            if cmd is None:
+                self.out.setPlainText(T(
+                    "gdb is not installed (sudo apt install gdb), so C/C++ cannot be debugged here | "
+                    "gdb مش متسطّب (sudo apt install gdb)، فمش هنقدر نصحح C/C++ هنا"))
+                return
         else:
             cmd = python_adapter_cmd() if ext == ".py" else None
+        if getattr(self, "_attach_port", None):
+            cmd = js_adapter_cmd()
+            if cmd is None:
+                self.out.setPlainText(T("Node is not installed | Node مش متسطّب"))
+                return
         if cmd is None:
             # honest fallback: the terminal debugger we already had
             self.out.setPlainText(T(
@@ -201,9 +229,12 @@ class DebugPanel(QWidget):
             # accepted after the adapter's 'initialized' event - so launch is
             # async and the rest of the handshake happens in _on_event.
             self._pending_launch = (path, lines)
-            self.client.request_async("launch",
-                                      {"program": path, "stopOnEntry": stop_entry,
-                                       "console": "internalConsole", "justMyCode": True})
+            if getattr(self, "_attach_port", None):
+                self.client.request_async("attach", {"port": self._attach_port})
+            else:
+                self.client.request_async("launch",
+                                          {"program": path, "stopOnEntry": stop_entry,
+                                           "console": "internalConsole", "justMyCode": True})
         except DAPError as ex:
             self.out.setPlainText(T("debug session failed | فشلت جلسة التصحيح") + ": " + str(ex))
             self.client = None

@@ -129,6 +129,90 @@ class DAPIO:
         self.send(msg)
 
 
+# ---------------------------------------------------------------- source maps
+_B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+
+def _vlq(seg):
+    out, shift, val = [], 0, 0
+    for ch in seg:
+        d = _B64.index(ch)
+        val += (d & 31) << shift
+        if d & 32:
+            shift += 5
+        else:
+            out.append(-(val >> 1) if val & 1 else val >> 1)
+            shift = val = 0
+    return out
+
+
+class SourceMap:
+    """Generated <-> original positions from a v3 .map file (first source only)."""
+
+    def __init__(self, map_path, original_path):
+        data = json.load(open(map_path, encoding="utf-8"))
+        self.original = original_path
+        self.segs = []          # (genLine, genCol, srcLine, srcCol) all 0-based
+        src = line_src = col_src = 0
+        for gl, line in enumerate(data.get("mappings", "").split(";")):
+            gc = 0
+            for seg in line.split(","):
+                if not seg:
+                    continue
+                v = _vlq(seg)
+                gc += v[0]
+                if len(v) >= 4:
+                    src += v[1]
+                    line_src += v[2]
+                    col_src += v[3]
+                    self.segs.append((gl, gc, line_src, col_src))
+
+    def to_generated(self, line1):
+        """Original 1-based line -> generated 0-based line (first statement on it)."""
+        want = line1 - 1
+        best = None
+        for gl, gc, sl, sc in self.segs:
+            if sl >= want and (best is None or (sl, gl, gc) < (best[0], best[1], best[2])):
+                best = (sl, gl, gc)
+        return None if best is None else best[1]
+
+    def to_original(self, gen_line, gen_col):
+        """Generated 0-based position -> original 1-based (line, col)."""
+        cand = [s for s in self.segs if s[0] == gen_line and s[1] <= gen_col]
+        if not cand:
+            cand = [s for s in self.segs if s[0] <= gen_line]
+            if not cand:
+                return None
+            s = cand[-1]
+            return s[2] + 1, s[3] + 1
+        s = cand[-1]
+        return s[2] + 1, s[3] + 1
+
+
+def compile_ts(path):
+    """Compile a TypeScript file with tsc into a temp dir. Returns (js_path, SourceMap)."""
+    import shutil
+    import tempfile
+    tsc = shutil.which("tsc")
+    if not tsc:
+        raise RuntimeError("tsc (TypeScript) is not installed, so .ts files cannot be debugged")
+    out = tempfile.mkdtemp(prefix="zcts-")
+    subprocess.run([tsc, "--sourceMap", "--outDir", out, "--target", "es2020", "--module", "commonjs",
+                    "--skipLibCheck", "--noEmitOnError", "false", path],
+                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
+    js = os.path.join(out, os.path.splitext(os.path.basename(path))[0] + ".js")
+    if not os.path.exists(js):
+        raise RuntimeError("tsc produced no output for " + path)
+    return js, SourceMap(js + ".map", path)
+
+
+def _log_expr(msg):
+    import re
+    body = msg.replace("\\", "\\\\").replace("`", "\\`")
+    body = re.sub(r"\{([^{}]+)\}", lambda m: "${" + m.group(1) + "}", body)
+    return "(console.log(`" + body + "`), false)"
+
+
 class NodeSession:
     def __init__(self, io):
         self.io = io
@@ -148,6 +232,10 @@ class NodeSession:
         self.stopped = threading.Event()
         self.running = True
         self.program = None
+        self.stop_entry = False
+        self.smap = None
+        self.attached = False
+        self.hit_counts = 0
 
     # ---- CDP plumbing
     def cdp(self, method, params=None, wait=True, timeout=15):
@@ -195,8 +283,12 @@ class NodeSession:
                 self.frame_ids = {}
                 self.var_refs = {}
                 reason = self.paused.get("reason", "breakpoint")
-                self.io.event("stopped", {"reason": "exception" if "exception" in reason else "breakpoint",
-                                          "threadId": 1, "allThreadsStopped": True})
+                body = {"reason": "exception" if reason in ("exception", "promiseRejection") else "breakpoint",
+                        "threadId": 1, "allThreadsStopped": True}
+                if body["reason"] == "exception":
+                    data = params.get("data") or {}
+                    body["text"] = str(data.get("description") or data.get("value") or "").split("\n")[0]
+                self.io.event("stopped", body)
             elif method == "Debugger.resumed":
                 self.paused = None
                 self.io.event("continued", {"threadId": 1, "allThreadsStopped": True})
@@ -210,12 +302,15 @@ class NodeSession:
     # ---- lifecycle
     def launch(self, args):
         self.program = args.get("program")
+        if self.program and self.program.lower().endswith(".ts"):
+            self.orig_program = self.program
+            self.program, self.smap = compile_ts(self.program)
         self.stop_entry = bool(args.get("stopOnEntry"))
         port = int(args.get("port", 0) or 0)
         if not port:
             import random
             port = random.randint(9300, 9899)
-        cwd = args.get("cwd") or os.path.dirname(self.program) or "."
+        cwd = args.get("cwd") or os.path.dirname(getattr(self, "orig_program", self.program)) or "."
         self.proc = subprocess.Popen(
             ["node", "--inspect-brk=127.0.0.1:%d" % port, self.program],
             cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -239,6 +334,26 @@ class NodeSession:
             self.cdp("Debugger.setPauseOnExceptions", {"state": "uncaught"})
         threading.Thread(target=self._drain_stdout, daemon=True).start()
 
+    def attach(self, args):
+        """Attach to a Node already running with --inspect (host:port)."""
+        import urllib.request
+        host = args.get("host") or "127.0.0.1"
+        port = int(args.get("port") or 9229)
+        self.attached = True
+        self.first_pause_done = True
+        try:
+            raw = urllib.request.urlopen("http://%s:%d/json/list" % (host, port), timeout=5).read()
+            targets = json.loads(raw.decode("utf-8"))
+        except Exception as exc:
+            raise RuntimeError("no Node inspector answered on %s:%d (%s)" % (host, port, exc))
+        wsurl = targets[0]["webSocketDebuggerUrl"]
+        path = "/" + wsurl.split("://", 1)[1].split("/", 1)[1]
+        self.ws = WS(port, path)
+        threading.Thread(target=self.pump, daemon=True).start()
+        self.cdp("Runtime.enable")
+        self.cdp("Debugger.enable")
+        self.cdp("Debugger.setPauseOnExceptions", {"state": "uncaught"})
+
     def _drain_stdout(self):
         try:
             for line in self.proc.stdout:
@@ -249,16 +364,42 @@ class NodeSession:
 
     def set_breakpoints(self, source_path, bps):
         out = []
-        url_re = os.path.basename(source_path).replace(".", "\\.")
+        # drop what we set for this file before, so removed lines really go away
+        for old in self.bp_req.pop(source_path, []):
+            self.cdp("Debugger.removeBreakpoint", {"breakpointId": old}, wait=False)
+        mine = []
+        gen_name = os.path.basename(self.program) if (self.smap and source_path == self.smap.original) else os.path.basename(source_path)
+        url_re = gen_name.replace(".", "\\.")
         for bp in bps:
-            params = {"lineNumber": int(bp["line"]) - 1, "urlRegex": url_re + "$"}
+            line = int(bp["line"])
+            gline = line - 1
+            if self.smap and source_path == self.smap.original:
+                g = self.smap.to_generated(line)
+                if g is None:
+                    out.append({"verified": False, "line": line})
+                    continue
+                gline = g
+            conds = []
+            if bp.get("hitCondition"):
+                self.hit_counts += 1
+                key = "__zc_hit%d" % self.hit_counts
+                conds.append("((globalThis.%s=(globalThis.%s||0)+1)>=%d)" % (
+                    key, key, int(str(bp["hitCondition"]).lstrip("=>< ") or 1)))
             if bp.get("condition"):
-                params["condition"] = bp["condition"]
+                conds.append("(" + bp["condition"] + ")")
+            cond = " && ".join(conds)
+            if bp.get("logMessage"):
+                lg = _log_expr(bp["logMessage"])
+                cond = ("(" + cond + ") && " + lg) if cond else lg
+            params = {"lineNumber": gline, "urlRegex": url_re + "$"}
+            if cond:
+                params["condition"] = cond
             res = self.cdp("Debugger.setBreakpointByUrl", params)
-            result = (res or {}).get("result", {})
-            # a breakpoint on a file node has not parsed yet reports no
-            # location until the script loads, which is not a failure
-            out.append({"verified": True, "line": int(bp["line"])})
+            bid = ((res or {}).get("result") or {}).get("breakpointId")
+            if bid:
+                mine.append(bid)
+            out.append({"verified": True, "line": line})
+        self.bp_req[source_path] = mine
         return out
 
     def resume(self, how):
@@ -276,9 +417,15 @@ class NodeSession:
             url = f.get("url") or self.scripts.get(loc.get("scriptId"), "")
             if url.startswith("file://"):
                 url = url[7:]
+            line = int(loc.get("lineNumber", 0)) + 1
+            col = int(loc.get("columnNumber", 0)) + 1
+            if self.smap and url == self.program:
+                pos = self.smap.to_original(line - 1, col - 1)
+                if pos:
+                    line, col = pos
+                    url = self.smap.original
             out.append({"id": i, "name": f.get("functionName") or "(anonymous)",
-                        "line": int(loc.get("lineNumber", 0)) + 1,
-                        "column": int(loc.get("columnNumber", 0)) + 1,
+                        "line": line, "column": col,
                         "source": {"name": os.path.basename(url) or url, "path": url}})
         return out
 
@@ -363,6 +510,10 @@ def main():
                                   "supportsEvaluateForHovers": True})
             elif cmd == "launch":
                 sess.launch(args)
+                io.response(req)
+                io.event("initialized")
+            elif cmd == "attach":
+                sess.attach(args)
                 io.response(req)
                 io.event("initialized")
             elif cmd == "setBreakpoints":

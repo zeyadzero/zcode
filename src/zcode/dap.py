@@ -214,7 +214,8 @@ class DAPClient:
             pass
 
 
-JS_EXT = (".js", ".mjs", ".cjs")
+JS_EXT = (".js", ".mjs", ".cjs", ".ts")
+C_EXT = (".c", ".cpp", ".cc", ".cxx")
 
 
 def js_adapter_cmd():
@@ -226,6 +227,18 @@ def js_adapter_cmd():
     import os
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     boot = ("import sys; sys.path.insert(0, %r); from zcode.jsadapter import main; main()" % root)
+    return [sys.executable, "-c", boot]
+
+
+def c_adapter_cmd():
+    """Our own C/C++ adapter (pure stdlib, drives gdb through its MI interface)."""
+    import sys
+    import shutil
+    import os
+    if not (os.environ.get("ZC_GDB") or shutil.which("gdb")):
+        return None
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    boot = ("import sys; sys.path.insert(0, %r); from zcode.cppadapter import main; main()" % root)
     return [sys.executable, "-c", boot]
 
 
