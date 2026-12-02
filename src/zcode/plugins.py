@@ -336,7 +336,7 @@ class PluginManagerWidget(QWidget):
 
     # ----- UI -----
     def rebuild(self):
-        T = self._T
+        T = lambda t: t   # plain 'EN | AR' pairs; apply_language picks one side
         from PyQt5.QtWidgets import QApplication
         inner = QWidget()
         lay = QVBoxLayout(inner)
@@ -430,8 +430,8 @@ class PluginManagerWidget(QWidget):
             "اعمل إضافتك: أنشئ ملف .py فيه\n\n"
             "    def register(api):\n"
             "        api.add_tab('أداتي', MyWidget)\n\n"
-            "الـ api بيديك: api.current_editor() و api.open_path('/tmp/a.py') و api.run_in_terminal('make') و "
-            "api.get_setting(key, default) و api.set_setting(key, value). وبعدين دوس سطّب من ملف."))
+            "الـ api بيديك: api.current_editor() و api.open_path('/tmp/a.py') و api.run_in_terminal('make') "
+            "وكمان حفظ واسترجاع إعدادات الإضافة. وبعدين دوس سطّب من ملف."))
         how.setWordWrap(True)
         how.setObjectName("hint")
         lay.addWidget(how)
