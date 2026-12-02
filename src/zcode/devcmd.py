@@ -1421,9 +1421,11 @@ class GenView(QWidget):
         self.sel.setCompleter(comp)
         self.sel.currentIndexChanged.connect(self.pick)
         lay.addWidget(self.sel)
-        self.form = QGridLayout()
+        self.form_box = QWidget()
+        self.form = QGridLayout(self.form_box)
+        self.form.setContentsMargins(0, 0, 0, 0)
         self.form.setSpacing(8)
-        lay.addLayout(self.form)
+        lay.addWidget(self.form_box)
         self.fname = QLineEdit("")   # editable: this is the name that gets written
         self.fname.setObjectName("dcInput")
         self.fname.setLayoutDirection(Qt.LeftToRight)
@@ -1499,6 +1501,8 @@ class GenView(QWidget):
             e.setLayoutDirection(Qt.LeftToRight)
             e.textChanged.connect(lambda t, kk=k: (self.store().__setitem__(kk, t), self.gen()))
             self.form.addWidget(e, i // 2 * 2 + 1, i % 2)
+        rows = max(1, (len(self.tpl()["k"]) + 1) // 2)
+        self.form_box.setMinimumHeight(rows * 58)
         self.gen()
 
     def gen(self):
