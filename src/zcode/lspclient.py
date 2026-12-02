@@ -14,12 +14,12 @@ from .drivers import child_env
 # language -> (server argv, human install hint)
 SERVERS = {
     "python": ([sys.executable, "-m", "pylsp"], "bundled with Z Code"),
-    "bash": (["bash-language-server", "start"], "npm i -g bash-language-server"),
-    "yaml": (["yaml-language-server", "--stdio"], "npm i -g yaml-language-server"),
+    "bash": (["bash-language-server", "start"], "optional: bash language server (Node.js)"),
+    "yaml": (["yaml-language-server", "--stdio"], "optional: yaml language server (Node.js)"),
     "js": (["typescript-language-server", "--stdio"],
-           "npm i -g typescript-language-server typescript"),
+           "optional: TypeScript language server (Node.js)"),
     "json": (["vscode-json-languageserver", "--stdio"],
-             "npm i -g vscode-json-languageserver"),
+             "optional: JSON language server (Node.js)"),
 }
 
 

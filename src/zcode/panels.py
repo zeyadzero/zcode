@@ -434,8 +434,8 @@ class DockerPanel(CmdRunner):
         lay.addWidget(self.acts)
         if not _which("docker"):
             lay.addWidget(QLabel(
-                "Docker is not installed. Install it (e.g. sudo apt install docker.io), then this panel "
-                "manages containers and images here. | Docker مش متسطب. سطّبه (مثلا sudo apt install docker.io)، "
+                "Docker comes with the Z Code package: reinstall Z Code to get it, then this panel "
+                "manages containers and images here. | Docker بييجي مع حزمة Z Code: أعد تسطيب Z Code وهيتسطب، "
                 "وبعدها البانل ده يدير الكونتينرات والصور من هنا."))
             return
         self.tabs = QTabWidget()
@@ -1454,9 +1454,9 @@ class AWSPanel(CmdRunner):
         lay.addWidget(self.out, 1)
         if not _which("aws"):
             set_textT(self.note,
-                      "aws cli is not installed. Install it (sudo apt install awscli or pip install awscli), "
+                      "aws cli comes with the Z Code package: reinstall Z Code to get it, "
                       "then press Configure to run 'aws configure' in the terminal - credentials stay with the aws cli, "
-                      "Z Code never stores them. | aws cli مش متسطب. سطّبه (sudo apt install awscli أو pip install awscli)، "
+                      "Z Code never stores them. | aws cli بييجي مع حزمة Z Code: أعد تسطيب Z Code وهيتسطب، "
                       "وبعدين دوس 'ظبّط من الطرفية' عشان يشتغل aws configure في الطرفية - البيانات بتفضل عند aws cli، Z Code مبيخزنش حاجة.")
             for b in self._cmd_buttons:
                 b.setEnabled(False)

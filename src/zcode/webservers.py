@@ -304,9 +304,8 @@ class ServerPage(QWidget):
     # ----- status / commands -----
     def refresh(self):
         if not self.bin:
-            set_textT(self.status, "%s is not installed. Install: sudo apt install %s | %s مش متسطب. سطّب: sudo apt install %s" % (
-                self.pretty, "nginx" if self.kind == "nginx" else "apache2", self.pretty,
-                "nginx" if self.kind == "nginx" else "apache2"))
+            set_textT(self.status, "%s is not on this machine. Z Code does not install web servers (they start a service); add it from your system software center. | %s مش موجود على الجهاز. Z Code مبيسطّبش سيرفرات الويب (بتشغّل خدمة لوحدها)؛ ضيفه من مركز البرامج." % (
+                self.pretty, self.pretty))
         else:
             set_textT(self.status, "%s found: %s | %s موجود: %s" % (self.pretty, self.bin, self.pretty, self.bin))
             self._probes = ["version"] + (["active"] if shutil.which("systemctl") else []) + \

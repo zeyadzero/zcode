@@ -63,8 +63,8 @@ class CertbotPage(CmdRunner):
         lay.addWidget(self.out, 1)
         if shutil.which("certbot") is None:
             self.out.setPlainText(
-                "certbot is not installed. Debian/Ubuntu: sudo apt install certbot | "
-                "certbot مش متسطب. دبيان/أوبونتو: sudo apt install certbot")
+                "certbot is part of the Z Code package: reinstall Z Code (with recommended packages) to get it. | "
+                "certbot بييجي مع حزمة Z Code: أعد تسطيب Z Code (مع الحزم الموصى بيها) وهيتسطب.")
 
     def _run(self, args, confirm=False):
         if shutil.which(args[0]) is None:
@@ -280,8 +280,8 @@ class WireGuardPage(QWidget):
         lay.addLayout(row)
         if shutil.which("wg") is None:
             self.status.setText(
-                "wireguard-tools not installed: apt install wireguard-tools | "
-                "wireguard-tools مش متسطب")
+                "wireguard-tools comes with the Z Code package: reinstall Z Code to get it. | "
+                "wireguard-tools بييجي مع حزمة Z Code: أعد تسطيب Z Code وهيتسطب.")
         self.priv = ""
         self.pub = ""
 

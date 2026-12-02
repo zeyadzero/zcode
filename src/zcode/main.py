@@ -61,8 +61,8 @@ def _preflight(app):
         except ImportError:
             missing.append((what, apt, dnf))
     if missing:
-        _report(app, "Z Code can't start", "Missing components: %s\n\nInstall them with:\nsudo apt install %s\n(Fedora: sudo dnf install %s)" % (
-            ", ".join(m[0] for m in missing), " ".join(m[1] for m in missing), " ".join(m[2] for m in missing)))
+        _report(app, "Z Code can't start", "Missing components: %s\n\nThey are part of the Z Code package. Reinstall Z Code (the installer brings them) and start it again." % (
+            ", ".join(m[0] for m in missing)))
         return False
     return True
 

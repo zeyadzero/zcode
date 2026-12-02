@@ -74,8 +74,8 @@ class HAProxyPage(CmdRunner):
         lay.addWidget(self.out, 1)
         if not _have("haproxy"):
             self.out.setPlainText(T(
-                "haproxy is not installed here. The config still generates; validation needs the binary (apt install haproxy). | "
-                "haproxy مش متسطب هنا. الإعداد بيتولّد عادي؛ التحقق محتاج الأداة (apt install haproxy)."))
+                "haproxy is not on this machine. The config still generates; to validate it, add haproxy from your system software center (Z Code does not install it because it would start a service). | "
+                "haproxy مش موجود على الجهاز. الإعداد بيتولّد عادي؛ عشان تتحقق منه ضيف haproxy من مركز البرامج (Z Code مبيسطّبهوش عشان بيشغّل خدمة لوحده)."))
 
     def config_text(self):
         """Compose the haproxy.cfg text from the form (unit-testable)."""

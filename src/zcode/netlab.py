@@ -587,8 +587,8 @@ class NetLabPanel(QWidget):
         from PyQt5.QtWidgets import QInputDialog as QID
         if not _sh.which(tool):
             self.status.setText(
-                "%s is not installed - install: sudo apt install %s | %s مش متسطب - سطّبه: sudo apt install %s"
-                % (tool, tool, tool, tool))
+                "%s is part of the Z Code package: reinstall Z Code to get it. | %s بييجي مع حزمة Z Code: أعد تسطيب Z Code وهيتسطب."
+                % (tool, tool))
             return
         target, ok = QID.getText(self, tool, tip)
         if not ok or not target.strip():

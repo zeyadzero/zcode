@@ -85,8 +85,8 @@ class DotNetPage(CmdRunner):
         lay.addWidget(self.note)
         if not _have("dotnet"):
             set_textT(self.note,
-                      "dotnet SDK is not installed. Debian/Ubuntu: sudo apt install dotnet-sdk-8.0. | "
-                      "dotnet SDK مش متسطب. دبيان/أوبونتو: sudo apt install dotnet-sdk-8.0.")
+                      "dotnet SDK is a separate Microsoft package that Z Code cannot bundle; install it from your system software center, then reopen this tab. | "
+                      "dotnet SDK حزمة منفصلة من Microsoft ومينفعش تتضمّن جوه Z Code؛ سطّبها من مركز البرامج بتاع النظام وبعدين افتح التاب تاني.")
             for b in self._cmd_buttons:
                 b.setEnabled(False)
 

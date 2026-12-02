@@ -192,8 +192,8 @@ class GalaxyPage(QWidget):
             self._say("Fill the name first (or save requirements.yml first).", "اكتب الاسم الأول (أو احفظ requirements.yml الأول).")
             return
         if self._which("ansible-galaxy") is None and cmd[0] == "ansible-galaxy":
-            self._say("ansible-galaxy is not installed. It comes with the ansible package (sudo apt install ansible).",
-                      "ansible-galaxy مش متثبت. بييجي مع حزمة ansible (sudo apt install ansible).")
+            self._say("ansible-galaxy comes with the ansible package, which Z Code installs as a recommended package: reinstall Z Code to get it.",
+                      "ansible-galaxy بييجي مع حزمة ansible اللي Z Code بيسطّبها كحزمة موصى بيها: أعد تسطيب Z Code وهتتسطب.")
             return
         self.last_cmd = cmd
         if self._term:

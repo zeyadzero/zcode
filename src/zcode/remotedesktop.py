@@ -27,8 +27,8 @@ from .i18n import T, set_textT
 
 RDP_CLIENTS = ("xfreerdp3", "xfreerdp", "rdesktop", "remmina")
 VNC_CLIENTS = ("vncviewer", "xtigervncviewer", "remmina", "krdc")
-INSTALL_HINT = ("sudo apt install freerdp2-x11 (or freerdp3-x11) rdesktop remmina "
-                "tigervnc-viewer")
+INSTALL_HINT = ("RDP/VNC clients come with the Z Code package: reinstall Z Code to get them. | "
+                "برامج RDP و VNC بتيجي مع حزمة Z Code: أعد تسطيب Z Code وهتتسطب.")
 RESOLUTIONS = ["Client default | افتراضي", "Fullscreen | ملء الشاشة",
                "Dynamic (resizable) | متغير", "1280x720", "1366x768", "1600x900",
                "1920x1080", "2560x1440"]
@@ -319,8 +319,7 @@ class RemotePanel(QWidget):
             set_textT(self.status, "Installed clients: %s (the remote screen opens in the client's own window) | "
                       "البرامج المتسطبة: %s (الشاشة البعيدة بتفتح في نافذة البرنامج نفسه)" % (names, names))
         else:
-            set_textT(self.status, "No RDP/VNC client is installed. Install one: %s | "
-                      "مفيش برنامج RDP/VNC متسطب. سطّب واحد: %s" % (INSTALL_HINT, INSTALL_HINT))
+            set_textT(self.status, "No RDP/VNC client found. " + INSTALL_HINT)
         self._fill_clients()
 
     def _fill_clients(self):
@@ -494,8 +493,7 @@ class RemotePanel(QWidget):
         self._refresh_clients()
         client = pick_client(p["protocol"], p.get("client", "auto"), self.found)
         if client is None:
-            self._say("No installed client for %s. Install: %s | مفيش برنامج متسطب لـ %s. سطّب: %s" %
-                      (p["protocol"].upper(), INSTALL_HINT, p["protocol"].upper(), INSTALL_HINT))
+            self._say("No client found for %s. %s" % (p["protocol"].upper(), INSTALL_HINT))
             return None
         exe, args, kind = build_command(p, client, self.found)
         pw = ""
