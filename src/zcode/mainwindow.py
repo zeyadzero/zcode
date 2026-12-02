@@ -2237,85 +2237,35 @@ class MainWindow(HubHost, QMainWindow):
         return os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "guide",
                             "ZCode-User-Guide-%s.pdf" % lang.upper())
 
-    def guide_page(self, lang):
-        """Build the in-app guide page: the bundled guide PDF's pages, drawn at
-        build time, shown inside Z Code with no network and no plugin."""
-        here = os.path.dirname(os.path.abspath(__file__))
-        gdir = os.path.join(here, "data", "guide", lang)
-        if not os.path.isdir(gdir):
-            return None
-        pages = sorted(f for f in os.listdir(gdir) if f.endswith(".jpg"))
-        if not pages:
-            return None
-        cache = os.path.join(os.path.expanduser("~"), ".cache", "z-code", "guide")
-        out = os.path.join(cache, "guide-%s.html" % lang)
-        try:
-            os.makedirs(cache, exist_ok=True)
-            ar = lang == "ar"
-            title = "دليل Z Code" if ar else "Z Code guide"
-            import base64
-            imgs = "\n".join(
-                '<img class="pg" loading="lazy" alt="%d" src="data:image/jpeg;base64,%s">'
-                % (i + 1, base64.b64encode(open(os.path.join(gdir, f), "rb").read()).decode())
-                for i, f in enumerate(pages))
-            html = """<!doctype html><html lang="%(lang)s" dir="%(dir)s"><meta charset="utf-8">
-<title>%(title)s</title><style>
-html,body{margin:0;padding:0;background:#3b4048;color:#e8eaed;
- font-family:'DejaVu Sans','Noto Kufi Arabic',sans-serif;font-size:13px}
-#bar{position:sticky;top:0;z-index:9;display:flex;align-items:center;gap:8px;
- padding:6px 10px;background:#22262c;border-bottom:1px solid #000}
-#bar .name{font-weight:bold;flex:1}
-#bar button{background:#33383f;color:#e8eaed;border:1px solid #4a5058;border-radius:4px;
- padding:3px 9px;cursor:pointer}
-#bar span.n{color:#aab1ba}
-#pages{padding:14px 12px 40px;text-align:center}
-img.pg{display:block;margin:0 auto 14px;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.5);
- max-width:100%%}
-</style><body>
-<div id="bar"><span class="name">%(title)s</span><span class="n">%(n)d</span>
-<button id="o">-</button><button id="i">+</button><button id="f">100%%</button></div>
-<div id="pages">%(imgs)s</div>
-<script>
-var z=1.0,p=document.getElementById('pages');
-function set(v){z=Math.min(3,Math.max(0.4,v));p.style.zoom=z;document.getElementById('f').textContent=Math.round(z*100)+'%%';}
-document.getElementById('i').onclick=function(){set(z+0.2)};
-document.getElementById('o').onclick=function(){set(z-0.2)};
-document.getElementById('f').onclick=function(){set(1)};
-</script></body></html>""" % {"lang": lang, "dir": "rtl" if ar else "ltr", "title": title,
-                            "n": len(pages), "imgs": imgs}
-            tmp = out + ".tmp"
-            with open(tmp, "w", encoding="utf-8") as f:
-                f.write(html)
-            os.replace(tmp, out)
-            return out
-        except Exception:
-            return None
-
     def open_guide(self, lang=None):
-        """Open the bundled guide inside Z Code (web preview dock)."""
+        """Open the bundled guide inside Z Code, in its own dock."""
         if not lang:
             from .i18n import current_lang
             lang = current_lang()
+        here = os.path.dirname(os.path.abspath(__file__))
         path = self.guide_pdf_path(lang)
-        if not os.path.exists(path):
+        gdir = os.path.join(here, "data", "guide", lang)
+        if not os.path.exists(path) or not os.path.isdir(gdir):
             self.statusBar().showMessage(
-                T("the guide PDF is missing from this install | ملف الدليل مش موجود في التثبيت ده"),
-                6000)
+                T("the guide is missing from this install | الدليل مش موجود في التثبيت ده"), 6000)
             return
-        page = self.guide_page(lang)
-        if page and self.preview.load_file(page):
-            self.preview_dock.show()
-            self.preview_dock.raise_()
-            if self.preview_dock.width() < 620:
-                self.resizeDocks([self.preview_dock], [720], Qt.Horizontal)
-            self.statusBar().showMessage(
-                T("opened the guide | الدليل اتفتح") + ": %s" % os.path.basename(path), 5000)
-            return
-        from PyQt5.QtGui import QDesktopServices
-        QDesktopServices.openUrl(QUrl.fromLocalFile(path))
+        from .guideview import GuideViewer
+        old = getattr(self, "_guide_tab", None)
+        if old is not None:
+            i = self.bottom_tabs.indexOf(old)
+            if i >= 0:
+                self.bottom_tabs.removeTab(i)
+            old.deleteLater()
+        title = ("دليل Z Code" if lang == "ar" else "Z Code guide")
+        viewer = GuideViewer(gdir, title, rtl=(lang == "ar"), parent=self)
+        self._guide_tab = viewer
+        i = self.bottom_tabs.addTab(viewer, T("Guide | دليل"))
+        self.bottom_tabs.setCurrentIndex(i)
+        self.terminal_dock.show()
+        if self.terminal_dock.height() < 420:
+            self.resizeDocks([self.terminal_dock], [520], Qt.Vertical)
         self.statusBar().showMessage(
-            T("in-app viewer needs Qt WebEngine, so the guide opened outside | "
-              "العارض جوه البرنامج محتاج Qt WebEngine، فالدليل اتفتح بره"), 6000)
+            T("opened the guide | الدليل اتفتح") + ": %s" % os.path.basename(path), 5000)
 
     # ---------- generators ----------
     def run_generator(self, g):

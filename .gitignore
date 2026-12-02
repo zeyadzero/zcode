@@ -1,3 +1,6 @@
 dist/
 __pycache__/
 *.pyc
+
+src/zcode/data/guide/ar/
+src/zcode/data/guide/en/

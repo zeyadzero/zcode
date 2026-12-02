@@ -1,14 +1,13 @@
-"""3.60.0: Guide menu in the top bar opens the bundled guide PDF inside Z Code."""
+"""3.60.0: Guide menu in the top bar opens the bundled guide inside Z Code."""
 import os, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 os.environ.setdefault("XDG_CONFIG_HOME", tempfile.mkdtemp())
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-from zcode.mainwindow import MainWindow          # imports QtWebEngineWidgets first, as the app does
+from zcode.mainwindow import MainWindow
 from zcode.i18n import apply_language
-from zcode.preview import HAS_WEBENGINE
 from PyQt5.QtWidgets import QApplication
-app = QApplication(sys.argv)
 
+app = QApplication(sys.argv)
 w = MainWindow()
 w.show()
 app.processEvents()
@@ -24,7 +23,6 @@ chk("guide menu exists", "Guide | دليل" in titles)
 m = [mm for mm, t in w._menu_titles if t.startswith("Guide")][0]
 acts = m.actions()
 chk("guide menu has two items", len(acts) == 2)
-chk("items call open_guide", all(a.text() for a in acts))
 
 apply_language(w, "en")
 app.processEvents()
@@ -44,27 +42,29 @@ for lang in ("ar", "en"):
     chk("bundled %s pdf present" % lang, ok)
     if ok:
         chk("bundled %s pdf is a real pdf" % lang, open(p, "rb").read(5) == b"%PDF-")
+    gdir = os.path.join(os.path.dirname(p), lang)
+    pages = os.listdir(gdir) if os.path.isdir(gdir) else []
+    chk("bundled %s pages present" % lang, len(pages) > 40)
 
-# clicking Guide EN loads that PDF into the preview dock
-if HAS_WEBENGINE:
-    apply_language(w, "en")
-    acts[1].trigger()
-    for _ in range(120):
-        app.processEvents()
-    url = w.preview.view.url().toString() if w.preview.view else ""
-    chk("preview shows the en guide", url.endswith("ZCode-User-Guide-EN.pdf"))
-    chk("preview dock visible", w.preview_dock.isVisible())
-    acts[0].trigger()
-    for _ in range(120):
-        app.processEvents()
-    url = w.preview.view.url().toString() if w.preview.view else ""
-    chk("preview shows the ar guide", url.endswith("ZCode-User-Guide-AR.pdf"))
-else:
-    print("skip webengine checks: Qt WebEngine not available here")
+apply_language(w, "en")
+w.act_guide_en.trigger()
+app.processEvents()
+chk("guide opens inside the app", getattr(w, "_guide_tab", None) is not None)
+chk("guide is the current bottom tab", w.bottom_tabs.currentWidget() is w._guide_tab)
+chk("english guide has every bundled page", len(w._guide_tab.pages) == len(os.listdir(os.path.join(os.path.dirname(w.guide_pdf_path("en")), "en"))))
+first = w._guide_tab.labels[0]
+chk("first page drawn", first.pixmap() is not None and not first.pixmap().isNull())
 
-# a missing guide file is reported, never a crash
+w.act_guide_ar.trigger()
+app.processEvents()
+chk("arabic guide has every bundled page", len(w._guide_tab.pages) == len(os.listdir(os.path.join(os.path.dirname(w.guide_pdf_path("ar")), "ar"))))
+chk("only one guide tab", sum(1 for i in range(w.bottom_tabs.count())
+                              if w.bottom_tabs.widget(i) is w._guide_tab) == 1)
+
+before = w.bottom_tabs.count()
 w.open_guide("xx")
-chk("missing guide does not crash", True)
+app.processEvents()
+chk("missing guide is reported, not a crash", w.bottom_tabs.count() == before)
 
 print("FAILS", len(fails))
 sys.exit(1 if fails else 0)

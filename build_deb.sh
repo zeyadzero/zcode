@@ -9,6 +9,15 @@ mkdir -p dist/$PKG/DEBIAN dist/$PKG/opt/z-code dist/$PKG/usr/bin \
   dist/$PKG/usr/share/icons/hicolor/48x48/apps
 cp -r src/zcode dist/$PKG/opt/z-code/
 cp -r assets/icons dist/$PKG/opt/z-code/assets/icons 2>/dev/null || { mkdir -p dist/$PKG/opt/z-code/assets && cp -r assets/icons dist/$PKG/opt/z-code/assets/icons; }
+# guide pages are drawn here from the bundled guide PDFs (not kept in git)
+for L in ar en; do
+  U=$(echo $L | tr a-z A-Z)
+  OUT=dist/$PKG/opt/z-code/zcode/data/guide/$L
+  rm -rf "$OUT"; mkdir -p "$OUT"
+  gs -q -dNOPAUSE -dBATCH -sDEVICE=jpeg -dJPEGQ=72 -r96 -dTextAlphaBits=4 -dGraphicsAlphaBits=4 \
+     -sOutputFile="$OUT/page-%03d.jpg" "dist/$PKG/opt/z-code/zcode/data/guide/ZCode-User-Guide-$U.pdf" \
+     || { echo "GUIDE RENDER FAILED: ghostscript (gs) is needed to draw the guide pages" >&2; exit 1; }
+done
 find dist/$PKG/opt/z-code -name __pycache__ -type d -exec rm -rf {} + 2>/dev/null || true
 cp assets/z-code.png dist/$PKG/usr/share/icons/hicolor/256x256/apps/z-code.png
 cp assets/z-code.svg dist/$PKG/opt/z-code/assets/z-code.svg
