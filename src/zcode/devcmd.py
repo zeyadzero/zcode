@@ -1465,7 +1465,11 @@ class GenView(QWidget):
         self.path_lbl.setText(txt)
 
     def pick(self, _i):
-        self.idx = self.sel.currentData() or 0
+        self.idx = self.sel.currentData()
+        if self.idx is None:
+            self.idx = 0
+        # a picked template always brings its own file name back
+        self.fname.setText(self.tpl()["f"])
         self.draw()
 
     def store(self):

@@ -125,6 +125,23 @@ g.save_dir(); app.processEvents()
 chk(d3 in g.path_lbl.text() and "my-app.yaml" in g.path_lbl.text(),
     "after saving, the target path shows the real folder (%s)" % g.path_lbl.text())
 
+# the file name follows the picked template (3.58.22)
+p.go("gen"); app.processEvents(); g = p.scroll.widget()
+first_f = g.tpl()["f"]
+chk(g.fname.text() == first_f, "the name field starts as the template's own file name (%s)" % g.fname.text())
+g.fname.setText("custom-name.yaml"); app.processEvents()
+chk(g.fname.text() == "custom-name.yaml", "a typed name stays while you stay on the template")
+other = None
+for i in range(1, g.sel.count()):
+    if g.sel.itemData(i) != g.idx:
+        other = i
+        break
+g.sel.setCurrentIndex(other); app.processEvents()
+chk(g.fname.text() == g.tpl()["f"] and g.fname.text() != "custom-name.yaml",
+    "picking another template resets the name to that template's file (%s)" % g.fname.text())
+g.sel.setCurrentIndex(g.sel.findData(0)); app.processEvents()
+chk(g.fname.text() == first_f, "coming back shows the template's own name again (%s)" % g.fname.text())
+
 p.set_term_mode("ide")
 p.show(); app.processEvents()
 chk(p.nav.count() > 30, "nav has home/fav/gen + categories + 27 tools (%d)" % p.nav.count())
