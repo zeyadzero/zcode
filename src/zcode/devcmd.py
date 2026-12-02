@@ -1,23 +1,52 @@
-"""Command | الأوامر: the Zeyad DevOps Command (2.0.1) builder as a Z Code tool.
+"""Command: the Zeyad DevOps Command (2.0.1) builder as a Z Code tool.
 
-27 tools, 1,341 commands, 89 file templates. Pick a command, fill variables, tick
-options, see the colored command, copy it or run it in the Z Code terminal.
-All chrome text is 'EN | AR' pairs so the one-language rule is handled by apply_language.
+27 tools, 1,341 commands, 89 file templates. Pick a command, fill the
+variables, tick the options, watch the colored command, then copy it or run it
+in the Z Code terminal.
+
+One UI language at a time: every label comes from the current language only
+(no "EN | AR" pairs, nothing doubled). The layout mirrors in Arabic.
 """
 import json
 import os
 import re
 
-from PyQt5.QtCore import Qt, QSettings, QTimer
+from PyQt5.QtCore import Qt, QSettings, QTimer, QEvent
+from PyQt5.QtGui import QColor, QFont, QFontMetrics, QKeySequence
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QLineEdit,
-                             QComboBox, QListWidget, QListWidgetItem, QScrollArea, QFrame, QSplitter,
-                             QCheckBox, QPlainTextEdit, QTextBrowser, QGridLayout, QFileDialog,
-                             QMessageBox, QApplication, QGroupBox)
+                             QComboBox, QListWidget, QListWidgetItem, QScrollArea, QFrame,
+                             QSplitter, QCheckBox, QPlainTextEdit, QGridLayout, QFileDialog,
+                             QMessageBox, QApplication, QSizePolicy, QShortcut)
 
 from . import devcmd_engine as E
 from .i18n import current_lang
 
 _UI = None
+
+# own glyphs (no emoji font needed, same look on every machine)
+G_HOME = "\u25c6"      # ◆
+G_FAV = "\u2605"       # ★
+G_GEN = "\u25a3"       # ▓
+G_TOOL = "\u25c8"      # ◈
+G_RUN = "\u25b6"       # ▶
+G_OPT = "\u2699"       # ⚙
+G_TERM = "\u2328"      # ⌨
+G_CHECK = "\u2713"     # ✓
+G_X = "\u2715"         # ✕
+G_DOT = "\u25cf"       # ●
+G_CHEV = "\u25b8"      # ▸
+G_EXT = "\u2197"       # ↗
+G_STOP = "\u25a0"      # ■
+G_KILL = "\u26a0"      # ⚠
+G_BROOM = "\u2715"
+G_CLOUD = "\u2601"     # ☁
+
+CAT_GLYPH = {"sys": "\u2699", "pkg": "\u25a4", "net": "\u21c4", "sec": "\u26bf",
+             "store": "\u25a3", "vcs": "\u2442", "cont": "\u25a6", "orch": "\u2726",
+             "iac": "\u25c7", "cicd": "\u21bb", "mon": "\u25d4", "cloud": "\u2601",
+             "web": "\u25ce", "misc": "\u25c8"}
+
+_SYM = re.compile(r"[^\w\s@:/().,+&%#!?=<>\[\]{}|'\"\-\.\u2013\u2014\u00b7]")
 
 
 def ui():
@@ -29,32 +58,29 @@ def ui():
     return _UI
 
 
-def tr(key):
-    """'EN | AR' pair for a UI string key."""
+def _clean(s):
+    """Drop symbols the app font cannot draw (emoji on a bare system)."""
+    s = _SYM.sub("", s)
+    return re.sub(r"\s{2,}", " ", s).strip()
+
+
+def I(key):
+    """UI label in the current language only."""
     d = ui()["I"]
-    en, ar = d["en"].get(key, key), d["ar"].get(key, key)
-    return en if en == ar else "%s | %s" % (en, ar)
+    v = d.get(current_lang(), d["en"]).get(key, key)
+    return _clean(v) if not key.startswith("ph") else v
 
 
-def tr_half(key, lang):
-    d = ui()["I"]
-    return d[lang].get(key, key)
-
-
-def pair(p):
-    """[en, ar] -> 'en | ar' (a ' | ' inside a title would break the pair, so soften it)."""
-    en = p[0].replace(" | ", " / ")
-    ar = p[1].replace(" | ", " / ")
-    return en if en == ar else "%s | %s" % (en, ar)
-
-
-def L(p):
-    return p[1] if current_lang() == "ar" else p[0]
+def L(pair):
+    """[en, ar] -> the current language side."""
+    if not pair:
+        return ""
+    return pair[1] if current_lang() == "ar" else pair[0]
 
 
 def plabel(key):
     pd = ui()["PD"].get(key)
-    return pair(pd) if pd else key.replace("_", " ")
+    return L(pd) if pd else key.replace("_", " ")
 
 
 def host_family():
@@ -74,6 +100,122 @@ def esc(s):
     return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
+def theme():
+    """Colours from the live Z Code theme (theme.py), so every palette works."""
+    from . import theme as TH
+    c = TH.ui()
+    acc = QColor(c["accent"])
+    accd = QColor(c["accent_dim"])
+    on_ac = "#10131C" if acc.lightnessF() > 0.62 else "#FFFFFF"
+    acs = "rgba(%d,%d,%d,0.16)" % (acc.red(), acc.green(), acc.blue())
+    return {
+        "dark": TH.is_dark(TH.current()),
+        "bg": c["bg"], "sf": c["panel"], "sf2": c["panel2"],
+        "bd": c["border"], "tx": c["text"], "mu": c["dim"],
+        "ac": c["accent"], "ac2": c["accent_dim"], "acs": acs, "on_ac": on_ac,
+        "code": c["editor_bg"], "cd": c["term_fg"],
+        "p1": c["keyword"], "p2": c["cls"], "p3": "#e5484d",
+        "l1": "#16a34a", "l2": "#d97706", "l3": "#dc2626",
+        "hero1": "#0f766e", "hero2": "#0369a1",   # brand banner keeps its teal identity
+        "termbg": c["term_bg"], "termfg": c["term_fg"],
+    }
+
+
+CSS = """
+#dcRoot { background: @bg; }
+#dcRoot QLabel { color: @tx; }
+#dcRoot QCheckBox { color: @tx; }
+#dcRoot QCheckBox::indicator { width: 13px; height: 13px; border: 1px solid @bd;
+                              border-radius: 3px; background: @sf; }
+#dcRoot QCheckBox::indicator:checked { background: @ac; border: 1px solid @ac; }
+#dcHeader { background: @sf; border-bottom: 1px solid @bd; }
+QLabel#dcLogo { background: @ac; color: @on_ac; border-radius: 9px; font-weight: 800;
+          font-family: monospace; font-size: 12px; }
+QLabel#dcBrand { font-weight: 700; font-size: 15px; color: @tx; }
+#dcSearch { background: @sf2; border: 1px solid @bd; border-radius: 10px; }
+#dcSearch:focus-within { border: 1px solid @ac; }
+#dcQ { background: transparent; border: 0; padding: 5px 8px; color: @tx; }
+QLabel#dcKbd { color: @mu; border: 1px solid @bd; border-radius: 5px; padding: 0 5px;
+         background: @sf; font-family: monospace; font-size: 11px; }
+#dcSeg { background: @sf2; border: 1px solid @bd; border-radius: 10px; }
+#dcSeg QPushButton { background: transparent; border: 0; border-radius: 8px;
+                     padding: 5px 11px; color: @mu; }
+#dcSeg QPushButton:hover { color: @tx; }
+#dcSeg QPushButton:checked { background: @ac; color: @on_ac; font-weight: 600; }
+#dcTb, #dcSeg QComboBox { background: @sf2; border: 1px solid @bd; border-radius: 10px;
+                          padding: 5px 10px; color: @tx; }
+#dcTb:hover { border-color: @ac; }
+#dcTb:checked { background: @ac; color: @on_ac; border-color: @ac; }
+#dcNav { background: @sf; border: 0; border-right: 1px solid @bd; outline: 0; }
+#dcNav::item { padding: 6px 8px; border-radius: 9px; margin: 1px 6px; color: @tx; }
+#dcNav::item:hover { background: @sf2; }
+#dcNav::item:selected { background: @acs; color: @ac2; font-weight: 600; }
+#dcScroll { background: @bg; border: 0; }
+#dcHero { border-radius: 16px; background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
+          stop:0 @hero1, stop:1 @hero2); }
+QLabel#dcHeroT { color: #ffffff; font-size: 22px; font-weight: 700; }
+QLabel#dcHeroS { color: #eaf6f4; font-size: 13px; }
+QLabel#dcPill { background: rgba(255,255,255,0.20); color: #ffffff; border-radius: 10px;
+          padding: 3px 11px; font-size: 12px; }
+QLabel#dcSec { font-size: 14px; font-weight: 700; color: @tx; }
+#dcLine { background: @bd; max-height: 1px; min-height: 1px; }
+#dcCard { background: @sf; border: 1px solid @bd; border-radius: 12px; }
+#dcCard:hover { border: 1px solid @ac; }
+#dcTcard { background: @sf; border: 1px solid @bd; border-radius: 14px; }
+#dcTcard:hover { border: 1px solid @ac; background: @sf2; }
+QLabel#dcTicon { background: @acs; color: @ac2; border-radius: 10px; font-size: 20px; }
+QLabel#dcTname { font-weight: 700; color: @tx; }
+QLabel#dcTdesc { color: @mu; font-size: 12px; }
+QLabel#dcTcount { color: @ac2; font-size: 12px; font-weight: 600; }
+QLabel#dcCode { background: @code; color: @cd; border-radius: 9px; padding: 8px 11px;
+          font-family: monospace; font-size: 13px; }
+#dcRun { background: @ac2; color: @on_ac; border: 1px solid @ac2; border-radius: 8px;
+         padding: 3px 11px; font-weight: 600; }
+#dcRun:hover { background: @ac; border-color: @ac; color: @on_ac; }
+#dcBtn { background: @sf2; color: @tx; border: 1px solid @bd; border-radius: 8px;
+         padding: 3px 9px; }
+#dcBtn:hover { border-color: @ac; }
+#dcBtn:checked { background: @acs; color: @ac2; border-color: @ac; }
+#dcBtnOn { background: @sf2; color: #f59e0b; border: 1px solid #f59e0b; border-radius: 8px;
+           padding: 3px 9px; }
+#dcPanel { background: @sf2; border: 1px solid @bd; border-radius: 10px; }
+QLabel#dcH { color: @mu; font-size: 11px; font-weight: 700; }
+#dcInput { background: @sf; border: 1px solid @bd; border-radius: 8px; padding: 4px 8px;
+           color: @tx; font-family: monospace; font-size: 12px; }
+#dcInput:focus { border: 1px solid @ac; }
+#dcMiss { background: @sf; border: 1px solid @p3; border-radius: 8px; padding: 4px 8px;
+          color: @tx; font-family: monospace; font-size: 12px; }
+QLabel#dcChip { background: @code; color: @p2; border-radius: 6px; padding: 1px 7px;
+          font-family: monospace; font-size: 12px; }
+QLabel#dcFname { color: @mu; font-size: 12px; font-family: monospace; }
+#dcOut { background: @code; color: @cd; border: 1px solid @bd; border-radius: 10px;
+         font-family: monospace; font-size: 13px; }
+#dcTerm { background: @termbg; border-top: 2px solid @ac; }
+QLabel#dcTab { background: #1b2430; color: #cbd5e1; border-radius: 7px; padding: 2px 9px;
+               font-size: 12px; }
+QLabel#dcTermLbl { color: #cbd5e1; font-size: 12px; }
+#dcStop { background: #7f1d1d; color: #ffffff; border: 1px solid #b91c1c; border-radius: 7px;
+          padding: 2px 9px; font-size: 12px; }
+#dcKill { background: #450a0a; color: #ffffff; border: 1px solid #7f1d1d; border-radius: 7px;
+          padding: 2px 9px; font-size: 12px; }
+#dcTermBtn { background: #1b2430; color: #e2e8f0; border: 1px solid #2a3544; border-radius: 7px;
+             padding: 2px 9px; font-size: 12px; }
+#dcTermBtn:hover { border-color: @ac; }
+#dcFlag { border-radius: 7px; }
+QLabel#dcToast { background: @ac2; color: @on_ac; border-radius: 10px; padding: 3px 12px; }
+QLabel#dcEmpty { color: @mu; font-size: 13px; }
+QLabel#dcHint { color: @mu; font-size: 12px; }
+"""
+
+
+def QSS(t=None):
+    t = t or theme()
+    css = CSS
+    for k in sorted(t, key=len, reverse=True):   # @ac2 before @ac, @sf2 before @sf
+        css = css.replace("@" + k, str(t[k]))
+    return css
+
+
 class Store:
     def __init__(self):
         self.s = QSettings("Zeyad", "Z Code")
@@ -91,10 +233,81 @@ class Store:
         self.s.setValue("devcmd/" + k, json.dumps(v, ensure_ascii=False))
 
 
-class CommandPanel(QWidget):
-    def __init__(self, runner=None, parent=None):
+# ---------------------------------------------------------------- small widgets
+class ClickLabel(QLabel):
+    def __init__(self, on_click=None, parent=None):
         super().__init__(parent)
+        self.on_click = on_click
+        if on_click:
+            self.setCursor(Qt.PointingHandCursor)
+
+    def mousePressEvent(self, ev):
+        if self.on_click and ev.button() == Qt.LeftButton:
+            self.on_click()
+        super().mousePressEvent(ev)
+
+
+class ToolCard(QFrame):
+    """One card in the 4-column tool grid."""
+
+    def __init__(self, panel, tool):
+        super().__init__()
+        self.p = panel
+        self.t = tool
+        self.setObjectName("dcTcard")
+        self.setCursor(Qt.PointingHandCursor)
+        self.setMinimumHeight(96)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(12, 11, 12, 11)
+        lay.setSpacing(2)
+        ic = QLabel(CAT_GLYPH.get(tool["cat"], G_TOOL))
+        ic.setObjectName("dcTicon")
+        ic.setFixedSize(34, 34)
+        ic.setAlignment(Qt.AlignCenter)
+        lay.addWidget(ic)
+        nm = QLabel(L(tool["name"]))
+        nm.setObjectName("dcTname")
+        nm.setWordWrap(True)
+        lay.addWidget(nm)
+        ds = QLabel(L(tool["desc"]))
+        ds.setObjectName("dcTdesc")
+        ds.setWordWrap(True)
+        lay.addWidget(ds)
+        n = len(tool["cmds"])
+        cnt = QLabel("%d %s" % (n, I("cmds")))
+        cnt.setObjectName("dcTcount")
+        lay.addWidget(cnt)
+        lay.addStretch(1)
+
+    def mousePressEvent(self, ev):
+        if ev.button() == Qt.LeftButton:
+            self.p.go("tool", self.t["id"])
+        super().mousePressEvent(ev)
+
+
+def section(text):
+    """Section header with the trailing hairline."""
+    w = QWidget()
+    h = QHBoxLayout(w)
+    h.setContentsMargins(0, 12, 0, 4)
+    h.setSpacing(10)
+    lab = QLabel(text)
+    lab.setObjectName("dcSec")
+    h.addWidget(lab)
+    ln = QFrame()
+    ln.setObjectName("dcLine")
+    h.addWidget(ln, 1)
+    return w
+
+
+# ---------------------------------------------------------------- main panel
+class CommandPanel(QWidget):
+    def __init__(self, runner=None, parent=None, term=None):
+        super().__init__(parent)
+        self.setObjectName("dcRoot")
         self.runner = runner or (lambda text, enter: None)
+        self.term = term
         self.store = Store()
         self.tools = E.load_tools()
         self.tby = {t["id"]: t for t in self.tools}
@@ -108,62 +321,210 @@ class CommandPanel(QWidget):
         self.host = host_family()
         self.cs = {}
         self.view = ("home", None)
-        self.confirm = None   # tests may set a callable(text)->bool instead of the dialog
+        self.confirm = None      # tests may set callable(text)->bool
+        self.last_search_count = 0
+        self.lang = current_lang()
+        self._rt = QTimer(self)
+        self._rt.setSingleShot(True)
+        self._rt.timeout.connect(self.render)
+        self.setStyleSheet(QSS())
         self._build()
+        self._shortcuts()
         self.render()
 
     # ---------- chrome ----------
     def _build(self):
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(4, 4, 4, 4)
-        top = QHBoxLayout()
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(0)
+
+        hd = QFrame()
+        hd.setObjectName("dcHeader")
+        h = QHBoxLayout(hd)
+        h.setContentsMargins(12, 7, 12, 7)
+        h.setSpacing(9)
+        self.logo = QLabel("Z>_")
+        self.logo.setObjectName("dcLogo")
+        self.logo.setFixedSize(32, 32)
+        self.logo.setAlignment(Qt.AlignCenter)
+        self.logo.setLayoutDirection(Qt.LeftToRight)
+        h.addWidget(self.logo)
+        self.brand = QLabel("Zeyad DevOps Command")
+        self.brand.setObjectName("dcBrand")
+        self.brand.setLayoutDirection(Qt.LeftToRight)
+        h.addWidget(self.brand)
+
+        sw = QFrame()
+        sw.setObjectName("dcSearch")
+        sh = QHBoxLayout(sw)
+        sh.setContentsMargins(2, 0, 4, 0)
+        sh.setSpacing(4)
         self.q = QLineEdit()
-        self.q.setPlaceholderText("Search every command (Ctrl+K) | ابحث في كل الأوامر (Ctrl+K)")
+        self.q.setObjectName("dcQ")
+        self.q.setPlaceholderText(I("ph"))
         self.q.setClearButtonEnabled(True)
+        self.q.installEventFilter(self)
         self._qt = QTimer(self)
         self._qt.setSingleShot(True)
         self._qt.setInterval(140)
         self._qt.timeout.connect(self.render)
         self.q.textChanged.connect(lambda _t: self._qt.start())
-        top.addWidget(self.q, 1)
+        sh.addWidget(self.q, 1)
+        kbd = QLabel("Ctrl K")
+        kbd.setObjectName("dcKbd")
+        kbd.setLayoutDirection(Qt.LeftToRight)
+        sh.addWidget(kbd)
+        h.addWidget(sw, 1)
+
+        seg = QFrame()
+        seg.setObjectName("dcSeg")
+        sg = QHBoxLayout(seg)
+        sg.setContentsMargins(2, 2, 2, 2)
+        sg.setSpacing(0)
         self.dist_btns = {}
-        for key, label in (("all", tr("all")), ("deb", "Debian"), ("rpm", "RedHat")):
+        for key, label in (("all", I("all")), ("deb", "Debian"), ("rpm", "RedHat")):
             b = QPushButton(label)
             b.setCheckable(True)
             b.setChecked(self.dist == key)
             b.clicked.connect(lambda _c=False, k=key: self.set_dist(k))
             self.dist_btns[key] = b
-            top.addWidget(b)
+            sg.addWidget(b)
+        h.addWidget(seg)
+
         self.lvl_box = QComboBox()
+        self.lvl_box.setObjectName("dcLvl")
         for i in range(4):
-            self.lvl_box.addItem(tr("lvl%d" % i))
+            self.lvl_box.addItem(I("lvl%d" % i))
         self.lvl_box.setCurrentIndex(self.lvl)
         self.lvl_box.currentIndexChanged.connect(self.set_lvl)
-        top.addWidget(self.lvl_box)
-        lay.addLayout(top)
+        h.addWidget(self.lvl_box)
+
+        self.term_btn = QPushButton(G_TERM + " " + I("term"))
+        self.term_btn.setObjectName("dcTb")
+        self.term_btn.setCheckable(True)
+        self.term_btn.clicked.connect(lambda: self._term("toggle"))
+        if self.term is not None:
+            h.addWidget(self.term_btn)
+        lay.addWidget(hd)
+
         sp = QSplitter(Qt.Horizontal)
+        sp.setChildrenCollapsible(False)
         self.nav = QListWidget()
-        self.nav.setMaximumWidth(280)
+        self.nav.setObjectName("dcNav")
+        self.nav.setMaximumWidth(270)
+        self.nav.setMinimumWidth(190)
+        self.nav.setFrameShape(QFrame.NoFrame)
+        self.nav.setTextElideMode(Qt.ElideRight)
+        self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.nav.itemClicked.connect(self._nav_click)
         sp.addWidget(self.nav)
         self.scroll = QScrollArea()
+        self.scroll.setObjectName("dcScroll")
         self.scroll.setWidgetResizable(True)
+        self.scroll.setFrameShape(QFrame.NoFrame)
         sp.addWidget(self.scroll)
         sp.setStretchFactor(1, 1)
+        sp.setSizes([240, 900])
         lay.addWidget(sp, 1)
+
+        if self.term is not None:
+            tb = QFrame()
+            tb.setObjectName("dcTerm")
+            th = QHBoxLayout(tb)
+            th.setContentsMargins(10, 5, 10, 5)
+            th.setSpacing(6)
+            tab = QLabel("bash 1")
+            tab.setObjectName("dcTab")
+            tab.setLayoutDirection(Qt.LeftToRight)
+            th.addWidget(tab)
+            th.addStretch(1)
+            self.strip = {}
+            for key, obj in (("stop", "dcStop"), ("kill", "dcKill")):
+                b = QPushButton(I(key))
+                b.setObjectName(obj)
+                b.clicked.connect(lambda _c=False, k=key: self._term(k))
+                self.strip[key] = b
+                th.addWidget(b)
+            for key in ("clear", "ext"):
+                b = QPushButton(I(key))
+                b.setObjectName("dcTermBtn")
+                b.clicked.connect(lambda _c=False, k=key: self._term(k))
+                self.strip[key] = b
+                th.addWidget(b)
+            b = QPushButton(G_X)
+            b.setObjectName("dcTermBtn")
+            b.setFixedWidth(28)
+            b.clicked.connect(lambda: self._term("hide"))
+            th.addWidget(b)
+            lay.addWidget(tb)
+
         self.toast = QLabel("")
-        self.toast.setObjectName("hint")
-        lay.addWidget(self.toast)
+        self.toast.setObjectName("dcToast")
+        self.toast.setVisible(False)
+        tw = QHBoxLayout()
+        tw.setContentsMargins(12, 4, 12, 6)
+        tw.addWidget(self.toast)
+        tw.addStretch(1)
+        lay.addLayout(tw)
         self._tt = QTimer(self)
         self._tt.setSingleShot(True)
-        self._tt.timeout.connect(lambda: self.toast.setText(""))
+        self._tt.timeout.connect(lambda: self.toast.setVisible(False))
+
+    def refresh_theme(self):
+        """Called by MainWindow.apply_theme on every theme switch."""
+        self.setStyleSheet(QSS())
+        self._rt.start(120)
+
+    def _shortcuts(self):
+        sc = QShortcut(QKeySequence("Ctrl+K"), self)
+        sc.setContext(Qt.WidgetWithChildrenShortcut)
+        sc.activated.connect(self.focus_search)
+        sc2 = QShortcut(QKeySequence("Ctrl+`"), self)
+        sc2.setContext(Qt.WidgetWithChildrenShortcut)
+        sc2.activated.connect(lambda: self._term("toggle"))
+
+    def eventFilter(self, obj, ev):
+        if obj is self.q and ev.type() == ev.KeyPress and ev.key() == Qt.Key_Escape:
+            self.q.clear()
+            self.render()
+            return True
+        return super().eventFilter(obj, ev)
+
+    def focus_search(self):
+        self.q.setFocus()
+        self.q.selectAll()
+
+    def _term(self, action):
+        if self.term is not None:
+            self.term(action)
 
     def say(self, key_or_text, raw=False):
-        self.toast.setText(key_or_text if raw else tr(key_or_text))
-        from .i18n import apply_language
-        apply_language(self.toast, current_lang())
-        self._tt.start(2200)
+        txt = key_or_text if raw else I(key_or_text)
+        self.toast.setText(txt)
+        self.toast.setVisible(True)
+        self._tt.start(2400)
 
+    # ---------- language ----------
+    def set_lang(self, lang):
+        from . import i18n
+        i18n._CURRENT = lang
+        self.lang = lang
+        self.setLayoutDirection(Qt.RightToLeft if lang == "ar" else Qt.LeftToRight)
+        self.q.setPlaceholderText(I("ph"))
+        self.q.setLayoutDirection(Qt.LeftToRight)
+        self.dist_btns["all"].setText(I("all"))
+        self.lvl_box.blockSignals(True)
+        for i in range(4):
+            self.lvl_box.setItemText(i, I("lvl%d" % i))
+        self.lvl_box.blockSignals(False)
+        self.lvl_box._i18n_items = None
+        self.term_btn.setText(G_TERM + " " + I("term"))
+        for k, b in getattr(self, "strip", {}).items():
+            b.setText(I(k))
+        self.setStyleSheet(QSS())
+        self.render()
+
+    # ---------- filters ----------
     def set_dist(self, k):
         self.dist = k
         self.store.set("dist", k)
@@ -199,32 +560,42 @@ class CommandPanel(QWidget):
     # ---------- nav ----------
     def render_nav(self):
         self.nav.clear()
-        self.nav._i18n_items = None   # items are rebuilt: drop stale id()-keyed originals
-        def add(text, data, count=None):
-            it = QListWidgetItem(text + ("   %s" % count if count is not None else ""))
+        self.nav._i18n_items = None
+
+        def add(text, data, count=None, head=False):
+            label = ("  %s" % text) if not head else ("  " + text.upper())
+            if count is not None:
+                label += "    %s" % count
+            it = QListWidgetItem(label)
             if data:
                 it.setData(Qt.UserRole, data)
             else:
+                it.setFlags(Qt.NoItemFlags)
+            if head:
                 f = it.font()
                 f.setBold(True)
+                f.setPointSizeF(max(f.pointSizeF() * 0.85, 7.0))
                 it.setFont(f)
-                it.setFlags(Qt.NoItemFlags)
+                it.setForeground(QColor(theme()["mu"]))
             self.nav.addItem(it)
-            if data == self.view or (data and data[0] == self.view[0] and data[1] == self.view[1]):
+            if data and self.view[1] == data[1] and data[0] == self.view[0]:
                 self.nav.setCurrentItem(it)
-        add("🏠 " + tr("home"), ("home", None))
-        add("⭐ " + tr("fav"), ("fav", None), len(self.fav) or None)
-        add("🧱 " + tr("gen"), ("gen", None), len(self.tpls))
+
+        add(G_HOME + "  " + I("home"), ("home", None))
+        add(G_FAV + "  " + I("fav"), ("fav", None), len(self.fav) or None)
+        add(G_GEN + "  " + I("gen"), ("gen", None), len(self.tpls))
         for cid, cn in ui()["CATS"]:
             lst = [t for t in self.tools if t["cat"] == cid and self.vis_tool(t)]
             if not lst:
                 continue
-            add(pair(cn), None)
+            add(L(cn), None, head=True)
             for t in lst:
-                cnt = ("DEB" if t["distro"] == "deb" else "RPM") if (t["distro"] != "all" and self.dist == "all") else len(t["cmds"])
-                add(pair(t["name"]), ("tool", t["id"]), cnt)
+                cnt = ("DEB" if t["distro"] == "deb" else "RPM") if (t["distro"] != "all" and self.dist == "all") \
+                    else len(t["cmds"])
+                add(CAT_GLYPH.get(t["cat"], G_TOOL) + "  " + L(t["name"]), ("tool", t["id"]), cnt)
+                self.nav.item(self.nav.count() - 1).setToolTip(L(t["desc"]))
 
-    # ---------- views ----------
+    # ---------- render ----------
     def render(self):
         self.render_nav()
         q = self.q.text().strip()
@@ -242,120 +613,191 @@ class CommandPanel(QWidget):
         self.scroll.setWidget(w)
         if old is not None:
             old.deleteLater()
-        from .i18n import apply_language
-        apply_language(w, current_lang())
-        apply_language(self.nav, current_lang())
-        apply_language(self.dist_btns["all"].parent(), current_lang()) if False else None
         self.scroll.verticalScrollBar().setValue(0)
 
-    def _title(self, text, size=1.4):
-        l = QLabel(text)
-        f = l.font()
-        f.setBold(True)
-        f.setPointSizeF(f.pointSizeF() * size)
-        l.setFont(f)
-        l.setWordWrap(True)
-        return l
-
-    def _sec(self, text):
-        l = QLabel(text)
-        f = l.font()
-        f.setBold(True)
-        l.setFont(f)
-        return l
-
-    def home_view(self):
+    # ---------- views ----------
+    def _page(self):
         w = QWidget()
         lay = QVBoxLayout(w)
-        lay.addWidget(self._title(tr("hello")))
-        sub = QLabel(tr("sub"))
-        sub.setWordWrap(True)
-        lay.addWidget(sub)
-        stats = QLabel("%d tools · %d commands · %d file templates | %d أداة · %d أمر · %d قالب ملف" % (
-            len(self.tools), self.total, len(self.tpls), len(self.tools), self.total, len(self.tpls)))
-        stats.setObjectName("hint")
-        lay.addWidget(stats)
+        lay.setContentsMargins(18, 14, 18, 26)
+        lay.setSpacing(8)
+        return w, lay
+
+    def _pill_row(self, stats):
+        row = QWidget()
+        h = QHBoxLayout(row)
+        h.setContentsMargins(0, 0, 0, 0)
+        h.setSpacing(8)
+        for s in stats:
+            p = QLabel(s)
+            p.setObjectName("dcPill")
+            h.addWidget(p)
+        h.addStretch(1)
+        return row
+
+    def home_view(self):
+        w, lay = self._page()
+        hero = QFrame()
+        hero.setObjectName("dcHero")
+        hv = QVBoxLayout(hero)
+        hv.setContentsMargins(22, 18, 22, 18)
+        hv.setSpacing(4)
+        t = QLabel(I("hello"))
+        t.setObjectName("dcHeroT")
+        t.setWordWrap(True)
+        hv.addWidget(t)
+        s = QLabel(I("sub"))
+        s.setObjectName("dcHeroS")
+        s.setWordWrap(True)
+        hv.addWidget(s)
+        hv.addSpacing(6)
+        hv.addWidget(self._pill_row([
+            "%d %s" % (len(self.tools), I("tools")),
+            "%d %s" % (self.total, I("cmds")),
+            "%d %s" % (len(self.tpls), I("tpls")),
+        ]))
+        lay.addWidget(hero)
+
         if self.recent:
-            lay.addWidget(self._sec("🕘 " + tr("recent")))
-            for r in self.recent[:8]:
+            lay.addWidget(section(I("recent")))
+            for r in self.recent[:6]:
                 lay.addWidget(self._cmd_line(r["text"]))
-        lay.addWidget(self._sec("🧰 " + tr("tools_h")))
-        lst = QListWidget()
-        lst.setMinimumHeight(420)
-        for t in self.tools:
-            if self.vis_tool(t):
-                it = QListWidgetItem("%s  (%d)" % (pair(t["name"]), len(t["cmds"])))
-                it.setData(Qt.UserRole, t["id"])
-                it.setToolTip(pair(t["desc"]))
-                lst.addItem(it)
-        lst.itemActivated.connect(lambda it: self.go("tool", it.data(Qt.UserRole)))
-        lst.itemClicked.connect(lambda it: self.go("tool", it.data(Qt.UserRole)))
-        lay.addWidget(lst)
+
+        lay.addWidget(section(I("tools_h")))
+        grid = QGridLayout()
+        grid.setSpacing(10)
+        i = 0
+        for t2 in self.tools:
+            if not self.vis_tool(t2):
+                continue
+            grid.addWidget(ToolCard(self, t2), i // 4, i % 4)
+            i += 1
+        lay.addLayout(grid)
         lay.addStretch(1)
         return w
 
     def _cmd_line(self, text):
-        b = QPlainTextEdit(text)
-        b.setReadOnly(True)
-        b.setFixedHeight(40)
-        row = QWidget()
-        h = QHBoxLayout(row)
-        h.setContentsMargins(0, 0, 0, 0)
-        h.addWidget(b, 1)
-        rb = QPushButton(tr("run"))
-        rb.clicked.connect(lambda: self.runner(text, True))
+        box = QFrame()
+        box.setObjectName("dcCard")
+        h = QHBoxLayout(box)
+        h.setContentsMargins(8, 6, 8, 6)
+        h.setSpacing(6)
+        code = QLabel(text)
+        code.setObjectName("dcCode")
+        code.setTextFormat(Qt.PlainText)
+        code.setLayoutDirection(Qt.LeftToRight)
+        code.setWordWrap(True)
+        code.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        h.addWidget(code, 1)
+        rb = QPushButton(G_RUN + " " + I("run"))
+        rb.setObjectName("dcRun")
+        rb.clicked.connect(lambda _c=False, x=text: self.execute_plain(x))
         h.addWidget(rb)
-        return row
+        cp = QPushButton(I("copy"))
+        cp.setObjectName("dcBtn")
+        cp.clicked.connect(lambda _c=False, x=text: self.copy(x))
+        h.addWidget(cp)
+        return box
+
+    def _tool_head(self, t):
+        box = QWidget()
+        h = QHBoxLayout(box)
+        h.setContentsMargins(0, 0, 0, 2)
+        h.setSpacing(10)
+        ic = QLabel(CAT_GLYPH.get(t["cat"], G_TOOL))
+        ic.setObjectName("dcTicon")
+        ic.setFixedSize(40, 40)
+        ic.setAlignment(Qt.AlignCenter)
+        h.addWidget(ic)
+        col = QVBoxLayout()
+        col.setSpacing(1)
+        nm = QLabel(L(t["name"]))
+        nm.setObjectName("dcHeroT")
+        f = nm.font()
+        f.setPointSizeF(f.pointSizeF() * 1.15)
+        f.setBold(True)
+        nm.setFont(f)
+        nm.setStyleSheet("color:%s" % theme()["tx"])
+        col.addWidget(nm)
+        ds = QLabel(L(t["desc"]))
+        ds.setObjectName("dcHint")
+        ds.setWordWrap(True)
+        col.addWidget(ds)
+        h.addLayout(col, 1)
+        return box
 
     def tool_view(self, t):
-        w = QWidget()
-        lay = QVBoxLayout(w)
-        lay.addWidget(self._title(pair(t["name"])))
-        d = QLabel(pair(t["desc"]))
-        d.setWordWrap(True)
-        d.setObjectName("hint")
-        lay.addWidget(d)
+        w, lay = self._page()
+        lay.addWidget(self._tool_head(t))
         ins = [i for i in t["ins"] if (self.dist != "rpm" and i["deb"]) or (self.dist != "deb" and i["rpm"])]
         if ins and not self.lvl:
-            gb = QGroupBox("📥 " + tr("install"))
-            gl = QVBoxLayout(gb)
+            lay.addWidget(section(I("install")))
             for i in ins:
-                gl.addWidget(self._sec(pair([i["en"], i["ar"]])))
-                for key, lab, cmd in (("deb", tr("deb"), i["deb"]), ("rpm", tr("rpm"), i["rpm"])):
+                pn = QFrame()
+                pn.setObjectName("dcPanel")
+                pl = QVBoxLayout(pn)
+                pl.setContentsMargins(10, 8, 10, 8)
+                pl.setSpacing(4)
+                head = QLabel(L([i["en"], i["ar"]]))
+                f = head.font()
+                f.setBold(True)
+                head.setFont(f)
+                pl.addWidget(head)
+                cols = QGridLayout()
+                cols.setSpacing(10)
+                ci = 0
+                for key, cmd in (("deb", i["deb"]), ("rpm", i["rpm"])):
                     if not cmd or (self.dist != "all" and self.dist != key):
                         continue
-                    star_en = (" ★ " + tr_half("hostTag", "en")) if self.host == key else ""
-                    star_ar = (" ★ " + tr_half("hostTag", "ar")) if self.host == key else ""
-                    lab_en, lab_ar = tr_half(key, "en"), tr_half(key, "ar")
-                    gl.addWidget(QLabel("▸ %s%s | ▸ %s%s" % (lab_en, star_en, lab_ar, star_ar) if (lab_en + star_en) != (lab_ar + star_ar)
-                                        else "▸ " + lab_en))
-                    row = self._cmd_line(cmd)
-                    row.layout().itemAt(0).widget().setFixedHeight(60)
-                    run = row.layout().itemAt(1).widget()
-                    run.clicked.disconnect()
-                    run.clicked.connect(lambda _c=False, c=cmd: self.execute_plain(c))
-                    cp = QPushButton(tr("copy"))
-                    cp.clicked.connect(lambda _c=False, c=cmd: self.copy(c))
-                    row.layout().addWidget(cp)
-                    gl.addWidget(row)
-            lay.addWidget(gb)
+                    cell = QWidget()
+                    cv = QVBoxLayout(cell)
+                    cv.setContentsMargins(0, 0, 0, 0)
+                    cv.setSpacing(4)
+                    lab = I(key) + ("  " + G_FAV + " " + I("hostTag") if self.host == key else "")
+                    ll = QLabel(G_CHEV + " " + lab)
+                    ll.setObjectName("dcHint")
+                    cv.addWidget(ll)
+                    code = QLabel(cmd)
+                    code.setObjectName("dcCode")
+                    code.setTextFormat(Qt.PlainText)
+                    code.setLayoutDirection(Qt.LeftToRight)
+                    code.setWordWrap(True)
+                    code.setTextInteractionFlags(Qt.TextSelectableByMouse)
+                    cv.addWidget(code)
+                    brow = QHBoxLayout()
+                    brow.setSpacing(6)
+                    rb = QPushButton(G_RUN + " " + I("run"))
+                    rb.setObjectName("dcRun")
+                    rb.clicked.connect(lambda _c=False, x=cmd: self.execute_plain(x))
+                    brow.addWidget(rb)
+                    cp = QPushButton(I("copy"))
+                    cp.setObjectName("dcBtn")
+                    cp.clicked.connect(lambda _c=False, x=cmd: self.copy(x))
+                    brow.addWidget(cp)
+                    brow.addStretch(1)
+                    cv.addLayout(brow)
+                    cols.addWidget(cell, 0, ci)
+                    ci += 1
+                pl.addLayout(cols)
+                lay.addWidget(pn)
         shown = 0
         for sec in t["sections"]:
             cs = [c for c in sec["cmds"] if self.vis_cmd(c)]
             if not cs:
                 continue
-            lay.addWidget(self._sec("%s · %d" % (pair(sec["title"]), len(cs))))
+            lay.addWidget(section("%s  %s" % (L(sec["title"]), G_DOT + " " + str(len(cs)))))
             for c in cs:
                 lay.addWidget(CommandCard(self, c))
                 shown += 1
         if not shown:
-            lay.addWidget(QLabel(tr("noRes")))
+            e = QLabel(I("noRes"))
+            e.setObjectName("dcEmpty")
+            lay.addWidget(e)
         lay.addStretch(1)
         return w
 
     def search_view(self, q):
-        w = QWidget()
-        lay = QVBoxLayout(w)
+        w, lay = self._page()
         toks = q.lower().split()
         out = []
         for t in self.tools:
@@ -369,28 +811,37 @@ class CommandPanel(QWidget):
                 if all(tk in hay for tk in toks):
                     out.append((t, c))
         self.last_search_count = len(out)
-        lay.addWidget(self._sec("🔎 %d %s" % (len(out), tr("results"))))
+        lay.addWidget(section("%d %s" % (len(out), I("results"))))
         if not out:
-            lay.addWidget(QLabel(tr("noRes")))
+            e = QLabel(I("noRes"))
+            e.setObjectName("dcEmpty")
+            lay.addWidget(e)
         last = None
         for t, c in out[:150]:
             if last != t["id"]:
                 last = t["id"]
-                lay.addWidget(self._sec(pair(t["name"])))
+                lay.addWidget(section(L(t["name"])))
             lay.addWidget(CommandCard(self, c))
         lay.addStretch(1)
         return w
 
     def fav_view(self):
-        w = QWidget()
-        lay = QVBoxLayout(w)
-        lay.addWidget(self._title("⭐ " + tr("favT")))
-        ex = QPushButton(tr("exportFav"))
+        w, lay = self._page()
+        lay.addWidget(section(G_FAV + "  " + I("favT")))
+        row = QWidget()
+        rh = QHBoxLayout(row)
+        rh.setContentsMargins(0, 0, 0, 0)
+        ex = QPushButton(I("exportFav"))
+        ex.setObjectName("dcBtn")
         ex.clicked.connect(self.export_fav)
-        lay.addWidget(ex)
+        rh.addWidget(ex)
+        rh.addStretch(1)
+        lay.addWidget(row)
         lst = [self.cby[i] for i in self.fav if i in self.cby]
         if not lst:
-            lay.addWidget(QLabel(tr("noFav")))
+            e = QLabel(I("noFav"))
+            e.setObjectName("dcEmpty")
+            lay.addWidget(e)
         for c in lst:
             lay.addWidget(CommandCard(self, c))
         lay.addStretch(1)
@@ -409,18 +860,17 @@ class CommandPanel(QWidget):
         if path:
             with open(path, "w", encoding="utf-8") as f:
                 f.write(self.fav_script())
-            self.say(tr("savedTo") + path, raw=True)
+            self.say(I("savedTo") + path, raw=True)
 
-    # ---------- generator ----------
     def gen_view(self):
-        w = GenView(self)
-        return w
+        return GenView(self)
 
     # ---------- state / actions ----------
     def state(self, c):
         st = self.cs.get(c["id"])
         if st is None:
-            st = self.cs[c["id"]] = {"vals": {}, "fl": set(), "sudo": False, "extra": "", "pipe": "", "redir": "", "bg": False}
+            st = self.cs[c["id"]] = {"vals": {}, "fl": set(), "sudo": False, "extra": "",
+                                     "pipe": "", "redir": "", "bg": False}
         return st
 
     def copy(self, text):
@@ -437,10 +887,10 @@ class CommandPanel(QWidget):
             return self.confirm(text)
         m = QMessageBox(self)
         m.setIcon(QMessageBox.Warning)
-        m.setWindowTitle(tr("confirmT"))
-        m.setText(tr("confirmM") + "\n\n" + text)
-        yes = m.addButton(tr("runAnyway"), QMessageBox.AcceptRole)
-        m.addButton(tr("cancel"), QMessageBox.RejectRole)
+        m.setWindowTitle(I("confirmT"))
+        m.setText(I("confirmM") + "\n\n" + text)
+        yes = m.addButton(I("runAnyway"), QMessageBox.AcceptRole)
+        m.addButton(I("cancel"), QMessageBox.RejectRole)
         m.exec_()
         return m.clickedButton() is yes
 
@@ -455,7 +905,7 @@ class CommandPanel(QWidget):
     def execute(self, c, paste_only=False):
         b = E.build(c, self.state(c))
         if b["missing"] and not paste_only:
-            self.say(tr("fill") + ", ".join(b["missing"]), raw=True)
+            self.say(I("fill") + ", ".join(b["missing"]), raw=True)
             return {"missing": b["missing"]}
         if paste_only:
             self.runner(b["plain"], False)
@@ -479,66 +929,95 @@ class CommandPanel(QWidget):
             self.render()
 
 
+# ---------------------------------------------------------------- command card
 class CommandCard(QFrame):
     def __init__(self, panel, cmd):
         super().__init__()
         self.p = panel
         self.c = cmd
         self.st = panel.state(cmd)
-        self.setFrameShape(QFrame.StyledPanel)
+        self.setObjectName("dcCard")
         self.lay = QVBoxLayout(self)
+        self.lay.setContentsMargins(10, 8, 10, 9)
+        self.lay.setSpacing(5)
+
         head = QHBoxLayout()
-        dot = QLabel("●")
-        dot.setStyleSheet("color:%s" % {1: "#3fb950", 2: "#e3a008", 3: "#e5484d"}.get(cmd["lvl"], "#888"))
+        head.setSpacing(6)
+        dot = QLabel(G_DOT)
+        dot.setStyleSheet("color:%s" % {1: theme()["l1"], 2: theme()["l2"], 3: theme()["l3"]}.get(cmd["lvl"], theme()["mu"]))
+        dot.setFixedWidth(12)
         head.addWidget(dot)
-        title = QLabel(pair([cmd["en"], cmd["ar"]]))
-        title.setWordWrap(True)
+        title = QLabel(L([cmd["en"], cmd["ar"]]))
         f = title.font()
         f.setBold(True)
         title.setFont(f)
+        title.setWordWrap(True)
         head.addWidget(title, 1)
-        self.fav = QPushButton("★")
-        self.fav.setCheckable(True)
-        self.fav.setChecked(cmd["id"] in panel.fav)
-        self.fav.setFixedWidth(34)
-        self.fav.clicked.connect(lambda: panel.toggle_fav(cmd["id"]))
-        head.addWidget(self.fav)
+
         self.tpl_keys = []
         for tk in cmd["tokens"]:
             if tk["t"] == "param" and tk["key"] not in self.tpl_keys:
                 self.tpl_keys.append(tk["key"])
+
+        self.fav = QPushButton(G_FAV)
+        self.fav.setCheckable(True)
+        self.fav.setChecked(cmd["id"] in panel.fav)
+        self.fav.setObjectName("dcBtnOn" if self.fav.isChecked() else "dcBtn")
+        self.fav.setToolTip(I("fav"))
+        self.fav.setFixedWidth(32)
+        self.fav.clicked.connect(self._fav)
+        head.addWidget(self.fav)
+
         n = len(self.tpl_keys) + len(cmd["flags"])
         self.opb = None
         if n:
-            self.opb = QPushButton("⚙ %d" % n)
+            self.opb = QPushButton(G_OPT + " %d" % n)
             self.opb.setCheckable(True)
+            self.opb.setObjectName("dcBtn")
+            self.opb.setToolTip(I("opts"))
             self.opb.clicked.connect(self.toggle_opts)
             head.addWidget(self.opb)
-        cp = QPushButton(tr("copy"))
+
+        cp = QPushButton(I("copy"))
+        cp.setObjectName("dcBtn")
         cp.clicked.connect(lambda: panel.copy(E.build(cmd, self.st)["plain"]))
-        ps = QPushButton(tr("paste"))
+        head.addWidget(cp)
+        ps = QPushButton(I("paste"))
+        ps.setObjectName("dcBtn")
         ps.clicked.connect(lambda: panel.execute(cmd, paste_only=True))
-        self.run_btn = QPushButton(tr("run"))
+        head.addWidget(ps)
+        self.run_btn = QPushButton(G_RUN + " " + I("run"))
+        self.run_btn.setObjectName("dcRun")
         self.run_btn.clicked.connect(self.go)
-        for b in (cp, ps, self.run_btn):
-            head.addWidget(b)
+        head.addWidget(self.run_btn)
         self.lay.addLayout(head)
-        self.pre = QTextBrowser()
-        self.pre.setFixedHeight(46)
-        self.pre.setOpenLinks(False)
+
+        self.pre = ClickLabel(on_click=lambda: panel.copy(self.plain))
+        self.pre.setObjectName("dcCode")
+        self.pre.setLayoutDirection(Qt.LeftToRight)
+        self.pre.setTextFormat(Qt.RichText)
+        self.pre.setWordWrap(True)
+        self.pre.setMinimumHeight(34)
+        self.pre.setToolTip(I("copy"))
         self.lay.addWidget(self.pre)
         self.optbox = None
         self.inputs = {}
         self.update_preview()
 
+    def _fav(self):
+        self.p.toggle_fav(self.c["id"])
+        self.fav.setObjectName("dcBtnOn" if self.c["id"] in self.p.fav else "dcBtn")
+        self.fav.style().unpolish(self.fav)
+        self.fav.style().polish(self.fav)
+
     def update_preview(self):
         b = E.build(self.c, self.st)
-        pal = QApplication.palette()
-        col = {0: pal.text().color().name(), 1: pal.link().color().name(),
-               2: pal.highlight().color().name(), 3: "#e5484d"}
-        html = "<pre style='margin:0;font-family:monospace'>" + "".join(
-            "<span style='color:%s'>%s</span>" % (col[s["k"]], esc(s["s"])) for s in b["segs"]) + "</pre>"
-        self.pre.setHtml(html)
+        t = theme()
+        col = {0: t["cd"], 1: t["p1"], 2: t["p2"], 3: t["p3"]}
+        html = "".join("<span style='color:%s'>%s</span>" % (col[s["k"]], esc(s["s"])) for s in b["segs"])
+        if not html:
+            html = "<span style='color:%s'>&nbsp;</span>" % t["mu"]
+        self.pre.setText(html)
         self.plain = b["plain"]
         return b
 
@@ -559,21 +1038,26 @@ class CommandCard(QFrame):
         cur = self.st["vals"].get(key, p["def"])
         if p["opts"]:
             w = QComboBox()
+            w.setObjectName("dcInput")
             for o in p["opts"]:
-                w.addItem(o if o != "" else "—", o)
+                w.addItem(o if o != "" else "\u2014", o)
             i = w.findData(cur)
             w.setCurrentIndex(max(i, 0))
             w.currentIndexChanged.connect(lambda _i, k=key, ww=w: self._set(k, ww.currentData()))
         else:
             w = QLineEdit(cur)
-            w.setPlaceholderText("…")
+            w.setObjectName("dcInput")
+            w.setPlaceholderText("\u2026")
+            w.setLayoutDirection(Qt.LeftToRight)
             w.textChanged.connect(lambda t, k=key: self._set(k, t))
         w.setProperty("devkey", key)
         self.inputs[key] = w
         box = QWidget()
         h = QVBoxLayout(box)
         h.setContentsMargins(0, 0, 0, 0)
-        lab = QLabel(plabel(key) + (" (%s)" % tr("optional") if p["optional"] else ""))
+        h.setSpacing(2)
+        lab = QLabel(plabel(key) + (" (%s)" % I("optional") if p["optional"] else ""))
+        lab.setObjectName("dcHint")
         h.addWidget(lab)
         h.addWidget(w)
         return box
@@ -582,52 +1066,81 @@ class CommandCard(QFrame):
         self.st["vals"][key] = val
         w = self.inputs.get(key)
         if w is not None:
-            w.setStyleSheet("")
+            w.setObjectName("dcInput")
+            w.style().unpolish(w)
+            w.style().polish(w)
         self.update_preview()
 
     def _build_opts(self):
         box = QFrame()
+        box.setObjectName("dcPanel")
         lay = QVBoxLayout(box)
+        lay.setContentsMargins(10, 8, 10, 10)
+        lay.setSpacing(6)
         c = self.c
         if self.tpl_keys:
-            lay.addWidget(QLabel(tr("params")))
+            lay.addWidget(self._h(I("params")))
             g = QGridLayout()
+            g.setSpacing(8)
             for i, k in enumerate(self.tpl_keys):
                 g.addWidget(self._input(k), i // 2, i % 2)
             lay.addLayout(g)
         if c["flags"]:
-            lay.addWidget(QLabel(tr("flags")))
+            lay.addWidget(self._h(I("flags")))
             for i, f in enumerate(c["flags"]):
-                row = QHBoxLayout()
-                cb = QCheckBox("".join(tk["v"] if tk["t"] == "text" else "‹" + tk["key"] + "›" for tk in f["tokens"]))
-                cb.setChecked(i in self.st["fl"])
-                cb.toggled.connect(lambda on, idx=i: self._flag(idx, on))
+                rowf = QFrame()
+                rowf.setObjectName("dcFlag")
+                row = QHBoxLayout(rowf)
+                row.setContentsMargins(4, 2, 4, 2)
+                row.setSpacing(6)
+                on0 = i in self.st["fl"]
+                rowf.setStyleSheet("background:%s;" % (theme()["acs"] if on0 else "transparent"))
+                cb = QCheckBox("")
+                cb.setChecked(on0)
+                cb.toggled.connect(lambda on, idx=i, fr=rowf: self._flag_row(idx, on, fr))
                 row.addWidget(cb)
-                row.addWidget(QLabel(pair([f["en"], f["ar"]])), 1)
-                lay.addLayout(row)
+                chip = QLabel("".join(tk["v"] if tk["t"] == "text" else "<" + tk["key"] + ">" for tk in f["tokens"]))
+                chip.setObjectName("dcChip")
+                chip.setLayoutDirection(Qt.LeftToRight)
+                row.addWidget(chip)
+                row.addWidget(QLabel(L([f["en"], f["ar"]])), 1)
+                lay.addWidget(rowf)
                 for k in dict.fromkeys(tk["key"] for tk in f["tokens"] if tk["t"] == "param"):
                     if k not in self.tpl_keys:
                         lay.addWidget(self._input(k))
-        lay.addWidget(QLabel(tr("more")))
-        sd = QCheckBox(tr("sudo"))
+        lay.addWidget(self._h(I("more")))
+        sd = QCheckBox(I("sudo"))
         sd.setChecked(self.st["sudo"])
         sd.toggled.connect(lambda on: self._extra("sudo", on))
-        bg = QCheckBox(tr("bg"))
+        lay.addWidget(sd)
+        bg = QCheckBox(I("bg"))
         bg.setChecked(self.st["bg"])
         bg.toggled.connect(lambda on: self._extra("bg", on))
-        lay.addWidget(sd)
         lay.addWidget(bg)
-        for key, lab, ph in (("extra", tr("extra"), tr("extraPh")), ("pipe", tr("pipe"), tr("pipePh")),
-                             ("redir", tr("redir"), tr("redirPh"))):
-            lay.addWidget(QLabel(lab))
+        for key, lab, ph in (("extra", I("extra"), I("extraPh")), ("pipe", I("pipe"), I("pipePh")),
+                             ("redir", I("redir"), I("redirPh"))):
+            lay.addWidget(self._h(lab))
             e = QLineEdit(self.st[key])
+            e.setObjectName("dcInput")
             e.setPlaceholderText(ph)
+            e.setLayoutDirection(Qt.LeftToRight)
             e.textChanged.connect(lambda t, kk=key: self._extra(kk, t))
             lay.addWidget(e)
-        rb = QPushButton(tr("reset"))
+        rb = QPushButton(I("reset"))
+        rb.setObjectName("dcBtn")
         rb.clicked.connect(self.reset)
         lay.addWidget(rb)
         return box
+
+    def _h(self, text):
+        lab = QLabel(text)
+        lab.setObjectName("dcH")
+        return lab
+
+    def _flag_row(self, i, on, frame=None):
+        if frame is not None:
+            frame.setStyleSheet("background:%s;" % (theme()["acs"] if on else "transparent"))
+        self._flag(i, on)
 
     def _flag(self, i, on):
         if on:
@@ -652,13 +1165,16 @@ class CommandCard(QFrame):
             for k in r["missing"]:
                 w = self.inputs.get(k)
                 if w is not None:
-                    w.setStyleSheet("border:1px solid #e5484d")
+                    w.setObjectName("dcMiss")
+                    w.style().unpolish(w)
+                    w.style().polish(w)
                     first = first or w
             if first is not None:
                 first.setFocus()
         return r
 
 
+# ---------------------------------------------------------------- file generator
 class GenView(QWidget):
     def __init__(self, panel):
         super().__init__()
@@ -666,27 +1182,38 @@ class GenView(QWidget):
         self.vals = {}
         self.idx = 0
         lay = QVBoxLayout(self)
-        lay.addWidget(panel._title("🧱 %s (%d)" % (tr("genT"), len(panel.tpls))))
-        s = QLabel(tr("genS"))
+        lay.setContentsMargins(18, 14, 18, 26)
+        lay.setSpacing(8)
+        lay.addWidget(section("%s  %s %d" % (G_GEN + "  " + I("genT"), G_DOT, len(panel.tpls))))
+        s = QLabel(I("genS"))
+        s.setObjectName("dcHint")
         s.setWordWrap(True)
         lay.addWidget(s)
         self.sel = QComboBox()
+        self.sel.setObjectName("dcInput")
         for i, t in enumerate(panel.tpls):
             self.sel.addItem("%s: %s  (%s)" % (t["c"], t["n"], t["f"]), i)
         self.sel.currentIndexChanged.connect(self.pick)
         lay.addWidget(self.sel)
         self.form = QGridLayout()
+        self.form.setSpacing(8)
         lay.addLayout(self.form)
         self.fname = QLabel("")
+        self.fname.setObjectName("dcFname")
         lay.addWidget(self.fname)
         bar = QHBoxLayout()
+        bar.setSpacing(6)
         for key, fn in (("copy", self.copy), ("saveAs", self.save_as), ("writeDir", self.save_dir)):
-            b = QPushButton(tr(key))
+            b = QPushButton(I(key))
+            b.setObjectName("dcBtn")
             b.clicked.connect(fn)
             bar.addWidget(b)
+        bar.addStretch(1)
         lay.addLayout(bar)
         self.out = QPlainTextEdit()
-        self.out.setMinimumHeight(360)
+        self.out.setObjectName("dcOut")
+        self.out.setMinimumHeight(340)
+        self.out.setLayoutDirection(Qt.LeftToRight)
         lay.addWidget(self.out, 1)
         self.draw()
 
@@ -694,7 +1221,7 @@ class GenView(QWidget):
         return self.p.tpls[self.idx]
 
     def pick(self, _i):
-        self.idx = self.sel.currentData()
+        self.idx = self.sel.currentData() or 0
         self.draw()
 
     def values(self):
@@ -709,8 +1236,12 @@ class GenView(QWidget):
         F = E.template_fields()
         en = ui()["GEN_EN"]
         for i, k in enumerate(self.tpl()["k"]):
-            self.form.addWidget(QLabel("%s | %s" % (en.get(k, k), F[k][0])), i // 2 * 2, i % 2)
+            lab = QLabel(en.get(k, k))
+            lab.setObjectName("dcHint")
+            self.form.addWidget(lab, i // 2 * 2, i % 2)
             e = QLineEdit(self.vals.get(k, F[k][1]))
+            e.setObjectName("dcInput")
+            e.setLayoutDirection(Qt.LeftToRight)
             e.textChanged.connect(lambda t, kk=k: (self.vals.__setitem__(kk, t), self.gen()))
             self.form.addWidget(e, i // 2 * 2 + 1, i % 2)
         self.gen()
@@ -718,7 +1249,7 @@ class GenView(QWidget):
     def gen(self):
         t = self.tpl()
         self.out.setPlainText(E.render_template(t, self.values()))
-        self.fname.setText("📄 " + t["f"])
+        self.fname.setText(t["f"])
 
     def copy(self):
         QApplication.clipboard().setText(self.out.toPlainText())
@@ -730,7 +1261,7 @@ class GenView(QWidget):
         if path:
             with open(path, "w", encoding="utf-8") as f:
                 f.write(self.out.toPlainText())
-            self.p.say(tr("savedTo") + path, raw=True)
+            self.p.say(I("savedTo") + path, raw=True)
 
     def save_dir(self):
         d = QFileDialog.getExistingDirectory(self, "", os.path.expanduser("~"))
@@ -739,4 +1270,4 @@ class GenView(QWidget):
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, "w", encoding="utf-8") as f:
                 f.write(self.out.toPlainText())
-            self.p.say(tr("savedTo") + path, raw=True)
+            self.p.say(I("savedTo") + path, raw=True)

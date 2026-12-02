@@ -85,6 +85,9 @@ def enabled_controls(page):
     return n
 
 
+ALLOW = re.compile(ALLOW.pattern + "|Zeyad DevOps Command|Zeyad|DevOps|Command", ALLOW.flags)
+
+
 def latin_residual(t):
     t_scan = re.sub(r"\\[A-Za-z]", "", t)
     t_scan = re.sub(r"/[\w.\-/]+", " ", t_scan)

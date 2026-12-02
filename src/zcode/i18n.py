@@ -88,25 +88,34 @@ def apply_language(root, lang, app=None):
     lp = getattr(root, "link_panel", None)
     if lp is not None and hasattr(lp, "set_lang"):
         lp.set_lang(lang)
-    def _lp_managed(w):
-        return lp is not None and (w is lp or lp.isAncestorOf(w))
+    dc = getattr(root, "devcmd_panel", None)
+    if dc is not None and hasattr(dc, "set_lang"):
+        dc.set_lang(lang)
+
+    def _managed(w):
+        """Panels that translate themselves own every string inside them."""
+        if lp is not None and (w is lp or lp.isAncestorOf(w)):
+            return True
+        if dc is not None and (w is dc or dc.isAncestorOf(w)):
+            return True
+        return False
     from PyQt5.QtWidgets import QTreeWidget, QListWidget
     for w in root.findChildren(QLabel):
-        if not _lp_managed(w):
+        if not _managed(w):
             _swap(w.text, w.setText, w, lang)
     for w in root.findChildren(QAbstractButton):
-        if not _lp_managed(w):
+        if not _managed(w):
             _swap(w.text, w.setText, w, lang)
     for w in root.findChildren(QGroupBox):
-        if not _lp_managed(w):
+        if not _managed(w):
             _swap(w.title, w.setTitle, w, lang)
     for w in root.findChildren(QDockWidget):
-        if not _lp_managed(w):
+        if not _managed(w):
             _swap(w.windowTitle, w.setWindowTitle, w, lang)
     from PyQt5.QtWidgets import QPlainTextEdit, QTextEdit
     for cls in (QLineEdit, QPlainTextEdit, QTextEdit):
         for w in root.findChildren(cls):
-            if not _lp_managed(w):
+            if not _managed(w):
                 _swap(w.placeholderText, w.setPlaceholderText, w, lang)
     for tw in root.findChildren(QTabWidget):
         if getattr(tw, "_i18n_skip", False):
@@ -121,6 +130,8 @@ def apply_language(root, lang, app=None):
             if i < tw.count():
                 tw.setTabText(i, pick(o, lang))
     for cb in root.findChildren(QComboBox):
+        if _managed(cb):
+            continue
         origs = getattr(cb, "_i18n_items", None)
         if origs is None:
             origs = [cb.itemText(i) for i in range(cb.count())]

@@ -662,6 +662,8 @@ class MainWindow(HubHost, QMainWindow):
             i = self.tools_tabs.indexOf(dc)
             if i >= 0:
                 self.tools_tabs.setTabText(i, T("Command | الأوامر"))
+            if hasattr(dc, "set_lang"):
+                dc.set_lang(self.lang)
         pi = getattr(self, "plugins_info", None)
         if pi is not None:
             i = self.tools_tabs.indexOf(pi)
@@ -2253,7 +2255,7 @@ class MainWindow(HubHost, QMainWindow):
         if not logo.isNull():
             box.setIconPixmap(logo.scaled(96, 96, Qt.KeepAspectRatio,
                                           Qt.SmoothTransformation))
-        box.setText("Z Code 3.58.10\n" + T(
+        box.setText("Z Code 3.58.11\n" + T(
             "A DevOps IDE with smart completion, terminal and tools. | "
             "بيئة DevOps متكاملة: محرر بإكمال ذكي وطرفية وأدوات.") +
             "\n\nDevelop By Zeyad Hossam")
@@ -2475,6 +2477,29 @@ class MainWindow(HubHost, QMainWindow):
         if t is not None:
             t.write(text.encode("utf-8") + (b"\r" if enter else b""))
 
+    def _devcmd_term(self, action):
+        """Terminal strip of the Command tab: stop / kill / clear / external / hide."""
+        td = self.terminal_dock
+        t = self.terminal.current()
+        if action == "toggle":
+            td.setVisible(not td.isVisible())
+            return
+        if action == "hide":
+            td.hide()
+        elif action == "clear" and t is not None:
+            t.clear()
+        elif action == "stop" and t is not None:
+            t.write(b"\x03")
+            td.show()
+        elif action == "kill":
+            if t is not None:
+                t.restart_shell()
+            td.show()
+        elif action == "ext":
+            td.setFloating(True)
+            td.show()
+            td.raise_()
+
     # ---------- plugins ----------
     def _build_plugins_info(self):
         return pluginsmod.PluginManagerWidget(self._plugin_api, self._plugin_errors,
@@ -2506,7 +2531,7 @@ class MainWindow(HubHost, QMainWindow):
         for title, widget in self._plugin_api.tabs:
             self.tools_tabs.addTab(widget, T(title))
         from .devcmd import CommandPanel
-        self.devcmd_panel = CommandPanel(self._devcmd_run)
+        self.devcmd_panel = CommandPanel(self._devcmd_run, term=self._devcmd_term)
         self.tools_tabs.addTab(self.devcmd_panel, T("Command | الأوامر"))
         self.plugins_info = self._build_plugins_info()
         self.tools_tabs.addTab(self.plugins_info, T("Plugins | إضافات"))
