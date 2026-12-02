@@ -533,6 +533,9 @@ class NetworkTabsPanel(QWidget):
         self.tabs.addTab(self.uptime, "Uptime | المراقبة")
         self.tabs.addTab(self.tools, "whois+WoL | أدوات")
         self.tabs.addTab(self.proxy, "Proxy | بروكسي")
+        from .pingmap import PingMapPage
+        self.pingmap = PingMapPage()
+        self.tabs.addTab(self.pingmap, "Ping Map | خريطة الطريق")
 
     def __getattr__(self, name):
         if name.startswith("__"):
