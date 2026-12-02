@@ -2238,30 +2238,50 @@ class MainWindow(HubHost, QMainWindow):
                             "ZCode-User-Guide-%s.pdf" % lang.upper())
 
     def guide_page(self, lang):
-        """Build (once per guide version) the in-app viewer page for a guide PDF.
-        The PDF and the pdf.js scripts are inlined, so the page needs no network
-        and no file access from inside the web view."""
-        import base64
+        """Build the in-app guide page: the bundled guide PDF's pages, drawn at
+        build time, shown inside Z Code with no network and no plugin."""
         here = os.path.dirname(os.path.abspath(__file__))
-        pdf = self.guide_pdf_path(lang)
-        tpl = os.path.join(here, "data", "pdfjs", "viewer.html")
+        gdir = os.path.join(here, "data", "guide", lang)
+        if not os.path.isdir(gdir):
+            return None
+        pages = sorted(f for f in os.listdir(gdir) if f.endswith(".jpg"))
+        if not pages:
+            return None
         cache = os.path.join(os.path.expanduser("~"), ".cache", "z-code", "guide")
-        out = os.path.join(cache, "guide-%s-%s.html" % (lang, os.path.getsize(pdf)))
-        if os.path.exists(out) and os.path.getmtime(out) >= os.path.getmtime(pdf):
-            return out
+        out = os.path.join(cache, "guide-%s.html" % lang)
         try:
             os.makedirs(cache, exist_ok=True)
-            title = ("دليل Z Code — عربي" if lang == "ar" else "Z Code guide — English")
-            with open(tpl, encoding="utf-8") as f:
-                html = f.read()
-            with open(os.path.join(here, "data", "pdfjs", "pdf.min.js"), encoding="utf-8") as f:
-                lib = f.read()
-            with open(os.path.join(here, "data", "pdfjs", "pdf.worker.min.js"), encoding="utf-8") as f:
-                worker = f.read()
-            with open(pdf, "rb") as f:
-                b64 = base64.b64encode(f.read()).decode()
-            html = (html.replace("%%TITLE%%", title).replace("%%WORKER%%", worker)
-                        .replace("%%PDFJS%%", lib).replace("%%B64%%", b64))
+            ar = lang == "ar"
+            title = "دليل Z Code" if ar else "Z Code guide"
+            imgs = "\n".join(
+                '<img class="pg" loading="lazy" src="%s" alt="%d">'
+                % (QUrl.fromLocalFile(os.path.join(gdir, f)).toString(), i + 1)
+                for i, f in enumerate(pages))
+            html = """<!doctype html><html lang="%(lang)s" dir="%(dir)s"><meta charset="utf-8">
+<title>%(title)s</title><style>
+html,body{margin:0;padding:0;background:#3b4048;color:#e8eaed;
+ font-family:'DejaVu Sans','Noto Kufi Arabic',sans-serif;font-size:13px}
+#bar{position:sticky;top:0;z-index:9;display:flex;align-items:center;gap:8px;
+ padding:6px 10px;background:#22262c;border-bottom:1px solid #000}
+#bar .name{font-weight:bold;flex:1}
+#bar button{background:#33383f;color:#e8eaed;border:1px solid #4a5058;border-radius:4px;
+ padding:3px 9px;cursor:pointer}
+#bar span.n{color:#aab1ba}
+#pages{padding:14px 12px 40px;text-align:center}
+img.pg{display:block;margin:0 auto 14px;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.5);
+ max-width:100%%}
+</style><body>
+<div id="bar"><span class="name">%(title)s</span><span class="n">%(n)d</span>
+<button id="o">-</button><button id="i">+</button><button id="f">100%%</button></div>
+<div id="pages">%(imgs)s</div>
+<script>
+var z=1.0,p=document.getElementById('pages');
+function set(v){z=Math.min(3,Math.max(0.4,v));p.style.zoom=z;document.getElementById('f').textContent=Math.round(z*100)+'%%';}
+document.getElementById('i').onclick=function(){set(z+0.2)};
+document.getElementById('o').onclick=function(){set(z-0.2)};
+document.getElementById('f').onclick=function(){set(1)};
+</script></body></html>""" % {"lang": lang, "dir": "rtl" if ar else "ltr", "title": title,
+                            "n": len(pages), "imgs": imgs}
             tmp = out + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
                 f.write(html)
