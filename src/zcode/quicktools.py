@@ -132,22 +132,8 @@ class QuickTools(QWidget):
         return w
 
     def _base64(self):
-        w, lay = _page(self)
-        src = QPlainTextEdit()
-        out = QPlainTextEdit(); out.setReadOnly(True)
-        def enc():
-            out.setPlainText(base64.b64encode(src.toPlainText().encode()).decode())
-        def dec():
-            try:
-                out.setPlainText(base64.b64decode(src.toPlainText().strip()).decode("utf-8", "replace"))
-            except Exception as ex:
-                out.setPlainText("✗ " + str(ex)[:120])
-        row = QHBoxLayout()
-        b1 = QPushButton("Encode"); b1.clicked.connect(enc)
-        b2 = QPushButton("Decode"); b2.clicked.connect(dec)
-        row.addWidget(b1); row.addWidget(b2); row.addStretch(1)
-        lay.addWidget(src, 1); lay.addLayout(row); lay.addWidget(out, 1)
-        return w
+        from .b64widget import Base64Widget
+        return Base64Widget()
 
     def _hash(self):
         w, lay = _page(self)

@@ -12,7 +12,7 @@ app = QApplication.instance() or QApplication([])
 from zcode.i18n import apply_language, AR_RE
 
 ALLOW = re.compile(
-    r"(?<![\w.])(?:docker\.io|C\#|Docker|Git|GitHub|K8s|Kubernetes|SQL|SQLite|Redis|Mongo|MySQL|Postgre|Postman|"
+    r"(?<![\w.])(?:docker\.io|C\#|Docker|MD5|SHA|Git|GitHub|K8s|Kubernetes|SQL|SQLite|Redis|Mongo|MySQL|Postgre|Postman|"
     r"Ctrl|Alt|Shift|Enter|URL|HTTP|HTTPS|GET|POST|PUT|PATCH|DELETE|JSON|YAML|XML|CSV|API|CLI|GUI|IDE|SDK|"
     r"PNG|PDF|SVG|HTML|CSS|JS|TS|Node|npm|CI|CD|IaC|AWS|Azure|GCP|Terraform|Ansible|"
     r"Jenkins|Mermaid|example\.com|root|ubuntu|ed25519|EdDSA|HMAC|PEM|JWT|exp|iat|nbf|now|logs|tail|openssl|ssh-keygen|ssh-add|ssh-copy-id|scp|HS|RS|ES|PS|Linux|Ubuntu|Debian|RedHat|RHEL|SSH|NFS|Samba|LVM|PC|IP|MAC|ARP|"

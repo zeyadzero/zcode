@@ -1519,28 +1519,8 @@ class ToolsPanel(QWidget):
         tabs.addTab(self._json_tab(), "JSON")
 
     def _base64_tab(self):
-        w = QWidget(); lay = QVBoxLayout(w)
-        self.b64_in = QPlainTextEdit(); lay.addWidget(self.b64_in, 2)
-        row = QHBoxLayout()
-        e = QPushButton("Encode | تشفير"); d = QPushButton("Decode | فك")
-        row.addWidget(e); row.addWidget(d); lay.addLayout(row)
-        self.b64_out = QPlainTextEdit(); self.b64_out.setReadOnly(True)
-        lay.addWidget(self.b64_out, 2)
-        import base64
-        def enc():
-            try:
-                self.b64_out.setPlainText(base64.b64encode(
-                    self.b64_in.toPlainText().encode()).decode())
-            except Exception as ex:
-                self.b64_out.setPlainText(str(ex))
-        def dec():
-            try:
-                self.b64_out.setPlainText(base64.b64decode(
-                    self.b64_in.toPlainText().strip()).decode())
-            except Exception as ex:
-                self.b64_out.setPlainText(str(ex))
-        e.clicked.connect(enc); d.clicked.connect(dec)
-        return w
+        from .b64widget import Base64Widget
+        return Base64Widget()
 
     def _password_tab(self):
         w = QWidget(); lay = QVBoxLayout(w)
