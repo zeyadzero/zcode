@@ -15,7 +15,7 @@ from PyQt5.QtWidgets import (
 )
 from .i18n import T, set_textT
 from .panels import OutputBox
-from .dap import DAPClient, DAPError, python_adapter_cmd, js_adapter_cmd, JS_EXT, c_adapter_cmd, C_EXT, java_adapter_cmd, JAVA_EXT, php_adapter_cmd, PHP_EXT, bash_adapter_cmd, BASH_EXT, go_adapter_cmd, rust_adapter_cmd, RUST_EXT, csharp_adapter_cmd, CSHARP_EXT, ruby_adapter_cmd, RUBY_EXT, kotlin_adapter_cmd, KOTLIN_EXT, perl_adapter_cmd, PERL_EXT, lua_adapter_cmd, LUA_EXT, r_adapter_cmd, R_EXT
+from .dap import DAPClient, DAPError, python_adapter_cmd, js_adapter_cmd, JS_EXT, c_adapter_cmd, C_EXT, java_adapter_cmd, JAVA_EXT, php_adapter_cmd, PHP_EXT, bash_adapter_cmd, BASH_EXT, go_adapter_cmd, rust_adapter_cmd, RUST_EXT, csharp_adapter_cmd, CSHARP_EXT, ruby_adapter_cmd, RUBY_EXT, kotlin_adapter_cmd, KOTLIN_EXT, perl_adapter_cmd, PERL_EXT, lua_adapter_cmd, LUA_EXT, r_adapter_cmd, R_EXT, sql_adapter_cmd, SQL_EXT
 from .goadapter import GO_EXT
 
 
@@ -244,6 +244,8 @@ class DebugPanel(QWidget):
                     "R is not installed, so R cannot be debugged here | "
                     "R مش متسطّبة، فمش هنقدر نصحح R هنا"))
                 return
+        elif ext in SQL_EXT:
+            cmd = sql_adapter_cmd()
         elif ext in KOTLIN_EXT:
             cmd = kotlin_adapter_cmd()
             if cmd is None:

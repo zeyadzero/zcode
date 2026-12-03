@@ -226,6 +226,7 @@ KOTLIN_EXT = (".kt", ".kts")
 PERL_EXT = (".pl", ".perl")
 LUA_EXT = (".lua",)
 R_EXT = (".r", ".R")
+SQL_EXT = (".sql",)
 
 
 def js_adapter_cmd():
@@ -345,6 +346,15 @@ def r_adapter_cmd():
         return None
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     boot = ("import sys; sys.path.insert(0, %r); from zcode.radapter import main; main()" % root)
+    return [sys.executable, "-c", boot]
+
+
+def sql_adapter_cmd():
+    """Our own SQL adapter (stdlib sqlite3 engine inside the adapter)."""
+    import sys
+    import os
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    boot = ("import sys; sys.path.insert(0, %r); from zcode.sqladapter import main; main()" % root)
     return [sys.executable, "-c", boot]
 
 
