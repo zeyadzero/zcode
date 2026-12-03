@@ -582,8 +582,8 @@ class RunbookRecorder:
         import re as _re
         if RunbookRecorder._ANSI_STRIP is None:
             RunbookRecorder._ANSI_STRIP = _re.compile(
-                "\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07]*\x07"
-                "|\x1b[()][0-9A-Z]|[\x00-\x08\x0b-\x1f]")
+                r"\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07]*\x07"
+                r"|\x1b[()][0-9A-Z]|[\x00-\x08\x0b-\x1f]")
         txt = getattr(leaf, "out_buf", "") or ""
         txt = RunbookRecorder._ANSI_STRIP.sub("", txt)
         lines = [l for l in txt.splitlines() if l.strip()]
