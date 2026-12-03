@@ -1,0 +1,373 @@
+"""Real drawn ERD canvas (3.87.0) - replaces the Mermaid-text ER page.
+
+Table boxes with their columns and PK/FK markers, relationship lines labelled
+with the FK columns and an arrow at the referenced end. Boxes are draggable
+(and the layout is saved per connection), the view pans and zooms, a table or
+a group can be isolated to show only its FK neighbours, and the diagram
+exports to PNG, SVG and PDF. Theme colors only (no hard-coded brand colors).
+
+Data comes from the live connection: DBBackend.list_tables/list_columns plus
+dbstudio.list_fks.
+"""
+import json
+import os
+
+from PyQt5.QtCore import Qt, QRectF, QPointF
+from PyQt5.QtGui import QColor, QPainter, QPen, QFont, QPolygonF, QImage
+from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QComboBox,
+                             QGraphicsView, QGraphicsScene, QGraphicsItem, QGraphicsTextItem,
+                             QFileDialog, QLabel)
+
+from .dbstudio import list_fks
+from . import userfile as _uf
+
+TITLE_H = 24
+ROW_H = 18
+BOX_W = 200
+def _pal():
+    from PyQt5.QtWidgets import QApplication
+    p = QApplication.palette()
+    return {"bg": p.window().color(), "fg": p.windowText().color(),
+            "base": p.base().color(), "hi": p.highlight().color()}
+
+
+def _load_layouts():
+    try:
+        with open(_uf.userfile("erd_layouts.json"), "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def _save_layout(conn_key, positions):
+    data = _load_layouts()
+    data[conn_key] = positions
+    target = _uf.userfile("erd_layouts.json")
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    with open(target, "w", encoding="utf-8") as f:
+        json.dump(data, f)
+
+
+class TableBox(QGraphicsItem):
+    def __init__(self, name, columns, fks_for, scene_ref):
+        """columns: [(name, type, notnull, pk)]; fks_for: {(col): (ref_table, ref_col)}"""
+        super().__init__()
+        self.name = name
+        self.columns = columns
+        self.fks_for = fks_for
+        self._scene_ref = scene_ref
+        self.h = TITLE_H + ROW_H * max(1, len(columns))
+        self.setFlags(QGraphicsItem.ItemIsMovable | QGraphicsItem.ItemIsSelectable
+                      | QGraphicsItem.ItemSendsGeometryChanges)
+        self.setZValue(1)
+
+    def boundingRect(self):
+        return QRectF(0, 0, BOX_W, self.h)
+
+    def row_center(self, col):
+        for i, (cn, _t, _nn, _pk) in enumerate(self.columns):
+            if cn == col:
+                return self.scenePos() + QPointF(BOX_W, TITLE_H + ROW_H * i + ROW_H / 2)
+        return self.scenePos() + QPointF(BOX_W, TITLE_H / 2)
+
+    def title_center(self):
+        return self.scenePos() + QPointF(0, TITLE_H / 2)
+
+    def paint(self, p, opt, widget=None):
+        pal = _pal()
+        r = self.boundingRect()
+        sel = self.isSelected()
+        p.setPen(QPen(pal["hi"] if sel else pal["fg"], 2 if sel else 1))
+        p.setBrush(pal["hi"] if sel else pal["fg"])
+        p.drawRect(QRectF(0, 0, BOX_W, TITLE_H))
+        p.setBrush(pal["base"])
+        p.drawRect(QRectF(0, TITLE_H, BOX_W, self.h - TITLE_H))
+        f = QFont(p.font())
+        f.setBold(True)
+        p.setFont(f)
+        p.setPen(pal["bg"])
+        p.drawText(QRectF(6, 0, BOX_W - 12, TITLE_H), Qt.AlignVCenter, self.name)
+        f.setBold(False)
+        p.setFont(f)
+        for i, (cn, typ, nn, pk) in enumerate(self.columns):
+            y = TITLE_H + ROW_H * i
+            p.setPen(pal["fg"])
+            mark = "🔑 " if pk else ("🔗 " if cn in self.fks_for else "   ")
+            p.drawText(QRectF(4, y, BOX_W - 8, ROW_H), Qt.AlignVCenter,
+                       "%s%s  %s" % (mark, cn, (typ or "")[:18]))
+
+    def itemChange(self, change, value):
+        if change == QGraphicsItem.ItemPositionHasChanged and self._scene_ref:
+            self._scene_ref.update_edges()
+        return super().itemChange(change, value)
+
+    def mouseDoubleClickEvent(self, ev):
+        if self._scene_ref:
+            self._scene_ref.isolate([self.name])
+        super().mouseDoubleClickEvent(ev)
+
+
+class Edge(QGraphicsItem):
+    def __init__(self, src_box, col, dst_box, ref_col):
+        super().__init__()
+        self.src, self.col, self.dst, self.ref_col = src_box, col, dst_box, ref_col
+        self.setZValue(0)
+
+    def _ends(self):
+        a = self.src.row_center(self.col)
+        b = self.dst.row_center(self.ref_col)
+        if self.src is self.dst or abs(a.x() - b.x()) < 1:
+            b = self.dst.title_center()
+        return a, b
+
+    def boundingRect(self):
+        a, b = self._ends()
+        return QRectF(a, b).normalized().adjusted(-60, -30, 60, 30)
+
+    def paint(self, p, opt, widget=None):
+        pal = _pal()
+        a, b = self._ends()
+        p.setPen(QPen(pal["fg"], 1.4))
+        p.drawLine(a, b)
+        # arrow at the referenced end
+        d = b - a
+        n = (d.x() ** 2 + d.y() ** 2) ** 0.5 or 1.0
+        ux, uy = d.x() / n, d.y() / n
+        tip = b
+        p1 = QPointF(tip.x() - 10 * ux - 5 * uy, tip.y() - 10 * uy + 5 * ux)
+        p2 = QPointF(tip.x() - 10 * ux + 5 * uy, tip.y() - 10 * uy - 5 * ux)
+        p.setBrush(pal["fg"])
+        p.drawPolygon(QPolygonF([tip, p1, p2]))
+        # label "col → ref_col" at the middle
+        mid = QPointF((a.x() + b.x()) / 2, (a.y() + b.y()) / 2)
+        f = QFont(p.font())
+        f.setPointSizeF(max(7.0, f.pointSizeF() - 1.5))
+        p.setFont(f)
+        label = "%s → %s" % (self.col, self.ref_col)
+        p.setPen(pal["hi"])
+        p.drawText(mid + QPointF(4, -4), label)
+
+
+class ErdScene(QGraphicsScene):
+    """Owns the boxes/edges for one connection's schema."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.conn_key = ""
+        self.boxes = {}       # table -> TableBox
+        self.edges = []
+        self._all_tables = []
+        self._columns = {}
+        self._fks = []
+        self.backend = None
+
+    def load(self, backend, conn_key):
+        self.backend = backend
+        self.conn_key = conn_key
+        self._all_tables = [t for t in backend.list_tables() if not t.startswith("sqlite_")]
+        self._columns = {}
+        for t in self._all_tables:
+            try:
+                self._columns[t] = backend.list_columns(t)
+            except Exception:
+                self._columns[t] = []
+        try:
+            self._fks = [(a, c, rt, rc) for a, c, rt, rc in list_fks(backend)
+                         if a in self._columns and rt in self._columns]
+        except Exception:
+            self._fks = []
+        self.show_tables(self._all_tables)
+
+    def show_tables(self, tables):
+        self.clear()
+        self.boxes = {}
+        self.edges = []
+        saved = _load_layouts().get(self.conn_key, {})
+        fk_cols = {}
+        for t, c, rt, rc in self._fks:
+            fk_cols.setdefault(t, {})[c] = (rt, rc)
+        for i, t in enumerate(tables):
+            box = TableBox(t, self._columns.get(t, []), fk_cols.get(t, {}), self)
+            if t in saved:
+                box.setPos(saved[t][0], saved[t][1])
+            else:
+                box.setPos(60 + (i % 4) * (BOX_W + 80), 60 + (i // 4) * 220)
+            self.addItem(box)
+            self.boxes[t] = box
+        for t, c, rt, rc in self._fks:
+            if t in self.boxes and rt in self.boxes:
+                e = Edge(self.boxes[t], c, self.boxes[rt], rc)
+                self.addItem(e)
+                self.edges.append(e)
+        self.update_edges()
+
+    def update_edges(self):
+        for e in self.edges:
+            e.prepareGeometryChange()
+            e.update()
+
+    def isolate(self, names):
+        keep = set(names)
+        for t, c, rt, rc in self._fks:
+            if t in keep:
+                keep.add(rt)
+            if rt in keep:
+                keep.add(t)
+        self.show_tables([t for t in self._all_tables if t in keep])
+
+    def show_all(self):
+        self.show_tables(self._all_tables)
+
+    def save_layout(self):
+        _save_layout(self.conn_key, {t: [b.pos().x(), b.pos().y()] for t, b in self.boxes.items()})
+
+    # ---------- export ----------
+    def _target_rect(self):
+        r = QRectF()
+        for b in self.boxes.values():
+            r = r.united(b.sceneBoundingRect())
+        return r.adjusted(-30, -30, 30, 30) if not r.isNull() else QRectF(0, 0, 400, 300)
+
+    def export_png(self, path, scale=2):
+        r = self._target_rect()
+        img = QImage(int(r.width() * scale), int(r.height() * scale), QImage.Format_ARGB32)
+        img.fill(_pal()["bg"])
+        p = QPainter(img)
+        p.setRenderHint(QPainter.Antialiasing)
+        self.render(p, QRectF(img.rect()), r)
+        p.end()
+        img.save(path)
+        return path
+
+    def export_svg(self, path):
+        from PyQt5.QtSvg import QSvgGenerator
+        r = self._target_rect()
+        gen = QSvgGenerator()
+        gen.setFileName(path)
+        gen.setSize(r.size().toSize())
+        gen.setViewBox(r)
+        gen.setTitle("Z Code ERD")
+        p = QPainter(gen)
+        self.render(p, QRectF(QPointF(0, 0), r.size()), r)
+        p.end()
+        return path
+
+    def export_pdf(self, path):
+        from PyQt5.QtPrintSupport import QPrinter
+        from PyQt5.QtCore import QSizeF
+        r = self._target_rect()
+        pr = QPrinter(QPrinter.HighResolution)
+        pr.setOutputFormat(QPrinter.PdfFormat)
+        pr.setOutputFileName(path)
+        pr.setPageSizeMM(QSizeF(max(100, min(1189, r.width())), max(100, min(841, r.height()))))
+        p = QPainter(pr)
+        page = pr.pageRect()
+        self.render(p, QRectF(0, 0, page.width(), page.height()), r)
+        p.end()
+        return path
+
+
+class ErdView(QGraphicsView):
+    def __init__(self, scene, parent=None):
+        super().__init__(scene, parent)
+        self.setRenderHint(QPainter.Antialiasing)
+        self.setDragMode(QGraphicsView.ScrollHandDrag)
+        self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
+
+    def wheelEvent(self, ev):
+        f = 1.15 if ev.angleDelta().y() > 0 else 1 / 1.15
+        if 0.1 < self.transform().m11() * f < 8:
+            self.scale(f, f)
+
+
+class ErdPage(QWidget):
+    """The ER diagram sub-tab page: toolbar + the canvas."""
+
+    def __init__(self, get_backends, parent=None):
+        super().__init__(parent)
+        self._get_backends = get_backends
+        lay = QVBoxLayout(self)
+        bar = QHBoxLayout()
+        self.conn = QComboBox()
+        self.refresh_b = QPushButton("تحديث | refresh")
+        self.all_b = QPushButton("كل الجداول | show all")
+        self.iso_b = QPushButton("اعزل المحدد وجيرانه | isolate selection + neighbours")
+        self.png_b = QPushButton("PNG")
+        self.svg_b = QPushButton("SVG")
+        self.pdf_b = QPushButton("PDF")
+        self.info = QLabel("")
+        for wgt in (self.conn, self.refresh_b, self.all_b, self.iso_b, self.png_b, self.svg_b, self.pdf_b):
+            bar.addWidget(wgt)
+        bar.addWidget(self.info, 1)
+        lay.addLayout(bar)
+        self.scene = ErdScene()
+        self.view = ErdView(self.scene)
+        lay.addWidget(self.view, 1)
+        self.refresh_b.clicked.connect(self.reload)
+        self.all_b.clicked.connect(self.scene.show_all)
+        self.iso_b.clicked.connect(self._isolate_sel)
+        self.png_b.clicked.connect(lambda: self._export("png"))
+        self.svg_b.clicked.connect(lambda: self._export("svg"))
+        self.pdf_b.clicked.connect(lambda: self._export("pdf"))
+        self.conn.currentIndexChanged.connect(self.reload)
+
+    def showEvent(self, ev):
+        self._fill_conns()
+        super().showEvent(ev)
+
+    def _fill_conns(self):
+        cur = self.conn.currentText()
+        self.conn.blockSignals(True)
+        self.conn.clear()
+        for name in self._get_backends():
+            self.conn.addItem(name)
+        if cur:
+            i = self.conn.findText(cur)
+            if i >= 0:
+                self.conn.setCurrentIndex(i)
+        self.conn.blockSignals(False)
+        if self.conn.count() and not self.scene.boxes:
+            self.reload()
+
+    def reload(self):
+        name = self.conn.currentText()
+        b = self._get_backends().get(name)
+        if not b or not b.is_sql:
+            self.info.setText("اتصل بقاعدة SQL الأول | connect to a SQL connection first")
+            return
+        try:
+            self.scene.load(b, name)
+            self.view.fitInView(self.scene._target_rect(), Qt.KeepAspectRatio)
+            self.info.setText("%d جدول، %d علاقة | %d tables, %d relations"
+                              % (len(self.scene.boxes), len(self.scene.edges),
+                                 len(self.scene.boxes), len(self.scene.edges)))
+        except Exception as e:
+            self.info.setText("خطأ | error: %s" % e)
+
+    def _isolate_sel(self):
+        names = [b.name for b in self.scene.boxes.values() if b.isSelected()]
+        if names:
+            self.scene.isolate(names)
+        self.info.setText("%d جدول ظاهر | %d tables shown" % (len(self.scene.boxes), len(self.scene.boxes)))
+
+    def _export(self, kind):
+        if not self.scene.boxes:
+            self.info.setText("مفيش رسم لسه | nothing to export")
+            return
+        self.scene.save_layout()
+        path, _ = QFileDialog.getSaveFileName(self, "Export " + kind.upper(), "erd." + kind,
+                                              "*." + kind)
+        if not path:
+            return
+        try:
+            getattr(self.scene, "export_" + kind)(path)
+            self.info.setText("✓ %s" % path)
+        except Exception as e:
+            self.info.setText("خطأ | error: %s" % e)
+
+    def hideEvent(self, ev):
+        try:
+            self.scene.save_layout()
+        except Exception:
+            pass
+        super().hideEvent(ev)

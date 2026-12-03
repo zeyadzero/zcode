@@ -425,7 +425,9 @@ class DataTabsPanel(QWidget):
         lay.addWidget(self.tabs)
         self.client = DBPanel()
         self.qb = QueryBuilderPage()
-        self.er = ERDiagramPage()
+        from .erdcanvas import ErdPage
+        self.er = ErdPage(lambda: self.client._backends)   # 3.87.0: real drawn ERD canvas
+        self.client.conns_changed = self.er._fill_conns    # keep the connection list fresh
         self.fake = FakeDataPage()
         self.mq = MQPage()
         self.tabs.addTab(self.client, "Client | عميل")
