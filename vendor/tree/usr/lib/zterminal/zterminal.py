@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """zterminal - Develop By Zeyad Hossam.
 A modern terminal: tabs, splits, GUI settings, runbooks, image/transparency."""
+import sys as _zsys; _zsys.dont_write_bytecode = True  # never leave stale bytecode behind
 import json, os, sys, re
 import threading
 

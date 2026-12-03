@@ -1,0 +1,6 @@
+#!/bin/sh
+# zeroshell launcher - Develop By Zeyad Hossam
+# /usr/bin/zeroshell is a symlink managed by update-alternatives, so a
+# standalone install and any bundled copy can coexist without a dpkg
+# file conflict on the same path.
+exec /usr/bin/python3 -B /usr/lib/zeroshell/zeroshell.py "$@"

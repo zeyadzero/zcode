@@ -1,2 +1,4 @@
 #!/bin/sh
-exec python3 /usr/lib/zterminal/zterminal.py "$@"
+# zterminal launcher - Develop By Zeyad Hossam
+# /usr/bin/zterminal is a symlink managed by update-alternatives.
+exec python3 -B /usr/lib/zterminal/zterminal.py "$@"

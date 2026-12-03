@@ -10,6 +10,7 @@ process's stdin/stdout, so it can run as the child of a terminal pane.
 
 No third-party modules: termios + select from the standard library.
 """
+import sys as _zsys; _zsys.dont_write_bytecode = True  # never leave stale bytecode behind
 import glob
 import os
 import select

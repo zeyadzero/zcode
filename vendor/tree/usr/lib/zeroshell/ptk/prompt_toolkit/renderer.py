@@ -201,6 +201,26 @@ def _output_screen_diff(
         new_max_line_len = min(width - 1, get_max_column_index(new_row))
         previous_max_line_len = min(width - 1, get_max_column_index(previous_row))
 
+        # zeroshell 1.21.10: every row under the prompt line belongs to the
+        # completion popup block. When such a row changes, clear it to the end
+        # of the line first and repaint it whole, so no character that was
+        # already on the terminal can show through next to a candidate.
+        if y >= 1 and screen is not previous_screen:
+            _changed = False
+            for _c in range(max(new_max_line_len, previous_max_line_len) + 1):
+                _n = new_row[_c]
+                _o = previous_row[_c]
+                if _n.char != _o.char or _n.style != _o.style:
+                    _changed = True
+                    break
+            if _changed:
+                current_pos = move_cursor(Point(x=0, y=y))
+                reset_attributes()
+                output.write_raw("\x1b[2K")
+                current_pos = move_cursor(Point(x=0, y=y))
+                previous_row = Screen().data_buffer[0]
+                previous_max_line_len = 0
+
         # Loop over the columns.
         c = 0  # Column counter.
         while c <= new_max_line_len:

@@ -1,3 +1,3 @@
-zeroshell 1.21.9
-zterminal 0.9.20
+zeroshell 1.21.10
+zterminal 0.9.21
 pages 38

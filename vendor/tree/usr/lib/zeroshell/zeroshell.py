@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-zeroshell 1.0.0 - Develop By Zeyad Hossam
+zeroshell - Develop By Zeyad Hossam
 A hybrid interactive shell merging features of bash, zsh, fish and csh.
 
   bash : pipes, redirects, aliases, functions, scripting (if/for/while), $((arith))
@@ -12,6 +12,7 @@ A hybrid interactive shell merging features of bash, zsh, fish and csh.
 Everything lives in this one file - edit anything you want.
 """
 
+import sys as _zsys; _zsys.dont_write_bytecode = True  # never leave stale bytecode behind
 import os
 import json
 import time
@@ -30,7 +31,7 @@ import signal
 import tempfile
 import termios
 
-VERSION = "1.21.4"
+VERSION = "1.21.10"
 BRAND = "Develop By Zeyad Hossam"
 
 COLOR_FILE = os.path.expanduser("~/.zeroshell/colors")
@@ -6358,13 +6359,17 @@ def interactive_main():
     def _desc_display(text, desc):
         """Candidate cell: the completion plus its description as dimmed
         text, because multi-column menus never render display_meta."""
-        if not desc:
-            return text
-        d = desc if len(desc) <= 42 else desc[:39].rstrip() + '...'
-        return [('', text), ('class:completion-menu.meta', '  ' + d)]
+        # 1.21.10: one ordered single-column list. The description is the
+        # menu's own meta column (display_meta), so the row you see is the
+        # row you walk and nothing is wedged into the label any more.
+        return text
 
     class ZCompleter(Completer):
         def get_completions(self, document, complete_event):
+            _st = getattr(shell, "_tab_state", None) or {}
+            if (not complete_event.completion_requested
+                    and _st.get("suppress") == document.text):
+                return
             before = document.text_before_cursor
             word = document.get_word_before_cursor(WORD=True)
             is_first = not before[:len(before) - len(word)].strip()
@@ -6647,18 +6652,212 @@ def interactive_main():
         else:
             buff.validate_and_handle()
 
-    from prompt_toolkit.filters import has_completions
+    # 1.21.5: Tab is now state-driven instead of depending on whether the
+    # completion menu happens to be open. With complete_while_typing the
+    # menu is often already open, so the old ~has_completions binding never
+    # fired and the FIRST Tab went to prompt_toolkit's cycling handler: the
+    # line did not get the grey suggestion, and every later Tab just walked
+    # the list below. Now:
+    #   Tab 1 (nothing changed since the last Tab): accept the grey ghost
+    #   Tab 2: open the candidate list with the first entry highlighted
+    #   Tab 3+: cycle forward, Shift+Tab cycles back
+    # Tab never runs the line; Enter does that.
+    shell._tab_state = {"text": None, "prefix": None}
 
-    @kb.add('tab', filter=~has_completions)
-    def _tab_accept_ghost(event):
-        """Tab1 accepts the ghost suggestion; Tab2 opens the menu.
-        When the menu is already open, ptk's default Tab cycles it."""
-        buff = event.current_buffer
+    def _zcands(buff):
+        """Does the completer have anything for the text before the cursor?"""
+        try:
+            from prompt_toolkit.completion import CompleteEvent
+            ev = CompleteEvent(completion_requested=True)
+            for _c in _zcomp.get_completions(buff.document, ev):
+                return True
+        except Exception:
+            pass
+        return False
+
+    def _zghost(buff):
+        """The grey suggestion for this buffer, even while the candidate
+        list is open (1.21.8: with complete-while-typing the list is open
+        most of the time, so buff.suggestion alone was not enough)."""
         sug = buff.suggestion
-        if sug is not None and sug.text:
-            buff.insert_text(sug.text)
+        if sug is not None and getattr(sug, "text", ""):
+            return sug
+        try:
+            au = buff.auto_suggest
+            if au is not None:
+                return au.get_suggestion(buff, buff.document)
+        except Exception:
+            pass
+        return None
+
+    def _dbg(where, buff):
+        """ZS_DEBUG_TAB=<path>: log the completion state machine for tests."""
+        p = os.environ.get("ZS_DEBUG_TAB")
+        if not p:
+            return
+        try:
+            cs = buff.complete_state
+            idx = None if cs is None else cs.complete_index
+            n = 0 if cs is None else len(cs.completions)
+            with open(p, "a") as f:
+                f.write("%s text=%r idx=%s n=%s\n" % (where, buff.text, idx, n))
+        except Exception:
+            pass
+
+    def _zapplied(prefix):
+        """Every candidate for the text before the cursor, as the full line
+        each one would produce - in the exact order the menu draws them."""
+        from prompt_toolkit.document import Document
+        from prompt_toolkit.completion import CompleteEvent
+        out = []
+        try:
+            d = Document(prefix, len(prefix))
+            for c in _zcomp.get_completions(d, CompleteEvent(completion_requested=True)):
+                sp = c.start_position or 0
+                out.append(prefix[:len(prefix) + sp] + c.text)
+        except Exception:
+            pass
+        return out
+
+    def _go(buff, i):
+        """Select entry i of the open list (clamped: no wrap-around)."""
+        st = shell._tab_state
+        cs = buff.complete_state
+        n = len(cs.completions)
+        i = max(0, min(n - 1, i))
+        if st.get("sel_text") != buff.text and cs.complete_index is None:
+            st["orig"] = buff.text
+        buff.go_to_completion(i)
+        st["sel_idx"] = i
+        st["sel_text"] = buff.text
+        st["text"] = buff.text
+        st["list_from_tab"] = True
+        st["suppress"] = None
+        _dbg("go-%d" % i, buff)
+
+    def _step(buff, delta):
+        """Move the highlight one entry. Stops at both ends. Returns False
+        when no list is open."""
+        st = shell._tab_state
+        cs = buff.complete_state
+        if cs is None or not cs.completions:
+            return False
+        n = len(cs.completions)
+        if cs.complete_index is not None:
+            cur = cs.complete_index
+        elif st.get("sel_text") == buff.text and st.get("sel_idx") is not None:
+            cur = st["sel_idx"]
         else:
+            cur = -1
+        if delta < 0 and cur <= 0:
+            return True                      # already on the first entry
+        if delta > 0 and cur >= n - 1:
+            return True                      # already on the last entry
+        _go(buff, cur + delta)
+        return True
+
+    def _zcomps_ready(buff):
+        """The list for a Tab press has arrived: put the highlight where the
+        press asked for."""
+        st = shell._tab_state
+        want = st.pop("pending", None)
+        cs = buff.complete_state
+        if want is None or cs is None or not cs.completions:
+            return
+        _go(buff, want)
+
+    @kb.add('tab')
+    def _tab_step(event):
+        buff = event.current_buffer
+        st = shell._tab_state
+        sug = _zghost(buff)
+        _dbg("tab-in", buff)
+        cs = buff.complete_state
+        # list open with a highlighted entry: Tab walks it, one entry per
+        # press, and stays on the last entry (no wrap to the first)
+        if (st.get("list_from_tab") and cs is not None and cs.completions
+                and st.get("sel_text") == buff.text):
+            _step(buff, 1)
+            return
+        if st.get("text") != buff.text:
+            # first Tab for this line: complete to the FIRST candidate (the
+            # grey ghost is the first candidate) and remember where we are
+            st["prefix"] = buff.text[:buff.cursor_position]
+            st["text"] = None
+            st["list_from_tab"] = False
+            st["suppress"] = None
+            st["orig"] = st["prefix"]
+            if sug is not None and sug.text:
+                buff.insert_text(sug.text)
+                buff.complete_state = None
+                st["text"] = buff.text
+                st["sel_text"] = buff.text
+                cands = _zapplied(st["prefix"])
+                st["sel_idx"] = cands.index(buff.text) if buff.text in cands else None
+                return
+            if _zcands(buff):
+                buff.start_completion(select_first=True)
+                st["text"] = buff.text
+                st["pending"] = 0
+                return
+            buff.insert_text('\t')
+            st["text"] = buff.text
+            return
+        # second Tab: enter the list and move to the NEXT candidate after the
+        # one the first Tab produced (first candidate if it was not one)
+        if st.get("prefix") is not None:
+            cands = _zapplied(st["prefix"])
+            cur = cands.index(buff.text) if buff.text in cands else -1
+            target = min(max(len(cands) - 1, 0), cur + 1)
+            buff.text = st["prefix"]
+            buff.cursor_position = len(st["prefix"])
+            buff.start_completion(select_first=False)
+            st["pending"] = target
+            st["list_from_tab"] = True
+            st["sel_text"] = None
+            st["text"] = buff.text
+            return
+        if not _step(buff, 1):
             buff.start_completion(select_first=True)
+
+    @kb.add('s-tab')
+    def _tab_step_back(event):
+        buff = event.current_buffer
+        if not _step(buff, -1):
+            buff.start_completion(select_first=False)
+
+    @kb.add('down', eager=True)
+    def _arrow_down(event):
+        buff = event.current_buffer
+        if not _step(buff, 1):
+            buff.history_forward()
+        _dbg("down-in", buff)
+
+    @kb.add('up', eager=True)
+    def _arrow_up(event):
+        buff = event.current_buffer
+        if not _step(buff, -1):
+            buff.history_backward()
+        _dbg("up-in", buff)
+
+    @kb.add('escape', filter=Condition(
+        lambda: shell.session_buffer_has_list()))
+    def _esc_close(event):
+        """Esc closes the list and leaves the line exactly as it was."""
+        buff = event.current_buffer
+        st = shell._tab_state
+        _dbg("esc-in", buff)
+        orig = st.get("orig")
+        if st.get("sel_text") == buff.text and orig is not None:
+            st["suppress"] = orig
+            buff.text = orig
+            buff.cursor_position = len(orig)
+        else:
+            st["suppress"] = buff.text
+        buff.complete_state = None
+        st["list_from_tab"] = False
+        st["sel_text"] = None
+        st["text"] = None
 
     @kb.add('c-r')
     def _hist_search(event):
@@ -6726,6 +6925,19 @@ def interactive_main():
 
     _zcomp = ZCompleter()
 
+    def _has_list():
+        try:
+            b = session.default_buffer
+            cs = b.complete_state
+            if cs is not None and cs.completions:
+                return True
+            # the re-completer can leave an empty state for an instant
+            # while a picked entry is being applied: still a live pick
+            return shell._tab_state.get("sel_text") == b.text and b.text != ""
+        except Exception:
+            return False
+    shell.session_buffer_has_list = _has_list
+
     session = PromptSession(
         history=FileHistory(HIST_FILE),
         key_bindings=kb,
@@ -6734,12 +6946,26 @@ def interactive_main():
         completer=_zcomp,
         style=style,
         bottom_toolbar=bottom_bar,
+        # 1.21.8: the candidate list opens by itself while typing again, on
+        # top of the grey ghost (1.21.5 had turned this off, which is why the
+        # list stopped appearing on its own). Tab 1 accepts the ghost and
+        # closes the list, Tab 2 opens the list with the first entry
+        # highlighted, one arrow press moves one entry.
         complete_while_typing=True,
         # zsh-style Tab menu: candidates in columns, navigate with arrows,
         # cycle with Tab, current candidate highlighted
-        complete_style=CompleteStyle.MULTI_COLUMN,
-        reserve_space_for_menu=6,
+        complete_style=CompleteStyle.COLUMN,
+        reserve_space_for_menu=8,
     )
+
+    session.default_buffer.on_completions_changed += _zcomps_ready
+    # 1.21.10: a lone Esc must act at once. prompt_toolkit waits 1s for a
+    # possible Alt-key sequence by default, which made Esc feel dead.
+    try:
+        session.app.ttimeoutlen = 0.05
+        session.app.timeoutlen = 0.35
+    except Exception:
+        pass
 
     # v1.20.9: keep type-ahead for the spawned command. prompt_toolkit
     # reads the tty in 1024-byte chunks, so keys typed while the prompt was

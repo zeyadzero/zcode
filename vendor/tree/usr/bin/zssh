@@ -90,7 +90,7 @@ if [ -f "$_zssh_flag" ]; then
 fi
 
 set +e
-"${BASE[@]}" -t "$@" "LC_ALL=C.UTF-8 LANG=C.UTF-8 TERM=$TERM COLORTERM=${COLORTERM:-truecolor} ZR_REMOTE_LOG=$ZR_REMOTE_LOG PYTHONPATH=\"\$HOME/.zeroshell/zs/ptk\" exec $REMOTE_PY \"\$HOME/.zeroshell/zs/zeroshell.py\""
+"${BASE[@]}" -t "$@" "LC_ALL=C.UTF-8 LANG=C.UTF-8 TERM=$TERM COLORTERM=${COLORTERM:-truecolor} ZR_REMOTE_LOG=$ZR_REMOTE_LOG PYTHONPATH=\"\$HOME/.zeroshell/zs/ptk\" exec $REMOTE_PY -B \"\$HOME/.zeroshell/zs/zeroshell.py\""
 rc=$?
 
 if [ -n "$ZR_REMOTE_LOG" ]; then

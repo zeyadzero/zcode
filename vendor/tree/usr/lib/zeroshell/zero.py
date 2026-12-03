@@ -13,6 +13,7 @@ A text editor inside zeroshell: nano-easy by default, vim-power on demand.
 Run: zero file.py   (or just `zero`)
 """
 
+import sys as _zsys; _zsys.dont_write_bytecode = True  # never leave stale bytecode behind
 import curses
 import curses.ascii
 import os
@@ -180,6 +181,13 @@ def lang_of(filename):
     return os.path.splitext(base)[1].lower()
 
 
+PY_BUILTINS = ('print', 'len', 'range', 'str', 'int', 'float', 'list',
+               'dict', 'set', 'tuple', 'open', 'enumerate', 'zip', 'sorted',
+               'sum', 'min', 'max', 'abs', 'input', 'type', 'isinstance',
+               'super', 'repr', 'format', 'round', 'map', 'filter', 'any',
+               'all', 'getattr', 'setattr', 'hasattr', 'Exception', 'ValueError')
+
+
 class Buffer:
     def __init__(self, filename=None, lines=None):
         self.filename = filename
@@ -284,6 +292,10 @@ class ZeroEditor:
         # 2.1 editing aids
         self.autoindent = True
         self.autopair = True
+        # 2.7: live completion - the popup opens while typing and the first
+        # candidate is also shown inline as a grey ghost
+        self.ac = None
+        self.ac_auto = True
         # 2.2: tabs, soft wrap, folds, list mode, relative numbers
         self.tabs = [[self.layout, self.active]]
         self.tab_index = 0
@@ -1697,6 +1709,7 @@ class ZeroEditor:
         b.lines[b.cy] = line[:b.cx] + ch + line[b.cx:]
         b.cx += len(ch)
         b.modified = True
+        self.ac_refresh(b)
 
     def newline(self, b):
         b.snapshot()
@@ -1749,6 +1762,7 @@ class ZeroEditor:
             line = b.lines[b.cy]
             b.lines[b.cy] = line[:b.cx - 1] + line[b.cx:]
             b.cx -= 1
+            self.ac_refresh(b)
         else:
             prev_len = len(b.lines[b.cy - 1])
             b.lines[b.cy - 1] += b.lines[b.cy]
@@ -2221,6 +2235,137 @@ class ZeroEditor:
             if not cur:
                 self.message = 'no completions'
                 return None
+
+    # ---------- live completion while typing (2.7) ----------
+
+    _CMDS = None
+    _BUILTINS = ("cd", "ls", "cat", "echo", "pwd", "export", "unset", "alias",
+                 "source", "git", "python3", "make", "grep", "sed", "awk",
+                 "find", "ssh", "scp", "tar", "zip", "curl", "docker", "sudo",
+                 "vim", "nano", "zero", "zeroshell", "which", "chmod", "mkdir")
+
+    def _commands(self):
+        """Executables on PATH + the builtins above, cached for the session."""
+        if ZeroEditor._CMDS is None:
+            names = set(ZeroEditor._BUILTINS)
+            for d in (os.environ.get("PATH") or "").split(os.pathsep):
+                try:
+                    for n in os.listdir(d):
+                        p = os.path.join(d, n)
+                        try:
+                            if os.path.isfile(p) and os.access(p, os.X_OK):
+                                names.add(n)
+                        except OSError:
+                            pass
+                except OSError:
+                    continue
+            ZeroEditor._CMDS = sorted(names)
+        return ZeroEditor._CMDS
+
+    def _ac_token(self, b):
+        """What is being completed at the cursor: (kind, word, start_col)."""
+        line = b.lines[b.cy][:b.cx]
+        pm = re.search(r'(~?\.{0,2}/[\w.\-/]*)$', line)
+        if pm:
+            return ('path', pm.group(1), b.cx - len(pm.group(1)))
+        wm = re.search(r'[A-Za-z_][\w.\-]*$', line)
+        if not wm:
+            return None
+        word = wm.group(0)
+        before = line[:wm.start()].rstrip()
+        kind = 'cmd' if (not before or before[-1] in ';|&(') else 'arg'
+        return (kind, word, b.cx - len(word))
+
+    def _ac_candidates(self, b, kind, word):
+        if kind == 'path':
+            return [c for c in self._path_cands(word) if c != word][:60]
+        lang = lang_of(b.filename or b.name())
+        pool = list(self._commands()) if kind == 'cmd' else []
+        pool += self._word_cands(b)
+        pool += KEYWORDS.get(lang, [])
+        pool += PY_BUILTINS if lang == '.py' else []
+        seen, out = set(), []
+        for c in pool:
+            if c.startswith(word) and c != word and c not in seen:
+                seen.add(c)
+                out.append(c)
+        return out[:60]
+
+    def ac_refresh(self, b):
+        """Rebuild the live popup after an edit."""
+        if not getattr(self, 'ac_auto', True):
+            self.ac = None
+            return
+        tok = self._ac_token(b)
+        if not tok:
+            self.ac = None
+            return
+        kind, word, start = tok
+        if kind != 'path' and len(word) < 2:
+            self.ac = None
+            return
+        cands = self._ac_candidates(b, kind, word)
+        if not cands:
+            self.ac = None
+            return
+        prev = self.ac
+        sel = 0
+        if prev and prev.get('prefix') == word and prev.get('start') == start:
+            sel = min(prev.get('sel', 0), len(cands) - 1)
+        self.ac = {'kind': kind, 'prefix': word, 'start': start,
+                   'cands': cands, 'sel': sel}
+
+    def ac_accept(self, b):
+        ac = self.ac
+        if not ac:
+            return False
+        cand = ac['cands'][ac['sel']]
+        line = b.lines[b.cy]
+        start = ac['start']
+        b.snapshot()
+        b.lines[b.cy] = line[:start] + cand + line[b.cx:]
+        b.cx = start + len(cand)
+        b.modified = True
+        self.message = 'completed: %s' % cand
+        self.ac = None
+        return True
+
+    def ac_move(self, step):
+        ac = self.ac
+        if not ac:
+            return False
+        ac['sel'] = (ac['sel'] + step) % len(ac['cands'])
+        return True
+
+    def ac_draw(self, b):
+        """Popup under the cursor + the inline grey ghost."""
+        ac = self.ac
+        rect = getattr(self, '_rects', {}).get(self.active)
+        if not ac or not rect:
+            return
+        ry, rx, rh, rw = rect
+        num_w = len(str(len(b.lines))) + 1 if self.show_numbers else 0
+        row = ry + min(b.cy - b.top, max(0, rh - 2))
+        col = rx + num_w + max(0, b.cx - b.left)
+        cands = ac['cands']
+        ghost = cands[ac['sel']][len(ac['prefix']):]
+        if ghost:
+            try:
+                self.scr.addnstr(row, col, ghost, max(0, rx + rw - col - 1),
+                                 curses.A_DIM)
+            except curses.error:
+                pass
+        height = min(6, len(cands))
+        width = min(max(len(c) for c in cands[:6]) + 2, max(8, rw - 2))
+        prow = row + 1 if row + 1 + height < ry + rh - 1 else row - height
+        pcol = max(rx, min(col, rx + rw - width - 1))
+        for i in range(height):
+            attr = curses.A_REVERSE if i == ac['sel'] else curses.A_NORMAL
+            try:
+                self.scr.addnstr(prow + i, pcol,
+                                 (' ' + cands[i]).ljust(width), width, attr)
+            except curses.error:
+                pass
 
     # ---------- registers/macros/marks/jumps (2.1) ----------
 
@@ -2939,6 +3084,12 @@ class ZeroEditor:
         area_h = h - self.status_h - self.bar_h - 1
         self.render_node(self.layout, area_top, 0, area_h, w)
 
+        # 2.7: live completion popup + inline ghost
+        try:
+            self.ac_draw(b)
+        except Exception:
+            pass
+
         # message line
         if self.message:
             self.scr.addnstr(h - self.bar_h - 1, 0, self.message, w - 1,
@@ -3256,6 +3407,27 @@ class ZeroEditor:
 
     def handle_key(self, key):
         b = self.cur()
+        # 2.7: while the live popup is open it owns the navigation keys.
+        # Tab accepts (so does a click on nothing); Enter closes it and
+        # makes a normal newline, so a newline is never swallowed.
+        if self.ac:
+            if key == curses.KEY_DOWN:
+                self.ac_move(1)
+                return
+            if key == curses.KEY_UP:
+                self.ac_move(-1)
+                return
+            if key == 9:
+                self.ac_accept(b)
+                return
+            if key in (13, curses.KEY_ENTER):
+                self.ac = None
+                self.newline(b)
+                return
+            if key == 27:
+                self.ac = None
+                self.message = 'completion closed'
+                return
         if getattr(self, 'vimode', False):
             if self.mode != 'insert' and key == 23:  # ^W: window resize prefix
 
