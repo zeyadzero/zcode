@@ -204,32 +204,55 @@ class DBBackend:
             self.close()
             raise
 
+    def _ssl_on(self):
+        return str(self.cfg.get("ssl", "")).lower() in ("1", "true", "yes", "on")
+
+    def _ssl_ctx(self):
+        """TLS context: verifies the server against ssl_ca when given; with no
+        CA the link is encrypted but the certificate is NOT verified (said in the UI)."""
+        import ssl as _ssl
+        ca = (self.cfg.get("ssl_ca") or "").strip()
+        if ca:
+            return _ssl.create_default_context(cafile=ca)
+        ctx = _ssl.create_default_context()
+        ctx.check_hostname = False
+        ctx.verify_mode = _ssl.CERT_NONE
+        return ctx
+
     def _connect_inner(self, t, host):
+        ssl_on = self._ssl_on() and t != "SQLite"
+        ca = (self.cfg.get("ssl_ca") or "").strip()
         if t == "SQLite":
             self._db = sqlite3.connect(self.cfg.get("path") or ":memory:")
         elif t == "MySQL":
             pymysql = drivers.use("pymysql")
             self._db = pymysql.connect(host=host, port=self._port(),
                                        user=self.cfg.get("user", ""), password=self.password,
-                                       database=self.cfg.get("db") or None, connect_timeout=6)
+                                       database=self.cfg.get("db") or None, connect_timeout=6,
+                                       **({"ssl": self._ssl_ctx()} if ssl_on else {}))
         elif t == "PostgreSQL":
             try:
                 psycopg2 = drivers.use("psycopg2")
                 self._db = psycopg2.connect(host=host, port=self._port(),
                                             user=self.cfg.get("user", ""), password=self.password,
-                                            dbname=self.cfg.get("db") or "postgres", connect_timeout=6)
+                                            dbname=self.cfg.get("db") or "postgres", connect_timeout=6,
+                                            **({"sslmode": "verify-full" if ca else "require",
+                                                **({"sslrootcert": ca} if ca else {})} if ssl_on else {}))
             except ImportError:
                 pg = drivers.use("pg8000.dbapi")
                 self._pg8000 = True
                 self._db = pg.connect(user=self.cfg.get("user", ""), host=host, port=self._port(),
                                       database=self.cfg.get("db") or "postgres",
-                                      password=self.password, timeout=6)
+                                      password=self.password, timeout=6,
+                                      **({"ssl_context": self._ssl_ctx()} if ssl_on else {}))
         elif t == "SQL Server":
             pytds = drivers.use("pytds")
             self._db = pytds.connect(server=host, port=self._port(),
                                      user=self.cfg.get("user", ""), password=self.password,
                                      database=self.cfg.get("db") or "master",
-                                     login_timeout=6, timeout=30, autocommit=False)
+                                     login_timeout=6, timeout=30, autocommit=False,
+                                     **({"cafile": ca or None, "validate_host": bool(ca),
+                                         "enc_login_only": False} if ssl_on else {}))
         elif t == "MongoDB":
             pymongo = drivers.use("pymongo")
             uri = "mongodb://"
@@ -237,13 +260,23 @@ class DBBackend:
                 from urllib.parse import quote_plus
                 uri += quote_plus(self.cfg["user"]) + (":" + quote_plus(self.password) if self.password else "") + "@"
             uri += host + ":" + str(self._port())
-            self._db = pymongo.MongoClient(uri, serverSelectionTimeoutMS=6000)
+            kw = {}
+            if ssl_on:
+                kw["tls"] = True
+                if ca:
+                    kw["tlsCAFile"] = ca
+                else:
+                    kw["tlsAllowInvalidCertificates"] = True
+            self._db = pymongo.MongoClient(uri, serverSelectionTimeoutMS=6000, **kw)
             self._db.admin.command("ping")
         elif t == "Redis":
             redis = drivers.use("redis")
             self._db = redis.Redis(host=host, port=self._port(),
                                    password=self.password or None,
-                                   db=int(self.cfg.get("db") or 0), socket_timeout=6)
+                                   db=int(self.cfg.get("db") or 0), socket_timeout=6,
+                                   **({"ssl": True, "ssl_ca_certs": ca or None,
+                                       "ssl_cert_reqs": "required" if ca else "none",
+                                       "ssl_check_hostname": False} if ssl_on else {}))
             self._db.ping()
         elif t == "Memcached":
             pm = drivers.use("pymemcache.client.base")
