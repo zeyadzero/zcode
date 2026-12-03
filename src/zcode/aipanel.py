@@ -124,7 +124,7 @@ class AIPanel(QWidget):
             return
         self._busy = True
         self.send_btn.setEnabled(False)
-        self.history.appendPlainText(T("You: | أنت: ") + prompt)
+        self.history.appendPlainText(T("You: | أنت:") + " " + prompt)
         self.history.appendPlainText("…")
         def work():
             try:
@@ -144,11 +144,11 @@ class AIPanel(QWidget):
     def _on_reply(self, text):
         self._busy = False
         self.send_btn.setEnabled(True)
-        self.history.appendPlainText(T("AI: | الذكاء: ") + text)
+        self.history.appendPlainText(T("AI: | الذكاء:") + " " + text)
         self.history.verticalScrollBar().setValue(
             self.history.verticalScrollBar().maximum())
 
     def _on_error(self, msg):
         self._busy = False
         self.send_btn.setEnabled(True)
-        self.history.appendPlainText(T("Error: | خطأ: ") + msg)
+        self.history.appendPlainText(T("Error: | خطأ:") + " " + msg)
