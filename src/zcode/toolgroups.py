@@ -130,7 +130,11 @@ class ToolGroups(QWidget):
         self.bar.setDrawBase(False)
         self.bar.setStyleSheet("QTabBar#toolGroups::tab { padding: 7px 16px; } QTabBar#toolGroups::tab:selected { padding: 7px 16px; font-weight: normal; }")
         self.bar.setToolTip("Drag a tab onto another group to move it in, or drop it on the tool area to make it its own tab | اسحب التاب على جروب تاني")
+        self.gprev = self._gbtn("‹", "Previous group | الجروب السابق", -1)
+        self.gnext = self._gbtn("›", "Next group | الجروب التالي", +1)
+        row.addWidget(self.gprev)
         row.addWidget(self.bar, 1)
+        row.addWidget(self.gnext)
         self.btn_prev = self._btn("◀", "Previous tool | الأداة السابقة", -1)
         self.btn_next = self._btn("▶", "Next tool | الأداة التالية", +1)
         self.btn_reset = QToolButton()
@@ -166,6 +170,32 @@ class ToolGroups(QWidget):
         b.setFocusPolicy(Qt.NoFocus)
         b.clicked.connect(lambda: self.step(step))
         return b
+
+    def _gbtn(self, text, tip, step):
+        b = QToolButton()
+        b.setText(text)
+        b.setAutoRaise(True)
+        b.setToolTip(tip)
+        b.setFocusPolicy(Qt.NoFocus)
+        b.clicked.connect(lambda: self.step_group(step))
+        b.hide()
+        return b
+
+    def step_group(self, d):
+        j = self.bar.currentIndex() + d
+        if 0 <= j < self.bar.count():
+            self.bar.setCurrentIndex(j)
+
+    def update_overflow(self):
+        """Show the group arrows only when the group tabs do not all fit, so a cut-off tab reads as scrollable."""
+        need = sum(self.bar.tabSizeHint(i).width() for i in range(self.bar.count()))
+        over = need > self.bar.width() + 2
+        self.gprev.setVisible(over)
+        self.gnext.setVisible(over)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self.update_overflow()
 
     def _attr_map(self):
         m = {}
@@ -269,6 +299,7 @@ class ToolGroups(QWidget):
             self._apply_visibility()
         finally:
             self._busy = False
+        self.update_overflow()
 
     def _order(self):
         want = []
@@ -299,6 +330,8 @@ class ToolGroups(QWidget):
         for i in range(self.tabs.count()):
             bar.setTabVisible(i, (id(self.tabs.widget(i)) in show) and not alone)
         bar.setVisible(not alone)
+        self.gprev.setEnabled(self.bar.currentIndex() > 0)
+        self.gnext.setEnabled(self.bar.currentIndex() < self.bar.count() - 1)
         self.tabs.setTabPosition(self.tabs.tabPosition())   # forces QTabWidget to lay the bar out again
         bar.updateGeometry()
         self.btn_prev.setEnabled(not alone)

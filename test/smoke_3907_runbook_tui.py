@@ -59,6 +59,12 @@ if ok:
     check("the two command rows are still steps", "mkdir demo" in md and "cat notes.txt" in md and "mkdir demo" in sh)
     check("steps are ordered 1,2,3", "## 1." in md and "## 2." in md and "## 3." in md)
     check("raw keystrokes are not in the readable outputs", "echo hello from nano\\n" not in md)
+# the shell's own "nano notes.txt" command row for the same launch must not duplicate the tui step
+log3 = os.path.join(tmp, "20261203-200200.jsonl")
+rbe.log_tui(log3, "nano", ["nano", "a.txt"], tmp, 100.0, 105.0, screen="x")
+open(log3, "a").write('{"t": 106.0, "exit": 0, "cwd": "%s", "cmd": "nano a.txt"}\n{"t": 120.0, "exit": 0, "cwd": "%s", "cmd": "nano b.txt"}\n' % (tmp, tmp))
+steps3 = zrunbook.clean_steps(zrunbook.load(log3))
+check("duplicate shell row for the same launch is dropped (later separate nano run kept)", [x.get("cmd") for x in steps3] == ["nano a.txt", "nano b.txt"] and steps3[0].get("type") == "tui")
 # any future row type must not crash either
 log2 = os.path.join(tmp, "20261203-200100.jsonl")
 open(log2, "w").write('{"t": 1, "type": "future-thing", "cmd": "x"}\n{"t": 2, "cwd": "/", "cmd": "ls /tmp"}\n{"t": 3, "exit": "bad", "cwd": "/", "cmd": "pwd2"}\n')

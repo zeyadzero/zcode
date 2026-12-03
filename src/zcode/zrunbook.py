@@ -490,6 +490,23 @@ def clean_steps(rows, keep_failed=False):
         else:
             r["cmd"] = mask(r.get("cmd", "")); r["cwd"] = mask(r.get("cwd", ""))
         steps.append(r)
+    # a full-screen program is logged twice: as a tui row by the program and as a plain command row by
+    # the shell. Keep the tui step (and its edit rows), drop the shell's duplicate of the same launch.
+    drop = set()
+    for ti, tr in enumerate(steps):
+        if tr.get("type") != "tui":
+            continue
+        prog = os.path.basename(str(tr.get("prog", "")))
+        t0 = float(tr.get("t", 0) or 0); t1 = float(tr.get("end", t0) or t0)
+        for k in range(len(steps)):
+            c = steps[k]
+            if c.get("type") in ("edit", "tui") or k in drop:
+                continue
+            w = c.get("cmd", "").split()
+            ct = float(c.get("t", 0) or 0)
+            if w and os.path.basename(w[0]) == prog and t0 - 2 <= ct <= t1 + 8 and (c.get("cwd") == tr.get("cwd") or not c.get("cwd")):
+                drop.add(k); break
+    steps = [x for k, x in enumerate(steps) if k not in drop]
     out = []
     i = 0
     while i < len(steps):
