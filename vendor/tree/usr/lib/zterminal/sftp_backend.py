@@ -22,10 +22,11 @@ _SFTP_ERR = ("connection closed", "connection refused", "connection timed out",
 class SFTPBackend:
     kind = "sftp"
 
-    def __init__(self, host, port, password=None, exec_fn=None):
+    def __init__(self, host, port, password=None, key=None, exec_fn=None):
         self.host = host
         self.port = str(port or "22")
         self.password = password or None
+        self.key = key or None
         self.exec_fn = exec_fn or self._real_exec
 
     def _askpass(self):
@@ -44,7 +45,18 @@ class SFTPBackend:
 
     def _real_exec(self, batch):
         try:
-            return self._real_exec2(batch)
+            text = self._real_exec2(batch)
+            # 0.9.18: -v is NOT on for normal runs (its debug1: lines parse
+            # like file rows). When the run failed, do one verbose run and
+            # append what it says about the auth methods.
+            if any(k in text.lower() for k in _SFTP_ERR):
+                try:
+                    diag = SFTPBackend.diagnose(self._real_exec2(batch, verbose=True))
+                except Exception:
+                    diag = ""
+                if diag:
+                    text += diag
+            return text
         except subprocess.TimeoutExpired:
             raise BackendError(
                 "SFTP %s:%s - timed out. The server did not answer like an "
@@ -52,7 +64,8 @@ class SFTPBackend:
                 "option, not SFTP) or the network is blocked." %
                 (self.host, self.port))
 
-    def _real_exec2(self, batch):
+    def _real_exec2(self, batch, verbose=False):
+        key_args = ["-i", os.path.expanduser(self.key)] if self.key else []
         if self.password:
             # no -b here: batch mode disables password authentication in
             # OpenSSH entirely. Plain stdin commands + SSH_ASKPASS let the
@@ -70,17 +83,24 @@ class SFTPBackend:
                        SSH_ASKPASS_REQUIRE="force",
                        ZT_SFTP_PASSWORD=self.password,
                        DISPLAY=os.environ.get("DISPLAY", ":0"))
-            p = subprocess.run(
-                ["sftp", "-o", "ConnectTimeout=10",
-                 "-o", "StrictHostKeyChecking=accept-new",
-                 "-o", "PreferredAuthentications=password,keyboard-interactive",
-                 "-o", "PubkeyAuthentication=no",
-                 "-o", "NumberOfPasswordPrompts=1",
-                 "-P", self.port, self.host],
-                input=batch.encode(), capture_output=True,
-                timeout=40, env=env)
+            # 0.9.18: a profile with a key file tries the key FIRST and then
+            # the password, and -v is on so a failure can say which method
+            # the server refused and why instead of a bare "Permission denied".
+            auth = ("publickey,password,keyboard-interactive" if self.key
+                    else "password,keyboard-interactive")
+            argv = ["sftp"] + (["-v"] if verbose else []) + ["-o", "ConnectTimeout=10",
+                    "-o", "StrictHostKeyChecking=accept-new",
+                    "-o", "PreferredAuthentications=" + auth,
+                    "-o", "NumberOfPasswordPrompts=1"]
+            if not self.key:
+                argv += ["-o", "PubkeyAuthentication=no"]
+            argv += key_args + ["-P", self.port, self.host]
+            p = subprocess.run(argv, input=batch.encode(), capture_output=True,
+                               timeout=40, env=env)
         else:
-            p = subprocess.run(["sftp", "-o", "ConnectTimeout=10", "-b", "-", "-P", self.port, self.host],
+            p = subprocess.run(["sftp"] + (["-v"] if verbose else []) +
+                               ["-o", "ConnectTimeout=10"] + key_args +
+                               ["-b", "-", "-P", self.port, self.host],
                                input=batch.encode(), capture_output=True,
                                timeout=40)
         return p.stdout.decode("utf-8", "replace") + p.stderr.decode("utf-8", "replace")
@@ -98,10 +118,16 @@ class SFTPBackend:
                     "remove the old entry from ~/.ssh/known_hosts if the "
                     "server really was reinstalled")
         if "permission denied" in low:
+            head = ""
             for ln in text.splitlines():
                 if "permission denied" in ln.lower():
-                    return ln.strip()
-            return "permission denied"
+                    head = ln.strip()
+                    break
+            # 0.9.18: keep the diagnosis block that _real_exec appended
+            tail = ""
+            if "methods the server offers" in text:
+                tail = text[text.index("methods the server offers"):].strip()
+            return (head or "permission denied") + (("\n" + tail) if tail else "")
         if "subsystem request failed" in low:
             return ("logged in, but the server has no SFTP subsystem enabled "
                     "(sshd Subsystem sftp)")
@@ -109,6 +135,42 @@ class SFTPBackend:
             if any(k in ln.lower() for k in _SFTP_ERR):
                 return ln.strip()
         return ""
+
+    @staticmethod
+    def diagnose(text):
+        """0.9.18: turn ssh -v output into "which methods were tried and why
+        each failed", so a failed login is actionable instead of a bare
+        Permission denied."""
+        offered, tried, why = "", [], []
+        for ln in (text or "").splitlines():
+            l = ln.strip()
+            if "Authentications that can continue:" in l:
+                offered = l.split(":", 1)[-1].strip()
+            elif "Offering public key:" in l or "Offering OpenSSH key:" in l:
+                tried.append("publickey (offered %s)" % l.split(":", 1)[1].strip())
+            elif "Server accepts key:" in l:
+                tried.append("publickey (accepted by the server)")
+            elif "Next authentication method:" in l:
+                tried.append(l.split(":", 1)[-1].strip() + " (next method tried)")
+            elif "Permission denied (publickey" in l and "password" in l:
+                why.append("the server refused every method it offered")
+            elif "no such identity" in l.lower():
+                why.append(l)
+            elif "Load key" in l and "error in libcrypto" in l:
+                why.append("the key file could not be read: " + l)
+        out = []
+        if offered:
+            out.append("methods the server offers: " + offered)
+        if tried:
+            out.append("methods tried: " + ", ".join(dict.fromkeys(tried)))
+        if why:
+            out.append("reason: " + "; ".join(dict.fromkeys(why)))
+        detail = [l.strip() for l in (text or "").splitlines()
+                  if l.strip().startswith("debug1:") and
+                  ("auth" in l.lower() or "key" in l.lower() or "password" in l.lower())]
+        if detail:
+            out.append("ssh -v detail:\n  " + "\n  ".join(detail[-8:]))
+        return ("\n" + "\n".join(out)) if out else ""
 
     @staticmethod
     def _q(p):
@@ -191,7 +253,7 @@ class SFTPBackend:
                     if l.strip() and not l.startswith("sftp>")
                     and not l.startswith("Connected to"))
                 raise BackendError("SFTP %s:%s - %s%s" % (
-                    self.host, self.port, msg[:400],
+                    self.host, self.port, msg[:1200],
                     " (is this really an SSH/SFTP server? FTP servers "
                     "need the FTP option)" if self.port in ("21", "990")
                     or "message too long" in low or "banner" in low else ""))

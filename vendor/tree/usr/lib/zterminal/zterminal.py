@@ -1651,7 +1651,8 @@ class FilePanel(Gtk.Box):
         self.archive = None
         self.archive_sub = ""
         self._archive_file = None
-        self.show_hidden = False
+        # 0.9.18: dotfiles are shown by default (the toggle still hides them)
+        self.show_hidden = True
         self.filter_text = ""
         self.sort_mode = "name"
         self.clip = None      # ("copy"|"cut", [local paths])
@@ -2626,6 +2627,8 @@ class FilePanel(Gtk.Box):
         port = Gtk.Entry(); port.set_placeholder_text("port (22)")
         pw = Gtk.Entry(); pw.set_visibility(False)
         pw.set_placeholder_text("password (optional - empty uses key/agent)")
+        keyf = Gtk.Entry()
+        keyf.set_placeholder_text("key file (optional, SFTP: e.g. ~/.ssh/id_ed25519)")
         def _proto(c):
             p = c.get_active_id()
             port.set_placeholder_text("port (%s)" % (
@@ -2638,6 +2641,7 @@ class FilePanel(Gtk.Box):
         bx.pack_start(host, False, False, 0)
         bx.pack_start(port, False, False, 0)
         bx.pack_start(pw, False, False, 0)
+        bx.pack_start(keyf, False, False, 0)
         try:
             with open(conf_read_path("ssh.json")) as f:
                 profs = json.load(f)
@@ -2651,6 +2655,8 @@ class FilePanel(Gtk.Box):
             if pid:
                 host.set_text(profs[pid]["host"])
                 port.set_text(profs[pid].get("port", "22"))
+                if profs[pid].get("key"):
+                    keyf.set_text(profs[pid]["key"])
         combo.connect("changed", _pick)
         if profs:
             bx.pack_start(combo, False, False, 0)
@@ -2663,7 +2669,8 @@ class FilePanel(Gtk.Box):
             def _mk():
                 if pid == "sftp":
                     nb = SFTPBackend(htxt, port.get_text().strip() or "22",
-                                     password=pw.get_text() or None)
+                                     password=pw.get_text() or None,
+                                     key=keyf.get_text().strip() or None)
                     nb.ls(".")   # fail NOW with a readable error
                 else:
                     if FTPBackend is None:
@@ -2688,12 +2695,24 @@ class FilePanel(Gtk.Box):
                 self.reload()
 
             def _conn_err(e):
-                m = Gtk.MessageDialog(transient_for=self.app.win,
-                                      flags=Gtk.DialogFlags.MODAL,
-                                      message_type=Gtk.MessageType.ERROR,
-                                      buttons=Gtk.ButtonsType.CLOSE,
-                                      text="Could not connect")
-                m.format_secondary_text(str(e))
+                # 0.9.18: the failure detail is multi-line (methods tried,
+                # why each failed, ssh -v lines), so show it in a scrollable
+                # selectable view instead of a one-line secondary text.
+                m = Gtk.Dialog(title="Could not connect",
+                               transient_for=self.app.win,
+                               flags=Gtk.DialogFlags.MODAL)
+                m.add_button("Close", Gtk.ResponseType.CLOSE)
+                m.set_default_size(640, 360)
+                tv = Gtk.TextView()
+                tv.set_editable(False)
+                tv.set_monospace(True)
+                tv.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+                tv.get_buffer().set_text(str(e))
+                sw = Gtk.ScrolledWindow()
+                sw.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+                sw.add(tv)
+                m.get_content_area().pack_start(sw, True, True, 0)
+                m.show_all()
                 m.run(); m.destroy()
 
             d.destroy()
@@ -3382,6 +3401,7 @@ class SecretsVault:
         self._fernet = None
         self._salt = None
         self.entries = []
+        self.last_error = ""
 
     @staticmethod
     def _key(passphrase, salt):
@@ -3411,14 +3431,17 @@ class SecretsVault:
                 data = _json.loads(self._fernet.decrypt(
                     blob["token"].encode("utf-8")).decode("utf-8"))
                 self.entries = list(data.get("entries") or [])
+                self.last_error = ""
                 return True
             except InvalidToken:
                 self._fernet = None
                 self.entries = []
+                self.last_error = "wrong passphrase"
                 return False
-            except Exception:
+            except Exception as e:
                 self._fernet = None
                 self.entries = []
+                self.last_error = "the vault file could not be read (%s)" % e
                 return False
         if not create:
             return False
@@ -3690,13 +3713,18 @@ class SSHDialog(Gtk.Dialog):
         self.jump = Gtk.Entry(); self.jump.set_placeholder_text("jump host user@jumphost (optional)")
         self.forwards = Gtk.Entry(); self.forwards.set_placeholder_text("forwards: 8080:localhost:80, R 9090:db:90")
         self.startup = Gtk.Entry(); self.startup.set_placeholder_text("startup command (optional)")
+        self.key_btn = Gtk.Button(label="Key file...")
+        self.key_btn.set_tooltip_text("pick the private key for this profile")
+        self.key_btn.connect("clicked", self._pick_key)
         grid.attach(self.name, 0, 0, 1, 1); grid.attach(self.ptype, 1, 0, 1, 1)
         grid.attach(self.host, 0, 1, 2, 1); grid.attach(self.port, 2, 1, 1, 1)
-        grid.attach(self.scan_btn, 0, 2, 3, 1)
-        grid.attach(self.key, 0, 2, 3, 1)
-        grid.attach(self.jump, 0, 3, 3, 1)
-        grid.attach(self.forwards, 0, 4, 3, 1)
-        grid.attach(self.startup, 0, 5, 3, 1)
+        # 0.9.18: the key entry used to sit in the SAME grid cell as the scan
+        # button, so it was invisible and no profile could carry a key.
+        grid.attach(self.key, 0, 2, 2, 1); grid.attach(self.key_btn, 2, 2, 1, 1)
+        grid.attach(self.scan_btn, 0, 3, 3, 1)
+        grid.attach(self.jump, 0, 4, 3, 1)
+        grid.attach(self.forwards, 0, 5, 3, 1)
+        grid.attach(self.startup, 0, 6, 3, 1)
         box.pack_start(grid, False, False, 0)
         btns = Gtk.Box(spacing=6, margin=6)
         for lbl, fn in (("Save", self._save), ("Connect", self._connect),
@@ -3789,6 +3817,23 @@ class SSHDialog(Gtk.Dialog):
         self.forwards.set_text(p.get("forwards", ""))
         self.startup.set_text(p.get("startup", ""))
 
+    def _pick_key(self, _b=None):
+        """0.9.18: pick the private-key file for this SSH profile."""
+        d = Gtk.FileChooserDialog(title="Private key file",
+                                  transient_for=self, action=Gtk.FileChooserAction.OPEN)
+        d.add_buttons("Cancel", Gtk.ResponseType.CANCEL,
+                      "Use key", Gtk.ResponseType.OK)
+        f = Gtk.FileFilter()
+        f.set_name("private keys")
+        d.add_filter(f)
+        keys = os.path.expanduser("~/.ssh")
+        if os.path.isdir(keys):
+            d.set_current_folder(keys)
+        if d.run() == Gtk.ResponseType.OK and d.get_filename():
+            self.key.set_text(d.get_filename())
+            self._say("key file: %s" % d.get_filename())
+        d.destroy()
+
     def _scan_serial(self, _b=None):
         """0.9.12: list serial devices and put the first one in the host box."""
         import glob as _glob
@@ -3880,8 +3925,13 @@ class SSHDialog(Gtk.Dialog):
         if app is None:
             self._say("Internal error: no application window.", True)
             return
-        app.open_profile_tab(dict(p, name=n))
+        prof = dict(p, name=n)
+        # 0.9.18: close this dialog FIRST and open the tab from an idle
+        # callback. Opening it here ran a second main loop inside the modal
+        # dialog's own run(), which left the window grabbed - the reason the
+        # profile dialog opened once and then never again.
         self.response(Gtk.ResponseType.CLOSE)
+        GLib.idle_add(lambda: (app.open_profile_tab(prof), False)[1])
 
     def _import(self, b):
         path = os.path.expanduser("~/.ssh/config")
@@ -4471,7 +4521,7 @@ class SecretsDialog(Gtk.Dialog):
         super().__init__(title="Secrets vault", transient_for=win,
                          flags=Gtk.DialogFlags.MODAL)
         self.app = win.get_application()
-        self.vault = SecretsVault(self.app.vault_path())
+        self.vault = self.app.vault()
         self.add_button("Close", Gtk.ResponseType.CLOSE)
         vb = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8,
                      margin=12)
@@ -4516,16 +4566,18 @@ class SecretsDialog(Gtk.Dialog):
         self.show_all()
         self._refresh()
 
-    def _refresh(self):
+    def _refresh(self, msg=None):
         for c in self.listbox.get_children():
             self.listbox.remove(c)
         unlocked = not self.vault.locked()
         self.unlock_btn.set_label(
             "Unlock" if self.vault.exists() else "Create vault")
-        self.info.set_text(
-            "vault: %s  (%d entries)%s" % (
-                self.vault.path, len(self.vault.entries),
-                "" if unlocked else "  - locked"))
+        state = ("unlocked - %d entries" % len(self.vault.entries) if unlocked
+                 else "locked" if self.vault.exists() else "no vault yet")
+        # 0.9.18: the state line and the last action are separate - the
+        # action message is never overwritten by a generic "locked".
+        self.info.set_text(msg if msg else
+                           "vault: %s  (%s)" % (self.vault.path, state))
         for e in self.vault.entries:
             row = Gtk.ListBoxRow()
             hb = Gtk.Box(spacing=8, margin=3)
@@ -4542,8 +4594,9 @@ class SecretsDialog(Gtk.Dialog):
         if not pw:
             self.info.set_text("type a passphrase first")
             return
+        created = not self.vault.exists()
         try:
-            ok = self.vault.unlock(pw, create=not self.vault.exists())
+            ok = self.vault.unlock(pw, create=created)
         except ImportError:
             self.info.set_text("vault needs python3-cryptography - "
                                "install it: sudo apt install python3-cryptography")
@@ -4553,12 +4606,15 @@ class SecretsDialog(Gtk.Dialog):
             return
         self.pass_entry.set_text("")
         if not ok:
-            self.info.set_text("wrong passphrase - vault stays locked")
-        self._refresh()
+            why = getattr(self.vault, "last_error", "") or "wrong passphrase"
+            self._refresh("could not open the vault: %s - it stays locked" % why)
+            return
+        self._refresh(("vault created - %d entries" if created else
+                       "vault unlocked - %d entries") % len(self.vault.entries))
 
     def _lock(self, _b=None):
         self.vault.lock()
-        self._refresh()
+        self._refresh("vault locked - entries stay on disk, encrypted")
 
     def _add(self, _b=None):
         name = self.name_entry.get_text().strip()
@@ -4567,12 +4623,17 @@ class SecretsDialog(Gtk.Dialog):
             self.info.set_text("name and value are both required")
             return
         if self.vault.locked():
-            self.info.set_text("unlock the vault first")
+            self.info.set_text("unlock the vault first (the vault is locked "
+                               "in this session)")
             return
-        self.vault.add(name, val)
+        if not self.vault.add(name, val):
+            self._refresh("could not save '%s' - the vault file is not "
+                          "writable: %s" % (name, self.vault.path))
+            return
         self.name_entry.set_text("")
         self.val_entry.set_text("")
-        self._refresh()
+        self._refresh("saved '%s' - %d entries in the vault"
+                      % (name, len(self.vault.entries)))
 
     def _copy(self, _b=None):
         row = self.listbox.get_selected_row()
@@ -5478,6 +5539,15 @@ class ZTerminalApp(Gtk.Application):
         except Exception:
             pass
         return True, "imported settings (%d profile(s))" % n_prof
+
+    def vault(self):
+        """0.9.18: ONE vault object per app run. Unlocking used to be stored
+        in the dialog, so every save from a new dialog asked again."""
+        v = getattr(self, "_vault_obj", None)
+        if v is None:
+            v = SecretsVault(self.vault_path())
+            self._vault_obj = v
+        return v
 
     def vault_path(self):
         try:

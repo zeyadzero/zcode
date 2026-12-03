@@ -1,4 +1,3 @@
-# in-app guide pages: cover versions of the two products in this file
-zeroshell 1.21.7
-zterminal 0.9.17
+zeroshell 1.21.8
+zterminal 0.9.18
 pages 38
