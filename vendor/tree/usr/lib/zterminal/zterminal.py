@@ -5,6 +5,7 @@ import json, os, sys, re
 import threading
 if "--version" in sys.argv:
     print("zterminal " + "0.8.9" + " - Develop By Zeyad Hossam"); sys.exit(0)
+import shlex
 import subprocess
 import shutil
 import tarfile
@@ -19,7 +20,7 @@ except ImportError:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import runbook_engine as RB
 
-VERSION = "0.9.4"
+VERSION = "0.9.5"
 
 # set by main() when launched as: zterminal -e cmd args...
 _EXEC_CMD = None
@@ -1677,6 +1678,8 @@ class FilePanel(Gtk.Box):
                              ("chmod", "change permissions (755 or u+x)", self._chmod),
                              ("xtr", "extract archive here", self._extract),
                              ("open", "open with default app", self._open_with),
+                             ("o\u25be", "open with: pick the app", self._open_with_menu),
+                             ("link", "link the selection into a folder (symlink/hardlink)", self._link_dialog),
                              ("up^", "upload a local file to the remote", self._upload),
                              ("dnv", "download the selected remote file", self._download)):
             b = Gtk.Button(label=lbl)
@@ -2858,6 +2861,139 @@ class FilePanel(Gtk.Box):
         except OSError:
             pass
 
+    def _open_with_menu(self, b):
+        """0.9.5: open-with chooser - default app first, then the other
+        recommended apps for the type, plus a custom command entry."""
+        full, isd = self.selected()
+        if not full or isd or self.backend:
+            return
+        mime, _unc = Gio.content_type_guess(full, None)
+        default_ai = None
+        apps = []
+        if mime:
+            try:
+                default_ai = Gio.AppInfo.get_default_for_type(mime)
+            except Exception:
+                default_ai = None
+            try:
+                apps = list(Gio.AppInfo.get_recommended_for_type(mime))
+            except Exception:
+                apps = []
+        did = default_ai.get_id() if default_ai else ""
+        ordered = ([default_ai] if default_ai else []) + \
+            [a for a in apps if a.get_id() != did]
+        d = Gtk.Dialog(title="Open with", transient_for=self.app.win,
+                       flags=Gtk.DialogFlags.MODAL)
+        d.add_buttons("Cancel", Gtk.ResponseType.CANCEL,
+                      "Open", Gtk.ResponseType.OK)
+        bx = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6,
+                     margin=10)
+        bx.pack_start(Gtk.Label(label=os.path.basename(full), xalign=0),
+                      False, False, 0)
+        lb = Gtk.ListBox()
+        lb.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        picks = []
+        for ai in ordered:
+            row = Gtk.ListBoxRow()
+            hb = Gtk.Box(spacing=8, margin=4)
+            ic = ai.get_icon()
+            if ic:
+                img = Gtk.Image.new_from_gicon(ic, Gtk.IconSize.MENU)
+            else:
+                img = Gtk.Image.new_from_icon_name(
+                    "application-x-executable-symbolic", Gtk.IconSize.MENU)
+            hb.pack_start(img, False, False, 0)
+            hb.pack_start(Gtk.Label(label=ai.get_name(), xalign=0),
+                          True, True, 0)
+            row.add(hb)
+            lb.add(row)
+            picks.append((row, ai))
+        bx.pack_start(lb, True, True, 0)
+        cust = Gtk.Entry()
+        cust.set_placeholder_text("custom command (file path is appended)")
+        bx.pack_start(cust, False, False, 0)
+        d.get_content_area().pack_start(bx, True, True, 0)
+        chosen = {"ai": None}
+
+        def _row(_lb, row):
+            for r, ai in picks:
+                if r is row:
+                    chosen["ai"] = ai
+                    d.response(Gtk.ResponseType.OK)
+
+        lb.connect("row-activated", _row)
+        d.show_all()
+        rc = d.run()
+        cmd = cust.get_text().strip()
+        d.destroy()
+        try:
+            if chosen["ai"] is not None:
+                chosen["ai"].launch([Gio.File.new_for_path(full)], None)
+            elif rc == Gtk.ResponseType.OK and cmd:
+                subprocess.Popen(shlex.split(cmd) + [full],
+                                 stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL,
+                                 start_new_session=True)
+        except Exception:
+            pass
+
+    def _link_dialog(self, b):
+        """0.9.5: bulk symlink/hardlink creation (local panel only):
+        link every selected item into a chosen folder."""
+        rows = self._selected_rows()
+        if not rows or self.backend:
+            return
+        d = Gtk.Dialog(title="Link selection", transient_for=self.app.win,
+                       flags=Gtk.DialogFlags.MODAL)
+        d.add_buttons("Cancel", Gtk.ResponseType.CANCEL,
+                      "Create", Gtk.ResponseType.OK)
+        bx = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6,
+                     margin=10)
+        bx.pack_start(Gtk.Label(label="link %d item(s) into:" % len(rows),
+                                xalign=0), False, False, 0)
+        tgt = Gtk.Entry()
+        tgt.set_text(self.cwd)
+        bx.pack_start(tgt, False, False, 0)
+        sym = Gtk.RadioButton.new_with_label_from_widget(
+            None, "symlink (default)")
+        hard = Gtk.RadioButton.new_with_label_from_widget(sym, "hard link")
+        bx.pack_start(sym, False, False, 0)
+        bx.pack_start(hard, False, False, 0)
+        bx.pack_start(Gtk.Label(
+            label="hard links skip folders and cross-device files; "
+                  "existing names are skipped", xalign=0),
+            False, False, 0)
+        d.get_content_area().pack_start(bx, True, True, 0)
+        d.show_all()
+        rc = d.run()
+        tdir = os.path.expanduser(tgt.get_text().strip() or self.cwd)
+        use_sym = sym.get_active()
+        d.destroy()
+        if rc != Gtk.ResponseType.OK:
+            return
+        made = skipped = 0
+        for full, isd, name in rows:
+            dst = os.path.join(tdir, name)
+            try:
+                if os.path.lexists(dst):
+                    skipped += 1
+                    continue
+                if use_sym:
+                    os.symlink(full, dst)
+                elif isd:
+                    skipped += 1
+                else:
+                    os.link(full, dst)
+                    made += 1
+                    continue
+                made += 1
+            except OSError:
+                skipped += 1
+        self.job_status.set_text(
+            "links: %d created, %d skipped" % (made, skipped))
+        if os.path.abspath(tdir) == os.path.abspath(self.cwd):
+            self.reload()
+
 
 class ExtraKeysRow(Gtk.Box):
     """Termux-style extra keys row (F6): Esc/Tab/Ctrl latch/arrows and more."""
@@ -3631,6 +3767,14 @@ class SettingsDialog(Gtk.Dialog):
         rz.set_active(bool(c.get("remote_zeroshell", False)))
         rz.connect("toggled", self._remote_z_tog)
         grid.attach(rz, 0, 40, 2, 1)
+        grid.attach(Gtk.Label(label="Tab bar position", xalign=0), 0, 41, 1, 1)
+        tpc = Gtk.ComboBoxText()
+        for pid, lab in (("top", "Top"), ("bottom", "Bottom"),
+                         ("left", "Left"), ("right", "Right")):
+            tpc.append(pid, lab)
+        tpc.set_active_id(c.get("tab_position", "top"))
+        tpc.connect("changed", self._tabpos)
+        grid.attach(tpc, 1, 41, 1, 1)
         grid.attach(Gtk.Label(label="Background image", xalign=0), 0, 3 + 8, 1, 1)
         imgbox = Gtk.Box(spacing=6)
         imgbtn = Gtk.FileChooserButton(title="pick an image",
@@ -3692,6 +3836,15 @@ class SettingsDialog(Gtk.Dialog):
     def _notify_tog(self, b):
         self.app.conf["notify_long_cmd"] = b.get_active()
         save_conf(self.app.conf)
+
+    def _tabpos(self, b):
+        pos = b.get_active_id() or "top"
+        self.app.conf["tab_position"] = pos
+        save_conf(self.app.conf)
+        self.app.nb.set_tab_pos({
+            "top": Gtk.PositionType.TOP, "bottom": Gtk.PositionType.BOTTOM,
+            "left": Gtk.PositionType.LEFT, "right": Gtk.PositionType.RIGHT,
+        }.get(pos, Gtk.PositionType.TOP))
 
     def _apply(self):
         save_conf(self.app.conf)
@@ -3942,6 +4095,10 @@ class ZTerminalApp(Gtk.Application):
         main_v.pack_start(self.searchbar, False, False, 0)
         body = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
         self.nb = Gtk.Notebook(scrollable=True)
+        self.nb.set_tab_pos({
+            "top": Gtk.PositionType.TOP, "bottom": Gtk.PositionType.BOTTOM,
+            "left": Gtk.PositionType.LEFT, "right": Gtk.PositionType.RIGHT,
+        }.get(self.conf.get("tab_position", "top"), Gtk.PositionType.TOP))
         body.pack_start(self.nb, True, True, 0)
         self.filepanel = FilePanel(self)
         self.filepanel2 = None
