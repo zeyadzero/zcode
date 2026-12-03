@@ -37,3 +37,55 @@ def busy(widget, text, done_text=None):
     if bar is not None:
         dt = time.time() - t0
         bar.showMessage("%s ✓ %s (%.1fs)" % (done_text or "تم | done", text, dt), 6000)
+
+
+def install_subprocess_feedback(window):
+    """Every subprocess.run made on the UI thread says what it runs, shows a wait cursor, and
+    ends with 'done (Ns)' when it took over a second, or a visible failure (non-zero exit or
+    exception). Calls from worker threads are untouched. Idempotent."""
+    import subprocess
+    import threading
+    from PyQt5.QtCore import QEventLoop
+    if getattr(subprocess, "_zcode_feedback", False):
+        return
+    real = subprocess.run
+
+    def _name(args):
+        try:
+            a = args if isinstance(args, (list, tuple)) else str(args).split()
+            return " ".join(str(x) for x in a[:3])[:60]
+        except Exception:
+            return "command"
+
+    def run(*a, **k):
+        if threading.current_thread() is not threading.main_thread() or QApplication.instance() is None:
+            return real(*a, **k)
+        bar = _bar(window)
+        nm = _name(a[0] if a else k.get("args", ""))
+        t0 = time.time()
+        if bar is not None:
+            bar.showMessage("تشغيل | running: %s ..." % nm)
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            QApplication.processEvents(QEventLoop.ExcludeUserInputEvents)
+        except Exception:
+            pass
+        try:
+            r = real(*a, **k)
+        except Exception as e:
+            QApplication.restoreOverrideCursor()
+            if bar is not None:
+                bar.showMessage("خطأ | error: %s - %s" % (nm, str(e)[:140]), 10000)
+            raise
+        QApplication.restoreOverrideCursor()
+        dt = time.time() - t0
+        if bar is not None:
+            rc = getattr(r, "returncode", 0)
+            if rc not in (0, None):
+                bar.showMessage("انتهى بخطأ | failed (exit %s): %s" % (rc, nm), 10000)
+            elif dt > 1.0:
+                bar.showMessage("تم ✓ | done: %s (%.1fs)" % (nm, dt), 6000)
+        return r
+
+    subprocess.run = run
+    subprocess._zcode_feedback = True

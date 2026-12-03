@@ -129,6 +129,8 @@ class EditorTabs(QTabWidget):
 class MainWindow(HubHost, QMainWindow):
     def __init__(self, start_dir=None):
         super().__init__()
+        from .busy import install_subprocess_feedback
+        install_subprocess_feedback(self)   # 3.90.3: no silent UI-thread command
         self.mode = DEFAULT_THEME
         self.lang = "en"
         try:   # language first, so panels built below (terminal banner) start in it
