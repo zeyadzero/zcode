@@ -19,10 +19,11 @@ except ImportError:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import runbook_engine as RB
 
-VERSION = "0.9.3"
+VERSION = "0.9.4"
 
 # set by main() when launched as: zterminal -e cmd args...
 _EXEC_CMD = None
+_HOLD = False
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try:
     from sftp_backend import SFTPBackend, BackendError
@@ -1202,6 +1203,14 @@ class TermLeaf(Gtk.Box):
         return False
 
     def _dead(self, *a):
+        if _HOLD:
+            # --hold: keep the pane open after the command exits
+            try:
+                self.term.feed(("\r\n[process exited - pane held open "
+                                "by --hold]\r\n").encode())
+            except Exception:
+                pass
+            return
         self.app.close_leaf(self)
 
 class TermPage(Gtk.Box):
@@ -3893,6 +3902,23 @@ class ZTerminalApp(Gtk.Application):
         self.rec_btn.set_tooltip_text("Zeyad Runbook")
         self.rec_btn.connect("clicked", self.toggle_record)
         hb.pack_start(self.rec_btn)
+        hbtn("network-server-symbolic", "SSH profiles",
+             lambda b: self.lookup_action("ssh").activate(None))
+        hbtn("drive-multidisk-symbolic", "VMs",
+             lambda b: self.lookup_action("vms").activate(None))
+        tb = Gtk.MenuButton()
+        tb.add(Gtk.Image.new_from_icon_name(
+            "preferences-desktop-theme-symbolic", Gtk.IconSize.MENU))
+        tb.set_tooltip_text("Themes")
+        tmenu = Gio.Menu()
+        for key, pal in PALETTES.items():
+            tmenu.append(pal["label"], "app.theme::" + key)
+        tb.set_menu_model(tmenu)
+        hb.pack_start(tb)
+        hbtn("folder-remote-symbolic", "Browse remote (SFTP / FTP / FTPS)",
+             lambda b: self._tb_remote())
+        hbtn("folder-symbolic", "File manager (F4)",
+             lambda b: self.lookup_action("files").activate(None))
         gb = Gtk.MenuButton()
         gb.add(Gtk.Image.new_from_icon_name("open-menu-symbolic", Gtk.IconSize.MENU))
         menu = Gio.Menu()
@@ -3902,6 +3928,7 @@ class ZTerminalApp(Gtk.Application):
         menu.append_submenu("Themes", themes)
         menu.append("SSH profiles", "app.ssh")
         menu.append("VMs", "app.vms")
+        menu.append("File manager (F4)", "app.files")
         menu.append("Shell settings", "app.shell-settings")
         menu.append("Guide AR", "app.guide-ar")
         menu.append("Guide EN", "app.guide-en")
@@ -4265,6 +4292,13 @@ class ZTerminalApp(Gtk.Application):
     def open_shell_settings(self):
         d = ShellSettingsDialog(self.win); d.run(); d.destroy()
 
+    def _tb_remote(self):
+        """Toolbar SFTP/FTP button: show the file panel, then open its
+        remote-browse connect dialog."""
+        if not self.fmbody.get_visible():
+            self.fmbody.set_visible(True)
+        self.filepanel._connect_remote(None)
+
     def _vms(self):
         d = VmDialog(self); d.run(); d.destroy()
 
@@ -4349,8 +4383,12 @@ def main():
     os.environ.pop("SSH_ASKPASS", None)
     # v0.8.7: xterm-style -e: everything after it is the command to run in
     # the first tab (consumed here so GTK never sees the unknown flags)
-    global _EXEC_CMD
+    global _EXEC_CMD, _HOLD
     argv = list(sys.argv)
+    if "--hold" in argv:
+        # keep panes open after their command exits (used with -e)
+        _HOLD = True
+        argv.remove("--hold")
     if "-e" in argv:
         i = argv.index("-e")
         _EXEC_CMD = argv[i + 1:] or None
