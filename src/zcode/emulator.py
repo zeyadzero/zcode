@@ -21,6 +21,11 @@ URL_RE = re.compile(r"https?://[^\s<>\"')\]]+")
 
 DARK_ANSI = ["#5B6577", "#E06C75", "#7EC699", "#E5C07B", "#61AFEF", "#C678DD", "#56B6C2", "#ABB2BF",
              "#5C6370", "#F48A93", "#9AE6B4", "#F2D49B", "#8FB8FF", "#D8A0E8", "#8FE8E0", "#FFFFFF"]
+# zeroshell key protocol (CSI-u): select-all on the command line, and copy when
+# the widget itself has no selection (zeroshell then copies via OSC 52).
+ZS_SELECT_ALL = b"\x1b[97;6u"
+ZS_COPY = b"\x1b[99;6u"
+
 LIGHT_ANSI = ["#2B2B2B", "#B3261E", "#1B7F3B", "#8A6100", "#1F5FBF", "#8E3FB0", "#0F7C86", "#5A5A5A",
               "#6B6B6B", "#D13B32", "#2E9E52", "#A97800", "#3D7BE0", "#A95CC9", "#1F9AA6", "#111111"]
 NAMES = ["black", "red", "green", "brown", "blue", "magenta", "cyan", "white"]
@@ -494,7 +499,7 @@ class EmulatorView(QWidget):
             k, m = ev.key(), ev.modifiers()
             ide = (k == Qt.Key_QuoteLeft and m & Qt.ControlModifier) or \
                   (m & Qt.AltModifier and m & Qt.ControlModifier) or \
-                  (m & Qt.ControlModifier and m & Qt.ShiftModifier and k not in (Qt.Key_C, Qt.Key_V)) or \
+                  (m & Qt.ControlModifier and m & Qt.ShiftModifier and k not in (Qt.Key_C, Qt.Key_V, Qt.Key_A)) or \
                   (Qt.Key_F1 <= k <= Qt.Key_F35 and k in (Qt.Key_F5, Qt.Key_F7, Qt.Key_F11))
             if not ide:
                 ev.accept()
@@ -510,8 +515,17 @@ class EmulatorView(QWidget):
     def keyPressEvent(self, ev):
         k, m = ev.key(), ev.modifiers()
         ctrl, shift, alt = bool(m & Qt.ControlModifier), bool(m & Qt.ShiftModifier), bool(m & Qt.AltModifier)
+        if ctrl and shift and k == Qt.Key_A:
+            # zeroshell select-all on the command line (CSI-u); never an IDE shortcut
+            self.send.emit(ZS_SELECT_ALL)
+            return
         if ctrl and shift and k == Qt.Key_C:
-            self.copy()
+            # with a widget selection: copy locally, shell gets nothing;
+            # without one: zeroshell copies its select-all highlight itself
+            if self.selected_text():
+                self.copy()
+            else:
+                self.send.emit(ZS_COPY)
             return
         if (ctrl and shift and k == Qt.Key_V) or (shift and k == Qt.Key_Insert):
             self.paste()

@@ -1037,8 +1037,16 @@ class SSHPanel(CmdRunner):
         if not host:
             self.out.setPlainText("Type the server host first | اكتب الهوست الأول")
             return
-        if getattr(self, "term_requested", None):
-            self.term_requested(user, host, port, key)
+        cb = getattr(self, "term_requested", None)
+        if not cb:
+            self.out.setPlainText("internal error: terminal callback not wired | خطأ داخلي: الطرفية مش موصولة")
+            return
+        self.out.setPlainText(T("opening a terminal for %s … | بفتح طرفية لـ %s …" % (self._conn_label(), self._conn_label())))
+        try:
+            cb(user, host, port, key)
+        except Exception:
+            import traceback
+            self.out.setPlainText(T("Connect failed | الاتصال فشل") + ":\n" + traceback.format_exc())
 
     def test_conn(self):
         """Reachability check with key auth only (BatchMode) - no password prompt possible here."""
@@ -1092,17 +1100,51 @@ class SSHPanel(CmdRunner):
     def save_conn(self):
         user, host, port, key = self._target()
         if not host:
+            self.out.setPlainText("Type the server host first | اكتب الهوست الأول")
             return
         rec = {"user": user, "host": host, "port": str(self.f_port.value()), "key": key}
-        if rec not in self._conns:
+        edited = False
+        for i, c in enumerate(self._conns):
+            if c.get("host") == host and c.get("user", "") == user and str(c.get("port", "22")) == rec["port"]:
+                self._conns[i] = rec  # same server: update key/edits instead of duplicating
+                edited = True
+                break
+        if not edited and rec not in self._conns:
             self._conns.append(rec)
         self._save_all()
+        # select the saved row so Delete/double-click act on it right away
+        for r in range(self.saved.count()):
+            if self._row_matches(self.saved.item(r).text(), rec):
+                self.saved.setCurrentRow(r)
+                break
+        self.out.setPlainText(T(("updated %s | اتعدّل %s") if edited else ("saved %s | اتحفظ %s"))
+                              if False else T(("updated %s | اتعدّل %s" if edited else "saved %s | اتحفظ %s") % (self._conn_label(), self._conn_label())))
+
+    @staticmethod
+    def _row_matches(label, rec):
+        head = label.split("  [key]")[0]
+        want = (rec["user"] + "@" if rec.get("user") else "") + rec["host"]
+        if str(rec.get("port", "22")) != "22":
+            want += ":" + str(rec["port"])
+        return head == want
 
     def rm_conn(self):
         r = self.saved.currentRow()
+        if not (0 <= r < len(self._conns)):
+            # nothing selected: delete the entry the form describes, if it exists
+            user, host, port, _key = self._target()
+            for i, c in enumerate(self._conns):
+                if host and c.get("host") == host and c.get("user", "") == user and str(c.get("port", "22")) == port:
+                    r = i
+                    break
         if 0 <= r < len(self._conns):
+            gone = self._conns[r]
             del self._conns[r]
             self._save_all()
+            label = (gone.get("user", "") + "@" if gone.get("user") else "") + gone.get("host", "")
+            self.out.setPlainText(T("deleted %s | اتحذف %s" % (label, label)))
+        else:
+            self.out.setPlainText("Select a saved server first (or fill the form to match it) | اختر سيرفر محفوظ الأول (أو املا الفورم بنفس بياناته)")
 
     def _load_into_form(self, item):
         r = self.saved.row(item)

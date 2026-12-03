@@ -4,27 +4,97 @@ import json
 import os
 import shlex
 import shutil
+import subprocess
 from PyQt5.QtCore import Qt, QSettings, QProcess
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QListWidget, QListWidgetItem, QMenu, QLabel,
                              QDockWidget, QMainWindow)
 
 TERMINALS = (
-    ("x-terminal-emulator", lambda c: ["-e"] + c),
     ("gnome-terminal", lambda c: ["--"] + c),
+    ("kgx", lambda c: ["--"] + c),
     ("konsole", lambda c: ["-e"] + c),
     ("xfce4-terminal", lambda c: ["-x"] + c),
     ("mate-terminal", lambda c: ["-x"] + c),
     ("tilix", lambda c: ["-e"] + [" ".join(shlex.quote(x) for x in c)]),
     ("kitty", lambda c: c),
     ("alacritty", lambda c: ["-e"] + c),
+    ("foot", lambda c: c),
+    ("wezterm", lambda c: ["-e"] + c),
+    ("lxterminal", lambda c: ["-e"] + c),
+    ("qterminal", lambda c: ["-e"] + c),
+    ("zterminal", lambda c: ["-e"] + c),
     ("xterm", lambda c: ["-e"] + c),
 )
 
+# desktop-file id -> binary, for /usr/share/xdg-terminals.list style defaults
+_DESKTOP_TO_BIN = {
+    "gnome-terminal": "gnome-terminal", "org.gnome.Terminal": "gnome-terminal",
+    "org.gnome.Console": "kgx", "kgx": "kgx",
+    "org.kde.konsole": "konsole", "konsole": "konsole",
+    "xfce4-terminal": "xfce4-terminal", "mate-terminal": "mate-terminal",
+    "kitty": "kitty", "alacritty": "alacritty", "foot": "foot",
+    "wezterm": "wezterm", "lxterminal": "lxterminal", "qterminal": "qterminal",
+    "zterminal": "zterminal", "xterm": "xterm", "tilix": "tilix",
+}
 
-def external_terminal_cmd(argv, which=shutil.which):
+
+def _detect_default_terminal(run=subprocess.run, xdg_paths=None):
+    """The user's configured default terminal binary name, or None. GNOME gsettings
+    first, then KDE kdeglobals, then the freedesktop xdg-terminals.list files."""
+    try:
+        r = run(["gsettings", "get", "org.gnome.desktop.default-applications.terminal", "exec"],
+                capture_output=True, timeout=2)
+        if r.returncode == 0:
+            name = r.stdout.decode(errors="replace").strip().strip("'\"").split()[0] if r.stdout.strip() else ""
+            name = os.path.basename(name)
+            if name:
+                return name
+    except Exception:
+        pass
+    try:
+        cfg = os.path.expanduser("~/.config/kdeglobals")
+        if os.path.isfile(cfg):
+            import configparser
+            cp = configparser.ConfigParser()
+            cp.read(cfg)
+            name = os.path.basename(cp.get("General", "TerminalApplication", fallback="").strip())
+            if name:
+                return name
+    except Exception:
+        pass
+    if xdg_paths is None:
+        xdg_paths = (os.path.expanduser("~/.config/xdg-terminals.list"),
+                     "/etc/xdg/xdg-terminals.list", "/usr/share/xdg-terminals.list")
+    for path in xdg_paths:
+        try:
+            for line in open(path):
+                line = line.strip()
+                if not line or line.startswith("#"):
+                    continue
+                desk = line[:-8] if line.endswith(".desktop") else line
+                if desk in _DESKTOP_TO_BIN:
+                    return _DESKTOP_TO_BIN[desk]
+        except OSError:
+            continue
+    return None
+
+
+def external_terminal_cmd(argv, which=shutil.which, detect=_detect_default_terminal):
     """Full command line that opens a system terminal window running argv, and keeps the
-    window open afterwards. Returns None if no terminal emulator is installed."""
+    window open afterwards. Returns None if no terminal emulator is installed.
+    Order: Debian's x-terminal-emulator alternative, then the desktop's configured
+    default (gsettings / kdeglobals / xdg-terminals.list), then known terminals."""
     keep = ["sh", "-c", "%s; echo; echo '[press Enter to close]'; read _" % " ".join(shlex.quote(a) for a in argv)]
+    path = which("x-terminal-emulator")
+    if path:
+        return [path, "-e"] + keep
+    default = detect() if detect else None
+    table = dict(TERMINALS)
+    if default:
+        path = which(default)
+        if path:
+            wrap = table.get(default)
+            return [path] + (wrap(keep) if wrap else ["-e"] + keep)
     for name, wrap in TERMINALS:
         path = which(name)
         if path:

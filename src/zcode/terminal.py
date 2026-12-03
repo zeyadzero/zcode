@@ -140,6 +140,10 @@ class PtyTerminal(QWidget):
     # ---------- process ----------
     def _argv_env(self):
         env = dict(os.environ, TERM="xterm-256color", COLORTERM="truecolor")
+        # interactive tabs never inherit askpass plumbing (zeroshell 1.20.9 leak class);
+        # the SFTP/remote-workspace helpers manage that on their own subprocesses only
+        env.pop("SSH_ASKPASS", None)
+        env.pop("SSH_ASKPASS_REQUIRE", None)
         if self.shell == "bash":
             return [self.shell_path, "-i"], env
         if self.shell == "zsh":
