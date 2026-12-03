@@ -221,6 +221,41 @@ p4.rm_conn(); p4.saved.setCurrentRow(0)
 p4.rm_conn()
 app.processEvents()
 
+# ----- reopen app, connect internal with a saved PASSWORD profile (no key) -----
+w2 = MainWindow()
+p5 = w2.ssh_panel
+app.processEvents()
+p5.f_user.setText("sandbox"); p5.f_host.setText("127.0.0.1"); p5.f_port.setValue(PORT); p5.f_key.setText("")
+p5.save_conn()
+app.processEvents()
+w2.close(); p5.setParent(None); p5.deleteLater(); app.processEvents()
+os.environ.pop("SSH_AUTH_SOCK", None); os.environ.pop("SSH_AGENT_PID", None)
+w3 = MainWindow()  # full app reopen: profile comes from ssh.json on disk
+p6 = w3.ssh_panel
+app.processEvents()
+chk("reopen loads the password profile from disk",
+    p6.saved.count() == 1 and p6.saved.item(0).text() == "sandbox@127.0.0.1:%d" % PORT,
+    p6.saved.item(0).text() if p6.saved.count() else "EMPTY")
+
+def latest_screen3():
+    tabs = w3.terminal.tabs
+    tw = tabs.widget(tabs.count() - 1)
+    return tw.view.toPlainText() if tw and hasattr(tw, "view") else ""
+
+p6.saved.setCurrentRow(0)
+p6._load_into_form(p6.saved.item(0))
+p6.connect_now()  # what double-click does
+asked = pump(20, lambda: "password:" in latest_screen3())
+chk("after reopen, connect asks the password in the internal terminal", asked,
+    latest_screen3()[-120:] if not asked else "")
+if asked:
+    tw = w3.terminal.tabs.widget(w3.terminal.tabs.count() - 1)
+    tw.view.send.emit(b"z3713pass\r")
+    got = pump(20, lambda: "Z3713_BANNER_OK" in latest_screen3())
+    chk("after reopen, typing the password completes the login", got,
+        latest_screen3()[-120:] if not got else "")
+w3.close()
+
 # ----- host validation: the 192.121.144 typo class -----
 from zcode.panels import explain_host
 d, warn = explain_host("192.121.144")
