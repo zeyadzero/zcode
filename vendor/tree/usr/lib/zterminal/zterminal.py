@@ -20,7 +20,7 @@ except ImportError:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import runbook_engine as RB
 
-VERSION = "0.9.5"
+VERSION = "0.9.6"
 
 # set by main() when launched as: zterminal -e cmd args...
 _EXEC_CMD = None
@@ -1596,6 +1596,15 @@ class FilePanel(Gtk.Box):
         self.spinner = Gtk.Spinner()
         self.spinner.set_no_show_all(True)
         top.pack_end(self.spinner, False, False, 0)
+        self.prog = Gtk.ProgressBar()
+        self.prog.set_no_show_all(True)
+        self.prog.set_show_text(True)
+        self.prog.set_size_request(240, -1)
+        top.pack_end(self.prog, False, False, 0)
+        self._prog_total = 1
+        self._prog_i = 0
+        self._prog_frac = 0.0
+        self._prog_visible = False
         self.cancel_btn = Gtk.Button.new_from_icon_name(
             "process-stop-symbolic", Gtk.IconSize.MENU)
         self.cancel_btn.set_tooltip_text("cancel the running transfer")
@@ -2012,6 +2021,7 @@ class FilePanel(Gtk.Box):
             self.cancel_btn.hide()
             self.job_status.set_text("")
             self.job_status.hide()
+            self._prog_hide()
             self._job_cancelled = False
         if err is not None:
             if on_error:
@@ -2021,6 +2031,82 @@ class FilePanel(Gtk.Box):
         elif on_done:
             on_done(res)
         return False
+
+    # ---------- per-file transfer progress (0.9.6) ----------
+    def _prog_reset(self, total):
+        self._prog_total = max(1, int(total))
+        self._prog_i = 0
+        self._prog_frac = 0.0
+        self._prog_visible = True
+        GLib.idle_add(self._prog_show, 0.0, "0 / %d" % self._prog_total)
+
+    def _prog_show(self, frac, text):
+        try:
+            self.prog.set_fraction(max(0.0, min(1.0, frac)))
+            self.prog.set_text(text)
+            if getattr(self, "_prog_visible", False):
+                self.prog.show()
+        except Exception:
+            pass
+        return False
+
+    def _prog_file(self, name):
+        self._prog_i += 1
+        self._prog_frac = 0.0
+        self._prog_done = 0
+        GLib.idle_add(self._prog_show,
+                      (self._prog_i - 1) / float(self._prog_total),
+                      "%d / %d  %s" % (self._prog_i, self._prog_total, name))
+
+    def _prog_bytes(self, done, size):
+        if not size:
+            # server did not report a size: show bytes moved, no fraction
+            if done - getattr(self, "_prog_done", 0) < 256 * 1024:
+                return
+            self._prog_done = done
+            GLib.idle_add(self._prog_show, self._prog_frac,
+                          "%d / %d  %s" % (self._prog_i, self._prog_total,
+                                           fm_hsize(done)))
+            return
+        f = min(1.0, done / float(size))
+        if f < 1.0 and f <= self._prog_frac + 0.02:
+            return
+        self._prog_frac = f
+        GLib.idle_add(
+            self._prog_show,
+            (self._prog_i - 1 + f) / float(self._prog_total),
+            "%d / %d  %s / %s" % (self._prog_i, self._prog_total,
+                                  fm_hsize(done), fm_hsize(size)))
+
+    def _prog_hide(self):
+        self._prog_visible = False
+        try:
+            self.prog.hide()
+            self.prog.set_fraction(0.0)
+            self.prog.set_text("")
+        except Exception:
+            pass
+
+    def _xfer_cb(self, size=None):
+        """cancel + byte counter for one file; raising aborts the transfer"""
+        state = {"done": 0}
+
+        def cb(block):
+            self._check_cancel()
+            try:
+                state["done"] += len(block)
+            except TypeError:
+                pass
+            self._prog_bytes(state["done"], size)
+        return cb
+
+    def _count_files(self, local):
+        if not os.path.isdir(local):
+            return 1
+        n = 0
+        for _root, _dirs, files in os.walk(local):
+            n += len(files)
+        return max(1, n)
 
     def _check_cancel(self, _block=None):
         """transfer callback: raising here aborts the FTP/SFTP transfer"""
@@ -2278,12 +2364,14 @@ class FilePanel(Gtk.Box):
 
         def work():
             import shutil
+            self._prog_reset(len(rows))
             for full, isd, _name in rows:
+                self._prog_file(os.path.basename(full))
                 dst = os.path.join(peer.cwd, os.path.basename(full))
                 if src_remote:
-                    self.backend.get(full, dst, callback=self._check_cancel)
+                    self.backend.get(full, dst, callback=self._xfer_cb())
                 elif dst_remote:
-                    peer.backend.put(full, dst, callback=self._check_cancel)
+                    peer.backend.put(full, dst, callback=self._xfer_cb())
                 elif isd:
                     shutil.copytree(full, dst, dirs_exist_ok=True)
                 else:
@@ -2495,6 +2583,7 @@ class FilePanel(Gtk.Box):
             srcf = d.get_filename()
             dstf = os.path.join(self.cwd, os.path.basename(srcf))
             d.destroy()
+            self._prog_reset(self._count_files(srcf))
             self._start_job(
                 "upload " + os.path.basename(srcf),
                 lambda: self._put_recursive(srcf, dstf),
@@ -2506,11 +2595,16 @@ class FilePanel(Gtk.Box):
         self._check_cancel()
         if os.path.isdir(local):
             self.backend.mkdir(remote)
-            for n in os.listdir(local):
+            for n in sorted(os.listdir(local)):
                 self._put_recursive(os.path.join(local, n),
                                     remote.rstrip("/") + "/" + n)
         else:
-            self.backend.put(local, remote, callback=self._check_cancel)
+            self._prog_file(os.path.basename(local))
+            try:
+                size = os.path.getsize(local)
+            except OSError:
+                size = None
+            self.backend.put(local, remote, callback=self._xfer_cb(size))
 
     def _download(self, b):
         if not self._remote():
@@ -2525,10 +2619,16 @@ class FilePanel(Gtk.Box):
         if d.run() == Gtk.ResponseType.OK:
             dstf = d.get_filename()
             d.destroy()
+            self._prog_reset(1)
+            self._prog_file(os.path.basename(full))
+            try:
+                rsize = self.backend.size(full)
+            except Exception:
+                rsize = None
             self._start_job(
                 "download " + os.path.basename(full),
                 lambda: self.backend.get(full, dstf,
-                                         callback=self._check_cancel),
+                                         callback=self._xfer_cb(rsize)),
                 None, cancellable=True)
             return
         d.destroy()
@@ -2725,6 +2825,7 @@ class FilePanel(Gtk.Box):
                 for src in paths:
                     self._put_recursive(src, os.path.join(
                         self.cwd, os.path.basename(src.rstrip("/"))))
+            self._prog_reset(sum(self._count_files(s) for s in paths))
             self._start_job("paste (upload)", _paste_all,
                             lambda _r: self.reload(), cancellable=True)
             return
@@ -2993,6 +3094,21 @@ class FilePanel(Gtk.Box):
             "links: %d created, %d skipped" % (made, skipped))
         if os.path.abspath(tdir) == os.path.abspath(self.cwd):
             self.reload()
+
+
+def fm_hsize(n):
+    """0.9.6: compact human-readable byte count for transfer progress."""
+    try:
+        n = float(n)
+    except (TypeError, ValueError):
+        return "?"
+    for unit in ("B", "KB", "MB", "GB"):
+        if n < 1024 or unit == "GB":
+            if unit == "B":
+                return "%.0f %s" % (n, unit)
+            return "%.1f %s" % (n, unit)
+        n /= 1024.0
+    return "%.1f GB" % n
 
 
 class ExtraKeysRow(Gtk.Box):

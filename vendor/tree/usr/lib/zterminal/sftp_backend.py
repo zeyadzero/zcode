@@ -183,6 +183,9 @@ class SFTPBackend:
         cmd = "rmdir" if is_dir else "rm"
         self.exec_fn("%s %s\n" % (cmd, self._q(path)))
 
+    def size(self, path):
+        return None
+
     def chmod(self, path, mode):
         return self._real_exec("chmod %o %s\n" % (mode, self._q(path)))
 

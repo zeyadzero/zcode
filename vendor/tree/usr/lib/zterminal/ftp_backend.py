@@ -348,6 +348,12 @@ class FTPBackend:
         except Exception as e:
             raise BackendError("download failed: %s" % _human(e))
 
+    def size(self, path):
+        try:
+            return self._conn().size(self._abs(path))
+        except Exception:
+            return None
+
     def chmod(self, path, mode):
         p = self._abs(path)
         try:
