@@ -66,7 +66,7 @@ chmod +x dist/$PKG/usr/bin/z-code
 cat > dist/$PKG/usr/share/applications/z-code.desktop <<'DESK'
 [Desktop Entry]
 Name=Z Code
-Comment=DevOps IDE - Develop By Zeyad Hossam
+Comment=DevOps IDE with smart completion, terminal and tools
 Exec=z-code %F
 Icon=z-code
 Terminal=false
@@ -116,8 +116,6 @@ Description: Z Code - native DevOps IDE
  path dropdowns, embedded terminal, file generators, Docker/K8s/Git/SSH
  panels, Zeyad Link graph, cron manager, runbook recorder, Linux
  permissions tool, and an embedded web preview.
- .
- Develop By Zeyad Hossam
 CTRL
 dpkg-deb -Zxz -z9 -Sextreme --build dist/$PKG
 mv dist/$PKG.deb /downloads/$PKG.deb

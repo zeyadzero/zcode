@@ -141,6 +141,26 @@ def _surface_error(exc_type, exc, text):
         pass
 
 
+def _splash_pixmap(logo):
+    """Logo, product name, then the brand as one small muted letter-spaced line."""
+    from PyQt5.QtGui import QPixmap, QPainter, QColor, QFont
+    W, H = 360, 330
+    pm = QPixmap(W, H)
+    pm.fill(QColor("#14161B"))
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.SmoothPixmapTransform)
+    lg = QPixmap(logo).scaled(176, 176, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+    p.drawPixmap((W - lg.width()) // 2, 22, lg)
+    f = QFont(); f.setPointSize(20); f.setBold(True)
+    p.setFont(f); p.setPen(QColor("#F0B429"))
+    p.drawText(0, 214, W, 40, Qt.AlignHCenter | Qt.AlignVCenter, "Z Code")
+    f2 = QFont(); f2.setPointSize(8); f2.setLetterSpacing(QFont.AbsoluteSpacing, 2.2)
+    p.setFont(f2); p.setPen(QColor("#8A8F98"))
+    p.drawText(0, 262, W, 24, Qt.AlignHCenter | Qt.AlignVCenter, "Develop By Zeyad Hossam")
+    p.end()
+    return pm
+
+
 def main():
     _install_crash_log()
     app = QApplication(sys.argv)
@@ -172,10 +192,7 @@ def _run(app):
     logo = os.path.join(os.path.dirname(os.path.abspath(__file__)), "z-code.png")
     splash = None
     if os.path.isfile(logo):
-        pm = QPixmap(logo).scaled(192, 192, Qt.KeepAspectRatio, Qt.SmoothTransformation)
-        splash = QSplashScreen(pm)
-        splash.showMessage("Z Code\nDevelop By Zeyad Hossam",
-                           Qt.AlignBottom | Qt.AlignHCenter, QColor("#F0B429"))
+        splash = QSplashScreen(_splash_pixmap(logo))
         splash.show()
         app.processEvents()
     from zcode.i18n import install_guards

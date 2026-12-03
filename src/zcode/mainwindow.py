@@ -4,7 +4,7 @@ import shutil
 import subprocess
 import threading
 from PyQt5.QtCore import QSettings, Qt, QTimer, QProcess, QUrl, QObject, pyqtSignal
-from PyQt5.QtGui import QIcon, QKeySequence, QPixmap, QColor
+from PyQt5.QtGui import QIcon, QKeySequence, QPixmap, QColor, QFont
 from PyQt5.QtWidgets import (QMainWindow, QTabWidget, QSplitter, QDockWidget,
                              QToolBar, QAction, QFileDialog, QMessageBox,
                              QLabel, QMenu, QInputDialog, QShortcut,
@@ -600,7 +600,11 @@ class MainWindow(HubHost, QMainWindow):
     def _build_banner(self):
         banner = QLabel("Develop By Zeyad Hossam")
         banner.setObjectName("banner")
-        banner.setAlignment(Qt.AlignCenter)
+        banner.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        f = banner.font(); f.setPointSizeF(max(7.0, f.pointSizeF() - 1.5))
+        f.setLetterSpacing(QFont.AbsoluteSpacing, 1.2)
+        banner.setFont(f)
+        banner.setStyleSheet("color: palette(mid); padding-right: 6px;")
         self.statusBar().addPermanentWidget(banner, 1)
 
     def _build_statusbar(self):
@@ -2430,19 +2434,41 @@ class MainWindow(HubHost, QMainWindow):
 
     # ---------- help ----------
     def _about(self):
-        box = QMessageBox(self)
-        box.setWindowTitle("Z Code")
+        d = QDialog(self)
+        d.setWindowTitle("Z Code")
+        lay = QVBoxLayout(d)
+        lay.setContentsMargins(36, 28, 36, 22)
+        lay.setSpacing(6)
         light = self.palette().window().color().lightness() > 140
         logo = QPixmap(os.path.join(os.path.dirname(os.path.abspath(__file__)), "logo",
                                     "z-code-128-%s.png" % ("light" if light else "dark")))
         if not logo.isNull():
-            box.setIconPixmap(logo.scaled(96, 96, Qt.KeepAspectRatio,
-                                          Qt.SmoothTransformation))
-        box.setText("Z Code " + CURRENT_VERSION + "\n" + T(
-            "A DevOps IDE with smart completion, terminal and tools. | "
-            "بيئة DevOps متكاملة: محرر بإكمال ذكي وطرفية وأدوات.") +
-            "\n\nDevelop By Zeyad Hossam\n" + AUTHOR_EMAIL)
-        box.exec_()
+            il = QLabel(); il.setAlignment(Qt.AlignCenter)
+            il.setPixmap(logo.scaled(96, 96, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+            lay.addWidget(il)
+        name = QLabel("Z Code " + CURRENT_VERSION); name.setAlignment(Qt.AlignCenter)
+        nf = name.font(); nf.setPointSizeF(nf.pointSizeF() + 6); nf.setBold(True); name.setFont(nf)
+        lay.addWidget(name)
+        desc = QLabel(T("A DevOps IDE with smart completion, terminal and tools. | "
+                        "بيئة DevOps متكاملة: محرر بإكمال ذكي وطرفية وأدوات."))
+        desc.setAlignment(Qt.AlignCenter); desc.setWordWrap(True)
+        lay.addWidget(desc)
+        lay.addSpacing(10)
+        brand = QLabel("Develop By Zeyad Hossam"); brand.setAlignment(Qt.AlignCenter)
+        bf = brand.font(); bf.setPointSizeF(max(7.0, bf.pointSizeF() - 1.5)); bf.setLetterSpacing(QFont.AbsoluteSpacing, 1.8)
+        brand.setFont(bf); brand.setStyleSheet("color: palette(mid);")
+        lay.addWidget(brand)
+        mail = QLabel(AUTHOR_EMAIL); mail.setAlignment(Qt.AlignCenter)
+        mf = mail.font(); mf.setPointSizeF(max(6.5, mf.pointSizeF() - 2.5)); mail.setFont(mf)
+        mail.setStyleSheet("color: palette(mid);")
+        mail.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        lay.addWidget(mail)
+        lay.addSpacing(8)
+        ok = QPushButton("OK"); ok.clicked.connect(d.accept); ok.setDefault(True)
+        row = QHBoxLayout(); row.addStretch(1); row.addWidget(ok); row.addStretch(1)
+        lay.addLayout(row)
+        self._about_dialog = d
+        d.exec_()
 
     # ---------- auto-update (3.82.0) ----------
     def _build_update_banner(self):

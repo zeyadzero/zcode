@@ -32,7 +32,6 @@ panels, Zeyad Link graph, cron manager, runbook recorder, Linux
 permissions tool, sysadmin suite (RHCSA topics mapped to the distro),
 and an embedded web preview.
 
-Develop By Zeyad Hossam
 
 %prep
 %setup -q
@@ -55,7 +54,7 @@ mkdir -p %{buildroot}%{_datadir}/applications
 cat > %{buildroot}%{_datadir}/applications/z-code.desktop <<'DESK'
 [Desktop Entry]
 Name=Z Code
-Comment=DevOps IDE - Develop By Zeyad Hossam
+Comment=DevOps IDE with smart completion, terminal and tools
 Exec=z-code %F
 Icon=z-code
 Terminal=false
