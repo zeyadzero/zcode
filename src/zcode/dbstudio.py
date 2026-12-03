@@ -1108,3 +1108,285 @@ def explain_mongo(backend, query):
         rows.append(("keysExamined", "", st.get("totalKeysExamined")))
         rows.append(("executionTimeMillis", "", st.get("executionTimeMillis")))
     return ["stage", "index", "detail"], rows
+
+
+# ======================================================================
+# Data studio layer IV (3.89.0): the remaining object types, no Qt.
+#   views (list/define/apply/drop), trigger editing, MariaDB events,
+#   PostgreSQL sequences and custom types.
+# ======================================================================
+
+def list_views(backend):
+    """(columns, rows) name (+ definition length) of views."""
+    kind = backend.kind
+    if kind == "SQLite":
+        return backend.execute(
+            "SELECT name, sql FROM sqlite_master WHERE type = 'view' ORDER BY name")[:2]
+    if kind == "MySQL":
+        return backend.execute(
+            "SELECT TABLE_NAME, VIEW_DEFINITION FROM information_schema.VIEWS "
+            "WHERE TABLE_SCHEMA = DATABASE() ORDER BY 1")[:2]
+    if kind == "PostgreSQL":
+        return backend.execute(
+            "SELECT table_name, view_definition FROM information_schema.views "
+            "WHERE table_schema NOT IN ('pg_catalog','information_schema') ORDER BY 1")[:2]
+    if kind == "SQL Server":
+        return backend.execute(
+            "SELECT s.name + '.' + v.name, m.definition FROM sys.views v "
+            "JOIN sys.schemas s ON s.schema_id = v.schema_id "
+            "JOIN sys.sql_modules m ON m.object_id = v.object_id "
+            "WHERE v.is_ms_shipped = 0 ORDER BY 1")[:2]
+    raise RuntimeError("الـ views مش متاحة في %s | views not available for %s" % (kind, kind))
+
+
+def view_definition(backend, name):
+    kind = backend.kind
+    if kind == "SQLite":
+        _, rows, _ = backend.execute(
+            "SELECT sql FROM sqlite_master WHERE type = 'view' AND name = '%s'" % _esc(name))
+        if not rows or not rows[0][0]:
+            raise RuntimeError("view not found: %s" % name)
+        return rows[0][0]
+    if kind == "MySQL":
+        _, rows, _ = backend.execute("SHOW CREATE VIEW %s" % qtable(kind, name))
+        return rows[0][1]
+    if kind == "PostgreSQL":
+        _, rows, _ = backend.execute(
+            "SELECT 'CREATE OR REPLACE VIEW %s AS ' || view_definition "
+            "FROM information_schema.views WHERE table_name = '%s' "
+            "AND table_schema NOT IN ('pg_catalog','information_schema')"
+            % (qtable(kind, name), _esc(name)))
+        if not rows:
+            raise RuntimeError("view not found: %s" % name)
+        return rows[0][0]
+    if kind == "SQL Server":
+        _, rows, _ = backend.execute(
+            "SELECT m.definition FROM sys.views v "
+            "JOIN sys.sql_modules m ON m.object_id = v.object_id WHERE v.name = '%s'" % _esc(name))
+        if not rows:
+            raise RuntimeError("view not found: %s" % name)
+        return rows[0][0]
+    raise RuntimeError("الـ views مش متاحة في %s | views not available for %s" % (kind, kind))
+
+
+def view_apply(backend, name, sql, old_sql=None):
+    """Save a view. Text must be a CREATE [OR REPLACE] VIEW. Engines without
+    OR REPLACE get DROP + CREATE with rollback to the old definition."""
+    kind = backend.kind
+    if "CREATE" not in sql.upper() or "VIEW" not in sql.upper():
+        raise RuntimeError("النص لازم يكون CREATE VIEW | the text must be a CREATE VIEW statement")
+    if kind in ("PostgreSQL", "SQL Server"):
+        if kind == "PostgreSQL" and "OR REPLACE" not in sql.upper():
+            sql = sql.replace("CREATE VIEW", "CREATE OR REPLACE VIEW", 1)
+        if kind == "SQL Server" and "OR ALTER" not in sql.upper() and "OR REPLACE" not in sql.upper():
+            sql = sql.replace("CREATE VIEW", "CREATE OR ALTER VIEW", 1)
+        try:
+            backend.execute(sql)
+            return
+        except Exception:
+            if kind == "SQL Server":
+                raise
+            # PostgreSQL: OR REPLACE cannot drop or retype columns - fall
+            # back to DROP + CREATE, restoring the old view on failure
+            backend.execute("DROP VIEW IF EXISTS %s" % qtable(kind, name))
+            try:
+                backend.execute(sql.replace("CREATE OR REPLACE VIEW", "CREATE VIEW", 1))
+            except Exception:
+                if old_sql:
+                    try:
+                        backend.execute(old_sql.replace("CREATE OR REPLACE VIEW", "CREATE VIEW", 1)
+                                        if "CREATE OR REPLACE VIEW" in old_sql.upper() else old_sql)
+                    except Exception:
+                        pass
+                raise
+            return
+    backend.execute("DROP VIEW IF EXISTS %s" % qtable(kind, name))
+    try:
+        backend.execute(sql)
+    except Exception:
+        if old_sql:
+            try:
+                backend.execute(old_sql)
+            except Exception:
+                pass
+        raise
+
+
+def view_drop(backend, name):
+    kind = backend.kind
+    if kind in ("SQLite", "MySQL", "PostgreSQL", "SQL Server"):
+        backend.execute("DROP VIEW IF EXISTS %s" % qtable(kind, name))
+        return
+    raise RuntimeError("الـ views مش متاحة في %s | views not available for %s" % (kind, kind))
+
+
+# ---------------- trigger editing ----------------
+
+def trigger_full_definition(backend, name, table=None):
+    """Full CREATE TRIGGER text (MariaDB / PostgreSQL / SQLite)."""
+    kind = backend.kind
+    if kind == "MySQL":
+        _, rows, _ = backend.execute("SHOW CREATE TRIGGER %s" % qident(kind, name))
+        # columns: Trigger, sql_mode, SQL Original Statement, ...
+        return rows[0][2]
+    if kind == "PostgreSQL":
+        _, rows, _ = backend.execute(
+            "SELECT pg_get_triggerdef(t.oid) FROM pg_trigger t "
+            "WHERE t.tgname = '%s' AND NOT t.tgisinternal" % _esc(name))
+        if not rows:
+            raise RuntimeError("trigger not found: %s" % name)
+        return rows[0][0] + ";"
+    if kind == "SQLite":
+        _, rows, _ = backend.execute(
+            "SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = '%s'" % _esc(name))
+        if not rows or not rows[0][0]:
+            raise RuntimeError("trigger not found: %s" % name)
+        return rows[0][0]
+    raise RuntimeError("تعديل التريجرز مش متاح في %s | trigger editing not available for %s" % (kind, kind))
+
+
+def trigger_apply(backend, name, sql, old_sql=None, table=None):
+    """Save an edited trigger: DROP + CREATE, old text restored on failure.
+    PostgreSQL drops need the table; it is looked up when not passed."""
+    kind = backend.kind
+    if "CREATE" not in sql.upper() or "TRIGGER" not in sql.upper():
+        raise RuntimeError("النص لازم يكون CREATE TRIGGER | the text must be a CREATE TRIGGER statement")
+    if kind not in ("MySQL", "PostgreSQL", "SQLite"):
+        raise RuntimeError("تعديل التريجرز مش متاح في %s | trigger editing not available for %s" % (kind, kind))
+    if kind == "PostgreSQL":
+        if not table:
+            _, rows, _ = backend.execute(
+                "SELECT t.tgrelid::regclass::text FROM pg_trigger t "
+                "WHERE t.tgname = '%s' AND NOT t.tgisinternal LIMIT 1" % _esc(name))
+            table = rows[0][0] if rows else None
+        if table:
+            backend.execute("DROP TRIGGER IF EXISTS %s ON %s" % (
+                qident(kind, name), qtable(kind, table)))
+    else:
+        backend.execute("DROP TRIGGER IF EXISTS %s" % qident(kind, name))
+    try:
+        backend.execute(sql)
+    except Exception:
+        if old_sql:
+            try:
+                backend.execute(old_sql)
+            except Exception:
+                pass
+        raise
+
+
+# ---------------- MariaDB events ----------------
+
+def list_events(backend):
+    """(columns, rows) of scheduled events (MariaDB/MySQL only)."""
+    kind = backend.kind
+    if kind != "MySQL":
+        raise RuntimeError("الأحداث المجدولة موجودة في MariaDB/MySQL بس | scheduled events exist only on MariaDB/MySQL")
+    return backend.execute(
+        "SELECT EVENT_NAME, STATUS, EVENT_TYPE, INTERVAL_VALUE, INTERVAL_FIELD, "
+        "LAST_EXECUTED FROM information_schema.EVENTS WHERE EVENT_SCHEMA = DATABASE() "
+        "ORDER BY 1")[:2]
+
+
+def event_definition(backend, name):
+    if backend.kind != "MySQL":
+        raise RuntimeError("الأحداث موجودة في MariaDB/MySQL بس | events exist only on MariaDB/MySQL")
+    _, rows, _ = backend.execute("SHOW CREATE EVENT %s" % qident("MySQL", name))
+    return rows[0][3]
+
+
+def event_apply(backend, name, sql, old_sql=None):
+    if backend.kind != "MySQL":
+        raise RuntimeError("الأحداث موجودة في MariaDB/MySQL بس | events exist only on MariaDB/MySQL")
+    if "CREATE" not in sql.upper() or "EVENT" not in sql.upper():
+        raise RuntimeError("النص لازم يكون CREATE EVENT | the text must be a CREATE EVENT statement")
+    backend.execute("DROP EVENT IF EXISTS %s" % qident("MySQL", name))
+    try:
+        backend.execute(sql)
+    except Exception:
+        if old_sql:
+            try:
+                backend.execute(old_sql)
+            except Exception:
+                pass
+        raise
+
+
+def event_set_status(backend, name, enable=True):
+    if backend.kind != "MySQL":
+        raise RuntimeError("الأحداث موجودة في MariaDB/MySQL بس | events exist only on MariaDB/MySQL")
+    backend.execute("ALTER EVENT %s %s" % (qident("MySQL", name), "ENABLE" if enable else "DISABLE"))
+
+
+def event_drop(backend, name):
+    if backend.kind != "MySQL":
+        raise RuntimeError("الأحداث موجودة في MariaDB/MySQL بس | events exist only on MariaDB/MySQL")
+    backend.execute("DROP EVENT IF EXISTS %s" % qident("MySQL", name))
+
+
+# ---------------- PostgreSQL sequences ----------------
+
+def list_sequences(backend):
+    if backend.kind != "PostgreSQL":
+        raise RuntimeError("الـ sequences موجودة في PostgreSQL بس | sequences exist only on PostgreSQL")
+    return backend.execute(
+        "SELECT sequence_name, data_type, start_value, minimum_value, maximum_value, "
+        "increment FROM information_schema.sequences "
+        "WHERE sequence_schema NOT IN ('pg_catalog','information_schema') ORDER BY 1")[:2]
+
+
+def create_sequence(backend, name, start=1, increment=1):
+    if backend.kind != "PostgreSQL":
+        raise RuntimeError("الـ sequences موجودة في PostgreSQL بس | sequences exist only on PostgreSQL")
+    backend.execute("CREATE SEQUENCE %s START WITH %d INCREMENT BY %d" % (
+        qident("PostgreSQL", name), int(start), int(increment)))
+
+
+def sequence_restart(backend, name, value):
+    if backend.kind != "PostgreSQL":
+        raise RuntimeError("الـ sequences موجودة في PostgreSQL بس | sequences exist only on PostgreSQL")
+    backend.execute("ALTER SEQUENCE %s RESTART WITH %d" % (qident("PostgreSQL", name), int(value)))
+
+
+def sequence_value(backend, name):
+    if backend.kind != "PostgreSQL":
+        raise RuntimeError("الـ sequences موجودة في PostgreSQL بس | sequences exist only on PostgreSQL")
+    _, rows, _ = backend.execute("SELECT nextval('%s')" % _esc(name))
+    return rows[0][0]
+
+
+def drop_sequence(backend, name):
+    if backend.kind != "PostgreSQL":
+        raise RuntimeError("الـ sequences موجودة في PostgreSQL بس | sequences exist only on PostgreSQL")
+    backend.execute("DROP SEQUENCE IF EXISTS %s" % qident("PostgreSQL", name))
+
+
+# ---------------- PostgreSQL custom types ----------------
+
+def list_types(backend):
+    """(columns, rows) of user-defined enum / composite types (PostgreSQL)."""
+    if backend.kind != "PostgreSQL":
+        raise RuntimeError("الأنواع المخصصة موجودة في PostgreSQL بس | custom types exist only on PostgreSQL")
+    return backend.execute(
+        "SELECT t.typname, CASE t.typtype WHEN 'e' THEN 'enum' WHEN 'c' THEN 'composite' "
+        "ELSE 'other' END, "
+        "(SELECT string_agg(e.enumlabel, ', ' ORDER BY e.enumsortorder) "
+        " FROM pg_enum e WHERE e.enumtypid = t.oid) "
+        "FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace "
+        "WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND t.typtype IN ('e','c') "
+        "ORDER BY 1")[:2]
+
+
+def create_enum_type(backend, name, labels):
+    if backend.kind != "PostgreSQL":
+        raise RuntimeError("الأنواع المخصصة موجودة في PostgreSQL بس | custom types exist only on PostgreSQL")
+    if not labels:
+        raise RuntimeError("لازم قيمة واحدة على الأقل | at least one label is required")
+    backend.execute("CREATE TYPE %s AS ENUM (%s)" % (
+        qident("PostgreSQL", name), ", ".join("'%s'" % _esc(l) for l in labels)))
+
+
+def drop_type(backend, name):
+    if backend.kind != "PostgreSQL":
+        raise RuntimeError("الأنواع المخصصة موجودة في PostgreSQL بس | custom types exist only on PostgreSQL")
+    backend.execute("DROP TYPE IF EXISTS %s" % qident("PostgreSQL", name))
