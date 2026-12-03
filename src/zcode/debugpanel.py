@@ -15,7 +15,7 @@ from PyQt5.QtWidgets import (
 )
 from .i18n import T, set_textT
 from .panels import OutputBox
-from .dap import DAPClient, DAPError, python_adapter_cmd, js_adapter_cmd, JS_EXT, c_adapter_cmd, C_EXT, java_adapter_cmd, JAVA_EXT, php_adapter_cmd, PHP_EXT, bash_adapter_cmd, BASH_EXT, go_adapter_cmd, rust_adapter_cmd, RUST_EXT
+from .dap import DAPClient, DAPError, python_adapter_cmd, js_adapter_cmd, JS_EXT, c_adapter_cmd, C_EXT, java_adapter_cmd, JAVA_EXT, php_adapter_cmd, PHP_EXT, bash_adapter_cmd, BASH_EXT, go_adapter_cmd, rust_adapter_cmd, RUST_EXT, csharp_adapter_cmd, CSHARP_EXT
 from .goadapter import GO_EXT
 
 
@@ -223,6 +223,13 @@ class DebugPanel(QWidget):
                 self.out.setPlainText(T(
                     "Rust debugging needs the Rust toolchain (rustup / rustc) | "
                     "تصحيح Rust محتاج أدوات Rust (rustup / rustc)"))
+                return
+        elif ext in CSHARP_EXT:
+            cmd = csharp_adapter_cmd()
+            if cmd is None:
+                self.out.setPlainText(T(
+                    "C# debugging needs the .NET SDK (sudo apt install dotnet-sdk-8.0) and a dotnet project (.csproj) | "
+                    "تصحيح C# محتاج .NET SDK (sudo apt install dotnet-sdk-8.0) ومشروع dotnet (ملف .csproj)"))
                 return
         elif ext in BASH_EXT:
             cmd = bash_adapter_cmd()

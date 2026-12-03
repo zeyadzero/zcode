@@ -220,6 +220,7 @@ JAVA_EXT = (".java",)
 PHP_EXT = (".php",)
 BASH_EXT = (".sh", ".bash", ".zeroshell")
 RUST_EXT = (".rs",)
+CSHARP_EXT = (".cs",)
 
 
 def js_adapter_cmd():
@@ -303,6 +304,18 @@ def rust_adapter_cmd():
         return None
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     boot = ("import sys; sys.path.insert(0, %r); from zcode.rustadapter import main; main()" % root)
+    return [sys.executable, "-c", boot]
+
+
+def csharp_adapter_cmd():
+    """Samsung netcoredbg (bundled) through a stdio relay; dotnet build first."""
+    import sys
+    import os
+    from .csharpadapter import csharp_available
+    if not csharp_available():
+        return None
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    boot = ("import sys; sys.path.insert(0, %r); from zcode.csharpadapter import main; main()" % root)
     return [sys.executable, "-c", boot]
 
 
