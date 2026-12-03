@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=zterminal
+Comment=Develop By Zeyad Hossam
+Exec=zterminal
+Icon=utilities-terminal
+Type=Application
+Categories=System;TerminalEmulator;
+Keywords=terminal;shell;

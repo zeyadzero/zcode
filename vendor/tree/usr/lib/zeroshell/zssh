@@ -1,0 +1,120 @@
+#!/bin/bash
+# zssh - ssh into a machine and land in zeroshell there (no root needed).
+# Part of zeroshell - Develop By Zeyad Hossam.
+#
+# Usage: exactly like ssh for interactive logins:
+#   zssh user@host
+#   zssh -p 2222 -i ~/.ssh/id_ed25519 user@host
+#
+# What it does:
+#   1. Connects (one password entry thanks to a connection mux) and checks
+#      the remote for python3.
+#   2. Deploys zeroshell + a bundled prompt_toolkit (+wcwidth + metadata, so
+#      NO remote packages are needed) to ~/.zeroshell/zs on the remote.
+#   3. Starts zeroshell as your remote shell with a UTF-8 locale and the
+#      terminal's TERM/COLORTERM.
+# If the remote has no python3, or the deploy fails, you get a clear
+# message and a normal ssh shell instead.
+
+set -u
+
+ZSSH_HOME="${ZSSH_HOME:-/usr/lib/zeroshell}"
+REMOTE_PY="${ZSSH_REMOTE_PY:-python3}"
+
+msg_fallback() {
+    echo "zssh: $1"
+    echo "zssh: $2"
+}
+
+if [ $# -lt 1 ]; then
+    echo "usage: zssh [ssh options] user@host"
+    echo "مثال: zssh user@192.168.1.5"
+    exit 2
+fi
+
+DEST="${@: -1}"
+SOCK="/tmp/zssh-mux-$$"
+BASE=(ssh -o ControlMaster=auto -o ControlPath="$SOCK" -o ControlPersist=60)
+
+cleanup() { "${BASE[@]}" -O exit "$DEST" >/dev/null 2>&1 || true; rm -f "$SOCK" 2>/dev/null || true; }
+trap cleanup EXIT
+
+# --- 1) probe: python3 present? which zeroshell version is deployed?
+probe=$("${BASE[@]}" "$@" "command -v $REMOTE_PY >/dev/null 2>&1 && echo ZSSH_PY_OK; grep -m1 '^VERSION' \"\$HOME/.zeroshell/zs/zeroshell.py\" 2>/dev/null; true" 2>/dev/null)
+rc=$?
+if [ $rc -ne 0 ]; then
+    # connection/auth itself failed - plain ssh so the user sees the error
+    exec ssh "$@"
+fi
+if ! grep -q ZSSH_PY_OK <<<"$probe"; then
+    msg_fallback \
+        "no $REMOTE_PY on the remote - opening the normal shell instead." \
+        "مفيش $REMOTE_PY على الجهاز البعيد - هتدخل بالشل العادي."
+    exec "${BASE[@]}" -t "$@"
+fi
+
+local_ver=$(grep -m1 '^VERSION' "$ZSSH_HOME/zeroshell.py" 2>/dev/null || true)
+remote_ver=$(grep -m1 '^VERSION' <<<"$probe" || true)
+
+# --- 2) deploy when missing or outdated
+if [ -n "$local_ver" ] && [ "$local_ver" != "$remote_ver" ]; then
+    zv=$(echo "$local_ver" | sed 's/[^0-9.]//g')
+    echo "zssh: installing zeroshell $zv on the remote (~/.zeroshell/zs, no root)..."
+    echo "zssh: بيثبّت zeroshell $zv على الجهاز البعيد (من غير root)..."
+    if ! tar -czf - -C "$ZSSH_HOME" zeroshell.py ptk 2>/dev/null | \
+         "${BASE[@]}" "$@" 'mkdir -p "$HOME/.zeroshell/zs" && tar -xzf - -C "$HOME/.zeroshell/zs"'; then
+        msg_fallback \
+            "could not deploy zeroshell to the remote - opening the normal shell instead." \
+            "معرفتش أنقل zeroshell للجهاز البعيد - هتدخل بالشل العادي."
+        exec "${BASE[@]}" -t "$@"
+    fi
+fi
+
+# --- 3) land in zeroshell on the remote
+echo "zssh: starting zeroshell on the remote - exit returns you here."
+echo "zssh: zeroshell شغال على الجهاز البعيد - exit بترجعك هنا."
+
+# runbook: while zterminal records locally, capture the REMOTE commands
+# too - the remote zeroshell hook appends them (masked) to a remote file,
+# pulled into the local session log after the session ends
+ZR_REMOTE_LOG=""
+_zssh_flag="$HOME/.config/zterminal/recording.env"
+[ -f "$_zssh_flag" ] || _zssh_flag="$HOME/.local/share/zterminal/recording.env"
+if [ -f "$_zssh_flag" ]; then
+    ZR_LOG=""
+    . "$_zssh_flag"
+    if [ -n "$ZR_LOG" ]; then
+        ZR_REMOTE_LOG='$HOME/.zeroshell/zs/zr-remote.jsonl'
+        "${BASE[@]}" "$@" "rm -f $ZR_REMOTE_LOG" >/dev/null 2>&1 || true
+    fi
+fi
+
+set +e
+"${BASE[@]}" -t "$@" "LC_ALL=C.UTF-8 LANG=C.UTF-8 TERM=$TERM COLORTERM=${COLORTERM:-truecolor} ZR_REMOTE_LOG=$ZR_REMOTE_LOG PYTHONPATH=\"\$HOME/.zeroshell/zs/ptk\" exec $REMOTE_PY \"\$HOME/.zeroshell/zs/zeroshell.py\""
+rc=$?
+
+if [ -n "$ZR_REMOTE_LOG" ]; then
+    _zr_pull=$(mktemp /tmp/zr-pull.XXXXXX)
+    "${BASE[@]}" "$@" "cat $ZR_REMOTE_LOG 2>/dev/null; : > $ZR_REMOTE_LOG 2>/dev/null" 2>/dev/null > "$_zr_pull"
+    ZR_TAB="${ZTERM_TAB_ID:-}" python3 - "$ZR_LOG" "$_zr_pull" <<'ZEOF'
+import json, sys
+log, src = sys.argv[1], sys.argv[2]
+tab = __import__("os").environ.get("ZR_TAB", "")
+out = open(log, "a", encoding="utf-8")
+with open(src, encoding="utf-8", errors="replace") as f:
+    for ln in f:
+        ln = ln.strip()
+        if not ln:
+            continue
+        try:
+            row = json.loads(ln)
+        except ValueError:
+            continue
+        if tab and "tab" not in row:
+            row["tab"] = tab
+        out.write(json.dumps(row, ensure_ascii=False) + "\n")
+out.close()
+ZEOF
+    rm -f "$_zr_pull"
+fi
+exit $rc

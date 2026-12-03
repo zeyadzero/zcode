@@ -577,12 +577,45 @@ class TerminalTabs(QWidget):
         t.view.setFocus()
         return t
 
+    def _zeroshell_recording_env(self, log):
+        # 3.78.0: zeroshell >= 1.20.6 records natively when
+        # ~/.config/zterminal/recording.env exists (builder contract:
+        # ZR_LOG jsonl path, ZR_PY runbook engine, ZTERM_TAB_ID optional).
+        # This gives zeroshell tabs real capture WITH real exit codes.
+        try:
+            d = os.path.expanduser("~/.config/zterminal")
+            os.makedirs(d, exist_ok=True)
+            engine = None
+            here = os.path.dirname(os.path.abspath(__file__))
+            for p in ("/usr/lib/zterminal/runbook_engine.py",
+                      os.path.normpath(os.path.join(here, "..", "..",
+                      "vendor", "tree", "usr", "lib", "zterminal",
+                      "runbook_engine.py"))):
+                if os.path.isfile(p):
+                    engine = os.path.abspath(p)
+                    break
+            with open(os.path.join(d, "recording.env"), "w") as f:
+                f.write("ZR_LOG=%s\n" % log)
+                if engine:
+                    f.write("ZR_PY=%s\n" % engine)
+        except OSError:
+            pass
+
+    @staticmethod
+    def _zeroshell_recording_env_clear():
+        try:
+            os.unlink(os.path.expanduser("~/.config/zterminal/recording.env"))
+        except OSError:
+            pass
+
     def set_runbook_hook(self, rc_content, env_extra):
         """Runbook recording started: hook every terminal tab WITHOUT
         restarting it (3.74.0). Idle tabs get the hook injected into the live
         shell; tabs running a program or holding unsent typed input are left
         alone and returned as skipped. Tabs opened from now on spawn hooked."""
         self._rb_log_path = (env_extra or {}).get("ZR_LOG")
+        if self._rb_log_path:
+            self._zeroshell_recording_env(self._rb_log_path)
         self._rb_edit_watch = {}
         self._rb_timer.start()
         fd, rc_path = tempfile.mkstemp(suffix=".rc", prefix="zcode-rb-")
@@ -610,6 +643,7 @@ class TerminalTabs(QWidget):
         hook = self._rb_hook
         self._rb_hook = None
         self._rb_timer.stop()
+        self._zeroshell_recording_env_clear()
         # 3.77.0: editors still open at Stop flush what is on disk now, with
         # an honest note that unsaved buffers are not on disk yet.
         if self._rb_edit_watch and self._rb_log_path:

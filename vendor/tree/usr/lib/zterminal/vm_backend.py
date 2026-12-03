@@ -1,0 +1,349 @@
+#!/usr/bin/env python3
+"""vm_backend - list and drive local VMs from three sources:
+
+  vmware  : .vmx files found on disk + `vmrun` for state/control
+  libvirt : `virsh` (virt-manager / Virtual Machine Manager boxes)
+  vagrant : `vagrant global-status`
+
+Every action shells out through VMRunner (injectable for tests); the GUI
+only ever talks to this module.
+"""
+import glob
+import os
+import shlex
+import subprocess
+
+VMWARE_DIRS = ("~/Virtual Machines", "~/vmware", "~/VMs",
+               "~/Documents/Virtual Machines")
+
+
+def _default_run(cmd, cwd=None):
+    p = subprocess.run(cmd, capture_output=True, timeout=30, cwd=cwd)
+    return p.returncode, (p.stdout.decode("utf-8", "replace")
+                          + p.stderr.decode("utf-8", "replace"))
+
+
+class VM(dict):
+    """name, source (vmware|libvirt|vagrant), ident (vmx path / domain
+    name / vagrant id), state, path (vmx or vagrant project dir),
+    provider (vagrant only)."""
+    def __getattr__(self, k):
+        try:
+            return self[k]
+        except KeyError:
+            raise AttributeError(k)
+
+
+def _default_spawn(cmd, cwd=None):
+    subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL)
+    return 0, "launched"
+
+
+class VMBackend:
+    def __init__(self, run=None, scan_dirs=None, home=None, spawn=None):
+        self.run = run or _default_run
+        self.spawn = spawn or _default_spawn
+        self.home = home or os.path.expanduser("~")
+        self.scan_dirs = scan_dirs or VMWARE_DIRS
+
+    # ---------- discovery ----------
+    def list_vms(self):
+        vms = []
+        vms += self._vmware_vms()
+        vms += self._libvirt_vms()
+        vms += self._vagrant_vms()
+        vms += self._vbox_vms()
+        # a vagrant machine's provider dir already shows it; drop a plain
+        # VirtualBox entry with the same name to avoid doubles
+        vagrant_names = {v.name for v in vms if v.source == "vagrant"}
+        return [v for v in vms
+                if v.source != "virtualbox" or v.name not in vagrant_names]
+
+    def _vmware_vms(self):
+        running = set()
+        rc, out = self.run(["vmrun", "list"])
+        if rc == 0:
+            for ln in out.splitlines()[1:]:
+                ln = ln.strip()
+                if ln.lower().endswith(".vmx"):
+                    running.add(ln)
+        vms = []
+        for d in self.scan_dirs:
+            base = self.home + d[1:] if d.startswith("~") else d
+            for vmx in sorted(glob.glob(os.path.join(base, "**", "*.vmx"),
+                                        recursive=True)):
+                name = os.path.splitext(os.path.basename(vmx))[0]
+                vms.append(VM(name=name, source="vmware", ident=vmx,
+                              state="running" if vmx in running else "stopped",
+                              path=vmx))
+        return vms
+
+    VIRSH_URIS = ("qemu:///session", "qemu:///system")
+
+    def _libvirt_vms(self):
+        vms = []
+        for uri in self.VIRSH_URIS:
+            rc, out = self.run(["virsh", "-c", uri, "list", "--all"])
+            if rc != 0:
+                continue
+            for ln in out.splitlines():
+                ln = ln.strip()
+                if not ln or ln.startswith("Id") or set(ln) <= set("-"):
+                    continue
+                parts = ln.split(None, 2)
+                if len(parts) < 3:
+                    continue
+                _, name, state = parts
+                if any(v.ident == name and v.source == "libvirt"
+                       for v in vms):
+                    continue
+                vms.append(VM(name=name, source="libvirt", ident=name,
+                              state=state.strip(), path="", conn=uri))
+        return vms
+
+    def _vbox_vms(self):
+        rc, out = self.run(["VBoxManage", "list", "vms"])
+        if rc != 0:
+            return []
+        rc2, rout = self.run(["VBoxManage", "list", "runningvms"])
+        running = set()
+        if rc2 == 0:
+            for ln in rout.splitlines():
+                p = ln.rsplit('"', 2)
+                if len(p) >= 3:
+                    running.add(p[-1].strip("{} "))
+        vms = []
+        for ln in out.splitlines():
+            p = ln.rsplit('"', 2)
+            if len(p) < 3 or not p[-2].strip():
+                continue
+            name = p[-2].strip()
+            uuid = p[-1].strip("{} ")
+            vms.append(VM(name=name, source="virtualbox", ident=uuid,
+                          state="running" if uuid in running else "poweroff",
+                          path=""))
+        return vms
+
+    def _vagrant_vms(self):
+        rc, out = self.run(["vagrant", "global-status"])
+        vms = []
+        if rc != 0:
+            return vms
+        for ln in out.splitlines():
+            if not ln.strip():
+                break  # table ends at the first blank line
+            parts = ln.split()
+            if len(parts) < 5 or parts[0] == "id":
+                continue
+            vid, name, provider, state = parts[0], parts[1], parts[2], parts[3]
+            directory = " ".join(parts[4:])
+            vms.append(VM(name=name, source="vagrant", ident=vid,
+                          state=state, path=directory, provider=provider))
+        return vms
+
+    # ---------- power ----------
+    def start(self, vm):
+        if vm.source == "vmware":
+            return self.run(["vmrun", "start", vm.ident, "nogui"])
+        if vm.source == "libvirt":
+            return self.run(["virsh", "-c", vm.get("conn", "qemu:///session"),
+                             "start", vm.ident])
+        if vm.source == "virtualbox":
+            return self.run(["VBoxManage", "startvm", vm.ident,
+                             "--type", "headless"])
+        return self.run(["vagrant", "up", vm.ident], cwd=vm.path or None)
+
+    def stop(self, vm):
+        """Graceful stop. Needs guest cooperation (ACPI / VMware Tools /
+        guest agent); when the user reports it doing nothing, force_stop
+        is the honest fallback."""
+        if vm.source == "vmware":
+            return self.run(["vmrun", "stop", vm.ident, "soft"])
+        if vm.source == "libvirt":
+            return self.run(["virsh", "-c", vm.get("conn", "qemu:///session"),
+                             "shutdown", vm.ident])
+        if vm.source == "virtualbox":
+            return self.run(["VBoxManage", "controlvm", vm.ident,
+                             "acpipowerbutton"])
+        return self.run(["vagrant", "halt", vm.ident], cwd=vm.path or None)
+
+    def force_stop(self, vm):
+        """Immediate power off - no guest cooperation needed."""
+        if vm.source == "vmware":
+            return self.run(["vmrun", "stop", vm.ident, "hard"])
+        if vm.source == "libvirt":
+            return self.run(["virsh", "-c", vm.get("conn", "qemu:///session"),
+                             "destroy", vm.ident])
+        if vm.source == "virtualbox":
+            return self.run(["VBoxManage", "controlvm", vm.ident,
+                             "poweroff"])
+        return self.run(["vagrant", "halt", "-f", vm.ident],
+                        cwd=vm.path or None)
+
+    def suspend(self, vm):
+        if vm.source == "vmware":
+            return self.run(["vmrun", "suspend", vm.ident])
+        if vm.source == "libvirt":
+            return self.run(["virsh", "-c", vm.get("conn", "qemu:///session"),
+                             "managedsave", vm.ident])
+        if vm.source == "virtualbox":
+            return self.run(["VBoxManage", "controlvm", vm.ident,
+                             "savestate"])
+        return self.run(["vagrant", "suspend", vm.ident],
+                        cwd=vm.path or None)
+
+    def destroy(self, vm):
+        """Delete the VM (and its vagrant/vbox disks) - the panel confirms
+        first; libvirt keeps the disk image (undefine only)."""
+        if vm.source == "vmware":
+            return self.run(["vmrun", "deleteVM", vm.ident])
+        if vm.source == "libvirt":
+            return self.run(["virsh", "-c", vm.get("conn", "qemu:///session"),
+                             "undefine", vm.ident, "--nvram"])
+        if vm.source == "virtualbox":
+            return self.run(["VBoxManage", "unregistervm", vm.ident,
+                             "--delete"])
+        return self.run(["vagrant", "destroy", "-f", vm.ident],
+                        cwd=vm.path or None)
+
+    # ---------- console (real GUI window, not just power) ----------
+    def console(self, vm):
+        """Open the VM's own display window and return (rc, output)."""
+        if vm.source == "vmware":
+            return self.spawn(["vmware", vm.ident])
+        if vm.source == "libvirt":
+            return self.spawn(["virt-manager", "--connect",
+                               "qemu:///system", "--show-domain-console",
+                               vm.ident])
+        # vagrant: open the provider's own GUI for the machine
+        prov = (vm.provider or "").lower()
+        if prov.startswith("vmware"):
+            vmx = self._vagrant_vmx(vm)
+            if vmx:
+                return self.spawn(["vmware", vmx])
+            return 1, "no .vmx found under " + (vm.path or "?")
+        if prov == "virtualbox":
+            return self.spawn(["VBoxManage", "startvm", vm.ident,
+                               "--type", "gui"])
+        if prov == "libvirt":
+            return self.spawn(["virt-viewer", vm.name])
+        return 1, "console unsupported for provider " + (vm.provider or "?")
+
+    # ---------- IP autodetect ----------
+    def vm_ip(self, vm):
+        """(ip, note) - note explains failures/NAT honestly."""
+        if vm.source == "vagrant":
+            rc, out = self.run(["vagrant", "ssh-config", vm.ident],
+                               cwd=vm.path or None)
+            info = self._parse_ssh_config(out) if rc == 0 else {}
+            if not info.get("ip"):
+                return None, "no IP (is the VM up? try Start first)"
+            return info["ip"], "via vagrant ssh-config"
+        if vm.source == "vmware":
+            rc, out = self.run(["vmrun", "getGuestIPAddress", vm.ident,
+                                "-wait"])
+            ip = out.strip().splitlines()[-1].strip() if out.strip() else ""
+            if rc != 0 or not ip:
+                return None, "no IP (is the VM running with VMware Tools?)"
+            return ip, "via VMware Tools"
+        if vm.source == "libvirt":
+            uri = vm.get("conn", "qemu:///session")
+            for src_ in ("agent", "arp"):
+                rc, out = self.run(["virsh", "-c", uri, "domifaddr",
+                                    vm.ident, "--source", src_])
+                ip = self._parse_domifaddr(out)
+                if rc == 0 and ip:
+                    return ip, "via qemu-%s" % src_
+            return None, "no IP (needs the qemu guest agent running)"
+        if vm.source == "virtualbox":
+            for net in (0, 1, 2, 3):
+                rc, out = self.run([
+                    "VBoxManage", "guestproperty", "get", vm.ident,
+                    "/VirtualBox/GuestInfo/Net/%d/V4/IP" % net])
+                ip = ""
+                if rc == 0 and ":" in out:
+                    ip = out.split(":", 1)[1].strip()
+                if ip and ip != "No value set!":
+                    if ip.startswith("10.0.2."):
+                        return None, ("guest IP %s is behind VirtualBox NAT "
+                                      "and unreachable - use bridged "
+                                      "networking or add a host-only "
+                                      "adapter" % ip)
+                    return ip, "via VirtualBox Guest Additions"
+            return None, "no IP (needs VirtualBox Guest Additions)"
+        return None, "unknown VM source"
+
+    @staticmethod
+    def _parse_ssh_config(out):
+        info = {}
+        for ln in out.splitlines():
+            parts = ln.split(None, 1)
+            if len(parts) != 2:
+                continue
+            k, v = parts[0].lower(), parts[1].strip().strip('"')
+            if k == "hostname":
+                info["ip"] = v
+            elif k == "port":
+                info["port"] = v
+            elif k == "user":
+                info["user"] = v
+            elif k == "identityfile":
+                info["key"] = v
+        return info
+
+    def ssh_info(self, vm):
+        """Everything the SSH button needs: {user, ip, port, key, note}.
+        user may be None when it cannot be detected (panel keeps its
+        remembered entry)."""
+        if vm.source == "vagrant":
+            rc, out = self.run(["vagrant", "ssh-config", vm.ident],
+                               cwd=vm.path or None)
+            info = self._parse_ssh_config(out) if rc == 0 else {}
+            if info.get("ip"):
+                return {"user": info.get("user") or "vagrant",
+                        "ip": info["ip"], "port": info.get("port", "22"),
+                        "key": info.get("key"),
+                        "note": "from vagrant ssh-config"}
+            return {"user": "vagrant", "ip": None, "port": "22",
+                    "key": None, "note": "VM not up?"}
+        ip, note = self.vm_ip(vm)
+        return {"user": None, "ip": ip, "port": "22", "key": None,
+                "note": note}
+
+    def _vagrant_vmx(self, vm):
+        hits = glob.glob(os.path.join(vm.path or "/", ".vagrant", "**",
+                                      "*.vmx"), recursive=True)
+        return hits[0] if hits else None
+
+    # ---------- ssh ----------
+    def ssh_command(self, vm, user=None, ssh_bin="ssh"):
+        """(cmdline, cwd) to feed into a terminal tab, or (None, why).
+        Vagrant needs nothing at all (its own key); other sources only
+        need the password once user+IP are filled in."""
+        if vm.source == "vagrant":
+            return "vagrant ssh %s" % shlex.quote(vm.ident), (vm.path or None)
+        info = self.ssh_info(vm)
+        ip = info.get("ip")
+        if not ip:
+            return None, info.get("note", "no IP")
+        if not user:
+            return None, "username required (type it once - it is remembered)"
+        dest = "%s@%s" % (shlex.quote(user), shlex.quote(ip))
+        port = info.get("port") or "22"
+        cmd = shlex.quote(ssh_bin)
+        if port != "22":
+            cmd += " -p " + shlex.quote(port)
+        cmd += " " + dest
+        if info.get("key"):
+            cmd += " -i %s -o IdentitiesOnly=yes" % shlex.quote(info["key"])
+        return cmd, None
+
+    @staticmethod
+    def _parse_domifaddr(out):
+        for ln in out.splitlines():
+            parts = ln.split()
+            for tok in parts:
+                if "/" in tok and tok.count(".") == 3:
+                    return tok.split("/")[0]
+        return ""

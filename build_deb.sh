@@ -8,19 +8,15 @@ mkdir -p dist/$PKG/DEBIAN dist/$PKG/opt/z-code dist/$PKG/usr/bin \
   dist/$PKG/usr/share/icons/hicolor/256x256/apps \
   dist/$PKG/usr/share/icons/hicolor/48x48/apps
 cp -r src/zcode dist/$PKG/opt/z-code/
-# 3.78.0: bundle the suite siblings (zeroshell default IDE shell, zterminal
-# default external terminal). Artifacts come from the zeroshell/zterminal
-# builder into vendor/; warn loudly when absent.
-mkdir -p dist/$PKG/opt/z-code/bin
-for b in zeroshell zterminal; do
-  if [ -f "vendor/$b" ]; then
-    cp "vendor/$b" "dist/$PKG/opt/z-code/bin/$b"
-    chmod 755 "dist/$PKG/opt/z-code/bin/$b"
-    echo "bundled $b"
-  else
-    echo "WARNING: vendor/$b missing - $b NOT bundled in this build" >&2
-  fi
-done
+# 3.78.0: bundle the suite siblings at their native /usr paths (their
+# launchers are absolute-path scripts): zeroshell 1.21.4 (default IDE shell)
+# and zterminal 0.9.3 (default external terminal), from the builder's debs.
+if [ -d vendor/tree/usr ]; then
+  cp -a vendor/tree/. dist/$PKG/
+  echo "bundled zeroshell + zterminal"
+else
+  echo "WARNING: vendor/tree missing - suite siblings NOT bundled" >&2
+fi
 cp -r assets/icons dist/$PKG/opt/z-code/assets/icons 2>/dev/null || { mkdir -p dist/$PKG/opt/z-code/assets && cp -r assets/icons dist/$PKG/opt/z-code/assets/icons; }
 # guide pages are drawn here from the bundled guide PDFs (not kept in git)
 for L in ar en; do
@@ -64,7 +60,10 @@ Section: devel
 Priority: optional
 Architecture: all
 Maintainer: Zeyad Hossam
-Depends: python3 (>= 3.8), python3-pyqt5, python3-pyqt5.qsci, python3-pyqt5.qtsvg, python3-yaml, python3-pyqt5.qtwebengine, openssl, openssh-client, iputils-ping
+Depends: python3 (>= 3.8), python3-pyqt5, python3-pyqt5.qsci, python3-pyqt5.qtsvg, python3-yaml, python3-pyqt5.qtwebengine, openssl, openssh-client, iputils-ping, python3-prompt-toolkit, man-db, python3-gi, gir1.2-gtk-3.0, gir1.2-vte-2.91
+Provides: zeroshell, zterminal
+Conflicts: zeroshell, zterminal
+Replaces: zeroshell, zterminal
 Recommends: perl, ruby, gradle, maven, php-cli, php-xdebug, default-jdk, gdb, g++, node-typescript, python3-paramiko, ansible, traceroute, certbot, wireguard-tools, docker.io, rdesktop, remmina, freerdp2-x11, awscli, git, shellcheck
 Description: Z Code - native DevOps IDE
  A native desktop IDE for DevOps and web: smart completion with ghost text,

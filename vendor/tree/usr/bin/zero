@@ -1,0 +1,3 @@
+#!/bin/sh
+# zero editor launcher - Develop By Zeyad Hossam
+exec /usr/bin/python3 /usr/lib/zeroshell/zero.py "$@"

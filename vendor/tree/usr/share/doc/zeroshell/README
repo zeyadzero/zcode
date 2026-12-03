@@ -1,0 +1,160 @@
+zeroshell 1.6.0 - Develop By Zeyad Hossam
+==========================================
+
+ENGLISH
+-------
+zeroshell is a hybrid interactive shell that merges features from
+bash, zsh, fish and csh into one shell you can use everywhere.
+
+Install:
+    sudo apt install ./zeroshell_1.6.0_all.deb
+    (dependencies - python3 and python3-prompt-toolkit - install
+     automatically; no manual apt or pip needed)
+
+Run:
+    zeroshell
+
+Make it your default login shell:
+    chsh -s /usr/bin/zeroshell
+    (the package already added /usr/bin/zeroshell to /etc/shells,
+     so chsh accepts it and terminal apps that list shells - like
+     Z Code - see it automatically)
+
+Use in Z Code terminal: pick "zeroshell" from the shell list. If Z Code
+keeps its own hardcoded list, add /usr/bin/zeroshell there.
+
+Features by origin:
+  bash : pipes |, redirects > >> < 2> 2>>, aliases, functions,
+         if/for/while scripts, $((arithmetic)), $(command substitution),
+         export, source, test/[ , && || ; chaining, background &
+  zsh  : prompt themes (default/classic/fish/minimal) with git branch,
+         AUTO_CD (type a directory name to enter it), CORRECT (typo
+         fix suggestions), pushd/popd/dirs, setopt/unsetopt
+  fish : autosuggestions from history, live syntax highlighting,
+         smart completion (commands + paths), abbreviations (abbr),
+         friendly greeting
+  csh  : history substitution !! !$ !^ !12 ^old^new, numbered history
+
+Colors (v1.3):
+    color list                  every color item with a live sample
+    color set <item> <color>    change anything: prompt.user, prompt.host,
+                                prompt.path, prompt.git, prompt.symbol,
+                                syntax.command/string/variable/operator,
+                                autosuggest, menu.background, error,
+                                ls.dir/exec/link/ext.*, editor.keyword...
+                                color = name, 0-255 or #rrggbb
+    color reset                 back to defaults
+  Saved in ~/.zeroshell/colors and loaded on every start. ls and dir
+  color files by type (dirs, executables, symlinks, archives, images)
+  plus any extension you add: color set ls.ext.py 212.
+
+Plugins:
+    plugin list                 show all plugins and their state
+    plugin enable NAME          turn one on (loads immediately)
+    plugin disable NAME         turn one off (full effect next start)
+    plugin install FILE.zsh     add your own plugin
+    plugin remove NAME          delete one of yours
+    plugin info NAME            metadata
+  A plugin is a plain .zsh file in ~/.zeroshell/plugins (yours) or
+  /usr/lib/zeroshell/plugins (bundled: git, docker, greeting).
+  Header comments: # name: # description: # version:
+  The plugin API is the whole shell: aliases, abbr, functions,
+  setopt, theme - anything you can type.
+
+Config:
+    ~/.zeroshellrc              your config (created on first run)
+    /etc/zeroshell/zeroshellrc  system-wide config
+    ~/.zeroshell_history        history file
+
+Edit anything:
+    The whole shell is one readable file: /usr/lib/zeroshell/zeroshell.py
+    Change the prompt, the builtins, the parser - anything.
+
+New in 1.6:
+  - fish universal variables: set -U name value (shared across every
+    session, saved in ~/.zeroshell/universal), set -e name erases
+  - fish set x val (no = needed) and set x to print
+  - string builtin: string upper/lower/length/trim/replace/split/
+    repeat/sub
+  - fish function syntax: function name ... end
+  - fish_config writes ~/.zeroshell/config.html (theme, colors,
+    options + the commands to change them) and opens it in a browser
+  - prompt symbol warns if you pick a non-ASCII glyph on a non-UTF-8
+    locale (boxes on such terminals)
+
+New in 1.5:
+  - zsh EXTENDED_GLOB (setopt EXTENDED_GLOB): ^pat negation,
+    pat1~pat2 exclusion, x# and (ab)## repeats
+  - glob qualifiers by size/time/owner: *(Lk+100) *(m-1) *(mh+2)
+    *(u:name:) *(u1000) - and they combine: *(xL-10)
+  - named directories: hash -d proj=/path, then cd ~proj
+  - programmable completion: compdef mygit push pull checkout and csh
+    complete/uncomplete - the Tab menu offers your words after the cmd
+  - vared NAME edits a variable with full line editing
+  - csh scripting: foreach x (a b) ... end, while (expr) ... end,
+    switch (v) / case pat: / breaksw / default: / endsw,
+    @ var = expr arithmetic
+
+New in 1.4:
+  - select loop (numbered menus, REPLY, PS3)
+  - coproc + print -p / read -p (talk to a background command)
+  - shopt: globstar / nullglob / dotglob / nocaseglob really change
+    globbing; autocd too
+  - here-doc bodies expand $var, $(cmd), $((math)) unless the
+    delimiter is quoted
+  - namerefs: declare -n ref=real (read and write through)
+  - break / continue work in for, while and select loops
+  - prompt symbol is configurable: prompt symbol <char>
+    (default » on UTF-8 terminals, > otherwise; saved in
+    ~/.zeroshell/config)
+  - startup banner is English-only
+
+Honest limits (v1.6.0):
+  - fish_config is a generated HTML page, not a live web UI.
+  - compdef/complete take static word lists; zsh completion functions
+    are not executed. zle only lists widgets (zle -l).
+  - EXTENDED_GLOB special components (^, #) combined with recursive **
+    in the same pattern are skipped, not matched.
+Honest limits (v1.4.0):
+  - Interactive use and common scripting constructs are covered;
+    it is NOT a byte-for-byte POSIX/bash replacement.
+  - Write if/for/while/select bodies on multiple lines; the
+    one-liner form `if c; then x; fi` does not parse yet.
+  - coproc: one pipe pair per name (no socketpair, no named FDs).
+  - Everything else is fair game - tell us what to add next.
+
+العربي
+------
+zeroshell شيل واحد فيه مميزات bash و zsh و fish و csh مع بعض.
+
+التثبيت:
+    sudo apt install ./zeroshell_1.6.0_all.deb
+    (كل المتطلبات بتنزل لوحدها مع الباكدج)
+
+التشغيل: zeroshell
+
+خليه الشيل الأساسي:
+    chsh -s /usr/bin/zeroshell
+
+في Z Code: هتلاقيه في قائمة الشيلات لأنه متسجل في /etc/shells
+
+الألوان: color list / color set <item> <color> / color reset
+  (اللون: اسم زي red أو رقم من 0-255 أو #hex زي #ff8800)
+  بتتحفظ في ~/.zeroshell/colors وبتغطي البرومبت و syntax والمنيو
+  وألوان الملفات في ls (حسب النوع أو الامتداد) وألوان المحرر zero.
+
+جديد في 1.4:
+  - select (قوائم مرقمة تختار منها برقم)
+  - coproc + print -p / read -p (تكلم أمر شغال في الخلفية)
+  - shopt: globstar / nullglob / dotglob / nocaseglob بتغير الـ glob فعلاً
+  - الـ here-doc بيفك $var و $(cmd) و $((حساب)) لو الـ delimiter مش متعلم
+  - namerefs: declare -n (قراءة وكتابة عن طريق اسم تاني)
+  - break و continue بقوا شغالين في for و while و select
+  - رمز البرومبت قابل للتخصيص: prompt symbol <رمز>
+  - شاشة البداية إنجليزي بس
+
+بلجنز: plugin list / enable / disable / install / remove
+الإعدادات: ~/.zeroshellrc
+الكود كله في ملف واحد: /usr/lib/zeroshell/zeroshell.py - عدل براحتك
+
+Develop By Zeyad Hossam

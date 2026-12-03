@@ -1,0 +1,7 @@
+# /etc/zeroshell/zeroshellrc - system-wide zeroshell config
+# zeroshell - Develop By Zeyad Hossam
+# Loaded before ~/.zeroshellrc. Edit for all users.
+
+setopt AUTO_CD
+setopt CORRECT
+setopt HIST_IGNORE_DUPS
