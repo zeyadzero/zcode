@@ -76,9 +76,15 @@ class WorkspacePanel(QWidget):
         self.list_btn.clicked.connect(self.refresh_targets)
         self.connect_btn = QPushButton("Connect | اتصل")
         self.connect_btn.clicked.connect(self.connect_target)
+        self.root_btn = QPushButton("Root | روت")
+        self.root_btn.setCheckable(True)
+        self.root_btn.setToolTip("Run every command as root (docker -u 0) or through sudo -n on SSH. "
+                                 "Dangerous: off on every new connection. | "
+                                 "كل الأوامر بصلاحية root (docker -u 0) أو sudo -n على SSH. خطر: بيرجع مقفول مع كل اتصال")
+        self.root_btn.toggled.connect(self._root_toggled)
         self.term_btn = QPushButton("Shell in terminal | طرفية")
         self.term_btn.clicked.connect(self.open_shell)
-        for b in (self.list_btn, self.connect_btn, self.term_btn):
+        for b in (self.list_btn, self.connect_btn, self.root_btn, self.term_btn):
             btns.addWidget(b)
         btns.addStretch(1)
         lay.addLayout(btns)
@@ -123,6 +129,8 @@ class WorkspacePanel(QWidget):
         self.status = QLabel("")
         self.status.setWordWrap(True)
         lay.addWidget(self.status)
+        self.mode_lbl = QLabel("")
+        lay.addWidget(self.mode_lbl)
         self.writable = None          # None = unknown, True/False after the folder was checked
         self._raw = ""
         self.details_btn = QPushButton("Details | تفاصيل")
@@ -160,6 +168,8 @@ class WorkspacePanel(QWidget):
         if "permission denied" in low or "read-only file system" in low or "operation not permitted" in low:
             return T("this folder is read-only for the user the connection runs as; try /tmp or the home folder | "
                      "الفولدر ده للقراءة بس لليوزر اللي متصل بيه؛ جرّب /tmp أو الهوم")
+        if "password is required" in low:
+            return T("sudo needs a password on this server | السيرفر طالب باسورد لـ sudo")
         if "no such file" in low or "not found" in low:
             return T("it does not exist (any more) | مش موجود (أو اتمسح)")
         if "file exists" in low or "already exists" in low:
@@ -232,7 +242,63 @@ class WorkspacePanel(QWidget):
             self._say(T("%d running | %d شغّال" % (len(res), len(res))))
         self._bg(lambda: remotefs.list_targets(k, self.ns.text().strip()), done)
 
+    def _show_mode(self):
+        t = self.target
+        if t is None:
+            self.mode_lbl.setText("")
+            return
+        m = t.mode()
+        if t.elevated:
+            self.mode_lbl.setText(T("⚠ connected as ROOT - every action runs with full rights | "
+                                    "⚠ متصل كـ ROOT - كل أمر بصلاحيات كاملة"))
+            self.mode_lbl.setStyleSheet("color:#ff5555;font-weight:bold;")
+        else:
+            self.mode_lbl.setText(T("connected as | متصل كـ") + " " + m)
+            self.mode_lbl.setStyleSheet("")
+
+    def _root_toggled(self, on):
+        t = self.target
+        if t is None:
+            return
+        if t.kind == "k8s":
+            self._say(T("root mode is not available for pods | وضع الروت مش متاح للـ pods"))
+            self.root_btn.blockSignals(True); self.root_btn.setChecked(False); self.root_btn.blockSignals(False)
+            return
+
+        def apply(msg):
+            if msg:
+                t.elevated = False
+                self.root_btn.blockSignals(True); self.root_btn.setChecked(False); self.root_btn.blockSignals(False)
+                self._show_mode()
+                self._say(T("cannot switch to root: | مش قادر أحوّل لروت:") + " " + msg)
+                return
+            t.elevated = bool(on)
+            self._show_mode()
+            self.browse(self.cwd or "/")
+
+        if on and t.kind == "ssh":
+            self._bg(lambda: remotefs.sudo_check(t), lambda r: apply(str(r) if r else ""))
+        else:
+            if t.kind in ("docker", "podman") and on:
+                def chk():
+                    t.elevated = True
+                    try:
+                        remotefs.run(t, "true")
+                        return ""
+                    except Exception as ex:
+                        return str(ex)
+                    finally:
+                        t.elevated = False
+                self._bg(chk, lambda r: apply(str(r) if r else ""))
+            else:
+                apply("")
+
+    def _fresh_connection(self):
+        self.root_btn.blockSignals(True); self.root_btn.setChecked(False); self.root_btn.blockSignals(False)
+        self.root_btn.setText("Sudo | سودو" if self.kind.currentData() == "ssh" else "Root | روت")
+
     def connect_target(self):
+        self._fresh_connection()
         t = self.current_target()
         if not t.valid():
             self._say(T("fill in the target first | املا الهدف الأول"))
@@ -246,10 +312,15 @@ class WorkspacePanel(QWidget):
                 self.target = None
                 return
             path, w = res
+            self._show_mode()
             self.browse(path)
             if not w:
                 self._ro_notice = True
-        self._bg(lambda: remotefs.start_dir(t), done)
+        def probe():
+            if t.kind in ("docker", "podman"):
+                t.user_name = remotefs.container_user(t)
+            return remotefs.start_dir(t)
+        self._bg(probe, done)
 
     def browse(self, path):
         t = self.target
@@ -592,6 +663,7 @@ class SSHBrowser(WorkspacePanel):
     def connect_here(self, path=""):
         """List the server's files (called by the form's List button)."""
         self._sync()
+        self._fresh_connection()
         t = self.current_target()
         if not t.valid():
             self._say(T("fill in the target first | املا الهدف الأول"))
@@ -608,5 +680,6 @@ class SSHBrowser(WorkspacePanel):
                 self.target = None
                 return
             path, w = res
+            self._show_mode()
             self.browse(path)
         self._bg(lambda: remotefs.start_dir(t), done)

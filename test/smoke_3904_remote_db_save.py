@@ -6,7 +6,7 @@ import os, sys, tempfile, time, stat
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 home = tempfile.mkdtemp(); os.environ["HOME"] = home
 shim = tempfile.mkdtemp()
-open(shim + "/docker", "w").write('#!/bin/sh\n# docker exec -i NAME sh -c CMD  (stand-in: runs CMD here as the non-root sandbox user)\nshift; shift; shift; shift; shift; exec sh -c "$1"\n')
+open(shim + "/docker", "w").write('#!/bin/sh\n# stand-in docker: logs argv, runs CMD here as the non-root sandbox user\necho "$*" >> \"'+shim+'/dlog\"\nfor a; do last="$a"; done\nexec sh -c "$last"\n')
 os.chmod(shim + "/docker", 0o755)
 open(shim + "/ssh", "w").write('#!/bin/sh\nfor a; do last="$a"; done\nexec sh -c "$last"\n')
 os.chmod(shim + "/ssh", 0o755)
@@ -83,6 +83,32 @@ check("late failure: sentence with the path", "/sss" in wp.status.text() and "re
 check("late failure: raw output kept behind Details", "Permission denied" in wp._raw and not wp.details_btn.isHidden() and wp.details.isHidden())
 wp.details_btn.setChecked(True)
 check("Details toggle shows the raw error", not wp.details.isHidden() and "mkdir" in wp.details.text())
+
+# ---------- (1c) Root / sudo toggle ----------
+check("root is off after connecting", wp.root_btn.isChecked() is False and wp.target.elevated is False)
+check("mode shown plainly (user)", "connected as" in wp.mode_lbl.text() and "ROOT" not in wp.mode_lbl.text())
+wp.root_btn.setChecked(True); pump(1.5)
+check("root on: target elevated and the warning is visible", wp.target.elevated and "ROOT" in wp.mode_lbl.text())
+check("root on: docker exec carries -u 0", "-u 0" in open(shim + "/dlog").read().splitlines()[-1])
+wp.root_btn.setChecked(False); pump(1.0)
+check("root off again: no -u 0 and mode back to the user", not wp.target.elevated and "ROOT" not in wp.mode_lbl.text())
+wp.connect_target(); pump(1.5)
+check("a new connection starts with root off", wp.root_btn.isChecked() is False)
+# ssh sudo: with NOPASSWD and without
+for nm, body in (("sudo", "#!/bin/sh\nshift; shift; shift; exec sh -c \"$1\"\n" if False else "#!/bin/sh\n[ \"$1\" = -n ] && shift\nexec \"$@\"\n"),):
+    open(shim + "/sudo", "w").write(body); os.chmod(shim + "/sudo", 0o755)
+wp.kind.setCurrentIndex(0); wp.host.setText("h"); wp.user.setText("u"); wp.connect_target(); pump(1.5)
+wp.root_btn.setChecked(True); pump(1.5)
+check("ssh sudo -n (NOPASSWD): elevation on, warning shown", wp.target.elevated and "ROOT" in wp.mode_lbl.text())
+wp.root_btn.setChecked(False); pump(1.0)
+open(shim + "/sudo", "w").write("#!/bin/sh\necho 'sudo: a password is required' >&2\nexit 1\n")
+wp.root_btn.setChecked(True); pump(1.5)
+check("ssh sudo needing a password: one sentence, stays off", not wp.target.elevated and not wp.root_btn.isChecked()
+      and "password" in wp.status.text() and "sudo: a" not in wp.status.text())
+os.remove(shim + "/sudo")
+wp.root_btn.setChecked(True); pump(1.5)
+check("ssh without sudo at all: says so", not wp.target.elevated and "sudo" in wp.status.text())
+wp.kind.setCurrentIndex(1)
 
 import tempfile
 ed = tempfile.mkdtemp(); ud = tempfile.mkdtemp(); os.chmod(ud, 0)

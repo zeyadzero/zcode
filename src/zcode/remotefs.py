@@ -20,6 +20,17 @@ class Target:
         self.container, self.pod = container, pod
         self.namespace, self.k8s_container = namespace, k8s_container
         self.password = password  # memory only, never written to disk state
+        self.elevated = False     # root (docker/podman -u 0) or sudo -n (ssh); per connection, never saved
+
+    def mode(self):
+        """Plain words for the panel: who the commands run as."""
+        if self.kind in ("docker", "podman"):
+            return "root" if self.elevated else (self.user_name or "container user")
+        if self.kind == "ssh":
+            return "sudo" if self.elevated else (self.user or "ssh user")
+        return "pod user"
+
+    user_name = ""
 
     def label(self):
         if self.kind == "ssh":
@@ -45,9 +56,12 @@ class Target:
                 a += ["-p", self.port]
             if self.key:
                 a += ["-i", self.key]
+            if self.elevated and not interactive:
+                cmd = "sudo -n sh -c " + shlex.quote(cmd)
             return a + [self.label(), cmd]
         if self.kind in ("docker", "podman"):
-            return [self.kind, "exec", "-i", self.container, "sh", "-c", cmd]
+            u = ["-u", "0"] if self.elevated else []
+            return [self.kind, "exec", "-i"] + u + [self.container, "sh", "-c", cmd]
         a = ["kubectl", "exec", "-i"]
         if self.namespace:
             a += ["-n", self.namespace]
@@ -220,3 +234,29 @@ def start_dir(target):
         if cand and writable(target, cand):
             return cand, True
     return "/", False
+
+
+def container_user(target):
+    """Name of the user the container commands run as (docker exec <c> id -un)."""
+    try:
+        return run(target, "id -un 2>/dev/null || id -u").decode().strip()
+    except RemoteError:
+        return ""
+
+
+def sudo_check(target):
+    """'' when `sudo -n` works, else a plain sentence saying why not."""
+    saved = target.elevated
+    target.elevated = True
+    try:
+        run(target, "true")
+        return ""
+    except RemoteError as ex:
+        low = str(ex).lower()
+        if "password is required" in low or "a terminal is required" in low:
+            return "sudo needs a password on this server (no passwordless sudo for this user)"
+        if "not found" in low or "not in the sudoers" in low or "may not run sudo" in low:
+            return "sudo is not available for this user on this server"
+        return "sudo did not work: " + str(ex)[:120]
+    finally:
+        target.elevated = saved
