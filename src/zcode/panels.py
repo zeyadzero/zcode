@@ -1038,7 +1038,7 @@ class SSHPanel(CmdRunner):
         self.run(args, input_text=stdin, on_done=done, no_tty=True)
 
     def _target(self):
-        host = self.f_host.text().strip()
+        host = self.f_host.text().strip().rstrip("/")
         user = self.f_user.text().strip()
         port = str(self.f_port.value())
         key = self.f_key.text().strip()
@@ -1103,22 +1103,54 @@ class SSHPanel(CmdRunner):
             self.out.setPlainText(T("Test failed | الاختبار فشل") + "\n" + (why + "\n\n" if why else "") + out + extra)
 
     # ----- saved servers -----
+    @staticmethod
+    def _norm_conn(c):
+        """One saved-server record from any ssh.json schema ever written:
+        current dicts, dicts missing keys, legacy "user@host -p 2222" strings,
+        label/name-only dicts, int ports. Returns None when no host at all.
+        Every label is built from ITS OWN record here - never from the form -
+        so rows can never collapse onto the last saved entry."""
+        if isinstance(c, str):  # legacy "user@host -p 2222"
+            user, port = "", "22"
+            cc = c.strip()
+            if " -p " in cc:
+                cc, port = cc.rsplit(" -p ", 1)
+            user, _, host = cc.partition("@")
+            return {"user": user, "host": (host or cc).strip(), "port": str(port).strip() or "22", "key": ""}
+        if not isinstance(c, dict):
+            return None
+        host = str(c.get("host") or "").strip()
+        user = str(c.get("user") or "").strip()
+        port = str(c.get("port") or "22").strip() or "22"
+        key = str(c.get("key") or "")
+        if not host:
+            # older schema: only a label/name like "user@host:port"
+            lab = str(c.get("label") or c.get("name") or "").strip()
+            if not lab:
+                return None
+            lab = lab.split("  [key]")[0]
+            user, _, rest = lab.partition("@")
+            host, _, p = rest.partition(":")
+            if p:
+                port = p
+            if not host:
+                return None
+        return {"user": user, "host": host, "port": port, "key": key}
+
     def _load(self):
         try:
-            conns = json.load(open(self.state_file))
+            data = json.load(open(self.state_file))
         except Exception:
-            conns = []
+            data = []
+        if isinstance(data, dict):  # wrapped schema {"servers": [...]}
+            data = data.get("servers") or data.get("connections") or []
+        if not isinstance(data, list):
+            data = []
         self._conns = []
-        for c in conns:
-            if isinstance(c, str):  # legacy "user@host -p 2222"
-                user, port = "", "22"
-                cc = c
-                if " -p " in cc:
-                    cc, port = cc.rsplit(" -p ", 1)
-                user, _, host = cc.partition("@")
-                self._conns.append({"user": user, "host": host or cc, "port": port, "key": ""})
-            elif isinstance(c, dict) and c.get("host"):
-                self._conns.append(c)
+        for c in data:
+            rec = self._norm_conn(c)
+            if rec and rec["host"]:
+                self._conns.append(rec)
         self.saved.clear()
         for c in self._conns:
             label = (c["user"] + "@" if c.get("user") else "") + c["host"]
