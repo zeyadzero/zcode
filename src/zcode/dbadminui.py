@@ -363,7 +363,7 @@ class RestoreDialog(QDialog):
         except Exception as e:
             QMessageBox.warning(self, "Restore | استعادة", "%s" % e)
             return
-        self.status.setText("✓ اتنفذ %d عنصر/أمر | restored %d statements/objects" % n)
+        self.status.setText("✓ اتنفذ %d عنصر/أمر | restored %d statements/objects" % (n, n))
 
 
 class RoutineEditDialog(QDialog):
