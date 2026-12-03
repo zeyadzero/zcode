@@ -8,10 +8,34 @@ mkdir -p dist/$PKG/DEBIAN dist/$PKG/opt/z-code dist/$PKG/usr/bin \
   dist/$PKG/usr/share/icons/hicolor/256x256/apps \
   dist/$PKG/usr/share/icons/hicolor/48x48/apps
 cp -r src/zcode dist/$PKG/opt/z-code/
-# 3.90.1: z-code ships NO zeroshell / zterminal at all. They are separate standalone packages
-# (zeroshell is the default shell inside Z Code when installed, zterminal is an external app).
-# Without zeroshell, Z Code falls back to bash. Nothing here owns /usr/bin/zeroshell, /usr/bin/zero,
-# /usr/bin/zssh, /usr/bin/zterminal, /etc/zeroshell, /usr/lib/zeroshell or /usr/lib/zterminal.
+# 3.90.1: zeroshell + zterminal are bundled as a PRIVATE copy under /usr/lib/zcode/vendor.
+# z-code owns none of the standalone packages' paths (/usr/bin/zeroshell, /usr/lib/zeroshell,
+# /etc/zeroshell, /usr/lib/zterminal ...), so the standalone zeroshell/zterminal debs install
+# next to it with no --force. Z Code prefers an installed standalone, else this copy.
+V=dist/$PKG/usr/lib/zcode/vendor
+if [ -d vendor/tree/usr ]; then
+  mkdir -p $V/bin $V/etc $V/share
+  cp -a vendor/tree/usr/lib/zeroshell $V/zeroshell
+  cp -a vendor/tree/usr/lib/zterminal $V/zterminal
+  cp -a vendor/tree/etc/zeroshell $V/etc/zeroshell
+  cp -a vendor/tree/usr/share/zterminal $V/share/zterminal
+  for b in zeroshell zero zssh zterminal; do cp -a vendor/tree/usr/bin/$b $V/bin/$b; done
+  # point every absolute path inside the private copy at the private copy (text files only)
+  grep -rIl -e '/usr/lib/zeroshell' -e '/usr/lib/zterminal' -e '/etc/zeroshell' -e '/usr/share/zterminal' -e '/usr/bin/zero' -e '/usr/bin/zterminal' -e '/usr/bin/zssh' $V | while read -r f; do
+    sed -i \
+      -e 's#/usr/lib/zeroshell#/usr/lib/zcode/vendor/zeroshell#g' \
+      -e 's#/usr/lib/zterminal#/usr/lib/zcode/vendor/zterminal#g' \
+      -e 's#/etc/zeroshell#/usr/lib/zcode/vendor/etc/zeroshell#g' \
+      -e 's#/usr/share/zterminal#/usr/lib/zcode/vendor/share/zterminal#g' \
+      -e 's#/usr/bin/zeroshell#/usr/lib/zcode/vendor/bin/zeroshell#g' \
+      -e 's#/usr/bin/zterminal#/usr/lib/zcode/vendor/bin/zterminal#g' \
+      -e 's#/usr/bin/zssh#/usr/lib/zcode/vendor/bin/zssh#g' \
+      -e 's#/usr/bin/zero\b#/usr/lib/zcode/vendor/bin/zero#g' "$f"
+  done
+  echo "bundled zeroshell + zterminal (private copy)"
+else
+  echo "WARNING: vendor/tree missing - suite siblings NOT bundled" >&2
+fi
 cp -r assets/icons dist/$PKG/opt/z-code/assets/icons 2>/dev/null || { mkdir -p dist/$PKG/opt/z-code/assets && cp -r assets/icons dist/$PKG/opt/z-code/assets/icons; }
 # guide pages are drawn here from the bundled guide PDFs (not kept in git)
 for L in ar en; do
@@ -48,6 +72,32 @@ Categories=Development;IDE;
 Keywords=devops;editor;docker;kubernetes;
 StartupNotify=true
 DESK
+cat > dist/$PKG/DEBIAN/postinst <<'POSTINST'
+#!/bin/sh
+set -e
+# private bundled copies, low priority: an installed standalone zeroshell/zterminal (priority 50) wins
+case "$1" in
+  configure)
+    update-alternatives --install /usr/bin/zeroshell zeroshell /usr/lib/zcode/vendor/bin/zeroshell 10 \
+      --slave /usr/bin/zero zero /usr/lib/zcode/vendor/bin/zero \
+      --slave /usr/bin/zssh zssh /usr/lib/zcode/vendor/bin/zssh
+    update-alternatives --install /usr/bin/zterminal zterminal /usr/lib/zcode/vendor/bin/zterminal 10
+    ;;
+esac
+exit 0
+POSTINST
+cat > dist/$PKG/DEBIAN/prerm <<'PRERM'
+#!/bin/sh
+set -e
+case "$1" in
+  remove|deconfigure)
+    update-alternatives --remove zeroshell /usr/lib/zcode/vendor/bin/zeroshell || true
+    update-alternatives --remove zterminal /usr/lib/zcode/vendor/bin/zterminal || true
+    ;;
+esac
+exit 0
+PRERM
+chmod 755 dist/$PKG/DEBIAN/postinst dist/$PKG/DEBIAN/prerm
 cat > dist/$PKG/DEBIAN/control <<'CTRL'
 Package: z-code
 Version: 3.90.1
@@ -56,7 +106,7 @@ Priority: optional
 Architecture: all
 Maintainer: Zeyad Hossam
 Depends: python3 (>= 3.8), python3-pyqt5, python3-pyqt5.qsci, python3-pyqt5.qtsvg, python3-yaml, python3-pyqt5.qtwebengine, openssl, openssh-client, iputils-ping, python3-prompt-toolkit, man-db, python3-gi, gir1.2-gtk-3.0, gir1.2-vte-2.91
-Recommends: zeroshell, perl, ruby, gradle, maven, php-cli, php-xdebug, default-jdk, gdb, g++, node-typescript, python3-paramiko, ansible, traceroute, certbot, wireguard-tools, docker.io, rdesktop, remmina, freerdp2-x11, awscli, git, shellcheck
+Recommends: perl, ruby, gradle, maven, php-cli, php-xdebug, default-jdk, gdb, g++, node-typescript, python3-paramiko, ansible, traceroute, certbot, wireguard-tools, docker.io, rdesktop, remmina, freerdp2-x11, awscli, git, shellcheck
 Description: Z Code - native DevOps IDE
  A native desktop IDE for DevOps and web: smart completion with ghost text,
  path dropdowns, embedded terminal, file generators, Docker/K8s/Git/SSH
