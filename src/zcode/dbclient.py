@@ -1319,8 +1319,10 @@ class DBPanel(QWidget):
                                             QLineEdit.Password)
             if not ok:
                 return
+        from .busy import busy
         try:
-            b = DBBackend(cfg, pwrd).connect()
+            with busy(self, "الاتصال بـ %s | connecting to %s" % (name, name)):
+                b = DBBackend(cfg, pwrd).connect()
         except Exception as e:
             self.status.setText("فشل الاتصال | connect failed: %s" % e)
             return
@@ -1683,7 +1685,9 @@ class DBPanel(QWidget):
         q = tab.query_text()
         if not q:
             return
+        from .busy import busy
         try:
+          with busy(self, "تشغيل الاستعلام | running query"):
             if not b.is_sql:
                 cols, rows, msg = b.execute(q)
                 tab.show_result(cols, rows, msg)
