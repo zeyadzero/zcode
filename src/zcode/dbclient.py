@@ -1381,6 +1381,8 @@ class DBPanel(QWidget):
             menu.addAction("أضف عمود | add column",
                            lambda: self._alter_add_column(data["conn"], data["table"]))
             if k in SQL_KINDS:
+                menu.addAction("صمّم / عدّل الجدول | design / edit table",
+                               lambda: self.design_table(data["conn"], data["table"]))
                 menu.addAction("استيراد ملف في الجدول ده | import file into this table",
                                lambda: self.import_file(data["conn"], data["table"]))
                 menu.addAction("انقل لاتصال تاني | transfer to another connection",
@@ -1393,6 +1395,8 @@ class DBPanel(QWidget):
         if item is not None and not item.parent():
             cfg = data if isinstance(data, dict) else {}
             if cfg.get("type") in SQL_KINDS:
+                menu.addAction("جدول جديد بالمصمّم | new table (designer)",
+                               lambda: self.new_table_designer(cfg.get("name")))
                 menu.addAction("استيراد ملف (CSV / JSON) كجدول جديد | import file (CSV / JSON) as a new table",
                                lambda: self.import_file(cfg.get("name"), None))
             menu.addAction("Connection string | سلسلة الاتصال",
@@ -1468,6 +1472,32 @@ class DBPanel(QWidget):
                                 "%s\n(اتلغى كله | rolled back)" % e)
             return
         self.status.setText("✓ اتنقل %d صف إلى %s.%s | transferred %d rows" % (n, dst_name, new_name, n))
+
+    # ---------- table designer (3.87.0) ----------
+    def new_table_designer(self, conn_name):
+        b = self._backends.get(conn_name)
+        if not b or not b.is_sql:
+            self.status.setText("اتصل بقاعدة SQL الأول | connect to a SQL connection first")
+            return
+        from .dbtabledesign import NewTableDialog
+        d = NewTableDialog(b, self)
+        if d.exec_() and d.created:
+            self.status.setText("✓ اتعمل الجدول %s | created %s" % (d.created[0], d.created[0]))
+            try:
+                ci = self._conn_item(conn_name)
+                if ci is not None:
+                    ci.takeChildren()
+                    self._populate_schema(ci, conn_name)
+            except Exception:
+                pass
+
+    def design_table(self, conn_name, table):
+        b = self._backends.get(conn_name)
+        if not b:
+            return
+        from .dbtabledesign import EditTableDialog
+        d = EditTableDialog(b, table, self)
+        d.exec_()
 
     def show_triggers(self, conn_name, table):
         b = self._backends.get(conn_name)

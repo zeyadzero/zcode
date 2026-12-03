@@ -67,6 +67,12 @@ p._tree_menu(QPoint(1, 1)); p._tree_menu(QPoint(1, 1))
 check("table menu has import + transfer", tbl is not None and any("import file into this table" in t for t in captured[0])
       and any("transfer to another connection" in t for t in captured[0]))
 check("connection menu has import-as-new-table", any("as a new table" in t for t in captured[1]))
+# 3.87.0: designer menu entries
+captured.clear()
+p.tree.itemAt = lambda pos, _it=[tbl, ci]: _it.pop(0)
+p._tree_menu(QPoint(1, 1)); p._tree_menu(QPoint(1, 1))
+check("table menu has design / edit table", any("design / edit table" in t for t in captured[0]))
+check("connection menu has new table (designer)", any("new table (designer)" in t for t in captured[1]))
 
 # new-connection dialog shows SSH tunnel fields
 seen = []
