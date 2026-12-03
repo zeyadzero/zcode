@@ -172,11 +172,17 @@ class RunbookPanel(QWidget):
         if self.focus_terminal:
             self.focus_terminal()
         term = self.get_terminal()
-        # hook every terminal tab (present AND opened later, e.g. SSH tabs), not only the focused one
-        term.set_runbook_hook(zrunbook.HOOK,
-                              {"ZR_LOG": self._log,
-                               "ZR_PY": os.path.abspath(zrunbook.__file__)})
-        self.state.setText('<span style="color:#E5484D">●</span> بتسجل الطرفية والمحرر… | recording terminal + editor')
+        open(self._log + ".active", "w").close()   # hook gate: recording is on
+        # hook every terminal tab WITHOUT restarting it (3.74.0); tabs running a
+        # program or holding unsent input are skipped untouched and reported
+        skipped = term.set_runbook_hook(zrunbook.HOOK,
+                                        {"ZR_LOG": self._log,
+                                         "ZR_PY": os.path.abspath(zrunbook.__file__)})
+        msg = '<span style="color:#E5484D">●</span> بتسجل الطرفية والمحرر… | recording terminal + editor'
+        if skipped:
+            msg += ('<br><span style="color:#E5A50A">تابات مش هتتسجل (فيها برنامج شغال أو كتابة غير مرسلة): %s | '
+                    'not recorded (busy or has unsent input): %s</span>' % (", ".join(skipped), ", ".join(skipped)))
+        self.state.setText(msg)
         if getattr(self, 'on_start', None): self.on_start()
         self.start_btn.setEnabled(False)
         self.stop_btn.setEnabled(True)

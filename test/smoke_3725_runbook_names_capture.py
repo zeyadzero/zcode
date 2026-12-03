@@ -131,7 +131,8 @@ check("background tab 2 edit recorded", "/tmp/rb-b.py" in paths)
 check("background tab 3 edit recorded", "/tmp/rb-c.py" in paths)
 check("untouched tab 1 logged nothing", "/tmp/rb-a.py" not in paths)
 
-# ---- 3. terminal hook covers every tab, including tabs opened mid-recording ----
+# ---- 3. terminal hook covers every tab WITHOUT restarting it (3.74.0) ----
+tmp = tempfile.mkdtemp(prefix="zc-rb3725t-")
 spawned = []
 
 
@@ -141,32 +142,45 @@ def fake_spawn(self, rc_content=None, env_extra=None, force=False):
 
 
 orig = terminal.PtyTerminal.spawn_shell
+orig_children = terminal.PtyTerminal.shell_children
+orig_tail = terminal.PtyTerminal.prompt_tail
 terminal.PtyTerminal.spawn_shell = fake_spawn
+terminal.PtyTerminal.shell_children = lambda self: []
+terminal.PtyTerminal.prompt_tail = lambda self: "zeyad@box:~$ "
 try:
     tt = terminal.TerminalTabs(cwd="/tmp")
     tt.new_tab()
     check("two terminal tabs open, none hooked yet",
           tt.tabs.count() == 2 and all(not s[1] for s in spawned))
-    tt.set_runbook_hook("RC", {"ZR_LOG": "/tmp/log-x", "ZR_PY": "/tmp/z.py"})
-    hooked = {s[0] for s in spawned if s[1] and s[2] == "/tmp/log-x"}
-    open_tabs = {id(tt.tabs.widget(i)) for i in range(tt.tabs.count())}
-    check("hook respawned EVERY open terminal tab", hooked >= open_tabs)
+    log_x = os.path.join(tmp, "log-x")
+    open(log_x + ".active", "w").close()
+    skipped = tt.set_runbook_hook("RC", {"ZR_LOG": log_x, "ZR_PY": "/tmp/z.py"})
+    tabs_now = [tt.tabs.widget(i) for i in range(tt.tabs.count())]
+    check("no tab was respawned (live shells survive)", all(not s[1] for s in spawned))
+    check("every idle tab hooked in place", all(getattr(t, "_rb_recording", False) for t in tabs_now))
+    check("nothing skipped when all tabs idle", skipped == [])
     spawned.clear()
     t3 = tt.new_tab()   # e.g. an SSH Connect tab opened while recording
-    check("tab opened mid-recording is hooked too",
-          any(s[0] == id(t3) and s[1] for s in spawned))
-    spawned.clear()
+    check("tab opened mid-recording spawns hooked",
+          any(s[0] == id(t3) and s[1] and s[2] == log_x for s in spawned))
+    # a busy tab and a tab with unsent input are skipped untouched
+    terminal.PtyTerminal.shell_children = lambda self: [999] if self is t3 else []
+    terminal.PtyTerminal.prompt_tail = lambda self: "git sta" if self is tabs_now[0] else "zeyad@box:~$ "
+    tabs_now[0]._rb_recording = False
+    t3._rb_recording = False
+    skipped = tt.set_runbook_hook("RC", {"ZR_LOG": log_x, "ZR_PY": "/tmp/z.py"})
+    check("busy tab + unsent-input tab skipped, not restarted",
+          len(skipped) == 2 and not tabs_now[0]._rb_recording and not t3._rb_recording)
+    terminal.PtyTerminal.shell_children = lambda self: []
+    terminal.PtyTerminal.prompt_tail = lambda self: "zeyad@box:~$ "
     tt.clear_runbook_hook()
-    check("clear respawns every tab unhooked",
-          len([s for s in spawned if not s[1]]) >= 3 and not any(s[1] for s in spawned))
-    # plain spawn_shell with no args must pick up an active hook
-    tt.set_runbook_hook("RC", {"ZR_LOG": "/tmp/log-y", "ZR_PY": "/tmp/z.py"})
-    spawned.clear()
-    tt.spawn_shell(force=True)
-    check("plain respawn of current tab keeps the active hook",
-          any(s[1] and s[2] == "/tmp/log-y" for s in spawned))
+    check("clear removes the .active gate file", not os.path.exists(log_x + ".active"))
+    check("clear detaches idle hooked tabs (no respawn)",
+          all(not getattr(t, "_rb_recording", False) for t in tabs_now))
 finally:
     terminal.PtyTerminal.spawn_shell = orig
+    terminal.PtyTerminal.shell_children = orig_children
+    terminal.PtyTerminal.prompt_tail = orig_tail
 
 print()
 if FAIL:

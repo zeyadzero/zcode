@@ -356,6 +356,7 @@ export ZR_LOG="$ZR_LOG"
 __zr_last=""
 __zr_hook() {
   local ec=$?
+  { [ -z "$ZR_LOG" ] || [ ! -f "$ZR_LOG.active" ]; } && return $ec
   local line; line=$(HISTTIMEFORMAT= history 1)
   local num=${line%%[![:space:]]*}; line=${line#"$num"}
   local id=${line%%[[:space:]]*}
@@ -370,7 +371,8 @@ __zr_hook() {
 }
 # keep raw commands out of ~/.bash_history for this recorded shell
 PROMPT_COMMAND="__zr_hook${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
-PS1="(REC) $PS1"
+# the marker redraws per prompt and disappears by itself when recording stops
+PS1='$([ -n "$ZR_LOG" ] && [ -f "$ZR_LOG.active" ] && printf "(REC) ")'"$PS1"
 '''
 
 def record(title=None):
@@ -383,8 +385,13 @@ def record(title=None):
     rc.write(HOOK); rc.close()
     print(f"[Zeyad Runbook] Recording started / بدأ التسجيل. Type `exit` to stop / اكتب exit للإيقاف.\n{BANNER}")
     env = dict(os.environ, ZR_LOG=log, ZR_PY=os.path.abspath(__file__))
+    open(log + ".active", "w").close()   # hook gate: recording is on
     subprocess.call(["bash", "--rcfile", rc.name, "-i"], env=env)
     os.unlink(rc.name)
+    try:
+        os.unlink(log + ".active")      # hook gate off: hooked shells stop logging at once
+    except OSError:
+        pass
     _m = json.load(open(meta)); json.dump({**_m, "ended": time.time()}, _private_open(meta, "w"), ensure_ascii=False)
     if os.path.exists(log) and os.path.getsize(log):
         p = build(log)

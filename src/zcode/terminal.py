@@ -4,6 +4,7 @@ import os
 import pty
 import re
 import shutil
+import shlex
 import signal
 import struct
 import subprocess
@@ -117,6 +118,7 @@ class PtyTerminal(QWidget):
         self._buf = ""
         self._last_size = (0, 0)
         self._rcfile = None
+        self._rb_recording = False
         self._zdotdir = None
         self.font_size = 10
         self.theme = theme
@@ -256,6 +258,50 @@ class PtyTerminal(QWidget):
     def feed(self, text):
         self.view.feed_text(text)
 
+    def shell_children(self):
+        """PIDs whose parent is this tab's shell (a foreground command, an ssh
+        session, a background job). Empty means the shell is idle at a prompt."""
+        if not self.proc or self.proc.poll() is not None:
+            return [-1]   # no shell: treat as busy, never inject into a dead tab
+        me = str(self.proc.pid)
+        kids = []
+        try:
+            for pid in os.listdir("/proc"):
+                if not pid.isdigit():
+                    continue
+                try:
+                    with open("/proc/%s/stat" % pid, "rb") as f:
+                        parts = f.read().rsplit(b")", 1)[1].split()
+                    if parts[1].decode() == me:
+                        kids.append(int(pid))
+                except (OSError, IndexError):
+                    continue
+        except OSError:
+            pass
+        return kids
+
+    def prompt_tail(self):
+        """The text on the cursor's screen line up to the cursor - a bare
+        prompt ends in $/#/>; anything else means unsent typed input."""
+        try:
+            scr = self.view.screen
+            line = scr.display[scr.cursor.y][:scr.cursor.x].rstrip()
+        except Exception:
+            return ""
+        return line
+
+    def attach_recording(self, rc_path, env_extra):
+        """Hook this LIVE shell without restarting it: exports + source the
+        recorder rc. cwd, history, jobs and typed state all survive (3.74.0)."""
+        exports = " ".join("%s=%s" % (k, shlex.quote(v)) for k, v in env_extra.items())
+        self.write(("export %s; . %s\r" % (exports, shlex.quote(rc_path))).encode("utf-8", "ignore"))
+        self._rb_recording = True
+
+    def detach_recording(self):
+        """Remove the hook from a live shell (only used on idle tabs)."""
+        self.write(b'PROMPT_COMMAND="${PROMPT_COMMAND#__zr_hook}"; PROMPT_COMMAND="${PROMPT_COMMAND#;}"; unset ZR_LOG ZR_PY; unset -f __zr_hook\r')
+        self._rb_recording = False
+
     def run_command(self, cmd):
         self.write(cmd.encode("utf-8") + b"\r")
 
@@ -339,17 +385,52 @@ class TerminalTabs(QWidget):
         return t
 
     def set_runbook_hook(self, rc_content, env_extra):
-        """Runbook recording started: respawn every terminal tab with the
-        recorder hook, and hook every tab opened from now on (3.73.0)."""
+        """Runbook recording started: hook every terminal tab WITHOUT
+        restarting it (3.74.0). Idle tabs get the hook injected into the live
+        shell; tabs running a program or holding unsent typed input are left
+        alone and returned as skipped. Tabs opened from now on spawn hooked."""
+        fd, rc_path = tempfile.mkstemp(suffix=".rc", prefix="zcode-rb-")
+        with os.fdopen(fd, "w") as f:
+            f.write(rc_content)
         self._rb_hook = (rc_content, env_extra)
+        self._rb_rc_path = rc_path
+        skipped = []
         for i in range(self.tabs.count()):
-            self.tabs.widget(i).spawn_shell(rc_content=rc_content, env_extra=env_extra, force=True)
+            t = self.tabs.widget(i)
+            if t.shell_children() or not self._prompt_clean(t):
+                skipped.append(self.tabs.tabText(i))
+                continue
+            t.attach_recording(rc_path, env_extra)
+        return skipped
+
+    def _prompt_clean(self, t):
+        import re as _re
+        return bool(_re.search(r"[$#>]\s*$", t.prompt_tail()))
 
     def clear_runbook_hook(self):
-        """Recording stopped: respawn every terminal tab as a plain shell."""
+        """Recording stopped: the .active gate stops logging everywhere at
+        once; idle hooked tabs get a restore line, busy ones stay inert
+        (their PS1 marker cleans itself)."""
+        hook = self._rb_hook
         self._rb_hook = None
+        if hook:
+            log = (hook[1] or {}).get("ZR_LOG")
+            if log:
+                try:
+                    os.unlink(log + ".active")
+                except OSError:
+                    pass
         for i in range(self.tabs.count()):
-            self.tabs.widget(i).spawn_shell(force=True)
+            t = self.tabs.widget(i)
+            if getattr(t, "_rb_recording", False) and not t.shell_children() and self._prompt_clean(t):
+                t.detach_recording()
+        rc_path = getattr(self, "_rb_rc_path", None)
+        if rc_path:
+            try:
+                os.unlink(rc_path)
+            except OSError:
+                pass
+            self._rb_rc_path = None
 
     def close_tab(self, i):
         if self.tabs.count() <= 1:
