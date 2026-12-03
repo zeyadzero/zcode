@@ -70,7 +70,7 @@ def _scrolled(w):
     sa.setWidget(w)
     sa._zc_inner = w  # direct ref for tests/panels that reach in
     return sa
-from .i18n import apply_language, pick, T
+from .i18n import apply_language, pick, set_textT, T
 
 CURRENT_VERSION = "3.82.0"
 
@@ -2393,15 +2393,15 @@ class MainWindow(HubHost, QMainWindow):
     def _build_update_banner(self):
         fr = QFrame()
         fr.setObjectName("updateBanner")
-        fr.setStyleSheet("QFrame#updateBanner { background: #14394d; border-bottom: 1px solid #1f5c7a; }")
+        fr.setStyleSheet("QFrame#updateBanner { background: #14394d; border-bottom: 1px solid #1f5c7a; } QFrame#updateBanner QLabel { color: #eaf6fb; font-weight: bold; }")
         lay = QHBoxLayout(fr)
         lay.setContentsMargins(8, 4, 8, 4)
         self.update_label = QLabel("")
         lay.addWidget(self.update_label, 1)
-        self.update_btn = QPushButton(T("Update | حدّث"))
+        self.update_btn = QPushButton("Update | حدّث")
         self.update_btn.clicked.connect(self._update_install)
         lay.addWidget(self.update_btn)
-        later = QPushButton(T("Later | بعدين"))
+        later = QPushButton("Later | بعدين")
         later.clicked.connect(fr.hide)
         lay.addWidget(later)
         fr.hide()
@@ -2448,7 +2448,7 @@ class MainWindow(HubHost, QMainWindow):
             return
         self._update_info = info
         tag = info.get("tag", "")
-        self.update_label.setText(T("Z Code %s is available | Z Code %s متاح" % (tag, tag)))
+        set_textT(self.update_label, "Z Code %s is available | Z Code %s متاح" % (tag, tag))
         self.update_btn.setEnabled(True)
         self.update_banner.show()
 

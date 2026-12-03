@@ -32,10 +32,10 @@ def check(name, cond):
         FAIL.append(name)
 
 
-DEB_NAME = "z-code_3.82.0_all.deb"
+DEB_NAME = "z-code_3.83.0_all.deb"
 deb_bytes = b"ui-test-deb" * 100
 deb_sha = hashlib.sha256(deb_bytes).hexdigest()
-release = {"tag_name": "v3.82.0", "body": "notes", "html_url": "", "assets": [
+release = {"tag_name": "v3.83.0", "body": "notes", "html_url": "", "assets": [
     {"name": DEB_NAME, "browser_download_url": "BASE/" + DEB_NAME},
     {"name": DEB_NAME + ".sha256", "browser_download_url": "BASE/" + DEB_NAME + ".sha256"}]}
 
@@ -117,7 +117,7 @@ updater.set_repo(st, "owner/name")
 w._update_check(manual=False)
 pump(3.0)
 check("banner shown for newer release", not w.update_banner.isHidden())
-check("banner names the tag", "3.82.0" in w.update_label.text())
+check("banner names the tag", "3.83.0" in w.update_label.text())
 check("update button enabled", w.update_btn.isEnabled())
 
 # 3. click Update -> download + verify + install called with the deb
