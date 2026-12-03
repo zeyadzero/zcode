@@ -1396,6 +1396,9 @@ class DBPanel(QWidget):
         if isinstance(data, dict) and data.get("trigger"):
             menu.addAction("اعرض التعريف | show definition",
                            lambda: self.open_query(data["conn"], data.get("sql") or "-- (empty)"))
+            # 3.89.0: edit the trigger in place on the server
+            menu.addAction("عدّل التريجر | edit trigger",
+                           lambda: self.edit_trigger(data["conn"], data["trigger"], data.get("table")))
             menu.addAction("امسح التريجر | drop trigger",
                            lambda: self.open_query(data["conn"], self._backends[data["conn"]].drop_trigger_sql(data["trigger"], data.get("table"))))
         if item is not None and not item.parent():
@@ -1422,6 +1425,16 @@ class DBPanel(QWidget):
                 if cfg.get("type") in ("MySQL", "PostgreSQL", "SQL Server"):
                     menu.addAction("الإجراءات والدوال | routines",
                                    lambda: self.open_routines(cfg.get("name")))
+                # 3.89.0: the remaining object types
+                if cfg.get("type") in SQL_KINDS:
+                    menu.addAction("الـ views | views",
+                                   lambda: self.open_views(cfg.get("name")))
+                if cfg.get("type") == "MySQL":
+                    menu.addAction("الأحداث المجدولة | events",
+                                   lambda: self.open_events(cfg.get("name")))
+                if cfg.get("type") == "PostgreSQL":
+                    menu.addAction("sequences والأنواع | sequences & types",
+                                   lambda: self.open_seqtypes(cfg.get("name")))
         menu.exec_(self.tree.viewport().mapToGlobal(pos))
 
     # ---------- import / transfer (3.86.0) ----------
@@ -1521,6 +1534,32 @@ class DBPanel(QWidget):
 
     def open_routines(self, conn_name):
         self._admin_dlg(conn_name, "RoutinesDialog")
+
+    def open_views(self, conn_name):
+        self._admin_dlg(conn_name, "ViewsDialog")
+
+    def open_events(self, conn_name):
+        self._admin_dlg(conn_name, "EventsDialog")
+
+    def open_seqtypes(self, conn_name):
+        self._admin_dlg(conn_name, "SequencesTypesDialog")
+
+    def edit_trigger(self, conn_name, trigger, table=None):
+        from . import dbstudio, dbadminui
+        b = self._backends.get(conn_name)
+        if not b:
+            self.status.setText("اتصل الأول | connect first")
+            return
+        try:
+            definition = dbstudio.trigger_full_definition(b, trigger, table)
+        except Exception as e:
+            QMessageBox.warning(self, "Trigger | تريجر", "%s" % e)
+            return
+        d = dbadminui.SqlObjectEditDialog(
+            b, "trigger %s | %s" % (trigger, b.kind), trigger, definition,
+            lambda sql, old_sql=None: dbstudio.trigger_apply(b, trigger, sql, old_sql=old_sql, table=table),
+            lambda: b.execute(b.drop_trigger_sql(trigger, table)), self)
+        d.exec_()
 
     # ---------- table designer (3.87.0) ----------
     def new_table_designer(self, conn_name):

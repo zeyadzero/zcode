@@ -502,3 +502,395 @@ class RoutinesDialog(QDialog):
         d = RoutineEditDialog(self.backend, name.strip(), rtype, tpl, self)
         d.exec_()
         self.reload()
+
+
+# ======================================================================
+# 3.89.0: views / events / sequences / types dialogs + generic SQL object
+# editor (reused by views, triggers and events).
+# ======================================================================
+
+class SqlObjectEditDialog(QDialog):
+    """Edit one CREATE statement (view / trigger / event) and apply it."""
+
+    def __init__(self, backend, title, name, definition, apply_fn, drop_fn, parent=None):
+        super().__init__(parent)
+        self.backend = backend
+        self.name = name
+        self.old_sql = definition
+        self._apply_fn = apply_fn
+        self._drop_fn = drop_fn
+        self.setWindowTitle(title)
+        self.resize(760, 500)
+        lay = QVBoxLayout(self)
+        self.sql = QPlainTextEdit(definition)
+        from PyQt5.QtGui import QFont
+        f = QFont("monospace")
+        f.setStyleHint(QFont.TypeWriter)
+        self.sql.setFont(f)
+        lay.addWidget(self.sql, 1)
+        row = QHBoxLayout()
+        applyb = QPushButton("طبّق على السيرفر | apply to server")
+        applyb.setObjectName("accent")
+        applyb.clicked.connect(self._apply)
+        drop = QPushButton("احذف | drop")
+        drop.setObjectName("danger")
+        drop.clicked.connect(self._drop)
+        close = QPushButton("اقفل | close")
+        close.clicked.connect(self.reject)
+        row.addWidget(applyb)
+        row.addWidget(drop)
+        row.addStretch(1)
+        row.addWidget(close)
+        lay.addLayout(row)
+        self.status = QLabel("")
+        self.status.setWordWrap(True)
+        lay.addWidget(self.status)
+
+    def _apply(self):
+        try:
+            self._apply_fn(self.sql.toPlainText(), old_sql=self.old_sql)
+        except Exception as e:
+            QMessageBox.warning(self, "Apply | تطبيق",
+                                "%s\n(النسخة القديمة رجعت زي ما كانت | the old definition was restored)" % e)
+            return
+        self.status.setText("✓ اتحفظ على السيرفر | saved on the server")
+        self.old_sql = self.sql.toPlainText()
+
+    def _drop(self):
+        if QMessageBox.question(self, "Drop | حذف",
+                                "حذف %s؟ | drop %s?" % (self.name, self.name)) != QMessageBox.Yes:
+            return
+        try:
+            self._drop_fn()
+        except Exception as e:
+            QMessageBox.warning(self, "Drop | حذف", "%s" % e)
+            return
+        self.accept()
+
+
+class ViewsDialog(QDialog):
+    """List views of the connection; edit / new / drop."""
+
+    def __init__(self, backend, parent=None):
+        super().__init__(parent)
+        self.backend = backend
+        self.setWindowTitle("الـ views | views - %s" % backend.kind)
+        self.resize(700, 440)
+        lay = QVBoxLayout(self)
+        self.table = QTableWidget(0, 0)
+        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.table.doubleClicked.connect(lambda *_: self._edit())
+        lay.addWidget(self.table, 1)
+        row = QHBoxLayout()
+        for label, fn in (("تحديث | refresh", self.reload),
+                          ("عدّل | edit", self._edit),
+                          ("+ view جديد | new view", self._new),
+                          ("احذف | drop", self._drop)):
+            b = QPushButton(label)
+            b.clicked.connect(fn)
+            row.addWidget(b)
+        row.addStretch(1)
+        lay.addLayout(row)
+        self.reload()
+
+    def reload(self):
+        try:
+            cols, rows = dbstudio.list_views(self.backend)
+        except Exception as e:
+            QMessageBox.warning(self, "Views", "%s" % e)
+            return
+        _fill(self.table, [cols[0]], [(r[0],) for r in rows])
+
+    def _sel(self):
+        r = self.table.currentRow()
+        return self.table.item(r, 0).text() if r >= 0 else None
+
+    def _edit(self):
+        name = self._sel()
+        if not name:
+            return
+        try:
+            definition = dbstudio.view_definition(self.backend, name)
+        except Exception as e:
+            QMessageBox.warning(self, "Views", "%s" % e)
+            return
+        b = self.backend
+        d = SqlObjectEditDialog(
+            b, "view %s | %s" % (name, b.kind), name, definition,
+            lambda sql, old_sql=None: dbstudio.view_apply(b, name, sql, old_sql=old_sql),
+            lambda: dbstudio.view_drop(b, name), self)
+        d.exec_()
+        self.reload()
+
+    def _new(self):
+        name, ok = QInputDialog.getText(self, "view جديد | new view", "الاسم | name:")
+        if not ok or not name.strip():
+            return
+        name = name.strip()
+        b = self.backend
+        tpl = "CREATE VIEW %s AS\nSELECT " % name
+        d = SqlObjectEditDialog(
+            b, "view جديد | new view - %s" % b.kind, name, tpl,
+            lambda sql, old_sql=None: dbstudio.view_apply(b, name, sql, old_sql=old_sql),
+            lambda: dbstudio.view_drop(b, name), self)
+        d.exec_()
+        self.reload()
+
+    def _drop(self):
+        name = self._sel()
+        if not name:
+            return
+        if QMessageBox.question(self, "Drop | حذف",
+                                "حذف الـ view %s؟ | drop view %s?" % (name, name)) != QMessageBox.Yes:
+            return
+        try:
+            dbstudio.view_drop(self.backend, name)
+        except Exception as e:
+            QMessageBox.warning(self, "Views", "%s" % e)
+            return
+        self.reload()
+
+
+class EventsDialog(QDialog):
+    """MariaDB/MySQL scheduled events: list, enable/disable, edit, new, drop."""
+
+    def __init__(self, backend, parent=None):
+        super().__init__(parent)
+        self.backend = backend
+        self.setWindowTitle("الأحداث المجدولة | events - %s" % backend.kind)
+        self.resize(800, 440)
+        lay = QVBoxLayout(self)
+        self.table = QTableWidget(0, 0)
+        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.table.doubleClicked.connect(lambda *_: self._edit())
+        lay.addWidget(self.table, 1)
+        row = QHBoxLayout()
+        for label, fn in (("تحديث | refresh", self.reload),
+                          ("عدّل | edit", self._edit),
+                          ("فعّل/عطّل | enable/disable", self._toggle),
+                          ("+ حدث | new event", self._new),
+                          ("احذف | drop", self._drop)):
+            b = QPushButton(label)
+            b.clicked.connect(fn)
+            row.addWidget(b)
+        row.addStretch(1)
+        lay.addLayout(row)
+        self.reload()
+
+    def reload(self):
+        try:
+            cols, rows = dbstudio.list_events(self.backend)
+        except Exception as e:
+            QMessageBox.warning(self, "Events | الأحداث", "%s" % e)
+            return
+        _fill(self.table, cols, rows)
+
+    def _sel(self):
+        r = self.table.currentRow()
+        if r < 0:
+            return None, None
+        return self.table.item(r, 0).text(), self.table.item(r, 1).text()
+
+    def _edit(self):
+        name, _st = self._sel()
+        if not name:
+            return
+        try:
+            definition = dbstudio.event_definition(self.backend, name)
+        except Exception as e:
+            QMessageBox.warning(self, "Events", "%s" % e)
+            return
+        b = self.backend
+        d = SqlObjectEditDialog(
+            b, "event %s" % name, name, definition,
+            lambda sql, old_sql=None: dbstudio.event_apply(b, name, sql, old_sql=old_sql),
+            lambda: dbstudio.event_drop(b, name), self)
+        d.exec_()
+        self.reload()
+
+    def _toggle(self):
+        name, st = self._sel()
+        if not name:
+            return
+        try:
+            dbstudio.event_set_status(self.backend, name, enable=(st != "ENABLED"))
+        except Exception as e:
+            QMessageBox.warning(self, "Events", "%s" % e)
+            return
+        self.reload()
+
+    def _new(self):
+        name, ok = QInputDialog.getText(self, "حدث جديد | new event", "الاسم | name:")
+        if not ok or not name.strip():
+            return
+        name = name.strip()
+        b = self.backend
+        tpl = "CREATE EVENT %s\nON SCHEDULE EVERY 1 HOUR\nDO\n  -- SQL هنا | your SQL here" % name
+        d = SqlObjectEditDialog(
+            b, "حدث جديد | new event", name, tpl,
+            lambda sql, old_sql=None: dbstudio.event_apply(b, name, sql, old_sql=old_sql),
+            lambda: dbstudio.event_drop(b, name), self)
+        d.exec_()
+        self.reload()
+
+    def _drop(self):
+        name, _st = self._sel()
+        if not name:
+            return
+        if QMessageBox.question(self, "Drop | حذف",
+                                "حذف الحدث %s؟ | drop event %s?" % (name, name)) != QMessageBox.Yes:
+            return
+        try:
+            dbstudio.event_drop(self.backend, name)
+        except Exception as e:
+            QMessageBox.warning(self, "Events", "%s" % e)
+            return
+        self.reload()
+
+
+class SequencesTypesDialog(QDialog):
+    """PostgreSQL sequences and custom (enum/composite) types, one dialog."""
+
+    def __init__(self, backend, parent=None):
+        super().__init__(parent)
+        self.backend = backend
+        self.setWindowTitle("sequences والأنواع | sequences & types - PostgreSQL")
+        self.resize(820, 460)
+        lay = QVBoxLayout(self)
+        split = QSplitter(Qt.Horizontal)
+        left = QWidget(); ll = QVBoxLayout(left); ll.setContentsMargins(0, 0, 4, 0)
+        ll.addWidget(QLabel("sequences:"))
+        self.seqs = QTableWidget(0, 0)
+        self.seqs.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.seqs.setSelectionBehavior(QAbstractItemView.SelectRows)
+        ll.addWidget(self.seqs, 1)
+        sr = QHBoxLayout()
+        for label, fn in (("+ جديد | new", self._new_seq),
+                          ("restart…", self._restart),
+                          ("nextval", self._nextval),
+                          ("احذف | drop", self._drop_seq)):
+            b = QPushButton(label); b.clicked.connect(fn); sr.addWidget(b)
+        ll.addLayout(sr)
+        right = QWidget(); rl = QVBoxLayout(right); rl.setContentsMargins(4, 0, 0, 0)
+        rl.addWidget(QLabel("الأنواع المخصصة | custom types:"))
+        self.types = QTableWidget(0, 0)
+        self.types.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.types.setSelectionBehavior(QAbstractItemView.SelectRows)
+        rl.addWidget(self.types, 1)
+        tr = QHBoxLayout()
+        for label, fn in (("+ enum جديد | new enum", self._new_enum),
+                          ("احذف | drop", self._drop_type)):
+            b = QPushButton(label); b.clicked.connect(fn); tr.addWidget(b)
+        rl.addLayout(tr)
+        split.addWidget(left); split.addWidget(right)
+        split.setSizes([430, 390])
+        lay.addWidget(split, 1)
+        row = QHBoxLayout()
+        ref = QPushButton("تحديث | refresh"); ref.clicked.connect(self.reload)
+        row.addStretch(1); row.addWidget(ref)
+        lay.addLayout(row)
+        self.reload()
+
+    def reload(self):
+        try:
+            cols, rows = dbstudio.list_sequences(self.backend)
+            _fill(self.seqs, cols, rows)
+            cols, rows = dbstudio.list_types(self.backend)
+            _fill(self.types, cols, rows)
+        except Exception as e:
+            QMessageBox.warning(self, "Sequences & types", "%s" % e)
+
+    def _sel_seq(self):
+        r = self.seqs.currentRow()
+        return self.seqs.item(r, 0).text() if r >= 0 else None
+
+    def _sel_type(self):
+        r = self.types.currentRow()
+        return self.types.item(r, 0).text() if r >= 0 else None
+
+    def _new_seq(self):
+        name, ok = QInputDialog.getText(self, "sequence جديد | new sequence", "الاسم | name:")
+        if not ok or not name.strip():
+            return
+        start, ok = QInputDialog.getInt(self, "start", "يبدأ من | start with:", 1, -2**60, 2**60)
+        if not ok:
+            return
+        inc, ok = QInputDialog.getInt(self, "increment", "الزيادة | increment by:", 1, -2**60, 2**60)
+        if not ok or inc == 0:
+            return
+        try:
+            dbstudio.create_sequence(self.backend, name.strip(), start, inc)
+        except Exception as e:
+            QMessageBox.warning(self, "Sequences", "%s" % e)
+            return
+        self.reload()
+
+    def _restart(self):
+        name = self._sel_seq()
+        if not name:
+            return
+        v, ok = QInputDialog.getInt(self, "restart", "قيمة البداية الجديدة | restart with:", 1, -2**60, 2**60)
+        if not ok:
+            return
+        try:
+            dbstudio.sequence_restart(self.backend, name, v)
+        except Exception as e:
+            QMessageBox.warning(self, "Sequences", "%s" % e)
+            return
+        self.reload()
+
+    def _nextval(self):
+        name = self._sel_seq()
+        if not name:
+            return
+        try:
+            v = dbstudio.sequence_value(self.backend, name)
+        except Exception as e:
+            QMessageBox.warning(self, "Sequences", "%s" % e)
+            return
+        QMessageBox.information(self, "nextval", "nextval('%s') = %s" % (name, v))
+
+    def _drop_seq(self):
+        name = self._sel_seq()
+        if not name:
+            return
+        if QMessageBox.question(self, "Drop | حذف", "حذف %s؟ | drop %s?" % (name, name)) != QMessageBox.Yes:
+            return
+        try:
+            dbstudio.drop_sequence(self.backend, name)
+        except Exception as e:
+            QMessageBox.warning(self, "Sequences", "%s" % e)
+            return
+        self.reload()
+
+    def _new_enum(self):
+        name, ok = QInputDialog.getText(self, "enum جديد | new enum type", "الاسم | name:")
+        if not ok or not name.strip():
+            return
+        labels, ok = QInputDialog.getText(self, "القيم | labels",
+                                          "القيم مفصولة بفواصل | labels, comma-separated:")
+        if not ok or not labels.strip():
+            return
+        try:
+            dbstudio.create_enum_type(self.backend, name.strip(),
+                                      [l.strip() for l in labels.split(",") if l.strip()])
+        except Exception as e:
+            QMessageBox.warning(self, "Types", "%s" % e)
+            return
+        self.reload()
+
+    def _drop_type(self):
+        name = self._sel_type()
+        if not name:
+            return
+        if QMessageBox.question(self, "Drop | حذف",
+                                "حذف النوع %s؟ (لو فيه جداول بتستخدمه السيرفر هيرفض) | drop type %s?" % (name, name)) != QMessageBox.Yes:
+            return
+        try:
+            dbstudio.drop_type(self.backend, name)
+        except Exception as e:
+            QMessageBox.warning(self, "Types", "%s" % e)
+            return
+        self.reload()
