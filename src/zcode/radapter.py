@@ -17,8 +17,9 @@ DAP:
 
 Honest limits (stated, never silent):
   - needs an R interpreter on PATH (Rscript or R, e.g. apt install r-base-core)
-  - conditional breakpoints are not supported (conditions are ignored);
-    plain line breakpoints only
+  - conditional breakpoints ARE supported: the condition is an R expression
+    evaluated in the stopped frame each time the line is hit; the break fires
+    only when it is true (logical TRUE or a nonzero number)
   - pause-while-running is not supported; use breakpoints or stepping
   - breakpoints apply to the launched program file only
 """
@@ -57,7 +58,7 @@ class RSession:
         self.exited = False
         self.stopped = False
         self.prog = None
-        self.bp_lines = []       # current breakpoints (program file)
+        self.bp_pairs = []       # [(line, condition)] for the program file
         self.pending_bp = {}     # file -> [(line, cond)]
         self.loc_line = 1
 
@@ -104,15 +105,20 @@ class RSession:
         threading.Thread(target=self._output_pump, daemon=True).start()
         # zdb.R stops at the first statement (entry) before reading commands.
         self._run_until_stop("entry", first=True)
+        self._apply_bps()
 
     def _apply_bps(self):
         if self.stopped and not self.exited:
-            self._send("setbps\t" + "\t".join(str(ln) for ln in self.bp_lines))
+            parts = []
+            for ln, cond in self.bp_pairs:
+                parts.append(str(ln))
+                parts.append((cond or "").replace("\t", " ").replace("\n", " ").replace("\r", " "))
+            self._send("setbps" + ("\t" + "\t".join(parts) if parts else ""))
 
     def set_breakpoints(self, path, bps):
         pairs = [(int(b.get("line", 0)), b.get("condition") or "") for b in bps]
         if path == self.prog or not self.prog:
-            self.bp_lines = [ln for ln, _c in pairs]
+            self.bp_pairs = pairs
             if self.proc:
                 self._apply_bps()
         else:
@@ -229,7 +235,8 @@ def main():
         try:
             if cmd == "initialize":
                 io.response(req, {"supportsConfigurationDoneRequest": True,
-                                  "supportsEvaluateForHovers": True})
+                                  "supportsEvaluateForHovers": True,
+                                  "supportsConditionalBreakpoints": True})
             elif cmd == "launch":
                 sess.launch(args)
                 io.response(req)

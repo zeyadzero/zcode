@@ -137,6 +137,7 @@ class SqlSession:
         self.statements = []     # [(line, sql)]
         self.pos = 0             # next statement index
         self.bp_lines = set()
+        self.bp_cond = {}        # line -> condition SQL ("" = unconditional)
         self.exited = False
         self.stopped = False
         self.last_desc = None
@@ -169,13 +170,32 @@ class SqlSession:
         stmt_lines = {ln for ln, _s in self.statements}
         res = []
         self.bp_lines = set()
+        self.bp_cond = {}
         for b in bps:
             ln = int(b.get("line", 0))
+            cond = (b.get("condition") or "").strip()
             ok = ln in stmt_lines
             if ok:
                 self.bp_lines.add(ln)
+                self.bp_cond[ln] = cond
             res.append({"verified": ok, "line": ln})
         return res
+
+    def _cond_true(self, line):
+        """Evaluate the breakpoint condition for a line: a SQL scalar
+        expression run against the live database. True when it returns a
+        nonzero, non-NULL value; errors and NULL count as false."""
+        cond = (self.bp_cond.get(line) or "").strip()
+        if not cond:
+            return True
+        try:
+            cur = self.db.execute("SELECT " + cond)
+            row = cur.fetchone()
+            if row is None:
+                return False
+            return bool(row[0])
+        except sqlite3.Error:
+            return False
 
     def _exec_one(self):
         line, sql = self.statements[self.pos]
@@ -230,7 +250,9 @@ class SqlSession:
                 self.stopped = True
                 self.io.event("stopped", {"reason": "step", "threadId": 1})
                 return
-            if self.pos < len(self.statements) and self.statements[self.pos][0] in self.bp_lines:
+            if (self.pos < len(self.statements)
+                    and self.statements[self.pos][0] in self.bp_lines
+                    and self._cond_true(self.statements[self.pos][0])):
                 self.stopped = True
                 self.io.event("stopped", {"reason": "breakpoint", "threadId": 1})
                 return
@@ -317,7 +339,8 @@ def main():
         try:
             if cmd == "initialize":
                 io.response(req, {"supportsConfigurationDoneRequest": True,
-                                  "supportsEvaluateForHovers": True})
+                                  "supportsEvaluateForHovers": True,
+                                  "supportsConditionalBreakpoints": True})
             elif cmd == "launch":
                 sess.launch(args)
                 io.response(req)

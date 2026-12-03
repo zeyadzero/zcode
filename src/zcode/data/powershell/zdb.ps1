@@ -18,6 +18,7 @@ $global:Zdb = @{
     mode        = 'step'          # step | next | out | continue  (entry stop = step)
     depth       = 0
     breakpoints = @()
+    conds       = @{}             # line -> condition string (empty = unconditional)
     running     = $true
 }
 
@@ -52,7 +53,16 @@ $global:ZdbHandler = {
     if ($m -eq 'step') { $stop = $true }
     elseif ($m -eq 'next' -and $depth -le $global:Zdb.depth) { $stop = $true }
     elseif ($m -eq 'out' -and $depth -lt $global:Zdb.depth) { $stop = $true }
-    if (-not $stop -and ($global:Zdb.breakpoints -contains $line)) { $stop = $true }
+    if (-not $stop -and ($global:Zdb.breakpoints -contains $line)) {
+        $c = $global:Zdb.conds[$line]
+        if ([string]::IsNullOrEmpty($c)) {
+            $stop = $true
+        } else {
+            $ok = $false
+            try { $r = Invoke-Expression $c; if ($r) { $ok = $true } } catch { $ok = $false }
+            if ($ok) { $stop = $true }
+        }
+    }
     if (-not $stop) { return }
 
     Zdb-Emit @('stopped', "$line", "$depth")
@@ -93,8 +103,19 @@ $global:ZdbHandler = {
             }
             'setbps' {
                 $bps = @()
-                foreach ($x in $p[1..($p.Count - 1)]) { $n = 0; if ([int]::TryParse($x, [ref]$n)) { $bps += $n } }
+                $conds = @{}
+                if ($p.Count -gt 1) {
+                    $rest = $p[1..($p.Count - 1)]
+                    for ($i = 0; $i + 1 -lt $rest.Count; $i += 2) {
+                        $n = 0
+                        if ([int]::TryParse($rest[$i], [ref]$n)) {
+                            $bps += $n
+                            $conds[$n] = $rest[$i + 1]
+                        }
+                    }
+                }
                 $global:Zdb.breakpoints = $bps
+                $global:Zdb.conds = $conds
                 Zdb-Emit @('bps', ($bps -join ','))
             }
             'quit' { $global:Zdb.running = $false; exit 0 }

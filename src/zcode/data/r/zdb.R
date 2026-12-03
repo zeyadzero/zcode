@@ -9,7 +9,13 @@
 # (plain run).
 
 .zdb <- new.env()
-.zdb$breakpoints <- integer(0)
+.zdb$bp_lines <- integer(0)
+.zdb$bp_cond <- character(0)   # parallel to bp_lines; "" = unconditional
+.zdb_truthy <- function(v) {
+  if (is.logical(v) && length(v) == 1 && !is.na(v)) return(isTRUE(v))
+  if (is.numeric(v) && length(v) == 1 && !is.na(v)) return(v != 0)
+  FALSE
+}
 # starts in step mode so the run stops at the first statement (entry stop);
 # the adapter resumes with continue/step/next/out from there
 .zdb$mode <- "step"            # continue | step | next | out
@@ -86,9 +92,16 @@ zdb_emit <- function(...) {
       next
     }
     if (op == "setbps") {
-      bps <- suppressWarnings(as.integer(parts[-1]))
-      .zdb$breakpoints <- bps[!is.na(bps)]
-      zdb_emit("bps", paste(.zdb$breakpoints, collapse = ","))
+      # parts after the op come in line,condition pairs; the adapter
+      # already stripped tabs/newlines from conditions
+      args <- parts[-1]
+      nl <- length(args) %/% 2L
+      lns <- suppressWarnings(as.integer(args[seq_len(nl) * 2L - 1L]))
+      cnds <- args[seq_len(nl) * 2L]
+      keep <- !is.na(lns)
+      .zdb$bp_lines <- lns[keep]
+      .zdb$bp_cond <- cnds[keep]
+      zdb_emit("bps", paste(.zdb$bp_lines, collapse = ","))
       next
     }
     if (op == "quit") { .zdb$running <- FALSE; quit(save = "no", status = 0, runLast = FALSE) }
@@ -103,9 +116,21 @@ zdb_emit <- function(...) {
   if (m == "step") stop <- TRUE
   else if (m == "next" && depth <= .zdb$stop_depth) stop <- TRUE
   else if (m == "out" && depth < .zdb$stop_depth) stop <- TRUE
-  if (!stop && length(.zdb$breakpoints) > 0 && line %in% .zdb$breakpoints) stop <- TRUE
-  if (!stop) return(invisible())
   env <- parent.frame()
+  if (!stop && length(.zdb$bp_lines) > 0) {
+    hit <- match(line, .zdb$bp_lines)
+    if (!is.na(hit)) {
+      cond <- .zdb$bp_cond[hit]
+      if (is.na(cond) || cond == "") {
+        stop <- TRUE
+      } else {
+        ok <- tryCatch(.zdb_truthy(eval(parse(text = cond), envir = env)),
+                       error = function(e) FALSE)
+        if (ok) stop <- TRUE
+      }
+    }
+  }
+  if (!stop) return(invisible())
   zdb_emit("stopped", as.character(line), as.character(depth))
   .zdb_cmd_loop(line, env, depth)
   invisible()
@@ -140,7 +165,8 @@ zdb_inject <- function(expr) {
 zdb_main <- function() {
   .zdb_open()
   bps <- suppressWarnings(as.integer(strsplit(Sys.getenv("ZDB_BPS"), ",", fixed = TRUE)[[1]]))
-  .zdb$breakpoints <- bps[!is.na(bps)]
+  .zdb$bp_lines <- bps[!is.na(bps)]
+  .zdb$bp_cond <- rep("", length(.zdb$bp_lines))
   target <- Sys.getenv("ZDB_TARGET")
   exprs <- parse(target, keep.source = TRUE)
   entry_only <- identical(Sys.getenv("ZDB_ENTRY_ONLY"), "1")
