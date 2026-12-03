@@ -49,6 +49,9 @@ done
 python3 assets/trim_guide_pages.py \
   dist/$PKG/opt/z-code/zcode/data/guide/ar dist/$PKG/opt/z-code/zcode/data/guide/en \
   || echo "guide pages left untrimmed"
+find $V -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null || true
+find $V -name '*.pyc' -delete 2>/dev/null || true
+for b in $V/bin/*; do sed -i 's#^exec \(/usr/bin/\)\?python3 #exec \1python3 -B #' "$b"; done
 find dist/$PKG/opt/z-code -name __pycache__ -type d -exec rm -rf {} + 2>/dev/null || true
 cp assets/z-code.png dist/$PKG/usr/share/icons/hicolor/256x256/apps/z-code.png
 cp assets/z-code.svg dist/$PKG/opt/z-code/assets/z-code.svg
@@ -78,6 +81,9 @@ set -e
 # private bundled copies, low priority: an installed standalone zeroshell/zterminal (priority 50) wins
 case "$1" in
   configure)
+    # dpkg normalises mtimes, so an old __pycache__ whose source has the same size stays "valid" and
+    # Python would keep running (and reporting) the previous version. Always start clean.
+    find /usr/lib/zcode/vendor /opt/z-code -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null || true
     update-alternatives --install /usr/bin/zeroshell zeroshell /usr/lib/zcode/vendor/bin/zeroshell 10
     update-alternatives --install /usr/bin/zterminal zterminal /usr/lib/zcode/vendor/bin/zterminal 10
     ;;
@@ -116,4 +122,7 @@ CTRL
 dpkg-deb -Zxz -z9 -Sextreme --build dist/$PKG
 mv dist/$PKG.deb /downloads/$PKG.deb
 bash "$(dirname "$0")/test/check_maintainer.sh" /downloads/$PKG.deb || { echo "BUILD FAILED: maintainer email missing"; exit 1; }
+if dpkg-deb -c /downloads/$PKG.deb | grep -E "\.pyc$|__pycache__"; then echo "BUILD FAILED: bytecode in payload"; exit 1; fi
+dpkg-deb -e /downloads/$PKG.deb /tmp/_ctl_$$ && grep -q "__pycache__" /tmp/_ctl_$$/postinst || { echo "BUILD FAILED: postinst does not clean __pycache__"; exit 1; }
+grep -q "python3 -B" dist/$PKG/usr/lib/zcode/vendor/bin/zterminal || { echo "BUILD FAILED: vendored launcher not python3 -B"; exit 1; }
 echo BUILT: $(ls -la /downloads/$PKG.deb)
