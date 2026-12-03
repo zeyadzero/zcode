@@ -1,0 +1,7 @@
+#!/bin/bash
+# build test: the deb must carry the exact Maintainer string (name AND email)
+set -e
+WANT='Maintainer: Zeyad Hossam <zeyadzero250@gmail.com>'
+grep -qF "$WANT" "$(dirname "$0")/../build_deb.sh" || { echo "FAIL: build_deb.sh Maintainer missing email"; exit 1; }
+if [ -n "$1" ]; then dpkg-deb -I "$1" | grep -qF "$WANT" || { echo "FAIL: $1 Maintainer wrong"; exit 1; }; fi
+echo "maintainer OK"

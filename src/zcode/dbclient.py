@@ -759,7 +759,7 @@ class QueryTab(QWidget):
         row.addWidget(opensql)
         savesql = QPushButton(".sql ↑")
         savesql.setToolTip("احفظ كسكريبت SQL | save as .sql")
-        savesql.clicked.connect(self.save_sql_file)
+        savesql.clicked.connect(lambda _c=False: self.save_sql_file(True))
         row.addWidget(savesql)
         for label, fn in (("CSV", lambda: panel.export(self, "csv")),
                           ("JSON", lambda: panel.export(self, "json")),
@@ -810,14 +810,20 @@ class QueryTab(QWidget):
         if text is None:
             text = raw.decode("utf-8", "replace")
         self.sql.setText(text)
+        self.file_path = path
         self.count.setText("اتفتح ✓ | loaded: " + os.path.basename(path))
 
-    def save_sql_file(self):
-        path, _ = QFileDialog.getSaveFileName(self, "احفظ | save .sql", "query.sql", "SQL (*.sql)")
+    def save_sql_file(self, ask=True):
+        """Ctrl+S in a query tab: write back to the .sql file it came from or was saved to; ask once
+        for a name when it has none (ask=False is the plain Save button path)."""
+        path = getattr(self, "file_path", "") if not ask else ""
+        if not path:
+            path, _ = QFileDialog.getSaveFileName(self, "احفظ | save .sql", getattr(self, "file_path", "") or "query.sql", "SQL (*.sql)")
         if not path:
             return
         if not path.lower().endswith(".sql"):
             path += ".sql"
+        self.file_path = path
         try:
             with open(path, "w", encoding="utf-8") as f:
                 f.write(self.sql.text())
@@ -825,6 +831,14 @@ class QueryTab(QWidget):
             QMessageBox.warning(self, "SQL", "الحفظ فشل | save failed: " + str(ex))
             return
         self.count.setText("اتحفظ ✓ | saved: " + os.path.basename(path))
+        try:
+            self.panel.status.setText("اتحفظ ✓ | saved: " + path)
+        except Exception:
+            pass
+
+    def ctrl_s(self):
+        """Ctrl+S inside this tab: save to its .sql file (asks for a name the first time)."""
+        self.save_sql_file(ask=not getattr(self, "file_path", ""))
 
     def seed_autocomplete(self, words):
         try:
@@ -887,7 +901,7 @@ class DataTab(QWidget):
         dele = QPushButton("− امسح الصف | delete")
         dele.clicked.connect(self.delete_row)
         top.addWidget(dele)
-        sv = QPushButton("احفظ التعديلات | save")
+        sv = QPushButton("احفظ التعديلات | save  Ctrl+S")
         sv.setObjectName("accent")
         sv.clicked.connect(self.save_edits)
         top.addWidget(sv)
@@ -946,6 +960,15 @@ class DataTab(QWidget):
         return [orig[self._cols.index(c)] for c in self._pk]
 
     def save_edits(self):
+        # a cell still open in its editor (typed, Enter not pressed yet) is committed first
+        try:
+            from PyQt5.QtWidgets import QApplication, QAbstractItemDelegate
+            fw = QApplication.focusWidget()
+            if fw is not None and fw is not self.grid and self.grid.isAncestorOf(fw):
+                self.grid.commitData(fw)
+                self.grid.closeEditor(fw, QAbstractItemDelegate.NoHint)
+        except Exception:
+            pass
         ok_n, fail = 0, []
         for row in sorted(self._dirty):
             changes = []
@@ -1695,23 +1718,41 @@ class DBPanel(QWidget):
                 sets = []
                 stmts = _split_sql(q) if b.kind == "SQLite" else (split_go(q) if b.kind == "SQL Server" else [q])
                 n = 0
-                for stmt in stmts:
-                    cur = b._db.cursor()
-                    cur.execute(stmt)
-                    while True:
-                        if cur.description:
-                            cols = [d[0] for d in cur.description]
-                            rows = cur.fetchmany(1000)
-                            sets.append(("نتيجة %d | result %d" % (n + 1, n + 1), cols, rows))
-                        else:
-                            sets.append(("متأثر | affected", ["rows"], [(cur.rowcount,)]))
-                        n += 1
-                        if not getattr(cur, "nextset", lambda: None)():
-                            break
-                try:
-                    b._db.commit()
-                except Exception:
-                    pass
+                failed = None
+                # 3.90.4: each statement is committed as it succeeds (auto-commit, like DBeaver's
+                # default). A later failing statement can no longer leave the earlier ones
+                # uncommitted and invisible; the message says which statement failed.
+                for k, stmt in enumerate(stmts):
+                    try:
+                        cur = b._db.cursor()
+                        cur.execute(stmt)
+                        while True:
+                            if cur.description:
+                                cols = [d[0] for d in cur.description]
+                                rows = cur.fetchmany(1000)
+                                sets.append(("نتيجة %d | result %d" % (n + 1, n + 1), cols, rows))
+                            else:
+                                sets.append(("متأثر | affected", ["rows"], [(cur.rowcount,)]))
+                            n += 1
+                            if not getattr(cur, "nextset", lambda: None)():
+                                break
+                        b._db.commit()
+                    except Exception as ex:
+                        try:
+                            b._db.rollback()
+                        except Exception:
+                            pass
+                        failed = (k + 1, len(stmts), ex)
+                        break
+                if failed and failed[1] == 1:
+                    sets.append(("خطأ | error", ["error"], [("%s -- nothing from this run was saved (rolled back) | "
+                                 "%s -- مفيش حاجة اتحفظت من التشغيل ده (اتعمل rollback)" % (failed[2], failed[2]),)]))
+                elif failed:
+                    sets.append(("خطأ | error", ["error"], [("statement %d of %d failed: %s | الجملة %d من %d فشلت: %s"
+                                 % (failed[0], failed[1], failed[2], failed[0], failed[1], failed[2]),)]))
+                    if failed[0] > 1:
+                        sets.append(("تم حفظه | already committed", ["info"],
+                                     [("statements 1-%d were committed | الجمل 1-%d اتحفظت" % (failed[0] - 1, failed[0] - 1),)]))
                 tab.show_result_sets(sets or [("result", [], [])])
         except Exception as e:
             tab.show_result([], [], "خطأ | error: %s" % e)

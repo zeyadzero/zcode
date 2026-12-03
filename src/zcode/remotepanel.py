@@ -452,3 +452,69 @@ class WorkspacePanel(QWidget):
             self._say((T("cannot download | مش قادر أنزّل") + ": " + str(res)) if isinstance(res, Exception)
                       else T("saved to | اتحفظ في") + " " + res)
         self._bg(work, done)
+
+
+class SSHBrowser(WorkspacePanel):
+    """3.90.4: the file browser under the SSH Connect form. Same actions as the Workspace tab
+    (new file, new folder, rename, delete, upload, download, open, save back with Ctrl+S) but the
+    server comes from the SSH form above instead of its own fields."""
+
+    def __init__(self):
+        super().__init__()
+        lay = self.layout()
+        for i in range(lay.count()):          # hint, kind row, connect buttons: not needed here
+            it = lay.itemAt(i)
+            if i > 2:
+                break
+            if it.widget() is not None:
+                it.widget().hide()
+            elif it.layout() is not None:
+                lo = it.layout()
+                for j in range(lo.count()):
+                    w = lo.itemAt(j).widget()
+                    if w is not None:
+                        w.hide()
+        self.kind.setCurrentIndex(0)
+        self.pass_btn = QPushButton("Password… | باسورد…")
+        self.pass_btn.clicked.connect(self._pw)
+        self.shell_hook = None
+        # put the password button next to Reload
+        pl = self.reload_btn.parentWidget().layout() if self.reload_btn.parentWidget() else None
+        self.layout().itemAt(3).layout().insertWidget(2, self.pass_btn)
+        self._form = None
+
+    def bind_form(self, getter):
+        """getter() -> (user, host, port, key) from the SSH form."""
+        self._form = getter
+
+    def _sync(self):
+        if self._form:
+            u, h, p, k = self._form()
+            self.user.setText(u); self.host.setText(h)
+            self.port.setText("" if str(p) == "22" else str(p)); self.key.setText(k)
+
+    def _pw(self):
+        self._sync()
+        self.ask_password()
+        self.pass_btn.setText(self.pw_btn.text())
+
+    def connect_here(self, path=""):
+        """List the server's files (called by the form's List button)."""
+        self._sync()
+        t = self.current_target()
+        if not t.valid():
+            self._say(T("fill in the target first | املا الهدف الأول"))
+            return
+        self.target = t
+        self._say(T("connecting to %s... | بتصل بـ %s..." % (t.label(), t.label())))
+        if path and path not in ("~",):
+            self.browse(path)
+            return
+
+        def done(res):
+            if isinstance(res, Exception):
+                self._say(T("connection failed | فشل الاتصال") + ": " + str(res))
+                self.target = None
+                return
+            self.browse(res)
+        self._bg(lambda: remotefs.home(t), done)

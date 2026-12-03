@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 cd "$(dirname "$0")"
-PKG=z-code_3.90.3_all
+PKG=z-code_3.90.4_all
 rm -rf dist/$PKG dist/$PKG.deb
 mkdir -p dist/$PKG/DEBIAN dist/$PKG/opt/z-code dist/$PKG/usr/bin \
   dist/$PKG/usr/share/applications \
@@ -98,11 +98,11 @@ PRERM
 chmod 755 dist/$PKG/DEBIAN/postinst dist/$PKG/DEBIAN/prerm
 cat > dist/$PKG/DEBIAN/control <<'CTRL'
 Package: z-code
-Version: 3.90.3
+Version: 3.90.4
 Section: devel
 Priority: optional
 Architecture: all
-Maintainer: Zeyad Hossam
+Maintainer: Zeyad Hossam <zeyadzero250@gmail.com>
 Depends: python3 (>= 3.8), python3-pyqt5, python3-cryptography, python3-pyqt5.qsci, python3-pyqt5.qtsvg, python3-yaml, python3-pyqt5.qtwebengine, openssl, openssh-client, iputils-ping, python3-prompt-toolkit, man-db, python3-gi, gir1.2-gtk-3.0, gir1.2-vte-2.91
 Recommends: perl, ruby, gradle, maven, php-cli, php-xdebug, default-jdk, gdb, g++, node-typescript, python3-paramiko, ansible, traceroute, certbot, wireguard-tools, docker.io, rdesktop, remmina, freerdp2-x11, awscli, git, shellcheck
 Description: Z Code - native DevOps IDE
@@ -115,4 +115,5 @@ Description: Z Code - native DevOps IDE
 CTRL
 dpkg-deb -Zxz -z9 -Sextreme --build dist/$PKG
 mv dist/$PKG.deb /downloads/$PKG.deb
+bash "$(dirname "$0")/test/check_maintainer.sh" /downloads/$PKG.deb || { echo "BUILD FAILED: maintainer email missing"; exit 1; }
 echo BUILT: $(ls -la /downloads/$PKG.deb)

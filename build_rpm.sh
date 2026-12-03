@@ -3,7 +3,7 @@
 # UNTESTED in the current dev environment (no rpmbuild there) - verify on Fedora.
 set -e
 cd "$(dirname "$0")"
-VER=3.90.3
+VER=3.90.4
 TOP=$(pwd)/dist/rpmbuild
 rm -rf "$TOP"
 mkdir -p "$TOP"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
@@ -21,6 +21,7 @@ Version:        $VER
 Release:        1%{?dist}
 Summary:        Z Code - native DevOps IDE
 License:        Proprietary
+Packager:       Zeyad Hossam <zeyadzero250@gmail.com>
 BuildArch:      noarch
 Requires:       python3 >= 3.8, python3-qt5, python3-qscintilla-qt5, python3-PyYAML, python3-qt5-webengine, openssl, openssh-clients
 
@@ -76,7 +77,7 @@ cp assets/z-code-48.png %{buildroot}%{_datadir}/icons/hicolor/48x48/apps/z-code.
 %{_datadir}/icons/hicolor/48x48/apps/z-code.png
 
 %changelog
-* Tue Dec 01 2026 Zeyad Hossam
+* Tue Dec 01 2026 Zeyad Hossam <zeyadzero250@gmail.com>
 - $VER-1 sysadmin suite + first rpm
 SPEC
 rpmbuild --define "_topdir $TOP" -bb "$TOP/SPECS/z-code.spec"

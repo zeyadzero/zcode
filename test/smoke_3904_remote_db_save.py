@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""smoke_3904 (3.90.4): (1) SSH file browser actions; (2) Ctrl+S inside database tabs and
+statement-by-statement commit, on SQLite + MariaDB + PostgreSQL. bash /tmp/srv/start.sh first.
+The SSH side uses a stand-in `ssh` on PATH that runs the remote command in a local sh (no sshd here)."""
+import os, sys, tempfile, time, stat
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
+home = tempfile.mkdtemp(); os.environ["HOME"] = home
+shim = tempfile.mkdtemp()
+open(shim + "/ssh", "w").write('#!/bin/sh\nfor a; do last="$a"; done\nexec sh -c "$last"\n')
+os.chmod(shim + "/ssh", 0o755)
+os.environ["PATH"] = shim + ":" + os.environ["PATH"]
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "src"))
+FAIL = []
+def check(n, c):
+    print(("ok  " if c else "FAIL") + " " + n)
+    if not c: FAIL.append(n)
+from PyQt5.QtWidgets import QApplication, QMessageBox, QInputDialog, QFileDialog
+app = QApplication([])
+QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.Yes)
+QMessageBox.warning = staticmethod(lambda *a, **k: None)
+def pump(s=1.0):
+    t = time.time()
+    while time.time() - t < s: app.processEvents(); time.sleep(0.02)
+def names(w): return [w.item(i).text() for i in range(w.count())]
+
+# ---------- (1) SSH browser ----------
+from zcode.remotepanel import SSHBrowser
+root = tempfile.mkdtemp(); open(root + "/a.txt", "w").write("hello")
+os.mkdir(root + "/sub")
+b = SSHBrowser()
+b.bind_form(lambda: ("tester", "example.invalid", 22, ""))
+opened = []
+b.open_remote.connect(lambda t, p, c: opened.append((p, c)))
+b.connect_here(root); pump()
+check("lists remote files", "a.txt" in names(b.list) and "sub/" in names(b.list))
+for lbl in ("New file", "New folder", "Rename", "Delete", "Upload", "Download"):
+    check("button visible: " + lbl, any(x.text().startswith(lbl) and not x.isHidden() for x in b.findChildren(type(b.new_btn))))
+b.create_file("n.txt"); pump()
+check("new file created on server", os.path.exists(root + "/n.txt"))
+b.new_folder("d2"); pump()
+check("new folder created on server", os.path.isdir(root + "/d2"))
+for i in range(b.list.count()):
+    if b.list.item(i).text() == "n.txt": b.list.setCurrentRow(i)
+b.rename_selected("m.txt"); pump()
+check("rename on server", os.path.exists(root + "/m.txt") and not os.path.exists(root + "/n.txt"))
+src = tempfile.mkdtemp() + "/up.bin"; open(src, "wb").write(b"\x00\x01payload")
+b.upload(src); pump()
+check("upload on server", open(root + "/up.bin", "rb").read() == b"\x00\x01payload")
+for i in range(b.list.count()):
+    if b.list.item(i).text() == "up.bin": b.list.setCurrentRow(i)
+dl = tempfile.mkdtemp(); b.download(dl); pump()
+check("download to local", os.path.exists(dl + "/up.bin") and open(dl + "/up.bin", "rb").read() == b"\x00\x01payload")
+for i in range(b.list.count()):
+    if b.list.item(i).text() == "m.txt": b.list.setCurrentRow(i)
+b.delete_selected(); pump()
+check("delete on server", not os.path.exists(root + "/m.txt"))
+for i in range(b.list.count()):
+    if b.list.item(i).text() == "a.txt": b.list.setCurrentRow(i); b._open_item(b.list.item(i))
+pump()
+check("open file emits content", opened and opened[-1][1] == "hello")
+
+# ---------- (2) DB saves ----------
+from zcode.dbclient import DBBackend, DBPanel, DataTab, QueryTab
+tmp = tempfile.mkdtemp()
+cfgs = {"SQLite": ({"type": "SQLite", "path": tmp + "/s.db"}, "")}
+try:
+    m0 = DBBackend({"type": "MySQL", "host": "127.0.0.1", "port": "3307", "user": "root", "db": ""}, "").connect()
+    m0.execute("DROP DATABASE IF EXISTS zc_s4"); m0.execute("CREATE DATABASE zc_s4"); m0.close()
+    cfgs["MySQL"] = ({"type": "MySQL", "host": "127.0.0.1", "port": "3307", "user": "root", "db": "zc_s4"}, "")
+except Exception as e:
+    print("MariaDB skipped:", e)
+pgcfg = None
+try:
+    import pgserver, re
+    srv = pgserver.get_server(tempfile.mkdtemp())
+    host = re.search(r"host=([^&]+)", srv.get_uri()).group(1)
+    def pgconn():
+        try:
+            import psycopg2; db = psycopg2.connect(host=host, user="postgres", dbname="postgres")
+        except ImportError:
+            import pg8000.dbapi as pg8; db = pg8.connect(user="postgres", unix_sock=host + "/.s.PGSQL.5432", database="postgres")
+        bb = DBBackend({"type": "PostgreSQL"}); bb._db = db; return bb
+    pgcfg = pgconn
+except Exception as e:
+    print("PostgreSQL skipped:", e)
+engines = {k: (lambda c=c, p=p: DBBackend(c, p).connect()) for k, (c, p) in cfgs.items()}
+if pgcfg: engines["PostgreSQL"] = pgcfg
+panel = DBPanel()
+for kind, mk in engines.items():
+    be = mk()
+    be.execute("DROP TABLE IF EXISTS g"); be.execute("CREATE TABLE g (id INTEGER PRIMARY KEY, name VARCHAR(40))")
+    be.execute("INSERT INTO g VALUES (1,'a')")
+    panel._backends[kind] = be
+    panel.open_query(kind, "INSERT INTO g VALUES (2,'b'); INSERT INTO g VALUES (3,'c'); INSERT INTO g VALUES (1,'dup'); INSERT INTO g VALUES (4,'d');")
+    qt = panel.tabs.currentWidget()
+    panel.run_query(qt)
+    be2 = mk()
+    _c, rows, _m = be2.execute("SELECT id FROM g ORDER BY id")
+    ids = [r[0] for r in rows]
+    want = [1, 2, 3] if kind == "SQLite" else [1]   # SQLite runs statement by statement; MariaDB/PG run the script as one transaction
+    check(kind + ": failing script: committed/rolled back as documented, visible to a new connection (%s)" % ids, ids == want)
+    txt = " ".join(str(x) for x in (qt.__dict__.get("_sets_text", ""),))
+    # connection still usable (no aborted txn)
+    _c, rows, _m = be.execute("SELECT count(*) FROM g")
+    check(kind + ": connection usable after the failure", rows[0][0] == len(want))
+    # grid edit saved with Ctrl+S routing
+    panel.open_table(kind, "g")
+    dt = panel.tabs.currentWidget()
+    check(kind + ": data tab opened", isinstance(dt, DataTab))
+    dt.grid.item(0, 1).setText("CTRL-S")
+    dt.grid.setFocus()
+    from zcode.mainwindow import MainWindow
+    # route exactly like MainWindow.save_current does
+    class FakeWin: pass
+    FakeWin._db_save_target = MainWindow._db_save_target
+    panel.resize(900, 600); panel.show(); panel.activateWindow(); panel.raise_(); dt.grid.setFocus(); pump(0.3)
+    t = FakeWin()._db_save_target()
+    check(kind + ": Ctrl+S routing finds the data tab from the grid", t is dt)
+    t.save_edits()
+    _c, rows, _m = mk().execute("SELECT name FROM g WHERE id=1")
+    check(kind + ": grid edit persisted (fresh connection)", rows[0][0] == "CTRL-S")
+# query tab Ctrl+S writes the .sql
+qt = QueryTab(panel, "SQLite"); qt.sql.setText("SELECT 42;")
+QFileDialog.getSaveFileName = staticmethod(lambda *a, **k: (tmp + "/my.sql", ""))
+qt.ctrl_s()
+check("query tab Ctrl+S saved .sql", open(tmp + "/my.sql").read() == "SELECT 42;")
+qt.sql.setText("SELECT 43;")
+QFileDialog.getSaveFileName = staticmethod(lambda *a, **k: ("", ""))
+qt.ctrl_s()
+check("second Ctrl+S overwrites same file without asking", open(tmp + "/my.sql").read() == "SELECT 43;")
+print("FAILS:", FAIL or "none")

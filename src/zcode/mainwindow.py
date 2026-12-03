@@ -72,7 +72,8 @@ def _scrolled(w):
     return sa
 from .i18n import apply_language, pick, set_textT, T
 
-CURRENT_VERSION = "3.90.3"
+CURRENT_VERSION = "3.90.4"
+AUTHOR_EMAIL = "zeyadzero250@gmail.com"
 
 
 class _UpdateBridge(QObject):
@@ -320,6 +321,7 @@ class MainWindow(HubHost, QMainWindow):
                      (self.ml_panel, "ML | تعلم آلي")):
             self.tools_tabs.addTab(_scrolled(w), t)
         self.ssh_panel.open_remote.connect(self.open_remote_file)
+        self.ssh_panel.open_remote_target.connect(self.open_remote_target)
         self.remote_ws.open_remote.connect(self.open_remote_target)
         self.remote_ws.run_in_terminal = lambda c: (self.terminal_dock.setVisible(True),
                                                        self.bottom_tabs.setCurrentWidget(self.terminal),
@@ -1645,7 +1647,29 @@ class MainWindow(HubHost, QMainWindow):
         if path:
             self.open_path(path)
 
+    def _db_save_target(self):
+        """3.90.4: Ctrl+S while the cursor is inside a database tab (data grid / query editor) saves
+        THAT tab, never some other file that happens to be open in the code editor."""
+        from PyQt5.QtWidgets import QApplication
+        w = QApplication.focusWidget()
+        try:
+            from .dbclient import DataTab, QueryTab
+        except Exception:
+            return None
+        while w is not None:
+            if isinstance(w, (DataTab, QueryTab)):
+                return w
+            w = w.parentWidget()
+        return None
+
     def save_current(self):
+        t = self._db_save_target()
+        if t is not None:
+            if hasattr(t, "ctrl_s"):
+                t.ctrl_s()
+            else:
+                t.save_edits()
+            return
         ed = self.current_editor()
         if not ed:
             return
@@ -2417,7 +2441,7 @@ class MainWindow(HubHost, QMainWindow):
         box.setText("Z Code " + CURRENT_VERSION + "\n" + T(
             "A DevOps IDE with smart completion, terminal and tools. | "
             "بيئة DevOps متكاملة: محرر بإكمال ذكي وطرفية وأدوات.") +
-            "\n\nDevelop By Zeyad Hossam")
+            "\n\nDevelop By Zeyad Hossam\n" + AUTHOR_EMAIL)
         box.exec_()
 
     # ---------- auto-update (3.82.0) ----------

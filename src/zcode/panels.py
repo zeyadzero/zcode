@@ -885,6 +885,7 @@ class SSHPanel(CmdRunner):
     ~/.ssh/config import. Passwords are never stored - key auth for transfers/tunnels."""
     state_file = os.path.expanduser("~/.config/z-code/ssh.json")
     open_remote = pyqtSignal(str, str, str)  # conn, path, content
+    open_remote_target = pyqtSignal(object, str, str)  # Target, path, content
 
     def __init__(self):
         super().__init__()
@@ -1007,9 +1008,14 @@ class SSHPanel(CmdRunner):
         prow.addWidget(self.path, 1)
         prow.addWidget(go)
         lay.addLayout(prow)
-        self.list = QListWidget()
-        self.list.itemDoubleClicked.connect(self._open_item)
-        lay.addWidget(self.list, 1)
+        # 3.90.4: a real file browser (new file/folder, rename, delete, upload, download, open+save)
+        from .remotepanel import SSHBrowser
+        self.browser = SSHBrowser()
+        self.browser.bind_form(self._target)
+        self.browser.open_remote.connect(lambda t, p, c: self.open_remote_target.emit(t, p, c))
+        self.browser.setMinimumHeight(260)
+        self.list = self.browser.list
+        lay.addWidget(self.browser, 3)
         self.out = OutputBox()
         lay.addWidget(self.out, 1)
         return w
@@ -1294,9 +1300,7 @@ class SSHPanel(CmdRunner):
         if not host:
             self.out.setPlainText("Type the server host first | اكتب الهوست الأول")
             return
-        p = self.path.text().strip() or "~"
-        self.run(self._ssh_base()[:1] + ["-o", "BatchMode=yes", "-o", "ConnectTimeout=6"]
-                 + self._ssh_base()[1:] + ["ls -la " + _q(p)], on_done=self._fill)
+        self.browser.connect_here(self.path.text().strip())
 
     def _fill(self, out, code):
         self.list.clear()
