@@ -633,7 +633,7 @@ class MainWindow(HubHost, QMainWindow):
         self.act_dbg_over = A("Step over | فوق", lambda: self.debug_panel.step("next"), "F10")
         self.act_dbg_into = A("Step into | جوّا", lambda: self.debug_panel.step("stepIn"), "F11")
         self.act_dbg_out = A("Step out | برّا", lambda: self.debug_panel.step("stepOut"), "Shift+F11")
-        self.act_dbg_stop = A("Stop debugging | وقّف التتبع", lambda: self.debug_panel.stop(), "Shift+F5")
+        self.act_dbg_stop = A("Stop debugging | وقّف التتبع", lambda: self.debug_panel.stop_action(), "Shift+F5")
         self.act_dbg_restart = A("Restart debugging | أعد التتبع", lambda: self.debug_panel.restart(), "Ctrl+Shift+F5")
         self.act_dbg_cont = A("Continue | كمّل", lambda: self.debug_panel.step("continue"))
         self.act_dbg_cond = A("Edit breakpoint (condition / log) | تعديل نقطة توقف (شرط / رسالة)",
@@ -1219,7 +1219,7 @@ class MainWindow(HubHost, QMainWindow):
         cmds = [
             ("Run without debugging | تشغيل", "Ctrl+F5", self.run_current),
             ("Debug / Continue | تتبع", "F5", lambda: self.debug_panel.start_or_continue()),
-            ("Stop debugging | وقّف التتبع", "Shift+F5", lambda: self.debug_panel.stop()),
+            ("Stop debugging | وقّف التتبع", "Shift+F5", lambda: self.debug_panel.stop_action()),
             ("Step over / into / out | خطوات", "F10 / F11 / Shift+F11", lambda: self.debug_panel.step("next")),
             ("Lint | فحص", "F7", self.lint_current),
             ("Run + capture errors | تشغيل مع التقاط الأخطاء", "Ctrl+F5", self.run_capture_current),
@@ -1280,6 +1280,8 @@ class MainWindow(HubHost, QMainWindow):
             new.SendScintilla(new.SCI_GOTOPOS, ed.SendScintilla(ed.SCI_GETCURRENTPOS))
 
     def unsplit_editor(self):
+        if not self.tabs2.count():
+            self.statusBar().showMessage(T("The editor is not split | المحرر مش مقسوم"), 4000)
         while self.tabs2.count():
             w = self.tabs2.widget(0)
             self.tabs2.removeTab(0)
@@ -2133,6 +2135,7 @@ class MainWindow(HubHost, QMainWindow):
     def lint_current(self):
         ed = self.current_editor()
         if not ed or not ed.file_path:
+            self.statusBar().showMessage(T("Open a saved file to lint | افتح ملف محفوظ عشان تفحصه"), 5000)
             return
         self.save_current()
         f = ed.file_path
@@ -2408,6 +2411,12 @@ class MainWindow(HubHost, QMainWindow):
         if not logo.isNull():
             box.setIconPixmap(logo.scaled(96, 96, Qt.KeepAspectRatio,
                                           Qt.SmoothTransformation))
+        box.setText("Z Code " + CURRENT_VERSION + "\n" + T(
+            "A DevOps IDE with smart completion, terminal and tools. | "
+            "بيئة DevOps متكاملة: محرر بإكمال ذكي وطرفية وأدوات.") +
+            "\n\nDevelop By Zeyad Hossam")
+        box.exec_()
+
     # ---------- auto-update (3.82.0) ----------
     def _build_update_banner(self):
         fr = QFrame()
@@ -2545,12 +2554,6 @@ class MainWindow(HubHost, QMainWindow):
             updater.set_repo(st, txt)
             if txt.strip():
                 self._update_check(manual=True)
-
-        box.setText("Z Code 3.82.0\n" + T(
-            "A DevOps IDE with smart completion, terminal and tools. | "
-            "بيئة DevOps متكاملة: محرر بإكمال ذكي وطرفية وأدوات.") +
-            "\n\nDevelop By Zeyad Hossam")
-        box.exec_()
 
     def _shortcuts_help(self):
         rows = [
@@ -2851,6 +2854,7 @@ class MainWindow(HubHost, QMainWindow):
     def code_shot(self):
         ed = self.current_editor()
         if not ed:
+            self.statusBar().showMessage(T("Open a file first | افتح ملف الأول"), 5000)
             return
         res = codeshot.export_code_shot(self, ed)
         if res:

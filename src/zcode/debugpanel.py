@@ -182,65 +182,73 @@ class DebugPanel(QWidget):
         finally:
             self._attach_port = None
 
+    def _say(self, text):
+        """Show a message in the debug output AND the status bar, so a no-op is never silent."""
+        self.out.setPlainText(text)
+        try:
+            self.mw.statusBar().showMessage(text.split("\n")[0][:160], 7000)
+        except Exception:
+            pass
+
     def start(self):
         ed = self.mw.current_editor()
         if not ed or not ed.file_path:
-            self.out.setPlainText(T("save the file first | احفظ الملف الأول"))
+            self._say(T("save the file first | احفظ الملف الأول"))
             return
         path = ed.file_path
         ext = os.path.splitext(path)[1].lower()
         if ext in JS_EXT:
             cmd = js_adapter_cmd()
             if cmd is None:
-                self.out.setPlainText(T(
+                self._say(T(
                     "Node is not installed, so JavaScript cannot be debugged here | "
                     "Node مش متسطّب، فمش هنقدر نصحح جافاسكريبت هنا"))
                 return
         elif ext in C_EXT:
             cmd = c_adapter_cmd()
             if cmd is None:
-                self.out.setPlainText(T(
+                self._say(T(
                     "gdb is not installed (sudo apt install gdb), so C/C++ cannot be debugged here | "
                     "gdb مش متسطّب (sudo apt install gdb)، فمش هنقدر نصحح C/C++ هنا"))
                 return
         elif ext in JAVA_EXT:
             cmd = java_adapter_cmd()
             if cmd is None:
-                self.out.setPlainText(T(
+                self._say(T(
                     "Java needs a JDK (sudo apt install default-jdk), so Java cannot be debugged here | "
                     "جافا محتاجة JDK (sudo apt install default-jdk)، فمش هنقدر نصحح جافا هنا"))
                 return
         elif ext in GO_EXT:
             cmd = go_adapter_cmd()
             if cmd is None:
-                self.out.setPlainText(T(
+                self._say(T(
                     "Go debugging needs the Go toolchain (sudo apt install golang) | "
                     "تصحيح Go محتاج Go (sudo apt install golang)"))
                 return
         elif ext in RUST_EXT:
             cmd = rust_adapter_cmd()
             if cmd is None:
-                self.out.setPlainText(T(
+                self._say(T(
                     "Rust debugging needs the Rust toolchain (rustup / rustc) | "
                     "تصحيح Rust محتاج أدوات Rust (rustup / rustc)"))
                 return
         elif ext in PERL_EXT:
             cmd = perl_adapter_cmd()
             if cmd is None:
-                self.out.setPlainText(T(
+                self._say(T(
                     "Perl is not installed, so Perl cannot be debugged here | "
                     "Perl مش متسطّب، فمش هنقدر نصحح Perl هنا"))
         elif ext in LUA_EXT:
             cmd = lua_adapter_cmd()
             if cmd is None:
-                self.out.setPlainText(T(
+                self._say(T(
                     "Lua 5.2+ is not installed, so Lua cannot be debugged here | "
                     "Lua 5.2+ مش متسطّبة، فمش هنقدر نصحح Lua هنا"))
                 return
         elif ext in R_EXT:
             cmd = r_adapter_cmd()
             if cmd is None:
-                self.out.setPlainText(T(
+                self._say(T(
                     "R is not installed, so R cannot be debugged here | "
                     "R مش متسطّبة، فمش هنقدر نصحح R هنا"))
                 return
@@ -249,40 +257,40 @@ class DebugPanel(QWidget):
         elif ext in PS_EXT:
             cmd = ps_adapter_cmd()
             if cmd is None:
-                self.out.setPlainText(T(
+                self._say(T(
                     "PowerShell (pwsh) is not installed, so PowerShell cannot be debugged here | "
                     "PowerShell (pwsh) مش متسطّبة، فمش هنقدر نصحح سكريبتاتها هنا"))
                 return
         elif ext in KOTLIN_EXT:
             cmd = kotlin_adapter_cmd()
             if cmd is None:
-                self.out.setPlainText(T(
+                self._say(T(
                     "Kotlin debugging needs a JDK (java) on PATH | "
                     "تصحيح Kotlin محتاج JDK (java) على الـ PATH"))
                 return
         elif ext in RUBY_EXT:
             cmd = ruby_adapter_cmd(path)
             if cmd is None:
-                self.out.setPlainText(T(
+                self._say(T(
                     "Ruby debugging needs ruby and the debug gem (bundled with Ruby 3.1+; otherwise: gem install debug) | "
                     "تصحيح روبي محتاج ruby وجوهرة debug (موجودة مع روبي 3.1+؛ لو أقدم: gem install debug)"))
                 return
         elif ext in CSHARP_EXT:
             cmd = csharp_adapter_cmd()
             if cmd is None:
-                self.out.setPlainText(T(
+                self._say(T(
                     "C# debugging needs the .NET SDK (sudo apt install dotnet-sdk-8.0) and a dotnet project (.csproj) | "
                     "تصحيح C# محتاج .NET SDK (sudo apt install dotnet-sdk-8.0) ومشروع dotnet (ملف .csproj)"))
                 return
         elif ext in BASH_EXT:
             cmd = bash_adapter_cmd()
             if cmd is None:
-                self.out.setPlainText(T("bash is not installed | bash مش متسطّب"))
+                self._say(T("bash is not installed | bash مش متسطّب"))
                 return
         elif ext in PHP_EXT:
             cmd = php_adapter_cmd()
             if cmd is None:
-                self.out.setPlainText(T(
+                self._say(T(
                     "PHP needs php-cli and the Xdebug extension (sudo apt install php-cli php-xdebug) | "
                     "PHP محتاجة php-cli وإضافة Xdebug (sudo apt install php-cli php-xdebug)"))
                 return
@@ -291,11 +299,11 @@ class DebugPanel(QWidget):
         if getattr(self, "_attach_port", None):
             cmd = js_adapter_cmd()
             if cmd is None:
-                self.out.setPlainText(T("Node is not installed | Node مش متسطّب"))
+                self._say(T("Node is not installed | Node مش متسطّب"))
                 return
         if cmd is None:
             # honest fallback: the terminal debugger we already had
-            self.out.setPlainText(T(
+            self._say(T(
                 "no DAP adapter for this file - using the terminal debugger | "
                 "مفيش محوّل DAP للملف ده - هنستخدم ديبجر الطرفية"))
             self.mw.debug_current()
@@ -335,10 +343,10 @@ class DebugPanel(QWidget):
                                           {"program": path, "stopOnEntry": stop_entry,
                                            "console": "internalConsole", "justMyCode": True})
         except DAPError as ex:
-            self.out.setPlainText(T("debug session failed | فشلت جلسة التصحيح") + ": " + str(ex))
+            self._say(T("debug session failed | فشلت جلسة التصحيح") + ": " + str(ex))
             self.client = None
             return
-        self.out.setPlainText(
+        self._say(
             T("debugging | تصحيح") + ": " + path +
             (T(" - %d breakpoint(s) | - %d نقطة توقف" % (len(lines), len(lines))) if lines else ""))
         self._set_session_ui(True)
@@ -353,6 +361,13 @@ class DebugPanel(QWidget):
             self.step("continue")
         else:
             self.start()
+
+    def stop_action(self):
+        """Menu/toolbar Stop: say so when there is nothing to stop."""
+        if self.client is None:
+            self._say(T("no debug session is running | مفيش جلسة تتبع شغالة"))
+            return
+        self.stop()
 
     def restart(self):
         if self.client is not None:
@@ -432,6 +447,7 @@ class DebugPanel(QWidget):
 
     def _step(self, command):
         if self.client is None:
+            self._say(T("no debug session - press F5 to start | مفيش جلسة تتبع - دوس F5 عشان تبدأ"))
             return
         self._stopped = False
         self._set_stepping(False)
@@ -449,12 +465,13 @@ class DebugPanel(QWidget):
         """Ctrl+F10: continue and stop on the cursor line, leaving no breakpoint behind."""
         ed = self.mw.current_editor()
         if ed is None or not getattr(ed, "file_path", None):
+            self._say(T("open a saved file first | افتح ملف محفوظ الأول"))
             return False
         line = ed.getCursorPosition()[0]
         if self.client is None or not self._stopped:
             if line not in ed.breakpoint_lines():
                 ed.toggle_breakpoint(line)
-            self.out.setPlainText(T("no live session - a breakpoint is set on line %d | "
+            self._say(T("no live session - a breakpoint is set on line %d | "
                                     "مفيش جلسة شغالة - حطيت نقطة توقف على السطر %d" % (line + 1, line + 1)))
             return False
         self._temp_bp = None

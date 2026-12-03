@@ -78,9 +78,7 @@ set -e
 # private bundled copies, low priority: an installed standalone zeroshell/zterminal (priority 50) wins
 case "$1" in
   configure)
-    update-alternatives --install /usr/bin/zeroshell zeroshell /usr/lib/zcode/vendor/bin/zeroshell 10 \
-      --slave /usr/bin/zero zero /usr/lib/zcode/vendor/bin/zero \
-      --slave /usr/bin/zssh zssh /usr/lib/zcode/vendor/bin/zssh
+    update-alternatives --install /usr/bin/zeroshell zeroshell /usr/lib/zcode/vendor/bin/zeroshell 10
     update-alternatives --install /usr/bin/zterminal zterminal /usr/lib/zcode/vendor/bin/zterminal 10
     ;;
 esac
