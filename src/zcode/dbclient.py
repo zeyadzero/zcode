@@ -11,7 +11,7 @@ import re
 import socket
 import sqlite3
 import urllib.request
-from PyQt5.QtWidgets import (QSizePolicy, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
+from PyQt5.QtWidgets import (QSizePolicy, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QCheckBox,
                              QTreeWidget, QTreeWidgetItem, QTabWidget, QPlainTextEdit,
                              QTableWidget, QTableWidgetItem, QFileDialog, QComboBox,
                              QLineEdit, QInputDialog, QSplitter, QHeaderView, QFormLayout,
@@ -1177,6 +1177,21 @@ class DBPanel(QWidget):
         f.addRow("SSH user", ssh_user)
         f.addRow("SSH port", ssh_port)
         f.addRow("SSH key (مفتاح | key file)", kw)
+        ssl_on = QCheckBox("SSL/TLS | تشفير")
+        ssl_ca = QLineEdit()
+        apick = QPushButton("…")
+        apick.clicked.connect(lambda: ssl_ca.setText(
+            QFileDialog.getOpenFileName(d, "CA certificate | شهادة")[0] or ssl_ca.text()))
+        arow = QHBoxLayout()
+        arow.addWidget(ssl_ca, 1)
+        arow.addWidget(apick)
+        aw = QWidget()
+        aw.setLayout(arow)
+        ssl_note = QLabel("من غير CA: الاتصال متشفّر لكن الشهادة مش بتتحقق | without a CA the link is encrypted but the certificate is NOT verified")
+        ssl_note.setWordWrap(True)
+        f.addRow(ssl_on)
+        f.addRow("CA file (اختياري | optional)", aw)
+        f.addRow(ssl_note)
         res = QLabel("")
         res.setWordWrap(True)
         f.addRow(res)
@@ -1187,7 +1202,8 @@ class DBPanel(QWidget):
                     "port": port.text(), "user": user.text(),
                     "db": db.text(), "path": path.text(),
                     "ssh_host": ssh_host.text().strip(), "ssh_user": ssh_user.text().strip(),
-                    "ssh_port": ssh_port.text().strip() or "22", "ssh_key": ssh_key.text().strip()}
+                    "ssh_port": ssh_port.text().strip() or "22", "ssh_key": ssh_key.text().strip(),
+                    "ssl": "1" if ssl_on.isChecked() else "", "ssl_ca": ssl_ca.text().strip()}
 
         def test():
             miss = driver_missing(typ.currentText())

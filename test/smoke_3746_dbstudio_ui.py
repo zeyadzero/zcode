@@ -78,6 +78,24 @@ QDialog.exec_ = fake_exec
 p._add()
 check("new-connection dialog has SSH tunnel host/user/port/key rows",
       all(any(k in t for t in seen) for k in ("SSH tunnel host", "SSH user", "SSH port", "SSH key")))
+check("dialog has SSL/TLS checkbox, CA row and the honest no-CA note",
+      any("CA file" in t for t in seen) and any("NOT verified" in t for t in seen))
+def cfg_of(dlg):
+    # drive the real cfg() closure: find the checkbox and CA field via the form
+    from PyQt5.QtWidgets import QCheckBox, QLineEdit
+    cb = [c for c in dlg.findChildren(QCheckBox) if "SSL" in c.text()][0]
+    cb.setChecked(True)
+    les = dlg.findChildren(QLineEdit)
+    les[-1].setText("/tmp/ca.pem")
+fake_exec2 = None
+QDialog.exec_ = lambda self: (cfg_of(self), 1)[1]
+saved = []
+orig_save = D.save_conns
+D.save_conns = lambda rows: saved.append(rows) or orig_save(rows)
+p._add()
+D.save_conns = orig_save
+row = [r for r in saved[0] if r["name"] not in ("A", "B")][-1]
+check("cfg() persists ssl and ssl_ca", row["ssl"] == "1" and row["ssl_ca"] == "/tmp/ca.pem")
 print()
 if FAIL:
     print("FAILURES:", FAIL); sys.exit(1)
