@@ -224,6 +224,7 @@ CSHARP_EXT = (".cs",)
 RUBY_EXT = (".rb",)
 KOTLIN_EXT = (".kt", ".kts")
 PERL_EXT = (".pl", ".perl")
+LUA_EXT = (".lua",)
 
 
 def js_adapter_cmd():
@@ -319,6 +320,18 @@ def csharp_adapter_cmd():
         return None
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     boot = ("import sys; sys.path.insert(0, %r); from zcode.csharpadapter import main; main()" % root)
+    return [sys.executable, "-c", boot]
+
+
+def lua_adapter_cmd():
+    """Our own Lua adapter (drives data/lua/zdb.lua, pure stock-Lua core)."""
+    import sys
+    import os
+    from .luaadapter import lua_available
+    if not lua_available():
+        return None
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    boot = ("import sys; sys.path.insert(0, %r); from zcode.luaadapter import main; main()" % root)
     return [sys.executable, "-c", boot]
 
 
