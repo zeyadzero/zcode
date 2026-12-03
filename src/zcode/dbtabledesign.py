@@ -193,14 +193,60 @@ class EditTableDialog(QDialog):
         self.idx_cols = QLineEdit()
         self.idx_cols.setPlaceholderText("أعمدة مفصولة بفواصل | columns, comma separated")
         self.idx_unique = QCheckBox("UNIQUE")
+        self.idx_expr = QCheckBox("تعبير | expression")
+        self.idx_method = QLineEdit()
+        self.idx_method.setPlaceholderText("method (btree/hash/gin)")
+        self.idx_where = QLineEdit()
+        self.idx_where.setPlaceholderText("WHERE (فهرس جزئي | partial)")
         icreate = QPushButton("أنشئ فهرس | create index")
         idrop = QPushButton("امسح المحدد | drop selected")
         icreate.clicked.connect(self._create_idx)
         idrop.clicked.connect(self._drop_idx)
-        for w in (self.idx_name, self.idx_cols, self.idx_unique, icreate, idrop):
+        for w in (self.idx_name, self.idx_cols, self.idx_unique, self.idx_expr, self.idx_method, self.idx_where, icreate, idrop):
             irow.addWidget(w)
         il.addLayout(irow)
         tabs.addTab(iw, "الفهارس | indexes")
+        # ---- constraints (3.90.0) ----
+        kw = QWidget()
+        kl = QVBoxLayout(kw)
+        self.cons = QTableWidget(0, 4)
+        self.cons.setHorizontalHeaderLabels(["name", "type", "columns", "definition"])
+        self.cons.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.cons.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.cons.horizontalHeader().setStretchLastSection(True)
+        kl.addWidget(self.cons, 1)
+        krow = QHBoxLayout()
+        self.con_type = QComboBox()
+        self.con_type.addItems(["UNIQUE", "CHECK", "FOREIGN KEY", "PRIMARY KEY"])
+        self.con_name = QLineEdit()
+        self.con_name.setPlaceholderText("اسم القيد | constraint name")
+        self.con_cols = QLineEdit()
+        self.con_cols.setPlaceholderText("أعمدة | columns (a, b)")
+        self.con_expr = QLineEdit()
+        self.con_expr.setPlaceholderText("CHECK: age >= 18")
+        krow.addWidget(self.con_type)
+        krow.addWidget(self.con_name)
+        krow.addWidget(self.con_cols)
+        krow.addWidget(self.con_expr)
+        kl.addLayout(krow)
+        krow2 = QHBoxLayout()
+        self.con_ref = QLineEdit()
+        self.con_ref.setPlaceholderText("FK: جدول مرجعي | referenced table")
+        self.con_refcols = QLineEdit()
+        self.con_refcols.setPlaceholderText("FK: أعمدة مرجعية | referenced columns")
+        self.con_del = QComboBox()
+        self.con_del.addItems(["", "CASCADE", "SET NULL", "RESTRICT", "NO ACTION"])
+        self.con_del.setToolTip("ON DELETE")
+        kadd = QPushButton("أضف قيد | add constraint")
+        kdrop = QPushButton("امسح المحدد | drop selected")
+        kval = QPushButton("VALIDATE (PG)")
+        kadd.clicked.connect(self._add_con)
+        kdrop.clicked.connect(self._drop_con)
+        kval.clicked.connect(self._validate_con)
+        for w in (self.con_ref, self.con_refcols, self.con_del, kadd, kdrop, kval):
+            krow2.addWidget(w)
+        kl.addLayout(krow2)
+        tabs.addTab(kw, "القيود | constraints")
         close = QPushButton("قفل | close")
         close.clicked.connect(self.accept)
         lay.addWidget(close)
@@ -215,6 +261,7 @@ class EditTableDialog(QDialog):
             self.cols.setItem(r, 1, QTableWidgetItem(str(typ)))
             self.cols.setItem(r, 2, QTableWidgetItem("✓" if nn else ""))
             self.cols.setItem(r, 3, QTableWidgetItem("🔑" if pk else ""))
+        self._reload_cons()
         self.idxs.setRowCount(0)
         try:
             for row in self.backend.list_indexes(self.table):
@@ -275,7 +322,10 @@ class EditTableDialog(QDialog):
         if not name or not cols:
             return
         try:
-            dbstudio.create_index(self.backend, self.table, name, cols, self.idx_unique.isChecked())
+            dbstudio.create_index(self.backend, self.table, name, cols, self.idx_unique.isChecked(),
+                                  method=self.idx_method.text().strip() or None,
+                                  where=self.idx_where.text().strip() or None,
+                                  raw=self.idx_expr.isChecked())
         except Exception as e:
             QMessageBox.warning(self, "create index | إنشاء فهرس", "%s" % e)
             return
@@ -294,3 +344,57 @@ class EditTableDialog(QDialog):
             QMessageBox.warning(self, "drop index | مسح فهرس", "%s" % e)
             return
         self._reload()
+
+    def _reload_cons(self):
+        self.cons.setRowCount(0)
+        try:
+            rows = dbstudio.list_constraints(self.backend, self.table)
+        except Exception:
+            rows = []
+        for name, typ, cols, defi in rows:
+            r = self.cons.rowCount()
+            self.cons.insertRow(r)
+            for c, v in enumerate((name, typ, cols, str(defi)[:160])):
+                self.cons.setItem(r, c, QTableWidgetItem(str(v)))
+
+    def _add_con(self):
+        typ = self.con_type.currentText()
+        cols = [c.strip() for c in self.con_cols.text().split(",") if c.strip()]
+        refc = [c.strip() for c in self.con_refcols.text().split(",") if c.strip()]
+        try:
+            dbstudio.add_constraint(self.backend, self.table, typ,
+                                    name=self.con_name.text().strip() or None, columns=cols,
+                                    expr=self.con_expr.text(), ref_table=self.con_ref.text().strip() or None,
+                                    ref_cols=refc, on_delete=self.con_del.currentText() or None)
+        except Exception as e:
+            QMessageBox.warning(self, "add constraint | إضافة قيد", "%s" % e)
+            return
+        for w in (self.con_name, self.con_cols, self.con_expr, self.con_ref, self.con_refcols):
+            w.clear()
+        self._reload()
+
+    def _drop_con(self):
+        r = self.cons.currentRow()
+        if r < 0:
+            return
+        name, typ = self.cons.item(r, 0).text(), self.cons.item(r, 1).text()
+        if QMessageBox.question(self, "drop constraint | مسح قيد",
+                                "امسح القيد %s؟ | drop constraint %s?" % (name, name)) != QMessageBox.Yes:
+            return
+        try:
+            dbstudio.drop_constraint(self.backend, self.table, name, typ)
+        except Exception as e:
+            QMessageBox.warning(self, "drop constraint | مسح قيد", "%s" % e)
+            return
+        self._reload()
+
+    def _validate_con(self):
+        r = self.cons.currentRow()
+        if r < 0:
+            return
+        try:
+            dbstudio.validate_constraint(self.backend, self.table, self.cons.item(r, 0).text())
+        except Exception as e:
+            QMessageBox.warning(self, "validate | تحقق", "%s" % e)
+            return
+        QMessageBox.information(self, "validate | تحقق", "OK")

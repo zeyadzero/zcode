@@ -527,7 +527,7 @@ class DBBackend:
             if t == "SQLite":
                 out = []
                 for r in self.execute('PRAGMA index_list("%s")' % table.replace('"', ''))[1]:
-                    cols = [c[2] for c in self.execute('PRAGMA index_info("%s")' % r[1])[1]]
+                    cols = [c[2] or "<expr>" for c in self.execute('PRAGMA index_info("%s")' % r[1])[1]]
                     out.append((r[1], ", ".join(cols), bool(r[2])))
                 return out
             if t == "PostgreSQL":

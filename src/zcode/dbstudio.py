@@ -388,13 +388,44 @@ def alter_rename_table(backend, table, new_name):
     return sql
 
 
-def create_index(backend, table, name, columns, unique=False):
+def create_index(backend, table, name, columns, unique=False, method=None, where=None, raw=False):
+    """columns are quoted as identifiers unless raw=True (expression index,
+    PostgreSQL / SQLite). method: btree/hash/gin/gist (PG), BTREE/HASH (MariaDB).
+    where: partial-index predicate (PostgreSQL, SQLite, SQL Server only)."""
     kind = backend.kind
-    sql = "CREATE %sINDEX %s ON %s (%s)" % (
-        "UNIQUE " if unique else "", qident(kind, name), qtable(kind, table),
-        ", ".join(qident(kind, c) for c in columns))
+    if where and kind == "MySQL":
+        raise RuntimeError("MariaDB/MySQL ما بتدعمش الفهرس الجزئي | MariaDB/MySQL has no partial indexes")
+    if raw and kind in ("MySQL", "SQL Server"):
+        raise RuntimeError("فهرس التعبير مش متاح هنا | expression indexes are not available on this engine")
+    if raw:
+        cols = ", ".join("(%s)" % c.strip() for c in columns)
+    else:
+        cols = ", ".join(qident(kind, c) for c in columns)
+    using = ""
+    if method:
+        if not method.replace("_", "").isalnum():
+            raise RuntimeError("bad index method")
+        if kind == "PostgreSQL":
+            using = " USING %s" % method
+    sql = "CREATE %sINDEX %s ON %s%s (%s)" % (
+        "UNIQUE " if unique else "", qident(kind, name), qtable(kind, table), using, cols)
+    if method and kind == "MySQL":
+        sql += " USING %s" % method
+    if where:
+        sql += " WHERE %s" % where
     backend.execute(sql)
     return sql
+
+
+def index_stats(backend, table):
+    """PostgreSQL only: [(index, size_bytes, scans)]. Other engines do not
+    expose per-index usage counters to a plain client."""
+    if backend.kind != "PostgreSQL":
+        raise RuntimeError("إحصائيات الفهارس في PostgreSQL بس | index usage stats exist only on PostgreSQL")
+    sch, name = backend._split_schema(table, "public")
+    return list(backend.execute(
+        "SELECT s.indexrelname, pg_relation_size(s.indexrelid), s.idx_scan FROM pg_stat_user_indexes s "
+        "WHERE s.schemaname = '%s' AND s.relname = '%s' ORDER BY 1" % (_esc(sch), _esc(name)))[1])
 
 
 def drop_index(backend, table, name):
@@ -1390,3 +1421,240 @@ def drop_type(backend, name):
     if backend.kind != "PostgreSQL":
         raise RuntimeError("الأنواع المخصصة موجودة في PostgreSQL بس | custom types exist only on PostgreSQL")
     backend.execute("DROP TYPE IF EXISTS %s" % qident("PostgreSQL", name))
+
+
+# ---------------- constraints (3.90.0) ----------------
+
+def _split_top(body):
+    """Split a CREATE TABLE body on top-level commas (quotes / parens aware)."""
+    out, cur, depth, q = [], [], 0, None
+    for ch in body:
+        if q:
+            cur.append(ch)
+            if ch == q:
+                q = None
+            continue
+        if ch in "\"'`[":
+            q = "]" if ch == "[" else ch
+            cur.append(ch)
+        elif ch == "(":
+            depth += 1; cur.append(ch)
+        elif ch == ")":
+            depth -= 1; cur.append(ch)
+        elif ch == "," and depth == 0:
+            out.append("".join(cur).strip()); cur = []
+        else:
+            cur.append(ch)
+    if "".join(cur).strip():
+        out.append("".join(cur).strip())
+    return out
+
+
+def _sqlite_parts(backend, table):
+    rows = backend.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='%s'" % _esc(table))[1]
+    if not rows:
+        raise RuntimeError("no such table: %s" % table)
+    sql = rows[0][0]
+    a, b = sql.index("("), sql.rindex(")")
+    return sql[:a], _split_top(sql[a + 1:b]), sql[b + 1:]
+
+
+_SQ_KINDS = (("PRIMARY", "PRIMARY KEY"), ("UNIQUE", "UNIQUE"), ("CHECK", "CHECK"), ("FOREIGN", "FOREIGN KEY"))
+
+
+def list_constraints(backend, table):
+    """[(name, type, columns_text, definition)] for PRIMARY KEY / UNIQUE /
+    FOREIGN KEY / CHECK on one table."""
+    import re
+    kind = backend.kind
+    if kind == "SQLite":
+        _h, items, _t = _sqlite_parts(backend, table)
+        out = []
+        for it in items:
+            m = re.match(r"(?is)^(?:CONSTRAINT\s+(\S+)\s+)?(PRIMARY|UNIQUE|CHECK|FOREIGN)\b(.*)$", it)
+            if m:
+                typ = dict(_SQ_KINDS)[m.group(1 + 1).upper()]
+                cm = re.match(r"\s*(?:KEY\s*)?\(([^)]*)\)", m.group(3))
+                cols = cm.group(1).strip() if cm and typ != "CHECK" else ""
+                out.append(((m.group(1) or "").strip('"`[]'), typ, cols, it))
+            else:
+                cname = re.match(r'\s*("[^"]+"|`[^`]+`|\[[^\]]+\]|\S+)', it).group(1).strip('"`[]')
+                if re.search(r"(?i)\bPRIMARY\s+KEY\b", it):
+                    out.append(("", "PRIMARY KEY", cname, it))
+                if re.search(r"(?i)\bUNIQUE\b", it):
+                    out.append(("", "UNIQUE", cname, it))
+                if re.search(r"(?i)\bCHECK\s*\(", it):
+                    out.append(("", "CHECK", cname, it))
+                if re.search(r"(?i)\bREFERENCES\b", it):
+                    out.append(("", "FOREIGN KEY", cname, it))
+        return out
+    if kind == "PostgreSQL":
+        q = ("SELECT c.conname, CASE c.contype WHEN 'p' THEN 'PRIMARY KEY' WHEN 'u' THEN 'UNIQUE' "
+             "WHEN 'f' THEN 'FOREIGN KEY' WHEN 'c' THEN 'CHECK' WHEN 'x' THEN 'EXCLUDE' END, "
+             "COALESCE((SELECT string_agg(a.attname, ', ') FROM pg_attribute a WHERE a.attrelid = c.conrelid "
+             "AND a.attnum = ANY(c.conkey)), ''), pg_get_constraintdef(c.oid) "
+             "FROM pg_constraint c WHERE c.conrelid = '%s'::regclass AND c.contype IN ('p','u','f','c','x') ORDER BY 2, 1"
+             % _esc(qtable(kind, table)))
+        return [tuple(r) for r in backend.execute(q)[1]]
+    if kind == "MySQL":
+        t = _esc(table)
+        rows = backend.execute(
+            "SELECT tc.CONSTRAINT_NAME, tc.CONSTRAINT_TYPE, "
+            "COALESCE((SELECT GROUP_CONCAT(k.COLUMN_NAME ORDER BY k.ORDINAL_POSITION SEPARATOR ', ') "
+            "FROM information_schema.KEY_COLUMN_USAGE k WHERE k.CONSTRAINT_SCHEMA = tc.CONSTRAINT_SCHEMA "
+            "AND k.TABLE_NAME = tc.TABLE_NAME AND k.CONSTRAINT_NAME = tc.CONSTRAINT_NAME), ''), "
+            "COALESCE((SELECT CONCAT('REFERENCES ', k.REFERENCED_TABLE_NAME, '(', k.REFERENCED_COLUMN_NAME, ')') "
+            "FROM information_schema.KEY_COLUMN_USAGE k WHERE k.CONSTRAINT_SCHEMA = tc.CONSTRAINT_SCHEMA "
+            "AND k.TABLE_NAME = tc.TABLE_NAME AND k.CONSTRAINT_NAME = tc.CONSTRAINT_NAME "
+            "AND k.REFERENCED_TABLE_NAME IS NOT NULL LIMIT 1), '') "
+            "FROM information_schema.TABLE_CONSTRAINTS tc "
+            "WHERE tc.TABLE_SCHEMA = DATABASE() AND tc.TABLE_NAME = '%s' ORDER BY 2, 1" % t)[1]
+        out = [tuple(r) for r in rows]
+        try:
+            ck = backend.execute("SELECT CONSTRAINT_NAME, CHECK_CLAUSE FROM information_schema.CHECK_CONSTRAINTS "
+                                 "WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = '%s'" % t)[1]
+            have = {(r[0], r[1]) for r in out}
+            out = [r for r in out if r[1] != "CHECK"] + [(r[0], "CHECK", "", r[1]) for r in ck]
+        except Exception:
+            pass
+        return out
+    if kind == "SQL Server":
+        sch, name = backend._split_schema(table, "dbo")
+        o = "OBJECT_ID('%s')" % _esc(qtable(kind, table))
+        out = []
+        for r in backend.execute(
+                "SELECT kc.name, CASE kc.type WHEN 'PK' THEN 'PRIMARY KEY' ELSE 'UNIQUE' END, "
+                "STRING_AGG(c.name, ', ') FROM sys.key_constraints kc JOIN sys.index_columns ic "
+                "ON ic.object_id = kc.parent_object_id AND ic.index_id = kc.unique_index_id "
+                "JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id "
+                "WHERE kc.parent_object_id = %s GROUP BY kc.name, kc.type" % o)[1]:
+            out.append((r[0], r[1], r[2], ""))
+        for r in backend.execute("SELECT name, 'CHECK', '', definition FROM sys.check_constraints "
+                                 "WHERE parent_object_id = %s" % o)[1]:
+            out.append(tuple(r))
+        for r in backend.execute("SELECT name, 'FOREIGN KEY', '', OBJECT_NAME(referenced_object_id) "
+                                 "FROM sys.foreign_keys WHERE parent_object_id = %s" % o)[1]:
+            out.append(tuple(r))
+        return out
+    raise RuntimeError("constraints are for relational engines | القيود للقواعد العلائقية بس")
+
+
+def _constraint_clause(kind, ctype, name, columns, expr, ref_table, ref_cols, on_delete, on_update):
+    ctype = ctype.upper()
+    pre = ("CONSTRAINT %s " % qident(kind, name)) if name else ""
+    cols = ", ".join(qident(kind, c) for c in columns or [])
+    if ctype in ("PRIMARY KEY", "UNIQUE"):
+        if not columns:
+            raise RuntimeError("اختار عمود واحد على الأقل | pick at least one column")
+        return "%s%s (%s)" % (pre, ctype, cols)
+    if ctype == "CHECK":
+        if not (expr or "").strip():
+            raise RuntimeError("اكتب شرط الـ CHECK | the CHECK expression is empty")
+        return "%sCHECK (%s)" % (pre, expr.strip())
+    if ctype == "FOREIGN KEY":
+        if not (columns and ref_table and ref_cols):
+            raise RuntimeError("الـ FK محتاج أعمدة وجدول مرجعي | FK needs columns and a referenced table/columns")
+        c = "%sFOREIGN KEY (%s) REFERENCES %s (%s)" % (
+            pre, cols, qtable(kind, ref_table), ", ".join(qident(kind, x) for x in ref_cols))
+        for word, act in (("DELETE", on_delete), ("UPDATE", on_update)):
+            if act:
+                if act.upper() not in ("CASCADE", "SET NULL", "SET DEFAULT", "RESTRICT", "NO ACTION"):
+                    raise RuntimeError("bad referential action")
+                c += " ON %s %s" % (word, act.upper())
+        return c
+    raise RuntimeError("unknown constraint type: %s" % ctype)
+
+
+def _sqlite_rebuild(backend, table, new_items):
+    """SQLite cannot ALTER constraints: rebuild the table with the edited
+    body, copy the rows (the copy itself validates them), restore indexes and
+    triggers. All inside one transaction; any failure rolls back."""
+    db = backend._db
+    head, _items, tail = _sqlite_parts(backend, table)
+    extra = [r[0] for r in backend.execute(
+        "SELECT sql FROM sqlite_master WHERE tbl_name='%s' AND type IN ('index','trigger') AND sql IS NOT NULL" % _esc(table))[1]]
+    tmp = table + "__zc_new"
+    import re
+    head2 = re.sub(r'(?is)^(\s*CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?)("[^"]+"|`[^`]+`|\[[^\]]+\]|\S+)',
+                   lambda m: m.group(1) + qident("SQLite", tmp), head, count=1)
+    new_sql = "%s(%s)%s" % (head2, ", ".join(new_items), tail)
+    old_iso = db.isolation_level
+    db.isolation_level = None
+    cur = db.cursor()
+    try:
+        cur.execute("PRAGMA foreign_keys=OFF")
+        cur.execute("BEGIN")
+        cur.execute(new_sql)
+        cur.execute("INSERT INTO %s SELECT * FROM %s" % (qident("SQLite", tmp), qident("SQLite", table)))
+        cur.execute("DROP TABLE %s" % qident("SQLite", table))
+        cur.execute("ALTER TABLE %s RENAME TO %s" % (qident("SQLite", tmp), qident("SQLite", table)))
+        for x in extra:
+            cur.execute(x)
+        cur.execute("COMMIT")
+    except Exception:
+        try:
+            cur.execute("ROLLBACK")
+        except Exception:
+            pass
+        raise
+    finally:
+        try:
+            cur.execute("PRAGMA foreign_keys=ON")
+        except Exception:
+            pass
+        db.isolation_level = old_iso
+    return new_sql
+
+
+def add_constraint(backend, table, ctype, name=None, columns=None, expr=None,
+                   ref_table=None, ref_cols=None, on_delete=None, on_update=None):
+    kind = backend.kind
+    clause = _constraint_clause(kind, ctype, name, columns, expr, ref_table, ref_cols, on_delete, on_update)
+    if kind == "SQLite":
+        _h, items, _t = _sqlite_parts(backend, table)
+        if ctype.upper() == "PRIMARY KEY" and any(c[1] == "PRIMARY KEY" for c in list_constraints(backend, table)):
+            raise RuntimeError("الجدول عنده مفتاح أساسي بالفعل | the table already has a primary key")
+        return _sqlite_rebuild(backend, table, items + [clause])
+    sql = "ALTER TABLE %s ADD %s" % (qtable(kind, table), clause)
+    backend.execute(sql)
+    return sql
+
+
+def drop_constraint(backend, table, name, ctype=None):
+    kind = backend.kind
+    ctype = (ctype or "").upper()
+    if kind == "SQLite":
+        import re
+        _h, items, _t = _sqlite_parts(backend, table)
+        keep, hit = [], False
+        for it in items:
+            m = re.match(r"(?is)^CONSTRAINT\s+(\S+)\s+", it)
+            if m and m.group(1).strip('"`[]') == name:
+                hit = True
+                continue
+            keep.append(it)
+        if not hit:
+            raise RuntimeError("SQLite: بس القيود المسماة على مستوى الجدول ممكن تتمسح | "
+                               "SQLite can only drop named table-level constraints (unnamed or inline ones need a table redesign)")
+        return _sqlite_rebuild(backend, table, keep)
+    t = qtable(kind, table)
+    if kind == "MySQL":
+        if ctype == "PRIMARY KEY":
+            sql = "ALTER TABLE %s DROP PRIMARY KEY" % t
+        elif ctype == "FOREIGN KEY":
+            sql = "ALTER TABLE %s DROP FOREIGN KEY %s" % (t, qident(kind, name))
+        elif ctype == "UNIQUE":
+            sql = "ALTER TABLE %s DROP INDEX %s" % (t, qident(kind, name))
+        else:
+            sql = "ALTER TABLE %s DROP CONSTRAINT %s" % (t, qident(kind, name))
+    else:
+        sql = "ALTER TABLE %s DROP CONSTRAINT %s" % (t, qident(kind, name))
+    backend.execute(sql)
+    return sql
+
+
+def validate_constraint(backend, table, name):
+    """PostgreSQL: VALIDATE CONSTRAINT (for constraints added NOT VALID)."""
+    if backend.kind != "PostgreSQL":
+        raise RuntimeError("VALIDATE CONSTRAINT في PostgreSQL بس | VALIDATE CONSTRAINT exists only on PostgreSQL")
+    backend.execute("ALTER TABLE %s VALIDATE CONSTRAINT %s" % (qtable("PostgreSQL", table), qident("PostgreSQL", name)))
