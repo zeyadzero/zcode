@@ -61,6 +61,6 @@ Description: Z Code - native DevOps IDE
  .
  Develop By Zeyad Hossam
 CTRL
-dpkg-deb --build dist/$PKG
+dpkg-deb -Zxz -z9 -Sextreme --build dist/$PKG
 mv dist/$PKG.deb /downloads/$PKG.deb
 echo BUILT: $(ls -la /downloads/$PKG.deb)

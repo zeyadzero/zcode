@@ -199,6 +199,28 @@ chk("delete with no selection removes the form's server", p.saved.count() == 0,
     p.out.toPlainText()[:60])
 chk("state file empty at the end", open(p.state_file).read().strip() == "[]")
 
+# ----- regression: 3 profiles, restart, distinct labels (his "names unified" bug) -----
+p3 = SSHPanel()
+app.processEvents()
+for u, h, po in [("alice", "web1.example.com", 22), ("bob", "db2.example.com", 2222), ("root", "10.0.0.5", 22)]:
+    p3.f_user.setText(u); p3.f_host.setText(h); p3.f_port.setValue(po); p3.f_key.setText("")
+    p3.save_conn()
+    app.processEvents()
+p4 = SSHPanel()  # restart
+app.processEvents()
+labels = [p4.saved.item(i).text() for i in range(p4.saved.count())]
+chk("3 profiles persist with 3 distinct labels", labels == ["alice@web1.example.com", "bob@db2.example.com:2222", "root@10.0.0.5"], repr(labels))
+import json as _json
+recs = _json.load(open(p3.state_file))
+chk("state file holds 3 distinct records", len({(r["user"], r["host"], r["port"]) for r in recs}) == 3)
+for i in range(p4.saved.count()):
+    p4.saved.setCurrentRow(i)
+p4.saved.setCurrentRow(0)
+p4.rm_conn(); p4.saved.setCurrentRow(0)
+p4.rm_conn(); p4.saved.setCurrentRow(0)
+p4.rm_conn()
+app.processEvents()
+
 # ----- host validation: the 192.121.144 typo class -----
 from zcode.panels import explain_host
 d, warn = explain_host("192.121.144")
