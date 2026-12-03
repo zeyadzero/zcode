@@ -9,6 +9,8 @@ from PyQt5.QtCore import Qt, QSettings, QProcess
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QListWidget, QListWidgetItem, QMenu, QLabel,
                              QDockWidget, QMainWindow)
 
+_SUITE_BIN = os.environ.get("ZCODE_SUITE_BIN", "/opt/z-code/bin")
+
 TERMINALS = (
     ("gnome-terminal", lambda c: ["--"] + c),
     ("kgx", lambda c: ["--"] + c),
@@ -85,6 +87,11 @@ def external_terminal_cmd(argv, which=shutil.which, detect=_detect_default_termi
     Order: Debian's x-terminal-emulator alternative, then the desktop's configured
     default (gsettings / kdeglobals / xdg-terminals.list), then known terminals."""
     keep = ["sh", "-c", "%s; echo; echo '[press Enter to close]'; read _" % " ".join(shlex.quote(a) for a in argv)]
+    # 3.78.0: zterminal is the default external terminal (user request):
+    # bundled with Z Code first, then an installed one.
+    for zt in (os.path.join(_SUITE_BIN, "zterminal"), which("zterminal") or ""):
+        if zt and os.path.isfile(zt) and os.access(zt, os.X_OK):
+            return [zt, "-e"] + keep
     path = which("x-terminal-emulator")
     if path:
         return [path, "-e"] + keep

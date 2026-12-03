@@ -8,6 +8,19 @@ mkdir -p dist/$PKG/DEBIAN dist/$PKG/opt/z-code dist/$PKG/usr/bin \
   dist/$PKG/usr/share/icons/hicolor/256x256/apps \
   dist/$PKG/usr/share/icons/hicolor/48x48/apps
 cp -r src/zcode dist/$PKG/opt/z-code/
+# 3.78.0: bundle the suite siblings (zeroshell default IDE shell, zterminal
+# default external terminal). Artifacts come from the zeroshell/zterminal
+# builder into vendor/; warn loudly when absent.
+mkdir -p dist/$PKG/opt/z-code/bin
+for b in zeroshell zterminal; do
+  if [ -f "vendor/$b" ]; then
+    cp "vendor/$b" "dist/$PKG/opt/z-code/bin/$b"
+    chmod 755 "dist/$PKG/opt/z-code/bin/$b"
+    echo "bundled $b"
+  else
+    echo "WARNING: vendor/$b missing - $b NOT bundled in this build" >&2
+  fi
+done
 cp -r assets/icons dist/$PKG/opt/z-code/assets/icons 2>/dev/null || { mkdir -p dist/$PKG/opt/z-code/assets && cp -r assets/icons dist/$PKG/opt/z-code/assets/icons; }
 # guide pages are drawn here from the bundled guide PDFs (not kept in git)
 for L in ar en; do

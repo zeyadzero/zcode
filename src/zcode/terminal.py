@@ -58,6 +58,9 @@ echo "Z Code terminal - zsh ready"
 SH_PS1 = "z $(pwd) > "
 
 
+SUITE_BIN = os.environ.get("ZCODE_SUITE_BIN", "/opt/z-code/bin")
+
+
 def available_shells(shells_file="/etc/shells", extra=("/usr/bin/zeroshell",)):
     """Known shells first (bash, zsh, fish, sh), then every other shell listed in
     /etc/shells that exists and is executable (so zeroshell, dash, ksh... appear)."""
@@ -66,6 +69,10 @@ def available_shells(shells_file="/etc/shells", extra=("/usr/bin/zeroshell",)):
         if name not in seen and path and os.path.isfile(path) and os.access(path, os.X_OK):
             seen.add(name)
             out.append((name, path))
+    # 3.78.0: zeroshell first - bundled with Z Code and the default IDE shell
+    # (user request). Bundled path, then PATH, then the system location.
+    for zp in (os.path.join(SUITE_BIN, "zeroshell"), shutil.which("zeroshell") or "", "/usr/bin/zeroshell"):
+        add("zeroshell", zp)
     for sh in ("bash", "zsh", "fish", "sh"):
         add(sh, shutil.which(sh))
     paths = []
@@ -513,10 +520,14 @@ class TerminalTabs(QWidget):
         self.shell_box = QComboBox()
         for name, path in available_shells():
             self.shell_box.addItem(name, path)
-        mine = os.path.basename(os.environ.get("SHELL", ""))
-        i = self.shell_box.findText(mine)
+        # 3.78.0: zeroshell is the default IDE shell when present (user
+        # request); otherwise fall back to the user's login shell.
+        i = self.shell_box.findText("zeroshell")
+        if i < 0:
+            mine = os.path.basename(os.environ.get("SHELL", ""))
+            i = self.shell_box.findText(mine)
         if i >= 0:
-            self.shell_box.setCurrentIndex(i)     # the user's own login shell by default
+            self.shell_box.setCurrentIndex(i)
         new_btn = QToolButton(text="New tab | تاب جديد")
         new_btn.clicked.connect(lambda: self.new_tab())
         clear_btn = QToolButton(text="Clear | مسح")
