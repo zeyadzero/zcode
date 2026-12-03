@@ -224,6 +224,7 @@ class DBBackend:
         ca = (self.cfg.get("ssl_ca") or "").strip()
         if t == "SQLite":
             self._db = sqlite3.connect(self.cfg.get("path") or ":memory:")
+            self._db.execute("PRAGMA foreign_keys = ON")
         elif t == "MySQL":
             pymysql = drivers.use("pymysql")
             self._db = pymysql.connect(host=host, port=self._port(),
@@ -381,9 +382,18 @@ class DBBackend:
             batches = split_go(query)
         else:
             batches = [query]
-        for b in batches[:-1]:
-            cur.execute(b)
-        cur.execute(batches[-1])
+        try:
+            for b in batches[:-1]:
+                cur.execute(b)
+            cur.execute(batches[-1])
+        except Exception:
+            # 3.87.0: a failed statement must not poison the connection
+            # (PostgreSQL aborts the whole transaction otherwise)
+            try:
+                self._db.rollback()
+            except Exception:
+                pass
+            raise
         if cur.description:
             cols = [d[0] for d in cur.description]
             rows = cur.fetchmany(1000)

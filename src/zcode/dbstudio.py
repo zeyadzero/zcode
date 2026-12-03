@@ -276,3 +276,132 @@ class SshTunnel:
             except Exception:
                 self.proc.kill()
         self.proc = None
+
+
+# ---------------- schema introspection for the designer + ERD (3.87.0) ----------------
+
+def list_fks(backend, table=None):
+    """Foreign keys: [(table, column, ref_table, ref_column)]. With table=None,
+    every FK in the current database/schema."""
+    t = backend.kind
+    esc = lambda s: s.replace("'", "''")
+    if t == "SQLite":
+        out = []
+        tables = [table] if table else backend.list_tables()
+        for tb in tables:
+            rows = backend.execute('PRAGMA foreign_key_list("%s")' % tb.replace('"', ''))[1]
+            for r in rows:  # id, seq, table, from, to, ...
+                out.append((tb, r[3], r[2], r[4]))
+        return out
+    if t == "MySQL":
+        q = ("SELECT TABLE_NAME, COLUMN_NAME, REFERENCED_TABLE_NAME, REFERENCED_COLUMN_NAME "
+             "FROM information_schema.KEY_COLUMN_USAGE "
+             "WHERE REFERENCED_TABLE_NAME IS NOT NULL AND TABLE_SCHEMA = DATABASE()")
+        if table:
+            q += " AND TABLE_NAME = '%s'" % esc(table)
+        return list(backend.execute(q)[1])
+    if t == "PostgreSQL":
+        q = ("SELECT tc.table_name, kcu.column_name, ccu.table_name, ccu.column_name "
+             "FROM information_schema.table_constraints tc "
+             "JOIN information_schema.key_column_usage kcu ON tc.constraint_name = kcu.constraint_name "
+             "JOIN information_schema.constraint_column_usage ccu ON ccu.constraint_name = tc.constraint_name "
+             "WHERE tc.constraint_type = 'FOREIGN KEY'")
+        if table:
+            q += " AND tc.table_name = '%s'" % esc(table.split(".")[-1])
+        return list(backend.execute(q)[1])
+    if t == "SQL Server":
+        q = ("SELECT OBJECT_NAME(fkc.parent_object_id), COL_NAME(fkc.parent_object_id, fkc.parent_column_id), "
+             "OBJECT_NAME(fkc.referenced_object_id), COL_NAME(fkc.referenced_object_id, fkc.referenced_column_id) "
+             "FROM sys.foreign_key_columns fkc")
+        if table:
+            q += " WHERE OBJECT_NAME(fkc.parent_object_id) = '%s'" % esc(table.split(".")[-1])
+        return list(backend.execute(q)[1])
+    return []
+
+
+# ---------------- table designer (3.87.0) ----------------
+
+def create_table_design(backend, table, columns, pk=None, fks=None):
+    """columns: [(name, type_text, not_null, default_or_None)]. pk: [col,...].
+    fks: [(col, ref_table, ref_col), ...]. One CREATE TABLE, runs in the
+    backend's transaction (roll back on error like import_rows)."""
+    kind = backend.kind
+    pk = pk or []
+    parts = []
+    for name, typ, nn, default in columns:
+        c = "%s %s" % (qident(kind, name), typ)
+        if nn:
+            c += " NOT NULL"
+        if default not in (None, ""):
+            c += " DEFAULT %s" % default
+        parts.append(c)
+    if pk:
+        parts.append("PRIMARY KEY (%s)" % ", ".join(qident(kind, c) for c in pk))
+    for col, rt, rc in fks or []:
+        parts.append("FOREIGN KEY (%s) REFERENCES %s (%s)" %
+                     (qident(kind, col), qtable(kind, rt), qident(kind, rc)))
+    sql = "CREATE TABLE %s (%s)" % (qtable(kind, table), ", ".join(parts))
+    cur = backend._db.cursor()
+    try:
+        cur.execute(sql)
+        backend._db.commit()
+    except Exception:
+        try:
+            backend._db.rollback()
+        except Exception:
+            pass
+        raise
+    return sql
+
+
+def alter_add_column(backend, table, name, typ, not_null=False, default=None):
+    kind = backend.kind
+    sql = "ALTER TABLE %s ADD COLUMN %s %s" % (qtable(kind, table), qident(kind, name), typ)
+    if kind == "SQL Server":
+        sql = "ALTER TABLE %s ADD %s %s" % (qtable(kind, table), qident(kind, name), typ)
+    if not_null:
+        sql += " NOT NULL"
+    if default not in (None, ""):
+        sql += " DEFAULT %s" % default
+    backend.execute(sql)
+    return sql
+
+
+def alter_drop_column(backend, table, name):
+    kind = backend.kind
+    sql = "ALTER TABLE %s DROP COLUMN %s" % (qtable(kind, table), qident(kind, name))
+    backend.execute(sql)
+    return sql
+
+
+def alter_rename_table(backend, table, new_name):
+    kind = backend.kind
+    if kind == "MySQL":
+        sql = "RENAME TABLE %s TO %s" % (qtable(kind, table), qtable(kind, new_name))
+    elif kind == "SQL Server":
+        sql = "EXEC sp_rename '%s', '%s'" % (table.replace("'", "''"), new_name.replace("'", "''"))
+    else:
+        sql = "ALTER TABLE %s RENAME TO %s" % (qtable(kind, table), qtable(kind, new_name))
+    backend.execute(sql)
+    return sql
+
+
+def create_index(backend, table, name, columns, unique=False):
+    kind = backend.kind
+    sql = "CREATE %sINDEX %s ON %s (%s)" % (
+        "UNIQUE " if unique else "", qident(kind, name), qtable(kind, table),
+        ", ".join(qident(kind, c) for c in columns))
+    backend.execute(sql)
+    return sql
+
+
+def drop_index(backend, table, name):
+    kind = backend.kind
+    if kind == "MySQL":
+        sql = "DROP INDEX %s ON %s" % (qident(kind, name), qtable(kind, table))
+    elif kind == "SQL Server":
+        sql = "DROP INDEX %s ON %s" % (qident(kind, name), qtable(kind, table))
+    else:
+        sql = "DROP INDEX %s" % qident(kind, name)
+    backend.execute(sql)
+    return sql
