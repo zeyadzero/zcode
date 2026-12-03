@@ -2058,22 +2058,20 @@ class MainWindow(HubHost, QMainWindow):
                                        outline(getattr(ed, "lang", "python"), ed.text() or ""))
 
     def _open_ssh_terminal(self, user, host, port="22", key=""):
-        target = (user + "@" if user else "") + host
-        from .pinning import ssh_terminal_mode, launch_external
+        import shlex as _shlex
+        from .pinning import ssh_terminal_mode, launch_external, interactive_ssh_argv
+        argv = interactive_ssh_argv(user, host, port, key)  # zssh when enabled+installed
         if ssh_terminal_mode() == "external":
-            argv = ["ssh", "-p", str(port)] + (["-i", key] if key else []) + [target]
             if launch_external(argv):
-                self.statusBar().showMessage(T("Opened ssh in a separate terminal window | فتحت ssh في نافذة طرفية منفصلة"), 4000)
+                self.statusBar().showMessage(T("Opened %s in a separate terminal window | فتحت %s في نافذة طرفية منفصلة" % (argv[0], argv[0])), 4000)
                 return
             self.statusBar().showMessage(T("No system terminal found, using the built-in one | مفيش طرفية نظام، هستخدم الطرفية الداخلية"), 5000)
         self.terminal_dock.setVisible(True)
         self.bottom_tabs.setCurrentWidget(self.terminal)
         t = self.terminal.new_tab()
-        cmd = "ssh -p %s " % port
-        if key:
-            cmd += "-i '%s' " % key.replace("'", "'\\''")
-        self.terminal.run_command(cmd + target)
-        self.terminal.tabs.setTabText(self.terminal.tabs.indexOf(t), "ssh:" + host)
+        self.terminal.run_command(_shlex.join(argv))
+        prof = (user + "@" if user else "") + host
+        self.terminal.tabs.setTabText(self.terminal.tabs.indexOf(t), "ssh:" + prof)
 
     def lint_current(self):
         ed = self.current_editor()

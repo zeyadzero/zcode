@@ -64,7 +64,7 @@ class CmdRunner(QWidget):
                 pass  # underlying C++ object already gone
         cls._live.clear()
 
-    def run(self, args, cwd=None, on_done=None, input_text=None, replace=False, no_tty=False):
+    def run(self, args, cwd=None, on_done=None, input_text=None, replace=False, no_tty=False, env_extra=None):
         # concurrent by default: a refresh often fans out several commands and
         # killing the previous one silently ate their results
         if replace:
@@ -86,6 +86,12 @@ class CmdRunner(QWidget):
             for k in ("DISPLAY", "WAYLAND_DISPLAY", "SSH_ASKPASS"):
                 env.remove(k)
             env.insert("SSH_ASKPASS_REQUIRE", "never")
+            proc.setProcessEnvironment(env)
+        if env_extra:
+            from PyQt5.QtCore import QProcessEnvironment
+            env = QProcessEnvironment.systemEnvironment()
+            for k, v in env_extra.items():
+                env.insert(k, v)
             proc.setProcessEnvironment(env)
         self.proc = proc
         CmdRunner._live.add(proc)
@@ -761,6 +767,7 @@ class SSHKeyGenDialog(QDialog):
         self.k_bits = QSpinBox()
         self.k_bits.setRange(256, 16384)
         self.k_bits.setValue(4096)
+        self.k_bits.setMinimumWidth(120)
         self.k_bits.setEnabled(False)
         form.addRow(T("Bits | البتات"), self.k_bits)
         prow = QHBoxLayout()
@@ -917,6 +924,19 @@ class SSHPanel(CmdRunner):
         trow.addWidget(self.term_mode, 1)
         lay.addLayout(trow)
 
+        import shutil as _sh
+        from PyQt5.QtWidgets import QCheckBox
+        from .pinning import use_zssh, set_use_zssh
+        self.zssh_box = QCheckBox(T("Use zeroshell on the remote (zssh) | zeroshell على السيرفر (zssh)"))
+        if _sh.which("zssh"):
+            self.zssh_box.setChecked(use_zssh())
+            self.zssh_box.toggled.connect(lambda on: set_use_zssh(on))
+        else:
+            self.zssh_box.setChecked(False)
+            self.zssh_box.setEnabled(False)
+            self.zssh_box.setToolTip(T("zssh is not installed (ships with zeroshell 1.21.0+) | zssh مش متسطّب (بييجي مع zeroshell 1.21.0+)"))
+        lay.addWidget(self.zssh_box)
+
         form = QFormLayout()
         self.f_host = QLineEdit()
         self.f_host.setPlaceholderText("example.com or 192.168.1.10 | example.com أو 192.168.1.10")
@@ -925,6 +945,7 @@ class SSHPanel(CmdRunner):
         self.f_port = QSpinBox()
         self.f_port.setRange(1, 65535)
         self.f_port.setValue(22)
+        self.f_port.setMinimumWidth(130)  # digits + arrows must never cramp (3.72.0)
         keyrow = QHBoxLayout()
         self.f_key = QLineEdit()
         self.f_key.setPlaceholderText("~/.ssh/id_ed25519 (optional) | ~/.ssh/id_ed25519 (اختياري)")
@@ -1312,10 +1333,10 @@ class SSHPanel(CmdRunner):
         w = QWidget()
         lay = QVBoxLayout(w)
         hint = QLabel(
-            "Copy files with scp. Key auth only: scp can't ask for a password here (Connect opens a terminal "
-            "for password logins). The exact command is always shown. | "
-            "انسخ ملفات بـ scp. بمفتاح بس: ميعرفش يسأل عن باسورد هنا (اتصل بيفتح طرفية للباسورد). "
-            "الأمر الكامل باين دايما.")
+            "Copy files with scp. Key and ssh-agent auth work directly; for a password press Password... once "
+            "(kept in memory only, never saved). The exact command is always shown. | "
+            "انسخ ملفات بـ scp. المفتاح وssh-agent شغالين على طول؛ لو بتدخل بباسورد دوس باسورد... مرة واحدة "
+            "(بيتحفظ في الذاكرة بس). الأمر الكامل باين دايما.")
         hint.setWordWrap(True)
         hint.setObjectName("hint")
         lay.addWidget(hint)
@@ -1353,9 +1374,16 @@ class SSHPanel(CmdRunner):
         self.dl_dir = QLineEdit(os.path.expanduser("~/Downloads"))
         lay.addWidget(self.dl_dir)
 
-        trm = QPushButton("Run last transfer in terminal (password login) | شغّل آخر نقل في الطرفية (باسورد)")
+        prow = QHBoxLayout()
+        self._scp_password = ""  # memory only, never saved
+        self.scp_pw_btn = QPushButton("Password… | باسورد…")
+        self.scp_pw_btn.setToolTip("Ask once and use password auth for scp (memory only) | باسورد للنقل، في الذاكرة بس")
+        self.scp_pw_btn.clicked.connect(self.ask_scp_password)
+        prow.addWidget(self.scp_pw_btn)
+        trm = QPushButton("Run last transfer in terminal | شغّل آخر نقل في الطرفية")
         trm.clicked.connect(self.scp_in_terminal)
-        lay.addWidget(trm)
+        prow.addWidget(trm, 1)
+        lay.addLayout(prow)
         self.tout = OutputBox()
         self.tout.setPlaceholderText(T("The scp command and its result appear here. | أمر scp ونتيجته بيظهروا هنا."))
         lay.addWidget(self.tout, 1)
@@ -1382,13 +1410,40 @@ class SSHPanel(CmdRunner):
         if f:
             self.up_local.setText(f)
 
+    def ask_scp_password(self):
+        from PyQt5.QtWidgets import QInputDialog, QLineEdit as _LE
+        user, host, _p, _k = self._target()
+        pw, ok = QInputDialog.getText(self, "scp password | باسورد النقل",
+                                      T("Password for %s@%s (memory only, never saved) | باسورد %s@%s (في الذاكرة بس، مش بيتخزن)")
+                                      % (user, host, user, host), _LE.Password)
+        if ok:
+            self._scp_password = pw
+            self.scp_pw_btn.setText("Password ✓ | الباسورد ✓" if pw else "Password… | باسورد…")
+
     def _scp_argv(self, src, dst):
-        """scp argv for the current form target; BatchMode so it never hangs on a password prompt."""
+        """scp argv for the current form target; BatchMode unless a session password is set."""
         _user, _host, port, key = self._target()
-        args = ["scp", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-P", port]
+        args = ["scp", "-o", "ConnectTimeout=8"]
+        if not self._scp_password:
+            args += ["-o", "BatchMode=yes"]
+        args += ["-P", port]
         if key:
             args += ["-i", os.path.expanduser(key)]
         return args + [src, dst]
+
+    def _run_scp(self, args, on_done):
+        """Run scp; with a session password, feed it through a throwaway SSH_ASKPASS."""
+        if not self._scp_password:
+            self.run(args, on_done=on_done)
+            return
+        from .askpass import Askpass
+        ap = Askpass(self._scp_password)
+        def done(o, c):
+            ap.cleanup()
+            on_done(o, c)
+        self.run(args, on_done=done,
+                 env_extra={"SSH_ASKPASS": ap.script, "SSH_ASKPASS_REQUIRE": "force",
+                            "DISPLAY": os.environ.get("DISPLAY", ":0")})
 
     def do_upload(self):
         user, host, _port, _key = self._target()
@@ -1401,7 +1456,7 @@ class SSHPanel(CmdRunner):
         args = self._scp_argv(local, dst)
         self.tout.setPlainText("$ " + " ".join(args))
         self._last_scp = (local, dst)
-        self.run(args, on_done=lambda o, c: self.tout.setPlainText(
+        self._run_scp(args, lambda o, c: self.tout.setPlainText(
             "$ " + " ".join(args) + ("\n\n" + T("uploaded ✓ | اترفع ✓") if c == 0 else "\n\n" + (explain_ssh_error(o) + "\n\n" if explain_ssh_error(o) else "") + o)))
 
     def do_download(self):
@@ -1415,7 +1470,7 @@ class SSHPanel(CmdRunner):
         args = self._scp_argv(src, localdir)
         self.tout.setPlainText("$ " + " ".join(args))
         self._last_scp = (src, localdir)
-        self.run(args, on_done=lambda o, c: self.tout.setPlainText(
+        self._run_scp(args, lambda o, c: self.tout.setPlainText(
             "$ " + " ".join(args) + ("\n\n" + T("downloaded ✓ | اتنزّل ✓") if c == 0 else "\n\n" + (explain_ssh_error(o) + "\n\n" if explain_ssh_error(o) else "") + o)))
 
     # ================= Tunnels tab =================
@@ -1436,9 +1491,9 @@ class SSHPanel(CmdRunner):
         form = QFormLayout()
         self.tn_dir = QComboBox()
         self.tn_dir.addItems(["Local -L | محلي", "Remote -R | عكسي"])
-        self.tn_lport = QSpinBox(); self.tn_lport.setRange(1, 65535); self.tn_lport.setValue(8080)
+        self.tn_lport = QSpinBox(); self.tn_lport.setRange(1, 65535); self.tn_lport.setValue(8080); self.tn_lport.setMinimumWidth(110)
         self.tn_thost = QLineEdit("127.0.0.1")
-        self.tn_tport = QSpinBox(); self.tn_tport.setRange(1, 65535); self.tn_tport.setValue(80)
+        self.tn_tport = QSpinBox(); self.tn_tport.setRange(1, 65535); self.tn_tport.setValue(80); self.tn_tport.setMinimumWidth(110)
         form.addRow("Direction | الاتجاه", self.tn_dir)
         form.addRow("Listen port | بورت الاستماع", self.tn_lport)
         form.addRow("Target host | هوست الهدف", self.tn_thost)
@@ -1700,7 +1755,7 @@ class ToolsPanel(QWidget):
         w = QWidget(); lay = QVBoxLayout(w)
         row = QHBoxLayout()
         self.ip_in = QLineEdit("192.168.1.10")
-        self.cidr_in = QSpinBox(); self.cidr_in.setRange(0, 32); self.cidr_in.setValue(24)
+        self.cidr_in = QSpinBox(); self.cidr_in.setRange(0, 32); self.cidr_in.setValue(24); self.cidr_in.setMinimumWidth(90)
         row.addWidget(self.ip_in, 1)
         row.addWidget(QLabel("/"))
         row.addWidget(self.cidr_in)

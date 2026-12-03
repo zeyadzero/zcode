@@ -150,6 +150,10 @@ btn("Connect").click()
 got = pump(20, lambda: "Z3713_BANNER_OK" in latest_screen())
 chk("connect by key opens a terminal and reaches the server", w.terminal.tabs.count() > tabs_before and got,
     latest_screen()[-120:] if not got else "")
+chk("connect focuses the terminal widget", w.bottom_tabs.currentWidget() is w.terminal)
+chk("connect titles the tab with the profile name",
+    w.terminal.tabs.tabText(w.terminal.tabs.count() - 1) == "ssh:sandbox@127.0.0.1",
+    w.terminal.tabs.tabText(w.terminal.tabs.count() - 1))
 
 # ----- connect with ssh-agent (no -i on the profile) -----
 agent = subprocess.run(["ssh-agent", "-s"], capture_output=True, text=True).stdout

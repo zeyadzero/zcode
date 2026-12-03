@@ -1,7 +1,9 @@
 """Remote workspaces: browse, read and write files on an SSH host, inside a
 Docker/Podman container or inside a Kubernetes pod, using only the client
-tools the user already has (ssh, docker, podman, kubectl). Nothing is stored
-except host names; passwords are never handled here (key / agent auth)."""
+tools the user already has (ssh, docker, podman, kubectl). Host names only are
+stored. Key and ssh-agent auth need nothing extra; a password, when the user
+types one, lives only in a throwaway SSH_ASKPASS file for that run (askpass.py)
+and is never saved."""
 import shlex
 import subprocess
 
@@ -10,13 +12,14 @@ KINDS = ("ssh", "docker", "podman", "k8s")
 
 class Target:
     def __init__(self, kind, host="", user="", port="", key="", container="", pod="",
-                 namespace="", k8s_container=""):
+                 namespace="", k8s_container="", password=""):
         if kind not in KINDS:
             raise ValueError("unknown remote kind: %s" % kind)
         self.kind = kind
         self.host, self.user, self.port, self.key = host, user, str(port or ""), key
         self.container, self.pod = container, pod
         self.namespace, self.k8s_container = namespace, k8s_container
+        self.password = password  # memory only, never written to disk state
 
     def label(self):
         if self.kind == "ssh":
@@ -35,7 +38,9 @@ class Target:
     def argv(self, cmd, interactive=False):
         """argv that runs `cmd` (a /bin/sh command line) on the target."""
         if self.kind == "ssh":
-            a = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8"]
+            a = ["ssh", "-o", "ConnectTimeout=8"]
+            if not self.password:
+                a += ["-o", "BatchMode=yes"]  # key/agent only: never hang on a prompt
             if self.port:
                 a += ["-p", self.port]
             if self.key:
@@ -79,13 +84,23 @@ class RemoteError(Exception):
 
 
 def run(target, cmd, data=None, timeout=30):
+    ap = None
+    env = None
+    if target.kind == "ssh" and target.password:
+        from .askpass import Askpass
+        ap = Askpass(target.password)
+        env = ap.env()
     try:
-        p = subprocess.run(target.argv(cmd), input=data, stdout=subprocess.PIPE,
-                           stderr=subprocess.PIPE, timeout=timeout)
-    except FileNotFoundError:
-        raise RemoteError("%s is not installed on this machine" % target.argv(cmd)[0])
-    except subprocess.TimeoutExpired:
-        raise RemoteError("timed out after %ds" % timeout)
+        try:
+            p = subprocess.run(target.argv(cmd), input=data, stdout=subprocess.PIPE,
+                               stderr=subprocess.PIPE, timeout=timeout, env=env)
+        except FileNotFoundError:
+            raise RemoteError("%s is not installed on this machine" % target.argv(cmd)[0])
+        except subprocess.TimeoutExpired:
+            raise RemoteError("timed out after %ds" % timeout)
+    finally:
+        if ap:
+            ap.cleanup()
     if p.returncode != 0:
         raise RemoteError(p.stderr.decode("utf-8", "replace").strip() or ("exit %d" % p.returncode))
     return p.stdout

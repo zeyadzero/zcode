@@ -109,6 +109,30 @@ def launch_external(argv, which=shutil.which, starter=QProcess.startDetached):
     return bool(starter(cmd[0], cmd[1:]))
 
 
+def use_zssh(which=shutil.which):
+    """zeroshell on the remote (zssh) for INTERACTIVE ssh terminal sessions only.
+    Default on when zssh is installed; the user's setting wins. BatchMode
+    subprocesses (sftp/scp/test) always stay on plain ssh."""
+    v = str(QSettings("Zeyad", "Z Code").value("ssh/zssh", ""))
+    if which("zssh") is None:
+        return False
+    return v != "0"  # installed: on unless the user turned it off
+
+
+def set_use_zssh(on):
+    QSettings("Zeyad", "Z Code").setValue("ssh/zssh", "1" if on else "0")
+
+
+def interactive_ssh_argv(user, host, port="22", key="", which=shutil.which):
+    """argv for an interactive (tty) ssh session: zssh when enabled and present,
+    plain ssh otherwise. Same flags either way."""
+    argv = [("zssh" if use_zssh(which) else "ssh"), "-p", str(port)]
+    if key:
+        argv += ["-i", key]
+    argv.append((user + "@" if user else "") + host)
+    return argv
+
+
 def ssh_terminal_mode():
     return str(QSettings("Zeyad", "Z Code").value("ssh/terminal", "internal"))
 

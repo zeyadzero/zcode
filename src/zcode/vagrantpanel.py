@@ -261,6 +261,51 @@ def machine_cmd(action, target="", extra=None):
     return a + list(extra or [])
 
 
+def machine_console(project, machine, provider, state, which=None):
+    """Open the VM's own display window. Returns (argv, detached, note) or
+    (None, False, error). Reads the provider id Vagrant itself wrote under
+    .vagrant/machines/<machine>/<provider>/id - Z Code never invents ids."""
+    which = which or shutil.which
+    prov = (provider or "").strip().lower()
+    state = (state or "").strip().lower()
+    if prov == "docker":
+        return None, False, "docker machines have no display - use SSH | دوكر مالوش شاشة - استخدم SSH"
+    idf = os.path.join(project, ".vagrant", "machines", machine, prov, "id")
+    uid = ""
+    try:
+        uid = open(idf, encoding="utf-8", errors="replace").read().strip()
+    except OSError:
+        pass
+    if not uid:
+        return None, False, ("no %s id for %s (was it ever up?) | مفيش %s id لـ %s (اتعمله up قبل كده؟)"
+                              % (prov, machine, prov, machine))
+    if prov == "virtualbox":
+        if state == "running":
+            if which("VirtualBoxVM"):
+                return ["VirtualBoxVM", "--startvm", uid], True, "VirtualBoxVM"
+        if which("VBoxManage"):
+            return ["VBoxManage", "startvm", uid, "--type", "gui"], False, "VBoxManage"
+        return None, False, "VirtualBox tools not on PATH | أدوات VirtualBox مش على PATH"
+    if prov == "libvirt":
+        if which("virt-viewer"):
+            return ["virt-viewer", uid], True, "virt-viewer"
+        if which("virt-manager"):
+            return ["virt-manager", "--show-domain-console", uid], True, "virt-manager"
+        return None, False, "virt-viewer/virt-manager not installed | سطّب virt-manager الأول"
+    if prov in ("vmware_desktop", "vmware_fusion", "vmware_workstation"):
+        vmx = uid
+        if state == "running" and which("vmware"):
+            return ["vmware", vmx], True, "vmware"
+        if which("vmrun"):
+            return ["vmrun", "-T", "ws", "start", vmx, "gui"], False, "vmrun"
+        return None, False, "VMware tools not on PATH | أدوات VMware مش على PATH"
+    if prov == "hyperv":
+        if which("vmconnect.exe"):
+            return ["vmconnect.exe", "localhost", machine], True, "vmconnect"
+        return None, False, "vmconnect not found | vmconnect مش موجود"
+    return None, False, ("no console support for provider %s | مفيش دعم شاشة للمزود %s" % (prov, prov))
+
+
 def box_cmd(action, name="", extra=None):
     a = {"list": ["box", "list", "--machine-readable"],
          "add": ["box", "add", name], "remove": ["box", "remove", "--force", name],
@@ -352,6 +397,7 @@ class VagrantPanel(QWidget):
                           ("Reload | إعادة", "reload"), ("Provision | تجهيز", "provision")):
             self._btn(text, lambda _=False, a=act: self.machine_action(a), r1)
         self._btn("SSH", self.ssh, r2)
+        self._btn("Console | شاشة", self.console, r2)
         self._btn("Destroy | احذف", self.destroy, r2)
         self._btn("Init… | جديد", self.init_project, r2)
         self._btn("Global status | كل المشاريع", lambda: self._run("global", machine_cmd("global")), r2)
@@ -649,6 +695,25 @@ class VagrantPanel(QWidget):
             return
         t = self._target()
         self.run_in_terminal("vagrant ssh" + (" " + t if t else ""), self.project())
+
+    def console(self):
+        """Open the selected VM's display in its provider's GUI (VirtualBox window,
+        virt-viewer/virt-manager, VMware Workstation, Hyper-V vmconnect)."""
+        it = self.mtree.selectedItems()
+        if not it:
+            self.status.setText("Pick a machine first. | اختار جهاز الأول")
+            return
+        row = it[0]
+        argv, detached, note = machine_console(self.project(), row.text(0), row.text(2), row.text(1))
+        if not argv:
+            self.status.setText(note)
+            return
+        if detached:
+            ok = QProcess.startDetached(argv[0], argv[1:], self.project())
+            self.status.setText(("opening the console via %s … | بفتح الشاشة عن طريق %s …" % (note, note))
+                                if ok else ("could not start %s | %s مش شغال" % (note, note)))
+        else:
+            self._run("console", argv)
 
     def init_project(self):
         d = self.project()

@@ -51,6 +51,12 @@ class WorkspacePanel(QWidget):
         self.key = QLineEdit(); self.key.setPlaceholderText("~/.ssh/id_ed25519")
         for x in (self.user, self.host, self.port, self.key):
             r.addWidget(x)
+        self._password = ""  # memory only; set via the Password button, never saved
+        self.pw_btn = QPushButton("Password… | باسورد…")
+        self.pw_btn.setToolTip("Ask once and use password auth for this session (key/agent still tried first). "
+                               "Nothing is stored. | باسورد للجلسة دي بس، مش بيتخزن")
+        self.pw_btn.clicked.connect(self.ask_password)
+        r.addWidget(self.pw_btn)
         self.stack.addWidget(w)
         w = QWidget(); r = QHBoxLayout(w); r.setContentsMargins(0, 0, 0, 0)   # docker / podman
         self.cont = QComboBox(); self.cont.setEditable(True)
@@ -141,11 +147,26 @@ class WorkspacePanel(QWidget):
         k = self.kind.currentData()
         if k == "ssh":
             return remotefs.Target("ssh", host=self.host.text().strip(), user=self.user.text().strip(),
-                                   port=self.port.text().strip(), key=self.key.text().strip())
+                                   port=self.port.text().strip(), key=self.key.text().strip(),
+                                   password=self._password)
         if k == "k8s":
             return remotefs.Target("k8s", pod=self.pod.currentText().strip(), namespace=self.ns.text().strip(),
                                    k8s_container=self.kc.text().strip())
         return remotefs.Target(k, container=self.cont.currentText().strip())
+
+    def ask_password(self):
+        from PyQt5.QtWidgets import QInputDialog, QLineEdit as _LE
+        pw, ok = QInputDialog.getText(self, "SSH password | باسورد SSH",
+                                      "Password for %s@%s (kept in memory only, never saved) | "
+                                      "باسورد %s@%s (في الذاكرة بس، مش بيتخزن)"
+                                      % (self.user.text().strip(), self.host.text().strip(),
+                                         self.user.text().strip(), self.host.text().strip()),
+                                      _LE.Password)
+        if ok:
+            self._password = pw
+            self.pw_btn.setText(("Password ✓ | الباسورد ✓" if pw else "Password… | باسورد…"))
+            self._say("password auth on for this session - nothing stored | الباسورد شغال للجلسة دي بس"
+                      if pw else "password cleared - key/agent auth | الباسورد اتمسح - مفتاح/agent")
 
     # ---- actions
     def refresh_targets(self):
