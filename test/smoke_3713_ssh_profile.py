@@ -199,6 +199,24 @@ chk("delete with no selection removes the form's server", p.saved.count() == 0,
     p.out.toPlainText()[:60])
 chk("state file empty at the end", open(p.state_file).read().strip() == "[]")
 
+# ----- host validation: the 192.121.144 typo class -----
+from zcode.panels import explain_host
+d, warn = explain_host("192.121.144")
+chk("3-octet IPv4 is flagged", bool(warn))
+chk("3-octet IPv4 shown as ssh will dial it", d == "192.121.0.144", d)
+d, warn = explain_host("192.168.121.144")
+chk("clean IPv4 is accepted without warning", not warn and d == "192.168.121.144")
+d, warn = explain_host("example.com")
+chk("hostnames pass through without warning", not warn and d == "example.com")
+d, warn = explain_host("999.1.2.3")
+chk("out-of-range octet is flagged", bool(warn))
+
+fill("sandbox", "192.121.144", PORT, "")
+p.connect_now()
+app.processEvents()
+out = p.out.toPlainText()
+chk("connect shows how ssh will dial a mistyped host", "192.121.0.144" in out and "⚠" in out, out[:100])
+
 print()
 print("FAILS", len(fails))
 sys.exit(1 if fails else 0)

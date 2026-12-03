@@ -848,6 +848,30 @@ def explain_ssh_error(out):
     return ""
 
 
+def explain_host(host):
+    """(display, warning): display is how ssh will dial the host - for numeric forms the
+    parsed IPv4 (ssh/inet_aton reads 192.121.144 as 192.121.0.144); warning is set when a
+    numeric host is not a clean 4-octet IPv4, the classic typo source."""
+    import re
+    h = host.strip()
+    if not h:
+        return "", ""
+    if re.fullmatch(r"[0-9.]+", h):
+        parts = h.split(".")
+        bad = len(parts) != 4 or any(not x.isdigit() or int(x) > 255 for x in parts if x) or any(x == "" for x in parts)
+        try:
+            import socket
+            parsed = socket.gethostbyname(h)  # local inet_aton parse, no DNS for numeric forms
+        except Exception:
+            parsed = ""
+        if bad:
+            return (parsed or h), T("the host %s is not a full IPv4 address - ssh will dial %s instead. Check for a typo | "
+                                    "الهوست %s مش عنوان IPv4 كامل - ssh هيتصل بـ %s. راجع إن مفيش غلطة في الكتابة"
+                                    % (h, parsed or "?", h, parsed or "?"))
+        return parsed, ""
+    return h, ""
+
+
 class SSHPanel(CmdRunner):
     """SSH workbench: connect + saved servers + remote browse/edit (Connect),
     scp upload/download (Transfers), local/remote port forwards (Tunnels),
@@ -1041,7 +1065,13 @@ class SSHPanel(CmdRunner):
         if not cb:
             self.out.setPlainText("internal error: terminal callback not wired | خطأ داخلي: الطرفية مش موصولة")
             return
-        self.out.setPlainText(T("opening a terminal for %s … | بفتح طرفية لـ %s …" % (self._conn_label(), self._conn_label())))
+        dialed, warn = explain_host(host)
+        lines = [T("opening a terminal for %s … | بفتح طرفية لـ %s …" % (self._conn_label(), self._conn_label()))]
+        if dialed and dialed != host:
+            lines.append(T("connecting to %s (ssh reads %s as this) | هيتصل بـ %s (ssh بيفهم %s كده)" % (dialed, host, dialed, host)))
+        if warn:
+            lines.append("⚠ " + warn)
+        self.out.setPlainText("\n".join(lines))
         try:
             cb(user, host, port, key)
         except Exception:
@@ -1057,14 +1087,20 @@ class SSHPanel(CmdRunner):
         args = (self._ssh_base()[:1] + ["-o", "BatchMode=yes", "-o", "ConnectTimeout=6"]
                 + self._ssh_base()[1:] + ["echo z-ssh-ok"])
         self.run(args, on_done=self._test_done)
-        self.out.setPlainText("testing… | بنجرّب…  " + " ".join(args))
+        dialed, warn = explain_host(host)
+        head = "testing… | بنجرّب…  " + " ".join(args)
+        if warn:
+            head = "⚠ " + warn + "\n" + head
+        self.out.setPlainText(head)
 
     def _test_done(self, out, code):
         if code == 0 and "z-ssh-ok" in out:
             self.out.setPlainText("reachable ✓ | السيرفر متاح ✓")
         else:
             why = explain_ssh_error(out)
-            self.out.setPlainText(T("Test failed | الاختبار فشل") + "\n" + (why + "\n\n" if why else "") + out)
+            _d, warn = explain_host(self.f_host.text())
+            extra = ("\n⚠ " + warn) if warn else ""
+            self.out.setPlainText(T("Test failed | الاختبار فشل") + "\n" + (why + "\n\n" if why else "") + out + extra)
 
     # ----- saved servers -----
     def _load(self):
