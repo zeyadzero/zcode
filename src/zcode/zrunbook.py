@@ -442,6 +442,34 @@ def append_edit(log, path, diff, added, removed, explain=None, t=None):
     with _private_open(log, "a") as f:
         f.write(json.dumps(row, ensure_ascii=False) + "\n")
 
+def _ec(r):
+    """Exit code of a row as int, or None when the row has none (remote rows, full-screen sessions,
+    future row types). None is never a failure."""
+    try:
+        v = r.get("exit")
+        return None if v is None else int(v)
+    except (TypeError, ValueError):
+        return None
+
+def _failed(r):
+    ec = _ec(r)
+    return ec is not None and ec != 0
+
+def fmt_dur(secs):
+    try:
+        secs = int(secs)
+    except (TypeError, ValueError):
+        secs = 0
+    return "%ds" % secs if secs < 60 else "%dm %ds" % (secs // 60, secs % 60)
+
+def _tui_title(r):
+    prog = r.get("prog") or "program"
+    av = [str(a) for a in (r.get("argv") or [])]
+    if av and os.path.basename(av[0]) == os.path.basename(prog):
+        av = av[1:]                      # the engine stores argv with the program name first
+    argv = " ".join(av)
+    return (prog + (" " + argv if argv else "")).strip()
+
 def clean_steps(rows, keep_failed=False):
     """Drop failed commands that were followed by an identical/retried command; mark remaining failures.
     Consecutive edit events for the same file coalesce into one edit step."""
@@ -452,6 +480,13 @@ def clean_steps(rows, keep_failed=False):
             r["path"] = mask(r.get("path", ""))
             if r.get("diff"):
                 r["diff"] = mask(r["diff"])
+        elif r.get("type") == "tui":
+            # full-screen program (nano, vi, top...) recorded by zterminal's engine: no cmd, no exit
+            r["prog"] = mask(str(r.get("prog", ""))); r["cwd"] = mask(r.get("cwd", ""))
+            r["argv"] = [mask(str(a)) for a in (r.get("argv") or [])][:8]
+            r["cmd"] = _tui_title(r)
+            if r.get("screen"): r["screen"] = mask(r["screen"])
+            r.pop("keys", None)      # raw keystrokes stay in the .zrunbook events only, never in the readable outputs
         else:
             r["cmd"] = mask(r.get("cmd", "")); r["cwd"] = mask(r.get("cwd", ""))
         steps.append(r)
@@ -491,13 +526,17 @@ def clean_steps(rows, keep_failed=False):
             out.append(r)
             i = j
             continue
-        later = [x["cmd"] for x in steps[i+1:i+4] if x.get("type") != "edit"]
-        if r["exit"] != 0 and not keep_failed:
-            first = r["cmd"].split()[0] if r["cmd"].split() else ""
+        if r.get("type") == "tui":
+            out.append(r)
+            i += 1
+            continue
+        later = [x.get("cmd", "") for x in steps[i+1:i+4] if x.get("type") not in ("edit", "tui")]
+        if _failed(r) and not keep_failed:
+            first = r.get("cmd", "").split()[0] if r.get("cmd", "").split() else ""
             if any(c.split()[:1] == [first] for c in later):
                 i += 1
                 continue  # retried: hide the failed attempt
-        if r["cmd"].split()[:1] in (["ls"], ["pwd"], ["clear"], ["history"]) and not keep_failed and not r.get("remote"):
+        if r.get("cmd", "").split()[:1] in (["ls"], ["pwd"], ["clear"], ["history"]) and not keep_failed and not r.get("remote"):
             i += 1
             continue  # navigation noise
         out.append(r)
@@ -513,7 +552,7 @@ def build(log, title=None, keep_failed=False, out_dir=None):
     if os.path.exists(mp): meta = json.load(open(mp))
     title = mask(title or meta.get("title") or base)
     steps = clean_steps(load(log), keep_failed)
-    date = datetime.datetime.fromtimestamp(steps[0]["t"] if steps else time.time()).strftime("%Y-%m-%d %H:%M")
+    date = datetime.datetime.fromtimestamp(steps[0].get("t", time.time()) if steps else time.time()).strftime("%Y-%m-%d %H:%M")
     md = [f"# {title}", "", f"{date}  |  Zeyad Runbook v{VERSION}", ""]
     hs = [f"<h1>{_rich(title)}</h1><p class=meta>{date} &middot; Zeyad Runbook v{VERSION}</p>"]
     prev_cwd = None
@@ -549,6 +588,25 @@ def build(log, title=None, keep_failed=False, out_dir=None):
                 h += f"<pre dir=ltr><code>{html.escape(r['diff'])}</code></pre>"
             hs.append(h + "</section>")
             continue
+        if r.get("type") == "tui":
+            title_t = _tui_title(r)
+            dur = fmt_dur(r.get("dur") or 0)
+            en = f"Full-screen program `{title_t}` ({dur})"
+            ar = f"برنامج ملء الشاشة `{title_t}` ({dur})"
+            md += [f"## {n}. {en} / {ar}", ""]
+            if r.get("cwd"):
+                md += [f"Directory / المجلد: `{r['cwd']}`", ""]
+            if r.get("screen"):
+                md += ["Last screen / آخر شاشة:", "", "```text", r["screen"], "```", ""]
+            else:
+                md += ["(no screen text was captured | مفيش نص شاشة اتسجل)", ""]
+            h = f"<section><h2>{n}. {_rich(en)}<br><span dir=rtl class=ar>{_rich(ar)}</span></h2>"
+            if r.get("cwd"):
+                h += f"<p class=cwd>Directory / المجلد: <code>{html.escape(r['cwd'])}</code></p>"
+            if r.get("screen"):
+                h += f"<p class=cwd>Last screen / <span dir=rtl>آخر شاشة:</span></p><pre dir=ltr><code>{html.escape(r['screen'])}</code></pre>"
+            hs.append(h + "</section>")
+            continue
         en, ar = describe(r["cmd"])
         ws = warnings(r["cmd"])
         det = None
@@ -556,8 +614,8 @@ def build(log, title=None, keep_failed=False, out_dir=None):
         if r.get("host") and r.get("host") != prev_host:
             md += [f"Host / السيرفر: `{r['host']}`", ""]
             prev_host = r.get("host")
-        if r["cwd"] != prev_cwd:
-            md += [f"Directory / المجلد: `{r['cwd']}`", ""]
+        if r.get("cwd") != prev_cwd:
+            md += [f"Directory / المجلد: `{r.get('cwd', '')}`", ""]
         md += ["```bash", r["cmd"], "```", ""]
         if r.get("out"):
             md += ["Output / الناتج:", "", "```text", r["out"], "```", ""]
@@ -566,27 +624,27 @@ def build(log, title=None, keep_failed=False, out_dir=None):
         for de, da in det:
             md.append(f"- {de} / {da}")
         if det: md.append("")
-        if r["exit"] not in (0, None):
-            md += [f"> Failed with exit code {r['exit']} / فشل بكود {r['exit']}", ""]
+        if _failed(r):
+            md += [f"> Failed with exit code {_ec(r)} / فشل بكود {_ec(r)}", ""]
         for we, wa in ws:
             md += [f"> WARNING / تحذير: {we} / {wa}", ""]
         h = f"<section><h2>{n}. {_rich(en)}<br><span dir=rtl class=ar>{_rich(ar)}</span></h2>"
         if r.get("host") and r.get("host") != prev_host_h:
             h += f"<p class=cwd>Host / السيرفر: <code>{html.escape(r['host'])}</code></p>"
             prev_host_h = r.get("host")
-        if r["cwd"] != prev_cwd:
+        if r.get("cwd") != prev_cwd:
             h += f"<p class=cwd>Directory / المجلد: <code>{html.escape(r['cwd'])}</code></p>"
         h += f"<pre dir=ltr><code>{html.escape(r['cmd'])}</code></pre>"
         if r.get("out"):
             h += f"<p class=cwd>Output / الناتج:</p><pre dir=ltr><code>{html.escape(r['out'])}</code></pre>"
         if det:
             h += "<ul>" + "".join(f"<li>{_rich(de)} / <span dir=rtl>{_rich(da)}</span></li>" for de, da in det) + "</ul>"
-        if r["exit"] not in (0, None):
-            h += f"<p class=bad>Failed, exit code {r['exit']} / فشل بكود {r['exit']}</p>"
+        if _failed(r):
+            h += f"<p class=bad>Failed, exit code {_ec(r)} / فشل بكود {_ec(r)}</p>"
         for we, wa in ws:
             h += f"<p class=warn>WARNING / تحذير: {_rich(we)} / <span dir=rtl>{_rich(wa)}</span></p>"
         hs.append(h + "</section>")
-        prev_cwd = r["cwd"]
+        prev_cwd = r.get("cwd")
     if n == 0:
         md.append("No steps. / لا توجد خطوات.")
     # one-file script
@@ -603,8 +661,12 @@ def build(log, title=None, keep_failed=False, out_dir=None):
                 for pe, pa in ex.get("points", []): sh.append(f"#   - {pe} / {pa}")
             sh.append("")
             continue
-        if r["exit"] == 0:
-            sh.append(f"cd {shlex.quote(r['cwd'])} 2>/dev/null || true")
+        if r.get("type") == "tui":
+            sh.append(f"# step {sn}: full-screen program {_tui_title(r)} - run it by hand / برنامج ملء الشاشة")
+            sh.append("")
+            continue
+        if _ec(r) == 0:
+            sh.append(f"cd {shlex.quote(r.get('cwd', '.'))} 2>/dev/null || true")
             sh.append(f"# step {sn}: {describe(r['cmd'])[0]} / {describe(r['cmd'])[1]}")
             sh.append(r["cmd"]); sh.append("")
     md += ["---", BANNER]

@@ -225,6 +225,9 @@ class PtyTerminal(QWidget):
         self.master_fd = master
         self.notifier = QSocketNotifier(master, QSocketNotifier.Read, self)
         self.notifier.activated.connect(self._on_read)
+        # 3.90.7: a new pty starts at 0x0. A respawn (new tab while recording) kept the old
+        # size cache, so the resize was skipped and the shell drew its prompt on a 0-row screen.
+        self._last_size = None
         self._resize_pty()
 
     def restart_shell(self):
