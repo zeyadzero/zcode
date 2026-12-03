@@ -72,7 +72,7 @@ def _scrolled(w):
     return sa
 from .i18n import apply_language, pick, set_textT, T
 
-CURRENT_VERSION = "3.82.0"
+CURRENT_VERSION = "3.83.0"
 
 
 class _UpdateBridge(QObject):
@@ -195,6 +195,8 @@ class MainWindow(HubHost, QMainWindow):
         self.cloud_panel = CloudTabsPanel(run_in_terminal=lambda c: self.terminal.run_command(c))
         self.aws_panel = self.cloud_panel.aws
         self.utils_panel = ToolsPanel()
+        from .aipanel import AIPanel
+        self.ai_panel = AIPanel()
         self.link_panel = LinkPanel()
         self.cron_panel = CronPanel()
         self.runbook_panel = RunbookPanel(lambda: self.terminal, self.open_path,
@@ -308,7 +310,8 @@ class MainWindow(HubHost, QMainWindow):
                      (self.shell_trace, "ShTrace | تتبع"),
                      (self.browser_panel, "Browser | متصفح"),
                      (self.outline_panel, "Outline | الرموز"),
-                     (self.utils_panel, "Tools | أدوات")):
+                     (self.utils_panel, "Tools | أدوات"),
+                     (self.ai_panel, "AI | الذكاء")):
             self.tools_tabs.addTab(_scrolled(w), t)
         self.ssh_panel.open_remote.connect(self.open_remote_file)
         self.remote_ws.open_remote.connect(self.open_remote_target)
@@ -889,6 +892,15 @@ class MainWindow(HubHost, QMainWindow):
         repo_a.triggered.connect(self._update_set_repo)
         m_help.addAction(upd_a)
         m_help.addAction(repo_a)
+        ai_open = QAction("AI assistant | مساعد الذكاء", self)
+        ai_open.triggered.connect(self._ai_focus)
+        ai_ex = QAction("AI: Explain selection | الذكاء: اشرح المحدد", self)
+        ai_ex.triggered.connect(lambda: self._ai_on_selection("explain"))
+        ai_fix = QAction("AI: Fix selection | الذكاء: ظبط المحدد", self)
+        ai_fix.triggered.connect(lambda: self._ai_on_selection("fix"))
+        m_help.addAction(ai_open)
+        m_help.addAction(ai_ex)
+        m_help.addAction(ai_fix)
         m_help.addAction(about)
 
     def _rebuild_recent_menu(self):
@@ -2451,6 +2463,31 @@ class MainWindow(HubHost, QMainWindow):
         set_textT(self.update_label, "Z Code %s is available | Z Code %s متاح" % (tag, tag))
         self.update_btn.setEnabled(True)
         self.update_banner.show()
+
+    def _ai_focus(self):
+        for i in range(self.tools_tabs.count()):
+            w = self.tools_tabs.widget(i)
+            inner = getattr(w, "_zc_inner", None)
+            if w is self.ai_panel or inner is self.ai_panel:
+                self.tools_tabs.setCurrentIndex(i)
+                break
+        self.tools_dock.setVisible(True)
+        self.ai_panel.input.setFocus()
+
+    def _ai_on_selection(self, mode):
+        ed = self.current_editor()
+        sel = ed.selectedText() if ed is not None else ""
+        if not sel.strip():
+            self.statusBar().showMessage(T(
+                "Select some code first. | حدد كود الأول."), 5000)
+            return
+        path = getattr(ed, "path", "") or T("untitled | بدون اسم")
+        if mode == "explain":
+            prompt = T("Explain this code from %s: | اشرح الكود ده من %s:" % (path, path))
+        else:
+            prompt = T("Fix this code from %s and show the fixed version: | ظبط الكود ده من %s ووريني النسخة المصححة:" % (path, path))
+        self._ai_focus()
+        self.ai_panel.ask(prompt, context=sel)
 
     def _update_on_installed(self, path):
         from . import updater
