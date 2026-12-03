@@ -20,7 +20,7 @@ except ImportError:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import runbook_engine as RB
 
-VERSION = "0.9.6"
+VERSION = "0.9.9"
 
 # set by main() when launched as: zterminal -e cmd args...
 _EXEC_CMD = None
@@ -261,6 +261,12 @@ SHORTCUT_LABELS = {"new-tab": "New tab", "split-h": "Split right",
                    "search": "Search scrollback", "files": "File manager",
                    "keys": "Extra keys row", "zoom-in": "Zoom in (bigger font)",
                    "zoom-out": "Zoom out (smaller font)", "zoom-reset": "Zoom reset"}
+# 0.9.7: multi-chord shortcuts - prefix chord, then one of these keys
+CHORD_TABLE = {"c": "new-tab", "x": "close-tab", "bar": "split-h",
+               "minus": "split-v", "f": "files", "s": "search",
+               "k": "keys", "z": "zoom-reset"}
+CHORD_HELP = ("chord keys: c new tab, x close pane, bar (|) split right, "
+              "minus (-) split down, f files, s search, k keys, z zoom reset")
 
 def merged_shortcuts(conf):
     acc = dict(DEFAULT_SHORTCUTS)
@@ -1059,6 +1065,12 @@ class TermLeaf(Gtk.Box):
 
     def _key_press(self, term, event):
         try:
+            if self.app._chord_key(term, event.keyval, event.keycode,
+                                   event.state):
+                return True
+        except Exception:
+            pass
+        try:
             rec = getattr(self.app, "recorder", None)
             if rec is not None:
                 if self in getattr(rec, "_ssh_cap", {}):
@@ -1524,6 +1536,9 @@ class FilePanel(Gtk.Box):
         self._saved_local_cwd = None
         self._saved_remote_cwd = None
         self.cwd = os.path.expanduser("~")
+        self.archive = None
+        self.archive_sub = ""
+        self._archive_file = None
         self.show_hidden = False
         self.filter_text = ""
         self.sort_mode = "name"
@@ -1937,6 +1952,8 @@ class FilePanel(Gtk.Box):
             except Exception as e:
                 self._show_err("%s: %s" % (type(e).__name__, e))
                 return []
+        if getattr(self, "archive", None):
+            return fm_archive_list(self.archive, self.archive_sub)
         try:
             names = os.listdir(self.cwd)
         except OSError:
@@ -2574,6 +2591,10 @@ class FilePanel(Gtk.Box):
         self.reload()
 
     def _upload(self, b):
+        if getattr(self, "archive", None):
+            self._show_err("archive view is read-only - leave it (up^) to "
+                           "extract or change files")
+            return
         if not self._remote():
             return
         d = Gtk.FileChooserDialog(title="Upload to remote", transient_for=self.app.win,
@@ -2607,6 +2628,10 @@ class FilePanel(Gtk.Box):
             self.backend.put(local, remote, callback=self._xfer_cb(size))
 
     def _download(self, b):
+        if getattr(self, "archive", None):
+            self._show_err("archive view is read-only - leave it (up^) to "
+                           "extract or change files")
+            return
         if not self._remote():
             return
         full, isd = self.selected()
@@ -2634,7 +2659,24 @@ class FilePanel(Gtk.Box):
         d.destroy()
 
     # ---------- navigation / preview ----------
+    def archive_path_saved(self):
+        return getattr(self, "_archive_file", None)
+
     def chdir(self, path):
+        if getattr(self, "archive", None):
+            root = self.archive + "!/"
+            if path.startswith(root):
+                self.archive_sub = path[len(root):]
+                self.cwd = path if path.endswith("/") else path + "/"
+                self.reload()
+            else:
+                # stepping out of the archive back to the real directory
+                self.archive = None
+                self.archive_sub = ""
+                self.cwd = os.path.dirname(self.archive_path_saved()
+                                           or os.path.expanduser("~"))
+                self.reload()
+            return
         if self._remote():
             self.cwd = path
             self.reload()
@@ -2657,10 +2699,22 @@ class FilePanel(Gtk.Box):
         full, isd = self.selected()
         if not full:
             return
+        if getattr(self, "archive", None):
+            if isd:
+                self.chdir(full)
+            return
         if isd:
             self.chdir(full)
         elif not self._remote():
-            self._open_with(None)
+            if fm_is_archive(os.path.basename(full)):
+                self._archive_file = full
+                self.archive = full
+                self.archive_sub = ""
+                self.cwd = full + "!/"
+                self.reload()
+                self._show_note("archive view (read-only) - up^ to leave")
+            else:
+                self._open_with(None)
 
     def _preview_sel(self, sel):
         if getattr(self, "view_mode", "list") == "miller":
@@ -2741,6 +2795,10 @@ class FilePanel(Gtk.Box):
         self.reload()
 
     def _rename(self, b):
+        if getattr(self, "archive", None):
+            self._show_err("archive view is read-only - leave it (up^) to "
+                           "extract or change files")
+            return
         full, _ = self.selected()
         if not full:
             return
@@ -2782,6 +2840,10 @@ class FilePanel(Gtk.Box):
         self.reload()
 
     def _delete(self, b):
+        if getattr(self, "archive", None):
+            self._show_err("archive view is read-only - leave it (up^) to "
+                           "extract or change files")
+            return
         full, isd = self.selected()
         if not full:
             return
@@ -2845,6 +2907,10 @@ class FilePanel(Gtk.Box):
         self.reload()
 
     def _chmod(self, b):
+        if getattr(self, "archive", None):
+            self._show_err("archive view is read-only - leave it (up^) to "
+                           "extract or change files")
+            return
         rows = self._selected_rows()
         if not rows:
             return
@@ -3094,6 +3160,168 @@ class FilePanel(Gtk.Box):
             "links: %d created, %d skipped" % (made, skipped))
         if os.path.abspath(tdir) == os.path.abspath(self.cwd):
             self.reload()
+
+
+class SecretsVault:
+    """0.9.9: passphrase-encrypted secrets container. Fernet (AES-CBC +
+    HMAC) with a PBKDF2-SHA256 key; only ciphertext ever touches disk and
+    the passphrase is never stored."""
+
+    ITER = 200000
+
+    def __init__(self, path):
+        self.path = path
+        self._fernet = None
+        self._salt = None
+        self.entries = []
+
+    @staticmethod
+    def _key(passphrase, salt):
+        import base64
+        import hashlib
+        dk = hashlib.pbkdf2_hmac("sha256", passphrase.encode("utf-8"), salt,
+                                 SecretsVault.ITER)
+        return base64.urlsafe_b64encode(dk)
+
+    def exists(self):
+        return os.path.exists(self.path)
+
+    def locked(self):
+        return self._fernet is None
+
+    def unlock(self, passphrase, create=False):
+        import base64
+        import json as _json
+        from cryptography.fernet import Fernet, InvalidToken
+        if self.exists():
+            try:
+                with open(self.path) as f:
+                    blob = _json.load(f)
+                salt = base64.b64decode(blob["salt"])
+                self._fernet = Fernet(self._key(passphrase, salt))
+                self._salt = salt
+                data = _json.loads(self._fernet.decrypt(
+                    blob["token"].encode("utf-8")).decode("utf-8"))
+                self.entries = list(data.get("entries") or [])
+                return True
+            except InvalidToken:
+                self._fernet = None
+                self.entries = []
+                return False
+            except Exception:
+                self._fernet = None
+                self.entries = []
+                return False
+        if not create:
+            return False
+        self._salt = os.urandom(16)
+        self._fernet = Fernet(self._key(passphrase, self._salt))
+        self.entries = []
+        return self.save()
+
+    def save(self):
+        import base64
+        import json as _json
+        if self._fernet is None:
+            return False
+        salt = self._salt
+        if salt is None:
+            try:
+                with open(self.path) as f:
+                    salt = base64.b64decode(_json.load(f)["salt"])
+                self._salt = salt
+            except Exception:
+                return False
+        tok = self._fernet.encrypt(_json.dumps(
+            {"entries": self.entries}).encode("utf-8")).decode("utf-8")
+        d = os.path.dirname(self.path)
+        if d:
+            os.makedirs(d, exist_ok=True)
+        tmp = self.path + ".tmp"
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as f:
+            _json.dump({"v": 1, "salt": base64.b64encode(salt).decode(),
+                        "token": tok}, f)
+        os.replace(tmp, self.path)
+        try:
+            os.chmod(self.path, 0o600)
+        except OSError:
+            pass
+        return True
+
+    def add(self, name, value, note=""):
+        if self._fernet is None:
+            return False
+        self.entries = [e for e in self.entries if e.get("name") != name]
+        self.entries.append({"name": name, "value": value, "note": note})
+        return self.save()
+
+    def get(self, name):
+        for e in self.entries:
+            if e.get("name") == name:
+                return e
+        return None
+
+    def remove(self, name):
+        if self._fernet is None:
+            return False
+        self.entries = [e for e in self.entries if e.get("name") != name]
+        return self.save()
+
+    def lock(self):
+        self._fernet = None
+        self._salt = None
+        self.entries = []
+
+
+ARCHIVE_EXTS = (".zip", ".tar", ".tar.gz", ".tgz", ".tar.bz2", ".tbz2",
+                ".tar.xz", ".txz")
+
+
+def fm_is_archive(name):
+    n = (name or "").lower()
+    return n.endswith(ARCHIVE_EXTS)
+
+
+def fm_archive_list(path, sub=""):
+    """0.9.8: one directory level inside an archive, as panel rows
+    (name, isdir, size, mtime). sub is the virtual prefix, '' for the root."""
+    out = []
+    seen = set()
+    infos = []
+    if sub and not sub.endswith("/"):
+        sub += "/"
+    try:
+        if path.lower().endswith(".zip"):
+            with zipfile.ZipFile(path) as z:
+                infos = [(i.filename, i.file_size, i.date_time, i.is_dir())
+                         for i in z.infolist()]
+        else:
+            with tarfile.open(path, "r:*") as tf:
+                infos = [(m.name, m.size, m.mtime, m.isdir())
+                         for m in tf.getmembers()]
+    except Exception:
+        return out
+    for name, size, mt, dflag in infos:
+        if not name.startswith(sub):
+            continue
+        rest = name[len(sub):]
+        if not rest or rest.startswith("/"):
+            continue
+        parts = rest.split("/")
+        nm = parts[0]
+        if not nm or nm in seen:
+            continue
+        seen.add(nm)
+        isdir = bool(dflag) or len(parts) > 1 or name.endswith("/")
+        if isinstance(mt, tuple):
+            try:
+                import calendar
+                mt = int(calendar.timegm(tuple(mt) + (0, 0, 0)))
+            except Exception:
+                mt = 0
+        out.append((nm, isdir, 0 if isdir else int(size or 0), int(mt or 0)))
+    return out
 
 
 def fm_hsize(n):
@@ -3833,6 +4061,137 @@ class GuideTab(Gtk.Box):
         self.zoom = max(0.2, min(4.0, z))
         self.redraw()
 
+class SecretsDialog(Gtk.Dialog):
+    """0.9.9: create/unlock the encrypted vault, add entries, copy a value
+    to the clipboard, delete, lock."""
+
+    def __init__(self, win):
+        super().__init__(title="Secrets vault", transient_for=win,
+                         flags=Gtk.DialogFlags.MODAL)
+        self.app = win.get_application()
+        self.vault = SecretsVault(self.app.vault_path())
+        self.add_button("Close", Gtk.ResponseType.CLOSE)
+        vb = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8,
+                     margin=12)
+        self.get_content_area().pack_start(vb, True, True, 0)
+        self.info = Gtk.Label(label="", xalign=0)
+        vb.pack_start(self.info, False, False, 0)
+        self.pass_entry = Gtk.Entry()
+        self.pass_entry.set_visibility(False)
+        self.pass_entry.set_placeholder_text("passphrase")
+        self.pass_entry.set_activates_default(False)
+        vb.pack_start(self.pass_entry, False, False, 0)
+        hb = Gtk.Box(spacing=6)
+        self.unlock_btn = Gtk.Button()
+        self.unlock_btn.connect("clicked", self._unlock)
+        hb.pack_start(self.unlock_btn, False, False, 0)
+        lockb = Gtk.Button(label="Lock")
+        lockb.connect("clicked", self._lock)
+        hb.pack_start(lockb, False, False, 0)
+        vb.pack_start(hb, False, False, 0)
+        sw = Gtk.ScrolledWindow()
+        sw.set_min_content_height(180)
+        self.listbox = Gtk.ListBox()
+        sw.add(self.listbox)
+        vb.pack_start(sw, True, True, 0)
+        self.name_entry = Gtk.Entry()
+        self.name_entry.set_placeholder_text("name")
+        self.val_entry = Gtk.Entry()
+        self.val_entry.set_visibility(False)
+        self.val_entry.set_placeholder_text("secret value (hidden)")
+        vb.pack_start(self.name_entry, False, False, 0)
+        vb.pack_start(self.val_entry, False, False, 0)
+        hb2 = Gtk.Box(spacing=6)
+        add = Gtk.Button(label="Save entry")
+        add.connect("clicked", self._add)
+        cp = Gtk.Button(label="Copy selected")
+        cp.connect("clicked", self._copy)
+        rm = Gtk.Button(label="Delete selected")
+        rm.connect("clicked", self._remove)
+        for w in (add, cp, rm):
+            hb2.pack_start(w, False, False, 0)
+        vb.pack_start(hb2, False, False, 0)
+        self.show_all()
+        self._refresh()
+
+    def _refresh(self):
+        for c in self.listbox.get_children():
+            self.listbox.remove(c)
+        unlocked = not self.vault.locked()
+        self.unlock_btn.set_label(
+            "Unlock" if self.vault.exists() else "Create vault")
+        self.info.set_text(
+            "vault: %s  (%d entries)%s" % (
+                self.vault.path, len(self.vault.entries),
+                "" if unlocked else "  - locked"))
+        for e in self.vault.entries:
+            row = Gtk.ListBoxRow()
+            hb = Gtk.Box(spacing=8, margin=3)
+            hb.pack_start(Gtk.Label(label=e.get("name", ""), xalign=0),
+                          True, True, 0)
+            hb.pack_start(Gtk.Label(label="*" * 6), False, False, 0)
+            row.add(hb)
+            row.entry = e
+            self.listbox.add(row)
+        self.listbox.show_all()
+
+    def _unlock(self, _b=None):
+        pw = self.pass_entry.get_text()
+        if not pw:
+            self.info.set_text("type a passphrase first")
+            return
+        try:
+            ok = self.vault.unlock(pw, create=not self.vault.exists())
+        except ImportError:
+            self.info.set_text("vault needs python3-cryptography - "
+                               "install it: sudo apt install python3-cryptography")
+            return
+        except Exception as e:
+            self.info.set_text("vault error: %s" % e)
+            return
+        self.pass_entry.set_text("")
+        if not ok:
+            self.info.set_text("wrong passphrase - vault stays locked")
+        self._refresh()
+
+    def _lock(self, _b=None):
+        self.vault.lock()
+        self._refresh()
+
+    def _add(self, _b=None):
+        name = self.name_entry.get_text().strip()
+        val = self.val_entry.get_text()
+        if not name or not val:
+            self.info.set_text("name and value are both required")
+            return
+        if self.vault.locked():
+            self.info.set_text("unlock the vault first")
+            return
+        self.vault.add(name, val)
+        self.name_entry.set_text("")
+        self.val_entry.set_text("")
+        self._refresh()
+
+    def _copy(self, _b=None):
+        row = self.listbox.get_selected_row()
+        if row is None or not getattr(row, "entry", None):
+            self.info.set_text("select an entry first")
+            return
+        cb = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+        cb.set_text(row.entry.get("value", ""), -1)
+        cb.store()
+        self.info.set_text("copied %s to the clipboard" %
+                           row.entry.get("name", ""))
+
+    def _remove(self, _b=None):
+        row = self.listbox.get_selected_row()
+        if row is None or not getattr(row, "entry", None):
+            self.info.set_text("select an entry first")
+            return
+        self.vault.remove(row.entry.get("name", ""))
+        self._refresh()
+
+
 class SettingsDialog(Gtk.Dialog):
     def __init__(self, win):
         super().__init__(title="zterminal settings", transient_for=win,
@@ -3891,6 +4250,18 @@ class SettingsDialog(Gtk.Dialog):
         tpc.set_active_id(c.get("tab_position", "top"))
         tpc.connect("changed", self._tabpos)
         grid.attach(tpc, 1, 41, 1, 1)
+        grid.attach(Gtk.Label(label="Chord prefix (empty = off)", xalign=0),
+                    0, 42, 1, 1)
+        chb = Gtk.Box(spacing=6)
+        self.chord_entry = Gtk.Entry()
+        self.chord_entry.set_text(c.get("chord_prefix") or "")
+        self.chord_entry.set_placeholder_text("e.g. <Ctrl>b")
+        chb.pack_start(self.chord_entry, True, True, 0)
+        chset = Gtk.Button(label="Set")
+        chset.connect("clicked", self._chord_set)
+        chb.pack_start(chset, False, False, 0)
+        grid.attach(chb, 1, 42, 1, 1)
+        grid.attach(Gtk.Label(label=CHORD_HELP, xalign=0), 0, 43, 2, 1)
         grid.attach(Gtk.Label(label="Background image", xalign=0), 0, 3 + 8, 1, 1)
         imgbox = Gtk.Box(spacing=6)
         imgbtn = Gtk.FileChooserButton(title="pick an image",
@@ -3961,6 +4332,17 @@ class SettingsDialog(Gtk.Dialog):
             "top": Gtk.PositionType.TOP, "bottom": Gtk.PositionType.BOTTOM,
             "left": Gtk.PositionType.LEFT, "right": Gtk.PositionType.RIGHT,
         }.get(pos, Gtk.PositionType.TOP))
+
+    def _chord_set(self, _b):
+        text = (self.chord_entry.get_text() or "").strip()
+        if text and "<" not in text and "+" in text:
+            mod, key = text.rsplit("+", 1)
+            text = "<%s>%s" % (mod.replace("Ctrl", "Ctrl").strip(), key)
+        if text and not valid_accel(text):
+            text = ""
+            self.chord_entry.set_text("")
+        self.app.conf["chord_prefix"] = text
+        save_conf(self.app.conf)
 
     def _apply(self):
         save_conf(self.app.conf)
@@ -4160,6 +4542,7 @@ class ZTerminalApp(Gtk.Application):
         visual = screen.get_rgba_visual()
         if visual: self.win.set_visual(visual)
         hb = Gtk.HeaderBar(title="zterminal", subtitle=BRAND, show_close_button=True)
+        self.hb = hb
         def hbtn(icon, tip, fn):
             b = Gtk.Button.new_from_icon_name(icon, Gtk.IconSize.MENU)
             b.set_tooltip_text(tip); b.connect("clicked", fn); hb.pack_start(b); return b
@@ -4201,6 +4584,7 @@ class ZTerminalApp(Gtk.Application):
         menu.append("Shell settings", "app.shell-settings")
         menu.append("Guide AR", "app.guide-ar")
         menu.append("Guide EN", "app.guide-en")
+        menu.append("Secrets vault", "app.secrets")
         menu.append(tr(self, "settings"), "app.settings")
         menu.append(tr(self, "runbooks"), "app.runbooks")
         menu.append(tr(self, "about"), "app.about")
@@ -4235,6 +4619,7 @@ class ZTerminalApp(Gtk.Application):
         self.add_action(va)
         self.add_action(sa)
         for name, cb in (("settings", self._settings), ("runbooks", self._runbooks),
+                         ("secrets", self._secrets),
                          ("about", self._about), ("ssh", self._ssh),
                          ("guide-ar", self._guide_ar),
                          ("guide-en", self._guide_en)):
@@ -4316,6 +4701,39 @@ class ZTerminalApp(Gtk.Application):
             if isinstance(page, TermPage):
                 for leaf in page.leaves():
                     leaf.term.set_font_scale(self.conf["font_scale"])
+
+    # ---------- multi-chord shortcuts (0.9.7) ----------
+    def _chord_hint(self, on=True):
+        try:
+            self.hb.set_subtitle(
+                "chord: press the second key (Esc cancels)" if on else BRAND)
+        except Exception:
+            pass
+
+    def _chord_key(self, _c, keyval, _kc, state):
+        """Capture-phase handler: a configured prefix chord arms the next
+        key; the second key runs a CHORD_TABLE action. Returns True when
+        the event was consumed so the terminal never sees it."""
+        pref = (self.conf.get("chord_prefix") or "").strip()
+        if not pref:
+            self._chord_pending = False
+            return False
+        if self._chord_pending:
+            self._chord_pending = False
+            self._chord_hint(False)
+            if keyval == Gdk.KEY_Escape:
+                return True
+            name = CHORD_TABLE.get(Gdk.keyval_name(keyval) or "")
+            if name:
+                self.activate_action(name, None)
+            return True
+        pkey, pmods = Gtk.accelerator_parse(pref)
+        if pkey and keyval == pkey and \
+                (state & Gtk.accelerator_get_default_mod_mask()) == pmods:
+            self._chord_pending = True
+            self._chord_hint()
+            return True
+        return False
 
     def apply_shortcuts(self):
         for name, accstr in merged_shortcuts(self.conf).items():
@@ -4444,6 +4862,17 @@ class ZTerminalApp(Gtk.Application):
                 if "zeroshell" in getattr(leaf, "shell_cmd", ""):
                     for item, val in zeroshell_color_map(pal).items():
                         leaf.term.feed_child(("color set %s %s\n" % (item, val)).encode())
+
+    def vault_path(self):
+        try:
+            return conf_write_path("secrets.enc")
+        except Exception:
+            return os.path.expanduser("~/.config/zterminal/secrets.enc")
+
+    def _secrets(self, _a=None, _p=None):
+        d = SecretsDialog(self.win)
+        d.run()
+        d.destroy()
 
     def refresh_chrome(self):
         """Recolor headerbar + tabs from the theme and the user's overrides."""

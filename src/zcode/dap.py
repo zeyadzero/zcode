@@ -225,6 +225,7 @@ RUBY_EXT = (".rb",)
 KOTLIN_EXT = (".kt", ".kts")
 PERL_EXT = (".pl", ".perl")
 LUA_EXT = (".lua",)
+R_EXT = (".r", ".R")
 
 
 def js_adapter_cmd():
@@ -332,6 +333,18 @@ def lua_adapter_cmd():
         return None
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     boot = ("import sys; sys.path.insert(0, %r); from zcode.luaadapter import main; main()" % root)
+    return [sys.executable, "-c", boot]
+
+
+def r_adapter_cmd():
+    """Our own R adapter (drives data/r/zdb.R, pure base-R core)."""
+    import sys
+    import os
+    from .radapter import r_available
+    if not r_available():
+        return None
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    boot = ("import sys; sys.path.insert(0, %r); from zcode.radapter import main; main()" % root)
     return [sys.executable, "-c", boot]
 
 
