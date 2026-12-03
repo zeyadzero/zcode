@@ -89,3 +89,49 @@ def install_subprocess_feedback(window):
 
     subprocess.run = run
     subprocess._zcode_feedback = True
+
+
+def install_qprocess_feedback(window):
+    """QProcess-backed actions: 'running: <program>' when started, then 'done (Ns)' if it took
+    over a second, 'failed (exit N)' on a non-zero exit, or the QProcess error text."""
+    from PyQt5.QtCore import QProcess
+    if getattr(QProcess, "_zcode_feedback", False):
+        return
+    real = QProcess.start
+
+    def start(self, *a, **k):
+        r = real(self, *a, **k)
+        try:
+            if getattr(self, "_zfb", False):
+                return r
+            self._zfb = True
+            prog = a[0] if a and isinstance(a[0], str) else self.program()
+            args = a[1] if len(a) > 1 and isinstance(a[1], (list, tuple)) else self.arguments()
+            nm = " ".join([str(prog)] + [str(x) for x in list(args)[:2]])[:60]
+            bar = _bar(window)
+            t0 = time.time()
+            if bar is not None:
+                bar.showMessage("تشغيل | running: %s ..." % nm, 4000)
+
+            def fin(code, _st):
+                b = _bar(window)
+                if b is None:
+                    return
+                if code != 0:
+                    b.showMessage("انتهى بخطأ | failed (exit %s): %s" % (code, nm), 10000)
+                elif time.time() - t0 > 1.0:
+                    b.showMessage("تم ✓ | done: %s (%.1fs)" % (nm, time.time() - t0), 6000)
+
+            def err(e):
+                b = _bar(window)
+                if b is not None:
+                    why = {0: "failed to start - is it installed?", 1: "crashed", 2: "timed out"}.get(int(e), "error %s" % int(e))
+                    b.showMessage("خطأ | error: %s - %s" % (nm, why), 10000)
+            self.finished.connect(fin)
+            self.errorOccurred.connect(err)
+        except Exception:
+            pass
+        return r
+
+    QProcess.start = start
+    QProcess._zcode_feedback = True

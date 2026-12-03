@@ -54,7 +54,8 @@ def snapshot():
     except Exception: pass
     es = (ed.text(), ed.SendScintilla(ed.SCI_GETZOOM), ed.wrapMode(), ed.getCursorPosition(), ed.hasSelectedText()) if ed is not None else ()
     from PyQt5.QtWidgets import QWidget
-    vis = tuple(x.isVisible() for x in w.findChildren(QWidget))
+    from PyQt5.QtWidgets import QLabel
+    vis = tuple(x.isVisible() for x in w.findChildren(QWidget)) + tuple(l.text() for l in w.findChildren(QLabel))
     fw = app.focusWidget()
     return (vis, type(fw).__name__ if fw else '', es, (w.tabs.count(), tuple(w.tabs.tabText(i) for i in range(w.tabs.count()))) if hasattr(w, "tabs") else 0, w.isFullScreen(), w.statusBar().currentMessage(), w.windowTitle(), tuple(d.isVisible() for d in w.findChildren(type(w.findChildren(QDialog)[0])) ) if False else 0,
             tuple(x.isVisible() for x in w.findChildren(QToolBar)), len(w.findChildren(QDialog)))
@@ -68,7 +69,7 @@ for m in w.menuBar().actions():
 tb = []
 for t in w.findChildren(QToolBar):
     for a in t.actions():
-        if not a.isSeparator(): tb.append(("toolbar > " + a.text() + a.toolTip()[:0], a))
+        if not a.isSeparator(): tb.append(("toolbar > " + a.text() + " [" + a.toolTip()[:40] + "]", a))
 res = []
 seen = set()
 for name, a in acts + tb:

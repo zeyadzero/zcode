@@ -667,6 +667,11 @@ class NetLabPanel(QWidget):
         self.rebuild_links()
 
     def delete_selected(self):
+        sel = list(self.canvas._scene.selectedItems())
+        if not sel:
+            self.status.setText("حدد جهاز أو كابل الأول | select a device or cable to delete first")
+            return
+        self.status.setText("اتمسح %d | deleted %d" % (len(sel), len(sel)))
         for it in list(self.canvas._scene.selectedItems()):
             if isinstance(it, DeviceItem):
                 self.delete_device(it.dev_name)

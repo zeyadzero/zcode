@@ -686,8 +686,8 @@ class DrawPanel(QWidget):
         act("save | احفظ", self.save_diagram, tip="save | احفظ Ctrl+S")
         act("save as | حفظ كـ", self.save_diagram_as, tip="save as .zdraw or .drawio | حفظ كـ")
         tb.addSeparator()
-        act("z+", lambda: self.canvas.scale(1.2, 1.2))
-        act("z-", lambda: self.canvas.scale(1 / 1.2, 1 / 1.2))
+        act("z+", lambda: self._zoom_by(1.2))
+        act("z-", lambda: self._zoom_by(1 / 1.2))
         act("fit | ملاءمة", self.zoom_fit)
         tb.addSeparator()
         act("auto | تلقائي", self.auto_build, tip="auto-build from project | ابني من المشروع")
@@ -869,12 +869,15 @@ class DrawPanel(QWidget):
             return
         self._redo.append(self.to_model())
         self.load_model(self._undo.pop())
+        self.status.setText("اتراجع ✓ | undone")
 
     def redo(self):
         if not self._redo:
+            self.status.setText("مفيش إعادة | nothing to redo")
             return
         self._undo.append(self.to_model())
         self.load_model(self._redo.pop())
+        self.status.setText("اتعادت ✓ | redone")
 
     # ---------- editing ----------
     def _add_shape(self, item):
@@ -894,8 +897,10 @@ class DrawPanel(QWidget):
     def delete_selected(self):
         sel = self.canvas._scene.selectedItems()
         if not sel:
+            self.status.setText("حدد عنصر الأول | select something to delete first")
             return
         self._snapshot_push()
+        self.status.setText("اتمسح %d | deleted %d" % (len(sel), len(sel)))
         for it in sel:
             if isinstance(it, Edge):
                 for node in (it.a, it.b):
@@ -910,6 +915,7 @@ class DrawPanel(QWidget):
     def copy_selected(self):
         sel = self._selected_shapes()
         if not sel:
+            self.status.setText("حدد شكل الأول | select a shape to copy first")
             return
         idx = {id(s): i for i, s in enumerate(sel)}
         self._clipboard = {
@@ -922,6 +928,7 @@ class DrawPanel(QWidget):
 
     def paste(self):
         if not self._clipboard:
+            self.status.setText("الحافظة فاضية - انسخ شكل الأول | clipboard is empty - copy a shape first")
             return
         self._snapshot_push()
         self.canvas._scene.clearSelection()
@@ -936,10 +943,12 @@ class DrawPanel(QWidget):
         for e in self._clipboard["edges"]:
             self.canvas._scene.addItem(
                 Edge(shapes[e["a"]], shapes[e["b"]], e.get("label", ""), e.get("style", "straight")))
+        self.status.setText("اتلصق %d | pasted %d" % (len(shapes), len(shapes)))
 
     def group_selected(self):
         sel = self._selected_shapes()
         if len(sel) < 2:
+            self.status.setText("حدد شكلين على الأقل عشان تجمّع | select at least 2 shapes to group")
             return
         self._group_seq += 1
         gid = self._group_seq
@@ -948,8 +957,13 @@ class DrawPanel(QWidget):
         self.status.setText("اتجمعوا | grouped %d" % len(sel))
 
     def ungroup_selected(self):
+        sel = [s for s in self._selected_shapes() if s.group_id is not None]
+        if not sel:
+            self.status.setText("مفيش مجموعة متحددة | no grouped shape selected")
+            return
         for s in self._selected_shapes():
             s.group_id = None
+        self.status.setText("اتفكّت المجموعة ✓ | ungrouped %d" % len(sel))
 
     def rename_item(self, it):
         if not isinstance(it, ShapeItem):
@@ -1193,10 +1207,17 @@ class DrawPanel(QWidget):
         self.tpl.setCurrentIndex(0)
         self.status.setText("template | قالب: " + name)
 
+    def _zoom_by(self, f):
+        self.canvas.scale(f, f)
+        self.status.setText("zoom %d%%" % round(self.canvas.transform().m11() * 100))
+
     def zoom_fit(self):
-        if self.items():
-            self.canvas.fitInView(self.canvas._scene.itemsBoundingRect().adjusted(-60, -60, 60, 60),
-                                  Qt.KeepAspectRatio)
+        if not self.items():
+            self.status.setText("مفيش عناصر للملاءمة | nothing to fit - the canvas is empty")
+            return
+        self.canvas.fitInView(self.canvas._scene.itemsBoundingRect().adjusted(-60, -60, 60, 60),
+                              Qt.KeepAspectRatio)
+        self.status.setText("اتظبط الحجم ✓ | fitted to view")
 
     # ---------- export ----------
     def to_svg(self, animated=True):
