@@ -101,6 +101,19 @@ def _mono(size=10):
     return f
 
 
+def _child_setup(slave_fd):
+    """New session AND make the pty slave its controlling terminal, so ssh/sudo can
+    always open /dev/tty for a password prompt instead of falling back to askpass."""
+    def fn():
+        os.setsid()
+        try:
+            import fcntl, termios
+            fcntl.ioctl(slave_fd, termios.TIOCSCTTY, 0)
+        except Exception:
+            pass
+    return fn
+
+
 class PtyTerminal(QWidget):
     """One terminal tab: view + real PTY behind it."""
 
@@ -163,7 +176,9 @@ class PtyTerminal(QWidget):
         # interactive tabs never inherit askpass plumbing (zeroshell 1.20.9 leak class);
         # the SFTP/remote-workspace helpers manage that on their own subprocesses only
         env.pop("SSH_ASKPASS", None)
-        env.pop("SSH_ASKPASS_REQUIRE", None)
+        # 3.90.1: ssh in an interactive tab must prompt on the tab's own tty. "never" stops it
+        # from silently falling back to a GUI askpass helper (which answers "Permission denied")
+        env["SSH_ASKPASS_REQUIRE"] = "never"
         if self.shell == "bash":
             return [self.shell_path, "-i"], env
         if self.shell == "zsh":
@@ -190,7 +205,7 @@ class PtyTerminal(QWidget):
         try:
             self.proc = subprocess.Popen(
                 argv, stdin=slave, stdout=slave, stderr=slave,
-                preexec_fn=os.setsid, cwd=self.cwd, env=env, close_fds=True)
+                preexec_fn=_child_setup(slave), cwd=self.cwd, env=env, close_fds=True)
         except Exception as ex:
             os.close(master)
             os.close(slave)
