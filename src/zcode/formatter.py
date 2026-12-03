@@ -181,6 +181,32 @@ def format_text(text, path):
             return format_css(text), "css"
         if ext in (".py", ".pyw"):
             return format_python(text, path)
+        if ext in (".c", ".h", ".cpp", ".cc", ".cxx", ".hpp", ".hh"):
+            return format_cfamily(text)
     except Exception as e:
         return text, "not formatted: %s" % str(e).splitlines()[0][:100]
     return _tidy(text), "whitespace only"
+
+
+def _clang_format_bin():
+    """Bundled clang-format first (the package installs it), then the system one."""
+    import shutil as _sh
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "bin", "clang-format")
+    if os.path.isfile(here) and os.access(here, os.X_OK):
+        return here
+    return _sh.which("clang-format")
+
+
+def format_cfamily(text):
+    """Real clang-format (LLVM style default) for C/C++/headers. Bundled in the
+    package, so there is no manual install; without any binary the text comes
+    back with an honest note instead of a fake reformat."""
+    import subprocess
+    b = _clang_format_bin()
+    if not b:
+        return text, "clang-format not found"
+    r = subprocess.run([b, "--style=LLVM"], input=text.encode(),
+                       capture_output=True, timeout=20)
+    if r.returncode != 0 or not r.stdout:
+        return text, "clang-format: " + (r.stderr.decode(errors="replace").splitlines() or ["failed"])[0][:80]
+    return r.stdout.decode(), "clang-format"

@@ -78,7 +78,7 @@ _L("terraform", "Terraform | تيرافورم", extensions=(".tf",), lexer="bash
 _L("nginx", "Nginx | إنجنكس", extensions=(".nginx", ".conf"),
    filenames=("nginx.conf",), lexer="bash", icon="nginx")
 _L("cpp", "C/C++ | سي/سي++",
-   extensions=(".c", ".h", ".cpp", ".cc", ".cxx", ".hpp"), lexer="cpp",
+   extensions=(".c", ".h", ".cpp", ".cc", ".cxx", ".hpp", ".hh"), lexer="cpp",
    comment="//")
 _L("java", "Java | جافا", extensions=(".java",), lexer="java", comment="//")
 _L("php", "PHP | بي إتش بي", extensions=(".php", ".phtml"), lexer="html", comment="//")
