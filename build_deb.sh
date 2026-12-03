@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 cd "$(dirname "$0")"
-PKG=z-code_3.74.0_all
+PKG=z-code_3.75.0_all
 rm -rf dist/$PKG dist/$PKG.deb
 mkdir -p dist/$PKG/DEBIAN dist/$PKG/opt/z-code dist/$PKG/usr/bin \
   dist/$PKG/usr/share/applications \
@@ -46,13 +46,13 @@ StartupNotify=true
 DESK
 cat > dist/$PKG/DEBIAN/control <<'CTRL'
 Package: z-code
-Version: 3.74.0
+Version: 3.75.0
 Section: devel
 Priority: optional
 Architecture: all
 Maintainer: Zeyad Hossam
 Depends: python3 (>= 3.8), python3-pyqt5, python3-pyqt5.qsci, python3-pyqt5.qtsvg, python3-yaml, python3-pyqt5.qtwebengine, openssl, openssh-client, iputils-ping
-Recommends: ruby, php-cli, php-xdebug, default-jdk, gdb, g++, node-typescript, python3-paramiko, ansible, traceroute, certbot, wireguard-tools, docker.io, rdesktop, remmina, freerdp2-x11, awscli, git, shellcheck
+Recommends: ruby, gradle, maven, php-cli, php-xdebug, default-jdk, gdb, g++, node-typescript, python3-paramiko, ansible, traceroute, certbot, wireguard-tools, docker.io, rdesktop, remmina, freerdp2-x11, awscli, git, shellcheck
 Description: Z Code - native DevOps IDE
  A native desktop IDE for DevOps and web: smart completion with ghost text,
  path dropdowns, embedded terminal, file generators, Docker/K8s/Git/SSH
