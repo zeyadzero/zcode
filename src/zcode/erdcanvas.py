@@ -24,11 +24,18 @@ from . import userfile as _uf
 TITLE_H = 24
 ROW_H = 18
 BOX_W = 200
+def _on_accent():
+    from .theme import is_dark, ui, _CURRENT, DEFAULT_THEME
+    return QColor("#10131C") if is_dark(_CURRENT or DEFAULT_THEME) else QColor("#FFFDF6")
+
+
 def _pal():
-    from PyQt5.QtWidgets import QApplication
-    p = QApplication.palette()
-    return {"bg": p.window().color(), "fg": p.windowText().color(),
-            "base": p.base().color(), "hi": p.highlight().color()}
+    """Colors from the app's own theme (theme colors only, dark and light)."""
+    from .theme import ui
+    c = ui()
+    return {"bg": QColor(c["bg"]), "fg": QColor(c["text"]),
+            "base": QColor(c["panel"]), "hi": QColor(c["accent"]),
+            "border": QColor(c["border"]), "dim": QColor(c.get("dim", c["text"]))}
 
 
 def _load_layouts():
@@ -77,22 +84,22 @@ class TableBox(QGraphicsItem):
         pal = _pal()
         r = self.boundingRect()
         sel = self.isSelected()
-        p.setPen(QPen(pal["hi"] if sel else pal["fg"], 2 if sel else 1))
-        p.setBrush(pal["hi"] if sel else pal["fg"])
+        p.setPen(QPen(pal["hi"] if sel else pal["border"], 2 if sel else 1))
+        p.setBrush(pal["hi"])
         p.drawRect(QRectF(0, 0, BOX_W, TITLE_H))
         p.setBrush(pal["base"])
         p.drawRect(QRectF(0, TITLE_H, BOX_W, self.h - TITLE_H))
         f = QFont(p.font())
         f.setBold(True)
         p.setFont(f)
-        p.setPen(pal["bg"])
+        p.setPen(_on_accent())
         p.drawText(QRectF(6, 0, BOX_W - 12, TITLE_H), Qt.AlignVCenter, self.name)
         f.setBold(False)
         p.setFont(f)
         for i, (cn, typ, nn, pk) in enumerate(self.columns):
             y = TITLE_H + ROW_H * i
             p.setPen(pal["fg"])
-            mark = "🔑 " if pk else ("🔗 " if cn in self.fks_for else "   ")
+            mark = "PK  " if pk else ("FK  " if cn in self.fks_for else "")
             p.drawText(QRectF(4, y, BOX_W - 8, ROW_H), Qt.AlignVCenter,
                        "%s%s  %s" % (mark, cn, (typ or "")[:18]))
 
@@ -127,7 +134,7 @@ class Edge(QGraphicsItem):
     def paint(self, p, opt, widget=None):
         pal = _pal()
         a, b = self._ends()
-        p.setPen(QPen(pal["fg"], 1.4))
+        p.setPen(QPen(pal["hi"], 1.4))
         p.drawLine(a, b)
         # arrow at the referenced end
         d = b - a
@@ -136,14 +143,14 @@ class Edge(QGraphicsItem):
         tip = b
         p1 = QPointF(tip.x() - 10 * ux - 5 * uy, tip.y() - 10 * uy + 5 * ux)
         p2 = QPointF(tip.x() - 10 * ux + 5 * uy, tip.y() - 10 * uy - 5 * ux)
-        p.setBrush(pal["fg"])
+        p.setBrush(pal["hi"])
         p.drawPolygon(QPolygonF([tip, p1, p2]))
         # label "col → ref_col" at the middle
         mid = QPointF((a.x() + b.x()) / 2, (a.y() + b.y()) / 2)
         f = QFont(p.font())
         f.setPointSizeF(max(7.0, f.pointSizeF() - 1.5))
         p.setFont(f)
-        label = "%s → %s" % (self.col, self.ref_col)
+        label = "%s -> %s" % (self.col, self.ref_col)
         p.setPen(pal["hi"])
         p.drawText(mid + QPointF(4, -4), label)
 
@@ -271,6 +278,7 @@ class ErdView(QGraphicsView):
     def __init__(self, scene, parent=None):
         super().__init__(scene, parent)
         self.setRenderHint(QPainter.Antialiasing)
+        self.setBackgroundBrush(_pal()["bg"])
         self.setDragMode(QGraphicsView.ScrollHandDrag)
         self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
 
