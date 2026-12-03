@@ -17,7 +17,7 @@ from PyQt5.QtWidgets import (QSizePolicy, QWidget, QVBoxLayout, QHBoxLayout, QLa
                              QLineEdit, QInputDialog, QSplitter, QHeaderView, QFormLayout,
                              QDialog, QDialogButtonBox, QAbstractItemView)
 from PyQt5.QtCore import Qt
-from PyQt5.QtWidgets import QMessageBox
+from PyQt5.QtWidgets import QMessageBox, QMenu
 from PyQt5.QtGui import QFont
 from . import drivers
 from . import userfile as _uf
@@ -1128,6 +1128,22 @@ class DBPanel(QWidget):
         f.addRow("user", user)
         f.addRow("db", db)
         f.addRow("SQLite file", pw)
+        ssh_host = QLineEdit()
+        ssh_user = QLineEdit()
+        ssh_port = QLineEdit("22")
+        ssh_key = QLineEdit()
+        kpick = QPushButton("…")
+        kpick.clicked.connect(lambda: ssh_key.setText(
+            QFileDialog.getOpenFileName(d, "SSH private key", os.path.expanduser("~/.ssh"))[0] or ssh_key.text()))
+        krow = QHBoxLayout()
+        krow.addWidget(ssh_key, 1)
+        krow.addWidget(kpick)
+        kw = QWidget()
+        kw.setLayout(krow)
+        f.addRow("SSH tunnel host (اختياري | optional)", ssh_host)
+        f.addRow("SSH user", ssh_user)
+        f.addRow("SSH port", ssh_port)
+        f.addRow("SSH key (مفتاح | key file)", kw)
         res = QLabel("")
         res.setWordWrap(True)
         f.addRow(res)
@@ -1136,7 +1152,9 @@ class DBPanel(QWidget):
             return {"name": name.text() or (path.text() or host.text()),
                     "type": typ.currentText(), "host": host.text(),
                     "port": port.text(), "user": user.text(),
-                    "db": db.text(), "path": path.text()}
+                    "db": db.text(), "path": path.text(),
+                    "ssh_host": ssh_host.text().strip(), "ssh_user": ssh_user.text().strip(),
+                    "ssh_port": ssh_port.text().strip() or "22", "ssh_key": ssh_key.text().strip()}
 
         def test():
             miss = driver_missing(typ.currentText())
@@ -1303,6 +1321,11 @@ class DBPanel(QWidget):
                            lambda: self.open_query(data["conn"], trigger_template(k, data["table"])))
             menu.addAction("أضف عمود | add column",
                            lambda: self._alter_add_column(data["conn"], data["table"]))
+            if k in SQL_KINDS:
+                menu.addAction("استيراد ملف في الجدول ده | import file into this table",
+                               lambda: self.import_file(data["conn"], data["table"]))
+                menu.addAction("انقل لاتصال تاني | transfer to another connection",
+                               lambda: self.transfer_table_dialog(data["conn"], data["table"]))
         if isinstance(data, dict) and data.get("trigger"):
             menu.addAction("اعرض التعريف | show definition",
                            lambda: self.open_query(data["conn"], data.get("sql") or "-- (empty)"))
@@ -1310,11 +1333,82 @@ class DBPanel(QWidget):
                            lambda: self.open_query(data["conn"], self._backends[data["conn"]].drop_trigger_sql(data["trigger"], data.get("table"))))
         if item is not None and not item.parent():
             cfg = data if isinstance(data, dict) else {}
+            if cfg.get("type") in SQL_KINDS:
+                menu.addAction("استيراد ملف (CSV / JSON) كجدول جديد | import file (CSV / JSON) as a new table",
+                               lambda: self.import_file(cfg.get("name"), None))
             menu.addAction("Connection string | سلسلة الاتصال",
                            lambda: self.show_connection_strings(cfg))
             menu.addAction("كل التريجرز | all triggers",
                            lambda: self.show_triggers(cfg.get("name"), None))
         menu.exec_(self.tree.viewport().mapToGlobal(pos))
+
+    # ---------- import / transfer (3.86.0) ----------
+    def import_file(self, conn_name, table=None):
+        from . import dbstudio
+        b = self._backends.get(conn_name)
+        if not b or not b.is_sql:
+            self.status.setText("اتصل الأول بقاعدة SQL | connect to a SQL connection first")
+            return
+        path, _ = QFileDialog.getOpenFileName(self, "Import | استيراد", "",
+                                              "Data (*.csv *.tsv *.json);;All (*)")
+        if not path:
+            return
+        try:
+            cols, rows = dbstudio.read_source(path)
+        except Exception as e:
+            QMessageBox.warning(self, "Import | استيراد", "%s" % e)
+            return
+        types = dbstudio.infer_types(cols, rows)
+        create = table is None
+        default = table or re.sub(r"\W+", "_", os.path.splitext(os.path.basename(path))[0]) or "imported"
+        name, ok = QInputDialog.getText(
+            self, "Import | استيراد",
+            "%d صف، %d عمود (%s)\nاسم الجدول %s | table name%s:" % (
+                len(rows), len(cols), ", ".join("%s %s" % (c, types[c]) for c in cols[:8]),
+                "الجديد" if create else "الموجود",
+                " (new)" if create else " (existing: rows are appended)"),
+            QLineEdit.Normal, default)
+        if not ok or not name.strip():
+            return
+        try:
+            n = dbstudio.import_rows(b, name.strip(), cols, rows, create=create, types=types)
+        except Exception as e:
+            QMessageBox.warning(self, "Import failed | فشل الاستيراد",
+                                "%s\n(اتلغى كله، مفيش حاجة اتغيرت | rolled back, nothing changed)" % e)
+            return
+        self.status.setText("✓ اتستورد %d صف في %s | imported %d rows into %s" % (n, name, n, name))
+        try:
+            ci = self._conn_item(conn_name)
+            if ci is not None:
+                ci.takeChildren()
+                self._populate_schema(ci, conn_name)
+        except Exception:
+            pass
+
+    def transfer_table_dialog(self, conn_name, table):
+        from . import dbstudio
+        src = self._backends.get(conn_name)
+        others = [n for n, bk in self._backends.items() if n != conn_name and bk.is_sql]
+        if not src or not others:
+            QMessageBox.information(self, "Transfer | نقل",
+                                    "اتصل بقاعدة SQL تانية الأول | connect to a second SQL connection first")
+            return
+        dst_name, ok = QInputDialog.getItem(self, "Transfer | نقل", "إلى اتصال | to connection:",
+                                            others, 0, False)
+        if not ok:
+            return
+        new_name, ok = QInputDialog.getText(self, "Transfer | نقل",
+                                            "اسم الجدول في الهدف | target table name:",
+                                            QLineEdit.Normal, table)
+        if not ok or not new_name.strip():
+            return
+        try:
+            n = dbstudio.transfer_table(src, self._backends[dst_name], table, dst_table=new_name.strip())
+        except Exception as e:
+            QMessageBox.warning(self, "Transfer failed | فشل النقل",
+                                "%s\n(اتلغى كله | rolled back)" % e)
+            return
+        self.status.setText("✓ اتنقل %d صف إلى %s.%s | transferred %d rows" % (n, dst_name, new_name, n))
 
     def show_triggers(self, conn_name, table):
         b = self._backends.get(conn_name)

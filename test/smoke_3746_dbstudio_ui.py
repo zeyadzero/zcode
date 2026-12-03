@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""smoke_3746: data studio layer I in the REAL UI (3.86.0): DBPanel with two real
+SQLite connections - right-click menu offers import/transfer, the import flow
+(file dialog + name prompt monkeypatched, everything else real) creates a table,
+the transfer flow copies it to the second connection, and the new connection
+dialog exposes the SSH tunnel fields."""
+import os, sys, tempfile, json
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
+home = tempfile.mkdtemp(); os.environ["HOME"] = home
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "src"))
+FAIL = []
+def check(n, c):
+    print(("ok  " if c else "FAIL") + " " + n)
+    if not c: FAIL.append(n)
+
+from PyQt5.QtWidgets import QApplication, QFileDialog, QInputDialog, QMenu, QMessageBox, QDialog
+from PyQt5.QtCore import QPoint
+app = QApplication([])
+from zcode import dbclient as D
+D.CONNS_FILE = os.path.join(home, "conns.json")
+a, b2 = os.path.join(home, "a.db"), os.path.join(home, "b.db")
+D.save_conns([{"name": "A", "type": "SQLite", "path": a}, {"name": "B", "type": "SQLite", "path": b2}])
+p = D.DBPanel()
+p._reload()
+items = {p.tree.topLevelItem(i).data(0, 0x100)["name"]: p.tree.topLevelItem(i) for i in range(p.tree.topLevelItemCount())}
+check("two saved connections listed", set(items) == {"A", "B"})
+p._connect_item(items["A"]); p._connect_item(items["B"])
+check("both connected", "A" in p._backends and "B" in p._backends)
+
+csvp = os.path.join(home, "pets.csv")
+open(csvp, "w").write("id,name,age\n1,Rex,3\n2,Tom,5\n3,Zed,1.5\n")
+QFileDialog.getOpenFileName = staticmethod(lambda *a, **k: (csvp, ""))
+QInputDialog.getText = staticmethod(lambda *a, **k: ("pets", True))
+p.import_file("A", None)
+rows = p._backends["A"].execute("select id,name,age from pets order by id")[1]
+check("import: 3 rows in A.pets, ints/floats typed", len(rows) == 3 and rows[0][0] == 1 and rows[2][2] == 1.5)
+check("import: status says imported", "3" in p.status.text())
+
+QInputDialog.getItem = staticmethod(lambda *a, **k: ("B", True))
+QInputDialog.getText = staticmethod(lambda *a, **k: ("pets_copy", True))
+p.transfer_table_dialog("A", "pets")
+rows = p._backends["B"].execute("select count(*) from pets_copy")[1]
+check("transfer: 3 rows landed in B.pets_copy", rows[0][0] == 3)
+
+# failing import rolls back and does not crash the UI
+warned = []
+QMessageBox.warning = staticmethod(lambda *a, **k: warned.append(a[2]))
+QInputDialog.getText = staticmethod(lambda *a, **k: ("pets", True))   # exists -> create fails
+p.import_file("A", None)
+check("failed import shows a rollback warning", len(warned) == 1 and "rolled back" in warned[0])
+check("failed import left data unchanged", p._backends["A"].execute("select count(*) from pets")[1][0][0] == 3)
+
+# right-click menu on a table and on a connection
+captured = []
+QMenu.exec_ = lambda self, *a, **k: captured.append([x.text() for x in self.actions()])
+ci = items["A"]
+# find a table child
+tbl = None
+for i in range(ci.childCount()):
+    d = ci.child(i).data(0, 0x100)
+    if isinstance(d, dict) and d.get("table") == "pets":
+        tbl = ci.child(i)
+p.tree.visualItemRect = lambda it: p.tree.visualItemRect.__class__  # unused
+p.tree.itemAt = lambda pos, _it=[tbl, ci]: _it.pop(0)
+p._tree_menu(QPoint(1, 1)); p._tree_menu(QPoint(1, 1))
+check("table menu has import + transfer", tbl is not None and any("import file into this table" in t for t in captured[0])
+      and any("transfer to another connection" in t for t in captured[0]))
+check("connection menu has import-as-new-table", any("as a new table" in t for t in captured[1]))
+
+# new-connection dialog shows SSH tunnel fields
+seen = []
+def fake_exec(self):
+    from PyQt5.QtWidgets import QLabel
+    seen.extend(l.text() for l in self.findChildren(QLabel))
+    return 0
+QDialog.exec_ = fake_exec
+p._add()
+check("new-connection dialog has SSH tunnel host/user/port/key rows",
+      all(any(k in t for t in seen) for k in ("SSH tunnel host", "SSH user", "SSH port", "SSH key")))
+print()
+if FAIL:
+    print("FAILURES:", FAIL); sys.exit(1)
+print("ALL CHECKS PASSED")
