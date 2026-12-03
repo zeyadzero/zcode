@@ -173,6 +173,17 @@ def log_command(log, ec, cwd, cmd):
     with _private_open(log, "a") as f:
         f.write(json.dumps({"t": time.time(), "exit": int(ec), "cwd": mask(cwd), "cmd": mask(cmd)}, ensure_ascii=False) + "\n")
 
+def log_remote(log, cmd, keys=None):
+    """A command captured inside an ssh/zssh pane (keystroke-level, no remote
+    install). exit code is unknown across the channel: recorded as None.
+    keys carries a full-screen episode's raw keystrokes (unicode-escaped)."""
+    row = {"t": time.time(), "exit": None, "cwd": "(ssh)", "cmd": mask(cmd), "remote": True}
+    if keys is not None:
+        row["keys"] = keys[:8000]
+    with _private_open(log, "a") as f:
+        f.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
 def scrub_all():
     """Rewrite any session logs (e.g. recorded by 1.0.0) so they hold no raw secrets."""
     if not os.path.isdir(SESSIONS): return

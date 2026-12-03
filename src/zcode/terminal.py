@@ -20,6 +20,7 @@ from PyQt5.QtWidgets import (QWidget, QPlainTextEdit, QVBoxLayout, QHBoxLayout,
 from .theme import THEMES, DEFAULT_THEME
 from .i18n import pick
 from .emulator import EmulatorView, mono_font
+from . import zrunbook as _zrunbook
 
 ANSI_COLORS = {
     30: "#4B5263", 31: "#E06C75", 32: "#7EC699", 33: "#E5C07B",
@@ -119,6 +120,16 @@ class PtyTerminal(QWidget):
         self._last_size = (0, 0)
         self._rcfile = None
         self._rb_recording = False
+        self._rb_log = None          # session jsonl while the runbook records
+        self._rb_buf = bytearray()   # clean typed bytes for the current remote line
+        self._rb_dirty = False       # arrows/history/tab touched the line: trust the screen
+        self._rb_prompt = None       # screen prefix at line start (the remote prompt)
+        self._rb_start_y = None      # screen row where the current line began
+        self._rb_keys = None         # bytearray during a full-screen (alt) episode
+        self._rb_ep_cmd = None       # command line that opened the episode
+        self._rb_last_cmd = None
+        self._rb_last_prompt = ""    # last clean prompt: strips recalled lines too
+        self._rb_rcache = (0.0, False)   # (time, is_remote_session)
         self._zdotdir = None
         self.font_size = 10
         self.theme = theme
@@ -213,6 +224,7 @@ class PtyTerminal(QWidget):
         self.proc = None
 
     def write(self, data):
+        self._rb_capture(data)
         if self.master_fd is not None:
             try:
                 os.write(self.master_fd, data)
@@ -241,6 +253,8 @@ class PtyTerminal(QWidget):
             return
         if data:
             self.view.feed_bytes(data)
+            if self._rb_keys is not None and not self.view.screen.alt:
+                self._flush_keys()
         else:
             self._shell_died()
 
@@ -296,11 +310,174 @@ class PtyTerminal(QWidget):
         exports = " ".join("%s=%s" % (k, shlex.quote(v)) for k, v in env_extra.items())
         self.write(("export %s; . %s\r" % (exports, shlex.quote(rc_path))).encode("utf-8", "ignore"))
         self._rb_recording = True
+        self._rb_log = (env_extra or {}).get("ZR_LOG")
+        self._rb_buf = bytearray(); self._rb_dirty = False
+        self._rb_prompt = None; self._rb_start_y = None
 
     def detach_recording(self):
         """Remove the hook from a live shell (only used on idle tabs)."""
         self.write(b'PROMPT_COMMAND="${PROMPT_COMMAND#__zr_hook}"; PROMPT_COMMAND="${PROMPT_COMMAND#;}"; unset ZR_LOG ZR_PY; unset -f __zr_hook\r')
         self._rb_recording = False
+        self._rb_log = None
+        self._rb_keys = None
+
+    # ---------- runbook: ssh/zssh pane + full-screen capture (3.75.0) ----------
+    def _descendants(self):
+        # (pid, comm) of every process below this tab's shell.
+        if not self.proc or self.proc.poll() is not None:
+            return []
+        kids = {}
+        try:
+            for pid in os.listdir("/proc"):
+                if not pid.isdigit():
+                    continue
+                try:
+                    with open("/proc/%s/stat" % pid, "rb") as f:
+                        parts = f.read().rsplit(b")", 1)[1].split()
+                    with open("/proc/%s/comm" % pid, "rb") as f:
+                        comm = f.read().strip().decode("utf-8", "replace")
+                    kids.setdefault(int(parts[1]), []).append((int(pid), comm))
+                except (OSError, IndexError, ValueError):
+                    continue
+        except OSError:
+            pass
+        out, stack = [], [self.proc.pid]
+        while stack:
+            for (k, c) in kids.get(stack.pop(), []):
+                out.append((k, c)); stack.append(k)
+        return out
+
+    def _remote_session(self):
+        # True while an ssh/zssh/mosh client runs under this tab (cached 1s).
+        import time as _t
+        now = _t.time()
+        if now - self._rb_rcache[0] < 1.0:
+            return self._rb_rcache[1]
+        found = any(c in ("ssh", "zssh", "mosh", "mosh-client")
+                    for _p, c in self._descendants())
+        self._rb_rcache = (now, found)
+        return found
+
+    _PW_RE = None
+
+    def _password_prompt(self):
+        # The screen line up to the cursor ends in a password/passphrase
+        # prompt (ssh, sudo, su, mysql -p): typed secrets never echo, so the
+        # line shows only the prompt. Secrets must never be recorded.
+        if PtyTerminal._PW_RE is None:
+            PtyTerminal._PW_RE = re.compile(
+                r"(?i)(password|passphrase|كلمة\s*السر)\s*[:：]?\s*$")
+        try:
+            scr = self.view.screen
+            line = scr.display[scr.cursor.y][:scr.cursor.x].rstrip()
+        except Exception:
+            return False
+        return bool(PtyTerminal._PW_RE.search(line))
+
+    def _screen_cmd(self):
+        # The command on the screen: prompt snapshotted at line start,
+        # content read at Enter. Survives history recall and tab completion
+        # (zterminal 0.8.2 lesson: raw keystrokes log garbage).
+        try:
+            scr = self.view.screen
+            y2, x2 = scr.cursor.y, scr.cursor.x
+            y1 = self._rb_start_y if self._rb_start_y is not None else y2
+            y1 = max(0, min(y1, y2))
+            txt = ""
+            for y in range(y1, y2 + 1):
+                row = scr.display[y]
+                if y == y1 and y == y2:
+                    txt += row[:x2]
+                elif y == y1:
+                    txt += row.rstrip()
+                else:
+                    txt += row[:x2] if y == y2 else row.rstrip()
+            p = self._rb_prompt or self._rb_last_prompt or ""
+            if p and txt.startswith(p):
+                txt = txt[len(p):]
+            return txt.strip()
+        except Exception:
+            return ""
+
+    def _rb_capture(self, data):
+        # Keystroke-driven capture for remote panes. Local commands are
+        # logged by the shell hook; here we only watch panes whose shell has
+        # an ssh/zssh/mosh descendant, so nothing is double-logged.
+        if not (self._rb_recording and self._rb_log):
+            return
+        try:
+            if not os.path.isfile(self._rb_log + ".active"):
+                return
+        except OSError:
+            return
+        if not self._remote_session():
+            return
+        scr = self.view.screen
+        if scr.alt:                      # full-screen app: raw replay stream
+            if self._rb_keys is None:
+                self._rb_keys = bytearray()
+                self._rb_ep_cmd = self._rb_last_cmd or ""
+            self._rb_keys += data
+            return
+        i = 0
+        while i < len(data):
+            c = data[i]
+            if c == 0x1b:                # escape sequence (arrows, history): screen is truth
+                self._rb_dirty = True
+                i += 1
+                if i < len(data) and data[i:i + 1] == b"[":
+                    i += 1
+                    while i < len(data) and not (0x40 <= data[i] <= 0x7e):
+                        i += 1
+                    i += i < len(data)
+                else:
+                    i += 1
+                continue
+            if c in (0x0d, 0x0a):        # Enter
+                cmd = self._screen_cmd()
+                if not cmd:
+                    cmd = self._rb_buf.decode("utf-8", "replace").strip()
+                self._rb_buf = bytearray(); self._rb_dirty = False
+                self._rb_prompt = None; self._rb_start_y = None
+                if cmd:
+                    if self._password_prompt():
+                        _zrunbook.log_remote(self._rb_log,
+                            "(password input not recorded | إدخال كلمة سر مش متسجل)")
+                    else:
+                        self._rb_last_cmd = cmd
+                        _zrunbook.log_remote(self._rb_log, cmd)
+                i += 1
+                continue
+            if c in (0x7f, 0x08):
+                if self._rb_buf:
+                    self._rb_buf.pop()
+            elif c in (0x03, 0x15):      # Ctrl-C / Ctrl-U
+                self._rb_buf = bytearray()
+            elif c == 0x09:              # tab may complete: screen is truth
+                self._rb_dirty = True
+            elif c >= 0x20:
+                if not self._rb_buf and not self._rb_dirty and self._rb_prompt is None:
+                    try:
+                        self._rb_prompt = scr.display[scr.cursor.y][:scr.cursor.x]
+                        self._rb_start_y = scr.cursor.y
+                        if self._rb_prompt:
+                            self._rb_last_prompt = self._rb_prompt
+                    except Exception:
+                        pass
+                self._rb_buf.append(c)
+            i += 1
+
+    def _flush_keys(self):
+        keys = bytes(self._rb_keys or b"")
+        self._rb_keys = None
+        cmd = self._rb_ep_cmd or "(full-screen app | تطبيق ملء الشاشة)"
+        self._rb_ep_cmd = None
+        if not (keys and self._rb_log):
+            return
+        import base64
+        _zrunbook.log_remote(self._rb_log,
+            cmd + "  (full-screen keystrokes recorded | ضغطات ملء الشاشة متسجلة)",
+            keys=base64.b64encode(keys).decode("ascii"))
 
     def run_command(self, cmd):
         self.write(cmd.encode("utf-8") + b"\r")
@@ -352,6 +529,11 @@ class TerminalTabs(QWidget):
         lay.addLayout(header)
 
         self._rb_hook = None   # (rc_content, env_extra) while a runbook records
+        self._rb_log_path = None
+        self._rb_edit_watch = {}   # editor pid -> {"files": {path: snapshot|None}, "comm": str}
+        self._rb_timer = QTimer(self)
+        self._rb_timer.setInterval(700)
+        self._rb_timer.timeout.connect(self._rb_scan_editors)
 
         self.tabs = QTabWidget()
         self.tabs.setTabsClosable(True)
@@ -389,6 +571,9 @@ class TerminalTabs(QWidget):
         restarting it (3.74.0). Idle tabs get the hook injected into the live
         shell; tabs running a program or holding unsent typed input are left
         alone and returned as skipped. Tabs opened from now on spawn hooked."""
+        self._rb_log_path = (env_extra or {}).get("ZR_LOG")
+        self._rb_edit_watch = {}
+        self._rb_timer.start()
         fd, rc_path = tempfile.mkstemp(suffix=".rc", prefix="zcode-rb-")
         with os.fdopen(fd, "w") as f:
             f.write(rc_content)
@@ -413,6 +598,9 @@ class TerminalTabs(QWidget):
         (their PS1 marker cleans itself)."""
         hook = self._rb_hook
         self._rb_hook = None
+        self._rb_timer.stop()
+        self._rb_edit_watch = {}
+        self._rb_log_path = None
         if hook:
             log = (hook[1] or {}).get("ZR_LOG")
             if log:
@@ -431,6 +619,96 @@ class TerminalTabs(QWidget):
             except OSError:
                 pass
             self._rb_rc_path = None
+
+    # ----- runbook: local full-screen editor watch (3.75.0) -----
+    EDITORS = ("vim", "nvim", "vi", "nano", "pico", "emacs", "micro", "joe",
+               "ne", "zero", "kak", "hx", "helix", "less", "more", "most",
+               "top", "htop", "man", "watch")
+
+    _DIFF_EDITORS = ("vim", "nvim", "vi", "nano", "pico", "emacs", "micro",
+                     "joe", "ne", "zero", "kak", "hx", "helix")
+
+    def _rb_scan_editors(self):
+        # Poll hooked tabs for full-screen programs under the shell. Editors
+        # (vim/nano/zero/...) snapshot their opened files at start and log a
+        # normal runbook edit row with the real diff when they exit - what
+        # zterminal proved with real vim. Viewers (less/top/man) get a
+        # one-line session note, no keystrokes.
+        log = self._rb_log_path
+        if not log:
+            return
+        import time as _t
+        if not os.path.isfile(log + ".active"):
+            return
+        seen = {}
+        for i in range(self.tabs.count()):
+            t = self.tabs.widget(i)
+            if not getattr(t, "_rb_recording", False):
+                continue
+            for pid, comm in t._descendants():
+                if comm not in self.EDITORS:
+                    continue
+                seen[pid] = True
+                if pid in self._rb_edit_watch:
+                    continue
+                files = {}
+                if comm in self._DIFF_EDITORS:
+                    for path in self._editor_files(pid, t):
+                        files[path] = self._read_cap(path)
+                self._rb_edit_watch[pid] = {"files": files, "comm": comm,
+                                            "t": _t.time(), "noted": False}
+                if not files:
+                    _zrunbook.log_remote(log, "(%s session | جلسة %s)" % (comm, comm))
+                    self._rb_edit_watch[pid]["noted"] = True
+        for pid in list(self._rb_edit_watch):
+            if pid not in seen:
+                info = self._rb_edit_watch.pop(pid)
+                self._rb_editor_done(log, pid, info)
+
+    def _editor_files(self, pid, tab):
+        out = []
+        try:
+            raw = open("/proc/%d/cmdline" % pid, "rb").read().split(b"\0")
+            cwd = os.readlink("/proc/%d/cwd" % pid)
+        except OSError:
+            return out
+        for a in raw[1:]:
+            a = a.decode("utf-8", "replace")
+            if not a or a.startswith(("-", "+")):
+                continue
+            path = a if os.path.isabs(a) else os.path.join(cwd, a)
+            path = os.path.normpath(path)
+            out.append(path)
+        return out
+
+    @staticmethod
+    def _read_cap(path, cap=4 * 1024 * 1024):
+        try:
+            if os.path.getsize(path) > cap:
+                return "TOOBIG"
+            with open(path, "rb") as f:
+                return f.read()
+        except OSError:
+            return None
+
+    def _rb_editor_done(self, log, pid, info):
+        import difflib
+        for path, before in info["files"].items():
+            after = self._read_cap(path)
+            if before == "TOOBIG" or after == "TOOBIG":
+                _zrunbook.log_remote(log, "(file too big to diff after %s: %s | الملف كبير جدًا: %s)"
+                                     % (info["comm"], os.path.basename(path), os.path.basename(path)))
+                continue
+            if after is None and before is None:
+                continue
+            if before == after:
+                continue
+            b = (before or b"").decode("utf-8", "replace").splitlines(True)
+            a = (after or b"").decode("utf-8", "replace").splitlines(True)
+            diff = "".join(difflib.unified_diff(b, a, "before", "after"))
+            added = sum(1 for l in difflib.ndiff(b, a) if l.startswith("+ "))
+            removed = sum(1 for l in difflib.ndiff(b, a) if l.startswith("- "))
+            _zrunbook.append_edit(log, path, diff, added, removed)
 
     def close_tab(self, i):
         if self.tabs.count() <= 1:
