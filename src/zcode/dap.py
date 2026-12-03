@@ -221,6 +221,7 @@ PHP_EXT = (".php",)
 BASH_EXT = (".sh", ".bash", ".zeroshell")
 RUST_EXT = (".rs",)
 CSHARP_EXT = (".cs",)
+RUBY_EXT = (".rb",)
 
 
 def js_adapter_cmd():
@@ -316,6 +317,19 @@ def csharp_adapter_cmd():
         return None
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     boot = ("import sys; sys.path.insert(0, %r); from zcode.csharpadapter import main; main()" % root)
+    return [sys.executable, "-c", boot]
+
+
+def ruby_adapter_cmd(path):
+    """ruby/debug (rdbg) over TCP; target baked in - rdbg needs it at spawn."""
+    import sys
+    import os
+    from .rubyadapter import ruby_available
+    if not ruby_available():
+        return None
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    boot = ("import sys, os; sys.path.insert(0, %r); os.environ['ZC_RUBY_TARGET'] = %r; "
+            "from zcode.rubyadapter import main; main()" % (root, path))
     return [sys.executable, "-c", boot]
 
 

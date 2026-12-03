@@ -15,7 +15,7 @@ from PyQt5.QtWidgets import (
 )
 from .i18n import T, set_textT
 from .panels import OutputBox
-from .dap import DAPClient, DAPError, python_adapter_cmd, js_adapter_cmd, JS_EXT, c_adapter_cmd, C_EXT, java_adapter_cmd, JAVA_EXT, php_adapter_cmd, PHP_EXT, bash_adapter_cmd, BASH_EXT, go_adapter_cmd, rust_adapter_cmd, RUST_EXT, csharp_adapter_cmd, CSHARP_EXT
+from .dap import DAPClient, DAPError, python_adapter_cmd, js_adapter_cmd, JS_EXT, c_adapter_cmd, C_EXT, java_adapter_cmd, JAVA_EXT, php_adapter_cmd, PHP_EXT, bash_adapter_cmd, BASH_EXT, go_adapter_cmd, rust_adapter_cmd, RUST_EXT, csharp_adapter_cmd, CSHARP_EXT, ruby_adapter_cmd, RUBY_EXT
 from .goadapter import GO_EXT
 
 
@@ -223,6 +223,13 @@ class DebugPanel(QWidget):
                 self.out.setPlainText(T(
                     "Rust debugging needs the Rust toolchain (rustup / rustc) | "
                     "تصحيح Rust محتاج أدوات Rust (rustup / rustc)"))
+                return
+        elif ext in RUBY_EXT:
+            cmd = ruby_adapter_cmd(path)
+            if cmd is None:
+                self.out.setPlainText(T(
+                    "Ruby debugging needs ruby and the debug gem (bundled with Ruby 3.1+; otherwise: gem install debug) | "
+                    "تصحيح روبي محتاج ruby وجوهرة debug (موجودة مع روبي 3.1+؛ لو أقدم: gem install debug)"))
                 return
         elif ext in CSHARP_EXT:
             cmd = csharp_adapter_cmd()
