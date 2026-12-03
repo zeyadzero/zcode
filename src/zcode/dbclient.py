@@ -230,6 +230,7 @@ class DBBackend:
             self._db = pymysql.connect(host=host, port=self._port(),
                                        user=self.cfg.get("user", ""), password=self.password,
                                        database=self.cfg.get("db") or None, connect_timeout=6,
+                                       charset="utf8mb4",
                                        **({"ssl": self._ssl_ctx()} if ssl_on else {}))
         elif t == "PostgreSQL":
             try:

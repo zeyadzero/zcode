@@ -341,6 +341,8 @@ def create_table_design(backend, table, columns, pk=None, fks=None):
         parts.append("FOREIGN KEY (%s) REFERENCES %s (%s)" %
                      (qident(kind, col), qtable(kind, rt), qident(kind, rc)))
     sql = "CREATE TABLE %s (%s)" % (qtable(kind, table), ", ".join(parts))
+    if kind == "MySQL":
+        sql += " DEFAULT CHARSET=utf8mb4"
     cur = backend._db.cursor()
     try:
         cur.execute(sql)
@@ -600,7 +602,19 @@ def drop_user(backend, user, host=None):
         backend.execute("DROP USER '%s'@'%s'" % (_esc(u), _esc(h)))
         return
     if kind == "PostgreSQL":
-        backend.execute("DROP ROLE %s" % qident(kind, user))
+        try:
+            backend.execute("DROP ROLE %s" % qident(kind, user))
+        except Exception:
+            # the role still holds privileges: strip the public-schema ones,
+            # then retry; if it OWNS objects the error surfaces honestly
+            for stmt in ("REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM %s",
+                         "REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM %s",
+                         "REVOKE ALL PRIVILEGES ON SCHEMA public FROM %s"):
+                try:
+                    backend.execute(stmt % qident(kind, user))
+                except Exception:
+                    pass
+            backend.execute("DROP ROLE %s" % qident(kind, user))
         return
     if kind == "SQL Server":
         backend.execute("DROP LOGIN %s" % qident(kind, user))
@@ -615,6 +629,10 @@ def drop_user(backend, user, host=None):
     raise RuntimeError("حذف مستخدم مش متاح في %s | drop user not available for %s" % (kind, kind))
 
 
+def _qstar(kind, v):
+    return "*" if v == "*" else qident(kind, v)
+
+
 def grant_privs(backend, user, privs, db="*", table="*", host=None):
     """GRANT privs (e.g. 'SELECT, INSERT') on db.table to user."""
     kind = backend.kind
@@ -624,7 +642,7 @@ def grant_privs(backend, user, privs, db="*", table="*", host=None):
         else:
             u, h = user, host or "%"
         backend.execute("GRANT %s ON %s.%s TO '%s'@'%s'" % (
-            privs, qident(kind, db), qident(kind, table), _esc(u), _esc(h)))
+            privs, _qstar(kind, db), _qstar(kind, table), _esc(u), _esc(h)))
         return
     if kind == "PostgreSQL":
         if table == "*":
@@ -652,7 +670,7 @@ def revoke_privs(backend, user, privs, db="*", table="*", host=None):
         else:
             u, h = user, host or "%"
         backend.execute("REVOKE %s ON %s.%s FROM '%s'@'%s'" % (
-            privs, qident(kind, db), qident(kind, table), _esc(u), _esc(h)))
+            privs, _qstar(kind, db), _qstar(kind, table), _esc(u), _esc(h)))
         return
     if kind == "PostgreSQL":
         if table == "*":
