@@ -1,14 +1,14 @@
 #!/bin/bash
 set -e
 cd "$(dirname "$0")"
-PKG=z-code_3.81.0_all
+PKG=z-code_3.82.0_all
 rm -rf dist/$PKG dist/$PKG.deb
 mkdir -p dist/$PKG/DEBIAN dist/$PKG/opt/z-code dist/$PKG/usr/bin \
   dist/$PKG/usr/share/applications \
   dist/$PKG/usr/share/icons/hicolor/256x256/apps \
   dist/$PKG/usr/share/icons/hicolor/48x48/apps
 cp -r src/zcode dist/$PKG/opt/z-code/
-# 3.81.0: bundle the suite siblings at their native /usr paths (their
+# 3.82.0: bundle the suite siblings at their native /usr paths (their
 # launchers are absolute-path scripts): zeroshell 1.21.4 (default IDE shell)
 # and zterminal 0.9.3 (default external terminal), from the builder's debs.
 if [ -d vendor/tree/usr ]; then
@@ -55,7 +55,7 @@ StartupNotify=true
 DESK
 cat > dist/$PKG/DEBIAN/control <<'CTRL'
 Package: z-code
-Version: 3.81.0
+Version: 3.82.0
 Section: devel
 Priority: optional
 Architecture: all

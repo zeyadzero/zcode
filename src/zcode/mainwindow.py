@@ -72,7 +72,7 @@ def _scrolled(w):
     return sa
 from .i18n import apply_language, pick, T
 
-CURRENT_VERSION = "3.81.0"
+CURRENT_VERSION = "3.82.0"
 
 
 class _UpdateBridge(QObject):
@@ -2502,7 +2502,7 @@ class MainWindow(HubHost, QMainWindow):
             if txt.strip():
                 self._update_check(manual=True)
 
-        box.setText("Z Code 3.81.0\n" + T(
+        box.setText("Z Code 3.82.0\n" + T(
             "A DevOps IDE with smart completion, terminal and tools. | "
             "بيئة DevOps متكاملة: محرر بإكمال ذكي وطرفية وأدوات.") +
             "\n\nDevelop By Zeyad Hossam")
