@@ -58,7 +58,7 @@ echo "Z Code terminal - zsh ready"
 SH_PS1 = "z $(pwd) > "
 
 
-SUITE_BIN = os.environ.get("ZCODE_SUITE_BIN", "/opt/z-code/bin")
+SUITE_BIN = os.environ.get("ZCODE_SUITE_BIN", "/usr/lib/zcode/vendor/bin")
 
 
 def available_shells(shells_file="/etc/shells", extra=("/usr/bin/zeroshell",)):
@@ -71,7 +71,8 @@ def available_shells(shells_file="/etc/shells", extra=("/usr/bin/zeroshell",)):
             out.append((name, path))
     # 3.78.0: zeroshell first - bundled with Z Code and the default IDE shell
     # (user request). Bundled path, then PATH, then the system location.
-    for zp in (os.path.join(SUITE_BIN, "zeroshell"), shutil.which("zeroshell") or "", "/usr/bin/zeroshell"):
+    # 3.90.1: an installed standalone zeroshell wins; the private vendored copy is the fallback.
+    for zp in (shutil.which("zeroshell") or "", "/usr/bin/zeroshell", os.path.join(SUITE_BIN, "zeroshell")):
         add("zeroshell", zp)
     for sh in ("bash", "zsh", "fish", "sh"):
         add(sh, shutil.which(sh))
@@ -603,6 +604,7 @@ class TerminalTabs(QWidget):
             engine = None
             here = os.path.dirname(os.path.abspath(__file__))
             for p in ("/usr/lib/zterminal/runbook_engine.py",
+                      "/usr/lib/zcode/vendor/zterminal/runbook_engine.py",
                       os.path.normpath(os.path.join(here, "..", "..",
                       "vendor", "tree", "usr", "lib", "zterminal",
                       "runbook_engine.py"))):

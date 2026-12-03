@@ -9,7 +9,17 @@ from PyQt5.QtCore import Qt, QSettings, QProcess
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QListWidget, QListWidgetItem, QMenu, QLabel,
                              QDockWidget, QMainWindow)
 
-_SUITE_BIN = os.environ.get("ZCODE_SUITE_BIN", "/opt/z-code/bin")
+_SUITE_BIN = os.environ.get("ZCODE_SUITE_BIN", "/usr/lib/zcode/vendor/bin")
+
+
+def suite_tool(name, which=shutil.which):
+    """3.90.1: path of a suite tool (zeroshell, zterminal, zssh). An installed standalone
+    package wins (PATH, then /usr/bin); Z Code's private vendored copy is the fallback.
+    Returns "" when neither exists."""
+    for p in (which(name) or "", os.path.join("/usr/bin", name), os.path.join(_SUITE_BIN, name)):
+        if p and os.path.isfile(p) and os.access(p, os.X_OK):
+            return p
+    return ""
 
 TERMINALS = (
     ("gnome-terminal", lambda c: ["--"] + c),
@@ -89,9 +99,9 @@ def external_terminal_cmd(argv, which=shutil.which, detect=_detect_default_termi
     keep = ["sh", "-c", "%s; echo; echo '[press Enter to close]'; read _" % " ".join(shlex.quote(a) for a in argv)]
     # 3.78.0: zterminal is the default external terminal (user request):
     # bundled with Z Code first, then an installed one.
-    for zt in (os.path.join(_SUITE_BIN, "zterminal"), which("zterminal") or ""):
-        if zt and os.path.isfile(zt) and os.access(zt, os.X_OK):
-            return [zt, "-e"] + keep
+    zt = suite_tool("zterminal", which)
+    if zt:
+        return [zt, "-e"] + keep
     path = which("x-terminal-emulator")
     if path:
         return [path, "-e"] + keep
@@ -121,7 +131,7 @@ def use_zssh(which=shutil.which):
     Default on when zssh is installed; the user's setting wins. BatchMode
     subprocesses (sftp/scp/test) always stay on plain ssh."""
     v = str(QSettings("Zeyad", "Z Code").value("ssh/zssh", ""))
-    if which("zssh") is None:
+    if not suite_tool("zssh", which):
         return False
     return v != "0"  # installed: on unless the user turned it off
 
@@ -133,7 +143,7 @@ def set_use_zssh(on):
 def interactive_ssh_argv(user, host, port="22", key="", which=shutil.which):
     """argv for an interactive (tty) ssh session: zssh when enabled and present,
     plain ssh otherwise. Same flags either way."""
-    argv = [("zssh" if use_zssh(which) else "ssh"), "-p", str(port)]
+    argv = [(suite_tool("zssh", which) or "ssh") if use_zssh(which) else "ssh", "-p", str(port)]
     if key:
         argv += ["-i", key]
     argv.append((user + "@" if user else "") + host)
