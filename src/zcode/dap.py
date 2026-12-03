@@ -227,6 +227,7 @@ PERL_EXT = (".pl", ".perl")
 LUA_EXT = (".lua",)
 R_EXT = (".r", ".R")
 SQL_EXT = (".sql",)
+PS_EXT = (".ps1",)
 
 
 def js_adapter_cmd():
@@ -355,6 +356,18 @@ def sql_adapter_cmd():
     import os
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     boot = ("import sys; sys.path.insert(0, %r); from zcode.sqladapter import main; main()" % root)
+    return [sys.executable, "-c", boot]
+
+
+def ps_adapter_cmd():
+    """Our own PowerShell adapter (drives data/powershell/zdb.ps1 via pwsh)."""
+    import sys
+    import os
+    from .psadapter import ps_available
+    if not ps_available():
+        return None
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    boot = ("import sys; sys.path.insert(0, %r); from zcode.psadapter import main; main()" % root)
     return [sys.executable, "-c", boot]
 
 
