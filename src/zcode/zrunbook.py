@@ -379,7 +379,7 @@ __zr_hook() {
   cmd="${cmd#"${cmd%%[![:space:]]*}"}"
   if [ "$id" != "$__zr_last" ] && [ -n "$cmd" ]; then
     __zr_last="$id"
-    case "$cmd" in exit|logout|zr-*) return $ec;; esac
+    case "$cmd" in exit|logout|zr-*|"export ZR_LOG="*) return $ec;; esac
     printf '%s' "$cmd" | python3 "$ZR_PY" _log "$ZR_LOG" "$ec" "$PWD"
   fi
   return $ec

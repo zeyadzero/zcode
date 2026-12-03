@@ -456,6 +456,10 @@ class PtyTerminal(QWidget):
         if not pend or not self._rb_log:
             return
         out = self._out_since(pend["cmd"], pend.get("row"))
+        lines = out.split("\n") if out else []
+        while lines and lines[0].strip() == pend["cmd"].strip():   # a remote without a pty echoes the line again
+            lines.pop(0)
+        out = "\n".join(lines)
         _zrunbook.log_remote(self._rb_log, pend["cmd"], host=pend["host"], out=out or None)
 
     _PW_RE = None
