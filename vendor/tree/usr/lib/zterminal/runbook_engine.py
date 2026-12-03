@@ -1,10 +1,17 @@
 #!/usr/bin/env python3
-"""Z Code vendored Zeyad Runbook engine (1.0.1) - original: Zeyad Runbook - records terminal commands and builds a bilingual (AR/EN) runbook.
+"""Zeyad Runbook engine - records terminal commands and builds a bilingual (AR/EN) runbook.
 Develop By Zeyad Hossam"""
 import os, sys, json, time, shlex, subprocess, tempfile, html, datetime, re, shutil
 
-VERSION = "1.0.1"
-BANNER = "Develop By Zeyad Hossam"
+# the app version comes from zversion.py (single source of truth); the bundle
+# FORMAT version below is the .zrunbook file-format revision, not the app version.
+try:
+    from zversion import VERSION, BRAND
+except ImportError:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from zversion import VERSION, BRAND
+FORMAT_VERSION = "1.0.1"
+BANNER = BRAND
 HOME = os.path.expanduser("~")
 DATA = os.path.join(os.environ.get("XDG_DATA_HOME", os.path.join(HOME, ".local/share")), "zeyad-runbook")
 SESSIONS = os.path.join(DATA, "sessions")
@@ -668,7 +675,7 @@ def build(log, title=None, keep_failed=False, out_dir=None):
     os.chmod(psh, 0o700)
     # portable bundle: .zrunbook is first-class IDE code - reopen it to rebuild/preview
     pzrb = os.path.join(out_dir, base + ".zrunbook")
-    bundle = {"format": "zrunbook", "version": VERSION, "title": title, "brand": BANNER,
+    bundle = {"format": "zrunbook", "version": FORMAT_VERSION, "title": title, "brand": BANNER,
               "built": time.time(), "events": load(log)}
     with _private_open(pzrb, "w") as o:
         o.write(json.dumps(bundle, ensure_ascii=False, indent=1) + "\n")

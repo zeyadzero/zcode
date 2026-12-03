@@ -3,8 +3,19 @@
 A modern terminal: tabs, splits, GUI settings, runbooks, image/transparency."""
 import json, os, sys, re
 import threading
+
+# ---------------------------------------------------------------------------
+# The version lives in zversion.py only. --version, the About dialog, the
+# settings export, the crash-log header and the runbook engine all read it.
+try:
+    from zversion import VERSION, BRAND
+except ImportError:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from zversion import VERSION, BRAND
+
 if "--version" in sys.argv:
-    print("zterminal " + "0.9.16" + " - Develop By Zeyad Hossam"); sys.exit(0)
+    print("zterminal " + VERSION + " - " + BRAND); sys.exit(0)
+# ---------------------------------------------------------------------------
 import shlex
 import subprocess
 import time
@@ -23,7 +34,6 @@ except ImportError:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import runbook_engine as RB
 
-VERSION = "0.9.16"
 
 # set by main() when launched as: zterminal -e cmd args...
 _EXEC_CMD = None
@@ -44,7 +54,6 @@ try:
     from vm_backend import VMBackend
 except Exception:
     VMBackend = None
-BRAND = "Develop By Zeyad Hossam"
 CONF_DIR = os.path.expanduser("~/.config/zterminal")
 FALLBACK_DIR = os.path.expanduser("~/.local/share/zterminal")
 CONF_PATH = os.path.join(CONF_DIR, "config.json")
@@ -5678,7 +5687,7 @@ class ZTerminalApp(Gtk.Application):
         d = RunbookDialog(self.win); d.run(); d.destroy()
     def _about(self, a, p):
         d = Gtk.AboutDialog(transient_for=self.win, program_name="zterminal",
-                            version=VERSION, comments="Tabs, splits, runbooks, full GUI settings. " + BRAND,
+                            version=VERSION, comments="Tabs, splits, runbooks, full GUI settings.",
                             copyright=BRAND, logo_icon_name="utilities-terminal")
         d.run(); d.destroy()
 
