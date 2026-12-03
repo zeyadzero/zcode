@@ -1814,6 +1814,8 @@ class MainWindow(HubHost, QMainWindow):
                 if g is None:
                     g = self.tabs
             i = g.currentIndex() if i is None else i
+        if i is None and g is not None:
+            i = g.currentIndex()        # 3.90.7: Ctrl+W / Close Tab did nothing whenever the active editor's group was found
         if i is None or i < 0:
             return
         w = g.widget(i)
