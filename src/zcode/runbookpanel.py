@@ -148,10 +148,11 @@ class RunbookPanel(QWidget):
                 pass
             lg = os.path.join(zrunbook.SESSIONS, s + ".jsonl")
             try:
-                nsteps = len(zrunbook.clean_steps(zrunbook.load(lg)))
+                raw = zrunbook.load(lg)
+                nsteps = len(zrunbook.clean_steps(raw))
             except Exception:
-                nsteps = 0
-            if nsteps == 0 and lg != self._log:
+                raw, nsteps = [], 0
+            if not raw and lg != self._log:
                 continue                      # an empty session is not a recording: do not list it
             label = (title if title == s else "%s (%s)" % (title, s)) + "  -  %d %s" % (nsteps, "steps | خطوة")
             it = QListWidgetItem(label)
