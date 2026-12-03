@@ -341,7 +341,9 @@ class MainWindow(HubHost, QMainWindow):
         self._apply_tool_tab_icons()
         self.tools_dock = QDockWidget("DevOps | أدوات", self)
         self.tools_dock.setObjectName("toolsDock")
-        self.tools_dock.setWidget(self.tools_tabs)
+        from .toolgroups import ToolGroups
+        self.tool_groups = ToolGroups(self, self.tools_tabs)
+        self.tools_dock.setWidget(self.tool_groups)
         self.addDockWidget(Qt.RightDockWidgetArea, self.tools_dock)
         from .pinning import PinManager
         self.pin_mgr = PinManager(self, self.tools_tabs)

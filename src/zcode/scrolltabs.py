@@ -6,13 +6,24 @@ window manager then hides or disables Maximize). With scroll areas every page
 can be squeezed and scrolls instead. The public API keeps handing out the
 real page widgets, so existing code (indexOf, setCurrentWidget...) is unchanged.
 """
+from PyQt5.QtCore import pyqtSignal
 from PyQt5.QtWidgets import QTabWidget, QScrollArea, QFrame
 
 
 class ScrollTabs(QTabWidget):
+    structure_changed = pyqtSignal()   # 3.90.7: a tab was added or removed (tool groups re-apply)
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self._pages = {}      # id(scroll) -> page
+
+    def tabInserted(self, i):
+        super().tabInserted(i)
+        self.structure_changed.emit()
+
+    def tabRemoved(self, i):
+        super().tabRemoved(i)
+        self.structure_changed.emit()
 
     def _wrap(self, page):
         sa = QScrollArea()
