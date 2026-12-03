@@ -196,3 +196,83 @@ def transfer_table(src, dst, table, dst_table=None, limit=None, create=True):
     types = infer_types(cols, [[None if v is None else v for v in r] for r in rows])
     # keep native numeric Python types: infer from values already typed
     return import_rows(dst, dst_table or table, cols, rows, create=create, types=types)
+
+
+# ---------------- SSH tunnel (3.86.0) ----------------
+import shutil
+import socket
+import subprocess
+import time
+
+
+def free_port():
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    p = s.getsockname()[1]
+    s.close()
+    return p
+
+
+class SshTunnel:
+    """A local port forward through the system ssh client (key auth only,
+    BatchMode, so ssh never prompts and no password is ever stored).
+
+        t = SshTunnel(ssh_host, ssh_user, ssh_port, key_path, remote_host, remote_port)
+        t.start()            # returns the local port
+        ...connect the DB client to 127.0.0.1:<t.local_port>...
+        t.stop()
+    """
+
+    def __init__(self, ssh_host, ssh_user, ssh_port, key_path, remote_host, remote_port,
+                 known_hosts=None):
+        self.ssh_host = ssh_host
+        self.ssh_user = ssh_user
+        self.ssh_port = int(ssh_port or 22)
+        self.key_path = key_path
+        self.remote_host = remote_host
+        self.remote_port = int(remote_port)
+        self.known_hosts = known_hosts      # None = system default (accept-new)
+        self.local_port = None
+        self.proc = None
+
+    def command(self, local_port):
+        argv = [shutil.which("ssh") or "ssh", "-N", "-T",
+                "-o", "BatchMode=yes", "-o", "ExitOnForwardFailure=yes",
+                "-o", "ServerAliveInterval=15",
+                "-o", "StrictHostKeyChecking=accept-new",
+                "-p", str(self.ssh_port)]
+        if self.known_hosts:
+            argv += ["-o", "UserKnownHostsFile=" + self.known_hosts]
+        if self.key_path:
+            argv += ["-i", self.key_path, "-o", "IdentitiesOnly=yes"]
+        argv += ["-L", "127.0.0.1:%d:%s:%d" % (local_port, self.remote_host, self.remote_port),
+                 "%s@%s" % (self.ssh_user, self.ssh_host) if self.ssh_user else self.ssh_host]
+        return argv
+
+    def start(self, timeout=15):
+        if not shutil.which("ssh"):
+            raise RuntimeError("ssh client not found | عميل ssh مش موجود")
+        self.local_port = free_port()
+        self.proc = subprocess.Popen(self.command(self.local_port), stdin=subprocess.DEVNULL,
+                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        t0 = time.time()
+        while time.time() - t0 < timeout:
+            if self.proc.poll() is not None:
+                err = (self.proc.stderr.read() or b"").decode("utf-8", "replace").strip()
+                raise RuntimeError("ssh tunnel failed: %s" % (err or "exit %s" % self.proc.returncode))
+            try:
+                socket.create_connection(("127.0.0.1", self.local_port), timeout=0.5).close()
+                return self.local_port
+            except OSError:
+                time.sleep(0.15)
+        self.stop()
+        raise RuntimeError("ssh tunnel timed out | الاتصال بالنفق خد وقت طويل")
+
+    def stop(self):
+        if self.proc and self.proc.poll() is None:
+            self.proc.terminate()
+            try:
+                self.proc.wait(timeout=3)
+            except Exception:
+                self.proc.kill()
+        self.proc = None
