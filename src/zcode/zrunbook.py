@@ -497,7 +497,7 @@ def clean_steps(rows, keep_failed=False):
             if any(c.split()[:1] == [first] for c in later):
                 i += 1
                 continue  # retried: hide the failed attempt
-        if r["cmd"].split()[:1] in (["ls"], ["pwd"], ["clear"], ["history"]) and not keep_failed:
+        if r["cmd"].split()[:1] in (["ls"], ["pwd"], ["clear"], ["history"]) and not keep_failed and not r.get("remote"):
             i += 1
             continue  # navigation noise
         out.append(r)

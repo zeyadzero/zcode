@@ -44,7 +44,7 @@ pump("$", a, 10); time.sleep(0.5)
 send(a, "export PS1='L$ '"); pump("L$ ", a)
 send(a, SSH); pump("$", a, 25); time.sleep(1.2); app.processEvents()
 send(a, "export PS1='A$ '"); pump("A$ ", a)
-for cmd, needle in (("hostname >/dev/null; echo A-ONE-$((1+1))", "A-ONE-2"), ("echo A-TWO-$((3+3))", "A-TWO-6"), ("printf 'A-THREE-%s\\n' ok", "A-THREE-ok")):
+for cmd, needle in (("hostname >/dev/null; echo A-ONE-$((1+1))", "A-ONE-2"), ("echo A-TWO-$((3+3))", "A-TWO-6"), ("ls /tmp | head -3", "sshd"), ("printf 'A-THREE-%s\\n' ok", "A-THREE-ok")):
     send(a, cmd); pump(needle, a); time.sleep(0.4)
 time.sleep(1.5); app.processEvents()
 tt.clear_runbook_hook()
@@ -52,6 +52,7 @@ rows = [json.loads(l) for l in open(log) if l.strip()]
 rem = {r["cmd"]: r for r in rows if r.get("remote")}
 for c in ("echo A-ONE-$((1+1))", "echo A-TWO-$((3+3))"):
     check("new tab: '%s' recorded" % c, any(c in k for k in rem))
+check("pipe command recorded", any("ls /tmp | head -3" in k for k in rem))
 check("new tab: 3rd command recorded", any("A-THREE" in k for k in rem))
 check("new tab: output captured", any("A-TWO-6" in (r.get("out") or "") for r in rem.values()))
 check("host recorded on the rows", all("ssh" in (r.get("host") or "") and "sandbox@127.0.0.1" in (r.get("host") or "") for r in rem.values() if "A-" in r["cmd"]))
