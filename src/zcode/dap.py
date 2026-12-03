@@ -222,6 +222,7 @@ BASH_EXT = (".sh", ".bash", ".zeroshell")
 RUST_EXT = (".rs",)
 CSHARP_EXT = (".cs",)
 RUBY_EXT = (".rb",)
+KOTLIN_EXT = (".kt", ".kts")
 
 
 def js_adapter_cmd():
@@ -317,6 +318,18 @@ def csharp_adapter_cmd():
         return None
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     boot = ("import sys; sys.path.insert(0, %r); from zcode.csharpadapter import main; main()" % root)
+    return [sys.executable, "-c", boot]
+
+
+def kotlin_adapter_cmd():
+    """fwcd/kotlin-debug-adapter (bundled) through a stdio relay; builds first."""
+    import sys
+    import os
+    from .kotlinadapter import kotlin_available
+    if not kotlin_available():
+        return None
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    boot = ("import sys; sys.path.insert(0, %r); from zcode.kotlinadapter import main; main()" % root)
     return [sys.executable, "-c", boot]
 
 
