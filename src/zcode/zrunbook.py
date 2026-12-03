@@ -173,11 +173,15 @@ def log_command(log, ec, cwd, cmd):
     with _private_open(log, "a") as f:
         f.write(json.dumps({"t": time.time(), "exit": int(ec), "cwd": mask(cwd), "cmd": mask(cmd)}, ensure_ascii=False) + "\n")
 
-def log_remote(log, cmd, keys=None):
+def log_remote(log, cmd, keys=None, host=None, out=None):
     """A command captured inside an ssh/zssh pane (keystroke-level, no remote
     install). exit code is unknown across the channel: recorded as None.
     keys carries a full-screen episode's raw keystrokes (unicode-escaped)."""
     row = {"t": time.time(), "exit": None, "cwd": "(ssh)", "cmd": mask(cmd), "remote": True}
+    if host:
+        row["host"] = mask(host)
+    if out:
+        row["out"] = mask(out)
     if keys is not None:
         row["keys"] = keys[:8000]
     with _private_open(log, "a") as f:
@@ -513,6 +517,8 @@ def build(log, title=None, keep_failed=False, out_dir=None):
     md = [f"# {title}", "", f"{date}  |  Zeyad Runbook v{VERSION}", ""]
     hs = [f"<h1>{_rich(title)}</h1><p class=meta>{date} &middot; Zeyad Runbook v{VERSION}</p>"]
     prev_cwd = None
+    prev_host = None
+    prev_host_h = None
     n = 0
     for r in steps:
         n += 1
@@ -547,25 +553,35 @@ def build(log, title=None, keep_failed=False, out_dir=None):
         ws = warnings(r["cmd"])
         det = None
         md += [f"## {n}. {en} / {ar}", ""]
+        if r.get("host") and r.get("host") != prev_host:
+            md += [f"Host / السيرفر: `{r['host']}`", ""]
+            prev_host = r.get("host")
         if r["cwd"] != prev_cwd:
             md += [f"Directory / المجلد: `{r['cwd']}`", ""]
         md += ["```bash", r["cmd"], "```", ""]
+        if r.get("out"):
+            md += ["Output / الناتج:", "", "```text", r["out"], "```", ""]
         det = command_details(r["cmd"])
         md += [f"**Explanation / الشرح:** {en} / {ar}", ""]
         for de, da in det:
             md.append(f"- {de} / {da}")
         if det: md.append("")
-        if r["exit"] != 0:
+        if r["exit"] not in (0, None):
             md += [f"> Failed with exit code {r['exit']} / فشل بكود {r['exit']}", ""]
         for we, wa in ws:
             md += [f"> WARNING / تحذير: {we} / {wa}", ""]
         h = f"<section><h2>{n}. {_rich(en)}<br><span dir=rtl class=ar>{_rich(ar)}</span></h2>"
+        if r.get("host") and r.get("host") != prev_host_h:
+            h += f"<p class=cwd>Host / السيرفر: <code>{html.escape(r['host'])}</code></p>"
+            prev_host_h = r.get("host")
         if r["cwd"] != prev_cwd:
             h += f"<p class=cwd>Directory / المجلد: <code>{html.escape(r['cwd'])}</code></p>"
         h += f"<pre dir=ltr><code>{html.escape(r['cmd'])}</code></pre>"
+        if r.get("out"):
+            h += f"<p class=cwd>Output / الناتج:</p><pre dir=ltr><code>{html.escape(r['out'])}</code></pre>"
         if det:
             h += "<ul>" + "".join(f"<li>{_rich(de)} / <span dir=rtl>{_rich(da)}</span></li>" for de, da in det) + "</ul>"
-        if r["exit"] != 0:
+        if r["exit"] not in (0, None):
             h += f"<p class=bad>Failed, exit code {r['exit']} / فشل بكود {r['exit']}</p>"
         for we, wa in ws:
             h += f"<p class=warn>WARNING / تحذير: {_rich(we)} / <span dir=rtl>{_rich(wa)}</span></p>"

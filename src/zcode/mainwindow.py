@@ -598,14 +598,9 @@ class MainWindow(HubHost, QMainWindow):
 
     # ---------- chrome ----------
     def _build_banner(self):
-        banner = QLabel("Develop By Zeyad Hossam")
-        banner.setObjectName("banner")
-        banner.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-        f = banner.font(); f.setPointSizeF(max(7.0, f.pointSizeF() - 1.5))
-        f.setLetterSpacing(QFont.AbsoluteSpacing, 1.2)
-        banner.setFont(f)
-        banner.setStyleSheet("color: palette(mid); padding-right: 6px;")
-        self.statusBar().addPermanentWidget(banner, 1)
+        # 3.90.6: the brand no longer sits in the status bar (About dialog only); the bar carries state.
+        self.sb_mode = QLabel("")
+        self.statusBar().addPermanentWidget(self.sb_mode)
 
     def _build_statusbar(self):
         self.sb_file = QLabel("—")

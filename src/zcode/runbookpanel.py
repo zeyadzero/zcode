@@ -146,7 +146,14 @@ class RunbookPanel(QWidget):
                     title = json.load(f).get("title") or s
             except (OSError, ValueError):
                 pass
-            label = title if title == s else "%s (%s)" % (title, s)
+            lg = os.path.join(zrunbook.SESSIONS, s + ".jsonl")
+            try:
+                nsteps = len(zrunbook.clean_steps(zrunbook.load(lg)))
+            except Exception:
+                nsteps = 0
+            if nsteps == 0 and lg != self._log:
+                continue                      # an empty session is not a recording: do not list it
+            label = (title if title == s else "%s (%s)" % (title, s)) + "  -  %d %s" % (nsteps, "steps | خطوة")
             it = QListWidgetItem(label)
             it.setData(Qt.UserRole, s)   # the stamp is the real key; the title is what he sees
             self.list.addItem(it)
@@ -215,7 +222,11 @@ class RunbookPanel(QWidget):
             self.state.setText("مفيش حاجة اتسجلت | nothing recorded")
             return
         paths = zrunbook.build(self._log, out_dir=self._out_dir())
-        self.state.setText("اتحفظ | saved: " + os.path.basename(paths[0]))
+        try:
+            ns = len(zrunbook.clean_steps(zrunbook.load(self._log)))
+        except Exception:
+            ns = 0
+        self.state.setText("اتحفظ | saved: %s  (%d %s)" % (os.path.basename(paths[0]), ns, "steps | خطوة"))
         self.refresh()
         self.open_file(paths[0])
         QMessageBox.information(self, "Zeyad Runbook",

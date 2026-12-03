@@ -151,6 +151,11 @@ class PtyTerminal(QWidget):
         self._rb_last_cmd = None
         self._rb_last_prompt = ""    # last clean prompt: strips recalled lines too
         self._rb_rcache = (0.0, False)   # (time, is_remote_session)
+        self._rb_host = ""
+        self._rb_pending = None          # last remote command, logged once its output is on screen
+        self._rb_idle = QTimer(self)
+        self._rb_idle.setSingleShot(True)
+        self._rb_idle.timeout.connect(self._rb_flush_pending)
         self._zdotdir = None
         self.font_size = 10
         self.theme = theme
@@ -202,6 +207,10 @@ class PtyTerminal(QWidget):
             argv = [self.shell_path, "--rcfile", self._rcfile, "-i"]
         if env_extra:
             env.update(env_extra)
+            if env_extra.get("ZR_LOG"):
+                # 3.90.6: a tab spawned while recording must also capture ssh/docker sessions typed in it
+                self._rb_recording = True
+                self._rb_log = env_extra.get("ZR_LOG")
         master, slave = pty.openpty()
         try:
             self.proc = subprocess.Popen(
@@ -276,6 +285,8 @@ class PtyTerminal(QWidget):
             return
         if data:
             self.view.feed_bytes(data)
+            if self._rb_pending is not None:
+                self._rb_idle.start(1200)   # keep waiting while the command still prints
             if self._rb_keys is not None and not self.view.screen.alt:
                 self._flush_keys()
         else:
@@ -340,6 +351,7 @@ class PtyTerminal(QWidget):
     def detach_recording(self):
         """Remove the hook from a live shell (only used on idle tabs)."""
         self.write(b'PROMPT_COMMAND="${PROMPT_COMMAND#__zr_hook}"; PROMPT_COMMAND="${PROMPT_COMMAND#;}"; unset ZR_LOG ZR_PY; unset -f __zr_hook\r')
+        self._rb_flush_pending()
         self._rb_recording = False
         self._rb_log = None
         self._rb_keys = None
@@ -370,16 +382,81 @@ class PtyTerminal(QWidget):
                 out.append((k, c)); stack.append(k)
         return out
 
+    REMOTE_COMMS = ("ssh", "zssh", "mosh", "mosh-client", "sshpass", "docker", "podman", "kubectl",
+                    "telnet", "zt-serial", "picocom")
+
+    def _remote_procs(self):
+        """(pid, comm) of every remote client under this tab, including the tab's own process
+        (a tab whose program IS ssh/docker exec has no shell above it)."""
+        out = list(self._descendants())
+        if self.proc and self.proc.poll() is None:
+            try:
+                with open("/proc/%d/comm" % self.proc.pid, "rb") as f:
+                    out.append((self.proc.pid, f.read().strip().decode("utf-8", "replace")))
+            except OSError:
+                pass
+        return [(p, c) for p, c in out if c in self.REMOTE_COMMS]
+
+    def _remote_host(self):
+        """Readable target of the remote client, e.g. 'ssh -p 22 user@host' or 'docker exec -it web sh'."""
+        r = self._remote_procs()
+        if not r:
+            return self._rb_host or ""
+        pid, comm = r[0]
+        try:
+            with open("/proc/%d/cmdline" % pid, "rb") as f:
+                args = [a.decode("utf-8", "replace") for a in f.read().split(b"\0") if a]
+        except OSError:
+            return self._rb_host or ""
+        host = " ".join(args)[:200]
+        self._rb_host = host
+        return host
+
     def _remote_session(self):
-        # True while an ssh/zssh/mosh client runs under this tab (cached 1s).
+        # True while an ssh/zssh/mosh/docker/kubectl client runs under this tab (cached 1s).
         import time as _t
         now = _t.time()
         if now - self._rb_rcache[0] < 1.0:
             return self._rb_rcache[1]
-        found = any(c in ("ssh", "zssh", "mosh", "mosh-client")
-                    for _p, c in self._descendants())
+        found = bool(self._remote_procs())
         self._rb_rcache = (now, found)
         return found
+
+    # ----- output capture for remote commands (3.90.6): commands are logged with what they printed
+    def _row_text(self, line):
+        cols = self.view.screen.columns
+        try:
+            return "".join(line[x].data for x in range(cols)).rstrip()
+        except Exception:
+            return ""
+
+    def _cur_row(self):
+        scr = self.view.screen
+        return len(scr.history.top) + scr.cursor.y
+
+    def _out_since(self, cmd, row=None):
+        """Screen text printed after the row where Enter was pressed, up to the cursor row."""
+        try:
+            scr = self.view.screen
+            rows = [self._row_text(l) for l in scr.history.top]
+            rows += [scr.display[y].rstrip() for y in range(scr.lines)]
+            cur = self._cur_row()
+            if row is None or row >= cur:
+                return ""
+            out = rows[row + 1:cur]
+            while out and not out[-1].strip():
+                out.pop()
+            return "\n".join(out[-200:])[:8000]
+        except Exception:
+            return ""
+
+    def _rb_flush_pending(self):
+        pend = getattr(self, "_rb_pending", None)
+        self._rb_pending = None
+        if not pend or not self._rb_log:
+            return
+        out = self._out_since(pend["cmd"], pend.get("row"))
+        _zrunbook.log_remote(self._rb_log, pend["cmd"], host=pend["host"], out=out or None)
 
     _PW_RE = None
 
@@ -457,6 +534,7 @@ class PtyTerminal(QWidget):
                     i += 1
                 continue
             if c in (0x0d, 0x0a):        # Enter
+                self._rb_flush_pending()   # the previous command's output is on screen now
                 cmd = self._screen_cmd()
                 if not cmd:
                     cmd = self._rb_buf.decode("utf-8", "replace").strip()
@@ -468,7 +546,8 @@ class PtyTerminal(QWidget):
                             "(password input not recorded | إدخال كلمة سر مش متسجل)")
                     else:
                         self._rb_last_cmd = cmd
-                        _zrunbook.log_remote(self._rb_log, cmd)
+                        self._rb_pending = {"cmd": cmd, "host": self._remote_host(), "row": self._cur_row()}
+                        self._rb_idle.start(1200)
                 i += 1
                 continue
             if c in (0x7f, 0x08):
@@ -491,6 +570,7 @@ class PtyTerminal(QWidget):
             i += 1
 
     def _flush_keys(self):
+        self._rb_flush_pending()
         keys = bytes(self._rb_keys or b"")
         self._rb_keys = None
         cmd = self._rb_ep_cmd or "(full-screen app | تطبيق ملء الشاشة)"
@@ -645,6 +725,13 @@ class TerminalTabs(QWidget):
         for i in range(self.tabs.count()):
             t = self.tabs.widget(i)
             if t.shell_children() or not self._prompt_clean(t):
+                if t._remote_session():
+                    # 3.90.6: a live ssh/docker session cannot take the shell hook, but its screen can be recorded
+                    t._rb_recording = True
+                    t._rb_log = (env_extra or {}).get("ZR_LOG")
+                    t._rb_buf = bytearray(); t._rb_dirty = False
+                    t._rb_prompt = None; t._rb_start_y = None
+                    continue
                 skipped.append(self.tabs.tabText(i))
                 continue
             t.attach_recording(rc_path, env_extra)
@@ -675,6 +762,11 @@ class TerminalTabs(QWidget):
                 except Exception:
                     pass
         self._rb_edit_watch = {}
+        for i in range(self.tabs.count()):
+            try:
+                self.tabs.widget(i)._rb_flush_pending()   # last remote command still waiting for its output
+            except Exception:
+                pass
         self._rb_log_path = None
         if hook:
             log = (hook[1] or {}).get("ZR_LOG")

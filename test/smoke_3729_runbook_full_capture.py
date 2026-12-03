@@ -60,6 +60,9 @@ def send(t, line, enter=True):
 
 
 def rows(log):
+    for w_ in app.allWidgets():   # 3.90.6: a remote command is logged once its output is on screen
+        if hasattr(w_, '_rb_flush_pending'):
+            w_._rb_flush_pending()
     out = []
     if os.path.isfile(log):
         for l in open(log, encoding="utf-8"):
