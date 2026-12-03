@@ -405,3 +405,688 @@ def drop_index(backend, table, name):
         sql = "DROP INDEX %s" % qident(kind, name)
     backend.execute(sql)
     return sql
+
+
+# ======================================================================
+# Data studio layer III (3.88.0): server admin, no Qt.
+#   sessions / kill, users / roles / grants, backup / restore,
+#   routine (procedure / function) editing, explain plans.
+# Everything runs through the live DBBackend against the real server.
+# Passwords are used for the one statement that needs them and never stored.
+# ======================================================================
+import base64 as _b64
+import datetime as _dt
+
+
+def _esc(s):
+    return str(s).replace("'", "''")
+
+
+# ---------------- sessions ----------------
+
+def list_sessions(backend):
+    """(columns, rows) of the server's live sessions / connections."""
+    kind = backend.kind
+    if kind == "MySQL":
+        cols, rows, _ = backend.execute("SHOW FULL PROCESSLIST")
+        return cols, rows
+    if kind == "PostgreSQL":
+        cols, rows, _ = backend.execute(
+            "SELECT pid, usename, datname, client_addr::text, state, "
+            "now() - query_start AS duration, left(query, 200) AS query "
+            "FROM pg_stat_activity WHERE pid <> pg_backend_pid() "
+            "ORDER BY query_start NULLS LAST")
+        return cols, rows
+    if kind == "SQL Server":
+        cols, rows, _ = backend.execute(
+            "SELECT session_id, login_name, host_name, program_name, status "
+            "FROM sys.dm_exec_sessions WHERE is_user_process = 1 ORDER BY session_id")
+        return cols, rows
+    if kind == "MongoDB":
+        rep = backend._db.admin.command("currentOp", {"$all": True})
+        rows = []
+        for op in rep.get("inprog", []):
+            rows.append((op.get("opid"), op.get("op"), op.get("ns", ""),
+                         op.get("client", ""), op.get("secs_running", 0),
+                         str(op.get("command", ""))[:200]))
+        return ["opid", "op", "ns", "client", "secs_running", "command"], rows
+    if kind == "Redis":
+        raw = backend._db.execute_command("CLIENT", "LIST")
+        if isinstance(raw, bytes):
+            raw = raw.decode("utf-8", "replace")
+        rows = []
+        for line in raw.strip().splitlines():
+            d = dict(kv.split("=", 1) for kv in line.split(" ") if "=" in kv)
+            rows.append((d.get("id"), d.get("addr"), d.get("name", ""),
+                         d.get("age"), d.get("idle"), d.get("db"), d.get("cmd")))
+        return ["id", "addr", "name", "age", "idle", "db", "cmd"], rows
+    raise RuntimeError("الجلسات مش متاحة في %s | sessions not available for %s" % (kind, kind))
+
+
+def kill_session(backend, sid):
+    """Terminate one session by the id shown in list_sessions."""
+    kind = backend.kind
+    if kind == "MySQL":
+        backend.execute("KILL %d" % int(sid))
+        return
+    if kind == "PostgreSQL":
+        _, rows, _ = backend.execute("SELECT pg_terminate_backend(%d)" % int(sid))
+        if not rows or not rows[0][0]:
+            raise RuntimeError("السيرفر رفض ينهي الجلسة | server refused to terminate pid %s" % sid)
+        return
+    if kind == "SQL Server":
+        backend.execute("KILL %d" % int(sid))
+        return
+    if kind == "MongoDB":
+        opid = sid
+        if isinstance(sid, str) and sid.isdigit():
+            opid = int(sid)
+        backend._db.admin.command("killOp", op=opid)
+        return
+    if kind == "Redis":
+        backend._db.execute_command("CLIENT", "KILL", "ID", str(sid))
+        return
+    raise RuntimeError("إنهاء الجلسات مش متاح في %s | kill not available for %s" % (kind, kind))
+
+
+# ---------------- users / roles / grants ----------------
+
+def list_users(backend):
+    """(columns, rows) of users / roles known to the server."""
+    kind = backend.kind
+    if kind == "MySQL":
+        cols, rows, _ = backend.execute(
+            "SELECT User, Host, Select_priv, Insert_priv, Update_priv, Delete_priv, "
+            "Create_priv, Drop_priv, Super_priv FROM mysql.user ORDER BY 1, 2")
+        return cols, rows
+    if kind == "PostgreSQL":
+        cols, rows, _ = backend.execute(
+            "SELECT rolname, rolcanlogin, rolsuper, rolcreatedb, rolcreaterole, "
+            "rolconnlimit FROM pg_roles ORDER BY 1")
+        return cols, rows
+    if kind == "SQL Server":
+        cols, rows, _ = backend.execute(
+            "SELECT name, type_desc, is_disabled FROM sys.server_principals "
+            "WHERE type IN ('S','U','G') ORDER BY 1")
+        return cols, rows
+    if kind == "MongoDB":
+        db = backend._db[backend.cfg.get("db") or "test"]
+        rep = db.command("usersInfo")
+        rows = [(u.get("user"), u.get("db"),
+                 ", ".join("%s@%s" % (r.get("role"), r.get("db")) for r in u.get("roles", [])))
+                for u in rep.get("users", [])]
+        return ["user", "db", "roles"], rows
+    if kind == "Redis":
+        raw = backend._db.execute_command("ACL", "LIST")
+        rows = []
+        for line in raw:
+            if isinstance(line, bytes):
+                line = line.decode("utf-8", "replace")
+            parts = str(line).split()
+            name = parts[1] if len(parts) > 1 else "?"
+            flags = " ".join(p for p in parts[2:] if p in ("on", "off", "nopass", "allkeys", "allcommands"))
+            keys = " ".join(p for p in parts[2:] if p.startswith("~"))
+            rows.append((name, flags, " ".join(p for p in parts[2:] if p.startswith(("+@", "-@"))), keys))
+        return ["user", "flags", "command rules", "key patterns"], rows
+    raise RuntimeError("المستخدمون مش متاحون في %s | users not available for %s" % (kind, kind))
+
+
+def user_grants(backend, user):
+    """(columns, rows) with the grants of one user ('u' or 'u@host' for MySQL)."""
+    kind = backend.kind
+    if kind == "MySQL":
+        if "@" in user:
+            u, h = user.split("@", 1)
+        else:
+            u, h = user, "%"
+        cols, rows, _ = backend.execute("SHOW GRANTS FOR '%s'@'%s'" % (_esc(u), _esc(h)))
+        return cols, rows
+    if kind == "PostgreSQL":
+        cols, rows, _ = backend.execute(
+            "SELECT table_schema, table_name, privilege_type "
+            "FROM information_schema.role_table_grants WHERE grantee = '%s' "
+            "ORDER BY 1, 2, 3" % _esc(user))
+        return cols, rows
+    if kind == "MongoDB":
+        db = backend._db[backend.cfg.get("db") or "test"]
+        rep = db.command({"usersInfo": user})
+        us = rep.get("users", [])
+        if not us:
+            return ["role"], []
+        return ["role", "db"], [(r.get("role"), r.get("db")) for r in us[0].get("roles", [])]
+    if kind == "Redis":
+        raw = backend._db.execute_command("ACL", "GETUSER", user)
+        flat = []
+        for i in range(0, len(raw), 2):
+            k = raw[i]
+            if isinstance(k, bytes):
+                k = k.decode()
+            flat.append((k, str(raw[i + 1])))
+        return ["property", "value"], flat
+    raise RuntimeError("الصلاحيات مش متاحة في %s | grants not available for %s" % (kind, kind))
+
+
+def create_user(backend, user, password, host=None, roles=None):
+    """Create a login. password is used in this statement only, never stored.
+    roles: MongoDB list of role names on the connection's db."""
+    kind = backend.kind
+    if kind == "MySQL":
+        h = host or "%"
+        backend.execute("CREATE USER '%s'@'%s' IDENTIFIED BY '%s'" % (_esc(user), _esc(h), _esc(password)))
+        return "%s@%s" % (user, h)
+    if kind == "PostgreSQL":
+        backend.execute("CREATE USER %s WITH PASSWORD '%s'" % (qident(kind, user), _esc(password)))
+        return user
+    if kind == "SQL Server":
+        backend.execute("CREATE LOGIN %s WITH PASSWORD = '%s'" % (qident(kind, user), _esc(password)))
+        return user
+    if kind == "MongoDB":
+        db = backend._db[backend.cfg.get("db") or "test"]
+        db.command("createUser", user, pwd=password, roles=roles or ["read"])
+        return user
+    if kind == "Redis":
+        backend._db.execute_command("ACL", "SETUSER", user, "on", ">" + password)
+        return user
+    raise RuntimeError("إنشاء مستخدم مش متاح في %s | create user not available for %s" % (kind, kind))
+
+
+def drop_user(backend, user, host=None):
+    kind = backend.kind
+    if kind == "MySQL":
+        if "@" in user:
+            u, h = user.split("@", 1)
+        else:
+            u, h = user, host or "%"
+        backend.execute("DROP USER '%s'@'%s'" % (_esc(u), _esc(h)))
+        return
+    if kind == "PostgreSQL":
+        backend.execute("DROP ROLE %s" % qident(kind, user))
+        return
+    if kind == "SQL Server":
+        backend.execute("DROP LOGIN %s" % qident(kind, user))
+        return
+    if kind == "MongoDB":
+        db = backend._db[backend.cfg.get("db") or "test"]
+        db.command("dropUser", user)
+        return
+    if kind == "Redis":
+        backend._db.execute_command("ACL", "DELUSER", user)
+        return
+    raise RuntimeError("حذف مستخدم مش متاح في %s | drop user not available for %s" % (kind, kind))
+
+
+def grant_privs(backend, user, privs, db="*", table="*", host=None):
+    """GRANT privs (e.g. 'SELECT, INSERT') on db.table to user."""
+    kind = backend.kind
+    if kind == "MySQL":
+        if "@" in user:
+            u, h = user.split("@", 1)
+        else:
+            u, h = user, host or "%"
+        backend.execute("GRANT %s ON %s.%s TO '%s'@'%s'" % (
+            privs, qident(kind, db), qident(kind, table), _esc(u), _esc(h)))
+        return
+    if kind == "PostgreSQL":
+        if table == "*":
+            backend.execute("GRANT %s ON ALL TABLES IN SCHEMA public TO %s" % (privs, qident(kind, user)))
+        else:
+            backend.execute("GRANT %s ON %s TO %s" % (privs, qtable(kind, table), qident(kind, user)))
+        return
+    if kind == "MongoDB":
+        dbh = backend._db[backend.cfg.get("db") or "test"]
+        dbh.command("grantRolesToUser", user, roles=[r.strip() for r in privs.split(",") if r.strip()])
+        return
+    if kind == "Redis":
+        # privs here is an ACL rule string, e.g. "~app:* +@read -@dangerous"
+        parts = [user] + [p for p in privs.split() if p]
+        backend._db.execute_command("ACL", "SETUSER", *parts)
+        return
+    raise RuntimeError("GRANT مش متاح في %s | grant not available for %s" % (kind, kind))
+
+
+def revoke_privs(backend, user, privs, db="*", table="*", host=None):
+    kind = backend.kind
+    if kind == "MySQL":
+        if "@" in user:
+            u, h = user.split("@", 1)
+        else:
+            u, h = user, host or "%"
+        backend.execute("REVOKE %s ON %s.%s FROM '%s'@'%s'" % (
+            privs, qident(kind, db), qident(kind, table), _esc(u), _esc(h)))
+        return
+    if kind == "PostgreSQL":
+        if table == "*":
+            backend.execute("REVOKE %s ON ALL TABLES IN SCHEMA public FROM %s" % (privs, qident(kind, user)))
+        else:
+            backend.execute("REVOKE %s ON %s FROM %s" % (privs, qtable(kind, table), qident(kind, user)))
+        return
+    if kind == "MongoDB":
+        dbh = backend._db[backend.cfg.get("db") or "test"]
+        dbh.command("revokeRolesFromUser", user, roles=[r.strip() for r in privs.split(",") if r.strip()])
+        return
+    if kind == "Redis":
+        parts = [user] + [p for p in privs.split() if p]
+        backend._db.execute_command("ACL", "SETUSER", *parts)
+        return
+    raise RuntimeError("REVOKE مش متاح في %s | revoke not available for %s" % (kind, kind))
+
+
+def set_password(backend, user, password, host=None):
+    """Change a user's password. Used in one statement, never stored."""
+    kind = backend.kind
+    if kind == "MySQL":
+        if "@" in user:
+            u, h = user.split("@", 1)
+        else:
+            u, h = user, host or "%"
+        backend.execute("ALTER USER '%s'@'%s' IDENTIFIED BY '%s'" % (_esc(u), _esc(h), _esc(password)))
+        return
+    if kind == "PostgreSQL":
+        backend.execute("ALTER USER %s WITH PASSWORD '%s'" % (qident(kind, user), _esc(password)))
+        return
+    if kind == "SQL Server":
+        backend.execute("ALTER LOGIN %s WITH PASSWORD = '%s'" % (qident(kind, user), _esc(password)))
+        return
+    if kind == "MongoDB":
+        dbh = backend._db[backend.cfg.get("db") or "test"]
+        dbh.command("updateUser", user, pwd=password)
+        return
+    if kind == "Redis":
+        backend._db.execute_command("ACL", "SETUSER", user, ">" + password)
+        return
+    raise RuntimeError("تغيير الباسورد مش متاح في %s | set password not available for %s" % (kind, kind))
+
+
+# ---------------- backup / restore ----------------
+
+def _lit(v, kind):
+    """SQL literal for a value in a dump file."""
+    if v is None:
+        return "NULL"
+    if isinstance(v, bool):
+        return ("TRUE" if v else "FALSE") if kind == "PostgreSQL" else ("1" if v else "0")
+    if isinstance(v, (int, float)):
+        return repr(v)
+    if isinstance(v, (bytes, bytearray)):
+        h = bytes(v).hex()
+        if kind == "PostgreSQL":
+            return "'\\x%s'" % h
+        return "X'%s'" % h
+    if isinstance(v, (_dt.datetime, _dt.date, _dt.time)):
+        return "'%s'" % str(v)
+    s = str(v)
+    if kind == "MySQL":
+        s = s.replace("\\", "\\\\").replace("'", "\\'").replace("\n", "\\n").replace("\r", "\\r")
+        return "'%s'" % s
+    return "'%s'" % s.replace("'", "''")
+
+
+def _table_ddl_for_dump(backend, table):
+    """Full CREATE TABLE text for the dump, text only (never executed).
+    MySQL / SQLite: the server's own stored DDL. PostgreSQL / SQL Server:
+    rebuilt from catalog introspection (columns, NOT NULL, PK, FKs)."""
+    kind = backend.kind
+    if kind == "MySQL":
+        _, rows, _ = backend.execute("SHOW CREATE TABLE %s" % qtable(kind, table))
+        return rows[0][1]
+    if kind == "SQLite":
+        _, rows, _ = backend.execute(
+            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = '%s'" % _esc(table))
+        if not rows or not rows[0][0]:
+            raise RuntimeError("no stored DDL for %s" % table)
+        return rows[0][0]
+    if kind == "PostgreSQL":
+        # format_type keeps varchar lengths / numeric precision, which
+        # information_schema.data_type loses
+        sch, name = backend._split_schema(table, "public")
+        _, rows, _ = backend.execute(
+            "SELECT a.attname, pg_catalog.format_type(a.atttypid, a.atttypmod), a.attnotnull "
+            "FROM pg_attribute a WHERE a.attrelid = '%s.%s'::regclass "
+            "AND a.attnum > 0 AND NOT a.attisdropped ORDER BY a.attnum" % (_esc(sch), _esc(name)))
+        cols = [(r[0], r[1], r[2], False) for r in rows]
+    else:
+        cols = backend.list_columns(table)  # [(name, type, notnull, pk)]
+    pk = [c[0] for c in (cols if kind == "PostgreSQL" else backend.list_columns(table)) if c[3]]
+    if kind == "PostgreSQL":
+        pkrows = backend.execute(
+            "SELECT a.attname FROM pg_index i JOIN pg_attribute a ON a.attrelid = i.indrelid "
+            "AND a.attnum = ANY(i.indkey) WHERE i.indrelid = '%s'::regclass AND i.indisprimary"
+            % _esc(qtable("PostgreSQL", table)))[1]
+        pk = [r[0] for r in pkrows]
+    parts = []
+    for name, typ, nn, _pk in cols:
+        c = "%s %s" % (qident(kind, name), typ or "TEXT")
+        if nn:
+            c += " NOT NULL"
+        parts.append(c)
+    if pk:
+        parts.append("PRIMARY KEY (%s)" % ", ".join(qident(kind, c) for c in pk))
+    for _t, col, rt, rc in list_fks(backend, table):
+        parts.append("FOREIGN KEY (%s) REFERENCES %s (%s)" % (
+            qident(kind, col), qtable(kind, rt), qident(kind, rc)))
+    return "CREATE TABLE %s (%s)" % (qtable(kind, table), ", ".join(parts))
+
+
+def backup_database(backend, path, tables=None, progress=None):
+    """Logical backup to one file. SQL engines -> .sql script; MongoDB and
+    Redis -> JSON lines. Returns (object_count, row_count)."""
+    kind = backend.kind
+    if kind in ("SQLite", "MySQL", "PostgreSQL", "SQL Server"):
+        return _backup_sql(backend, path, tables, progress)
+    if kind == "MongoDB":
+        return _backup_mongo(backend, path, progress)
+    if kind == "Redis":
+        return _backup_redis(backend, path, progress)
+    raise RuntimeError("النسخ الاحتياطي مش متاح في %s | backup not available for %s" % (kind, kind))
+
+
+def _backup_sql(backend, path, tables, progress):
+    kind = backend.kind
+    tables = tables or backend.list_tables()
+    nrows = 0
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("-- Z Code logical backup (%s) - %s\n" % (kind, _dt.datetime.now().isoformat(" ", "seconds")))
+        f.write("-- logical dump: schema + rows; not a physical backup\n\n")
+        if kind == "MySQL":
+            f.write("SET FOREIGN_KEY_CHECKS=0;\n\n")
+        for t in tables:
+            if progress:
+                progress(t)
+            f.write("-- ---- %s ----\n" % t)
+            f.write("DROP TABLE IF EXISTS %s;\n" % qtable(kind, t))
+            try:
+                ddl = _table_ddl_for_dump(backend, t)
+            except Exception as e:
+                f.write("-- (definition unavailable: %s)\n\n" % e)
+                continue
+            f.write(ddl.rstrip(";") + ";\n")
+            cols, rows, _ = backend.execute("SELECT * FROM %s" % qtable(kind, t))
+            for i in range(0, len(rows), 100):
+                chunk = rows[i:i + 100]
+                vals = ",\n  ".join("(" + ", ".join(_lit(v, kind) for v in r) + ")" for r in chunk)
+                f.write("INSERT INTO %s (%s) VALUES\n  %s;\n" % (
+                    qtable(kind, t), ", ".join(qident(kind, c) for c in cols), vals))
+                nrows += len(chunk)
+            f.write("\n")
+        if kind == "MySQL":
+            f.write("SET FOREIGN_KEY_CHECKS=1;\n")
+    return len(tables), nrows
+
+
+def _backup_mongo(backend, path, progress):
+    db = backend._db[backend.cfg.get("db") or "test"]
+    names = db.list_collection_names()
+    n = 0
+    with open(path, "w", encoding="utf-8") as f:
+        for name in names:
+            if progress:
+                progress(name)
+            for doc in db[name].find():
+                doc["_id"] = str(doc.get("_id"))
+                f.write(json.dumps({"c": name, "d": doc}, default=str, ensure_ascii=False) + "\n")
+                n += 1
+    return len(names), n
+
+
+def _backup_redis(backend, path, progress):
+    r = backend._db
+    n = 0
+    with open(path, "w", encoding="utf-8") as f:
+        cur = 0
+        while True:
+            cur, keys = r.scan(cursor=cur, count=200)
+            for k in keys:
+                if progress:
+                    progress(k)
+                payload = r.dump(k)
+                if payload is None:
+                    continue
+                ttl = r.pttl(k)
+                f.write(json.dumps({
+                    "key": _b64.b64encode(k if isinstance(k, bytes) else str(k).encode()).decode(),
+                    "ttl": ttl if ttl and ttl > 0 else 0,
+                    "data": _b64.b64encode(payload).decode()}) + "\n")
+                n += 1
+            if not cur:
+                break
+    return n, n
+
+
+def _split_statements(text):
+    """Split a SQL script on ';' outside strings/comments."""
+    out, buf = [], []
+    i, n = 0, len(text)
+    state = None  # None | "'" | '"' | '`' | 'line' | 'block'
+    while i < n:
+        ch = text[i]
+        nxt = text[i + 1] if i + 1 < n else ""
+        if state == "line":
+            buf.append(ch)
+            if ch == "\n":
+                state = None
+        elif state == "block":
+            buf.append(ch)
+            if ch == "*" and nxt == "/":
+                buf.append(nxt)
+                i += 1
+                state = None
+        elif state in ("'", '"', "`"):
+            buf.append(ch)
+            if ch == "\\" and state == "'" and nxt:
+                buf.append(nxt)
+                i += 1
+            elif ch == state:
+                if nxt == state and state in ("'", '"'):
+                    buf.append(nxt)
+                    i += 1
+                else:
+                    state = None
+        else:
+            if ch == "-" and nxt == "-":
+                state = "line"
+                buf.append(ch)
+            elif ch == "#":
+                state = "line"
+                buf.append(ch)
+            elif ch == "/" and nxt == "*":
+                state = "block"
+                buf.append(ch)
+            elif ch in ("'", '"', "`"):
+                state = ch
+                buf.append(ch)
+            elif ch == ";":
+                stmt = "".join(buf).strip()
+                if stmt:
+                    out.append(stmt)
+                buf = []
+            else:
+                buf.append(ch)
+        i += 1
+    tail = "".join(buf).strip()
+    if tail:
+        out.append(tail)
+    return out
+
+
+def restore_database(backend, path, progress=None):
+    """Restore a file written by backup_database. Returns objects restored."""
+    kind = backend.kind
+    if kind in ("SQLite", "MySQL", "PostgreSQL", "SQL Server"):
+        with open(path, "r", encoding="utf-8") as f:
+            text = f.read()
+        stmts = [s for s in _split_statements(text) if not s.startswith("-- Z Code logical backup")]
+        done = 0
+        for s in stmts:
+            body = "\n".join(l for l in s.splitlines() if not l.strip().startswith("--")).strip()
+            if not body:
+                continue
+            if progress:
+                progress(body.split("\n", 1)[0][:60])
+            backend.execute(body)
+            done += 1
+        return done
+    if kind == "MongoDB":
+        db = backend._db[backend.cfg.get("db") or "test"]
+        batch, coll, done = [], None, 0
+        def flush():
+            nonlocal done, batch, coll
+            if batch:
+                db[coll].insert_many(batch)
+                done += len(batch)
+                batch = []
+        with open(path, "r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                rec = json.loads(line)
+                if rec["c"] != coll:
+                    flush()
+                    coll = rec["c"]
+                    db[coll].drop()
+                batch.append(rec["d"])
+                if len(batch) >= 500:
+                    flush()
+        flush()
+        return done
+    if kind == "Redis":
+        r = backend._db
+        done = 0
+        with open(path, "r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                rec = json.loads(line)
+                if progress:
+                    progress(rec["key"][:40])
+                r.restore(_b64.b64decode(rec["key"]), rec["ttl"], _b64.b64decode(rec["data"]), replace=True)
+                done += 1
+        return done
+    raise RuntimeError("الاستعادة مش متاحة في %s | restore not available for %s" % (kind, kind))
+
+
+# ---------------- routines (procedures / functions) ----------------
+
+def list_routines_full(backend):
+    """(columns, rows) name / type / extra for procedures and functions."""
+    kind = backend.kind
+    if kind == "MySQL":
+        cols, rows, _ = backend.execute(
+            "SELECT ROUTINE_NAME, ROUTINE_TYPE, LAST_ALTERED "
+            "FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() "
+            "ORDER BY 2, 1")
+        return cols, rows
+    if kind == "PostgreSQL":
+        cols, rows, _ = backend.execute(
+            "SELECT p.proname, CASE p.prokind WHEN 'p' THEN 'PROCEDURE' ELSE 'FUNCTION' END, "
+            "l.lanname FROM pg_proc p "
+            "JOIN pg_namespace n ON n.oid = p.pronamespace "
+            "JOIN pg_language l ON l.oid = p.prolang "
+            "WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') ORDER BY 1")
+        return cols, rows
+    if kind == "SQL Server":
+        cols, rows, _ = backend.execute(
+            "SELECT s.name + '.' + o.name, o.type_desc, o.modify_date "
+            "FROM sys.objects o JOIN sys.schemas s ON s.schema_id = o.schema_id "
+            "WHERE o.type IN ('P','FN','IF','TF') AND o.is_ms_shipped = 0 ORDER BY 1")
+        return cols, rows
+    raise RuntimeError("الإجراءات مش متاحة في %s | routines not available for %s" % (kind, kind))
+
+
+def routine_definition(backend, name, rtype=None):
+    """The full CREATE text of one routine."""
+    kind = backend.kind
+    if kind == "MySQL":
+        rt = (rtype or "").upper() or None
+        if not rt:
+            _, rows, _ = backend.execute(
+                "SELECT ROUTINE_TYPE FROM information_schema.ROUTINES "
+                "WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_NAME = '%s'" % _esc(name))
+            rt = rows[0][0] if rows else "PROCEDURE"
+        _, rows, _ = backend.execute("SHOW CREATE %s %s" % (rt, qident(kind, name)))
+        return rows[0][2]
+    if kind == "PostgreSQL":
+        _, rows, _ = backend.execute(
+            "SELECT pg_get_functiondef(p.oid) FROM pg_proc p "
+            "JOIN pg_namespace n ON n.oid = p.pronamespace "
+            "WHERE p.proname = '%s' AND n.nspname NOT IN ('pg_catalog','information_schema') "
+            "ORDER BY p.oid LIMIT 1" % _esc(name))
+        if not rows:
+            raise RuntimeError("مش لاقي الدالة | function not found: %s" % name)
+        return rows[0][0]
+    if kind == "SQL Server":
+        _, rows, _ = backend.execute(
+            "SELECT OBJECT_DEFINITION(o.object_id) FROM sys.objects o "
+            "JOIN sys.schemas s ON s.schema_id = o.schema_id "
+            "WHERE o.name = '%s'" % _esc(name.split(".")[-1]))
+        if not rows or not rows[0][0]:
+            raise RuntimeError("مش لاقي الإجراء | routine not found: %s" % name)
+        return rows[0][0]
+    raise RuntimeError("الإجراءات مش متاحة في %s | routines not available for %s" % (kind, kind))
+
+
+def routine_apply(backend, name, rtype, sql, old_sql=None):
+    """Save an edited routine. MySQL: DROP + CREATE (recreates the old text if
+    the new one fails). PostgreSQL: the text itself must be CREATE OR REPLACE."""
+    kind = backend.kind
+    if "CREATE" not in sql.upper():
+        raise RuntimeError("النص لازم يبدأ بـ CREATE | the text must be a CREATE statement")
+    if kind == "MySQL":
+        rt = (rtype or "PROCEDURE").upper()
+        backend.execute("DROP %s IF EXISTS %s" % (rt, qident(kind, name)))
+        try:
+            backend.execute(sql)
+        except Exception:
+            if old_sql:
+                try:
+                    backend.execute(old_sql)
+                except Exception:
+                    pass
+            raise
+        return
+    backend.execute(sql)
+
+
+def routine_drop(backend, name, rtype):
+    kind = backend.kind
+    rt = (rtype or "PROCEDURE").upper()
+    if kind in ("MySQL", "PostgreSQL"):
+        backend.execute("DROP %s IF EXISTS %s" % (rt, qident(kind, name)))
+        return
+    if kind == "SQL Server":
+        backend.execute("DROP %s %s" % (rt, qtable(kind, name)))
+        return
+    raise RuntimeError("الحذف مش متاح في %s | drop not available for %s" % (kind, kind))
+
+
+# ---------------- explain ----------------
+
+def explain_mongo(backend, query):
+    """EXPLAIN a MongoDB find (same JSON shape the query tab uses).
+    Returns (columns, rows) of the winning plan stages."""
+    spec = json.loads(query)
+    coll = spec.pop("$collection")
+    db = backend._db[backend.cfg.get("db") or "test"]
+    rep = db.command("explain", {"find": coll, "filter": spec})
+    rows = []
+
+    def walk(node, depth):
+        rows.append(("  " * depth + node.get("stage", "?"),
+                     node.get("indexName", "") or "",
+                     node.get("docsExamined", "") if "docsExamined" in node else ""))
+        for ch in node.get("inputStages", []) or []:
+            walk(ch, depth + 1)
+        ch = node.get("inputStage")
+        if ch:
+            walk(ch, depth + 1)
+
+    qp = rep.get("queryPlanner", {})
+    walk(qp.get("winningPlan", {"stage": "?"}), 0)
+    st = rep.get("executionStats", {})
+    if st:
+        rows.append(("nReturned", "", st.get("nReturned")))
+        rows.append(("docsExamined", "", st.get("totalDocsExamined")))
+        rows.append(("keysExamined", "", st.get("totalKeysExamined")))
+        rows.append(("executionTimeMillis", "", st.get("executionTimeMillis")))
+    return ["stage", "index", "detail"], rows

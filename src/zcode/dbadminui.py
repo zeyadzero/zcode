@@ -1,0 +1,504 @@
+"""Server admin dialogs (3.88.0): sessions, users/roles/grants,
+backup/restore and routine editing. Qt only; every action goes through
+dbstudio against the live connection and is unit-tested there.
+"""
+from PyQt5.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, QLabel,
+                             QLineEdit, QPushButton, QTableWidget, QTableWidgetItem,
+                             QMessageBox, QAbstractItemView, QInputDialog, QFileDialog,
+                             QPlainTextEdit, QListWidget, QSplitter, QWidget, QComboBox)
+from PyQt5.QtCore import Qt
+
+from . import dbstudio
+
+
+def _fill(table, cols, rows):
+    table.setRowCount(0)
+    table.setColumnCount(len(cols))
+    table.setHorizontalHeaderLabels([str(c) for c in cols])
+    for r in rows:
+        i = table.rowCount()
+        table.insertRow(i)
+        for j, v in enumerate(r):
+            table.setItem(i, j, QTableWidgetItem("" if v is None else str(v)))
+
+
+class SessionsDialog(QDialog):
+    """Live sessions / process list with a kill button."""
+
+    def __init__(self, backend, parent=None):
+        super().__init__(parent)
+        self.backend = backend
+        self.setWindowTitle("الجلسات | sessions - %s" % backend.kind)
+        self.resize(860, 480)
+        lay = QVBoxLayout(self)
+        self.table = QTableWidget(0, 0)
+        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        lay.addWidget(self.table, 1)
+        row = QHBoxLayout()
+        ref = QPushButton("تحديث | refresh")
+        ref.clicked.connect(self.reload)
+        kill = QPushButton("أنهِ الجلسة المحددة | kill selected")
+        kill.setObjectName("danger")
+        kill.clicked.connect(self._kill)
+        row.addWidget(ref)
+        row.addWidget(kill)
+        row.addStretch(1)
+        lay.addLayout(row)
+        self.reload()
+
+    def reload(self):
+        try:
+            cols, rows = dbstudio.list_sessions(self.backend)
+        except Exception as e:
+            QMessageBox.warning(self, "Sessions | الجلسات", "%s" % e)
+            return
+        _fill(self.table, cols, rows)
+
+    def _kill(self):
+        r = self.table.currentRow()
+        if r < 0:
+            return
+        sid = self.table.item(r, 0).text()
+        if QMessageBox.question(self, "Kill | إنهاء",
+                                "إنهاء الجلسة %s؟ | kill session %s?" % (sid, sid)) != QMessageBox.Yes:
+            return
+        try:
+            dbstudio.kill_session(self.backend, sid)
+        except Exception as e:
+            QMessageBox.warning(self, "Kill | إنهاء", "%s" % e)
+            return
+        self.reload()
+
+
+class UsersDialog(QDialog):
+    """Users / roles list + grants, with create / grant / revoke / password / drop."""
+
+    def __init__(self, backend, parent=None):
+        super().__init__(parent)
+        self.backend = backend
+        self.setWindowTitle("المستخدمون والأدوار | users & roles - %s" % backend.kind)
+        self.resize(900, 500)
+        lay = QVBoxLayout(self)
+        split = QSplitter(Qt.Horizontal)
+        self.table = QTableWidget(0, 0)
+        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.table.itemSelectionChanged.connect(self._grants)
+        split.addWidget(self.table)
+        right = QWidget()
+        rl = QVBoxLayout(right)
+        rl.setContentsMargins(4, 0, 0, 0)
+        rl.addWidget(QLabel("الصلاحيات | grants:"))
+        self.grants = QTableWidget(0, 0)
+        self.grants.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        rl.addWidget(self.grants, 1)
+        split.addWidget(right)
+        split.setSizes([480, 420])
+        lay.addWidget(split, 1)
+        row = QHBoxLayout()
+        for label, fn in (("تحديث | refresh", self.reload),
+                          ("+ مستخدم | new user", self._create),
+                          ("امنح | grant", self._grant),
+                          ("اسحب صلاحية | revoke", self._revoke),
+                          ("غيّر الباسورد | set password", self._passwd),
+                          ("احذف | drop", self._drop)):
+            b = QPushButton(label)
+            b.clicked.connect(fn)
+            row.addWidget(b)
+        row.addStretch(1)
+        lay.addLayout(row)
+        self.reload()
+
+    def reload(self):
+        try:
+            cols, rows = dbstudio.list_users(self.backend)
+        except Exception as e:
+            QMessageBox.warning(self, "Users | المستخدمون", "%s" % e)
+            return
+        self._ucols = cols
+        _fill(self.table, cols, rows)
+
+    def _sel_user(self):
+        r = self.table.currentRow()
+        if r < 0:
+            return None
+        name = self.table.item(r, 0).text()
+        if self.backend.kind == "MySQL" and self.table.columnCount() > 1:
+            host = self.table.item(r, 1).text()
+            return "%s@%s" % (name, host)
+        return name
+
+    def _grants(self):
+        u = self._sel_user()
+        if not u:
+            return
+        try:
+            cols, rows = dbstudio.user_grants(self.backend, u)
+            _fill(self.grants, cols, rows)
+        except Exception as e:
+            _fill(self.grants, ["error"], [(str(e),)])
+
+    def _create(self):
+        d = QDialog(self)
+        d.setWindowTitle("مستخدم جديد | new user")
+        f = QFormLayout(d)
+        name = QLineEdit()
+        host = QLineEdit("%")
+        pw = QLineEdit()
+        pw.setEchoMode(QLineEdit.Password)
+        roles = QLineEdit()
+        f.addRow("الاسم | name", name)
+        if self.backend.kind == "MySQL":
+            f.addRow("host", host)
+        f.addRow("الباسورد | password", pw)
+        if self.backend.kind == "MongoDB":
+            roles.setPlaceholderText("read, readWrite, dbAdmin ...")
+            f.addRow("الأدوار | roles (CSV)", roles)
+        btns = QHBoxLayout()
+        ok = QPushButton("إنشاء | create")
+        ok.setObjectName("accent")
+        ok.clicked.connect(d.accept)
+        btns.addStretch(1)
+        btns.addWidget(ok)
+        f.addRow(btns)
+        if not d.exec_() or not name.text().strip():
+            return
+        try:
+            dbstudio.create_user(self.backend, name.text().strip(), pw.text(),
+                                 host=host.text().strip() or None,
+                                 roles=[r.strip() for r in roles.text().split(",") if r.strip()] or None)
+        except Exception as e:
+            QMessageBox.warning(self, "Create user | إنشاء مستخدم", "%s" % e)
+            return
+        self.reload()
+
+    def _grant_revoke(self, grant=True):
+        u = self._sel_user()
+        if not u:
+            return
+        d = QDialog(self)
+        d.setWindowTitle("امنح | grant" if grant else "اسحب | revoke")
+        f = QFormLayout(d)
+        privs = QLineEdit("SELECT")
+        db = QLineEdit("*")
+        table = QLineEdit("*")
+        if self.backend.kind == "MongoDB":
+            privs.setText("read")
+            privs.setPlaceholderText("read, readWrite, dbAdmin ...")
+            f.addRow("الأدوار | roles (CSV)", privs)
+        elif self.backend.kind == "Redis":
+            privs.setText("~* +@read")
+            privs.setPlaceholderText("~pattern +@category ...")
+            f.addRow("قواعد ACL | ACL rules", privs)
+        else:
+            f.addRow("الصلاحيات | privileges (CSV)", privs)
+            f.addRow("قاعدة | database", db)
+            f.addRow("جدول | table", table)
+        btns = QHBoxLayout()
+        ok = QPushButton("نفّذ | apply")
+        ok.setObjectName("accent")
+        ok.clicked.connect(d.accept)
+        btns.addStretch(1)
+        btns.addWidget(ok)
+        f.addRow(btns)
+        if not d.exec_() or not privs.text().strip():
+            return
+        try:
+            fn = dbstudio.grant_privs if grant else dbstudio.revoke_privs
+            fn(self.backend, u, privs.text().strip(), db.text().strip() or "*", table.text().strip() or "*")
+        except Exception as e:
+            QMessageBox.warning(self, "Grant/Revoke", "%s" % e)
+            return
+        self._grants()
+
+    def _grant(self):
+        self._grant_revoke(True)
+
+    def _revoke(self):
+        self._grant_revoke(False)
+
+    def _passwd(self):
+        u = self._sel_user()
+        if not u:
+            return
+        pw, ok = QInputDialog.getText(self, "باسورد جديد | new password",
+                                      "باسورد %s الجديد | new password for %s:" % (u, u),
+                                      QLineEdit.Password)
+        if not ok or not pw:
+            return
+        try:
+            dbstudio.set_password(self.backend, u, pw)
+        except Exception as e:
+            QMessageBox.warning(self, "Password | باسورد", "%s" % e)
+            return
+        QMessageBox.information(self, "Password | باسورد", "✓ اتغيّر | changed")
+
+    def _drop(self):
+        u = self._sel_user()
+        if not u:
+            return
+        if QMessageBox.question(self, "Drop | حذف",
+                                "حذف المستخدم %s؟ | drop user %s?" % (u, u)) != QMessageBox.Yes:
+            return
+        try:
+            dbstudio.drop_user(self.backend, u)
+        except Exception as e:
+            QMessageBox.warning(self, "Drop | حذف", "%s" % e)
+            return
+        self.reload()
+
+
+class BackupDialog(QDialog):
+    """Logical backup of the whole database (or chosen tables) to one file."""
+
+    def __init__(self, backend, parent=None):
+        super().__init__(parent)
+        self.backend = backend
+        self.setWindowTitle("نسخ احتياطي | backup - %s" % backend.kind)
+        self.resize(560, 440)
+        lay = QVBoxLayout(self)
+        kind = backend.kind
+        self.is_sql = kind in ("SQLite", "MySQL", "PostgreSQL", "SQL Server")
+        lay.addWidget(QLabel("نسخة منطقية (سكيمة + بيانات) في ملف واحد | logical backup (schema + data) to one file"))
+        self.tables = QListWidget()
+        self.tables.setSelectionMode(QAbstractItemView.MultiSelection)
+        if self.is_sql:
+            try:
+                for t in backend.list_tables():
+                    self.tables.addItem(t)
+            except Exception:
+                pass
+            lay.addWidget(QLabel("اختار جداول (ولا حاجة = الكل) | pick tables (none = all):"))
+            lay.addWidget(self.tables, 1)
+        form = QHBoxLayout()
+        self.path = QLineEdit()
+        self.path.setPlaceholderText("ملف الناتج | output file (.sql / .jsonl)")
+        browse = QPushButton("…")
+        browse.clicked.connect(self._browse)
+        form.addWidget(self.path, 1)
+        form.addWidget(browse)
+        lay.addLayout(form)
+        row = QHBoxLayout()
+        go = QPushButton("ابدأ النسخ | run backup")
+        go.setObjectName("accent")
+        go.clicked.connect(self._run)
+        row.addStretch(1)
+        row.addWidget(go)
+        lay.addLayout(row)
+        self.status = QLabel("")
+        self.status.setWordWrap(True)
+        lay.addWidget(self.status)
+
+    def _browse(self):
+        ext = ".sql" if self.is_sql else ".jsonl"
+        p, _ = QFileDialog.getSaveFileName(self, "Backup | نسخ احتياطي",
+                                           "backup%s" % ext, "Backup (*%s)" % ext)
+        if p:
+            self.path.setText(p)
+
+    def _run(self):
+        p = self.path.text().strip()
+        if not p:
+            return
+        tables = [i.text() for i in self.tables.selectedItems()] or None
+        try:
+            objs, rows = dbstudio.backup_database(
+                self.backend, p, tables=tables,
+                progress=lambda t: self.status.setText("… %s" % t))
+        except Exception as e:
+            QMessageBox.warning(self, "Backup | نسخ", "%s" % e)
+            return
+        self.status.setText("✓ اتنسخ %d عنصر، %d صف/مفتاح | backed up %d objects, %d rows/keys → %s"
+                            % (objs, rows, objs, rows, p))
+
+
+class RestoreDialog(QDialog):
+    """Restore a file written by BackupDialog."""
+
+    def __init__(self, backend, parent=None):
+        super().__init__(parent)
+        self.backend = backend
+        self.setWindowTitle("استعادة | restore - %s" % backend.kind)
+        self.resize(560, 220)
+        lay = QVBoxLayout(self)
+        warn = QLabel("⚠ الاستعادة بتمسح الجداول/المفاتيح الموجودة بنفس الاسم وتحط محلها محتوى الملف\n"
+                      "restore DROPS same-named objects and replaces them with the file contents")
+        warn.setWordWrap(True)
+        lay.addWidget(warn)
+        form = QHBoxLayout()
+        self.path = QLineEdit()
+        browse = QPushButton("…")
+        browse.clicked.connect(self._browse)
+        form.addWidget(self.path, 1)
+        form.addWidget(browse)
+        lay.addLayout(form)
+        row = QHBoxLayout()
+        go = QPushButton("ابدأ الاستعادة | run restore")
+        go.setObjectName("danger")
+        go.clicked.connect(self._run)
+        row.addStretch(1)
+        row.addWidget(go)
+        lay.addLayout(row)
+        self.status = QLabel("")
+        self.status.setWordWrap(True)
+        lay.addWidget(self.status)
+
+    def _browse(self):
+        p, _ = QFileDialog.getOpenFileName(self, "Restore | استعادة", "",
+                                           "Backup (*.sql *.jsonl);;All (*)")
+        if p:
+            self.path.setText(p)
+
+    def _run(self):
+        p = self.path.text().strip()
+        if not p:
+            return
+        if QMessageBox.question(self, "Restore | استعادة",
+                                "متأكد؟ المحتوى الحالي هيستبدل | sure? current contents will be replaced") != QMessageBox.Yes:
+            return
+        try:
+            n = dbstudio.restore_database(self.backend, p,
+                                          progress=lambda t: self.status.setText("… %s" % t))
+        except Exception as e:
+            QMessageBox.warning(self, "Restore | استعادة", "%s" % e)
+            return
+        self.status.setText("✓ اتنفذ %d عنصر/أمر | restored %d statements/objects" % n)
+
+
+class RoutineEditDialog(QDialog):
+    """Edit one routine's CREATE text and apply it to the server."""
+
+    def __init__(self, backend, name, rtype, definition, parent=None):
+        super().__init__(parent)
+        self.backend = backend
+        self.name = name
+        self.rtype = rtype
+        self.old_sql = definition
+        self.setWindowTitle("%s %s | %s" % (rtype, name, backend.kind))
+        self.resize(760, 520)
+        lay = QVBoxLayout(self)
+        self.sql = QPlainTextEdit(definition)
+        from PyQt5.QtGui import QFont
+        f = QFont("monospace")
+        f.setStyleHint(QFont.TypeWriter)
+        self.sql.setFont(f)
+        lay.addWidget(self.sql, 1)
+        row = QHBoxLayout()
+        applyb = QPushButton("طبّق على السيرفر | apply to server")
+        applyb.setObjectName("accent")
+        applyb.clicked.connect(self._apply)
+        drop = QPushButton("احذف الإجراء | drop routine")
+        drop.setObjectName("danger")
+        drop.clicked.connect(self._drop)
+        close = QPushButton("اقفل | close")
+        close.clicked.connect(self.reject)
+        row.addWidget(applyb)
+        row.addWidget(drop)
+        row.addStretch(1)
+        row.addWidget(close)
+        lay.addLayout(row)
+        self.status = QLabel("")
+        self.status.setWordWrap(True)
+        lay.addWidget(self.status)
+
+    def _apply(self):
+        try:
+            dbstudio.routine_apply(self.backend, self.name, self.rtype,
+                                   self.sql.toPlainText(), old_sql=self.old_sql)
+        except Exception as e:
+            QMessageBox.warning(self, "Apply | تطبيق",
+                                "%s\n(النسخة القديمة رجعت زي ما كانت | the old definition was restored)" % e)
+            return
+        self.status.setText("✓ اتحفظ على السيرفر | saved on the server")
+        self.old_sql = self.sql.toPlainText()
+
+    def _drop(self):
+        if QMessageBox.question(self, "Drop | حذف",
+                                "حذف %s؟ | drop %s?" % (self.name, self.name)) != QMessageBox.Yes:
+            return
+        try:
+            dbstudio.routine_drop(self.backend, self.name, self.rtype)
+        except Exception as e:
+            QMessageBox.warning(self, "Drop | حذف", "%s" % e)
+            return
+        self.accept()
+
+
+class RoutinesDialog(QDialog):
+    """List procedures / functions of the connection; open the editor."""
+
+    def __init__(self, backend, parent=None):
+        super().__init__(parent)
+        self.backend = backend
+        self.setWindowTitle("الإجراءات والدوال | routines - %s" % backend.kind)
+        self.resize(700, 440)
+        lay = QVBoxLayout(self)
+        self.table = QTableWidget(0, 0)
+        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.table.doubleClicked.connect(lambda *_: self._edit())
+        lay.addWidget(self.table, 1)
+        row = QHBoxLayout()
+        ref = QPushButton("تحديث | refresh")
+        ref.clicked.connect(self.reload)
+        edit = QPushButton("عدّل | edit")
+        edit.setObjectName("accent")
+        edit.clicked.connect(self._edit)
+        newp = QPushButton("+ إجراء | procedure")
+        newp.clicked.connect(lambda: self._new("PROCEDURE"))
+        newf = QPushButton("+ دالة | function")
+        newf.clicked.connect(lambda: self._new("FUNCTION"))
+        row.addWidget(ref)
+        row.addWidget(edit)
+        row.addWidget(newp)
+        row.addWidget(newf)
+        row.addStretch(1)
+        lay.addLayout(row)
+        self.reload()
+
+    def reload(self):
+        try:
+            cols, rows = dbstudio.list_routines_full(self.backend)
+        except Exception as e:
+            QMessageBox.warning(self, "Routines | الإجراءات", "%s" % e)
+            return
+        _fill(self.table, cols, rows)
+
+    def _sel(self):
+        r = self.table.currentRow()
+        if r < 0:
+            return None, None
+        return self.table.item(r, 0).text(), (self.table.item(r, 1).text() or "PROCEDURE").upper()
+
+    def _edit(self):
+        name, rtype = self._sel()
+        if not name:
+            return
+        try:
+            definition = dbstudio.routine_definition(self.backend, name, rtype)
+        except Exception as e:
+            QMessageBox.warning(self, "Routines | الإجراءات", "%s" % e)
+            return
+        d = RoutineEditDialog(self.backend, name, rtype, definition, self)
+        d.exec_()
+        self.reload()
+
+    def _new(self, rtype):
+        kind = self.backend.kind
+        if kind == "MySQL":
+            tpl = ("CREATE %s my_%s()\n"
+                   % (rtype, "proc" if rtype == "PROCEDURE" else "func")) + (
+                   "BEGIN\n  SELECT 1;\nEND" if rtype == "PROCEDURE" else
+                   "RETURNS INT DETERMINISTIC\nBEGIN\n  RETURN 1;\nEND")
+        elif kind == "PostgreSQL":
+            tpl = ("CREATE OR REPLACE FUNCTION my_func() RETURNS integer\n"
+                   "LANGUAGE plpgsql AS $$\nBEGIN\n  RETURN 1;\nEND;\n$$;")
+        else:
+            tpl = "-- CREATE %s ..." % rtype
+        name, ok = QInputDialog.getText(self, "اسم | name", "اسم الإجراء/الدالة | routine name:")
+        if not ok or not name.strip():
+            return
+        d = RoutineEditDialog(self.backend, name.strip(), rtype, tpl, self)
+        d.exec_()
+        self.reload()

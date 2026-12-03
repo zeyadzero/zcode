@@ -612,6 +612,11 @@ class DBBackend:
             return self.execute("EXPLAIN " + query)
         if t == "MySQL":
             return self.execute("EXPLAIN " + query)
+        if t == "MongoDB":
+            # 3.88.0: real explain of the find() JSON against the server
+            from . import dbstudio
+            cols, rows = dbstudio.explain_mongo(self, query)
+            return cols, rows, ""
         return [], [], "EXPLAIN مش مدعوم هنا | not supported for " + t
 
     def primary_keys(self, table):
@@ -1403,6 +1408,19 @@ class DBPanel(QWidget):
                            lambda: self.show_connection_strings(cfg))
             menu.addAction("كل التريجرز | all triggers",
                            lambda: self.show_triggers(cfg.get("name"), None))
+            # 3.88.0: server admin (sessions, users, backup/restore, routines)
+            if cfg.get("name") in self._backends:
+                menu.addAction("الجلسات | sessions",
+                               lambda: self.open_sessions(cfg.get("name")))
+                menu.addAction("المستخدمون والأدوار | users & roles",
+                               lambda: self.open_users(cfg.get("name")))
+                menu.addAction("نسخ احتياطي | backup",
+                               lambda: self.open_backup(cfg.get("name")))
+                menu.addAction("استعادة | restore",
+                               lambda: self.open_restore(cfg.get("name")))
+                if cfg.get("type") in ("MySQL", "PostgreSQL", "SQL Server"):
+                    menu.addAction("الإجراءات والدوال | routines",
+                                   lambda: self.open_routines(cfg.get("name")))
         menu.exec_(self.tree.viewport().mapToGlobal(pos))
 
     # ---------- import / transfer (3.86.0) ----------
@@ -1472,6 +1490,36 @@ class DBPanel(QWidget):
                                 "%s\n(اتلغى كله | rolled back)" % e)
             return
         self.status.setText("✓ اتنقل %d صف إلى %s.%s | transferred %d rows" % (n, dst_name, new_name, n))
+
+    # ---------- server admin (3.88.0) ----------
+    def _admin_dlg(self, conn_name, cls):
+        from . import dbadminui
+        b = self._backends.get(conn_name)
+        if not b:
+            self.status.setText("اتصل الأول | connect first")
+            return
+        cls = getattr(dbadminui, cls)
+        try:
+            d = cls(b, self)
+        except Exception as e:
+            QMessageBox.warning(self, "Admin | إدارة", "%s" % e)
+            return
+        d.exec_()
+
+    def open_sessions(self, conn_name):
+        self._admin_dlg(conn_name, "SessionsDialog")
+
+    def open_users(self, conn_name):
+        self._admin_dlg(conn_name, "UsersDialog")
+
+    def open_backup(self, conn_name):
+        self._admin_dlg(conn_name, "BackupDialog")
+
+    def open_restore(self, conn_name):
+        self._admin_dlg(conn_name, "RestoreDialog")
+
+    def open_routines(self, conn_name):
+        self._admin_dlg(conn_name, "RoutinesDialog")
 
     # ---------- table designer (3.87.0) ----------
     def new_table_designer(self, conn_name):
