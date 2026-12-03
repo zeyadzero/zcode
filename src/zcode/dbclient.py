@@ -727,6 +727,7 @@ class QueryTab(QWidget):
         lex.setDefaultPaper(QColor(_ui()["editor_bg"]))
         self.sql.setLexer(lex)
         self._lex = lex
+        self._theme_sql()
         self._apis = QsciAPIs(lex)
         for kw in ("SELECT", "FROM", "WHERE", "JOIN", "LEFT", "RIGHT", "INNER", "GROUP BY",
                    "ORDER BY", "INSERT INTO", "VALUES", "UPDATE", "SET", "DELETE FROM",
@@ -854,6 +855,50 @@ class QueryTab(QWidget):
     def ctrl_s(self):
         """Ctrl+S inside this tab: save to its .sql file (asks for a name the first time)."""
         self.save_sql_file(ask=not getattr(self, "file_path", ""))
+
+    def _theme_sql(self):
+        """3.90.4: the SQL editor uses the active theme. Before this, keywords were dark blue on a dark
+        background (unreadable) and the margin was light grey, so the editor looked dead."""
+        from PyQt5.QtGui import QColor
+        from PyQt5.Qsci import QsciLexerSQL as L
+        from .theme import ui as _ui
+        c = _ui()
+        lex, sql = self._lex, self.sql
+        try:
+            from .editor import _mono_font
+            f = _mono_font()
+            lex.setFont(f)
+            sql.setFont(f)
+            sql.setMarginsFont(f)
+        except Exception:
+            pass
+        lex.setPaper(QColor(c["editor_bg"]))
+        lex.setColor(QColor(c["text"]))
+        styles = {L.Default: c["text"], L.Identifier: c["text"], L.Keyword: c["keyword"],
+                  L.KeywordSet6: c["keyword"], L.KeywordSet7: c["keyword"], L.KeywordSet8: c["keyword"],
+                  L.Number: c["number"], L.SingleQuotedString: c["string"], L.DoubleQuotedString: c["string"],
+                  L.Comment: c["comment"], L.CommentLine: c["comment"], L.CommentDoc: c["comment"],
+                  L.CommentLineHash: c["comment"], L.Operator: c["operator"], L.QuotedIdentifier: c["cls"],
+                  L.PlusKeyword: c["keyword"], L.PlusPrompt: c["comment"]}
+        for st, col in styles.items():
+            try:
+                lex.setColor(QColor(col), st)
+                lex.setPaper(QColor(c["editor_bg"]), st)
+            except Exception:
+                pass
+        sql.setMarginsBackgroundColor(QColor(c["gutter"]))
+        sql.setMarginsForegroundColor(QColor(c["dim"]))
+        sql.setCaretForegroundColor(QColor(c["caret"]))
+        sql.setCaretLineVisible(True)
+        sql.setCaretLineBackgroundColor(QColor(c["caret_line"]))
+        sql.setSelectionBackgroundColor(QColor(c["sel"]))
+        sql.setSelectionForegroundColor(QColor(c["text"]))
+        sql.setPaper(QColor(c["editor_bg"]))
+        sql.setColor(QColor(c["text"]))
+        try:   # the popup uses the same palette
+            sql.SendScintilla(sql.SCI_STYLESETBACK, sql.STYLE_CALLTIP, QColor(c["panel2"]))
+        except Exception:
+            pass
 
     # ---- completion (3.90.4)
     def schema_for_completion(self):
