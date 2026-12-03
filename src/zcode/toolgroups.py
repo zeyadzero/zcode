@@ -29,8 +29,8 @@ DEFAULTS = [
     ("remote", "Remote | ريموت", ["ssh_panel", "remote_panel", "remote_ws", "multi_server"]),
     ("containers", "Containers | كونتينرز", ["docker_panel", "docker_builders", "compose_panel", "vagrant_panel", "k8s_panel"]),
     ("servers", "Servers | سيرفرات", ["iac_panel", "cloud_panel"]),
-    ("ops", "Linux & Ops | لينكس", ["sysadmin_panel", "log_panel", "ports_panel", "monitor_panel", "cron_panel", "packages_panel", "security_panel"]),
-    ("web", "Web & API | ويب", ["web_servers", "api_panel", "browser_panel", "npm_panel", "mermaid_panel"]),
+    ("ops", "Linux & Ops | لينكس وأوبس", ["sysadmin_panel", "log_panel", "ports_panel", "monitor_panel", "cron_panel", "packages_panel", "security_panel"]),
+    ("web", "Web & API | ويب و APIs", ["web_servers", "api_panel", "browser_panel", "npm_panel", "mermaid_panel"]),
     ("data", "Data & AI | بيانات", ["data_panel", "metrics_panel", "charts_panel", "ml_panel", "ai_panel"]),
     ("code", "Code | كود", ["diff_panel", "outline_panel", "snippet_panel", "todo_panel", "runbook_panel", "dotnet_panel"]),
     ("conv", "Converters | محولات", ["json_tool", "env_manager", "crypto_panel", "quick_tools", "toolbox_panel", "utils_panel", "link_panel"]),
@@ -128,10 +128,18 @@ class ToolGroups(QWidget):
         self.bar.setUsesScrollButtons(True)
         self.bar.setElideMode(Qt.ElideNone)
         self.bar.setDrawBase(False)
+        self.bar.setStyleSheet("QTabBar#toolGroups::tab { padding: 7px 16px; } QTabBar#toolGroups::tab:selected { padding: 7px 16px; font-weight: normal; }")
         self.bar.setToolTip("Drag a tab onto another group to move it in, or drop it on the tool area to make it its own tab | اسحب التاب على جروب تاني")
         row.addWidget(self.bar, 1)
         self.btn_prev = self._btn("◀", "Previous tool | الأداة السابقة", -1)
         self.btn_next = self._btn("▶", "Next tool | الأداة التالية", +1)
+        self.btn_reset = QToolButton()
+        self.btn_reset.setText("⟲")
+        self.btn_reset.setAutoRaise(True)
+        self.btn_reset.setFocusPolicy(Qt.NoFocus)
+        self.btn_reset.setToolTip("Reset layout | رجّع الترتيب الافتراضي")
+        self.btn_reset.clicked.connect(self.reset_layout)
+        row.addWidget(self.btn_reset)
         row.addWidget(self.btn_prev)
         row.addWidget(self.btn_next)
         lay.addLayout(row)
@@ -253,7 +261,7 @@ class ToolGroups(QWidget):
             self.shown = []
             for e in self.entries:
                 if self.present(e):
-                    self.bar.addTab(self.label_of(e))
+                    self.bar.addTab(self.label_of(e).replace("&", "&&"))   # '&' would be read as a mnemonic and underline the next letter
                     self.shown.append(e["id"])
             if keep in self.shown:
                 self.bar.setCurrentIndex(self.shown.index(keep))
@@ -291,6 +299,8 @@ class ToolGroups(QWidget):
         for i in range(self.tabs.count()):
             bar.setTabVisible(i, (id(self.tabs.widget(i)) in show) and not alone)
         bar.setVisible(not alone)
+        self.tabs.setTabPosition(self.tabs.tabPosition())   # forces QTabWidget to lay the bar out again
+        bar.updateGeometry()
         self.btn_prev.setEnabled(not alone)
         self.btn_next.setEnabled(not alone)
 
