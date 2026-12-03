@@ -7,7 +7,7 @@ import time
 from PyQt5.QtCore import Qt, QUrl, QSettings
 from PyQt5.QtGui import QDesktopServices
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
-                             QPushButton, QLineEdit, QListWidget, QMessageBox, QFileDialog)
+                             QPushButton, QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QFileDialog)
 from . import zrunbook
 
 
@@ -104,7 +104,7 @@ class RunbookPanel(QWidget):
         it = self.list.currentItem()
         if not it or not self.show_preview:
             return
-        _md, phtml = self._paths_for(it.text())
+        _md, phtml = self._paths_for(self._stamp_of(it))
         if os.path.exists(phtml):
             self.show_preview(phtml)
 
@@ -112,7 +112,7 @@ class RunbookPanel(QWidget):
         it = self.list.currentItem()
         if not it:
             return
-        _md, phtml = self._paths_for(it.text())
+        _md, phtml = self._paths_for(self._stamp_of(it))
         if os.path.exists(phtml):
             QDesktopServices.openUrl(QUrl.fromLocalFile(phtml))
 
@@ -131,21 +131,39 @@ class RunbookPanel(QWidget):
         it = self.list.currentItem()
         if not it:
             return
-        md, _phtml = self._paths_for(it.text())
+        md, _phtml = self._paths_for(self._stamp_of(it))
         if os.path.exists(md):
             self.open_file(md)
 
     def refresh(self):
         self.list.clear()
         for s in zrunbook.list_sessions():
-            self.list.addItem(s)
+            title = s
+            meta = os.path.join(zrunbook.SESSIONS, s + ".meta.json")
+            try:
+                with open(meta, encoding="utf-8") as f:
+                    title = json.load(f).get("title") or s
+            except (OSError, ValueError):
+                pass
+            label = title if title == s else "%s (%s)" % (title, s)
+            it = QListWidgetItem(label)
+            it.setData(Qt.UserRole, s)   # the stamp is the real key; the title is what he sees
+            self.list.addItem(it)
         self.empty.setVisible(self.list.count() == 0)
         self.list.setVisible(self.list.count() > 0)
+
+    @staticmethod
+    def _stamp_of(it):
+        return it.data(Qt.UserRole) or it.text()
 
     def start(self):
         zrunbook._private_dir(zrunbook.DATA)
         zrunbook._private_dir(zrunbook.SESSIONS)
         stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+        n = 2
+        while os.path.exists(os.path.join(zrunbook.SESSIONS, stamp + ".jsonl")):
+            stamp = "%s-%d" % (datetime.datetime.now().strftime("%Y%m%d-%H%M%S"), n)
+            n += 1
         self._log = os.path.join(zrunbook.SESSIONS, stamp + ".jsonl")
         meta = os.path.join(zrunbook.SESSIONS, stamp + ".meta.json")
         title = self.title.text().strip() or f"Session {stamp}"
@@ -154,10 +172,10 @@ class RunbookPanel(QWidget):
         if self.focus_terminal:
             self.focus_terminal()
         term = self.get_terminal()
-        term.spawn_shell(rc_content=zrunbook.HOOK,
-                         env_extra={"ZR_LOG": self._log,
-                                    "ZR_PY": os.path.abspath(zrunbook.__file__)},
-                         force=True)
+        # hook every terminal tab (present AND opened later, e.g. SSH tabs), not only the focused one
+        term.set_runbook_hook(zrunbook.HOOK,
+                              {"ZR_LOG": self._log,
+                               "ZR_PY": os.path.abspath(zrunbook.__file__)})
         self.state.setText('<span style="color:#E5484D">●</span> بتسجل الطرفية والمحرر… | recording terminal + editor')
         if getattr(self, 'on_start', None): self.on_start()
         self.start_btn.setEnabled(False)
@@ -168,7 +186,7 @@ class RunbookPanel(QWidget):
             try: self.on_stop()  # flush the last unsaved editor changes into the log
             except Exception: pass
         term = self.get_terminal()
-        term.spawn_shell(force=True)  # back to a normal shell
+        term.clear_runbook_hook()  # back to normal shells everywhere
         self.start_btn.setEnabled(True)
         self.stop_btn.setEnabled(False)
         if not self._log or not os.path.exists(self._log) or not os.path.getsize(self._log):
@@ -185,7 +203,7 @@ class RunbookPanel(QWidget):
         it = self.list.currentItem()
         if not it:
             return
-        log = os.path.join(zrunbook.SESSIONS, it.text() + ".jsonl")
+        log = os.path.join(zrunbook.SESSIONS, self._stamp_of(it) + ".jsonl")
         if os.path.exists(log):
             paths = zrunbook.build(log, out_dir=self._out_dir())
             self.open_file(paths[0])

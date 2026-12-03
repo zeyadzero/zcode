@@ -305,6 +305,8 @@ class TerminalTabs(QWidget):
         header.addWidget(clear_btn)
         lay.addLayout(header)
 
+        self._rb_hook = None   # (rc_content, env_extra) while a runbook records
+
         self.tabs = QTabWidget()
         self.tabs.setTabsClosable(True)
         self.tabs.setMovable(True)
@@ -330,8 +332,24 @@ class TerminalTabs(QWidget):
         t = PtyTerminal(self.cwd, name, path, self.theme)
         idx = self.tabs.addTab(t, name)
         self.tabs.setCurrentIndex(idx)
+        if self._rb_hook:
+            rc, env = self._rb_hook
+            t.spawn_shell(rc_content=rc, env_extra=env, force=True)
         t.view.setFocus()
         return t
+
+    def set_runbook_hook(self, rc_content, env_extra):
+        """Runbook recording started: respawn every terminal tab with the
+        recorder hook, and hook every tab opened from now on (3.73.0)."""
+        self._rb_hook = (rc_content, env_extra)
+        for i in range(self.tabs.count()):
+            self.tabs.widget(i).spawn_shell(rc_content=rc_content, env_extra=env_extra, force=True)
+
+    def clear_runbook_hook(self):
+        """Recording stopped: respawn every terminal tab as a plain shell."""
+        self._rb_hook = None
+        for i in range(self.tabs.count()):
+            self.tabs.widget(i).spawn_shell(force=True)
 
     def close_tab(self, i):
         if self.tabs.count() <= 1:
@@ -374,8 +392,11 @@ class TerminalTabs(QWidget):
 
     def spawn_shell(self, rc_content=None, env_extra=None, force=False):
         t = self.current()
-        if t:
-            t.spawn_shell(rc_content=rc_content, env_extra=env_extra, force=force)
+        if not t:
+            return
+        if self._rb_hook and rc_content is None:
+            rc_content, env_extra = self._rb_hook
+        t.spawn_shell(rc_content=rc_content, env_extra=env_extra, force=force)
 
     def focus_view(self):
         t = self.current()

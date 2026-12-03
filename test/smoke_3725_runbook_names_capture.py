@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+"""smoke_3725: runbook names stay distinct after a full quit/relaunch, and the
+recorder captures ALL tabs - every editor tab, and every terminal tab
+(including ones opened mid-recording, like SSH tabs) - not just the focused one."""
+import json
+import os
+import shutil
+import sys
+import tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "src"))
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ["HOME"] = tempfile.mkdtemp(prefix="zc-rb3725-")
+
+from PyQt5.QtWidgets import QApplication  # noqa: E402
+app = QApplication([])
+
+from zcode import zrunbook  # noqa: E402
+from zcode.runbookpanel import RunbookPanel  # noqa: E402
+from zcode import terminal  # noqa: E402
+from zcode.mainwindow import MainWindow  # noqa: E402
+import zcode.runbookpanel as _rp  # noqa: E402
+_rp.QMessageBox.information = lambda *a, **k: None
+
+FAIL = []
+
+
+def check(name, cond):
+    print(("ok  " if cond else "FAIL") + " " + name)
+    if not cond:
+        FAIL.append(name)
+
+
+class FakeTerm:
+    def __init__(self):
+        self.calls = []
+
+    def set_runbook_hook(self, rc, env):
+        self.calls.append(("hook", env["ZR_LOG"]))
+
+    def clear_runbook_hook(self):
+        self.calls.append(("clear",))
+
+
+def make_panel():
+    ft = FakeTerm()
+    panel = RunbookPanel(lambda: ft, lambda p: None)
+    panel._ft = ft
+    return panel
+
+
+def session(panel, title):
+    panel.title.setText(title)
+    panel.start()
+    log = panel._log
+    zrunbook.append_edit(log, "/tmp/x-" + title + ".py", "+line\n", 1, 0,
+                         explain={"new_file": True, "en": "e", "ar": "a", "points": []})
+    panel.stop()
+    return log
+
+
+# ---- 1. three differently titled sessions, then a "relaunch" (new panel) ----
+p1 = make_panel()
+logs = [session(p1, t) for t in ("Alpha", "Beta", "Gamma")]
+stamps = [os.path.basename(l)[:-6] for l in logs]
+check("three sessions recorded with distinct stamps", len(set(stamps)) == 3)
+check("hook set and cleared on the terminal per session",
+      p1._ft.calls[0][0] == "hook" and p1._ft.calls[-1] == ("clear",))
+
+p2 = make_panel()   # same data dir, fresh widget = app relaunch
+rows = [p2.list.item(i) for i in range(p2.list.count())]
+labels = [r.text() for r in rows]
+check("relaunched panel lists all three sessions", len(rows) == 3)
+check("all row labels distinct after relaunch", len(set(labels)) == 3)
+check("every title visible in its row after relaunch",
+      all(any(t in l for l in labels) for t in ("Alpha", "Beta", "Gamma")))
+check("row data carries the real stamp for open/preview/rebuild",
+      {r.data(0x0100) for r in rows} == set(stamps))  # 0x0100 = Qt.UserRole
+
+# rapid same-second starts must still not collide
+p3 = make_panel()
+import zcode.runbookpanel as rp  # noqa: E402
+rp.QMessageBox.information = lambda *a, **k: None
+s1 = rp.datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+open(os.path.join(zrunbook.SESSIONS, s1 + ".jsonl"), "w").write("{}\n")
+p3.title.setText("Delta")
+p3.start()
+check("same-second start picks a non-colliding stamp",
+      p3._log is not None and os.path.basename(p3._log) != s1 + ".jsonl")
+p3.stop()
+
+# ---- 2. editor capture across ALL tabs (type in two background tabs) ----
+import types
+mw_like = type("Stub", (), {})()
+for _m in ("_rb_editors", "_rb_label", "_rb_log_change"):
+    setattr(mw_like, _m, types.MethodType(getattr(MainWindow, _m), mw_like))
+eds = []
+for name, path in (("e1", "/tmp/rb-a.py"), ("e2", "/tmp/rb-b.py"), ("e3", "/tmp/rb-c.py")):
+    e = type("Ed", (), {})()
+    e.file_path = path
+    e._t = "base\n"
+    e.text = lambda e=e: e._t
+    eds.append(e)
+
+
+class Tabs:
+    def count(self):
+        return len(eds)
+
+    def widget(self, i):
+        return eds[i]
+
+
+mw_like.tabs = Tabs()
+mw_like._rb_seen = {}
+mw_like._rb_timer = type("T", (), {"isActive": lambda s: False, "start": lambda s: None, "stop": lambda s: None})()
+panel = type("P", (), {})()
+log2 = os.path.join(zrunbook.SESSIONS, "capture-test.jsonl")
+panel.recording = lambda: log2
+mw_like.runbook_panel = panel
+
+MainWindow._runbook_begin(mw_like)
+check("baseline taken for all three open editors", len(mw_like._rb_seen) == 3)
+eds[1]._t = "base\nnew line in background tab 2\n"
+eds[2]._t = "base\nanother line in background tab 3\n"
+MainWindow._runbook_tick(mw_like, force=True)
+rows = [json.loads(l) for l in open(log2)]
+paths = {r["path"] for r in rows}
+check("background tab 2 edit recorded", "/tmp/rb-b.py" in paths)
+check("background tab 3 edit recorded", "/tmp/rb-c.py" in paths)
+check("untouched tab 1 logged nothing", "/tmp/rb-a.py" not in paths)
+
+# ---- 3. terminal hook covers every tab, including tabs opened mid-recording ----
+spawned = []
+
+
+def fake_spawn(self, rc_content=None, env_extra=None, force=False):
+    spawned.append((id(self), bool(rc_content), (env_extra or {}).get("ZR_LOG")))
+    self._spawned = True
+
+
+orig = terminal.PtyTerminal.spawn_shell
+terminal.PtyTerminal.spawn_shell = fake_spawn
+try:
+    tt = terminal.TerminalTabs(cwd="/tmp")
+    tt.new_tab()
+    check("two terminal tabs open, none hooked yet",
+          tt.tabs.count() == 2 and all(not s[1] for s in spawned))
+    tt.set_runbook_hook("RC", {"ZR_LOG": "/tmp/log-x", "ZR_PY": "/tmp/z.py"})
+    hooked = {s[0] for s in spawned if s[1] and s[2] == "/tmp/log-x"}
+    open_tabs = {id(tt.tabs.widget(i)) for i in range(tt.tabs.count())}
+    check("hook respawned EVERY open terminal tab", hooked >= open_tabs)
+    spawned.clear()
+    t3 = tt.new_tab()   # e.g. an SSH Connect tab opened while recording
+    check("tab opened mid-recording is hooked too",
+          any(s[0] == id(t3) and s[1] for s in spawned))
+    spawned.clear()
+    tt.clear_runbook_hook()
+    check("clear respawns every tab unhooked",
+          len([s for s in spawned if not s[1]]) >= 3 and not any(s[1] for s in spawned))
+    # plain spawn_shell with no args must pick up an active hook
+    tt.set_runbook_hook("RC", {"ZR_LOG": "/tmp/log-y", "ZR_PY": "/tmp/z.py"})
+    spawned.clear()
+    tt.spawn_shell(force=True)
+    check("plain respawn of current tab keeps the active hook",
+          any(s[1] and s[2] == "/tmp/log-y" for s in spawned))
+finally:
+    terminal.PtyTerminal.spawn_shell = orig
+
+print()
+if FAIL:
+    print("FAILED:", len(FAIL))
+    sys.exit(1)
+print("ALL CHECKS PASSED")
