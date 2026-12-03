@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 cd "$(dirname "$0")"
-PKG=z-code_3.90.2_all
+PKG=z-code_3.90.3_all
 rm -rf dist/$PKG dist/$PKG.deb
 mkdir -p dist/$PKG/DEBIAN dist/$PKG/opt/z-code dist/$PKG/usr/bin \
   dist/$PKG/usr/share/applications \
@@ -98,7 +98,7 @@ PRERM
 chmod 755 dist/$PKG/DEBIAN/postinst dist/$PKG/DEBIAN/prerm
 cat > dist/$PKG/DEBIAN/control <<'CTRL'
 Package: z-code
-Version: 3.90.2
+Version: 3.90.3
 Section: devel
 Priority: optional
 Architecture: all

@@ -72,7 +72,7 @@ def _scrolled(w):
     return sa
 from .i18n import apply_language, pick, set_textT, T
 
-CURRENT_VERSION = "3.90.2"
+CURRENT_VERSION = "3.90.3"
 
 
 class _UpdateBridge(QObject):
@@ -1882,8 +1882,8 @@ class MainWindow(HubHost, QMainWindow):
 
     def reset_dock_sizes(self):
         avail = max(600, self.width())
-        self.resizeDocks([self.explorer_dock, self.tools_dock], [max(160, avail // 6), max(300, avail * 2 // 5)], Qt.Horizontal)
-        self.resizeDocks([self.terminal_dock], [max(120, self.height() // 4)], Qt.Vertical)
+        self.resizeDocks([self.explorer_dock, self.tools_dock], [max(160, avail // 7), max(360, avail * 9 // 20)], Qt.Horizontal)
+        self.resizeDocks([self.terminal_dock], [max(120, self.height() * 22 // 100)], Qt.Vertical)
 
     def toggle_tools_maximized(self):
         if getattr(self, "_tools_saved", None):
@@ -2885,6 +2885,9 @@ class MainWindow(HubHost, QMainWindow):
             except Exception:
                 pass
         state = None if fresh else st.value("state")
+        if state is None:
+            from PyQt5.QtCore import QTimer as _QT
+            _QT.singleShot(0, self.reset_dock_sizes)   # 3.90.3: tools get usable height on first run
         if state is not None:
             try:
                 self.restoreState(state)

@@ -548,7 +548,8 @@ class TerminalTabs(QWidget):
         new_btn.clicked.connect(lambda: self.new_tab())
         clear_btn = QToolButton(text="Clear | مسح")
         clear_btn.clicked.connect(self.clear)
-        header.addWidget(self.title, 1)
+        self.title.hide()      # 3.90.3: the dock title and the tab already say "Terminal"
+        header.addStretch(1)
         header.addWidget(QLabel("Shell | الشل:"))
         header.addWidget(self.shell_box)
         header.addWidget(new_btn)

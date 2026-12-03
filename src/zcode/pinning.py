@@ -16,7 +16,13 @@ def suite_tool(name, which=shutil.which):
     """3.90.1: path of a suite tool (zeroshell, zterminal, zssh). An installed standalone
     package wins (PATH, then /usr/bin); Z Code's private vendored copy is the fallback.
     Returns "" when neither exists."""
-    for p in (which(name) or "", os.path.join("/usr/bin", name), os.path.join(_SUITE_BIN, name)):
+    # zero and zssh belong to the standalone zeroshell package as real files: never alternatives
+    # slaves. Z Code runs its own vendored copy of those by absolute path.
+    if name in ("zero", "zssh"):
+        order = (os.path.join(_SUITE_BIN, name), which(name) or "", os.path.join("/usr/bin", name))
+    else:
+        order = (which(name) or "", os.path.join("/usr/bin", name), os.path.join(_SUITE_BIN, name))
+    for p in order:
         if p and os.path.isfile(p) and os.access(p, os.X_OK):
             return p
     return ""
