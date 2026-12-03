@@ -31,7 +31,7 @@ import signal
 import tempfile
 import termios
 
-VERSION = "1.21.10"
+VERSION = "1.21.11"
 BRAND = "Develop By Zeyad Hossam"
 
 COLOR_FILE = os.path.expanduser("~/.zeroshell/colors")
@@ -70,18 +70,112 @@ class ContinueLoop(Exception):
     pass
 
 
+EXTRA_NAMES = {
+    'gray': '#808080', 'grey': '#808080', 'darkgray': '#555555', 'darkgrey': '#555555',
+    'lightgray': '#c0c0c0', 'lightgrey': '#c0c0c0', 'silver': '#c0c0c0',
+    'orange': '#ffa500', 'purple': '#800080', 'pink': '#ffc0cb', 'brown': '#a52a2a',
+    'navy': '#000080', 'teal': '#008080', 'lime': '#00ff00', 'maroon': '#800000',
+    'olive': '#808000', 'gold': '#ffd700', 'aqua': '#00ffff', 'fuchsia': '#ff00ff',
+    'violet': '#ee82ee', 'indigo': '#4b0082', 'beige': '#f5f5dc', 'coral': '#ff7f50',
+    'salmon': '#fa8072', 'khaki': '#f0e68c', 'crimson': '#dc143c', 'turquoise': '#40e0d0',
+}
+ANSI_INDEX = {'black': 0, 'red': 1, 'green': 2, 'yellow': 3, 'blue': 4, 'magenta': 5,
+              'cyan': 6, 'white': 7, 'brightblack': 8, 'brightred': 9,
+              'brightgreen': 10, 'brightyellow': 11, 'brightblue': 12,
+              'brightmagenta': 13, 'brightcyan': 14, 'brightwhite': 15}
+
+
 def parse_color(spec):
-    """'red' -> ('name','red') ; '196' -> ('256',196) ; '#ff5f00' -> ('rgb',(255,95,0)). None if bad."""
-    spec = spec.strip().lower()
+    """'red' -> ('name','red') ; '196' -> ('256',196) ; '#ff5f00', 'ff5f00',
+    '#f50' -> ('rgb',(255,95,0)) ; 'orange' etc -> ('rgb',...). None if bad.
+    1.21.10: 3-digit hex, hex without '#', quotes and a trailing comment are
+    accepted."""
+    if not isinstance(spec, str):
+        return None
+    spec = spec.strip().strip('"\'').strip().lower()
+    if ' #' in spec or '\t#' in spec:             # "#333 # dark grey"
+        spec = re.split(r'\s+#', spec, 1)[0].strip()
+    spec = spec.replace('-', '').replace('_', '')
     if spec in NAMED_SGR:
         return ('name', spec)
+    if spec in EXTRA_NAMES:
+        h = EXTRA_NAMES[spec]
+        return ('rgb', (int(h[1:3], 16), int(h[3:5], 16), int(h[5:7], 16)))
     if re.fullmatch(r'\d{1,3}', spec) and int(spec) <= 255:
         return ('256', int(spec))
-    m = re.fullmatch(r'#([0-9a-f]{6})', spec)
+    m = re.fullmatch(r'#?([0-9a-f]{6})', spec)
     if m:
         h = m.group(1)
         return ('rgb', (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)))
+    m = re.fullmatch(r'#([0-9a-f]{3})', spec)      # 3 digits need the '#': bare 3 digits are 0-255
+    if m:
+        h = m.group(1)
+        return ('rgb', (int(h[0] * 2, 16), int(h[1] * 2, 16), int(h[2] * 2, 16)))
     return None
+
+
+def color_hex(spec, item=None):
+    """Resolved '#rrggbb' for contrast maths; the item's theme default when the
+    spec is unusable; None when neither parses."""
+    p = parse_color(spec)
+    if not p and item in COLOR_ITEMS:
+        p = parse_color(COLOR_ITEMS[item])
+    if not p:
+        return None
+    if p[0] == 'name':
+        return xterm_hex(ANSI_INDEX[p[1]])
+    if p[0] == '256':
+        return xterm_hex(p[1])
+    return '#%02x%02x%02x' % p[1]
+
+
+def _lum(hexc):
+    def ch(v):
+        v /= 255.0
+        return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+    r, g, b = int(hexc[1:3], 16), int(hexc[3:5], 16), int(hexc[5:7], 16)
+    return 0.2126 * ch(r) + 0.7152 * ch(g) + 0.0722 * ch(b)
+
+
+def contrast(a, b):
+    la, lb = _lum(a), _lum(b)
+    hi, lo = max(la, lb), min(la, lb)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def readable_fg(bg, fg, minimum=4.5):
+    """Keep fg when it reads on bg; otherwise the better of near-black /
+    near-white. Never white-on-white or dark-on-dark."""
+    if fg and contrast(bg, fg) >= minimum:
+        return fg
+    dark, light = '#111111', '#f0f0f0'
+    return dark if contrast(bg, dark) >= contrast(bg, light) else light
+
+
+def menu_palette(colors):
+    """ONE resolved palette shared by the completion menu and the bottom
+    toolbar (1.21.10): (bg, fg, current_bg, current_fg, meta_fg)."""
+    bg = color_hex(colors.get('menu.background'), 'menu.background') or '#333333'
+    fg = color_hex(colors.get('menu.text'), 'menu.text') or '#dddddd'
+    cbg = color_hex(colors.get('menu.current.background'), 'menu.current.background') or '#555555'
+    fg = readable_fg(bg, fg)
+    cfg = readable_fg(cbg, fg)
+    dark_bg = _lum(bg) < 0.4
+    meta = readable_fg(bg, '#aaaaaa' if dark_bg else '#555555')
+    return bg, fg, cbg, cfg, meta
+
+
+_COLOR_WARNED = set()
+
+
+def report_bad_colors(colors):
+    """Say ONCE per item/value that a colour could not be used."""
+    for item, spec in sorted(colors.items()):
+        if item in COLOR_ITEMS and not parse_color(spec) and (item, spec) not in _COLOR_WARNED:
+            _COLOR_WARNED.add((item, spec))
+            sys.stderr.write("zeroshell: unknown colour value %r for %s, using the theme default\n"
+                             % (spec, item))
+            colors[item] = COLOR_ITEMS[item]
 
 
 def xterm_hex(n):
@@ -103,7 +197,7 @@ def color_to_sgr(spec):
     """color spec -> ANSI SGR params for real-terminal output (ls, errors)."""
     p = parse_color(spec)
     if not p:
-        return '37'
+        return '39'               # 1.21.10: default foreground, not white
     if p[0] == 'name':
         return str(NAMED_SGR[p[1]])
     if p[0] == '256':
@@ -128,7 +222,7 @@ def color_to_pt(spec):
     """color spec -> prompt_toolkit style color."""
     p = parse_color(spec)
     if not p:
-        return 'ansiwhite'
+        return 'ansidefault'      # 1.21.10: never white - the terminal's own colour
     if p[0] == 'name':
         return 'ansi' + p[1]
     if p[0] == '256':
@@ -1502,7 +1596,10 @@ class ZeroShell:
                         continue
                     parts = line.split(None, 1)
                     if len(parts) == 2 and parse_color(parts[1]):
-                        self.colors[parts[0]] = parts[1].lower()
+                        self.colors[parts[0]] = parts[1].strip().lower()
+                    elif len(parts) == 2 and parts[0] in COLOR_ITEMS:
+                        sys.stderr.write("zeroshell: unknown colour value %r for %s, using the theme default\n"
+                                         % (parts[1].strip(), parts[0]))
         except OSError:
             pass
 
@@ -1567,7 +1664,7 @@ class ZeroShell:
                 sys.stderr.write("zeroshell: color: unknown item '%s' (see color list)\n" % item)
                 return 1
             if not parse_color(spec):
-                sys.stderr.write("zeroshell: color: bad color '%s' - use a name, 0-255 or #rrggbb\n" % spec)
+                sys.stderr.write("zeroshell: color: bad color '%s' - use a name, 0-255, #rgb or #rrggbb\n" % spec)
                 return 1
             self.colors[item] = spec.lower()
             self.save_colors()
@@ -6487,16 +6584,27 @@ def interactive_main():
 
     def build_style():
         c = shell.colors
+        report_bad_colors(c)
+        bg, fg, cbg, cfg, meta = menu_palette(c)
+        # 1.21.10: prompt_toolkit's own defaults paint the menu meta column
+        # (#999999 / #aaaaaa), the scrollbar and the whole bottom toolbar
+        # (`reverse`!) in light grey. With a dark theme that gave the near
+        # white blocks. Every class the menu or the toolbar uses is set here
+        # from the SAME resolved palette, and `noreverse` cancels the default.
         return Style.from_dict({
             'auto-suggest': color_to_pt(c['autosuggest']),
-            'completion-menu': 'bg:%s %s' % (color_to_pt(c['menu.background']),
-                                             color_to_pt(c['menu.text'])),
-            'completion-menu.meta': 'fg:ansibrightblack',
-            'completion-menu.completion.current':
-                'bg:%s %s' % (color_to_pt(c['menu.current.background']),
-                              color_to_pt(c['menu.text'])),
-            'bottom-toolbar': 'bg:%s %s' % (color_to_pt(c['menu.background']),
-                                            color_to_pt(c['menu.text'])),
+            'completion-menu': 'noreverse bg:%s fg:%s' % (bg, fg),
+            'completion-menu.completion': 'noreverse bg:%s fg:%s' % (bg, fg),
+            'completion-menu.completion.current': 'noreverse bg:%s fg:%s' % (cbg, cfg),
+            'completion-menu.meta.completion': 'noreverse bg:%s fg:%s' % (bg, meta),
+            'completion-menu.meta.completion.current': 'noreverse bg:%s fg:%s' % (cbg, readable_fg(cbg, meta)),
+            'completion-menu.multi-column-meta': 'noreverse bg:%s fg:%s' % (bg, meta),
+            'completion-menu.meta': 'fg:%s' % meta,
+            'scrollbar.background': 'bg:%s' % bg,
+            'scrollbar.button': 'bg:%s' % cbg,
+            'scrollbar.arrow': 'noreverse bg:%s fg:%s' % (bg, fg),
+            'bottom-toolbar': 'noreverse bg:%s fg:%s' % (bg, fg),
+            'bottom-toolbar.text': 'noreverse bg:%s fg:%s' % (bg, fg),
         })
 
     style = build_style()
