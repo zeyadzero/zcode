@@ -112,7 +112,12 @@ def home(target):
 
 def listdir(target, path):
     """[(name, is_dir)] sorted dirs first. Names with newlines are not supported."""
-    out = run(target, "ls -1Ap -- %s" % shlex.quote(path)).decode("utf-8", "replace")
+    q = shlex.quote(path)
+    raw = run(target, "ls -1Ap -- %s 2>&1; echo __ZRC=$?" % q).decode("utf-8", "replace")
+    body, _, rc = raw.rpartition("__ZRC=")
+    if rc.strip() not in ("0", ""):
+        raise RemoteError(body.strip() or "ls failed")
+    out = body
     rows = []
     for line in out.splitlines():
         if not line:
@@ -188,3 +193,30 @@ def read_bytes(target, path, limit=200_000_000):
 
 def write_bytes(target, path, data):
     run(target, "cat > %s" % shlex.quote(path), data=data, timeout=600)
+
+
+def writable(target, path):
+    """True when the target's user can create files in `path`."""
+    try:
+        run(target, "test -d %s && test -w %s" % (shlex.quote(path), shlex.quote(path)))
+        return True
+    except RemoteError:
+        return False
+
+
+def start_dir(target):
+    """(path, writable): $HOME if writable, else /tmp, else / (read-only). A non-root container user
+    must not land in / where nothing can be created."""
+    h = ""
+    try:
+        h = home(target)
+    except RemoteError:
+        raise
+    try:
+        wd = run(target, "pwd").decode().strip()
+    except RemoteError:
+        wd = ""
+    for cand in (h, "/tmp", wd):
+        if cand and writable(target, cand):
+            return cand, True
+    return "/", False

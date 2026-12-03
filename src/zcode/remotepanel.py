@@ -123,6 +123,19 @@ class WorkspacePanel(QWidget):
         self.status = QLabel("")
         self.status.setWordWrap(True)
         lay.addWidget(self.status)
+        self.writable = None          # None = unknown, True/False after the folder was checked
+        self._raw = ""
+        self.details_btn = QPushButton("Details | تفاصيل")
+        self.details_btn.setCheckable(True)
+        self.details_btn.setMaximumWidth(120)
+        self.details_btn.hide()
+        self.details = QLabel("")
+        self.details.setWordWrap(True)
+        self.details.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.details.hide()
+        self.details_btn.toggled.connect(self.details.setVisible)
+        lay.addWidget(self.details_btn)
+        lay.addWidget(self.details)
         self._kind_changed()
 
     # ---- plumbing
@@ -137,6 +150,42 @@ class WorkspacePanel(QWidget):
 
     def _say(self, text):
         self.status.setText(text)
+        self._raw = ""
+        self.details_btn.hide(); self.details.hide(); self.details_btn.setChecked(False)
+
+    def _why(self, ex):
+        raw = str(ex)
+        low = raw.lower()
+        who = (self.target.user if self.target is not None and getattr(self.target, "user", "") else "")
+        if "permission denied" in low or "read-only file system" in low or "operation not permitted" in low:
+            return T("this folder is read-only for the user the connection runs as; try /tmp or the home folder | "
+                     "الفولدر ده للقراءة بس لليوزر اللي متصل بيه؛ جرّب /tmp أو الهوم")
+        if "no such file" in low or "not found" in low:
+            return T("it does not exist (any more) | مش موجود (أو اتمسح)")
+        if "file exists" in low or "already exists" in low:
+            return T("something with that name already exists | فيه حاجة بنفس الاسم")
+        if "timed out" in low:
+            return T("the server did not answer in time | السيرفر ماردش في الوقت")
+        if "not installed" in low:
+            return raw
+        return T("the server refused it | السيرفر رفض")
+
+    def _fail(self, what, path, ex):
+        """One plain sentence with the path and the reason; the raw command output sits behind Details."""
+        self.status.setText("%s %s: %s" % (what, path, self._why(ex)))
+        self._raw = str(ex)
+        self.details.setText(self._raw)
+        self.details_btn.show()
+        self.details_btn.setChecked(False)
+        self.details.hide()
+
+    def _need_write(self, what):
+        """Checked BEFORE offering an action that writes: says so instead of failing later."""
+        if self.writable is False:
+            self._fail(what, self.cwd, "Permission denied")
+            self.details_btn.hide()
+            return False
+        return True
 
     def _kind_changed(self):
         k = self.kind.currentData()
@@ -196,8 +245,11 @@ class WorkspacePanel(QWidget):
                 self._say(T("connection failed | فشل الاتصال") + ": " + str(res))
                 self.target = None
                 return
-            self.browse(res)
-        self._bg(lambda: remotefs.home(t), done)
+            path, w = res
+            self.browse(path)
+            if not w:
+                self._ro_notice = True
+        self._bg(lambda: remotefs.start_dir(t), done)
 
     def browse(self, path):
         t = self.target
@@ -207,7 +259,7 @@ class WorkspacePanel(QWidget):
 
         def done(res):
             if isinstance(res, Exception):
-                self._say(T("cannot open the folder | مش قادر أفتح الفولدر") + ": " + str(res))
+                self._fail(T("cannot open the folder | مش قادر أفتح الفولدر"), path, res)
                 return
             self.cwd = path
             self.path.setText(path)
@@ -221,7 +273,30 @@ class WorkspacePanel(QWidget):
                     pass
                 it.setData(Qt.UserRole, (name, is_dir))
                 self.list.addItem(it)
+            if not res:
+                ph = QListWidgetItem(T("(empty folder) | (فولدر فاضي)"))
+                ph.setFlags(Qt.NoItemFlags)
+                self.list.addItem(ph)
             self._say("%s  %s  (%d)" % (t.label(), path, len(res)))
+            self.writable = None
+            here = path
+
+            def wdone(w):
+                if here != self.cwd:
+                    return
+                self.writable = (w is True)
+                tip = "" if self.writable else T("read-only folder for this user | فولدر للقراءة بس لليوزر ده")
+                for b_ in (self.new_btn, self.dir_btn, self.up_file_btn, self.ren_btn, self.del_btn):
+                    b_.setToolTip(tip)
+                if not self.writable:
+                    why = T("read-only: the connected user cannot write here; try /tmp or the home folder | "
+                            "قراءة بس: اليوزر المتصل مش بيكتب هنا؛ جرّب /tmp أو الهوم")
+                    if getattr(self, "_ro_notice", False):
+                        self.status.setText(self.status.text() + "   [" + why + "]")
+                        self._ro_notice = False
+                    else:
+                        self.status.setText(self.status.text() + "   [" + T("read-only | قراءة بس") + "]")
+            self._bg(lambda: remotefs.writable(t, here), wdone)
         self._bg(lambda: remotefs.listdir(t, path), done)
 
     def go_up(self):
@@ -239,7 +314,7 @@ class WorkspacePanel(QWidget):
 
         def done(res):
             if isinstance(res, Exception):
-                self._say(T("cannot open | مش قادر أفتح") + " %s: %s" % (name, res))
+                self._fail(T("cannot open | مش قادر أفتح"), p, res)
                 return
             self._say("")
             self.open_remote.emit(t, p, res)
@@ -248,6 +323,8 @@ class WorkspacePanel(QWidget):
     def new_file(self):
         if self.target is None:
             self._say(T("connect first | اتصل الأول"))
+            return
+        if not self._need_write(T("cannot create a file in | مش قادر أنشئ ملف في")):
             return
         from PyQt5.QtWidgets import QInputDialog
         name, ok = QInputDialog.getText(self, "Z Code", T("New file name | اسم الملف الجديد"))
@@ -260,7 +337,7 @@ class WorkspacePanel(QWidget):
 
         def done(res):
             if isinstance(res, Exception):
-                self._say(T("cannot create | مش قادر أنشئ") + ": " + str(res))
+                self._fail(T("cannot create | مش قادر أنشئ"), p, res)
                 return
             self.browse(self.cwd)
             self.open_remote.emit(t, p, "")
@@ -353,17 +430,17 @@ class WorkspacePanel(QWidget):
             return False
         return True
 
-    def _after(self, ok_msg, err_msg):
+    def _after(self, ok_msg, err_msg, path=None):
         def done(res):
             if isinstance(res, Exception):
-                self._say(err_msg + ": " + str(res))
+                self._fail(err_msg, path or self.cwd, res)
                 return
             self._say(ok_msg)
             self.browse(self.cwd)
         return done
 
     def new_folder(self, name=None):
-        if not self._need_target():
+        if not self._need_target() or not self._need_write(T("cannot create a folder in | مش قادر أنشئ فولدر في")):
             return
         if not name:
             from PyQt5.QtWidgets import QInputDialog
@@ -372,11 +449,11 @@ class WorkspacePanel(QWidget):
                 return
         t, p = self.target, posixpath.join(self.cwd, name.strip())
         self._bg(lambda: remotefs.make_dir(t, p), self._after(T("folder created | اتعمل الفولدر"),
-                                                             T("cannot create | مش قادر أنشئ")))
+                                                             T("cannot create | مش قادر أنشئ"), p))
 
     def rename_selected(self, new=None):
         sel = self._selected()
-        if not sel or not self._need_target():
+        if not sel or not self._need_target() or not self._need_write(T("cannot rename in | مش قادر أغيّر الاسم في")):
             return
         if not new:
             from PyQt5.QtWidgets import QInputDialog
@@ -391,11 +468,11 @@ class WorkspacePanel(QWidget):
             if remotefs.exists(t, dst):
                 raise remotefs.RemoteError(T("a file with that name already exists | فيه حاجة بنفس الاسم"))
             remotefs.rename_path(t, old, dst)
-        self._bg(work, self._after(T("renamed | اتغير الاسم"), T("cannot rename | مش قادر أغيّر الاسم")))
+        self._bg(work, self._after(T("renamed | اتغير الاسم"), T("cannot rename | مش قادر أغيّر الاسم"), old))
 
     def delete_selected(self, confirm=True):
         sel = self._selected()
-        if not sel or not self._need_target():
+        if not sel or not self._need_target() or not self._need_write(T("cannot delete in | مش قادر أمسح في")):
             return
         if confirm:
             from PyQt5.QtWidgets import QMessageBox
@@ -409,10 +486,10 @@ class WorkspacePanel(QWidget):
         if p.rstrip("/") in ("", "/"):
             return
         self._bg(lambda: remotefs.remove_path(t, p), self._after(T("deleted | اتمسح"),
-                                                                T("cannot delete | مش قادر أمسح")))
+                                                                T("cannot delete | مش قادر أمسح"), p))
 
     def upload(self, local=None):
-        if not self._need_target():
+        if not self._need_target() or not self._need_write(T("cannot upload to | مش قادر أرفع على")):
             return
         if not local:
             from PyQt5.QtWidgets import QFileDialog
@@ -425,7 +502,7 @@ class WorkspacePanel(QWidget):
         def work():
             with open(local, "rb") as f:
                 remotefs.write_bytes(t, p, f.read())
-        self._bg(work, self._after(T("uploaded | اترفع"), T("cannot upload | مش قادر أرفع")))
+        self._bg(work, self._after(T("uploaded | اترفع"), T("cannot upload | مش قادر أرفع"), p))
 
     def download(self, local_dir=None):
         sel = self._selected()
@@ -449,8 +526,10 @@ class WorkspacePanel(QWidget):
             return dst
 
         def done(res):
-            self._say((T("cannot download | مش قادر أنزّل") + ": " + str(res)) if isinstance(res, Exception)
-                      else T("saved to | اتحفظ في") + " " + res)
+            if isinstance(res, Exception):
+                self._fail(T("cannot download | مش قادر أنزّل"), p, res)
+            else:
+                self._say(T("saved to | اتحفظ في") + " " + res)
         self._bg(work, done)
 
 
@@ -528,5 +607,6 @@ class SSHBrowser(WorkspacePanel):
                 self._say(T("connection failed | فشل الاتصال") + ": " + str(res))
                 self.target = None
                 return
-            self.browse(res)
-        self._bg(lambda: remotefs.home(t), done)
+            path, w = res
+            self.browse(path)
+        self._bg(lambda: remotefs.start_dir(t), done)

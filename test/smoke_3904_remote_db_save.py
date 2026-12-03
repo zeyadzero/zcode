@@ -6,6 +6,8 @@ import os, sys, tempfile, time, stat
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 home = tempfile.mkdtemp(); os.environ["HOME"] = home
 shim = tempfile.mkdtemp()
+open(shim + "/docker", "w").write('#!/bin/sh\n# docker exec -i NAME sh -c CMD  (stand-in: runs CMD here as the non-root sandbox user)\nshift; shift; shift; shift; shift; exec sh -c "$1"\n')
+os.chmod(shim + "/docker", 0o755)
 open(shim + "/ssh", "w").write('#!/bin/sh\nfor a; do last="$a"; done\nexec sh -c "$last"\n')
 os.chmod(shim + "/ssh", 0o755)
 os.environ["PATH"] = shim + ":" + os.environ["PATH"]
@@ -60,6 +62,35 @@ for i in range(b.list.count()):
 pump()
 check("open file emits content", opened and opened[-1][1] == "hello")
 
+# ---------- (1b) non-root container: lands somewhere writable, read-only gives a sentence ----------
+from zcode.remotepanel import WorkspacePanel
+from zcode import remotefs
+wp = WorkspacePanel(); wp.kind.setCurrentIndex(1); wp.cont.setEditText("demo")
+wp.connect_target(); pump(1.5)
+check("container panel opens in a writable folder (not /)", wp.cwd != "/" and wp.writable is True)
+check("start dir is home or /tmp", wp.cwd in (remotefs.home(wp.target), "/tmp"))
+wp.browse("/"); pump(1.5)
+check("/ is detected read-only for the non-root user", wp.writable is False)
+wp.new_folder("sss"); pump(0.5)
+txt = wp.status.text()
+check("New folder in a read-only dir says so in a sentence", "read-only" in txt and "mkdir" not in txt)
+check("no raw docker/mkdir text in the status line", "cannot create directory" not in txt)
+wp.upload(src); pump(0.5)
+check("Upload in read-only dir gives the sentence too", "read-only" in wp.status.text())
+# a failing action that passes the pre-check shows path + reason, raw behind Details
+wp.writable = True; wp.cwd = "/"; wp.new_folder("sss"); pump(1.5)
+check("late failure: sentence with the path", "/sss" in wp.status.text() and "read-only" in wp.status.text())
+check("late failure: raw output kept behind Details", "Permission denied" in wp._raw and not wp.details_btn.isHidden() and wp.details.isHidden())
+wp.details_btn.setChecked(True)
+check("Details toggle shows the raw error", not wp.details.isHidden() and "mkdir" in wp.details.text())
+
+import tempfile
+ed = tempfile.mkdtemp(); ud = tempfile.mkdtemp(); os.chmod(ud, 0)
+wp.browse(ed); pump(1.5)
+check("empty dir shows (empty folder)", wp.list.count() == 1 and "empty folder" in wp.list.item(0).text())
+wp.browse(ud); pump(1.5)
+check("unreadable dir: sentence with path, not a silent empty list", ud in wp.status.text() and "read-only" in wp.status.text())
+os.chmod(ud, 0o700)
 # ---------- (2) DB saves ----------
 from zcode.dbclient import DBBackend, DBPanel, DataTab, QueryTab
 tmp = tempfile.mkdtemp()
