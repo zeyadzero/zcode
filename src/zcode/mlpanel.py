@@ -15,7 +15,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
                              QComboBox)
 
 from . import mltools
-from .i18n import T
+from .i18n import T, set_textT
 
 
 class _Bridge(QObject):
@@ -101,7 +101,7 @@ class NotebooksPage(QWidget):
         name = os.path.basename(self.nb.get("path") or T("untitled | بدون اسم"))
         kstate = T("kernel on | الكيرنل شغال") if self.panel.kernel.alive() \
             else T("kernel off | الكيرنل مقفول")
-        self.status.setText("%s - %d %s - %s" % (
+        set_textT(self.status, "%s - %d %s - %s" % (
             name, len(self.nb["cells"]),
             T("cells | خلية"), kstate))
 
@@ -118,7 +118,7 @@ class NotebooksPage(QWidget):
             return
         nb, err = mltools.load_notebook(p)
         if nb is None:
-            self.status.setText(T("Error: | خطأ: ") + err)
+            set_textT(self.status, T("Error: | خطأ: ") + err)
             return
         self.nb = nb
         self._render()
@@ -135,8 +135,8 @@ class NotebooksPage(QWidget):
             if not p:
                 return
         err = mltools.save_notebook(self.nb, p)
-        self.status.setText(T("Error: | خطأ: ") + err if err
-                            else T("Saved | اتحفظ") + " " + p)
+        set_textT(self.status, T("Error: | خطأ: ") + err if err
+                  else T("Saved | اتحفظ") + " " + p)
 
     def sync_sources(self):
         for i in range(self.cells_box.count()):
@@ -188,9 +188,9 @@ class DataPage(QWidget):
             return
         cols, n, stats, err = mltools.csv_stats(p)
         if err:
-            self.status.setText(T("Error: | خطأ: ") + err)
+            set_textT(self.status, T("Error: | خطأ: ") + err)
             return
-        self.status.setText("%s - %d %s" % (
+        set_textT(self.status, "%s - %d %s" % (
             os.path.basename(p), n, T("rows | صف")))
         self.table.clear()
         self.table.setHeaderLabels(cols)
