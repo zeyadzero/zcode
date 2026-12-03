@@ -599,6 +599,18 @@ class TerminalTabs(QWidget):
         hook = self._rb_hook
         self._rb_hook = None
         self._rb_timer.stop()
+        # 3.77.0: editors still open at Stop flush what is on disk now, with
+        # an honest note that unsaved buffers are not on disk yet.
+        if self._rb_edit_watch and self._rb_log_path:
+            log = self._rb_log_path
+            for pid, info in list(self._rb_edit_watch.items()):
+                try:
+                    self._rb_editor_done(log, pid, info)
+                    _zrunbook.log_remote(
+                        log, "(%s was still open when recording stopped: saved content diffed, unsaved buffers not on disk | %s كان لسه مفتوح عند إيقاف التسجيل: اتسجّل المحتوى المحفوظ، والتعديلات غير المحفوظة مش على القرص)"
+                             % (info["comm"], info["comm"]))
+                except Exception:
+                    pass
         self._rb_edit_watch = {}
         self._rb_log_path = None
         if hook:
@@ -650,11 +662,23 @@ class TerminalTabs(QWidget):
                     continue
                 seen[pid] = True
                 if pid in self._rb_edit_watch:
+                    info = self._rb_edit_watch[pid]
+                    if comm in self._DIFF_EDITORS:
+                        # 3.77.0: pick up files opened AFTER the editor
+                        # started (:e / :split / tabs). vim/nvim keep only the
+                        # swap file open, so swap names map back to targets;
+                        # other editors often hold the file itself.
+                        for path in self._editor_open_files(pid):
+                            if path not in info["files"]:
+                                info["files"][path] = self._read_cap(path)
                     continue
                 files = {}
                 if comm in self._DIFF_EDITORS:
                     for path in self._editor_files(pid, t):
                         files[path] = self._read_cap(path)
+                    for path in self._editor_open_files(pid):
+                        if path not in files:
+                            files[path] = self._read_cap(path)
                 self._rb_edit_watch[pid] = {"files": files, "comm": comm,
                                             "t": _t.time(), "noted": False}
                 if not files:
@@ -679,6 +703,36 @@ class TerminalTabs(QWidget):
             path = a if os.path.isabs(a) else os.path.join(cwd, a)
             path = os.path.normpath(path)
             out.append(path)
+        return out
+
+    @staticmethod
+    def _editor_open_files(pid):
+        # Regular files the editor process currently holds open, plus vim's
+        # swap files mapped back to their targets (.name.swp -> name).
+        out, seen = [], set()
+        try:
+            fds = os.listdir("/proc/%d/fd" % pid)
+        except OSError:
+            return out
+        for fd in fds:
+            try:
+                path = os.readlink("/proc/%d/fd/%s" % (pid, fd))
+            except OSError:
+                continue
+            if not path.startswith("/") or path.startswith(("/dev", "/proc", "/sys")):
+                continue
+            path = path[:-10] if path.endswith(" (deleted)") else path
+            cands = [path]
+            base = os.path.basename(path)
+            if base.startswith(".") and base.rsplit(".", 1)[-1] in ("swp", "swo", "swn", "swm"):
+                cands.append(os.path.join(os.path.dirname(path),
+                                          base[1:].rsplit(".", 1)[0]))
+            for c in cands:
+                if c in seen or c.endswith(("~", ".swp", ".swo", ".swn", ".swm")):
+                    continue
+                if os.path.isfile(c):
+                    seen.add(c)
+                    out.append(c)
         return out
 
     @staticmethod
