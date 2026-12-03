@@ -254,43 +254,52 @@ class MainWindow(HubHost, QMainWindow):
         self.snippet_panel.insert_snippet = self._insert_snippet
         self.outline_panel.tree.itemDoubleClicked.connect(self._outline_jump)
         self.outline_panel.tree.itemClicked.connect(self._outline_jump)
-        for w, t in ((self.git_panel, "Git"), (self.docker_panel, "Docker"),
-                     (self.compose_panel, "Compose"), (self.k8s_panel, "K8s"),
-                     (self.ssh_panel, "SSH"), (self.remote_ws, "Workspace | مساحة عن بعد"), (self.cloud_panel, "Cloud | سحابة"),
-                     (self.link_panel, "Link"), (self.cron_panel, "Cron"),
+        # 3.77.0: Command is the first tool tab by default (user request).
+        from .devcmd import CommandPanel
+        self.devcmd_panel = CommandPanel(self._devcmd_run, term=self._devcmd_term)
+        self.tools_tabs.addTab(self.devcmd_panel, T("Command | الأوامر"))
+        for w, t in ((self.git_panel, "Git"),
+                     (self.docker_panel, "Docker"),
+                     (self.compose_panel, "Compose"),
+                     (self.k8s_panel, "K8s"),
+                     (self.ssh_panel, "SSH"),
                      (self.runbook_panel, "Runbook"),
                      (self.sysadmin_panel, "Linux | لينكس"),
-                     (self.json_tool, "JSON⇄YAML"),
-                     (self.quick_tools, "Quick | سريعة"),
-                     (self.crypto_panel, "Crypto | تشفير"),
                      (self.log_panel, "Logs | لوجات"),
                      (self.ports_panel, "Network | شبكة"),
                      (self.monitor_panel, "Monitor | مراقبة"),
-                     (self.metrics_panel, "Metrics | مقاييس"),
                      (self.multi_server, "Servers | سيرفرات"),
+                     (self.remote_ws, "Workspace | مساحة عن بعد"),
+                     (self.cloud_panel, "Cloud | سحابة"),
                      (self.iac_panel, "IaC"),
-                     (self.docker_builders, "Docker build"),
-                     (self.security_panel, "Security | أمان"),
+                     (self.cron_panel, "Cron"),
+                     (self.json_tool, "JSON⇄YAML"),
                      (self.env_manager, ".env"),
-                     (self.data_panel, "Data | بيانات"),
+                     (self.packages_panel, "Packages | حزم"),
+                     (self.security_panel, "Security | أمان"),
+                     (self.docker_builders, "Docker build"),
                      (self.api_panel, "API"),
+                     (self.data_panel, "Data | بيانات"),
+                     (self.metrics_panel, "Metrics | مقاييس"),
+                     (self.quick_tools, "Quick | سريعة"),
+                     (self.crypto_panel, "Crypto | تشفير"),
                      (self.npm_panel, "Web | ويب"),
                      (self.dotnet_panel, "DotNet | دوت نت"),
+                     (self.vagrant_panel, "Vagrant"),
+                     (self.remote_panel, "Remote | ريموت"),
+                     (self.web_servers, "Web Servers | سيرفرات الويب"),
+                     (self.link_panel, "Link"),
                      (self.mermaid_panel, "Mermaid"),
                      (self.draw_panel, "Z Draw | رسم"),
                      (self.netlab_panel, "Net Lab | شبكات"),
+                     (self.charts_panel, "Charts | شارتات"),
                      (self.todo_panel, "TODO"),
-                     (self.outline_panel, "Outline | الرموز"),
                      (self.snippet_panel, "Snippets | قوالب"),
                      (self.toolbox_panel, "Toolbox | صندوق"),
                      (self.diff_panel, "Diff | مقارنة"),
                      (self.shell_trace, "ShTrace | تتبع"),
                      (self.browser_panel, "Browser | متصفح"),
-                     (self.packages_panel, "Packages | حزم"),
-                     (self.vagrant_panel, "Vagrant"),
-                     (self.remote_panel, "Remote | ريموت"),
-                     (self.web_servers, "Web Servers | سيرفرات الويب"),
-                     (self.charts_panel, "Charts | شارتات"),
+                     (self.outline_panel, "Outline | الرموز"),
                      (self.utils_panel, "Tools | أدوات")):
             self.tools_tabs.addTab(_scrolled(w), t)
         self.ssh_panel.open_remote.connect(self.open_remote_file)
@@ -2635,9 +2644,6 @@ class MainWindow(HubHost, QMainWindow):
             terminal=lambda c: self.terminal.run_command(c))
         for title, widget in self._plugin_api.tabs:
             self.tools_tabs.addTab(widget, T(title))
-        from .devcmd import CommandPanel
-        self.devcmd_panel = CommandPanel(self._devcmd_run, term=self._devcmd_term)
-        self.tools_tabs.addTab(self.devcmd_panel, T("Command | الأوامر"))
         self.plugins_info = self._build_plugins_info()
         self.tools_tabs.addTab(self.plugins_info, T("Plugins | إضافات"))
         # widgets built after startup's apply_language: translate them now
