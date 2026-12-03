@@ -181,11 +181,30 @@ class DBBackend:
         return self.kind in SQL_KINDS
 
     def _port(self):
+        if getattr(self, "_port_override", None):
+            return self._port_override
         return int(self.cfg.get("port") or DEFAULT_PORTS.get(self.kind, 0) or 0)
 
     def connect(self):
         t = self.kind
         host = self.cfg.get("host") or "localhost"
+        self._tunnel = None
+        self._port_override = None
+        if t != "SQLite" and self.cfg.get("ssh_host"):
+            # 3.86.0: reach the server through an SSH local forward (key auth via system ssh)
+            from .dbstudio import SshTunnel
+            self._tunnel = SshTunnel(self.cfg["ssh_host"], self.cfg.get("ssh_user", ""),
+                                     self.cfg.get("ssh_port") or 22, self.cfg.get("ssh_key", ""),
+                                     host, self._port(), known_hosts=self.cfg.get("ssh_known_hosts"))
+            self._port_override = self._tunnel.start()
+            host = "127.0.0.1"
+        try:
+            return self._connect_inner(t, host)
+        except Exception:
+            self.close()
+            raise
+
+    def _connect_inner(self, t, host):
         if t == "SQLite":
             self._db = sqlite3.connect(self.cfg.get("path") or ":memory:")
         elif t == "MySQL":
@@ -341,10 +360,14 @@ class DBBackend:
 
     def close(self):
         try:
-            if self.kind != "RabbitMQ":
+            if self.kind != "RabbitMQ" and self._db is not None:
                 self._db.close()
         except Exception:
             pass
+        t = getattr(self, "_tunnel", None)
+        if t is not None:
+            t.stop()
+            self._tunnel = None
 
     # ---------- introspection ----------
     def list_databases(self):
