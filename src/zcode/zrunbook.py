@@ -389,8 +389,13 @@ PS1='$([ -n "$ZR_LOG" ] && [ -f "$ZR_LOG.active" ] && printf "(REC) ")'"$PS1"
 def record(title=None):
     _private_dir(DATA); _private_dir(SESSIONS)
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    n = 2
+    while os.path.exists(os.path.join(SESSIONS, stamp + ".jsonl")):   # 3.90.1: never reuse a stamp
+        stamp = "%s-%d" % (datetime.datetime.now().strftime("%Y%m%d-%H%M%S"), n)
+        n += 1
     log = os.path.join(SESSIONS, stamp + ".jsonl")
     meta = os.path.join(SESSIONS, stamp + ".meta.json")
+    open(log, "a").close()
     json.dump({"title": mask(title or f"Session {stamp}"), "started": time.time()}, _private_open(meta, "w"), ensure_ascii=False)
     rc = tempfile.NamedTemporaryFile("w", suffix=".rc", delete=False)
     rc.write(HOOK); rc.close()

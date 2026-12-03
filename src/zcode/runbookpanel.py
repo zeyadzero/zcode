@@ -7,7 +7,8 @@ import time
 from PyQt5.QtCore import Qt, QUrl, QSettings
 from PyQt5.QtGui import QDesktopServices
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
-                             QPushButton, QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QFileDialog)
+                             QPushButton, QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QFileDialog,
+                             QApplication)
 from . import zrunbook
 
 
@@ -157,6 +158,21 @@ class RunbookPanel(QWidget):
         return it.data(Qt.UserRole) or it.text()
 
     def start(self):
+        self.start_btn.setEnabled(False)
+        self.state.setText("بجهز التسجيل… | starting the recording…")
+        try:
+            QApplication.processEvents()
+        except Exception:
+            pass
+        try:
+            self._start_impl()
+        except Exception as e:
+            self.start_btn.setEnabled(True)
+            self.stop_btn.setEnabled(False)
+            self.state.setText('<span style="color:#E5484D">فشل بدء التسجيل | could not start recording: %s</span>' % e)
+            QMessageBox.warning(self, "Zeyad Runbook", "فشل بدء التسجيل | could not start recording:\n%s" % e)
+
+    def _start_impl(self):
         zrunbook._private_dir(zrunbook.DATA)
         zrunbook._private_dir(zrunbook.SESSIONS)
         stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")

@@ -288,9 +288,10 @@ def machine_console(project, machine, provider, state, which=None):
         return None, False, "VirtualBox tools not on PATH | أدوات VirtualBox مش على PATH"
     if prov == "libvirt":
         if which("virt-viewer"):
-            return ["virt-viewer", uid], True, "virt-viewer"
+            return ["virt-viewer", "--connect", "qemu:///system", uid], True, "virt-viewer"
         if which("virt-manager"):
-            return ["virt-manager", "--show-domain-console", uid], True, "virt-manager"
+            # --show-domain-* is refused without an explicit --connect (the reported error)
+            return ["virt-manager", "--connect", "qemu:///system", "--show-domain-console", uid], True, "virt-manager"
         return None, False, "virt-viewer/virt-manager not installed | سطّب virt-manager الأول"
     if prov in ("vmware_desktop", "vmware_fusion", "vmware_workstation"):
         vmx = uid

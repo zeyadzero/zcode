@@ -98,8 +98,47 @@ def _install_crash_log():
             pass
         sys.stderr.write(text)
         sys.__excepthook__(exc_type, exc, tb)
+        _surface_error(exc_type, exc, text)
 
     sys.excepthook = _hook
+
+
+_SHOWN = {}
+
+
+def _surface_error(exc_type, exc, text):
+    """3.90.1: a crash inside a button handler used to vanish into stderr (the button
+    "did nothing"). Every uncaught error now ends in a visible message: status bar +
+    a dialog (once per distinct error per 30 s, never blocking the event loop)."""
+    try:
+        import time
+        from PyQt5.QtCore import QTimer
+        from PyQt5.QtWidgets import QApplication, QMessageBox, QMainWindow
+        msg = "%s: %s" % (exc_type.__name__, exc)
+        now = time.time()
+        if now - _SHOWN.get(msg, 0) < 30:
+            return
+        _SHOWN[msg] = now
+
+        def show():
+            app = QApplication.instance()
+            if app is None:
+                return
+            w = app.activeWindow() or next((x for x in app.topLevelWidgets() if isinstance(x, QMainWindow)), None)
+            try:
+                if isinstance(w, QMainWindow):
+                    w.statusBar().showMessage("خطأ | error: " + msg[:200], 12000)
+            except Exception:
+                pass
+            box = QMessageBox(QMessageBox.Warning, "Z Code - error | خطأ",
+                              "حصل خطأ ومكملش الأمر | an operation failed:\n\n" + msg[:600], QMessageBox.Ok, w)
+            box.setDetailedText(text[-3000:])
+            box.setWindowModality(0)
+            box.setAttribute(55, True)  # WA_DeleteOnClose
+            box.show()
+        QTimer.singleShot(0, show)
+    except Exception:
+        pass
 
 
 def main():

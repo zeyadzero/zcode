@@ -1765,12 +1765,38 @@ class DBPanel(QWidget):
 
     def _open_db(self):
         path, _ = QFileDialog.getOpenFileName(self, "افتح قاعدة | open database", "",
-                                              "SQLite (*.db *.sqlite *.sqlite3)")
+                                              "SQLite (*.db *.sqlite *.sqlite3 *.db3 *.sdb);;All files (*)")
         if not path:
             return
-        name = os.path.basename(path)
+        path = os.path.abspath(path)
+        try:
+            with open(path, "rb") as f:
+                head = f.read(16)
+        except OSError as e:
+            QMessageBox.warning(self, "open database | افتح قاعدة", "%s" % e)
+            return
+        if head and head != b"SQLite format 3\x00":
+            QMessageBox.warning(self, "open database | افتح قاعدة",
+                                "الملف ده مش قاعدة SQLite | this file is not an SQLite database: " + os.path.basename(path))
+            return
+        # the identity of a file database is its PATH: two files named app.db in
+        # different folders are two connections (the name gets the folder to tell them apart)
         rows = load_conns()
-        if not any(r.get("name") == name for r in rows):
+        name = None
+        for r in rows:
+            if r.get("type") == "SQLite" and os.path.abspath(r.get("path") or "") == path:
+                name = r.get("name")
+                break
+        if name is None:
+            base = os.path.basename(path)
+            name = base
+            taken = {r.get("name") for r in rows}
+            if name in taken:
+                name = "%s (%s)" % (base, os.path.basename(os.path.dirname(path)) or "/")
+                n = 2
+                while name in taken:
+                    name = "%s (%s) #%d" % (base, os.path.basename(os.path.dirname(path)) or "/", n)
+                    n += 1
             rows.append({"name": name, "type": "SQLite", "path": path})
             save_conns(rows)
         self._reload()
@@ -1779,7 +1805,9 @@ class DBPanel(QWidget):
             cfg = it.data(0, Qt.UserRole)
             if isinstance(cfg, dict) and cfg.get("name") == name:
                 self._connect_item(it)
-                break
+                self.status.setText("فتحت | opened: %s  —  %s" % (name, path))
+                return
+        self.status.setText("مش لاقي الاتصال في القايمة | connection not found in the list: " + name)
 
     # ---------- designer ----------
     def _current_backend(self):
@@ -1805,8 +1833,23 @@ class DBPanel(QWidget):
         grid = QTableWidget(4, 4)
         grid.setHorizontalHeaderLabels(["Column | العمود", "Type | النوع", "PK", "NOT NULL"])
         f.addRow(grid)
+        def _fill_row(r):
+            for c in (2, 3):
+                if grid.item(r, c) is None:
+                    it_ = QTableWidgetItem("")
+                    it_.setFlags(Qt.ItemIsUserCheckable | Qt.ItemIsEnabled)
+                    it_.setCheckState(Qt.Unchecked)
+                    grid.setItem(r, c, it_)
+            if grid.item(r, 1) is None:
+                grid.setItem(r, 1, QTableWidgetItem(""))
+        for r_ in range(grid.rowCount()):
+            _fill_row(r_)
+
+        def _more():
+            grid.setRowCount(grid.rowCount() + 1)
+            _fill_row(grid.rowCount() - 1)
         more = QPushButton("+ عمود | column")
-        more.clicked.connect(lambda: grid.setRowCount(grid.rowCount() + 1))
+        more.clicked.connect(_more)
         f.addRow(more)
         res = QLabel("")
         f.addRow(res)
@@ -1814,7 +1857,10 @@ class DBPanel(QWidget):
         bb.accepted.connect(d.accept)
         bb.rejected.connect(d.reject)
         f.addRow(bb)
-        if d.exec_() and tname.text().strip():
+        if d.exec_():
+            if not tname.text().strip():
+                QMessageBox.warning(self, "new table | جدول جديد", "اكتب اسم الجدول | type the table name first")
+                return
             cols = []
             for r in range(grid.rowCount()):
                 cn = grid.item(r, 0)
@@ -1827,6 +1873,7 @@ class DBPanel(QWidget):
                              bool(pk and pk.checkState() == Qt.Checked),
                              bool(nn and nn.checkState() == Qt.Checked)))
             if not cols:
+                QMessageBox.warning(self, "new table | جدول جديد", "اكتب عمود واحد على الأقل | add at least one column")
                 return
             sql = create_table_sql(tname.text().strip(), cols, sqlite_style=(b.kind == "SQLite"))
             try:
@@ -1840,6 +1887,7 @@ class DBPanel(QWidget):
                         self._populate_schema(it, name)
             except Exception as e:
                 self.status.setText("خطأ | error: %s" % e)
+                QMessageBox.warning(self, "new table | جدول جديد", "%s" % e)
 
     def _alter_add_column(self, conn, table):
         b = self._backends.get(conn)

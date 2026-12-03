@@ -44,9 +44,9 @@ chk("virtualbox no tools -> honest error", a is None and "VirtualBox" in note, n
 # libvirt
 mk("db", "libvirt", "dom-uuid-9")
 a, det, note = vp.machine_console(PROJ, "db", "libvirt", "running", ALL)
-chk("libvirt -> virt-viewer detached", a == ["virt-viewer", "dom-uuid-9"] and det, str(a))
+chk("libvirt -> virt-viewer detached", a == ["virt-viewer", "--connect", "qemu:///system", "dom-uuid-9"] and det, str(a))
 a, det, note = vp.machine_console(PROJ, "db", "libvirt", "running", only("virt-manager"))
-chk("libvirt, no virt-viewer -> virt-manager console", a == ["virt-manager", "--show-domain-console", "dom-uuid-9"], str(a))
+chk("libvirt, no virt-viewer -> virt-manager console", a == ["virt-manager", "--connect", "qemu:///system", "--show-domain-console", "dom-uuid-9"], str(a))
 a, det, note = vp.machine_console(PROJ, "db", "libvirt", "running", NONE)
 chk("libvirt no tools -> honest error", a is None and "virt-manager" in note, note)
 
