@@ -3,7 +3,7 @@ import os
 import shutil
 import subprocess
 import threading
-from PyQt5.QtCore import QSettings, Qt, QTimer, QProcess, QUrl
+from PyQt5.QtCore import QSettings, Qt, QTimer, QProcess, QUrl, QObject, pyqtSignal
 from PyQt5.QtGui import QIcon, QKeySequence, QPixmap, QColor
 from PyQt5.QtWidgets import (QMainWindow, QTabWidget, QSplitter, QDockWidget,
                              QToolBar, QAction, QFileDialog, QMessageBox,
@@ -11,7 +11,7 @@ from PyQt5.QtWidgets import (QMainWindow, QTabWidget, QSplitter, QDockWidget,
                              QApplication, QWidget, QVBoxLayout, QHBoxLayout, QColorDialog,
                              QLineEdit, QToolButton, QDialog, QScrollArea,
                              QGridLayout, QTreeWidget, QTreeWidgetItem,
-                             QListWidget, QListWidgetItem)
+                             QListWidget, QListWidgetItem, QPushButton, QFrame)
 from .editor import CodeEditor
 from .explorer import FileExplorer
 from .terminal import TerminalTabs
@@ -71,6 +71,14 @@ def _scrolled(w):
     sa._zc_inner = w  # direct ref for tests/panels that reach in
     return sa
 from .i18n import apply_language, pick, T
+
+CURRENT_VERSION = "3.81.0"
+
+
+class _UpdateBridge(QObject):
+    result = pyqtSignal(dict)
+    installed = pyqtSignal(str)
+    error = pyqtSignal(str)
 from . import icons, zrunbook
 from .hub import HubHost
 
@@ -342,6 +350,8 @@ class MainWindow(HubHost, QMainWindow):
         vb = QVBoxLayout(editor_box)
         vb.setContentsMargins(0, 0, 0, 0)
         vb.setSpacing(0)
+        self.update_banner = self._build_update_banner()
+        vb.addWidget(self.update_banner)
         vb.addWidget(self._build_find_bar())
         self.crumbs = QLabel("—")
         self.crumbs.setObjectName("crumbs")
@@ -352,6 +362,19 @@ class MainWindow(HubHost, QMainWindow):
         self.split.addWidget(self.tabs2)
         vb.addWidget(self.split, 1)
         self.setCentralWidget(editor_box)
+
+        # auto-update (3.82.0): background check on start + every 6 hours
+        self._update_info = None
+        self._update_manual = False
+        self._update_bridge = _UpdateBridge(self)
+        self._update_bridge.result.connect(self._update_on_result)
+        self._update_bridge.installed.connect(self._update_on_installed)
+        self._update_bridge.error.connect(self._update_on_error)
+        self._update_timer = QTimer(self)
+        self._update_timer.setInterval(6 * 3600 * 1000)
+        self._update_timer.timeout.connect(self._update_check)
+        self._update_timer.start()
+        QTimer.singleShot(4000, self._update_check)
 
         # bottom dock: terminal tabs + search + problems, like the VS Code panel
         self.terminal = TerminalTabs(home)
@@ -860,6 +883,12 @@ class MainWindow(HubHost, QMainWindow):
         about.triggered.connect(self._about)
         m_help.addAction(shot_a)
         m_help.addAction(home_a)
+        upd_a = QAction("Check for updates | دور على تحديث", self)
+        upd_a.triggered.connect(lambda: self._update_check(manual=True))
+        repo_a = QAction("Set update repo | ظبط مستودع التحديث", self)
+        repo_a.triggered.connect(self._update_set_repo)
+        m_help.addAction(upd_a)
+        m_help.addAction(repo_a)
         m_help.addAction(about)
 
     def _rebuild_recent_menu(self):
@@ -2360,6 +2389,119 @@ class MainWindow(HubHost, QMainWindow):
         if not logo.isNull():
             box.setIconPixmap(logo.scaled(96, 96, Qt.KeepAspectRatio,
                                           Qt.SmoothTransformation))
+    # ---------- auto-update (3.82.0) ----------
+    def _build_update_banner(self):
+        fr = QFrame()
+        fr.setObjectName("updateBanner")
+        fr.setStyleSheet("QFrame#updateBanner { background: #14394d; border-bottom: 1px solid #1f5c7a; }")
+        lay = QHBoxLayout(fr)
+        lay.setContentsMargins(8, 4, 8, 4)
+        self.update_label = QLabel("")
+        lay.addWidget(self.update_label, 1)
+        self.update_btn = QPushButton(T("Update | حدّث"))
+        self.update_btn.clicked.connect(self._update_install)
+        lay.addWidget(self.update_btn)
+        later = QPushButton(T("Later | بعدين"))
+        later.clicked.connect(fr.hide)
+        lay.addWidget(later)
+        fr.hide()
+        return fr
+
+    def _update_check(self, manual=False):
+        from . import updater
+        st = QSettings("Zeyad", "Z Code")
+        repo = updater.get_repo(st)
+        if not repo:
+            if manual:
+                QMessageBox.information(self, T("Updates | التحديثات"), T(
+                    "No update repo is set yet - use Set update repo first. | "
+                    "لسه مفيش مستودع تحديثات متظبط - استخدم ظبط مستودع التحديث الأول."))
+            return
+        if not updater.updates_enabled(st):
+            if manual:
+                QMessageBox.information(self, T("Updates | التحديثات"), T(
+                    "Update checks are turned off. | فحص التحديثات مقفول."))
+            return
+        self._update_manual = manual
+        bridge = self._update_bridge
+
+        def work():
+            try:
+                info = updater.check_for_update(repo, CURRENT_VERSION)
+                bridge.result.emit(info)
+            except Exception as e:
+                bridge.error.emit(str(e))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _update_on_result(self, info):
+        manual = getattr(self, "_update_manual", False)
+        if info.get("latest"):
+            if manual:
+                QMessageBox.information(self, T("Updates | التحديثات"), T(
+                    "Z Code is up to date. | Z Code محدّث لآخر إصدار."))
+            return
+        if not info.get("deb_asset") or not info.get("sha_asset"):
+            if manual:
+                QMessageBox.information(self, T("Updates | التحديثات"), T(
+                    "A newer release exists but it has no verified .deb package yet. | "
+                    "في إصدار أحدث لكن مفيهوش حزمة deb موثّقة لسه."))
+            return
+        self._update_info = info
+        tag = info.get("tag", "")
+        self.update_label.setText(T("Z Code %s is available | Z Code %s متاح" % (tag, tag)))
+        self.update_btn.setEnabled(True)
+        self.update_banner.show()
+
+    def _update_on_installed(self, path):
+        from . import updater
+        try:
+            updater.install_deb(path)
+            self.update_banner.hide()
+            QMessageBox.information(self, T("Updates | التحديثات"), T(
+                "Installing the downloaded, checksum-verified package. Restart Z Code when it finishes. | "
+                "بيتحط دلوقتي الحزمة اللي اتنزّلت واتأكدنا منها. اقفل وافتح Z Code لما التثبيت يخلص."))
+        except Exception as e:
+            self.update_btn.setEnabled(True)
+            QMessageBox.warning(self, T("Updates | التحديثات"),
+                                T("Install failed: %s | فشل التثبيت: %s" % (str(e), str(e))))
+
+    def _update_on_error(self, msg):
+        if getattr(self, "_update_manual", False):
+            QMessageBox.warning(self, T("Updates | التحديثات"),
+                                T("Update check failed: %s | فشل فحص التحديث: %s" % (msg, msg)))
+        else:
+            self.statusBar().showMessage(T("Update check failed | فشل فحص التحديث"), 5000)
+
+    def _update_install(self):
+        info = getattr(self, "_update_info", None)
+        if not info:
+            return
+        from . import updater
+        self.update_btn.setEnabled(False)
+        self.update_label.setText(T("Downloading and verifying... | بيتحمّل وبيتراجع..."))
+        bridge = self._update_bridge
+        dest = os.path.join(os.path.expanduser("~"), ".cache", "z-code-update")
+
+        def work():
+            try:
+                path = updater.download_update(info, dest)
+                bridge.installed.emit(path)
+            except Exception as e:
+                bridge.error.emit(str(e))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _update_set_repo(self):
+        from . import updater
+        st = QSettings("Zeyad", "Z Code")
+        cur = updater.get_repo(st)
+        txt, ok = QInputDialog.getText(self, T("Update repo | مستودع التحديث"), T(
+            "GitHub repo for releases (owner/name) | مستودع جيت هاب للإصدارات (المالك/الاسم):"),
+            text=cur)
+        if ok:
+            updater.set_repo(st, txt)
+            if txt.strip():
+                self._update_check(manual=True)
+
         box.setText("Z Code 3.81.0\n" + T(
             "A DevOps IDE with smart completion, terminal and tools. | "
             "بيئة DevOps متكاملة: محرر بإكمال ذكي وطرفية وأدوات.") +

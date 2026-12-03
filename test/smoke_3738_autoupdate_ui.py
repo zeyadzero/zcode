@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""smoke_3738: auto-update UI wiring (3.82.0). Real MainWindow under Xvfb,
+local fake GitHub release server, patched install/messagebox steps.
+
+  banner hidden at start, appears with the new tag after a background check,
+  Update downloads+verifies and calls install_deb with the verified deb,
+  up-to-date manual check informs, no-repo manual check guides, Help menu
+  carries both actions.
+"""
+import hashlib
+import http.server
+import json
+import os
+import sys
+import tempfile
+import threading
+import time
+
+os.environ.setdefault("ZCODE_GUIDE_MODE", "0")
+tmp_home = tempfile.mkdtemp()
+os.environ["HOME"] = tmp_home  # isolate QSettings
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "src"))
+
+FAIL = []
+
+
+def check(name, cond):
+    print(("ok  " if cond else "FAIL") + " " + name)
+    if not cond:
+        FAIL.append(name)
+
+
+DEB_NAME = "z-code_3.82.0_all.deb"
+deb_bytes = b"ui-test-deb" * 100
+deb_sha = hashlib.sha256(deb_bytes).hexdigest()
+release = {"tag_name": "v3.82.0", "body": "notes", "html_url": "", "assets": [
+    {"name": DEB_NAME, "browser_download_url": "BASE/" + DEB_NAME},
+    {"name": DEB_NAME + ".sha256", "browser_download_url": "BASE/" + DEB_NAME + ".sha256"}]}
+
+
+class H(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        p = self.path.split("?")[0]
+        if p == "/release.json":
+            body = json.dumps(release).encode()
+        elif p == "/" + DEB_NAME:
+            body = deb_bytes
+        elif p == "/" + DEB_NAME + ".sha256":
+            body = ("%s  %s" % (deb_sha, DEB_NAME)).encode()
+        else:
+            self.send_response(404)
+            self.end_headers()
+            return
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *a):
+        pass
+
+
+srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+port = srv.server_address[1]
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+for a in release["assets"]:
+    a["browser_download_url"] = a["browser_download_url"].replace("BASE", "http://127.0.0.1:%d" % port)
+
+from PyQt5.QtWidgets import QApplication, QMessageBox  # noqa: E402
+from PyQt5.QtCore import QSettings  # noqa: E402
+from zcode import updater  # noqa: E402
+
+_real_check = updater.check_for_update
+updater.check_for_update = lambda repo, cur, api_template=None: _real_check(
+    repo, cur, api_template="http://127.0.0.1:%d/release.json?{repo}" % port)
+
+installed = []
+_real_install = updater.install_deb
+updater.install_deb = lambda path: installed.append(path) or None
+
+messages = []
+QMessageBox.information = staticmethod(lambda *a, **k: messages.append(("info", str(a[2]))) or 0)
+QMessageBox.warning = staticmethod(lambda *a, **k: messages.append(("warn", str(a[2]))) or 0)
+
+app = QApplication(sys.argv)
+from zcode.mainwindow import MainWindow  # noqa: E402
+
+w = MainWindow()
+check("banner exists and hidden at start", hasattr(w, "update_banner") and w.update_banner.isHidden())
+
+help_texts = []
+for m in w.menuBar().actions():
+    if "Help" in m.text():
+        help_texts = [a.text() for a in m.menu().actions()]
+check("Help menu has Check for updates", any("Check for updates" in t for t in help_texts))
+check("Help menu has Set update repo", any("Set update repo" in t for t in help_texts))
+
+
+def pump(seconds):
+    t0 = time.time()
+    while time.time() - t0 < seconds:
+        app.processEvents()
+        time.sleep(0.03)
+
+
+# 1. no repo -> manual check guides the user
+w._update_check(manual=True)
+pump(0.5)
+check("no repo -> guidance message", any("No update repo" in m[1] for m in messages))
+messages.clear()
+
+# 2. set repo, newer release -> banner shows
+st = QSettings("Zeyad", "Z Code")
+updater.set_repo(st, "owner/name")
+w._update_check(manual=False)
+pump(3.0)
+check("banner shown for newer release", not w.update_banner.isHidden())
+check("banner names the tag", "3.82.0" in w.update_label.text())
+check("update button enabled", w.update_btn.isEnabled())
+
+# 3. click Update -> download + verify + install called with the deb
+w.update_btn.click()
+pump(5.0)
+check("install_deb called once", len(installed) == 1)
+if installed:
+    check("installed file is the verified deb",
+          os.path.basename(installed[0]) == DEB_NAME and
+          hashlib.sha256(open(installed[0], "rb").read()).hexdigest() == deb_sha)
+check("banner hidden after install starts", w.update_banner.isHidden())
+check("install info message shown", any("Installing the downloaded" in m[1] for m in messages))
+messages.clear()
+
+# 4. up-to-date manual check -> message
+_updater_real = updater.check_for_update
+updater.check_for_update = lambda repo, cur, api_template=None: _real_check(
+    repo, "99.0.0", api_template="http://127.0.0.1:%d/release.json?{repo}" % port)
+w._update_check(manual=True)
+pump(3.0)
+check("up-to-date message on manual check", any("up to date" in m[1] for m in messages))
+
+srv.shutdown()
+print()
+if FAIL:
+    print("FAILURES:", FAIL)
+    sys.exit(1)
+print("ALL CHECKS PASSED")
