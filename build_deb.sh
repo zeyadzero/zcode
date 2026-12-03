@@ -103,7 +103,7 @@ Section: devel
 Priority: optional
 Architecture: all
 Maintainer: Zeyad Hossam
-Depends: python3 (>= 3.8), python3-pyqt5, python3-pyqt5.qsci, python3-pyqt5.qtsvg, python3-yaml, python3-pyqt5.qtwebengine, openssl, openssh-client, iputils-ping, python3-prompt-toolkit, man-db, python3-gi, gir1.2-gtk-3.0, gir1.2-vte-2.91
+Depends: python3 (>= 3.8), python3-pyqt5, python3-cryptography, python3-pyqt5.qsci, python3-pyqt5.qtsvg, python3-yaml, python3-pyqt5.qtwebengine, openssl, openssh-client, iputils-ping, python3-prompt-toolkit, man-db, python3-gi, gir1.2-gtk-3.0, gir1.2-vte-2.91
 Recommends: perl, ruby, gradle, maven, php-cli, php-xdebug, default-jdk, gdb, g++, node-typescript, python3-paramiko, ansible, traceroute, certbot, wireguard-tools, docker.io, rdesktop, remmina, freerdp2-x11, awscli, git, shellcheck
 Description: Z Code - native DevOps IDE
  A native desktop IDE for DevOps and web: smart completion with ghost text,
