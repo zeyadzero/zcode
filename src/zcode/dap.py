@@ -223,6 +223,7 @@ RUST_EXT = (".rs",)
 CSHARP_EXT = (".cs",)
 RUBY_EXT = (".rb",)
 KOTLIN_EXT = (".kt", ".kts")
+PERL_EXT = (".pl", ".perl")
 
 
 def js_adapter_cmd():
@@ -318,6 +319,18 @@ def csharp_adapter_cmd():
         return None
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     boot = ("import sys; sys.path.insert(0, %r); from zcode.csharpadapter import main; main()" % root)
+    return [sys.executable, "-c", boot]
+
+
+def perl_adapter_cmd():
+    """Our own Perl adapter (drives perl -d through a PTY)."""
+    import sys
+    import os
+    from .perladapter import perl_available
+    if not perl_available():
+        return None
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    boot = ("import sys; sys.path.insert(0, %r); from zcode.perladapter import main; main()" % root)
     return [sys.executable, "-c", boot]
 
 
