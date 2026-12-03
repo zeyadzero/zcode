@@ -72,7 +72,7 @@ def _scrolled(w):
     return sa
 from .i18n import apply_language, pick, set_textT, T
 
-CURRENT_VERSION = "3.83.0"
+CURRENT_VERSION = "3.84.0"
 
 
 class _UpdateBridge(QObject):
@@ -197,6 +197,8 @@ class MainWindow(HubHost, QMainWindow):
         self.utils_panel = ToolsPanel()
         from .aipanel import AIPanel
         self.ai_panel = AIPanel()
+        from .mlpanel import MLPanel
+        self.ml_panel = MLPanel()
         self.link_panel = LinkPanel()
         self.cron_panel = CronPanel()
         self.runbook_panel = RunbookPanel(lambda: self.terminal, self.open_path,
@@ -311,7 +313,8 @@ class MainWindow(HubHost, QMainWindow):
                      (self.browser_panel, "Browser | متصفح"),
                      (self.outline_panel, "Outline | الرموز"),
                      (self.utils_panel, "Tools | أدوات"),
-                     (self.ai_panel, "AI | الذكاء")):
+                     (self.ai_panel, "AI | الذكاء"),
+                     (self.ml_panel, "ML | تعلم آلي")):
             self.tools_tabs.addTab(_scrolled(w), t)
         self.ssh_panel.open_remote.connect(self.open_remote_file)
         self.remote_ws.open_remote.connect(self.open_remote_target)
@@ -528,6 +531,10 @@ class MainWindow(HubHost, QMainWindow):
     def _clean_exit(self):
         try:
             self.debug_panel.stop()
+        except Exception:
+            pass
+        try:
+            self.ml_panel.shutdown()
         except Exception:
             pass
         self.recovery.clear_all()  # a clean quit leaves nothing to restore
