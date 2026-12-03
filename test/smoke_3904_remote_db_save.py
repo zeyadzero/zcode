@@ -129,4 +129,51 @@ qt.sql.setText("SELECT 43;")
 QFileDialog.getSaveFileName = staticmethod(lambda *a, **k: ("", ""))
 qt.ctrl_s()
 check("second Ctrl+S overwrites same file without asking", open(tmp + "/my.sql").read() == "SELECT 43;")
+
+# ---------- (3) completion in the real query editor ----------
+from PyQt5.QtTest import QTest
+from PyQt5.QtCore import Qt
+sq = DBBackend({"type": "SQLite", "path": tmp + "/c.db"}, "").connect()
+sq.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT)")
+sq.execute("CREATE TABLE orders (id INTEGER PRIMARY KEY, user_id INTEGER, total REAL)")
+panel._backends["C"] = sq
+panel.open_query("C"); q = panel.tabs.currentWidget()
+panel.resize(900, 600); panel.show(); panel.activateWindow(); q.sql.setFocus(); pump(0.3)
+q.sql.setText(""); QTest.keyClicks(q.sql, "SELECT * FROM us"); pump(0.3)
+check("typing after FROM opens a popup", q.sql.isListActive())
+QTest.keyClick(q.sql, Qt.Key_Tab); pump(0.2)
+check("Tab accepts the table name", q.sql.text() == "SELECT * FROM users")
+q.sql.setText(""); QTest.keyClicks(q.sql, "SELECT u. FROM users u"); pump(0.2)
+q.sql.setCursorPosition(0, 9); QTest.keyClicks(q.sql, "n"); pump(0.3)
+check("alias dot lists that table's columns", q.sql.isListActive())
+QTest.keyClick(q.sql, Qt.Key_Return); pump(0.2)
+print("   text:", repr(q.sql.text()))
+check("Enter accepts the column", q.sql.text().startswith("SELECT u.name FROM users u"))
+q.sql.setText(""); QTest.keyClicks(q.sql, "SEL"); pump(0.3)
+check("keywords complete", q.sql.isListActive())
+QTest.keyClick(q.sql, Qt.Key_Escape)
+
+# ---------- (4) tree never empty ----------
+from PyQt5.QtWidgets import QTreeWidgetItem
+def root_for(name, backend):
+    panel._backends[name] = backend
+    it = QTreeWidgetItem([name]); it.setData(0, Qt.UserRole, {"name": name, "type": backend.kind})
+    panel.tree.addTopLevelItem(it); return it
+emp = DBBackend({"type": "SQLite", "path": tmp + "/empty.db"}, "").connect()
+it = root_for("E", emp); panel._populate_schema(it, "E")
+check("empty database shows a note, not nothing", it.childCount() == 1 and "no tables" in it.child(0).text(0))
+class Boom(DBBackend):
+    def list_tables(self): raise RuntimeError("permission denied for schema x")
+bm = Boom({"type": "SQLite", "path": tmp + "/empty.db"}, "").connect()
+it = root_for("B", bm); panel._populate_schema(it, "B")
+check("list failure shows a visible error node", it.childCount() >= 1 and "permission denied" in it.child(0).text(0))
+if "MySQL" in engines:
+    mm = DBBackend({"type": "MySQL", "host": "127.0.0.1", "port": "3307", "user": "root", "db": ""}, "").connect()
+    it = root_for("M", mm); panel._populate_schema(it, "M")
+    labels = [it.child(i).text(0) for i in range(it.childCount())]
+    check("MariaDB without a database lists databases to pick", any("zc_s4" in l for l in labels))
+    tgt = next(it.child(i) for i in range(it.childCount()) if "zc_s4" in it.child(i).text(0))
+    panel._connect_item(tgt)
+    labels = [it.child(i).text(0) for i in range(it.childCount())]
+    check("double-click on a database loads its tables", "g" in labels)
 print("FAILS:", FAIL or "none")

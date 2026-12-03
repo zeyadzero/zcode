@@ -482,6 +482,10 @@ class SSHBrowser(WorkspacePanel):
         pl = self.reload_btn.parentWidget().layout() if self.reload_btn.parentWidget() else None
         self.layout().itemAt(3).layout().insertWidget(2, self.pass_btn)
         self._form = None
+        self.reload_btn.setText('⟳'); self.reload_btn.setMaximumWidth(40); self.reload_btn.setToolTip('Reload | تحديث')
+        self.layout().itemAt(4).layout().insertWidget(0, self.new_btn)   # row 1 is too narrow for it
+        self.reload_btn.clicked.disconnect()
+        self.reload_btn.clicked.connect(lambda: self.browse(self.cwd) if self.target else self.connect_here())
 
     def bind_form(self, getter):
         """getter() -> (user, host, port, key) from the SSH form."""
@@ -492,6 +496,14 @@ class SSHBrowser(WorkspacePanel):
             u, h, p, k = self._form()
             self.user.setText(u); self.host.setText(h)
             self.port.setText("" if str(p) == "22" else str(p)); self.key.setText(k)
+
+    def stale(self):
+        """True when nothing is connected yet or the SSH form now names another server."""
+        if self.target is None:
+            return True
+        self._sync()
+        n = self.current_target()
+        return (n.host, n.user, n.port, n.key) != (self.target.host, self.target.user, self.target.port, self.target.key)
 
     def _pw(self):
         self._sync()

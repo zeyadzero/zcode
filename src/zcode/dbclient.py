@@ -734,13 +734,28 @@ class QueryTab(QWidget):
                    "COUNT", "SUM", "AVG", "MAX", "MIN", "EXPLAIN"):
             self._apis.add(kw)
         self._apis.prepare()
-        self.sql.setAutoCompletionSource(QsciScintilla.AcsAPIs)
-        self.sql.setAutoCompletionThreshold(2)
+        # 3.90.4: own context-aware completion (sqlcomplete.py) drives Scintilla's popup:
+        # tables after FROM/JOIN, columns after "alias." and in SELECT/WHERE, keywords, functions.
+        self.sql.setAutoCompletionSource(QsciScintilla.AcsNone)
         self.sql.setAutoCompletionCaseSensitivity(False)
+        self.sql.setAutoCompletionFillupsEnabled(False)
+        self.sql.SendScintilla(self.sql.SCI_AUTOCSETIGNORECASE, 1)
+        self.sql.SendScintilla(self.sql.SCI_AUTOCSETSEPARATOR, ord("\n"))
+        self.sql.SendScintilla(self.sql.SCI_AUTOCSETMAXHEIGHT, 10)
+        self.sql.SendScintilla(self.sql.SCI_AUTOCSETAUTOHIDE, 1)
+        self.sql.SCN_CHARADDED.connect(self._char_added)
+        from PyQt5.QtWidgets import QShortcut
+        from PyQt5.QtGui import QKeySequence
+        _sc = QShortcut(QKeySequence("Ctrl+Space"), self.sql)
+        _sc.setContext(Qt.WidgetShortcut)
+        _sc.activated.connect(lambda: self.complete_now(True))
+        self._schema_cache = None
+        self._schema_at = 0.0
         self.sql.setMarginLineNumbers(0, True)
         self.sql.setMarginWidth(0, "000")
         self.sql.setFolding(QsciScintilla.NoFoldStyle)
-        self.sql.setMaximumHeight(150)
+        self.sql.setMinimumHeight(110)
+        self.sql.setMaximumHeight(260)
         lay.addWidget(self.sql)
         row = QHBoxLayout()
         run = QPushButton("▶ شغّل | Run  Ctrl+Enter")
@@ -839,6 +854,69 @@ class QueryTab(QWidget):
     def ctrl_s(self):
         """Ctrl+S inside this tab: save to its .sql file (asks for a name the first time)."""
         self.save_sql_file(ask=not getattr(self, "file_path", ""))
+
+    # ---- completion (3.90.4)
+    def schema_for_completion(self):
+        """{"tables": [...], "columns": callable} from the live backend; tables cached 30 s, columns
+        looked up lazily per table so a big database never blocks typing."""
+        import time as _t
+        be = None
+        try:
+            be = self.panel._backends.get(getattr(self, "_conn", None))
+        except Exception:
+            be = None
+        if be is None or not getattr(be, "is_sql", False):
+            return {"tables": [], "columns": {}}
+        if self._schema_cache is None or _t.time() - self._schema_at > 30:
+            try:
+                tabs = list(be.list_tables())
+            except Exception:
+                tabs = []
+            self._schema_cache = {"tables": tabs, "cols": {}}
+            self._schema_at = _t.time()
+        cache = self._schema_cache
+
+        def cols(table):
+            k = table.lower()
+            if k not in cache["cols"]:
+                real = next((t for t in cache["tables"] if t.lower() == k or t.lower().endswith("." + k)), table)
+                try:
+                    cache["cols"][k] = [c[0] for c in be.list_columns(real)]
+                except Exception:
+                    cache["cols"][k] = []
+            return cache["cols"][k]
+        return {"tables": cache["tables"], "columns": cols}
+
+    def _char_added(self, ch):
+        try:
+            c = chr(ch)
+        except ValueError:
+            return
+        if c.isalnum() or c in "_.":
+            if self.sql.isListActive():
+                self.sql.SendScintilla(self.sql.SCI_AUTOCCANCEL)   # recompute: the context may have changed
+            self.complete_now(False)
+        elif self.sql.isListActive():
+            self.sql.SendScintilla(self.sql.SCI_AUTOCCANCEL)
+
+    def complete_now(self, force=False):
+        from .sqlcomplete import suggest
+        text = self.sql.text()
+        line, idx = self.sql.getCursorPosition()
+        pos = len(self.sql.text(0, line)) if False else self.sql.positionFromLineIndex(line, idx)
+        # positionFromLineIndex is in bytes; work on the byte-correct prefix
+        raw = text.encode("utf-8")
+        upto = raw[:pos].decode("utf-8", "ignore")
+        try:
+            n, items = suggest(text, len(upto), self.schema_for_completion(), force=force)
+        except Exception:
+            return
+        if not items or (n == 0 and not force and not upto.rstrip().endswith((".", ",", "("))):
+            return
+        if len(items) == 1 and items[0].lower() == upto[len(upto) - n:].lower() and n:
+            return
+        items = sorted(items, key=str.lower)
+        self.sql.SendScintilla(self.sql.SCI_AUTOCSHOW, n, "\n".join(items).encode("utf-8"))
 
     def seed_autocomplete(self, words):
         try:
@@ -1323,6 +1401,14 @@ class DBPanel(QWidget):
             data = item.data(0, Qt.UserRole)
             if isinstance(data, dict) and data.get("table"):
                 self.open_table(data["conn"], data["table"])
+            elif isinstance(data, dict) and data.get("database"):
+                self._use_database(item.parent(), data["conn"], data["database"])
+            elif isinstance(data, dict) and data.get("back_to_databases"):
+                bk = self._backends.get(data["conn"])
+                if bk is not None:
+                    bk._current_db = None
+                    bk._pick_db = True
+                    self._populate_schema(item.parent(), data["conn"])
             return
         cfg = item.data(0, Qt.UserRole)
         if not isinstance(cfg, dict):
@@ -1355,14 +1441,58 @@ class DBPanel(QWidget):
         self.open_query(name)
         self.status.setText("متصل ✓ | connected: " + name)
 
+    def _note_item(self, text, kind="note"):
+        it = QTreeWidgetItem([text])
+        it.setData(0, Qt.UserRole, {"leaf": True, kind: True})
+        return it
+
     def _populate_schema(self, conn_item, name):
+        """Fill the connection node. Never leaves an empty panel: an error, an empty database or a
+        server connected without a database each get a visible node that says what is going on."""
         b = self._backends[name]
         conn_item.takeChildren()
-        try:
-            tables = b.list_tables()
-        except Exception as e:
-            self.status.setText("schema error: %s" % e)
+        cfg = conn_item.data(0, Qt.UserRole) or {}
+        pick = getattr(b, "_pick_db", False)
+        if b.kind == "MySQL" and not pick and not getattr(b, "_current_db", None):
+            try:
+                cur = b.execute("SELECT DATABASE()")[1]
+                if cur and cur[0][0]:
+                    b._current_db = cur[0][0]
+            except Exception:
+                pass
+        if b.kind == "MySQL" and (pick or not getattr(b, "_current_db", None)):
+            try:
+                dbs = b.list_databases()
+            except Exception as e:
+                conn_item.addChild(self._note_item("⚠ cannot list databases | مقدرتش أعرض الداتابيز: %s" % e, "error"))
+                self.status.setText("schema error: %s" % e)
+                conn_item.setExpanded(True)
+                return
+            hint = self._note_item("no database selected: double-click one | مفيش داتابيز مختارة: دبل-كليك على واحدة")
+            conn_item.addChild(hint)
+            for d in dbs:
+                di = QTreeWidgetItem(["🗄 " + d])
+                di.setData(0, Qt.UserRole, {"conn": name, "database": d})
+                conn_item.addChild(di)
+            conn_item.setExpanded(True)
+            self.status.setText("متصل ✓ — اختار داتابيز | connected: pick a database (%d)" % len(dbs))
             return
+        try:
+            from .busy import busy
+            with busy(self, "تحميل الجداول | loading tables"):
+                tables = b.list_tables()
+        except Exception as e:
+            conn_item.addChild(self._note_item("⚠ cannot list tables | مقدرتش أعرض الجداول: %s" % e, "error"))
+            conn_item.addChild(self._note_item("right-click > refresh to retry | كليك يمين > تحديث للمحاولة تاني"))
+            self.status.setText("schema error: %s" % e)
+            conn_item.setExpanded(True)
+            return
+        if getattr(b, "_current_db", None):
+            back = QTreeWidgetItem(["◀ databases | الداتابيز"])
+            back.setData(0, Qt.UserRole, {"conn": name, "back_to_databases": True})
+            conn_item.addChild(back)
+        if not tables:
+            conn_item.addChild(self._note_item("(no tables yet | مفيش جداول لسه)"))
         for t in tables[:300]:
             ti = QTreeWidgetItem([t])
             ti.setData(0, Qt.UserRole, {"conn": name, "table": t})
@@ -1370,7 +1500,22 @@ class DBPanel(QWidget):
             ci.setData(0, Qt.UserRole, {"conn": name, "table": t, "cols": True})
             ti.addChild(ci)
             conn_item.addChild(ti)
+        if len(tables) > 300:
+            conn_item.addChild(self._note_item("… %d more tables not shown (use the query editor) | … %d جدول كمان مش ظاهرين"
+                                               % (len(tables) - 300, len(tables) - 300)))
         conn_item.setExpanded(True)
+        self.status.setText("%d جدول | %d tables" % (len(tables), len(tables)))
+
+    def _use_database(self, conn_item, name, database):
+        b = self._backends[name]
+        try:
+            b.execute("USE `%s`" % database.replace("`", "``"))
+            b._current_db = database
+            b._pick_db = False
+        except Exception as e:
+            self.status.setText("USE failed: %s" % e)
+            return
+        self._populate_schema(conn_item, name)
 
     def _expand_item(self, item):
         data = item.data(0, Qt.UserRole)
@@ -1433,6 +1578,9 @@ class DBPanel(QWidget):
                                lambda: self.new_table_designer(cfg.get("name")))
                 menu.addAction("استيراد ملف (CSV / JSON) كجدول جديد | import file (CSV / JSON) as a new table",
                                lambda: self.import_file(cfg.get("name"), None))
+            if cfg.get("name") in self._backends:
+                menu.addAction("تحديث | refresh",
+                               lambda: self._populate_schema(item, cfg.get("name")))
             menu.addAction("Connection string | سلسلة الاتصال",
                            lambda: self.show_connection_strings(cfg))
             menu.addAction("كل التريجرز | all triggers",

@@ -896,6 +896,8 @@ class SSHPanel(CmdRunner):
         lay.addWidget(self.tabs)
         self._forwards = []  # [{"proc": QProcess, "desc": str, "row": QWidget}]
         self.tabs.addTab(self._build_connect_tab(), "Connect | اتصال")
+        self.tabs.addTab(self.browser, "Files | ملفات")
+        self.tabs.currentChanged.connect(self._tab_changed)
         self.tabs.addTab(self._build_transfer_tab(), "Transfers | نقل")
         self.tabs.addTab(self._build_tunnels_tab(), "Tunnels | تانلز")
         self._load()
@@ -999,15 +1001,7 @@ class SSHPanel(CmdRunner):
         self.saved_empty.setObjectName("hint")
         lay.addWidget(self.saved_empty)
 
-        sep = QLabel("Browse the server's files | استعرض ملفات السيرفر:")
-        lay.addWidget(sep)
-        prow = QHBoxLayout()
-        self.path = QLineEdit("~")
-        go = QPushButton("List | عرض")
-        go.clicked.connect(self.ls)
-        prow.addWidget(self.path, 1)
-        prow.addWidget(go)
-        lay.addLayout(prow)
+        self.path = QLineEdit("~")   # kept for ls(); the visible path box is in the Files tab
         # 3.90.4: a real file browser (new file/folder, rename, delete, upload, download, open+save)
         from .remotepanel import SSHBrowser
         self.browser = SSHBrowser()
@@ -1015,7 +1009,6 @@ class SSHPanel(CmdRunner):
         self.browser.open_remote.connect(lambda t, p, c: self.open_remote_target.emit(t, p, c))
         self.browser.setMinimumHeight(260)
         self.list = self.browser.list
-        lay.addWidget(self.browser, 3)
         self.out = OutputBox()
         lay.addWidget(self.out, 1)
         return w
@@ -1064,6 +1057,10 @@ class SSHPanel(CmdRunner):
             else:
                 self.out.setPlainText(T("ssh-keygen failed | فشل ssh-keygen") + ": " + o)
         self.run(args, input_text=stdin, on_done=done, no_tty=True)
+
+    def _tab_changed(self, i):
+        if self.tabs.widget(i) is self.browser and self.browser.stale():
+            self.browser.connect_here()
 
     def _target(self):
         host = self.f_host.text().strip().rstrip("/")
@@ -1300,7 +1297,8 @@ class SSHPanel(CmdRunner):
         if not host:
             self.out.setPlainText("Type the server host first | اكتب الهوست الأول")
             return
-        self.browser.connect_here(self.path.text().strip())
+        self.tabs.setCurrentWidget(self.browser)
+        self.browser.connect_here()
 
     def _fill(self, out, code):
         self.list.clear()
