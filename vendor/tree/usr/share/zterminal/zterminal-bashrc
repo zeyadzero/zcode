@@ -1,6 +1,13 @@
 # zterminal bash colors - Develop By Zeyad Hossam
 [ -f /etc/bash.bashrc ] && . /etc/bash.bashrc
 [ -f ~/.bashrc ] && . ~/.bashrc
+# 0.9.14: a ~/.bashrc that turns on set -e / set -u or an ERR trap used to
+# kill this shell before the first prompt was ever drawn (zterminal then saw
+# child-exited and closed the window, so it looked like the app crashed on
+# its own). The prompt hooks below must never be able to end the shell, and
+# the interactive shell itself is never left in errexit/nounset mode.
+set +e
+set +u
 # colored prompt: cyan user@host, blue path, green/red status
 __zt_ps1() {
   local st=$?
@@ -18,11 +25,12 @@ __zt_ps1() {
 }
 # remember when each command started (skip our own prompt plumbing)
 __zt_preexec() {
-  [ -n "$COMP_LINE" ] && return
+  [ -n "$COMP_LINE" ] && return 0
   case "$BASH_COMMAND" in
-    __zt_ps1*|__zt_preexec*|trap*|notify-send*) return ;;
+    __zt_ps1*|__zt_preexec*|trap*|notify-send*) return 0 ;;
   esac
   __zt_start=$SECONDS
+  return 0
 }
 trap '__zt_preexec' DEBUG
 # runbook hook: when zterminal is recording, log each command with its real
@@ -33,21 +41,26 @@ __zt_rb_hook() {
   [ -f "$flag" ] || flag="$HOME/.local/share/zterminal/recording.env"
   if [ -f "$flag" ]; then
     . "$flag"
-    local line; line=$(HISTTIMEFORMAT= history 1)
-    local num=${line%%[![:space:]]*}; line=${line#"$num"}
-    local id=${line%%[[:space:]]*}
-    local cmd=${line#*[[:space:]]}
-    cmd="${cmd#"${cmd%%[![:space:]]*}"}"
-    if [ "$id" != "$__zr_last" ] && [ -n "$cmd" ]; then
-      __zr_last="$id"
-      case "$cmd" in exit|logout) return $ec;; esac
-      printf '%s' "$cmd" | python3 "$ZR_PY" _log "$ZR_LOG" "$ec" "$PWD" "${ZTERM_TAB_ID:-}"
+    local line; line=$(HISTTIMEFORMAT= history 1 2>/dev/null)
+    if [ -n "$line" ] && [ -n "${ZR_PY:-}" ] && [ -n "${ZR_LOG:-}" ] \
+       && command -v python3 >/dev/null 2>&1; then
+      local num=${line%%[![:space:]]*}; line=${line#"$num"}
+      local id=${line%%[[:space:]]*}
+      local cmd=${line#*[[:space:]]}
+      cmd="${cmd#"${cmd%%[![:space:]]*}"}"
+      if [ "$id" != "$__zr_last" ] && [ -n "$cmd" ]; then
+        __zr_last="$id"
+        case "$cmd" in exit|logout) return 0;; esac
+        printf '%s' "$cmd" | python3 "$ZR_PY" _log "$ZR_LOG" "$ec" "$PWD" "${ZTERM_TAB_ID:-}" 2>/dev/null
+      fi
     fi
   fi
-  return $ec
+  # never return the previous command's status: under set -e in the user's
+  # own rc that made the shell exit at the prompt
+  return 0
 }
 # OSC 7: tell zterminal the real cwd of every pane
-__zt_osc7() { printf '\e]7;file://%s%s\a' "$HOSTNAME" "$PWD"; }
+__zt_osc7() { printf '\e]7;file://%s%s\a' "$HOSTNAME" "$PWD"; return 0; }
 PROMPT_COMMAND="__zt_rb_hook;__zt_ps1;__zt_osc7"
 # clipboard helper: echo hi | clip   /   clip -p
 clip() {

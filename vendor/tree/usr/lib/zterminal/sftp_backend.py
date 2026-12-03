@@ -57,19 +57,58 @@ class SFTPBackend:
             # no -b here: batch mode disables password authentication in
             # OpenSSH entirely. Plain stdin commands + SSH_ASKPASS let the
             # password through.
+            #
+            # 0.9.14 fixes for the "Permission denied / connection closed"
+            # and the silent hang: an unknown host key used to be answered
+            # by the askpass script (it always prints the password), which
+            # ssh rejects and re-asks forever. accept-new answers it once and
+            # still refuses a changed key. The auth list is forced to the
+            # password methods so the user's keys cannot burn the attempts,
+            # and one prompt only.
             env = dict(os.environ,
                        SSH_ASKPASS=self._askpass(),
                        SSH_ASKPASS_REQUIRE="force",
                        ZT_SFTP_PASSWORD=self.password,
                        DISPLAY=os.environ.get("DISPLAY", ":0"))
-            p = subprocess.run(["sftp", "-o", "ConnectTimeout=10", "-P", self.port, self.host],
-                               input=batch.encode(), capture_output=True,
-                               timeout=40, env=env)
+            p = subprocess.run(
+                ["sftp", "-o", "ConnectTimeout=10",
+                 "-o", "StrictHostKeyChecking=accept-new",
+                 "-o", "PreferredAuthentications=password,keyboard-interactive",
+                 "-o", "PubkeyAuthentication=no",
+                 "-o", "NumberOfPasswordPrompts=1",
+                 "-P", self.port, self.host],
+                input=batch.encode(), capture_output=True,
+                timeout=40, env=env)
         else:
             p = subprocess.run(["sftp", "-o", "ConnectTimeout=10", "-b", "-", "-P", self.port, self.host],
                                input=batch.encode(), capture_output=True,
                                timeout=40)
         return p.stdout.decode("utf-8", "replace") + p.stderr.decode("utf-8", "replace")
+
+    @staticmethod
+    def explain(text):
+        """0.9.14: pull the server's own reason out of sftp's output so the
+        panel shows "Permission denied (password)" or "subsystem request
+        failed" instead of a generic failure."""
+        if not text:
+            return ""
+        low = text.lower()
+        if "host key verification failed" in low:
+            return ("the server's host key does not match the one saved - "
+                    "remove the old entry from ~/.ssh/known_hosts if the "
+                    "server really was reinstalled")
+        if "permission denied" in low:
+            for ln in text.splitlines():
+                if "permission denied" in ln.lower():
+                    return ln.strip()
+            return "permission denied"
+        if "subsystem request failed" in low:
+            return ("logged in, but the server has no SFTP subsystem enabled "
+                    "(sshd Subsystem sftp)")
+        for ln in text.splitlines():
+            if any(k in ln.lower() for k in _SFTP_ERR):
+                return ln.strip()
+        return ""
 
     @staticmethod
     def _q(p):
@@ -146,9 +185,11 @@ class SFTPBackend:
         if not rows:
             low = out.lower()
             if any(k in low for k in _SFTP_ERR):
-                msg = " ".join(l.strip() for l in out.splitlines()
-                               if l.strip() and not l.startswith("sftp>")
-                               and not l.startswith("Connected to"))
+                why = self.explain(out)
+                msg = why or " ".join(
+                    l.strip() for l in out.splitlines()
+                    if l.strip() and not l.startswith("sftp>")
+                    and not l.startswith("Connected to"))
                 raise BackendError("SFTP %s:%s - %s%s" % (
                     self.host, self.port, msg[:400],
                     " (is this really an SSH/SFTP server? FTP servers "

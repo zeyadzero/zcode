@@ -18,7 +18,18 @@ VMWARE_DIRS = ("~/Virtual Machines", "~/vmware", "~/VMs",
 
 
 def _default_run(cmd, cwd=None):
-    p = subprocess.run(cmd, capture_output=True, timeout=30, cwd=cwd)
+    # 0.9.14: a missing tool must not kill the whole scan. subprocess raises
+    # FileNotFoundError for an uninstalled binary, which used to bubble out
+    # of list_vms() and leave the VMs panel completely empty even when the
+    # user had VMware boxes on disk.
+    try:
+        p = subprocess.run(cmd, capture_output=True, timeout=30, cwd=cwd)
+    except FileNotFoundError:
+        return 127, "%s: not installed" % cmd[0]
+    except subprocess.TimeoutExpired:
+        return 124, "%s: timed out" % cmd[0]
+    except OSError as e:
+        return 126, "%s: %s" % (cmd[0], e)
     return p.returncode, (p.stdout.decode("utf-8", "replace")
                           + p.stderr.decode("utf-8", "replace"))
 
@@ -42,18 +53,40 @@ def _default_spawn(cmd, cwd=None):
 
 class VMBackend:
     def __init__(self, run=None, scan_dirs=None, home=None, spawn=None):
+        self.last_errors = {}
+        self.last_scan_dirs = []
         self.run = run or _default_run
         self.spawn = spawn or _default_spawn
         self.home = home or os.path.expanduser("~")
         self.scan_dirs = scan_dirs or VMWARE_DIRS
 
+    def report(self):
+        """One line per source: what was found and what was missing, so an
+        empty panel can say why instead of just being empty."""
+        lines = []
+        for label, tool in (("vmware", "vmrun"), ("libvirt", "virsh"),
+                            ("virtualbox", "VBoxManage"),
+                            ("vagrant", "vagrant")):
+            rc, out = self.run([tool, "--version"])
+            lines.append("%s: %s" % (label, "installed" if rc == 0
+                                     else "not installed"))
+        lines.append("scan dirs: " + ", ".join(self.last_scan_dirs or []))
+        for k, v in (self.last_errors or {}).items():
+            lines.append("%s error: %s" % (k, v))
+        return lines
+
     # ---------- discovery ----------
     def list_vms(self):
         vms = []
-        vms += self._vmware_vms()
-        vms += self._libvirt_vms()
-        vms += self._vagrant_vms()
-        vms += self._vbox_vms()
+        # every source is independent: one broken or missing tool must not
+        # hide the VMs the others can see
+        for fn in (self._vmware_vms, self._libvirt_vms,
+                   self._vagrant_vms, self._vbox_vms):
+            try:
+                vms += fn()
+            except Exception as e:
+                self.last_errors[fn.__name__] = str(e)
+        self.last_scan_dirs = list(self.scan_dirs)
         # a vagrant machine's provider dir already shows it; drop a plain
         # VirtualBox entry with the same name to avoid doubles
         vagrant_names = {v.name for v in vms if v.source == "vagrant"}

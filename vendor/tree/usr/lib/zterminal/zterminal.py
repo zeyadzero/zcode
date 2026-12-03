@@ -4,9 +4,12 @@ A modern terminal: tabs, splits, GUI settings, runbooks, image/transparency."""
 import json, os, sys, re
 import threading
 if "--version" in sys.argv:
-    print("zterminal " + "0.8.9" + " - Develop By Zeyad Hossam"); sys.exit(0)
+    print("zterminal " + "0.9.16" + " - Develop By Zeyad Hossam"); sys.exit(0)
 import shlex
 import subprocess
+import time
+import traceback
+import types
 import shutil
 import tarfile
 import zipfile
@@ -20,10 +23,11 @@ except ImportError:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import runbook_engine as RB
 
-VERSION = "0.9.9"
+VERSION = "0.9.16"
 
 # set by main() when launched as: zterminal -e cmd args...
 _EXEC_CMD = None
+_QUAKE = False
 _HOLD = False
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try:
@@ -306,7 +310,21 @@ def build_conn_command(p):
     if t == "telnet":
         return "telnet %s %s" % (q(normalize_ssh_host(p["host"])[0]), q(str(p.get("port") or "23")))
     if t == "serial":
-        return "picocom -b %s %s" % (q(str(p.get("baud") or p.get("port") or "115200")), q(p["host"]))
+        baud = q(str(p.get("baud") or p.get("port") or "115200"))
+        dev = q(p["host"])
+        # 0.9.12: our own bridge (stdlib termios) when it is installed, so
+        # serial works without picocom; picocom stays as the fallback.
+        _zs = shutil.which("zt-serial")
+        if not _zs:
+            # z-code bundle: zt-serial sits in the private vendor bin next to this copy
+            _b = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bin", "zt-serial")
+            _zs = os.path.normpath(_b) if os.access(_b, os.X_OK) else ""
+        if _zs:
+            return "%s %s %s" % (_zs, dev, baud)
+        if shutil.which("picocom"):
+            return "picocom -b %s %s" % (baud, dev)
+        return ("echo 'serial needs zt-serial or picocom: sudo apt install "
+                "picocom' ; read -r")
     use_z = p.get("zeroshell")
     if use_z is None:
         try:
@@ -457,6 +475,40 @@ class RunbookRecorder:
         try:
             os.unlink(conf_read_path("recording.env"))
         except OSError:
+            pass
+        # 0.9.14: drop pulled zssh rows that keystroke capture already
+        # recorded for the same tab + command, so a session that has a
+        # remote log does not show every command twice
+        try:
+            rows, seen = [], set()
+            for ln in open(self.log, encoding="utf-8"):
+                ln = ln.strip()
+                if not ln:
+                    continue
+                try:
+                    row = json.loads(ln)
+                except ValueError:
+                    rows.append(ln)
+                    continue
+                if row.get("src") == "keys":
+                    seen.add((row.get("tab", ""), row.get("cmd", "")))
+                rows.append(row)
+            out = []
+            for row in rows:
+                if isinstance(row, str):
+                    out.append(row)
+                    continue
+                if row.get("via") == "zssh" and \
+                        (row.get("tab", ""), row.get("cmd", "")) in seen:
+                    continue
+                out.append(json.dumps(row, ensure_ascii=False))
+            tmp = self.log + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                for row in out:
+                    f.write((row if isinstance(row, str) else
+                             json.dumps(row, ensure_ascii=False)) + "\n")
+            os.replace(tmp, self.log)
+        except Exception:
             pass
         # the hooks write straight to the session log; count its lines
         try:
@@ -779,8 +831,8 @@ class RunbookRecorder:
             return
         if cmd.strip().lower() in ("exit", "logout"):
             return
-        row = {"t": _t.time(), "cmd": RB.mask(cmd), "via": "ssh-screen",
-               "tab": getattr(leaf, "tab_id", "")}
+        row = {"t": _t.time(), "src": "keys", "cmd": RB.mask(cmd),
+               "via": "ssh-screen", "tab": getattr(leaf, "tab_id", "")}
         try:
             with RB._private_open(self.log, "a") as f:
                 f.write(json.dumps(row, ensure_ascii=False) + "\n")
@@ -876,11 +928,13 @@ class RunbookRecorder:
                         sess["edit_old"] = self._read_cap(p) or ""
                         break
             self._tui[leaf] = sess
-            if prog in ("ssh", "mosh", "telnet"):
-                # plain OpenSSH has no remote hook channel: reconstruct
-                # each submitted command line from this pane's own
-                # keystrokes + echo (zssh is excluded - it reports
-                # through its remote log pull)
+            if prog in ("ssh", "zssh", "mosh", "telnet"):
+                # 0.9.14: zssh is captured from keystrokes too. Its remote
+                # log pull only yields rows when zeroshell is deployed and
+                # python3 exists on the far side, so on an ordinary server
+                # an ssh/zssh session recorded nothing inside the session
+                # (the user's "runbook records nothing after SSH"). Pulled
+                # rows are de-duplicated against these at stop().
                 self._ssh_cap[leaf] = {"buf": [], "pos": 0,
                                        "uncertain": False, "echo": False}
         # panes that vanished mid-session (tab closed): close them out
@@ -947,6 +1001,8 @@ class TermLeaf(Gtk.Box):
         self.term.set_scrollback_lines(10000)
         self.term.set_mouse_autohide(True)
         self.pack_start(self.term, True, True, 0)
+        self.dead = False
+        self.dead_status = None
         self.term.connect("child-exited", self._dead)
         self.out_buf = ""
         self.term.connect("commit", self._commit)
@@ -1064,12 +1120,19 @@ class TermLeaf(Gtk.Box):
             pass
 
     def _key_press(self, term, event):
+        if self.dead and event.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter,
+                                          Gdk.KEY_ISO_Enter):
+            self.restart()
+            return True
         try:
             if self.app._chord_key(term, event.keyval, event.keycode,
                                    event.state):
                 return True
         except Exception:
             pass
+        if _QUAKE and event.keyval == Gdk.KEY_Escape:
+            self.app.quake_toggle()
+            return True
         try:
             rec = getattr(self.app, "recorder", None)
             if rec is not None:
@@ -1215,7 +1278,7 @@ class TermLeaf(Gtk.Box):
             pass
         return False
 
-    def _dead(self, *a):
+    def _dead(self, term=None, status=None):
         if _HOLD:
             # --hold: keep the pane open after the command exits
             try:
@@ -1224,7 +1287,47 @@ class TermLeaf(Gtk.Box):
             except Exception:
                 pass
             return
-        self.app.close_leaf(self)
+        # 0.9.14: a shell that dies must never take the window with it. The
+        # old code called close_leaf() here, so a shell killed by a broken
+        # ~/.bashrc (set -e, an ERR trap, a bad hook) made the whole app
+        # disappear while nothing was being typed. Keep the pane, say why,
+        # and let Enter start a fresh shell.
+        try:
+            code = int(status) if status is not None else None
+        except Exception:
+            code = None
+        self.dead = True
+        self.dead_status = code
+        try:
+            log_crash_line("shell exited: tab=%s status=%s cmd=%s"
+                           % (self.tab_id, code, self.shell_cmd))
+        except Exception:
+            pass
+        if self.argv:
+            # an explicit command (zterminal -e ...) finished: old behaviour
+            self.app.close_leaf(self)
+            return
+        why = ("status %d" % code) if code is not None else "no status"
+        msg = ("\r\n[shell exited (%s) - press Enter to start a new shell, "
+               "or Ctrl+Shift+W to close this tab]\r\n" % why)
+        try:
+            self.term.feed(msg.encode())
+        except Exception:
+            pass
+
+    def restart(self):
+        """Start a fresh shell in this pane after the old one exited."""
+        if not self.dead:
+            return False
+        self.dead = False
+        self.dead_status = None
+        self.shell_pgid = None
+        try:
+            self.term.reset(True, True)
+        except Exception:
+            pass
+        self.spawn()
+        return True
 
 class TermPage(Gtk.Box):
     """A tab page: a binary tree of Gtk.Paned splits with TermLeaf leaves."""
@@ -3162,6 +3265,102 @@ class FilePanel(Gtk.Box):
             self.reload()
 
 
+class PluginManager:
+    """0.9.11: tiny plugin system. Each plugin is a .py file in the user
+    plugin folder (~/.config/zterminal/plugins) or the system folder
+    (/usr/share/zterminal/plugins) that defines
+
+        PLUGIN_NAME = "My plugin"        # optional
+        PLUGIN_VERSION = "1.0"           # optional
+        def register(api): ...           # required
+
+    api.add_command(label, callback) adds a menu entry that calls
+    callback(app). api.log(msg) appends to the plugin log. A broken plugin
+    is recorded as an error and never stops startup."""
+
+    def __init__(self, app):
+        self.app = app
+        self.plugins = []      # dicts: file, name, version, status, error
+        self.commands = []     # (label, callback, plugin_name)
+
+    def dirs(self):
+        return [os.path.join(os.path.expanduser("~"),
+                             ".config/zterminal/plugins"),
+                "/usr/share/zterminal/plugins"]
+
+    def files(self):
+        out = []
+        for d in self.dirs():
+            try:
+                for n in sorted(os.listdir(d)):
+                    if n.endswith(".py") and not n.startswith("_"):
+                        out.append(os.path.join(d, n))
+            except OSError:
+                continue
+        return out
+
+    def log(self, msg):
+        try:
+            p = conf_write_path("plugins.log")
+            with open(p, "a") as f:
+                f.write("%s %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"),
+                                      msg))
+        except Exception:
+            pass
+
+    def load_all(self):
+        self.plugins = []
+        self.commands = []
+        disabled = set(self.app.conf.get("plugins_disabled") or [])
+        for path in self.files():
+            base = os.path.basename(path)
+            rec = {"file": base, "path": path, "name": base[:-3],
+                   "version": "", "status": "disabled", "error": ""}
+            if base in disabled:
+                self.plugins.append(rec)
+                continue
+            try:
+                mod = types.ModuleType("zt_plugin_" + base[:-3])
+                mod.__file__ = path
+                with open(path) as f:
+                    code = f.read()
+                exec(compile(code, path, "exec"), mod.__dict__)
+                rec["name"] = getattr(mod, "PLUGIN_NAME", rec["name"])
+                rec["version"] = str(getattr(mod, "PLUGIN_VERSION", ""))
+                api = _PluginApi(self, rec["name"])
+                fn = getattr(mod, "register", None)
+                if not callable(fn):
+                    raise RuntimeError("no register(api) function")
+                fn(api)
+                rec["status"] = "loaded"
+            except Exception as e:
+                rec["status"] = "error"
+                rec["error"] = "%s: %s" % (type(e).__name__, e)
+                self.log("plugin %s failed: %s" % (base, rec["error"]))
+            self.plugins.append(rec)
+        self.log("loaded %d plugin(s)" % sum(
+            1 for p in self.plugins if p["status"] == "loaded"))
+        return self.plugins
+
+
+class _PluginApi:
+    """The object handed to a plugin's register(api)."""
+
+    def __init__(self, mgr, name):
+        self.mgr = mgr
+        self.name = name
+        self.app = mgr.app
+        self.version = VERSION
+
+    def add_command(self, label, callback):
+        if not callable(callback):
+            raise TypeError("callback must be callable")
+        self.mgr.commands.append((str(label), callback, self.name))
+
+    def log(self, msg):
+        self.mgr.log("[%s] %s" % (self.name, msg))
+
+
 class SecretsVault:
     """0.9.9: passphrase-encrypted secrets container. Fernet (AES-CBC +
     HMAC) with a PBKDF2-SHA256 key; only ciphertext ever touches disk and
@@ -3469,6 +3668,10 @@ class SSHDialog(Gtk.Dialog):
         grid = Gtk.Grid(column_spacing=6, row_spacing=6, margin=8)
         self.name = Gtk.Entry(); self.name.set_placeholder_text("name")
         self.host = Gtk.Entry(); self.host.set_placeholder_text("user@host (or /dev/ttyUSB0 for serial)")
+        self.scan_btn = Gtk.Button(label="Scan serial ports")
+        self.scan_btn.set_tooltip_text("list /dev/ttyUSB*, /dev/ttyACM* and "
+                                       "/dev/serial/by-id/* for a serial profile")
+        self.scan_btn.connect("clicked", self._scan_serial)
         self.port = Gtk.Entry(); self.port.set_placeholder_text("port (22) / baud for serial")
         self.ptype = Gtk.ComboBoxText()
         for t in ("ssh", "telnet", "serial"):
@@ -3480,6 +3683,7 @@ class SSHDialog(Gtk.Dialog):
         self.startup = Gtk.Entry(); self.startup.set_placeholder_text("startup command (optional)")
         grid.attach(self.name, 0, 0, 1, 1); grid.attach(self.ptype, 1, 0, 1, 1)
         grid.attach(self.host, 0, 1, 2, 1); grid.attach(self.port, 2, 1, 1, 1)
+        grid.attach(self.scan_btn, 0, 2, 3, 1)
         grid.attach(self.key, 0, 2, 3, 1)
         grid.attach(self.jump, 0, 3, 3, 1)
         grid.attach(self.forwards, 0, 4, 3, 1)
@@ -3575,6 +3779,22 @@ class SSHDialog(Gtk.Dialog):
         self.jump.set_text(p.get("jump", ""))
         self.forwards.set_text(p.get("forwards", ""))
         self.startup.set_text(p.get("startup", ""))
+
+    def _scan_serial(self, _b=None):
+        """0.9.12: list serial devices and put the first one in the host box."""
+        import glob as _glob
+        devs = []
+        for pat in ("/dev/ttyUSB*", "/dev/ttyACM*", "/dev/serial/by-id/*"):
+            for d in sorted(_glob.glob(pat)):
+                if d not in devs:
+                    devs.append(d)
+        if not devs:
+            self.status.set_text("no serial devices found "
+                                 "(/dev/ttyUSB*, /dev/ttyACM*)")
+            return
+        self.host.set_text(devs[0])
+        self.port.set_text("115200")
+        self.status.set_text("found: " + ", ".join(devs))
 
     def _new(self, b):
         self.selected = None
@@ -3680,22 +3900,43 @@ class VmDialog(Gtk.Dialog):
                          flags=Gtk.DialogFlags.MODAL)
         self.app = app
         self.backend = VMBackend() if VMBackend else None
+        if self.backend is not None:
+            try:
+                self.backend.scan_dirs = list(self.backend.scan_dirs) + self._dirs()
+            except Exception:
+                pass
         self.add_button("Close", Gtk.ResponseType.CLOSE)
         box = self.get_content_area()
+        # 0.9.14: the panel scanned only four hard-coded folders and one
+        # missing tool (vmrun/virsh/VBoxManage/vagrant) made the whole scan
+        # throw, so it showed up empty with no way to point it anywhere.
+        # Now: an explicit folder to scan, remembered between runs, plus the
+        # usual auto-scan, plus a status line that says what was checked.
         top = Gtk.Box(spacing=6, margin=6)
+        self.scan_entry = Gtk.Entry()
+        self.scan_entry.set_placeholder_text(
+            "folder with .vmx / .vbox / Vagrantfile (auto-scan also runs)")
+        self.scan_entry.set_text("")
+        top.pack_start(self.scan_entry, True, True, 0)
+        add = Gtk.Button(label="Scan folder")
+        add.set_tooltip_text("Add this folder to the scan and list its VMs")
+        add.connect("clicked", lambda b: self._add_scan_dir())
+        top.pack_start(add, False, False, 0)
+        ref = Gtk.Button.new_from_icon_name("view-refresh-symbolic",
+                                            Gtk.IconSize.MENU)
+        ref.set_tooltip_text("Refresh (auto-scan the usual folders again)")
+        ref.connect("clicked", lambda b: self._fill())
+        top.pack_start(ref, False, False, 0)
         self.user = Gtk.Entry()
         self.user.set_placeholder_text("ssh user (remembered)")
         self.user.set_text(self._conf().get("vm_ssh_user", ""))
-        top.pack_start(self.user, True, True, 0)
-        ref = Gtk.Button.new_from_icon_name("view-refresh-symbolic",
-                                            Gtk.IconSize.MENU)
-        ref.set_tooltip_text("Refresh")
-        ref.connect("clicked", lambda b: self._fill())
-        top.pack_start(ref, False, False, 0)
+        top.pack_start(self.user, False, False, 0)
         box.pack_start(top, False, False, 0)
         self.list = Gtk.ListBox()
         scr = Gtk.ScrolledWindow()
-        scr.set_size_request(560, 220)
+        # 0.9.14: 560px cut the row buttons off after "Del", so Console and
+        # SSH were never reachable - widen enough for the whole row.
+        scr.set_size_request(980, 260)
         scr.add(self.list)
         box.pack_start(scr, True, True, 0)
         self.status = Gtk.Label(label="", xalign=0, margin=6)
@@ -3703,22 +3944,96 @@ class VmDialog(Gtk.Dialog):
         self._fill()
         self.show_all()
 
+    def _dirs(self):
+        """Remembered extra scan folders from the conf."""
+        try:
+            return list(self._conf().get("vm_scan_dirs") or [])
+        except Exception:
+            return []
+
+    def _add_scan_dir(self):
+        d = self.scan_entry.get_text().strip()
+        if not d:
+            self.status.set_text("type a folder first")
+            return
+        d = os.path.abspath(os.path.expanduser(d))
+        if not os.path.isdir(d):
+            self.status.set_text("not a folder: " + d)
+            return
+        dirs = self._dirs()
+        if d not in dirs:
+            dirs.append(d)
+            try:
+                c = self._conf()
+                c["vm_scan_dirs"] = dirs
+                save_conf(c)
+            except Exception:
+                pass
+        if self.backend is not None and d not in self.backend.scan_dirs:
+            # the scan itself reads backend.scan_dirs, so add it there too
+            self.backend.scan_dirs = list(self.backend.scan_dirs) + [d]
+        self.scan_entry.set_text("")
+        self._fill()
+
     def _fill(self):
+        """Scan in a worker thread (vmrun/virsh/vagrant can each take
+        seconds) and render on the main loop."""
         for row in self.list.get_children():
             self.list.remove(row)
-        try:
-            vms = self.backend.list_vms() if self.backend else []
-        except Exception:
-            vms = []
+        self.list.add(Gtk.Label(label="Scanning...", xalign=0, margin=8,
+                                sensitive=False))
+        self.list.show_all()
+        self.status.set_text("scanning - " + ", ".join(self._scan_dirs()))
+        backend = self.backend
+
+        def work():
+            try:
+                vms = backend.list_vms() if backend else []
+            except Exception as e:
+                vms = []
+                backend.last_errors["list_vms"] = str(e)
+            return vms
+
+        def done(vms):
+            GLib.idle_add(self._render, vms)
+            return False
+
+        if backend is None:
+            self._render([])
+            return
+        threading.Thread(target=lambda: done(work()), daemon=True).start()
+
+    def _scan_dirs(self):
+        base = list(getattr(self.backend, "scan_dirs", []) or [])
+        return base + self._dirs()
+
+    def _render(self, vms):
+        for row in self.list.get_children():
+            self.list.remove(row)
         if not vms:
-            self.list.add(Gtk.Label(
-                label="No VMs found (VMware .vmx, virsh, vagrant)",
-                xalign=0, margin=8, sensitive=False))
+            msg = ("No VMs found. Checked: " + ", ".join(self._scan_dirs())
+                   + " - and vmrun / virsh / VBoxManage / vagrant")
+            self.list.add(Gtk.Label(label=msg, xalign=0, margin=8,
+                                    sensitive=False, line_wrap=True))
+            try:
+                self.status.set_text(" | ".join(self.backend.report()))
+            except Exception:
+                pass
+            self.list.show_all()
+            return
+        try:
+            self.status.set_text("%d VM(s) - %s" % (
+                len(vms), ", ".join(self._scan_dirs())))
+        except Exception:
+            pass
         for vm in vms:
             rowb = Gtk.Box(spacing=6, margin=4)
-            rowb.pack_start(Gtk.Label(
+            lbl = Gtk.Label(
                 label="%s  [%s]  %s" % (vm.name, vm.source, vm.state),
-                xalign=0), True, True, 0)
+                xalign=0)
+            lbl.set_ellipsize(3)          # 3 = Pango.EllipsizeMode.END
+            lbl.set_max_width_chars(28)
+            rowb.pack_start(lbl, True, True, 0)
             for lbl, tip, fn in (
                     ("Start", "power on", self._start),
                     ("Stop", "graceful stop - needs VMware Tools / guest "
@@ -4061,6 +4376,84 @@ class GuideTab(Gtk.Box):
         self.zoom = max(0.2, min(4.0, z))
         self.redraw()
 
+class PluginsDialog(Gtk.Dialog):
+    """0.9.11: list every discovered plugin, enable/disable it, reload."""
+
+    def __init__(self, win):
+        super().__init__(title="Plugins", transient_for=win,
+                         flags=Gtk.DialogFlags.MODAL)
+        self.app = win.get_application()
+        self.add_button("Close", Gtk.ResponseType.CLOSE)
+        vb = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8,
+                     margin=12)
+        self.get_content_area().pack_start(vb, True, True, 0)
+        self.info = Gtk.Label(label="", xalign=0)
+        vb.pack_start(self.info, False, False, 0)
+        sw = Gtk.ScrolledWindow()
+        sw.set_min_content_height(200)
+        self.listbox = Gtk.ListBox()
+        sw.add(self.listbox)
+        vb.pack_start(sw, True, True, 0)
+        hb = Gtk.Box(spacing=6)
+        rel = Gtk.Button(label="Reload plugins")
+        rel.connect("clicked", self._reload)
+        opn = Gtk.Button(label="Open plugins folder")
+        opn.connect("clicked", self._open_folder)
+        hb.pack_start(rel, False, False, 0)
+        hb.pack_start(opn, False, False, 0)
+        vb.pack_start(hb, False, False, 0)
+        self.show_all()
+        self._refresh()
+
+    def _refresh(self):
+        for c in self.listbox.get_children():
+            self.listbox.remove(c)
+        recs = self.app.plugins.plugins
+        ok = sum(1 for r in recs if r["status"] == "loaded")
+        self.info.set_text("%d plugin(s), %d loaded - folder: %s" % (
+            len(recs), ok, self.app.plugins.dirs()[0]))
+        for r in recs:
+            row = Gtk.ListBoxRow()
+            hb = Gtk.Box(spacing=8, margin=3)
+            cb = Gtk.CheckButton()
+            cb.set_active(r["status"] != "disabled")
+            cb.connect("toggled", self._toggle, r["file"])
+            hb.pack_start(cb, False, False, 0)
+            lab = r["name"] + (" v" + r["version"] if r["version"] else "")
+            hb.pack_start(Gtk.Label(label=lab, xalign=0), True, True, 0)
+            st = r["status"]
+            if r["status"] == "error":
+                st += ": " + r["error"]
+            hb.pack_start(Gtk.Label(label=st, xalign=1), False, False, 0)
+            row.add(hb)
+            self.listbox.add(row)
+        self.listbox.show_all()
+
+    def _toggle(self, cb, fname):
+        dis = set(self.app.conf.get("plugins_disabled") or [])
+        if cb.get_active():
+            dis.discard(fname)
+        else:
+            dis.add(fname)
+        self.app.conf["plugins_disabled"] = sorted(dis)
+        save_conf(self.app.conf)
+        self.app.reload_plugins()
+        self._refresh()
+
+    def _reload(self, _b=None):
+        self.app.reload_plugins()
+        self._refresh()
+
+    def _open_folder(self, _b=None):
+        d = self.app.plugins.dirs()[0]
+        try:
+            os.makedirs(d, exist_ok=True)
+            subprocess.Popen(["xdg-open", d], stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, start_new_session=True)
+        except Exception:
+            pass
+
+
 class SecretsDialog(Gtk.Dialog):
     """0.9.9: create/unlock the encrypted vault, add entries, copy a value
     to the clipboard, delete, lock."""
@@ -4262,6 +4655,16 @@ class SettingsDialog(Gtk.Dialog):
         chb.pack_start(chset, False, False, 0)
         grid.attach(chb, 1, 42, 1, 1)
         grid.attach(Gtk.Label(label=CHORD_HELP, xalign=0), 0, 43, 2, 1)
+        sxb = Gtk.Box(spacing=6)
+        exb = Gtk.Button(label="Export settings...")
+        exb.connect("clicked", self._export_settings)
+        imb = Gtk.Button(label="Import settings...")
+        imb.connect("clicked", self._import_settings)
+        sxb.pack_start(exb, False, False, 0)
+        sxb.pack_start(imb, False, False, 0)
+        grid.attach(sxb, 0, 44, 2, 1)
+        self.status = Gtk.Label(label="", xalign=0, wrap=True)
+        grid.attach(self.status, 0, 45, 2, 1)
         grid.attach(Gtk.Label(label="Background image", xalign=0), 0, 3 + 8, 1, 1)
         imgbox = Gtk.Box(spacing=6)
         imgbtn = Gtk.FileChooserButton(title="pick an image",
@@ -4343,6 +4746,35 @@ class SettingsDialog(Gtk.Dialog):
             self.chord_entry.set_text("")
         self.app.conf["chord_prefix"] = text
         save_conf(self.app.conf)
+
+    def _export_settings(self, _b=None):
+        d = Gtk.FileChooserDialog(title="Export settings",
+                                  transient_for=self,
+                                  action=Gtk.FileChooserAction.SAVE)
+        d.add_buttons("Cancel", Gtk.ResponseType.CANCEL,
+                      "Export", Gtk.ResponseType.OK)
+        d.set_current_name("zterminal-settings.json")
+        rc = d.run()
+        path = d.get_filename()
+        d.destroy()
+        if rc != Gtk.ResponseType.OK or not path:
+            return
+        ok, msg = self.app.export_settings(path)
+        self.status.set_text(msg)
+
+    def _import_settings(self, _b=None):
+        d = Gtk.FileChooserDialog(title="Import settings",
+                                  transient_for=self,
+                                  action=Gtk.FileChooserAction.OPEN)
+        d.add_buttons("Cancel", Gtk.ResponseType.CANCEL,
+                      "Import", Gtk.ResponseType.OK)
+        rc = d.run()
+        path = d.get_filename()
+        d.destroy()
+        if rc != Gtk.ResponseType.OK or not path:
+            return
+        ok, msg = self.app.import_settings(path)
+        self.status.set_text(msg)
 
     def _apply(self):
         save_conf(self.app.conf)
@@ -4589,6 +5021,7 @@ class ZTerminalApp(Gtk.Application):
         menu.append(tr(self, "runbooks"), "app.runbooks")
         menu.append(tr(self, "about"), "app.about")
         gb.set_menu_model(menu); hb.pack_end(gb)
+        self._menu_button = gb
         self.win.set_titlebar(hb)
         main_v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.searchbar = SearchBar(self)
@@ -4620,6 +5053,8 @@ class ZTerminalApp(Gtk.Application):
         self.add_action(sa)
         for name, cb in (("settings", self._settings), ("runbooks", self._runbooks),
                          ("secrets", self._secrets),
+                         ("quake-toggle", lambda *a: self.quake_toggle()),
+                         ("plugins-dialog", self._plugins_dialog),
                          ("about", self._about), ("ssh", self._ssh),
                          ("guide-ar", self._guide_ar),
                          ("guide-en", self._guide_en)):
@@ -4627,8 +5062,12 @@ class ZTerminalApp(Gtk.Application):
         for name in DEFAULT_SHORTCUTS:
             a = Gio.SimpleAction.new(name, None); a.connect("activate", self._accel)
             self.add_action(a)
+        self.plugins = PluginManager(self)
+        self.reload_plugins()
         self.apply_shortcuts()
         self.win.connect("delete-event", lambda *a: self.save_session() or False)
+        if _QUAKE:
+            self._quake_geometry()
         if _EXEC_CMD:
             # zterminal -e cmd args... : run the command in the first tab
             # instead of restoring a session
@@ -4863,6 +5302,174 @@ class ZTerminalApp(Gtk.Application):
                     for item, val in zeroshell_color_map(pal).items():
                         leaf.term.feed_child(("color set %s %s\n" % (item, val)).encode())
 
+    # ---------- quake / drop-down mode (0.9.10) ----------
+    def _quake_geometry(self):
+        try:
+            # a drop-down strip: no extra-keys row, no file panel
+            try:
+                self.keysrow.set_visible(False)
+                self.fmbody.set_visible(False)
+            except Exception:
+                pass
+            scr = self.win.get_screen()
+            w = scr.get_width()
+            h = max(200, int(scr.get_height() * 0.4))
+            self.win.set_decorated(False)
+            self.win.set_keep_above(True)
+            self.win.set_skip_taskbar_hint(True)
+            try:
+                self.win.set_type_hint(Gdk.WindowTypeHint.UTILITY)
+            except Exception:
+                pass
+            self.win.resize(w, h)
+            self.win.move(0, 0)
+        except Exception:
+            pass
+
+    def quake_toggle(self):
+        try:
+            if self.win.get_visible():
+                self.win.hide()
+            else:
+                self.win.show_all()
+                self.win.present()
+        except Exception:
+            pass
+        try:
+            return self.win.get_visible()
+        except Exception:
+            return False
+
+    def reload_plugins(self):
+        """(Re)load every plugin and re-register its menu commands. Never
+        raises: a bad plugin lands in the manager's error list."""
+        try:
+            self.plugins.load_all()
+        except Exception:
+            pass
+        # drop old plugin actions
+        for name in list(getattr(self, "_plugin_action_names", [])):
+            try:
+                self.remove_action(name)
+            except Exception:
+                pass
+        self._plugin_action_names = []
+        self._plugin_cbs = {}
+        for i, (label, cb, pname) in enumerate(self.plugins.commands):
+            aname = "plug-%d" % i
+            try:
+                act = Gio.SimpleAction.new(aname, None)
+                act.connect("activate", lambda a, p, _cb=cb: _cb(self))
+                self.add_action(act)
+                self._plugin_action_names.append(aname)
+                self._plugin_cbs[aname] = label
+            except Exception:
+                pass
+        try:
+            self._rebuild_menu()
+        except Exception:
+            pass
+        return self.plugins
+
+    def _rebuild_menu(self):
+        gb = getattr(self, "_menu_button", None)
+        if gb is None:
+            return
+        menu = Gio.Menu()
+        themes = Gio.Menu()
+        for key, pal in PALETTES.items():
+            themes.append(pal["label"], "app.theme::" + key)
+        menu.append_submenu("Themes", themes)
+        menu.append("SSH profiles", "app.ssh")
+        menu.append("VMs", "app.vms")
+        menu.append("File manager (F4)", "app.files")
+        for name in self._plugin_action_names:
+            menu.append("Plugin: " + self._plugin_cbs.get(name, name),
+                        "app." + name)
+        menu.append("Plugins...", "app.plugins-dialog")
+        menu.append("Shell settings", "app.shell-settings")
+        menu.append("Guide AR", "app.guide-ar")
+        menu.append("Guide EN", "app.guide-en")
+        menu.append("Secrets vault", "app.secrets")
+        menu.append(tr(self, "settings"), "app.settings")
+        menu.append(tr(self, "runbooks"), "app.runbooks")
+        menu.append(tr(self, "about"), "app.about")
+        gb.set_menu_model(menu)
+
+    def _plugins_dialog(self, _a=None, _p=None):
+        d = PluginsDialog(self.win)
+        d.run()
+        d.destroy()
+
+    # ---------- settings export / import (0.9.13) ----------
+    EXPORT_SKIP = ("dir_history",)
+
+    def export_settings(self, path):
+        """Write a portable bundle: settings + SSH profiles. Machine-local
+        history and the encrypted vault are deliberately left out."""
+        try:
+            bundle = {
+                "app": "zterminal",
+                "version": VERSION,
+                "settings": {k: v for k, v in self.conf.items()
+                             if k not in self.EXPORT_SKIP},
+                "profiles": {},
+            }
+            try:
+                pp = conf_read_path("ssh.json")
+                if os.path.exists(pp):
+                    with open(pp) as f:
+                        data = json.load(f)
+                    if isinstance(data, dict):
+                        bundle["profiles"] = data
+            except Exception:
+                pass
+            with open(path, "w") as f:
+                json.dump(bundle, f, indent=2, sort_keys=True)
+            return True, "exported settings to %s" % path
+        except Exception as e:
+            return False, "export failed: %s" % e
+
+    def import_settings(self, path):
+        """Merge a bundle back in. Local dir history is kept; a bad file is
+        refused without touching anything."""
+        try:
+            with open(path) as f:
+                bundle = json.load(f)
+        except Exception as e:
+            return False, "not a settings file: %s" % e
+        if not isinstance(bundle, dict) or bundle.get("app") != "zterminal":
+            return False, "not a zterminal settings bundle"
+        settings = bundle.get("settings")
+        if not isinstance(settings, dict):
+            return False, "bundle has no settings object"
+        keep = {k: self.conf.get(k) for k in self.EXPORT_SKIP
+                if k in self.conf}
+        self.conf.update(settings)
+        self.conf.update(keep)
+        save_conf(self.conf)
+        prof = bundle.get("profiles")
+        n_prof = 0
+        if isinstance(prof, dict) and prof:
+            try:
+                pp = conf_write_path("ssh.json")
+                if os.path.exists(pp):
+                    try:
+                        shutil.copyfile(pp, pp + ".bak")
+                    except OSError:
+                        pass
+                with open(pp, "w") as f:
+                    json.dump(prof, f, indent=2)
+                n_prof = len(prof)
+            except Exception:
+                pass
+        try:
+            self.apply_conf_all()
+            self.refresh_chrome()
+        except Exception:
+            pass
+        return True, "imported settings (%d profile(s))" % n_prof
+
     def vault_path(self):
         try:
             return conf_write_path("secrets.enc")
@@ -5075,6 +5682,98 @@ class ZTerminalApp(Gtk.Application):
                             copyright=BRAND, logo_icon_name="utilities-terminal")
         d.run(); d.destroy()
 
+_CRASH_LOG = None
+
+
+def crash_log_path():
+    try:
+        return conf_write_path("crash.log")
+    except Exception:
+        return os.path.expanduser("~/.config/zterminal/crash.log")
+
+
+def log_crash_line(msg):
+    """0.9.14: append a plain diagnostic line to crash.log (used for shell
+    exits and other things that are not exceptions but still explain a
+    window that vanished)."""
+    try:
+        p = _CRASH_LOG or crash_log_path()
+        with open(p, "a", buffering=1) as f:
+            f.write("%s %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), msg))
+    except Exception:
+        pass
+
+
+def install_crash_log():
+    """0.9.14: every uncaught exception, thread crash and hard fault lands
+    in crash.log, and stderr is mirrored there - so a repeat is diagnosable
+    instead of a window that just disappears."""
+    global _CRASH_LOG
+    try:
+        p = crash_log_path()
+        _CRASH_LOG = p
+        f = open(p, "a", buffering=1)
+        f.write("\n--- zterminal %s start %s ---\n"
+                % (VERSION, time.strftime("%Y-%m-%d %H:%M:%S")))
+        try:
+            import faulthandler
+            faulthandler.enable(file=f, all_threads=True)
+        except Exception:
+            pass
+
+        def _hook(exc_type, exc, tb):
+            try:
+                f.write("UNCAUGHT %s\n" % time.strftime("%Y-%m-%d %H:%M:%S"))
+                traceback.print_exception(exc_type, exc, tb, file=f)
+                f.flush()
+            except Exception:
+                pass
+            try:
+                sys.__excepthook__(exc_type, exc, tb)
+            except Exception:
+                pass
+
+        sys.excepthook = _hook
+        try:
+            import threading
+
+            def _thook(args):
+                try:
+                    f.write("THREAD CRASH %s\n"
+                            % time.strftime("%Y-%m-%d %H:%M:%S"))
+                    traceback.print_exception(args.exc_type, args.exc_value,
+                                              args.exc_traceback, file=f)
+                    f.flush()
+                except Exception:
+                    pass
+            threading.excepthook = _thook
+        except Exception:
+            pass
+
+        class _Tee:
+            def __init__(self, *streams):
+                self.streams = streams
+
+            def write(self, data):
+                for s in self.streams:
+                    try:
+                        s.write(data)
+                    except Exception:
+                        pass
+
+            def flush(self):
+                for s in self.streams:
+                    try:
+                        s.flush()
+                    except Exception:
+                        pass
+
+        sys.stderr = _Tee(sys.__stderr__, f)
+        return p
+    except Exception:
+        return None
+
+
 def main():
     # v0.8.7: an SSH_ASKPASS_REQUIRE=force/prefer (or bare SSH_ASKPASS)
     # inherited from whatever launched zterminal would leak into every tab
@@ -5085,8 +5784,27 @@ def main():
     os.environ.pop("SSH_ASKPASS", None)
     # v0.8.7: xterm-style -e: everything after it is the command to run in
     # the first tab (consumed here so GTK never sees the unknown flags)
-    global _EXEC_CMD, _HOLD
+    global _EXEC_CMD, _HOLD, _QUAKE
+    install_crash_log()
     argv = list(sys.argv)
+    if "--quake-toggle" in argv:
+        # ask the running instance to drop down / roll up, then exit
+        rc = 1
+        try:
+            conn = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+            conn.call_sync(
+                "dev.zeyadhossam.zterminal",
+                "/dev/zeyadhossam/zterminal",
+                "org.gtk.Actions", "Activate",
+                GLib.Variant("(sava{sv})", ("quake-toggle", [], {})),
+                None, Gio.DBusCallFlags.NONE, 3000, None)
+            rc = 0
+        except Exception as e:
+            print("zterminal: no running zterminal on this session (%s)" % e)
+        sys.exit(rc)
+    if "--quake" in argv:
+        _QUAKE = True
+        argv.remove("--quake")
     if "--hold" in argv:
         # keep panes open after their command exits (used with -e)
         _HOLD = True
