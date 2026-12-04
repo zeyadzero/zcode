@@ -31,6 +31,7 @@ for i in range(pg.files.topLevelItemCount()):
 btn("Enable site").click(); pump(.3)
 for i in range(pg.files.topLevelItemCount()):
     if pg.files.topLevelItem(i).text(0).endswith("app.test"): pg.files.setCurrentItem(pg.files.topLevelItem(i))
+pump(.2); res["status_after_select"] = pg.status.text(); assert pg.status.text() == "", "stale hint"
 btn("Disable site").click(); pump(.3)
 btn("Open in editor").click(); pump(.3)
 res["terminal_commands"] = cmds; res["opened"] = [os.path.basename(x) for x in opened]

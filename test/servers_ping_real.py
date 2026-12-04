@@ -17,6 +17,7 @@ def add(name, host, port):
 res = {}
 p.port.setText("abc"); p.host.setText("x"); [b for b in p.findChildren(QPushButton) if "add" in b.text()][0].click()
 res["bad_port_says"] = p.status.text()
+p.port.setText("9"); pump(.2); res["status_after_valid_port"] = p.status.text(); assert p.status.text() == "", "stale hint"
 add("real-sshd", "127.0.0.1", "2222"); add("real-http", "127.0.0.1", "8766"); add("closed", "127.0.0.1", "9")
 pump(.3)
 [b for b in p.findChildren(QPushButton) if "ping all" in b.text()][0].click()

@@ -25,6 +25,8 @@ res["row_found"] = row is not None
 if row is not None:
     res["row_pid"] = p.ptable.item(row, 2).text()
     p.ptable.setCurrentCell(row, 0); pump(.2)
+    res["status_after_select"] = p.status.text()
+    assert p.status.text() == "", "stale hint"
     p.grab().save("/downloads/review/fix_shots/ports_selected.png")
     btn.click(); pump(1.5)
     res["after_kill_says"] = p.status.text()
