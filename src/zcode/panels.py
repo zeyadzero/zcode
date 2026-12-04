@@ -213,7 +213,7 @@ class GitPanel(CmdRunner):
         lay.addLayout(row)
         crow = QHBoxLayout()
         self.msg = QLineEdit()
-        self.msg.setPlaceholderText("commit message | رسالة الكوميت")
+        self.msg.setPlaceholderText("commit message | رسالة Commit")
         cb = QPushButton("Commit | سجّل")
         cb.clicked.connect(self.git_commit)
         crow.addWidget(self.msg, 1)
@@ -255,7 +255,7 @@ class GitPanel(CmdRunner):
         split.addWidget(self.graph)
         self.status_list = QListWidget()
         self.status_list.setToolTip(
-            "double-click: stage/unstage | دبل كليك: ضيف/شيل من الستيج")
+            "double-click: stage/unstage | نقرتان: جهّز / ألغِ التجهيز")
         self.status_list.itemDoubleClicked.connect(self.git_toggle_stage)
         split.addWidget(self.status_list)
         self.out = OutputBox()
@@ -392,7 +392,7 @@ class GitPanel(CmdRunner):
     def git_checkout_ask(self):
         from PyQt5.QtWidgets import QInputDialog
         name, ok = QInputDialog.getText(self, "Checkout | انتقال",
-                                        "branch or commit | الفرع أو الكوميت:")
+                                        "branch or commit | الفرع أو Commit:")
         if ok and name.strip():
             self._git(["checkout", name.strip()], lambda o, c: (self.out.setPlainText(o), self.refresh()))
 
@@ -429,7 +429,7 @@ class GitPanel(CmdRunner):
 
     def git_reset_soft(self):
         r = QMessageBox.question(
-            self, "Undo commit | تراجع عن كوميت",
+            self, "Undo commit | تراجع عن Commit",
             "This runs: git reset --soft HEAD~1 (last commit undone, changes stay staged) | "
             "سينفّذ: git reset --soft HEAD~1 (يُلغى آخر Commit وتبقى التعديلات في منطقة التجهيز)")
         if r == QMessageBox.Yes:
