@@ -59,7 +59,7 @@ check("host recorded on the rows", all("ssh" in (r.get("host") or "") and "sandb
 check("busy tab: command recorded with output", any("B-ONE" in k and "B-ONE-42" in (v.get("out") or "") for k, v in rem.items()))
 paths = zrunbook.build(log, out_dir=workdir)
 md = open(paths[0], encoding="utf-8").read()
-check("runbook names the host", "Host / السيرفر" in md and "sandbox@127.0.0.1" in md)
+check("runbook names the host", "Host / الخادم" in md and "sandbox@127.0.0.1" in md)
 check("runbook has all three commands and an output block", "A-ONE" in md and "A-TWO" in md and "A-THREE" in md and "Output / الناتج" in md)
 check("no 'Failed with exit code None'", "None" not in md.split("```")[0] and "exit code None" not in md)
 open("/tmp/rb3906.md", "w").write(md)
