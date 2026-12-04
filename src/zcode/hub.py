@@ -360,7 +360,7 @@ def _disp(title):
     """Label shown in the Hub: one language; a Latin-only name keeps its own
     direction inside the Arabic layout (".env" must not turn into "env.")."""
     t = T(title)
-    return "\u200e" + t if t.isascii() else t
+    return "\u2066" + t + "\u2069" if t.isascii() else t
 
 
 class HubDialog(QDialog):

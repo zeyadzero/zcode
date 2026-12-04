@@ -315,7 +315,7 @@ class MainWindow(HubHost, QMainWindow):
                      (self.diff_panel, "Diff | الفروقات"),
                      (self.shell_trace, "ShTrace"),
                      (self.browser_panel, "Browser | المتصفح"),
-                     (self.outline_panel, "Outline | المخطط"),
+                     (self.outline_panel, "Outline | مخطط الرموز"),
                      (self.utils_panel, "Tools | الأدوات"),
                      (self.ai_panel, "AI | الذكاء الاصطناعي"),
                      (self.ml_panel, "ML | التعلم الآلي")):
