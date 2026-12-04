@@ -473,7 +473,7 @@ class PackagesPanel(QWidget):
         eco, project = self.eco.currentText(), self.current_project()
         names = self._selected()
         if not names:
-            self.status.setText("Select a package first. | اختار حزمة")
+            self.status.setText("Select a package first. | اختر حزمة")
             return
         prog, args = upgrade_cmd(eco, project, names[0])
         if len(names) > 1:
@@ -484,7 +484,7 @@ class PackagesPanel(QWidget):
         eco, project = self.eco.currentText(), self.current_project()
         names = self._selected()
         if not names:
-            self.status.setText("Select a package first. | اختار حزمة")
+            self.status.setText("Select a package first. | اختر حزمة")
             return
         if eco == "go":
             QMessageBox.information(self, "go",

@@ -266,7 +266,7 @@ class KubeadmPage(QWidget):
         from .i18n import set_textT
         cmd = self.current_step()
         if not cmd:
-            set_textT(self.status, "Pick a step first. | اختار خطوة الأول.")
+            set_textT(self.status, "Pick a step first. | اختر خطوة الأول.")
             return
         if "<" in cmd:
             set_textT(self.status, "Replace the <placeholders> first: Copy the step, edit it in the terminal. | بدّل <placeholders> أولًا: انسخ الخطوة وعدّلها في الطرفية.")

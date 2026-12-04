@@ -93,7 +93,7 @@ class MultiServerPanel(QWidget):
 
     def _remove(self):
         r = self.table.currentRow()
-        if not need(self, r >= 0, "Pick a server row to remove. | اختار سطر خادم تتمسحه."):
+        if not need(self, r >= 0, "Pick a server row to remove. | اختر سطر خادم تتمسحه."):
             return
         self.table.removeRow(r)
         save_servers(self._rows_data())
@@ -125,7 +125,7 @@ class MultiServerPanel(QWidget):
 
     def _ssh(self):
         r = self.table.currentRow()
-        if not need(self, r >= 0, "Pick a server row first. | اختار سطر خادم الأول."):
+        if not need(self, r >= 0, "Pick a server row first. | اختر سطر خادم الأول."):
             return
         user = self.table.item(r, 2).text()
         host = self.table.item(r, 1).text()

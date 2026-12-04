@@ -370,7 +370,7 @@ class SshKeysTab(CmdRunner):
     def fingerprint(self):
         path = self._sel()
         if not path:
-            self.out.setPlainText("pick a key first | اختار مفتاح الأول")
+            self.out.setPlainText("pick a key first | اختر مفتاح الأول")
             return
         self.run(["ssh-keygen", "-lf", path + ".pub"],
                  on_done=lambda o, c: self.run(

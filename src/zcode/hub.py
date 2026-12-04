@@ -456,7 +456,7 @@ class HubDialog(QDialog):
     def _detach(self):
         title = self._current_title()
         if not title:
-            self.status.setText(T("Pick a tool first. | اختار أداة الأول."))
+            self.status.setText(T("Pick a tool first. | اختر أداة الأول."))
             return
         if title in getattr(self.host, "_detached", {}):
             self.host.redock(title)       # Ctrl+D on a detached tool puts it back

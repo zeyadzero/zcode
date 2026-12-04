@@ -143,7 +143,7 @@ class PortsPanel(QWidget):
 
     def _kill(self, table, pid_col):
         row = table.currentRow()
-        if not need(self, row >= 0, "Pick a row in the table first. | اختار سطر من الجدول الأول."):
+        if not need(self, row >= 0, "Pick a row in the table first. | اختر سطر من الجدول الأول."):
             return
         pid = table.item(row, pid_col)
         if not need(self, pid is not None and pid.text().isdigit(),

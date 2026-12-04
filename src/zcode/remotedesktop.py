@@ -454,7 +454,7 @@ class RemotePanel(QWidget):
 
     def _rm_drive(self):
         if not need(self, self.f_drives.selectedItems(),
-                    "Pick a drive in the list first. | اختار درايف من القائمة الأول."):
+                    "Pick a drive in the list first. | اختر درايف من القائمة الأول."):
             return
         for it in self.f_drives.selectedItems():
             self.f_drives.takeItem(self.f_drives.row(it))
@@ -550,7 +550,7 @@ class RemotePanel(QWidget):
     def disconnect_selected(self):
         it = self.tree.currentItem()
         if not need(self, it is not None,
-                    "Pick an open session to disconnect. | اختار جلسة مفتوحة تفصلها."):
+                    "Pick an open session to disconnect. | اختر جلسة مفتوحة تفصلها."):
             return
         for s in self.sessions:
             if id(s) == it.data(0, Qt.UserRole):

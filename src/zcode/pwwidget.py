@@ -119,7 +119,7 @@ class PasswordWidget(QWidget):
                        self.c_sym.isChecked(), self.c_avoid.isChecked())
         pw = generate(self.len.value(), g)
         self.out.setText(pw)
-        self.out.setPlaceholderText("Pick at least one type | اختار نوع واحد على الأقل")
+        self.out.setPlaceholderText("Pick at least one type | اختر نوع واحد على الأقل")
         self._show(pw, self.bar, self.lab)
 
     def _check_tab(self):

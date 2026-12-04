@@ -263,7 +263,7 @@ class VaultPage(QWidget):
 
     def _confirm_term(self, args):
         if not valid_rel_target(self._f()) or not os.path.isfile(self._f()):
-            self.status.setText(T("pick an existing file first | اختار ملف موجود الأول"))
+            self.status.setText(T("pick an existing file first | اختر ملف موجود الأول"))
             return
         cmd = " ".join(args)
         r = QMessageBox.question(

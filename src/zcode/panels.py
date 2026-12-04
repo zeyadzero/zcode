@@ -318,7 +318,7 @@ class GitPanel(CmdRunner):
 
     def git_diff_selected(self):
         it = self.status_list.currentItem()
-        if not need(self, it, "Pick a changed file in the list first. | اختار ملف متغير من القائمة الأول."):
+        if not need(self, it, "Pick a changed file in the list first. | اختر ملف متغير من القائمة الأول."):
             return
         if not self.open_diff:
             say(self, "No diff viewer is available here. | لا يوجد عارض فروقات متاح هنا.")
@@ -411,7 +411,7 @@ class GitPanel(CmdRunner):
         name = self.branch_combo.currentText().strip()
         cur = self.branch.text().replace("⎇ ", "").strip()
         if not name or name == cur:
-            self.out.setPlainText("Pick another branch to merge | اختار فرع تاني للدمج")
+            self.out.setPlainText("Pick another branch to merge | اختر فرع تاني للدمج")
             return
         r = QMessageBox.question(self, "Merge | دمج",
                                  "This runs: git merge %s | سينفّذ: git merge %s" % (name, name))

@@ -435,7 +435,7 @@ class ServerPage(QWidget):
 
     def _open_item(self, it, _c):
         if not need(self, it is not None,
-                    "Pick a site file on the left first. | اختار ملف موقع من الشمال الأول."):
+                    "Pick a site file on the left first. | اختر ملف موقع من الشمال الأول."):
             return
         path = it.data(0, Qt.UserRole)[0]
         self.open_file(path)
@@ -443,11 +443,11 @@ class ServerPage(QWidget):
     def _toggle(self, on):
         it = self.files.currentItem()
         if not need(self, it is not None,
-                    "Pick a site file on the left first. | اختار ملف موقع من الشمال الأول."):
+                    "Pick a site file on the left first. | اختر ملف موقع من الشمال الأول."):
             return
         path, name, state = it.data(0, Qt.UserRole)
         if state is None:
-            self.runner.log("Select a site from sites-available. | اختار موقع من sites-available.")
+            self.runner.log("Select a site from sites-available. | اختر موقع من sites-available.")
             return
         base = os.path.basename(path)
         self.priv("site_on" if on else "site_off", base)

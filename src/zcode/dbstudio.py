@@ -1545,7 +1545,7 @@ def _constraint_clause(kind, ctype, name, columns, expr, ref_table, ref_cols, on
     cols = ", ".join(qident(kind, c) for c in columns or [])
     if ctype in ("PRIMARY KEY", "UNIQUE"):
         if not columns:
-            raise RuntimeError("اختار عمود واحد على الأقل | pick at least one column")
+            raise RuntimeError("اختر عمود واحد على الأقل | pick at least one column")
         return "%s%s (%s)" % (pre, ctype, cols)
     if ctype == "CHECK":
         if not (expr or "").strip():

@@ -445,7 +445,7 @@ class HelmPage(_Base):
         a = helm_cmd(action, name=self.i_name.text().strip(), chart=self._chart_sel(),
                      ns=self.i_ns.text().strip(), dry=self.i_dry.isChecked())
         if not a:
-            self.runner.log("Pick a chart and give a valid release name and namespace. | اختار شارت واكتب اسم ونيمسبيس صح.")
+            self.runner.log("Pick a chart and give a valid release name and namespace. | اختر شارت واكتب اسم ونيمسبيس صح.")
             return
         if self.i_dry.isChecked() or self.confirm_cluster("helm " + " ".join(a)):
             self.run_cli(action, "helm", a)
@@ -503,7 +503,7 @@ class HelmPage(_Base):
         if a:
             self.run_cli(act, "helm", a)
         else:
-            self.runner.log("Pick a folder that contains Chart.yaml. | اختار مجلد فيه Chart.yaml.")
+            self.runner.log("Pick a folder that contains Chart.yaml. | اختر مجلد فيه Chart.yaml.")
 
     def _open(self, name):
         p = os.path.join(self.c_dir.text().strip(), name)
@@ -589,7 +589,7 @@ class KustomizePage(_Base):
     def act(self, action):
         c = kustomize_cmd(action, self.dir.text().strip(), have_kustomize=bool(self.k_bin))
         if not c:
-            self.runner.log("Pick a folder that contains kustomization.yaml. | اختار مجلد فيه kustomization.yaml.")
+            self.runner.log("Pick a folder that contains kustomization.yaml. | اختر مجلد فيه kustomization.yaml.")
             return
         prog, args = c
         if action == "apply" and not self.confirm_cluster("%s %s" % (prog, " ".join(args))):
