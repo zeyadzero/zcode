@@ -41,7 +41,7 @@ THEMES = {
         keyword="#8A6414", string="#2E7D46", comment="#6D7483", number="#8B44AC",
         operator="#2B6EA6", cls="#0E7C74", func="#3A5FCD",
         caret_line="#EFE7CE", indent_guide="#D8CCAC",
-        term_bg="#FFFDF6", term_fg="#1A2340", ghost="#9AA4BE",
+        term_bg="#FFFDF6", term_fg="#1A2340", ghost="#7A84A0",
     ),
     "High Contrast": dict(
         bg="#000000", panel="#0A0A0A", panel2="#141414", border="#3A3A3A",
@@ -86,7 +86,7 @@ THEMES = {
         keyword="#677600", string="#207B74", comment="#637175", number="#C7337A",
         operator="#677600", cls="#8C6A00", func="#2074AF",
         caret_line="#EEE8D5", indent_guide="#D3CDB4",
-        term_bg="#FDF6E3", term_fg="#586E75", ghost="#93A1A1",
+        term_bg="#FDF6E3", term_fg="#586E75", ghost="#7C8E90",
     ),
     "GitHub Dark": dict(
         bg="#0D1117", panel="#161B22", panel2="#1C2128", border="#30363D",
@@ -108,7 +108,73 @@ THEMES = {
     ),
 }
 
-DARK_THEMES = ("Z Dark", "Dracula", "Monokai", "High Contrast", "One Dark", "Nord", "Solarized Dark", "GitHub Dark")
+
+# ---- 3.90.9: Rider (JetBrains) and Visual Studio families as real themes ----
+# Palette sources (see the release note for what is published vs interpolated):
+#  Rider Darcula / Rider Light: JetBrains Darcula and IntelliJ Light editor
+#  schemes (published editor hex values); chrome and ANSI16 partly interpolated.
+#  VS Dark / VS Light: Visual Studio "Dark+/Light+" editor tokens and the
+#  VS Code integrated-terminal ANSI16 (published).  VS Blue: interpolated
+#  (see note), no published editor scheme.
+THEMES.update({
+    "Rider Darcula": dict(
+        bg="#2B2D30", panel="#3C3F41", panel2="#45494A", border="#323232",
+        text="#BBBBBB", dim="#8C8C8C", sel="#214283", editor_bg="#2B2B2B",
+        gutter="#313335", caret="#BBBBBB", accent="#4A88C7", accent_dim="#3A6C9E",
+        keyword="#D6803A", string="#7C9B69", comment="#8A8A8A", number="#6897BB",
+        operator="#A9B7C6", cls="#A9B7C6", func="#FFC66D",
+        caret_line="#323232", indent_guide="#3F4142",
+        term_bg="#2B2B2B", term_fg="#BBBBBB", ghost="#7F7F7F",
+        ansi16=["#000000", "#FF6B68", "#A8C023", "#D6BF55", "#5394EC", "#AE8ABE", "#299999", "#BBBBBB",
+                "#555555", "#FF8785", "#A8C023", "#FFFF00", "#7EAEF1", "#FF99FF", "#6CDADA", "#FFFFFF"],
+    ),
+    "Rider Light": dict(
+        bg="#F7F8FA", panel="#F2F2F2", panel2="#E6E9EE", border="#C9CCD6",
+        text="#080808", dim="#6C707E", sel="#A6D2FF", editor_bg="#FFFFFF",
+        gutter="#F0F0F0", caret="#000000", accent="#3574F0", accent_dim="#5C8CF0",
+        keyword="#0033B3", string="#067D17", comment="#6A6E78", number="#1750EB",
+        operator="#080808", cls="#00627A", func="#00627A",
+        caret_line="#FCFAED", indent_guide="#E0E0E0",
+        term_bg="#FFFFFF", term_fg="#080808", ghost="#7A7E87",
+        ansi16=["#000000", "#C7222D", "#0F7B24", "#8A6D00", "#0033B3", "#871094", "#007A7A", "#6E6E6E",
+                "#595959", "#E0343F", "#1A9B34", "#A68500", "#1750EB", "#A12CB0", "#009A9A", "#262626"],
+    ),
+    "VS Dark": dict(
+        bg="#1F1F1F", panel="#252526", panel2="#2D2D30", border="#3F3F46",
+        text="#D4D4D4", dim="#9D9D9D", sel="#264F78", editor_bg="#1E1E1E",
+        gutter="#1E1E1E", caret="#AEAFAD", accent="#007ACC", accent_dim="#005A9E",
+        keyword="#569CD6", string="#CE9178", comment="#6A9955", number="#B5CEA8",
+        operator="#D4D4D4", cls="#4EC9B0", func="#DCDCAA",
+        caret_line="#282828", indent_guide="#404040",
+        term_bg="#1E1E1E", term_fg="#CCCCCC", ghost="#7A7A7A",
+        ansi16=["#000000", "#CD3131", "#0DBC79", "#E5E510", "#2472C8", "#BC3FBC", "#11A8CD", "#E5E5E5",
+                "#666666", "#F14C4C", "#23D18B", "#F5F543", "#3B8EEA", "#D670D6", "#29B8DB", "#E5E5E5"],
+    ),
+    "VS Light": dict(
+        bg="#F3F3F3", panel="#F3F3F3", panel2="#E7E7E7", border="#CCCEDB",
+        text="#1E1E1E", dim="#616161", sel="#ADD6FF", editor_bg="#FFFFFF",
+        gutter="#FFFFFF", caret="#000000", accent="#007ACC", accent_dim="#3399DD",
+        keyword="#0000FF", string="#A31515", comment="#007A00", number="#098658",
+        operator="#000000", cls="#267F99", func="#795E26",
+        caret_line="#F5F5F5", indent_guide="#D3D3D3",
+        term_bg="#FFFFFF", term_fg="#333333", ghost="#767676",
+        ansi16=["#000000", "#CD3131", "#007A00", "#7D8000", "#0451A5", "#BC05BC", "#057A99", "#555555",
+                "#666666", "#CD3131", "#0F8A0F", "#8F9400", "#0451A5", "#BC05BC", "#057A99", "#444444"],
+    ),
+    "VS Blue": dict(
+        bg="#CFD6E5", panel="#DDE3F0", panel2="#C4CDE0", border="#8F9DBE",
+        text="#1E1E1E", dim="#4A5776", sel="#B0C8F0", editor_bg="#FFFFFF",
+        gutter="#EEF1F8", caret="#000000", accent="#3A5A9B", accent_dim="#6F87BC",
+        keyword="#0000FF", string="#A31515", comment="#007A00", number="#098658",
+        operator="#000000", cls="#267F99", func="#795E26",
+        caret_line="#EEF1F8", indent_guide="#CCD3E4",
+        term_bg="#FFFFFF", term_fg="#1E1E1E", ghost="#6B7590",
+        ansi16=["#000000", "#CD3131", "#007A00", "#7D8000", "#0451A5", "#BC05BC", "#057A99", "#555555",
+                "#666666", "#CD3131", "#0F8A0F", "#8F9400", "#0451A5", "#BC05BC", "#057A99", "#444444"],
+    ),
+})
+
+DARK_THEMES = ("Z Dark", "Dracula", "Monokai", "High Contrast", "One Dark", "Nord", "Solarized Dark", "GitHub Dark", "Rider Darcula", "VS Dark")
 DEFAULT_THEME = "Z Dark"
 
 # legacy mode names from 2.0/2.1 settings
@@ -245,3 +311,71 @@ def editor_colors(theme=DEFAULT_THEME):
         indent_guide=c["indent_guide"], ghost=c["ghost"],
         accent=c["accent"], error="#E58289" if is_dark(theme) else "#C0392B",
     )
+
+
+# ---- 16-colour terminal palette per theme ----
+_DARK_ANSI = ["#5B6577", "#E06C75", "#7EC699", "#E5C07B", "#61AFEF", "#C678DD", "#56B6C2", "#ABB2BF",
+              "#5C6370", "#F48A93", "#9AE6B4", "#F2D49B", "#8FB8FF", "#D8A0E8", "#8FE8E0", "#FFFFFF"]
+_LIGHT_ANSI = ["#2B2B2B", "#B3261E", "#1B7F3B", "#8A6100", "#1F5FBF", "#8E3FB0", "#0F7C86", "#5A5A5A",
+               "#6B6B6B", "#D13B32", "#2E9E52", "#A97800", "#3D7BE0", "#A95CC9", "#1F9AA6", "#111111"]
+
+
+def ansi16(theme=None):
+    """The theme's own ANSI16 (own list, else the shared dark/light list),
+    with the user's per-theme overrides on top."""
+    name = theme or _CURRENT
+    c = THEMES.get(name, THEMES[DEFAULT_THEME])
+    return list(c.get("ansi16") or (_DARK_ANSI if is_dark(name) else _LIGHT_ANSI))
+
+
+# ---- per-theme colour overrides (persist; base palette is never lost) ----
+import copy as _copy
+_BASE = {}
+OVERRIDE_TOKENS = ("text", "dim", "accent", "term_fg", "term_bg", "caret", "sel", "ghost")
+
+
+def _qs():
+    from PyQt5.QtCore import QSettings
+    return QSettings("Zeyad", "Z Code")
+
+
+def _remember_base(theme):
+    if theme not in _BASE and theme in THEMES:
+        _BASE[theme] = _copy.deepcopy(THEMES[theme])
+
+
+def get_overrides(theme):
+    st = _qs()
+    out = {}
+    for t in OVERRIDE_TOKENS:
+        v = st.value("theme_override/%s/%s" % (theme, t), "")
+        if v:
+            out[t] = str(v)
+    return out
+
+
+def apply_overrides(theme=None):
+    """Re-apply the saved overrides for one theme (or all) onto THEMES."""
+    for name in ([theme] if theme else list(THEMES)):
+        _remember_base(name)
+        THEMES[name].clear()
+        THEMES[name].update(_copy.deepcopy(_BASE[name]))
+        THEMES[name].update(get_overrides(name))
+
+
+def set_override(theme, token, color):
+    _remember_base(theme)
+    _qs().setValue("theme_override/%s/%s" % (theme, token), color)
+    apply_overrides(theme)
+
+
+def reset_overrides(theme, token=None):
+    st = _qs()
+    for t in ([token] if token else OVERRIDE_TOKENS):
+        st.remove("theme_override/%s/%s" % (theme, t))
+    apply_overrides(theme)
+
+
+def base_color(theme, token):
+    _remember_base(theme)
+    return _BASE[theme][token]

@@ -14,7 +14,7 @@ from PyQt5.QtCore import Qt, QRect, QTimer, QEvent, QUrl, pyqtSignal
 from PyQt5.QtGui import QColor, QFont, QFontMetrics, QPainter, QGuiApplication, QDesktopServices
 from PyQt5.QtWidgets import QWidget, QMenu, QApplication
 
-from .theme import THEMES, DEFAULT_THEME, is_dark
+from .theme import THEMES, DEFAULT_THEME, is_dark, ansi16
 from .i18n import T
 
 URL_RE = re.compile(r"https?://[^\s<>\"')\]]+")
@@ -145,7 +145,7 @@ class EmulatorView(QWidget):
         c = THEMES.get(theme, THEMES[DEFAULT_THEME])
         self.bg = QColor(c["term_bg"])
         self.fg = QColor(c["term_fg"])
-        self.palette16 = [QColor(x) for x in (DARK_ANSI if is_dark(theme) else LIGHT_ANSI)]
+        self.palette16 = [QColor(x) for x in ansi16(theme)]
         self.sel_color = QColor(c.get("accent", "#6699ff"))
         self.sel_color.setAlpha(110)
         self.update()

@@ -103,6 +103,30 @@ class SettingsDialog(QDialog):
         form.addRow(self.autosave)
         self.render_ws = QCheckBox("show whitespace | أظهر المسافات")
         self.render_ws.setChecked(bool(getattr(mainwindow, "_render_ws", True)))
+        # per-theme colour override (persists; reset puts the theme's own value back)
+        from . import theme as _th
+        self.ov_token = QComboBox()
+        self._ov_labels = {"text": "text | النص", "dim": "dim text | النص الخافت", "accent": "accent | اللون المميز",
+                           "term_fg": "terminal text | نص التيرمنال", "term_bg": "terminal background | خلفية التيرمنال",
+                           "caret": "caret | المؤشر", "sel": "selection | التحديد", "ghost": "ghost text | الاقتراح الباهت"}
+        for k in _th.OVERRIDE_TOKENS:
+            self.ov_token.addItem(T(self._ov_labels[k]), k)
+        self.ov_btn = QPushButton("")
+        self.ov_btn.clicked.connect(self._ov_pick)
+        self.ov_reset = QPushButton("reset this colour | رجّع اللون ده")
+        self.ov_reset.clicked.connect(lambda: self._ov_reset(False))
+        self.ov_reset_all = QPushButton("reset all colours of this theme | رجّع كل ألوان السمة")
+        self.ov_reset_all.clicked.connect(lambda: self._ov_reset(True))
+        self.ov_state = QLabel("")
+        self.ov_state.setObjectName("hint")
+        form.addRow(QLabel("colour override for the selected theme | تعديل لون للسمة المختارة:"), self.ov_token)
+        form.addRow(self.ov_btn)
+        form.addRow(self.ov_reset)
+        form.addRow(self.ov_reset_all)
+        form.addRow(self.ov_state)
+        self.ov_token.currentIndexChanged.connect(self._ov_refresh)
+        self.theme.currentTextChanged.connect(lambda *_: self._ov_refresh())
+        self._ov_refresh()
         tabs.addTab(gen, "General | عام")
 
         # ---------- editor (3.56): typography + switchable extras ----------
@@ -211,6 +235,43 @@ class SettingsDialog(QDialog):
 
     def _apply_render_ws(self, on):
         self.mw.set_render_ws(bool(on))
+
+    def _ov_refresh(self):
+        from . import theme as _th
+        t, k = self.theme.currentText(), self.ov_token.currentData()
+        if t not in THEMES or not k:
+            return
+        cur = THEMES[t][k]
+        mine = k in _th.get_overrides(t)
+        self.ov_btn.setText("%s: %s  (%s)" % (T(self._ov_labels[k]), cur,
+                                              T("changed by you | معدّل منك") if mine else T("theme default | افتراضي السمة")))
+        self.ov_btn.setStyleSheet("border-left: 18px solid %s;" % cur)
+        self.ov_reset.setEnabled(mine)
+        self.ov_reset_all.setEnabled(bool(_th.get_overrides(t)))
+
+    def _ov_apply(self, t):
+        if t == self.mw.mode:
+            self.mw.apply_theme(t)
+        self._ov_refresh()
+
+    def _ov_pick(self):
+        from PyQt5.QtWidgets import QColorDialog
+        from PyQt5.QtGui import QColor
+        from . import theme as _th
+        t, k = self.theme.currentText(), self.ov_token.currentData()
+        c = QColorDialog.getColor(QColor(THEMES[t][k]), self, T("Pick a colour | اختار لون"))
+        if not c.isValid():
+            return
+        _th.set_override(t, k, c.name().upper())
+        self.ov_state.setText(T("Saved. It stays after restart. | اتحفظ. هيفضل بعد إعادة التشغيل."))
+        self._ov_apply(t)
+
+    def _ov_reset(self, everything):
+        from . import theme as _th
+        t, k = self.theme.currentText(), self.ov_token.currentData()
+        _th.reset_overrides(t, None if everything else k)
+        self.ov_state.setText(T("Back to the theme's own colours. | رجعت لألوان السمة الأصلية."))
+        self._ov_apply(t)
 
     def _reset_editor(self):
         from . import editor as _ed

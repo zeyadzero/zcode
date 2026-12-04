@@ -2285,6 +2285,10 @@ class MainWindow(HubHost, QMainWindow):
         theme = LEGACY.get(theme, theme)
         if theme not in THEMES:
             theme = DEFAULT_THEME
+        from . import theme as _thm
+        if not getattr(_thm, "_OV_LOADED", False):
+            _thm._OV_LOADED = True
+            _thm.apply_overrides()
         self.mode = theme
         set_current(theme)
         QApplication.instance().setStyleSheet(qss(theme))
