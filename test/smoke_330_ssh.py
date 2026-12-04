@@ -21,7 +21,7 @@ def check(name, cond):
 
 
 p = SSHPanel()
-check("three sub-tabs", p.tabs.count() == 3)
+check("7 sub-tabs", p.tabs.count() == 7)
 check("sub-tab titles bilingual",
       all("|" in p.tabs.tabText(i) for i in range(p.tabs.count())))
 
