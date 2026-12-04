@@ -127,15 +127,22 @@ def apply_language(root, lang, app=None):
     for tw in root.findChildren(QTabWidget):
         if getattr(tw, "_i18n_skip", False):
             continue  # editor tabs: titles are filenames/data, translated at creation
-        origs = getattr(tw, "_i18n_tabs", None)
-        if origs is None:
-            origs = [tw.tabText(i) for i in range(tw.count())]
-            tw._i18n_tabs = origs
-        elif len(origs) < tw.count():  # tabs added later still hold raw pairs
-            origs.extend(tw.tabText(i) for i in range(len(origs), tw.count()))
-        for i, o in enumerate(origs):
-            if i < tw.count():
-                tw.setTabText(i, pick(o, lang))
+        # R56: original labels are kept per page, not per position. A tab can be removed
+        # at runtime (a tool popped out into its own window, a plugin tab unloaded), and a
+        # positional cache then wrote every label one tool behind: the tab labelled SSH
+        # opened Remote.
+        store = getattr(tw, "_i18n_tabs", None)
+        if not isinstance(store, dict):
+            store = {}
+            tw._i18n_tabs = store
+        for i in range(tw.count()):
+            page = tw.widget(i)
+            key = page if page is not None else ("#", i)
+            o = store.get(key)
+            if o is None:
+                o = tw.tabText(i)
+                store[key] = o
+            tw.setTabText(i, pick(o, lang))
     for cb in root.findChildren(QComboBox):
         if _managed(cb):
             continue
