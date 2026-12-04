@@ -1,5 +1,6 @@
 """Extensions dialog: import a .vsix, list what is installed, remove, and read the honest report of what
 could and could not be used. The grammar ceiling and the 'cannot run' list are always on screen."""
+from PyQt5.QtCore import Qt, QSize
 from PyQt5.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QListWidget, QPushButton, QLabel,
                              QFileDialog, QPlainTextEdit)
 from .i18n import T, set_textT
@@ -19,7 +20,7 @@ class ExtManagerDialog(QDialog):
             "Marketplace: bring the .vsix file yourself. | "
             "يستورد Z Code ما تحتويه حزمة vsix كبيانات: سمات الألوان والمقتطفات وقواعد TextMate (قواعد بسيطة فقط).\n"
             "لا يستطيع تشغيل شيفرة الامتداد أو webviews أو المحررات المخصصة أو المنقّحات، "
-            "ولا التنزيل من Marketplace: أحضر ملف vsix بنفسك.")
+            "ولا التنزيل من Marketplace. أحضر ملف vsix بنفسك.")
         set_textT(self.limits, self.limits.text())
         self.limits.setWordWrap(True)
         self.limits.setContentsMargins(10, 4, 10, 4)
@@ -44,6 +45,17 @@ class ExtManagerDialog(QDialog):
 
     def fill(self):
         self.list.clear()
+        if not vsix.installed():
+            from PyQt5.QtWidgets import QListWidgetItem
+            from PyQt5.QtGui import QBrush, QColor
+            it = QListWidgetItem(T("No extensions installed | لا توجد امتدادات مثبتة"))
+            it.setTextAlignment(Qt.AlignCenter)
+            it.setFlags(Qt.NoItemFlags)
+            it.setForeground(QBrush(QColor("#7f8794")))
+            it.setData(0x101, "placeholder")
+            it.setSizeHint(QSize(100, 110))
+            self.list.addItem(it)
+            return
         for ext_id, meta in vsix.installed():
             m = meta.get("manifest", {})
             parts = []
@@ -78,7 +90,7 @@ class ExtManagerDialog(QDialog):
 
     def remove_selected(self):
         it = self.list.currentItem()
-        if it:
+        if it and it.data(0x101) != "placeholder":
             vsix.remove(it.data(0x100))
             self.win._rebuild_theme_menu()
             self.log.appendPlainText(T("Removed: | تمت الإزالة:") + " " + it.text())
