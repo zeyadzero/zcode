@@ -22,7 +22,7 @@ DEVICES = [
     ("router", "Router | راوتر", "#D8A03C"),
     ("switch", "Switch | سويتش", "#4C9BD8"),
     ("pc", "PC", "#7AB648"),
-    ("server", "Server | سيرفر", "#9B59B6"),
+    ("server", "Server | خادم", "#9B59B6"),
     ("cloud", "Cloud | سحابة", "#8A94B8"),
     ("ap", "Access Point", "#3EB489"),
     ("firewall", "Firewall | جدار", "#D84C4C"),
@@ -280,7 +280,7 @@ class NetCanvas(QGraphicsView):
             n = item.dev_name
             menu.addAction("CLI | طرفية", lambda: self.panel.open_cli(n))
             menu.addAction("rename | أعد تسمية", lambda: self.panel.rename_device(n))
-            menu.addAction("ping from here... | بينج من هنا", lambda: self.panel.ping_from(n))
+            menu.addAction("ping from here... | Ping من هنا", lambda: self.panel.ping_from(n))
             menu.addSeparator()
             menu.addAction("change icon | غيّر الأيقونة...", lambda: self.panel.pick_icon_for(n))
             menu.addAction("reset icon | رجّع الأيقونة", lambda: self.panel.reset_device_icon(n))
@@ -319,7 +319,7 @@ class CLIDock(QWidget):
                 "Net Lab CLI — %s\nأوامر: enable, conf t, interface <port>, ip address <ip> <mask>,\n"
                 "no shutdown, ip route <net> <mask> <gw>, router rip, ip dhcp pool <n>,\n"
                 "switchport access vlan <n>, show ip route / ip int brief / arp / mac / vlan / dhcp,\n"
-                "ping <ip>, traceroute <ip>, hostname <n>. دبل-كليك على جهاز تاني يفتح الCLI بتاعه.\n" % dev_name)
+                "ping <ip>, traceroute <ip>, hostname <n>. انقر مرتين على جهاز آخر لفتح سطر الأوامر الخاص به.\n" % dev_name)
         else:
             self.out.setPlainText(
                 "Net Lab CLI — %s\ncommands: enable, conf t, interface <port>, ip address <ip> <mask>,\n"
@@ -387,7 +387,7 @@ class NetLabPanel(QWidget):
             tb.addAction(a)
             return a
         self.cable_act = act("cable | كابل", self.set_cable, checkable=True,
-                             tip="click two devices to cable them | دوس على جهازين")
+                             tip="click two devices to cable them | انقر جهازين لتوصيلهما بكابل")
         act("del | امسح", self.delete_selected)
         act("demo | ديمو", self.load_demo, tip="demo topology | طوبولوجي جاهزة")
         tb.addSeparator()
@@ -406,14 +406,14 @@ class NetLabPanel(QWidget):
         self.traffic_btn.setToolTip(
             "generate traffic: simulated ping/traceroute between lab devices, "
             "or real tools from this machine | توليد ترافيك: ping/traceroute "
-            "تخيلي بين أجهزة اللاب، أو أدوات حقيقية من الجهاز ده")
+            "محاكاة بين أجهزة المختبر، أو أدوات حقيقية من هذا الجهاز")
         tm = QMenu(self.traffic_btn)
         for text, fn, tip in (
-            ("Ping device → IP… | بينج من جهاز", self.traffic_ping,
-             "simulated ICMP inside the lab: pick the source device and the target IP | ping تخيلي جوه اللاب"),
+            ("Ping device → IP… | Ping من جهاز", self.traffic_ping,
+             "simulated ICMP inside the lab: pick the source device and the target IP | Ping محاكى داخل المختبر"),
             ("Traceroute device → IP… | تتبع المسار", self.traffic_trace,
-             "simulated traceroute inside the lab, hop by hop | traceroute تخيلي جوه اللاب"),
-            ("Ping all devices | بينج على الكل", self.traffic_ping_all,
+             "simulated traceroute inside the lab, hop by hop | Traceroute محاكى داخل المختبر"),
+            ("Ping all devices | Ping لكل الأجهزة", self.traffic_ping_all,
              "every PC/server pings its first neighbor: quick reachability check | كل جهاز يعمل ping لجاره"),
         ):
             a = QAction(text, self)
@@ -422,12 +422,12 @@ class NetLabPanel(QWidget):
             tm.addAction(a)
         tm.addSeparator()
         for text, fn, tip in (
-            ("ping a real host… | بينج حقيقي", lambda: self._host_tool("ping", "ping -c 4 {t}", "host or IP to ping from THIS machine | هوست أو IP يتعمله ping من الجهاز ده"),
-             "real ping from this machine, runs in the built-in terminal | ping حقيقي من الجهاز في الطرفية"),
-            ("curl a URL… | طلب HTTP بـ curl", lambda: self._host_tool("curl", "curl -sv {t}", "URL to fetch (http://…) from THIS machine | لينك يتفتح من الجهاز ده"),
-             "real HTTP request from this machine, verbose | طلب HTTP حقيقي من الجهاز"),
-            ("iperf3 to a server… | قياس السرعة iperf3", lambda: self._host_tool("iperf3", "iperf3 -c {t}", "iperf3 server IP (run 'iperf3 -s' there first) | IP سيرفر iperf3 (شغّل عليه iperf3 -s الأول)"),
-             "real bandwidth test against an iperf3 server | قياس سرعة حقيقي مع سيرفر iperf3"),
+            ("ping a real host… | Ping حقيقي", lambda: self._host_tool("ping", "ping -c 4 {t}", "host or IP to ping from THIS machine | مضيف أو IP لتنفيذ Ping عليه من هذا الجهاز"),
+             "real ping from this machine, runs in the built-in terminal | Ping حقيقي من هذا الجهاز داخل الطرفية"),
+            ("curl a URL… | طلب HTTP عبر curl", lambda: self._host_tool("curl", "curl -sv {t}", "URL to fetch (http://…) from THIS machine | رابط يُفتح من هذا الجهاز"),
+             "real HTTP request from this machine, verbose | طلب HTTP حقيقي من هذا الجهاز مع عرض التفاصيل"),
+            ("iperf3 to a server… | قياس السرعة بـ iperf3", lambda: self._host_tool("iperf3", "iperf3 -c {t}", "iperf3 server IP (run 'iperf3 -s' there first) | عنوان IP لخادم iperf3 (شغّل عليه iperf3 -s أولًا)"),
+             "real bandwidth test against an iperf3 server | قياس سرعة حقيقي مع خادم iperf3"),
             ("hping3 SYN flood test… | اختبار SYN بـ hping3", lambda: self._host_tool("hping3", "sudo hping3 -S -p 80 --faster -c 100 {t}", "target host for 100 TCP SYN packets on port 80 | الهدف: 100 باكت TCP SYN على بورت 80"),
              "real crafted packets (needs root; the terminal asks for sudo password) | باكتس مصنوعة حقيقية (محتاجة root)"),
         ):
@@ -452,10 +452,8 @@ class NetLabPanel(QWidget):
             "2) press 'cable' and click two devices to connect them  3) double-click a device and give its port an IP: "
             "en → conf t → interface eth0 → ip address 10.0.0.1 255.255.255.0 → no shutdown  4) use the Traffic menu above: "
             "Ping / Traceroute / Ping all run inside the lab; the host tools send real traffic from this machine. | "
-            "اللاب فاضي. عشان تولّد ترافيك:  1) اختار جهاز من تحت (PC أو راوتر…) ودوس على الكانفس تحطه  "
-            "2) دوس 'كابل' ودوس على جهازين توصلهم  3) دبل-كليك على الجهاز واديل البورت IP: "
-            "en ← conf t ← interface eth0 ← ip address 10.0.0.1 255.255.255.0 ← no shutdown  4) من قايمة Traffic فوق: "
-            "Ping وTraceroute وPing all بيشتغلوا جوه اللاب؛ وأدوات الجهاز بتبعت ترافيك حقيقي من جهازك.")
+            "المختبر فارغ. لتوليد حركة مرور: 1) اختر جهازًا من الأسفل (PC أو راوتر…) وانقر لوحة الرسم لوضعه. 2) انقر زر كابل ثم انقر جهازين لتوصيلهما. 3) انقر مرتين على الجهاز واضبط عنوان IP للمنفذ: en ← conf t ← interface eth0 ← ip address 10.0.0.1 255.255.255.0 ← no shutdown. 4) من قائمة Traffic بالأعلى: يعمل Ping و Traceroute و Ping all داخل المختبر، وأدوات الجهاز ترسل حركة مرور حقيقية من جهازك."
+            )
         self.guide.setWordWrap(True)
         self.guide.setObjectName("hint")
         self.guide.setAttribute(Qt.WA_TransparentForMouseEvents)
@@ -514,7 +512,7 @@ class NetLabPanel(QWidget):
             b = QPushButton(label)
             b.setCheckable(True)
             b.setStyleSheet("QPushButton{color:%s;padding:4px 10px;}" % color)
-            b.setToolTip("اختار ثم دوس على الكانفس | pick then click the canvas")
+            b.setToolTip("اختر ثم انقر لوحة الرسم | pick then click the canvas")
             b.clicked.connect(lambda _c=False, k=kind, btn=b: self.set_place(k, btn))
             bl.addWidget(b)
             self._place_btns.append(b)
@@ -549,7 +547,7 @@ class NetLabPanel(QWidget):
         return src, ip.strip()
 
     def traffic_ping(self):
-        src, ip = self._traffic_pick("Ping | بينج")
+        src, ip = self._traffic_pick("Ping | Ping")
         if not src:
             return
         self.open_cli(src)
@@ -580,14 +578,14 @@ class NetLabPanel(QWidget):
             self.show_pdu(events)
             ok_n += 1 if okk else 0
             fail_n += 0 if okk else 1
-        self.status.setText("ping all: %d ok, %d failed | بينج الكل: %d نجح، %d فشل" % (ok_n, fail_n, ok_n, fail_n))
+        self.status.setText("ping all: %d ok, %d failed | Ping للكل: نجح %d، فشل %d" % (ok_n, fail_n, ok_n, fail_n))
 
     def _host_tool(self, tool, cmd_t, tip):
         import shutil as _sh
         from PyQt5.QtWidgets import QInputDialog as QID
         if not _sh.which(tool):
             self.status.setText(
-                "%s is part of the Z Code package: reinstall Z Code to get it. | %s بييجي مع حزمة Z Code: أعد تسطيب Z Code وهيتسطب."
+                "%s is part of the Z Code package: reinstall Z Code to get it. | %s يأتي مع حزمة Z Code. أعد تثبيت Z Code ليُثبَّت."
                 % (tool, tool))
             return
         target, ok = QID.getText(self, tool, tip)
@@ -597,7 +595,7 @@ class NetLabPanel(QWidget):
             self.run_in_terminal(cmd_t.format(t=target.strip()))
             self.status.setText("running in the terminal | شغال في الطرفية: " + cmd_t.format(t=target.strip()))
         else:
-            self.status.setText("no terminal available | مفيش طرفية متاحة")
+            self.status.setText("no terminal available | لا توجد طرفية متاحة")
 
     def _refresh_guide(self):
         has = bool(self.topo.devices)
@@ -633,7 +631,7 @@ class NetLabPanel(QWidget):
         name = "%s%d" % (base, n)
         self.topo.add(name, kind, x, y)
         self.canvas._scene.addItem(DeviceItem(name, kind, x, y))
-        self.status.setText("added %s | اتضاف %s" % (name, name))
+        self.status.setText("added %s | تمت إضافة %s" % (name, name))
         self._refresh_guide()
 
     def device_moved(self, name, x, y):
@@ -671,7 +669,7 @@ class NetLabPanel(QWidget):
         if not sel:
             self.status.setText("حدد جهاز أو كابل الأول | select a device or cable to delete first")
             return
-        self.status.setText("اتمسح %d | deleted %d" % (len(sel), len(sel)))
+        self.status.setText("تم حذف %d | deleted %d" % (len(sel), len(sel)))
         for it in list(self.canvas._scene.selectedItems()):
             if isinstance(it, DeviceItem):
                 self.delete_device(it.dev_name)
@@ -689,7 +687,7 @@ class NetLabPanel(QWidget):
             self.place_kind = None
             for b in self._place_btns:
                 b.setChecked(False)
-        self.status.setText("دوس على جهازين للتوصيل | click two devices" if on else "")
+        self.status.setText("انقر جهازين للتوصيل | click two devices" if on else "")
 
     def cable_click(self, item):
         if self._cable_src is None:
@@ -701,9 +699,9 @@ class NetLabPanel(QWidget):
         self._cable_src.setSelected(False)
         self._cable_src = None
         if link is None:
-            self.status.setText("مفيش منفذ فاضي | no free port")
+            self.status.setText("لا يوجد منفذ فارغ | no free port")
         else:
-            self.status.setText("connected %s (%s) ↔ %s (%s) | اتوصل %s (%s) ↔ %s (%s)" % (a, link[1], b, link[3], a, link[1], b, link[3]))
+            self.status.setText("connected %s (%s) ↔ %s (%s) | تم توصيل %s (%s) ↔ %s (%s)" % (a, link[1], b, link[3], a, link[1], b, link[3]))
         self.rebuild_links()
 
     def refresh_links(self):
@@ -817,7 +815,7 @@ class NetLabPanel(QWidget):
         item.icon_id = d.chosen
         self.custom_icons[name] = d.chosen
         item.update()
-        self.status.setText("الأيقونة اتغيرت ✓ | icon set: " + d.chosen)
+        self.status.setText("تم تغيير الأيقونة ✓ | icon set: " + d.chosen)
 
     def reset_device_icon(self, name):
         item = self.node(name)
@@ -867,7 +865,7 @@ class NetLabPanel(QWidget):
             self.icon_map = {k: cb.currentData() for k, cb in combos.items()}
             save_icon_map(self.icon_map)
             self.canvas._scene.update()
-            self.status.setText("اتحفظ الربط ✓ | icon map saved")
+            self.status.setText("تم حفظ ربط الأيقونات ✓ | icon map saved")
 
     # ---------- interchange formats ----------
     def export_yaml(self):
@@ -875,7 +873,7 @@ class NetLabPanel(QWidget):
         if not path:
             return
         self.write_yaml(path)
-        self.status.setText("اتصدر ✓ | exported: " + os.path.basename(path))
+        self.status.setText("تم التصدير ✓ | exported: " + os.path.basename(path))
 
     def write_yaml(self, path):
         import yaml
@@ -913,7 +911,7 @@ class NetLabPanel(QWidget):
             return
         try:
             self.read_yaml(path)
-            self.status.setText("اتفتح ✓ | imported: " + os.path.basename(path))
+            self.status.setText("تم الاستيراد ✓ | imported: " + os.path.basename(path))
         except Exception as e:
             self.status.setText("فشل | failed: %s" % e)
 
@@ -980,7 +978,7 @@ class NetLabPanel(QWidget):
                     self.topo.connect(a, b)
             self._redraw_all()
             self._refresh_guide()
-            self.status.setText("اتفتح (تجريبي) ✓ | imported (experimental): " + os.path.basename(path))
+            self.status.setText("تم الاستيراد (تجريبي) ✓ | imported (experimental): " + os.path.basename(path))
         except Exception as e:
             self.status.setText(".pkt فشل | failed: %s" % e)
 
@@ -990,7 +988,7 @@ class NetLabPanel(QWidget):
         if path:
             with open(path, "w", encoding="utf-8") as f:
                 json.dump({"topology": self.topo.to_dict(), "icons": self.custom_icons}, f, indent=2)
-            self.status.setText("اتحفظ ✓ | saved")
+            self.status.setText("تم الحفظ ✓ | saved")
 
     def load_topo(self):
         path, _ = QFileDialog.getOpenFileName(self, "load | افتح", "", "JSON (*.json)")

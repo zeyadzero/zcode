@@ -50,7 +50,7 @@ class JwtStudio(QWidget):
             "Every JWS algorithm, including strong ones: HS/RS/ES/PS (256/384/512) and EdDSA. "
             "HMAC runs locally in pure Python; the rest use your openssl. Keys never leave this machine. | "
             "كل الخوارزميات بما فيها القوية: HS/RS/ES/PS وEdDSA. "
-            "HMAC بيشتغل محلي ببايثون بس، والباقي بيستخدم openssl بتاعك. المفاتيح مش بتسيب الجهاز.")
+            "يعمل HMAC محليًا ببايثون فقط، وغيره يستخدم openssl الموجود عندك. المفاتيح لا تغادر الجهاز.")
         note.setWordWrap(True)
         note.setObjectName("hint")
         lay.addWidget(note)
@@ -58,9 +58,8 @@ class JwtStudio(QWidget):
             "How to make a JWT: 1) pick an algorithm. 2) press Generate (HS = random secret, others = key pair). "
             "3) edit the claims JSON (exp +1h adds an expiry). 4) press Sign: the token appears in the Token box. "
             "To check a token: paste it, paste the key, press Verify. | "
-            "إزاي تعمل JWT: 1) اختار الخوارزمية. 2) اضغط ولّد (أول نوع بيولّد سر عشوائي، والباقي زوج مفاتيح). "
-            "3) عدّل البيانات (زر انتهاء بيضيف مدة صلاحية). 4) اضغط وقّع: التوكن بيظهر في خانة التوكن. "
-            "للتحقق: الصق التوكن والمفتاح واضغط تحقق.")
+            "كيف تنشئ JWT: 1) اختر الخوارزمية. 2) انقر ولّد (النوع الأول يولّد سرًا عشوائيًا، والبقية تولّد زوج مفاتيح). 3) عدّل البيانات (زر انتهاء يضيف مدة صلاحية). 4) انقر وقّع: يظهر Token في خانته. للتحقق: الصق Token والمفتاح وانقر تحقق."
+            )
         steps.setWordWrap(True)
         lay.addWidget(steps)
 
@@ -168,7 +167,7 @@ class JwtStudio(QWidget):
         for _claim, text, bad in jwtlib.expiry_info(payload):
             parts.append(("⚠ " if bad else "✓ ") + text)
         self.exp_lbl.setText("  ".join(parts))
-        self.status.setText("decoded ✓ (signature not verified yet | التوقيع لسه متفحصش)")
+        self.status.setText("decoded ✓ (signature not verified yet) | تم فك الترميز ✓ (التوقيع لم يُتحقق منه بعد)")
 
     def verify(self):
         t = self.token.toPlainText().strip()
@@ -181,7 +180,7 @@ class JwtStudio(QWidget):
             return
         alg = header.get("alg", "")
         if alg not in jwtlib.ALGS:
-            self.status.setText("unknown alg | خوارزمية مش مدعومة: " + alg)
+            self.status.setText("unknown alg | خوارزمية غير مدعومة: " + alg)
             return
         k = self.key.toPlainText().strip()
         if not k:
@@ -200,14 +199,14 @@ class JwtStudio(QWidget):
         if alg.startswith("HS"):
             self.key.setPlainText(jwtlib.gen_secret())
             self.out.setPlainText("random secret generated in the Key box - use the same value to sign and verify | "
-                                  "اتولّد سر عشوائي في خانة المفتاح - استخدم نفس القيمة للتوقيع والتحقق")
-            self.status.setText("secret generated ✓ | اتولّد السر ✓")
+                                  "تم توليد سر عشوائي في خانة المفتاح. استخدم القيمة نفسها للتوقيع والتحقق")
+            self.status.setText("secret generated ✓ | تم توليد السر ✓")
             return
         if _which("openssl") is None:
             self.status.setText("openssl was not found on this machine; the Z Code package depends on it, "
-                                "reinstall Z Code | openssl مش موجود؛ بكدج Z Code بتعتمد عليه، أعد تثبيت Z Code")
+                                "reinstall Z Code | openssl غير موجود، وحزمة Z Code تعتمد عليه. أعد تثبيت Z Code")
             return
-        self.status.setText("generating… | بيولّد…")
+        self.status.setText("generating… | جارٍ التوليد…")
         self.gen.setEnabled(False)
         self._gen_thread = _GenKeyThread(alg, self)
         self._gen_thread.done.connect(self._gen_done)
@@ -224,16 +223,16 @@ class JwtStudio(QWidget):
                               "\nPUBLIC KEY (share / verify with this | للتحقق، تتشارك):\n" + pub)
         self.status.setText(
             "generated ✓ private key in the key box, public key below - save them yourself, Z Code keeps nothing | "
-            "اتولّد ✓ الخاص في خانة المفتاح والعام تحت - احفظهم بنفسك، Z Code مبيحفظش حاجة")
+            "تم توليد المفتاحين ✓ الخاص في خانة المفتاح والعام بالأسفل. احفظهما بنفسك. لا يحفظ Z Code شيئًا.")
 
     def copy_token(self):
         from PyQt5.QtWidgets import QApplication
         t = self.token.toPlainText().strip()
         if not t:
-            self.status.setText("no token yet: press Sign first | مفيش توكن لسه: اضغط وقّع الأول")
+            self.status.setText("no token yet: press Sign first | لا يوجد Token بعد: انقر زر وقّع أولًا")
             return
         QApplication.clipboard().setText(t)
-        self.status.setText("token copied ✓ | التوكن اتنسخ ✓")
+        self.status.setText("token copied ✓ | تم نسخ Token ✓")
 
     def sign(self):
         alg = self.alg.currentText()
@@ -253,7 +252,7 @@ class JwtStudio(QWidget):
             return
         self.token.setPlainText(tok)
         self.out.setPlainText("JWT:\n" + tok)
-        self.status.setText("signed ✓ the token is in the Token box (and below) | اتوقّع ✓ التوكن في خانة التوكن (وتحت)")
+        self.status.setText("signed ✓ the token is in the Token box (and below) | تم التوقيع ✓ ستجد Token في خانته (وبالأسفل)")
         for _c, text, bad in jwtlib.expiry_info(payload):
             self.exp_lbl.setText(("⚠ " if bad else "✓ ") + text)
             break
@@ -272,8 +271,8 @@ class SshKeysTab(CmdRunner):
         note = QLabel(
             "Generate and manage SSH keys with ssh-keygen. Passphrases are passed to ssh-keygen directly "
             "and never stored. ssh-add / ssh-copy-id run in the terminal so the password prompt stays there. | "
-            "ولّد وادير مفاتيح SSH بأداة ssh-keygen. الباسفراز بيتبعت لـssh-keygen على طول ومش بيتخزن أبدا. "
-            "ssh-add وssh-copy-id بيشتغلوا في الطرفية عشان الباسورد يتسأل هناك.")
+            "ولّد وأدِر مفاتيح SSH بأداة ssh-keygen. تُمرَّر عبارة المرور إلى ssh-keygen مباشرة ولا تُخزَّن أبدًا. يعمل ssh-add و ssh-copy-id في الطرفية ليُطلب منك إدخال كلمة المرور هناك."
+            )
         note.setWordWrap(True)
         note.setObjectName("hint")
         lay.addWidget(note)
@@ -297,8 +296,8 @@ class SshKeysTab(CmdRunner):
         lay.addWidget(QLabel(
             "Steps: pick type + file name, optional passphrase, press Generate; the fingerprint and public key "
             "appear in the box at the bottom. Then Copy to server. | "
-            "الخطوات: اختار النوع واسم الملف وباسفراز (اختياري) واضغط ولّد؛ البصمة والمفتاح العام بيظهروا في الصندوق اللي تحت. "
-            "بعدها انسخ لسيرفر."))
+            "الخطوات: اختر النوع واسم الملف وعبارة المرور (اختيارية) وانقر ولّد؛ تظهر البصمة والمفتاح العام في الصندوق بالأسفل. بعدها انسخه إلى خادم."
+            ))
         lay.itemAt(lay.count() - 1).widget().setWordWrap(True)
         sep = QLabel("Generate a new key | ولّد مفتاح جديد:")
         lay.addWidget(sep)
@@ -389,7 +388,7 @@ class SshKeysTab(CmdRunner):
             return
         from PyQt5.QtWidgets import QApplication
         QApplication.clipboard().setText(pub)
-        self.out.setPlainText("public key copied to clipboard | المفتاح العام اتنسخ ✓\n\n" + pub)
+        self.out.setPlainText("public key copied to clipboard | تم نسخ المفتاح العام ✓\n\n" + pub)
 
     def agent_add(self):
         path = self._sel()
@@ -412,7 +411,7 @@ class SshKeysTab(CmdRunner):
         os.chmod(path, 0o600)
         if os.path.isfile(path + ".pub"):
             os.chmod(path + ".pub", 0o644)
-        self.out.setPlainText("permissions fixed: 600 private, 644 public ✓ | الصلاحيات اتظبطت ✓")
+        self.out.setPlainText("permissions fixed: 600 private, 644 public ✓ | تم ضبط الصلاحيات ✓")
 
     def delete_key(self):
         path = self._sel()
@@ -420,13 +419,13 @@ class SshKeysTab(CmdRunner):
             return
         r = QMessageBox.question(
             self, "Delete key | امسح المفتاح",
-            "This runs: rm %s %s.pub - there is no undo | هينفذ مسح نهائي: %s" % (path, path, path))
+            "This runs: rm %s %s.pub - there is no undo | سينفّذ حذفًا نهائيًا: %s" % (path, path, path))
         if r == QMessageBox.Yes:
             for p in (path, path + ".pub"):
                 if os.path.isfile(p):
                     os.unlink(p)
             self.refresh()
-            self.out.setPlainText("deleted | اتمسح")
+            self.out.setPlainText("deleted | تم الحذف")
 
     def generate(self):
         name = self.k_name.text().strip()
@@ -438,7 +437,7 @@ class SshKeysTab(CmdRunner):
             return
         if shutil.which("ssh-keygen") is None:
             self.out.setPlainText("ssh-keygen not found; the Z Code package depends on openssh-client, reinstall Z Code | "
-                                  "ssh-keygen مش موجود؛ أعد تثبيت Z Code")
+                                  "ssh-keygen غير موجود. أعد تثبيت Z Code")
             return
         os.makedirs(self.ssh_dir, mode=0o700, exist_ok=True)
         path = os.path.join(self.ssh_dir, name)
@@ -446,12 +445,12 @@ class SshKeysTab(CmdRunner):
             r = QMessageBox.question(
                 self, "Overwrite? | استبدال؟",
                 "%s exists - this runs ssh-keygen with OVERWRITE, old key is lost | "
-                "الملف موجود - هيتبدل نهائيا: %s" % (path, path))
+                "الملف موجود وسيُستبدل نهائيًا: %s" % (path, path))
             if r != QMessageBox.Yes:
                 return
         p1, p2 = self.k_pass.text(), self.k_pass2.text()
         if p1 != p2:
-            self.out.setPlainText("passphrases do not match | الباسفرازين مش متطابقين")
+            self.out.setPlainText("passphrases do not match | عبارتا المرور غير متطابقتين")
             return
         args = ["ssh-keygen", "-q", "-t", self.k_type.currentText(),
                 "-f", path, "-C", self.k_comment.text().strip()]
@@ -481,7 +480,7 @@ class SshKeysTab(CmdRunner):
                     pub = ""
                 fp = subprocess.run(["ssh-keygen", "-lf", path + ".pub"], capture_output=True, text=True).stdout.strip()
                 self.out.setPlainText(
-                    "key generated ✓ permissions 600 ✓ | المفتاح اتولّد ✓\n\n"
+                    "key generated ✓ permissions 600 ✓ | تم إنشاء المفتاح ✓ الصلاحيات 600 ✓\n\n"
                     "Private: %s\nPublic: %s.pub\nFingerprint: %s\n\nPublic key (paste into the server's authorized_keys "
                     "or use the Copy to server button) | المفتاح العام:\n%s" % (path, path, fp, pub))
             else:
@@ -508,7 +507,7 @@ class CertInspector(CmdRunner):
         note = QLabel(
             "Inspect TLS certificates: fetch from a live server with openssl, or open a .crt/.pem file. "
             "Expiry is highlighted. | "
-            "افحص شهادات TLS: هاتها من سيرفر حي بـopenssl أو افتح ملف. الانتهاء بيتظلل.")
+            "افحص شهادات TLS: احضرها من خادم حي عبر openssl أو افتح ملفًا. يُظلَّل تاريخ الانتهاء.")
         note.setWordWrap(True)
         note.setObjectName("hint")
         lay.addWidget(note)
@@ -540,7 +539,7 @@ class CertInspector(CmdRunner):
         if not host:
             return
         port = str(self.port.value())
-        self.summary.setText("connecting… | بيوصل…")
+        self.summary.setText("connecting… | جارٍ الاتصال…")
         def got_pem(out, code):
             cert = ""
             start = out.find("-----BEGIN CERTIFICATE-----")
@@ -548,7 +547,7 @@ class CertInspector(CmdRunner):
             if start >= 0 and end > start:
                 cert = out[start:end + len("-----END CERTIFICATE-----")] + "\n"
             if not cert:
-                self.summary.setText("no certificate returned | مفيش شهادة رجعت")
+                self.summary.setText("no certificate returned | لم تُرجَع أي شهادة")
                 self.out.setPlainText(out)
                 return
             self._show_pem(cert.encode())
