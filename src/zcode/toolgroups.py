@@ -11,7 +11,7 @@ sub-tab. The arrangement is saved and restored exactly.
 
 A tool can never be lost: every move removes the key from one list and adds it to another in one
 step, the set of all keys is compared before and after, and the move is undone if it differs.
-Pages that no entry mentions (plugins, new tools) are appended to "More | تانية"."""
+Pages that no entry mentions (plugins, new tools) are appended to "More | المزيد"."""
 import json
 from PyQt5.QtCore import Qt, QSettings, QObject, QEvent, QMimeData, QPoint, QByteArray
 from PyQt5.QtGui import QDrag
@@ -27,16 +27,16 @@ DEFAULTS = [
     ("command", None, ["devcmd_panel"]),
     ("git", None, ["git_panel"]),
     ("remote", "Remote | عن بعد", ["ssh_panel", "remote_panel", "remote_ws", "multi_server"]),
-    ("containers", "Containers | كونتينرز", ["docker_panel", "docker_builders", "compose_panel", "vagrant_panel", "k8s_panel"]),
+    ("containers", "Containers | الحاويات", ["docker_panel", "docker_builders", "compose_panel", "vagrant_panel", "k8s_panel"]),
     ("servers", "Servers | السيرفرات", ["iac_panel", "cloud_panel"]),
-    ("ops", "Linux & Ops | لينكس وأوبس", ["sysadmin_panel", "log_panel", "ports_panel", "monitor_panel", "cron_panel", "packages_panel", "security_panel"]),
-    ("web", "Web & API | ويب و APIs", ["web_servers", "api_panel", "browser_panel", "npm_panel", "mermaid_panel"]),
-    ("data", "Data & AI | بيانات", ["data_panel", "metrics_panel", "charts_panel", "ml_panel", "ai_panel"]),
-    ("code", "Code | كود", ["diff_panel", "outline_panel", "snippet_panel", "todo_panel", "runbook_panel", "dotnet_panel"]),
-    ("conv", "Converters | محولات", ["json_tool", "env_manager", "crypto_panel", "quick_tools", "toolbox_panel", "utils_panel", "link_panel"]),
-    ("lab", "Draw & Lab | رسم", ["draw_panel", "netlab_panel", "shell_trace"]),
+    ("ops", "Linux & Ops | لينكس والعمليات", ["sysadmin_panel", "log_panel", "ports_panel", "monitor_panel", "cron_panel", "packages_panel", "security_panel"]),
+    ("web", "Web & API | الويب و API", ["web_servers", "api_panel", "browser_panel", "npm_panel", "mermaid_panel"]),
+    ("data", "Data & AI | البيانات", ["data_panel", "metrics_panel", "charts_panel", "ml_panel", "ai_panel"]),
+    ("code", "Code | الكود", ["diff_panel", "outline_panel", "snippet_panel", "todo_panel", "runbook_panel", "dotnet_panel"]),
+    ("conv", "Converters | المحولات", ["json_tool", "env_manager", "crypto_panel", "quick_tools", "toolbox_panel", "utils_panel", "link_panel"]),
+    ("lab", "Draw & Lab | الرسم", ["draw_panel", "netlab_panel", "shell_trace"]),
 ]
-MORE_ID, MORE_LABEL = "more", "More | تانية"
+MORE_ID, MORE_LABEL = "more", "More | المزيد"
 GROUPS = [(g[0], g[1], g[2], len(g[2]) == 1) for g in DEFAULTS]   # kept for tests/back-compat
 
 
