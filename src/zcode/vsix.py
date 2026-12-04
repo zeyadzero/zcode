@@ -96,7 +96,7 @@ def install(path):
         for sn in c.get("snippets") or []:
             try:
                 out["snippets"].append((sn.get("language", ""), keep(sn["path"])))
-                out["report"].append("snippets kept for %s" % sn.get("language", "?"))
+                out["report"].append("snippets installed for %s (prefix + Tab in the completion list)" % sn.get("language", "?"))
             except Exception as e:
                 out["report"].append("snippet file skipped: %s" % e)
         for g in c.get("grammars") or []:
@@ -122,6 +122,7 @@ def install(path):
     json.dump(dict(manifest={k: manifest.get(k) for k in ("name", "publisher", "displayName", "version")},
                    themes=out["imported_themes"], snippets=out["snippets"], grammars=out["grammars"], bindings=out["bindings"],
                    unsupported=no), open(os.path.join(dest, "zcode-extension.json"), "w"), indent=1)
+    out["snippets_added"] = apply_snippets()
     return out
 
 
@@ -137,6 +138,45 @@ def installed():
                 except Exception:
                     pass
     return res
+
+
+_LANG_MAP = {"javascript": "js", "typescript": "js", "javascriptreact": "js", "typescriptreact": "js",
+             "shellscript": "bash", "dockerfile": "dockerfile", "yaml": "yaml", "json": "json", "jsonc": "json"}
+_ADDED = []       # (lang, trigger) added by extensions, so remove() can take them out
+
+
+def _plain(body):
+    """VS Code snippet body -> plain text: $1 / ${1:text} / ${1|a,b|} placeholders become their default text."""
+    import re
+    t = "\n".join(body) if isinstance(body, list) else str(body)
+    t = re.sub(r"\$\{\d+\|([^,}|]*)[^}]*\}", r"\1", t)
+    t = re.sub(r"\$\{\d+:([^}]*)\}", r"\1", t)
+    t = re.sub(r"\$\{?\d+\}?", "", t)
+    return t
+
+
+def apply_snippets():
+    """Load snippet files of installed extensions into the completion engine. -> number of snippets added."""
+    from . import completion
+    n = 0
+    for lang, trig in _ADDED:
+        completion.SNIPPETS.get(lang, {}).pop(trig, None)
+    del _ADDED[:]
+    for _id, meta in installed():
+        for lang, path in meta.get("snippets", []):
+            z = _LANG_MAP.get(lang, lang)
+            try:
+                data = TI.parse_jsonc(open(path, encoding="utf-8").read())
+            except Exception:
+                continue
+            for _name, sn in data.items():
+                pre = sn.get("prefix")
+                for trig in (pre if isinstance(pre, list) else [pre]):
+                    if trig and sn.get("body") is not None:
+                        completion.SNIPPETS.setdefault(z, {})[trig] = _plain(sn["body"])
+                        _ADDED.append((z, trig))
+                        n += 1
+    return n
 
 
 GRAMMAR_CEILING = ("Highlighting from an extension grammar uses TextMate-lite: simple rules only. | "
@@ -166,4 +206,5 @@ def remove(ext_id):
         for t in json.load(open(meta)).get("themes", []):
             TI.delete_user_theme(t)
     shutil.rmtree(p, ignore_errors=True)
+    apply_snippets()
     return True

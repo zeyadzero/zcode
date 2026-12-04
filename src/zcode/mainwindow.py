@@ -884,8 +884,12 @@ class MainWindow(HubHost, QMainWindow):
         self.m_recent = m_file.addMenu("Recent Files | ملفات قريبة")
         self._rebuild_recent_menu()
         m_view = _menu("View | عرض")
-        from . import themeimport as _ti
+        from . import themeimport as _ti, vsix as _vsix
         _ti.load_user_themes()
+        try:
+            _vsix.apply_snippets()
+        except Exception:
+            pass
         m_theme = m_view.addMenu("Theme | السمة")
         self._m_theme = m_theme
         self._menu_titles.append((m_theme, "Theme | السمة"))
@@ -905,7 +909,8 @@ class MainWindow(HubHost, QMainWindow):
                           ("Symbol Help | مساعدة الرمز",
                            lambda: self.current_editor() and self._lsp_hover(self.current_editor())),
                           ("Language Servers | خوادم اللغة", self.show_lsp_servers),
-                          ("Tool Installer | مثبّت الأدوات", self.show_tool_installer)):
+                          ("Tool Installer | مثبّت الأدوات", self.show_tool_installer),
+                          ("Extensions (.vsix) | الامتدادات (.vsix)", self.show_extensions)):
             a = QAction(label, self)       # shortcuts live in Settings > Shortcuts (single owner)
             a.triggered.connect(lambda _=False, f=fn: f())
             m_lang.addAction(a)
@@ -1989,8 +1994,30 @@ class MainWindow(HubHost, QMainWindow):
         if self.tabs.count() == 0 and self.tabs2.count() == 0:
             self.new_tab()
 
+    def tm_notice(self, ed=None):
+        """Status-bar note whenever the open file is coloured by an extension grammar: states the ceiling."""
+        from . import vsix
+        ed = ed or self.current_editor()
+        g = getattr(ed, "tm_grammar", None) if ed else None
+        if g is None:
+            return ""
+        msg = vsix.GRAMMAR_CEILING
+        lx = ed.lexer()
+        if getattr(lx, "too_big", False):
+            msg = ("File too large for extension-grammar highlighting, shown plain. | "
+                   "الملف كبير جدًا للتلوين بقواعد الامتداد، يُعرض بلا تلوين.")
+        elif g.skipped:
+            en, ar = msg.split(" | ", 1)
+            n = len(g.skipped)
+            msg = "%s %d rules skipped. | %s تم تخطي %d قاعدة." % (en, n, ar, n)
+        msg = T(msg)
+        self.statusBar().showMessage(msg, 8000)
+        return msg
+
     def _tab_changed(self, _i):
         ed = self.current_editor()
+        if ed and getattr(ed, "tm_grammar", None) is not None:
+            QTimer.singleShot(400, self.tm_notice)
         self.crumbs.setVisible(bool(ed))      # no stray "-" strip on the Start page
         if ed:
             self.sb_file.setText(ed.file_path or "untitled")
@@ -2453,6 +2480,10 @@ class MainWindow(HubHost, QMainWindow):
         self._theme_mgr_action = mg
         for a in self._theme_actions:
             a.setChecked(a.text() == getattr(self, "mode", None))
+
+    def show_extensions(self):
+        from .extmanager import ExtManagerDialog
+        ExtManagerDialog(self).exec_()
 
     def show_theme_manager(self):
         from .thememanager import ThemeManagerDialog

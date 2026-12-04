@@ -1,0 +1,74 @@
+"""Extensions dialog: import a .vsix, list what is installed, remove, and read the honest report of what
+could and could not be used. The grammar ceiling and the 'cannot run' list are always on screen."""
+from PyQt5.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QListWidget, QPushButton, QLabel,
+                             QFileDialog, QPlainTextEdit)
+from .i18n import T, set_textT
+from . import vsix
+
+
+class ExtManagerDialog(QDialog):
+    def __init__(self, win):
+        super().__init__(win)
+        self.win = win
+        self.setWindowTitle(T("Extensions (.vsix) | الامتدادات (.vsix)"))
+        self.resize(640, 600)
+        lay = QVBoxLayout(self)
+        self.limits = QLabel(
+            "Z Code imports what a .vsix contains as data: colour themes, snippets and TextMate grammars "
+            "(simple rules only). It cannot run extension code, webviews, custom editors or debuggers, "
+            "and it cannot download from the Marketplace: bring the .vsix file yourself. | "
+            "يستورد Z Code ما تحتويه حزمة vsix كبيانات: سمات الألوان والمقتطفات وقواعد TextMate (قواعد بسيطة فقط). "
+            "لا يستطيع تشغيل شيفرة الامتداد أو webviews أو المحررات المخصصة أو المنقّحات، "
+            "ولا التنزيل من Marketplace: أحضر ملف vsix بنفسك.")
+        set_textT(self.limits, self.limits.text())
+        self.limits.setWordWrap(True)
+        lay.addWidget(self.limits)
+        self.list = QListWidget()
+        lay.addWidget(self.list, 1)
+        self.log = QPlainTextEdit()
+        self.log.setReadOnly(True)
+        lay.addWidget(self.log, 2)
+        row = QHBoxLayout()
+        self.b_imp = QPushButton("Import | استيراد")
+        self.b_rm = QPushButton("Remove | إزالة")
+        self.b_close = QPushButton("Close | إغلاق")
+        for b, f in ((self.b_imp, self.import_dialog), (self.b_rm, self.remove_selected), (self.b_close, self.accept)):
+            set_textT(b, b.text())
+            b.clicked.connect(f)
+            row.addWidget(b)
+        lay.addLayout(row)
+        self.fill()
+
+    def fill(self):
+        self.list.clear()
+        for ext_id, meta in vsix.installed():
+            m = meta.get("manifest", {})
+            self.list.addItem("%s  %s" % (m.get("displayName") or m.get("name") or ext_id, m.get("version") or ""))
+            self.list.item(self.list.count() - 1).setData(0x100, ext_id)
+
+    def import_dialog(self):
+        path, _f = QFileDialog.getOpenFileName(self, T("Import .vsix | استيراد vsix"), "", "VS Code extension (*.vsix)")
+        if path:
+            self.import_path(path)
+
+    def import_path(self, path):
+        try:
+            r = vsix.install(path)
+        except Exception as e:
+            self.log.appendPlainText(T("Could not import: | تعذّر الاستيراد:") + " " + str(e)[:200])
+            return None
+        self.log.appendPlainText("== %s %s ==" % (r["name"], r["version"]))
+        for line in r["report"]:
+            self.log.appendPlainText(line)
+        if r["imported_themes"]:
+            self.win._rebuild_theme_menu()
+        self.fill()
+        return r
+
+    def remove_selected(self):
+        it = self.list.currentItem()
+        if it:
+            vsix.remove(it.data(0x100))
+            self.win._rebuild_theme_menu()
+            self.log.appendPlainText(T("Removed: | تمت الإزالة:") + " " + it.text())
+            self.fill()
