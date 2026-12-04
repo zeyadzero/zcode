@@ -73,6 +73,8 @@ class CodeEditor(QsciScintilla):
         self._lint_timer.timeout.connect(self._emit_lint)
         self._popup = CompletionPopup(self)
         self._path_mode = False
+        self._local_suggs = []
+        self._lsp_gen = 0
         self._setup_ui()
         self.set_lexer_for_lang()
         self.SCN_CHARADDED.connect(self._on_char_auto_close)
@@ -802,10 +804,59 @@ class CodeEditor(QsciScintilla):
             start = max(0, line - 300)
             doc_prefix = "\n".join(self.text(i) for i in range(start, line))
         sugg = comp.code_suggestions(self.lang, text_before, self._doc_words, doc_prefix)
+        self._local_suggs = list(sugg or [])
+        # the language server is asked in the background: the local list below shows at once and
+        # the server's answer is merged into the SAME popup when (and only when) it arrives in time
+        self._lsp_gen = getattr(self, "_lsp_gen", 0) + 1
+        hook = getattr(self, "lsp_complete", None)
+        if hook and text_before.strip() and (text_before[-1:].isalnum() or text_before[-1:] in "._$:>"):
+            try:
+                hook(self, self._lsp_gen, line, index)
+            except Exception:
+                pass
         if not sugg:
             self._popup.hide_popup()
             return
         self._show(sugg, "", is_path=False)
+
+    def merge_lsp(self, gen, line, index, items):
+        """Merge language-server completions into the popup. Ignored when the caret or text moved on."""
+        if gen != getattr(self, "_lsp_gen", 0) or self._path_mode or not items:
+            return
+        if self.getCursorPosition() != (line, index):
+            return
+        tb = self.text(line)[:index]
+        word = re.search(r"[\w$]*$", tb).group(0)
+        seen = {x.label.split("  ")[0] for x in self._local_suggs}
+        out = []
+        for it in items:
+            lab, ins = it["label"].strip(), it["insert"]
+            if "\n" in ins or "$" in ins and "${" in ins:
+                ins = lab
+            if word:
+                if ins.lower().startswith(word.lower()):
+                    pass
+                elif lab.lower().startswith(word.lower()):
+                    ins = lab
+                else:
+                    continue
+            rest = ins[len(word):]
+            base = lab.split("(")[0]
+            if base in seen or lab in seen:
+                continue
+            seen.add(lab)
+            tail = ("  " + it["detail"][:40]) if it.get("detail") else ""
+            out.append(comp.Suggestion("lsp", lab + tail, rest, rest))
+            if len(out) >= 60:
+                break
+        if not out:
+            return
+        self._guard = True
+        try:
+            self._clear_ghost()
+            self._show(out + self._local_suggs, "", is_path=False)
+        finally:
+            self._guard = False
 
     def _show(self, suggestions, prefix, is_path):
         self._popup.set_suggestions(suggestions)

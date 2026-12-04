@@ -47,6 +47,8 @@ SHORTCUT_TABLE = [
      lambda w: (lambda: w.current_editor() and w.current_editor().select_next_occurrence())),
     ("all_occurrences", "select all occurrences | حدّد كل التكرارات", "Ctrl+Shift+L",
      lambda w: (lambda: w.current_editor() and w.current_editor().select_all_occurrences())),
+    ("format_document", "format document | نسّق المستند", "Ctrl+Alt+L", lambda w: w._lsp_format),
+    ("lsp_servers", "language servers | خوادم اللغة", "Ctrl+Alt+Shift+S", lambda w: w.show_lsp_servers),
     ("rename_symbol", "rename symbol | غيّر اسم الرمز", "Ctrl+R",
      lambda w: w._lsp_rename),
     ("fold_toggle", "fold/unfold block | اطوِ أو افرد البلوك", "Ctrl+Shift+[",

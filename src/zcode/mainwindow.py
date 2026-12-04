@@ -13,6 +13,7 @@ from PyQt5.QtWidgets import (QMainWindow, QTabWidget, QSplitter, QDockWidget,
                              QGridLayout, QTreeWidget, QTreeWidgetItem,
                              QListWidget, QListWidgetItem, QPushButton, QFrame)
 from .editor import CodeEditor
+from .lspclient import LSPClient
 from .explorer import FileExplorer
 from .terminal import TerminalTabs
 from .scrolltabs import ScrollTabs, LooseTabs
@@ -413,7 +414,7 @@ class MainWindow(HubHost, QMainWindow):
         self.problems.setHeaderLabels(["File | الملف", "Ln | سطر", "Issue | المشكلة"])
         self.problems.setColumnWidth(0, 320)
         self.problems.itemDoubleClicked.connect(self._problem_jump)
-        self._lsp_clients = {}     # lang -> LSPClient | False (missing server)
+        self._lsp_clients = {}     # server key -> LSPClient | False (failed)
         self._lsp_starting = set()
         self._lsp_diags = {}       # uri -> [(line, message)]
         self._lsp_debounce = {}    # id(editor) -> QTimer
@@ -421,7 +422,15 @@ class MainWindow(HubHost, QMainWindow):
         class _LSPBridge(QObject):
             diags = pyqtSignal(str, list)
             started = pyqtSignal(str)
+            state = pyqtSignal(str)
+            completed = pyqtSignal(object, int, int, int, list)
+            formatted = pyqtSignal(object, str, list, str)
+            logline = pyqtSignal(str)
         self._lsp_bridge = _LSPBridge(self)
+        self._lsp_bridge.completed.connect(self._lsp_completed)
+        self._lsp_bridge.formatted.connect(self._lsp_formatted)
+        self._lsp_state = {}       # server key -> (state, detail)
+        self._lsp_told = set()
         self._lsp_bridge.diags.connect(self._lsp_on_diags)
         self._lsp_bridge.started.connect(self._lsp_reopen_docs)
         self.bottom_tabs = LooseTabs()
@@ -1325,6 +1334,7 @@ class MainWindow(HubHost, QMainWindow):
         ed.cursorPositionChanged.connect(self._update_pos)
         ed.lint_request = self._lint_editor
         ed.lsp_hover = self._lsp_hover
+        ed.lsp_complete = self._lsp_complete
         ed.textChanged.connect(lambda e=ed: self._lsp_changed(e))
         name = title or (os.path.basename(path) if path else T("untitled | بدون اسم"))
         g = group
@@ -1344,63 +1354,96 @@ class MainWindow(HubHost, QMainWindow):
         return ed
 
     # ---------------- LSP ----------------
-    _LSP_LANG_IDS = {"python": "python", "bash": "shellscript", "yaml": "yaml",
-                     "js": "javascript", "json": "json"}
+    # clients are keyed by SERVER (lspregistry key), not by language: yaml and ansible are two
+    # servers for one language, and a language only counts as supported while its server runs.
+    def _lsp_state_set(self, key, state, detail=""):
+        self._lsp_state[key] = (state, detail)
+        self._lsp_bridge.state.emit(key)
 
-    def _lsp_client_for(self, ed):
-        lang = self._LSP_LANG_IDS.get(ed.lang)
-        if not lang or not ed.file_path or getattr(ed, "_remote", None):
+    def _lsp_key(self, ed):
+        from . import lspregistry as R
+        if not ed.file_path or getattr(ed, "_remote", None):
             return None
-        state = self._lsp_clients.get(lang)
+        return R.pick_server(ed.lang, ed.file_path, ed.text() if ed.lang == "yaml" else "")
+
+    def _lsp_client_for(self, ed, quiet=False):
+        from . import lspregistry as R
+        if not ed.file_path or getattr(ed, "_remote", None):
+            return None
+        key = self._lsp_key(ed)
+        if key is None:
+            if not quiet and R.keys_for_language(ed.lang):
+                k0 = R.keys_for_language(ed.lang)[0]
+                if k0 not in self._lsp_told:
+                    self._lsp_told.add(k0)
+                    self._lsp_state_set(k0, "missing", R.SERVERS[k0]["hint"])
+                    nm = R.SERVERS[k0]["name"]
+                    self.statusBar().showMessage(
+                        T("%s: server not installed, see Language servers | %s: الخادم غير مثبّت، راجع خوادم اللغة"
+                          % (nm, nm)), 7000)
+            return None
+        state = self._lsp_clients.get(key)
         if state is False:
             return None
         if state is not None:
             return state if state.ready else None
-        if lang in self._lsp_starting:
+        if key in self._lsp_starting:
             return None
-        from .lspclient import server_for, LSPClient
-        argv = server_for(ed.lang)
+        argv = R.argv_for(key)
         if not argv:
-            self._lsp_clients[lang] = False
+            self._lsp_clients[key] = False
             return None
-        self._lsp_starting.add(lang)
+        self._lsp_starting.add(key)
+        self._lsp_state_set(key, "starting")
         root = self.explorer.root_path or os.path.dirname(ed.file_path)
         client = LSPClient(argv, root,
                            on_diagnostics=lambda u, dgs: self._lsp_bridge.diags.emit(u, dgs))
+        client.init_options = R.init_options(key)
+        client.init_timeout = 60
+        client.zkey = key
 
         def _start():
             try:
                 client.start()
-            except Exception:
-                self._lsp_clients[lang] = False
-                self._lsp_starting.discard(lang)
+            except Exception as ex:
+                self._lsp_clients[key] = False
+                self._lsp_starting.discard(key)
+                tail = " ".join(client.log_lines[-2:])[:200]
+                self._lsp_state_set(key, "failed", (str(ex)[:200] + " " + tail).strip())
                 return
-            self._lsp_clients[lang] = client
-            self._lsp_starting.discard(lang)
+            self._lsp_clients[key] = client
+            self._lsp_starting.discard(key)
+            self._lsp_state_set(key, "running")
             # open docs that were waiting for the server: must run on the UI
             # thread (reads editor text), never on this worker thread
-            self._lsp_bridge.started.emit(ed.lang)
+            self._lsp_bridge.started.emit(key)
         threading.Thread(target=_start, daemon=True).start()
         return None
 
-    def _lsp_reopen_docs(self, lang):
+    def _lsp_reopen_docs(self, key):
         for e in self._all_editors():
-            if e.lang == lang and e.file_path:
+            if e.file_path and self._lsp_key(e) == key:
                 self._lsp_open(e)
 
     def _lsp_open(self, ed):
+        from . import lspregistry as R
         client = self._lsp_client_for(ed)
         if not client:
             return
         uri = "file://" + ed.file_path
         try:
-            client.did_open(uri, self._LSP_LANG_IDS[ed.lang], ed.text())
+            client.did_open(uri, R.language_id(client.zkey, ed.lang, ed.file_path), ed.text())
         except Exception:
             pass
 
+    def _lsp_live_client(self, ed):
+        """The running client for this editor, or None (never starts one)."""
+        key = self._lsp_key(ed) if ed.file_path else None
+        c = self._lsp_clients.get(key) if key else None
+        return c if c not in (None, False) and c.ready else None
+
     def _lsp_changed(self, ed):
-        lang = self._LSP_LANG_IDS.get(ed.lang)
-        if not lang or self._lsp_clients.get(lang) in (None, False):
+        if not self._lsp_live_client(ed):
             return
         t = self._lsp_debounce.get(id(ed))
         if t is None:
@@ -1412,12 +1455,95 @@ class MainWindow(HubHost, QMainWindow):
         t.start()
 
     def _lsp_send_change(self, ed):
-        client = self._lsp_clients.get(self._LSP_LANG_IDS.get(ed.lang))
-        if client and client.ready and ed.file_path:
+        client = self._lsp_live_client(ed)
+        if client and ed.file_path:
             try:
                 client.did_change("file://" + ed.file_path, ed.text())
             except Exception:
                 pass
+
+    def _lsp_complete(self, ed, gen, line, col):
+        """Editor hook: ask the server in a worker thread. Never blocks typing; a slow server only
+        means the local list stays as it is."""
+        client = self._lsp_live_client(ed)
+        if not client or not client.supports("completionProvider"):
+            return
+        if int(ed.SendScintilla(ed.SCI_GETLENGTH)) > 2000000:
+            return
+        self._lsp_send_change(ed)       # server must see the text the caret is in
+        uri = "file://" + ed.file_path
+
+        def _run():
+            try:
+                items = client.completion(uri, line, col, timeout=3)
+            except Exception:
+                return
+            self._lsp_bridge.completed.emit(ed, gen, line, col, items)
+        threading.Thread(target=_run, daemon=True).start()
+
+    def _lsp_completed(self, ed, gen, line, col, items):
+        try:
+            ed.merge_lsp(gen, line, col, items)
+        except RuntimeError:
+            pass
+
+    def _lsp_format(self):
+        ed = self.current_editor()
+        if not ed or not ed.file_path:
+            return
+        client = self._lsp_client_for(ed)
+        if not client:
+            self.statusBar().showMessage(
+                T("no running language server for this file | لا يوجد خادم لغة يعمل لهذا الملف"), 5000)
+            return
+        if not client.supports("documentFormattingProvider"):
+            self.statusBar().showMessage(
+                T("this server does not offer formatting | هذا الخادم لا يوفّر التنسيق"), 5000)
+            return
+        before = ed.text()
+        uri = "file://" + ed.file_path
+        self._lsp_send_change(ed)
+        tab = int(ed.SendScintilla(ed.SCI_GETTABWIDTH)) or 4
+        spaces = not ed.indentationsUseTabs()
+        self.statusBar().showMessage(T("formatting... | جارٍ التنسيق..."), 3000)
+
+        def _run():
+            try:
+                edits = client.format_document(uri, tab, spaces)
+                err = ""
+            except Exception as ex:
+                edits, err = [], str(ex)
+            self._lsp_bridge.formatted.emit(ed, before, edits, err)
+        threading.Thread(target=_run, daemon=True).start()
+
+    def _lsp_formatted(self, ed, before, edits, err):
+        from .lspclient import apply_text_edits
+        if err:
+            self.statusBar().showMessage(T("formatting failed | فشل التنسيق") + ": " + err[:120], 6000)
+            return
+        if ed.text() != before:
+            self.statusBar().showMessage(
+                T("text changed while formatting, nothing applied | تغيّر النص أثناء التنسيق، لم يُطبَّق شيء"), 6000)
+            return
+        new = apply_text_edits(before, edits)
+        if new == before:
+            self.statusBar().showMessage(T("already formatted | منسّق بالفعل"), 3000)
+            return
+        line, idx = ed.getCursorPosition()
+        ed.beginUndoAction()
+        try:
+            data = new.encode("utf-8")
+            ed.SendScintilla(ed.SCI_SETTARGETRANGE, 0, int(ed.SendScintilla(ed.SCI_GETLENGTH)))
+            ed.SendScintilla(ed.SCI_REPLACETARGET, len(data), data)
+        finally:
+            ed.endUndoAction()
+        ed.setCursorPosition(min(line, ed.lines() - 1), idx)
+        self.statusBar().showMessage(T("formatted | تم التنسيق"), 3000)
+
+    def show_lsp_servers(self):
+        from .lspmanager import LspManagerDialog
+        dlg = LspManagerDialog(self)
+        dlg.exec_()
 
     def _lsp_on_diags(self, uri, diags):
         rows = []
