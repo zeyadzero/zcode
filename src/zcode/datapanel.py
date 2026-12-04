@@ -418,11 +418,26 @@ class DataTabsPanel(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        head = QHBoxLayout()
+        head.setContentsMargins(0, 0, 0, 0)
+        head.setSpacing(4)
         self.tabs = QTabWidget()
         self.tabs.setObjectName("subTabs")
         from .fitbar import fit_tabs
         fit_tabs(self.tabs)
-        lay.addWidget(self.tabs)
+        head.addWidget(self.tabs, 1)
+        # The studio needs the whole screen: a 470 px dock clips the SQL and
+        # leaves the results grid two rows tall. This hands the page to a real
+        # window (own title, resizable, maximised) and back again on close.
+        self.pop_btn = QPushButton("\u29c9")
+        self.pop_btn.setObjectName("accent")
+        self.pop_btn.setFixedWidth(34)
+        self.pop_btn.setToolTip("افتح الاستوديو في نافذة كبيرة | "
+                                "open the studio in its own wide window")
+        self.pop_btn.clicked.connect(self.pop_out)
+        head.addWidget(self.pop_btn, 0)
+        lay.addLayout(head)
         self.client = DBPanel()
         self.qb = QueryBuilderPage()
         from .erdcanvas import ErdPage
@@ -435,3 +450,27 @@ class DataTabsPanel(QWidget):
         self.tabs.addTab(self.er, "ER diagram | مخطط ER")
         self.tabs.addTab(self.fake, "Fake data | بيانات تجريبية")
         self.tabs.addTab(self.mq, "Kafka/MQ")
+        # labels built after the startup language pass: split them now so no
+        # raw "EN | AR" pair can show while one language is selected
+        try:
+            from .i18n import apply_language, current_lang
+            apply_language(self, current_lang())
+        except Exception:
+            pass
+
+    # ------------------------------------------------------------ own window
+    def pop_out(self):
+        """The whole studio page in its own wide window, maximised."""
+        from .hub import pop_out_page
+        win = pop_out_page(self.window(), self,
+                            win_title="Database Studio | استوديو قواعد البيانات",
+                            maximize=True)
+        if win is not None:
+            self.pop_btn.hide()          # it is already in its own window
+            from PyQt5.QtCore import QTimer
+            QTimer.singleShot(60, lambda: self.client.widen_tree(420))
+        return win
+
+    def _on_returned(self):
+        """Back in the dock: the pop-out control is useful again."""
+        self.pop_btn.show()

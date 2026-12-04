@@ -350,6 +350,58 @@ def install_guards():
             a = (T(a[0]),) + a[1:]
         return _twi_init(self, *a, **k)
     QTableWidgetItem.__init__ = _twi_new_init
+
+    # Tree and list items are built at runtime too (schema nodes, "databases |
+    # قواعد البيانات"): split their pairs the same way, or both languages show.
+    # A widget built AFTER startup with an "EN | AR" pair in its constructor
+    # kept both sides: the C++ constructor never goes through the Python
+    # setText we patch below. Build empty, then set the pair through the
+    # patched setter, which remembers it for the next language switch.
+    from PyQt5.QtWidgets import (QLabel as _QL, QPushButton as _QPB,
+                                 QToolButton as _QTB, QCheckBox as _QCB,
+                                 QRadioButton as _QRB, QGroupBox as _QGB)
+
+    def _pair_ctor(cls, setter_name):
+        _o = cls.__init__
+
+        def _new(self, *a, **k):
+            text = a[0] if a and isinstance(a[0], str) else None
+            rest = a[1:] if text is not None else a
+            _o(self, *((("",) + tuple(rest)) if text is not None else rest), **k)
+            if text is not None:
+                getattr(self, setter_name)(text)
+        cls.__init__ = _new
+
+    for _c in (_QL, _QPB, _QTB, _QCB, _QRB):
+        _pair_ctor(_c, "setText")
+    _pair_ctor(_QGB, "setTitle")
+
+    from PyQt5.QtWidgets import QTreeWidgetItem, QListWidgetItem
+
+    def _pair_item_class(cls):
+        _o_set = cls.setText
+
+        def _set_text(self, a, b=None):
+            if b is None:
+                return _o_set(self, T(a) if isinstance(a, str) else a)
+            return _o_set(self, a, T(b) if isinstance(b, str) else b)
+
+        def _new_init(self, *a, **k):
+            args = []
+            for x in a:
+                if isinstance(x, str):
+                    args.append(T(x))
+                elif isinstance(x, (list, tuple)):
+                    args.append(type(x)(T(y) if isinstance(y, str) else y for y in x))
+                else:
+                    args.append(x)
+            return _o_init(self, *args, **k)
+        _o_init = cls.__init__
+        cls.setText = _set_text
+        cls.__init__ = _new_init
+
+    for _cls in (QTreeWidgetItem, QListWidgetItem):
+        _pair_item_class(_cls)
     _pte_set = QPlainTextEdit.setPlainText
     def _pte_plain(self, text):
         # multi-line blocks are data (command output, configs); leave them alone

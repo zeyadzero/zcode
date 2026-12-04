@@ -13,7 +13,7 @@ from PyQt5.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLineEdit,
 from PyQt5.QtGui import QKeySequence
 
 from . import icons
-from .i18n import T
+from .i18n import T, pick, current_lang
 from .theme import THEMES, DEFAULT_THEME
 from .fileicons import _badge
 from PyQt5.QtGui import QIcon
@@ -167,6 +167,106 @@ class DetachedWindow(QMainWindow):
         st.setValue(SET_GEO + self.title, self.saveGeometry())
         self._host.on_detached_closed(self.title)
         super().closeEvent(ev)
+
+
+class PageWindow(QMainWindow):
+    """One tool page in its own real window: its own title, resizable, and it
+    keeps the theme because apply_theme restyles every visible top-level. Used
+    by the Database Studio, whose page needs the whole screen instead of a
+    470 px dock. Closing the window puts the page back in the tab it came from."""
+
+    def __init__(self, host, page, src_tabs, src_index, src_title,
+                 win_title=None, maximize=False, owner=None):
+        super().__init__()
+        self._host = host
+        self._page = page
+        self._owner = owner
+        self._src, self._idx, self._src_title = src_tabs, src_index, src_title
+        from PyQt5.QtWidgets import QScrollArea, QFrame
+        if isinstance(page, QScrollArea):
+            self.setCentralWidget(page)          # already scrollable, do not nest
+        else:
+            sa = QScrollArea(self)
+            sa.setObjectName("detachedScroll")
+            sa.setWidgetResizable(True)
+            sa.setFrameShape(QFrame.NoFrame)
+            sa.setWidget(page)
+            sa._page = page
+            self.setCentralWidget(sa)
+        page.show()
+        self.setWindowTitle("Z Code - " + pick(win_title or src_title or "",
+                                               current_lang()))
+        tb = QToolBar("pagewin", self)
+        tb.setMovable(False)
+        back = tb.addAction("\u2934 " + T("Back to its tab | رجوع إلى تبويبه"))
+        back.triggered.connect(self.close)
+        self.addToolBar(tb)
+        if maximize:
+            self.setMinimumSize(1000, 620)
+            self.resize(1280, 860)
+        else:
+            self.resize(900, 650)
+
+    def closeEvent(self, ev):
+        reg = getattr(self._host, "_popouts", None)
+        if isinstance(reg, dict):
+            reg.pop(id(self._page), None)
+        cw = self.centralWidget()
+        if hasattr(cw, "takeWidget") and cw.widget() is self._page:
+            cw.takeWidget()
+        if self._src is not None:
+            try:
+                self._src.insertTab(min(self._idx, self._src.count()),
+                                    self._page, self._src_title)
+                self._src.setCurrentWidget(self._page)
+            except RuntimeError:
+                pass
+        self._page.show()
+        cb = getattr(self._owner, "_on_returned", None)
+        if callable(cb):
+            try:
+                cb()
+            except RuntimeError:
+                pass
+        super().closeEvent(ev)
+        self.deleteLater()
+
+
+def pop_out_page(host, page, win_title=None, maximize=True):
+    """Give the tool page that contains `page` its own real window (own title,
+    resizable, maximised by default). The page goes back to its tab when the
+    window closes. Returns the window, or None when the page is not in a tab."""
+    from PyQt5.QtWidgets import QTabWidget
+    reg = getattr(host, "_popouts", None)
+    if not isinstance(reg, dict):
+        reg = host._popouts = {}
+    win = reg.get(id(page))
+    if win is not None:
+        win.showNormal()
+        win.raise_()
+        win.activateWindow()
+        return win
+    tw = page.parentWidget()
+    while tw is not None and not isinstance(tw, QTabWidget):
+        tw = tw.parentWidget()
+    if tw is None:
+        return None
+    idx, target = -1, None
+    for i in range(tw.count()):
+        w = tw.widget(i)
+        if w is page or (w is not None and w.isAncestorOf(page)):
+            idx, target = i, w
+            break
+    if target is None:
+        return None
+    title = tw.tabText(idx)
+    tw.removeTab(idx)
+    win = PageWindow(host, target, tw, idx, title, win_title, maximize, owner=page)
+    reg[id(page)] = win
+    win.show()
+    if maximize:
+        win.showMaximized()
+    return win
 
 
 class HubHost:

@@ -239,6 +239,13 @@ class MainWindow(HubHost, QMainWindow):
         from .datapanel import DataTabsPanel
         self.data_panel = DataTabsPanel()
         self.db_panel = self.data_panel.client
+        # the studio's connections also live in the Files sidebar, as their own
+        # section beside the projects; opening one brings up the studio on it
+        try:
+            self.db_panel.conns_changed = self._refresh_sidebar_conns
+            self.explorer.connection_activated.connect(self._open_connection_in_studio)
+        except Exception:
+            pass
         from .apipanel import ApiTabsPanel
         self.api_panel = ApiTabsPanel()
         self.http_client = self.api_panel.client
@@ -3199,6 +3206,36 @@ class MainWindow(HubHost, QMainWindow):
         latin = QLocale(QLocale.English, QLocale.UnitedStates)
         for sb in self.findChildren(QAbstractSpinBox):
             sb.setLocale(latin)
+
+    def _refresh_sidebar_conns(self):
+        """Keep the sidebar's Databases section and the ERD connection list fresh."""
+        try:
+            from .dbclient import load_conns
+            self.explorer.set_connections(load_conns())
+        except Exception:
+            pass
+        try:
+            self.data_panel.er._fill_conns()
+        except Exception:
+            pass
+
+    def _open_connection_in_studio(self, name):
+        """A connection clicked in the Files sidebar opens in the studio tree."""
+        try:
+            for i in range(self.tools_tabs.count()):
+                if self.tools_tabs.tabText(i).startswith("Data"):
+                    self.tools_tabs.setCurrentIndex(i)
+                    break
+            self.tools_dock.show()
+            self.tools_dock.raise_()
+            tree = self.db_panel.tree
+            it = tree.connection_item(name)
+            if it is not None:
+                tree.setCurrentItem(it)
+                tree.scrollToItem(it)
+                self.db_panel._connect_item(it)
+        except Exception:
+            pass
 
     def _lazy_extras(self):
         """Deferred startup extras: keeps construction fast (dashboard + plugins

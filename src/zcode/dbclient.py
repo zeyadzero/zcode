@@ -15,12 +15,13 @@ from PyQt5.QtWidgets import (QSizePolicy, QWidget, QVBoxLayout, QHBoxLayout, QLa
                              QTreeWidget, QTreeWidgetItem, QTabWidget, QPlainTextEdit,
                              QTableWidget, QTableWidgetItem, QFileDialog, QComboBox,
                              QLineEdit, QInputDialog, QSplitter, QHeaderView, QFormLayout,
-                             QDialog, QDialogButtonBox, QAbstractItemView)
+                             QDialog, QDialogButtonBox, QAbstractItemView, QToolButton)
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import QMessageBox, QMenu
 from PyQt5.QtGui import QFont
 from . import drivers
 from . import userfile as _uf
+from .i18n import T, set_textT
 
 CONNS_FILE = os.path.expanduser("~/.zcode/db_connections.json")
 
@@ -763,7 +764,7 @@ class QueryTab(QWidget):
         self.sql.setMarginWidth(0, "000")
         self.sql.setFolding(QsciScintilla.NoFoldStyle)
         self.sql.setMinimumHeight(110)
-        self.sql.setMaximumHeight(260)
+        self.sql.setMaximumHeight(200)
         lay.addWidget(self.sql)
         row = QHBoxLayout()
         run = QPushButton("▶ تشغيل | Run  Ctrl+Enter")
@@ -776,20 +777,22 @@ class QueryTab(QWidget):
         save = QPushButton("حفظ الاستعلام | save query")
         save.clicked.connect(lambda: panel.save_query(self))
         row.addWidget(save)
-        opensql = QPushButton(".sql ↓")
-        opensql.setToolTip("افتح سكربت SQL | open .sql script")
-        opensql.clicked.connect(self.open_sql_file)
-        row.addWidget(opensql)
-        savesql = QPushButton(".sql ↑")
-        savesql.setToolTip("احفظ كسكربت SQL | save as .sql")
-        savesql.clicked.connect(lambda _c=False: self.save_sql_file(True))
-        row.addWidget(savesql)
-        for label, fn in (("CSV", lambda: panel.export(self, "csv")),
-                          ("JSON", lambda: panel.export(self, "json")),
-                          ("SQL", lambda: panel.export(self, "sql"))):
-            b = QPushButton(label)
-            b.clicked.connect(fn)
-            row.addWidget(b)
+        # One export button instead of five: the row of nine buttons was wider
+        # than its pane at 1000 px and pushed the page into a scrollbar.
+        exp = QToolButton()
+        exp.setText("تصدير | export")
+        exp.setPopupMode(QToolButton.InstantPopup)
+        em = QMenu(exp)
+        em.addAction("CSV", lambda: panel.export(self, "csv"))
+        em.addAction("JSON", lambda: panel.export(self, "json"))
+        em.addAction("SQL", lambda: panel.export(self, "sql"))
+        em.addSeparator()
+        em.addAction("افتح سكربت SQL | open .sql", self.open_sql_file)
+        em.addAction("احفظ كسكربت SQL | save as .sql", lambda: self.save_sql_file(True))
+        exp.setMenu(em)
+        exp.setToolTip("تصدير النتائج أو حفظ الاستعلام كملف | "
+                       "export the results or save the query to a file")
+        row.addWidget(exp)
         self.count = QLabel("")
         row.addWidget(self.count, 1)
         lay.addLayout(row)
@@ -993,6 +996,10 @@ class QueryTab(QWidget):
             grid.setAlternatingRowColors(True)
             grid.setEditTriggers(QAbstractItemView.NoEditTriggers)
             grid.setSortingEnabled(True)
+            # 24 px rows: a 15-row grid has to fit in the height the results
+            # pane gets at 1280x860 (Qt's 30 px default gave 12)
+            grid.verticalHeader().setDefaultSectionSize(24)
+            grid.verticalHeader().setMinimumSectionSize(18)
             if cols:
                 grid.setColumnCount(len(cols))
                 grid.setHorizontalHeaderLabels([str(c) for c in cols])
@@ -1002,7 +1009,7 @@ class QueryTab(QWidget):
                         it = QTableWidgetItem("" if v is None else str(v))
                         grid.setItem(i, j, it)
                 grid.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
-            self.results.addTab(grid, title)
+            self.results.addTab(grid, T(title))
             total += len(rows)
             if self._last == ([], []) and cols:
                 self._last = (cols, rows)
@@ -1241,13 +1248,30 @@ class DBPanel(QWidget):
         schema_w = QWidget()
         sl = QVBoxLayout(schema_w)
         sl.setContentsMargins(0, 0, 0, 0)
-        sl.addWidget(QLabel("الاتصالات + المخطط | connections & schema"))
-        self.tree = QTreeWidget()
-        self.tree.setHeaderHidden(True)
-        self.tree.itemDoubleClicked.connect(self._connect_item)
-        self.tree.itemExpanded.connect(self._expand_item)
+        head = QHBoxLayout()
+        head.setSpacing(4)
+        head.addWidget(QLabel("الاتصالات | connections"), 1)
+        self.hide_sys = QCheckBox("بدون النظام | hide system")
+        self.hide_sys.setChecked(True)
+        self.hide_sys.setToolTip("اخفِ information_schema و pg_catalog و mysql و sys | "
+                                 "hide information_schema, pg_catalog, mysql and sys")
+        head.addWidget(self.hide_sys, 0)
+        sl.addLayout(head)
+        self.search = QLineEdit()
+        self.search.setPlaceholderText("بحث في الشجرة | search the tree")
+        self.search.setClearButtonEnabled(True)
+        sl.addWidget(self.search)
+        from .dbtree import DBTree
+        self.tree = DBTree()
+        self.tree.set_connector(self._fresh_backend)
+        self.tree.open_table.connect(lambda c, t: self.open_table(c, t))
+        self.tree.open_object.connect(self._open_object)
+        self.tree.note.connect(lambda t: set_textT(self.status, t))
+        self.tree.itemDoubleClicked.connect(lambda it, _c=0: self._connect_item(it))
         self.tree.setContextMenuPolicy(Qt.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self._tree_menu)
+        self.search.textChanged.connect(self.tree.set_filter)
+        self.hide_sys.toggled.connect(self.tree.set_hide_system)
         sl.addWidget(self.tree, 1)
         from PyQt5.QtWidgets import QGridLayout
         row = QGridLayout()
@@ -1291,18 +1315,52 @@ class DBPanel(QWidget):
         rl.addWidget(self.status)
         split.addWidget(right)
         split.setStretchFactor(1, 1)
-        left.setMaximumWidth(300)
+        self.split = split
+        left.setMaximumWidth(420)
+        left.setMinimumWidth(230)
         self._reload()
         self._reload_hist()
         self._reload_saved()
 
+    def widen_tree(self, width=380):
+        """In a wide window the object tree gets room for a full column line."""
+        try:
+            total = self.split.width() or 900
+            self.split.setSizes([max(240, width), max(240, total - width)])
+        except Exception:
+            pass
+
     # ---------- connections ----------
     def _reload(self):
-        self.tree.clear()
+        self.tree.set_connections(load_conns())
+        try:
+            self.conns_changed()
+        except Exception:
+            pass
+
+    def _fresh_backend(self, name):
+        """A short-lived connection for one tree load: the worker thread never
+        shares a driver connection with a running query."""
+        cfg = None
         for c in load_conns():
-            it = QTreeWidgetItem(["%s (%s)" % (c.get("name", "?"), c.get("type", "?"))])
-            it.setData(0, Qt.UserRole, c)
-            self.tree.addTopLevelItem(it)
+            if c.get("name") == name:
+                cfg = c
+                break
+        if cfg is None:
+            return None
+        b = DBBackend(cfg, self._passwords.get(name, ""))
+        return b.connect()
+
+    def _open_object(self, conn, kind, name, table=""):
+        """A leaf in the tree was opened: show that object, not just its list."""
+        if kind == "trigger":
+            self.edit_trigger(conn, name, table or None)
+        elif kind in ("routine", "function"):
+            self.open_routines(conn)
+        elif kind == "view":
+            self.open_views(conn)
+        elif kind == "event":
+            self.open_events(conn)
 
     def _add(self):
         d = QDialog(self)
@@ -1450,20 +1508,17 @@ class DBPanel(QWidget):
             self._connect_item(it)
 
     def _connect_item(self, item, _col=0):
-        if item.parent():
-            data = item.data(0, Qt.UserRole)
-            if isinstance(data, dict) and data.get("table"):
-                self.open_table(data["conn"], data["table"])
-            elif isinstance(data, dict) and data.get("database"):
-                self._use_database(item.parent(), data["conn"], data["database"])
-            elif isinstance(data, dict) and data.get("back_to_databases"):
-                bk = self._backends.get(data["conn"])
-                if bk is not None:
-                    bk._current_db = None
-                    bk._pick_db = True
-                    self._populate_schema(item.parent(), data["conn"])
+        data = item.data(0, Qt.UserRole) or {}
+        if item.parent() or data.get("kind") != "connection":
+            self.tree.activate(item)
             return
-        cfg = item.data(0, Qt.UserRole)
+        self._connect_root(item)
+
+    def _connect_root(self, item):
+        data = item.data(0, Qt.UserRole) or {}
+        cfg = data.get("cfg")
+        if cfg is None:
+            cfg = data
         if not isinstance(cfg, dict):
             return
         name = cfg.get("name", "?")
@@ -1500,6 +1555,14 @@ class DBPanel(QWidget):
         return it
 
     def _populate_schema(self, conn_item, name):
+        """Open (or re-open) one connection node in the object tree."""
+        it = conn_item if conn_item is not None else self.tree.connection_item(name)
+        if it is not None:
+            it.setExpanded(True)
+            self.tree.refresh_node(it)
+        self.status.setText("متصل ✓ | connected: " + name)
+
+    def _populate_schema_old(self, conn_item, name):
         """Fill the connection node. Never leaves an empty panel: an error, an empty database or a
         server connected without a database each get a visible node that says what is going on."""
         b = self._backends[name]
@@ -1572,6 +1635,9 @@ class DBPanel(QWidget):
 
     def _expand_item(self, item):
         data = item.data(0, Qt.UserRole)
+        if isinstance(data, dict) and data.get("node_group"):
+            self.tree.refresh_node(item)
+            return
         if not isinstance(data, dict) or not data.get("cols"):
             return
         parent = item.parent()
@@ -1594,7 +1660,7 @@ class DBPanel(QWidget):
         item = self.tree.itemAt(pos)
         menu = QMenu(self)
         data = item.data(0, Qt.UserRole) if item else None
-        if isinstance(data, dict) and data.get("table") and not data.get("cols"):
+        if isinstance(data, dict) and data.get("kind") == "table":
             menu.addAction("فتح البيانات | open data",
                            lambda: self.open_table(data["conn"], data["table"]))
             k = self._backends[data["conn"]].kind if data["conn"] in self._backends else "SQLite"
@@ -1937,7 +2003,17 @@ class DBPanel(QWidget):
                             else:
                                 sets.append(("متأثر | affected", ["rows"], [(cur.rowcount,)]))
                             n += 1
-                            if not getattr(cur, "nextset", lambda: None)():
+                            # psycopg2 HAS nextset() and it raises "not supported
+                            # by PostgreSQL", which used to land as a fake error
+                            # result under every query. Only follow real chains.
+                            _nxt = getattr(cur, "nextset", None)
+                            _more = False
+                            if _nxt is not None:
+                                try:
+                                    _more = bool(_nxt())
+                                except Exception:
+                                    _more = False
+                            if not _more:
                                 break
                         b._db.commit()
                     except Exception as ex:

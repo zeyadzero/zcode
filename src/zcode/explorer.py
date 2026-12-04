@@ -22,6 +22,7 @@ class FileExplorer(QWidget):
     terminal_here = pyqtSignal(str)
     path_renamed = pyqtSignal(str, str)
     path_deleted = pyqtSignal(str)
+    connection_activated = pyqtSignal(str)
 
     def __init__(self, start=None, parent=None):
         super().__init__(parent)
@@ -56,6 +57,51 @@ class FileExplorer(QWidget):
         self.tree.customContextMenuRequested.connect(self._menu)
         lay.addWidget(self.tree, 1)
         self._show_hidden = False
+
+    # ------------------------------------------------------- databases side
+    def set_connections(self, cfgs):
+        """The studio's connections, listed beside the projects (own section)."""
+        from PyQt5.QtWidgets import QTreeWidget, QTreeWidgetItem
+        from .i18n import T
+        from . import icons
+        from .theme import ui as _ui
+        if getattr(self, "conns", None) is None:
+            self.conns = QTreeWidget(self)
+            self.conns.setHeaderHidden(True)
+            self.conns.setObjectName("connsTree")
+            self.conns.setMaximumHeight(170)
+            self.conns.setIndentation(12)
+            self.conns.itemDoubleClicked.connect(self._conn_open)
+            lay = self.layout()
+            lay.insertWidget(1, self.conns)
+            head = QTreeWidgetItem([T("Databases | قواعد البيانات")])
+            self.conns.addTopLevelItem(head)
+            head.setExpanded(True)
+            self.conns.setItemDelegate
+        head = self.conns.topLevelItem(0)
+        head.takeChildren()
+        colour = _ui().get("text", "#ddd")
+        for c in cfgs or []:
+            name = c.get("name") or "?"
+            it = QTreeWidgetItem(["%s  (%s)" % (name, c.get("type") or "")])
+            it.setData(0, Qt.UserRole, name)
+            it.setToolTip(0, "%s@%s:%s" % (name, c.get("host") or c.get("path") or "",
+                                           c.get("port") or ""))
+            try:
+                ic = icons.icon("db", colour, 16)
+                if ic is not None:
+                    it.setIcon(0, ic)
+            except Exception:
+                pass
+            head.addChild(it)
+        if not (cfgs or []):
+            empty = QTreeWidgetItem([T("no connections yet | لا توجد اتصالات بعد")])
+            head.addChild(empty)
+
+    def _conn_open(self, item, _col=0):
+        name = item.data(0, Qt.UserRole)
+        if name:
+            self.connection_activated.emit(name)
 
     def _double(self, idx):
         p = self.model.filePath(idx)
