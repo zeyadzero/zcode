@@ -91,23 +91,23 @@ def parse_errors(text, cwd=""):
 # fix: None or dict(kind=..., ...) handled by apply_fix(editor, err, rule_fix)
 RULES = [
     ("py_colon", re.compile(r"invalid syntax|expected ':'", re.I), "python",
-     "غالبًا ناقصك نقطتين (:) في آخر السطر — بعد if / for / while / def / class / try / with لازم :",
+     "غالبًا ينقصك النقطتان (:) في آخر السطر. بعد if / for / while / def / class / try / with يلزم وجود :",
      "Most likely a missing colon (:) at end of the line - compound statements (if/for/while/def/class/try/with) must end with ':'.",
      {"kind": "append_eol", "text": ":", "guard": r"^\s*(if|elif|else|for|while|def|class|try|except|finally|with|async)\b"}),
     ("py_quote", re.compile(r"EOL while scanning string literal|unterminated string", re.I), "python",
-     "علامة التنصيص اتفتحت وماتقفلتش — السطر ناقصه \" أو ' في الآخر",
+     "فُتحت علامة اقتباس ولم تُغلق. ينقص السطر علامة اقتباس مزدوجة أو مفردة في آخره",
      "A string quote was opened but never closed - the line is missing a closing \" or '.",
      {"kind": "append_eol_quote"}),
     ("py_paren", re.compile(r"unexpected EOF while parsing|unexpected end of input|was never closed", re.I), None,
-     "قوس اتفتح وماتقفلش — راجع الأقواس () [] {} في الملف",
+     "فُتح قوس ولم يُغلق. راجع الأقواس () [] {} في الملف",
      "A bracket was opened but never closed - check () [] {} balance.",
      {"kind": "append_eol", "text": ")", "guard": r"\($"}),
     ("py_indent", re.compile(r"unexpected indent", re.I), "python",
-     "السطر ده متزاح يمين زيادة عن اللازم — بايثون حساسة للمسافات، شيل المسافات الزيادة في أول السطر",
+     "هذا السطر مُزاح لليمين أكثر من اللازم. بايثون حساسة للمسافات، احذف المسافات الزائدة في أول السطر",
      "This line is indented more than expected - Python is whitespace-sensitive; remove the extra leading spaces.",
      {"kind": "dedent_line"}),
     ("py_block", re.compile(r"expected an indented block", re.I), "python",
-     "بعد السطر اللي فوق لازم ييجي بلوك مزاح (4 مسافات) — جسم الـ if/def/for فاضي أو مش مزاح",
+     "بعد السطر السابق يلزم وجود كتلة مُزاحة (4 مسافات). جسم if/def/for فارغ أو غير مُزاح",
      "The line above must be followed by an indented block (4 spaces) - the if/def/for body is empty or not indented.",
      None),
     ("py_name", re.compile(r"name '([^']+)' is not defined"), "python",
@@ -115,31 +115,31 @@ RULES = [
      "Undefined name - either a typo of an existing variable/function, or a missing import.",
      {"kind": "suggest_name"}),
     ("py_module", re.compile(r"No module named '?([\w.]+)'?"), "python",
-     "مكتبة مش متثبتة — ثبتها بـ pip install (شوف الاقتراح تحت)",
+     "مكتبة غير مثبّتة. ثبّتها بـ pip install (انظر الاقتراح بالأسفل)",
      "Missing package - install it with pip install (suggested command below).",
      {"kind": "pip_install"}),
     ("py_attr", re.compile(r"has no attribute '([^']+)'"), "python",
-     "الكائن مفيهوش الخاصية دي — غالبًا غلطة إملائية أو النوع مش اللي متوقعه",
+     "الكائن لا يملك هذه الخاصية. غالبًا خطأ إملائي أو أن النوع ليس المتوقع",
      "The object has no such attribute - usually a typo, or the value isn't the type you expected.",
      None),
     ("py_type_none", re.compile(r"'NoneType' object"), "python",
-     "بتنده على حاجة قيمتها None — غالبًا دالة رجّعت None بدل قيمة؛ اطبع القيمة قبل السطر ده",
+     "تستدعي شيئًا قيمته None. غالبًا أرجعت دالة None بدل قيمة، اطبع القيمة قبل هذا السطر",
      "You're using something that's None - a function likely returned None; print the value before this line to find which.",
      None),
     ("py_index", re.compile(r"list index out of range|IndexError"), "python",
-     "بتقرأ عنصر برة حدود القائمة — طول القائمة أقل من الرقم اللي بتستخدمه",
+     "تقرأ عنصرًا خارج حدود القائمة. طول القائمة أقل من الرقم المستخدم",
      "Reading past the end of the list - its length is smaller than the index used.",
      None),
     ("py_key", re.compile(r"KeyError"), "python",
-     "المفتاح ده مش موجود في القاموس — استخدم .get() أو اتأكد إن المفتاح موجود",
+     "هذا المفتاح غير موجود في القاموس. استخدم .get() أو تأكد من وجود المفتاح",
      "That key isn't in the dictionary - use .get() or check membership first.",
      None),
     ("cpp_semi", re.compile(r"expected ['\u2018\u2019`]?[;,:]"), "cpp",
-     "فاصلة منقوطة ناقصة ; — غالبًا في آخر السطر اللي فوق المذكور",
+     "فاصلة منقوطة ناقصة ;. غالبًا في آخر السطر السابق للمذكور",
      "Missing semicolon ';' - usually at the end of the line above the reported one.",
      {"kind": "append_prev_eol", "text": ";"}),
     ("cpp_undeclared", re.compile(r"'(\w+)' was not declared|undeclared identifier"), "cpp",
-     "اسم غير معرّف في السكوب ده — ناقص #include أو تعريف المتغير/الدالة قبل الاستخدام",
+     "اسم غير معرّف في هذا النطاق. ينقص #include أو تعريف المتغير/الدالة قبل الاستخدام",
      "Name not declared in this scope - missing #include or the variable/function needs declaring before use.",
      None),
     ("cpp_brace", re.compile(r"expected '\}'|expected declaration before '\}'"), "cpp",
@@ -151,31 +151,31 @@ RULES = [
      "Undefined name - typo, or a missing require/import.",
      {"kind": "suggest_name"}),
     ("js_token", re.compile(r"Unexpected token|missing \) after argument list"), "js",
-     "رمز مش متوقع — غالبًا قوس أو فاصلة ناقصة في السطر ده أو اللي قبله",
+     "رمز غير متوقع. غالبًا ينقص قوس أو فاصلة في هذا السطر أو الذي قبله",
      "Unexpected token - usually a missing bracket or comma on this line or the one before.",
      None),
     ("js_module", re.compile(r"Cannot find module '([^']+)'"), "js",
-     "حزمة مش متثبتة — npm install (شوف الاقتراح)",
+     "حزمة غير مثبّتة. نفّذ npm install (انظر الاقتراح)",
      "Missing package - run npm install (suggested below).",
      {"kind": "npm_install"}),
     ("go_undeclared", re.compile(r"undefined: (\w+)"), "go",
-     "اسم غير معرّف — في Go لازم := للتعريف، والـ import بيتحذف لو مش مستخدم",
+     "اسم غير معرّف. في Go يلزم := للتعريف، ويُحذف import إن لم يُستخدم",
      "Undefined name - Go needs := for declaration, and unused imports are errors.",
      None),
     ("go_import", re.compile(r"imported and not used: \"([^\"]+)\""), "go",
-     "import مش مستخدم — Go بترفض ده؛ امسح السطر أو استخدمه",
+     "import غير مستخدم. ترفضه Go، احذف السطر أو استخدمه",
      "Imported and not used - Go rejects this; remove the import line or use it.",
      {"kind": "delete_import", "guard": r"^\s*\""}),
     ("bash_unbound", re.compile(r"unbound variable|parameter not set"), "bash",
-     "متغير مش متعرف و set -u شغال — عرّفه قبل الاستخدام أو استخدم ${VAR:-default}",
+     "متغير غير معرّف و set -u مفعّل. عرّفه قبل الاستخدام أو استخدم ${VAR:-default}",
      "Unset variable with set -u active - define it first or use ${VAR:-default}.",
      None),
     ("bash_token", re.compile(r"syntax error near unexpected token"), "bash",
-     "غلطة صياغة — غالبًا then/fi/done ناقص أو أقواس مش متوازنة",
+     "خطأ في الصياغة. غالبًا ينقص then/fi/done أو الأقواس غير متوازنة",
      "Syntax error - usually a missing then/fi/done or unbalanced brackets.",
      None),
     ("json_comma", re.compile(r"Expecting ',' delimiter|Expecting property name"), "json",
-     "غالبًا فاصلة زيادة في الآخر (trailing comma) أو تنصيص مفرد — JSON بيشترط \" وعدم وجود فاصلة قبل } أو ]",
+     "غالبًا فاصلة زائدة في الآخر (trailing comma) أو علامة اقتباس مفردة. يشترط JSON علامة اقتباس مزدوجة وعدم وجود فاصلة قبل } أو ]",
      "Likely a trailing comma or single quotes - JSON requires double quotes and no comma before } or ].",
      {"kind": "json_trailing_comma"}),
     ("generic_semicolon_c", re.compile(r"expected ['\u2018\u2019`]?;"), None,
@@ -193,7 +193,7 @@ def explain(msg, lang=None):
         m = rx.search(msg or "")
         if m:
             return rid, ar, en, fix, m
-    return None, "الخطأ ده مش في جدول الأخطاء الشائعة — اقرأ الرسالة ودوّر على أول سطر بيشاور عليه", \
+    return None, "هذا الخطأ ليس في جدول الأخطاء الشائعة. اقرأ الرسالة وابحث عن أول سطر تشير إليه", \
         "This error isn't in the common-error table - read the message and check the first line it points to.", None, None
 
 
@@ -209,7 +209,7 @@ def apply_fix(text, line0, fix, match=None):
     if kind == "append_eol":
         guard = fix.get("guard")
         if guard and not re.search(guard, body):
-            return None, "السطر مش من النوع المتوقع | line doesn't match the expected pattern"
+            return None, "السطر ليس من النوع المتوقع | line doesn't match the expected pattern"
         if body.rstrip().endswith(fix["text"]):
             return None, "already fixed"
         return "".join(lines[:line0]) + body.rstrip() + fix["text"] + eol + "".join(lines[line0 + 1:]), \
@@ -219,7 +219,7 @@ def apply_fix(text, line0, fix, match=None):
             if body.count(q) % 2 == 1:
                 return "".join(lines[:line0]) + body + q + eol + "".join(lines[line0 + 1:]), \
                     "قفلت التنصيص | closed the quote"
-        return None, "مفيش تنصيص مفتوح | no open quote found"
+        return None, "لا توجد علامة اقتباس مفتوحة | no open quote found"
     if kind == "append_prev_eol":
         idx = line0 - 1 if line0 > 0 else line0
         prev = lines[idx].rstrip("\n")
@@ -246,7 +246,7 @@ def apply_fix(text, line0, fix, match=None):
         if close and len(close) > 1:
             close = sorted(close, key=lambda n: (abs(len(n) - len(bad)), n))
         if not close:
-            return None, "مفيش اسم قريب في الملف | no similar name in the file"
+            return None, "لا يوجد اسم قريب في الملف | no similar name in the file"
         good = close[0]
         lines[line0] = re.sub(r"\b%s\b" % re.escape(bad), good, body, count=1) + eol
         return "".join(lines), "استبدلت %s بـ %s | replaced %s with %s" % (bad, good, bad, good)
@@ -259,9 +259,9 @@ def apply_fix(text, line0, fix, match=None):
         fixed = re.sub(r",(\s*[}\]])", r"\1", joined)
         if fixed != joined:
             return fixed, "شلت الفاصلة الزيادة | removed the trailing comma"
-        return None, "مفيش trailing comma | no trailing comma found"
+        return None, "لا توجد trailing comma | no trailing comma found"
     if kind == "pip_install":
         return None, "شغّل: pip install %s | run: pip install %s" % (match.group(1), match.group(1)) if match else (None, "")
     if kind == "npm_install":
         return None, "شغّل: npm install %s | run: npm install %s" % (match.group(1), match.group(1)) if match else (None, "")
-    return None, "مفيش إصلاح تلقائي آمن | no safe auto-fix"
+    return None, "لا يوجد إصلاح تلقائي آمن | no safe auto-fix"
