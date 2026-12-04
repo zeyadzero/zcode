@@ -389,7 +389,7 @@ class HubDialog(QDialog):
         color = _accent(host)
         for title, _t, _w, _d in self._all:
             it = QListWidgetItem(_tool_icon(title, color),
-                                 title + ("  ⧉" if title in self._detached else ""))
+                                 T(title) + ("  ⧉" if title in self._detached else ""))
             it.setData(Qt.UserRole, title)
             it.setToolTip(title)
             self.list.addItem(it)
