@@ -62,11 +62,11 @@ _GLYPHS = {
 
 # Arabic half of each tool title -> English key, so the icon is the same
 # whichever language a tab is currently showing.
-AR_EN = {"نظام": "SysAdmin", "لينكس": "Linux", "صلاحيات": "Perms", "سريعة": "Quick",
+AR_EN = {"نظام": "SysAdmin", "لينكس": "Linux", "صلاحيات": "Perms", "سريعة": "Quick", "أدوات سريعة": "Quick",
          "لوجات": "Logs", "بورتات": "Ports", "شبكة": "Network", "مراقبة": "Monitor",
          "سيرفرات": "Servers", "فحص": "SecScan", "قواعد": "DB", "بيانات": "Data",
          "ويب": "Web", "رسم": "Z Draw", "شبكات": "Net Lab",
-         "الرموز": "Outline", "قوالب": "Snippets", "تتبع": "ShTrace",
+         "الرموز": "Outline", "مخطط الرموز": "Outline", "قوالب": "Snippets", "تتبع": "ShTrace",
          "متصفح": "Browser", "مهام": "Tasks", "ديبجر": "Debug", "سحابة": "Cloud", "دوت نت": "DotNet", "حزم": "Packages", "أمان": "Security",
          "أدوات": "Tools", "صندوق": "Toolbox", "مقارنة": "Diff", "مقاييس": "Metrics", "تشفير": "Crypto", "عداد": "Tools", "إضافات": "Plugins",
          "الطرفية": "Terminal", "بحث": "Search", "مشاكل": "Problems",

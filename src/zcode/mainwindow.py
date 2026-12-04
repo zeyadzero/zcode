@@ -297,7 +297,7 @@ class MainWindow(HubHost, QMainWindow):
                      (self.api_panel, "API"),
                      (self.data_panel, "Data | البيانات"),
                      (self.metrics_panel, "Metrics | المقاييس"),
-                     (self.quick_tools, "Quick | سريعة"),
+                     (self.quick_tools, "Quick | أدوات سريعة"),
                      (self.crypto_panel, "Crypto | التشفير"),
                      (self.npm_panel, "Web | الويب"),
                      (self.dotnet_panel, "DotNet | دوت نت"),
