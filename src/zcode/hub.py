@@ -95,7 +95,7 @@ def _match(mapping, title):
     return None
 
 
-def _tool_icon(title, color):
+def _tool_icon_raw(title, color):
     """Official logo where one exists and may ship; otherwise an original
     themed glyph; a neutral letter badge only as a last resort."""
     from .fileicons import _render_svg
@@ -304,6 +304,47 @@ class HubHost:
         dlg.exec_()
 
 
+def _lum(c):
+    v = [x / 255 for x in (c.red(), c.green(), c.blue())]
+    v = [x / 12.92 if x <= .03928 else ((x + .055) / 1.055) ** 2.4 for x in v]
+    return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]
+
+
+def _tool_icon(title, color):
+    """The icon, guaranteed visible on the current theme: a logo whose pixels
+    blend into the panel (white tile on a light theme, dark logo on a dark one)
+    is set on a small tile of the opposite tone."""
+    from PyQt5.QtGui import QPixmap, QPainter, QColor
+    from . import theme as _t
+    ic = _tool_icon_raw(title, color)
+    pm = ic.pixmap(32, 32)
+    img = pm.toImage()
+    n, tot = 0, 0.0
+    for y in range(0, 32):
+        for x in range(0, 32):
+            c = img.pixelColor(x, y)
+            if c.alpha() > 200:
+                n += 1
+                tot += _lum(c)
+    if n < 20:
+        return ic
+    bg = QColor(_t.ui()["panel"])
+    a, b = sorted((tot / n, _lum(bg)), reverse=True)
+    if (a + .05) / (b + .05) >= 2.0:
+        return ic
+    tile = QColor("#2B3040") if _lum(bg) > .4 else QColor("#F2F4F8")
+    out = QPixmap(32, 32)
+    out.fill(Qt.transparent)
+    p = QPainter(out)
+    p.setRenderHint(QPainter.Antialiasing)
+    p.setPen(Qt.NoPen)
+    p.setBrush(tile)
+    p.drawRoundedRect(0, 0, 32, 32, 7, 7)
+    p.drawPixmap(4, 4, pm.scaled(24, 24, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+    p.end()
+    return QIcon(out)
+
+
 from .i18n import T
 
 
@@ -312,6 +353,9 @@ class HubDialog(QDialog):
         super().__init__(host)
         self.host = host
         self.setWindowTitle(T("Hub | المركز"))
+        from .i18n import current_lang as _cl
+        if _cl() == "ar":
+            self.setLayoutDirection(Qt.RightToLeft)   # whole dialog follows the language
         self.resize(640, 480)
         lay = QVBoxLayout(self)
         self.search = QLineEdit()
@@ -334,7 +378,7 @@ class HubDialog(QDialog):
         self.status.setWordWrap(True)
         lay.addWidget(self.status)
         row = QHBoxLayout()
-        self.hint = QLabel(T("Enter: open, Ctrl+D: detach or re-dock, Esc: close | Enter: افتح، Ctrl+D: فصل أو إرجاع، Esc: اقفل"))
+        self.hint = QLabel(T("Enter: open, Ctrl+D: detach or re-dock, Esc: close | Enter للفتح، Ctrl+D للفصل أو الإرجاع، Esc للإغلاق"))
         row.addWidget(self.hint, 1)
         self.btn_detach = QPushButton(T("Detach / Re-dock | فصل / إرجاع"))
         self.btn_detach.clicked.connect(self._detach)

@@ -124,6 +124,11 @@ def _render_svg(name, fg, size):
     pm.fill(Qt.transparent)
     if name in _MONO:
         svg = open(path, "r", encoding="utf-8").read()
+        import re as _re
+        # drop the artwork's own fill first: a second fill attribute makes the
+        # svg invalid and the icon renders blank
+        svg = _re.sub(r'(<path\b[^>]*?)\sfill="[^"]*"', r"\1", svg)
+        svg = _re.sub(r'(<svg\b[^>]*?)\sfill="[^"]*"', r"\1", svg)
         svg = svg.replace("<path ", '<path fill="%s" ' % fg)
         r = QSvgRenderer(bytearray(svg, "utf-8"))
     else:
