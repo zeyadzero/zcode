@@ -165,6 +165,12 @@ class OverviewPage(QWidget):
         self.table = QTableWidget(0, 2)
         self.table.setHorizontalHeaderLabels(["item | العنصر", "value | القيمة"])
         self.table.horizontalHeader().setStretchLastSection(True)
+        # no row-number column and the label column sized to its content, so the
+        # value column always ends inside the panel instead of running past it
+        self.table.verticalHeader().setVisible(False)
+        from PyQt5.QtWidgets import QHeaderView
+        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
+        self.table.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
         lay.addWidget(self.table, 1)
         ref = QPushButton("Refresh | تحديث")
