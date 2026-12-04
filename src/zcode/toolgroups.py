@@ -26,9 +26,9 @@ MIME = "application/x-zcode-toolgroup"
 DEFAULTS = [
     ("command", None, ["devcmd_panel"]),
     ("git", None, ["git_panel"]),
-    ("remote", "Remote | ريموت", ["ssh_panel", "remote_panel", "remote_ws", "multi_server"]),
+    ("remote", "Remote | عن بعد", ["ssh_panel", "remote_panel", "remote_ws", "multi_server"]),
     ("containers", "Containers | كونتينرز", ["docker_panel", "docker_builders", "compose_panel", "vagrant_panel", "k8s_panel"]),
-    ("servers", "Servers | سيرفرات", ["iac_panel", "cloud_panel"]),
+    ("servers", "Servers | السيرفرات", ["iac_panel", "cloud_panel"]),
     ("ops", "Linux & Ops | لينكس وأوبس", ["sysadmin_panel", "log_panel", "ports_panel", "monitor_panel", "cron_panel", "packages_panel", "security_panel"]),
     ("web", "Web & API | ويب و APIs", ["web_servers", "api_panel", "browser_panel", "npm_panel", "mermaid_panel"]),
     ("data", "Data & AI | بيانات", ["data_panel", "metrics_panel", "charts_panel", "ml_panel", "ai_panel"]),

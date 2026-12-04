@@ -281,44 +281,44 @@ class MainWindow(HubHost, QMainWindow):
                      (self.ssh_panel, "SSH"),
                      (self.runbook_panel, "Runbook"),
                      (self.sysadmin_panel, "Linux | لينكس"),
-                     (self.log_panel, "Logs | لوجات"),
-                     (self.ports_panel, "Network | شبكة"),
-                     (self.monitor_panel, "Monitor | مراقبة"),
-                     (self.multi_server, "Servers | سيرفرات"),
-                     (self.remote_ws, "Workspace | مساحة عن بعد"),
-                     (self.cloud_panel, "Cloud | سحابة"),
+                     (self.log_panel, "Logs | السجلات"),
+                     (self.ports_panel, "Network | الشبكة"),
+                     (self.monitor_panel, "Monitor | المراقبة"),
+                     (self.multi_server, "Servers | السيرفرات"),
+                     (self.remote_ws, "Workspace | مساحة العمل"),
+                     (self.cloud_panel, "Cloud | السحابة"),
                      (self.iac_panel, "IaC"),
                      (self.cron_panel, "Cron"),
                      (self.json_tool, "JSON⇄YAML"),
                      (self.env_manager, ".env"),
-                     (self.packages_panel, "Packages | حزم"),
-                     (self.security_panel, "Security | أمان"),
+                     (self.packages_panel, "Packages | الحزم"),
+                     (self.security_panel, "Security | الأمان"),
                      (self.docker_builders, "Docker build"),
                      (self.api_panel, "API"),
-                     (self.data_panel, "Data | بيانات"),
-                     (self.metrics_panel, "Metrics | مقاييس"),
+                     (self.data_panel, "Data | البيانات"),
+                     (self.metrics_panel, "Metrics | المقاييس"),
                      (self.quick_tools, "Quick | سريعة"),
-                     (self.crypto_panel, "Crypto | تشفير"),
-                     (self.npm_panel, "Web | ويب"),
+                     (self.crypto_panel, "Crypto | التشفير"),
+                     (self.npm_panel, "Web | الويب"),
                      (self.dotnet_panel, "DotNet | دوت نت"),
                      (self.vagrant_panel, "Vagrant"),
-                     (self.remote_panel, "Remote | ريموت"),
+                     (self.remote_panel, "Remote | عن بعد"),
                      (self.web_servers, "Web Servers | سيرفرات الويب"),
                      (self.link_panel, "Link"),
                      (self.mermaid_panel, "Mermaid"),
-                     (self.draw_panel, "Z Draw | رسم"),
-                     (self.netlab_panel, "Net Lab | شبكات"),
-                     (self.charts_panel, "Charts | شارتات"),
+                     (self.draw_panel, "Z Draw | Z Draw"),
+                     (self.netlab_panel, "Net Lab | معمل الشبكات"),
+                     (self.charts_panel, "Charts | الرسوم البيانية"),
                      (self.todo_panel, "TODO"),
-                     (self.snippet_panel, "Snippets | قوالب"),
-                     (self.toolbox_panel, "Toolbox | صندوق"),
-                     (self.diff_panel, "Diff | مقارنة"),
-                     (self.shell_trace, "ShTrace | تتبع"),
-                     (self.browser_panel, "Browser | متصفح"),
-                     (self.outline_panel, "Outline | الرموز"),
-                     (self.utils_panel, "Tools | أدوات"),
-                     (self.ai_panel, "AI | الذكاء"),
-                     (self.ml_panel, "ML | تعلم آلي")):
+                     (self.snippet_panel, "Snippets | المقتطفات"),
+                     (self.toolbox_panel, "Toolbox | صندوق الأدوات"),
+                     (self.diff_panel, "Diff | الفروقات"),
+                     (self.shell_trace, "ShTrace | ShTrace"),
+                     (self.browser_panel, "Browser | المتصفح"),
+                     (self.outline_panel, "Outline | المخطط"),
+                     (self.utils_panel, "Tools | الأدوات"),
+                     (self.ai_panel, "AI | الذكاء الاصطناعي"),
+                     (self.ml_panel, "ML | التعلم الآلي")):
             self.tools_tabs.addTab(_scrolled(w), t)
         self.ssh_panel.open_remote.connect(self.open_remote_file)
         self.ssh_panel.open_remote_target.connect(self.open_remote_target)
@@ -425,18 +425,18 @@ class MainWindow(HubHost, QMainWindow):
         self._lsp_bridge.started.connect(self._lsp_reopen_docs)
         self.bottom_tabs = LooseTabs()
         self.bottom_tabs.addTab(self.terminal, "Terminal | الطرفية")
-        self.bottom_tabs.addTab(self.search_panel, "Search | بحث")
-        self.bottom_tabs.addTab(self.problems, "Problems | مشاكل")
+        self.bottom_tabs.addTab(self.search_panel, "Search | البحث")
+        self.bottom_tabs.addTab(self.problems, "Problems | المشاكل")
         self.errors_panel = ErrorPanel()
         self.errors_panel.jump_requested.connect(self._error_jump)
         self.errors_panel.fix_requested.connect(self._apply_error_fix)
-        self.bottom_tabs.addTab(self.errors_panel, "Errors | أخطاء")
+        self.bottom_tabs.addTab(self.errors_panel, "Errors | الأخطاء")
         from .debugpanel import DebugPanel
         self.debug_panel = DebugPanel(self)
-        self.bottom_tabs.addTab(self.debug_panel, "Debug | ديبجر")
+        self.bottom_tabs.addTab(self.debug_panel, "Debug | التنقيح")
         from .taskpanel import TaskPanel
         self.task_panel = TaskPanel(self)
-        self.bottom_tabs.addTab(self.task_panel, "Tasks | مهام")
+        self.bottom_tabs.addTab(self.task_panel, "Tasks | المهام")
         self._apply_tool_tab_icons()
         self.terminal_dock = QDockWidget("Terminal | الطرفية", self)
         self.terminal_dock.setObjectName("terminalDock")
@@ -750,7 +750,7 @@ class MainWindow(HubHost, QMainWindow):
         if pi is not None:
             i = self.tools_tabs.indexOf(pi)
             if i >= 0:
-                self.tools_tabs.setTabText(i, T("Plugins | إضافات"))
+                self.tools_tabs.setTabText(i, T("Plugins | الإضافات"))
         ep = getattr(self, "errors_panel", None)
         if ep is not None:
             ep.retranslate()
@@ -2890,7 +2890,7 @@ class MainWindow(HubHost, QMainWindow):
         for title, widget in self._plugin_api.tabs:
             self.tools_tabs.addTab(widget, T(title))
         self.plugins_info = self._build_plugins_info()
-        self.tools_tabs.addTab(self.plugins_info, T("Plugins | إضافات"))
+        self.tools_tabs.addTab(self.plugins_info, T("Plugins | الإضافات"))
         # widgets built after startup's apply_language: translate them now
         from PyQt5.QtWidgets import QApplication as _QA
         apply_language(self, self.lang, _QA.instance())

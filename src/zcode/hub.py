@@ -72,7 +72,9 @@ AR_EN = {"نظام": "SysAdmin", "لينكس": "Linux", "صلاحيات": "Perms
          "الطرفية": "Terminal", "بحث": "Search", "مشاكل": "Problems",
          "أخطاء": "Errors", "الملفات": "Files", "معاينة الويب": "Web preview",
          "ريموت": "Remote", "سيرفرات الويب": "Web Servers", "شارتات": "Charts", "الإصدارات": "Releases", "الريبوهات": "Repos", "شارت": "Chart", "المواقع": "Sites", "مولّد": "Generator", "اللوجات": "Logs", "الموديولز": "Modules", "الأجهزة": "Machines", "الصناديق": "Boxes",
-         "الأوامر": "Command", "مساحة عن بعد": "Workspace", "تعلم آلي": "ML", "الذكاء": "AI", "عينة": "Hello Sample"}
+         "الأوامر": "Command", "مساحة عن بعد": "Workspace", "تعلم آلي": "ML", "الذكاء": "AI", "عينة": "Hello Sample",
+         # 3.90.9 corrected Arabic (MSA, definite article)
+         "الأوامر": "Command", "عن بعد": "Remote", "مساحة العمل": "Workspace", "السيرفرات": "Servers", "السحابة": "Cloud", "السجلات": "Logs", "الشبكة": "Network", "المراقبة": "Monitor", "الحزم": "Packages", "الأمان": "Security", "المتصفح": "Browser", "الويب": "Web", "البيانات": "Data", "المقاييس": "Metrics", "الرسوم البيانية": "Charts", "التعلم الآلي": "ML", "الذكاء الاصطناعي": "AI", "الفروقات": "Diff", "المخطط": "Outline", "المقتطفات": "Snippets", "التشفير": "Crypto", "صندوق الأدوات": "Toolbox", "الأدوات": "Tools", "معمل الشبكات": "Net Lab", "مثال": "Hello Sample", "الإضافات": "Plugins", "البحث": "Search", "المشاكل": "Problems", "الأخطاء": "Errors", "التنقيح": "Debug", "المهام": "Tasks"}
 
 
 def _canon(title):
@@ -296,7 +298,13 @@ class HubHost:
 
     def restore_detached(self):
         st = QSettings("Zeyad", "Z Code")
+        have = {t[0] for t in self.hub_collect()}
         for title in list(st.value(SET_DETACHED, []) or []):
+            if title not in have:
+                # saved under an older Arabic label (3.90.9 renamed some): same tool, new title
+                alt = [h for h in have if _canon(h) == _canon(title)]
+                if alt:
+                    title = alt[0]
             self.detach_tool(title)
 
     def show_hub(self):
