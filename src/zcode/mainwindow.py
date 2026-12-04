@@ -74,18 +74,6 @@ def _scrolled(w):
     return sa
 
 
-def _deferred(w):
-    """R49: hold a built tool panel out of the widget tree until its tab is first shown.
-
-    A panel that is not a child of the window is not repolished when the theme
-    changes, so a theme switch stops walking all 48 tool tabs (5 277 widgets, 1 080 ms
-    of the switch). The panel is still constructed here with all its wiring; it is
-    parented the first time its tab is selected.
-    """
-    sa = _scrolled(None)
-    sa._zc_inner = w
-    sa._zc_pending = w
-    return sa
 from .i18n import plural_pair
 from .i18n import apply_language, pick, set_textT, T
 
@@ -336,7 +324,7 @@ class MainWindow(HubHost, QMainWindow):
                      (self.utils_panel, "Tools | الأدوات"),
                      (self.ai_panel, "AI | الذكاء الاصطناعي"),
                      (self.ml_panel, "ML | التعلم الآلي")):
-            self.tools_tabs.addTab(_deferred(w), t)
+            self.tools_tabs.addTab(_scrolled(w), t)
         self.tools_tabs.currentChanged.connect(self._flush_tab)
         self.ssh_panel.open_remote.connect(self.open_remote_file)
         self.ssh_panel.open_remote_target.connect(self.open_remote_target)
@@ -2566,10 +2554,11 @@ class MainWindow(HubHost, QMainWindow):
                 rt()
 
     def _flush_tab(self, idx=None):
-        """R49: only the visible tool tab keeps its panel in the widget tree.
+        """R49: bring the tool page that was just shown up to date.
 
-        Hidden tabs are held out, so a theme switch repolishes the window instead of
-        all 48 tabs (5 277 widgets, 1 080 ms). Showing a tab costs ~10-25 ms.
+        ScrollTabs parents only the visible page, which is what keeps a theme switch
+        short, so a page that was hidden during a theme or language change is
+        re-tinted and retranslated here, before it is painted.
         """
         tw = getattr(self, "tools_tabs", None)
         if tw is None:
@@ -2581,31 +2570,14 @@ class MainWindow(HubHost, QMainWindow):
         page = tw.widget(idx)
         if page is None:
             return
-        inner = getattr(page, "_zc_inner", None)
-        # 1) take the panel we are leaving back out of the tree
-        prev = getattr(self, "_tools_prev", None)
-        if prev is not None and prev != idx:
-            pg = tw.widget(prev)
-            take = getattr(pg, "takeWidget", None)
-            if callable(take) and pg.widget() is not None and pg.widget() is getattr(pg, "_zc_inner", None):
-                take()
-        self._tools_prev = idx
-        if inner is None:
-            inner = page  # a page added as a bare panel, not wrapped in a scroll area
-        # 2) parent the panel for the tab we just showed (unless a pop-out took it)
-        if getattr(page, "_zc_pending", None) is not None:
-            page._zc_pending = None
-            if inner.parentWidget() is None:
-                page.setWidget(inner)
-        # 3) theme and language for this page, since the switch passes skip hidden panels
         if getattr(page, "_zc_theme", None) != getattr(self, "mode", None):
-            self._theme_subtree(inner)
+            self._theme_subtree(page)
             page._zc_theme = getattr(self, "mode", None)
         lang = getattr(self, "lang", "en")
         if getattr(page, "_zc_lang", None) != lang:
             from .i18n import apply_language as _al
             try:
-                _al(inner, lang)
+                _al(page, lang)
             except Exception:
                 import traceback
                 traceback.print_exc()
