@@ -84,6 +84,17 @@ def _swap(getter, setter, obj, lang):
     setter(pick(orig, lang))
 
 
+def retranslate_tree(widget):
+    """Re-split the bilingual strings inside a subtree.
+
+    A tool page is built the first time its tab is shown, which can be after a
+    language switch; without this pass its labels keep the raw "EN | AR" text.
+    """
+    if widget is None:
+        return
+    apply_language(widget, _CURRENT)
+
+
 def apply_language(root, lang, app=None):
     global _CURRENT
     _CURRENT = lang

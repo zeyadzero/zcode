@@ -51,6 +51,11 @@ class ScrollTabs(QTabWidget):
                 w._pending = None
                 if pend.parentWidget() is None:
                     w.setWidget(pend)
+                    try:   # a page built after a language switch still has raw "EN | AR" labels
+                        from .i18n import retranslate_tree
+                        retranslate_tree(pend)
+                    except Exception:
+                        pass
         for i in range(self.count()):
             if i == idx:
                 continue
