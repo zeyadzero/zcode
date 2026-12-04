@@ -1071,8 +1071,9 @@ class DataTab(QWidget):
                 self.grid.setItem(i, j, QTableWidgetItem("" if v is None else str(v)))
         self.grid.blockSignals(False)
         self.grid.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
-        self.msg.setText("%d صف — PK: %s | rows — PK: %s" % (len(rows), ", ".join(self._pk) or
-                         "لا يوجد: تتم المطابقة بكل الأعمدة | none, matching on all columns"))
+        _pk_en = ", ".join(self._pk) or "none, matching on all columns"
+        _pk_ar = ", ".join(self._pk) or "لا يوجد: تتم المطابقة بكل الأعمدة"
+        self.msg.setText("%d rows — PK: %s | %d صف — PK: %s" % (len(rows), _pk_en, len(rows), _pk_ar))
 
     def _mark(self, item):
         self._dirty.add(item.row())
