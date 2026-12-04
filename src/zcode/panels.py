@@ -6,7 +6,7 @@ import subprocess
 from PyQt5.QtCore import Qt, QProcess, pyqtSignal
 from .gitgraph import CommitGraphView, parse_log
 from .hint import need, say
-from .i18n import set_textT, pick, current_lang, T
+from .i18n import set_textT, pick, current_lang, T, plural_pair
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
                              QPushButton, QLineEdit, QPlainTextEdit, QComboBox,
                              QListWidget, QTabWidget, QTableWidget, QTableWidgetItem,
@@ -145,7 +145,7 @@ class ActsOnBar(QWidget):
         lay.addWidget(self.lbl, 1)
         if pick_dir is not None:
             b = QPushButton("Change… | غيّر")
-            b.setToolTip("pick the folder this tool works on | اختار الفولدر اللي الأداة تشتغل عليه")
+            b.setToolTip("pick the folder this tool works on | اختر المجلد الذي تعمل عليه الأداة")
             b.clicked.connect(self._pick)
             lay.addWidget(b)
         self.refresh()
@@ -163,17 +163,17 @@ class ActsOnBar(QWidget):
         if self._what == "docker":
             set_textT(self.lbl,
                       "Acts on: the Docker daemon of this machine (images and containers here, not a folder) | "
-                      "بيشتغل على: دوكر بتاع الجهاز ده (صور وكونتينرات الجهاز، مش فولدر)")
+                      "يعمل على: Docker الخاص بهذا الجهاز (صور وحاويات الجهاز، وليس مجلدًا)")
             return
         cwd = self.get_cwd() if self.get_cwd else None
         if cwd:
             set_textT(self.lbl,
                       "Project: %s — every button below runs in this folder | "
-                      "المشروع: %s — كل زرار تحت بيشتغل جوه الفولدر ده" % (cwd, cwd))
+                      "المشروع: %s. كل زر بالأسفل يعمل داخل هذا المجلد" % (cwd, cwd))
         else:
             set_textT(self.lbl,
                       "No project folder open. Open a folder (File > Open Folder or Change…) and this tool works on it. | "
-                      "مفيش فولدر مشروع مفتوح. افتح فولدر (من قايمة File أو زرار غيّر) والأداة دي هتشتغل عليه.")
+                      "لا يوجد مجلد مشروع مفتوح. افتح مجلدًا (من قائمة File أو زر تغيير) وستعمل الأداة عليه.")
 
 
 class GitPanel(CmdRunner):
@@ -239,7 +239,7 @@ class GitPanel(CmdRunner):
         lay.addLayout(row3)
         row4 = QHBoxLayout()
         for label, fn in (("Pull rebase | اسحب ريبيس", self.git_pull_rebase),
-                          ("Undo commit | تراجع عن كوميت", self.git_reset_soft),
+                          ("Undo commit | تراجع عن Commit", self.git_reset_soft),
                           ("Clean | نظّف", self.git_clean)):
             b4 = QPushButton(label)
             b4.clicked.connect(fn)
@@ -271,7 +271,7 @@ class GitPanel(CmdRunner):
     def refresh(self):
         self.acts.refresh()
         if not _which("git"):
-            self.out.setPlainText("git not installed | git مش متثبت")
+            self.out.setPlainText("git not installed | Git غير مثبّت")
             return
         self._gen = getattr(self, "_gen", 0) + 1
         gen = self._gen
@@ -321,7 +321,7 @@ class GitPanel(CmdRunner):
         if not need(self, it, "Pick a changed file in the list first. | اختار ملف متغير من القائمة الأول."):
             return
         if not self.open_diff:
-            say(self, "No diff viewer is available here. | مفيش عارض فرق متاح هنا.")
+            say(self, "No diff viewer is available here. | لا يوجد عارض فروقات متاح هنا.")
             return
         path = it.text()[3:].strip()
         if " -> " in path:
@@ -414,7 +414,7 @@ class GitPanel(CmdRunner):
             self.out.setPlainText("Pick another branch to merge | اختار فرع تاني للدمج")
             return
         r = QMessageBox.question(self, "Merge | دمج",
-                                 "This runs: git merge %s | هينفذ: git merge %s" % (name, name))
+                                 "This runs: git merge %s | سينفّذ: git merge %s" % (name, name))
         if r == QMessageBox.Yes:
             self._git(["merge", name], lambda o, c: (self.out.setPlainText(o), self.refresh()))
 
@@ -431,7 +431,7 @@ class GitPanel(CmdRunner):
         r = QMessageBox.question(
             self, "Undo commit | تراجع عن كوميت",
             "This runs: git reset --soft HEAD~1 (last commit undone, changes stay staged) | "
-            "هينفذ: git reset --soft HEAD~1 (آخر كوميت يتلغي والتعديلات تفضل في الستيج)")
+            "سينفّذ: git reset --soft HEAD~1 (يُلغى آخر Commit وتبقى التعديلات في منطقة التجهيز)")
         if r == QMessageBox.Yes:
             self._git(["reset", "--soft", "HEAD~1"], lambda o, c: (self.out.setPlainText(o), self.refresh()))
 
@@ -439,7 +439,7 @@ class GitPanel(CmdRunner):
         r = QMessageBox.question(
             self, "Clean | تنظيف",
             "This runs: git clean -fd - untracked files are DELETED forever | "
-            "هينفذ: git clean -fd - الملفات غير المتتبعة هتتمسح نهائي")
+            "سينفّذ: git clean -fd. ستُحذف الملفات غير المتتبَّعة نهائيًا")
         if r == QMessageBox.Yes:
             self._git(["clean", "-fd"], lambda o, c: (self.out.setPlainText(o), self.refresh()))
 
@@ -455,7 +455,7 @@ class GitPanel(CmdRunner):
             return
         cur = self.branch.text().replace("⎇ ", "").strip()
         if name == cur:
-            self.out.setPlainText("مش هينفع تمسح الفرع الحالي | cannot delete the current branch")
+            self.out.setPlainText("مش هينفع تمسح الفرع الحالي | لا يمكن حذف الفرع الحالي")
             return
         r = QMessageBox.question(self, "Del branch | امسح فرع",
                                  "Delete branch %s? | تمسح الفرع؟" % name)
@@ -475,8 +475,8 @@ class DockerPanel(CmdRunner):
         if not _which("docker"):
             lay.addWidget(QLabel(
                 "Docker comes with the Z Code package: reinstall Z Code to get it, then this panel "
-                "manages containers and images here. | Docker بييجي مع حزمة Z Code: أعد تسطيب Z Code وهيتسطب، "
-                "وبعدها البانل ده يدير الكونتينرات والصور من هنا."))
+                "manages containers and images here. | يأتي Docker مع حزمة Z Code. أعد تثبيت Z Code ليُثبَّت، وبعدها تدير هذه اللوحة الحاويات والصور من هنا."
+                ))
             return
         self.tabs = QTabWidget()
         lay.addWidget(self.tabs)
@@ -615,16 +615,15 @@ class ComposePanel(CmdRunner):
             "Runs docker compose in the project folder above (needs a compose.yaml / docker-compose.yml). "
             "Up -d starts the services, ps lists them (empty = nothing running yet), Logs shows output, Down stops. "
             "If your compose file uses ${VARS}, Z Code checks .env first and tells you what is missing. | "
-            "بيشغّل docker في فولدر المشروع اللي فوق (لازم يكون فيه ملف كومبوز). "
-            "زرار التشغيل بيشغّل الخدمات، وزرار العرض بيعرضها (فاضي = مفيش حاجة شغالة لسه)، وزرار المخرجات بيعرض اللوج، "
-            "وزرار الإيقاف بيوقفها. لو الملف فيه متغيرات بنفحص ملف البيئة الأول ونقولك إيه الناقص.")
+            "يشغّل Docker في مجلد المشروع بالأعلى (يلزم وجود ملف Compose). زر التشغيل يشغّل الخدمات، وزر العرض يعرضها (فارغ يعني لا شيء يعمل بعد)، وزر المخرجات يعرض السجل، وزر الإيقاف يوقفها. إن كان في الملف متغيرات نفحص ملف البيئة أولًا ونبيّن الناقص."
+            )
         info.setWordWrap(True)
         info.setObjectName("hint")
         lay.addWidget(info)
         if not _which("docker"):
             lay.addWidget(QLabel(
                 "Docker is not installed. Compose commands run in the project folder above once Docker is available. | "
-                "Docker مش متسطب. أوامر Compose بتشتغل في فولدر المشروع اللي فوق أول ما دوكر يتسطب."))
+                "Docker غير مثبّت. تعمل أوامر Compose في مجلد المشروع بالأعلى بمجرد تثبيت Docker."))
             return
         row = QHBoxLayout()
         for label, cmd in (("Up -d", ["up", "-d"]), ("Down", ["down"]),
@@ -651,19 +650,19 @@ class ComposePanel(CmdRunner):
         from .composehelp import find_compose_file
         if not a["compose"]:
             return T("No compose.yaml / docker-compose.yml in this folder. Pick the project folder above. | "
-                     "مفيش compose.yaml أو docker-compose.yml في الفولدر ده. اختار فولدر المشروع من فوق.")
+                     "لا يوجد compose.yaml أو docker-compose.yml في هذا المجلد. اختر مجلد المشروع من الأعلى.")
         if not a["required_missing"] and not a["blank_missing"]:
             return ""
         lines = []
         if a["required_missing"]:
             lines.append(T("Required variables with no value: | متغيرات مطلوبة ومفيش ليها قيمة:") + " " + ", ".join(a["required_missing"]))
         if a["blank_missing"]:
-            lines.append(T("Used but not set (will be blank): | مستخدمة ومش متظبطة (هتبقى فاضية):") + " " + ", ".join(a["blank_missing"]))
+            lines.append(T("Used but not set (will be blank): | مستخدمة وغير مضبوطة (ستكون فارغة):") + " " + ", ".join(a["blank_missing"]))
         if not a["has_env"]:
-            lines.append(T("There is no .env file in this folder. | مفيش ملف .env في الفولدر ده."))
+            lines.append(T("There is no .env file in this folder. | لا يوجد ملف .env في هذا المجلد."))
         if a["example"] and not a["has_env"]:
             lines.append(T("Press \"Create .env from .env.example\", then open .env and fill the values. | "
-                           "اضغط \"اعمل .env من .env.example\" وبعدها افتح .env واملا القيم."))
+                           "انقر \"اعمل .env من .env.example\" ثم افتح .env واملأ القيم."))
         elif not a["example"]:
             lines.append(T("Create a .env file next to the compose file with NAME=value lines. | "
                            "اعمل ملف .env جنب ملف compose فيه سطور NAME=value."))
@@ -683,7 +682,7 @@ class ComposePanel(CmdRunner):
         if ok:
             self.check_env_after = True
             self.out.appendPlainText("\n" + T("Still empty values will be listed when you press Check .env. | "
-                                              "القيم الفاضية هتتعرض لما تضغط افحص .env."))
+                                              "ستظهر القيم الفارغة عند النقر على \"افحص .env\"."))
 
     def _run(self, args):
         from .composehelp import analyse, humanize, is_empty_ps
@@ -705,7 +704,7 @@ class ComposePanel(CmdRunner):
                 return
             if args == ["ps"] and is_empty_ps(o):
                 self.out.setPlainText(T("No containers yet. Press Up -d to start the services. | "
-                                        "مفيش كونتينرز لسه. اضغط Up -d عشان تشغّل الخدمات."))
+                                        "لا توجد حاويات بعد. انقر Up -d لتشغيل الخدمات."))
                 return
             self.out.setPlainText(o or T("(done) | (تم)"))
         self.run(base + args, cwd=cwd, on_done=done)
@@ -721,16 +720,16 @@ class K8sPanel(CmdRunner):
         if not _which("kubectl"):
             lay.addWidget(QLabel(
                 "kubectl is not installed. Install it and configure a cluster (kubeconfig); this panel then reads "
-                "that cluster and applies YAML from the project folder above. | kubectl مش متسطب. سطّبه وظبّط الكلاستر "
-                "(kubeconfig)؛ البانل ده بعدها بيقرا من الكلاستر ده وبيعمل apply للـ YAML من فولدر المشروع اللي فوق."))
+                "that cluster and applies YAML from the project folder above. | kubectl غير مثبّت. ثبّته واضبط العنقود (kubeconfig)، وبعدها تقرأ هذه اللوحة من العنقود وتطبّق (apply) ملفات YAML من مجلد المشروع بالأعلى."
+                ))
             return
         self.ctx = QLabel()
         self.ctx.setObjectName("hint")
         lay.addWidget(self.ctx)
         self.run(["kubectl", "config", "current-context"],
                  on_done=lambda o, c: set_textT(
-                     self.ctx, "Cluster context: %s — get/apply act on this cluster | سياق الكلاستر: %s — أوامر get/apply بتشتغل على الكلاستر ده"
-                     % (o.strip() or "(none configured)", o.strip() or "(لسه متظبطش)")))
+                     self.ctx, "Cluster context: %s — get/apply act on this cluster | سياق العنقود: %s. تعمل أوامر get/apply على هذا العنقود"
+                     % (o.strip() or "(none configured)", o.strip() or "(غير مضبوط بعد)")))
         nsrow = QHBoxLayout()
         nsrow.addWidget(QLabel("namespace:"))
         self.ns = QLineEdit("default")
@@ -776,7 +775,7 @@ class SSHKeyGenDialog(QDialog):
         lay = QVBoxLayout(self)
         info = QLabel(
             T("The passphrase (optional) goes straight to ssh-keygen and is never stored. | "
-              "الباسفراز (اختياري) بيروح لـssh-keygen على طول ومش بيتخزن أبدا."))
+              "عبارة المرور (اختيارية) تُمرَّر إلى ssh-keygen مباشرة ولا تُخزَّن أبدًا."))
         info.setWordWrap(True)
         info.setObjectName("hint")
         lay.addWidget(info)
@@ -837,7 +836,7 @@ class SSHKeyGenDialog(QDialog):
 
     def _pick_path(self):
         from PyQt5.QtWidgets import QFileDialog
-        f, _ = QFileDialog.getSaveFileName(self, T("Save private key as | احفظ المفتاح فين"),
+        f, _ = QFileDialog.getSaveFileName(self, T("Save private key as | مكان حفظ المفتاح"),
                                            self.k_path.text())
         if f:
             self.k_path.setText(f)
@@ -848,7 +847,7 @@ class SSHKeyGenDialog(QDialog):
             self.err.setText(T("choose where to save the key | اختر مكان الحفظ الأول"))
             return
         if self.k_pass.text() != self.k_pass2.text():
-            self.err.setText(T("passphrases do not match | الباسفرازين مش متطابقين"))
+            self.err.setText(T("passphrases do not match | عبارتا المرور غير متطابقتين"))
             return
         self.result = (os.path.expanduser(path), self.k_type.currentText(),
                        self.k_bits.value(), self.k_comment.text().strip(), self.k_pass.text())
@@ -864,15 +863,14 @@ def explain_ssh_error(out):
         return T("The server refused your key (or this account has no key set up) - it is not a Z Code permission problem. "
                  "Fix: SSH Keys tab > Copy to server (ssh-copy-id) once, or set the Key field. For a password login use "
                  "\"Run in terminal\" below. | "
-                 "السيرفر رفض المفتاح (أو الحساب ده مفيهوش مفتاح) - مش مشكلة صلاحيات في Z Code. "
-                 "الحل: تاب مفاتيح SSH > انسخ لسيرفر (ssh-copy-id) مرة واحدة، أو حدد خانة المفتاح. "
-                 "لو بتدخل بباسورد استخدم \"شغّل في الطرفية\" تحت.")
+                 "رفض الخادم المفتاح (أو لا يوجد مفتاح لهذا الحساب). هذه ليست مشكلة صلاحيات في Z Code. إن كنت تدخل بكلمة مرور فاستخدم \"التشغيل في الطرفية\" بالأسفل."
+                 )
     if "host key verification failed" in o:
         return T("Host key not trusted yet. Connect once with the Connect button (answer yes) then retry. | "
-                 "مفتاح الهوست مش متأكد منه لسه. اتصل مرة بزرار Connect (اكتب yes) وبعدها جرّب تاني.")
+                 "لم يتم التحقق من مفتاح المضيف بعد. اتصل مرة بزر Connect (اكتب yes) ثم أعد المحاولة.")
     if "connection timed out" in o or "no route to host" in o or "connection refused" in o or "could not resolve" in o:
         return T("Cannot reach the server: check the host, the port and that sshd is running. | "
-                 "مش قادر يوصل للسيرفر: راجع الهوست والبورت وإن sshd شغال.")
+                 "تعذّر الوصول إلى الخادم. راجع المضيف والمنفذ وتأكد أن sshd يعمل.")
     return ""
 
 
@@ -894,7 +892,7 @@ def explain_host(host):
             parsed = ""
         if bad:
             return (parsed or h), T("the host %s is not a full IPv4 address - ssh will dial %s instead. Check for a typo | "
-                                    "الهوست %s مش عنوان IPv4 كامل - ssh هيتصل بـ %s. راجع إن مفيش غلطة في الكتابة"
+                                    "المضيف %s ليس عنوان IPv4 كاملًا، وسيتصل ssh بالعنوان %s. تأكد من عدم وجود خطأ في الكتابة"
                                     % (h, parsed or "?", h, parsed or "?"))
         return parsed, ""
     return h, ""
@@ -931,8 +929,8 @@ class SSHPanel(CmdRunner):
             "Connect to a server over SSH: fill the form and press Connect - a terminal opens and ssh asks "
             "for the password THERE (Z Code never stores passwords). With key auth just pick your private key. "
             "Saved entries keep host/user/port/key path only. | "
-            "اتصل بسيرفر عن طريق SSH: املا الفورم ودوس اتصل - بتفتح طرفية وssh بيسأل عن الباسورد جواها "
-            "(Z Code مبيخزنش باسورد أبدا). لو عندك مفتاح اختاره. المحفوظ بيبقى الهوست والمستخدم والبورت ومسار المفتاح بس.")
+            "اتصل بخادم عبر SSH: املأ النموذج ثم انقر اتصال، فتُفتح طرفية ويسأل ssh عن كلمة المرور بداخلها (Z Code لا يخزّن كلمات المرور أبدًا). إن كان لديك مفتاح فاختره. المحفوظ هو المضيف والمستخدم والمنفذ ومسار المفتاح فقط."
+            )
         info.setWordWrap(True)
         info.setObjectName("hint")
         lay.addWidget(info)
@@ -959,7 +957,7 @@ class SSHPanel(CmdRunner):
         else:
             self.zssh_box.setChecked(False)
             self.zssh_box.setEnabled(False)
-            self.zssh_box.setToolTip(T("zssh is not installed (ships with zeroshell 1.21.0+) | zssh مش متسطّب (بييجي مع zeroshell 1.21.0+)"))
+            self.zssh_box.setToolTip(T("zssh is not installed (ships with zeroshell 1.21.0+) | zssh غير مثبّت (يأتي مع zeroshell 1.21.0 أو أحدث)"))
         lay.addWidget(self.zssh_box)
 
         form = QFormLayout()
@@ -990,7 +988,7 @@ class SSHPanel(CmdRunner):
         lay.addLayout(form)
 
         brow = QHBoxLayout()
-        conn = QPushButton("Connect | اتصل")
+        conn = QPushButton("Connect | اتصال")
         conn.setObjectName("accent")
         conn.clicked.connect(self.connect_now)
         save = QPushButton("Save | احفظ")
@@ -1017,7 +1015,7 @@ class SSHPanel(CmdRunner):
         lay.addWidget(self.saved, 1)
         self.saved_empty = QLabel(
             "No saved servers yet - fill the form and press Save. Double-click a saved server to connect. | "
-            "مفيش سيرفرات محفوظة - املا الفورم ودوس احفظ. دبل-كليك على أي سيرفر محفوظ للاتصال.")
+            "لا توجد خوادم محفوظة. املأ النموذج وانقر حفظ، ثم انقر مرتين على أي خادم محفوظ للاتصال.")
         self.saved_empty.setWordWrap(True)
         self.saved_empty.setObjectName("hint")
         lay.addWidget(self.saved_empty)
@@ -1051,7 +1049,7 @@ class SSHPanel(CmdRunner):
             r = QMessageBox.question(
                 self, T("Overwrite? | استبدال؟"),
                 T("%s exists - this runs ssh-keygen with OVERWRITE, old key is lost | "
-                  "الملف %s موجود - هيتبدل نهائيا" % (path, path)))
+                  "الملف %s موجود وسيُستبدل نهائيًا" % (path, path)))
             if r != QMessageBox.Yes:
                 return
             os.unlink(path)
@@ -1074,7 +1072,7 @@ class SSHPanel(CmdRunner):
                 except OSError:
                     pass
                 self.f_key.setText(path)
-                self.out.setPlainText(T("key generated ✓ | المفتاح اتولّد ✓") + " -> " + path + "\n" + o)
+                self.out.setPlainText(T("key generated ✓ | تم إنشاء المفتاح ✓") + " -> " + path + "\n" + o)
             else:
                 self.out.setPlainText(T("ssh-keygen failed | فشل ssh-keygen") + ": " + o)
         self.run(args, input_text=stdin, on_done=done, no_tty=True)
@@ -1109,12 +1107,12 @@ class SSHPanel(CmdRunner):
             return
         cb = getattr(self, "term_requested", None)
         if not cb:
-            self.out.setPlainText("internal error: terminal callback not wired | خطأ داخلي: الطرفية مش موصولة")
+            self.out.setPlainText("internal error: terminal callback not wired | خطأ داخلي: الطرفية غير موصولة")
             return
         dialed, warn = explain_host(host)
         lines = [T("opening a terminal for %s … | بفتح طرفية لـ %s …" % (self._conn_label(), self._conn_label()))]
         if dialed and dialed != host:
-            lines.append(T("connecting to %s (ssh reads %s as this) | هيتصل بـ %s (ssh بيفهم %s كده)" % (dialed, host, dialed, host)))
+            lines.append(T("connecting to %s (ssh reads %s as this) | سيتصل بـ %s (يفهمه ssh على أنه %s)" % (dialed, host, dialed, host)))
         if warn:
             lines.append("⚠ " + warn)
         self.out.setPlainText("\n".join(lines))
@@ -1231,7 +1229,7 @@ class SSHPanel(CmdRunner):
             if self._row_matches(self.saved.item(r).text(), rec):
                 self.saved.setCurrentRow(r)
                 break
-        self.out.setPlainText(T(("updated %s | اتعدّل %s") if edited else ("saved %s | اتحفظ %s"))
+        self.out.setPlainText(T(("updated %s | تم تعديل %s") if edited else ("saved %s | تم حفظ %s"))
                               if False else T(("updated %s | اتعدّل %s" if edited else "saved %s | اتحفظ %s") % (self._conn_label(), self._conn_label())))
 
     @staticmethod
@@ -1256,9 +1254,9 @@ class SSHPanel(CmdRunner):
             del self._conns[r]
             self._save_all()
             label = (gone.get("user", "") + "@" if gone.get("user") else "") + gone.get("host", "")
-            self.out.setPlainText(T("deleted %s | اتحذف %s" % (label, label)))
+            self.out.setPlainText(T("deleted %s | تم حذف %s" % (label, label)))
         else:
-            self.out.setPlainText("Select a saved server first (or fill the form to match it) | اختر سيرفر محفوظ الأول (أو املا الفورم بنفس بياناته)")
+            self.out.setPlainText("Select a saved server first (or fill the form to match it) | اختر خادمًا محفوظًا أولًا (أو املأ النموذج ببياناته)")
 
     def _load_into_form(self, item):
         r = self.saved.row(item)
@@ -1273,7 +1271,7 @@ class SSHPanel(CmdRunner):
         """Import Host entries from ~/.ssh/config into the saved servers list."""
         cfg = os.path.expanduser("~/.ssh/config")
         if not os.path.exists(cfg):
-            self.out.setPlainText("no ~/.ssh/config | مفيش ملف إعدادات")
+            self.out.setPlainText("no ~/.ssh/config | لا يوجد ملف ~/.ssh/config")
             return
         added = 0
         try:
@@ -1308,7 +1306,7 @@ class SSHPanel(CmdRunner):
                     added += 1
             if added:
                 self._save_all()
-            self.out.setPlainText(f"imported {added} host(s) | اتضاف {added} سيرفر")
+            self.out.setPlainText(f"imported {added} host(s) | " + plural_pair(added, "server", oblique=True)[1].join(["تمت إضافة ", ""]))
         except OSError as ex:
             self.out.setPlainText(str(ex))
 
@@ -1359,8 +1357,8 @@ class SSHPanel(CmdRunner):
         hint = QLabel(
             "Copy files with scp. Key and ssh-agent auth work directly; for a password press Password... once "
             "(kept in memory only, never saved). The exact command is always shown. | "
-            "انسخ ملفات بـ scp. المفتاح وssh-agent شغالين على طول؛ لو بتدخل بباسورد دوس باسورد... مرة واحدة "
-            "(بيتحفظ في الذاكرة بس). الأمر الكامل باين دايما.")
+            "انسخ الملفات عبر scp. المفتاح وssh-agent يعملان مباشرة؛ إن كنت تدخل بكلمة مرور فانقر \"كلمة المرور…\" مرة واحدة (تُحفظ في الذاكرة فقط). الأمر الكامل ظاهر دائمًا."
+            )
         hint.setWordWrap(True)
         hint.setObjectName("hint")
         lay.addWidget(hint)
@@ -1409,7 +1407,7 @@ class SSHPanel(CmdRunner):
         prow.addWidget(trm, 1)
         lay.addLayout(prow)
         self.tout = OutputBox()
-        self.tout.setPlaceholderText(T("The scp command and its result appear here. | أمر scp ونتيجته بيظهروا هنا."))
+        self.tout.setPlaceholderText(T("The scp command and its result appear here. | يظهر أمر scp ونتيجته هنا."))
         lay.addWidget(self.tout, 1)
         return w
 
@@ -1419,10 +1417,10 @@ class SSHPanel(CmdRunner):
         runner = getattr(self, "run_in_terminal", None)
         if not last:
             self.tout.setPlainText(T("Press Upload or Download first, then use this to retry with a password prompt. | "
-                                     "اضغط ارفع أو نزّل الأول وبعدها استخدم ده لو عايز تعيد بباسورد."))
+                                     "انقر رفع أو تنزيل أولًا، ثم استخدم هذا إن أردت الإعادة بكلمة مرور."))
             return
         if not runner:
-            self.tout.setPlainText(T("Terminal not available. | الطرفية مش متاحة."))
+            self.tout.setPlainText(T("Terminal not available. | الطرفية غير متاحة."))
             return
         _u, _h, port, key = self._target()
         argv = ["scp", "-P", port] + (["-i", os.path.expanduser(key)] if key else []) + list(last)
@@ -1438,7 +1436,7 @@ class SSHPanel(CmdRunner):
         from PyQt5.QtWidgets import QInputDialog, QLineEdit as _LE
         user, host, _p, _k = self._target()
         pw, ok = QInputDialog.getText(self, "scp password | باسورد النقل",
-                                      T("Password for %s@%s (memory only, never saved) | باسورد %s@%s (في الذاكرة بس، مش بيتخزن)")
+                                      T("Password for %s@%s (memory only, never saved) | كلمة مرور %s@%s (في الذاكرة فقط، لا تُخزَّن)")
                                       % (user, host, user, host), _LE.Password)
         if ok:
             self._scp_password = pw
@@ -1481,7 +1479,7 @@ class SSHPanel(CmdRunner):
         self.tout.setPlainText("$ " + " ".join(args))
         self._last_scp = (local, dst)
         self._run_scp(args, lambda o, c: self.tout.setPlainText(
-            "$ " + " ".join(args) + ("\n\n" + T("uploaded ✓ | اترفع ✓") if c == 0 else "\n\n" + (explain_ssh_error(o) + "\n\n" if explain_ssh_error(o) else "") + o)))
+            "$ " + " ".join(args) + ("\n\n" + T("uploaded ✓ | تم الرفع ✓") if c == 0 else "\n\n" + (explain_ssh_error(o) + "\n\n" if explain_ssh_error(o) else "") + o)))
 
     def do_download(self):
         user, host, _port, _key = self._target()
@@ -1495,7 +1493,7 @@ class SSHPanel(CmdRunner):
         self.tout.setPlainText("$ " + " ".join(args))
         self._last_scp = (src, localdir)
         self._run_scp(args, lambda o, c: self.tout.setPlainText(
-            "$ " + " ".join(args) + ("\n\n" + T("downloaded ✓ | اتنزّل ✓") if c == 0 else "\n\n" + (explain_ssh_error(o) + "\n\n" if explain_ssh_error(o) else "") + o)))
+            "$ " + " ".join(args) + ("\n\n" + T("downloaded ✓ | تم التنزيل ✓") if c == 0 else "\n\n" + (explain_ssh_error(o) + "\n\n" if explain_ssh_error(o) else "") + o)))
 
     # ================= Tunnels tab =================
     def _build_tunnels_tab(self):
@@ -1505,9 +1503,8 @@ class SSHPanel(CmdRunner):
             "SSH port forwards. Local (-L): a port on YOUR machine forwards to a host the server can reach. "
             "Remote (-R): a port on the SERVER forwards back to your machine. Key auth only (-N: no shell). "
             "Tunnels close when Z Code quits. | "
-            "تمرير بورتات SSH. محلي (-L): بورت على جهازك بيوصل لهوست السيرفر شايفه. "
-            "عكسي (-R): بورت على السيرفر بيرجع لجهازك. بمفتاح بس (-N: من غير شل). "
-            "التانلز بتقفل لما Z Code يقفل.")
+            "تمرير منافذ SSH. محلي (-L): منفذ على جهازك يصل إلى مضيف يراه الخادم. عكسي (-R): منفذ على الخادم يعود إلى جهازك. بالمفتاح فقط (-N: بلا شل). تُغلق الأنفاق عند إغلاق Z Code."
+            )
         hint.setWordWrap(True)
         hint.setObjectName("hint")
         lay.addWidget(hint)
@@ -1530,7 +1527,7 @@ class SSHPanel(CmdRunner):
 
         self.tn_list = QVBoxLayout()
         lay.addLayout(self.tn_list, 1)
-        self.tn_empty = QLabel("no active tunnels | مفيش تانلز شغالة")
+        self.tn_empty = QLabel("no active tunnels | لا توجد أنفاق تعمل")
         self.tn_empty.setObjectName("hint")
         self.tn_list.addWidget(self.tn_empty)
         self.fout = OutputBox()
@@ -1605,7 +1602,7 @@ class SSHPanel(CmdRunner):
             entry["row"] = None
         self.tn_empty.setVisible(not self._forwards)
         if not quiet:
-            self.fout.setPlainText("stopped | اتوقف: " + entry["desc"])
+            self.fout.setPlainText("stopped | تم الإيقاف: " + entry["desc"])
 
 
 def _q(p):
@@ -1623,14 +1620,14 @@ class AWSPanel(CmdRunner):
         lay = QVBoxLayout(self)
         # acts-on bar: which identity and region every command hits
         bar = QHBoxLayout()
-        bar.addWidget(QLabel("Acts on | بيشتغل على:"))
+        bar.addWidget(QLabel("Acts on | يعمل على:"))
         self.profile = QComboBox()
         self.profile.setEditable(True)
         self.profile.setToolTip("aws cli profile (from ~/.aws/credentials) | بروفايل aws cli")
         self.region = QComboBox()
         self.region.setEditable(True)
         self.region.addItems(self.REGIONS)
-        self.region.setToolTip("AWS region every command uses | المنطقة اللي كل أمر بيستخدمها")
+        self.region.setToolTip("AWS region every command uses | المنطقة التي يستخدمها كل أمر")
         bar.addWidget(QLabel("profile | بروفايل:"))
         bar.addWidget(self.profile, 1)
         bar.addWidget(QLabel("region | المنطقة:"))
@@ -1660,25 +1657,25 @@ class AWSPanel(CmdRunner):
             set_textT(self.note,
                       "aws cli comes with the Z Code package: reinstall Z Code to get it, "
                       "then press Configure to run 'aws configure' in the terminal - credentials stay with the aws cli, "
-                      "Z Code never stores them. | aws cli بييجي مع حزمة Z Code: أعد تسطيب Z Code وهيتسطب، "
-                      "وبعدين دوس 'ظبّط من الطرفية' عشان يشتغل aws configure في الطرفية - البيانات بتفضل عند aws cli، Z Code مبيخزنش حاجة.")
+                      "Z Code never stores them. | يأتي aws cli مع حزمة Z Code. أعد تثبيت Z Code ليُثبَّت، ثم انقر \"الضبط من الطرفية\" ليعمل aws configure داخل الطرفية. تبقى البيانات عند aws cli ولا يخزّن Z Code شيئًا."
+                      )
             for b in self._cmd_buttons:
                 b.setEnabled(False)
-            cb = QPushButton("Configure in terminal | ظبّط من الطرفية")
+            cb = QPushButton("Configure in terminal | الضبط من الطرفية")
             cb.clicked.connect(self._configure)
             lay.addWidget(cb)
         elif not self._profiles:
             set_textT(self.note,
                       "aws cli is installed but no credentials are configured. Press Configure to run 'aws configure' "
-                      "in the terminal; Z Code never sees or stores the keys. | aws cli متسطب بس مفيش بيانات دخول متظبطة. "
-                      "دوس 'ظبّط من الطرفية' عشان يشتغل aws configure في الطرفية؛ Z Code مبيشوفش ولا بيخزن المفاتيح.")
-            cb = QPushButton("Configure in terminal | ظبّط من الطرفية")
+                      "in the terminal; Z Code never sees or stores the keys. | aws cli مثبّت لكن لا توجد بيانات دخول مضبوطة. انقر \"الضبط من الطرفية\" ليعمل aws configure داخل الطرفية؛ لا يرى Z Code المفاتيح ولا يخزّنها."
+                      )
+            cb = QPushButton("Configure in terminal | الضبط من الطرفية")
             cb.clicked.connect(self._configure)
             lay.addWidget(cb)
         else:
             set_textT(self.note,
                       "Commands run via the real aws cli with the profile and region above; Z Code never stores credentials. | "
-                      "الأوامر بتشتغل بـ aws cli الحقيقي بالبروفايل والمنطقة اللي فوق؛ Z Code مبيخزنش أي بيانات دخول.")
+                      "تعمل الأوامر عبر aws cli الحقيقي بالـ profile والمنطقة بالأعلى؛ لا يخزّن Z Code أي بيانات دخول.")
 
     def _load_profiles(self):
         import configparser
