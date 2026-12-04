@@ -32,7 +32,7 @@ def wait(cond, sec=15):
 proj = tempfile.mkdtemp()
 src = "def add(a, b):\n    total = a + b\n    return total\n\nx = 5\ny = add(x, 2)\nz = y * 2\nprint(z)\n"
 open(proj + "/prog.py", "w").write(src)
-w = MainWindow(proj); w.show(); w.open_path(proj + "/prog.py")
+w = MainWindow(proj); w.show(); app.processEvents(); w.open_path(proj + "/prog.py")
 ed = w.current_editor(); dp = w.debug_panel
 # shortcuts
 def key(act): return act.shortcut().toString()

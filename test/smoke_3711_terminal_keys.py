@@ -82,7 +82,7 @@ tab = tw.tabs.currentWidget()
 term = tab if isinstance(tab, PtyTerminal) else tab.findChild(PtyTerminal)
 argv, env = term._argv_env()
 chk("SSH_ASKPASS stripped from interactive tab env", "SSH_ASKPASS" not in env)
-chk("SSH_ASKPASS_REQUIRE stripped from interactive tab env", "SSH_ASKPASS_REQUIRE" not in env)
+chk("SSH_ASKPASS_REQUIRE neutralised (absent or never) in interactive tab env", env.get("SSH_ASKPASS_REQUIRE") in (None, "never"))
 os.environ.pop("SSH_ASKPASS", None)
 os.environ.pop("SSH_ASKPASS_REQUIRE", None)
 

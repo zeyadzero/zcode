@@ -44,7 +44,7 @@ app = QApplication.instance() or QApplication(sys.argv)
 from zcode.i18n import install_guards
 install_guards()
 from zcode.mainwindow import MainWindow
-w = MainWindow(tempfile.mkdtemp())
+w = MainWindow(tempfile.mkdtemp()); app.processEvents()
 
 rlog = os.path.join(tmp, "rec.jsonl")
 open(rlog, "w").close()

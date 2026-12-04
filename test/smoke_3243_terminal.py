@@ -52,8 +52,8 @@ chk(txt().count("%d %d" % (v.rows, v.cols)) >= 1, "resize reaches the shell %dx%
 # history + completion
 run("echo AAA111", "AAA111"); typ("\x1b[A"); pump(.4); typ("\r"); pump(.6)
 chk(txt().count("AAA111") >= 3, "Up-arrow recalls the last command (%d)" % txt().count("AAA111"))
-typ("ls /us\t"); pump(.8)
-chk("ls /usr/" in txt(), "Tab completion"); typ("\x03"); pump(.4)
+typ("ls /usr/shar\t"); pump(.8)
+chk("ls /usr/share/" in txt(), "Tab completion"); typ("\x03"); pump(.4)
 # Ctrl+C
 typ("sleep 30\r"); pump(.5); typ("\x03"); pump(.6)
 run("echo AFTERINT", "AFTERINT"); chk("AFTERINT" in txt(), "Ctrl+C interrupts sleep")
