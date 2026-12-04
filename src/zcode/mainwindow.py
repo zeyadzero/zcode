@@ -2726,8 +2726,8 @@ class MainWindow(HubHost, QMainWindow):
         if not repo:
             if manual:
                 QMessageBox.information(self, T("Updates | التحديثات"), T(
-                    "No update repo is set yet - use Set update repo first. | "
-                    "لم يُضبط مستودع التحديثات بعد. اضبط مستودع التحديث أولًا."))
+                    "No update repo is set yet. Open Help > Set update repo and enter owner/name. | "
+                    "لم يُضبط مستودع التحديثات بعد. افتح مساعدة > ضبط مستودع التحديث وأدخل المالك/الاسم."))
             return
         if not updater.updates_enabled(st):
             if manual:
