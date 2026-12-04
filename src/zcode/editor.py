@@ -222,6 +222,22 @@ class CodeEditor(QsciScintilla):
             _FACTORY["diff"] = QsciLexerDiff
         cls = _FACTORY.get(langregistry.lexer_for(self.lang))
         lexer = cls(self) if cls else None
+        if lexer is None and self.file_path:
+            try:
+                from . import vsix
+                g = vsix.grammar_for(self.file_path)
+            except Exception:
+                g = None
+            if g is not None:
+                from .tmlexer import TMLexer
+                lexer = TMLexer(self, g)
+                lexer.set_theme(colors)
+                lexer.setDefaultPaper(QColor(colors["paper"]))
+                lexer.setDefaultColor(QColor(colors["text"]))
+                lexer.setFont(_mono_font())
+                self.setLexer(lexer)
+                self.tm_grammar = g
+                lexer = None
         if lexer is None and self.lang == "haskell":
             from .haskelllex import HaskellLexer
             lexer = HaskellLexer(self)

@@ -105,10 +105,22 @@ def install(path):
                 out["report"].append("grammar kept: %s" % g.get("scopeName", "?"))
             except Exception as e:
                 out["report"].append("grammar skipped: %s" % e)
+    langs = {l.get("id"): l for l in (c.get("languages") or []) if l.get("id")}
+    out["bindings"] = []
+    for lang, scope, gpath in out["grammars"]:
+        l = langs.get(lang, {})
+        exts = [e.lower() for e in (l.get("extensions") or [])]
+        names = [f.lower() for f in (l.get("filenames") or [])]
+        if exts or names:
+            out["bindings"].append(dict(extensions=exts, filenames=names, grammar=gpath, scope=scope))
+        else:
+            out["report"].append("grammar %s has no file extension to bind to, not used" % scope)
     for line in no:
         out["report"].append("NOT SUPPORTED: " + line)
+    out["report"].append("grammar ceiling: TextMate-lite handles simple match and begin/end rules, captures and "
+                         "includes; injections, embedded languages and 'while' rules are not supported")
     json.dump(dict(manifest={k: manifest.get(k) for k in ("name", "publisher", "displayName", "version")},
-                   themes=out["imported_themes"], snippets=out["snippets"], grammars=out["grammars"],
+                   themes=out["imported_themes"], snippets=out["snippets"], grammars=out["grammars"], bindings=out["bindings"],
                    unsupported=no), open(os.path.join(dest, "zcode-extension.json"), "w"), indent=1)
     return out
 
@@ -125,6 +137,25 @@ def installed():
                 except Exception:
                     pass
     return res
+
+
+GRAMMAR_CEILING = ("Highlighting from an extension grammar uses TextMate-lite: simple rules only. | "
+                   "التلوين من قواعد الامتداد يعتمد TextMate مبسّطًا: قواعد بسيطة فقط.")
+
+
+def grammar_for(path):
+    """-> Grammar for a file from an installed extension, or None. Only used for files Z Code has no lexer for."""
+    from . import tmgrammar
+    base = os.path.basename(path or "").lower()
+    ext = os.path.splitext(base)[1]
+    for _id, meta in installed():
+        for b in meta.get("bindings", []):
+            if ext in b["extensions"] or base in b["filenames"]:
+                try:
+                    return tmgrammar.load(b["grammar"])
+                except Exception:
+                    return None
+    return None
 
 
 def remove(ext_id):
