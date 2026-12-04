@@ -44,8 +44,13 @@ class ScrollTabs(QTabWidget):
     def _inner(w):
         # pages can be double-wrapped: mainwindow._scrolled (_zc_inner) inside
         # ScrollTabs._wrap (_page) - unwrap both to reach the real page
-        w = getattr(w, "_page", w)
-        return getattr(w, "_zc_inner", w)
+        # only our own QScrollArea wrappers carry the hook: a page with its own
+        # "_page" attribute (CommandPanel) must not be mistaken for a wrapper
+        if isinstance(w, QScrollArea):
+            w = getattr(w, "_page", w)
+        if isinstance(w, QScrollArea):
+            w = getattr(w, "_zc_inner", w)
+        return w
 
     def widget(self, i):
         w = super().widget(i)
@@ -74,7 +79,7 @@ class ScrollTabs(QTabWidget):
         super().removeTab(i)
         if w is None:
             return
-        outer = getattr(w, "_page", None)
+        outer = getattr(w, "_page", None) if isinstance(w, QScrollArea) else None
         try:
             if outer is not None:
                 w.takeWidget()                 # outer wrapper lets go of its child
