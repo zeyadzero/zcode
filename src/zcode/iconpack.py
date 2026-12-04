@@ -100,7 +100,7 @@ class IconLib:
     def import_pack(self, path):
         """Import a folder or zip of SVGs into the user packs dir. Returns (count, msg)."""
         if not os.path.exists(path):
-            return 0, "مش موجود | not found"
+            return 0, "not found | غير موجود"
         name = os.path.splitext(os.path.basename(path.rstrip("/")))[0]
         dest = os.path.join(USER_PACKS_DIR, name)
         os.makedirs(dest, exist_ok=True)

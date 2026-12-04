@@ -455,7 +455,7 @@ class GitPanel(CmdRunner):
             return
         cur = self.branch.text().replace("⎇ ", "").strip()
         if name == cur:
-            self.out.setPlainText("مش هينفع تمسح الفرع الحالي | لا يمكن حذف الفرع الحالي")
+            self.out.setPlainText("cannot delete the current branch | لا يمكن حذف الفرع الحالي")
             return
         r = QMessageBox.question(self, "Del branch | حذف الفرع",
                                  "Delete branch %s? | تمسح الفرع؟" % name)

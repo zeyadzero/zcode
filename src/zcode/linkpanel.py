@@ -12,7 +12,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
                              QPushButton, QFrame)
 
 T = {
-    "ar": {"title": "خريطة Docker", "demo": "بيانات وهمية", "live": "بيانات حية",
+    "ar": {"title": "خريطة Docker", "demo": "بيانات تجريبية", "live": "بيانات فعلية",
            "none": "لا توجد containers تعمل. شغّل واحدًا وسيظهر هنا.",
            "missing": "Docker غير مثبّت على الجهاز.", "denied": "لا توجد صلاحية Docker.",
            "legend": "مربع = حاوية · دائرة = شبكة · نقط = ترافيك · اسحب أي عنصر"},

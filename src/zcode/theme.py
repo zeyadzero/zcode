@@ -111,17 +111,17 @@ THEMES = {
 
 # ---- 3.90.9: Rider (JetBrains) and Visual Studio families as real themes ----
 # Palette sources (see the release note for what is published vs interpolated):
-#  Rider Darcula / Rider Light: JetBrains Darcula and IntelliJ Light editor
-#  schemes (published editor hex values); chrome and ANSI16 partly interpolated.
+#  Rider Darcula / Rider Light: dark and light schemes inspired by the JetBrains
+#  editor look (not exact copies); chrome and ANSI16 partly interpolated.
 #  VS Dark / VS Light: Visual Studio "Dark+/Light+" editor tokens and the
 #  VS Code integrated-terminal ANSI16 (published).  VS Blue: interpolated
 #  (see note), no published editor scheme.
 THEMES.update({
     "Rider Darcula": dict(
         bg="#2B2D30", panel="#3C3F41", panel2="#45494A", border="#323232",
-        text="#BBBBBB", dim="#8C8C8C", sel="#214283", editor_bg="#2B2B2B",
-        gutter="#313335", caret="#BBBBBB", accent="#4A88C7", accent_dim="#3A6C9E",
-        keyword="#D6803A", string="#7C9B69", comment="#8A8A8A", number="#6897BB",
+        text="#BBBBBB", dim="#A9A9A9", sel="#214283", editor_bg="#2B2B2B",
+        gutter="#313335", caret="#BBBBBB", accent="#82ADD8", accent_dim="#3A6C9E",
+        keyword="#D6803A", string="#7C9B69", comment="#929292", number="#6897BB",
         operator="#A9B7C6", cls="#A9B7C6", func="#FFC66D",
         caret_line="#323232", indent_guide="#3F4142",
         term_bg="#2B2B2B", term_fg="#BBBBBB", ghost="#7F7F7F",

@@ -91,7 +91,7 @@ class CronPanel(QWidget):
         super().__init__(parent)
         lay = QVBoxLayout(self)
         if not shutil.which("crontab"):
-            lay.addWidget(QLabel("crontab مش متاح | crontab not available"))
+            lay.addWidget(QLabel("crontab not available | crontab غير متاح"))
             return
 
         # presets fill the fields

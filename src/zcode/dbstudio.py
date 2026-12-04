@@ -1072,7 +1072,7 @@ def routine_definition(backend, name, rtype=None):
         if not rows or not rows[0][0]:
             raise RuntimeError("تعذّر العثور على الإجراء | routine not found: %s" % name)
         return rows[0][0]
-    raise RuntimeError("الإجراءات مش متاحة في %s | routines not available for %s" % (kind, kind))
+    raise RuntimeError("routines not available for %s | الإجراءات غير متاحة في %s" % (kind, kind))
 
 
 def routine_apply(backend, name, rtype, sql, old_sql=None):
