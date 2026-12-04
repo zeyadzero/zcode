@@ -130,8 +130,8 @@ THEMES.update({
     ),
     "Rider Light": dict(
         bg="#F7F8FA", panel="#F2F2F2", panel2="#E6E9EE", border="#C9CCD6",
-        text="#080808", dim="#6C707E", sel="#A6D2FF", editor_bg="#FFFFFF",
-        gutter="#F0F0F0", caret="#000000", accent="#3574F0", accent_dim="#5C8CF0",
+        text="#080808", dim="#696D7A", sel="#A6D2FF", editor_bg="#FFFFFF",
+        gutter="#F0F0F0", caret="#000000", accent="#3068D8", accent_dim="#5C8CF0",
         keyword="#0033B3", string="#067D17", comment="#6A6E78", number="#1750EB",
         operator="#080808", cls="#00627A", func="#00627A",
         caret_line="#FCFAED", indent_guide="#E0E0E0",
@@ -142,7 +142,7 @@ THEMES.update({
     "VS Dark": dict(
         bg="#1F1F1F", panel="#252526", panel2="#2D2D30", border="#3F3F46",
         text="#D4D4D4", dim="#9D9D9D", sel="#264F78", editor_bg="#1E1E1E",
-        gutter="#1E1E1E", caret="#AEAFAD", accent="#007ACC", accent_dim="#005A9E",
+        gutter="#1E1E1E", caret="#AEAFAD", accent="#2E92D5", accent_dim="#005A9E",
         keyword="#569CD6", string="#CE9178", comment="#6A9955", number="#B5CEA8",
         operator="#D4D4D4", cls="#4EC9B0", func="#DCDCAA",
         caret_line="#282828", indent_guide="#404040",
@@ -153,7 +153,7 @@ THEMES.update({
     "VS Light": dict(
         bg="#F3F3F3", panel="#F3F3F3", panel2="#E7E7E7", border="#CCCEDB",
         text="#1E1E1E", dim="#616161", sel="#ADD6FF", editor_bg="#FFFFFF",
-        gutter="#FFFFFF", caret="#000000", accent="#007ACC", accent_dim="#3399DD",
+        gutter="#FFFFFF", caret="#000000", accent="#0071BE", accent_dim="#3399DD",
         keyword="#0000FF", string="#A31515", comment="#007A00", number="#098658",
         operator="#000000", cls="#267F99", func="#795E26",
         caret_line="#F5F5F5", indent_guide="#D3D3D3",
