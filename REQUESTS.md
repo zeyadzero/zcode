@@ -83,3 +83,4 @@ Scope change Dec 4 1:10PM: Obsidian-, Notion-, Miro-like tools and the DB tool m
 | R43 | UI Arabic is MSA (colloquial only in teaching content and chat) | B | 157 candidates swept in 3 commits; smoke_313_i18n, smoke_3589 PASS | none |
 | R44 | Brand only in About, splash, deb Maintainer and code screenshots | B | audit grep + smoke_3774, smoke_30/31/310 PASS | none |
 | R45 | Git on a non-repo folder says so plainly, raw text kept in a log | B | smoke_3774, busy.RAW_LOG (~/.config/zcode/command.log) | none |
+| R46 | Final pass: review every logo; every tool in the hub and every tab gets a real logo, no reused placeholder or grey square (Dec 4 9:29PM) | N | | end, with the review pass; inventory of icon per tool first, one frame per new logo |
