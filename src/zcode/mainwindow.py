@@ -73,7 +73,7 @@ def _scrolled(w):
 from .i18n import plural_pair
 from .i18n import apply_language, pick, set_textT, T
 
-CURRENT_VERSION = "3.90.10"
+CURRENT_VERSION = "3.90.11"
 AUTHOR_EMAIL = "zeyadzero250@gmail.com"
 
 

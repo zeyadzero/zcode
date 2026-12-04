@@ -3,7 +3,7 @@
 # UNTESTED in the current dev environment (no rpmbuild there) - verify on Fedora.
 set -e
 cd "$(dirname "$0")"
-VER=3.90.10
+VER=3.90.11
 TOP=$(pwd)/dist/rpmbuild
 rm -rf "$TOP"
 mkdir -p "$TOP"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}

@@ -30,6 +30,8 @@ def pick(text, lang):
     ar = [p for p in parts if AR_RE.search(p)]
     en = [p for p in parts if not AR_RE.search(p)]
     if not ar or not en:
+        if len(set(parts)) == 1:
+            return parts[0]
         return text
     return " ".join(ar) if lang == "ar" else " ".join(en)
 
