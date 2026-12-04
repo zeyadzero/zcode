@@ -440,7 +440,7 @@ class RemotePanel(QWidget):
         if not need(self, 0 <= row < len(self.profiles),
                     "Pick a saved connection to delete. | اختر اتصالًا محفوظًا لحذفه."):
             return
-        if QMessageBox.question(self, "Z Code", "Delete this saved connection? | تحذف الاتصال ده؟") != QMessageBox.Yes:
+        if QMessageBox.question(self, "Z Code", "Delete this saved connection? | حذف هذا الاتصال؟") != QMessageBox.Yes:
             return
         del self.profiles[row]
         save_profiles(self.profiles, self._cfg)

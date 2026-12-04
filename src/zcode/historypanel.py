@@ -129,7 +129,7 @@ class HistoryDialog(QDialog):
         if not sel or not ed or ed.file_path != self.path:
             return
         if not ask_yes_no(self, T("restore | استرجاع"),
-                          T("Replace the current buffer with this snapshot? | أستبدل المحتوى الحالي بالنسخة دي؟")):
+                          T("Replace the current buffer with this snapshot? | استبدال المحتوى الحالي بهذه النسخة؟")):
             return
         ed.setText(self.store.read(sel[1]))
         ed.setModified(True)

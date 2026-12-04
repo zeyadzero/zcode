@@ -135,7 +135,7 @@ class MermaidPanel(QWidget):
     def render(self):
         code = self.src.toPlainText()
         if not need(self, code.strip(),
-                    "Write or paste a diagram first. | اكتب أو الصق رسمة الأول."):
+                    "Write or paste a diagram first. | اكتب أو الصق مخططًا أولًا."):
             return
         path = self._html_path(code)
         if HAS_WEBENGINE:

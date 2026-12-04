@@ -634,13 +634,13 @@ class TerminalTabs(QWidget):
             i = self.shell_box.findText(mine)
         if i >= 0:
             self.shell_box.setCurrentIndex(i)
-        new_btn = QToolButton(text="New tab | تاب جديد")
+        new_btn = QToolButton(text="New tab | تبويب جديد")
         new_btn.clicked.connect(lambda: self.new_tab())
         root_btn = QToolButton(text="Root | root")
         root_btn.setToolTip("Enter as root with sudo -i: in an SSH tab the current session "
                             "elevates, otherwise a new tab opens. The password is asked in the "
-                            "terminal and never stored. | ادخل بصلاحية root عبر sudo -i: في تاب SSH "
-                            "يرتفع الاتصال الحالي، وفي غير ذلك يُفتح تاب جديد. تُطلب كلمة المرور داخل "
+                            "terminal and never stored. | ادخل بصلاحية root عبر sudo -i: في تبويب SSH "
+                            "يرتفع الاتصال الحالي، وفي غير ذلك يُفتح تبويب جديد. تُطلب كلمة المرور داخل "
                             "الطرفية ولا تُحفظ.")
         root_btn.clicked.connect(self.root_shell)
         clear_btn = QToolButton(text="Clear | مسح")

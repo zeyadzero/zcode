@@ -134,7 +134,7 @@ class PerlSession:
         if os.path.normpath(mine) != os.path.normpath(self.prog or ""):
             return [{"verified": False,
                      "message": "Perl breakpoints only in the launched file | "
-                                "نقاط التوقف في الملف المشغّل بس"} for _ in bps]
+                                "نقاط التوقف في الملف المشغّل فقط"} for _ in bps]
         self._cmd("B *")
         out = []
         for bp in bps:

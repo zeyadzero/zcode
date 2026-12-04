@@ -194,7 +194,7 @@ class DebugPanel(QWidget):
     def start(self):
         ed = self.mw.current_editor()
         if not ed or not ed.file_path:
-            self._say(T("save the file first | احفظ الملف الأول"))
+            self._say(T("save the file first | احفظ الملف أولًا"))
             return
         path = ed.file_path
         ext = os.path.splitext(path)[1].lower()
@@ -217,21 +217,21 @@ class DebugPanel(QWidget):
             if cmd is None:
                 self._say(T(
                     "Java needs a JDK (sudo apt install default-jdk), so Java cannot be debugged here | "
-                    "جافا محتاجة JDK (sudo apt install default-jdk)، فمش هنقدر نصحح جافا هنا"))
+                    "تصحيح Java يتطلب JDK (sudo apt install default-jdk)"))
                 return
         elif ext in GO_EXT:
             cmd = go_adapter_cmd()
             if cmd is None:
                 self._say(T(
                     "Go debugging needs the Go toolchain (sudo apt install golang) | "
-                    "تصحيح Go محتاج Go (sudo apt install golang)"))
+                    "تصحيح Go يتطلب Go (sudo apt install golang)"))
                 return
         elif ext in RUST_EXT:
             cmd = rust_adapter_cmd()
             if cmd is None:
                 self._say(T(
                     "Rust debugging needs the Rust toolchain (rustup / rustc) | "
-                    "تصحيح Rust محتاج أدوات Rust (rustup / rustc)"))
+                    "تصحيح Rust يتطلب أدوات Rust (rustup / rustc)"))
                 return
         elif ext in PERL_EXT:
             cmd = perl_adapter_cmd()
@@ -267,21 +267,21 @@ class DebugPanel(QWidget):
             if cmd is None:
                 self._say(T(
                     "Kotlin debugging needs a JDK (java) on PATH | "
-                    "تصحيح Kotlin محتاج JDK (java) على الـ PATH"))
+                    "تصحيح Kotlin يتطلب JDK (java) في PATH"))
                 return
         elif ext in RUBY_EXT:
             cmd = ruby_adapter_cmd(path)
             if cmd is None:
                 self._say(T(
                     "Ruby debugging needs ruby and the debug gem (bundled with Ruby 3.1+; otherwise: gem install debug) | "
-                    "تصحيح روبي محتاج ruby وجوهرة debug (موجودة مع روبي 3.1+؛ لو أقدم: gem install debug)"))
+                    "تصحيح Ruby يتطلب ruby وحزمة debug (مضمّنة مع Ruby 3.1+؛ للإصدارات الأقدم: gem install debug)"))
                 return
         elif ext in CSHARP_EXT:
             cmd = csharp_adapter_cmd()
             if cmd is None:
                 self._say(T(
                     "C# debugging needs the .NET SDK (sudo apt install dotnet-sdk-8.0) and a dotnet project (.csproj) | "
-                    "تصحيح C# محتاج .NET SDK (sudo apt install dotnet-sdk-8.0) ومشروع dotnet (ملف .csproj)"))
+                    "تصحيح C# يتطلب .NET SDK (sudo apt install dotnet-sdk-8.0) ومشروع dotnet (ملف .csproj)"))
                 return
         elif ext in BASH_EXT:
             cmd = bash_adapter_cmd()
@@ -293,7 +293,7 @@ class DebugPanel(QWidget):
             if cmd is None:
                 self._say(T(
                     "PHP needs php-cli and the Xdebug extension (sudo apt install php-cli php-xdebug) | "
-                    "PHP محتاجة php-cli وإضافة Xdebug (sudo apt install php-cli php-xdebug)"))
+                    "PHP تتطلب php-cli وإضافة Xdebug (sudo apt install php-cli php-xdebug)"))
                 return
         else:
             cmd = python_adapter_cmd() if ext == ".py" else None
@@ -466,7 +466,7 @@ class DebugPanel(QWidget):
         """Ctrl+F10: continue and stop on the cursor line, leaving no breakpoint behind."""
         ed = self.mw.current_editor()
         if ed is None or not getattr(ed, "file_path", None):
-            self._say(T("open a saved file first | افتح ملف محفوظ الأول"))
+            self._say(T("open a saved file first | افتح ملفًا محفوظًا أولًا"))
             return False
         line = ed.getCursorPosition()[0]
         if self.client is None or not self._stopped:

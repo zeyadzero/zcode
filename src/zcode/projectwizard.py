@@ -421,10 +421,10 @@ class ProjectWizardDialog(QDialog):
     def _accept(self):
         name = self.name.text().strip().replace(" ", "-")
         if not name:
-            self.err.setText(T("type a project name first | اكتب اسم المشروع الأول"))
+            self.err.setText(T("type a project name first | اكتب اسم المشروع أولًا"))
             return
         if not all(c.isalnum() or c in "-_." for c in name):
-            self.err.setText(T("letters, digits, - _ . only | حروف وأرقام و- _ . بس"))
+            self.err.setText(T("letters, digits, - _ . only | حروف وأرقام و- _ . فقط"))
             return
         base = self.loc.text().strip()
         root = os.path.join(base, name)

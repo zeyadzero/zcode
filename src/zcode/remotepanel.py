@@ -308,7 +308,7 @@ class WorkspacePanel(QWidget):
         self._fresh_connection()
         t = self.current_target()
         if not t.valid():
-            self._say(T("fill in the target first | املا الهدف الأول"))
+            self._say(T("fill in the target first | املأ الهدف أولًا"))
             return
         self.target = t
         self._say(T("connecting to %s... | جارٍ الاتصال بـ %s…" % (t.label(), t.label())))
@@ -373,7 +373,7 @@ class WorkspacePanel(QWidget):
                         self.status.setText(self.status.text() + "   [" + why + "]")
                         self._ro_notice = False
                     else:
-                        self.status.setText(self.status.text() + "   [" + T("read-only | قراءة بس") + "]")
+                        self.status.setText(self.status.text() + "   [" + T("read-only | للقراءة فقط") + "]")
             self._bg(lambda: remotefs.writable(t, here), wdone)
         self._bg(lambda: remotefs.listdir(t, path), done)
 
@@ -424,7 +424,7 @@ class WorkspacePanel(QWidget):
     def open_shell(self):
         t = self.current_target()
         if not t.valid():
-            self._say(T("fill in the target first | املا الهدف الأول"))
+            self._say(T("fill in the target first | املأ الهدف أولًا"))
             return
         if self.run_in_terminal:
             self.run_in_terminal(t.shell_command())
@@ -673,7 +673,7 @@ class SSHBrowser(WorkspacePanel):
         self._fresh_connection()
         t = self.current_target()
         if not t.valid():
-            self._say(T("fill in the target first | املا الهدف الأول"))
+            self._say(T("fill in the target first | املأ الهدف أولًا"))
             return
         self.target = t
         self._say(T("connecting to %s... | جارٍ الاتصال بـ %s..." % (t.label(), t.label())))

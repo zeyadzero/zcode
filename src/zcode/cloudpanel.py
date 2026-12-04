@@ -86,7 +86,7 @@ class _CloudCliPage(CmdRunner):
     def _set(self, tmpl):
         val = self.field.currentText().strip()
         if not val:
-            self.out.setPlainText(T("enter a value first | اكتب قيمة الأول"))
+            self.out.setPlainText(T("enter a value first | اكتب قيمة أولًا"))
             return
         args = [self.TOOL] + [a.replace("{val}", val) for a in tmpl]
         r = QMessageBox.question(

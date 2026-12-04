@@ -159,7 +159,7 @@ class GalaxyPage(QWidget):
     def save_requirements(self, path=None):
         path = path or os.path.join(self._dir(), "requirements.yml")
         if not self.entries:
-            self._say("Add at least one role or collection first.", "ضيف رول أو كوليكشن واحد على الأقل الأول.")
+            self._say("Add at least one role or collection first.", "أضف role أو collection واحدًا على الأقل أولًا.")
             return None
         with open(path, "w", encoding="utf-8") as f:
             f.write(self.requirements_text())
@@ -189,7 +189,7 @@ class GalaxyPage(QWidget):
     def _run(self, action):
         cmd = self.command_for(action)
         if cmd is None:
-            self._say("Fill the name first (or save requirements.yml first).", "اكتب الاسم الأول (أو احفظ requirements.yml الأول).")
+            self._say("Fill the name first (or save requirements.yml first).", "اكتب الاسم أولًا (أو احفظ requirements.yml أولًا).")
             return
         if self._which("ansible-galaxy") is None and cmd[0] == "ansible-galaxy":
             self._say("ansible-galaxy comes with the ansible package, which Z Code installs as a recommended package: reinstall Z Code to get it.",

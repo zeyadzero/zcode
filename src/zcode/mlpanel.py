@@ -99,7 +99,7 @@ class NotebooksPage(QWidget):
         for i, c in enumerate(self.nb["cells"]):
             self.cells_box.addWidget(_Cell(self, i, c))
         name = os.path.basename(self.nb.get("path") or T("untitled | بدون اسم"))
-        kstate = T("kernel on | الكيرنل شغال") if self.panel.kernel.alive() \
+        kstate = T("kernel on | Kernel يعمل") if self.panel.kernel.alive() \
             else T("kernel off | الكيرنل مقفول")
         set_textT(self.status, "%s - %d %s - %s" % (
             name, len(self.nb["cells"]),

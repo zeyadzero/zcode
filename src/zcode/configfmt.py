@@ -73,7 +73,7 @@ def _v_compose(text):
             rows.append((ln, 0, 1, f"compose: يجب أن تكون الخدمة '{name}' mapping | service must be a mapping"))
             continue
         if "image" not in svc and "build" not in svc:
-            rows.append((ln, 0, 1, f"compose: الخدمة '{name}' محتاجة image أو build | service needs 'image' or 'build'"))
+            rows.append((ln, 0, 1, f"compose: الخدمة '{name}' تتطلب image أو build | service needs 'image' or 'build'"))
         for p in (svc.get("ports") or []):
             if not re.match(r"^(\d{1,5}:)?\d{1,5}(:\d{1,5})?(/\w+)?$", str(p)):
                 rows.append((ln, 0, 1, f"compose: port غريب '{p}' | odd port mapping (expect host:container)"))
@@ -149,9 +149,9 @@ def _v_terraform(text):
             if kind not in _TF_TOP:
                 rows.append((i, 0, 1, f"terraform: بلوك غير مألوف '{kind}' | unknown top-level block"))
             if kind in ("resource", "data") and not (m.group(3) and m.group(5)):
-                rows.append((i, 0, 1, f"terraform: {kind} محتاج اسمين بين تنصيص | needs two quoted labels"))
+                rows.append((i, 0, 1, f"terraform: {kind} يتطلب اسمين بين علامتي تنصيص | needs two quoted labels"))
             if kind in ("variable", "output", "provider", "module") and not m.group(3):
-                rows.append((i, 0, 1, f"terraform: {kind} محتاج اسم بين تنصيص | needs a quoted name"))
+                rows.append((i, 0, 1, f"terraform: {kind} يتطلب اسمًا بين علامتي تنصيص | needs a quoted name"))
         j = 0
         while j < len(code):
             ch = code[j]

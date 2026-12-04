@@ -336,7 +336,7 @@ class Edge(QGraphicsItem):
         menu = QMenu()
         for s in ("straight", "ortho", "curved"):
             menu.addAction("style: " + s, lambda st=s: self._set_style(st))
-        menu.addAction("edit label | اسم السهم", self._edit_label)
+        menu.addAction("edit label | تسمية الوصلة", self._edit_label)
         menu.exec_(ev.screenPos())
 
     def _set_style(self, st):
@@ -348,7 +348,7 @@ class Edge(QGraphicsItem):
             sc.panel.commit_undo()
 
     def _edit_label(self):
-        lbl, ok = QInputDialog.getText(None, "edge label | اسم السهم", "label:", text=self.label)
+        lbl, ok = QInputDialog.getText(None, "edge label | تسمية الوصلة", "label:", text=self.label)
         if ok:
             self.label = lbl
             self.update()
@@ -443,7 +443,7 @@ class DrawCanvas(QGraphicsView):
                 self._connect_src = item
                 item.setSelected(True)
             else:
-                lbl, ok = QInputDialog.getText(self, "اسم السهم | edge label", "label (optional): | التسمية (اختيارية):")
+                lbl, ok = QInputDialog.getText(self, "تسمية الوصلة | edge label", "label (optional): | التسمية (اختيارية):")
                 if self._connect_src is not item:
                     self._scene.addItem(Edge(self._connect_src, item, lbl if ok else ""))
                     self.panel.commit_undo()
@@ -723,7 +723,7 @@ class DrawPanel(QWidget):
         self.edge_style.addItems(["straight | مستقيم", "ortho | معقوف", "curved | منحني"])
         self.edge_style.currentTextChanged.connect(self._set_selected_edge_style)
         pl.addWidget(self.edge_style)
-        el = QPushButton("edge label... | اسم السهم")
+        el = QPushButton("edge label... | تسمية الوصلة")
         el.clicked.connect(self._edit_selected_edge_label)
         pl.addWidget(el)
         pl.addStretch(1)
@@ -901,7 +901,7 @@ class DrawPanel(QWidget):
     def delete_selected(self):
         sel = self.canvas._scene.selectedItems()
         if not sel:
-            self.status.setText("حدد عنصر الأول | select something to delete first")
+            self.status.setText("حدّد عنصرًا أولًا | select something to delete first")
             return
         self._snapshot_push()
         self.status.setText("تم حذف %d | deleted %d" % (len(sel), len(sel)))
@@ -919,7 +919,7 @@ class DrawPanel(QWidget):
     def copy_selected(self):
         sel = self._selected_shapes()
         if not sel:
-            self.status.setText("حدد شكل الأول | select a shape to copy first")
+            self.status.setText("حدّد شكلًا أولًا | select a shape to copy first")
             return
         idx = {id(s): i for i, s in enumerate(sel)}
         self._clipboard = {
@@ -932,7 +932,7 @@ class DrawPanel(QWidget):
 
     def paste(self):
         if not self._clipboard:
-            self.status.setText("الحافظة فاضية - انسخ شكل الأول | clipboard is empty - copy a shape first")
+            self.status.setText("الحافظة فارغة - انسخ شكلًا أولًا | clipboard is empty - copy a shape first")
             return
         self._snapshot_push()
         self.canvas._scene.clearSelection()
@@ -1004,7 +1004,7 @@ class DrawPanel(QWidget):
             if isinstance(it, Edge):
                 it._edit_label()
                 return
-        self.status.setText("حدد سهم الأول | select an edge first")
+        self.status.setText("حدّد وصلة أولًا | select an edge first")
 
     # ---------- align / distribute ----------
     def align_selected(self, mode):

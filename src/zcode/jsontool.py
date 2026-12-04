@@ -47,7 +47,7 @@ class JsonYamlTool(QWidget):
     def convert(self, mode):
         text = self.src.toPlainText().strip()
         if not need(self, text,
-                    "Paste JSON or YAML on the left first. | الصق JSON أو YAML على الشمال الأول."):
+                    "Paste JSON or YAML on the left first. | الصق JSON أو YAML على اليسار أولًا."):
             return
         try:
             if mode == "yaml":

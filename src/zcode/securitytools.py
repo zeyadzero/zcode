@@ -357,7 +357,7 @@ class SecurityTools(QWidget):
         if valid_url(url) and valid_key(key):
             self.open_url(sonar_dashboard_url(url, key))
         else:
-            self.status.setText("Need a valid server URL and project key. | محتاج URL ومفتاح")
+            self.status.setText("Need a valid server URL and project key. | يلزم URL ومفتاح")
 
     # ---- Vault tab ----
     def _build_vault(self):
@@ -399,7 +399,7 @@ class SecurityTools(QWidget):
         t, ok = QInputDialog.getText(self, "Vault", "Token (kept in memory only, never saved) | التوكن", QLineEdit.Password)
         if ok:
             self._vault_token = t.strip()
-            self.v_info.setText("Token set for this session (memory only). | التوكن في الذاكرة بس")
+            self.v_info.setText("Token set for this session (memory only). | Token في الذاكرة فقط")
 
     def vault_status(self):
         self.runner.run("v-status", "vault", ["status", "-format=json"], env=self._venv(), quiet=True)
@@ -443,7 +443,7 @@ class SecurityTools(QWidget):
     def vault_put(self):
         p = self.v_path.text().strip()
         if not valid_path(p) or p.endswith("/"):
-            self.v_info.setText("Put needs a full secret path, not a folder. | محتاج مسار كامل")
+            self.v_info.setText("Put needs a full secret path, not a folder. | يلزم مسار كامل")
             return
         kv, ok = QInputDialog.getText(self, "Vault put", "key=value | مفتاح=قيمة", QLineEdit.Password)
         if not ok or "=" not in kv:

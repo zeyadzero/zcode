@@ -479,7 +479,7 @@ class BackupPage(QWidget):
             self.preview.setPlainText(T("no supported backup tool installed | لا توجد أداة نسخ مثبّتة"))
             return
         if not self.repo.text().strip():
-            self.preview.setPlainText(T("type the repository path first | اكتب مسار المخزن الأول"))
+            self.preview.setPlainText(T("type the repository path first | اكتب مسار المستودع أولًا"))
             return
         cmdline = " ".join(args)
         r = QMessageBox.question(

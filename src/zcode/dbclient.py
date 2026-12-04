@@ -1390,7 +1390,7 @@ class DBPanel(QWidget):
             try:
                 b = DBBackend(cfg(), pwrd).connect()
                 b.close()
-                res.setText("✓ الاتصال شغال | connection works")
+                res.setText("✓ الاتصال يعمل | connection works")
             except Exception as e:
                 res.setText("✗ %s" % e)
 

@@ -1111,7 +1111,7 @@ class CodeEditor(QsciScintilla):
         v.addWidget(QLabel(T("Line %d" % (line + 1)) + "  ·  " + self.file_path.rsplit("/", 1)[-1]
                            if getattr(self, "file_path", None) else T("Line %d" % (line + 1))))
         v.addWidget(QLabel(T("Condition: stop only when it is true (empty = always stop) | "
-                             "الشرط: يقف بس لما يكون صح (فاضي = يقف دايماً)")))
+                             "الشرط: يتوقف فقط عندما يكون صحيحًا (فارغ = يتوقف دائمًا)")))
         cond = QLineEdit(cur.get("condition", ""))
         cond.setPlaceholderText(T("i == 3 | x > 10"))
         v.addWidget(cond)

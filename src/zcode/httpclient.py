@@ -134,7 +134,7 @@ class HttpClient(QWidget):
     def save_current(self):
         r = self._current_request()
         if not r["url"]:
-            self.status.setText("اكتب URL الأول | enter a URL first")
+            self.status.setText("اكتب URL أولًا | enter a URL first")
             return
         self.collection.addItem("%s %s" % (r["method"], r["url"]))
         it = self.collection.item(self.collection.count() - 1)

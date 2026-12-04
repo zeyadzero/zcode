@@ -96,6 +96,6 @@ class SecurityScanPanel(QWidget):
             self.tree.addTopLevelItem(it)
         n_high = sum(1 for f in findings if f[0] == "HIGH")
         set_textT(self.status,
-                  ("found %d (%d high) - built-in pattern checks only | لقيت %d (%d خطيرة) - فحص مدمج بالأنماط بس"
+                  ("found %d (%d high) - built-in pattern checks only | تم العثور على %d (%d خطيرة) - فحص مدمج بالأنماط فقط"
                    % (len(findings), n_high, len(findings), n_high))
                   if findings else "clean ✓ | نظيف ✓")

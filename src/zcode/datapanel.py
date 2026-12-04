@@ -309,7 +309,7 @@ class ERDiagramPage(QWidget):
             "Read the schema (tables, columns, foreign keys) from the saved connection and "
             "generate a Mermaid ER diagram you can paste into the Mermaid tab. | "
             "اقرأ المخطط (جداول وأعمدة ومفاتيح أجنبية) من الاتصال المحفوظ وولّد مخطط ER "
-            "بصيغة Mermaid تلزقه في تاب Mermaid."))
+            "بصيغة Mermaid تلصقه في تبويب Mermaid."))
         row = QHBoxLayout()
         self.conn = QComboBox()
         self._fill_conns()

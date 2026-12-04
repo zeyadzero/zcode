@@ -108,7 +108,7 @@ class RunbookPanel(QWidget):
         if not need(self, it, "Pick a runbook entry first. | اختر سطرًا من runbook أولًا."):
             return
         if not self.show_preview:
-            say(self, "Preview needs a file or browser view here. | المعاينة محتاجة ملف أو متصفح هنا.")
+            say(self, "Preview needs a file or browser view here. | المعاينة تتطلب ملفًا أو متصفحًا هنا.")
             return
         _md, phtml = self._paths_for(self._stamp_of(it))
         if os.path.exists(phtml):

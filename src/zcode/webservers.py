@@ -379,7 +379,7 @@ class ServerPage(QWidget):
         v = QVBoxLayout(w)
         split = QSplitter(Qt.Vertical)
         self.files = QTreeWidget()
-        self.files.setHeaderLabels(["File | الملف", "Enabled | شغال", "Path | المسار"])
+        self.files.setHeaderLabels(["File | الملف", "Enabled | مفعّل", "Path | المسار"])
         self.files.setRootIsDecorated(False)
         self.files.header().setSectionResizeMode(QHeaderView.ResizeToContents)
         self.files.itemDoubleClicked.connect(self._open_item)

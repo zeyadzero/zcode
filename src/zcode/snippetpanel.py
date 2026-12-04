@@ -157,7 +157,7 @@ CHEATSHEET_AR = [
         ("tar -xzf f.tar.gz", "فك ضغط أرشيف"),
     ]),
     ("sql", [
-        ("SELECT ... LIMIT 10", "أول 10 صفوف بس"),
+        ("SELECT ... LIMIT 10", "أول 10 صفوف فقط"),
         ("WHERE col LIKE 'a%'", "بحث يبدأ بحرف"),
         ("GROUP BY col + COUNT(*)", "عدّ الصفوف لكل قيمة"),
         ("JOIN b ON b.id = a.b_id", "ربط جدولين"),

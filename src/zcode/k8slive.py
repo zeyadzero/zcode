@@ -213,7 +213,7 @@ class PortForwardPage(QWidget):
         sb.setObjectName("accent")
         sb.clicked.connect(self.start)
         lay.addWidget(sb)
-        lay.addWidget(QLabel("Active forwards | الوصلات الشغالة:"))
+        lay.addWidget(QLabel("Active forwards | الوصلات النشطة:"))
         self.list = QListWidget()
         lay.addWidget(self.list, 1)
         stop = QPushButton("Stop selected | إيقاف المحدد")
@@ -229,7 +229,7 @@ class PortForwardPage(QWidget):
             return
         name = self.name.text().strip()
         if not name:
-            self.out.setPlainText("type the pod/service name first | اكتب الاسم الأول")
+            self.out.setPlainText("type the pod/service name first | اكتب الاسم أولًا")
             return
         args = ["kubectl", "port-forward", "-n", self.ns.text().strip() or "default",
                 "%s/%s" % (self.kind.currentText(), name),
@@ -319,7 +319,7 @@ class SecretsEnvPage(CmdRunner):
             return
         name = self.name.text().strip()
         if not name:
-            self.summary.setText("type the name first | اكتب الاسم الأول")
+            self.summary.setText("type the name first | اكتب الاسم أولًا")
             return
         self.run(["kubectl", "get", self.kind.currentText(), name,
                   "-n", self.ns.text().strip() or "default", "-o", "json"],
@@ -362,9 +362,9 @@ class SecretsEnvPage(CmdRunner):
                     it.setForeground(Qt.red if not show else Qt.darkYellow)
         parts = []
         if only_k8s:
-            parts.append(T("only in cluster | في الكلاستر بس") + ": " + ", ".join(only_k8s))
+            parts.append(T("only in cluster | في العنقود فقط") + ": " + ", ".join(only_k8s))
         if only_env:
-            parts.append(T("only in .env | في .env بس") + ": " + ", ".join(only_env))
+            parts.append(T("only in .env | في .env فقط") + ": " + ", ".join(only_env))
         if different:
             parts.append(T("different values | قيم مختلفة") + ": " + ", ".join(different))
         if getattr(self, "_env_missing", False):

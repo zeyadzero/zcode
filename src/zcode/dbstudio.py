@@ -421,7 +421,7 @@ def index_stats(backend, table):
     """PostgreSQL only: [(index, size_bytes, scans)]. Other engines do not
     expose per-index usage counters to a plain client."""
     if backend.kind != "PostgreSQL":
-        raise RuntimeError("إحصائيات الفهارس في PostgreSQL بس | index usage stats exist only on PostgreSQL")
+        raise RuntimeError("إحصائيات الفهارس متاحة في PostgreSQL فقط | index usage stats exist only on PostgreSQL")
     sch, name = backend._split_schema(table, "public")
     return list(backend.execute(
         "SELECT s.indexrelname, pg_relation_size(s.indexrelid), s.idx_scan FROM pg_stat_user_indexes s "
@@ -1312,7 +1312,7 @@ def list_events(backend):
     """(columns, rows) of scheduled events (MariaDB/MySQL only)."""
     kind = backend.kind
     if kind != "MySQL":
-        raise RuntimeError("الأحداث المجدولة موجودة في MariaDB/MySQL بس | scheduled events exist only on MariaDB/MySQL")
+        raise RuntimeError("الأحداث المجدولة متاحة في MariaDB/MySQL فقط | scheduled events exist only on MariaDB/MySQL")
     return backend.execute(
         "SELECT EVENT_NAME, STATUS, EVENT_TYPE, INTERVAL_VALUE, INTERVAL_FIELD, "
         "LAST_EXECUTED FROM information_schema.EVENTS WHERE EVENT_SCHEMA = DATABASE() "
@@ -1321,14 +1321,14 @@ def list_events(backend):
 
 def event_definition(backend, name):
     if backend.kind != "MySQL":
-        raise RuntimeError("الأحداث موجودة في MariaDB/MySQL بس | events exist only on MariaDB/MySQL")
+        raise RuntimeError("الأحداث متاحة في MariaDB/MySQL فقط | events exist only on MariaDB/MySQL")
     _, rows, _ = backend.execute("SHOW CREATE EVENT %s" % qident("MySQL", name))
     return rows[0][3]
 
 
 def event_apply(backend, name, sql, old_sql=None):
     if backend.kind != "MySQL":
-        raise RuntimeError("الأحداث موجودة في MariaDB/MySQL بس | events exist only on MariaDB/MySQL")
+        raise RuntimeError("الأحداث متاحة في MariaDB/MySQL فقط | events exist only on MariaDB/MySQL")
     if "CREATE" not in sql.upper() or "EVENT" not in sql.upper():
         raise RuntimeError("يجب أن يكون النص CREATE EVENT | the text must be a CREATE EVENT statement")
     backend.execute("DROP EVENT IF EXISTS %s" % qident("MySQL", name))
@@ -1345,13 +1345,13 @@ def event_apply(backend, name, sql, old_sql=None):
 
 def event_set_status(backend, name, enable=True):
     if backend.kind != "MySQL":
-        raise RuntimeError("الأحداث موجودة في MariaDB/MySQL بس | events exist only on MariaDB/MySQL")
+        raise RuntimeError("الأحداث متاحة في MariaDB/MySQL فقط | events exist only on MariaDB/MySQL")
     backend.execute("ALTER EVENT %s %s" % (qident("MySQL", name), "ENABLE" if enable else "DISABLE"))
 
 
 def event_drop(backend, name):
     if backend.kind != "MySQL":
-        raise RuntimeError("الأحداث موجودة في MariaDB/MySQL بس | events exist only on MariaDB/MySQL")
+        raise RuntimeError("الأحداث متاحة في MariaDB/MySQL فقط | events exist only on MariaDB/MySQL")
     backend.execute("DROP EVENT IF EXISTS %s" % qident("MySQL", name))
 
 
@@ -1359,7 +1359,7 @@ def event_drop(backend, name):
 
 def list_sequences(backend):
     if backend.kind != "PostgreSQL":
-        raise RuntimeError("الـ sequences موجودة في PostgreSQL بس | sequences exist only on PostgreSQL")
+        raise RuntimeError("Sequences متاحة في PostgreSQL فقط | sequences exist only on PostgreSQL")
     return backend.execute(
         "SELECT sequence_name, data_type, start_value, minimum_value, maximum_value, "
         "increment FROM information_schema.sequences "
@@ -1368,27 +1368,27 @@ def list_sequences(backend):
 
 def create_sequence(backend, name, start=1, increment=1):
     if backend.kind != "PostgreSQL":
-        raise RuntimeError("الـ sequences موجودة في PostgreSQL بس | sequences exist only on PostgreSQL")
+        raise RuntimeError("Sequences متاحة في PostgreSQL فقط | sequences exist only on PostgreSQL")
     backend.execute("CREATE SEQUENCE %s START WITH %d INCREMENT BY %d" % (
         qident("PostgreSQL", name), int(start), int(increment)))
 
 
 def sequence_restart(backend, name, value):
     if backend.kind != "PostgreSQL":
-        raise RuntimeError("الـ sequences موجودة في PostgreSQL بس | sequences exist only on PostgreSQL")
+        raise RuntimeError("Sequences متاحة في PostgreSQL فقط | sequences exist only on PostgreSQL")
     backend.execute("ALTER SEQUENCE %s RESTART WITH %d" % (qident("PostgreSQL", name), int(value)))
 
 
 def sequence_value(backend, name):
     if backend.kind != "PostgreSQL":
-        raise RuntimeError("الـ sequences موجودة في PostgreSQL بس | sequences exist only on PostgreSQL")
+        raise RuntimeError("Sequences متاحة في PostgreSQL فقط | sequences exist only on PostgreSQL")
     _, rows, _ = backend.execute("SELECT nextval('%s')" % _esc(name))
     return rows[0][0]
 
 
 def drop_sequence(backend, name):
     if backend.kind != "PostgreSQL":
-        raise RuntimeError("الـ sequences موجودة في PostgreSQL بس | sequences exist only on PostgreSQL")
+        raise RuntimeError("Sequences متاحة في PostgreSQL فقط | sequences exist only on PostgreSQL")
     backend.execute("DROP SEQUENCE IF EXISTS %s" % qident("PostgreSQL", name))
 
 
@@ -1397,7 +1397,7 @@ def drop_sequence(backend, name):
 def list_types(backend):
     """(columns, rows) of user-defined enum / composite types (PostgreSQL)."""
     if backend.kind != "PostgreSQL":
-        raise RuntimeError("الأنواع المخصصة موجودة في PostgreSQL بس | custom types exist only on PostgreSQL")
+        raise RuntimeError("الأنواع المخصصة متاحة في PostgreSQL فقط | custom types exist only on PostgreSQL")
     return backend.execute(
         "SELECT t.typname, CASE t.typtype WHEN 'e' THEN 'enum' WHEN 'c' THEN 'composite' "
         "ELSE 'other' END, "
@@ -1410,7 +1410,7 @@ def list_types(backend):
 
 def create_enum_type(backend, name, labels):
     if backend.kind != "PostgreSQL":
-        raise RuntimeError("الأنواع المخصصة موجودة في PostgreSQL بس | custom types exist only on PostgreSQL")
+        raise RuntimeError("الأنواع المخصصة متاحة في PostgreSQL فقط | custom types exist only on PostgreSQL")
     if not labels:
         raise RuntimeError("يلزم وجود قيمة واحدة على الأقل | at least one label is required")
     backend.execute("CREATE TYPE %s AS ENUM (%s)" % (
@@ -1419,7 +1419,7 @@ def create_enum_type(backend, name, labels):
 
 def drop_type(backend, name):
     if backend.kind != "PostgreSQL":
-        raise RuntimeError("الأنواع المخصصة موجودة في PostgreSQL بس | custom types exist only on PostgreSQL")
+        raise RuntimeError("الأنواع المخصصة متاحة في PostgreSQL فقط | custom types exist only on PostgreSQL")
     backend.execute("DROP TYPE IF EXISTS %s" % qident("PostgreSQL", name))
 
 
@@ -1536,7 +1536,7 @@ def list_constraints(backend, table):
                                  "FROM sys.foreign_keys WHERE parent_object_id = %s" % o)[1]:
             out.append(tuple(r))
         return out
-    raise RuntimeError("constraints are for relational engines | القيود للقواعد العلائقية بس")
+    raise RuntimeError("constraints are for relational engines | القيود لقواعد البيانات العلائقية فقط")
 
 
 def _constraint_clause(kind, ctype, name, columns, expr, ref_table, ref_cols, on_delete, on_update):
@@ -1553,7 +1553,7 @@ def _constraint_clause(kind, ctype, name, columns, expr, ref_table, ref_cols, on
         return "%sCHECK (%s)" % (pre, expr.strip())
     if ctype == "FOREIGN KEY":
         if not (columns and ref_table and ref_cols):
-            raise RuntimeError("الـ FK محتاج أعمدة وجدول مرجعي | FK needs columns and a referenced table/columns")
+            raise RuntimeError("FK يتطلب أعمدة وجدولًا مرجعيًا | FK needs columns and a referenced table/columns")
         c = "%sFOREIGN KEY (%s) REFERENCES %s (%s)" % (
             pre, cols, qtable(kind, ref_table), ", ".join(qident(kind, x) for x in ref_cols))
         for word, act in (("DELETE", on_delete), ("UPDATE", on_update)):
@@ -1634,7 +1634,7 @@ def drop_constraint(backend, table, name, ctype=None):
                 continue
             keep.append(it)
         if not hit:
-            raise RuntimeError("SQLite: بس القيود المسماة على مستوى الجدول ممكن تتمسح | "
+            raise RuntimeError("SQLite: يمكن حذف القيود المسماة على مستوى الجدول فقط | "
                                "SQLite can only drop named table-level constraints (unnamed or inline ones need a table redesign)")
         return _sqlite_rebuild(backend, table, keep)
     t = qtable(kind, table)
@@ -1656,5 +1656,5 @@ def drop_constraint(backend, table, name, ctype=None):
 def validate_constraint(backend, table, name):
     """PostgreSQL: VALIDATE CONSTRAINT (for constraints added NOT VALID)."""
     if backend.kind != "PostgreSQL":
-        raise RuntimeError("VALIDATE CONSTRAINT في PostgreSQL بس | VALIDATE CONSTRAINT exists only on PostgreSQL")
+        raise RuntimeError("VALIDATE CONSTRAINT متاح في PostgreSQL فقط | VALIDATE CONSTRAINT exists only on PostgreSQL")
     backend.execute("ALTER TABLE %s VALIDATE CONSTRAINT %s" % (qtable("PostgreSQL", table), qident("PostgreSQL", name)))

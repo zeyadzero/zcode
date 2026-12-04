@@ -244,7 +244,7 @@ class TraefikPage(CmdRunner):
                "-v /var/run/docker.sock:/var/run/docker.sock:ro "
                "traefik:latest")
         self.out.setPlainText(T(
-            "Save both files first, then: | احفظ الملفين الأول، وبعدين:") + "\n\n$ " + cmd)
+            "Save both files first, then: | احفظ الملفين أولًا، ثم:") + "\n\n$ " + cmd)
 
     def _save(self):
         d = QFileDialog.getExistingDirectory(self, T("folder | مجلد"))

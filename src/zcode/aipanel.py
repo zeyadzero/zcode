@@ -44,11 +44,11 @@ class AISettingsDialog(QDialog):
             "Typed per session, never saved | تُكتب لكل جلسة، ولا تُحفظ"))
         if ai.has_api_key():
             self.key.setText(ai.api_key())
-        form.addRow(T("API key (this session only) | مفتاح الجلسة بس"), self.key)
+        form.addRow(T("API key (this session only) | مفتاح الجلسة فقط"), self.key)
         lay.addLayout(form)
         note = QLabel(T(
             "Your own provider and your own key. The key stays in memory and is "
-            "never written to disk. | مزوّدك ومفتاحك أنت. المفتاح يبقى في الذاكرة "
+            "never written to disk. | المزوّد والمفتاح من اختيارك. المفتاح يبقى في الذاكرة "
             "ولا يُكتب على القرص إطلاقًا."))
         note.setWordWrap(True)
         note.setObjectName("hint")
@@ -137,7 +137,7 @@ class AIPanel(QWidget):
 
     def send(self):
         text = self.input.toPlainText().strip()
-        if not need(self, text, "Type a question first. | اكتب سؤالك الأول."):
+        if not need(self, text, "Type a question first. | اكتب سؤالك أولًا."):
             return
         self.input.clear()
         self.ask(text)

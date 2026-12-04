@@ -168,7 +168,7 @@ class PromConfigPage(QWidget):
         name = self.job.text().strip()
         tgts = [t.strip() for t in self.targets.text().split(",") if t.strip()]
         if not name or not tgts:
-            self.status.setText(T("need job name and targets | محتاج اسم و targets"))
+            self.status.setText(T("need job name and targets | يلزم اسم و targets"))
             return
         r = self.jobs.rowCount()
         self.jobs.insertRow(r)

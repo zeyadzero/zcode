@@ -155,7 +155,7 @@ class ConflictsPage(_GitPage):
     def refresh(self):
         self.list.clear()
         if self._no_repo():
-            self.status.setText("open a git project first | افتح مشروع جيت الأول")
+            self.status.setText("open a git project first | افتح مشروع Git أولًا")
             return
         self.git(["diff", "--name-only", "--diff-filter=U"], self._got)
 
@@ -203,7 +203,7 @@ class HooksPage(_GitPage):
         note.setObjectName("hint")
         lay.addWidget(note)
         self.table = QTableWidget(0, 2)
-        self.table.setHorizontalHeaderLabels(["hook | هوك", "enabled | شغال"])
+        self.table.setHorizontalHeaderLabels(["hook | Hook", "enabled | مفعّل"])
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
         lay.addWidget(self.table, 1)
@@ -265,7 +265,7 @@ class HooksPage(_GitPage):
         p = os.path.join(d, "pre-commit")
         if os.path.exists(p):
             r = QMessageBox.question(self, "Z Code",
-                                     "a pre-commit hook already exists. Overwrite it? | فيه هوك pre-commit موجود. تكتب فوقه؟")
+                                     "a pre-commit hook already exists. Overwrite it? | فيه Hook pre-commit موجود. تكتب فوقه؟")
             if r != QMessageBox.Yes:
                 return
         with open(p, "w", encoding="utf-8") as f:
@@ -315,7 +315,7 @@ class ChangelogPage(_GitPage):
 
     def generate(self):
         if self._no_repo():
-            self.out.setPlainText("open a git project first | افتح مشروع جيت الأول")
+            self.out.setPlainText("open a git project first | افتح مشروع Git أولًا")
             return
         self.git(["describe", "--tags", "--abbrev=0"], self._got_tag)
 
@@ -435,7 +435,7 @@ class StashPage(_GitPage):
     def refresh(self):
         self.list.clear()
         if self._no_repo():
-            self.status.setText("open a git project first | افتح مشروع جيت الأول")
+            self.status.setText("open a git project first | افتح مشروع Git أولًا")
             return
         self.git(["stash", "list"], self._got)
 
@@ -459,7 +459,7 @@ class StashPage(_GitPage):
         if confirm:
             r = QMessageBox.question(self, "Z Code",
                                      "git stash %s %s\n\n" % (action, ref) +
-                                     "Drop this stash? | تمسح الستاش ده؟")
+                                     "Drop this stash? | حذف Stash هذا؟")
             if r != QMessageBox.Yes:
                 return
         self.git(["stash", action, ref], lambda o, c: self.refresh())
@@ -498,7 +498,7 @@ class WorktreesPage(_GitPage):
     def refresh(self):
         self.table.setRowCount(0)
         if self._no_repo():
-            self.status.setText("open a git project first | افتح مشروع جيت الأول")
+            self.status.setText("open a git project first | افتح مشروع Git أولًا")
             return
         self.git(["worktree", "list", "--porcelain"], self._got)
 
@@ -526,7 +526,7 @@ class WorktreesPage(_GitPage):
         path = self.table.item(r, 0).text()
         rr = QMessageBox.question(self, "Z Code",
                                   "git worktree remove %s\n\n" % path +
-                                  "Remove this worktree? | تمسح الوورك تري ده؟")
+                                  "Remove this worktree? | حذف Worktree هذا؟")
         if rr != QMessageBox.Yes:
             return
         self.git(["worktree", "remove", path], self._done)
@@ -560,7 +560,7 @@ class BlamePage(_GitPage):
     def load(self):
         rel = self.path.text().strip()
         if not rel or self._no_repo():
-            self.status.setText("type a file path first | اكتب مسار الملف الأول")
+            self.status.setText("type a file path first | اكتب مسار الملف أولًا")
             return
         self.git(["blame", "--line-porcelain", "--", rel], self._got)
 

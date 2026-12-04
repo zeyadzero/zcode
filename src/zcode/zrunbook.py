@@ -45,7 +45,7 @@ DESC = {
  "curl": ("Send an HTTP request", "إرسال طلب HTTP"),
  "wget": ("Download a file", "تحميل ملف"),
  "ping": ("Test network reachability", "اختبار الاتصال بالشبكة"),
- "ps": ("List running processes", "عرض العمليات الشغالة"),
+ "ps": ("List running processes", "عرض العمليات قيد التشغيل"),
  "top": ("Watch system processes", "مراقبة العمليات"),
  "htop": ("Watch system processes", "مراقبة العمليات"),
  "kill": ("Stop a process", "إيقاف عملية"),

@@ -86,7 +86,7 @@ class MultiServerPanel(QWidget):
             return
         s = {"name": self.name.text().strip(), "host": self.host.text().strip(),
              "user": self.user.text().strip(), "port": int(ptxt)}
-        if not need(self, s["host"], "Type the server address (host) first. | اكتب عنوان الخادم الأول."):
+        if not need(self, s["host"], "Type the server address (host) first. | اكتب عنوان الخادم أولًا."):
             return
         self._append_row(s)
         save_servers(self._rows_data())

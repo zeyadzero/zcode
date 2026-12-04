@@ -129,7 +129,7 @@ class JournalPage(CmdRunner):
         if not self.which("journalctl"):
             self.note.setText("journalctl is not available on this system. | journalctl غير موجود على هذا الجهاز.")
         else:
-            self.note.setText("Read-only journalctl view. Nothing here can change the journal. | عرض journalctl للقراءة بس.")
+            self.note.setText("Read-only journalctl view. Nothing here can change the journal. | عرض journalctl للللقراءة فقط.")
 
     def load(self):
         if not self.which("journalctl"):
@@ -270,7 +270,7 @@ class IncidentsPage(QWidget):
 
     def _gen(self):
         if not self._notes:
-            self.out.setPlainText(T("start an incident and add notes first | ابدأ مشكلة وضيف ملاحظات الأول"))
+            self.out.setPlainText(T("start an incident and add notes first | ابدأ حادثة وأضف ملاحظات أولًا"))
             return
         title = self.title.text().strip() or "incident | مشكلة"
         self.out.setPlainText(render_postmortem(title, self._started, self._notes))

@@ -109,7 +109,7 @@ class EnvManager(QWidget):
 
     def save(self):
         if not need(self, self.path.text().strip(),
-                    "Type the .env file path first. | اكتب مسار ملف .env الأول."):
+                    "Type the .env file path first. | اكتب مسار ملف .env أولًا."):
             return
         rows = self._row_values()
         try:

@@ -656,7 +656,7 @@ class MainWindow(HubHost, QMainWindow):
                               self._edit_breakpoint, "Shift+F9")
         self.act_dbg_tocursor = A("Run to cursor | أكمل حتى السطر",
                                   lambda: self.debug_panel.run_to_cursor(), "Ctrl+F10")
-        self.act_dbg_attach = A("Attach to Node (--inspect) | اربط مع Node شغال",
+        self.act_dbg_attach = A("Attach to Node (--inspect) | الإرفاق بعملية Node قيد التشغيل",
                                 lambda: self.debug_panel.attach_node())
         self.act_lint = A("Lint | فحص", self.lint_current, "F7", "lint")
         self.act_theme = A("Next theme | الثيم التالي", self.cycle_theme, "Ctrl+Shift+T", "theme")
@@ -680,7 +680,7 @@ class MainWindow(HubHost, QMainWindow):
         self.act_find_files = A("Find in Files | بحث في الملفات", self.show_search_panel, "Ctrl+Shift+F", "search")
         self.act_quick = A("Quick Open | فتح سريع", self.quick_open, "Ctrl+P", "files")
         self.act_palette = A("Command Palette | قايمة الأوامر", self.command_palette, "Ctrl+Shift+P", "palette")
-        self.act_goto = A("Go to Line | روح لسطر", self.goto_line, "Ctrl+G")
+        self.act_goto = A("Go to Line | انتقال إلى سطر", self.goto_line, "Ctrl+G")
         self.act_lang_menu = A("Language | اللغة", self.toggle_language, "Ctrl+L")
         self.act_settings = A("Settings | الإعدادات", self.open_settings, "Ctrl+,")
         self.act_history = A("Local History | السجل المحلي", self.open_history)
@@ -698,7 +698,7 @@ class MainWindow(HubHost, QMainWindow):
         self.act_autosave = A("Autosave | حفظ تلقائي", self.toggle_autosave)
         self.act_autosave.setCheckable(True)
         self.act_cheatsheet = A("Shortcuts Cheat Sheet | شيت الاختصارات", self._shortcuts_help, "F1", "cheatsheet")
-        self.act_newterm = A("New Terminal Tab | تاب طرفية جديد", lambda: self.terminal.new_tab(), "Ctrl+Shift+`", "plus")
+        self.act_newterm = A("New Terminal Tab | تبويب طرفية جديد", lambda: self.terminal.new_tab(), "Ctrl+Shift+`", "plus")
 
     def _build_activity_bar(self):
         """VS Code-style icon rail on the far left: toggles the panels."""
@@ -1080,7 +1080,7 @@ class MainWindow(HubHost, QMainWindow):
             self.statusBar().showMessage(T("no symbols in this file | لا توجد رموز في هذا الملف"), 3000)
             return
         d = QDialog(self)
-        d.setWindowTitle(T("go to symbol | روح للرمز"))
+        d.setWindowTitle(T("go to symbol | انتقال إلى رمز"))
         v = QVBoxLayout(d)
         filt = QLineEdit()
         filt.setPlaceholderText(T("type to filter | اكتب للتصفية"))
@@ -1281,7 +1281,7 @@ class MainWindow(HubHost, QMainWindow):
             ("Quick Open | فتح سريع", "Ctrl+P", self.quick_open),
             ("Find in Files | بحث في الملفات", "Ctrl+Shift+F", self.show_search_panel),
             ("Toggle Terminal | الطرفية", "Ctrl+`", self.toggle_terminal),
-            ("New Terminal Tab | تاب طرفية", "Ctrl+Shift+`", lambda: self.terminal.new_tab()),
+            ("New Terminal Tab | تبويب طرفية", "Ctrl+Shift+`", lambda: self.terminal.new_tab()),
             ("Toggle Explorer | الملفات", "Ctrl+B", lambda: self.explorer_dock.setVisible(not self.explorer_dock.isVisible())),
             ("Toggle Tools | الأدوات", "Ctrl+J", lambda: self.tools_dock.setVisible(not self.tools_dock.isVisible())),
             ("Split Editor | تقسيم", "Ctrl+\\", self.split_editor),
@@ -1303,7 +1303,7 @@ class MainWindow(HubHost, QMainWindow):
         ed = self.current_editor()
         if not ed:
             return
-        n, ok = QInputDialog.getInt(self, "Go to line | روح لسطر", "Line | السطر:",
+        n, ok = QInputDialog.getInt(self, "Go to line | انتقال إلى سطر", "Line | السطر:",
                                     ed.getCursorPosition()[0] + 1, 1, ed.lines())
         if ok:
             ed.SendScintilla(ed.SCI_GOTOLINE, n - 1)
@@ -1313,7 +1313,7 @@ class MainWindow(HubHost, QMainWindow):
     def split_editor(self):
         ed = self.current_editor()
         if not ed or not ed.file_path:
-            self.statusBar().showMessage("افتح ملف الأول | open a file first", 2500)
+            self.statusBar().showMessage("افتح ملفًا أولًا | open a file first", 2500)
             return
         self.tabs2.show()
         new = self.new_tab(ed.file_path, group=self.tabs2)
@@ -1669,7 +1669,7 @@ class MainWindow(HubHost, QMainWindow):
             return
         line, col = ed.getCursorPosition()
         uri = "file://" + ed.file_path
-        self.statusBar().showMessage(T("renaming... | بنغيّر الاسم..."), 2000)
+        self.statusBar().showMessage(T("renaming... | جارٍ تغيير الاسم..."), 2000)
 
         def _run():
             try:
@@ -2157,14 +2157,14 @@ class MainWindow(HubHost, QMainWindow):
         ed = self.current_editor()
         f = path or (ed.file_path if ed else None)
         if not f:
-            self.statusBar().showMessage("افتح ملف HTML الأول | open an HTML file first", 3000)
+            self.statusBar().showMessage("افتح ملف HTML أولًا | open an HTML file first", 3000)
             return
         if self.preview.load_file(f):
             self._preview_file = f
             self.preview_dock.show()
             self.preview_dock.raise_()
         else:
-            self.statusBar().showMessage("web preview needs python3-pyqt5.qtwebengine | معاينة الويب محتاجة python3-pyqt5.qtwebengine", 5000)
+            self.statusBar().showMessage("web preview needs python3-pyqt5.qtwebengine | معاينة الويب تتطلب python3-pyqt5.qtwebengine", 5000)
 
     def _show_preview_file(self, path):
         if self.preview.load_file(path):
@@ -2176,7 +2176,7 @@ class MainWindow(HubHost, QMainWindow):
             self.preview_dock.show()
             self.preview_dock.raise_()
         else:
-            self.statusBar().showMessage("معاينة الويب محتاجة python3-pyqt5.qtwebengine", 5000)
+            self.statusBar().showMessage("معاينة الويب تتطلب python3-pyqt5.qtwebengine", 5000)
 
     def _focus_terminal(self):
         self.terminal_dock.show()
@@ -2204,7 +2204,7 @@ class MainWindow(HubHost, QMainWindow):
     def run_current(self):
         ed = self.current_editor()
         if not ed or not ed.file_path:
-            self.statusBar().showMessage("احفظ الملف الأول | save the file first", 3000)
+            self.statusBar().showMessage("احفظ الملف أولًا | save the file first", 3000)
             return
         self.save_current()
         f = ed.file_path
@@ -2226,7 +2226,7 @@ class MainWindow(HubHost, QMainWindow):
     def debug_current(self):
         ed = self.current_editor()
         if not ed or not ed.file_path:
-            self.statusBar().showMessage("احفظ الملف الأول | save the file first", 3000)
+            self.statusBar().showMessage("احفظ الملف أولًا | save the file first", 3000)
             return
         self.save_current()
         f = ed.file_path
@@ -2253,7 +2253,7 @@ class MainWindow(HubHost, QMainWindow):
         into the Errors panel with explain + fix."""
         ed = self.current_editor()
         if not ed or not ed.file_path:
-            self.statusBar().showMessage("احفظ الملف الأول | save the file first", 3000)
+            self.statusBar().showMessage("احفظ الملف أولًا | save the file first", 3000)
             return
         self.save_current()
         f = ed.file_path
@@ -2546,7 +2546,7 @@ class MainWindow(HubHost, QMainWindow):
         ed = self.current_editor()
         if ed:
             on = ed.toggle_wrap()
-            self.statusBar().showMessage("التفاف السطور: " + ("شغال | on" if on else "مقفول | off"), 2000)
+            self.statusBar().showMessage("التفاف السطور: " + ("مفعّل | on" if on else "معطّل | off"), 2000)
 
     def toggle_whitespace(self):
         on = not getattr(self, "_render_ws", True)
@@ -2557,7 +2557,7 @@ class MainWindow(HubHost, QMainWindow):
         for ed in self._all_editors():
             ed.set_whitespace_visible(on)
         self.statusBar().showMessage(
-            "whitespace dots: " + ("on | شغال" if on else "off | مقفول"), 2000)
+            "whitespace dots: " + ("on | مفعّل" if on else "off | معطّل"), 2000)
 
     def toggle_autosave(self):
         self._autosave_on = not getattr(self, "_autosave_on", False)
@@ -2567,7 +2567,7 @@ class MainWindow(HubHost, QMainWindow):
             self._autosave_timer.stop()
         st = QSettings("Zeyad", "Z Code")
         st.setValue("autosave", self._autosave_on)
-        self.statusBar().showMessage("حفظ تلقائي: " + ("شغال | on" if self._autosave_on else "مقفول | off"), 2500)
+        self.statusBar().showMessage("حفظ تلقائي: " + ("مفعّل | on" if self._autosave_on else "معطّل | off"), 2500)
 
     def _autosave(self):
         for ed in self._all_editors():
@@ -2731,7 +2731,7 @@ class MainWindow(HubHost, QMainWindow):
         if not updater.updates_enabled(st):
             if manual:
                 QMessageBox.information(self, T("Updates | التحديثات"), T(
-                    "Update checks are turned off. | فحص التحديثات مقفول."))
+                    "Update checks are turned off. | فحص التحديثات معطّل."))
             return
         self._update_manual = manual
         bridge = self._update_bridge
@@ -2778,7 +2778,7 @@ class MainWindow(HubHost, QMainWindow):
         sel = ed.selectedText() if ed is not None else ""
         if not sel.strip():
             self.statusBar().showMessage(T(
-                "Select some code first. | حدد كود الأول."), 5000)
+                "Select some code first. | حدّد الكود أولًا."), 5000)
             return
         path = getattr(ed, "path", "") or T("untitled | بدون اسم")
         if mode == "explain":
@@ -2846,9 +2846,9 @@ class MainWindow(HubHost, QMainWindow):
             ("Ctrl+Shift+P", "قايمة الأوامر · command palette"),
             ("Ctrl+F / Ctrl+H", "بحث / استبدال في الملف · find / replace"),
             ("Ctrl+Shift+F", "بحث في كل الملفات · find in files"),
-            ("Ctrl+G", "روح لسطر · go to line"),
+            ("Ctrl+G", "انتقال إلى سطر · go to line"),
             ("Ctrl+B / Ctrl+J", "الملفات / الأدوات · explorer / tools"),
-            ("Ctrl+` / Ctrl+Shift+`", "الطرفية / تاب طرفية جديد · terminal / new terminal tab"),
+            ("Ctrl+` / Ctrl+Shift+`", "الطرفية / تبويب طرفية جديد · terminal / new terminal tab"),
             ("Ctrl+N/O/S/W", "جديد/فتح/حفظ/قفل · new/open/save/close"),
             ("Ctrl+Shift+S", "حفظ باسم · save as"),
             ("Ctrl+D", "تحديد الكلمة وتكرار التحديد · select word / next occurrence"),
@@ -2937,7 +2937,7 @@ class MainWindow(HubHost, QMainWindow):
     def diff_two_tabs(self):
         tabs = self.tabs
         if tabs.count() < 2:
-            self.statusBar().showMessage("محتاج تابين مفتوحين | need two open tabs", 3000)
+            self.statusBar().showMessage("يلزم فتح تبويبين | need two open tabs", 3000)
             return
         i = tabs.currentIndex()
         j = i + 1 if i + 1 < tabs.count() else i - 1
@@ -3142,7 +3142,7 @@ class MainWindow(HubHost, QMainWindow):
     def code_shot(self):
         ed = self.current_editor()
         if not ed:
-            self.statusBar().showMessage(T("Open a file first | افتح ملف الأول"), 5000)
+            self.statusBar().showMessage(T("Open a file first | افتح ملفًا أولًا"), 5000)
             return
         res = codeshot.export_code_shot(self, ed)
         if res:

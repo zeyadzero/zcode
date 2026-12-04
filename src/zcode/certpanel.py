@@ -296,7 +296,7 @@ class WireGuardPage(QWidget):
 
     def _build(self):
         if not self.priv:
-            self.status.setText(T("generate a keypair first | ولّد مفاتيح الأول"))
+            self.status.setText(T("generate a keypair first | ولّد مفاتيح أولًا"))
             return
         lines = ["[Interface]",
                  "PrivateKey = " + self.priv,

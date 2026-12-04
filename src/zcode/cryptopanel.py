@@ -152,7 +152,7 @@ class JwtStudio(QWidget):
 
     def decode(self):
         t = self.token.toPlainText().strip()
-        if not need(self, t, "Paste a token first. | الصق توكن الأول."):
+        if not need(self, t, "Paste a token first. | الصق Token أولًا."):
             return
         try:
             header, payload, _sig, _si = jwtlib.decode(t)
@@ -171,7 +171,7 @@ class JwtStudio(QWidget):
 
     def verify(self):
         t = self.token.toPlainText().strip()
-        if not need(self, t, "Paste a token first. | الصق توكن الأول."):
+        if not need(self, t, "Paste a token first. | الصق Token أولًا."):
             return
         try:
             header, payload, sig, si = jwtlib.decode(t)
@@ -184,7 +184,7 @@ class JwtStudio(QWidget):
             return
         k = self.key.toPlainText().strip()
         if not k:
-            self.status.setText("paste the secret or public key first | الصق السر أو المفتاح العام الأول")
+            self.status.setText("paste the secret or public key first | الصق السر أو المفتاح العام أولًا")
             return
         try:
             ok, err = jwtlib.verify(alg, si, sig, k)
@@ -238,7 +238,7 @@ class JwtStudio(QWidget):
         alg = self.alg.currentText()
         k = self.key.toPlainText().strip()
         if not k:
-            self.status.setText("type a secret or paste a private key first | اكتب سر أو الصق مفتاح خاص الأول")
+            self.status.setText("type a secret or paste a private key first | اكتب سرًّا أو الصق مفتاحًا خاصًا أولًا")
             return
         try:
             payload = json.loads(self.claims.toPlainText() or "{}")
@@ -430,10 +430,10 @@ class SshKeysTab(CmdRunner):
     def generate(self):
         name = self.k_name.text().strip()
         if not name:
-            self.out.setPlainText("type a file name first (e.g. id_ed25519) | اكتب اسم ملف الأول (مثلا id_ed25519)")
+            self.out.setPlainText("type a file name first (e.g. id_ed25519) | اكتب اسم ملف أولًا (مثلًا id_ed25519)")
             return
         if "/" in name or name.startswith("."):
-            self.out.setPlainText("file name only, no folders | اسم ملف بس من غير مسار")
+            self.out.setPlainText("file name only, no folders | اسم الملف فقط دون مسار")
             return
         if shutil.which("ssh-keygen") is None:
             self.out.setPlainText("ssh-keygen not found; the Z Code package depends on openssh-client, reinstall Z Code | "

@@ -293,7 +293,7 @@ def machine_console(project, machine, provider, state, which=None):
         if which("virt-manager"):
             # --show-domain-* is refused without an explicit --connect (the reported error)
             return ["virt-manager", "--connect", "qemu:///system", "--show-domain-console", uid], True, "virt-manager"
-        return None, False, "virt-viewer/virt-manager not installed | سطّب virt-manager الأول"
+        return None, False, "virt-viewer/virt-manager not installed | ثبّت virt-manager أولًا"
     if prov in ("vmware_desktop", "vmware_fusion", "vmware_workstation"):
         vmx = uid
         if state == "running" and which("vmware"):

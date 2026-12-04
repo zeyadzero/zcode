@@ -251,7 +251,7 @@ class IaCPanel(QWidget):
         return "\n".join(out)
 
     def _preview_inv(self):
-        self.inv_out.setPlainText(self._inv_text() or "ضيف خوادم الأول | add hosts first")
+        self.inv_out.setPlainText(self._inv_text() or "أضف خوادم أولًا | add hosts first")
 
     def _save_inv(self):
         path, _ = QFileDialog.getSaveFileName(self, "احفظ inventory | save", "inventory.ini")

@@ -678,7 +678,7 @@ class ComposePanel(CmdRunner):
         a = analyse(self.get_cwd() or "")
         rep = self._env_report(a)
         self.out.setPlainText(rep or T(".env OK: every variable the compose file uses has a value. | "
-                                       ".env تمام: كل متغير في ملف compose ليه قيمة."))
+                                       ".env تمام: كل متغير في ملف compose له قيمة."))
 
     def make_env(self):
         from .composehelp import create_env_from_example
@@ -1404,7 +1404,7 @@ class SSHPanel(CmdRunner):
         prow = QHBoxLayout()
         self._scp_password = ""  # memory only, never saved
         self.scp_pw_btn = QPushButton("Password… | كلمة المرور…")
-        self.scp_pw_btn.setToolTip("Ask once and use password auth for scp (memory only) | كلمة المرور للنقل، في الذاكرة بس")
+        self.scp_pw_btn.setToolTip("Ask once and use password auth for scp (memory only) | كلمة المرور للنقل، في الذاكرة فقط")
         self.scp_pw_btn.clicked.connect(self.ask_scp_password)
         prow.addWidget(self.scp_pw_btn)
         trm = QPushButton("Run last transfer in terminal | تشغيل آخر نقل في الطرفية")

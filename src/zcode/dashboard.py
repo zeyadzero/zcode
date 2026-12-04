@@ -26,7 +26,7 @@ TIPS = [
     ("git log --oneline --graph draws the commit tree nicely.",
      "يرسم git log --oneline --graph شجرة Commits بشكل واضح."),
     ("Ctrl+D in the Z Code terminal closes the tab, and Ctrl+Shift+T opens a new one.",
-     "Ctrl+D في طرفية Z Code يقفل التبويب، وCtrl+Shift+T يفتح تاب جديد."),
+     "Ctrl+D في طرفية Z Code يغلق التبويب، وCtrl+Shift+T يفتح تبويبًا جديدًا."),
 ]
 
 
@@ -46,7 +46,7 @@ class _Probe(QThread):
 
     def run(self):
         out, code = self._cmd(["docker", "info", "--format", "{{.ContainersRunning}}"])
-        docker = (f"Docker: {out} running | Docker: {out} كونتينر شغال"
+        docker = (f"Docker: {out} running | Docker: {out} Container قيد التشغيل"
                   if code == 0 else "Docker: not running | Docker: لا يعمل")
         git = "⎇ Git: no project open | ⎇ Git: لا يوجد مشروع مفتوح"
         if self.project and os.path.isdir(self.project):

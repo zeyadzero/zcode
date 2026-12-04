@@ -429,7 +429,7 @@ class NetLabPanel(QWidget):
             ("iperf3 to a server… | قياس السرعة بـ iperf3", lambda: self._host_tool("iperf3", "iperf3 -c {t}", "iperf3 server IP (run 'iperf3 -s' there first) | عنوان IP لخادم iperf3 (شغّل عليه iperf3 -s أولًا)"),
              "real bandwidth test against an iperf3 server | قياس سرعة حقيقي مع خادم iperf3"),
             ("hping3 SYN flood test… | اختبار SYN بـ hping3", lambda: self._host_tool("hping3", "sudo hping3 -S -p 80 --faster -c 100 {t}", "target host for 100 TCP SYN packets on port 80 | الهدف: 100 باكت TCP SYN على منفذ 80"),
-             "real crafted packets (needs root; the terminal asks for sudo password) | باكتس مصنوعة حقيقية (محتاجة root)"),
+             "real crafted packets (needs root; the terminal asks for sudo password) | حِزم مصنوعة فعليًا (تتطلب root)"),
         ):
             a = QAction(text, self)
             a.setToolTip(tip)
@@ -532,7 +532,7 @@ class NetLabPanel(QWidget):
     def _traffic_pick(self, title):
         names = [n for n, d in self.topo.devices.items() if d.kind != "cloud"]
         if not names:
-            self.status.setText("add devices first | ضيف أجهزة الأول")
+            self.status.setText("add devices first | أضف أجهزة أولًا")
             return None, None
         from PyQt5.QtWidgets import QInputDialog as QID
         src, ok = QID.getItem(self, title, "source device | الجهاز المصدر:", names, 0, False)
@@ -567,7 +567,7 @@ class NetLabPanel(QWidget):
     def traffic_ping_all(self):
         hosts = [n for n, d in self.topo.devices.items() if d.kind in ("pc", "server", "router")]
         if len(hosts) < 2:
-            self.status.setText("need 2+ devices with cables and IPs | محتاج جهازين+ متوصلين وليهم IP")
+            self.status.setText("need 2+ devices with cables and IPs | يلزم جهازان على الأقل متصلان ولهما IP")
             return
         ok_n = fail_n = 0
         for name in hosts:
@@ -593,7 +593,7 @@ class NetLabPanel(QWidget):
             return
         if self.run_in_terminal:
             self.run_in_terminal(cmd_t.format(t=target.strip()))
-            self.status.setText("running in the terminal | شغال في الطرفية: " + cmd_t.format(t=target.strip()))
+            self.status.setText("running in the terminal | قيد التشغيل في الطرفية: " + cmd_t.format(t=target.strip()))
         else:
             self.status.setText("no terminal available | لا توجد طرفية متاحة")
 
@@ -667,7 +667,7 @@ class NetLabPanel(QWidget):
     def delete_selected(self):
         sel = list(self.canvas._scene.selectedItems())
         if not sel:
-            self.status.setText("حدد جهاز أو كابل الأول | select a device or cable to delete first")
+            self.status.setText("حدّد جهازًا أو كابلًا أولًا | select a device or cable to delete first")
             return
         self.status.setText("تم حذف %d | deleted %d" % (len(sel), len(sel)))
         for it in list(self.canvas._scene.selectedItems()):
@@ -960,7 +960,7 @@ class NetLabPanel(QWidget):
         try:
             import pktlib  # optional, user-installed: pip install --user pktlib
         except ImportError:
-            self.status.setText(".pkt تجريبي — نزّل pktlib الأول | experimental: pip install --user pktlib")
+            self.status.setText(".pkt تجريبي — ثبّت pktlib أولًا | experimental: pip install --user pktlib")
             return
         try:
             topo = pktlib.load(path)

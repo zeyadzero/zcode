@@ -244,7 +244,7 @@ class BrowserPanel(QWidget):
         lay.setContentsMargins(0, 0, 0, 0)
         if not HAS_WEBENGINE:
             lay.addStretch(1)
-            t = "The browser needs Qt WebEngine, which comes with the Z Code package. Reinstall Z Code. | المتصفح محتاج Qt WebEngine وبييجي مع حزمة Z Code. أعد تثبيت Z Code."
+            t = "The browser needs Qt WebEngine, which comes with the Z Code package. Reinstall Z Code. | المتصفح يتطلب Qt WebEngine وهو مضمّن مع حزمة Z Code. أعد تثبيت Z Code."
             l = QLabel(t)
             l.setAlignment(Qt.AlignCenter)
             lay.addWidget(l)

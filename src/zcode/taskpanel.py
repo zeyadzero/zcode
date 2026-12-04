@@ -166,7 +166,7 @@ class TaskPanel(QWidget):
 
     def run_task(self, t):
         if self.proc is not None:
-            self.status.setText(T("a task is already running | في مهمة شغالة"))
+            self.status.setText(T("a task is already running | توجد مهمة قيد التشغيل"))
             return
         root = self._root()
         self._out = []
