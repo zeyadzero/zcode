@@ -220,7 +220,7 @@ class GitPanel(CmdRunner):
         crow.addWidget(cb)
         lay.addLayout(crow)
         row2 = QHBoxLayout()
-        for label, fn in (("Fetch | هات التحديثات", lambda: self._git(["fetch"], lambda o, c: self.refresh())),
+        for label, fn in (("Fetch | هات التحديثات", lambda: self._git_then_refresh(["fetch"])),
                           ("Stash", self.git_stash),
                           ("Stash pop | رجّع", self.git_stash_pop),
                           ("Del branch | امسح فرع", self.git_del_branch)):
@@ -347,11 +347,23 @@ class GitPanel(CmdRunner):
         m = self.msg.text().strip() or "update"
         self._git(["commit", "-m", m], lambda o, c: (self.out.setPlainText(o), self.refresh()))
 
+    def _git_then_refresh(self, args):
+        """Run git, SHOW what it said, then refresh.
+
+        Pull/Push/Fetch used to pass refresh as the finished handler, so the
+        command's own output was thrown away: a failed pull or a rejected push
+        looked like a dead button."""
+        def done(o, c):
+            txt = (o or "").strip()
+            self.out.setPlainText(txt or T("git finished with no output | git خلص من غير ناتج"))
+            self.refresh()
+        self._git(args, done)
+
     def git_pull(self):
-        self._git(["pull"], lambda o, c: self.refresh())
+        self._git_then_refresh(["pull"])
 
     def git_push(self):
-        self._git(["push"], lambda o, c: self.refresh())
+        self._git_then_refresh(["push"])
 
     def _fill_graph(self, out, code):
         if code == 0:
