@@ -443,7 +443,7 @@ class PluginManagerWidget(QWidget):
             "اعمل إضافتك: أنشئ ملف .py فيه\n\n"
             "    def register(api):\n"
             "        api.add_tab('أداتي', MyWidget)\n\n"
-            "api يوفّر لك: api.current_editor() و api.open_path('/tmp/a.py') و api.run_in_terminal('make') "
+            "api يوفّر لك: api.current_editor() و api.open_path('app.py') و api.run_in_terminal('make') "
             "وكذلك حفظ إعدادات الإضافة واسترجاعها. ثم انقر زر تثبيت من ملف."))
         how.setWordWrap(True)
         how.setObjectName("hint")
