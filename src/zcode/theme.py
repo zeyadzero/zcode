@@ -244,9 +244,18 @@ QTreeView::item:hover, QListWidget::item:hover {{ background: {c['panel2']}; }}
 QTabWidget::pane {{ border: none; background: {c['bg']}; }}
 QTabBar::tab {{
     background: {c['panel']}; color: {c['dim']}; padding: 8px 18px;
+    /* same face for selected and plain tabs: the selected tab used to get a
+       different family, whose taller ascent clipped the tops of its capitals */
+    font-family: 'Segoe UI','Noto Sans',sans-serif;
     border-top-left-radius: 8px; border-top-right-radius: 8px; margin-right: 2px;
+    /* the same 2px under every tab, transparent when unselected: selecting a tab
+       must not shift its label up into the frame (clipped capitals in light) */
+    border-bottom: 2px solid transparent;
 }}
-QTabBar::tab:selected {{ background: {c['editor_bg']}; color: {accent}; font-weight: 700; font-style: normal; font-family: 'Segoe UI','Noto Sans',sans-serif; border-bottom: 2px solid {accent}; }}
+QTabBar::tab:selected {{ background: {c['editor_bg']}; color: {accent}; font-style: normal; border-bottom: 2px solid {accent}; }}
+/* no bold on the selected tab: the bold face at the tab font size has a taller
+   ascent than the tab's text box, which clipped the tops of its capitals.
+   Selection is carried by the accent colour and the 2px underline. */
 QTabBar::tab:hover:!selected {{ background: {c['panel2']}; }}
 QPlainTextEdit, QTextEdit, QLineEdit, QSpinBox, QDoubleSpinBox {{
     color: {c['text']}; background: {c['editor_bg']}; border: 1px solid {c['border']}; border-radius: 8px;
