@@ -98,7 +98,7 @@ def latin_residual(t):
 
 # ---- part 1: language + blank audit in EN and AR -------------------------
 for lang in ("en", "ar"):
-    apply_language(w, lang)
+    w.set_language(lang); apply_language(w, lang); w._apply_lang_extras()
     app.processEvents()
     for tabs_name in ("tools_tabs", "bottom_tabs"):
         tabs = getattr(w, tabs_name)
@@ -124,7 +124,7 @@ for lang in ("en", "ar"):
                              % (lang, tabs_name, title, total_chars, enabled_controls(page)))
 
 # ---- part 2: white-gap pixel audit over all themes ------------------------
-apply_language(w, "en")
+w.set_language("en")
 app.processEvents()
 os.makedirs("/tmp/wg3245", exist_ok=True)
 def pump(sec=.12):

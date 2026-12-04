@@ -4,7 +4,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("XDG_CONFIG_HOME", tempfile.mkdtemp(prefix="zc-ab-"))
 from PyQt5.QtWebEngineWidgets import QWebEngineView
-from PyQt5.QtWidgets import QApplication, QMessageBox
+from PyQt5.QtWidgets import QApplication, QMessageBox, QDialog, QLabel
 from PyQt5.QtCore import QTimer
 app = QApplication([])
 from zcode.i18n import install_guards, apply_language, AR_RE
@@ -16,8 +16,9 @@ texts = {}
 def grab(lang):
     def f():
         for b in app.topLevelWidgets():
-            if isinstance(b, QMessageBox) and b.isVisible():
-                texts[lang] = b.text()
+            # About is a QDialog since the brand work (3.90.x): its text is the labels it holds
+            if isinstance(b, QDialog) and b.isVisible():
+                texts[lang] = "\n".join(l.text() for l in b.findChildren(QLabel) if l.text())
                 if os.environ.get("SHOT"):
                     b.grab().save(os.environ["SHOT"] % lang)
                 b.close()
