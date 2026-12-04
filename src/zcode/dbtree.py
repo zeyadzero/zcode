@@ -348,7 +348,9 @@ class DBTree(QTreeWidget):
             for i in range(it.childCount()):
                 ch = it.child(i)
                 d = ch.data(0, Qt.UserRole) or {}
-                sys_node = d.get("schema") in SYSTEM_SCHEMAS or (ch.text(0) or "") in SYSTEM_SCHEMAS
+                sys_node = (d.get("schema") in SYSTEM_SCHEMAS
+                            or d.get("database") in SYSTEM_SCHEMAS
+                            or (ch.text(0) or "") in SYSTEM_SCHEMAS)
                 if sys_node:
                     ch.setHidden(self._hide_system)
                 walk(ch)
