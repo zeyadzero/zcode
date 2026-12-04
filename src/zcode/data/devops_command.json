@@ -644,7 +644,7 @@
    "meta": [
     "virt",
     "🖥️",
-    "Virtualization (KVM · Vagrant · LXC)|الأجهزة الافتراضية (KVM و Vagrant و LXC)",
+    "Virtualization (KVM · Vagrant · LXC)|المحاكاة الافتراضية (KVM و Vagrant و LXC)",
     "libvirt, QEMU, VirtualBox, Vagrant, cloud-init, LXD|libvirt و QEMU و VirtualBox و Vagrant و cloud-init و LXD",
     "misc",
     "all",
