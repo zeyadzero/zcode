@@ -3,7 +3,7 @@ import os
 import shutil
 import subprocess
 import threading
-from PyQt5.QtCore import QSettings, Qt, QTimer, QProcess, QUrl, QObject, pyqtSignal
+from PyQt5.QtCore import QSettings, Qt, QTimer, QProcess, QUrl, QObject, pyqtSignal, QEvent
 from PyQt5.QtGui import QIcon, QKeySequence, QPixmap, QColor, QFont
 from PyQt5.QtWidgets import (QMainWindow, QTabWidget, QSplitter, QDockWidget,
                              QToolBar, QAction, QFileDialog, QMessageBox,
@@ -68,8 +68,23 @@ def _scrolled(w):
     sa = QScrollArea()
     sa.setWidgetResizable(True)
     sa.setFrameShape(QScrollArea.NoFrame)
-    sa.setWidget(w)
+    if w is not None:
+        sa.setWidget(w)
     sa._zc_inner = w  # direct ref for tests/panels that reach in
+    return sa
+
+
+def _deferred(w):
+    """R49: hold a built tool panel out of the widget tree until its tab is first shown.
+
+    A panel that is not a child of the window is not repolished when the theme
+    changes, so a theme switch stops walking all 48 tool tabs (5 277 widgets, 1 080 ms
+    of the switch). The panel is still constructed here with all its wiring; it is
+    parented the first time its tab is selected.
+    """
+    sa = _scrolled(None)
+    sa._zc_inner = w
+    sa._zc_pending = w
     return sa
 from .i18n import plural_pair
 from .i18n import apply_language, pick, set_textT, T
@@ -321,7 +336,8 @@ class MainWindow(HubHost, QMainWindow):
                      (self.utils_panel, "Tools | الأدوات"),
                      (self.ai_panel, "AI | الذكاء الاصطناعي"),
                      (self.ml_panel, "ML | التعلم الآلي")):
-            self.tools_tabs.addTab(_scrolled(w), t)
+            self.tools_tabs.addTab(_deferred(w), t)
+        self.tools_tabs.currentChanged.connect(self._flush_tab)
         self.ssh_panel.open_remote.connect(self.open_remote_file)
         self.ssh_panel.open_remote_target.connect(self.open_remote_target)
         self.remote_ws.open_remote.connect(self.open_remote_target)
@@ -468,6 +484,8 @@ class MainWindow(HubHost, QMainWindow):
         self.editor_zoom = 0
         self._restore_settings()
         self.installEventFilter(self)
+        # R49: the app-level filter catches popped-out panels and parentless dialogs
+        QApplication.instance().installEventFilter(self)
         QTimer.singleShot(150, self._lazy_extras)  # after first paint: startup stays fast
         self._build_activity_bar()
         self.apply_theme(self.mode)
@@ -2133,6 +2151,13 @@ class MainWindow(HubHost, QMainWindow):
         if ev.type() == QEvent.MouseButtonDblClick and obj is self and ev.button() == Qt.LeftButton:
             if self.childAt(ev.pos()) is None:
                 self.reset_dock_sizes()
+        elif ev.type() == QEvent.Show:
+            # R49: a top-level window that is nobody's child (a popped-out panel, a
+            # dialog opened without a parent) does not inherit the window-level sheet.
+            from PyQt5.QtWidgets import QWidget as _W2
+            if isinstance(obj, _W2) and obj is not self and obj.isWindow() and obj.parentWidget() is None:
+                from .theme import restyle_window as _rw
+                _rw(obj)
         return super().eventFilter(obj, ev)
 
     def _f11(self):
@@ -2531,6 +2556,61 @@ class MainWindow(HubHost, QMainWindow):
         from .thememanager import ThemeManagerDialog
         ThemeManagerDialog(self).exec_()
 
+    def _theme_subtree(self, root):
+        """Re-tint one panel subtree (used when a held-back tool tab is shown)."""
+        from PyQt5.QtWidgets import QWidget as _W4
+        for x in [root] + root.findChildren(_W4):
+            x.update()
+            rt = getattr(x, "refresh_theme", None)
+            if callable(rt):
+                rt()
+
+    def _flush_tab(self, idx=None):
+        """R49: only the visible tool tab keeps its panel in the widget tree.
+
+        Hidden tabs are held out, so a theme switch repolishes the window instead of
+        all 48 tabs (5 277 widgets, 1 080 ms). Showing a tab costs ~10-25 ms.
+        """
+        tw = getattr(self, "tools_tabs", None)
+        if tw is None:
+            return
+        if idx is None or idx < 0:
+            idx = tw.currentIndex()
+        if idx < 0:
+            return
+        page = tw.widget(idx)
+        if page is None:
+            return
+        inner = getattr(page, "_zc_inner", None)
+        # 1) take the panel we are leaving back out of the tree
+        prev = getattr(self, "_tools_prev", None)
+        if prev is not None and prev != idx:
+            pg = tw.widget(prev)
+            take = getattr(pg, "takeWidget", None)
+            if callable(take) and pg.widget() is not None and pg.widget() is getattr(pg, "_zc_inner", None):
+                take()
+        self._tools_prev = idx
+        if inner is None:
+            inner = page  # a page added as a bare panel, not wrapped in a scroll area
+        # 2) parent the panel for the tab we just showed (unless a pop-out took it)
+        if getattr(page, "_zc_pending", None) is not None:
+            page._zc_pending = None
+            if inner.parentWidget() is None:
+                page.setWidget(inner)
+        # 3) theme and language for this page, since the switch passes skip hidden panels
+        if getattr(page, "_zc_theme", None) != getattr(self, "mode", None):
+            self._theme_subtree(inner)
+            page._zc_theme = getattr(self, "mode", None)
+        lang = getattr(self, "lang", "en")
+        if getattr(page, "_zc_lang", None) != lang:
+            from .i18n import apply_language as _al
+            try:
+                _al(inner, lang)
+            except Exception:
+                import traceback
+                traceback.print_exc()
+            page._zc_lang = lang
+
     def apply_theme(self, theme):
         theme = LEGACY.get(theme, theme)
         if theme not in THEMES:
@@ -2541,9 +2621,19 @@ class MainWindow(HubHost, QMainWindow):
             _thm.apply_overrides()
         self.mode = theme
         set_current(theme)
-        from .theme import app_palette
+        from .theme import app_palette, set_root_qss, restyle_window
         QApplication.instance().setPalette(app_palette(theme))
-        QApplication.instance().setStyleSheet(qss(theme))
+        # R49: apply the sheet at window level, not application level. Same sheet, same
+        # pixels, but QApplication.setStyleSheet repolishes every widget in the process
+        # (~2.5 s here) while the window-level call repolishes the same tree without the
+        # application-wide pass (~0.4 s). Popped-out panels and parentless dialogs are
+        # covered by the loop below and by the Show filter in eventFilter().
+        if QApplication.instance().styleSheet():
+            QApplication.instance().setStyleSheet("")
+        set_root_qss(self, qss(theme))
+        for _tl in QApplication.topLevelWidgets():
+            if _tl is not self and _tl.isWindow() and _tl.isVisible():
+                restyle_window(_tl)
         # custom-painted panels follow the theme live, no restart
         from PyQt5.QtWidgets import QWidget as _W
         for w in self.findChildren(_W):

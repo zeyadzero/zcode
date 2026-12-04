@@ -20,7 +20,8 @@ def run(theme):
     t = {}; a = T()
     set_current(theme); QApplication.instance().setPalette(app_palette(theme)); t["palette"] = T() - a; a = T()
     s = qss(theme); t["qss_build"] = T() - a; a = T()
-    QApplication.instance().setStyleSheet(s); t["qss_apply"] = T() - a; a = T()
+    from zcode.theme import set_root_qss
+    set_root_qss(w, s); t["qss_apply(window-level)"] = T() - a; a = T()
     for x in w.findChildren(QWidget):
         x.update()
         rt = getattr(x, "refresh_theme", None)

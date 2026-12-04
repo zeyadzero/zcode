@@ -121,7 +121,7 @@ Version: 3.91.0
 Section: devel
 Priority: optional
 Architecture: all
-Maintainer: Zeyad Hossam <zeyadzero250@gmail.com>
+Maintainer: Eng. Zeyad Hossam <zeyadzero250@gmail.com>
 Depends: python3 (>= 3.8), python3-pyqt5, python3-cryptography, python3-pyqt5.qsci, python3-pyqt5.qtsvg, python3-yaml, python3-pyqt5.qtwebengine, openssl, openssh-client, iputils-ping, python3-prompt-toolkit, man-db, python3-gi, gir1.2-gtk-3.0, gir1.2-vte-2.91
 Recommends: perl, ruby, gradle, maven, php-cli, php-xdebug, default-jdk, gdb, g++, node-typescript, python3-paramiko, ansible, traceroute, certbot, wireguard-tools, docker.io, rdesktop, remmina, freerdp2-x11, awscli, git, shellcheck
 Description: Z Code - native DevOps IDE
@@ -129,6 +129,7 @@ Description: Z Code - native DevOps IDE
  path dropdowns, embedded terminal, file generators, Docker/K8s/Git/SSH
  panels, Zeyad Link graph, cron manager, runbook recorder, Linux
  permissions tool, and an embedded web preview.
+ Developed by Eng. Zeyad Hossam
 CTRL
 dpkg-deb -Zxz -z9 -Sextreme --build dist/$PKG
 OUTDIR="${ZCODE_OUT:-dist}"; mkdir -p "$OUTDIR"; [ "$OUTDIR/$PKG.deb" -ef "dist/$PKG.deb" ] || mv dist/$PKG.deb "$OUTDIR/$PKG.deb"

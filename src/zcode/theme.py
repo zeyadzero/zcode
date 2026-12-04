@@ -420,3 +420,31 @@ def app_palette(theme=DEFAULT_THEME):
         except Exception:
             pass
     return p
+
+
+# --- R49: window-level stylesheet -------------------------------------------------
+# Setting the sheet on QApplication repolishes every widget in the process, which cost
+# ~2.5 s on the 5 600-widget main window. Setting it on the window repolishes the same
+# tree but skips the application-wide pass (~0.4 s) and renders identical pixels.
+_ROOT_QSS = ""
+
+
+def set_root_qss(widget, css=None):
+    """Store the active sheet and apply it to one root widget."""
+    global _ROOT_QSS
+    if css is not None:
+        _ROOT_QSS = css
+    if widget is not None and _ROOT_QSS:
+        widget.setStyleSheet(_ROOT_QSS)
+    return _ROOT_QSS
+
+
+def root_qss():
+    """The sheet currently in force, or "" before the first theme is applied."""
+    return _ROOT_QSS
+
+
+def restyle_window(widget):
+    """Give a top-level window (popped-out panel, parentless dialog) the active sheet."""
+    if widget is not None and _ROOT_QSS and widget.styleSheet() != _ROOT_QSS:
+        widget.setStyleSheet(_ROOT_QSS)
