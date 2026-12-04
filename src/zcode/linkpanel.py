@@ -117,7 +117,7 @@ class LinkPanel(QWidget):
             self._ui()
 
     def _ui(self):
-        self.title.setText("Zeyad Link — " + self._tr("title"))
+        self.title.setText("Link — " + self._tr("title"))
         self.demo_btn.setText(self._tr("live") if self.demo else self._tr("demo"))
         self.lang_btn.setText("EN" if self.lang == "ar" else "AR")
         self.legend.setText(self._tr("legend"))

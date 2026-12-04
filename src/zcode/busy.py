@@ -39,6 +39,28 @@ def busy(widget, text, done_text=None):
         bar.showMessage("%s ✓ %s (%.1fs)" % (done_text or "تم | done", text, dt), 6000)
 
 
+RAW_LOG = []     # raw "failed (exit N): command" lines, newest last; also appended to ~/.config/zcode/command.log
+
+
+def _failed_text(rc, nm):
+    """Status-bar text for a failed command. A git exit 128 is almost always 'not a repository' (a background probe
+    in a plain folder): say that, and keep the raw exit code out of the status bar (it goes to the raw log)."""
+    raw = "failed (exit %s): %s" % (rc, nm)
+    RAW_LOG.append(raw)
+    del RAW_LOG[:-200]
+    try:
+        import os
+        d = os.path.join(os.path.expanduser("~"), ".config", "zcode")
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, "command.log"), "a", encoding="utf-8") as f:
+            f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + raw + "\n")
+    except OSError:
+        pass
+    if rc == 128 and nm.split(" ")[0].endswith("git"):
+        return "this folder is not a Git repository | هذا المجلد ليس مستودع Git"
+    return "انتهى بخطأ | " + raw
+
+
 def install_subprocess_feedback(window):
     """Every subprocess.run made on the UI thread says what it runs, shows a wait cursor, and
     ends with 'done (Ns)' when it took over a second, or a visible failure (non-zero exit or
@@ -82,7 +104,7 @@ def install_subprocess_feedback(window):
         if bar is not None:
             rc = getattr(r, "returncode", 0)
             if rc not in (0, None):
-                bar.showMessage("انتهى بخطأ | failed (exit %s): %s" % (rc, nm), 10000)
+                bar.showMessage(_failed_text(rc, nm), 10000)
             elif dt > 1.0:
                 bar.showMessage("تم ✓ | done: %s (%.1fs)" % (nm, dt), 6000)
         return r
@@ -118,7 +140,7 @@ def install_qprocess_feedback(window):
                 if b is None:
                     return
                 if code != 0:
-                    b.showMessage("انتهى بخطأ | failed (exit %s): %s" % (code, nm), 10000)
+                    b.showMessage(_failed_text(code, nm), 10000)
                 elif time.time() - t0 > 1.0:
                     b.showMessage("تم ✓ | done: %s (%.1fs)" % (nm, time.time() - t0), 6000)
 

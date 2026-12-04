@@ -91,8 +91,10 @@ class CronPanel(QWidget):
         super().__init__(parent)
         lay = QVBoxLayout(self)
         if not shutil.which("crontab"):
-            _l = QLabel("crontab is not installed on this machine (install it with: sudo apt install cron). | "
-                        "crontab غير مثبّت على هذا الجهاز (ثبّته بالأمر: sudo apt install cron).")
+            _l = QLabel("crontab is not installed (sudo apt install cron) | "
+                        "crontab غير مثبّت (sudo apt install cron)")
+            from .i18n import set_textT
+            set_textT(_l, _l.text())
             _l.setWordWrap(True)
             _l.setContentsMargins(10, 8, 10, 8)
             lay.addWidget(_l)

@@ -62,9 +62,9 @@ def terraform_warning(ssh_cidr):
     return ""
 
 
-def ansible_playbook(hosts="servers", user="zeyad", become=True, update=True, tools=False, nginx=False,
+def ansible_playbook(hosts="servers", user="deploy", become=True, update=True, tools=False, nginx=False,
                      docker=False, ufw=False, create_user=False):
-    L = ["---", "- name: Zeyad playbook", f"  hosts: {hosts}", f"  become: {'true' if become else 'false'}", "  tasks:"]
+    L = ["---", "- name: Server setup playbook", f"  hosts: {hosts}", f"  become: {'true' if become else 'false'}", "  tasks:"]
     def task(name, mod, args):
         L.append(f"    - name: {name}")
         L.append(f"      ansible.builtin.{mod}:")
@@ -175,7 +175,7 @@ class AnsibleGen(_GenBase):
                       "حدّد ما تحتاجه الخوادم وسيُحدَّث playbook تلقائيًا. احفظه وشغّل الأمر أدناه.")
         hint.setObjectName("hint"); hint.setWordWrap(True); lay.addWidget(hint)
         f = QFormLayout()
-        self.hosts = QLineEdit("servers"); self.user = QLineEdit("zeyad")
+        self.hosts = QLineEdit("servers"); self.user = QLineEdit("deploy")
         f.addRow(QLabel("Hosts / group | الأجهزة / المجموعة"), self.hosts)
         f.addRow(QLabel("User to create / SSH user | المستخدم / مستخدم SSH"), self.user)
         lay.addLayout(f)

@@ -271,6 +271,7 @@ class WireGuardPage(QWidget):
         self.out = OutputBox()
         lay.addWidget(self.out, 1)
         self.status = QLabel("")
+        self.status.setWordWrap(True)
         lay.addWidget(self.status)
         row = QHBoxLayout()
         wgq = QPushButton("wg show")
@@ -280,8 +281,8 @@ class WireGuardPage(QWidget):
         lay.addLayout(row)
         if shutil.which("wg") is None:
             self.status.setText(
-                "wireguard-tools is not installed on this machine (install it with: sudo apt install wireguard-tools). | "
-                "wireguard-tools غير مثبّت على هذا الجهاز (ثبّته بالأمر: sudo apt install wireguard-tools).")
+                "wireguard-tools is not installed (sudo apt install wireguard-tools) | "
+                "wireguard-tools غير مثبّت (sudo apt install wireguard-tools)")
         self.priv = ""
         self.pub = ""
 

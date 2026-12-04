@@ -34,7 +34,7 @@ TEMPLATES = {
     ],
     "dockerfile": [
         "FROM ", "WORKDIR /app", "COPY . .", "RUN ", "CMD ", "ENTRYPOINT ",
-        "EXPOSE ", "ENV ", "ARG ", "LABEL maintainer=\"Zeyad Hossam\"",
+        "EXPOSE ", "ENV ", "ARG ", "LABEL maintainer=\"you@example.com\"",
         "RUN apt-get update && apt-get install -y ", "USER ",
         "HEALTHCHECK CMD ", "VOLUME ", "ADD ",
     ],

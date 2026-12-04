@@ -492,7 +492,7 @@ class CommandPanel(QWidget):
         self.logo.setAlignment(Qt.AlignCenter)
         self.logo.setLayoutDirection(Qt.LeftToRight)
         h.addWidget(self.logo)
-        self.brand = QLabel("Zeyad DevOps Command")
+        self.brand = QLabel("DevOps Command")
         self.brand.setObjectName("dcBrand")
         self.brand.setLayoutDirection(Qt.LeftToRight)
         h.addWidget(self.brand)
