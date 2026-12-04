@@ -84,3 +84,4 @@ Scope change Dec 4 1:10PM: Obsidian-, Notion-, Miro-like tools and the DB tool m
 | R44 | Brand only in About, splash, deb Maintainer and code screenshots | B | audit grep + smoke_3774, smoke_30/31/310 PASS | none |
 | R45 | Git on a non-repo folder says so plainly, raw text kept in a log | B | smoke_3774, busy.RAW_LOG (~/.config/zcode/command.log) | none |
 | R46 | Final pass: review every logo; every tool in the hub and every tab gets a real logo, no reused placeholder or grey square (Dec 4 9:29PM) | N | | end, with the review pass; inventory of icon per tool first, one frame per new logo |
+| R47 | Arabic typing in every code-writing place: editor (comments, strings, text files), terminal, file-name and search fields; RTL run inside LTR code, sane cursor/selection/delete/word-jump/Home/End, no breakage of highlighting, completion, find, UTF-8 save/reopen (Dec 4 9:29PM) | N | | functional batch; frames of real typed Arabic in a real editor tab, per place |
