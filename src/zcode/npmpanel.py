@@ -7,7 +7,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushBut
 from PyQt5.QtCore import Qt
 
 SCAFFOLDS = [
-    ("Node API (بسيط | simple)", None),  # generated locally, no network
+    ("Node API (simple) | Node API (بسيط)", None),  # generated locally, no network
     ("React (Vite)", "npm create vite@latest {name} -- --template react"),
     ("Next.js", "npx create-next-app@latest {name}"),
     ("Angular", "npx @angular/cli new {name}"),

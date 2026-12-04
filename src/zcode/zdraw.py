@@ -443,7 +443,7 @@ class DrawCanvas(QGraphicsView):
                 self._connect_src = item
                 item.setSelected(True)
             else:
-                lbl, ok = QInputDialog.getText(self, "اسم السهم | edge label", "label (فارغ عادي | optional):")
+                lbl, ok = QInputDialog.getText(self, "اسم السهم | edge label", "label (optional): | التسمية (اختيارية):")
                 if self._connect_src is not item:
                     self._scene.addItem(Edge(self._connect_src, item, lbl if ok else ""))
                     self.panel.commit_undo()

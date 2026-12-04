@@ -931,7 +931,7 @@ class MainWindow(HubHost, QMainWindow):
             a.triggered.connect(lambda _=False, p=f: self.open_path(p))
             self.m_recent.addAction(a)
         if not recents:
-            self.m_recent.addAction("(فاضي | empty)").setEnabled(False)
+            self.m_recent.addAction("(empty) | (فارغ)").setEnabled(False)
 
     def _push_recent(self, path):
         if not path:
@@ -2922,7 +2922,7 @@ class MainWindow(HubHost, QMainWindow):
         res = codeshot.export_code_shot(self, ed)
         if res:
             self.statusBar().showMessage(
-                f"تم حفظ الصورة | saved: {res} (وفي الحافظة | and in clipboard)", 5000)
+                f"saved: {res} (and in clipboard) | تم حفظ الصورة: {res} (وفي الحافظة)", 5000)
 
     # ---------- settings ----------
     def _save_settings(self):

@@ -550,7 +550,7 @@ class PtyTerminal(QWidget):
                 if cmd:
                     if self._password_prompt():
                         _zrunbook.log_remote(self._rb_log,
-                            "(password input not recorded | إدخال كلمة سر مش متسجل)")
+                            "(password input not recorded) | (لم يُسجَّل إدخال كلمة المرور)")
                     else:
                         self._rb_last_cmd = cmd
                         self._rb_pending = {"cmd": cmd, "host": self._remote_host(), "row": self._cur_row()}
@@ -580,13 +580,13 @@ class PtyTerminal(QWidget):
         self._rb_flush_pending()
         keys = bytes(self._rb_keys or b"")
         self._rb_keys = None
-        cmd = self._rb_ep_cmd or "(full-screen app | تطبيق ملء الشاشة)"
+        cmd = self._rb_ep_cmd or "(full-screen app) | (تطبيق ملء الشاشة)"
         self._rb_ep_cmd = None
         if not (keys and self._rb_log):
             return
         import base64
         _zrunbook.log_remote(self._rb_log,
-            cmd + "  (full-screen keystrokes recorded | ضغطات ملء الشاشة متسجلة)",
+            cmd + "  (full-screen keystrokes recorded) | (تم تسجيل ضغطات ملء الشاشة)",
             keys=base64.b64encode(keys).decode("ascii"))
 
     def run_command(self, cmd):
@@ -764,7 +764,7 @@ class TerminalTabs(QWidget):
                 try:
                     self._rb_editor_done(log, pid, info)
                     _zrunbook.log_remote(
-                        log, "(%s was still open when recording stopped: saved content diffed, unsaved buffers not on disk | %s كان لسه مفتوح عند إيقاف التسجيل: اتسجّل المحتوى المحفوظ، والتعديلات غير المحفوظة مش على القرص)"
+                        log, "(%s was still open when recording stopped: saved content diffed, unsaved buffers not on disk) | (%s كان مفتوحًا عند إيقاف التسجيل: قورن المحتوى المحفوظ، والتعديلات غير المحفوظة ليست على القرص)"
                              % (info["comm"], info["comm"]))
                 except Exception:
                     pass
@@ -844,7 +844,7 @@ class TerminalTabs(QWidget):
                 self._rb_edit_watch[pid] = {"files": files, "comm": comm,
                                             "t": _t.time(), "noted": False}
                 if not files:
-                    _zrunbook.log_remote(log, "(%s session | جلسة %s)" % (comm, comm))
+                    _zrunbook.log_remote(log, "(%s session) | (جلسة %s)" % (comm, comm))
                     self._rb_edit_watch[pid]["noted"] = True
         for pid in list(self._rb_edit_watch):
             if pid not in seen:
@@ -912,7 +912,7 @@ class TerminalTabs(QWidget):
         for path, before in info["files"].items():
             after = self._read_cap(path)
             if before == "TOOBIG" or after == "TOOBIG":
-                _zrunbook.log_remote(log, "(file too big to diff after %s: %s | الملف كبير جدًا: %s)"
+                _zrunbook.log_remote(log, "(file too big to diff after %s: %s) | (الملف كبير جدًا للمقارنة بعد %s: %s)"
                                      % (info["comm"], os.path.basename(path), os.path.basename(path)))
                 continue
             if after is None and before is None:

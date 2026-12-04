@@ -616,7 +616,7 @@ def build(log, title=None, keep_failed=False, out_dir=None):
             if r.get("screen"):
                 md += ["Last screen / آخر شاشة:", "", "```text", r["screen"], "```", ""]
             else:
-                md += ["(no screen text was captured | مفيش نص شاشة اتسجل)", ""]
+                md += ["(no screen text was captured) | (لم يُسجَّل أي نص للشاشة)", ""]
             h = f"<section><h2>{n}. {_rich(en)}<br><span dir=rtl class=ar>{_rich(ar)}</span></h2>"
             if r.get("cwd"):
                 h += f"<p class=cwd>Directory / المجلد: <code>{html.escape(r['cwd'])}</code></p>"

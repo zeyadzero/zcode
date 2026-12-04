@@ -408,7 +408,7 @@ class RoutineEditDialog(QDialog):
                                    self.sql.toPlainText(), old_sql=self.old_sql)
         except Exception as e:
             QMessageBox.warning(self, "Apply | تطبيق",
-                                "%s\n(النسخة القديمة رجعت زي ما كانت | the old definition was restored)" % e)
+                                "%s\n(the old definition was restored) | (تمت استعادة التعريف القديم)" % e)
             return
         self.status.setText("✓ اتحفظ على السيرفر | saved on the server")
         self.old_sql = self.sql.toPlainText()
@@ -551,7 +551,7 @@ class SqlObjectEditDialog(QDialog):
             self._apply_fn(self.sql.toPlainText(), old_sql=self.old_sql)
         except Exception as e:
             QMessageBox.warning(self, "Apply | تطبيق",
-                                "%s\n(النسخة القديمة رجعت زي ما كانت | the old definition was restored)" % e)
+                                "%s\n(the old definition was restored) | (تمت استعادة التعريف القديم)" % e)
             return
         self.status.setText("✓ اتحفظ على السيرفر | saved on the server")
         self.old_sql = self.sql.toPlainText()

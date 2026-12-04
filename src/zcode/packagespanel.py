@@ -395,7 +395,7 @@ class PackagesPanel(QWidget):
     def cancel(self):
         if self.proc is not None:
             self.proc.kill()
-            self.out.appendPlainText("[cancelled | اتلغى]")
+            self.out.appendPlainText("[cancelled] | [تم الإلغاء]")
 
     # ----- actions -----
     def refresh(self, *_):

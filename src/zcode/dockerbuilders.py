@@ -85,7 +85,7 @@ class DockerBuilders(QWidget):
         lines.append("CMD " + cmd)
         self.df_out.setPlainText("\n".join(lines) + "\n")
         est = mb + (len(pkgs.split()) * 8 if pkgs else 0) + (len(pip.split()) * 6 if pip else 0) + 5
-        self.df_size.setText(f"الحجم التقريبي | approx size: ~{est} MB (تقدير | estimate)")
+        self.df_size.setText(f"approx size: ~{est} MB (estimate) | الحجم التقريبي: ~{est} MB (تقدير)")
 
     def _save(self, text, fname):
         if not text.strip():

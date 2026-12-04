@@ -347,7 +347,7 @@ class SecretsEnvPage(CmdRunner):
         def cell(v, present):
             if not present:
                 return "—"
-            return mask(v) if v else "(empty | فاضي)"
+            return mask(v) if v else "(empty) | (فارغ)"
 
         only_k8s, only_env, different = diff_env(k8s, env)
         keys = sorted(set(k8s) | set(env))

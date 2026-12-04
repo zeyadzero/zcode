@@ -105,7 +105,7 @@ class CliRunner(QObject):
         self._queued = None
         if self.proc is not None:
             self.proc.kill()
-            self.log("[cancelled | اتلغى]")
+            self.log("[cancelled] | [تم الإلغاء]")
 
 
 def make_output(max_blocks=5000):

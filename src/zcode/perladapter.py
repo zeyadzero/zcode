@@ -187,7 +187,7 @@ class PerlSession:
         return frames
 
     def scopes(self, frame_id):
-        return [{"name": "Variables (evaluate with: p $x | المتغيرات: p $x)",
+        return [{"name": "Variables (evaluate with: p $x) | المتغيرات (للتقييم: p $x)",
                  "variablesReference": 0, "expensive": False}]
 
     def variables(self, ref):

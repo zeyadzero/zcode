@@ -219,8 +219,8 @@ class JwtStudio(QWidget):
             self.status.setText("key generation failed | فشل توليد المفتاح: " + pub[:150])
             return
         self.key.setPlainText(priv if self.show_pub.isChecked() else pub)
-        self.out.setPlainText("PRIVATE KEY (sign with this, keep it secret | للتوقيع، سرّي):\n" + priv +
-                              "\nPUBLIC KEY (share / verify with this | للتحقق، تتشارك):\n" + pub)
+        self.out.setPlainText("PRIVATE KEY (sign with this, keep it secret) | المفتاح الخاص (للتوقيع، احتفظ به سرًا):\n" + priv +
+                              "\nPUBLIC KEY (share / verify with this) | المفتاح العام (للتحقق والمشاركة):\n" + pub)
         self.status.setText(
             "generated ✓ private key in the key box, public key below - save them yourself, Z Code keeps nothing | "
             "تم توليد المفتاحين ✓ الخاص في خانة المفتاح والعام بالأسفل. احفظهما بنفسك. لا يحفظ Z Code شيئًا.")

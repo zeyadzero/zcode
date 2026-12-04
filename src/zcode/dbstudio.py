@@ -251,7 +251,7 @@ class SshTunnel:
 
     def start(self, timeout=15):
         if not shutil.which("ssh"):
-            raise RuntimeError("ssh client not found | عميل ssh مش موجود")
+            raise RuntimeError("ssh client not found | عميل ssh غير موجود")
         self.local_port = free_port()
         self.proc = subprocess.Popen(self.command(self.local_port), stdin=subprocess.DEVNULL,
                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -394,9 +394,9 @@ def create_index(backend, table, name, columns, unique=False, method=None, where
     where: partial-index predicate (PostgreSQL, SQLite, SQL Server only)."""
     kind = backend.kind
     if where and kind == "MySQL":
-        raise RuntimeError("MariaDB/MySQL ما بتدعمش الفهرس الجزئي | MariaDB/MySQL has no partial indexes")
+        raise RuntimeError("MariaDB/MySQL لا تدعم الفهرس الجزئي | MariaDB/MySQL has no partial indexes")
     if raw and kind in ("MySQL", "SQL Server"):
-        raise RuntimeError("فهرس التعبير مش متاح هنا | expression indexes are not available on this engine")
+        raise RuntimeError("فهرس التعبير غير متاح هنا | expression indexes are not available on this engine")
     if raw:
         cols = ", ".join("(%s)" % c.strip() for c in columns)
     else:
@@ -493,7 +493,7 @@ def list_sessions(backend):
             rows.append((d.get("id"), d.get("addr"), d.get("name", ""),
                          d.get("age"), d.get("idle"), d.get("db"), d.get("cmd")))
         return ["id", "addr", "name", "age", "idle", "db", "cmd"], rows
-    raise RuntimeError("الجلسات مش متاحة في %s | sessions not available for %s" % (kind, kind))
+    raise RuntimeError("الجلسات غير متاحة في %s | sessions not available for %s" % (kind, kind))
 
 
 def kill_session(backend, sid):
@@ -519,7 +519,7 @@ def kill_session(backend, sid):
     if kind == "Redis":
         backend._db.execute_command("CLIENT", "KILL", "ID", str(sid))
         return
-    raise RuntimeError("إنهاء الجلسات مش متاح في %s | kill not available for %s" % (kind, kind))
+    raise RuntimeError("إنهاء الجلسات غير متاح في %s | kill not available for %s" % (kind, kind))
 
 
 # ---------------- users / roles / grants ----------------
@@ -561,7 +561,7 @@ def list_users(backend):
             keys = " ".join(p for p in parts[2:] if p.startswith("~"))
             rows.append((name, flags, " ".join(p for p in parts[2:] if p.startswith(("+@", "-@"))), keys))
         return ["user", "flags", "command rules", "key patterns"], rows
-    raise RuntimeError("المستخدمون مش متاحون في %s | users not available for %s" % (kind, kind))
+    raise RuntimeError("المستخدمون غير متاحين في %s | users not available for %s" % (kind, kind))
 
 
 def user_grants(backend, user):
@@ -596,7 +596,7 @@ def user_grants(backend, user):
                 k = k.decode()
             flat.append((k, str(raw[i + 1])))
         return ["property", "value"], flat
-    raise RuntimeError("الصلاحيات مش متاحة في %s | grants not available for %s" % (kind, kind))
+    raise RuntimeError("الصلاحيات غير متاحة في %s | grants not available for %s" % (kind, kind))
 
 
 def create_user(backend, user, password, host=None, roles=None):
@@ -620,7 +620,7 @@ def create_user(backend, user, password, host=None, roles=None):
     if kind == "Redis":
         backend._db.execute_command("ACL", "SETUSER", user, "on", ">" + password)
         return user
-    raise RuntimeError("إنشاء مستخدم مش متاح في %s | create user not available for %s" % (kind, kind))
+    raise RuntimeError("إنشاء مستخدم غير متاح في %s | create user not available for %s" % (kind, kind))
 
 
 def drop_user(backend, user, host=None):
@@ -657,7 +657,7 @@ def drop_user(backend, user, host=None):
     if kind == "Redis":
         backend._db.execute_command("ACL", "DELUSER", user)
         return
-    raise RuntimeError("حذف مستخدم مش متاح في %s | drop user not available for %s" % (kind, kind))
+    raise RuntimeError("حذف مستخدم غير متاح في %s | drop user not available for %s" % (kind, kind))
 
 
 def _qstar(kind, v):
@@ -690,7 +690,7 @@ def grant_privs(backend, user, privs, db="*", table="*", host=None):
         parts = [user] + [p for p in privs.split() if p]
         backend._db.execute_command("ACL", "SETUSER", *parts)
         return
-    raise RuntimeError("GRANT مش متاح في %s | grant not available for %s" % (kind, kind))
+    raise RuntimeError("GRANT غير متاح في %s | grant not available for %s" % (kind, kind))
 
 
 def revoke_privs(backend, user, privs, db="*", table="*", host=None):
@@ -717,7 +717,7 @@ def revoke_privs(backend, user, privs, db="*", table="*", host=None):
         parts = [user] + [p for p in privs.split() if p]
         backend._db.execute_command("ACL", "SETUSER", *parts)
         return
-    raise RuntimeError("REVOKE مش متاح في %s | revoke not available for %s" % (kind, kind))
+    raise RuntimeError("REVOKE غير متاح في %s | revoke not available for %s" % (kind, kind))
 
 
 def set_password(backend, user, password, host=None):
@@ -743,7 +743,7 @@ def set_password(backend, user, password, host=None):
     if kind == "Redis":
         backend._db.execute_command("ACL", "SETUSER", user, ">" + password)
         return
-    raise RuntimeError("تغيير الباسورد مش متاح في %s | set password not available for %s" % (kind, kind))
+    raise RuntimeError("تغيير كلمة المرور غير متاح في %s | set password not available for %s" % (kind, kind))
 
 
 # ---------------- backup / restore ----------------
@@ -826,7 +826,7 @@ def backup_database(backend, path, tables=None, progress=None):
         return _backup_mongo(backend, path, progress)
     if kind == "Redis":
         return _backup_redis(backend, path, progress)
-    raise RuntimeError("النسخ الاحتياطي مش متاح في %s | backup not available for %s" % (kind, kind))
+    raise RuntimeError("النسخ الاحتياطي غير متاح في %s | backup not available for %s" % (kind, kind))
 
 
 def _backup_sql(backend, path, tables, progress):
@@ -1012,7 +1012,7 @@ def restore_database(backend, path, progress=None):
                 r.restore(_b64.b64decode(rec["key"]), rec["ttl"], _b64.b64decode(rec["data"]), replace=True)
                 done += 1
         return done
-    raise RuntimeError("الاستعادة مش متاحة في %s | restore not available for %s" % (kind, kind))
+    raise RuntimeError("الاستعادة غير متاحة في %s | restore not available for %s" % (kind, kind))
 
 
 # ---------------- routines (procedures / functions) ----------------
@@ -1040,7 +1040,7 @@ def list_routines_full(backend):
             "FROM sys.objects o JOIN sys.schemas s ON s.schema_id = o.schema_id "
             "WHERE o.type IN ('P','FN','IF','TF') AND o.is_ms_shipped = 0 ORDER BY 1")
         return cols, rows
-    raise RuntimeError("الإجراءات مش متاحة في %s | routines not available for %s" % (kind, kind))
+    raise RuntimeError("الإجراءات غير متاحة في %s | routines not available for %s" % (kind, kind))
 
 
 def routine_definition(backend, name, rtype=None):
@@ -1062,7 +1062,7 @@ def routine_definition(backend, name, rtype=None):
             "WHERE p.proname = '%s' AND n.nspname NOT IN ('pg_catalog','information_schema') "
             "ORDER BY p.oid LIMIT 1" % _esc(name))
         if not rows:
-            raise RuntimeError("مش لاقي الدالة | function not found: %s" % name)
+            raise RuntimeError("تعذّر العثور على الدالة | function not found: %s" % name)
         return rows[0][0]
     if kind == "SQL Server":
         _, rows, _ = backend.execute(
@@ -1070,7 +1070,7 @@ def routine_definition(backend, name, rtype=None):
             "JOIN sys.schemas s ON s.schema_id = o.schema_id "
             "WHERE o.name = '%s'" % _esc(name.split(".")[-1]))
         if not rows or not rows[0][0]:
-            raise RuntimeError("مش لاقي الإجراء | routine not found: %s" % name)
+            raise RuntimeError("تعذّر العثور على الإجراء | routine not found: %s" % name)
         return rows[0][0]
     raise RuntimeError("الإجراءات مش متاحة في %s | routines not available for %s" % (kind, kind))
 
@@ -1080,7 +1080,7 @@ def routine_apply(backend, name, rtype, sql, old_sql=None):
     the new one fails). PostgreSQL: the text itself must be CREATE OR REPLACE."""
     kind = backend.kind
     if "CREATE" not in sql.upper():
-        raise RuntimeError("النص لازم يبدأ بـ CREATE | the text must be a CREATE statement")
+        raise RuntimeError("يجب أن يبدأ النص بـ CREATE | the text must be a CREATE statement")
     if kind == "MySQL":
         rt = (rtype or "PROCEDURE").upper()
         backend.execute("DROP %s IF EXISTS %s" % (rt, qident(kind, name)))
@@ -1106,7 +1106,7 @@ def routine_drop(backend, name, rtype):
     if kind == "SQL Server":
         backend.execute("DROP %s %s" % (rt, qtable(kind, name)))
         return
-    raise RuntimeError("الحذف مش متاح في %s | drop not available for %s" % (kind, kind))
+    raise RuntimeError("الحذف غير متاح في %s | drop not available for %s" % (kind, kind))
 
 
 # ---------------- explain ----------------
@@ -1167,7 +1167,7 @@ def list_views(backend):
             "JOIN sys.schemas s ON s.schema_id = v.schema_id "
             "JOIN sys.sql_modules m ON m.object_id = v.object_id "
             "WHERE v.is_ms_shipped = 0 ORDER BY 1")[:2]
-    raise RuntimeError("الـ views مش متاحة في %s | views not available for %s" % (kind, kind))
+    raise RuntimeError("Views غير متاحة في %s | views not available for %s" % (kind, kind))
 
 
 def view_definition(backend, name):
@@ -1205,7 +1205,7 @@ def view_apply(backend, name, sql, old_sql=None):
     OR REPLACE get DROP + CREATE with rollback to the old definition."""
     kind = backend.kind
     if "CREATE" not in sql.upper() or "VIEW" not in sql.upper():
-        raise RuntimeError("النص لازم يكون CREATE VIEW | the text must be a CREATE VIEW statement")
+        raise RuntimeError("يجب أن يكون النص CREATE VIEW | the text must be a CREATE VIEW statement")
     if kind in ("PostgreSQL", "SQL Server"):
         if kind == "PostgreSQL" and "OR REPLACE" not in sql.upper():
             sql = sql.replace("CREATE VIEW", "CREATE OR REPLACE VIEW", 1)
@@ -1273,7 +1273,7 @@ def trigger_full_definition(backend, name, table=None):
         if not rows or not rows[0][0]:
             raise RuntimeError("trigger not found: %s" % name)
         return rows[0][0]
-    raise RuntimeError("تعديل التريجرز مش متاح في %s | trigger editing not available for %s" % (kind, kind))
+    raise RuntimeError("تعديل Triggers غير متاح في %s | trigger editing not available for %s" % (kind, kind))
 
 
 def trigger_apply(backend, name, sql, old_sql=None, table=None):
@@ -1281,7 +1281,7 @@ def trigger_apply(backend, name, sql, old_sql=None, table=None):
     PostgreSQL drops need the table; it is looked up when not passed."""
     kind = backend.kind
     if "CREATE" not in sql.upper() or "TRIGGER" not in sql.upper():
-        raise RuntimeError("النص لازم يكون CREATE TRIGGER | the text must be a CREATE TRIGGER statement")
+        raise RuntimeError("يجب أن يكون النص CREATE TRIGGER | the text must be a CREATE TRIGGER statement")
     if kind not in ("MySQL", "PostgreSQL", "SQLite"):
         raise RuntimeError("تعديل التريجرز مش متاح في %s | trigger editing not available for %s" % (kind, kind))
     if kind == "PostgreSQL":
@@ -1330,7 +1330,7 @@ def event_apply(backend, name, sql, old_sql=None):
     if backend.kind != "MySQL":
         raise RuntimeError("الأحداث موجودة في MariaDB/MySQL بس | events exist only on MariaDB/MySQL")
     if "CREATE" not in sql.upper() or "EVENT" not in sql.upper():
-        raise RuntimeError("النص لازم يكون CREATE EVENT | the text must be a CREATE EVENT statement")
+        raise RuntimeError("يجب أن يكون النص CREATE EVENT | the text must be a CREATE EVENT statement")
     backend.execute("DROP EVENT IF EXISTS %s" % qident("MySQL", name))
     try:
         backend.execute(sql)
@@ -1412,7 +1412,7 @@ def create_enum_type(backend, name, labels):
     if backend.kind != "PostgreSQL":
         raise RuntimeError("الأنواع المخصصة موجودة في PostgreSQL بس | custom types exist only on PostgreSQL")
     if not labels:
-        raise RuntimeError("لازم قيمة واحدة على الأقل | at least one label is required")
+        raise RuntimeError("يلزم وجود قيمة واحدة على الأقل | at least one label is required")
     backend.execute("CREATE TYPE %s AS ENUM (%s)" % (
         qident("PostgreSQL", name), ", ".join("'%s'" % _esc(l) for l in labels)))
 

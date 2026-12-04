@@ -290,9 +290,9 @@ class ConvertPage(QWidget):
         row.addWidget(b)
         note = ""
         if yaml is None:
-            note += " (PyYAML missing: YAML disabled | PyYAML مش متسطب: YAML مقفول)"
+            note += " (PyYAML missing: YAML disabled) | (PyYAML غير مثبّت: YAML معطّل)"
         if _toml_loads is None:
-            note += " (install python3-toml for TOML reading | سطّب python3-toml عشان قراءة TOML)"
+            note += " (install python3-toml for TOML reading) | (ثبّت python3-toml لقراءة TOML)"
         if note:
             row.addWidget(QLabel(note))
         row.addStretch(1)
@@ -366,7 +366,7 @@ class ValidatePage(QWidget):
             self._js = True
         except ImportError:
             self._js = False
-            row.addWidget(QLabel("(jsonschema missing: using built-in subset | jsonschema مش متسطب: بنستخدم المدقق المدمج)"))
+            row.addWidget(QLabel("(jsonschema missing: using built-in subset) | (jsonschema غير مثبّت: يُستخدم المدقق المدمج)"))
         row.addStretch(1)
         lay.addLayout(row)
         self.doc = QPlainTextEdit()

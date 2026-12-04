@@ -55,7 +55,7 @@ def parse_worktrees(out):
         elif key == "branch":
             cur["branch"] = val.replace("refs/heads/", "")
         elif key == "detached":
-            cur["branch"] = "(detached | منفصل)"
+            cur["branch"] = "(detached) | (منفصل)"
     return rows
 
 
@@ -575,7 +575,7 @@ class BlamePage(_GitPage):
             for j, v in enumerate(r):
                 self.table.setItem(i, j, QTableWidgetItem(v))
         self.status.setText(("%s | %s" % (plural_pair(len(rows),"line")[0], plural_pair(len(rows),"line")[1])) +
-                            (" (showing first 2000 | يظهر أول 2000" if len(rows) > 2000 else ""))
+                            (" (showing first 2000) | (يظهر أول 2000)" if len(rows) > 2000 else ""))
 
 
 def parse_blame(out):

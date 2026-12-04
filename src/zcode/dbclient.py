@@ -77,7 +77,7 @@ def driver_missing(dbtype):
     for m in mods:
         if drivers.available(m):
             return None
-    return "الدرايفر المدمج مش موجود - أعد تثبيت Z Code | bundled driver missing - reinstall Z Code (%s)" % "/".join(mods)
+    return "Driver المدمج غير موجود. أعد تثبيت Z Code | bundled driver missing - reinstall Z Code (%s)" % "/".join(mods)
 
 
 # ---------- SQL helpers (engine-specific quoting / paging) ----------
@@ -625,7 +625,7 @@ class DBBackend:
             from . import dbstudio
             cols, rows = dbstudio.explain_mongo(self, query)
             return cols, rows, ""
-        return [], [], "EXPLAIN مش مدعوم هنا | not supported for " + t
+        return [], [], "EXPLAIN غير مدعوم هنا | not supported for " + t
 
     def primary_keys(self, table):
         return [c[0] for c in self.list_columns(table) if c[3]]
@@ -808,12 +808,12 @@ class QueryTab(QWidget):
         try:
             size = os.path.getsize(path)
         except OSError as ex:
-            QMessageBox.warning(self, "SQL", "مش قادر أقرا الملف | cannot read: " + str(ex))
+            QMessageBox.warning(self, "SQL", "تعذّرت قراءة الملف | cannot read: " + str(ex))
             return
         if size > self._SQL_OPEN_MAX:
             QMessageBox.warning(
                 self, "SQL",
-                "الملف كبير أوي (%.1f MB) لمحرر الاستعلامات — افتحه في المحرر العادي | "
+                "الملف كبير جدًا (%.1f MB) لمحرر الاستعلامات. افتحه في المحرر العادي | "
                 "file too large for the query editor (%.1f MB); open it in the code editor"
                 % (size / 1048576.0, size / 1048576.0))
             return
@@ -834,7 +834,7 @@ class QueryTab(QWidget):
             text = raw.decode("utf-8", "replace")
         self.sql.setText(text)
         self.file_path = path
-        self.count.setText("اتفتح ✓ | loaded: " + os.path.basename(path))
+        self.count.setText("تم فتح الملف ✓ | loaded: " + os.path.basename(path))
 
     def save_sql_file(self, ask=True):
         """Ctrl+S in a query tab: write back to the .sql file it came from or was saved to; ask once
@@ -853,7 +853,7 @@ class QueryTab(QWidget):
         except OSError as ex:
             QMessageBox.warning(self, "SQL", "الحفظ فشل | save failed: " + str(ex))
             return
-        self.count.setText("اتحفظ ✓ | saved: " + os.path.basename(path))
+        self.count.setText("تم الحفظ ✓ | saved: " + os.path.basename(path))
         try:
             self.panel.status.setText("اتحفظ ✓ | saved: " + path)
         except Exception:
@@ -1072,7 +1072,7 @@ class DataTab(QWidget):
         self.grid.blockSignals(False)
         self.grid.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         self.msg.setText("%d صف | rows — PK: %s" % (len(rows), ", ".join(self._pk) or
-                         "مفيش - هيتطابق بكل الأعمدة | none, matching on all columns"))
+                         "لا يوجد: تتم المطابقة بكل الأعمدة | none, matching on all columns"))
 
     def _mark(self, item):
         self._dirty.add(item.row())
@@ -1126,15 +1126,15 @@ class DataTab(QWidget):
             if n == 1:
                 ok_n += 1
             elif n == 0:
-                fail.append("صف %d | row %d: ما اتغيرش (الصف اتغير في الداتابيز) | not changed (row no longer matches)" % (row + 1, row + 1))
+                fail.append("صف %d | row %d: لم يتغير (تغيّر الصف في قاعدة البيانات) | not changed (row no longer matches)" % (row + 1, row + 1))
             else:
-                fail.append("صف %d | row %d: اتلغى - هيعدل %d صف (مفيش PK مميز) | cancelled - would touch %d rows" % (row + 1, row + 1, n, n))
+                fail.append("صف %d | row %d: أُلغي. عدد الصفوف المتأثرة: %d (لا يوجد مفتاح أساسي PK مميز) | cancelled - would touch %d rows" % (row + 1, row + 1, n, n))
         if fail:
-            self.msg.setText("اتحفظ %d وفشل %d | saved %d, failed %d — %s" % (ok_n, len(fail), ok_n, len(fail), fail[0]))
+            self.msg.setText("تم حفظ %d وفشل %d | saved %d, failed %d — %s" % (ok_n, len(fail), ok_n, len(fail), fail[0]))
             self._dirty = set()
             return
         self.reload()
-        self.msg.setText("اتحفظ ✓ %d صف | saved %d row(s)" % (ok_n, ok_n) if ok_n else "مفيش تعديلات | nothing to save")
+        self.msg.setText("تم الحفظ ✓ الصفوف: %d | saved %d row(s)" % (ok_n, ok_n) if ok_n else "لا توجد تعديلات | nothing to save")
         if ok_n:
             self.panel.record_history("-- edit %s" % self.table)
 
@@ -1159,7 +1159,7 @@ class DataTab(QWidget):
             w = self._where_for(row)
             n = self.backend.delete_row(self.table, [c for c, _ in w], [v for _, v in w])
             if n != 1:
-                self.msg.setText("ما اتمسحش | not deleted (%d rows matched)" % n)
+                self.msg.setText("لم يُحذف | not deleted (%d rows matched)" % n)
                 return
             self.reload()
         except Exception as e:
@@ -1285,7 +1285,7 @@ class DBPanel(QWidget):
         self.tabs.setTabsClosable(True)
         self.tabs.tabCloseRequested.connect(self.tabs.removeTab)
         rl.addWidget(self.tabs, 1)
-        self.status = QLabel("دوس مرتين على اتصال | double-click a connection")
+        self.status = QLabel("انقر مرتين على اتصال | double-click a connection")
         self.status.setWordWrap(True)
         rl.addWidget(self.status)
         split.addWidget(right)
@@ -1342,10 +1342,10 @@ class DBPanel(QWidget):
         krow.addWidget(kpick)
         kw = QWidget()
         kw.setLayout(krow)
-        f.addRow("SSH tunnel host (اختياري | optional)", ssh_host)
+        f.addRow("SSH tunnel host (optional) | مضيف نفق SSH (اختياري)", ssh_host)
         f.addRow("SSH user", ssh_user)
         f.addRow("SSH port", ssh_port)
-        f.addRow("SSH key (مفتاح | key file)", kw)
+        f.addRow("SSH key (key file) | مفتاح SSH (ملف المفتاح)", kw)
         ssl_on = QCheckBox("SSL/TLS | تشفير")
         ssl_ca = QLineEdit()
         apick = QPushButton("…")
@@ -1356,10 +1356,10 @@ class DBPanel(QWidget):
         arow.addWidget(apick)
         aw = QWidget()
         aw.setLayout(arow)
-        ssl_note = QLabel("من غير CA: الاتصال متشفّر لكن الشهادة مش بتتحقق | without a CA the link is encrypted but the certificate is NOT verified")
+        ssl_note = QLabel("بدون CA: الاتصال مشفّر لكن الشهادة لا يتم التحقق منها | without a CA the link is encrypted but the certificate is NOT verified")
         ssl_note.setWordWrap(True)
         f.addRow(ssl_on)
-        f.addRow("CA file (اختياري | optional)", aw)
+        f.addRow("CA file (optional) | ملف CA (اختياري)", aw)
         f.addRow(ssl_note)
         res = QLabel("")
         res.setWordWrap(True)
@@ -1382,7 +1382,7 @@ class DBPanel(QWidget):
             pwrd = ""
             if typ.currentText() != "SQLite":
                 pwrd, ok = QInputDialog.getText(d, "password | الباسورد",
-                                                "password (مش بتتحفظ | never saved):",
+                                                "password (never saved): | كلمة المرور (لا تُحفظ):",
                                                 QLineEdit.Password)
                 if not ok:
                     return
@@ -1476,7 +1476,7 @@ class DBPanel(QWidget):
         pwrd = ""
         if cfg.get("type") != "SQLite":
             pwrd, ok = QInputDialog.getText(self, "password | الباسورد",
-                                            name + " password (مش بتتحفظ | never saved):",
+                                            name + " password (never saved): | كلمة المرور (لا تُحفظ):",
                                             QLineEdit.Password)
             if not ok:
                 return
@@ -1520,7 +1520,7 @@ class DBPanel(QWidget):
                 self.status.setText("schema error: %s" % e)
                 conn_item.setExpanded(True)
                 return
-            hint = self._note_item("no database selected: double-click one | مفيش داتابيز مختارة: دبل-كليك على واحدة")
+            hint = self._note_item("no database selected: double-click one | لا توجد قاعدة بيانات محددة: انقر مرتين على واحدة")
             conn_item.addChild(hint)
             for d in dbs:
                 di = QTreeWidgetItem(["🗄 " + d])
@@ -1544,7 +1544,7 @@ class DBPanel(QWidget):
             back.setData(0, Qt.UserRole, {"conn": name, "back_to_databases": True})
             conn_item.addChild(back)
         if not tables:
-            conn_item.addChild(self._note_item("(no tables yet | مفيش جداول لسه)"))
+            conn_item.addChild(self._note_item("(no tables yet) | (لا توجد جداول بعد)"))
         for t in tables[:300]:
             ti = QTreeWidgetItem([t])
             ti.setData(0, Qt.UserRole, {"conn": name, "table": t})
@@ -1553,7 +1553,7 @@ class DBPanel(QWidget):
             ti.addChild(ci)
             conn_item.addChild(ti)
         if len(tables) > 300:
-            conn_item.addChild(self._note_item("… %d more tables not shown (use the query editor) | … %d جدول كمان مش ظاهرين"
+            conn_item.addChild(self._note_item("… %d more tables not shown (use the query editor) | … جداول أخرى غير ظاهرة: %d (استخدم محرر الاستعلامات)"
                                                % (len(tables) - 300, len(tables) - 300)))
         conn_item.setExpanded(True)
         self.status.setText("%d جدول | %d tables" % (len(tables), len(tables)))
@@ -1611,7 +1611,7 @@ class DBPanel(QWidget):
             if k in SQL_KINDS:
                 menu.addAction("صمّم / عدّل الجدول | design / edit table",
                                lambda: self.design_table(data["conn"], data["table"]))
-                menu.addAction("استيراد ملف في الجدول ده | import file into this table",
+                menu.addAction("استيراد ملف إلى هذا الجدول | import file into this table",
                                lambda: self.import_file(data["conn"], data["table"]))
                 menu.addAction("انقل لاتصال تاني | transfer to another connection",
                                lambda: self.transfer_table_dialog(data["conn"], data["table"]))
@@ -1667,7 +1667,7 @@ class DBPanel(QWidget):
         from . import dbstudio
         b = self._backends.get(conn_name)
         if not b or not b.is_sql:
-            self.status.setText("اتصل الأول بقاعدة SQL | connect to a SQL connection first")
+            self.status.setText("اتصل بقاعدة SQL أولًا | connect to a SQL connection first")
             return
         path, _ = QFileDialog.getOpenFileName(self, "Import | استيراد", "",
                                               "Data (*.csv *.tsv *.json);;All (*)")
@@ -1694,9 +1694,9 @@ class DBPanel(QWidget):
             n = dbstudio.import_rows(b, name.strip(), cols, rows, create=create, types=types)
         except Exception as e:
             QMessageBox.warning(self, "Import failed | فشل الاستيراد",
-                                "%s\n(اتلغى كله، مفيش حاجة اتغيرت | rolled back, nothing changed)" % e)
+                                "%s\n(rolled back, nothing changed) | (تم التراجع عن الكل ولم يتغير شيء)" % e)
             return
-        self.status.setText("✓ اتستورد %d صف في %s | imported %d rows into %s" % (n, name, n, name))
+        self.status.setText("✓ imported %d rows into %s | ✓ تم الاستيراد إلى %s (الصفوف: %d)" % (n, name, name, n))
         try:
             ci = self._conn_item(conn_name)
             if ci is not None:
@@ -1711,7 +1711,7 @@ class DBPanel(QWidget):
         others = [n for n, bk in self._backends.items() if n != conn_name and bk.is_sql]
         if not src or not others:
             QMessageBox.information(self, "Transfer | نقل",
-                                    "اتصل بقاعدة SQL تانية الأول | connect to a second SQL connection first")
+                                    "اتصل بقاعدة SQL ثانية أولًا | connect to a second SQL connection first")
             return
         dst_name, ok = QInputDialog.getItem(self, "Transfer | نقل", "إلى اتصال | to connection:",
                                             others, 0, False)
@@ -1726,16 +1726,16 @@ class DBPanel(QWidget):
             n = dbstudio.transfer_table(src, self._backends[dst_name], table, dst_table=new_name.strip())
         except Exception as e:
             QMessageBox.warning(self, "Transfer failed | فشل النقل",
-                                "%s\n(اتلغى كله | rolled back)" % e)
+                                "%s\n(rolled back) | (تم التراجع عن الكل)" % e)
             return
-        self.status.setText("✓ اتنقل %d صف إلى %s.%s | transferred %d rows" % (n, dst_name, new_name, n))
+        self.status.setText("✓ transferred %d rows to %s.%s | ✓ تم النقل إلى %s.%s (الصفوف: %d)" % (n, dst_name, new_name, dst_name, new_name, n))
 
     # ---------- server admin (3.88.0) ----------
     def _admin_dlg(self, conn_name, cls):
         from . import dbadminui
         b = self._backends.get(conn_name)
         if not b:
-            self.status.setText("اتصل الأول | connect first")
+            self.status.setText("اتصل أولًا | connect first")
             return
         cls = getattr(dbadminui, cls)
         try:
@@ -1790,12 +1790,12 @@ class DBPanel(QWidget):
     def new_table_designer(self, conn_name):
         b = self._backends.get(conn_name)
         if not b or not b.is_sql:
-            self.status.setText("اتصل بقاعدة SQL الأول | connect to a SQL connection first")
+            self.status.setText("اتصل بقاعدة SQL أولًا | connect to a SQL connection first")
             return
         from .dbtabledesign import NewTableDialog
         d = NewTableDialog(b, self)
         if d.exec_() and d.created:
-            self.status.setText("✓ اتعمل الجدول %s | created %s" % (d.created[0], d.created[0]))
+            self.status.setText("✓ تم إنشاء الجدول %s | created %s" % (d.created[0], d.created[0]))
             try:
                 ci = self._conn_item(conn_name)
                 if ci is not None:
@@ -1821,7 +1821,7 @@ class DBPanel(QWidget):
         try:
             rows = b.list_triggers(table)
             tab.show_result(["trigger", "table", "detail"], rows,
-                            "%d trigger(s)" % len(rows) if rows else "مفيش تريجرز | no triggers")
+                            "%d trigger(s)" % len(rows) if rows else "لا توجد Triggers | no triggers")
             ci = self._conn_item(conn_name)
             if ci is not None:
                 for r in rows:
@@ -1848,7 +1848,7 @@ class DBPanel(QWidget):
         d = QDialog(self)
         d.setWindowTitle("Connection strings | سلاسل الاتصال")
         lay = QVBoxLayout(d)
-        lay.addWidget(QLabel("الباسورد مش بيتحفظ - استبدل <password> | password is never stored: replace <password>"))
+        lay.addWidget(QLabel("كلمة المرور لا تُخزَّن. استبدل <password> | password is never stored: replace <password>"))
         for label, text in connection_strings(cfg):
             row = QHBoxLayout()
             row.addWidget(QLabel(label))
@@ -1946,13 +1946,13 @@ class DBPanel(QWidget):
                         break
                 if failed and failed[1] == 1:
                     sets.append(("خطأ | error", ["error"], [("%s -- nothing from this run was saved (rolled back) | "
-                                 "%s -- مفيش حاجة اتحفظت من التشغيل ده (اتعمل rollback)" % (failed[2], failed[2]),)]))
+                                 "%s -- لم يُحفظ شيء من هذا التشغيل (أُجري rollback)" % (failed[2], failed[2]),)]))
                 elif failed:
                     sets.append(("خطأ | error", ["error"], [("statement %d of %d failed: %s | الجملة %d من %d فشلت: %s"
                                  % (failed[0], failed[1], failed[2], failed[0], failed[1], failed[2]),)]))
                     if failed[0] > 1:
                         sets.append(("تم حفظه | already committed", ["info"],
-                                     [("statements 1-%d were committed | الجمل 1-%d اتحفظت" % (failed[0] - 1, failed[0] - 1),)]))
+                                     [("statements 1-%d were committed | تم إجراء Commit للجمل 1-%d" % (failed[0] - 1, failed[0] - 1),)]))
                 tab.show_result_sets(sets or [("result", [], [])])
         except Exception as e:
             tab.show_result([], [], "خطأ | error: %s" % e)
@@ -2022,7 +2022,7 @@ class DBPanel(QWidget):
             return
         if head and head != b"SQLite format 3\x00":
             QMessageBox.warning(self, "open database | افتح قاعدة",
-                                "الملف ده مش قاعدة SQLite | this file is not an SQLite database: " + os.path.basename(path))
+                                "هذا الملف ليس قاعدة SQLite | this file is not an SQLite database: " + os.path.basename(path))
             return
         # the identity of a file database is its PATH: two files named app.db in
         # different folders are two connections (the name gets the folder to tell them apart)
@@ -2052,7 +2052,7 @@ class DBPanel(QWidget):
                 self._connect_item(it)
                 self.status.setText("فتحت | opened: %s  —  %s" % (name, path))
                 return
-        self.status.setText("مش لاقي الاتصال في القايمة | connection not found in the list: " + name)
+        self.status.setText("تعذّر العثور على الاتصال في القائمة | connection not found in the list: " + name)
 
     # ---------- designer ----------
     def _current_backend(self):
@@ -2123,7 +2123,7 @@ class DBPanel(QWidget):
             sql = create_table_sql(tname.text().strip(), cols, sqlite_style=(b.kind == "SQLite"))
             try:
                 b.execute(sql)
-                self.status.setText("اتعمل ✓ | created: " + tname.text())
+                self.status.setText("تم الإنشاء ✓ | created: " + tname.text())
                 top = self.tree.topLevelItem
                 for i in range(self.tree.topLevelItemCount()):
                     it = top(i)
@@ -2145,7 +2145,7 @@ class DBPanel(QWidget):
         q = '"' if b.kind == "SQLite" else ""
         try:
             b.execute("ALTER TABLE %s%s%s ADD COLUMN %s" % (q, table, q, col.strip()))
-            self.status.setText("اتضاف ✓ | column added")
+            self.status.setText("تمت الإضافة ✓ | column added")
         except Exception as e:
             self.status.setText("خطأ | error: %s" % e)
 
@@ -2153,7 +2153,7 @@ class DBPanel(QWidget):
     def export(self, tab, fmt):
         cols, rows = tab._last
         if not cols:
-            tab.count.setText("مفيش نتايج | no results")
+            tab.count.setText("لا توجد نتائج | no results")
             return
         if fmt == "csv":
             path, _ = QFileDialog.getSaveFileName(self, "CSV", "result.csv", "CSV (*.csv)")
@@ -2194,4 +2194,4 @@ class DBPanel(QWidget):
             except OSError as ex:
                 QMessageBox.warning(self, "SQL", "الحفظ فشل | save failed: " + str(ex))
                 return
-        tab.count.setText("اتصدر ✓ | exported: " + os.path.basename(path))
+        tab.count.setText("تم التصدير ✓ | exported: " + os.path.basename(path))

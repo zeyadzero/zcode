@@ -2,6 +2,7 @@
 Usage: python3 test/sweep_lint.py [git-range]   (default HEAD~1..HEAD)"""
 import re, subprocess, sys
 rng = sys.argv[1] if len(sys.argv) > 1 else "HEAD~1..HEAD"
+GITARGS = ["--cached"] if rng == "--cached" else [rng]
 NEG = re.compile(r"(?<![\u0600-\u06ff])(مش |مفيش|مقدر|مينفع|ماتـ|ما تـ|فشل|غير قادر|تعذّر|تعذر|لا يوجد|لا توجد|لم |غير |لا يمكن|لا يستطيع)")
 OLD_SUCCESS = re.compile(r"^\s*(ات[أ-ي]+|تم )|نجح")
 NEW_SUCCESS = re.compile(r"^\s*(تم |تمت |تمّ )|نجح|نجحت")
@@ -14,7 +15,7 @@ def lits(line):
         for part in b.split(" | "):
             if AR.search(part): out.append(part)
     return out
-d = subprocess.run(["git", "diff", "-U0", rng, "--", "src"], capture_output=True, text=True).stdout
+d = subprocess.run(["git", "diff", "-U0", *GITARGS, "--", "src"], capture_output=True, text=True).stdout
 bad = []; rem = []; add = []; fname = ""
 def flush():
     global rem, add

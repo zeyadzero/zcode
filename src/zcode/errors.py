@@ -175,7 +175,7 @@ RULES = [
      "Syntax error - usually a missing then/fi/done or unbalanced brackets.",
      None),
     ("json_comma", re.compile(r"Expecting ',' delimiter|Expecting property name"), "json",
-     "غالبًا فاصلة زائدة في الآخر (trailing comma) أو علامة اقتباس مفردة. يشترط JSON علامة اقتباس مزدوجة وعدم وجود فاصلة قبل } أو ]",
+     "غالبًا فاصلة زائدة في الآخر (trailing comma) أو علامة اقتباس مفردة. يشترط JSON علامة اقتباس مزدوجة وعدم وجود فاصلة قبل قوس الإغلاق",
      "Likely a trailing comma or single quotes - JSON requires double quotes and no comma before } or ].",
      {"kind": "json_trailing_comma"}),
     ("generic_semicolon_c", re.compile(r"expected ['\u2018\u2019`]?;"), None,

@@ -136,9 +136,9 @@ class EnvManager(QWidget):
         lines = []
         for k in sorted(set(mine) | set(theirs)):
             if k not in mine:
-                lines.append(f"- {k}  (ناقص عندك | only in {os.path.basename(other)})")
+                lines.append(f"- {k}  (only in {os.path.basename(other)}) | - {k}  (موجود فقط في {os.path.basename(other)})")
             elif k not in theirs:
-                lines.append(f"+ {k}  (ناقص عندهم | only in yours)")
+                lines.append(f"+ {k}  (only in yours) | + {k}  (موجود في ملفك فقط)")
             elif mine[k] != theirs[k]:
                 lines.append(f"≠ {k}: قيم مختلفة | values differ")
         self.status.setText("\n".join(lines) if lines else "متطابقين ✓ | identical")

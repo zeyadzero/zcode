@@ -602,19 +602,19 @@ class CLI:
             return "\n".join(lines) if len(lines) > 1 else "\n".join(lines)
         if what.startswith("arp"):
             if not d.arp:
-                return "(ARP table empty — شغّل ping الأول | run a ping first)"
+                return "(ARP table empty: run a ping first) | (جدول ARP فارغ: شغّل Ping أولًا)"
             return "\n".join("%-16s %s" % (ip, name) for ip, name in d.arp.items())
         if what.startswith("mac"):
             tbl = self.topo.mac_table(d.name)
             if not tbl:
-                return "(مش سويتش أو مفيش أجهزة | not a switch / empty)"
+                return "(not a Switch / empty) | (ليس Switch أو لا توجد أجهزة)"
             lines = ["Port      Devices"]
             for port, names in tbl.items():
                 lines.append("%-9s %s" % (port, ", ".join(names)))
             return "\n".join(lines)
         if what.startswith("vlan"):
             if d.kind != "switch":
-                return "(مش سويتش | not a switch)"
+                return "(not a Switch) | (ليس Switch)"
             lines = ["VLAN  Ports"]
             vlans = {}
             for p in d.ports.values():
