@@ -203,7 +203,7 @@ class PinManager:
                              "انقر بزر الفأرة الأيمن على تبويب أداة واختر تثبيت. انقر على الأداة المثبّتة لتفتح في نافذة مستقلة.")
         self.hint.setObjectName("hint"); self.hint.setWordWrap(True)
         from PyQt5.QtWidgets import QSizePolicy
-        self.hint.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Minimum)
+        self.hint.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Minimum)
         self.hint.setMinimumHeight(self.hint.fontMetrics().lineSpacing() * 3)
         lay.addWidget(self.hint)
         self.list = QListWidget(); lay.addWidget(self.list, 1)

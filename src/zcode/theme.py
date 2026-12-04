@@ -439,11 +439,33 @@ def app_palette(theme=DEFAULT_THEME):
 _ROOT_QSS = ""
 
 
+_BASE_STACK = "'Segoe UI','Noto Sans',sans-serif"
+# One UI language at a time: in Arabic the first family has to be one that
+# really has Arabic glyphs. If it is not, Qt measures the text with the Latin
+# font and paints it with a fallback whose glyphs are taller and wider, so the
+# tops of the letters get shaved and the last letter of a button is cut.
+_AR_STACK = "'Noto Naskh Arabic','Noto Kufi Arabic','DejaVu Sans','Noto Sans',sans-serif"
+_FONT_STACK = _BASE_STACK
+
+
+def set_language_font(lang):
+    """Pick the font stack for the UI language; the sheet is rebuilt from it."""
+    global _FONT_STACK
+    _FONT_STACK = _AR_STACK if lang == "ar" else _BASE_STACK
+    return _FONT_STACK
+
+
 def set_root_qss(widget, css=None):
-    """Store the active sheet and apply it to one root widget."""
-    global _ROOT_QSS
+    """Store the active sheet and apply it to one root widget.
+
+    The font stack is swapped for the current UI language every time, so a
+    live language switch repaints with the right font instead of a fallback.
+    """
+    global _ROOT_QSS, _BASE_QSS
     if css is not None:
-        _ROOT_QSS = css
+        _BASE_QSS = css
+    if _BASE_QSS:
+        _ROOT_QSS = _BASE_QSS.replace(_BASE_STACK, _FONT_STACK)
     if widget is not None and _ROOT_QSS:
         widget.setStyleSheet(_ROOT_QSS)
     return _ROOT_QSS

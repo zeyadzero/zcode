@@ -800,6 +800,12 @@ class MainWindow(HubHost, QMainWindow):
                 self.tabs.setTabText(i, T("untitled | بدون اسم"))
         self.link_panel.set_lang(self.lang)
         self.act_lang.setText("English" if self.lang == "ar" else "العربية")
+        try:   # repaint with a font that really has this language's glyphs
+            from .theme import set_language_font, set_root_qss
+            set_language_font(self.lang)
+            set_root_qss(self)
+        except Exception:
+            pass
 
     # ---------- find / replace ----------
     def _build_find_bar(self):
@@ -2595,7 +2601,8 @@ class MainWindow(HubHost, QMainWindow):
             _thm.apply_overrides()
         self.mode = theme
         set_current(theme)
-        from .theme import app_palette, set_root_qss, restyle_window
+        from .theme import app_palette, set_root_qss, restyle_window, set_language_font
+        set_language_font(getattr(self, "lang", "en"))
         QApplication.instance().setPalette(app_palette(theme))
         # R49: apply the sheet at window level, not application level. Same sheet, same
         # pixels, but QApplication.setStyleSheet repolishes every widget in the process

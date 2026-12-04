@@ -636,7 +636,7 @@ class TerminalTabs(QWidget):
             self.shell_box.setCurrentIndex(i)
         new_btn = QToolButton(text="New tab | تبويب جديد")
         new_btn.clicked.connect(lambda: self.new_tab())
-        root_btn = QToolButton(text="Root | root")
+        root_btn = QToolButton(text="Root | Root")
         root_btn.setToolTip("Enter as root with sudo -i: in an SSH tab the current session "
                             "elevates, otherwise a new tab opens. The password is asked in the "
                             "terminal and never stored. | ادخل بصلاحية root عبر sudo -i: في تبويب SSH "
@@ -647,7 +647,7 @@ class TerminalTabs(QWidget):
         clear_btn.clicked.connect(self.clear)
         self.title.hide()      # 3.90.3: the dock title and the tab already say "Terminal"
         header.addStretch(1)
-        header.addWidget(QLabel("Shell | الشل:"))
+        header.addWidget(QLabel("Shell: | Shell:"))
         header.addWidget(self.shell_box)
         header.addWidget(new_btn)
         header.addWidget(root_btn)
@@ -655,6 +655,8 @@ class TerminalTabs(QWidget):
         header.setContentsMargins(10, 2, 10, 2)
         self._hdr = QWidget()
         self._hdr.setLayout(header)
+        from PyQt5.QtWidgets import QSizePolicy as _QSP
+        self._hdr.setSizePolicy(_QSP.Minimum, _QSP.Preferred)
 
         self._rb_hook = None   # (rc_content, env_extra) while a runbook records
         self._rb_log_path = None
