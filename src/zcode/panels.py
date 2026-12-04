@@ -187,6 +187,11 @@ class GitPanel(CmdRunner):
         self.branch = QLabel("—")
         self.branch.setStyleSheet("font-weight:700;")
         lay.addWidget(self.branch)
+        # its own status line: a hint ("pick a changed file first") must never
+        # overwrite the git output pane
+        self.status = QLabel("")
+        self.status.setWordWrap(True)
+        lay.addWidget(self.status)
         brow = QHBoxLayout()
         self.branch_combo = QComboBox()
         self.branch_combo.activated.connect(self.git_checkout)
