@@ -49,7 +49,7 @@ class MultiServerPanel(QWidget):
         row2 = QHBoxLayout()
         for label, fn in (("اختبر الكل | ping all", self._ping_all),
                           ("احذف المحدد | remove", self._remove),
-                          ("SSH ترمينال | ssh terminal", self._ssh)):
+                          ("SSH طرفية | ssh terminal", self._ssh)):
             b = QPushButton(label)
             b.clicked.connect(fn)
             row2.addWidget(b)
@@ -132,6 +132,6 @@ class MultiServerPanel(QWidget):
         port = self.table.item(r, 3).text() or "22"
         if not need(self, host, "This row has no host. | هذا السطر لا يحتوي على مضيف."):
             return
-        if not need(self, self.ssh_requested, "The terminal is not available here. | التيرمنال مش متاح هنا."):
+        if not need(self, self.ssh_requested, "The terminal is not available here. | الطرفية غير متاحة هنا."):
             return
         self.ssh_requested(user, host, port)

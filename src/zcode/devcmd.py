@@ -829,7 +829,7 @@ class CommandPanel(QWidget):
                 return
             t = self.cur_etab()
             if t is None:
-                self.say("No terminal tab is open. | مفيش تاب تيرمنال مفتوح.", raw=True)
+                self.say("No terminal tab is open. | لا يوجد تبويب طرفية مفتوح.", raw=True)
                 return
             if action == "clear":
                 t.clear()

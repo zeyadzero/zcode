@@ -70,17 +70,17 @@ def kubeadm_config(version="v1.30.0", pod_cidr="10.244.0.0/16", svc_cidr="10.96.
 
 
 KUBEADM_STEPS = (
-    ("Control plane: init | نود التحكم: بدء", "sudo kubeadm init --config kubeadm-config.yaml"),
-    ("Control plane: kubectl access | نود التحكم: صلاحية kubectl",
+    ("Control plane: init | عقدة التحكم: بدء", "sudo kubeadm init --config kubeadm-config.yaml"),
+    ("Control plane: kubectl access | عقدة التحكم: صلاحية kubectl",
      "mkdir -p $HOME/.kube && sudo cp -i /etc/kubernetes/admin.conf $HOME/.kube/config && sudo chown $(id -u):$(id -g) $HOME/.kube/config"),
-    ("Control plane: network add-on (Flannel) | نود التحكم: إضافة الشبكة (Flannel)",
+    ("Control plane: network add-on (Flannel) | عقدة التحكم: إضافة الشبكة (Flannel)",
      "kubectl apply -f https://github.com/flannel-io/flannel/releases/latest/download/kube-flannel.yml"),
-    ("Control plane: print a join command | نود التحكم: اطبع أمر الانضمام",
+    ("Control plane: print a join command | عقدة التحكم: اطبع أمر الانضمام",
      "sudo kubeadm token create --print-join-command"),
-    ("Control plane: list tokens | نود التحكم: اعرض التوكنات", "sudo kubeadm token list"),
-    ("Worker: join | نود العمل: انضمام",
+    ("Control plane: list tokens | عقدة التحكم: اعرض التوكنات", "sudo kubeadm token list"),
+    ("Worker: join | عقدة العمل: انضمام",
      "sudo kubeadm join <control-plane-ip>:6443 --token <token> --discovery-token-ca-cert-hash sha256:<hash>"),
-    ("Any node: reset | أي نود: إعادة ضبط", "sudo kubeadm reset -f"),
+    ("Any node: reset | أي عقدة: إعادة ضبط", "sudo kubeadm reset -f"),
 )
 
 
@@ -91,7 +91,7 @@ class GalaxyPage(QWidget):
         lay = QVBoxLayout(self)
         hint = QLabel("Ansible Galaxy: search or install a role or collection, collect them in requirements.yml, or scaffold a new role. "
                       "Commands run in the terminal so you see everything. | "
-                      "جالاكسي: ابحث أو ثبّت رول أو كوليكشن، اجمعهم في requirements.yml، أو اعمل رول جديد. الأوامر بتشتغل في التيرمنال عشان تشوف كل حاجة.")
+                      "Galaxy: ابحث عن role أو collection أو ثبّته، واجمعها في requirements.yml، أو أنشئ role جديدًا. الأوامر تعمل في الطرفية لتشاهد كل شيء.")
         hint.setObjectName("hint"); hint.setWordWrap(True); lay.addWidget(hint)
         self.name = QLineEdit(); self.name.setPlaceholderText("geerlingguy.docker | community.general")
         lay.addWidget(self.name)
@@ -142,7 +142,7 @@ class GalaxyPage(QWidget):
         n, k = self.name.text().strip(), self.kind.currentData()
         ok = valid_collection(n) if k == "collection" else valid_role(n)
         if not ok:
-            self._say("Enter a valid name first (a collection needs namespace.name).", "اكتب اسم صحيح الأول (الكوليكشن لازم namespace.name).")
+            self._say("Enter a valid name first (a collection needs namespace.name).", "اكتب اسمًا صحيحًا أولًا (يجب أن يكون collection بصيغة namespace.name).")
             return
         self.entries.append((k, n, self.ver.text().strip()))
         self.items.addItem("%s: %s %s" % (k, n, self.ver.text().strip()))
@@ -193,13 +193,13 @@ class GalaxyPage(QWidget):
             return
         if self._which("ansible-galaxy") is None and cmd[0] == "ansible-galaxy":
             self._say("ansible-galaxy comes with the ansible package, which Z Code installs as a recommended package: reinstall Z Code to get it.",
-                      "ansible-galaxy بييجي مع حزمة ansible اللي Z Code بيسطّبها كحزمة موصى بيها: أعد تسطيب Z Code وهتتسطب.")
+                      "ansible-galaxy يأتي مع حزمة ansible التي يثبّتها Z Code كحزمة موصى بها: أعد تثبيت Z Code وسيُثبَّت.")
             return
         self.last_cmd = cmd
         if self._term:
             self._term(cmd)
         self._say("Sent to terminal: " + " ".join(shlex.quote(c) for c in cmd[:6]),
-                  "اتبعت للتيرمنال: " + " ".join(shlex.quote(c) for c in cmd[:6]))
+                  "أُرسل إلى الطرفية: " + " ".join(shlex.quote(c) for c in cmd[:6]))
 
 
 class KubeadmPage(QWidget):
@@ -209,7 +209,7 @@ class KubeadmPage(QWidget):
         lay = QVBoxLayout(self)
         hint = QLabel("kubeadm: fill the form, copy or save kubeadm-config.yaml, then follow the numbered steps on the control-plane node and the workers. "
                       "Each step has its own Copy / Run in terminal buttons; nothing runs by itself. | "
-                      "kubeadm: املا الفورم، انسخ أو احفظ kubeadm-config.yaml، وبعدين اتبع الخطوات بالترتيب على نود التحكم وعلى نودات العمل. كل خطوة ليها زرار نسخ وتشغيل في التيرمنال، ومفيش حاجة بتشتغل لوحدها.")
+                      "kubeadm: املأ النموذج، وانسخ kubeadm-config.yaml أو احفظه، ثم اتبع الخطوات بالترتيب على عقدة التحكم وعلى عقد العمل. لكل خطوة زر نسخ وتشغيل في الطرفية، ولا يعمل شيء من تلقاء نفسه.")
         hint.setObjectName("hint"); hint.setWordWrap(True); lay.addWidget(hint)
         f = QFormLayout()
         self.version = QLineEdit("v1.30.0"); self.pod = QLineEdit("10.244.0.0/16"); self.svc = QLineEdit("10.96.0.0/12")
@@ -218,7 +218,7 @@ class KubeadmPage(QWidget):
         for lab, v in (("containerd", "unix:///run/containerd/containerd.sock"), ("CRI-O", "unix:///var/run/crio/crio.sock")):
             self.runtime.addItem(lab, v)
         for lab, w in (("Kubernetes version | إصدار Kubernetes", self.version), ("Pod CIDR | شبكة الـ pods", self.pod),
-                       ("Service CIDR | شبكة الـ services", self.svc), ("Control-plane endpoint | عنوان نود التحكم", self.endpoint),
+                       ("Service CIDR | شبكة services", self.svc), ("Control-plane endpoint | عنوان عقدة التحكم", self.endpoint),
                        ("Container runtime | مشغّل الحاويات", self.runtime)):
             f.addRow(QLabel(lab), w)
         lay.addLayout(f)
@@ -255,7 +255,7 @@ class KubeadmPage(QWidget):
         with open(path, "w", encoding="utf-8") as f:
             f.write(self.out.toPlainText())
         from .i18n import set_textT
-        set_textT(self.status, "Saved %s | اتحفظ %s" % (path, path))
+        set_textT(self.status, "Saved %s | تم الحفظ %s" % (path, path))
         return path
 
     def current_step(self):
@@ -269,8 +269,8 @@ class KubeadmPage(QWidget):
             set_textT(self.status, "Pick a step first. | اختار خطوة الأول.")
             return
         if "<" in cmd:
-            set_textT(self.status, "Replace the <placeholders> first: Copy the step, edit it in the terminal. | بدّل الـ <placeholders> الأول: انسخ الخطوة وعدّلها في التيرمنال.")
+            set_textT(self.status, "Replace the <placeholders> first: Copy the step, edit it in the terminal. | بدّل <placeholders> أولًا: انسخ الخطوة وعدّلها في الطرفية.")
             return
         if self._term:
             self._term(["sh", "-c", cmd])
-        set_textT(self.status, "Sent to terminal. | اتبعت للتيرمنال.")
+        set_textT(self.status, "Sent to terminal. | أُرسل إلى الطرفية.")

@@ -29,8 +29,8 @@ class RunbookPanel(QWidget):
             "Every edit and every command is recorded as a numbered step with an explanation. Press Stop + Build to get a bilingual step-by-step runbook "
             "(Markdown + HTML) with secrets masked. Example: Start → run 'ls -la', 'docker ps', 'df -h' → "
             "Stop + Build → the runbook opens in the editor. | "
-            "طريقة العمل: اضغط ● تسجيل ثم اعمل بشكل عادي: اكتب كودًا في أي ملف (دون حفظ) ونفّذ أوامر في الطرفية. "
-            "كل تعديل وكل أمر يُسجَّل كخطوة مرقّمة مع شرحها. اضغط ■ إيقاف وبناء ليظهر لك runbook خطوة بخطوة بالعربية والإنجليزية "
+            "طريقة العمل: انقر زر ● تسجيل ثم اعمل بشكل عادي: اكتب كودًا في أي ملف (دون حفظ) ونفّذ أوامر في الطرفية. "
+            "كل تعديل وكل أمر يُسجَّل كخطوة مرقّمة مع شرحها. انقر زر ■ إيقاف وبناء ليظهر لك runbook خطوة بخطوة بالعربية والإنجليزية "
             "(Markdown + HTML) والأسرار متخبية. مثال: تسجيل ← نفّذ 'ls -la' و'docker ps' و'df -h' ← "
             "وقف وابني ← يفتح runbook في المحرر.")
         how.setWordWrap(True)
@@ -63,7 +63,7 @@ class RunbookPanel(QWidget):
         self.empty = QLabel(
             "No recorded sessions yet. Press ● Start above, run commands in the terminal, "
             "then ■ Stop + Build - your runbooks will be listed here. | "
-            "لا توجد جلسات مسجّلة بعد. اضغط ● تسجيل بالأعلى، نفّذ أوامر في الطرفية، "
+            "لا توجد جلسات مسجّلة بعد. انقر زر ● تسجيل بالأعلى، نفّذ أوامر في الطرفية، "
             "وبعدين ■ وقف وابني - ستظهر runbooks هنا.")
         self.empty.setWordWrap(True)
         self.empty.setObjectName("hint")

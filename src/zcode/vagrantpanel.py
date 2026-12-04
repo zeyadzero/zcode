@@ -469,7 +469,7 @@ class VagrantPanel(QWidget):
         r.addWidget(self.scan_stop_btn)
         v.addLayout(r)
         self.scan_status = QLabel("Finds every Vagrant project on disk, including ones Z Code did not create. "
-                                  "Double-click a result to open it. | بيلاقي كل مشاريع Vagrant على القرص حتى اللي مش من Z Code. اضغط مرتين لفتح مشروع.")
+                                  "Double-click a result to open it. | بيلاقي كل مشاريع Vagrant على القرص حتى اللي مش من Z Code. انقر مرتين لفتح مشروع.")
         self.scan_status.setWordWrap(True)
         v.addWidget(self.scan_status)
         self.scan_tree = QTreeWidget()

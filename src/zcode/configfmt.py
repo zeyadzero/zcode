@@ -46,15 +46,15 @@ def _v_compose(text):
     rows = []
     doc = next((d for d in docs if isinstance(d, dict)), None)
     if doc is None:
-        return [(0, 0, 1, "compose: الملف لازم يبقى YAML mapping | file must be a YAML mapping")]
+        return [(0, 0, 1, "compose: يجب أن يكون الملف YAML mapping | file must be a YAML mapping")]
     if "version" in doc:
         for i, l in enumerate(text.splitlines()):
             if re.match(r"^version:", l):
-                rows.append((i, 0, 1, "compose: مفتاح version اتشال من المواصفة | 'version' is obsolete, remove it"))
+                rows.append((i, 0, 1, "compose: المفتاح version أُزيل من المواصفة | 'version' is obsolete, remove it"))
                 break
     services = doc.get("services")
     if not isinstance(services, dict) or not services:
-        rows.append((0, 0, 1, "compose: مفيش services معرفة | no 'services' mapping defined"))
+        rows.append((0, 0, 1, "compose: لا توجد services معرّفة | no 'services' mapping defined"))
         return rows
     svc_line = {}
     cur = None
@@ -70,7 +70,7 @@ def _v_compose(text):
     for name, svc in services.items():
         ln = svc_line.get(str(name), 0)
         if not isinstance(svc, dict):
-            rows.append((ln, 0, 1, f"compose: الخدمة '{name}' لازم تبقى mapping | service must be a mapping"))
+            rows.append((ln, 0, 1, f"compose: يجب أن تكون الخدمة '{name}' mapping | service must be a mapping"))
             continue
         if "image" not in svc and "build" not in svc:
             rows.append((ln, 0, 1, f"compose: الخدمة '{name}' محتاجة image أو build | service needs 'image' or 'build'"))
@@ -101,7 +101,7 @@ def _v_k8s(text):
             continue
         ln = doc_starts[n - 1] + 1 if n > 0 and n - 1 < len(doc_starts) else 0
         if not isinstance(doc, dict):
-            rows.append((ln, 0, 1, "k8s: كل document لازم يبقى mapping | each document must be a mapping"))
+            rows.append((ln, 0, 1, "k8s: يجب أن يكون كل document من نوع mapping | each document must be a mapping"))
             continue
         for key in ("apiVersion", "kind"):
             if key not in doc:
@@ -167,9 +167,9 @@ def _v_terraform(text):
                         depth = 0
             j += 1
     if in_str:
-        rows.append((len(text.splitlines()) - 1, 0, 1, 'terraform: تنصيص مش مقفول | unterminated string'))
+        rows.append((len(text.splitlines()) - 1, 0, 1, 'terraform: علامة اقتباس غير مغلقة | unterminated string'))
     if depth > 0:
-        rows.append((len(text.splitlines()) - 1, 0, 1, f"terraform: {depth} بلوك مش متقفل | unclosed block(s), missing '}}'"))
+        rows.append((len(text.splitlines()) - 1, 0, 1, f"terraform: {depth} كتلة غير مغلقة | unclosed block(s), missing '}}'"))
     return rows
 
 
@@ -184,7 +184,7 @@ def _v_env(text):
         if not s or s.startswith("#"):
             continue
         if not _ENV_LINE.match(s):
-            rows.append((i, 0, 1, ".env: السطر مش KEY=VALUE | line is not KEY=VALUE"))
+            rows.append((i, 0, 1, ".env: السطر ليس بصيغة KEY=VALUE | line is not KEY=VALUE"))
             continue
         key = re.match(r"^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)", s).group(1)
         if key in seen:
@@ -212,7 +212,7 @@ def _v_crontab(text):
         if not valid_expr(expr):
             rows.append((i, 0, 1, "crontab: الجدولة غلط | invalid schedule fields"))
         elif not cmd:
-            rows.append((i, 0, 1, "crontab: مفيش أمر بعد الجدولة | no command after the schedule"))
+            rows.append((i, 0, 1, "crontab: لا يوجد أمر بعد الجدولة | no command after the schedule"))
     return rows
 
 

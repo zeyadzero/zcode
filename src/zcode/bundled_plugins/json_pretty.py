@@ -10,7 +10,7 @@ class JsonPretty(QWidget):
         self.box = QPlainTextEdit()
         lay.addWidget(self.box)
         row = QHBoxLayout()
-        for label, fn in (("Format | نسّق", self.fmt), ("Minify | اضغط", self.mini)):
+        for label, fn in (("Format | نسّق", self.fmt), ("Minify | تصغير", self.mini)):
             b = QPushButton(label)
             b.clicked.connect(fn)
             row.addWidget(b)

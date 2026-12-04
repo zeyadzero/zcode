@@ -72,7 +72,7 @@ class UfwPage(_FwPage):
         super().__init__(run_in_terminal)
         self.lay.addWidget(QLabel(
             "Real ufw (Uncomplicated Firewall). Status/list read directly; every change asks first and runs in the terminal with sudo. | "
-            "ufw الحقيقي. الحالة والقوايم بتتقري على طول؛ أي تغيير بيسأل الأول وبيشتغل في الترمينال بـ sudo."))
+            "ufw الحقيقي. الحالة والقوايم بتتقري على طول؛ أي تغيير بيسأل الأول وبيشتغل في الطرفية بـ sudo."))
         row = QHBoxLayout()
         for label, fn in (
             ("status verbose | الحالة", self._status),
@@ -178,7 +178,7 @@ class IptablesPage(_FwPage):
         super().__init__(run_in_terminal)
         self.lay.addWidget(QLabel(
             "Real iptables. Lists read directly (need root on most machines); every change asks first and runs in the terminal with sudo. | "
-            "iptables الحقيقي. القوايم بتتقري على طول (محتاجة root على أغلب الأجهزة)؛ أي تغيير بيسأل الأول وبيشتغل في الترمينال بـ sudo."))
+            "iptables الحقيقي. القوايم بتتقري على طول (محتاجة root على أغلب الأجهزة)؛ أي تغيير بيسأل الأول وبيشتغل في الطرفية بـ sudo."))
         row = QHBoxLayout()
         for label, fn in (
             ("list rules | اعرض القواعد", self._list),
@@ -261,7 +261,7 @@ class NftablesPage(_FwPage):
         super().__init__(run_in_terminal)
         self.lay.addWidget(QLabel(
             "Real nftables (nft). 'check file' validates a config without applying it (nft -c). Changes ask first and run in the terminal with sudo. | "
-            "nftables الحقيقي (nft). زرار 'check file' بيفحص الإعداد من غير ما يطبّقه (nft -c). أي تغيير بيسأل الأول وبيشتغل في الترمينال بـ sudo."))
+            "nftables الحقيقي (nft). زرار 'check file' بيفحص الإعداد من غير ما يطبّقه (nft -c). أي تغيير بيسأل الأول وبيشتغل في الطرفية بـ sudo."))
         row = QHBoxLayout()
         for label, fn in (
             ("list ruleset | اعرض القواعد", self._list),

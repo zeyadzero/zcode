@@ -85,7 +85,7 @@ class PasswordWidget(QWidget):
     def _gen_tab(self):
         w = QWidget(); lay = QVBoxLayout(w)
         info = QLabel("Pick length and character types, press Generate, then Copy. Longer + more types = stronger. | "
-                      "اختار الطول وأنواع الحروف، اضغط توليد، وبعدين انسخ. كل ما زاد الطول والأنواع زادت القوة.")
+                      "اختر الطول وأنواع الحروف، انقر زر توليد، ثم انسخ. كل ما زاد الطول والأنواع زادت القوة.")
         info.setObjectName("hint"); info.setWordWrap(True); lay.addWidget(info)
         row = QHBoxLayout(); row.addWidget(QLabel("Length | الطول"))
         self.len = QSpinBox(); self.len.setRange(4, 128); self.len.setValue(16)

@@ -232,7 +232,7 @@ class UsersDialog(QDialog):
         except Exception as e:
             QMessageBox.warning(self, "Password | كلمة المرور", "%s" % e)
             return
-        QMessageBox.information(self, "Password | كلمة المرور", "✓ اتغيّر | changed")
+        QMessageBox.information(self, "Password | كلمة المرور", "✓ تم التغيير | changed")
 
     def _drop(self):
         u = self._sel_user()
@@ -260,7 +260,7 @@ class BackupDialog(QDialog):
         lay = QVBoxLayout(self)
         kind = backend.kind
         self.is_sql = kind in ("SQLite", "MySQL", "PostgreSQL", "SQL Server")
-        lay.addWidget(QLabel("نسخة منطقية (سكيمة + بيانات) في ملف واحد | logical backup (schema + data) to one file"))
+        lay.addWidget(QLabel("نسخة منطقية (schema + بيانات) في ملف واحد | logical backup (schema + data) to one file"))
         self.tables = QListWidget()
         self.tables.setSelectionMode(QAbstractItemView.MultiSelection)
         if self.is_sql:
@@ -269,7 +269,7 @@ class BackupDialog(QDialog):
                     self.tables.addItem(t)
             except Exception:
                 pass
-            lay.addWidget(QLabel("اختار جداول (ولا حاجة = الكل) | pick tables (none = all):"))
+            lay.addWidget(QLabel("اختر جداول (بلا اختيار = الكل) | pick tables (none = all):"))
             lay.addWidget(self.tables, 1)
         form = QHBoxLayout()
         self.path = QLineEdit()
@@ -309,7 +309,7 @@ class BackupDialog(QDialog):
         except Exception as e:
             QMessageBox.warning(self, "Backup | نسخ", "%s" % e)
             return
-        self.status.setText("✓ اتنسخ %d عنصر، %d صف/مفتاح | backed up %d objects, %d rows/keys → %s"
+        self.status.setText("✓ تم نسخ %d عنصر، %d صف/مفتاح | backed up %d objects, %d rows/keys → %s"
                             % (objs, rows, objs, rows, p))
 
 
@@ -322,7 +322,7 @@ class RestoreDialog(QDialog):
         self.setWindowTitle("استعادة | restore - %s" % backend.kind)
         self.resize(560, 220)
         lay = QVBoxLayout(self)
-        warn = QLabel("⚠ الاستعادة بتمسح الجداول/المفاتيح الموجودة بنفس الاسم وتحط محلها محتوى الملف\n"
+        warn = QLabel("⚠ الاستعادة تحذف الجداول/المفاتيح الموجودة بنفس الاسم وتضع محتوى الملف بدلًا منها\n"
                       "restore DROPS same-named objects and replaces them with the file contents")
         warn.setWordWrap(True)
         lay.addWidget(warn)
@@ -355,7 +355,7 @@ class RestoreDialog(QDialog):
         if not p:
             return
         if QMessageBox.question(self, "Restore | استعادة",
-                                "متأكد؟ المحتوى الحالي هيستبدل | sure? current contents will be replaced") != QMessageBox.Yes:
+                                "هل أنت متأكد؟ سيُستبدل المحتوى الحالي | sure? current contents will be replaced") != QMessageBox.Yes:
             return
         try:
             n = dbstudio.restore_database(self.backend, p,
@@ -363,7 +363,7 @@ class RestoreDialog(QDialog):
         except Exception as e:
             QMessageBox.warning(self, "Restore | استعادة", "%s" % e)
             return
-        self.status.setText("✓ اتنفذ %d عنصر/أمر | restored %d statements/objects" % (n, n))
+        self.status.setText("✓ تم تنفيذ %d عنصر/أمر | restored %d statements/objects" % (n, n))
 
 
 class RoutineEditDialog(QDialog):
@@ -410,7 +410,7 @@ class RoutineEditDialog(QDialog):
             QMessageBox.warning(self, "Apply | تطبيق",
                                 "%s\n(the old definition was restored) | (تمت استعادة التعريف القديم)" % e)
             return
-        self.status.setText("✓ اتحفظ على الخادم | saved on the server")
+        self.status.setText("✓ تم الحفظ على الخادم | saved on the server")
         self.old_sql = self.sql.toPlainText()
 
     def _drop(self):
@@ -553,7 +553,7 @@ class SqlObjectEditDialog(QDialog):
             QMessageBox.warning(self, "Apply | تطبيق",
                                 "%s\n(the old definition was restored) | (تمت استعادة التعريف القديم)" % e)
             return
-        self.status.setText("✓ اتحفظ على الخادم | saved on the server")
+        self.status.setText("✓ تم الحفظ على الخادم | saved on the server")
         self.old_sql = self.sql.toPlainText()
 
     def _drop(self):
@@ -886,7 +886,7 @@ class SequencesTypesDialog(QDialog):
         if not name:
             return
         if QMessageBox.question(self, "Drop | حذف",
-                                "حذف النوع %s؟ (لو فيه جداول بتستخدمه الخادم هيرفض) | drop type %s?" % (name, name)) != QMessageBox.Yes:
+                                "حذف النوع %s؟ (إن وُجدت جداول تستخدمه سيرفض الخادم ذلك) | drop type %s?" % (name, name)) != QMessageBox.Yes:
             return
         try:
             dbstudio.drop_type(self.backend, name)

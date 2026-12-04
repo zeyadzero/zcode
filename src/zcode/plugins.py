@@ -28,7 +28,7 @@ class WordCounter(QWidget):
         super().__init__()
         self.api = api
         lay = QVBoxLayout(self)
-        self.lbl = QLabel("اضغط عشان تعد كلمات الملف المفتوح | count open file words")
+        self.lbl = QLabel("انقر لعدّ كلمات الملف المفتوح | count open file words")
         btn = QPushButton("عد | Count")
         btn.clicked.connect(self.count)
         lay.addWidget(self.lbl)
@@ -37,7 +37,7 @@ class WordCounter(QWidget):
     def count(self):
         ed = self.api.current_editor()
         if ed is None:
-            self.lbl.setText("مفيش ملف مفتوح | no open file")
+            self.lbl.setText("لا يوجد ملف مفتوح | no open file")
             return
         n = len(ed.text().split())
         self.lbl.setText(f"الكلمات | words: {n}")
@@ -295,12 +295,12 @@ class PluginManagerWidget(QWidget):
             d.discard(fn)
             save_disabled(d)
             self._enable(fn)
-            self._msg_text = "enabled %s | اتفعّلت %s" % (fn, fn)
+            self._msg_text = "enabled %s | تم تفعيل %s" % (fn, fn)
         else:
             d.add(fn)
             save_disabled(d)
             self._tab_drop(fn)
-            self._msg_text = "disabled %s | اتعطّلت %s" % (fn, fn)
+            self._msg_text = "disabled %s | تم تعطيل %s" % (fn, fn)
         self.rebuild()
 
     def _remove(self, fn):
@@ -308,7 +308,7 @@ class PluginManagerWidget(QWidget):
         remove_plugin(fn)
         self.api.entries.pop(fn, None)
         self.errors = [e for e in self.errors if e[0] != fn]
-        self._msg_text = "removed %s | اتمسحت %s" % (fn, fn)
+        self._msg_text = "removed %s | تم حذف %s" % (fn, fn)
         self.rebuild()
 
     def _install_bundled(self, fn):
@@ -356,8 +356,8 @@ class PluginManagerWidget(QWidget):
         head = QLabel(T(
             "Plugins are small Python files that add their own tool tabs to Z Code. "
             "Install, enable, disable or remove them here, no restart needed. | "
-            "الإضافات ملفات بايثون صغيرة بتضيف تابات أدوات خاصة بيها لـ Z Code. "
-            "سطّبها وفعّلها وعطّلها وامسحها من هنا، من غير إعادة تشغيل."))
+            "الإضافات ملفات Python صغيرة تضيف تبويبات أدوات خاصة بها إلى Z Code. "
+            "ثبّتها وفعّلها وعطّلها واحذفها من هنا دون إعادة تشغيل."))
         head.setWordWrap(True)
         lay.addWidget(head)
 
@@ -370,7 +370,7 @@ class PluginManagerWidget(QWidget):
         ob = QPushButton(T("Open folder | افتح المجلد"))
         ob.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(PLUGIN_DIR)))
         frow.addWidget(ob)
-        ib = QPushButton(T("Install from file | سطّب من ملف"))
+        ib = QPushButton(T("Install from file | تثبيت من ملف"))
         ib.clicked.connect(self._install_file)
         frow.addWidget(ib)
         lay.addLayout(frow)
@@ -387,7 +387,7 @@ class PluginManagerWidget(QWidget):
         if not files:
             gl.addWidget(QLabel(T(
                 "No plugins yet. Pick one from the directory below. | "
-                "مفيش إضافات لسه. اختار واحدة من الدليل اللي تحت.")))
+                "لا توجد إضافات بعد. اختر واحدة من الدليل في الأسفل.")))
         for fn in files:
             row = QHBoxLayout()
             desc = describe(os.path.join(PLUGIN_DIR, fn))
@@ -427,7 +427,7 @@ class PluginManagerWidget(QWidget):
             dd.setWordWrap(True)
             row.addWidget(dd, 2)
             have = os.path.exists(os.path.join(PLUGIN_DIR, fn))
-            b = QPushButton(T("Installed | متسطّبة") if have else T("Install | سطّب"))
+            b = QPushButton(T("Installed | مثبّتة") if have else T("Install | تثبيت"))
             b.setEnabled(not have)
             b.clicked.connect(lambda _c=False, f=fn: self._install_bundled(f))
             row.addWidget(b)
@@ -443,8 +443,8 @@ class PluginManagerWidget(QWidget):
             "اعمل إضافتك: أنشئ ملف .py فيه\n\n"
             "    def register(api):\n"
             "        api.add_tab('أداتي', MyWidget)\n\n"
-            "الـ api بيديك: api.current_editor() و api.open_path('/tmp/a.py') و api.run_in_terminal('make') "
-            "وكمان حفظ واسترجاع إعدادات الإضافة. وبعدين دوس سطّب من ملف."))
+            "api يوفّر لك: api.current_editor() و api.open_path('/tmp/a.py') و api.run_in_terminal('make') "
+            "وكذلك حفظ إعدادات الإضافة واسترجاعها. ثم انقر زر تثبيت من ملف."))
         how.setWordWrap(True)
         how.setObjectName("hint")
         lay.addWidget(how)

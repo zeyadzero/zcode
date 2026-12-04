@@ -38,7 +38,7 @@ class DotNetPage(CmdRunner):
         lay = QVBoxLayout(self)
         lay.addWidget(QLabel(
             "Real dotnet CLI. Run starts your app in the app terminal; the rest run here with output shown. | "
-            "أداة dotnet الحقيقية. Run بيشغّل التطبيق في الطرفية؛ الباقي بيشتغل هنا والناتج ظاهر."))
+            "أداة dotnet الحقيقية. زر Run يشغّل التطبيق في الطرفية؛ والباقي يعمل هنا والناتج ظاهر."))
         row = QHBoxLayout()
         row.addWidget(QLabel("project folder | مجلد المشروع:"))
         self.folder = QLineEdit()
@@ -86,7 +86,7 @@ class DotNetPage(CmdRunner):
         if not _have("dotnet"):
             set_textT(self.note,
                       "dotnet SDK is a separate Microsoft package that Z Code cannot bundle; install it from your system software center, then reopen this tab. | "
-                      "dotnet SDK حزمة منفصلة من مايكروسوفت ومينفعش تتضمّن جوه Z Code؛ سطّبها من مركز البرامج بتاع النظام وبعدين افتح التاب تاني.")
+                      "dotnet SDK حزمة منفصلة من Microsoft ولا يمكن تضمينها داخل Z Code؛ ثبّتها من مركز البرامج في النظام ثم افتح التبويب مرة أخرى.")
             for b in self._cmd_buttons:
                 b.setEnabled(False)
 
@@ -125,8 +125,8 @@ class AzureDeployPage(CmdRunner):
         lay.addWidget(QLabel(
             "Deploys a .NET project to Azure App Service with the real az cli. App Service can bill, so the confirm "
             "shows the resource, region and estimated cost before anything runs. Login stays with az. | "
-            "بينشر مشروع .NET على Azure App Service بأداة az الحقيقية. App Service ممكن يتكلف فلوس، عشان كده التأكيد "
-            "بيوريك المورد والمنطقة والتكلفة التقريبية قبل ما أي حاجة تشتغل. الدخول بيفضل عند az."))
+            "ينشر مشروع .NET على Azure App Service بأداة az الحقيقية. قد تترتب على App Service تكلفة، لذلك التأكيد "
+            "يعرض لك المورد والمنطقة والتكلفة التقريبية قبل تنفيذ أي شيء. تسجيل الدخول يبقى عند az."))
         row = QHBoxLayout()
         row.addWidget(QLabel("app name | اسم التطبيق:"))
         self.appname = QLineEdit("myapp")
@@ -182,7 +182,7 @@ class AzureDeployPage(CmdRunner):
         if not _have("az"):
             set_textT(self.note,
                       "Azure CLI (az) is not installed. Install it (https://aka.ms/installazurecli). | "
-                      "Azure CLI (az) مش متسطب. سطّبه (https://aka.ms/installazurecli).")
+                      "Azure CLI (az) غير مثبّت. ثبّته (https://aka.ms/installazurecli).")
             self.deploy.setEnabled(False)
 
     def deploy_args(self):
@@ -203,18 +203,18 @@ class AzureDeployPage(CmdRunner):
         sku_label, _, cost = SKUS[self.sku.currentIndex()]
         r = QMessageBox.question(
             self, T("confirm deploy | تأكيد النشر"),
-            T("Create/update this App Service (can bill)? | إنشاء/تحديث التطبيق ده (ممكن يتكلف فلوس)؟")
+            T("Create/update this App Service (can bill)? | إنشاء/تحديث هذا التطبيق (قد تترتب عليه تكلفة)؟")
             + "\n\n" + T("resource | المورد") + ": %s (%s)" % (self.appname.text().strip(), sku_label)
             + "\n" + T("region | المنطقة") + ": " + self.location.currentText().strip()
             + "\n" + T("estimated cost | التكلفة التقريبية") + ": " + T(cost)
-            + "\n" + T("check the Azure portal for current pricing | اتأكد من الأسعار الحالية في بوابة Azure")
+            + "\n" + T("check the Azure portal for current pricing | تحقّق من الأسعار الحالية في بوابة Azure")
             + "\n\n$ " + " ".join(args))
         if r != QMessageBox.Yes:
             return
         if self._term:
             self.out.setPlainText(T(
                 "running in the terminal - az uses its own login; Z Code never stores credentials | "
-                "بيشتغل في الطرفية - az بيستخدم دخوله هو؛ Z Code مبيخزنش بيانات"))
+                "يعمل في الطرفية - az يستخدم تسجيل دخوله هو؛ Z Code لا يخزّن بيانات"))
             self._term(" ".join(args), cwd=self.folder.text().strip() or None)
         else:
             self.out.setPlainText("$ " + " ".join(args))

@@ -8,21 +8,21 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
 
 TIPS = [
     ("docker system prune removes stopped images and containers - run it once in a while to free up space.",
-     "docker system prune بيمسح الصور والكونتينرات الواقفة — شغله كل فترة يوفرلك مساحة."),
+     "docker system prune يحذف الصور والحاويات المتوقفة، فشغّله من حين لآخر لتوفير مساحة."),
     ("git stash saves your work temporarily without a commit, and git stash pop brings it back.",
      "يحفظ git stash عملك مؤقتًا دون Commit، ويستعيده git stash pop."),
     ("In Z Code: Ctrl+P opens any file by name, and Ctrl+Shift+P opens the command palette.",
      "في Z Code: Ctrl+P يفتح أي ملف بالاسم، وCtrl+Shift+P يفتح لوحة الأوامر."),
     ("journalctl -u service-name -f follows a systemd service log live.",
-     "journalctl -u اسم-الخدمة -f بيتابع لوج خدمة systemd لايف."),
+     "journalctl -u اسم-الخدمة -f يتابع سجل خدمة systemd مباشرة."),
     ("chmod 600 on .env files and keys - never skip it.",
      "chmod 600 على ملفات .env والمفاتيح — متهملهاش أبدا."),
     ("ss -tulpn shows which ports are listening and which program holds each one.",
-     "ss -tulpn بيقولك إيه المنافذ اللي شغالة وإيه البرنامج اللي ماسكها."),
+     "ss -tulpn يعرض المنافذ المفتوحة والبرنامج الذي يستخدم كل منفذ."),
     ("docker logs -f --tail 100 container-name: last 100 lines plus live follow.",
      "docker logs -f --tail 100 اسم-الكونتينر: آخر 100 سطر ومتابعة لايف."),
     ("kubectl get pods -A lists all pods in all namespaces.",
-     "kubectl get pods -A بيجيب كل الـ pods في كل الـ namespaces."),
+     "kubectl get pods -A يعرض كل pods في كل namespaces."),
     ("git log --oneline --graph draws the commit tree nicely.",
      "يرسم git log --oneline --graph شجرة Commits بشكل واضح."),
     ("Ctrl+D in the Z Code terminal closes the tab, and Ctrl+Shift+T opens a new one.",
@@ -47,8 +47,8 @@ class _Probe(QThread):
     def run(self):
         out, code = self._cmd(["docker", "info", "--format", "{{.ContainersRunning}}"])
         docker = (f"Docker: {out} running | Docker: {out} كونتينر شغال"
-                  if code == 0 else "Docker: not running | Docker: مش شغال")
-        git = "⎇ Git: no project open | ⎇ Git: مفيش مشروع مفتوح"
+                  if code == 0 else "Docker: not running | Docker: لا يعمل")
+        git = "⎇ Git: no project open | ⎇ Git: لا يوجد مشروع مفتوح"
         if self.project and os.path.isdir(self.project):
             br, c1 = self._cmd(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=self.project)
             st, c2 = self._cmd(["git", "status", "--porcelain"], cwd=self.project)
@@ -57,7 +57,7 @@ class _Probe(QThread):
                 git = (f"⎇ Git: {br} — {n} changes | ⎇ Git: {br} — {n} تعديل" if n
                        else f"⎇ Git: {br} — clean | ⎇ Git: {br} — نظيف")
             else:
-                git = "⎇ Git: not a repo | ⎇ Git: مش repo"
+                git = "⎇ Git: not a repo | ⎇ Git: ليس مستودع Git"
         self.done.emit(docker, git)
 
 
@@ -127,7 +127,7 @@ class Dashboard(QWidget):
             if d and d not in roots:
                 roots.append(d)
         if not roots:
-            self.listlay.addWidget(QLabel("لسه مفيش مشاريع | no projects yet"))
+            self.listlay.addWidget(QLabel("لا توجد مشاريع بعد | no projects yet"))
         for d in roots[:10]:
             b = QPushButton(" " + d)
             from .fileicons import file_icon

@@ -104,7 +104,7 @@ class NpmPanel(QWidget):
 
     def _term(self, cmd):
         self.run_in_terminal(cmd, self.dir.text().strip() or self.get_cwd())
-        self.status.setText("شغال في الترمينال | running: " + cmd)
+        self.status.setText("يعمل في الطرفية | running: " + cmd)
 
     def _run_script(self, item):
         self._term("npm run " + item.data(Qt.UserRole))
@@ -115,7 +115,7 @@ class NpmPanel(QWidget):
     def _dev(self):
         self._term("npm run dev")
         self.open_preview("http://localhost:3000")
-        self.status.setText("npm run dev في الترمينال + معاينة على :3000 | dev server + preview on :3000")
+        self.status.setText("npm run dev في الطرفية + معاينة على :3000 | dev server + preview on :3000")
 
     def _scaffold(self):
         name, ok = QInputDialog.getText(self, "اسم المشروع | project name", "name:")

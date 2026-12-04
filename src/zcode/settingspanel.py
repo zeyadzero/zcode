@@ -127,7 +127,7 @@ class SettingsDialog(QDialog):
         from . import theme as _th
         self.ov_token = QComboBox()
         self._ov_labels = {"text": "text | النص", "dim": "dim text | النص الخافت", "accent": "accent | اللون المميز",
-                           "term_fg": "terminal text | نص التيرمنال", "term_bg": "terminal background | خلفية التيرمنال",
+                           "term_fg": "terminal text | نص الطرفية", "term_bg": "terminal background | خلفية التيرمنال",
                            "caret": "caret | المؤشر", "sel": "selection | التحديد", "ghost": "ghost text | الاقتراح الباهت"}
         for k in _th.OVERRIDE_TOKENS:
             self.ov_token.addItem(T(self._ov_labels[k]), k)

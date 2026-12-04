@@ -198,7 +198,7 @@ class PinManager:
         self.dock.setObjectName("pinnedDock")
         box = QWidget(); lay = QVBoxLayout(box); lay.setContentsMargins(4, 4, 4, 4)
         self.hint = QLabel("Right-click a tool tab and choose Pin. Click a pinned tool to open it in its own window. | "
-                           "كليك يمين على تبويب أداة واختار تثبيت. اضغط على الأداة المثبّتة تفتح في نافذة لوحدها.")
+                           "انقر بزر الفأرة الأيمن على تبويب أداة واختر تثبيت. انقر على الأداة المثبّتة لتفتح في نافذة مستقلة.")
         self.hint.setObjectName("hint"); self.hint.setWordWrap(True); lay.addWidget(self.hint)
         self.list = QListWidget(); lay.addWidget(self.list, 1)
         self.dock.setWidget(box)
