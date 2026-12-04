@@ -338,7 +338,7 @@ class SecurityTools(QWidget):
     def sonar_run(self):
         d, url, key = self.s_dir.text().strip(), self.s_url.text().strip(), self.s_key.text().strip()
         if not os.path.isdir(d) or not valid_url(url):
-            self.status.setText("Pick a folder and a valid http(s) server URL. | اختر مجلد وURL صحيح")
+            self.status.setText("Pick a folder and a valid http(s) server URL. | اختر مجلدًا وURL صحيحًا")
             return
         exists = os.path.isfile(self._props_path())
         if not exists and not valid_key(key):

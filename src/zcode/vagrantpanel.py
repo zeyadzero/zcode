@@ -705,7 +705,7 @@ class VagrantPanel(QWidget):
         virt-viewer/virt-manager, VMware Workstation, Hyper-V vmconnect)."""
         it = self.mtree.selectedItems()
         if not it:
-            self.status.setText("Pick a machine first. | اختر جهاز الأول")
+            self.status.setText("Pick a machine first. | اختر جهازًا أولًا")
             return
         row = it[0]
         argv, detached, note = machine_console(self.project(), row.text(0), row.text(2), row.text(1))
@@ -722,7 +722,7 @@ class VagrantPanel(QWidget):
     def init_project(self):
         d = self.project()
         if not os.path.isdir(d):
-            self.status.setText("Pick a folder first. | اختر مجلد")
+            self.status.setText("Pick a folder first. | اختر مجلدًا")
             return
         if find_vagrantfile(d):
             self.status.setText("A Vagrantfile already exists here; Z Code will not overwrite it. | "
@@ -754,7 +754,7 @@ class VagrantPanel(QWidget):
     def snap_restore(self):
         n = self.snaps.currentText().strip()
         if not valid_name(n):
-            self.status.setText("Pick a snapshot first (List snapshots). | اختر لقطة")
+            self.status.setText("Pick a snapshot first (List snapshots). | اختر لقطةً")
             return
         self._run("snap-restore", machine_cmd("snap-restore", self._target(), [n]))
 

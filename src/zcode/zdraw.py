@@ -780,7 +780,7 @@ class DrawPanel(QWidget):
         l.addWidget(self.icon_list, 1)
         imp = QPushButton("استورد حزمة رسمية... | import official pack")
         imp.setToolTip("Download the official AWS/Azure/GCP asset package, pick the folder/zip | "
-                       "نزّل حزمة AWS/Azure/GCP الرسمية من موقعهم واختر المجلد أو الzip")
+                       "نزّل حزمة AWS/Azure/GCP الرسمية من موقعهم واختر المجلد أو ملف zip")
         imp.clicked.connect(self._import_pack)
         l.addWidget(imp)
         lic = QLabel(_iconlib().licenses_text())
@@ -840,7 +840,7 @@ class DrawPanel(QWidget):
 
     def _for_selected(self, fn):
         sel = self.canvas._scene.selectedItems()
-        if not need(self, sel, "Select a shape on the canvas first. | اختر شكل على الكانفس الأول."):
+        if not need(self, sel, "Select a shape on the canvas first. | اختر شكلًا على اللوحة أولًا."):
             return
         for it in sel:
             fn(it)

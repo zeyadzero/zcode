@@ -687,7 +687,7 @@ class DebugPanel(QWidget):
     def _bp_remove_selected(self):
         it = self.bps.currentItem()
         data = it.data(0, Qt.UserRole) if it is not None else None
-        if not need(self, data, "Pick a breakpoint in the list first. | اختر نقطة توقف من القائمة الأول."):
+        if not need(self, data, "Pick a breakpoint in the list first. | اختر نقطة توقف من القائمة أولًا."):
             return
         ed = self._editor_for(data[0])
         if ed is not None:

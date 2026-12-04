@@ -842,7 +842,7 @@ class NetLabPanel(QWidget):
         d = QDialog(self)
         d.setWindowTitle("أيقونات الأجهزة | device icons")
         f = QFormLayout(d)
-        f.addRow(QLabel("اختر أيقونة لكل نوع (فاضي = الرسمة المدمجة) | pick an icon per type (empty = built-in glyph)"))
+        f.addRow(QLabel("اختر أيقونةً لكل نوع (فاضي = الرسمة المدمجة) | pick an icon per type (empty = built-in glyph)"))
         combos = {}
         net_icons = [r for r in _iconlib().search("") ]
         for kind, label, _c in DEVICES:
@@ -1051,7 +1051,7 @@ class IconPickerDialog(QDialog):
     """Grid picker over every bundled/imported icon pack."""
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("اختر أيقونة | pick an icon")
+        self.setWindowTitle("اختر أيقونةً | pick an icon")
         self.chosen = None
         lay = QVBoxLayout(self)
         top = QHBoxLayout()

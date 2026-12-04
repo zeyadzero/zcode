@@ -233,7 +233,7 @@ class QueryBuilderPage(QWidget):
     def generate(self):
         table, cols, wheres, order, limit = self.spec()
         if not table:
-            self.sql.setPlainText(T("-- pick a table first | -- اختر جدول الأول"))
+            self.sql.setPlainText(T("-- pick a table first | -- اختر جدولًا أولًا"))
             return
         try:
             self.sql.setPlainText(build_select_sql(table, cols, wheres, order, limit))

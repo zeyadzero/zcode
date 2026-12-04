@@ -107,7 +107,7 @@ class DotNetPage(CmdRunner):
 
     def _run(self):
         if not self._cwd():
-            self.out.setPlainText(T("pick a project folder first | اختر مجلد المشروع الأول"))
+            self.out.setPlainText(T("pick a project folder first | اختر مجلد المشروع أولًا"))
             return
         if self._term:
             self._term("dotnet run", cwd=self._cwd())

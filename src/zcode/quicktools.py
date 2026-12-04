@@ -283,7 +283,7 @@ class QuickTools(QWidget):
             n = tree.topLevelItemCount()
             tail = ""
             if res.get("capped"):
-                tail = " — " + T("stopped at the 20,000-file limit, pick a smaller folder | وقف عند حد 20,000 ملف، اختر مجلد أصغر")
+                tail = " — " + T("stopped at the 20,000-file limit, pick a smaller folder | وقف عند حد 20,000 ملف، اختر مجلدًا أصغر")
             elif res.get("stopped"):
                 tail = " — " + T("stopped | أُوقف")
             msg = (T("found | لقيت") + " %d" % n) if n else T("clean ✓ | نظيف ✓")
