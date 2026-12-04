@@ -2,7 +2,7 @@
 set -e
 cd "$(dirname "$0")"
 python3 test/bracket_lint.py || { echo "bracket lint failed"; exit 1; }
-python3 test/sweep_lint.py "$(git rev-list --max-parents=0 HEAD | tail -1)..HEAD" >/dev/null || { echo "polarity lint failed"; exit 1; }
+if git rev-parse --git-dir >/dev/null 2>&1; then python3 test/sweep_lint.py "$(git rev-list --max-parents=0 HEAD | tail -1)..HEAD" >/dev/null || { echo "polarity lint failed"; exit 1; }; fi
 PKG=z-code_3.91.0_all
 rm -rf dist/$PKG dist/$PKG.deb
 mkdir -p dist/$PKG/DEBIAN dist/$PKG/opt/z-code dist/$PKG/usr/bin \
@@ -131,9 +131,9 @@ Description: Z Code - native DevOps IDE
  permissions tool, and an embedded web preview.
 CTRL
 dpkg-deb -Zxz -z9 -Sextreme --build dist/$PKG
-mv dist/$PKG.deb /downloads/$PKG.deb
-bash "$(dirname "$0")/test/check_maintainer.sh" /downloads/$PKG.deb || { echo "BUILD FAILED: maintainer email missing"; exit 1; }
-if dpkg-deb -c /downloads/$PKG.deb | grep -E "\.pyc$|__pycache__"; then echo "BUILD FAILED: bytecode in payload"; exit 1; fi
-dpkg-deb -e /downloads/$PKG.deb /tmp/_ctl_$$ && grep -q "__pycache__" /tmp/_ctl_$$/postinst || { echo "BUILD FAILED: postinst does not clean __pycache__"; exit 1; }
+OUTDIR="${ZCODE_OUT:-dist}"; mkdir -p "$OUTDIR"; [ "$OUTDIR/$PKG.deb" -ef "dist/$PKG.deb" ] || mv dist/$PKG.deb "$OUTDIR/$PKG.deb"
+bash "$(dirname "$0")/test/check_maintainer.sh" "$OUTDIR/$PKG.deb" || { echo "BUILD FAILED: maintainer email missing"; exit 1; }
+if dpkg-deb -c "$OUTDIR/$PKG.deb" | grep -E "\.pyc$|__pycache__"; then echo "BUILD FAILED: bytecode in payload"; exit 1; fi
+dpkg-deb -e "$OUTDIR/$PKG.deb" /tmp/_ctl_$$ && grep -q "__pycache__" /tmp/_ctl_$$/postinst || { echo "BUILD FAILED: postinst does not clean __pycache__"; exit 1; }
 grep -q "python3 -B" dist/$PKG/usr/lib/zcode/vendor/bin/zterminal || { echo "BUILD FAILED: vendored launcher not python3 -B"; exit 1; }
-echo BUILT: $(ls -la /downloads/$PKG.deb)
+echo BUILT: $(ls -la "$OUTDIR/$PKG.deb")

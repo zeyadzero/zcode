@@ -80,5 +80,6 @@ cp assets/z-code-48.png %{buildroot}%{_datadir}/icons/hicolor/48x48/apps/z-code.
 - $VER-1 sysadmin suite + first rpm
 SPEC
 rpmbuild --define "_topdir $TOP" -bb "$TOP/SPECS/z-code.spec"
-find "$TOP/RPMS" -name "*.rpm" -exec cp {} /downloads/ \;
+mkdir -p "${ZCODE_OUT:-dist}"
+find "$TOP/RPMS" -name "*.rpm" -exec cp {} "${ZCODE_OUT:-dist}/" \;
 echo BUILT: $(find "$TOP/RPMS" -name "*.rpm")
