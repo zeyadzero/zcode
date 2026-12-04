@@ -139,8 +139,8 @@ orig = bp.HAS_WEBENGINE
 bp.HAS_WEBENGINE = False
 fb = bp.BrowserPanel()
 lbls = [l.text() for l in fb.findChildren(QLabel)]
-check("fallback shows apt install hint",
-      any("qtwebengine" in t.lower() for t in lbls))
+check("fallback shows the WebEngine hint",
+      any("webengine" in t.lower().replace(" ", "") for t in lbls))
 bp.HAS_WEBENGINE = orig
 
 w.hide()

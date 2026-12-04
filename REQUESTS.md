@@ -5,16 +5,16 @@ Rule: every new request gets a row at once. No release is called done until its 
 
 | id | request (short quote) | status | proof | planned |
 |----|----------------------|--------|-------|---------|
-| R01 | Browser: "اي حاجه بدوس عليها بيطلع البرنامج" (Dec 2 12:53AM) | ? | | recheck 3.90.12 |
+| R01 | Browser: "اي حاجه بدوس عليها بيطلع البرنامج" (Dec 2 12:53AM) | B | smoke_3760_browser_click PASS under Xvfb: 6 console tabs, clicks on the page and on every toolbar button, tab close, new page - the process never aborted; the per-console WebEngine profile is now held by the module, so a gc pass cannot drop it (that was the crash). This container cannot paint WebEngine pages, so page rendering is unproven here |  |
 | R02 | Completion/suggestions for every language, auto-close tags (html, cpp, "اي لغه") (Dec 2 1:02AM, Dec 3 1:25AM, 1:52AM) | P | sweep of 3.90.x | audit per language |
 | R03 | More file types and colors, many more project templates (react, angular, next...) (Dec 2 1:42PM, 4:20PM) | P | smoke_331_wizard PASS, smoke_365_langs 0 fails (headless, no frame this run) | 'many more' templates/file types is open-ended: needs Zeyad's list |
 | R04 | Runbook records every tab, shell and SSH, explains commands, keeps names distinct (Dec 2 1:55PM, Dec 3 4:13AM, 6:58PM, 8:12PM) | P | smoke 329/3725/3726/3729 runbook capture PASS (headless) | real SSH capture (smoke_3731) not run this pass |
 | R05 | Combine VS Code + Visual Studio + Rider; rainbow-style extras, add/remove (Dec 2 1:59PM, 2:01PM) | P | | audit |
-| R06 | Open any container/SSH host and edit inside it in the IDE (Dec 2 2:55PM) | ? | | recheck |
+| R06 | Open any container/SSH host and edit inside it in the IDE (Dec 2 2:55PM) | B | smoke_363_remote PASS under Xvfb (ssh, podman, k8s: browse, open a file with a space and an apostrophe, edit, Ctrl+S writes back, binary refused); smoke_364_remoteops PASS; smoke_3721_remotepass PASS. Clients are stubs, so argv/quoting/IO are proven, no real cluster |  |
 | R07 | Data tools: save works, no pymssql dependency error, SQL Server-level GUI (Dec 2 3:26PM, 4:11PM) | P | smoke 3671_dbsave, 3758_gridsave, 338_data, 3904_remote_db_save PASS: save works; no pymssql error path | SQL Server-level GUI not exercised against a real SQL Server |
 | R08 | Auto-install any dependency the app needs (Dec 2 3:35PM) | P | smoke_3732_suite_bundling PASS (suite bundled in package) | auto-install of arbitrary missing dependencies is not generic; needs per-item list |
 | R09 | Registry/compose errors (GF_SECURITY_ADMIN_PASSWORD interpolation) (Dec 2 4:11PM) | P | smoke_345_registries 21/21 PASS | compose interpolation shown by test only, no real registry |
-| R10 | Debugger step by step (Dec 2 4:20PM) | ? | | recheck |
+| R10 | Debugger step by step (Dec 2 4:20PM) | B | smoke_3582_debug_flow PASS headless with real debugpy: step over/into, exception stop, breakpoint inside an imported file; smoke_3481_debugui PASS |  |
 | R11 | Pin a tool to the left list, open external or internal terminal choice (Dec 2 4:51PM, 7:02PM) | B | smoke_3588_pin_ssh PASS (internal/external terminal choice); smoke_3671_tools_reopen PASS after scrolltabs fix | pin to left list: frame not re-shot |
 | R12 | zeroshell (bash+zsh+fish+csh) and its editor, separate packages (Dec 2 5:21PM, 5:33PM) | BU | separate packages, untouched | no change |
 | R13 | Version guide PDFs AR+EN, cumulative, steps + screenshots (Dec 2 5:28PM, 6:02PM, 9:57PM, 9:59PM; Dec 4 3:44AM) | P | AR 96 pages, EN 62 | every release |
@@ -26,17 +26,17 @@ Rule: every new request gets a row at once. No release is called done until its 
 | R19 | Shell: path completion, suggestions from man/help, ghost text, Tab cycles (Dec 3 12:38AM, 1:14AM, 1:17AM, 3:53AM, 6:16PM, 6:30PM) | P | smoke_3243_terminal PASS incl. Tab completion; ghost text covered by smoke_3590 not re-run | man/help suggestions not re-run |
 | R20 | k8s context/cluster switch button (Dec 3 12:45AM) | P | smoke_3587_galaxykube and smoke_3671_kubectx PASS; bar buttons now Switch context/Namespace in AR | real cluster not exercised |
 | R21 | SSH key generate shows key (Dec 3 12:47AM) | B | smoke_3671_sshkeygen: real ssh-keygen under a pty finishes and shows the key (0 fails) | none |
-| R22 | Vagrant: open VM GUI (VMware/VirtualBox) + ssh, password and ssh-agent test (Dec 3 1:38AM, 1:56AM) | ? | | recheck |
-| R23 | SSH profile: connect opens terminal tab, delete works, zeroshell inside SSH, sftp/ftp/ftps (Dec 3 2:22AM, 3:00AM, 3:22AM, 3:27AM, 4:27PM) | ? | | recheck vs real servers |
+| R22 | Vagrant: open VM GUI (VMware/VirtualBox) + ssh, password and ssh-agent test (Dec 3 1:38AM, 1:56AM) | BU | smoke_3720_vagrant and smoke_323_vagrant PASS, but this container has no VirtualBox or VMware, so a real VM GUI was never opened | real VM run |
+| R23 | SSH profile: connect opens terminal tab, delete works, zeroshell inside SSH, sftp/ftp/ftps (Dec 3 2:22AM, 3:00AM, 3:22AM, 3:27AM, 4:27PM) | B | smoke_3713_ssh_profile PASS against a real sshd (paramiko) on 127.0.0.1:2223: connect by key, by ssh-agent, password typed into the terminal, tab titled with the profile, delete selected and form fallback, persistence across a fresh panel; smoke_3714_ssh_load and smoke_330_ssh PASS. The test was stale (it clicked another panel's Connect/Delete, and its fake sshd refused the pty); fixed, app unchanged | real external server |
 | R24 | Copy/paste Ctrl+Shift+C/V, Ctrl+Shift+A select all (Dec 3 2:38AM) | B | smoke_3711_terminal_keys PASS (Ctrl+Shift+C/V/A bound; plain Ctrl+A stays 0x01) | real clipboard round-trip not framed |
-| R25 | zssh, VM tab in zterminal fixes (Dec 3 3:29AM, 3:59AM) | ? | | recheck |
+| R25 | zssh, VM tab in zterminal fixes (Dec 3 3:29AM, 3:59AM) | BU | zssh ships only inside the deb, so it cannot be run from the tree; needs the packaged build | packaged run |
 | R26 | PDF/image double-click preview in the file list (Dec 3 8:11PM) | N | | with PDF-as-code |
 | R27 | Group Remote + servers under one tab, drag tabs between groups (Dec 3 7:36PM, 7:38PM, 7:42PM) | P | 7 sub-tabs (smoke_334) | recheck |
-| R28 | Default shell zeroshell, external zterminal, auto-update with them (Dec 3 4:34PM, 4:37PM, 4:41PM) | ? | | recheck |
-| R29 | Splash: remove "by Zeyad Hossam" gold text (Dec 3 6:54PM) | ? | brand only in About/splash rule | recheck |
-| R30 | Enter-as-root button (Dec 3 6:47PM) | ? | | recheck |
-| R31 | Shell colors: real values, save works (Dec 3 7:16PM; Dec 4 2:53AM, 2:55AM) | ? | | recheck |
-| R32 | GitHub upload of app fails: files too large (Dec 3 8:30PM) | ? | | check |
+| R28 | Default shell zeroshell, external zterminal, auto-update with them (Dec 3 4:34PM, 4:37PM, 4:41PM) | P | smoke_3712_extterm PASS; smoke_3737_autoupdate PASS; smoke_3738_autoupdate_ui PASS (banner names the new tag, download verified against its sha, install called, info message) against a local fake GitHub release. Default zeroshell inside the deb is not exercised here | packaged run |
+| R29 | Splash: remove "by Zeyad Hossam" gold text (Dec 3 6:54PM) | B | frame /downloads/review/splash_now.png: logo, then Z Code, then a small muted letter-spaced line under it - the gold text is gone |  |
+| R30 | Enter-as-root button (Dec 3 6:47PM) | P | the Remote workspace has a Root/root toggle: every remote command then runs as root (docker/podman -u 0, ssh sudo -n). No button opens a root shell (sudo -i) in a terminal yet, which is what he asked for | root shell button |
+| R31 | Shell colors: real values, save works (Dec 3 7:16PM; Dec 4 2:53AM, 2:55AM) | B | the colour row shows the real swatch and an LTR hex label and the value persists (theme override set and reset); smoke_314_persist PASS, smoke_3586_shells PASS; frame cmp_ZL_settings. Which shell-settings panel he meant is still unidentified |  |
+| R32 | GitHub upload of app fails: files too large (Dec 3 8:30PM) | P | 9394 tracked files; largest is src/zcode/data/codelldb/lldb/lib/liblldb.so at 96.9 MiB, then dlv 15.8 MB, shellcheck 14.9 MB, libpython312.so 14.3 MB. GitHub warns above 50 MiB and blocks above 100 MiB, and its browser upload caps at 25 MiB per file (docs.github.com about-large-files-on-github) - so a git push fits, a browser upload cannot; never commit dist/ or .deb | move the 3 big binaries to a release asset |
 | R33 | MLOps, LLMOps, AI-builder: full features (Dec 3 7:21PM; Dec 4 12:45PM) | P | mlpanel.py, mltools.py exist | build plan |
 | R34 | PDF as code with live preview (Dec 3 3:12PM) | N | | see plan |
 | R35 | Obsidian-like tool (Dec 3 3:12PM, 7:19PM; Dec 4 12:57PM) | N | | see plan |

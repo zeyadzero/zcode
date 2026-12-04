@@ -35,6 +35,8 @@ class S(paramiko.ServerInterface):
         return paramiko.OPEN_SUCCEEDED if kind == "session" else paramiko.OPEN_FAILED_ADMINISTRATIVELY_PROHIBITED
     def check_channel_shell_request(self, channel):
         return True
+    def check_channel_pty_request(self, channel, term, width, height, pixw, pixh, modes):
+        return True  # a real sshd grants the pty; without this the client reports "PTY allocation request failed"
 
 def serve(sock):
     while True:
@@ -98,10 +100,18 @@ w = MainWindow()
 p = w.ssh_panel
 
 def btn(prefix):
-    for b in p.findChildren(QPushButton):
-        if b.text().startswith(prefix):
-            return b
-    raise AssertionError("button " + prefix + " not found")
+    # The workbench embeds other panels that carry their own Connect/Delete
+    # buttons, so prefer the ones in the same row as the form's Save button.
+    found = [b for b in p.findChildren(QPushButton) if b.text().startswith(prefix)]
+    if not found:
+        raise AssertionError("button " + prefix + " not found")
+    saves = [b for b in p.findChildren(QPushButton) if b.text().startswith("Save")]
+    if saves:
+        row = saves[0].parentWidget()
+        inrow = [b for b in row.findChildren(QPushButton) if b.text().startswith(prefix)]
+        if inrow:
+            return inrow[0]
+    return found[0]
 
 def fill(user, host, port, key):
     p.f_user.setText(user)

@@ -24,7 +24,7 @@ proj = tempfile.mkdtemp()
 open(proj + "/helper.py", "w").write("def double(n):\n    r = n * 2\n    return r\n")
 open(proj + "/prog.py", "w").write("import helper\n\nfor i in range(2):\n    v = helper.double(i)\n    print(v)\nprint('done')\n")
 open(proj + "/boom.py", "w").write("a = 1\nb = 0\nc = a / b\nprint(c)\n")
-w = MainWindow(proj); w.show(); dp = w.debug_panel
+w = MainWindow(proj); w.show(); app.processEvents(); dp = w.debug_panel
 def top(): return dp.stack.item(0).text() if dp.stack.count() else ""
 # 1) no breakpoints: pauses on the first line, steps line by line
 w.open_path(proj + "/prog.py")

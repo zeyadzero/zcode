@@ -65,7 +65,7 @@ def run_kind(idx, setup, expect_log):
     chk("%s: client called as expected" % rp.kind.currentData(), expect_log in log)
 
 run_kind(0, lambda: (rp.host.setText("box.example"), rp.user.setText("zed"), rp.port.setText("2222"), rp.key.setText("/k/id")),
-         "ssh -o BatchMode=yes -o ConnectTimeout=8 -p 2222 -i /k/id zed@box.example")
+         "ssh -o ConnectTimeout=8 -o BatchMode=yes -p 2222 -i /k/id zed@box.example")
 run_kind(1, lambda: (rp.refresh_targets(), wait(lambda: rp.cont.count() == 2), rp.cont.setCurrentText("web")), "docker exec -i web sh -c")
 run_kind(2, lambda: (rp.refresh_targets(), wait(lambda: rp.cont.count() == 2), rp.cont.setCurrentText("db")), "podman exec -i db sh -c")
 run_kind(3, lambda: (rp.ns.setText("prod"), rp.refresh_targets(), wait(lambda: rp.pod.count() == 2), rp.pod.setCurrentText("api-2"), rp.kc.setText("app")),

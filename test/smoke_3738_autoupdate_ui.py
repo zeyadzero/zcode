@@ -85,7 +85,13 @@ QMessageBox.information = staticmethod(lambda *a, **k: messages.append(("info", 
 QMessageBox.warning = staticmethod(lambda *a, **k: messages.append(("warn", str(a[2]))) or 0)
 
 app = QApplication(sys.argv)
-from zcode.mainwindow import MainWindow  # noqa: E402
+from zcode.mainwindow import MainWindow, CURRENT_VERSION  # noqa: E402
+
+# The fake release must be NEWER than the version this tree builds, otherwise
+# the app is right to answer "up to date" and no banner should appear.
+_parts = CURRENT_VERSION.split(".")
+NEW = ".".join(_parts[:-1] + [str(int(_parts[-1]) + 1)])
+release["tag_name"] = "v" + NEW
 
 w = MainWindow()
 check("banner exists and hidden at start", hasattr(w, "update_banner") and w.update_banner.isHidden())
@@ -117,7 +123,7 @@ updater.set_repo(st, "owner/name")
 w._update_check(manual=False)
 pump(3.0)
 check("banner shown for newer release", not w.update_banner.isHidden())
-check("banner names the tag", "3.83.0" in w.update_label.text())
+check("banner names the tag", NEW in w.update_label.text())
 check("update button enabled", w.update_btn.isEnabled())
 
 # 3. click Update -> download + verify + install called with the deb
