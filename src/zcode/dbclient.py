@@ -1524,7 +1524,7 @@ class DBPanel(QWidget):
             hint = self._note_item("no database selected: double-click one | لا توجد قاعدة بيانات محددة: انقر مرتين على واحدة")
             conn_item.addChild(hint)
             for d in dbs:
-                di = QTreeWidgetItem(["🗄 " + d])
+                di = QTreeWidgetItem(["◆ " + d])
                 di.setData(0, Qt.UserRole, {"conn": name, "database": d})
                 conn_item.addChild(di)
             conn_item.setExpanded(True)
@@ -1827,7 +1827,7 @@ class DBPanel(QWidget):
             if ci is not None:
                 for r in rows:
                     nm = r[0]
-                    ti = QTreeWidgetItem(["⚡ " + nm])
+                    ti = QTreeWidgetItem(["▸ " + nm])
                     try:
                         sqltxt = b.trigger_definition(nm, r[1])
                     except Exception as e:

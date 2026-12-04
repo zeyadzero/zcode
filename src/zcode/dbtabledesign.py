@@ -260,7 +260,7 @@ class EditTableDialog(QDialog):
             self.cols.setItem(r, 0, QTableWidgetItem(name))
             self.cols.setItem(r, 1, QTableWidgetItem(str(typ)))
             self.cols.setItem(r, 2, QTableWidgetItem("✓" if nn else ""))
-            self.cols.setItem(r, 3, QTableWidgetItem("🔑" if pk else ""))
+            self.cols.setItem(r, 3, QTableWidgetItem("PK" if pk else ""))
         self._reload_cons()
         self.idxs.setRowCount(0)
         try:

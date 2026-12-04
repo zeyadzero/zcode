@@ -62,6 +62,8 @@ app = QApplication.instance() or QApplication([])
 from zcode.mainwindow import MainWindow  # noqa: E402
 
 w = MainWindow()
+w.show()
+app.processEvents()
 
 # B1: no python LSP server installed in dev env -> must degrade silently
 p = "/tmp/lsp_demo.py"
