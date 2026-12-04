@@ -1,0 +1,24 @@
+"""R50: theme, language, zoom survive a restart (clean quit and hard kill). usage: persist_restart.py set|check [outdir]"""
+import os, sys, time, signal
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+from zcode.mainwindow import MainWindow
+from PyQt5.QtWidgets import QApplication
+app = QApplication(sys.argv)
+w = MainWindow(); w.resize(1400, 900); w.show(); app.processEvents()
+w._lazy_extras(); w._offer_recovery = lambda: None
+for _ in range(30): app.processEvents(); time.sleep(0.02)
+mode = sys.argv[1]
+if mode == "set":
+    w.apply_theme("Dracula"); w.set_language("ar")
+    for _ in range(3): w.zoom_in() if hasattr(w, "zoom_in") else None
+    for _ in range(20): app.processEvents(); time.sleep(0.02)
+    print("SET theme=%s lang=%s zoom=%s" % (w.mode, w.lang, getattr(w, "editor_zoom", None)), flush=True)
+    kill = sys.argv[2] if len(sys.argv) > 2 else "clean"
+    if kill == "hard":
+        os.kill(os.getpid(), signal.SIGKILL)
+    w.close(); app.processEvents(); os._exit(0)
+else:
+    print("CHECK theme=%s lang=%s zoom=%s" % (w.mode, w.lang, getattr(w, "editor_zoom", None)), flush=True)
+    os.makedirs(sys.argv[2], exist_ok=True)
+    w.grab().save(os.path.join(sys.argv[2], "restart_" + sys.argv[3] + ".png"))
+    os._exit(0)
