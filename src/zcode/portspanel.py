@@ -60,6 +60,9 @@ def _processes():
     return out
 
 
+from .hint import need, say
+
+
 class PortsPanel(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -67,6 +70,9 @@ class PortsPanel(QWidget):
         lay.setContentsMargins(6, 6, 6, 6)
         tabs = QTabWidget()
         lay.addWidget(tabs)
+        self.status = QLabel("")
+        self.status.setWordWrap(True)
+        lay.addWidget(self.status)
 
         # --- ports tab ---
         pw = QWidget()
@@ -137,10 +143,12 @@ class PortsPanel(QWidget):
 
     def _kill(self, table, pid_col):
         row = table.currentRow()
-        if row < 0:
+        if not need(self, row >= 0, "Pick a row in the table first. | اختار سطر من الجدول الأول."):
             return
         pid = table.item(row, pid_col)
-        if not pid or not pid.text().isdigit():
+        if not need(self, pid is not None and pid.text().isdigit(),
+                    "This row has no process id to stop (it may belong to another user). | "
+                    "السطر ده مفيهوش رقم عملية تتقفل (ممكن يكون لمستخدم تاني)."):
             return
         r = QMessageBox.question(self, "Z Code",
                                  f"تقفل PID {pid.text()}؟ | kill it?",
@@ -148,6 +156,7 @@ class PortsPanel(QWidget):
         if r == QMessageBox.Yes:
             try:
                 os.kill(int(pid.text()), signal.SIGTERM)
+                say(self, "Sent stop signal to PID %s. | اتبعت إشارة إيقاف لـ PID %s." % (pid.text(), pid.text()))
             except OSError as ex:
                 QMessageBox.warning(self, "Z Code", str(ex))
         self.refresh_ports()
