@@ -152,9 +152,17 @@ def _badge(letters, bg, size):
     p.setPen(QColor("#FFFFFF"))
     f = QFont()
     f.setBold(True)
-    f.setPixelSize(int(size * (0.30 if len(letters) > 2 else 0.38)))
+    from PyQt5.QtGui import QFontMetricsF
+    inner = size * 0.84
+    px = int(size * (0.30 if len(letters) > 2 else 0.38))
+    while px > 3:
+        f.setPixelSize(px)
+        if QFontMetricsF(f).horizontalAdvance(letters) <= inner:
+            break
+        px -= 1
     p.setFont(f)
-    p.drawText(QRectF(0, 0, size, size), Qt.AlignCenter, letters)
+    # one line always: a wrapped badge reads as two stacked fragments
+    p.drawText(QRectF(0, 0, size, size), int(Qt.AlignCenter | Qt.TextSingleLine), letters)
     p.end()
     return pm
 

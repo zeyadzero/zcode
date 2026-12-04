@@ -127,9 +127,12 @@ class EditorTabs(QTabWidget):
         self.setDocumentMode(True)
         # keep tabs readable when the bar is squeezed: natural width + scroll
         # buttons, ellipsis at the end instead of clipping mid-filename
+        from .fitbar import FitTabBar
+        self.setObjectName("editorTabs")
+        self.setTabBar(FitTabBar(self, min_width=96))
         self.tabBar().setExpanding(False)
         self.tabBar().setElideMode(Qt.ElideMiddle)
-        self.tabBar().setUsesScrollButtons(True)
+        self.tabBar().setUsesScrollButtons(False)
 
 
 class MainWindow(HubHost, QMainWindow):
@@ -155,12 +158,11 @@ class MainWindow(HubHost, QMainWindow):
 
         # center: two editor groups for split view
         self.tabs = EditorTabs()
-        self.tabs.setElideMode(Qt.ElideNone)
-        self.tabs.setUsesScrollButtons(True)
+        self.tabs.setElideMode(Qt.ElideMiddle)
         self.tabs.tabCloseRequested.connect(self.close_tab)
         self.tabs.currentChanged.connect(self._tab_changed)
         self.tabs2 = EditorTabs()
-        self.tabs2.setElideMode(Qt.ElideNone)
+        self.tabs2.setElideMode(Qt.ElideMiddle)
         self.tabs2.tabCloseRequested.connect(self.close_tab)
         self.tabs2.currentChanged.connect(self._tab_changed)
         self.tabs2.hide()

@@ -122,13 +122,14 @@ class ToolGroups(QWidget):
         row = QHBoxLayout()
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(0)
-        self.bar = QTabBar()
+        from .fitbar import FitTabBar
+        self.bar = FitTabBar(min_width=84)   # shrinks the group tabs to fit: never a cut tab at the edge
         self.bar.setObjectName("toolGroups")
         self.bar.setExpanding(False)
-        self.bar.setUsesScrollButtons(True)
-        self.bar.setElideMode(Qt.ElideNone)
+        self.bar.setUsesScrollButtons(False)
+        self.bar.setElideMode(Qt.ElideRight)
         self.bar.setDrawBase(False)
-        self.bar.setStyleSheet("QTabBar#toolGroups::tab { padding: 7px 16px; } QTabBar#toolGroups::tab:selected { padding: 7px 16px; font-weight: normal; }")
+        self.bar.setStyleSheet("QTabBar#toolGroups::tab { padding: 7px 10px; } QTabBar#toolGroups::tab:selected { padding: 7px 10px; font-weight: normal; }")
         self.bar.setToolTip("Drag a tab onto another group to move it in, or drop it on the tool area to make it its own tab | اسحب التاب على جروب تاني")
         self.gprev = self._gbtn("‹", "Previous group | الجروب السابق", -1)
         self.gnext = self._gbtn("›", "Next group | الجروب التالي", +1)

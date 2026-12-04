@@ -652,7 +652,9 @@ class TerminalTabs(QWidget):
         header.addWidget(new_btn)
         header.addWidget(root_btn)
         header.addWidget(clear_btn)
-        lay.addLayout(header)
+        header.setContentsMargins(10, 2, 10, 2)
+        self._hdr = QWidget()
+        self._hdr.setLayout(header)
 
         self._rb_hook = None   # (rc_content, env_extra) while a runbook records
         self._rb_log_path = None
@@ -668,6 +670,7 @@ class TerminalTabs(QWidget):
         self.tabs.tabCloseRequested.connect(self.close_tab)
         self.tabs.tabBar().tabBarDoubleClicked.connect(self.rename_tab)
         lay.addWidget(self.tabs, 1)
+        self.tabs.setCornerWidget(self._hdr, Qt.TopRightCorner)
 
         self.new_tab()
 

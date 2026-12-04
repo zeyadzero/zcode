@@ -197,9 +197,15 @@ class PinManager:
         self.dock = QDockWidget("Pinned | المثبّتة", main)
         self.dock.setObjectName("pinnedDock")
         box = QWidget(); lay = QVBoxLayout(box); lay.setContentsMargins(4, 4, 4, 4)
-        self.hint = QLabel("Right-click a tool tab and choose Pin. Click a pinned tool to open it in its own window. | "
-                           "انقر بزر الفأرة الأيمن على تبويب أداة واختر تثبيت. انقر على الأداة المثبّتة لتفتح في نافذة مستقلة.")
-        self.hint.setObjectName("hint"); self.hint.setWordWrap(True); lay.addWidget(self.hint)
+        self.hint = QLabel()
+        from .i18n import set_textT
+        set_textT(self.hint, "Right-click a tool tab and choose Pin. Click a pinned tool to open it in its own window. | "
+                             "انقر بزر الفأرة الأيمن على تبويب أداة واختر تثبيت. انقر على الأداة المثبّتة لتفتح في نافذة مستقلة.")
+        self.hint.setObjectName("hint"); self.hint.setWordWrap(True)
+        from PyQt5.QtWidgets import QSizePolicy
+        self.hint.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Minimum)
+        self.hint.setMinimumHeight(self.hint.fontMetrics().lineSpacing() * 3)
+        lay.addWidget(self.hint)
         self.list = QListWidget(); lay.addWidget(self.list, 1)
         self.dock.setWidget(box)
         main.addDockWidget(Qt.LeftDockWidgetArea, self.dock)

@@ -298,7 +298,8 @@ QProgressBar::chunk {{ background: {accent}; border-radius: 5px; }}
 #netBar {{ background: {c['panel']}; border-top: 1px solid {c['border']}; }}
 #netBarLbl {{ color: {c['dim']}; }}
 #netConsole {{ background: {c['term_bg']}; color: {c['term_fg']}; font-family: monospace; border: 1px solid {c['border']}; }}
-#subTabs QTabBar::tab {{ min-width: 100px; padding: 6px 16px; }}
+#subTabs QTabBar::tab {{ min-width: 100px; min-height: 22px; padding: 7px 16px; }}
+#editorTabs QTabBar::tab {{ padding: 7px 12px; }}
 #welcomeCard {{ padding: 8px; border: 1px solid {c['border']}; border-radius: 8px; }}
 #welcomeTip {{ padding: 10px; background: {c['panel2']}; border-radius: 8px; color: {accent}; }}
 """
