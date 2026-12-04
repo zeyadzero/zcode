@@ -248,8 +248,13 @@ def install_guards():
     _STATIC_ICONS = {"information": QMessageBox.Information, "warning": QMessageBox.Warning,
                      "critical": QMessageBox.Critical, "question": QMessageBox.Question}
 
-    def _python_static(icon):
-        def f(parent, title, text, buttons=QMessageBox.Ok, default=QMessageBox.NoButton, **k):
+    def _python_static(icon, name=""):
+        # 3.56.2: question() must default to Yes|No like the Qt static it replaces.
+        # It used to default to Ok here, so every "!= QMessageBox.Yes" guard in the
+        # app read Ok and returned early - destructive confirms never ran.
+        def f(parent, title, text, buttons=None, default=QMessageBox.NoButton, **k):
+            if buttons is None:
+                buttons = (QMessageBox.Yes | QMessageBox.No) if name == "question" else QMessageBox.Ok
             box = QMessageBox(icon, T(title) if isinstance(title, str) else title,
                               T(text) if isinstance(text, str) else text, buttons, parent)
             if default != QMessageBox.NoButton:
@@ -259,7 +264,7 @@ def install_guards():
         return staticmethod(f)
 
     for n, ic in _STATIC_ICONS.items():
-        setattr(QMessageBox, n, _python_static(ic))
+        setattr(QMessageBox, n, _python_static(ic, n))
     for n in ("getText", "getItem", "getInt", "getDouble", "getMultiLineText"):
         wrap_static(QInputDialog, n, (1, 2))
     for n in ("getOpenFileName", "getSaveFileName", "getExistingDirectory",
