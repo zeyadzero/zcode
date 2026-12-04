@@ -2009,7 +2009,8 @@ class MainWindow(HubHost, QMainWindow):
         elif g.skipped:
             en, ar = msg.split(" | ", 1)
             n = len(g.skipped)
-            msg = "%s %d rules skipped. | %s تم تخطي %d قاعدة." % (en, n, ar, n)
+            msg = "%s %s | %s %s" % (en, ("1 rule skipped." if n == 1 else "%d rules skipped." % n), ar,
+                                   ("تم تخطي قاعدة واحدة." if n == 1 else "تم تخطي %d قاعدة." % n))
         msg = T(msg)
         self.statusBar().showMessage(msg, 8000)
         return msg

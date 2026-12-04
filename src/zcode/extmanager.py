@@ -14,10 +14,10 @@ class ExtManagerDialog(QDialog):
         self.resize(640, 600)
         lay = QVBoxLayout(self)
         self.limits = QLabel(
-            "Z Code imports what a .vsix contains as data: colour themes, snippets and TextMate grammars "
-            "(simple rules only). It cannot run extension code, webviews, custom editors or debuggers, "
-            "and it cannot download from the Marketplace: bring the .vsix file yourself. | "
-            "يستورد Z Code ما تحتويه حزمة vsix كبيانات: سمات الألوان والمقتطفات وقواعد TextMate (قواعد بسيطة فقط). "
+            "Z Code imports what a .vsix contains as data: colour themes, snippets and TextMate grammars (simple rules only).\n"
+            "It cannot run extension code, webviews, custom editors or debuggers, and it cannot download from the "
+            "Marketplace: bring the .vsix file yourself. | "
+            "يستورد Z Code ما تحتويه حزمة vsix كبيانات: سمات الألوان والمقتطفات وقواعد TextMate (قواعد بسيطة فقط).\n"
             "لا يستطيع تشغيل شيفرة الامتداد أو webviews أو المحررات المخصصة أو المنقّحات، "
             "ولا التنزيل من Marketplace: أحضر ملف vsix بنفسك.")
         set_textT(self.limits, self.limits.text())
@@ -43,7 +43,15 @@ class ExtManagerDialog(QDialog):
         self.list.clear()
         for ext_id, meta in vsix.installed():
             m = meta.get("manifest", {})
-            self.list.addItem("%s  %s" % (m.get("displayName") or m.get("name") or ext_id, m.get("version") or ""))
+            parts = []
+            if meta.get("themes"):
+                parts.append(T("themes | سمات") + " %d" % len(meta["themes"]))
+            if meta.get("snippets"):
+                parts.append(T("snippets | مقتطفات") + " %d" % len(meta["snippets"]))
+            if meta.get("grammars"):
+                parts.append(T("grammars | قواعد تلوين") + " %d" % len(meta["grammars"]))
+            self.list.addItem("%s  %s\n    %s" % (m.get("displayName") or m.get("name") or ext_id, m.get("version") or "",
+                                                  "  ·  ".join(parts) or "-"))
             self.list.item(self.list.count() - 1).setData(0x100, ext_id)
 
     def import_dialog(self):
