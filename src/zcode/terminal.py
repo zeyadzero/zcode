@@ -565,6 +565,9 @@ class PtyTerminal(QWidget):
             elif c == 0x09:              # tab may complete: screen is truth
                 self._rb_dirty = True
             elif c >= 0x20:
+                if self._password_prompt():   # a secret is being typed: never buffer it
+                    i += 1
+                    continue
                 if not self._rb_buf and not self._rb_dirty and self._rb_prompt is None:
                     try:
                         self._rb_prompt = scr.display[scr.cursor.y][:scr.cursor.x]
