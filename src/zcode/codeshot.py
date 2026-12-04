@@ -9,8 +9,14 @@ TOP = 52      # window chrome strip
 FOOT = 26
 
 
+MAX_W = 2400            # wider lines wrap instead of being cut
+MAX_PIXELS = 60_000_000  # about 240 MB as an image; more lines than this are cut and the card says so
+PAGE_H = 1200
+LAST_INFO = {"lines": 0, "shown": 0, "width": 0, "height": 0}
+
+
 def render_code_pixmap(editor, text, lang):
-    """Compose a styled card around the editor's real highlighted render."""
+    """Compose a styled card around the editor's real highlighted render of the WHOLE text."""
     ed = type(editor)(None)          # same CodeEditor class: real lexer colors
     ed.apply_mode(editor._mode if hasattr(editor, "_mode") else "dark")
     ed.lang = lang
@@ -23,11 +29,36 @@ def render_code_pixmap(editor, text, lang):
     ed.SendScintilla(ed.SCI_SETHSCROLLBAR, False)
     fm = QFontMetrics(ed.font())
     longest = max((len(l) for l in text.splitlines()), default=10)
-    w = min(max(fm.horizontalAdvance("x" * (longest + 8)), 420), 1000)
-    lines = text.count("\n") + 1
-    h = min(lines * int(fm.lineSpacing() * 1.0) + 90, 1600)
-    ed.resize(w, h)
-    inner = ed.grab()
+    w = min(max(fm.horizontalAdvance("x" * (longest + 8)), 420), MAX_W)
+    ed.SendScintilla(ed.SCI_SETENDATLASTLINE, 0)
+    ed.SendScintilla(ed.SCI_SETWRAPMODE, 1)       # a line wider than the card wraps, never clips
+    ed.resize(w, PAGE_H)
+    lh = max(1, int(ed.SendScintilla(ed.SCI_TEXTHEIGHT, 0)))
+    total_lines = int(ed.SendScintilla(ed.SCI_GETLINECOUNT))
+    vis_total = int(ed.SendScintilla(ed.SCI_VISIBLEFROMDOCLINE, total_lines))   # rows after wrapping
+    vis_total = max(vis_total, total_lines)
+    max_rows = max(50, MAX_PIXELS // max(w, 1) // lh)
+    rows = min(vis_total, max_rows)
+    full_h = rows * lh + 24
+    per = max(5, int(ed.SendScintilla(ed.SCI_LINESONSCREEN)) - 1)   # whole rows the viewport really shows
+    inner = QPixmap(w, full_h)
+    inner.fill(Qt.transparent)
+    ip = QPainter(inner)
+    y = 0
+    first = 0
+    while first < rows:
+        ed.SendScintilla(ed.SCI_SETFIRSTVISIBLELINE, first)
+        QApplication.processEvents()
+        actual = int(ed.SendScintilla(ed.SCI_GETFIRSTVISIBLELINE))   # the last page cannot scroll past the end
+        page = ed.grab()
+        take = min(per, rows - first)
+        skip = max(0, first - actual)
+        take = min(take, per - skip)
+        ip.drawPixmap(0, y, page, 0, skip * lh, w, take * lh)
+        y += take * lh
+        first += max(1, take)
+    ip.end()
+    LAST_INFO.update(lines=total_lines, shown=min(total_lines, rows), width=w, height=full_h)
     ed.deleteLater()
 
     W, H = inner.width() + PAD * 2, inner.height() + TOP + FOOT + PAD

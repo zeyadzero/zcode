@@ -650,7 +650,7 @@ class MainWindow(HubHost, QMainWindow):
         self.act_run = A("Run without debugging | تشغيل", self.run_current, "Ctrl+F5", "run")
         self.act_debug = A("Debug / Continue | تنقيح / متابعة", lambda: self.debug_panel.start_or_continue(), "F5", "debug")
         self.act_dbg_over = A("Step over | تخطٍّ", lambda: self.debug_panel.step("next"), "F10")
-        self.act_dbg_into = A("Step into | دخول", lambda: self.debug_panel.step("stepIn"), "F11")
+        self.act_dbg_into = A("Step into | دخول", self._f11, "F11")
         self.act_dbg_out = A("Step out | خروج", lambda: self.debug_panel.step("stepOut"), "Shift+F11")
         self.act_dbg_stop = A("Stop debugging | إيقاف التنقيح", lambda: self.debug_panel.stop_action(), "Shift+F5")
         self.act_dbg_restart = A("Restart debugging | إعادة التنقيح", lambda: self.debug_panel.restart(), "Ctrl+Shift+F5")
@@ -1002,6 +1002,7 @@ class MainWindow(HubHost, QMainWindow):
         for a in (self.act_dbg_cont, self.act_dbg_over, self.act_dbg_into, self.act_dbg_out,
                   self.act_dbg_restart, self.act_dbg_stop):
             dbt.addAction(a)
+            self.addAction(a)   # the toolbar is hidden until a session starts; the keys must work anyway
         self.addToolBar(Qt.TopToolBarArea, dbt)
         dbt.hide()
 
@@ -2134,12 +2135,30 @@ class MainWindow(HubHost, QMainWindow):
                 self.reset_dock_sizes()
         return super().eventFilter(obj, ev)
 
-    def toggle_fullscreen(self):
-        if self.isFullScreen():
-            self.showMaximized() if getattr(self, "_was_max", False) else self.showNormal()
+    def _f11(self):
+        """F11: step into while a debug session is stopped, otherwise toggle full screen."""
+        dp = getattr(self, "debug_panel", None)
+        if dp is not None and getattr(dp, "client", None) is not None and getattr(dp, "_stopped", False):
+            dp.step("stepIn")
         else:
-            self._was_max = self.isMaximized()
-            self.showFullScreen()
+            self.toggle_fullscreen()
+
+    def toggle_fullscreen(self):
+        """Flip the full-screen state in place: only the window state changes, the window is never
+        hidden or re-created, so tabs, scroll positions and the terminal session stay as they are."""
+        self.setWindowState(self.windowState() ^ Qt.WindowFullScreen)
+
+    def _leave_fullscreen(self):
+        self.setWindowState(self.windowState() & ~Qt.WindowFullScreen)
+
+    def changeEvent(self, ev):
+        super().changeEvent(ev)
+        if ev.type() == QEvent.WindowStateChange:
+            # Esc only means "leave full screen" while full screen; otherwise it keeps its other jobs
+            esc = getattr(self, "_esc_fs", None)
+            if esc is None:
+                esc = self._esc_fs = QShortcut(QKeySequence(Qt.Key_Escape), self, activated=self._leave_fullscreen)
+            esc.setEnabled(self.isFullScreen())
 
     def _explorer_renamed(self, old, new):
         for w in self._all_editors():
