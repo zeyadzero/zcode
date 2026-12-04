@@ -248,7 +248,13 @@ def c_adapter_cmd():
     import shutil
     import os
     if not (os.environ.get("ZC_GDB") or shutil.which("gdb")):
-        return None
+        # no gdb on this machine: drive the bundled CodeLLDB instead (same relay as Rust)
+        from .rustadapter import c_available
+        if not c_available():
+            return None
+        rroot = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        rboot = ("import sys; sys.path.insert(0, %r); from zcode.rustadapter import main; main()" % rroot)
+        return [sys.executable, "-c", rboot]
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     boot = ("import sys; sys.path.insert(0, %r); from zcode.cppadapter import main; main()" % root)
     return [sys.executable, "-c", boot]

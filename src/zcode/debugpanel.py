@@ -588,6 +588,16 @@ class DebugPanel(QWidget):
                     QTreeWidgetItem.ShowIndicator if sc.get("variablesReference") else QTreeWidgetItem.DontShowIndicator)
         except DAPError:
             pass
+        # open the locals scope at every stop so a stopped program shows its values at once
+        try:
+            tops = [self.vars.topLevelItem(i) for i in range(self.vars.topLevelItemCount())]
+            pick = [n for n in tops if "local" in n.text(0).lower()] or tops[:1]
+            for n in pick[:1]:
+                if n.data(0, Qt.UserRole):
+                    n.setExpanded(True)
+                    self._expand_var(n)
+        except Exception:
+            pass
         # jump the editor to the stopped line
         src = (fr.get("source") or {}).get("path")
         line = fr.get("line")

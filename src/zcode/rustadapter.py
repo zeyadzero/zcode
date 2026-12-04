@@ -72,9 +72,44 @@ def _cargo_root(path):
         d = nd
 
 
+C_SRC = (".c", ".cc", ".cpp", ".cxx")
+
+
+def c_compiler(source):
+    names = ("gcc", "cc", "clang") if source.lower().endswith(".c") else ("g++", "c++", "clang++")
+    for n in names:
+        p = shutil.which(n)
+        if p:
+            return p
+    return None
+
+
+def c_available():
+    return bool(codelldb_path() and liblldb_path())
+
+
+def build_c(source):
+    """Compile a C/C++ file with -g -O0 into the cache; used when gdb is not installed."""
+    cc = c_compiler(source)
+    if not cc:
+        raise RuntimeError("no C/C++ compiler found (sudo apt install build-essential)")
+    h = hashlib.sha1(os.path.abspath(source).encode()).hexdigest()[:10]
+    outdir = os.path.join(os.path.expanduser("~/.cache/z-code/c-build"), h)
+    os.makedirs(outdir, exist_ok=True)
+    binp = os.path.join(outdir, "main")
+    if os.path.isfile(binp) and os.path.getmtime(binp) >= os.path.getmtime(source):
+        return binp
+    p = subprocess.run([cc, "-g", "-O0", source, "-o", binp], capture_output=True, text=True, timeout=300)
+    if p.returncode != 0:
+        raise RuntimeError("compiler: " + (p.stderr or p.stdout).strip()[-400:])
+    return binp
+
+
 def build(source, log):
     """Compile the debuggee with debug info; return the binary path.
     Raises RuntimeError with the compiler's own message on failure."""
+    if source.lower().endswith(C_SRC):
+        return build_c(source)
     root = _cargo_root(source)
     if root and cargo_path():
         toml = open(os.path.join(root, "Cargo.toml"), encoding="utf-8", errors="replace").read()
@@ -207,7 +242,7 @@ def main():
                 a["cwd"] = os.path.dirname(os.path.abspath(source))
                 a.setdefault("args", [])
                 a["stopOnEntry"] = bool(a.get("stopOnEntry"))
-                a["sourceLanguages"] = ["rust"]
+                a["sourceLanguages"] = ["cpp" if source.lower().endswith(C_SRC) else "rust"]
                 a.pop("console", None)
                 a.pop("justMyCode", None)
                 # codelldb (v1.12.x) ignores the stdio launch array, so feed
