@@ -381,18 +381,19 @@ def relabel_std_buttons(box):
 # Arabic needs four forms: 1 -> singular, 2 -> dual (no digits), 3..10 -> plural,
 # 11 and up -> accusative singular (tamyiz).  0 takes the plural.
 AR_FORMS = {
-    "file": ("ملف", "ملفان", "ملفات", "ملفًا"),
-    "edit": ("تعديل", "تعديلان", "تعديلات", "تعديلًا"),
-    "error": ("خطأ", "خطآن", "أخطاء", "خطأً"),
+    "file": ("ملف", "ملفان", "ملفات", "ملفًا", "ملفين"),
+    "edit": ("تعديل", "تعديلان", "تعديلات", "تعديلًا", "تعديلين"),
+    "error": ("خطأ", "خطآن", "أخطاء", "خطأً", "خطأين"),
 }
 
 
-def plural_ar(n, forms):
-    """The full Arabic phrase for a count: '1 ملف', 'ملفان', '3 ملفات', '11 ملفًا'."""
-    one, two, few, many = forms
+def plural_ar(n, forms, oblique=False):
+    """The full Arabic phrase for a count: '1 ملف', 'ملفان', '3 ملفات', '11 ملفًا'.
+    oblique=True gives the dual after a preposition (في ملفين)."""
+    one, two, few, many = forms[:4]
     n = int(n)
     if n == 2:
-        return two
+        return forms[4] if oblique and len(forms) > 4 else two
     if n == 1:
         return "%d %s" % (n, one)
     if 3 <= n % 100 <= 10 or n == 0:
@@ -402,7 +403,7 @@ def plural_ar(n, forms):
     return "%d %s" % (n, few)
 
 
-def plural_pair(n, key, en=None):
+def plural_pair(n, key, en=None, oblique=False):
     """(english phrase, arabic phrase) for a counted noun, e.g. plural_pair(3, "file")."""
     en_one, en_many = en or (key, key + "s")
-    return ("%d %s" % (n, en_one if int(n) == 1 else en_many)), plural_ar(n, AR_FORMS[key])
+    return ("%d %s" % (n, en_one if int(n) == 1 else en_many)), plural_ar(n, AR_FORMS[key], oblique)

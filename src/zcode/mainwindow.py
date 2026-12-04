@@ -1580,7 +1580,7 @@ class MainWindow(HubHost, QMainWindow):
         self.statusBar().showMessage(
             T("renamed: %s in %s | تم التغيير: %s في %s"
               % (plural_pair(total, "edit")[0], plural_pair(files, "file")[0],
-                 plural_pair(total, "edit")[1], plural_pair(files, "file")[1])), 6000)
+                 plural_pair(total, "edit")[1], plural_pair(files, "file", oblique=True)[1])), 6000)
 
     def _update_tab_title(self, ed):
         g = self._group_of(ed)
