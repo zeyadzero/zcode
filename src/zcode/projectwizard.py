@@ -176,22 +176,143 @@ _TEMPLATES = [
 ]
 
 
+import json
+import shutil
+
+_ICON_FILE.update({"django": "x.py", "nestjs": "x.ts", "react": "x.jsx", "vue": "x.vue", "java-maven": "x.java",
+                   "laravel": "x.php", "odoo-module": "x.py", "docker-compose": "Dockerfile",
+                   "kubernetes": "x.yaml", "helm": "x.yaml", "terraform": "x.tf", "ansible-playbook": "x.yml",
+                   "ansible-role": "x.yml", "github-actions": "x.yml", "gitlab-ci": "x.yml", "cpp-cmake": "x.cpp"})
+
+
+def store_dir():
+    return os.path.join(os.path.expanduser("~"), ".config", "zcode", "templates")
+
+
+def _builtin():
+    from .projecttemplates import TEMPLATES as NEW
+    return list(_TEMPLATES) + list(NEW)
+
+
+def hidden_ids():
+    try:
+        return set(json.load(open(os.path.join(store_dir(), "_hidden.json"))))
+    except Exception:
+        return set()
+
+
+def _save_hidden(ids):
+    os.makedirs(store_dir(), exist_ok=True)
+    json.dump(sorted(ids), open(os.path.join(store_dir(), "_hidden.json"), "w"))
+
+
+def user_templates():
+    out = []
+    d = store_dir()
+    if not os.path.isdir(d):
+        return out
+    for n in sorted(os.listdir(d)):
+        mp = os.path.join(d, n, "template.json")
+        if os.path.isfile(mp):
+            try:
+                m = json.load(open(mp, encoding="utf-8"))
+            except Exception:
+                continue
+            out.append({"id": "user:" + n, "label": m.get("label") or n, "desc": m.get("desc") or "your template | قالبك",
+                        "main": m.get("main") or "", "user_dir": os.path.join(d, n, "files"), "user": True})
+    return out
+
+
+def all_templates(include_hidden=False):
+    hid = set() if include_hidden else hidden_ids()
+    return [t for t in _builtin() if t["id"] not in hid] + user_templates()
+
+
 def template_ids():
-    return [t["id"] for t in _TEMPLATES]
+    return [t["id"] for t in _builtin()]
+
+
+def _is_text(path):
+    try:
+        with open(path, "rb") as f:
+            return b"\0" not in f.read(4096)
+    except Exception:
+        return False
+
+
+def add_user_template(folder, label=None, desc=None):
+    """Copy a folder into the template store. Text files may use {name} / {modname}. Returns the template id."""
+    folder = os.path.abspath(folder)
+    if not os.path.isdir(folder):
+        raise ValueError("not a folder: " + folder)
+    key = os.path.basename(folder.rstrip("/")) or "template"
+    key = "".join(c if c.isalnum() or c in "-_." else "-" for c in key)
+    dest = os.path.join(store_dir(), key)
+    if os.path.exists(dest):
+        raise ValueError("a template named %s already exists" % key)
+    files = os.path.join(dest, "files")
+    shutil.copytree(folder, files, ignore=shutil.ignore_patterns(".git", "node_modules", "__pycache__"), symlinks=False)
+    json.dump({"label": label or key, "desc": desc or "your template | قالبك", "main": ""},
+              open(os.path.join(dest, "template.json"), "w", encoding="utf-8"), ensure_ascii=False)
+    return "user:" + key
+
+
+def delete_template(tid):
+    """Any template can be deleted: yours are removed from disk, built-ins are hidden (restore_builtins brings them back)."""
+    if tid.startswith("user:"):
+        shutil.rmtree(os.path.join(store_dir(), tid[5:]), ignore_errors=True)
+    else:
+        _save_hidden(hidden_ids() | {tid})
+    return True
+
+
+def restore_builtins():
+    _save_hidden(set())
+
+
+def _sub(text, name, modname, raw):
+    if raw:
+        return text.replace("{name}", name).replace("{modname}", modname)
+    return text.format(name=name, modname=modname)
 
 
 def scaffold(tpl_id, name, root, git_init=False):
     """Write a template to disk. Returns (main_file_path, files_written)."""
-    tpl = next(t for t in _TEMPLATES if t["id"] == tpl_id)
-    modname = name.replace("-", "_")
+    tpl = next(t for t in _builtin() + user_templates() if t["id"] == tpl_id)
+    modname = name.replace("-", "_").replace(".", "_")
     written = []
+    os.makedirs(root, exist_ok=True)
+    if tpl.get("user"):
+        src = tpl["user_dir"]
+        for dp, dn, fn in os.walk(src):
+            for f in fn:
+                sp = os.path.join(dp, f)
+                rel = _sub(os.path.relpath(sp, src), name, modname, True)
+                p = os.path.join(root, rel)
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                if _is_text(sp):
+                    with open(sp, encoding="utf-8", errors="replace") as fh:
+                        txt = _sub(fh.read(), name, modname, True)
+                    with open(p, "w", encoding="utf-8") as fh:
+                        fh.write(txt)
+                else:
+                    shutil.copy2(sp, p)
+                    continue
+                shutil.copymode(sp, p)
+                written.append(rel)
+        first = next((w for w in written if w.lower().startswith("readme")), written[0] if written else "")
+        if git_init:
+            import subprocess
+            subprocess.run(["git", "init", "-q"], cwd=root, capture_output=True)
+        return os.path.join(root, first), written
+    raw = tpl.get("raw", False)
     for rel, content in tpl["files"].items():
-        rel = rel.format(name=name, modname=modname)
+        rel = _sub(rel, name, modname, raw)
         p = os.path.join(root, rel)
         os.makedirs(os.path.dirname(p), exist_ok=True)
         with open(p, "w", encoding="utf-8") as f:
-            text = content.format(name=name, modname=modname)
-            if rel.lower().endswith((".html", ".htm", ".css")):
+            text = _sub(content, name, modname, raw)
+            if rel.lower().endswith((".html", ".htm", ".css")) and not raw:
                 from .formatter import format_text
                 text = format_text(text, rel)[0]  # generated markup/styles come out indented
             f.write(text)
@@ -201,7 +322,7 @@ def scaffold(tpl_id, name, root, git_init=False):
     if git_init:
         import subprocess
         subprocess.run(["git", "init", "-q"], cwd=root, capture_output=True)
-    return os.path.join(root, tpl["main"].format(name=name, modname=modname)), written
+    return os.path.join(root, _sub(tpl["main"], name, modname, raw)), written
 
 
 class ProjectWizardDialog(QDialog):
@@ -217,7 +338,7 @@ class ProjectWizardDialog(QDialog):
         split = QHBoxLayout()
         self.types = QListWidget()
         self.types.setIconSize(QSize(22, 22))
-        for t in _TEMPLATES:
+        for t in all_templates():
             it = QListWidgetItem(T(t["label"]))
             try:
                 from .fileicons import file_icon
@@ -272,7 +393,7 @@ class ProjectWizardDialog(QDialog):
     def _type_changed(self, *_):
         it = self.types.currentItem()
         if it:
-            tpl = next(t for t in _TEMPLATES if t["id"] == it.data(Qt.UserRole))
+            tpl = next(t for t in all_templates() if t["id"] == it.data(Qt.UserRole))
             self.desc.setText(T(tpl["desc"]))
 
     def _pick_dir(self):

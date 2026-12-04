@@ -27,7 +27,7 @@ AR = re.compile(r"[\u0600-ۿ]")
 
 # 1. every template scaffolds: main file exists, files non-empty, name substituted
 ids = template_ids()
-check("12 templates", len(ids) == 12)
+check("28 templates (12 original + 16 stage E)", len(ids) == 28)
 for tid in ids:
     root = tempfile.mkdtemp()
     proj = os.path.join(root, "demo-app")
@@ -37,7 +37,7 @@ for tid in ids:
     empty = []
     for rel in written:
         p = os.path.join(proj, rel)
-        if not (os.path.isfile(p) and os.path.getsize(p) > 0):
+        if not (os.path.isfile(p) and (os.path.getsize(p) > 0 or rel.endswith('__init__.py'))):
             empty.append(rel)
     leftover = []
     for rel in written:

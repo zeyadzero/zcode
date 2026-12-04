@@ -284,7 +284,10 @@ class ToolInstallerPanel(QWidget):
             for tid in ids:
                 inst, ver, path = detect(tid)
                 cands = apt_candidates(BY_ID[tid][4]) if (BY_ID[tid][4] and have_apt()) else {}
-                self.sig.row.emit(tid, inst, ver, path, cands)
+                try:
+                    self.sig.row.emit(tid, inst, ver, path, cands)
+                except RuntimeError:
+                    return          # the dialog was closed while detection was still running
         threading.Thread(target=run, daemon=True).start()
 
     def _idx(self, tid):
