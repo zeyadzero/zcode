@@ -356,6 +356,13 @@ def _tool_icon(title, color):
 from .i18n import T
 
 
+def _disp(title):
+    """Label shown in the Hub: one language; a Latin-only name keeps its own
+    direction inside the Arabic layout (".env" must not turn into "env.")."""
+    t = T(title)
+    return "\u200e" + t if t.isascii() else t
+
+
 class HubDialog(QDialog):
     def __init__(self, host):
         super().__init__(host)
@@ -398,9 +405,9 @@ class HubDialog(QDialog):
         color = _accent(host)
         for title, _t, _w, _d in self._all:
             it = QListWidgetItem(_tool_icon(title, color),
-                                 T(title) + ("  ⧉" if title in self._detached else ""))
+                                 _disp(title) + ("  ⧉" if title in self._detached else ""))
             it.setData(Qt.UserRole, title)
-            it.setToolTip(title)
+            it.setToolTip(T(title))
             self.list.addItem(it)
         QShortcut(QKeySequence("Ctrl+D"), self, activated=self._detach)
         if self.list.count():
