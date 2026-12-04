@@ -13,6 +13,7 @@ from PyQt5.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLineEdit,
 from PyQt5.QtGui import QKeySequence
 
 from . import icons
+from .i18n import T
 from .theme import THEMES, DEFAULT_THEME
 from .fileicons import _badge
 from PyQt5.QtGui import QIcon
@@ -70,7 +71,8 @@ AR_EN = {"نظام": "SysAdmin", "لينكس": "Linux", "صلاحيات": "Perms
          "أدوات": "Tools", "صندوق": "Toolbox", "مقارنة": "Diff", "مقاييس": "Metrics", "تشفير": "Crypto", "عداد": "Tools", "إضافات": "Plugins",
          "الطرفية": "Terminal", "بحث": "Search", "مشاكل": "Problems",
          "أخطاء": "Errors", "الملفات": "Files", "معاينة الويب": "Web preview",
-         "ريموت": "Remote", "سيرفرات الويب": "Web Servers", "شارتات": "Charts", "الإصدارات": "Releases", "الريبوهات": "Repos", "شارت": "Chart", "المواقع": "Sites", "مولّد": "Generator", "اللوجات": "Logs", "الموديولز": "Modules", "الأجهزة": "Machines", "الصناديق": "Boxes"}
+         "ريموت": "Remote", "سيرفرات الويب": "Web Servers", "شارتات": "Charts", "الإصدارات": "Releases", "الريبوهات": "Repos", "شارت": "Chart", "المواقع": "Sites", "مولّد": "Generator", "اللوجات": "Logs", "الموديولز": "Modules", "الأجهزة": "Machines", "الصناديق": "Boxes",
+         "الأوامر": "Command", "مساحة عن بعد": "Workspace", "تعلم آلي": "ML", "الذكاء": "AI", "عينة": "Hello Sample"}
 
 
 def _canon(title):
@@ -113,8 +115,10 @@ def _tool_icon(title, color):
         return icons.icon(glyph, color)
     palette = ["#1F6F8B", "#6B3FA0", "#8B3A1F", "#3D6B1F", "#2F4B7C",
                "#A80030", "#7A5C00", "#4F5B93", "#1E6B3C", "#B05C00"]
-    letters = "".join(ch for ch in title if ch.isalnum())[:2].upper() or "Z"
-    return QIcon(_badge(letters, palette[hash(title) % len(palette)], 32))
+    key = _canon(title).split(" | ")[0]     # same badge in EN and AR
+    letters = "".join(ch for ch in key if ch.isalnum())[:2].upper() or "Z"
+    import zlib
+    return QIcon(_badge(letters, palette[zlib.crc32(key.encode("utf-8")) % len(palette)], 32))
 
 
 class DetachedWindow(QMainWindow):
@@ -140,7 +144,7 @@ class DetachedWindow(QMainWindow):
         widget.show()
         tb = QToolBar("dock", self)
         tb.setMovable(False)
-        back = tb.addAction("⤺ " + "Re-dock | إرجاع")
+        back = tb.addAction("⤺ " + T("Re-dock | إرجاع"))
         back.triggered.connect(self.redock)
         self.addToolBar(tb)
         st = QSettings("Zeyad", "Z Code")
@@ -307,11 +311,11 @@ class HubDialog(QDialog):
     def __init__(self, host):
         super().__init__(host)
         self.host = host
-        self.setWindowTitle("Hub | المركز")
+        self.setWindowTitle(T("Hub | المركز"))
         self.resize(640, 480)
         lay = QVBoxLayout(self)
         self.search = QLineEdit()
-        self.search.setPlaceholderText("Type to filter... | اكتب للبحث")
+        self.search.setPlaceholderText(T("Type to filter... | اكتب للبحث"))
         self.search.textChanged.connect(self._filter)
         lay.addWidget(self.search)
         self.list = QListWidget()
@@ -330,9 +334,9 @@ class HubDialog(QDialog):
         self.status.setWordWrap(True)
         lay.addWidget(self.status)
         row = QHBoxLayout()
-        self.hint = QLabel("Enter: open | افتح   Ctrl+D: detach | فصل   Esc: close")
+        self.hint = QLabel(T("Enter: open, Ctrl+D: detach or re-dock, Esc: close | Enter: افتح، Ctrl+D: فصل أو إرجاع، Esc: اقفل"))
         row.addWidget(self.hint, 1)
-        self.btn_detach = QPushButton("Detach / Re-dock | فصل / إرجاع")
+        self.btn_detach = QPushButton(T("Detach / Re-dock | فصل / إرجاع"))
         self.btn_detach.clicked.connect(self._detach)
         row.addWidget(self.btn_detach)
         lay.addLayout(row)
