@@ -320,7 +320,7 @@ QLabel#dcTermLbl { color: #cbd5e1; font-size: 12px; }
 #dcEtabs QTabBar::tab:hover { color: #ffffff; }
 #dcSub::pane { border: 0; background: @bg; }
 #dcSub QTabBar::tab { background: @sf2; color: @mu; border: 0; padding: 6px 16px;
-                      margin: 0 2px 0 0; border-radius: 8px 8px 0 0; font-size: 12px; }
+                      margin: 0 2px 0 0; border-radius: 8px 8px 0 0; }
 #dcSub QTabBar::tab:selected { background: @ac; color: @on_ac; font-weight: 600; }
 #dcSub QTabBar::tab:hover { color: @tx; }
 QLabel#dcToast { background: @ac2; color: @on_ac; border-radius: 10px; padding: 3px 12px; }
