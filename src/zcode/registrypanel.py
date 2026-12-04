@@ -151,7 +151,7 @@ class HarborPage(_RegPage):
 
     TITLE = ("Real Harbor API (read-only browse). Credentials stay in this dialog only - never saved. | "
              "واجهة Harbor الحقيقية (تصفح للقراءة فقط). بيانات الدخول بتفضل في الصفحة دي بس - مش بتتخزن أبد.")
-    HEADERS = ["project/repo | المشروع", "repos/pulls | السحبات", "public/artifacts | عام"]
+    HEADERS = ["project/repo | المشروع/المستودع", "repos/pulls | المستودعات والسحبات", "public/artifacts | عام والحزم"]
 
     def __init__(self, run_in_terminal=None, parent=None):
         self._project = None
@@ -181,7 +181,7 @@ class NexusPage(_RegPage):
 
     TITLE = ("Real Nexus API (read-only browse). Credentials stay in this dialog only - never saved. | "
              "واجهة Nexus الحقيقية (تصفح للقراءة فقط). بيانات الدخول بتفضل في الصفحة دي بس - مش بتتخزن أبد.")
-    HEADERS = ["repository/component | المستودع", "format/version | النوع", "type | الفئة"]
+    HEADERS = ["repository/component | المستودع/المكوّن", "format/version | الصيغة والإصدار", "type | النوع"]
 
     def __init__(self, run_in_terminal=None, parent=None):
         self._repo = None

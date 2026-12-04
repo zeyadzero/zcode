@@ -625,7 +625,7 @@ class DBBackend:
             from . import dbstudio
             cols, rows = dbstudio.explain_mongo(self, query)
             return cols, rows, ""
-        return [], [], "EXPLAIN غير مدعوم هنا | not supported for " + t
+        return [], [], "EXPLAIN غير مدعوم هنا | EXPLAIN not supported for " + t
 
     def primary_keys(self, table):
         return [c[0] for c in self.list_columns(table) if c[3]]
@@ -1071,7 +1071,7 @@ class DataTab(QWidget):
                 self.grid.setItem(i, j, QTableWidgetItem("" if v is None else str(v)))
         self.grid.blockSignals(False)
         self.grid.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
-        self.msg.setText("%d صف | rows — PK: %s" % (len(rows), ", ".join(self._pk) or
+        self.msg.setText("%d صف — PK: %s | rows — PK: %s" % (len(rows), ", ".join(self._pk) or
                          "لا يوجد: تتم المطابقة بكل الأعمدة | none, matching on all columns"))
 
     def _mark(self, item):
@@ -1253,7 +1253,7 @@ class DBPanel(QWidget):
         row.setSpacing(4)
         for pos, (label, fn) in enumerate((("+ جديد | add", self._add), ("✕", self._remove),
                           ("اتصال | connect", self._connect_sel),
-                          ("open .db | فتح", self._open_db),
+                          ("open .db | فتح .db", self._open_db),
                          ("جدول جديد | new table", self._designer))):
             b = QPushButton(label)
             b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
@@ -1346,11 +1346,11 @@ class DBPanel(QWidget):
         f.addRow("SSH user", ssh_user)
         f.addRow("SSH port", ssh_port)
         f.addRow("SSH key (key file) | مفتاح SSH (ملف المفتاح)", kw)
-        ssl_on = QCheckBox("SSL/TLS | تشفير")
+        ssl_on = QCheckBox("SSL/TLS | تشفير SSL/TLS")
         ssl_ca = QLineEdit()
         apick = QPushButton("…")
         apick.clicked.connect(lambda: ssl_ca.setText(
-            QFileDialog.getOpenFileName(d, "CA certificate | شهادة")[0] or ssl_ca.text()))
+            QFileDialog.getOpenFileName(d, "CA certificate | شهادة CA")[0] or ssl_ca.text()))
         arow = QHBoxLayout()
         arow.addWidget(ssl_ca, 1)
         arow.addWidget(apick)
@@ -1540,7 +1540,7 @@ class DBPanel(QWidget):
             conn_item.setExpanded(True)
             return
         if getattr(b, "_current_db", None):
-            back = QTreeWidgetItem(["◀ databases | قاعدة البيانات"])
+            back = QTreeWidgetItem(["◀ databases | قواعد البيانات"])
             back.setData(0, Qt.UserRole, {"conn": name, "back_to_databases": True})
             conn_item.addChild(back)
         if not tables:
@@ -1951,7 +1951,7 @@ class DBPanel(QWidget):
                     sets.append(("خطأ | error", ["error"], [("statement %d of %d failed: %s | الجملة %d من %d فشلت: %s"
                                  % (failed[0], failed[1], failed[2], failed[0], failed[1], failed[2]),)]))
                     if failed[0] > 1:
-                        sets.append(("تم حفظه | already committed", ["info"],
+                        sets.append(("تم Commit مسبقًا | already committed", ["info"],
                                      [("statements 1-%d were committed | تم إجراء Commit للجمل 1-%d" % (failed[0] - 1, failed[0] - 1),)]))
                 tab.show_result_sets(sets or [("result", [], [])])
         except Exception as e:

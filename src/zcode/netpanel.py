@@ -197,18 +197,18 @@ class LanScanPage(QWidget):
         lay = QVBoxLayout(self)
         note = QLabel("Scan the local network for alive hosts (ping sweep, max 254). "
                       "The ARP table shows hosts your machine already talked to. | "
-                      "مسح للشبكة المحلية (بينج، 254 جهاز كحد أقصى). جدول ARP بيعرض الأجهزة اللي الجهاز كلمها قبل كده.")
+                      "فحص للشبكة المحلية (بينج، 254 جهاز كحد أقصى). جدول ARP يعرض الأجهزة التي تواصل معها جهازك.")
         note.setWordWrap(True)
         note.setObjectName("hint")
         lay.addWidget(note)
         row = QHBoxLayout()
         self.cidr = QLineEdit()
-        self.cidr.setPlaceholderText("CIDR e.g. 192.168.1.0/24 | نطاق الشبكة")
+        self.cidr.setPlaceholderText("CIDR e.g. 192.168.1.0/24 | نطاق CIDR مثال 192.168.1.0/24")
         row.addWidget(self.cidr, 1)
         det = QPushButton("Detect | اكتشاف")
         det.clicked.connect(self._detect)
         row.addWidget(det)
-        go = QPushButton("Scan | مسح")
+        go = QPushButton("Scan | فحص")
         go.setObjectName("accent")
         go.clicked.connect(self._scan)
         row.addWidget(go)
@@ -217,7 +217,7 @@ class LanScanPage(QWidget):
         row.addWidget(arp)
         lay.addLayout(row)
         self.table = QTableWidget(0, 2)
-        self.table.setHorizontalHeaderLabels(["IP", "MAC/source | المصدر"])
+        self.table.setHorizontalHeaderLabels(["IP", "MAC/source | MAC/المصدر"])
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
         lay.addWidget(self.table, 1)
@@ -241,12 +241,12 @@ class LanScanPage(QWidget):
         except ValueError:
             self.status.setText(T("type a valid CIDR first | اكتب نطاق صحيح الأول"))
             return
-        self.status.setText(T("scanning | بيمسح") + "...")
+        self.status.setText(T("scanning | بيفحص") + "...")
         _Worker.start_fn(self, "_w", lambda: self._runner(cidr), self._scanned)
 
     def _scanned(self, res):
         if isinstance(res, Exception):
-            self.status.setText(T("scan failed | فشل المسح") + ": " + str(res))
+            self.status.setText(T("scan failed | فشل الفحص") + ": " + str(res))
             return
         self.table.setRowCount(len(res))
         for i, ip in enumerate(res):
@@ -277,7 +277,7 @@ class DnsSslPage(QWidget):
         self.name = QLineEdit()
         self.name.setPlaceholderText("domain or host | دومين أو هوست")
         row.addWidget(self.name, 1)
-        go = QPushButton("DNS | استعلام")
+        go = QPushButton("DNS | استعلام DNS")
         go.setObjectName("accent")
         go.clicked.connect(self._dns)
         row.addWidget(go)
@@ -366,7 +366,7 @@ class UptimePage(QWidget):
         lay.addLayout(row)
         self.table = QTableWidget(0, 4)
         self.table.setHorizontalHeaderLabels(
-            ["URL", "last status | آخر حالة", "latency | السرعة", "history | السجل"])
+            ["URL", "last status | آخر حالة", "latency | زمن الاستجابة", "history | السجل"])
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
         lay.addWidget(self.table, 1)
@@ -450,7 +450,7 @@ class UptimePage(QWidget):
             else:
                 self.table.setItem(i, 1, QTableWidgetItem("—"))
                 self.table.setItem(i, 2, QTableWidgetItem("—"))
-                self.table.setItem(i, 3, QTableWidgetItem(T("not checked yet | لسه")))
+                self.table.setItem(i, 3, QTableWidgetItem(T("not checked yet | لم يُفحص بعد")))
 
 
 class NetToolsPage(QWidget):
@@ -463,7 +463,7 @@ class NetToolsPage(QWidget):
         self.target = QLineEdit()
         self.target.setPlaceholderText("domain or IP | دومين أو IP")
         row.addWidget(self.target, 1)
-        go = QPushButton("RDAP | استعلام")
+        go = QPushButton("RDAP | استعلام RDAP")
         go.setObjectName("accent")
         go.clicked.connect(self._rdap)
         row.addWidget(go)
@@ -529,13 +529,13 @@ class NetworkTabsPanel(QWidget):
         self.proxy = ProxyTabs()
         self.tabs.addTab(self.ports, "Ports | المنافذ")
         self.tabs.addTab(self.lan, "LAN | الشبكة")
-        self.tabs.addTab(self.dns_ssl, "DNS+SSL | الشهادات")
-        self.tabs.addTab(self.uptime, "Uptime | المراقبة")
-        self.tabs.addTab(self.tools, "whois+WoL | أدوات")
+        self.tabs.addTab(self.dns_ssl, "DNS+SSL | DNS والشهادات")
+        self.tabs.addTab(self.uptime, "Uptime | زمن التشغيل")
+        self.tabs.addTab(self.tools, "whois+WoL | whois والإيقاظ")
         self.tabs.addTab(self.proxy, "Proxy | Proxy")
         from .pingmap import PingMapPage
         self.pingmap = PingMapPage()
-        self.tabs.addTab(self.pingmap, "Ping Map | خريطة الطريق")
+        self.tabs.addTab(self.pingmap, "Ping Map | خريطة الاتصال")
 
     def __getattr__(self, name):
         if name.startswith("__"):

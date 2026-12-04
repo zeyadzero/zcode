@@ -132,7 +132,7 @@ def overview_facts():
         ("distro | التوزيعة", distro or "?"),
         ("kernel | النواة", u.release),
         ("uptime | شغال من", uptime or "?"),
-        ("CPU", "%d cores | أنوية" % (os.cpu_count() or 1)),
+        ("CPU", "%d cores | %d أنوية" % (os.cpu_count() or 1)),
         ("memory | الذاكرة", "%d / %d MB" % (used, total)),
         ("load | الحمل", load or "?"),
     ]
@@ -215,7 +215,7 @@ class SystemdPage(CmdRunner):
         lay.addWidget(self.table, 1)
         row2 = QHBoxLayout()
         for label, action in (("Start | تشغيل", "start"), ("Stop | إيقاف", "stop"),
-                              ("Restart | أعد", "restart"), ("Status | الحالة", "status")):
+                              ("Restart | إعادة", "restart"), ("Status | الحالة", "status")):
             b = QPushButton(label)
             b.clicked.connect(lambda _c=False, a=action: self._act(a))
             row2.addWidget(b)
@@ -289,7 +289,7 @@ class ProcessPage(QWidget):
         self._killer = killer or os.kill
         lay = QVBoxLayout(self)
         note = QLabel("Top processes by memory. Kill asks first and shows the PID. | "
-                      "أعلى العمليات بالذاكرة. القتل بيسأل الأول وبيعرض الـ PID.")
+                      "أعلى العمليات بالذاكرة. القتل بيسأل الأول وبيعرض PID.")
         note.setWordWrap(True)
         note.setObjectName("hint")
         lay.addWidget(note)
@@ -307,7 +307,7 @@ class ProcessPage(QWidget):
         row.addWidget(kill)
         lay.addLayout(row)
         self.table = QTableWidget(0, 4)
-        self.table.setHorizontalHeaderLabels(["PID", "user | المستخدم", "RSS MB | الذاكرة", "name | الاسم"])
+        self.table.setHorizontalHeaderLabels(["PID", "user | المستخدم", "RSS MB | الذاكرة RSS (MB)", "name | الاسم"])
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
         self.table.setSelectionBehavior(QTableWidget.SelectRows)
@@ -339,7 +339,7 @@ class ProcessPage(QWidget):
         pid = int(it.text())
         name = self.table.item(r, 3).text()
         ans = QMessageBox.question(
-            self, T("Confirm kill | تأكيد القتل"),
+            self, T("Confirm kill | تأكيد الإنهاء"),
             T("send SIGTERM to | إرسال SIGTERM لـ") + " %s (PID %d)?" % (name, pid))
         if ans != QMessageBox.Yes:
             return
@@ -349,7 +349,7 @@ class ProcessPage(QWidget):
             self.status.setText(T("SIGTERM sent to | أُرسلت SIGTERM إلى") + " %d" % pid)
             self.reload()
         except (OSError, ValueError) as e:
-            self.status.setText(T("kill failed | فشل القتل") + ": " + str(e))
+            self.status.setText(T("kill failed | فشل الإنهاء") + ": " + str(e))
 
 
 class DiskPage(CmdRunner):
@@ -357,7 +357,7 @@ class DiskPage(CmdRunner):
         super().__init__()
         lay = QVBoxLayout(self)
         row = QHBoxLayout()
-        go = QPushButton("Filesystems | الأقراص")
+        go = QPushButton("Filesystems | أنظمة الملفات")
         go.setObjectName("accent")
         go.clicked.connect(self.load_df)
         row.addWidget(go)
@@ -373,7 +373,7 @@ class DiskPage(CmdRunner):
         lay.addLayout(row)
         self.table = QTableWidget(0, 4)
         self.table.setHorizontalHeaderLabels(
-            ["filesystem/path | القرص", "size | الحجم", "used | المستخدم", "use% | النسبة"])
+            ["filesystem/path | القرص", "size | الحجم", "used | المستخدَم", "use% | النسبة"])
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
         lay.addWidget(self.table, 1)
@@ -447,7 +447,7 @@ class BackupPage(QWidget):
         form.addWidget(self.src)
         lay.addLayout(form)
         row = QHBoxLayout()
-        for label, kind in (("Init repo | جهّز", "init"), ("Backup now | انسخ", "backup"),
+        for label, kind in (("Init repo | تهيئة المستودع", "init"), ("Backup now | انسخ", "backup"),
                             ("Snapshots | النسخ", "snapshots")):
             b = QPushButton(label)
             b.clicked.connect(lambda _c=False, k=kind: self._go(k))
@@ -503,7 +503,7 @@ class SSHConfigPage(QWidget):
         note.setObjectName("hint")
         lay.addWidget(note)
         row = QHBoxLayout()
-        load = QPushButton("Reload | تحميل")
+        load = QPushButton("Reload | إعادة تحميل")
         load.clicked.connect(self.reload)
         row.addWidget(load)
         save = QPushButton("Save | حفظ")

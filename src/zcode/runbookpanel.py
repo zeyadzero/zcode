@@ -22,7 +22,7 @@ class RunbookPanel(QWidget):
         self.show_preview = show_preview
         self._log = None
         lay = QVBoxLayout(self)
-        self.state = QLabel("idle | جاهز")
+        self.state = QLabel("idle | خامل")
         lay.addWidget(self.state)
         how = QLabel(
             "How it works: press Start, then work normally: type code in ANY file (saving is not needed) and run commands in the built-in terminal. "
@@ -32,7 +32,7 @@ class RunbookPanel(QWidget):
             "إزاي بيشتغل: دوس ● تسجيل وبعدين اشتغل عادي: اكتب كود في أي ملف (من غير حفظ) ونفّذ أوامر في الطرفية. "
             "كل تعديل وكل أمر بيتسجل كخطوة مرقمة بشرحها. دوس ■ وقف وابني عشان يطلعلك runbook خطوة بخطوة بالعربي والإنجليزي "
             "(Markdown + HTML) والأسرار متخبية. مثال: تسجيل ← نفّذ 'ls -la' و'docker ps' و'df -h' ← "
-            "وقف وابني ← الـrunbook بيفتح في المحرر.")
+            "وقف وابني ← يفتح runbook في المحرر.")
         how.setWordWrap(True)
         how.setObjectName("hint")
         lay.addWidget(how)
@@ -52,7 +52,7 @@ class RunbookPanel(QWidget):
         self.out_edit = QLineEdit(self._out_dir())
         self.out_edit.setReadOnly(True)
         self.out_edit.setPlaceholderText("save folder | مجلد الحفظ")
-        pick = QPushButton("Save folder… | مجلد الحفظ")
+        pick = QPushButton("Save folder… | مجلد الحفظ…")
         pick.clicked.connect(self.choose_out_dir)
         orow.addWidget(self.out_edit, 1)
         orow.addWidget(pick)
@@ -64,7 +64,7 @@ class RunbookPanel(QWidget):
             "No recorded sessions yet. Press ● Start above, run commands in the terminal, "
             "then ■ Stop + Build - your runbooks will be listed here. | "
             "مفيش جلسات متسجلة لسه. دوس ● تسجيل فوق، نفّذ أوامر في الطرفية، "
-            "وبعدين ■ وقف وابني - الـrunbooks بتاعتك هتظهر هنا.")
+            "وبعدين ■ وقف وابني - ستظهر runbooks هنا.")
         self.empty.setWordWrap(True)
         self.empty.setObjectName("hint")
         lay.addWidget(self.empty)
@@ -158,7 +158,7 @@ class RunbookPanel(QWidget):
                 raw, nsteps = [], 0
             if not raw and lg != self._log:
                 continue                      # an empty session is not a recording: do not list it
-            label = (title if title == s else "%s (%s)" % (title, s)) + "  -  %d %s" % (nsteps, "steps | خطوة")
+            label = (title if title == s else "%s (%s)" % (title, s)) + "  -  %d %s" % (nsteps, "steps | خطوات")
             it = QListWidgetItem(label)
             it.setData(Qt.UserRole, s)   # the stamp is the real key; the title is what he sees
             self.list.addItem(it)
@@ -231,7 +231,7 @@ class RunbookPanel(QWidget):
             ns = len(zrunbook.clean_steps(zrunbook.load(self._log)))
         except Exception:
             ns = 0
-        self.state.setText("اتحفظ | saved: %s  (%d %s)" % (os.path.basename(paths[0]), ns, "steps | خطوة"))
+        self.state.setText("اتحفظ | saved: %s  (%d %s)" % (os.path.basename(paths[0]), ns, "steps | خطوات"))
         self.refresh()
         self.open_file(paths[0])
         QMessageBox.information(self, "Zeyad Runbook",
