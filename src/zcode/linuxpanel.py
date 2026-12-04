@@ -132,7 +132,7 @@ def overview_facts():
         ("distro | التوزيعة", distro or "?"),
         ("kernel | النواة", u.release),
         ("uptime | شغال من", uptime or "?"),
-        ("CPU", "%d cores | %d أنوية" % (os.cpu_count() or 1)),
+        ("CPU", "%d cores | أنوية" % (os.cpu_count() or 1)),
         ("memory | الذاكرة", "%d / %d MB" % (used, total)),
         ("load | الحمل", load or "?"),
     ]

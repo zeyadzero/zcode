@@ -137,7 +137,7 @@ check("wol validates mac", "valid MAC" in nt.out.toPlainText())
 
 # 6. panel + mainwindow wiring + icon + sweep
 p = NetworkTabsPanel()
-check("6 sub-tabs", p.tabs.count() == 6)
+check("7 sub-tabs", p.tabs.count() == 7)
 from zcode.mainwindow import MainWindow
 w = MainWindow(tempfile.mkdtemp())
 check("mainwindow Network tool", isinstance(w.ports_panel, NetworkTabsPanel))
