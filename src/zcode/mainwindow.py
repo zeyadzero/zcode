@@ -72,7 +72,7 @@ def _scrolled(w):
     return sa
 from .i18n import apply_language, pick, set_textT, T
 
-CURRENT_VERSION = "3.90.7"
+CURRENT_VERSION = "3.90.8"
 AUTHOR_EMAIL = "zeyadzero250@gmail.com"
 
 
