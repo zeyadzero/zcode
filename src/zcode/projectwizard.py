@@ -442,11 +442,12 @@ class TemplateManagerDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle(T("Project Templates | قوالب المشاريع"))
+        self.setMinimumWidth(480)
         self.resize(520, 480)
         lay = QVBoxLayout(self)
-        self.note = QLabel("Add a folder and it becomes a template: text files may use {name} for the project name. "
+        self.note = QLabel("Add a folder and it becomes a template: text files may use {name} for the project name.\n"
                            "Deleting a built-in template only hides it; Restore brings it back. | "
-                           "أضف مجلدًا ليصبح قالبًا: يمكن للملفات النصية استخدام {name} لاسم المشروع. "
+                           "أضف مجلدًا ليصبح قالبًا.\nيمكن للملفات النصية استخدام {name} لاسم المشروع.\n"
                            "حذف قالب مدمج يخفيه فقط، والاستعادة تعيده.")
         from .i18n import set_textT
         set_textT(self.note, self.note.text())
