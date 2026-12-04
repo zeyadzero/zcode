@@ -37,4 +37,16 @@ pi.install_path(src); app.processEvents()
 chk(any(e[0] == "mine.py" for e in pi.errors), "broken plugin is reported, app survives")
 pi._remove("mine.py")
 for f, _ in cat: P.remove_plugin(f)
+
+import re, glob
+_col = re.compile(r"(?<![\u0600-\u06FF])(بي[\u0600-\u06FF]{2,}|بت[\u0600-\u06FF]{2,}|مش|مفيش|ضيف|امسح|شغّل|حوّل|دي|ده|عشان|إيه|ايه)(?![\u0600-\u06FF])")
+_hits = []
+for f in glob.glob(os.path.join(os.path.dirname(P.__file__), "bundled_plugins", "*.py")):
+    for ln in open(f, encoding="utf-8"):
+        for lit in re.findall(r'"([^"]*[\u0600-\u06FF][^"]*)"', ln):
+            if _col.search(lit): _hits.append((os.path.basename(f), lit))
+chk(not _hits, "no colloquial Arabic in bundled plugin strings %s" % _hits)
+from zcode import i18n as _i
+_i._CURRENT = "ar"
+_i._CURRENT = "en"
 print("FAILS:", bad); sys.exit(1 if bad else 0)

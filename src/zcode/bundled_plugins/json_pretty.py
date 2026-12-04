@@ -1,5 +1,6 @@
-"""JSON Pretty: format or minify JSON text | تنسيق JSON: بينسّق أو بيضغط نص JSON"""
+"""JSON Pretty: format or minify JSON text | تنسيق JSON: تنسيق نص JSON أو ضغطه"""
 import json
+from zcode.i18n import T, set_textT
 from PyQt5.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QPlainTextEdit, QLabel
 
 
@@ -21,9 +22,9 @@ class JsonPretty(QWidget):
     def _run(self, **kw):
         try:
             self.box.setPlainText(json.dumps(json.loads(self.box.toPlainText()), ensure_ascii=False, **kw))
-            self.msg.setText("OK")
+            set_textT(self.msg, "OK | تم")
         except ValueError as e:
-            self.msg.setText("JSON error: %s" % e)
+            set_textT(self.msg, T("JSON error: line %d, column %d | خطأ JSON: السطر %d، العمود %d") % (getattr(e, "lineno", 0), getattr(e, "colno", 0)))
 
     def fmt(self):
         self._run(indent=2)

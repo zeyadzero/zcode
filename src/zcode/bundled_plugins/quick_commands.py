@@ -1,4 +1,4 @@
-"""Quick Commands: saved commands you run in the terminal with a click | أوامر سريعة: أوامر محفوظة بتشغّلها في الطرفية بضغطة"""
+"""Quick Commands: saved commands you run in the terminal with a click | أوامر سريعة: أوامر محفوظة تُشغَّل في الطرفية بنقرة"""
 from PyQt5.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLineEdit, QListWidget
 
 
@@ -15,7 +15,7 @@ class QuickCommands(QWidget):
         row = QHBoxLayout()
         self.edit = QLineEdit()
         row.addWidget(self.edit, 1)
-        for label, fn in (("Add | ضيف", self.add), ("Run | شغّل", self.run), ("Remove | امسح", self.rm)):
+        for label, fn in (("Add | إضافة", self.add), ("Run | تشغيل", self.run), ("Remove | حذف", self.rm)):
             b = QPushButton(label)
             b.clicked.connect(fn)
             row.addWidget(b)

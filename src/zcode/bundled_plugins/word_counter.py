@@ -1,4 +1,5 @@
-"""Word Counter: counts lines, words and characters of the open file | عداد الكلمات: بيعد السطور والكلمات والحروف في الملف المفتوح"""
+"""Word Counter: counts lines, words and characters of the open file | عداد الكلمات: عدّ السطور والكلمات والحروف في الملف المفتوح"""
+from zcode.i18n import set_textT
 from PyQt5.QtWidgets import QWidget, QVBoxLayout, QPushButton, QLabel
 
 
@@ -17,7 +18,7 @@ class WordCounter(QWidget):
     def count(self):
         ed = self.api.current_editor()
         if ed is None:
-            self.out.setText("No file open | مفيش ملف مفتوح")
+            set_textT(self.out, "No file open | لا يوجد ملف مفتوح")
             return
         t = ed.text()
         self.out.setText("%d / %d / %d" % (len(t.splitlines()), len(t.split()), len(t)))

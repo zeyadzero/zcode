@@ -1,5 +1,6 @@
-"""UUID and Time: make UUIDs and convert Unix timestamps | معرّف ووقت: بيعمل UUID وبيحوّل التوقيت"""
+"""UUID and Time: make UUIDs and convert Unix timestamps | معرّف ووقت: إنشاء UUID وتحويل الطابع الزمني"""
 import time
+from zcode.i18n import set_textT
 import uuid
 from PyQt5.QtWidgets import QWidget, QVBoxLayout, QPushButton, QLineEdit, QLabel
 
@@ -16,7 +17,7 @@ class UuidTime(QWidget):
         lay.addWidget(self.u)
         self.ts = QLineEdit(str(int(time.time())))
         lay.addWidget(self.ts)
-        c = QPushButton("Convert timestamp | حوّل التوقيت")
+        c = QPushButton("Convert timestamp | تحويل الطابع الزمني")
         c.clicked.connect(self.conv)
         lay.addWidget(c)
         self.out = QLabel("")
@@ -31,7 +32,7 @@ class UuidTime(QWidget):
             self.out.setText(time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(v)) + "  |  UTC " +
                              time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(v)))
         except ValueError:
-            self.out.setText("Not a number | مش رقم")
+            set_textT(self.out, "Not a number | ليست رقمًا")
 
 
 def register(api):
