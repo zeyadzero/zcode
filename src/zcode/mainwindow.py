@@ -1512,7 +1512,11 @@ class MainWindow(HubHost, QMainWindow):
 
     def _lsp_format(self):
         ed = self.current_editor()
-        if not ed or not ed.file_path:
+        if not ed:
+            return
+        if not ed.file_path:
+            self.statusBar().showMessage(
+                T("save the file first so a language server can open it | احفظ الملف أولًا ليتمكن خادم اللغة من فتحه"), 4000)
             return
         client = self._lsp_client_for(ed)
         if not client:
@@ -1606,8 +1610,14 @@ class MainWindow(HubHost, QMainWindow):
                 self._lsp_diags.get("file://" + path, [])]
 
     def _lsp_hover(self, ed):
+        if not ed.file_path:
+            self.statusBar().showMessage(
+                T("save the file first so a language server can open it | احفظ الملف أولًا ليتمكن خادم اللغة من فتحه"), 4000)
+            return
         client = self._lsp_client_for(ed)
-        if not client or not ed.file_path:
+        if not client:
+            self.statusBar().showMessage(
+                T("no running language server for this file | لا يوجد خادم لغة يعمل لهذا الملف"), 4000)
             return
         line, col = ed.getCursorPosition()
         uri = "file://" + ed.file_path
@@ -1634,7 +1644,11 @@ class MainWindow(HubHost, QMainWindow):
     # ---------- LSP rename (3.51) ----------
     def _lsp_rename(self):
         ed = self.current_editor()
-        if not ed or not ed.file_path:
+        if not ed:
+            return
+        if not ed.file_path:
+            self.statusBar().showMessage(
+                T("save the file first so a language server can open it | احفظ الملف أولًا ليتمكن خادم اللغة من فتحه"), 4000)
             return
         client = self._lsp_client_for(ed)
         if not client:
@@ -2625,13 +2639,15 @@ class MainWindow(HubHost, QMainWindow):
     # ---------- generators ----------
     def run_generator(self, g):
         d = QInputDialog(self)
-        d.setWindowTitle("Generate | توليد")
-        d.setLabelText("المجلد | directory:")
+        d.setWindowTitle(T("Generate | توليد"))
+        d.setLabelText(T("directory: | المجلد:"))
+        d.setOkButtonText(T("OK | موافق"))
+        d.setCancelButtonText(T("Cancel | إلغاء"))
         d.setTextValue(self.explorer.root_path)
         if not d.exec_():
             return
         directory = d.textValue().strip() or self.explorer.root_path
-        fname, ok = QInputDialog.getText(self, "Generate | توليد", "اسم الملف | filename:",
+        fname, ok = QInputDialog.getText(self, T("Generate | توليد"), T("filename: | اسم الملف:"),
                                          text=g["filename"])
         if not ok or not fname.strip():
             return

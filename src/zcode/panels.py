@@ -473,10 +473,15 @@ class DockerPanel(CmdRunner):
         self.acts = ActsOnBar(what="docker")
         lay.addWidget(self.acts)
         if not _which("docker"):
-            lay.addWidget(QLabel(
-                "Docker comes with the Z Code package: reinstall Z Code to get it, then this panel "
-                "manages containers and images here. | يأتي Docker مع حزمة Z Code. أعد تثبيت Z Code ليُثبَّت، وبعدها تدير هذه اللوحة الحاويات والصور من هنا."
-                ))
+            _l = QLabel(
+                "Docker is not installed on this machine. Install it from Language > Tool Installer, "
+                "then this panel manages containers and images here. | "
+                "Docker غير مثبّت على هذا الجهاز. ثبّته من اللغة > مثبّت الأدوات، وبعدها تدير هذه اللوحة الحاويات والصور من هنا.")
+            set_textT(_l, _l.text())
+            _l.setWordWrap(True)
+            _l.setContentsMargins(10, 8, 10, 8)
+            lay.addWidget(_l)
+            lay.addStretch(1)
             return
         self.tabs = QTabWidget()
         lay.addWidget(self.tabs)
@@ -1655,9 +1660,10 @@ class AWSPanel(CmdRunner):
         lay.addWidget(self.out, 1)
         if not _which("aws"):
             set_textT(self.note,
-                      "aws cli comes with the Z Code package: reinstall Z Code to get it, "
-                      "then press Configure to run 'aws configure' in the terminal - credentials stay with the aws cli, "
-                      "Z Code never stores them. | يأتي aws cli مع حزمة Z Code. أعد تثبيت Z Code ليُثبَّت، ثم انقر \"الضبط من الطرفية\" ليعمل aws configure داخل الطرفية. تبقى البيانات عند aws cli ولا يخزّن Z Code شيئًا."
+                      "aws cli is not installed on this machine (install it with: sudo apt install awscli). "
+                      "After that, press Configure to run 'aws configure' in the terminal - credentials stay with the aws cli, "
+                      "Z Code never stores them. | aws cli غير مثبّت على هذا الجهاز (ثبّته بالأمر: sudo apt install awscli). "
+                      "بعدها انقر \"الضبط من الطرفية\" ليعمل aws configure داخل الطرفية. تبقى البيانات عند aws cli ولا يخزّن Z Code شيئًا."
                       )
             for b in self._cmd_buttons:
                 b.setEnabled(False)

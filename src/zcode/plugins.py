@@ -19,8 +19,9 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
 PLUGIN_DIR = os.path.expanduser("~/.zcode/plugins")
 DISABLED_FILE = os.path.join(PLUGIN_DIR, "_disabled.json")
 
-SAMPLE = '''"""Hello sample: a word counter tab | عينة: تاب عداد كلمات"""
+SAMPLE = '''"""Hello sample: a word counter tab."""
 from PyQt5.QtWidgets import QWidget, QVBoxLayout, QPushButton, QLabel
+from zcode.i18n import T
 
 
 class WordCounter(QWidget):
@@ -28,8 +29,8 @@ class WordCounter(QWidget):
         super().__init__()
         self.api = api
         lay = QVBoxLayout(self)
-        self.lbl = QLabel("انقر لعدّ كلمات الملف المفتوح | count open file words")
-        btn = QPushButton("عد | Count")
+        self.lbl = QLabel(T("click to count the words of the open file | انقر لعدّ كلمات الملف المفتوح"))
+        btn = QPushButton(T("Count | عدّ"))
         btn.clicked.connect(self.count)
         lay.addWidget(self.lbl)
         lay.addWidget(btn)
@@ -37,10 +38,10 @@ class WordCounter(QWidget):
     def count(self):
         ed = self.api.current_editor()
         if ed is None:
-            self.lbl.setText("لا يوجد ملف مفتوح | no open file")
+            self.lbl.setText(T("no open file | لا يوجد ملف مفتوح"))
             return
         n = len(ed.text().split())
-        self.lbl.setText(f"الكلمات | words: {n}")
+        self.lbl.setText(T("words | الكلمات") + f": {n}")
 
 
 def register(api):
@@ -181,7 +182,12 @@ def load_one(base_api, fn):
 
 
 def ensure_dir():
+    """Only the folder: a sample tab is never created behind the user's back (it is the 'Create sample' button's job)."""
     os.makedirs(PLUGIN_DIR, exist_ok=True)
+
+
+def write_sample():
+    ensure_dir()
     sample = os.path.join(PLUGIN_DIR, "hello_plugin.py")
     if not os.path.exists(sample):
         try:
@@ -339,9 +345,11 @@ class PluginManagerWidget(QWidget):
 
     def _sample(self):
         path = os.path.join(PLUGIN_DIR, "hello_plugin.py")
-        ensure_dir()
         if os.path.exists(path):
             self._msg_text = "sample already exists: hello_plugin.py | العينة موجودة: hello_plugin.py"
+        else:
+            write_sample()
+            self._msg_text = "sample created: hello_plugin.py - restart Z Code to load it | تم إنشاء العينة: hello_plugin.py - أعد تشغيل Z Code لتحميلها"
         self.rebuild()
 
     # ----- UI -----

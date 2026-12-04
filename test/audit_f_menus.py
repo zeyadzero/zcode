@@ -1,0 +1,115 @@
+"""Stage F audit: trigger every menu action and toolbar button of the real MainWindow, with dialogs stubbed so they can be inspected
+(size vs minimum size hint, empty body, test paths / placeholders in visible text). Writes /tmp/audit_f.json and prints findings."""
+import os, sys, json, tempfile, traceback, re, faulthandler
+faulthandler.dump_traceback_later(110, exit=True)
+HOME = tempfile.mkdtemp(prefix="zc_audit_home_"); os.environ["HOME"] = HOME
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+from PyQt5.QtWidgets import (QApplication, QDialog, QMessageBox, QFileDialog, QInputDialog, QMenu, QAction, QLabel, QPushButton,
+                             QToolButton, QMainWindow, QWidget, QColorDialog, QFontDialog, QLineEdit, QPlainTextEdit, QTextEdit, QListWidget, QTableWidget, QTreeWidget)
+from PyQt5.QtCore import QTimer, Qt
+app = QApplication(sys.argv)
+from zcode.i18n import install_guards; install_guards()
+from zcode.mainwindow import MainWindow
+LANG = sys.argv[1] if len(sys.argv) > 1 else "en"
+findings = []; seen = {}
+cur = {"a": None}
+BAD = re.compile(r"(/tmp/(?!zc_audit)|/downloads|sandbox|lorem|TODO|FIXME|placeholder|xxx|\?\?\?|\bNone\b|\{name\}|%s|%d)", re.I)
+def F(kind, what, detail=""):
+    findings.append({"kind": kind, "action": cur["a"], "what": what, "detail": detail}); print("FINDING", kind, "|", cur["a"], "|", what, "|", str(detail)[:140]); sys.stdout.flush()
+def texts(w):
+    out = []
+    for c in [w] + w.findChildren(QWidget):
+        for getter in ("text", "toolTip", "placeholderText", "title", "windowTitle"):
+            f = getattr(c, getter, None)
+            if callable(f):
+                try:
+                    t = f()
+                    if isinstance(t, str) and t.strip(): out.append((c.__class__.__name__, t))
+                except Exception: pass
+    return out
+def inspect(d, how):
+    d.show(); app.processEvents()
+    key = (d.__class__.__name__, d.windowTitle())
+    msz = d.minimumSizeHint(); sz = d.size()
+    if sz.width() < msz.width() - 2 or sz.height() < msz.height() - 2:
+        F("clipped-at-default-size", "%s %r size %dx%d < minimum hint %dx%d" % (key[0], key[1], sz.width(), sz.height(), msz.width(), msz.height()))
+    d.resize(max(1, d.minimumWidth()) if d.minimumWidth() > 0 else msz.width(), msz.height()); app.processEvents()
+    vis = [t for t in d.findChildren(QWidget) if t.isVisible()]
+    if len(vis) < 3: F("empty-body", "%s %r has %d visible widgets" % (key[0], key[1], len(vis)))
+    for cls, t in texts(d):
+        if BAD.search(t): F("placeholder/test-text", "%s %r: %r" % (key[0], key[1], t[:100]))
+        if LANG == "ar" and re.search(r" \| ", t): F("both-languages", "%s %r: %r" % (key[0], key[1], t[:100]))
+    seen[str(key)] = (sz.width(), sz.height(), msz.width(), msz.height())
+def fake_exec(self, *a, **k):
+    inspect(self, "exec"); self.hide(); return 1 if isinstance(self, QInputDialog) else 0
+QDialog.exec_ = fake_exec
+QDialog.exec = fake_exec
+QMessageBox.warning = staticmethod(lambda *a, **k: (F("messagebox", "warning shown: %r %r" % (a[1] if len(a) > 1 else "", a[2] if len(a) > 2 else "")), 0)[1])
+QMessageBox.information = staticmethod(lambda *a, **k: (F("messagebox-info", "%r %r" % (a[1] if len(a) > 1 else "", (a[2] if len(a) > 2 else "")[:80])), 0)[1])
+QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.No)
+QMessageBox.critical = staticmethod(lambda *a, **k: (F("messagebox-critical", "%r %r" % (a[1] if len(a) > 1 else "", (a[2] if len(a) > 2 else "")[:80])), 0)[1])
+QFileDialog.getOpenFileName = staticmethod(lambda *a, **k: ("", ""))
+QFileDialog.getOpenFileNames = staticmethod(lambda *a, **k: ([], ""))
+QFileDialog.getSaveFileName = staticmethod(lambda *a, **k: ("", ""))
+QFileDialog.getExistingDirectory = staticmethod(lambda *a, **k: "")
+QInputDialog.getText = staticmethod(lambda *a, **k: (k.get("text", ""), bool(k.get("text", ""))))
+QInputDialog.getItem = staticmethod(lambda *a, **k: ("", False))
+QInputDialog.getInt = staticmethod(lambda *a, **k: (0, False))
+QMenu.exec_ = lambda self, *a, **k: None
+QMenu.popup = lambda self, *a, **k: None
+errs = []
+def hook(t, v, tb):
+    errs.append("".join(traceback.format_exception(t, v, tb))[-500:])
+sys.excepthook = hook
+w = MainWindow(); w._offer_recovery = lambda: None; w.recovery.clear_all(); w.show(); w.set_language(LANG); app.processEvents()
+from zcode import i18n; print("LANGSTATE", w.lang, i18n._CURRENT, LANG)
+os.makedirs(HOME + "/projects/demo", exist_ok=True); open(HOME + "/projects/demo/a.py", "w").write("print('x')\n")
+w.open_path(HOME + "/projects/demo/a.py"); app.processEvents()
+SKIP = re.compile(r"(quit|exit|close window|restart|خروج|إنهاء|logout|sudo|install|تثبيت|check for update|update now|full ?screen|تحديث)", re.I)
+acts = []
+def walk(menu, path):
+    for a in menu.actions():
+        if a.menu(): walk(a.menu(), path + [a.text().replace("&", "")])
+        elif not a.isSeparator(): acts.append((" > ".join(path + [a.text().replace("&", "")]), a))
+for m in w.menuBar().actions():
+    if m.menu(): walk(m.menu(), [m.text().replace("&", "")])
+for tb in w.findChildren(__import__("PyQt5.QtWidgets", fromlist=["QToolBar"]).QToolBar):
+    for a in tb.actions():
+        if not a.isSeparator() and a.text(): acts.append(("toolbar > " + a.text().replace("&", ""), a))
+print("ACTIONS", len(acts)); sys.stdout.flush()
+done = set(); noop = 0
+for name, a in acts:
+    if id(a) in done: continue
+    done.add(id(a)); cur["a"] = name
+    if SKIP.search(name) or not a.isEnabled():
+        if not a.isEnabled(): F("disabled", "action is disabled with a file open")
+        continue
+    if BAD.search(name) : F("placeholder/test-text", "menu text %r" % name)
+    if LANG == "ar" and " | " in name: F("both-languages", "menu text %r" % name)
+    n0 = len(errs); wins0 = len(QApplication.topLevelWidgets()); title0 = w.windowTitle(); sb0 = w.statusBar().currentMessage(); tabs0 = w.tabs.count()
+    n_find = len(findings)
+    def snap():
+        ed = w.current_editor()
+        return (sum(1 for x in w.findChildren(QWidget) if x.isVisible()), w.statusBar().currentMessage(), w.tabs.count(),
+                hash(ed.text()) if ed else 0, len(seen), len(findings), w.windowTitle(), ed.lexer().__class__.__name__ if ed and ed.lexer() else "",
+                ed.getCursorPosition() if ed else 0, getattr(w, "mode", ""), w.lang, ed.isReadOnly() if ed else 0,
+                ed.marginWidth(0) if ed else 0, ed.wrapMode() if ed else 0, ed.font().pointSize() if ed else 0, ed.SendScintilla(ed.SCI_GETZOOM) if ed else 0, w.bottom_tabs.count(), w.bottom_tabs.currentIndex(), tuple(d.isVisible() for d in w.findChildren(__import__('PyQt5.QtWidgets', fromlist=['QDockWidget']).QDockWidget)), len(os.listdir(HOME + '/projects/demo')))
+    w.statusBar().clearMessage(); app.processEvents()
+    s0 = snap()
+    try:
+        a.trigger(); app.processEvents(); app.processEvents()
+    except Exception as e:
+        F("exception", repr(e))
+    if len(errs) > n0: F("exception", errs[-1][-300:])
+    if snap() == s0 and len(errs) == n0:
+        F("no-visible-effect", "triggered with a file open: no dialog, tab, status text, widget, text, theme, language or editor setting changed")
+    # close stray top-levels / tabs the action opened
+    for t in QApplication.topLevelWidgets():
+        if t is not w and t.isVisible() and isinstance(t, (QDialog,)): t.hide()
+    if w.lang != LANG: w.set_language(LANG)
+    ed0 = w.current_editor()
+    if ed0 and ed0.text() != "print('x')\n": ed0.setText("print('x')\n")
+    while w.tabs.count() > tabs0: w.tabs.removeTab(w.tabs.count() - 1)
+    w.recovery.clear_all()
+json.dump({"findings": findings, "dialogs": seen, "actions": len(acts)}, open("/tmp/audit_f_%s.json" % LANG, "w"), ensure_ascii=False, indent=1)
+print("ACTIONS", len(acts), "FINDINGS", len(findings)); sys.stdout.flush(); os._exit(0)

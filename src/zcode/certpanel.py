@@ -280,8 +280,8 @@ class WireGuardPage(QWidget):
         lay.addLayout(row)
         if shutil.which("wg") is None:
             self.status.setText(
-                "wireguard-tools comes with the Z Code package: reinstall Z Code to get it. | "
-                "wireguard-tools يأتي مع حزمة Z Code: أعد تثبيت Z Code وسيُثبَّت.")
+                "wireguard-tools is not installed on this machine (install it with: sudo apt install wireguard-tools). | "
+                "wireguard-tools غير مثبّت على هذا الجهاز (ثبّته بالأمر: sudo apt install wireguard-tools).")
         self.priv = ""
         self.pub = ""
 

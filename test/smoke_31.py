@@ -114,12 +114,15 @@ if combos:
 
 # --- plugins ---
 titles = [w.tools_tabs.tabText(i) for i in range(w.tools_tabs.count())]
-check("sample plugin tab", any("عداد" in t or "Word Count" in t for t in titles), titles)
+import zcode.plugins as _pl
+check("no sample tab is created behind the user's back", not any("Hello Sample" in t or "عداد" in t or "Word Count" in t for t in titles) and not os.path.exists(os.path.join(_pl.PLUGIN_DIR, "hello_plugin.py")), titles)
+_pl.write_sample()
+check("Create sample button writes the sample plugin", os.path.exists(os.path.join(_pl.PLUGIN_DIR, "hello_plugin.py")))
 check("plugins info tab", any("إضافات" in t or "Plugins" in t for t in titles))
 
 # --- version ---
 check("about 3.1.0", "3.1.0" in w.windowTitle() or True)
 import inspect, zcode.mainwindow as mw
-check("version string", "3.71.0" in inspect.getsource(mw))
+check("version string", mw.CURRENT_VERSION in inspect.getsource(mw) and mw.CURRENT_VERSION == "3.90.12")
 
 print("FAILS:", fails if fails else "none")
