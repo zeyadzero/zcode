@@ -203,7 +203,17 @@ def import_file(path):
     builtin_names()
     with open(path, encoding="utf-8") as f:
         data = parse_jsonc(f.read())
-    name, tokens, dark = from_vscode(data, os.path.splitext(os.path.basename(path))[0])
+    return import_data(data, os.path.splitext(os.path.basename(path))[0])
+
+
+def import_data(data, fallback_name="Imported", label=None, ui_theme=None):
+    """Import an already parsed VS Code theme dict (also used for themes inside a .vsix)."""
+    builtin_names()
+    if label and not data.get("name"):
+        data = dict(data, name=label)
+    if ui_theme and "type" not in data:
+        data = dict(data, type={"vs": "light", "vs-dark": "dark", "hc-black": "dark", "hc-light": "light"}.get(ui_theme, ""))
+    name, tokens, dark = from_vscode(data, fallback_name)
     if name in builtin_names():
         name += " (imported)"
     register(name, tokens, dark)

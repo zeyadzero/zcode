@@ -1,0 +1,138 @@
+"""Import a .vsix (VS Code extension package). A .vsix is a zip with extension/package.json.
+
+What Z Code can really use from it, and does:
+  themes   -> full Z Code themes (same path as importing a theme .json)
+  snippets -> kept in the extension folder, listed in the report (applied by the snippet stage)
+  grammars -> kept in the extension folder (TextMate highlighting stage)
+What it cannot run, and says so per extension: extension.js / main (needs the VS Code API and a Node host),
+webviews and custom editors, debuggers and language-server launchers declared by the extension, Marketplace
+sign-in or download (supply the .vsix file yourself). Nothing from the package is executed."""
+import json
+import os
+import re
+import shutil
+import zipfile
+
+from . import themeimport as TI
+
+
+def ext_dir():
+    base = os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
+    return os.path.join(base, "zcode", "extensions")
+
+
+def _safe(name):
+    return re.sub(r"[^A-Za-z0-9._-]+", "_", name)
+
+
+def read_manifest(path):
+    with zipfile.ZipFile(path) as z:
+        names = z.namelist()
+        pj = next((n for n in names if n.endswith("extension/package.json") or n == "package.json"), None)
+        if not pj:
+            raise ValueError("not a VS Code extension: no extension/package.json in the package")
+        return TI.parse_jsonc(z.read(pj).decode("utf-8")), pj.rsplit("package.json", 1)[0]
+
+
+def analyse(manifest):
+    """-> (usable: list[str], unsupported: list[str]) from the manifest alone."""
+    c = manifest.get("contributes") or {}
+    use, no = [], []
+    if c.get("themes"):
+        use.append("%d colour theme(s)" % len(c["themes"]))
+    if c.get("snippets"):
+        use.append("%d snippet file(s)" % len(c["snippets"]))
+    if c.get("grammars"):
+        use.append("%d TextMate grammar(s)" % len(c["grammars"]))
+    if c.get("iconThemes") or c.get("productIconThemes"):
+        no.append("icon themes: not imported (Z Code uses its own icon set)")
+    if manifest.get("main") or manifest.get("browser"):
+        no.append("extension code (%s): needs the VS Code API and a Node extension host, not run" % (manifest.get("main") or manifest.get("browser")))
+    for key, why in (("commands", "commands"), ("debuggers", "debug adapters"), ("views", "side-bar views"),
+                     ("customEditors", "custom editors"), ("webviews", "webviews"), ("languages", None),
+                     ("menus", "menus"), ("keybindings", "keybindings"), ("configuration", "settings"),
+                     ("taskDefinitions", "task definitions"), ("viewsContainers", "view containers")):
+        if why and c.get(key):
+            no.append("%s: declared by the extension, not available without its code" % why)
+    return use, no
+
+
+def install(path):
+    """Install what is usable. -> dict(id, name, imported_themes[list], report[list of lines])."""
+    manifest, root = read_manifest(path)
+    pub, nm = manifest.get("publisher", ""), manifest.get("name", "extension")
+    ext_id = _safe("%s.%s" % (pub, nm) if pub else nm)
+    c = manifest.get("contributes") or {}
+    use, no = analyse(manifest)
+    out = dict(id=ext_id, name=manifest.get("displayName") or nm, version=manifest.get("version", ""),
+               imported_themes=[], snippets=[], grammars=[], report=[])
+    dest = os.path.join(ext_dir(), ext_id)
+    shutil.rmtree(dest, ignore_errors=True)
+    os.makedirs(dest)
+    with zipfile.ZipFile(path) as z:
+        def read(rel):
+            rel = os.path.normpath(rel.lstrip("./")).replace("\\", "/")
+            if rel.startswith(".."):
+                raise ValueError("path escapes the package: " + rel)
+            return z.read(root + rel)
+
+        def keep(rel):
+            data = read(rel)
+            rel_n = os.path.normpath(rel.lstrip("./"))
+            tgt = os.path.join(dest, rel_n)
+            if not os.path.abspath(tgt).startswith(os.path.abspath(dest) + os.sep):
+                raise ValueError("path escapes the package: " + rel)
+            os.makedirs(os.path.dirname(tgt), exist_ok=True)
+            open(tgt, "wb").write(data)
+            return tgt
+        for th in c.get("themes") or []:
+            try:
+                data = TI.parse_jsonc(read(th["path"]).decode("utf-8"))
+                nm_t = TI.import_data(data, th.get("label", "Imported"), th.get("label"), th.get("uiTheme"))
+                out["imported_themes"].append(nm_t)
+                out["report"].append("theme imported: " + nm_t)
+            except Exception as e:
+                out["report"].append("theme %s skipped: %s" % (th.get("label", "?"), e))
+        for sn in c.get("snippets") or []:
+            try:
+                out["snippets"].append((sn.get("language", ""), keep(sn["path"])))
+                out["report"].append("snippets kept for %s" % sn.get("language", "?"))
+            except Exception as e:
+                out["report"].append("snippet file skipped: %s" % e)
+        for g in c.get("grammars") or []:
+            try:
+                out["grammars"].append((g.get("language", ""), g.get("scopeName", ""), keep(g["path"])))
+                out["report"].append("grammar kept: %s" % g.get("scopeName", "?"))
+            except Exception as e:
+                out["report"].append("grammar skipped: %s" % e)
+    for line in no:
+        out["report"].append("NOT SUPPORTED: " + line)
+    json.dump(dict(manifest={k: manifest.get(k) for k in ("name", "publisher", "displayName", "version")},
+                   themes=out["imported_themes"], snippets=out["snippets"], grammars=out["grammars"],
+                   unsupported=no), open(os.path.join(dest, "zcode-extension.json"), "w"), indent=1)
+    return out
+
+
+def installed():
+    d = ext_dir()
+    res = []
+    if os.path.isdir(d):
+        for n in sorted(os.listdir(d)):
+            p = os.path.join(d, n, "zcode-extension.json")
+            if os.path.exists(p):
+                try:
+                    res.append((n, json.load(open(p))))
+                except Exception:
+                    pass
+    return res
+
+
+def remove(ext_id):
+    """Remove the extension folder and the themes it imported."""
+    p = os.path.join(ext_dir(), ext_id)
+    meta = os.path.join(p, "zcode-extension.json")
+    if os.path.exists(meta):
+        for t in json.load(open(meta)).get("themes", []):
+            TI.delete_user_theme(t)
+    shutil.rmtree(p, ignore_errors=True)
+    return True
