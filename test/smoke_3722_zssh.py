@@ -23,6 +23,9 @@ from zcode import remotefs
 WITH = lambda t: "/usr/bin/" + t            # every tool installed
 WITHOUT = lambda t: None                     # nothing installed
 QS = QSettings("Zeyad", "Z Code")
+# suite_tool() now checks real files (vendored copy, /usr/bin). This test is about the decision logic,
+# so the lookup is stubbed to "whatever `which` says"; the real lookup is covered by the packaged launch gate.
+pinning.suite_tool = lambda name, which=None: (which or (lambda t: None))(name) or ""
 
 # default: on when zssh installed, off when not
 QS.remove("ssh/zssh")
@@ -37,9 +40,9 @@ chk("user on but zssh missing -> still ssh", pinning.use_zssh(WITHOUT) is False)
 # interactive argv
 QS.remove("ssh/zssh")
 a = pinning.interactive_ssh_argv("zeyad", "host.example", "22", "", WITH)
-chk("interactive argv picks zssh, ssh-compatible flags", a == ["zssh", "-p", "22", "zeyad@host.example"], str(a))
+chk("interactive argv picks zssh, ssh-compatible flags", a == ["/usr/bin/zssh", "-p", "22", "zeyad@host.example"], str(a))
 a = pinning.interactive_ssh_argv("zeyad", "host.example", "2222", "/k/id", WITH)
-chk("interactive argv carries port and key", a == ["zssh", "-p", "2222", "-i", "/k/id", "zeyad@host.example"], str(a))
+chk("interactive argv carries port and key", a == ["/usr/bin/zssh", "-p", "2222", "-i", "/k/id", "zeyad@host.example"], str(a))
 a = pinning.interactive_ssh_argv("zeyad", "host.example", "22", "", WITHOUT)
 chk("no zssh -> plain ssh argv", a == ["ssh", "-p", "22", "zeyad@host.example"], str(a))
 pinning.set_use_zssh(False)

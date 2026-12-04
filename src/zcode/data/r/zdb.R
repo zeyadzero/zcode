@@ -95,6 +95,8 @@ zdb_emit <- function(...) {
       # parts after the op come in line,condition pairs; the adapter
       # already stripped tabs/newlines from conditions
       args <- parts[-1]
+      # strsplit drops a trailing empty field: an unconditional last breakpoint arrives as an odd count
+      if (length(args) %% 2L == 1L) args <- c(args, "")
       nl <- length(args) %/% 2L
       lns <- suppressWarnings(as.integer(args[seq_len(nl) * 2L - 1L]))
       cnds <- args[seq_len(nl) * 2L]

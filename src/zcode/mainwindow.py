@@ -2613,9 +2613,8 @@ class MainWindow(HubHost, QMainWindow):
         if not lang:
             from .i18n import current_lang
             lang = current_lang()
-        here = os.path.dirname(os.path.abspath(__file__))
         path = self.guide_pdf_path(lang)
-        gdir = os.path.join(here, "data", "guide", lang)
+        gdir = os.path.join(os.path.dirname(path), lang)
         if not os.path.isdir(gdir) or not any(f.endswith(".jpg") for f in os.listdir(gdir)):
             self.statusBar().showMessage(
                 T("the guide is missing from this install | الدليل غير موجود في هذا التثبيت"), 6000)

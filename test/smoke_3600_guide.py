@@ -13,6 +13,19 @@ w.show()
 app.processEvents()
 fails = []
 
+# The page images are drawn at build time (build_deb.sh), not kept in git: draw them here the same way
+# into a temp copy of the guide folder, so this test exercises the real viewer on real pages.
+import shutil, subprocess
+_src = os.path.dirname(w.guide_pdf_path("ar"))
+_tmp = tempfile.mkdtemp()
+for _l in ("ar", "en"):
+    _pdf = "ZCode-User-Guide-%s.pdf" % _l.upper()
+    shutil.copy(os.path.join(_src, _pdf), _tmp)
+    os.makedirs(os.path.join(_tmp, _l))
+    subprocess.run(["gs", "-q", "-dNOPAUSE", "-dBATCH", "-sDEVICE=jpeg", "-r30",
+                    "-sOutputFile=%s/%s/page-%%03d.jpg" % (_tmp, _l), os.path.join(_tmp, _pdf)], check=True)
+w.guide_pdf_path = lambda lang: os.path.join(_tmp, "ZCode-User-Guide-%s.pdf" % lang.upper())
+
 def chk(name, cond):
     print(("ok   " if cond else "FAIL ") + name)
     if not cond:

@@ -38,7 +38,7 @@ def rb_rows():
 rows = rb_rows()
 chk("runbook list: 3 rows", len(rows) == 3, str(rows))
 rows2 = rb_rows()  # restart
-chk("runbook list after restart: 3 distinct", rows2 == ["Runbook 2 (20261203-120000)", "Runbook 1 (20261202-110000)", "Runbook 0 (20261201-100000)"], str(rows2))
+chk("runbook list after restart: 3 distinct", [r.split("  -  ")[0] for r in rows2] == ["Runbook 2 (20261203-120000)", "Runbook 1 (20261202-110000)", "Runbook 0 (20261201-100000)"] and all("1 steps" in r for r in rows2), str(rows2))
 titles = []
 for st in stamps:
     paths = zrunbook.build(os.path.join(zrunbook.SESSIONS, st + ".jsonl"),

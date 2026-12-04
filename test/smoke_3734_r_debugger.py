@@ -33,6 +33,10 @@ from zcode import dap  # noqa: E402
 check("dap exposes R_EXT", ".r" in dap.R_EXT)
 
 os.environ["ZC_R"] = R
+# the minimal R tree in /tmp/rroot needs its own home and libraries (a packaged R has them already)
+if R.startswith("/tmp/rroot"):
+    os.environ.setdefault("R_HOME", "/tmp/rroot/usr/lib/R")
+    os.environ["LD_LIBRARY_PATH"] = "/tmp/rroot/usr/lib/R/lib:/tmp/rroot/usr/lib/x86_64-linux-gnu:" + os.environ.get("LD_LIBRARY_PATH", "")
 cmd = dap.r_adapter_cmd()
 check("r_adapter_cmd boots", cmd is not None)
 

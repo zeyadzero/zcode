@@ -93,7 +93,7 @@ w.set_language("ar")
 d2 = SettingsDialog(w)
 chk(not any(re.search("[A-Za-z]{2,}", t) and " | " in t for t in dlg_texts(d2)), "settings dialog AR: no pairs")
 chk("الخط:" in " ".join(dlg_texts(d2)) and not any("font |" in t or "font size" in t for t in dlg_texts(d2)), "settings dialog AR: Arabic only")
-d2.lang.setCurrentText("en")
+d2.lang.setCurrentIndex(d2.lang.findData("en"))
 chk(w.lang == "en" and not any(AR.search(t) for t in dlg_texts(d2)), "live switch from the dialog to EN leaves no Arabic")
 
 # ---- 3.56.1 whitespace dots: default on, toggle in Editor tab, live on all editors

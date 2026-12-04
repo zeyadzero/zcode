@@ -71,6 +71,7 @@ fr = s.c.stack_trace(1)
 chk("step out returns to main after the call", st["reason"] == "step" and fr[0]["name"] == "main" and fr[0]["line"] in (10, 11, 12))
 s.c.request("continue", {"threadId": 1})
 chk("session ends with exited + terminated", s.ev("terminated", 20) is not None)
+s.ev("__drain__", 2)  # output events can trail the terminated event
 chk("program output reached the console and $0 is the real script", "added 3" in s.out and "my script.sh" in s.out)
 s.c.disconnect()
 
