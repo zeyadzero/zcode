@@ -10,7 +10,7 @@ for _ in range(30): app.processEvents(); time.sleep(0.02)
 mode = sys.argv[1]
 if mode == "set":
     w.apply_theme("Dracula"); w.set_language("ar")
-    for _ in range(3): w.zoom_in() if hasattr(w, "zoom_in") else None
+    w.current_editor() or w.new_tab(); w.current_editor().setFocus(); [w.zoom(1) for _ in range(3)]
     for _ in range(20): app.processEvents(); time.sleep(0.02)
     print("SET theme=%s lang=%s zoom=%s" % (w.mode, w.lang, getattr(w, "editor_zoom", None)), flush=True)
     kill = sys.argv[2] if len(sys.argv) > 2 else "clean"

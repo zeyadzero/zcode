@@ -607,6 +607,9 @@ class MainWindow(HubHost, QMainWindow):
         self.editor_zoom = max(-8, min(20, 0 if delta == 0 else self.editor_zoom + delta))
         for w in self._all_editors():
             w.SendScintilla(w.SCI_SETZOOM, self.editor_zoom)
+        _st = QSettings("Zeyad", "Z Code")
+        _st.setValue("editor_zoom", self.editor_zoom)
+        _st.sync()
 
     # ---------- chrome ----------
     def _build_banner(self):
@@ -779,6 +782,7 @@ class MainWindow(HubHost, QMainWindow):
         self.lang = "en" if self.lang == "ar" else "ar"
         st = QSettings("Zeyad", "Z Code")
         st.setValue("lang", self.lang)
+        st.sync()
         from PyQt5.QtWidgets import QApplication as _QA
         apply_language(self, self.lang, _QA.instance())
         self._apply_lang_extras()
@@ -1171,7 +1175,9 @@ class MainWindow(HubHost, QMainWindow):
         self.editor_zoom = z
         for ed in self._all_editors():
             ed.SendScintilla(ed.SCI_SETZOOM, z)
-        QSettings("Zeyad", "Z Code").setValue("editor_zoom", z)
+        _zs = QSettings("Zeyad", "Z Code")
+        _zs.setValue("editor_zoom", z)
+        _zs.sync()
 
     def set_autosave(self, on):
         if bool(getattr(self, "_autosave_on", False)) != on:
@@ -2535,6 +2541,7 @@ class MainWindow(HubHost, QMainWindow):
             a.setChecked(a.text() == theme)
         st = QSettings("Zeyad", "Z Code")
         st.setValue("theme_name", theme)
+        st.sync()
 
     def cycle_theme(self):
         names = list(THEMES.keys())
