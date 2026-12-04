@@ -10,6 +10,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
                              QPushButton, QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QFileDialog,
                              QApplication)
 from . import zrunbook
+from .hint import need, say
 
 
 class RunbookPanel(QWidget):
@@ -103,7 +104,10 @@ class RunbookPanel(QWidget):
 
     def preview_selected(self):
         it = self.list.currentItem()
-        if not it or not self.show_preview:
+        if not need(self, it, "Pick a runbook entry first. | اختار سطر من الـ runbook الأول."):
+            return
+        if not self.show_preview:
+            say(self, "Preview needs a file or browser view here. | المعاينة محتاجة ملف أو متصفح هنا.")
             return
         _md, phtml = self._paths_for(self._stamp_of(it))
         if os.path.exists(phtml):
@@ -111,7 +115,7 @@ class RunbookPanel(QWidget):
 
     def open_external(self):
         it = self.list.currentItem()
-        if not it:
+        if not need(self, it, "Pick a runbook entry first. | اختار سطر من الـ runbook الأول."):
             return
         _md, phtml = self._paths_for(self._stamp_of(it))
         if os.path.exists(phtml):
@@ -130,7 +134,7 @@ class RunbookPanel(QWidget):
     def open_selected(self):
         """Open the built runbook (.md) from the chosen save folder inside the IDE."""
         it = self.list.currentItem()
-        if not it:
+        if not need(self, it, "Pick a runbook entry first. | اختار سطر من الـ runbook الأول."):
             return
         md, _phtml = self._paths_for(self._stamp_of(it))
         if os.path.exists(md):
@@ -235,7 +239,7 @@ class RunbookPanel(QWidget):
 
     def rebuild(self):
         it = self.list.currentItem()
-        if not it:
+        if not need(self, it, "Pick a runbook entry first. | اختار سطر من الـ runbook الأول."):
             return
         log = os.path.join(zrunbook.SESSIONS, self._stamp_of(it) + ".jsonl")
         if os.path.exists(log):

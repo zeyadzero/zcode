@@ -4,6 +4,7 @@ import base64
 import hashlib
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QComboBox, QLabel,
                              QPlainTextEdit, QPushButton, QLineEdit, QApplication)
+from .i18n import pick, current_lang
 
 HASHES = (("MD5", "md5"), ("SHA-1", "sha1"), ("SHA-256", "sha256"), ("SHA-512", "sha512"))
 
@@ -55,15 +56,22 @@ class Base64Widget(QWidget):
             lab = QLabel(name); lab.setMinimumWidth(70)
             e = QLineEdit(); e.setReadOnly(True)
             b = QPushButton("Copy | نسخ")
-            b.clicked.connect(lambda _=False, ed=e: QApplication.clipboard().setText(ed.text()))
+            b.clicked.connect(lambda _=False, ed=e: self._copy(ed.text(), "hash"))
             r.addWidget(lab); r.addWidget(e, 1); r.addWidget(b)
             lay.addLayout(r)
             self.hash_edits[name] = e
         self.src.textChanged.connect(self.refresh)
         self.mode.currentIndexChanged.connect(self.refresh)
         self.clear_btn.clicked.connect(self.src.clear)
-        self.copy_btn.clicked.connect(lambda: QApplication.clipboard().setText(self.out.toPlainText()))
+        self.copy_btn.clicked.connect(lambda: self._copy(self.out.toPlainText(), "output"))
         self.refresh()
+
+    def _copy(self, text, what):
+        if not text:
+            self.err.setText(pick("nothing to copy yet | مفيش حاجة تنسخها لسه", current_lang()))
+            return
+        QApplication.clipboard().setText(text)
+        self.err.setText(pick("copied %s ✓ | اتنسخ %s ✓" % (what, what), current_lang()))
 
     def refresh(self):
         text = self.src.toPlainText()

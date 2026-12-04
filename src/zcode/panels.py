@@ -5,6 +5,7 @@ import shutil
 import subprocess
 from PyQt5.QtCore import Qt, QProcess, pyqtSignal
 from .gitgraph import CommitGraphView, parse_log
+from .hint import need, say
 from .i18n import set_textT, pick, current_lang, T
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
                              QPushButton, QLineEdit, QPlainTextEdit, QComboBox,
@@ -312,7 +313,10 @@ class GitPanel(CmdRunner):
 
     def git_diff_selected(self):
         it = self.status_list.currentItem()
-        if not it or not self.open_diff:
+        if not need(self, it, "Pick a changed file in the list first. | اختار ملف متغير من القائمة الأول."):
+            return
+        if not self.open_diff:
+            say(self, "No diff viewer is available here. | مفيش عارض فرق متاح هنا.")
             return
         path = it.text()[3:].strip()
         if " -> " in path:

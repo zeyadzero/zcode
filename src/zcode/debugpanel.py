@@ -14,6 +14,7 @@ from PyQt5.QtWidgets import (
     QListWidgetItem, QTreeWidget, QTreeWidgetItem, QSplitter, QLineEdit,
 )
 from .i18n import T, set_textT
+from .hint import need, say
 from .panels import OutputBox
 from .dap import DAPClient, DAPError, python_adapter_cmd, js_adapter_cmd, JS_EXT, c_adapter_cmd, C_EXT, java_adapter_cmd, JAVA_EXT, php_adapter_cmd, PHP_EXT, bash_adapter_cmd, BASH_EXT, go_adapter_cmd, rust_adapter_cmd, RUST_EXT, csharp_adapter_cmd, CSHARP_EXT, ruby_adapter_cmd, RUBY_EXT, kotlin_adapter_cmd, KOTLIN_EXT, perl_adapter_cmd, PERL_EXT, lua_adapter_cmd, LUA_EXT, r_adapter_cmd, R_EXT, sql_adapter_cmd, SQL_EXT, ps_adapter_cmd, PS_EXT
 from .goadapter import GO_EXT
@@ -65,7 +66,7 @@ class DebugPanel(QWidget):
             row.addWidget(b)
             self._step_buttons.append(b)
         stop = QPushButton("stop | إيقاف")
-        stop.clicked.connect(self.stop)
+        stop.clicked.connect(self.stop_action)
         row.addWidget(stop)
         row.addStretch(1)
         lay.addLayout(row)
@@ -686,7 +687,7 @@ class DebugPanel(QWidget):
     def _bp_remove_selected(self):
         it = self.bps.currentItem()
         data = it.data(0, Qt.UserRole) if it is not None else None
-        if not data:
+        if not need(self, data, "Pick a breakpoint in the list first. | اختار نقطة توقف من القائمة الأول."):
             return
         ed = self._editor_for(data[0])
         if ed is not None:
@@ -695,6 +696,9 @@ class DebugPanel(QWidget):
             self.refresh_breakpoints()
 
     def _bp_remove_all(self):
+        if not need(self, self.bps.topLevelItemCount(),
+                    "No breakpoints to remove. | مفيش نقاط توقف تتمسح."):
+            return
         for i in range(self.bps.topLevelItemCount()):
             data = self.bps.topLevelItem(i).data(0, Qt.UserRole)
             if not data:

@@ -1,6 +1,7 @@
 """Multi-server dashboard (41): saved servers, status ping, quick SSH terminal."""
 import json
 import os
+from .hint import need, say
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
                              QLineEdit, QTableWidget, QTableWidgetItem, QHeaderView,
                              QAbstractItemView)
@@ -78,18 +79,22 @@ class MultiServerPanel(QWidget):
     def _add(self):
         s = {"name": self.name.text().strip(), "host": self.host.text().strip(),
              "user": self.user.text().strip(), "port": int(self.port.text() or 22)}
-        if not s["host"]:
+        if not need(self, s["host"], "Type the server address (host) first. | اكتب عنوان السيرفر الأول."):
             return
         self._append_row(s)
         save_servers(self._rows_data())
 
     def _remove(self):
         r = self.table.currentRow()
-        if r >= 0:
-            self.table.removeRow(r)
-            save_servers(self._rows_data())
+        if not need(self, r >= 0, "Pick a server row to remove. | اختار سطر سيرفر تتمسحه."):
+            return
+        self.table.removeRow(r)
+        save_servers(self._rows_data())
 
     def _ping_all(self):
+        if not need(self, self.table.rowCount(),
+                    "Add a server first, then ping all. | ضيف سيرفر الأول، وبعدين اعمل بينج للكل."):
+            return
         for r in range(self.table.rowCount()):
             host = self.table.item(r, 1).text()
             port = self.table.item(r, 3).text() or "22"

@@ -17,6 +17,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushBut
                              QToolBar, QAction, QCheckBox)
 from PyQt5.QtCore import Qt, QRectF, QPointF
 from .theme import ui
+from .hint import need, say
 from PyQt5.QtGui import (QPainter, QPen, QColor, QBrush, QFont, QPainterPath,
                          QPolygonF, QImage, QPdfWriter, QPageSize)
 
@@ -838,7 +839,10 @@ class DrawPanel(QWidget):
         return [i for i in self.canvas._scene.selectedItems() if isinstance(i, ShapeItem)]
 
     def _for_selected(self, fn):
-        for it in self.canvas._scene.selectedItems():
+        sel = self.canvas._scene.selectedItems()
+        if not need(self, sel, "Select a shape on the canvas first. | اختار شكل على الكانفس الأول."):
+            return
+        for it in sel:
             fn(it)
 
     def _toggle_grid(self, on):

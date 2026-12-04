@@ -1,5 +1,6 @@
 """.env manager | إدارة .env: table editor, masked secrets, diff between environments."""
 import os
+from .hint import need, say
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
                              QTableWidget, QTableWidgetItem, QLineEdit, QFileDialog,
@@ -107,7 +108,8 @@ class EnvManager(QWidget):
         return rows
 
     def save(self):
-        if not self.path.text():
+        if not need(self, self.path.text().strip(),
+                    "Type the .env file path first. | اكتب مسار ملف .env الأول."):
             return
         rows = self._row_values()
         try:

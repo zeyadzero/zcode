@@ -8,6 +8,8 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QPushButton,
 from PyQt5.QtGui import QFont
 from PyQt5.QtCore import QTimer
 from .preview import WebPreview, HAS_WEBENGINE
+from .i18n import T
+from .hint import need, say
 
 TEMPLATE = """<!doctype html><html><head><meta charset="utf-8">
 <style>body{{background:{bg};display:flex;justify-content:center;padding:24px;margin:0}}
@@ -132,12 +134,13 @@ class MermaidPanel(QWidget):
 
     def render(self):
         code = self.src.toPlainText()
-        if not code.strip():
+        if not need(self, code.strip(),
+                    "Write or paste a diagram first. | اكتب أو الصق رسمة الأول."):
             return
         path = self._html_path(code)
         if HAS_WEBENGINE:
             self.preview.load_file(path)
-            self.status.setText("")
+            self.status.setText(T("rendered ✓ | اترسم ✓"))
         else:
             self.status.setText(
                 "WebEngine missing, no live preview - the .mmd source and Save still work. | "

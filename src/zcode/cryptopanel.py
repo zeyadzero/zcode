@@ -13,6 +13,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QTabWidget,
 from PyQt5.QtCore import Qt, QThread, QTimer, QProcess, pyqtSignal
 from PyQt5.QtGui import QFont
 from .panels import CmdRunner, OutputBox, _which
+from .hint import need, say
 from . import jwtlib
 
 
@@ -152,7 +153,7 @@ class JwtStudio(QWidget):
 
     def decode(self):
         t = self.token.toPlainText().strip()
-        if not t:
+        if not need(self, t, "Paste a token first. | الصق توكن الأول."):
             return
         try:
             header, payload, _sig, _si = jwtlib.decode(t)
@@ -171,7 +172,7 @@ class JwtStudio(QWidget):
 
     def verify(self):
         t = self.token.toPlainText().strip()
-        if not t:
+        if not need(self, t, "Paste a token first. | الصق توكن الأول."):
             return
         try:
             header, payload, sig, si = jwtlib.decode(t)

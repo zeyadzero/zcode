@@ -11,6 +11,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
 import threading
 
 from . import ai
+from .hint import need, say
 from .i18n import T
 
 
@@ -136,7 +137,7 @@ class AIPanel(QWidget):
 
     def send(self):
         text = self.input.toPlainText().strip()
-        if not text:
+        if not need(self, text, "Type a question first. | اكتب سؤالك الأول."):
             return
         self.input.clear()
         self.ask(text)

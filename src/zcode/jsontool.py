@@ -1,5 +1,6 @@
 """JSON <-> YAML converter with validation (both directions)."""
 import json
+from .hint import need, say
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QPlainTextEdit,
                              QPushButton, QLabel)
 
@@ -45,7 +46,8 @@ class JsonYamlTool(QWidget):
 
     def convert(self, mode):
         text = self.src.toPlainText().strip()
-        if not text:
+        if not need(self, text,
+                    "Paste JSON or YAML on the left first. | الصق JSON أو YAML على الشمال الأول."):
             return
         try:
             if mode == "yaml":

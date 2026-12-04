@@ -1,6 +1,7 @@
 """Search & replace across files (Ctrl+Shift+F). grep runs off the UI thread."""
 import os
 import subprocess
+from .hint import need, say
 from PyQt5.QtCore import QThread, pyqtSignal, Qt
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLineEdit,
                              QPushButton, QTreeWidget, QTreeWidgetItem, QLabel,
@@ -82,7 +83,9 @@ class SearchPanel(QWidget):
     def search(self):
         q = self.query.text()
         root = self.get_root()
-        if not q or not root:
+        if not need(self, q.strip() and root,
+                    "Type what to search for, and open a folder first. | "
+                    "اكتب اللي بتدور عليه، وافتح فولدر الأول."):
             return
         try:
             running = bool(self.worker) and self.worker.isRunning()
@@ -126,7 +129,9 @@ class SearchPanel(QWidget):
         q = self.query.text()
         r = self.repl.text()
         root = self.get_root()
-        if not q or not root:
+        if not need(self, q.strip() and root,
+                    "Type what to find, and open a folder first. | "
+                    "اكتب الكلمة اللي تدور عليها، وافتح فولدر الأول."):
             return
         # list files with matches, then sed -i on them (fixed-string-ish via python)
         try:

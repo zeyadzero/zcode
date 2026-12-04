@@ -20,6 +20,7 @@ from PyQt5.QtWidgets import (QCompleter, QWidget, QVBoxLayout, QHBoxLayout, QLab
                              QInputDialog)
 
 from . import devcmd_engine as E
+from .hint import need, say
 from .i18n import current_lang
 
 _UI = None
@@ -828,6 +829,7 @@ class CommandPanel(QWidget):
                 return
             t = self.cur_etab()
             if t is None:
+                self.say("No terminal tab is open. | مفيش تاب تيرمنال مفتوح.", raw=True)
                 return
             if action == "clear":
                 t.clear()

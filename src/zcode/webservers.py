@@ -19,6 +19,7 @@ from PyQt5.QtWidgets import (QHeaderView, QWidget, QVBoxLayout, QHBoxLayout, QLa
                              QFileDialog, QPlainTextEdit, QFormLayout, QSpinBox, QCheckBox)
 
 from .cliwidgets import CliRunner, make_output
+from .hint import need, say
 from .i18n import T, set_textT
 
 DOMAIN_RE = re.compile(r"^(\*\.)?[A-Za-z0-9]([A-Za-z0-9\-\.]{0,251}[A-Za-z0-9])?$|^_$|^localhost$")
@@ -433,14 +434,16 @@ class ServerPage(QWidget):
                         "TLS" if s["ssl"] else "", name + ("" if on in (None, True) else " (disabled)")]))
 
     def _open_item(self, it, _c):
-        if it is None:
+        if not need(self, it is not None,
+                    "Pick a site file on the left first. | اختار ملف موقع من الشمال الأول."):
             return
         path = it.data(0, Qt.UserRole)[0]
         self.open_file(path)
 
     def _toggle(self, on):
         it = self.files.currentItem()
-        if it is None:
+        if not need(self, it is not None,
+                    "Pick a site file on the left first. | اختار ملف موقع من الشمال الأول."):
             return
         path, name, state = it.data(0, Qt.UserRole)
         if state is None:
