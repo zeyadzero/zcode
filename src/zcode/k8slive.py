@@ -125,7 +125,7 @@ class LivePage(CmdRunner):
 
     def refresh(self):
         if not self.which("kubectl"):
-            self.out.setPlainText("kubectl is not installed | kubectl مش متسطب")
+            self.out.setPlainText("kubectl is not installed | kubectl غير مثبّت")
             return
         self.run(["kubectl", "get", "pods", "-n", self._ns(), "-o", "wide"],
                  on_done=self._fill)
@@ -170,7 +170,7 @@ class LivePage(CmdRunner):
             return
         r = QMessageBox.question(
             self, "Delete pod | امسح البود",
-            "This runs: kubectl delete pod %s -n %s | هينفذ: نفس الأمر - البود هيتمسح" % (n, self._ns()))
+            "This runs: kubectl delete pod %s -n %s | سينفّذ: الأمر أعلاه. سيُحذف Pod" % (n, self._ns()))
         if r == QMessageBox.Yes:
             self.run(["kubectl", "delete", "pod", n, "-n", self._ns()],
                      on_done=lambda o, c: (self.out.setPlainText(o), self.refresh()))
@@ -187,7 +187,7 @@ class PortForwardPage(QWidget):
         note = QLabel(
             "Forward a local port to a pod or service. The forward runs until you stop it here or close "
             "Z Code; it never touches your kubeconfig. | "
-            "وصّل بورت محلي ببود أو سيرفيس. الوصلة شغالة لحد ما توقفها هنا أو تقفل Z Code.")
+            "اربط منفذًا محليًا بـ Pod أو Service. يبقى الربط قائمًا حتى توقفه هنا أو تغلق Z Code.")
         note.setWordWrap(True)
         note.setObjectName("hint")
         lay.addWidget(note)
@@ -264,7 +264,7 @@ class PortForwardPage(QWidget):
             if lb == label:
                 proc.kill()
         self._ended(None, label)
-        self.out.setPlainText("stopped | اتوقفت: " + label)
+        self.out.setPlainText("stopped | تم الإيقاف: " + label)
 
 
 class SecretsEnvPage(CmdRunner):
@@ -277,7 +277,7 @@ class SecretsEnvPage(CmdRunner):
         lay = QVBoxLayout(self)
         note = QLabel(
             "Decode a Secret or ConfigMap and diff it against the project .env. Values are masked until "
-            "you press Show. | فك سيكرت أو كونفيج ماب وقارنه بملف الإعدادات بتاع المشروع. القيم متخبية لحد ما تدوس أظهر.")
+            "you press Show. | فك ترميز Secret أو ConfigMap وقارنه بملف إعدادات المشروع. القيم مخفية إلى أن تنقر زر أظهر.")
         note.setWordWrap(True)
         note.setObjectName("hint")
         lay.addWidget(note)
@@ -368,7 +368,7 @@ class SecretsEnvPage(CmdRunner):
         if different:
             parts.append(T("different values | قيم مختلفة") + ": " + ", ".join(different))
         if getattr(self, "_env_missing", False):
-            parts.append("no .env in the project folder | مفيش .env في فولدر المشروع")
+            parts.append("no .env in the project folder | لا يوجد .env في مجلد المشروع")
         self.summary.setText("\n".join(parts) if parts else "in sync ✓ | متطابقين ✓")
 
 

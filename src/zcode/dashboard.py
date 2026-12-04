@@ -10,7 +10,7 @@ TIPS = [
     ("docker system prune removes stopped images and containers - run it once in a while to free up space.",
      "docker system prune بيمسح الصور والكونتينرات الواقفة — شغله كل فترة يوفرلك مساحة."),
     ("git stash saves your work temporarily without a commit, and git stash pop brings it back.",
-     "git stash بيحفظ شغلك مؤقتا من غير كوميت، وgit stash pop بيرجعه."),
+     "يحفظ git stash عملك مؤقتًا دون Commit، ويستعيده git stash pop."),
     ("In Z Code: Ctrl+P opens any file by name, and Ctrl+Shift+P opens the command palette.",
      "في Z Code: Ctrl+P يفتح أي ملف بالاسم، وCtrl+Shift+P يفتح لوحة الأوامر."),
     ("journalctl -u service-name -f follows a systemd service log live.",
@@ -24,7 +24,7 @@ TIPS = [
     ("kubectl get pods -A lists all pods in all namespaces.",
      "kubectl get pods -A بيجيب كل الـ pods في كل الـ namespaces."),
     ("git log --oneline --graph draws the commit tree nicely.",
-     "git log --oneline --graph بيرسم شجرة الكوميتات بشكل جميل."),
+     "يرسم git log --oneline --graph شجرة Commits بشكل واضح."),
     ("Ctrl+D in the Z Code terminal closes the tab, and Ctrl+Shift+T opens a new one.",
      "Ctrl+D في طرفية Z Code يقفل التبويب، وCtrl+Shift+T يفتح تاب جديد."),
 ]

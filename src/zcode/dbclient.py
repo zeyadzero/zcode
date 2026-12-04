@@ -777,11 +777,11 @@ class QueryTab(QWidget):
         save.clicked.connect(lambda: panel.save_query(self))
         row.addWidget(save)
         opensql = QPushButton(".sql ↓")
-        opensql.setToolTip("افتح سكريبت SQL | open .sql script")
+        opensql.setToolTip("افتح سكربت SQL | open .sql script")
         opensql.clicked.connect(self.open_sql_file)
         row.addWidget(opensql)
         savesql = QPushButton(".sql ↑")
-        savesql.setToolTip("احفظ كسكريبت SQL | save as .sql")
+        savesql.setToolTip("احفظ كسكربت SQL | save as .sql")
         savesql.clicked.connect(lambda _c=False: self.save_sql_file(True))
         row.addWidget(savesql)
         for label, fn in (("CSV", lambda: panel.export(self, "csv")),

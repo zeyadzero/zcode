@@ -71,14 +71,14 @@ class DebugPanel(QWidget):
         row.addStretch(1)
         lay.addLayout(row)
         from PyQt5.QtWidgets import QCheckBox
-        self.entry_chk = QCheckBox("Pause on the first line when there is no breakpoint | وقّف عند أول سطر لو مفيش نقطة توقف")
+        self.entry_chk = QCheckBox("Pause on the first line when there is no breakpoint | أوقف عند أول سطر إن لم توجد نقطة توقف")
         self.entry_chk.setChecked(True)
         lay.addWidget(self.entry_chk)
         # 3.59.2: exception breakpoints - the adapter stops the program when it raises
         from PyQt5.QtCore import QSettings
         self._qset = QSettings("Zeyad", "Z Code")
-        self.uncaught_chk = QCheckBox("Stop on an uncaught exception | وقّف على خطأ مش متعالج")
-        self.raised_chk = QCheckBox("Stop on every raised exception (even if caught) | وقّف على كل خطأ بيتولد حتى لو متعالج")
+        self.uncaught_chk = QCheckBox("Stop on an uncaught exception | أوقف عند استثناء غير معالَج")
+        self.raised_chk = QCheckBox("Stop on every raised exception (even if caught) | أوقف عند كل استثناء يُطلق حتى لو كان معالَجًا")
         self.uncaught_chk.setChecked(self._qset.value("dbg/uncaught", True, type=bool))
         self.raised_chk.setChecked(self._qset.value("dbg/raised", False, type=bool))
         self.uncaught_chk.toggled.connect(lambda _c=False: self._ex_changed())
@@ -144,7 +144,7 @@ class DebugPanel(QWidget):
         self.watch.setHeaderLabels(["expression | التعبير", "value | القيمة"])
         self.watch.itemDoubleClicked.connect(lambda it, _c: self._remove_watch(it))
         wl.addWidget(self.watch, 1)
-        rm = QLabel("double-click a watch to remove it | دوس مرتين على مراقبة لحذفها")
+        rm = QLabel("double-click a watch to remove it | انقر مرتين على عنصر مراقبة لحذفه")
         rm.setObjectName("hint")
         wl.addWidget(rm)
         split.addWidget(split_watch)
@@ -163,8 +163,8 @@ class DebugPanel(QWidget):
         if python_adapter_cmd() is None:
             set_textT(self.note,
                       "The bundled debugpy is missing: reinstall Z Code. Until then Start uses the terminal "
-                      "debugger (pdb / bash -x / gdb). | debugpy المدمج ناقص: أعد تثبيت Z Code. "
-                      "لحد ما يتسطب، ابدأ هيستخدم ديبجر الطرفية (pdb / bash -x / gdb).")
+                      "debugger (pdb / bash -x / gdb). | debugpy المدمج ناقص: أعد تثبيت Z Code. إلى أن يُثبَّت، سيستخدم زر ابدأ مُنقِّح الطرفية (pdb / bash -x / gdb)."
+                      )
 
     # ---------------- session lifecycle ----------------
     def attach_node(self, port=None):
@@ -203,14 +203,14 @@ class DebugPanel(QWidget):
             if cmd is None:
                 self._say(T(
                     "Node is not installed, so JavaScript cannot be debugged here | "
-                    "Node مش متسطّب، فمش هنقدر نصحح جافاسكريبت هنا"))
+                    "Node غير مثبّت، لذلك لا يمكن تنقيح JavaScript هنا"))
                 return
         elif ext in C_EXT:
             cmd = c_adapter_cmd()
             if cmd is None:
                 self._say(T(
                     "gdb is not installed (sudo apt install gdb), so C/C++ cannot be debugged here | "
-                    "gdb مش متسطّب (sudo apt install gdb)، فمش هنقدر نصحح C/C++ هنا"))
+                    "gdb غير مثبّت (sudo apt install gdb)، لذلك لا يمكن تنقيح C/C++ هنا"))
                 return
         elif ext in JAVA_EXT:
             cmd = java_adapter_cmd()
@@ -238,20 +238,20 @@ class DebugPanel(QWidget):
             if cmd is None:
                 self._say(T(
                     "Perl is not installed, so Perl cannot be debugged here | "
-                    "Perl مش متسطّب، فمش هنقدر نصحح Perl هنا"))
+                    "Perl غير مثبّت، لذلك لا يمكن تنقيح Perl هنا"))
         elif ext in LUA_EXT:
             cmd = lua_adapter_cmd()
             if cmd is None:
                 self._say(T(
                     "Lua 5.2+ is not installed, so Lua cannot be debugged here | "
-                    "Lua 5.2+ مش متسطّبة، فمش هنقدر نصحح Lua هنا"))
+                    "Lua 5.2 أو أحدث غير مثبّتة، لذلك لا يمكن تنقيح Lua هنا"))
                 return
         elif ext in R_EXT:
             cmd = r_adapter_cmd()
             if cmd is None:
                 self._say(T(
                     "R is not installed, so R cannot be debugged here | "
-                    "R مش متسطّبة، فمش هنقدر نصحح R هنا"))
+                    "R غير مثبّتة، لذلك لا يمكن تنقيح R هنا"))
                 return
         elif ext in SQL_EXT:
             cmd = sql_adapter_cmd()
@@ -260,7 +260,7 @@ class DebugPanel(QWidget):
             if cmd is None:
                 self._say(T(
                     "PowerShell (pwsh) is not installed, so PowerShell cannot be debugged here | "
-                    "PowerShell (pwsh) مش متسطّبة، فمش هنقدر نصحح سكريبتاتها هنا"))
+                    "PowerShell (pwsh) غير مثبّت، لذلك لا يمكن تنقيح سكربتاته هنا"))
                 return
         elif ext in KOTLIN_EXT:
             cmd = kotlin_adapter_cmd()
@@ -286,7 +286,7 @@ class DebugPanel(QWidget):
         elif ext in BASH_EXT:
             cmd = bash_adapter_cmd()
             if cmd is None:
-                self._say(T("bash is not installed | bash مش متسطّب"))
+                self._say(T("bash is not installed | bash غير مثبّت"))
                 return
         elif ext in PHP_EXT:
             cmd = php_adapter_cmd()
@@ -300,13 +300,13 @@ class DebugPanel(QWidget):
         if getattr(self, "_attach_port", None):
             cmd = js_adapter_cmd()
             if cmd is None:
-                self._say(T("Node is not installed | Node مش متسطّب"))
+                self._say(T("Node is not installed | Node غير مثبّت"))
                 return
         if cmd is None:
             # honest fallback: the terminal debugger we already had
             self._say(T(
                 "no DAP adapter for this file - using the terminal debugger | "
-                "مفيش محوّل DAP للملف ده - هنستخدم ديبجر الطرفية"))
+                "لا يوجد محوّل DAP لهذا الملف. سيُستخدم مُنقِّح الطرفية"))
             self.mw.debug_current()
             return
         self.stop()
@@ -366,7 +366,7 @@ class DebugPanel(QWidget):
     def stop_action(self):
         """Menu/toolbar Stop: say so when there is nothing to stop."""
         if self.client is None:
-            self._say(T("no debug session is running | مفيش جلسة تتبع شغالة"))
+            self._say(T("no debug session is running | لا توجد جلسة تنقيح قيد التشغيل"))
             return
         self.stop()
 
@@ -448,7 +448,7 @@ class DebugPanel(QWidget):
 
     def _step(self, command):
         if self.client is None:
-            self._say(T("no debug session - press F5 to start | مفيش جلسة تتبع - دوس F5 عشان تبدأ"))
+            self._say(T("no debug session - press F5 to start | لا توجد جلسة تنقيح. اضغط F5 للبدء"))
             return
         self._stopped = False
         self._set_stepping(False)
@@ -473,7 +473,7 @@ class DebugPanel(QWidget):
             if line not in ed.breakpoint_lines():
                 ed.toggle_breakpoint(line)
             self._say(T("no live session - a breakpoint is set on line %d | "
-                                    "مفيش جلسة شغالة - حطيت نقطة توقف على السطر %d" % (line + 1, line + 1)))
+                                    "لا توجد جلسة قيد التشغيل. تم وضع نقطة توقف عند السطر %d" % (line + 1, line + 1)))
             return False
         self._temp_bp = None
         if line not in ed.breakpoint_lines():
@@ -540,7 +540,7 @@ class DebugPanel(QWidget):
             code = body.get("exitCode") if isinstance(body, dict) else None
             self.out.appendPlainText("\n" + T("debug session ended | انتهت جلسة التصحيح")
                                      + ("  (exit %s)" % code if code is not None else ""))
-            set_textT(self.status, "Session ended. Press start to debug again. | الجلسة خلصت. اضغط ابدأ عشان تبدأ تاني.")
+            set_textT(self.status, "Session ended. Press start to debug again. | انتهت الجلسة. انقر زر ابدأ للتنقيح من جديد.")
             self._set_session_ui(False)
             self._stopped = False
             self._clear_current_line()
@@ -697,7 +697,7 @@ class DebugPanel(QWidget):
 
     def _bp_remove_all(self):
         if not need(self, self.bps.topLevelItemCount(),
-                    "No breakpoints to remove. | مفيش نقاط توقف تتمسح."):
+                    "No breakpoints to remove. | لا توجد نقاط توقف لحذفها."):
             return
         for i in range(self.bps.topLevelItemCount()):
             data = self.bps.topLevelItem(i).data(0, Qt.UserRole)

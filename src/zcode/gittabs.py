@@ -13,7 +13,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushBut
 from PyQt5.QtCore import Qt, pyqtSignal
 
 from .panels import CmdRunner, GitPanel
-from .i18n import T
+from .i18n import T, plural_pair
 
 
 # ---------- pure helpers (unit-tested) ----------
@@ -128,7 +128,7 @@ class ConflictsPage(_GitPage):
         self.open_diff = open_diff
         lay = QVBoxLayout(self)
         note = QLabel("Files with unresolved merge conflicts. Open one, fix the markers, then mark it resolved. "
-                      "| ملفات فيها تعارض دمج لسه متحلولش. افتحها، ظبط العلامات، وبعدين علّمها متحلولة.")
+                      "ملفات فيها تعارضات دمج لم تُحل بعد. افتحها، عدّل العلامات، ثم علّمها كمحلولة.")
         note.setWordWrap(True)
         note.setObjectName("hint")
         lay.addWidget(note)
@@ -166,7 +166,7 @@ class ConflictsPage(_GitPage):
         if paths:
             self.status.setText("%d conflicted file(s) | %d ملف متعارض" % (len(paths), len(paths)))
         else:
-            self.status.setText("no conflicts ✓ | مفيش تعارضات ✓")
+            self.status.setText("no conflicts ✓ | لا توجد تعارضات ✓")
 
     def _open(self):
         p = self._selected()
@@ -198,7 +198,7 @@ class HooksPage(_GitPage):
         self.open_path = open_path
         lay = QVBoxLayout(self)
         note = QLabel("Git hooks live in .git/hooks. A hook runs when it is executable. Toggle, edit, or install a sample pre-commit. "
-                      "| هوكس جيت عايشة في فولدر مخفي جوه الريبو. الهوك بيشتغل لما يكون قابل للتنفيذ. بدّل، عدّل، أو سطّب مثال.")
+                      "توجد Hooks الخاصة بـ Git في مجلد مخفي داخل المستودع. يعمل Hook عندما يكون قابلًا للتنفيذ. فعّل أو عطّل أو عدّل أو ثبّت مثالًا.")
         note.setWordWrap(True)
         note.setObjectName("hint")
         lay.addWidget(note)
@@ -276,7 +276,7 @@ class HooksPage(_GitPage):
     def _run(self):
         p = os.path.join(self._hooks_dir(), "pre-commit")
         if not os.path.exists(p):
-            self.out.setPlainText("no pre-commit hook | مفيش هوك pre-commit")
+            self.out.setPlainText("no pre-commit hook | لا يوجد Hook باسم pre-commit")
             return
         self.run(["sh", p], cwd=self.get_cwd() or None,
                  on_done=lambda o, c: self.out.setPlainText(o or ("exit %d" % c)))
@@ -287,7 +287,7 @@ class ChangelogPage(_GitPage):
         super().__init__(get_cwd, which)
         lay = QVBoxLayout(self)
         note = QLabel("Build a changelog from commits since the last tag, grouped by conventional prefixes, with a semver suggestion. "
-                      "| اعمل سجل تغييرات من الكوميتات من بعد آخر تاج، متجمعة حسب البادئة، مع اقتراح رقم النسخة.")
+                      "أنشئ سجل تغييرات من Commits ما بعد آخر Tag، مجمّعة حسب البادئة، مع اقتراح رقم الإصدار.")
         note.setWordWrap(True)
         note.setObjectName("hint")
         lay.addWidget(note)
@@ -327,7 +327,7 @@ class ChangelogPage(_GitPage):
 
     def _got_log(self, out, code):
         if not out.strip():
-            self.out.setPlainText("no commits in range | مفيش كوميتات في المدة")
+            self.out.setPlainText("no commits in range | لا توجد Commits في هذه المدة")
             return
         groups = group_commits(out)
         bump = semver_bump(groups, out)
@@ -349,7 +349,7 @@ class ChangelogPage(_GitPage):
                 old = f.read()
         with open(p, "w", encoding="utf-8") as f:
             f.write(md + "\n" + old)
-        self.out.setPlainText(md + "\n\n" + "written to CHANGELOG.md ✓ | اتكتب في CHANGELOG.md ✓")
+        self.out.setPlainText(md + "\n\n" + "written to CHANGELOG.md ✓ | تمت الكتابة في CHANGELOG.md ✓")
 
 
 class PRsPage(_GitPage):
@@ -377,10 +377,10 @@ class PRsPage(_GitPage):
         lay.addWidget(self.table, 1)
         if not self.which("gh"):
             self.note.setText("gh CLI is not installed, so this page is off. Install GitHub CLI and sign in with gh auth login. "
-                              "| أداة جيت هب مش متسطبة، فالصفحة دي مقفولة. سطّبها وسجّل دخولك من الطرفية.")
+                              "أداة GitHub غير مثبّتة، لذلك هذه الصفحة معطّلة. ثبّتها وسجّل الدخول من الطرفية.")
         else:
             self.note.setText("Reads via the gh CLI using your own gh login. Nothing is stored here. "
-                              "| بيقرأ عن طريق أداة جيت هب باستخدام اللوجين بتاعك. مفيش حاجة بتتخزن هنا.")
+                              "يقرأ عبر أداة GitHub بحسابك المسجَّل دخوله. لا يُخزَّن شيء هنا.")
 
     def load(self):
         if not self.which("gh"):
@@ -443,7 +443,7 @@ class StashPage(_GitPage):
         self._rows = parse_stash_list(out)
         for r in self._rows:
             self.list.addItem("%s: %s" % (r["ref"], r["msg"]))
-        self.status.setText("" if self._rows else "no stashes | مفيش ستاش")
+        self.status.setText("" if self._rows else "no stashes | لا توجد Stash")
 
     def _push(self):
         args = ["stash", "push"]
@@ -470,7 +470,7 @@ class WorktreesPage(_GitPage):
         super().__init__(get_cwd, which)
         lay = QVBoxLayout(self)
         note = QLabel("Worktrees let you check out several branches at once in separate folders. "
-                      "| الوورك تريز بتخليك تفتح كذا فرع في نفس الوقت في فولدرات منفصلة.")
+                      "تتيح لك Worktrees فتح عدة فروع في وقت واحد داخل مجلدات منفصلة.")
         note.setWordWrap(True)
         note.setObjectName("hint")
         lay.addWidget(note)
@@ -543,14 +543,14 @@ class BlamePage(_GitPage):
         lay = QVBoxLayout(self)
         row = QHBoxLayout()
         self.path = QLineEdit()
-        self.path.setPlaceholderText("file path in the repo | مسار الملف جوه الريبو")
+        self.path.setPlaceholderText("file path in the repo | مسار الملف داخل المستودع")
         row.addWidget(self.path, 1)
         go = QPushButton("Blame | مين كتب")
         go.clicked.connect(self.load)
         row.addWidget(go)
         lay.addLayout(row)
         self.table = QTableWidget(0, 4)
-        self.table.setHorizontalHeaderLabels(["line | سطر", "author | الكاتب", "commit | كوميت", "code | الكود"])
+        self.table.setHorizontalHeaderLabels(["line | سطر", "author | الكاتب", "commit | كوميت", "code | Commit"])
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
         lay.addWidget(self.table, 1)
@@ -574,8 +574,8 @@ class BlamePage(_GitPage):
         for i, r in enumerate(cap):
             for j, v in enumerate(r):
                 self.table.setItem(i, j, QTableWidgetItem(v))
-        self.status.setText(("%d lines | %d سطر" % (len(rows), len(rows))) +
-                            (" (showing first 2000 | بيظهر أول 2000)" if len(rows) > 2000 else ""))
+        self.status.setText(("%s | %s" % (plural_pair(len(rows),"line")[0], plural_pair(len(rows),"line")[1])) +
+                            (" (showing first 2000 | يظهر أول 2000" if len(rows) > 2000 else ""))
 
 
 def parse_blame(out):
