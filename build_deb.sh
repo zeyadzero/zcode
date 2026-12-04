@@ -3,7 +3,7 @@ set -e
 cd "$(dirname "$0")"
 python3 test/bracket_lint.py || { echo "bracket lint failed"; exit 1; }
 python3 test/sweep_lint.py "$(git rev-list --max-parents=0 HEAD | tail -1)..HEAD" >/dev/null || { echo "polarity lint failed"; exit 1; }
-PKG=z-code_3.90.9_all
+PKG=z-code_3.90.10_all
 rm -rf dist/$PKG dist/$PKG.deb
 mkdir -p dist/$PKG/DEBIAN dist/$PKG/opt/z-code dist/$PKG/usr/bin \
   dist/$PKG/usr/share/applications \
@@ -117,7 +117,7 @@ PRERM
 chmod 755 dist/$PKG/DEBIAN/postinst dist/$PKG/DEBIAN/prerm
 cat > dist/$PKG/DEBIAN/control <<'CTRL'
 Package: z-code
-Version: 3.90.9
+Version: 3.90.10
 Section: devel
 Priority: optional
 Architecture: all
