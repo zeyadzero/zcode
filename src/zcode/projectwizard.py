@@ -7,7 +7,7 @@ from PyQt5.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, QLa
                              QLineEdit, QPushButton, QListWidget, QListWidgetItem,
                              QFileDialog, QCheckBox, QDialogButtonBox, QWidget)
 
-from .i18n import T
+from .i18n import T, set_textT
 
 # each template: label pair, description pair, files {path: content}, main file
 _PY_MAIN = '''"""{name} - entry point."""
@@ -338,16 +338,7 @@ class ProjectWizardDialog(QDialog):
         split = QHBoxLayout()
         self.types = QListWidget()
         self.types.setIconSize(QSize(22, 22))
-        for t in all_templates():
-            it = QListWidgetItem(T(t["label"]))
-            try:
-                from .fileicons import file_icon
-                it.setIcon(file_icon(_ICON_FILE.get(t["id"], "x.txt"), is_dir=False,
-                                     theme=getattr(parent, "mode", "Z Dark") if parent else "Z Dark", size=22))
-            except Exception:
-                pass
-            it.setData(Qt.UserRole, t["id"])
-            self.types.addItem(it)
+        self._populate()
         self.types.setCurrentRow(0)
         self.types.currentItemChanged.connect(self._type_changed)
         split.addWidget(self.types, 2)
@@ -371,6 +362,10 @@ class ProjectWizardDialog(QDialog):
         lw = QWidget(); lw.setLayout(locrow)
         form.addRow(T("Create inside | المجلد"), lw)
         right.addLayout(form)
+        self.b_manage = QPushButton("Manage templates | إدارة القوالب")
+        set_textT(self.b_manage, self.b_manage.text())
+        self.b_manage.clicked.connect(self._manage)
+        right.addWidget(self.b_manage)
         self.git = QCheckBox(T("git init | جهّز مستودع جيت"))
         self.git.setChecked(True)
         right.addWidget(self.git)
@@ -389,6 +384,28 @@ class ProjectWizardDialog(QDialog):
         bb.rejected.connect(self.reject)
         lay.addWidget(bb)
         self._type_changed()
+
+    def _populate(self, cur=None):
+        self.types.clear()
+        for t in all_templates():
+            it = QListWidgetItem(T(t["label"]))
+            try:
+                from .fileicons import file_icon
+                it.setIcon(file_icon(_ICON_FILE.get(t["id"], "x.txt"), is_dir=False,
+                                     theme=getattr(self.parent(), "mode", "Z Dark") if self.parent() else "Z Dark", size=22))
+            except Exception:
+                pass
+            it.setData(Qt.UserRole, t["id"])
+            self.types.addItem(it)
+            if t["id"] == cur:
+                self.types.setCurrentItem(it)
+
+    def _manage(self):
+        TemplateManagerDialog(self).exec_()
+        cur = self.types.currentItem().data(Qt.UserRole) if self.types.currentItem() else None
+        self._populate(cur)
+        if self.types.currentRow() < 0 and self.types.count():
+            self.types.setCurrentRow(0)
 
     def _type_changed(self, *_):
         it = self.types.currentItem()
@@ -417,3 +434,72 @@ class ProjectWizardDialog(QDialog):
         it = self.types.currentItem()
         self.result = (it.data(Qt.UserRole), name, root, self.git.isChecked())
         self.accept()
+
+
+class TemplateManagerDialog(QDialog):
+    """List every template (built-in and yours), add a folder as a template, delete any, restore built-ins."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(T("Project Templates | قوالب المشاريع"))
+        self.resize(520, 480)
+        lay = QVBoxLayout(self)
+        self.note = QLabel("Add a folder and it becomes a template: text files may use {name} for the project name. "
+                           "Deleting a built-in template only hides it; Restore brings it back. | "
+                           "أضف مجلدًا ليصبح قالبًا: يمكن للملفات النصية استخدام {name} لاسم المشروع. "
+                           "حذف قالب مدمج يخفيه فقط، والاستعادة تعيده.")
+        from .i18n import set_textT
+        set_textT(self.note, self.note.text())
+        self.note.setWordWrap(True)
+        self.note.setContentsMargins(10, 4, 10, 4)
+        lay.addWidget(self.note)
+        self.list = QListWidget()
+        lay.addWidget(self.list, 1)
+        self.msg = QLabel()
+        self.msg.setObjectName("warn")
+        self.msg.setWordWrap(True)
+        lay.addWidget(self.msg)
+        row = QHBoxLayout()
+        self.b_add = QPushButton("Add folder | إضافة مجلد")
+        self.b_del = QPushButton("Delete | حذف")
+        self.b_res = QPushButton("Restore built-ins | استعادة المدمجة")
+        self.b_close = QPushButton("Close | إغلاق")
+        for b, f in ((self.b_add, self.add_dialog), (self.b_del, self.delete_selected),
+                     (self.b_res, self.restore), (self.b_close, self.accept)):
+            set_textT(b, b.text())
+            b.clicked.connect(f)
+            row.addWidget(b)
+        lay.addLayout(row)
+        self.fill()
+
+    def fill(self):
+        self.list.clear()
+        for t in all_templates():
+            it = QListWidgetItem(T(t["label"]))
+            if t.get("user"):
+                it.setText(T(t["label"]) + "  " + T("[yours] | [قالبك]"))
+            it.setData(Qt.UserRole, t["id"])
+            self.list.addItem(it)
+
+    def add_dialog(self):
+        d = QFileDialog.getExistingDirectory(self, T("Template folder | مجلد القالب"), os.path.expanduser("~"))
+        if d:
+            self.add_path(d)
+
+    def add_path(self, d):
+        try:
+            add_user_template(d)
+            self.msg.setText("")
+        except Exception as e:
+            self.msg.setText(T("Could not add: | تعذّرت الإضافة:") + " " + str(e)[:160])
+        self.fill()
+
+    def delete_selected(self):
+        it = self.list.currentItem()
+        if it:
+            delete_template(it.data(Qt.UserRole))
+            self.fill()
+
+    def restore(self):
+        restore_builtins()
+        self.fill()
