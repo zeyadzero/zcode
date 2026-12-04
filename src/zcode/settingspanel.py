@@ -90,6 +90,26 @@ class SettingsDialog(QDialog):
         self.theme.addItems(list(THEMES))
         self.theme.setCurrentText(mainwindow.mode)
         form.addRow(QLabel("theme | السمة:"), self.theme)
+        self.theme_note = QLabel("")
+        self.theme_note.setObjectName("hint")
+        self.theme_note.setWordWrap(True)
+        form.addRow(self.theme_note)
+
+        def _theme_note(*_):
+            t = self.theme.currentText()
+            if t.startswith("Rider"):
+                self.theme_note.setText(T("Inspired by JetBrains Rider colours: the closest published values we could use, not an exact copy. | "
+                                          "مستوحاة من ألوان JetBrains Rider: أقرب قيم منشورة قدرنا نستخدمها، مش نسخة طبق الأصل."))
+            elif t == "VS Blue":
+                self.theme_note.setText(T("Our own blue design, inspired by classic Visual Studio. Not a copy of any Microsoft theme. | "
+                                          "تصميم أزرق من عندنا مستوحى من Visual Studio القديم. مش نسخة من أي سمة لمايكروسوفت."))
+            elif t.startswith("VS"):
+                self.theme_note.setText(T("Inspired by Visual Studio colours: the closest published values we could use, not an exact copy. | "
+                                          "مستوحاة من ألوان Visual Studio: أقرب قيم منشورة قدرنا نستخدمها، مش نسخة طبق الأصل."))
+            else:
+                self.theme_note.setText("")
+        self.theme.currentTextChanged.connect(_theme_note)
+        _theme_note()
         self.lang = QComboBox()
         self.lang.addItems(["en", "ar"])
         self.lang.setCurrentText(mainwindow.lang)

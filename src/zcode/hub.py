@@ -174,6 +174,13 @@ class HubHost:
         out.append(("Files | الملفات", None, self.explorer, self.explorer_dock))
         out.append(("Web preview | معاينة الويب", None, self.preview,
                     self.preview_dock))
+        # a detached tool stays in the Hub so it can be found and re-docked
+        have = {t[0] for t in out}
+        for title, win in getattr(self, "_detached", {}).items():
+            if title in have:
+                continue
+            tabs, dock, _i = getattr(self, "_detached_src", {}).get(title, (None, None, 0))
+            out.append((title, tabs, getattr(win, "_page", None), dock or self.tools_dock))
         return out
 
     def open_tool(self, title):
@@ -293,6 +300,9 @@ class HubHost:
         dlg.exec_()
 
 
+from .i18n import T
+
+
 class HubDialog(QDialog):
     def __init__(self, host):
         super().__init__(host)
@@ -312,10 +322,17 @@ class HubDialog(QDialog):
         self.list.setWordWrap(True)
         self.list.itemActivated.connect(self._open)
         lay.addWidget(self.list, 1)
+        self.count = QLabel("")
+        self.count.setObjectName("hint")
+        lay.addWidget(self.count)
+        self.status = QLabel("")
+        self.status.setObjectName("hint")
+        self.status.setWordWrap(True)
+        lay.addWidget(self.status)
         row = QHBoxLayout()
         self.hint = QLabel("Enter: open | افتح   Ctrl+D: detach | فصل   Esc: close")
         row.addWidget(self.hint, 1)
-        self.btn_detach = QPushButton("Detach | فصل")
+        self.btn_detach = QPushButton("Detach / Re-dock | فصل / إرجاع")
         self.btn_detach.clicked.connect(self._detach)
         row.addWidget(self.btn_detach)
         lay.addLayout(row)
@@ -331,7 +348,23 @@ class HubDialog(QDialog):
         QShortcut(QKeySequence("Ctrl+D"), self, activated=self._detach)
         if self.list.count():
             self.list.setCurrentRow(0)
+        self.list.currentItemChanged.connect(lambda *_: self._clear_status())
+        self._update_count()
         self.search.setFocus()
+
+    def _clear_status(self):
+        self.status.setText("")
+
+    def _update_count(self):
+        total = self.list.count()
+        shown = sum(0 if self.list.item(i).isHidden() else 1 for i in range(total))
+        s = T("%d tools in the Hub, %d shown | %d أداة في المركز، ظاهر %d") % (total, shown)
+        self.count.setText(s)
+        if shown == 0:
+            self.status.setText(T("Nothing matches that search. Clear the box to see every tool. | "
+                                  "مفيش حاجة بتطابق البحث. امسح الخانة عشان تشوف كل الأدوات."))
+        else:
+            self._clear_status()
 
     def _filter(self, text):
         text = text.strip().lower()
@@ -339,6 +372,10 @@ class HubDialog(QDialog):
             it = self.list.item(i)
             it.setHidden(bool(text) and text not in
                          it.data(Qt.UserRole).lower())
+        first = next((i for i in range(self.list.count()) if not self.list.item(i).isHidden()), None)
+        if first is not None and (self.list.currentItem() is None or self.list.currentItem().isHidden()):
+            self.list.setCurrentRow(first)
+        self._update_count()
 
     def _current_title(self):
         it = self.list.currentItem()
@@ -352,9 +389,14 @@ class HubDialog(QDialog):
 
     def _detach(self):
         title = self._current_title()
-        if title:
+        if not title:
+            self.status.setText(T("Pick a tool first. | اختار أداة الأول."))
+            return
+        if title in getattr(self.host, "_detached", {}):
+            self.host.redock(title)       # Ctrl+D on a detached tool puts it back
+        else:
             self.host.detach_tool(title)
-            self.accept()
+        self.accept()
 
     def keyPressEvent(self, ev):
         if ev.key() in (Qt.Key_Return, Qt.Key_Enter):
