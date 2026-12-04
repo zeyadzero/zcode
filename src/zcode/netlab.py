@@ -826,7 +826,7 @@ class NetLabPanel(QWidget):
         item.update()
 
     def import_pack(self):
-        path = QFileDialog.getExistingDirectory(self, "فولدر الحزمة | pack folder")
+        path = QFileDialog.getExistingDirectory(self, "مجلد الحزمة | pack folder")
         if not path:
             path, _ = QFileDialog.getOpenFileName(self, "zip الحزمة | pack zip", "", "zip (*.zip)")
         if not path:

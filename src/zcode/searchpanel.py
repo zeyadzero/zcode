@@ -85,7 +85,7 @@ class SearchPanel(QWidget):
         root = self.get_root()
         if not need(self, q.strip() and root,
                     "Type what to search for, and open a folder first. | "
-                    "اكتب اللي بتدور عليه، وافتح فولدر الأول."):
+                    "اكتب اللي بتدور عليه، وافتح مجلد الأول."):
             return
         try:
             running = bool(self.worker) and self.worker.isRunning()
@@ -131,7 +131,7 @@ class SearchPanel(QWidget):
         root = self.get_root()
         if not need(self, q.strip() and root,
                     "Type what to find, and open a folder first. | "
-                    "اكتب الكلمة اللي تدور عليها، وافتح فولدر الأول."):
+                    "اكتب الكلمة اللي تدور عليها، وافتح مجلد الأول."):
             return
         # list files with matches, then sed -i on them (fixed-string-ish via python)
         try:

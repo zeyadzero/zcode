@@ -505,7 +505,7 @@ def kill_session(backend, sid):
     if kind == "PostgreSQL":
         _, rows, _ = backend.execute("SELECT pg_terminate_backend(%d)" % int(sid))
         if not rows or not rows[0][0]:
-            raise RuntimeError("السيرفر رفض ينهي الجلسة | server refused to terminate pid %s" % sid)
+            raise RuntimeError("الخادم رفض ينهي الجلسة | server refused to terminate pid %s" % sid)
         return
     if kind == "SQL Server":
         backend.execute("KILL %d" % int(sid))

@@ -172,7 +172,7 @@ def gen_apache(kind, d):
 def validate_gen(server, kind, d):
     errs = []
     if not d.get("names") or not all(valid_domain(n) for n in d["names"]):
-        errs.append("Server name is empty or invalid. | اسم السيرفر فاضي أو غلط.")
+        errs.append("Server name is empty or invalid. | اسم الخادم فاضي أو غلط.")
     if kind in ("static", "php") and not valid_path(d.get("root", "")):
         errs.append("Root must be an absolute path without '..' or special characters. | يجب أن يكون المسار مطلقًا وبلا رموز خاصة.")
     if kind == "proxy" and not valid_upstream(d.get("upstream", "")):

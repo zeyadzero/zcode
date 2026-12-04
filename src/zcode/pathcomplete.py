@@ -9,7 +9,7 @@ import re
 from PyQt5.QtCore import QEvent, QObject, Qt, QStringListModel, QTimer
 from PyQt5.QtWidgets import QApplication, QCompleter, QLineEdit
 
-PATH_HINT_RE = re.compile(r"(folder|director|\bdir\b|\bpath\b|file|\.pem|\.pub|\bkey\b|فولدر|مجلد|ملف|مسار|مكان)", re.I)
+PATH_HINT_RE = re.compile(r"(folder|director|\bdir\b|\bpath\b|file|\.pem|\.pub|\bkey\b|مجلد|مجلد|ملف|مسار|مكان)", re.I)
 _SKIP_RE = re.compile(r"(url|http|https|host|user|name|query|search|filter|regex|branch|password|passphrase|email|image|"
                       r"namespace|port|token|command|cmd)", re.I)
 
@@ -123,7 +123,7 @@ def looks_like_path_field(edit):
     if not PATH_HINT_RE.search(ph):
         return False
     return not _SKIP_RE.search(ph.replace("file", "").replace("folder", "")) or bool(
-        re.search(r"(folder|file|path|dir|فولدر|مجلد|ملف|مسار)", ph, re.I))
+        re.search(r"(folder|file|path|dir|مجلد|مجلد|ملف|مسار)", ph, re.I))
 
 
 class _AutoAttach(QObject):
@@ -133,7 +133,7 @@ class _AutoAttach(QObject):
             try:
                 if looks_like_path_field(obj):
                     ph = (obj.placeholderText() or "").lower()
-                    attach(obj, dirs_only=bool(re.search(r"(folder|director|\bdir\b|فولدر|مجلد)", ph)) and "file" not in ph)
+                    attach(obj, dirs_only=bool(re.search(r"(folder|director|\bdir\b|مجلد|مجلد)", ph)) and "file" not in ph)
             except Exception:
                 pass
         return False

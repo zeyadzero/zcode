@@ -212,7 +212,7 @@ class PromQueryPage(QWidget):
         super().__init__()
         lay = QVBoxLayout(self)
         row = QHBoxLayout()
-        row.addWidget(QLabel("server | السيرفر:"))
+        row.addWidget(QLabel("server | الخادم:"))
         self.base = QLineEdit("http://localhost:9090")
         row.addWidget(self.base, 1)
         lay.addLayout(row)

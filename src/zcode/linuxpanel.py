@@ -346,7 +346,7 @@ class ProcessPage(QWidget):
         try:
             import signal
             self._killer(pid, signal.SIGTERM)
-            self.status.setText(T("SIGTERM sent to | اتبعت لـ") + " %d" % pid)
+            self.status.setText(T("SIGTERM sent to | أُرسلت SIGTERM إلى") + " %d" % pid)
             self.reload()
         except (OSError, ValueError) as e:
             self.status.setText(T("kill failed | فشل القتل") + ": " + str(e))
@@ -383,7 +383,7 @@ class DiskPage(CmdRunner):
         lay.addWidget(self.out, 1)
 
     def _pick(self):
-        d = QFileDialog.getExistingDirectory(self, T("folder | فولدر"), self.path.text())
+        d = QFileDialog.getExistingDirectory(self, T("folder | مجلد"), self.path.text())
         if d:
             self.path.setText(d)
 
@@ -434,7 +434,7 @@ class BackupPage(QWidget):
         note = QLabel()
         set_textT(note,
                   en + " - commands run in the terminal; the tool asks for the password itself, nothing is stored. | "
-                  + ar + " - الأوامر بتشتغل في الطرفية؛ الأداة نفسها بتسأل عن الباسورد ومفيش حاجة بتتحفظ.")
+                  + ar + " - الأوامر بتشتغل في الطرفية؛ الأداة نفسها بتسأل عن كلمة المرور ومفيش حاجة بتتحفظ.")
         note.setWordWrap(True)
         note.setObjectName("hint")
         lay.addWidget(note)
@@ -484,7 +484,7 @@ class BackupPage(QWidget):
         cmdline = " ".join(args)
         r = QMessageBox.question(
             self, T("Run in terminal | تشغيل في الطرفية"),
-            T("run exactly (the tool asks for the password itself): | هينفذ بالظبط (الأداة هتسأل عن الباسورد):") + "\n" + cmdline)
+            T("run exactly (the tool asks for the password itself): | هينفذ بالظبط (الأداة هتسأل عن كلمة المرور):") + "\n" + cmdline)
         if r != QMessageBox.Yes:
             return
         self.preview.setPlainText("$ " + cmdline)
@@ -540,7 +540,7 @@ class SSHConfigPage(QWidget):
                 shutil.copy2(self._path, self._path + ".bak")
             with open(self._path, "w") as f:
                 f.write(text)
-            self.hosts.setText(T("saved | اتحفظ ✓"))
+            self.hosts.setText(T("saved | تم الحفظ ✓"))
         except OSError as e:
             self.hosts.setText(T("save failed | فشل الحفظ") + ": " + str(e))
         self.reload()

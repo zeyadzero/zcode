@@ -121,7 +121,7 @@ class IconLib:
                         shutil.copy2(os.path.join(dirpath, fn), os.path.join(dest, fn))
                         count += 1
         else:
-            return 0, "لازم فولدر أو zip | need a folder or zip"
+            return 0, "لازم مجلد أو zip | need a folder or zip"
         before = len(self.icons)
         self._load_dir(USER_PACKS_DIR, bundled=False)
         # dedupe by id

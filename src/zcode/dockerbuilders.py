@@ -94,7 +94,7 @@ class DockerBuilders(QWidget):
         if path:
             with open(path, "w", encoding="utf-8") as f:
                 f.write(text)
-            self.df_size.setText("اتحفظ ✓ | saved: " + path)
+            self.df_size.setText("تم الحفظ ✓ | saved: " + path)
 
     # ---------- Compose ----------
     def _compose(self):

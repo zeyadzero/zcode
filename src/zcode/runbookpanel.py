@@ -40,7 +40,7 @@ class RunbookPanel(QWidget):
         self.title = QLineEdit()
         self.title.setPlaceholderText("عنوان الجلسة | session title")
         row.addWidget(self.title, 1)
-        self.start_btn = QPushButton("● Start | تسجيل")
+        self.start_btn = QPushButton("● Start | بدء التسجيل")
         self.start_btn.clicked.connect(self.start)
         self.stop_btn = QPushButton("■ Stop + Build | إيقاف وبناء")
         self.stop_btn.clicked.connect(self.stop)

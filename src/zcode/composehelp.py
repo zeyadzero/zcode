@@ -76,7 +76,7 @@ def create_env_from_example(cwd):
     if os.path.exists(dst):
         return False, ".env already exists, not overwritten | .env موجود بالفعل ومتغيرش"
     if not ex:
-        return False, "no .env.example in this folder | مفيش .env.example في الفولدر"
+        return False, "no .env.example in this folder | مفيش .env.example في المجلد"
     shutil.copyfile(ex, dst)
     os.chmod(dst, 0o600)
     return True, "created .env from %s: open it and fill the values | اتعمل .env من %s: افتحه واملا القيم" % (

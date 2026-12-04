@@ -456,7 +456,7 @@ class HelmPage(_Base):
         v = QVBoxLayout(w)
         row = QHBoxLayout()
         self.c_dir = QLineEdit()
-        self.c_dir.setPlaceholderText("chart folder (has Chart.yaml) | فولدر الشارت")
+        self.c_dir.setPlaceholderText("chart folder (has Chart.yaml) | مجلد الشارت")
         b = QPushButton("Browse… | استعراض")
         b.clicked.connect(self.pick_dir)
         row.addWidget(self.c_dir, 1)
@@ -503,7 +503,7 @@ class HelmPage(_Base):
         if a:
             self.run_cli(act, "helm", a)
         else:
-            self.runner.log("Pick a folder that contains Chart.yaml. | اختار فولدر فيه Chart.yaml.")
+            self.runner.log("Pick a folder that contains Chart.yaml. | اختار مجلد فيه Chart.yaml.")
 
     def _open(self, name):
         p = os.path.join(self.c_dir.text().strip(), name)
@@ -520,7 +520,7 @@ class KustomizePage(_Base):
         self.kubectl = which("kubectl")
         row = QHBoxLayout()
         self.dir = QLineEdit()
-        self.dir.setPlaceholderText("folder with kustomization.yaml | فولدر فيه kustomization.yaml")
+        self.dir.setPlaceholderText("folder with kustomization.yaml | مجلد فيه kustomization.yaml")
         b = QPushButton("Browse… | استعراض")
         b.clicked.connect(self.pick_dir)
         row.addWidget(self.dir, 1)
@@ -589,7 +589,7 @@ class KustomizePage(_Base):
     def act(self, action):
         c = kustomize_cmd(action, self.dir.text().strip(), have_kustomize=bool(self.k_bin))
         if not c:
-            self.runner.log("Pick a folder that contains kustomization.yaml. | اختار فولدر فيه kustomization.yaml.")
+            self.runner.log("Pick a folder that contains kustomization.yaml. | اختار مجلد فيه kustomization.yaml.")
             return
         prog, args = c
         if action == "apply" and not self.confirm_cluster("%s %s" % (prog, " ".join(args))):

@@ -186,10 +186,10 @@ class SSHRemotePage(QWidget):
         lay = QVBoxLayout(self)
         lay.addWidget(QLabel(
             "Uses your system ssh + keys (BatchMode, no passwords). Collects uptime, memory, disk via one ssh call. | "
-            "بيستخدم ssh بتاع جهازك ومفاتيحك (من غير باسوردات). بيجمع التشغيل والذاكرة والمساحة بمكالمة واحدة."))
+            "بيستخدم ssh بتاع جهازك ومفاتيحك (من غير كلمات المرور). بيجمع التشغيل والذاكرة والمساحة بمكالمة واحدة."))
         row = QHBoxLayout()
         self.host = QLineEdit()
-        self.host.setPlaceholderText("user@host or host | مستخدم@سيرفر")
+        self.host.setPlaceholderText("user@host or host | مستخدم@خادم")
         row.addWidget(self.host, 1)
         add = QPushButton("+ add | إضافة")
         add.clicked.connect(self._add)
@@ -200,7 +200,7 @@ class SSHRemotePage(QWidget):
         lay.addLayout(row)
         self.table = QTableWidget(0, 6)
         self.table.setHorizontalHeaderLabels(
-            ["host | السيرفر", "load | الحمل", "mem | الذاكرة",
+            ["host | الخادم", "load | الحمل", "mem | الذاكرة",
              "disk / | المساحة", "cpus", ""])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         lay.addWidget(self.table, 1)

@@ -821,7 +821,7 @@ class QueryTab(QWidget):
             with open(path, "rb") as f:
                 raw = f.read()
         except OSError as ex:
-            QMessageBox.warning(self, "SQL", "مش قادر أقرا الملف | cannot read: " + str(ex))
+            QMessageBox.warning(self, "SQL", "تعذّرت قراءة الملف | cannot read: " + str(ex))
             return
         text = None
         for enc in ("utf-8", "utf-8-sig", "cp1256", "latin-1"):
@@ -855,7 +855,7 @@ class QueryTab(QWidget):
             return
         self.count.setText("تم الحفظ ✓ | saved: " + os.path.basename(path))
         try:
-            self.panel.status.setText("اتحفظ ✓ | saved: " + path)
+            self.panel.status.setText("تم الحفظ ✓ | saved: " + path)
         except Exception:
             pass
 
@@ -1252,7 +1252,7 @@ class DBPanel(QWidget):
         row = QGridLayout()
         row.setSpacing(4)
         for pos, (label, fn) in enumerate((("+ جديد | add", self._add), ("✕", self._remove),
-                          ("اتصل | connect", self._connect_sel),
+                          ("اتصال | connect", self._connect_sel),
                           ("open .db | فتح", self._open_db),
                          ("جدول جديد | new table", self._designer))):
             b = QPushButton(label)
@@ -1381,7 +1381,7 @@ class DBPanel(QWidget):
                 return
             pwrd = ""
             if typ.currentText() != "SQLite":
-                pwrd, ok = QInputDialog.getText(d, "password | الباسورد",
+                pwrd, ok = QInputDialog.getText(d, "password | كلمة المرور",
                                                 "password (never saved): | كلمة المرور (لا تُحفظ):",
                                                 QLineEdit.Password)
                 if not ok:
@@ -1403,7 +1403,7 @@ class DBPanel(QWidget):
         def on_type(tn):
             dp = DEFAULT_PORTS.get(tn)
             port.setPlaceholderText(str(dp) if dp else "")
-            res.setText("SQL Server: بنستخدم SQL login (Windows auth مش مدعوم) | SQL login only, Windows auth unsupported"
+            res.setText("SQL Server: يُستخدم SQL login فقط (مصادقة Windows غير مدعومة) | SQL login only, Windows auth unsupported"
                         if tn == "SQL Server" else "")
         typ.currentTextChanged.connect(on_type)
         on_type(typ.currentText())
@@ -1475,7 +1475,7 @@ class DBPanel(QWidget):
             return
         pwrd = ""
         if cfg.get("type") != "SQLite":
-            pwrd, ok = QInputDialog.getText(self, "password | الباسورد",
+            pwrd, ok = QInputDialog.getText(self, "password | كلمة المرور",
                                             name + " password (never saved): | كلمة المرور (لا تُحفظ):",
                                             QLineEdit.Password)
             if not ok:
@@ -1516,7 +1516,7 @@ class DBPanel(QWidget):
             try:
                 dbs = b.list_databases()
             except Exception as e:
-                conn_item.addChild(self._note_item("⚠ cannot list databases | مقدرتش أعرض الداتابيز: %s" % e, "error"))
+                conn_item.addChild(self._note_item("⚠ cannot list databases | مقدرتش أعرض قاعدة البيانات: %s" % e, "error"))
                 self.status.setText("schema error: %s" % e)
                 conn_item.setExpanded(True)
                 return
@@ -1527,7 +1527,7 @@ class DBPanel(QWidget):
                 di.setData(0, Qt.UserRole, {"conn": name, "database": d})
                 conn_item.addChild(di)
             conn_item.setExpanded(True)
-            self.status.setText("متصل ✓ — اختار داتابيز | connected: pick a database (%d)" % len(dbs))
+            self.status.setText("متصل ✓ — اختر قاعدة بيانات (%d) | connected: pick a database (%d)" % (len(dbs), len(dbs)))
             return
         try:
             from .busy import busy
@@ -1540,7 +1540,7 @@ class DBPanel(QWidget):
             conn_item.setExpanded(True)
             return
         if getattr(b, "_current_db", None):
-            back = QTreeWidgetItem(["◀ databases | الداتابيز"])
+            back = QTreeWidgetItem(["◀ databases | قاعدة البيانات"])
             back.setData(0, Qt.UserRole, {"conn": name, "back_to_databases": True})
             conn_item.addChild(back)
         if not tables:
@@ -1773,7 +1773,7 @@ class DBPanel(QWidget):
         from . import dbstudio, dbadminui
         b = self._backends.get(conn_name)
         if not b:
-            self.status.setText("اتصل الأول | connect first")
+            self.status.setText("اتصل أولًا | connect first")
             return
         try:
             definition = dbstudio.trigger_full_definition(b, trigger, table)
@@ -2068,7 +2068,7 @@ class DBPanel(QWidget):
     def _designer(self):
         name, b = self._current_backend()
         if not b:
-            self.status.setText("اتصل الأول | connect first")
+            self.status.setText("اتصل أولًا | connect first")
             return
         d = QDialog(self)
         d.setWindowTitle("جدول جديد | new table — " + name)

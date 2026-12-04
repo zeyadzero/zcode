@@ -101,7 +101,7 @@ class UsersDialog(QDialog):
                           ("+ مستخدم | new user", self._create),
                           ("امنح | grant", self._grant),
                           ("اسحب صلاحية | revoke", self._revoke),
-                          ("غيّر الباسورد | set password", self._passwd),
+                          ("غيّر كلمة المرور | set password", self._passwd),
                           ("حذف | drop", self._drop)):
             b = QPushButton(label)
             b.clicked.connect(fn)
@@ -151,7 +151,7 @@ class UsersDialog(QDialog):
         f.addRow("الاسم | name", name)
         if self.backend.kind == "MySQL":
             f.addRow("host", host)
-        f.addRow("الباسورد | password", pw)
+        f.addRow("كلمة المرور | password", pw)
         if self.backend.kind == "MongoDB":
             roles.setPlaceholderText("read, readWrite, dbAdmin ...")
             f.addRow("الأدوار | roles (CSV)", roles)
@@ -222,8 +222,8 @@ class UsersDialog(QDialog):
         u = self._sel_user()
         if not u:
             return
-        pw, ok = QInputDialog.getText(self, "باسورد جديد | new password",
-                                      "باسورد %s الجديد | new password for %s:" % (u, u),
+        pw, ok = QInputDialog.getText(self, "كلمة المرور جديد | new password",
+                                      "كلمة المرور %s الجديد | new password for %s:" % (u, u),
                                       QLineEdit.Password)
         if not ok or not pw:
             return
@@ -410,7 +410,7 @@ class RoutineEditDialog(QDialog):
             QMessageBox.warning(self, "Apply | تطبيق",
                                 "%s\n(the old definition was restored) | (تمت استعادة التعريف القديم)" % e)
             return
-        self.status.setText("✓ اتحفظ على السيرفر | saved on the server")
+        self.status.setText("✓ اتحفظ على الخادم | saved on the server")
         self.old_sql = self.sql.toPlainText()
 
     def _drop(self):
@@ -553,7 +553,7 @@ class SqlObjectEditDialog(QDialog):
             QMessageBox.warning(self, "Apply | تطبيق",
                                 "%s\n(the old definition was restored) | (تمت استعادة التعريف القديم)" % e)
             return
-        self.status.setText("✓ اتحفظ على السيرفر | saved on the server")
+        self.status.setText("✓ اتحفظ على الخادم | saved on the server")
         self.old_sql = self.sql.toPlainText()
 
     def _drop(self):
@@ -886,7 +886,7 @@ class SequencesTypesDialog(QDialog):
         if not name:
             return
         if QMessageBox.question(self, "Drop | حذف",
-                                "حذف النوع %s؟ (لو فيه جداول بتستخدمه السيرفر هيرفض) | drop type %s?" % (name, name)) != QMessageBox.Yes:
+                                "حذف النوع %s؟ (لو فيه جداول بتستخدمه الخادم هيرفض) | drop type %s?" % (name, name)) != QMessageBox.Yes:
             return
         try:
             dbstudio.drop_type(self.backend, name)

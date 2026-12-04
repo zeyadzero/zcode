@@ -155,7 +155,7 @@ class SecretsPage(CmdRunner):
             "فحص مجلد المشروع بحثًا عن الأسرار المخزّنة. للقراءة فقط، وتُخفى النتائج جزئيًا."))
         row = QHBoxLayout()
         self.dir = QLineEdit()
-        self.dir.setPlaceholderText("project folder (default: current) | فولدر المشروع")
+        self.dir.setPlaceholderText("project folder (default: current) | مجلد المشروع")
         row.addWidget(self.dir, 1)
         go = QPushButton("Scan | فحص")
         go.setObjectName("accent")
@@ -291,7 +291,7 @@ class SBOMPage(CmdRunner):
         row = QHBoxLayout()
         self.target = QLineEdit()
         self.target.setPlaceholderText(
-            "folder or image (default: project) | فولدر أو صورة (الافتراضي: المشروع)")
+            "folder or image (default: project) | مجلد أو صورة (الافتراضي: المشروع)")
         row.addWidget(self.target, 1)
         go = QPushButton("Generate SBOM | إنشاء SBOM")
         go.setObjectName("accent")
@@ -341,7 +341,7 @@ class DepAuditPage(CmdRunner):
             "لكل نظام يلاقيه."))
         row = QHBoxLayout()
         self.dir = QLineEdit()
-        self.dir.setPlaceholderText("project folder (default: current) | فولدر المشروع")
+        self.dir.setPlaceholderText("project folder (default: current) | مجلد المشروع")
         row.addWidget(self.dir, 1)
         for label, fn in (("pip-audit", self.pip_audit),
                           ("npm audit", self.npm_audit),
@@ -431,7 +431,7 @@ class TrivyPage(CmdRunner):
         row.addWidget(self.sev)
         self.target = QLineEdit()
         self.target.setPlaceholderText(
-            "target: folder, or image for image mode | الهدف: فولدر، أو صورة في وضع image")
+            "target: folder, or image for image mode | الهدف: مجلد، أو صورة في وضع image")
         row.addWidget(self.target, 1)
         go = QPushButton("Scan | فحص")
         go.setObjectName("accent")

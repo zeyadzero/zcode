@@ -780,7 +780,7 @@ class DrawPanel(QWidget):
         l.addWidget(self.icon_list, 1)
         imp = QPushButton("استورد حزمة رسمية... | import official pack")
         imp.setToolTip("Download the official AWS/Azure/GCP asset package, pick the folder/zip | "
-                       "نزّل حزمة AWS/Azure/GCP الرسمية من موقعهم واختار الفولدر أو الzip")
+                       "نزّل حزمة AWS/Azure/GCP الرسمية من موقعهم واختار المجلد أو الzip")
         imp.clicked.connect(self._import_pack)
         l.addWidget(imp)
         lic = QLabel(_iconlib().licenses_text())
@@ -815,7 +815,7 @@ class DrawPanel(QWidget):
         self.canvas._scene.addItem(s)
 
     def _import_pack(self):
-        path = QFileDialog.getExistingDirectory(self, "فولدر الحزمة | pack folder")
+        path = QFileDialog.getExistingDirectory(self, "مجلد الحزمة | pack folder")
         if not path:
             path, _ = QFileDialog.getOpenFileName(self, "zip الحزمة | pack zip", "", "zip (*.zip)")
         if not path:

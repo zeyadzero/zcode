@@ -40,7 +40,7 @@ DESC = {
  "docker-compose": ("Run a Docker Compose command", "تنفيذ أمر Docker Compose"),
  "kubectl": ("Run a Kubernetes command", "تنفيذ أمر Kubernetes"),
  "git": ("Run a Git command", "تنفيذ أمر Git"),
- "ssh": ("Connect to a remote server", "الاتصال بسيرفر بعيد"),
+ "ssh": ("Connect to a remote server", "الاتصال بخادم بعيد"),
  "scp": ("Copy files over SSH", "نسخ ملفات عبر SSH"),
  "rsync": ("Sync files", "مزامنة ملفات"),
  "curl": ("Send an HTTP request", "إرسال طلب HTTP"),
@@ -629,7 +629,7 @@ def build(log, title=None, keep_failed=False, out_dir=None):
         det = None
         md += [f"## {n}. {en} / {ar}", ""]
         if r.get("host") and r.get("host") != prev_host:
-            md += [f"Host / السيرفر: `{r['host']}`", ""]
+            md += [f"Host / الخادم: `{r['host']}`", ""]
             prev_host = r.get("host")
         if r.get("cwd") != prev_cwd:
             md += [f"Directory / المجلد: `{r.get('cwd', '')}`", ""]
@@ -647,7 +647,7 @@ def build(log, title=None, keep_failed=False, out_dir=None):
             md += [f"> WARNING / تحذير: {we} / {wa}", ""]
         h = f"<section><h2>{n}. {_rich(en)}<br><span dir=rtl class=ar>{_rich(ar)}</span></h2>"
         if r.get("host") and r.get("host") != prev_host_h:
-            h += f"<p class=cwd>Host / السيرفر: <code>{html.escape(r['host'])}</code></p>"
+            h += f"<p class=cwd>Host / الخادم: <code>{html.escape(r['host'])}</code></p>"
             prev_host_h = r.get("host")
         if r.get("cwd") != prev_cwd:
             h += f"<p class=cwd>Directory / المجلد: <code>{html.escape(r['cwd'])}</code></p>"

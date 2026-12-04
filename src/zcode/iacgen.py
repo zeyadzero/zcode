@@ -140,7 +140,7 @@ class TerraformGen(_GenBase):
         self.itype = QLineEdit("t3.micro"); self.ami = QLineEdit("ami-0123456789abcdef0")
         self.key = QLineEdit(); self.cidr = QLineEdit("0.0.0.0/0")
         for lab, w in (("Project name | اسم المشروع", self.project), ("Region | المنطقة", self.region),
-                       ("Instance type | نوع السيرفر", self.itype), ("AMI ID | رقم الصورة", self.ami),
+                       ("Instance type | نوع الخادم", self.itype), ("AMI ID | رقم الصورة", self.ami),
                        ("SSH key pair name (optional) | اسم مفتاح SSH (اختياري)", self.key),
                        ("SSH allowed from (CIDR) | SSH مسموح من (CIDR)", self.cidr)):
             f.addRow(QLabel(lab), w)
@@ -172,7 +172,7 @@ class AnsibleGen(_GenBase):
         super().__init__()
         lay = QVBoxLayout(self)
         hint = QLabel("Tick what the servers need, the playbook updates live. Save it, then run the command shown below. | "
-                      "علّم اللي السيرفرات محتاجاه والـ playbook بيتحدث لوحده. احفظه وشغّل الأمر اللي تحته.")
+                      "علّم اللي الخوادم محتاجاه والـ playbook بيتحدث لوحده. احفظه وشغّل الأمر اللي تحته.")
         hint.setObjectName("hint"); hint.setWordWrap(True); lay.addWidget(hint)
         f = QFormLayout()
         self.hosts = QLineEdit("servers"); self.user = QLineEdit("zeyad")

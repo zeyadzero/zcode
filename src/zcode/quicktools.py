@@ -251,8 +251,8 @@ class QuickTools(QWidget):
             "Scans a folder for committed secrets (keys, passwords, tokens). Runs in the background, skips "
             "binaries and dependency folders, stops at 20,000 files. Pick the PROJECT folder, not your whole home. "
             "Result: a list of file:line hits; empty = clean. | "
-            "بيفحص فولدر عن أسرار متخزنة (مفاتيح، باسوردات، توكنز). بيشتغل في الخلفية وبيتخطى الملفات الثنائية "
-            "وفولدرات المكتبات وبيقف عند 20,000 ملف. اختار فولدر المشروع مش الهوم كله. النتيجة: قايمة ملف:سطر، فاضية = نضيف."))
+            "بيفحص مجلد عن أسرار متخزنة (مفاتيح، كلمات المرور، توكنز). بيشتغل في الخلفية وبيتخطى الملفات الثنائية "
+            "ومجلدات المكتبات وبيقف عند 20,000 ملف. اختار مجلد المشروع مش الهوم كله. النتيجة: قايمة ملف:سطر، فاضية = نضيف."))
         row = QHBoxLayout()
         path = QLineEdit(self._get_cwd() or os.getcwd())
         pick = QPushButton("…")
@@ -283,7 +283,7 @@ class QuickTools(QWidget):
             n = tree.topLevelItemCount()
             tail = ""
             if res.get("capped"):
-                tail = " — " + T("stopped at the 20,000-file limit, pick a smaller folder | وقف عند حد 20,000 ملف، اختار فولدر أصغر")
+                tail = " — " + T("stopped at the 20,000-file limit, pick a smaller folder | وقف عند حد 20,000 ملف، اختار مجلد أصغر")
             elif res.get("stopped"):
                 tail = " — " + T("stopped | اتوقف")
             msg = (T("found | لقيت") + " %d" % n) if n else T("clean ✓ | نظيف ✓")
@@ -294,7 +294,7 @@ class QuickTools(QWidget):
                 return
             root = path.text().strip()
             if not os.path.isdir(root):
-                status.setText(T("folder not found | الفولدر مش موجود"))
+                status.setText(T("folder not found | المجلد مش موجود"))
                 return
             tree.clear()
             th = _SecretScanThread(root, self.SECRET_RES, w)

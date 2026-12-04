@@ -631,7 +631,7 @@ class MainWindow(HubHost, QMainWindow):
         self.act_new = A("New | جديد", lambda: self.new_tab(), "Ctrl+N")
         self.act_open = A("Open | فتح", self.open_dialog, "Ctrl+O", "open")
         self.act_new_project = A("New Project | مشروع جديد", self.new_project_dialog, "Ctrl+Shift+N", "plus")
-        self.act_open_folder = A("Open Folder | افتح فولدر", self._pick_project_root, "Ctrl+Shift+O", "open")
+        self.act_open_folder = A("Open Folder | افتح مجلد", self._pick_project_root, "Ctrl+Shift+O", "open")
         self.act_save = A("Save | حفظ", self.save_current, "Ctrl+S", "save")
         self.act_saveas = A("Save As | حفظ باسم", self.save_as, "Ctrl+Shift+S")
         self.act_close = A("Close Tab | قفل التاب", lambda: self.close_tab(), "Ctrl+W")
@@ -2793,7 +2793,7 @@ class MainWindow(HubHost, QMainWindow):
 
     def _pick_project_root(self):
         d = QFileDialog.getExistingDirectory(
-            self, "Project folder | فولدر المشروع",
+            self, "Project folder | مجلد المشروع",
             self.explorer.root_path or os.path.expanduser("~"))
         if d:
             self.open_folder(d)

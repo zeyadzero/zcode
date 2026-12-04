@@ -285,7 +285,7 @@ class SecurityTools(QWidget):
         g2 = QHBoxLayout()
         self.s_url = QLineEdit(os.environ.get("SONAR_HOST_URL", "http://localhost:9000"))
         self.s_key = QLineEdit(); self.s_key.setPlaceholderText("Project key | مفتاح المشروع")
-        g2.addWidget(QLabel("Server | السيرفر")); g2.addWidget(self.s_url, 1); g2.addWidget(self.s_key, 1)
+        g2.addWidget(QLabel("Server | الخادم")); g2.addWidget(self.s_url, 1); g2.addWidget(self.s_key, 1)
         v.addLayout(g2)
         self.s_note = QLabel("Token: read from the SONAR_TOKEN environment variable, otherwise asked in a masked "
                              "prompt for this run only. It is never saved. | التوكن مش بيتحفظ.")

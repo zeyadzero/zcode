@@ -949,7 +949,7 @@ class SSHPanel(CmdRunner):
         import shutil as _sh
         from PyQt5.QtWidgets import QCheckBox
         from .pinning import use_zssh, set_use_zssh
-        self.zssh_box = QCheckBox(T("Use zeroshell on the remote (zssh) | zeroshell على السيرفر (zssh)"))
+        self.zssh_box = QCheckBox(T("Use zeroshell on the remote (zssh) | zeroshell على الخادم (zssh)"))
         from .pinning import suite_tool as _suite_tool
         if _suite_tool("zssh"):
             self.zssh_box.setChecked(use_zssh())
@@ -1139,7 +1139,7 @@ class SSHPanel(CmdRunner):
 
     def _test_done(self, out, code):
         if code == 0 and "z-ssh-ok" in out:
-            self.out.setPlainText("reachable ✓ | السيرفر متاح ✓")
+            self.out.setPlainText("reachable ✓ | الخادم متاح ✓")
         else:
             why = explain_ssh_error(out)
             _d, warn = explain_host(self.f_host.text())
@@ -1322,7 +1322,7 @@ class SSHPanel(CmdRunner):
     def _fill(self, out, code):
         self.list.clear()
         if code != 0:
-            self.out.setPlainText(out or "ssh failed (key/password?) | فشل ssh (مفتاح/باسورد؟)")
+            self.out.setPlainText(out or "ssh failed (key/password?) | فشل ssh (مفتاح/كلمة المرور؟)")
             return
         for line in out.splitlines()[1:]:
             self.list.addItem(line)
@@ -1363,7 +1363,7 @@ class SSHPanel(CmdRunner):
         hint.setObjectName("hint")
         lay.addWidget(hint)
 
-        upbox = QLabel("Upload - local to server | رفع - من جهازك للسيرفر:")
+        upbox = QLabel("Upload - local to server | رفع - من جهازك للخادم:")
         lay.addWidget(upbox)
         urow = QHBoxLayout()
         self.up_local = QLineEdit()
@@ -1383,7 +1383,7 @@ class SSHPanel(CmdRunner):
         urow2.addWidget(up)
         lay.addLayout(urow2)
 
-        dbox = QLabel("Download - server to local | تنزيل - من السيرفر لجهازك:")
+        dbox = QLabel("Download - server to local | تنزيل - من الخادم لجهازك:")
         lay.addWidget(dbox)
         drow = QHBoxLayout()
         self.dl_remote = QLineEdit("~/")
@@ -1399,7 +1399,7 @@ class SSHPanel(CmdRunner):
         prow = QHBoxLayout()
         self._scp_password = ""  # memory only, never saved
         self.scp_pw_btn = QPushButton("Password… | كلمة المرور…")
-        self.scp_pw_btn.setToolTip("Ask once and use password auth for scp (memory only) | باسورد للنقل، في الذاكرة بس")
+        self.scp_pw_btn.setToolTip("Ask once and use password auth for scp (memory only) | كلمة المرور للنقل، في الذاكرة بس")
         self.scp_pw_btn.clicked.connect(self.ask_scp_password)
         prow.addWidget(self.scp_pw_btn)
         trm = QPushButton("Run last transfer in terminal | تشغيل آخر نقل في الطرفية")
@@ -1435,12 +1435,12 @@ class SSHPanel(CmdRunner):
     def ask_scp_password(self):
         from PyQt5.QtWidgets import QInputDialog, QLineEdit as _LE
         user, host, _p, _k = self._target()
-        pw, ok = QInputDialog.getText(self, "scp password | باسورد النقل",
+        pw, ok = QInputDialog.getText(self, "scp password | كلمة المرور النقل",
                                       T("Password for %s@%s (memory only, never saved) | كلمة مرور %s@%s (في الذاكرة فقط، لا تُخزَّن)")
                                       % (user, host, user, host), _LE.Password)
         if ok:
             self._scp_password = pw
-            self.scp_pw_btn.setText("Password ✓ | الباسورد ✓" if pw else "Password… | كلمة المرور…")
+            self.scp_pw_btn.setText("Password ✓ | كلمة المرور ✓" if pw else "Password… | كلمة المرور…")
 
     def _scp_argv(self, src, dst):
         """scp argv for the current form target; BatchMode unless a session password is set."""

@@ -172,7 +172,7 @@ class FileExplorer(QWidget):
     def delete(self, p, confirmed=None):
         from .i18n import ask_yes_no, T
         if confirmed is None:
-            kind = T("folder and everything in it | الفولدر وكل اللي جواه") if os.path.isdir(p) else T("file | الملف")
+            kind = T("folder and everything in it | المجلد وكل اللي جواه") if os.path.isdir(p) else T("file | الملف")
             confirmed = ask_yes_no(self, T("Delete | حذف"),
                                    T("Permanently delete this %s? This cannot be undone.\n%s | "
                                      "تحذف %s نهائيا؟ مفيش رجوع.\n%s" % (kind, p, kind, p)))

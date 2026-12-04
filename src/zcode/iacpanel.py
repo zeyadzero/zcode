@@ -209,7 +209,7 @@ class IaCPanel(QWidget):
     def _inventory(self):
         w = QWidget()
         lay = QVBoxLayout(w)
-        note = QLabel("define your servers and export an inventory file | عرف سيرفراتك واطلع ملف الجرد")
+        note = QLabel("define your servers and export an inventory file | عرف خوادمك واطلع ملف الجرد")
         lay.addWidget(note)
         self.inv_table = QTableWidget(0, 4)
         self.inv_table.setHorizontalHeaderLabels(["Name", "Host/IP", "User", "Groups (comma)"])
@@ -251,7 +251,7 @@ class IaCPanel(QWidget):
         return "\n".join(out)
 
     def _preview_inv(self):
-        self.inv_out.setPlainText(self._inv_text() or "ضيف سيرفرات الأول | add hosts first")
+        self.inv_out.setPlainText(self._inv_text() or "ضيف خوادم الأول | add hosts first")
 
     def _save_inv(self):
         path, _ = QFileDialog.getSaveFileName(self, "احفظ inventory | save", "inventory.ini")
@@ -259,6 +259,6 @@ class IaCPanel(QWidget):
             try:
                 with open(path, "w", encoding="utf-8") as f:
                     f.write(self._inv_text() + "\n")
-                self.inv_out.setPlainText("اتحفظ ✓ | saved: " + path)
+                self.inv_out.setPlainText("تم الحفظ ✓ | saved: " + path)
             except OSError as ex:
                 self.inv_out.setPlainText("خطأ | error: " + str(ex))

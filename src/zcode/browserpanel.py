@@ -136,7 +136,7 @@ class Launcher(QWidget):
             "Z Code never stores passwords. Google/Microsoft sign-in and some "
             "MFA may block embedded browsers - that is their policy, not a bug."
             " | تسجيل الدخول بيفضل محفوظ لكل منصة (كوكيز على الجهاز). "
-            "Z Code مش بيخزن باسوردات خالص. جوجل ومايكروسوفت ممكن يرفضوا "
+            "Z Code مش بيخزن كلمات المرور خالص. جوجل ومايكروسوفت ممكن يرفضوا "
             "المتصفح المدمج - ده منهم مش عيب.")
         note.setWordWrap(True)
         note.setObjectName("hint")

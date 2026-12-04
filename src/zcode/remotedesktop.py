@@ -257,7 +257,7 @@ class RemotePanel(QWidget):
         form.addRow("", self.f_clip)
         form.addRow("", self.f_cert)
         rl.addLayout(form)
-        rl.addWidget(QLabel("Shared folders (RDP) | فولدرات مشاركة"))
+        rl.addWidget(QLabel("Shared folders (RDP) | مجلدات مشاركة"))
         self.f_drives = QListWidget()
         self.f_drives.setMaximumHeight(70)
         rl.addWidget(self.f_drives)
@@ -432,7 +432,7 @@ class RemotePanel(QWidget):
             row = len(self.profiles) - 1
         save_profiles(self.profiles, self._cfg)
         self._reload_list(row)
-        self._say("Saved. Passwords are never saved. | اتحفظ. الباسوردات مبتتحفظش.")
+        self._say("Saved. Passwords are never saved. | اتحفظ. كلمات المرور مبتتحفظش.")
         return True
 
     def _delete(self):
@@ -447,7 +447,7 @@ class RemotePanel(QWidget):
         self._reload_list(min(row, len(self.profiles) - 1) if self.profiles else None)
 
     def _add_drive(self):
-        d = QFileDialog.getExistingDirectory(self, "Share a folder | شارك فولدر")
+        d = QFileDialog.getExistingDirectory(self, "Share a folder | شارك مجلد")
         if d:
             self.f_drives.addItem(d)
             self._update_preview()
@@ -479,13 +479,13 @@ class RemotePanel(QWidget):
         cmd = exe + " " + " ".join(args)
         if kind:
             set_textT(self.preview, cmd + "   [password is asked at connect, sent over stdin] | " +
-                      cmd + "   [الباسورد بيتسأل وقت الاتصال، وبيتبعت stdin]")
+                      cmd + "   [كلمة المرور بيتسأل وقت الاتصال، وبيتبعت stdin]")
         else:
             self.preview.setText(cmd)
 
     def _prompt_password(self, who):
         pw, ok = QInputDialog.getText(self, "Z Code",
-                                      T("Password for %s (not saved) | الباسورد لـ %s (مبيتحفظش)" % (who, who)),
+                                      T("Password for %s (not saved) | كلمة المرور لـ %s (مبيتحفظش)" % (who, who)),
                                       QLineEdit.Password)
         return pw if ok else None
 

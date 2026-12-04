@@ -315,7 +315,7 @@ class PluginManagerWidget(QWidget):
         try:
             install_file(os.path.join(BUNDLED_DIR, fn))
             ok = self._enable(fn)
-            self._msg_text = ("installed %s | اتسطّبت %s" if ok else "installed with errors %s | اتسطّبت وفيها أخطاء %s") % (fn, fn)
+            self._msg_text = ("installed %s | تم تثبيت %s" if ok else "installed with errors %s | تم التثبيت مع وجود أخطاء: %s") % (fn, fn)
         except (OSError, ValueError) as e:
             self._msg_text = "install failed: %s | فشل التسطيب: %s" % (e, e)
         self.rebuild()
@@ -332,7 +332,7 @@ class PluginManagerWidget(QWidget):
             fn = install_file(path)
             self._tab_drop(fn)
             ok = self._enable(fn)
-            self._msg_text = ("installed %s | اتسطّبت %s" if ok else "installed with errors %s | اتسطّبت وفيها أخطاء %s") % (fn, fn)
+            self._msg_text = ("installed %s | تم تثبيت %s" if ok else "installed with errors %s | تم التثبيت مع وجود أخطاء: %s") % (fn, fn)
         except (OSError, ValueError) as e:
             self._msg_text = "install failed: %s | فشل التسطيب: %s" % (e, e)
         self.rebuild()

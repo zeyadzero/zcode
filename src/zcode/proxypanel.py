@@ -54,7 +54,7 @@ class HAProxyPage(CmdRunner):
         row.addWidget(self.bname)
         row.addStretch(1)
         lay.addLayout(row)
-        lay.addWidget(QLabel("servers (name host:port, one per line) | السيرفرات (اسم مضيف:منفذ، واحد في كل سطر):"))
+        lay.addWidget(QLabel("servers (name host:port, one per line) | الخوادم (اسم مضيف:منفذ، واحد في كل سطر):"))
         self.servers = QPlainTextEdit("app1 127.0.0.1:8001\napp2 127.0.0.1:8002")
         self.servers.setMaximumHeight(80)
         lay.addWidget(self.servers)

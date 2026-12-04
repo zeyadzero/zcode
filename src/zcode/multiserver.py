@@ -86,21 +86,21 @@ class MultiServerPanel(QWidget):
             return
         s = {"name": self.name.text().strip(), "host": self.host.text().strip(),
              "user": self.user.text().strip(), "port": int(ptxt)}
-        if not need(self, s["host"], "Type the server address (host) first. | اكتب عنوان السيرفر الأول."):
+        if not need(self, s["host"], "Type the server address (host) first. | اكتب عنوان الخادم الأول."):
             return
         self._append_row(s)
         save_servers(self._rows_data())
 
     def _remove(self):
         r = self.table.currentRow()
-        if not need(self, r >= 0, "Pick a server row to remove. | اختار سطر سيرفر تتمسحه."):
+        if not need(self, r >= 0, "Pick a server row to remove. | اختار سطر خادم تتمسحه."):
             return
         self.table.removeRow(r)
         save_servers(self._rows_data())
 
     def _ping_all(self):
         if not need(self, self.table.rowCount(),
-                    "Add a server first, then ping all. | ضيف سيرفر الأول، وبعدين اعمل بينج للكل."):
+                    "Add a server first, then ping all. | ضيف خادم الأول، وبعدين اعمل بينج للكل."):
             return
         for r in range(self.table.rowCount()):
             host = self.table.item(r, 1).text()
@@ -125,7 +125,7 @@ class MultiServerPanel(QWidget):
 
     def _ssh(self):
         r = self.table.currentRow()
-        if not need(self, r >= 0, "Pick a server row first. | اختار سطر سيرفر الأول."):
+        if not need(self, r >= 0, "Pick a server row first. | اختار سطر خادم الأول."):
             return
         user = self.table.item(r, 2).text()
         host = self.table.item(r, 1).text()

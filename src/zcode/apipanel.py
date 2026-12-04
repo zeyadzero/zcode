@@ -179,7 +179,7 @@ class MockServerPage(_ServerBase):
         lay = QVBoxLayout(self)
         lay.addWidget(self._hint(
             "A real HTTP server on 127.0.0.1 with the routes below. Reachable from this machine only. | "
-            "سيرفر HTTP حقيقي على 127.0.0.1 بالمسارات اللي تحت. متاح من الجهاز ده بس."))
+            "خادم HTTP حقيقي على 127.0.0.1 بالمسارات اللي تحت. متاح من الجهاز ده بس."))
         self.table = QTableWidget(1, 4)
         self.table.setHorizontalHeaderLabels(
             ["Method | الطريقة", "Path | المسار", "Status | الكود", "Body | الجسم"])

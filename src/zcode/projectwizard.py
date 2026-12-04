@@ -248,7 +248,7 @@ class ProjectWizardDialog(QDialog):
         locrow.addWidget(self.loc, 1)
         locrow.addWidget(lb)
         lw = QWidget(); lw.setLayout(locrow)
-        form.addRow(T("Create inside | الفولدر"), lw)
+        form.addRow(T("Create inside | المجلد"), lw)
         right.addLayout(form)
         self.git = QCheckBox(T("git init | جهّز مستودع جيت"))
         self.git.setChecked(True)
@@ -276,7 +276,7 @@ class ProjectWizardDialog(QDialog):
             self.desc.setText(T(tpl["desc"]))
 
     def _pick_dir(self):
-        d = QFileDialog.getExistingDirectory(self, T("Create inside | يتعمل جوه أنهي فولدر"), self.loc.text())
+        d = QFileDialog.getExistingDirectory(self, T("Create inside | يتعمل جوه أنهي مجلد"), self.loc.text())
         if d:
             self.loc.setText(d)
 

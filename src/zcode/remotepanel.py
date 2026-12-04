@@ -176,16 +176,16 @@ class WorkspacePanel(QWidget):
             return T("this folder is read-only for the user the connection runs as; try /tmp or the home folder | "
                      "هذا المجلد للقراءة فقط للمستخدم المتصل به. جرّب /tmp أو المجلد الرئيسي")
         if "password is required" in low:
-            return T("sudo needs a password on this server | السيرفر طالب باسورد لـ sudo")
+            return T("sudo needs a password on this server | الخادم طالب كلمة المرور لـ sudo")
         if "no such file" in low or "not found" in low:
             return T("it does not exist (any more) | غير موجود (أو حُذف)")
         if "file exists" in low or "already exists" in low:
             return T("something with that name already exists | يوجد عنصر بالاسم نفسه")
         if "timed out" in low:
-            return T("the server did not answer in time | السيرفر ماردش في الوقت")
+            return T("the server did not answer in time | الخادم ماردش في الوقت")
         if "not installed" in low:
             return raw
-        return T("the server refused it | السيرفر رفض")
+        return T("the server refused it | الخادم رفض")
 
     def _fail(self, what, path, ex):
         """One plain sentence with the path and the reason; the raw command output sits behind Details."""
@@ -222,7 +222,7 @@ class WorkspacePanel(QWidget):
 
     def ask_password(self):
         from PyQt5.QtWidgets import QInputDialog, QLineEdit as _LE
-        pw, ok = QInputDialog.getText(self, "SSH password | باسورد SSH",
+        pw, ok = QInputDialog.getText(self, "SSH password | كلمة المرور SSH",
                                       "Password for %s@%s (kept in memory only, never saved) | "
                                       "كلمة مرور %s@%s (في الذاكرة فقط، لا تُخزَّن)"
                                       % (self.user.text().strip(), self.host.text().strip(),
@@ -230,7 +230,7 @@ class WorkspacePanel(QWidget):
                                       _LE.Password)
         if ok:
             self._password = pw
-            self.pw_btn.setText(("Password ✓ | الباسورد ✓" if pw else "Password… | كلمة المرور…"))
+            self.pw_btn.setText(("Password ✓ | كلمة المرور ✓" if pw else "Password… | كلمة المرور…"))
             self._say("password auth on for this session - nothing stored | كلمة المرور مفعّلة لهذه الجلسة فقط"
                       if pw else "password cleared - key/agent auth | تم مسح كلمة المرور. المصادقة بالمفتاح أو agent")
 
@@ -352,7 +352,7 @@ class WorkspacePanel(QWidget):
                 it.setData(Qt.UserRole, (name, is_dir))
                 self.list.addItem(it)
             if not res:
-                ph = QListWidgetItem(T("(empty folder) | (فولدر فاضي)"))
+                ph = QListWidgetItem(T("(empty folder) | (مجلد فاضي)"))
                 ph.setFlags(Qt.NoItemFlags)
                 self.list.addItem(ph)
             self._say("%s  %s  (%d)" % (t.label(), path, len(res)))
@@ -457,7 +457,7 @@ class WorkspacePanel(QWidget):
 
         def done(res):
             if isinstance(res, Exception):
-                self._say(T("cannot open the folder | مش قادر أفتح الفولدر") + ": " + str(res))
+                self._say(T("cannot open the folder | مش قادر أفتح المجلد") + ": " + str(res))
                 return
             try:
                 if self.list.row(it) < 0 or it.data(Qt.UserRole + 1):
@@ -487,7 +487,7 @@ class WorkspacePanel(QWidget):
         from PyQt5.QtWidgets import QMenu
         m = QMenu(self)
         for label, fn in (("Open | فتح", lambda: self._open_item(self.list.currentItem())),
-                          ("Expand / collapse | افتح / اقفل الفولدر", self.toggle_current),
+                          ("Expand / collapse | افتح / اقفل المجلد", self.toggle_current),
                           ("New folder | مجلد جديد", self.new_folder),
                           ("Rename | تغيير الاسم", self.rename_selected),
                           ("Delete | مسح", self.delete_selected),
@@ -522,7 +522,7 @@ class WorkspacePanel(QWidget):
             return
         if not name:
             from PyQt5.QtWidgets import QInputDialog
-            name, ok = QInputDialog.getText(self, "Z Code", T("New folder name | اسم الفولدر الجديد"))
+            name, ok = QInputDialog.getText(self, "Z Code", T("New folder name | اسم المجلد الجديد"))
             if not ok or not name.strip():
                 return
         t, p = self.target, posixpath.join(self.cwd, name.strip())

@@ -158,7 +158,7 @@ LBL = {
     "sched": ("Cron schedule", "الجدولة"), "repo": ("Git repository", "رابط المستودع"),
     "branch": ("Branch", "الفرع"), "path": ("Manifest path", "مسار المانيفست"),
     "pkg": ("Package", "الحزمة"), "user": ("User", "المستخدم"),
-    "region": ("Region", "المنطقة"), "itype": ("Instance type", "نوع السيرفر"),
+    "region": ("Region", "المنطقة"), "itype": ("Instance type", "نوع الخادم"),
     "cidr": ("CIDR range", "نطاق الشبكة"), "bucket": ("Bucket", "الخزنة"),
     "reg": ("Registry", "مستودع الصور"), "cmd": ("Run command", "أمر التشغيل"),
     "dir": ("Folder", "المجلد"),
