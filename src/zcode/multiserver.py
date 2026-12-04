@@ -55,6 +55,9 @@ class MultiServerPanel(QWidget):
             row2.addWidget(b)
         row2.addStretch(1)
         lay.addLayout(row2)
+        self.status = QLabel("")
+        self.status.setWordWrap(True)
+        lay.addWidget(self.status)
         self._procs = []
         self._load()
         self.ssh_requested = None  # callable set by main window: (user, host, port) -> opens terminal tab
@@ -77,8 +80,12 @@ class MultiServerPanel(QWidget):
         return out
 
     def _add(self):
+        ptxt = self.port.text().strip() or "22"
+        if not need(self, ptxt.isdigit() and 0 < int(ptxt) < 65536,
+                    "Port must be a number between 1 and 65535. | البورت لازم يكون رقم من 1 لـ 65535."):
+            return
         s = {"name": self.name.text().strip(), "host": self.host.text().strip(),
-             "user": self.user.text().strip(), "port": int(self.port.text() or 22)}
+             "user": self.user.text().strip(), "port": int(ptxt)}
         if not need(self, s["host"], "Type the server address (host) first. | اكتب عنوان السيرفر الأول."):
             return
         self._append_row(s)
@@ -113,14 +120,18 @@ class MultiServerPanel(QWidget):
         up = out.startswith("up")
         it = self.table.item(row, 4)
         it.setText("up ✓" if up else "down ✗")
-        it.setForeground(QColor("#3EB489" if up else "#E06C75"))
+        from .theme import ui
+        it.setForeground(QColor(ui()["string"] if up else ui()["keyword"]))
 
     def _ssh(self):
         r = self.table.currentRow()
-        if r < 0:
+        if not need(self, r >= 0, "Pick a server row first. | اختار سطر سيرفر الأول."):
             return
         user = self.table.item(r, 2).text()
         host = self.table.item(r, 1).text()
         port = self.table.item(r, 3).text() or "22"
-        if self.ssh_requested and host:
-            self.ssh_requested(user, host, port)
+        if not need(self, host, "This row has no host. | السطر ده مفيهوش هوست."):
+            return
+        if not need(self, self.ssh_requested, "The terminal is not available here. | التيرمنال مش متاح هنا."):
+            return
+        self.ssh_requested(user, host, port)
