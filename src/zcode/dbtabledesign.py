@@ -9,7 +9,7 @@ from PyQt5.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, QLa
                              QAbstractItemView, QInputDialog)
 from PyQt5.QtCore import Qt
 
-from . import dbstudio
+from . import dbstudio, dbmigrate
 
 COMMON_TYPES = {
     "SQLite": ["INTEGER", "REAL", "TEXT", "BLOB"],
@@ -143,7 +143,8 @@ class EditTableDialog(QDialog):
         self.backend = backend
         self.table = table
         self.setWindowTitle("تصميم %s | design %s" % (table, table))
-        self.resize(680, 520)
+        self.dropped = False
+        self.resize(760, 560)
         lay = QVBoxLayout(self)
         tabs = QTabWidget()
         lay.addWidget(tabs)
@@ -178,6 +179,34 @@ class EditTableDialog(QDialog):
         row.addWidget(dropb)
         row.addWidget(ren)
         cl.addLayout(row)
+        row2 = QHBoxLayout()
+        self.col_type = QComboBox()
+        self.col_type.setEditable(True)
+        self.col_type.addItems(COMMON_TYPES.get(backend.kind, COMMON_TYPES["SQLite"]))
+        self.col_type.setMinimumWidth(130)
+        self.col_default = QLineEdit()
+        self.col_default.setPlaceholderText("DEFAULT جديد | new DEFAULT")
+        self.col_default.setMinimumWidth(110)
+        ttype = QPushButton("تغيير النوع | change type")
+        tdef = QPushButton("تغيير الافتراضي | change default")
+        tnn = QPushButton("تبديل NOT NULL | toggle NOT NULL")
+        tren = QPushButton("إعادة تسمية العمود | rename column")
+        ttype.clicked.connect(lambda: self._alter_col("type"))
+        tdef.clicked.connect(lambda: self._alter_col("default"))
+        tnn.clicked.connect(lambda: self._alter_col("notnull"))
+        tren.clicked.connect(lambda: self._alter_col("rename"))
+        for w in (self.col_type, ttype, self.col_default, tdef, tnn, tren):
+            row2.addWidget(w)
+        cl.addLayout(row2)
+        row3 = QHBoxLayout()
+        self.trunc = QPushButton("تفريغ الجدول | truncate table")
+        self.dropt = QPushButton("مسح الجدول | drop table")
+        self.trunc.clicked.connect(self._truncate)
+        self.dropt.clicked.connect(self._drop_table)
+        row3.addStretch(1)
+        row3.addWidget(self.trunc)
+        row3.addWidget(self.dropt)
+        cl.addLayout(row3)
         tabs.addTab(cw, "الأعمدة | columns")
         # ---- indexes ----
         iw = QWidget()
@@ -272,20 +301,86 @@ class EditTableDialog(QDialog):
         except Exception:
             pass
 
+    def _apply(self, statements, what="تغيير | change"):
+        """Show the statements, then run them only if the operator applies."""
+        try:
+            if not dbmigrate.preview_migration(self.backend, statements, self,
+                                               title="معاينة %s | preview %s" % (what, what)):
+                return False
+        except Exception as e:
+            QMessageBox.warning(self, "فشل | failed", "%s" % e)
+            return False
+        self._reload()
+        return True
+
     def _add_col(self):
         name = self.new_name.text().strip()
         if not name:
             return
         try:
-            dbstudio.alter_add_column(self.backend, self.table, name,
-                                      self.new_type.currentText().strip(),
-                                      self.new_nn.isChecked(),
-                                      self.new_default.text().strip() or None)
+            st = dbmigrate.sql_add_column(self.backend.kind, self.table, name,
+                                          self.new_type.currentText().strip(),
+                                          self.new_nn.isChecked(),
+                                          self.new_default.text().strip() or None)
         except Exception as e:
             QMessageBox.warning(self, "add column | إضافة عمود", "%s" % e)
             return
-        self.new_name.clear()
-        self._reload()
+        if self._apply(st, "إضافة عمود | add column"):
+            self.new_name.clear()
+
+    def _alter_col(self, which):
+        r = self.cols.currentRow()
+        if r < 0:
+            QMessageBox.information(self, "العمود | column",
+                                    "اختر عمودًا من القائمة أولًا | select a column first")
+            return
+        name = self.cols.item(r, 0).text()
+        try:
+            if which == "rename":
+                new, ok = QInputDialog.getText(self, "إعادة تسمية العمود | rename column",
+                                               "الاسم الجديد | new name:", text=name)
+                if not ok or not new.strip() or new.strip() == name:
+                    return
+                st = dbmigrate.sql_rename_column(self.backend.kind, self.table, name, new.strip())
+                self._apply(st, "إعادة تسمية العمود | rename column")
+            elif which == "type":
+                st = dbmigrate.sql_alter_column(self.backend, self.table, name,
+                                                new_type=self.col_type.currentText().strip())
+                self._apply(st, "تغيير النوع | change type")
+            elif which == "default":
+                st = dbmigrate.sql_alter_column(self.backend, self.table, name,
+                                                default=self.col_default.text().strip())
+                self._apply(st, "تغيير الافتراضي | change default")
+            elif which == "notnull":
+                meta = dbmigrate.column_meta(self.backend, self.table, name)
+                st = dbmigrate.sql_alter_column(self.backend, self.table, name,
+                                                not_null=not meta["not_null"])
+                self._apply(st, "تغيير NOT NULL | change NOT NULL")
+        except Exception as e:
+            QMessageBox.warning(self, "فشل | failed", "%s" % e)
+
+    def _truncate(self):
+        try:
+            st = dbmigrate.sql_truncate(self.backend.kind, self.table)
+        except Exception as e:
+            QMessageBox.warning(self, "truncate | تفريغ", "%s" % e)
+            return
+        if self._apply(st, "تفريغ الجدول | truncate table"):
+            QMessageBox.information(self, "تم | done",
+                                    "تم تفريغ %s | %s is empty now" % (self.table, self.table))
+
+    def _drop_table(self):
+        if QMessageBox.question(self, "drop table | مسح جدول",
+                                "امسح الجدول %s نهائي؟ | drop table %s for good?" % (self.table, self.table)) != QMessageBox.Yes:
+            return
+        try:
+            st = dbmigrate.sql_drop_table(self.backend.kind, self.table)
+        except Exception as e:
+            QMessageBox.warning(self, "drop table | مسح جدول", "%s" % e)
+            return
+        if self._apply(st, "مسح الجدول | drop table"):
+            self.dropped = True
+            self.accept()
 
     def _drop_col(self):
         r = self.cols.currentRow()
@@ -296,11 +391,11 @@ class EditTableDialog(QDialog):
                                 "امسح العمود %s نهائي؟ | drop column %s for good?" % (name, name)) != QMessageBox.Yes:
             return
         try:
-            dbstudio.alter_drop_column(self.backend, self.table, name)
+            st = dbmigrate.sql_drop_column(self.backend.kind, self.table, name)
         except Exception as e:
             QMessageBox.warning(self, "drop column | مسح عمود", "%s" % e)
             return
-        self._reload()
+        self._apply(st, "مسح عمود | drop column")
 
     def _rename(self):
         new, ok = QInputDialog.getText(self, "rename table | تغيير الاسم",
@@ -308,9 +403,11 @@ class EditTableDialog(QDialog):
         if not ok or not new.strip() or new.strip() == self.table:
             return
         try:
-            dbstudio.alter_rename_table(self.backend, self.table, new.strip())
+            st = dbmigrate.sql_rename_table(self.backend.kind, self.table, new.strip())
         except Exception as e:
             QMessageBox.warning(self, "rename | تغيير الاسم", "%s" % e)
+            return
+        if not self._apply(st, "تغيير اسم الجدول | rename table"):
             return
         self.table = new.strip()
         self.setWindowTitle("تصميم %s | design %s" % (self.table, self.table))
@@ -322,16 +419,17 @@ class EditTableDialog(QDialog):
         if not name or not cols:
             return
         try:
-            dbstudio.create_index(self.backend, self.table, name, cols, self.idx_unique.isChecked(),
-                                  method=self.idx_method.text().strip() or None,
-                                  where=self.idx_where.text().strip() or None,
-                                  raw=self.idx_expr.isChecked())
+            st = dbmigrate.sql_create_index(self.backend, self.table, name, cols,
+                                            unique=self.idx_unique.isChecked(),
+                                            method=self.idx_method.text().strip() or None,
+                                            where=self.idx_where.text().strip() or None,
+                                            raw=self.idx_expr.isChecked())
         except Exception as e:
             QMessageBox.warning(self, "create index | إنشاء فهرس", "%s" % e)
             return
-        self.idx_name.clear()
-        self.idx_cols.clear()
-        self._reload()
+        if self._apply(st, "إنشاء فهرس | create index"):
+            self.idx_name.clear()
+            self.idx_cols.clear()
 
     def _drop_idx(self):
         r = self.idxs.currentRow()
@@ -339,11 +437,11 @@ class EditTableDialog(QDialog):
             return
         name = self.idxs.item(r, 0).text()
         try:
-            dbstudio.drop_index(self.backend, self.table, name)
+            st = dbmigrate.sql_drop_index(self.backend.kind, self.table, name)
         except Exception as e:
             QMessageBox.warning(self, "drop index | مسح فهرس", "%s" % e)
             return
-        self._reload()
+        self._apply(st, "مسح فهرس | drop index")
 
     def _reload_cons(self):
         self.cons.setRowCount(0)
@@ -362,16 +460,16 @@ class EditTableDialog(QDialog):
         cols = [c.strip() for c in self.con_cols.text().split(",") if c.strip()]
         refc = [c.strip() for c in self.con_refcols.text().split(",") if c.strip()]
         try:
-            dbstudio.add_constraint(self.backend, self.table, typ,
-                                    name=self.con_name.text().strip() or None, columns=cols,
-                                    expr=self.con_expr.text(), ref_table=self.con_ref.text().strip() or None,
-                                    ref_cols=refc, on_delete=self.con_del.currentText() or None)
+            st = dbmigrate.sql_add_constraint(self.backend, self.table, typ,
+                                              name=self.con_name.text().strip() or None, columns=cols,
+                                              expr=self.con_expr.text(), ref_table=self.con_ref.text().strip() or None,
+                                              ref_cols=refc, on_delete=self.con_del.currentText() or None)
         except Exception as e:
             QMessageBox.warning(self, "add constraint | إضافة قيد", "%s" % e)
             return
-        for w in (self.con_name, self.con_cols, self.con_expr, self.con_ref, self.con_refcols):
-            w.clear()
-        self._reload()
+        if self._apply(st, "إضافة قيد | add constraint"):
+            for w in (self.con_name, self.con_cols, self.con_expr, self.con_ref, self.con_refcols):
+                w.clear()
 
     def _drop_con(self):
         r = self.cons.currentRow()
@@ -382,11 +480,11 @@ class EditTableDialog(QDialog):
                                 "امسح القيد %s؟ | drop constraint %s?" % (name, name)) != QMessageBox.Yes:
             return
         try:
-            dbstudio.drop_constraint(self.backend, self.table, name, typ)
+            st = dbmigrate.sql_drop_constraint(self.backend.kind, self.table, name, typ)
         except Exception as e:
             QMessageBox.warning(self, "drop constraint | مسح قيد", "%s" % e)
             return
-        self._reload()
+        self._apply(st, "مسح قيد | drop constraint")
 
     def _validate_con(self):
         r = self.cons.currentRow()

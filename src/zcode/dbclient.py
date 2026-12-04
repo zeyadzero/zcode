@@ -1678,6 +1678,10 @@ class DBPanel(QWidget):
             if k in SQL_KINDS:
                 menu.addAction("تصميم / تعديل الجدول | design / edit table",
                                lambda: self.design_table(data["conn"], data["table"]))
+                menu.addAction("تفريغ الجدول | truncate table",
+                               lambda: self.migrate_table(data["conn"], data["table"], "truncate"))
+                menu.addAction("مسح الجدول | drop table",
+                               lambda: self.migrate_table(data["conn"], data["table"], "drop"))
                 menu.addAction("استيراد ملف إلى هذا الجدول | import file into this table",
                                lambda: self.import_file(data["conn"], data["table"]))
                 menu.addAction("نقل إلى اتصال آخر | transfer to another connection",
@@ -1880,6 +1884,44 @@ class DBPanel(QWidget):
         from .dbtabledesign import EditTableDialog
         d = EditTableDialog(b, table, self)
         d.exec_()
+        self._refresh_after_migration(conn_name, table, getattr(d, "dropped", False),
+                                      getattr(d, "table", table))
+
+    def _refresh_after_migration(self, conn_name, table, dropped, new_name=None):
+        """Re-read the schema after a migration so the tree shows what is
+        really on the server, and say so in the status line."""
+        try:
+            ci = self._conn_item(conn_name)
+            if ci is not None:
+                ci.takeChildren()
+                self._populate_schema(ci, conn_name)
+        except Exception:
+            pass
+        if dropped:
+            self.status.setText("✓ تم مسح الجدول %s | dropped %s" % (table, table))
+        elif new_name and new_name != table:
+            self.status.setText("✓ الجدول أصبح %s | table is now %s" % (new_name, new_name))
+        else:
+            self.status.setText("✓ تم تحديث مخطط %s | schema of %s refreshed" % (table, table))
+
+    def migrate_table(self, conn_name, table, op):
+        """truncate / drop straight from the tree, previewed before it runs."""
+        b = self._backends.get(conn_name)
+        if not b:
+            return
+        from . import dbmigrate
+        try:
+            if op == "truncate":
+                st = dbmigrate.sql_truncate(b.kind, table)
+                title = "تفريغ %s | truncate %s" % (table, table)
+            else:
+                st = dbmigrate.sql_drop_table(b.kind, table)
+                title = "مسح %s | drop %s" % (table, table)
+        except Exception as e:
+            self.status.setText("✗ %s" % e)
+            return
+        if dbmigrate.preview_migration(b, st, self, title=title):
+            self._refresh_after_migration(conn_name, table, op == "drop")
 
     def show_triggers(self, conn_name, table):
         b = self._backends.get(conn_name)

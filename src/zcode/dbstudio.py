@@ -388,11 +388,8 @@ def alter_rename_table(backend, table, new_name):
     return sql
 
 
-def create_index(backend, table, name, columns, unique=False, method=None, where=None, raw=False):
-    """columns are quoted as identifiers unless raw=True (expression index,
-    PostgreSQL / SQLite). method: btree/hash/gin/gist (PG), BTREE/HASH (MariaDB).
-    where: partial-index predicate (PostgreSQL, SQLite, SQL Server only)."""
-    kind = backend.kind
+def index_sql(kind, table, name, columns, unique=False, method=None, where=None, raw=False):
+    """The CREATE INDEX text for this engine, built but not run."""
     if where and kind == "MySQL":
         raise RuntimeError("MariaDB/MySQL لا تدعم الفهرس الجزئي | MariaDB/MySQL has no partial indexes")
     if raw and kind in ("MySQL", "SQL Server"):
@@ -413,6 +410,15 @@ def create_index(backend, table, name, columns, unique=False, method=None, where
         sql += " USING %s" % method
     if where:
         sql += " WHERE %s" % where
+    return sql
+
+
+def create_index(backend, table, name, columns, unique=False, method=None, where=None, raw=False):
+    """columns are quoted as identifiers unless raw=True (expression index,
+    PostgreSQL / SQLite). method: btree/hash/gin/gist (PG), BTREE/HASH (MariaDB).
+    where: partial-index predicate (PostgreSQL, SQLite, SQL Server only)."""
+    sql = index_sql(backend.kind, table, name, columns, unique=unique, method=method,
+                    where=where, raw=raw)
     backend.execute(sql)
     return sql
 
