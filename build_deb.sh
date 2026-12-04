@@ -1,5 +1,7 @@
 #!/bin/bash
 set -e
+python3 test/bracket_lint.py || { echo "bracket lint failed"; exit 1; }
+python3 test/sweep_lint.py "$(git rev-list --max-parents=0 HEAD | tail -1)..HEAD" >/dev/null || { echo "polarity lint failed"; exit 1; }
 cd "$(dirname "$0")"
 PKG=z-code_3.90.9_all
 rm -rf dist/$PKG dist/$PKG.deb
