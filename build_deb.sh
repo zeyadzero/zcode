@@ -49,6 +49,17 @@ done
 python3 assets/trim_guide_pages.py \
   dist/$PKG/opt/z-code/zcode/data/guide/ar dist/$PKG/opt/z-code/zcode/data/guide/en \
   || echo "guide pages left untrimmed"
+# the in-app guide draws JPG pages only: the page count of each set must equal the
+# source PDF's, then no PDF ships (nothing in the app opens one)
+for L in ar en; do
+  U=$(echo $L | tr a-z A-Z)
+  GD=dist/$PKG/opt/z-code/zcode/data/guide
+  NP=$(pdfinfo "$GD/ZCode-User-Guide-$U.pdf" | awk '/^Pages:/{print $2}')
+  NJ=$(ls "$GD/$L"/page-*.jpg | wc -l)
+  [ "$NP" = "$NJ" ] || { echo "BUILD FAILED: guide $L has $NJ pages, source PDF has $NP" >&2; exit 1; }
+done
+rm -f dist/$PKG/opt/z-code/zcode/data/guide/*.pdf
+if find dist/$PKG -path '*data/guide/*' -name '*.pdf' | grep -q .; then echo "BUILD FAILED: a guide PDF is still in the payload" >&2; exit 1; fi
 find $V -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null || true
 find $V -name '*.pyc' -delete 2>/dev/null || true
 for b in $V/bin/*; do sed -i 's#^exec \(/usr/bin/\)\?python3 #exec \1python3 -B #' "$b"; done

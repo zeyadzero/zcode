@@ -2392,7 +2392,7 @@ class MainWindow(HubHost, QMainWindow):
         here = os.path.dirname(os.path.abspath(__file__))
         path = self.guide_pdf_path(lang)
         gdir = os.path.join(here, "data", "guide", lang)
-        if not os.path.exists(path) or not os.path.isdir(gdir):
+        if not os.path.isdir(gdir) or not any(f.endswith(".jpg") for f in os.listdir(gdir)):
             self.statusBar().showMessage(
                 T("the guide is missing from this install | الدليل مش موجود في التثبيت ده"), 6000)
             return
@@ -2412,7 +2412,7 @@ class MainWindow(HubHost, QMainWindow):
         if self.terminal_dock.height() < 420:
             self.resizeDocks([self.terminal_dock], [520], Qt.Vertical)
         self.statusBar().showMessage(
-            T("opened the guide | الدليل اتفتح") + ": %s" % os.path.basename(path), 5000)
+            T("opened the guide | الدليل اتفتح") + ": " + ("AR" if lang == "ar" else "EN"), 5000)
 
     # ---------- generators ----------
     def run_generator(self, g):
