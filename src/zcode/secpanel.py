@@ -157,7 +157,7 @@ class SecretsPage(CmdRunner):
         self.dir = QLineEdit()
         self.dir.setPlaceholderText("project folder (default: current) | فولدر المشروع")
         row.addWidget(self.dir, 1)
-        go = QPushButton("Scan | افحص")
+        go = QPushButton("Scan | فحص")
         go.setObjectName("accent")
         go.clicked.connect(self.scan)
         row.addWidget(go)
@@ -253,7 +253,7 @@ class VaultPage(QWidget):
         row.addWidget(b)
 
     def _pick(self):
-        f, _ = QFileDialog.getOpenFileName(self, "secrets | أسرار",
+        f, _ = QFileDialog.getOpenFileName(self, "secrets | Secrets",
                                            os.path.expanduser("~"))
         if f:
             self.file.setText(f)
@@ -293,7 +293,7 @@ class SBOMPage(CmdRunner):
         self.target.setPlaceholderText(
             "folder or image (default: project) | فولدر أو صورة (الافتراضي: المشروع)")
         row.addWidget(self.target, 1)
-        go = QPushButton("Generate SBOM | اعمل SBOM")
+        go = QPushButton("Generate SBOM | إنشاء SBOM")
         go.setObjectName("accent")
         go.clicked.connect(self.scan)
         row.addWidget(go)
@@ -433,7 +433,7 @@ class TrivyPage(CmdRunner):
         self.target.setPlaceholderText(
             "target: folder, or image for image mode | الهدف: فولدر، أو صورة في وضع image")
         row.addWidget(self.target, 1)
-        go = QPushButton("Scan | افحص")
+        go = QPushButton("Scan | فحص")
         go.setObjectName("accent")
         go.clicked.connect(self.scan)
         row.addWidget(go)
@@ -494,7 +494,7 @@ class HadolintPage(CmdRunner):
         pick = QPushButton("…")
         pick.clicked.connect(self._pick)
         row.addWidget(pick)
-        go = QPushButton("Lint | افحص")
+        go = QPushButton("Lint | فحص")
         go.setObjectName("accent")
         go.clicked.connect(self.lint)
         row.addWidget(go)
@@ -560,9 +560,9 @@ class SecurityTabsPanel(QWidget):
         self.hadolint = HadolintPage(get_cwd)
         self.tabs.addTab(self.secscan, "SecScan | فحص")
         self.tabs.addTab(self.sectools, "Sec Tools | أدوات")
-        self.tabs.addTab(self.secrets, "Secrets | أسرار")
-        self.tabs.addTab(self.vault, "Vault | خزنة")
+        self.tabs.addTab(self.secrets, "Secrets | Secrets")
+        self.tabs.addTab(self.vault, "Vault | Vault")
         self.tabs.addTab(self.sbom, "SBOM")
         self.tabs.addTab(self.depaudit, "Dep Audit | تدقيق")
-        self.tabs.addTab(self.trivy, "Trivy | تريفي")
+        self.tabs.addTab(self.trivy, "Trivy | Trivy")
         self.tabs.addTab(self.hadolint, "Hadolint")

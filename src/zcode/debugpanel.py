@@ -52,14 +52,14 @@ class DebugPanel(QWidget):
         _outer.addWidget(_sa)
         lay = QVBoxLayout(_body)
         row = QHBoxLayout()
-        self.start_btn = QPushButton("start | ابدأ")
+        self.start_btn = QPushButton("start | بدء")
         self.start_btn.setObjectName("accent")
         self.start_btn.clicked.connect(self.start)
         row.addWidget(self.start_btn)
         self._step_buttons = []
-        for label, cmd in (("continue | كمّل", "continue"), ("pause | وقّف", "pause"),
-                           ("over | فوق", "next"), ("into | جوّا", "stepIn"),
-                           ("out | برّا", "stepOut")):
+        for label, cmd in (("continue | كمّل", "continue"), ("pause | إيقاف", "pause"),
+                           ("over | تخطٍّ", "next"), ("into | دخول", "stepIn"),
+                           ("out | خروج", "stepOut")):
             b = QPushButton(label)
             b.clicked.connect(lambda _=False, c=cmd: self._step(c))
             b.setEnabled(False)
@@ -92,7 +92,7 @@ class DebugPanel(QWidget):
         self.status.setObjectName("hint")
         self.status.setWordWrap(True)
         set_textT(self.status, "Press start: the program pauses at the first line (or at your breakpoint). Then use over / into / out to go line by line. | "
-                  "اضغط ابدأ: البرنامج بيقف عند أول سطر (أو عند نقطة التوقف). بعدها استخدم فوق / جوّا / برّا عشان تمشي سطر سطر.")
+                  "انقر زر بدء: يتوقف البرنامج عند أول سطر (أو عند نقطة التوقف). بعدها استخدم أزرار تخطٍّ / دخول / خروج للتنقل سطرًا بسطر.")
         lay.addWidget(self.status)
 
         split = QSplitter(Qt.Horizontal)
@@ -107,9 +107,9 @@ class DebugPanel(QWidget):
         brow = QHBoxLayout()
         brow.addWidget(QLabel("breakpoints | نقاط التوقف:"))
         brow.addStretch(1)
-        brm = QPushButton("remove | احذف")
+        brm = QPushButton("remove | حذف")
         brm.clicked.connect(self._bp_remove_selected)
-        brall = QPushButton("remove all | احذف الكل")
+        brall = QPushButton("remove all | حذف الكل")
         brall.clicked.connect(self._bp_remove_all)
         for _b in (brm, brall):
             _b.setMinimumHeight(28)
@@ -163,7 +163,7 @@ class DebugPanel(QWidget):
         if python_adapter_cmd() is None:
             set_textT(self.note,
                       "The bundled debugpy is missing: reinstall Z Code. Until then Start uses the terminal "
-                      "debugger (pdb / bash -x / gdb). | debugpy المدمج ناقص: أعد تثبيت Z Code. إلى أن يُثبَّت، سيستخدم زر ابدأ مُنقِّح الطرفية (pdb / bash -x / gdb)."
+                      "debugger (pdb / bash -x / gdb). | debugpy المدمج ناقص: أعد تثبيت Z Code. إلى أن يُثبَّت، سيستخدم زر بدء مُنقِّح الطرفية (pdb / bash -x / gdb)."
                       )
 
     # ---------------- session lifecycle ----------------
@@ -540,7 +540,7 @@ class DebugPanel(QWidget):
             code = body.get("exitCode") if isinstance(body, dict) else None
             self.out.appendPlainText("\n" + T("debug session ended | انتهت جلسة التصحيح")
                                      + ("  (exit %s)" % code if code is not None else ""))
-            set_textT(self.status, "Session ended. Press start to debug again. | انتهت الجلسة. انقر زر ابدأ للتنقيح من جديد.")
+            set_textT(self.status, "Session ended. Press start to debug again. | انتهت الجلسة. انقر زر بدء للتنقيح من جديد.")
             self._set_session_ui(False)
             self._stopped = False
             self._clear_current_line()

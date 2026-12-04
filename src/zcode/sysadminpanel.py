@@ -115,7 +115,7 @@ class SectionPage(CmdRunner):
         self.cmd.setPlaceholderText(
             "custom command (runs as your user, no sudo) | أمر مخصص (بلا sudo)")
         self.cmd.returnPressed.connect(self._run_custom)
-        runb = QPushButton("Run | شغّل")
+        runb = QPushButton("Run | تشغيل")
         runb.clicked.connect(self._run_custom)
         row.addWidget(self.cmd, 1)
         row.addWidget(runb)

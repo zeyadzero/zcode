@@ -200,7 +200,7 @@ class MockServerPage(_ServerBase):
         self.port.setRange(1024, 65535)
         self.port.setValue(8901)
         row.addWidget(self.port)
-        self.toggle = QPushButton("Start | شغّل")
+        self.toggle = QPushButton("Start | تشغيل")
         self.toggle.setObjectName("accent")
         self.toggle.clicked.connect(self._toggle)
         row.addWidget(self.toggle)
@@ -247,7 +247,7 @@ class MockServerPage(_ServerBase):
     def _toggle(self):
         if self._srv is not None:
             self._stop()
-            self.toggle.setText(T("Start | شغّل"))
+            self.toggle.setText(T("Start | تشغيل"))
             self.url_label.setText("")
             return
         routes = self.routes()
@@ -259,7 +259,7 @@ class MockServerPage(_ServerBase):
         except OSError as e:
             self.url_label.setText(T("cannot bind: %s | مش قادر يحجز البورت: %s" % (e, e)))
             return
-        self.toggle.setText(T("Stop | وقّف"))
+        self.toggle.setText(T("Stop | إيقاف"))
         self.url_label.setText("http://127.0.0.1:%d  (%d routes)" % (port, len(routes)))
 
 
@@ -283,14 +283,14 @@ class WebhookPage(_ServerBase):
         self.port.setRange(1024, 65535)
         self.port.setValue(8902)
         row.addWidget(self.port)
-        self.toggle = QPushButton("Start | شغّل")
+        self.toggle = QPushButton("Start | تشغيل")
         self.toggle.setObjectName("accent")
         self.toggle.clicked.connect(self._toggle)
         row.addWidget(self.toggle)
-        test = QPushButton("Send test POST | جرّب POST")
+        test = QPushButton("Send test POST | تجربة POST")
         test.clicked.connect(self._test_post)
         row.addWidget(test)
-        clear = QPushButton("Clear | امسح")
+        clear = QPushButton("Clear | مسح")
         clear.clicked.connect(lambda: self.table.setRowCount(0))
         row.addWidget(clear)
         row.addStretch(1)
@@ -322,7 +322,7 @@ class WebhookPage(_ServerBase):
     def _toggle(self):
         if self._srv is not None:
             self._stop()
-            self.toggle.setText(T("Start | شغّل"))
+            self.toggle.setText(T("Start | تشغيل"))
             self.url_label.setText("")
             return
         try:
@@ -332,7 +332,7 @@ class WebhookPage(_ServerBase):
         except OSError as e:
             self.url_label.setText(T("cannot bind: %s | مش قادر يحجز البورت: %s" % (e, e)))
             return
-        self.toggle.setText(T("Stop | وقّف"))
+        self.toggle.setText(T("Stop | إيقاف"))
         self.url_label.setText("http://127.0.0.1:%d/<anything>" % port)
 
     def _test_post(self):
@@ -386,7 +386,7 @@ class LoadTestPage(CmdRunner):
             row.addWidget(self.tool)
         else:
             self.tool = None
-        go = QPushButton("Run | ابدأ")
+        go = QPushButton("Run | بدء")
         go.setObjectName("accent")
         go.clicked.connect(self.run_test)
         row.addWidget(go)
@@ -464,6 +464,6 @@ class ApiTabsPanel(QWidget):
         self.webhook = WebhookPage()
         self.load = LoadTestPage()
         self.tabs.addTab(self.client, "Client | عميل")
-        self.tabs.addTab(self.mock, "Mock server | سيرفر وهمي")
-        self.tabs.addTab(self.webhook, "Webhooks | ويبهوك")
-        self.tabs.addTab(self.load, "Load test | حمل")
+        self.tabs.addTab(self.mock, "Mock server | خادم تجريبي")
+        self.tabs.addTab(self.webhook, "Webhooks | Webhook")
+        self.tabs.addTab(self.load, "Load test | تحميل")

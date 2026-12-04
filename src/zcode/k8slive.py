@@ -102,10 +102,10 @@ class LivePage(CmdRunner):
         lay.addWidget(self.table, 1)
 
         brow = QHBoxLayout()
-        for label, fn in (("Logs | اللوجات", self.logs),
+        for label, fn in (("Logs | السجلات", self.logs),
                           ("Describe | وصف", self.describe),
-                          ("Exec shell | شيل", self.exec_shell),
-                          ("Delete pod | امسح", self.delete_pod)):
+                          ("Exec shell | إزالة", self.exec_shell),
+                          ("Delete pod | مسح", self.delete_pod)):
             b = QPushButton(label)
             b.clicked.connect(fn)
             brow.addWidget(b)
@@ -209,14 +209,14 @@ class PortForwardPage(QWidget):
         self.rport.setValue(80)
         form.addRow("remote port | بورت الهدف", self.rport)
         lay.addLayout(form)
-        sb = QPushButton("Start forward | ابدأ الوصلة")
+        sb = QPushButton("Start forward | بدء الربط")
         sb.setObjectName("accent")
         sb.clicked.connect(self.start)
         lay.addWidget(sb)
         lay.addWidget(QLabel("Active forwards | الوصلات الشغالة:"))
         self.list = QListWidget()
         lay.addWidget(self.list, 1)
-        stop = QPushButton("Stop selected | وقّف المختارة")
+        stop = QPushButton("Stop selected | إيقاف المحدد")
         stop.clicked.connect(self.stop_sel)
         lay.addWidget(stop)
         self.out = OutputBox()
@@ -291,11 +291,11 @@ class SecretsEnvPage(CmdRunner):
         form.addRow("namespace | النيم سبيس", self.ns)
         lay.addLayout(form)
         row = QHBoxLayout()
-        fetch = QPushButton("Fetch & diff | هات وقارن")
+        fetch = QPushButton("Fetch & diff | جلب ومقارنة")
         fetch.setObjectName("accent")
         fetch.clicked.connect(self.fetch)
         row.addWidget(fetch)
-        self.show_vals = QCheckBox("Show values | أظهر القيم")
+        self.show_vals = QCheckBox("Show values | إظهار القيم")
         self.show_vals.toggled.connect(lambda _on: self._render())
         row.addWidget(self.show_vals)
         row.addStretch(1)
@@ -388,12 +388,12 @@ class K8sLivePanel(QWidget):
         self.secrets = SecretsEnvPage(get_cwd, which)
         self.ctxbar.context_changed.connect(self._ctx_switched)
         self.tabs.addTab(self.resources, "Resources | الموارد")
-        self.tabs.addTab(self.live, "Live | لايف")
-        self.tabs.addTab(self.pf, "Port-forward | بورت فورورد")
-        self.tabs.addTab(self.secrets, "Secrets⇄.env | سيكرت")
+        self.tabs.addTab(self.live, "Live | مباشر")
+        self.tabs.addTab(self.pf, "Port-forward | إعادة توجيه المنافذ")
+        self.tabs.addTab(self.secrets, "Secrets⇄.env | Secret")
         from .galaxykube import KubeadmPage
         self.kubeadm = KubeadmPage(run_in_terminal=run_in_terminal, get_cwd=get_cwd)
-        self.tabs.addTab(self.kubeadm, "kubeadm | كيوب ادم")
+        self.tabs.addTab(self.kubeadm, "kubeadm | kubeadm")
 
 
 def _ctx_switched(self):

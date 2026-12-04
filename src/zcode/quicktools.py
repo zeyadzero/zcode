@@ -101,7 +101,7 @@ class QuickTools(QWidget):
         tabs.addTab(self._hash(), "Hash")
         tabs.addTab(self._regex(), "Regex")
         tabs.addTab(self._envjson(), "env⇄json")
-        tabs.addTab(self._secrets(), "Secrets | أسرار")
+        tabs.addTab(self._secrets(), "Secrets | Secrets")
 
     def _jwt(self):
         w, lay = _page(self)
@@ -125,7 +125,7 @@ class QuickTools(QWidget):
             except Exception as ex:
                 out.setPlainText("")
                 status.setText("invalid token ✗ | توكن غلط ✗ " + str(ex)[:120])
-        btn = QPushButton("Decode | فك")
+        btn = QPushButton("Decode | فك الترميز")
         btn.setObjectName("accent")
         btn.clicked.connect(dec)
         lay.addWidget(src, 1); lay.addWidget(btn); lay.addWidget(out, 1); lay.addWidget(status)
@@ -202,7 +202,7 @@ class QuickTools(QWidget):
         ]
         for label, rx in BLOCKS:
             block.addItem(label, rx.replace("\\\\", "\\"))
-        addb = QPushButton("+ أضف | add")
+        addb = QPushButton("+ إضافة | add")
         clrb = QPushButton("مسح | clear")
         brow.addWidget(block, 1); brow.addWidget(addb); brow.addWidget(clrb)
         lay.addLayout(brow)
@@ -258,14 +258,14 @@ class QuickTools(QWidget):
         pick = QPushButton("…")
         pick.clicked.connect(lambda: path.setText(
             QFileDialog.getExistingDirectory(w, "المجلد | directory", path.text()) or path.text()))
-        go = QPushButton("Scan | افحص")
+        go = QPushButton("Scan | فحص")
         go.setObjectName("accent")
-        stop = QPushButton("Stop | وقّف")
+        stop = QPushButton("Stop | إيقاف")
         stop.setEnabled(False)
         row.addWidget(path, 1); row.addWidget(pick); row.addWidget(go); row.addWidget(stop)
         tree = QTreeWidget()
         tree.setHeaderLabels(["Type | النوع", "File:line | الملف"])
-        status = QLabel("Pick a folder and press Scan. | اختار فولدر واضغط افحص.")
+        status = QLabel("Pick a folder and press Scan. | اختر مجلدًا ثم انقر زر فحص.")
         state = {"th": None}
 
         def hit(name, loc):

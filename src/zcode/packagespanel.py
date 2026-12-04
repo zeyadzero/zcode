@@ -236,7 +236,7 @@ class PackagesPanel(QWidget):
         self.project.editingFinished.connect(self.refresh)
         self.refresh_btn = QPushButton("Refresh | تحديث")
         self.refresh_btn.clicked.connect(self.refresh)
-        self.check_btn = QPushButton("Check updates | شوف التحديثات")
+        self.check_btn = QPushButton("Check updates | عرض التحديثات")
         self.check_btn.clicked.connect(self.check_outdated)
         for w in (self.eco, self.project, self.refresh_btn, self.check_btn):
             top.addWidget(w)

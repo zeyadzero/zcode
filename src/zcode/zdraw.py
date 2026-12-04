@@ -56,7 +56,7 @@ PALETTE = [
     ("server", "Server | سيرفر", "#3EB489", "Network", "SRV"),
     ("router", "Router | راوتر", "#3EB489", "Network", "RTR"),
     ("switch", "Switch | سويتش", "#3EB489", "Network", "SW"),
-    ("firewall", "Firewall | جدار", "#E06C75", "Network", "FW"),
+    ("firewall", "Firewall | جدار الحماية", "#E06C75", "Network", "FW"),
     ("lb", "Load balancer", "#3EB489", "Network", "LB"),
     ("cloud", "Cloud / Internet", "#8A94B8", "Network", "NET"),
     ("vpc", "VPC box | حاوية", "#8A94B8", "Containers", ""),
@@ -522,26 +522,26 @@ class DrawCanvas(QGraphicsView):
         item = self.itemAt(ev.pos())
         menu = QMenu(self)
         if isinstance(item, ShapeItem):
-            menu.addAction("rename | أعد تسمية", lambda: self.panel.rename_item(item))
+            menu.addAction("rename | إعادة تسمية", lambda: self.panel.rename_item(item))
             menu.addAction("color... | لون", lambda: self.panel.color_item(item))
             menu.addSeparator()
             am = menu.addMenu("align | محاذاة")
             for key, lbl in (("left", "left | يسار"), ("center", "center | نص"),
-                             ("right", "right | يمين"), ("top", "top | فوق"),
-                             ("middle", "middle | وسط"), ("bottom", "bottom | تحت")):
+                             ("right", "right | يمين"), ("top", "top | أعلى"),
+                             ("middle", "middle | وسط"), ("bottom", "bottom | أسفل")):
                 am.addAction(lbl, lambda kk=key: self.panel.align_selected(kk))
-            am.addAction("distribute H | وزع أفقي", lambda: self.panel.distribute_selected("h"))
-            am.addAction("distribute V | وزع رأسي", lambda: self.panel.distribute_selected("v"))
-            menu.addAction("group | جمّع  Ctrl+G", self.panel.group_selected)
+            am.addAction("distribute H | توزيع أفقي", lambda: self.panel.distribute_selected("h"))
+            am.addAction("distribute V | توزيع رأسي", lambda: self.panel.distribute_selected("v"))
+            menu.addAction("group | تجميع  Ctrl+G", self.panel.group_selected)
             menu.addAction("ungroup | فك التجميع", self.panel.ungroup_selected)
             lm = menu.addMenu("layer | طبقة")
             for lay in self.panel.layer_names():
                 lm.addAction(lay, lambda ln=lay: self.panel.set_layer(item, ln))
             menu.addSeparator()
-            menu.addAction("delete | امسح", self.panel.delete_selected)
+            menu.addAction("delete | مسح", self.panel.delete_selected)
         else:
             menu.addAction("paste | لصق  Ctrl+V", self.panel.paste)
-            menu.addAction("select all | حدد الكل  Ctrl+A", lambda: [
+            menu.addAction("select all | تحديد الكل  Ctrl+A", lambda: [
                 it.setSelected(True) for it in self.panel.items()])
             menu.addSeparator()
             menu.addAction("zoom fit | ملاءمة", self.panel.zoom_fit)
@@ -677,14 +677,14 @@ class DrawPanel(QWidget):
         act("copy | نسخ", self.copy_selected, tip="copy | نسخ Ctrl+C")
         act("paste | لصق", self.paste, tip="paste | لصق Ctrl+V")
         act("group | جمّع", self.group_selected, tip="group | تجميع Ctrl+G")
-        act("ungrp | فك", self.ungroup_selected, tip="ungroup | فك Ctrl+Shift+G")
-        act("del | امسح", self.delete_selected, tip="delete | مسح Del")
+        act("ungrp | فك التجميع", self.ungroup_selected, tip="ungroup | فك التجميع  Ctrl+Shift+G")
+        act("del | مسح", self.delete_selected, tip="delete | مسح Del")
         tb.addSeparator()
         act("grid | شبكة", self._toggle_grid, checkable=True, checked=True, tip="show grid")
         act("snap | التصاق", self._toggle_snap, checkable=True, checked=True, tip="snap to grid")
         tb.addSeparator()
-        act("open | افتح", self.open_diagram, tip="open .zdraw/.drawio/.xml/.mmd | افتح ملف")
-        act("save | احفظ", self.save_diagram, tip="save | احفظ Ctrl+S")
+        act("open | فتح", self.open_diagram, tip="open .zdraw/.drawio/.xml/.mmd | فتح ملف")
+        act("save | حفظ", self.save_diagram, tip="save | احفظ Ctrl+S")
         act("save as | حفظ كـ", self.save_diagram_as, tip="save as .zdraw or .drawio | حفظ كـ")
         tb.addSeparator()
         act("z+", lambda: self._zoom_by(1.2))
@@ -712,7 +712,7 @@ class DrawPanel(QWidget):
         pl.addWidget(QLabel("الخصائص | properties"))
         self.p_label = QLabel("—")
         pl.addWidget(self.p_label)
-        rn = QPushButton("rename | أعد تسمية")
+        rn = QPushButton("rename | إعادة تسمية")
         rn.clicked.connect(lambda: self._for_selected(self.rename_item))
         pl.addWidget(rn)
         cc = QPushButton("fill color... | لون التعبئة")
@@ -763,7 +763,7 @@ class DrawPanel(QWidget):
         l.setContentsMargins(0, 0, 0, 0)
         self.icon_search = QComboBox()
         self.icon_search.setEditable(True)
-        self.icon_search.setPlaceholderText("ابحث | search icons...")
+        self.icon_search.setPlaceholderText("بحث | search icons...")
         self.icon_search.lineEdit().textChanged.connect(self._refresh_icon_list)
         l.addWidget(self.icon_search)
         self.icon_cat = QComboBox()
@@ -972,7 +972,7 @@ class DrawPanel(QWidget):
     def rename_item(self, it):
         if not isinstance(it, ShapeItem):
             return
-        label, ok = QInputDialog.getText(self, "أعد تسمية | rename", "label:", text=it.label)
+        label, ok = QInputDialog.getText(self, "إعادة تسمية | rename", "label:", text=it.label)
         if ok and label.strip():
             self._snapshot_push()
             it.label = label.strip()
@@ -1109,7 +1109,7 @@ class DrawPanel(QWidget):
     # ---------- files ----------
     def open_diagram(self):
         path, _ = QFileDialog.getOpenFileName(
-            self, "افتح | open", "",
+            self, "فتح | open", "",
             "Diagrams (*.zdraw *.drawio *.xml *.mmd);;Z Draw (*.zdraw);;draw.io (*.drawio *.xml);;Mermaid (*.mmd)")
         if not path:
             return
@@ -1309,7 +1309,7 @@ document.querySelectorAll('.node').forEach(n => n.addEventListener('click', () =
         else:
             body = svg
             filt, default = "SVG (*.svg)", "diagram.svg"
-        path, _ = QFileDialog.getSaveFileName(self, "صدّر | export", default, filt)
+        path, _ = QFileDialog.getSaveFileName(self, "تصدير | export", default, filt)
         if path:
             with open(path, "w", encoding="utf-8") as f:
                 f.write(body)

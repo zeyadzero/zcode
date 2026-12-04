@@ -133,7 +133,7 @@ class CommitGraphView(QWidget):
                        lambda: self.commit_selected.emit(commit.full))
         menu.addAction("Checkout | تبديل",
                        lambda: run(["checkout", short]))
-        menu.addAction("New branch here | فرع جديد هنا", lambda: self._branch_here(short))
+        menu.addAction("New branch here | فرع جديد من هنا", lambda: self._branch_here(short))
         cur = self.current_branch()
         menu.addAction("Merge into %s | دمج" % cur,
                        lambda: run(["merge", short]))

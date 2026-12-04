@@ -48,7 +48,7 @@ class DockerBuilders(QWidget):
         self.cmd = QLineEdit('["python", "app.py"]')
         self.cmd.setPlaceholderText('e.g. ["python", "app.py"] | مثال: ["python", "app.py"]')
         lay.addWidget(self.cmd)
-        gen = QPushButton("ولّد | generate")
+        gen = QPushButton("توليد | generate")
         gen.setObjectName("accent")
         gen.clicked.connect(self._gen_dockerfile)
         lay.addWidget(gen)
@@ -58,7 +58,7 @@ class DockerBuilders(QWidget):
         self.df_size = QLabel("")
         lay.addWidget(self.df_size)
         row2 = QHBoxLayout()
-        saveb = QPushButton("احفظ في المشروع | save to project")
+        saveb = QPushButton("حفظ في المشروع | save to project")
         saveb.clicked.connect(lambda: self._save(self.df_out.toPlainText(), "Dockerfile"))
         row2.addWidget(saveb)
         lay.addLayout(row2)
@@ -90,7 +90,7 @@ class DockerBuilders(QWidget):
     def _save(self, text, fname):
         if not text.strip():
             return
-        path, _ = QFileDialog.getSaveFileName(self, "احفظ | save", fname)
+        path, _ = QFileDialog.getSaveFileName(self, "حفظ | save", fname)
         if path:
             with open(path, "w", encoding="utf-8") as f:
                 f.write(text)
@@ -116,7 +116,7 @@ class DockerBuilders(QWidget):
         self.compose_out = QPlainTextEdit()
         self.compose_out.setReadOnly(True)
         lay.addWidget(self.compose_out, 1)
-        saveb = QPushButton("احفظ docker-compose.yml | save")
+        saveb = QPushButton("حفظ docker-compose.yml | save")
         saveb.clicked.connect(lambda: self._save(self.compose_out.toPlainText(), "docker-compose.yml"))
         lay.addWidget(saveb)
         self._services = []

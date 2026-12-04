@@ -53,17 +53,17 @@ class HttpClient(QWidget):
         self.method.addItems(["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"])
         self.url = QLineEdit()
         self.url.setPlaceholderText("https://api.example.com/endpoint")
-        send = QPushButton("ابعت | Send")
+        send = QPushButton("إرسال | Send")
         send.setObjectName("accent")
         send.clicked.connect(self.send)
         row.addWidget(self.method)
         row.addWidget(self.url, 1)
         row.addWidget(send)
-        imp = QPushButton("افتح | open")
+        imp = QPushButton("فتح | open")
         imp.setToolTip("Postman collection v2.1 / .http / .rest | افتح مجموعة")
         imp.clicked.connect(self.import_file)
         row.addWidget(imp)
-        exp = QPushButton("صدّر | export")
+        exp = QPushButton("تصدير | export")
         exp.clicked.connect(self.export_file)
         row.addWidget(exp)
         saveb = QPushButton("+ احفظها | save req")
@@ -157,7 +157,7 @@ class HttpClient(QWidget):
     def import_file(self):
         from . import httpfmt
         path, _ = QFileDialog.getOpenFileName(
-            self, "افتح | open", "",
+            self, "فتح | open", "",
             "HTTP collections (*.json *.http *.rest)")
         if not path:
             return
@@ -190,7 +190,7 @@ class HttpClient(QWidget):
                 return
             reqs = [cur]
         path, filt = QFileDialog.getSaveFileName(
-            self, "صدّر | export", "collection.json",
+            self, "تصدير | export", "collection.json",
             "Postman collection v2.1 (*.json);;.http file (*.http)")
         if not path:
             return

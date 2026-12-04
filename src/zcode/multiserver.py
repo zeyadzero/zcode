@@ -35,7 +35,7 @@ class MultiServerPanel(QWidget):
         self.host = QLineEdit(); self.host.setPlaceholderText("host or IP | الهوست أو العنوان")
         self.user = QLineEdit(); self.user.setPlaceholderText("user | المستخدم")
         self.port = QLineEdit("22"); self.port.setMaximumWidth(60)
-        addb = QPushButton("+ سيرفر | add")
+        addb = QPushButton("+ خادم | add")
         addb.setObjectName("accent")
         addb.clicked.connect(self._add)
         for x in (self.name, self.host, self.user, self.port, addb):

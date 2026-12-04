@@ -38,7 +38,7 @@ class TodoPanel(QWidget):
         self.open_at_line = open_at_line
         lay = QVBoxLayout(self)
         row = QHBoxLayout()
-        ref = QPushButton("امسح المشروع | rescan")
+        ref = QPushButton("مسح المشروع | rescan")
         ref.setObjectName("accent")
         ref.clicked.connect(self.scan)
         row.addWidget(ref)

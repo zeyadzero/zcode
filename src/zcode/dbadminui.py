@@ -38,7 +38,7 @@ class SessionsDialog(QDialog):
         row = QHBoxLayout()
         ref = QPushButton("تحديث | refresh")
         ref.clicked.connect(self.reload)
-        kill = QPushButton("أنهِ الجلسة المحددة | kill selected")
+        kill = QPushButton("إنهاء الجلسة المحددة | kill selected")
         kill.setObjectName("danger")
         kill.clicked.connect(self._kill)
         row.addWidget(ref)
@@ -102,7 +102,7 @@ class UsersDialog(QDialog):
                           ("امنح | grant", self._grant),
                           ("اسحب صلاحية | revoke", self._revoke),
                           ("غيّر الباسورد | set password", self._passwd),
-                          ("احذف | drop", self._drop)):
+                          ("حذف | drop", self._drop)):
             b = QPushButton(label)
             b.clicked.connect(fn)
             row.addWidget(b)
@@ -178,7 +178,7 @@ class UsersDialog(QDialog):
         if not u:
             return
         d = QDialog(self)
-        d.setWindowTitle("امنح | grant" if grant else "اسحب | revoke")
+        d.setWindowTitle("امنح | grant" if grant else "سحب | revoke")
         f = QFormLayout(d)
         privs = QLineEdit("SELECT")
         db = QLineEdit("*")
@@ -196,7 +196,7 @@ class UsersDialog(QDialog):
             f.addRow("قاعدة | database", db)
             f.addRow("جدول | table", table)
         btns = QHBoxLayout()
-        ok = QPushButton("نفّذ | apply")
+        ok = QPushButton("تنفيذ | apply")
         ok.setObjectName("accent")
         ok.clicked.connect(d.accept)
         btns.addStretch(1)
@@ -230,9 +230,9 @@ class UsersDialog(QDialog):
         try:
             dbstudio.set_password(self.backend, u, pw)
         except Exception as e:
-            QMessageBox.warning(self, "Password | باسورد", "%s" % e)
+            QMessageBox.warning(self, "Password | كلمة المرور", "%s" % e)
             return
-        QMessageBox.information(self, "Password | باسورد", "✓ اتغيّر | changed")
+        QMessageBox.information(self, "Password | كلمة المرور", "✓ اتغيّر | changed")
 
     def _drop(self):
         u = self._sel_user()
@@ -280,7 +280,7 @@ class BackupDialog(QDialog):
         form.addWidget(browse)
         lay.addLayout(form)
         row = QHBoxLayout()
-        go = QPushButton("ابدأ النسخ | run backup")
+        go = QPushButton("بدء النسخ | run backup")
         go.setObjectName("accent")
         go.clicked.connect(self._run)
         row.addStretch(1)
@@ -334,7 +334,7 @@ class RestoreDialog(QDialog):
         form.addWidget(browse)
         lay.addLayout(form)
         row = QHBoxLayout()
-        go = QPushButton("ابدأ الاستعادة | run restore")
+        go = QPushButton("بدء الاستعادة | run restore")
         go.setObjectName("danger")
         go.clicked.connect(self._run)
         row.addStretch(1)
@@ -385,13 +385,13 @@ class RoutineEditDialog(QDialog):
         self.sql.setFont(f)
         lay.addWidget(self.sql, 1)
         row = QHBoxLayout()
-        applyb = QPushButton("طبّق على السيرفر | apply to server")
+        applyb = QPushButton("تطبيق على الخادم | apply to server")
         applyb.setObjectName("accent")
         applyb.clicked.connect(self._apply)
-        drop = QPushButton("احذف الإجراء | drop routine")
+        drop = QPushButton("حذف الإجراء | drop routine")
         drop.setObjectName("danger")
         drop.clicked.connect(self._drop)
-        close = QPushButton("اقفل | close")
+        close = QPushButton("إغلاق | close")
         close.clicked.connect(self.reject)
         row.addWidget(applyb)
         row.addWidget(drop)
@@ -442,7 +442,7 @@ class RoutinesDialog(QDialog):
         row = QHBoxLayout()
         ref = QPushButton("تحديث | refresh")
         ref.clicked.connect(self.reload)
-        edit = QPushButton("عدّل | edit")
+        edit = QPushButton("تعديل | edit")
         edit.setObjectName("accent")
         edit.clicked.connect(self._edit)
         newp = QPushButton("+ إجراء | procedure")
@@ -529,13 +529,13 @@ class SqlObjectEditDialog(QDialog):
         self.sql.setFont(f)
         lay.addWidget(self.sql, 1)
         row = QHBoxLayout()
-        applyb = QPushButton("طبّق على السيرفر | apply to server")
+        applyb = QPushButton("تطبيق على الخادم | apply to server")
         applyb.setObjectName("accent")
         applyb.clicked.connect(self._apply)
-        drop = QPushButton("احذف | drop")
+        drop = QPushButton("حذف | drop")
         drop.setObjectName("danger")
         drop.clicked.connect(self._drop)
-        close = QPushButton("اقفل | close")
+        close = QPushButton("إغلاق | close")
         close.clicked.connect(self.reject)
         row.addWidget(applyb)
         row.addWidget(drop)
@@ -574,7 +574,7 @@ class ViewsDialog(QDialog):
     def __init__(self, backend, parent=None):
         super().__init__(parent)
         self.backend = backend
-        self.setWindowTitle("الـ views | views - %s" % backend.kind)
+        self.setWindowTitle("Views | views - %s" % backend.kind)
         self.resize(700, 440)
         lay = QVBoxLayout(self)
         self.table = QTableWidget(0, 0)
@@ -584,9 +584,9 @@ class ViewsDialog(QDialog):
         lay.addWidget(self.table, 1)
         row = QHBoxLayout()
         for label, fn in (("تحديث | refresh", self.reload),
-                          ("عدّل | edit", self._edit),
+                          ("تعديل | edit", self._edit),
                           ("+ view جديد | new view", self._new),
-                          ("احذف | drop", self._drop)):
+                          ("حذف | drop", self._drop)):
             b = QPushButton(label)
             b.clicked.connect(fn)
             row.addWidget(b)
@@ -668,10 +668,10 @@ class EventsDialog(QDialog):
         lay.addWidget(self.table, 1)
         row = QHBoxLayout()
         for label, fn in (("تحديث | refresh", self.reload),
-                          ("عدّل | edit", self._edit),
+                          ("تعديل | edit", self._edit),
                           ("فعّل/عطّل | enable/disable", self._toggle),
                           ("+ حدث | new event", self._new),
-                          ("احذف | drop", self._drop)):
+                          ("حذف | drop", self._drop)):
             b = QPushButton(label)
             b.clicked.connect(fn)
             row.addWidget(b)
@@ -756,7 +756,7 @@ class SequencesTypesDialog(QDialog):
     def __init__(self, backend, parent=None):
         super().__init__(parent)
         self.backend = backend
-        self.setWindowTitle("sequences والأنواع | sequences & types - PostgreSQL")
+        self.setWindowTitle("Sequences والأنواع | sequences & types - PostgreSQL")
         self.resize(820, 460)
         lay = QVBoxLayout(self)
         split = QSplitter(Qt.Horizontal)
@@ -770,7 +770,7 @@ class SequencesTypesDialog(QDialog):
         for label, fn in (("+ جديد | new", self._new_seq),
                           ("restart…", self._restart),
                           ("nextval", self._nextval),
-                          ("احذف | drop", self._drop_seq)):
+                          ("حذف | drop", self._drop_seq)):
             b = QPushButton(label); b.clicked.connect(fn); sr.addWidget(b)
         ll.addLayout(sr)
         right = QWidget(); rl = QVBoxLayout(right); rl.setContentsMargins(4, 0, 0, 0)
@@ -781,7 +781,7 @@ class SequencesTypesDialog(QDialog):
         rl.addWidget(self.types, 1)
         tr = QHBoxLayout()
         for label, fn in (("+ enum جديد | new enum", self._new_enum),
-                          ("احذف | drop", self._drop_type)):
+                          ("حذف | drop", self._drop_type)):
             b = QPushButton(label); b.clicked.connect(fn); tr.addWidget(b)
         rl.addLayout(tr)
         split.addWidget(left); split.addWidget(right)

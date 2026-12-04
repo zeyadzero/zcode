@@ -88,10 +88,10 @@ class PortsPanel(QWidget):
         self.ptable.setHorizontalHeaderLabels(["Proto", "Port", "PID", "Process"])
         self.ptable.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         pl.addWidget(self.ptable, 1)
-        killp = QPushButton("Kill selected port PID | اقفل البورت")
+        killp = QPushButton("Kill selected port PID | إغلاق المنفذ")
         killp.clicked.connect(lambda: self._kill(self.ptable, 2))
         pl.addWidget(killp)
-        tabs.addTab(pw, "Ports | بورتات")
+        tabs.addTab(pw, "Ports | المنافذ")
 
         # --- processes tab ---
         cw = QWidget()
@@ -109,10 +109,10 @@ class PortsPanel(QWidget):
         self.ctable.setHorizontalHeaderLabels(["PID", "CPU%", "MEM%", "Command"])
         self.ctable.horizontalHeader().setSectionResizeMode(3, QHeaderView.Stretch)
         cl.addWidget(self.ctable, 1)
-        killc = QPushButton("Kill selected | اقفل العملية")
+        killc = QPushButton("Kill selected | إنهاء العملية")
         killc.clicked.connect(lambda: self._kill(self.ctable, 0))
         cl.addWidget(killc)
-        tabs.addTab(cw, "Processes | عمليات")
+        tabs.addTab(cw, "Processes | العمليات")
 
         self.refresh_ports()
         self.refresh_procs()

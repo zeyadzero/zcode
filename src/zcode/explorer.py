@@ -106,25 +106,25 @@ class FileExplorer(QWidget):
         p = self.model.filePath(idx) if idx.isValid() else None
         m = QMenu(self)
         if p and os.path.isfile(p):
-            m.addAction("Open | افتح", lambda: self.file_open.emit(p))
-        m.addAction("New file... | ملف جديد...", lambda: self.new_file(self._target_dir(p)))
-        m.addAction("New folder... | فولدر جديد...", lambda: self.new_folder(self._target_dir(p)))
+            m.addAction("Open | فتح", lambda: self.file_open.emit(p))
+        m.addAction("New file... | ملف جديد…", lambda: self.new_file(self._target_dir(p)))
+        m.addAction("New folder... | مجلد جديد…", lambda: self.new_folder(self._target_dir(p)))
         if p:
             m.addSeparator()
-            m.addAction("Rename... | غيّر الاسم...", lambda: self.rename(p))
-            m.addAction("Delete... | احذف...", lambda: self.delete(p))
+            m.addAction("Rename... | إعادة تسمية…", lambda: self.rename(p))
+            m.addAction("Delete... | حذف…", lambda: self.delete(p))
             m.addSeparator()
-            m.addAction("Copy path | انسخ المسار", lambda: QApplication.clipboard().setText(p))
-            m.addAction("Copy relative path | انسخ المسار النسبي",
+            m.addAction("Copy path | نسخ المسار", lambda: QApplication.clipboard().setText(p))
+            m.addAction("Copy relative path | نسخ المسار النسبي",
                         lambda: QApplication.clipboard().setText(os.path.relpath(p, self.root_path)))
-            m.addAction("Reveal in file manager | اعرض في مدير الملفات",
+            m.addAction("Reveal in file manager | عرض في مدير الملفات",
                         lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(self._target_dir(p))))
-            m.addAction("Open terminal here | افتح طرفية هنا",
+            m.addAction("Open terminal here | فتح طرفية هنا",
                         lambda: self.terminal_here.emit(self._target_dir(p)))
             m.addSeparator()
             m.addAction("Properties | خصائص", lambda: self.properties(p))
         else:
-            m.addAction("Refresh | حدّث", lambda: self.set_root(self.root_path))
+            m.addAction("Refresh | تحديث", lambda: self.set_root(self.root_path))
         from .i18n import T
         for a in m.actions():
             if a.text():
@@ -151,7 +151,7 @@ class FileExplorer(QWidget):
         return path
 
     def new_folder(self, folder):
-        n = self._ask_name("New folder | فولدر جديد", "Name | الاسم:")
+        n = self._ask_name("New folder | مجلد جديد", "Name | الاسم:")
         if not n:
             return None
         path = os.path.join(folder, n)

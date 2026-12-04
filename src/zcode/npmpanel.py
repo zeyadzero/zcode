@@ -51,7 +51,7 @@ class NpmPanel(QWidget):
         self.dir.setPlaceholderText("مجلد المشروع | project dir")
         pick = QPushButton("…")
         pick.clicked.connect(self._pick)
-        reloadb = QPushButton("اقرأ | load")
+        reloadb = QPushButton("قراءة | load")
         reloadb.clicked.connect(self.load)
         for x in (self.dir, pick, reloadb):
             row.addWidget(x)
@@ -76,7 +76,7 @@ class NpmPanel(QWidget):
         self.scaffold = QComboBox()
         for name, _cmd in SCAFFOLDS:
             self.scaffold.addItem(name)
-        go = QPushButton("أنشئ | create")
+        go = QPushButton("إنشاء | create")
         go.setObjectName("accent")
         go.clicked.connect(self._scaffold)
         row3.addWidget(self.scaffold, 1)

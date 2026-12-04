@@ -51,7 +51,7 @@ class WorkspacePanel(QWidget):
         for x in (self.user, self.host, self.port, self.key):
             r.addWidget(x)
         self._password = ""  # memory only; set via the Password button, never saved
-        self.pw_btn = QPushButton("Password… | باسورد…")
+        self.pw_btn = QPushButton("Password… | كلمة المرور…")
         self.pw_btn.setToolTip("Ask once and use password auth for this session (key/agent still tried first). "
                                "Nothing is stored. | كلمة مرور لهذه الجلسة فقط، لا تُخزَّن")
         self.pw_btn.clicked.connect(self.ask_password)
@@ -71,17 +71,17 @@ class WorkspacePanel(QWidget):
         self.stack.addWidget(w)
 
         btns = QHBoxLayout()
-        self.list_btn = QPushButton("List running | اعرض الشغال")
+        self.list_btn = QPushButton("List running | عرض العناصر العاملة")
         self.list_btn.clicked.connect(self.refresh_targets)
         self.connect_btn = QPushButton("Connect | اتصال")
         self.connect_btn.clicked.connect(self.connect_target)
-        self.root_btn = QPushButton("Root | روت")
+        self.root_btn = QPushButton("Root | root")
         self.root_btn.setCheckable(True)
         self.root_btn.setToolTip("Run every command as root (docker -u 0) or through sudo -n on SSH. "
                                  "Dangerous: off on every new connection. | "
                                  "كل الأوامر بصلاحية root (docker -u 0) أو sudo -n على SSH. تحذير: يعود الوضع مقفلًا مع كل اتصال")
         self.root_btn.toggled.connect(self._root_toggled)
-        self.term_btn = QPushButton("Shell in terminal | طرفية")
+        self.term_btn = QPushButton("Shell in terminal | الطرفية")
         self.term_btn.clicked.connect(self.open_shell)
         for b in (self.list_btn, self.connect_btn, self.root_btn, self.term_btn):
             btns.addWidget(b)
@@ -102,15 +102,15 @@ class WorkspacePanel(QWidget):
         prow.addWidget(self.reload_btn); prow.addWidget(self.new_btn)
         lay.addLayout(prow)
         orow = QHBoxLayout()
-        self.dir_btn = QPushButton("New folder | فولدر جديد")
+        self.dir_btn = QPushButton("New folder | مجلد جديد")
         self.dir_btn.clicked.connect(self.new_folder)
         self.ren_btn = QPushButton("Rename | تغيير الاسم")
         self.ren_btn.clicked.connect(self.rename_selected)
         self.del_btn = QPushButton("Delete | مسح")
         self.del_btn.clicked.connect(self.delete_selected)
-        self.up_file_btn = QPushButton("Upload | ارفع")
+        self.up_file_btn = QPushButton("Upload | رفع")
         self.up_file_btn.clicked.connect(self.upload)
-        self.down_btn = QPushButton("Download | نزّل")
+        self.down_btn = QPushButton("Download | تنزيل")
         self.down_btn.clicked.connect(self.download)
         for b in (self.dir_btn, self.ren_btn, self.del_btn, self.up_file_btn, self.down_btn):
             orow.addWidget(b)
@@ -230,7 +230,7 @@ class WorkspacePanel(QWidget):
                                       _LE.Password)
         if ok:
             self._password = pw
-            self.pw_btn.setText(("Password ✓ | الباسورد ✓" if pw else "Password… | باسورد…"))
+            self.pw_btn.setText(("Password ✓ | الباسورد ✓" if pw else "Password… | كلمة المرور…"))
             self._say("password auth on for this session - nothing stored | كلمة المرور مفعّلة لهذه الجلسة فقط"
                       if pw else "password cleared - key/agent auth | تم مسح كلمة المرور. المصادقة بالمفتاح أو agent")
 
@@ -302,7 +302,7 @@ class WorkspacePanel(QWidget):
 
     def _fresh_connection(self):
         self.root_btn.blockSignals(True); self.root_btn.setChecked(False); self.root_btn.blockSignals(False)
-        self.root_btn.setText("Sudo | سودو" if self.kind.currentData() == "ssh" else "Root | روت")
+        self.root_btn.setText("Sudo | سودو" if self.kind.currentData() == "ssh" else "Root | root")
 
     def connect_target(self):
         self._fresh_connection()
@@ -486,13 +486,13 @@ class WorkspacePanel(QWidget):
     def _menu(self, pos):
         from PyQt5.QtWidgets import QMenu
         m = QMenu(self)
-        for label, fn in (("Open | افتح", lambda: self._open_item(self.list.currentItem())),
+        for label, fn in (("Open | فتح", lambda: self._open_item(self.list.currentItem())),
                           ("Expand / collapse | افتح / اقفل الفولدر", self.toggle_current),
-                          ("New folder | فولدر جديد", self.new_folder),
+                          ("New folder | مجلد جديد", self.new_folder),
                           ("Rename | تغيير الاسم", self.rename_selected),
                           ("Delete | مسح", self.delete_selected),
-                          ("Download | نزّل", self.download),
-                          ("Copy path | انسخ المسار", self.copy_path)):
+                          ("Download | تنزيل", self.download),
+                          ("Copy path | نسخ المسار", self.copy_path)):
             m.addAction(label).triggered.connect(lambda _=False, f=fn: f())
         m.exec_(self.list.mapToGlobal(pos))
 
@@ -632,7 +632,7 @@ class SSHBrowser(WorkspacePanel):
                     if w is not None:
                         w.hide()
         self.kind.setCurrentIndex(0)
-        self.pass_btn = QPushButton("Password… | باسورد…")
+        self.pass_btn = QPushButton("Password… | كلمة المرور…")
         self.pass_btn.clicked.connect(self._pw)
         self.shell_hook = None
         # put the password button next to Reload

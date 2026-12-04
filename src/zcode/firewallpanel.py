@@ -77,7 +77,7 @@ class UfwPage(_FwPage):
         for label, fn in (
             ("status verbose | الحالة", self._status),
             ("status numbered | القواعد مرقّمة", self._numbered),
-            ("enable | شغّل", lambda: self._apply(["ufw", "enable"])),
+            ("enable | تشغيل", lambda: self._apply(["ufw", "enable"])),
             ("disable | بطّل", lambda: self._apply(["ufw", "disable"])),
         ):
             b = QPushButton(label)
@@ -100,7 +100,7 @@ class UfwPage(_FwPage):
         self.dry = QCheckBox("dry-run | تجربة")
         self.dry.setChecked(True)
         row.addWidget(self.dry)
-        add = QPushButton("add rule | أضف قاعدة")
+        add = QPushButton("add rule | إضافة قاعدة")
         add.setObjectName("accent")
         add.clicked.connect(self._add)
         row.addWidget(add)
@@ -111,7 +111,7 @@ class UfwPage(_FwPage):
         self.delnum = QLineEdit()
         self.delnum.setFixedWidth(70)
         row.addWidget(self.delnum)
-        dele = QPushButton("delete | امسح")
+        dele = QPushButton("delete | مسح")
         dele.clicked.connect(self._delete)
         row.addWidget(dele)
         row.addStretch(1)
@@ -182,7 +182,7 @@ class IptablesPage(_FwPage):
         row = QHBoxLayout()
         for label, fn in (
             ("list rules | اعرض القواعد", self._list),
-            ("save… | احفظ…", self._save),
+            ("save… | حفظ…", self._save),
             ("restore… | استرجع…", self._restore),
             ("flush ALL | امسح الكل", self._flush),
         ):
@@ -208,7 +208,7 @@ class IptablesPage(_FwPage):
         self.target = QComboBox()
         self.target.addItems(["ACCEPT", "DROP", "REJECT"])
         row.addWidget(self.target)
-        add = QPushButton("add rule | أضف قاعدة")
+        add = QPushButton("add rule | إضافة قاعدة")
         add.setObjectName("accent")
         add.clicked.connect(self._add)
         row.addWidget(add)
@@ -286,7 +286,7 @@ class NftablesPage(_FwPage):
         self.verdict = QComboBox()
         self.verdict.addItems(["accept", "drop", "reject"])
         row.addWidget(self.verdict)
-        add = QPushButton("add input rule | أضف قاعدة دخول")
+        add = QPushButton("add input rule | إضافة قاعدة دخول")
         add.setObjectName("accent")
         add.clicked.connect(self._add)
         row.addWidget(add)

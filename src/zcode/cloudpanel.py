@@ -59,7 +59,7 @@ class _CloudCliPage(CmdRunner):
         setb.clicked.connect(lambda: self._set(tmpl))
         row.addWidget(setb)
         self._cmd_buttons.append(setb)
-        login = QPushButton("login via terminal | دخول من الطرفية")
+        login = QPushButton("login via terminal | تسجيل الدخول من الطرفية")
         login.clicked.connect(self._login)
         row.addWidget(login)
         row.addStretch(1)

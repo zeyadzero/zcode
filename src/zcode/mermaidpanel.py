@@ -71,7 +71,7 @@ class MermaidPanel(QWidget):
         self.tmpl = QComboBox()
         self.tmpl.addItems(list(TEMPLATES))
         bar.addWidget(self.tmpl)
-        load = QPushButton("Load | حمّل")
+        load = QPushButton("Load | تحميل")
         load.clicked.connect(self.load_template)
         bar.addWidget(load)
         bar.addSpacing(12)
@@ -95,11 +95,11 @@ class MermaidPanel(QWidget):
         lay.addLayout(row, 1)
 
         brow = QHBoxLayout()
-        go = QPushButton("Render | ارسم")
+        go = QPushButton("Render | رسم")
         go.setObjectName("accent")
         go.clicked.connect(self.render)
         brow.addWidget(go)
-        for label, fn in (("Save .mmd | احفظ", self.save_src),
+        for label, fn in (("Save .mmd | حفظ", self.save_src),
                           ("Export SVG | صدّر SVG", self.export_svg),
                           ("Export PNG | صدّر PNG", self.export_png)):
             b = QPushButton(label)

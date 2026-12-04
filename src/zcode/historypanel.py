@@ -46,7 +46,7 @@ def diff_html(old_text, new_text, old_name, new_name):
 class DiffDialog(QDialog):
     def __init__(self, parent, old_text, new_text, old_name, new_name):
         super().__init__(parent)
-        self.setWindowTitle(T("diff | فرق"))
+        self.setWindowTitle(T("diff | الفروقات"))
         self.resize(760, 560)
         lay = QVBoxLayout(self)
         body = diff_html(old_text, new_text, old_name, new_name)
@@ -57,7 +57,7 @@ class DiffDialog(QDialog):
         else:
             view.setHtml(body)
         lay.addWidget(view, 1)
-        close = QPushButton("close | اقفل")
+        close = QPushButton("close | إغلاق")
         close.clicked.connect(self.accept)
         lay.addWidget(close)
 
@@ -89,10 +89,10 @@ class HistoryDialog(QDialog):
         if self._entries:
             self.list.setCurrentRow(0)
         row = QHBoxLayout()
-        self.b_view = QPushButton("view | اعرض")
-        self.b_diff = QPushButton("diff with current | قارن بالحالي")
-        self.b_restore = QPushButton("restore | استرجع")
-        b_close = QPushButton("close | اقفل")
+        self.b_view = QPushButton("view | عرض")
+        self.b_diff = QPushButton("diff with current | مقارنة بالحالي")
+        self.b_restore = QPushButton("restore | استرجاع")
+        b_close = QPushButton("close | إغلاق")
         self.b_view.clicked.connect(self._view)
         self.b_diff.clicked.connect(self._diff)
         self.b_restore.clicked.connect(self._restore)
@@ -128,7 +128,7 @@ class HistoryDialog(QDialog):
         ed = self.mw.current_editor()
         if not sel or not ed or ed.file_path != self.path:
             return
-        if not ask_yes_no(self, T("restore | استرجع"),
+        if not ask_yes_no(self, T("restore | استرجاع"),
                           T("Replace the current buffer with this snapshot? | أستبدل المحتوى الحالي بالنسخة دي؟")):
             return
         ed.setText(self.store.read(sel[1]))

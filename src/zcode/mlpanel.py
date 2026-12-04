@@ -35,10 +35,10 @@ class _Cell(QWidget):
         head.addWidget(self.kind)
         head.addStretch(1)
         if cell["type"] == "code":
-            self.run_btn = QPushButton(T("Run | شغّل"))
+            self.run_btn = QPushButton(T("Run | تشغيل"))
             self.run_btn.clicked.connect(lambda: panel.run_cell(self.index))
             head.addWidget(self.run_btn)
-        self.del_btn = QPushButton(T("Delete | امسح"))
+        self.del_btn = QPushButton(T("Delete | مسح"))
         self.del_btn.clicked.connect(lambda: panel.delete_cell(self.index))
         head.addWidget(self.del_btn)
         lay.addLayout(head)
@@ -62,15 +62,15 @@ class NotebooksPage(QWidget):
         self.panel = panel
         lay = QVBoxLayout(self)
         bar = QHBoxLayout()
-        self.open_btn = QPushButton("Open .ipynb | افتح دفتر")
+        self.open_btn = QPushButton("Open .ipynb | فتح دفتر")
         self.open_btn.clicked.connect(self.open_nb)
         self.new_btn = QPushButton("New | جديد")
         self.new_btn.clicked.connect(self.new_nb)
-        self.save_btn = QPushButton("Save | احفظ")
+        self.save_btn = QPushButton("Save | حفظ")
         self.save_btn.clicked.connect(self.save_nb)
         self.add_code = QPushButton("+ Code | + كود")
         self.add_code.clicked.connect(lambda: self.add_cell("code"))
-        self.add_md = QPushButton("+ Markdown | + ماركداون")
+        self.add_md = QPushButton("+ Markdown | + Markdown")
         self.add_md.clicked.connect(lambda: self.add_cell("markdown"))
         for b in (self.open_btn, self.new_btn, self.save_btn,
                   self.add_code, self.add_md):
@@ -112,7 +112,7 @@ class NotebooksPage(QWidget):
 
     def open_nb(self, path=None):
         p = path or QFileDialog.getOpenFileName(
-            self, T("Open notebook | افتح دفتر"), "",
+            self, T("Open notebook | فتح دفتر"), "",
             "Notebooks (*.ipynb)")[0]
         if not p:
             return
@@ -165,7 +165,7 @@ class DataPage(QWidget):
         super().__init__()
         lay = QVBoxLayout(self)
         bar = QHBoxLayout()
-        self.open_btn = QPushButton("Open CSV | افتح CSV")
+        self.open_btn = QPushButton("Open CSV | فتح CSV")
         self.open_btn.clicked.connect(self.open_csv)
         bar.addWidget(self.open_btn)
         bar.addStretch(1)
@@ -183,7 +183,7 @@ class DataPage(QWidget):
     def open_csv(self, path=None):
         import csv
         p = path or QFileDialog.getOpenFileName(
-            self, T("Open CSV | افتح CSV"), "", "CSV (*.csv *.tsv);;All (*)")[0]
+            self, T("Open CSV | فتح CSV"), "", "CSV (*.csv *.tsv);;All (*)")[0]
         if not p:
             return
         cols, n, stats, err = mltools.csv_stats(p)

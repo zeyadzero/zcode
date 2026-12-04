@@ -111,14 +111,14 @@ class TaskPanel(QWidget):
         self._tasks = []
         lay = QVBoxLayout(self)
         row = QHBoxLayout()
-        self.refresh_btn = QPushButton("refresh | حدّث")
+        self.refresh_btn = QPushButton("refresh | تحديث")
         self.refresh_btn.clicked.connect(self.refresh)
-        self.run_btn = QPushButton("run | شغّل")
+        self.run_btn = QPushButton("run | تشغيل")
         self.run_btn.setObjectName("accent")
         self.run_btn.clicked.connect(self.run_selected)
-        self.tests_btn = QPushButton("run all tests | شغّل كل الاختبارات")
+        self.tests_btn = QPushButton("run all tests | تشغيل كل الاختبارات")
         self.tests_btn.clicked.connect(self.run_tests)
-        self.stop_btn = QPushButton("stop | وقّف")
+        self.stop_btn = QPushButton("stop | إيقاف")
         self.stop_btn.setEnabled(False)
         self.stop_btn.clicked.connect(self.stop)
         for b in (self.refresh_btn, self.run_btn, self.tests_btn, self.stop_btn):

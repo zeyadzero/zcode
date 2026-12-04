@@ -262,7 +262,7 @@ class ProjectWizardDialog(QDialog):
         self.err.setWordWrap(True)
         lay.addWidget(self.err)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        bb.button(QDialogButtonBox.Ok).setText(T("Create | أنشئ"))
+        bb.button(QDialogButtonBox.Ok).setText(T("Create | إنشاء"))
         bb.button(QDialogButtonBox.Cancel).setText(T("Cancel | إلغاء"))
         bb.accepted.connect(self._accept)
         bb.rejected.connect(self.reject)

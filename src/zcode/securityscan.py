@@ -63,7 +63,7 @@ class SecurityScanPanel(QWidget):
         self.dir.setPlaceholderText("مجلد المشروع | project directory")
         pick = QPushButton("…")
         pick.clicked.connect(self._pick)
-        go = QPushButton("افحص | Scan")
+        go = QPushButton("فحص | Scan")
         go.setObjectName("accent")
         go.clicked.connect(self.scan)
         for x in (self.dir, pick, go):

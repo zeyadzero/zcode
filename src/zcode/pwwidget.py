@@ -66,7 +66,7 @@ class PasswordWidget(QWidget):
         lay = QVBoxLayout(self)
         tabs = QTabWidget(); lay.addWidget(tabs)
         tabs.addTab(self._gen_tab(), "Generator | مولّد")
-        tabs.addTab(self._check_tab(), "Strength checker | فاحص القوة")
+        tabs.addTab(self._check_tab(), "Strength checker | مقياس القوة")
 
     def _bar(self):
         b = QProgressBar(); b.setRange(0, 100); b.setTextVisible(False); b.setFixedHeight(8)

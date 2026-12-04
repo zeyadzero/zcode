@@ -144,7 +144,7 @@ class ActsOnBar(QWidget):
         self.lbl.setTextInteractionFlags(Qt.TextSelectableByMouse)
         lay.addWidget(self.lbl, 1)
         if pick_dir is not None:
-            b = QPushButton("Change… | غيّر")
+            b = QPushButton("Change… | تغيير")
             b.setToolTip("pick the folder this tool works on | اختر المجلد الذي تعمل عليه الأداة")
             b.clicked.connect(self._pick)
             lay.addWidget(b)
@@ -197,15 +197,15 @@ class GitPanel(CmdRunner):
         self.branch_combo.activated.connect(self.git_checkout)
         newb = QPushButton("+ Branch | فرع")
         newb.clicked.connect(self.git_new_branch)
-        diffb = QPushButton("Diff | فرق")
+        diffb = QPushButton("Diff | الفروقات")
         diffb.clicked.connect(self.git_diff_selected)
         brow.addWidget(self.branch_combo, 1)
         brow.addWidget(newb)
         brow.addWidget(diffb)
         lay.addLayout(brow)
         row = QHBoxLayout()
-        for label, fn in (("Init | ابدأ", self.git_init), ("Add all | ضيف الكل", self.git_add),
-                          ("Pull | اسحب", self.git_pull), ("Push | ارفع", self.git_push),
+        for label, fn in (("Init | بدء", self.git_init), ("Add all | ضيف الكل", self.git_add),
+                          ("Pull | سحب", self.git_pull), ("Push | رفع", self.git_push),
                           ("Refresh | تحديث", self.refresh)):
             b = QPushButton(label)
             b.clicked.connect(fn)
@@ -214,7 +214,7 @@ class GitPanel(CmdRunner):
         crow = QHBoxLayout()
         self.msg = QLineEdit()
         self.msg.setPlaceholderText("commit message | رسالة Commit")
-        cb = QPushButton("Commit | سجّل")
+        cb = QPushButton("Commit | تسجيل")
         cb.clicked.connect(self.git_commit)
         crow.addWidget(self.msg, 1)
         crow.addWidget(cb)
@@ -634,10 +634,10 @@ class ComposePanel(CmdRunner):
             row.addWidget(b)
         lay.addLayout(row)
         erow = QHBoxLayout()
-        chk = QPushButton("Check .env | افحص .env")
+        chk = QPushButton("Check .env | فحص .env")
         chk.clicked.connect(self.check_env)
         erow.addWidget(chk)
-        mk = QPushButton("Create .env from .env.example | اعمل .env من .env.example")
+        mk = QPushButton("Create .env from .env.example | إنشاء .env من .env.example")
         mk.clicked.connect(self.make_env)
         erow.addWidget(mk)
         erow.addStretch(1)
@@ -662,7 +662,7 @@ class ComposePanel(CmdRunner):
             lines.append(T("There is no .env file in this folder. | لا يوجد ملف .env في هذا المجلد."))
         if a["example"] and not a["has_env"]:
             lines.append(T("Press \"Create .env from .env.example\", then open .env and fill the values. | "
-                           "انقر \"اعمل .env من .env.example\" ثم افتح .env واملأ القيم."))
+                           "انقر زر \"إنشاء .env من .env.example\" ثم افتح .env واملأ القيم."))
         elif not a["example"]:
             lines.append(T("Create a .env file next to the compose file with NAME=value lines. | "
                            "اعمل ملف .env جنب ملف compose فيه سطور NAME=value."))
@@ -682,7 +682,7 @@ class ComposePanel(CmdRunner):
         if ok:
             self.check_env_after = True
             self.out.appendPlainText("\n" + T("Still empty values will be listed when you press Check .env. | "
-                                              "ستظهر القيم الفارغة عند النقر على \"افحص .env\"."))
+                                              "ستظهر القيم الفارغة عند النقر على زر \"فحص .env\"."))
 
     def _run(self, args):
         from .composehelp import analyse, humanize, is_empty_ps
@@ -814,7 +814,7 @@ class SSHKeyGenDialog(QDialog):
         self.err.setObjectName("warn")
         lay.addWidget(self.err)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        bb.button(QDialogButtonBox.Ok).setText(T("Generate | ولّد"))
+        bb.button(QDialogButtonBox.Ok).setText(T("Generate | توليد"))
         bb.button(QDialogButtonBox.Cancel).setText(T("Cancel | إلغاء"))
         bb.accepted.connect(self._accept)
         bb.rejected.connect(self.reject)
@@ -918,7 +918,7 @@ class SSHPanel(CmdRunner):
         self.tabs.addTab(self.browser, "Files | ملفات")
         self.tabs.currentChanged.connect(self._tab_changed)
         self.tabs.addTab(self._build_transfer_tab(), "Transfers | نقل")
-        self.tabs.addTab(self._build_tunnels_tab(), "Tunnels | تانلز")
+        self.tabs.addTab(self._build_tunnels_tab(), "Tunnels | الأنفاق")
         self._load()
 
     # ================= Connect tab =================
@@ -975,7 +975,7 @@ class SSHPanel(CmdRunner):
         kb = QPushButton("…")
         kb.setFixedWidth(32)
         kb.clicked.connect(self._pick_key)
-        gb = QPushButton("Generate… | ولّد…")
+        gb = QPushButton("Generate… | توليد…")
         gb.clicked.connect(self._gen_key)
         keyrow.addWidget(self.f_key, 1)
         keyrow.addWidget(kb)
@@ -991,9 +991,9 @@ class SSHPanel(CmdRunner):
         conn = QPushButton("Connect | اتصال")
         conn.setObjectName("accent")
         conn.clicked.connect(self.connect_now)
-        save = QPushButton("Save | احفظ")
+        save = QPushButton("Save | حفظ")
         save.clicked.connect(self.save_conn)
-        rm = QPushButton("Delete | احذف")
+        rm = QPushButton("Delete | حذف")
         rm.clicked.connect(self.rm_conn)
         brow.addWidget(conn)
         brow.addWidget(save)
@@ -1377,7 +1377,7 @@ class SSHPanel(CmdRunner):
         urow2 = QHBoxLayout()
         self.up_remote = QLineEdit("~/")
         urow2.addWidget(self.up_remote, 1)
-        up = QPushButton("Upload | ارفع")
+        up = QPushButton("Upload | رفع")
         up.setObjectName("accent")
         up.clicked.connect(self.do_upload)
         urow2.addWidget(up)
@@ -1388,7 +1388,7 @@ class SSHPanel(CmdRunner):
         drow = QHBoxLayout()
         self.dl_remote = QLineEdit("~/")
         drow.addWidget(self.dl_remote, 1)
-        dl = QPushButton("Download | نزّل")
+        dl = QPushButton("Download | تنزيل")
         dl.setObjectName("accent")
         dl.clicked.connect(self.do_download)
         drow.addWidget(dl)
@@ -1398,11 +1398,11 @@ class SSHPanel(CmdRunner):
 
         prow = QHBoxLayout()
         self._scp_password = ""  # memory only, never saved
-        self.scp_pw_btn = QPushButton("Password… | باسورد…")
+        self.scp_pw_btn = QPushButton("Password… | كلمة المرور…")
         self.scp_pw_btn.setToolTip("Ask once and use password auth for scp (memory only) | باسورد للنقل، في الذاكرة بس")
         self.scp_pw_btn.clicked.connect(self.ask_scp_password)
         prow.addWidget(self.scp_pw_btn)
-        trm = QPushButton("Run last transfer in terminal | شغّل آخر نقل في الطرفية")
+        trm = QPushButton("Run last transfer in terminal | تشغيل آخر نقل في الطرفية")
         trm.clicked.connect(self.scp_in_terminal)
         prow.addWidget(trm, 1)
         lay.addLayout(prow)
@@ -1440,7 +1440,7 @@ class SSHPanel(CmdRunner):
                                       % (user, host, user, host), _LE.Password)
         if ok:
             self._scp_password = pw
-            self.scp_pw_btn.setText("Password ✓ | الباسورد ✓" if pw else "Password… | باسورد…")
+            self.scp_pw_btn.setText("Password ✓ | الباسورد ✓" if pw else "Password… | كلمة المرور…")
 
     def _scp_argv(self, src, dst):
         """scp argv for the current form target; BatchMode unless a session password is set."""
@@ -1520,7 +1520,7 @@ class SSHPanel(CmdRunner):
         form.addRow("Target host | هوست الهدف", self.tn_thost)
         form.addRow("Target port | بورت الهدف", self.tn_tport)
         lay.addLayout(form)
-        add = QPushButton("Start tunnel | شغّل التانل")
+        add = QPushButton("Start tunnel | تشغيل النفق")
         add.setObjectName("accent")
         add.clicked.connect(self.add_tunnel)
         lay.addWidget(add)
@@ -1576,7 +1576,7 @@ class SSHPanel(CmdRunner):
         lab = QLabel("● " + desc)
         lab.setWordWrap(True)
         row.addWidget(lab, 1)
-        stop = QPushButton("Stop | أوقف")
+        stop = QPushButton("Stop | إيقاف")
         stop.clicked.connect(lambda _=False, e=entry: self._remove_tunnel(e))
         row.addWidget(stop)
         rw = QWidget()
@@ -1725,7 +1725,7 @@ class ToolsPanel(QWidget):
         lay.setContentsMargins(0, 0, 0, 0)
         lay.addWidget(tabs)
         tabs.addTab(self._base64_tab(), "Base64")
-        tabs.addTab(self._password_tab(), "Password | باسورد")
+        tabs.addTab(self._password_tab(), "Password | كلمة المرور")
         tabs.addTab(self._cron_tab(), "Cron")
         tabs.addTab(self._subnet_tab(), "Subnet | شبكات")
         tabs.addTab(self._json_tab(), "JSON")
@@ -1742,7 +1742,7 @@ class ToolsPanel(QWidget):
         w = QWidget(); lay = QVBoxLayout(w)
         self.cron_in = QLineEdit(); self.cron_in.setPlaceholderText("*/5 * * * *")
         lay.addWidget(self.cron_in)
-        b = QPushButton("Explain | اشرح"); lay.addWidget(b)
+        b = QPushButton("Explain | شرح"); lay.addWidget(b)
         self.cron_out = QPlainTextEdit(); self.cron_out.setReadOnly(True)
         lay.addWidget(self.cron_out, 1)
         b.clicked.connect(self._explain_cron)
@@ -1780,7 +1780,7 @@ class ToolsPanel(QWidget):
         row.addWidget(self.ip_in, 1)
         row.addWidget(QLabel("/"))
         row.addWidget(self.cidr_in)
-        b = QPushButton("Calc | احسب")
+        b = QPushButton("Calc | حساب")
         row.addWidget(b)
         lay.addLayout(row)
         self.sub_out = QPlainTextEdit(); self.sub_out.setReadOnly(True)

@@ -112,9 +112,9 @@ class IaCPanel(QWidget):
         tabs.addTab(self.ans_gen, "Ansible generate | توليد Ansible")
         from .galaxykube import GalaxyPage
         self.galaxy = GalaxyPage(run_in_terminal=run_in_terminal, get_cwd=lambda: self.ansible.dir.text() or None)
-        tabs.addTab(self.galaxy, "Galaxy | جالاكسي")
-        tabs.addTab(self._inventory(), "Inventory | المخزون")
-        tabs.addTab(self._cost(), "Cost | تكلفة")
+        tabs.addTab(self.galaxy, "Galaxy | Galaxy")
+        tabs.addTab(self._inventory(), "Inventory | Inventory")
+        tabs.addTab(self._cost(), "Cost | التكلفة")
 
     def _role_scaffold(self):
         """Build a real Ansible role skeleton in the chosen directory."""
@@ -216,11 +216,11 @@ class IaCPanel(QWidget):
         self.inv_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         lay.addWidget(self.inv_table, 1)
         row = QHBoxLayout()
-        addb = QPushButton("+ سيرفر | add")
+        addb = QPushButton("+ خادم | add")
         addb.clicked.connect(lambda: self.inv_table.insertRow(self.inv_table.rowCount()))
         prev = QPushButton("عاين | preview")
         prev.clicked.connect(self._preview_inv)
-        saveb = QPushButton("احفظ | save")
+        saveb = QPushButton("حفظ | save")
         saveb.clicked.connect(self._save_inv)
         for b in (addb, prev, saveb):
             row.addWidget(b)

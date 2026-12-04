@@ -349,7 +349,7 @@ class HelmPage(_Base):
     def _build_repos(self):
         w = QWidget()
         v = QVBoxLayout(w)
-        self.repos = _tree(["Repo | الريبو", "URL | الرابط"])
+        self.repos = _tree(["Repo | المستودع", "URL | الرابط"])
         self.repos.setMaximumHeight(110)
         v.addWidget(self.repos)
         row = QHBoxLayout()
@@ -400,7 +400,7 @@ class HelmPage(_Base):
             self._cluster_btns.append(x)
         self._cluster_btns.append(b)
         v.addLayout(row)
-        self.tabs.addTab(w, "Repos | الريبوهات")
+        self.tabs.addTab(w, "Repos | المستودعات")
 
     def _fill_repos(self, rows):
         self.repos.clear()
@@ -457,7 +457,7 @@ class HelmPage(_Base):
         row = QHBoxLayout()
         self.c_dir = QLineEdit()
         self.c_dir.setPlaceholderText("chart folder (has Chart.yaml) | فولدر الشارت")
-        b = QPushButton("Browse… | استعرض")
+        b = QPushButton("Browse… | استعراض")
         b.clicked.connect(self.pick_dir)
         row.addWidget(self.c_dir, 1)
         row.addWidget(b)
@@ -479,15 +479,15 @@ class HelmPage(_Base):
             self._cluster_btns.append(b)
         v.addLayout(row)
         row = QHBoxLayout()
-        for label, fn in (("Open Chart.yaml | افتح", lambda: self._open("Chart.yaml")),
-                          ("Open values.yaml | افتح", lambda: self._open("values.yaml"))):
+        for label, fn in (("Open Chart.yaml | فتح", lambda: self._open("Chart.yaml")),
+                          ("Open values.yaml | فتح", lambda: self._open("values.yaml"))):
             b = QPushButton(label)
             b.clicked.connect(fn)
             row.addWidget(b)
         v.addLayout(row)
         v.addStretch(1)
         self.c_dir.textChanged.connect(self._chart_info)
-        self.tabs.addTab(w, "Chart | شارت")
+        self.tabs.addTab(w, "Chart | Chart")
 
     def pick_dir(self):
         d = QFileDialog.getExistingDirectory(self, "Chart folder", self.project_root())
@@ -521,7 +521,7 @@ class KustomizePage(_Base):
         row = QHBoxLayout()
         self.dir = QLineEdit()
         self.dir.setPlaceholderText("folder with kustomization.yaml | فولدر فيه kustomization.yaml")
-        b = QPushButton("Browse… | استعرض")
+        b = QPushButton("Browse… | استعراض")
         b.clicked.connect(self.pick_dir)
         row.addWidget(self.dir, 1)
         row.addWidget(b)
@@ -533,7 +533,7 @@ class KustomizePage(_Base):
         self.btns = []
         for label, fn in (("Build | بناء", lambda: self.act("build")), ("Diff | فروقات", lambda: self.act("diff")),
                           ("Dry-run apply | تجربة", lambda: self.act("dry-run")), ("Apply… | تطبيق", lambda: self.act("apply")),
-                          ("Open kustomization | افتح", self.open_k)):
+                          ("Open kustomization | فتح", self.open_k)):
             b = QPushButton(label)
             b.clicked.connect(fn)
             row.addWidget(b)

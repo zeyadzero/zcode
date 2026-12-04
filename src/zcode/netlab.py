@@ -25,7 +25,7 @@ DEVICES = [
     ("server", "Server | خادم", "#9B59B6"),
     ("cloud", "Cloud | سحابة", "#8A94B8"),
     ("ap", "Access Point", "#3EB489"),
-    ("firewall", "Firewall | جدار", "#D84C4C"),
+    ("firewall", "Firewall | جدار الحماية", "#D84C4C"),
 ]
 KIND_COLOR = dict((k, c) for k, _l, c in DEVICES)
 
@@ -278,20 +278,20 @@ class NetCanvas(QGraphicsView):
         menu = QMenu(self)
         if isinstance(item, DeviceItem):
             n = item.dev_name
-            menu.addAction("CLI | طرفية", lambda: self.panel.open_cli(n))
-            menu.addAction("rename | أعد تسمية", lambda: self.panel.rename_device(n))
+            menu.addAction("CLI | الطرفية", lambda: self.panel.open_cli(n))
+            menu.addAction("rename | إعادة تسمية", lambda: self.panel.rename_device(n))
             menu.addAction("ping from here... | Ping من هنا", lambda: self.panel.ping_from(n))
             menu.addSeparator()
-            menu.addAction("change icon | غيّر الأيقونة...", lambda: self.panel.pick_icon_for(n))
-            menu.addAction("reset icon | رجّع الأيقونة", lambda: self.panel.reset_device_icon(n))
+            menu.addAction("change icon | تغيير الأيقونة…", lambda: self.panel.pick_icon_for(n))
+            menu.addAction("reset icon | استعادة الأيقونة", lambda: self.panel.reset_device_icon(n))
             menu.addSeparator()
-            menu.addAction("delete | امسح", lambda: self.panel.delete_device(n))
+            menu.addAction("delete | مسح", lambda: self.panel.delete_device(n))
         elif isinstance(item, LinkItem):
-            menu.addAction("link up/down | شغّل/طفي اللينك",
+            menu.addAction("link up/down | تشغيل/إيقاف Link",
                            lambda: self.panel.toggle_link(item))
-            menu.addAction("delete cable | امسح الكابل", lambda: self.panel.delete_link(item))
+            menu.addAction("delete cable | حذف الكابل", lambda: self.panel.delete_link(item))
         else:
-            menu.addAction("delete selected | امسح المحدد", self.panel.delete_selected)
+            menu.addAction("delete selected | حذف المحدد", self.panel.delete_selected)
         menu.exec_(ev.globalPos())
 
     def keyPressEvent(self, ev):
@@ -388,13 +388,13 @@ class NetLabPanel(QWidget):
             return a
         self.cable_act = act("cable | كابل", self.set_cable, checkable=True,
                              tip="click two devices to cable them | انقر جهازين لتوصيلهما بكابل")
-        act("del | امسح", self.delete_selected)
+        act("del | مسح", self.delete_selected)
         act("demo | ديمو", self.load_demo, tip="demo topology | طوبولوجي جاهزة")
         tb.addSeparator()
-        act("save | احفظ", self.save_topo)
-        act("load | افتح", self.load_topo)
+        act("save | حفظ", self.save_topo)
+        act("load | فتح", self.load_topo)
         tb.addSeparator()
-        act("YAML ↓", self.export_yaml, tip="containerlab-style topology YAML | صدّر")
+        act("YAML ↓", self.export_yaml, tip="containerlab-style topology YAML | تصدير")
         act("YAML ↑", self.import_yaml, tip="import topology YAML | استورد")
         act(".pkt", self.import_pkt, tip="experimental Packet Tracer import (needs pktlib) | تجريبي")
         # traffic generators: in-sim + real host tools
@@ -869,7 +869,7 @@ class NetLabPanel(QWidget):
 
     # ---------- interchange formats ----------
     def export_yaml(self):
-        path, _ = QFileDialog.getSaveFileName(self, "YAML | صدّر", "topology.yml", "YAML (*.yml *.yaml)")
+        path, _ = QFileDialog.getSaveFileName(self, "YAML | تصدير", "topology.yml", "YAML (*.yml *.yaml)")
         if not path:
             return
         self.write_yaml(path)
@@ -954,7 +954,7 @@ class NetLabPanel(QWidget):
     def import_pkt(self):
         """Experimental .pkt import via the community pktlib (MIT). Honest scope:
         the .pkt format is proprietary/reverse-engineered; this is best-effort."""
-        path, _ = QFileDialog.getOpenFileName(self, ".pkt | افتح", "", "Packet Tracer (*.pkt *.pka)")
+        path, _ = QFileDialog.getOpenFileName(self, ".pkt | فتح", "", "Packet Tracer (*.pkt *.pka)")
         if not path:
             return
         try:
@@ -984,14 +984,14 @@ class NetLabPanel(QWidget):
 
     # ---------- persistence ----------
     def save_topo(self):
-        path, _ = QFileDialog.getSaveFileName(self, "save | احفظ", "topology.json", "JSON (*.json)")
+        path, _ = QFileDialog.getSaveFileName(self, "save | حفظ", "topology.json", "JSON (*.json)")
         if path:
             with open(path, "w", encoding="utf-8") as f:
                 json.dump({"topology": self.topo.to_dict(), "icons": self.custom_icons}, f, indent=2)
             self.status.setText("تم الحفظ ✓ | saved")
 
     def load_topo(self):
-        path, _ = QFileDialog.getOpenFileName(self, "load | افتح", "", "JSON (*.json)")
+        path, _ = QFileDialog.getOpenFileName(self, "load | فتح", "", "JSON (*.json)")
         if not path:
             return
         with open(path, encoding="utf-8") as f:
@@ -1056,7 +1056,7 @@ class IconPickerDialog(QDialog):
         lay = QVBoxLayout(self)
         top = QHBoxLayout()
         self.search = QLineEdit()
-        self.search.setPlaceholderText("ابحث | search...")
+        self.search.setPlaceholderText("بحث | search...")
         self.search.textChanged.connect(self._refresh)
         top.addWidget(self.search, 1)
         self.cat = QComboBox()

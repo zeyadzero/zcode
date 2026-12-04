@@ -261,9 +261,9 @@ def install_guards():
     _STD_BUTTON_PAIRS = (
         (QMessageBox.Yes, "Yes | نعم"), (QMessageBox.No, "No | لا"),
         (QMessageBox.Ok, "OK | حسنا"), (QMessageBox.Cancel, "Cancel | إلغاء"),
-        (QMessageBox.Save, "Save | احفظ"), (QMessageBox.Discard, "Don't save | متتحفظش"),
-        (QMessageBox.Close, "Close | اقفل"), (QMessageBox.Retry, "Retry | حاول تاني"),
-        (QMessageBox.Abort, "Abort | أوقف"), (QMessageBox.Ignore, "Ignore | تجاهل"),
+        (QMessageBox.Save, "Save | حفظ"), (QMessageBox.Discard, "Don't save | متتحفظش"),
+        (QMessageBox.Close, "Close | إغلاق"), (QMessageBox.Retry, "Retry | حاول تاني"),
+        (QMessageBox.Abort, "Abort | إيقاف"), (QMessageBox.Ignore, "Ignore | تجاهل"),
     )
     _STD_BUTTON_TABLE.extend(_STD_BUTTON_PAIRS)
 

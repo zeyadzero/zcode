@@ -42,7 +42,7 @@ class RunbookPanel(QWidget):
         row.addWidget(self.title, 1)
         self.start_btn = QPushButton("● Start | تسجيل")
         self.start_btn.clicked.connect(self.start)
-        self.stop_btn = QPushButton("■ Stop + Build | وقف وابني")
+        self.stop_btn = QPushButton("■ Stop + Build | إيقاف وبناء")
         self.stop_btn.clicked.connect(self.stop)
         self.stop_btn.setEnabled(False)
         row.addWidget(self.start_btn)
@@ -51,8 +51,8 @@ class RunbookPanel(QWidget):
         orow = QHBoxLayout()
         self.out_edit = QLineEdit(self._out_dir())
         self.out_edit.setReadOnly(True)
-        self.out_edit.setPlaceholderText("save folder | فولدر الحفظ")
-        pick = QPushButton("Save folder… | فولدر الحفظ")
+        self.out_edit.setPlaceholderText("save folder | مجلد الحفظ")
+        pick = QPushButton("Save folder… | مجلد الحفظ")
         pick.clicked.connect(self.choose_out_dir)
         orow.addWidget(self.out_edit, 1)
         orow.addWidget(pick)
@@ -73,7 +73,7 @@ class RunbookPanel(QWidget):
         rb.clicked.connect(self.rebuild)
         rf = QPushButton("Refresh | تحديث")
         rf.clicked.connect(self.refresh)
-        ob = QPushButton("Open in IDE | افتح في المحرر")
+        ob = QPushButton("Open in IDE | فتح في المحرر")
         ob.clicked.connect(self.open_selected)
         pv = QPushButton("Preview | معاينة")
         pv.clicked.connect(self.preview_selected)
@@ -126,7 +126,7 @@ class RunbookPanel(QWidget):
         return d if d else zrunbook.OUT
 
     def choose_out_dir(self):
-        d = QFileDialog.getExistingDirectory(self, "Save folder | فولدر الحفظ", self._out_dir())
+        d = QFileDialog.getExistingDirectory(self, "Save folder | مجلد الحفظ", self._out_dir())
         if d:
             QSettings("Zeyad", "Z Code").setValue("runbook/out_dir", d)
             self.out_edit.setText(d)

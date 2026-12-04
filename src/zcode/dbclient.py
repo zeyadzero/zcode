@@ -766,14 +766,14 @@ class QueryTab(QWidget):
         self.sql.setMaximumHeight(260)
         lay.addWidget(self.sql)
         row = QHBoxLayout()
-        run = QPushButton("▶ شغّل | Run  Ctrl+Enter")
+        run = QPushButton("▶ تشغيل | Run  Ctrl+Enter")
         run.setObjectName("accent")
         run.clicked.connect(lambda: panel.run_query(self))
         row.addWidget(run)
         ex = QPushButton("Explain | خطة")
         ex.clicked.connect(lambda: panel.explain_query(self))
         row.addWidget(ex)
-        save = QPushButton("احفظ الاستعلام | save query")
+        save = QPushButton("حفظ الاستعلام | save query")
         save.clicked.connect(lambda: panel.save_query(self))
         row.addWidget(save)
         opensql = QPushButton(".sql ↓")
@@ -802,7 +802,7 @@ class QueryTab(QWidget):
     _SQL_OPEN_MAX = 20 * 1024 * 1024   # bigger dumps belong in the code editor
 
     def open_sql_file(self):
-        path, _ = QFileDialog.getOpenFileName(self, "افتح | open .sql", "", "SQL (*.sql)")
+        path, _ = QFileDialog.getOpenFileName(self, "فتح | open .sql", "", "SQL (*.sql)")
         if not path:
             return
         try:
@@ -841,7 +841,7 @@ class QueryTab(QWidget):
         for a name when it has none (ask=False is the plain Save button path)."""
         path = getattr(self, "file_path", "") if not ask else ""
         if not path:
-            path, _ = QFileDialog.getSaveFileName(self, "احفظ | save .sql", getattr(self, "file_path", "") or "query.sql", "SQL (*.sql)")
+            path, _ = QFileDialog.getSaveFileName(self, "حفظ | save .sql", getattr(self, "file_path", "") or "query.sql", "SQL (*.sql)")
         if not path:
             return
         if not path.lower().endswith(".sql"):
@@ -1022,16 +1022,16 @@ class DataTab(QWidget):
         lay.setContentsMargins(4, 4, 4, 4)
         top = QHBoxLayout()
         top.addWidget(QLabel("table: " + table))
-        rf = QPushButton("حدّث | refresh")
+        rf = QPushButton("تحديث | refresh")
         rf.clicked.connect(self.reload)
         top.addWidget(rf)
         add = QPushButton("+ صف | row")
         add.clicked.connect(self.add_row)
         top.addWidget(add)
-        dele = QPushButton("− امسح الصف | delete")
+        dele = QPushButton("− حذف الصف | delete")
         dele.clicked.connect(self.delete_row)
         top.addWidget(dele)
-        sv = QPushButton("احفظ التعديلات | save  Ctrl+S")
+        sv = QPushButton("حفظ التعديلات | save  Ctrl+S")
         sv.setObjectName("accent")
         sv.clicked.connect(self.save_edits)
         top.addWidget(sv)
@@ -1253,7 +1253,7 @@ class DBPanel(QWidget):
         row.setSpacing(4)
         for pos, (label, fn) in enumerate((("+ جديد | add", self._add), ("✕", self._remove),
                           ("اتصل | connect", self._connect_sel),
-                          ("open .db | افتح", self._open_db),
+                          ("open .db | فتح", self._open_db),
                          ("جدول جديد | new table", self._designer))):
             b = QPushButton(label)
             b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
@@ -1267,7 +1267,7 @@ class DBPanel(QWidget):
         self.hist_list.setHeaderLabels(["Query | الاستعلام"])
         self.hist_list.itemDoubleClicked.connect(self._hist_reuse)
         hl.addWidget(self.hist_list)
-        self.left_tabs.addTab(hist_w, "سجل | History")
+        self.left_tabs.addTab(hist_w, "السجل | History")
         saved_w = QWidget()
         svl = QVBoxLayout(saved_w)
         self.saved_list = QTreeWidget()
@@ -1393,7 +1393,7 @@ class DBPanel(QWidget):
             except Exception as e:
                 res.setText("✗ %s" % e)
 
-        tb = QPushButton("اختبر | test")
+        tb = QPushButton("اختبار | test")
         tb.clicked.connect(test)
         f.addRow(tb)
         csb = QPushButton("Connection string | سلسلة الاتصال")
@@ -1594,39 +1594,39 @@ class DBPanel(QWidget):
         menu = QMenu(self)
         data = item.data(0, Qt.UserRole) if item else None
         if isinstance(data, dict) and data.get("table") and not data.get("cols"):
-            menu.addAction("افتح البيانات | open data",
+            menu.addAction("فتح البيانات | open data",
                            lambda: self.open_table(data["conn"], data["table"]))
             k = self._backends[data["conn"]].kind if data["conn"] in self._backends else "SQLite"
             menu.addAction("SELECT top 100",
                            lambda: self.run_snippet(data["conn"], select_sql(k, data["table"], 100)))
-            menu.addAction("عدّ الصفوف | count rows",
+            menu.addAction("عدد الصفوف | count rows",
                            lambda: self.run_snippet(data["conn"],
                                "SELECT COUNT(*) FROM %s;" % qtable(k, data["table"])))
-            menu.addAction("التريجرز | triggers",
+            menu.addAction("Triggers | triggers",
                            lambda: self.show_triggers(data["conn"], data["table"]))
-            menu.addAction("تريجر جديد | new trigger (template)",
+            menu.addAction("Trigger جديد | new trigger (template)",
                            lambda: self.open_query(data["conn"], trigger_template(k, data["table"])))
-            menu.addAction("أضف عمود | add column",
+            menu.addAction("إضافة عمود | add column",
                            lambda: self._alter_add_column(data["conn"], data["table"]))
             if k in SQL_KINDS:
-                menu.addAction("صمّم / عدّل الجدول | design / edit table",
+                menu.addAction("تصميم / تعديل الجدول | design / edit table",
                                lambda: self.design_table(data["conn"], data["table"]))
                 menu.addAction("استيراد ملف إلى هذا الجدول | import file into this table",
                                lambda: self.import_file(data["conn"], data["table"]))
-                menu.addAction("انقل لاتصال تاني | transfer to another connection",
+                menu.addAction("نقل إلى اتصال آخر | transfer to another connection",
                                lambda: self.transfer_table_dialog(data["conn"], data["table"]))
         if isinstance(data, dict) and data.get("trigger"):
-            menu.addAction("اعرض التعريف | show definition",
+            menu.addAction("عرض التعريف | show definition",
                            lambda: self.open_query(data["conn"], data.get("sql") or "-- (empty)"))
             # 3.89.0: edit the trigger in place on the server
-            menu.addAction("عدّل التريجر | edit trigger",
+            menu.addAction("تعديل Trigger | edit trigger",
                            lambda: self.edit_trigger(data["conn"], data["trigger"], data.get("table")))
-            menu.addAction("امسح التريجر | drop trigger",
+            menu.addAction("حذف Trigger | drop trigger",
                            lambda: self.open_query(data["conn"], self._backends[data["conn"]].drop_trigger_sql(data["trigger"], data.get("table"))))
         if item is not None and not item.parent():
             cfg = data if isinstance(data, dict) else {}
             if cfg.get("type") in SQL_KINDS:
-                menu.addAction("جدول جديد بالمصمّم | new table (designer)",
+                menu.addAction("جدول جديد عبر المصمّم | new table (designer)",
                                lambda: self.new_table_designer(cfg.get("name")))
                 menu.addAction("استيراد ملف (CSV / JSON) كجدول جديد | import file (CSV / JSON) as a new table",
                                lambda: self.import_file(cfg.get("name"), None))
@@ -1635,7 +1635,7 @@ class DBPanel(QWidget):
                                lambda: self._populate_schema(item, cfg.get("name")))
             menu.addAction("Connection string | سلسلة الاتصال",
                            lambda: self.show_connection_strings(cfg))
-            menu.addAction("كل التريجرز | all triggers",
+            menu.addAction("كل Triggers | all triggers",
                            lambda: self.show_triggers(cfg.get("name"), None))
             # 3.88.0: server admin (sessions, users, backup/restore, routines)
             if cfg.get("name") in self._backends:
@@ -1652,13 +1652,13 @@ class DBPanel(QWidget):
                                    lambda: self.open_routines(cfg.get("name")))
                 # 3.89.0: the remaining object types
                 if cfg.get("type") in SQL_KINDS:
-                    menu.addAction("الـ views | views",
+                    menu.addAction("Views | views",
                                    lambda: self.open_views(cfg.get("name")))
                 if cfg.get("type") == "MySQL":
                     menu.addAction("الأحداث المجدولة | events",
                                    lambda: self.open_events(cfg.get("name")))
                 if cfg.get("type") == "PostgreSQL":
-                    menu.addAction("sequences والأنواع | sequences & types",
+                    menu.addAction("Sequences والأنواع | sequences & types",
                                    lambda: self.open_seqtypes(cfg.get("name")))
         menu.exec_(self.tree.viewport().mapToGlobal(pos))
 
@@ -1989,7 +1989,7 @@ class DBPanel(QWidget):
             tab.sql.setText(item.text(0))
 
     def save_query(self, tab):
-        name, ok = QInputDialog.getText(self, "احفظ | save query", "name:")
+        name, ok = QInputDialog.getText(self, "حفظ | save query", "name:")
         if not ok or not name.strip():
             return
         saved = _load_json(SAVED_FILE, {})

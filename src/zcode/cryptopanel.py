@@ -58,7 +58,7 @@ class JwtStudio(QWidget):
             "How to make a JWT: 1) pick an algorithm. 2) press Generate (HS = random secret, others = key pair). "
             "3) edit the claims JSON (exp +1h adds an expiry). 4) press Sign: the token appears in the Token box. "
             "To check a token: paste it, paste the key, press Verify. | "
-            "كيف تنشئ JWT: 1) اختر الخوارزمية. 2) انقر ولّد (النوع الأول يولّد سرًا عشوائيًا، والبقية تولّد زوج مفاتيح). 3) عدّل البيانات (زر انتهاء يضيف مدة صلاحية). 4) انقر وقّع: يظهر Token في خانته. للتحقق: الصق Token والمفتاح وانقر تحقق."
+            "كيف تنشئ JWT: 1) اختر الخوارزمية. 2) انقر زر توليد (النوع الأول يولّد سرًا عشوائيًا، والبقية تولّد زوج مفاتيح). 3) عدّل البيانات (زر انتهاء يضيف مدة صلاحية). 4) انقر زر توقيع: يظهر Token في خانته. للتحقق: الصق Token والمفتاح وانقر زر تحقق."
             )
         steps.setWordWrap(True)
         lay.addWidget(steps)
@@ -78,7 +78,7 @@ class JwtStudio(QWidget):
         self.token = _mono("paste a JWT to decode/verify | الصق توكن للفك/التحقق…")
         lay.addWidget(self.token, 2)
         trow = QHBoxLayout()
-        for label, fn in (("Decode | فك", self.decode),
+        for label, fn in (("Decode | فك الترميز", self.decode),
                           ("Verify | تحقق", self.verify)):
             b = QPushButton(label)
             b.clicked.connect(fn)
@@ -108,18 +108,18 @@ class JwtStudio(QWidget):
                          "HS: أي سر - RS/ES/PS/EdDSA: مفتاح PEM الخاص للتوقيع والعام للتحقق")
         lay.addWidget(self.key, 2)
         krow = QHBoxLayout()
-        self.gen = QPushButton("Generate key pair | ولّد مفتاح")
+        self.gen = QPushButton("Generate key pair | توليد مفتاح")
         self.gen.setObjectName("genbtn")
         self.gen.clicked.connect(self.generate)
         krow.addWidget(self.gen)
-        self.show_pub = QCheckBox("keep private key visible | أظهر المفتاح الخاص")
+        self.show_pub = QCheckBox("keep private key visible | إظهار المفتاح الخاص")
         self.show_pub.setChecked(True)
         krow.addWidget(self.show_pub)
-        signb = QPushButton("Sign → token | وقّع")
+        signb = QPushButton("Sign → token | توقيع")
         signb.setObjectName("accent")
         signb.clicked.connect(self.sign)
         krow.addWidget(signb)
-        cpt = QPushButton("Copy token | انسخ التوكن")
+        cpt = QPushButton("Copy token | نسخ Token")
         cpt.clicked.connect(self.copy_token)
         krow.addWidget(cpt)
         krow.addStretch(1)
@@ -137,7 +137,7 @@ class JwtStudio(QWidget):
             self.gen.setEnabled(True)
             self.gen.setToolTip("Random 256-bit secret | سر عشوائي 256 بت")
         else:
-            set_textT(self.gen, "Generate key pair | ولّد مفتاح")
+            set_textT(self.gen, "Generate key pair | توليد مفتاح")
             self.gen.setEnabled(True)
             self.gen.setToolTip("")
 
@@ -229,7 +229,7 @@ class JwtStudio(QWidget):
         from PyQt5.QtWidgets import QApplication
         t = self.token.toPlainText().strip()
         if not t:
-            self.status.setText("no token yet: press Sign first | لا يوجد Token بعد: انقر زر وقّع أولًا")
+            self.status.setText("no token yet: press Sign first | لا يوجد Token بعد: انقر زر توقيع أولًا")
             return
         QApplication.clipboard().setText(t)
         self.status.setText("token copied ✓ | تم نسخ Token ✓")
@@ -287,7 +287,7 @@ class SshKeysTab(CmdRunner):
                           ("Copy public key | انسخ العام", self.copy_pub),
                           ("Add to ssh-agent | ضيف للوكيل", self.agent_add),
                           ("Fix permissions | ظبط الصلاحيات", self.fix_perms),
-                          ("Delete | امسح", self.delete_key)):
+                          ("Delete | مسح", self.delete_key)):
             b = QPushButton(label)
             b.clicked.connect(fn)
             krow.addWidget(b)
@@ -324,11 +324,11 @@ class SshKeysTab(CmdRunner):
         form.addRow("Repeat | تاني", self.k_pass2)
         lay.addLayout(form)
         grow = QHBoxLayout()
-        gb = QPushButton("Generate | ولّد")
+        gb = QPushButton("Generate | توليد")
         gb.setObjectName("accent")
         gb.clicked.connect(self.generate)
         grow.addWidget(gb)
-        cp = QPushButton("Copy to server (ssh-copy-id) | انسخ لسيرفر")
+        cp = QPushButton("Copy to server (ssh-copy-id) | نسخ إلى خادم")
         cp.clicked.connect(self.copy_id)
         grow.addWidget(cp)
         self.c_target = QLineEdit()
@@ -517,10 +517,10 @@ class CertInspector(CmdRunner):
         self.port = QSpinBox()
         self.port.setRange(1, 65535)
         self.port.setValue(443)
-        fetch = QPushButton("Fetch & inspect | هات وافحص")
+        fetch = QPushButton("Fetch & inspect | جلب وفحص")
         fetch.setObjectName("accent")
         fetch.clicked.connect(self.fetch_cert)
-        op = QPushButton("Open file | افتح ملف")
+        op = QPushButton("Open file | فتح ملف")
         op.clicked.connect(self.open_file)
         row.addWidget(self.host, 1)
         row.addWidget(self.port)

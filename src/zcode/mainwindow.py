@@ -427,14 +427,14 @@ class MainWindow(HubHost, QMainWindow):
         self.bottom_tabs = LooseTabs()
         self.bottom_tabs.addTab(self.terminal, "Terminal | الطرفية")
         self.bottom_tabs.addTab(self.search_panel, "Search | البحث")
-        self.bottom_tabs.addTab(self.problems, "Problems | المشاكل")
+        self.bottom_tabs.addTab(self.problems, "Problems | المشكلات")
         self.errors_panel = ErrorPanel()
         self.errors_panel.jump_requested.connect(self._error_jump)
         self.errors_panel.fix_requested.connect(self._apply_error_fix)
         self.bottom_tabs.addTab(self.errors_panel, "Errors | الأخطاء")
         from .debugpanel import DebugPanel
         self.debug_panel = DebugPanel(self)
-        self.bottom_tabs.addTab(self.debug_panel, "Debug | التنقيح")
+        self.bottom_tabs.addTab(self.debug_panel, "Debug | التنقيح (Debug)")
         from .taskpanel import TaskPanel
         self.task_panel = TaskPanel(self)
         self.bottom_tabs.addTab(self.task_panel, "Tasks | المهام")
@@ -636,12 +636,12 @@ class MainWindow(HubHost, QMainWindow):
         self.act_saveas = A("Save As | حفظ باسم", self.save_as, "Ctrl+Shift+S")
         self.act_close = A("Close Tab | قفل التاب", lambda: self.close_tab(), "Ctrl+W")
         self.act_run = A("Run without debugging | تشغيل", self.run_current, "Ctrl+F5", "run")
-        self.act_debug = A("Debug / Continue | تتبع", lambda: self.debug_panel.start_or_continue(), "F5", "debug")
-        self.act_dbg_over = A("Step over | فوق", lambda: self.debug_panel.step("next"), "F10")
-        self.act_dbg_into = A("Step into | جوّا", lambda: self.debug_panel.step("stepIn"), "F11")
-        self.act_dbg_out = A("Step out | برّا", lambda: self.debug_panel.step("stepOut"), "Shift+F11")
-        self.act_dbg_stop = A("Stop debugging | وقّف التتبع", lambda: self.debug_panel.stop_action(), "Shift+F5")
-        self.act_dbg_restart = A("Restart debugging | أعد التتبع", lambda: self.debug_panel.restart(), "Ctrl+Shift+F5")
+        self.act_debug = A("Debug / Continue | تنقيح / متابعة", lambda: self.debug_panel.start_or_continue(), "F5", "debug")
+        self.act_dbg_over = A("Step over | تخطٍّ", lambda: self.debug_panel.step("next"), "F10")
+        self.act_dbg_into = A("Step into | دخول", lambda: self.debug_panel.step("stepIn"), "F11")
+        self.act_dbg_out = A("Step out | خروج", lambda: self.debug_panel.step("stepOut"), "Shift+F11")
+        self.act_dbg_stop = A("Stop debugging | إيقاف التنقيح", lambda: self.debug_panel.stop_action(), "Shift+F5")
+        self.act_dbg_restart = A("Restart debugging | إعادة التنقيح", lambda: self.debug_panel.restart(), "Ctrl+Shift+F5")
         self.act_dbg_cont = A("Continue | كمّل", lambda: self.debug_panel.step("continue"))
         self.act_dbg_cond = A("Edit breakpoint (condition / log) | تعديل نقطة توقف (شرط / رسالة)",
                               self._edit_breakpoint, "Shift+F9")
@@ -869,7 +869,7 @@ class MainWindow(HubHost, QMainWindow):
         self.m_recent = m_file.addMenu("Recent Files | ملفات قريبة")
         self._rebuild_recent_menu()
         m_view = _menu("View | عرض")
-        m_theme = m_view.addMenu("Theme | الثيم")
+        m_theme = m_view.addMenu("Theme | السمة")
         for name in THEMES:
             a = QAction(name, self)
             a.setCheckable(True)
@@ -899,21 +899,21 @@ class MainWindow(HubHost, QMainWindow):
         shot_a.triggered.connect(self.code_shot)
         home_a = QAction("البداية | Home", self)
         home_a.triggered.connect(self.show_home)
-        about = QAction("About Z Code | عن البرنامج", self)
+        about = QAction("About Z Code | حول البرنامج", self)
         about.triggered.connect(self._about)
         m_help.addAction(shot_a)
         m_help.addAction(home_a)
-        upd_a = QAction("Check for updates | دور على تحديث", self)
+        upd_a = QAction("Check for updates | البحث عن تحديث", self)
         upd_a.triggered.connect(lambda: self._update_check(manual=True))
-        repo_a = QAction("Set update repo | ظبط مستودع التحديث", self)
+        repo_a = QAction("Set update repo | ضبط مستودع التحديث", self)
         repo_a.triggered.connect(self._update_set_repo)
         m_help.addAction(upd_a)
         m_help.addAction(repo_a)
         ai_open = QAction("AI assistant | مساعد الذكاء", self)
         ai_open.triggered.connect(self._ai_focus)
-        ai_ex = QAction("AI: Explain selection | الذكاء: اشرح المحدد", self)
+        ai_ex = QAction("AI: Explain selection | الذكاء: شرح المحدد", self)
         ai_ex.triggered.connect(lambda: self._ai_on_selection("explain"))
-        ai_fix = QAction("AI: Fix selection | الذكاء: ظبط المحدد", self)
+        ai_fix = QAction("AI: Fix selection | الذكاء: إصلاح المحدد", self)
         ai_fix.triggered.connect(lambda: self._ai_on_selection("fix"))
         m_help.addAction(ai_open)
         m_help.addAction(ai_ex)
@@ -1228,8 +1228,8 @@ class MainWindow(HubHost, QMainWindow):
     def command_palette(self):
         cmds = [
             ("Run without debugging | تشغيل", "Ctrl+F5", self.run_current),
-            ("Debug / Continue | تتبع", "F5", lambda: self.debug_panel.start_or_continue()),
-            ("Stop debugging | وقّف التتبع", "Shift+F5", lambda: self.debug_panel.stop_action()),
+            ("Debug / Continue | تنقيح / متابعة", "F5", lambda: self.debug_panel.start_or_continue()),
+            ("Stop debugging | إيقاف التنقيح", "Shift+F5", lambda: self.debug_panel.stop_action()),
             ("Step over / into / out | خطوات", "F10 / F11 / Shift+F11", lambda: self.debug_panel.step("next")),
             ("Lint | فحص", "F7", self.lint_current),
             ("Run + capture errors | تشغيل مع التقاط الأخطاء", "Ctrl+F5", self.run_capture_current),
@@ -2488,10 +2488,10 @@ class MainWindow(HubHost, QMainWindow):
         lay.setContentsMargins(8, 4, 8, 4)
         self.update_label = QLabel("")
         lay.addWidget(self.update_label, 1)
-        self.update_btn = QPushButton("Update | حدّث")
+        self.update_btn = QPushButton("Update | تحديث")
         self.update_btn.clicked.connect(self._update_install)
         lay.addWidget(self.update_btn)
-        later = QPushButton("Later | بعدين")
+        later = QPushButton("Later | لاحقًا")
         later.clicked.connect(fr.hide)
         lay.addWidget(later)
         fr.hide()

@@ -98,7 +98,7 @@ class AIPanel(QWidget):
         self.input.setMaximumHeight(70)
         lay.addWidget(self.input)
         row = QHBoxLayout()
-        self.send_btn = QPushButton("Send | ابعت")
+        self.send_btn = QPushButton("Send | إرسال")
         self.send_btn.clicked.connect(self.send)
         row.addWidget(self.send_btn)
         self.clear_btn = QPushButton("Clear | مسح")

@@ -95,7 +95,7 @@ _L("css", "CSS | سي إس إس", extensions=(".css",), lexer="css", comment="//
 _L("js", "JavaScript | جافاسكربت",
    extensions=(".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx"), lexer="js",
    comment="//", icon="javascript")
-_L("diff", "Diff | فرق", extensions=(".diff", ".patch"), lexer="diff",
+_L("diff", "Diff | الفروقات", extensions=(".diff", ".patch"), lexer="diff",
    comment=None)
 
 # ---- 3.65: wider language coverage (lexer keys map to QScintilla lexers in editor.py)

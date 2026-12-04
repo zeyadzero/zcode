@@ -36,7 +36,7 @@ class Base64Widget(QWidget):
         top = QHBoxLayout()
         self.mode = QComboBox()
         self.mode.addItem("Encode | تشفير", "encode")
-        self.mode.addItem("Decode | فك", "decode")
+        self.mode.addItem("Decode | فك الترميز", "decode")
         top.addWidget(self.mode); top.addStretch(1)
         lay.addLayout(top)
         lay.addWidget(QLabel("Input text | النص"))

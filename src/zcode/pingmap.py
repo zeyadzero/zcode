@@ -149,7 +149,7 @@ class PingMapPage(QWidget):
         self.host = QLineEdit("8.8.8.8"); self.host.setPlaceholderText("host or IP | اسم الجهاز أو IP")
         self.hops_spin = QSpinBox(); self.hops_spin.setRange(3, 40); self.hops_spin.setValue(15)
         self.go = QPushButton("Trace | تتبع"); self.go.setObjectName("accent")
-        self.stop_btn = QPushButton("Stop | وقّف"); self.stop_btn.setEnabled(False)
+        self.stop_btn = QPushButton("Stop | إيقاف"); self.stop_btn.setEnabled(False)
         row.addWidget(self.host, 1); row.addWidget(QLabel("Max hops | أقصى عدد")); row.addWidget(self.hops_spin)
         row.addWidget(self.go); row.addWidget(self.stop_btn)
         lay.addLayout(row)

@@ -27,7 +27,7 @@ class ErrorPanel(QWidget):
         self.explain.setMaximumHeight(110)
         lay.addWidget(self.explain)
         row = QHBoxLayout()
-        self.fix_btn = QPushButton("اشرح + اصلح | Explain + Fix")
+        self.fix_btn = QPushButton("شرح + إصلاح | Explain + Fix")
         self.fix_btn.setObjectName("accent")
         self.fix_btn.setEnabled(False)
         self.fix_btn.clicked.connect(self._fix)

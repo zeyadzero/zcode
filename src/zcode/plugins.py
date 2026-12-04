@@ -401,7 +401,7 @@ class PluginManagerWidget(QWidget):
             dl.setObjectName("hint")
             dl.setWordWrap(True)
             row.addWidget(dl, 2)
-            rb = QPushButton(T("Remove | امسح"))
+            rb = QPushButton(T("Remove | مسح"))
             rb.clicked.connect(lambda _c=False, f=fn: self._remove(f))
             row.addWidget(rb)
             gl.addLayout(row)

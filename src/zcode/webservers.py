@@ -277,8 +277,8 @@ class ServerPage(QWidget):
                                ("refresh", "Refresh | تحديث", self.refresh),
                                ("reload", "Reload | ريلود", lambda: self.priv("reload")),
                                ("restart", "Restart | ريستارت", lambda: self.priv("restart")),
-                               ("start", "Start | شغّل", lambda: self.priv("start")),
-                               ("stop", "Stop | وقّف", lambda: self.priv("stop"))):
+                               ("start", "Start | تشغيل", lambda: self.priv("start")),
+                               ("stop", "Stop | إيقاف", lambda: self.priv("stop"))):
             b = QPushButton(label)
             b.clicked.connect(fn)
             self.buttons[key] = b
@@ -391,11 +391,11 @@ class ServerPage(QWidget):
         split.addWidget(self.vhosts)
         v.addWidget(split, 1)
         r = QHBoxLayout()
-        self.btn_open = QPushButton("Open in editor | افتح في المحرر")
+        self.btn_open = QPushButton("Open in editor | فتح في المحرر")
         self.btn_open.clicked.connect(lambda: self._open_item(self.files.currentItem(), 0))
-        self.btn_on = QPushButton("Enable site | فعّل الموقع")
+        self.btn_on = QPushButton("Enable site | تفعيل الموقع")
         self.btn_on.clicked.connect(lambda: self._toggle(True))
-        self.btn_off = QPushButton("Disable site | عطّل الموقع")
+        self.btn_off = QPushButton("Disable site | تعطيل الموقع")
         self.btn_off.clicked.connect(lambda: self._toggle(False))
         for b in (self.btn_open, self.btn_on, self.btn_off):
             r.addWidget(b)
@@ -479,11 +479,11 @@ class ServerPage(QWidget):
         f.addRow("Key | المفتاح", self.g_key)
         v.addLayout(f)
         r = QHBoxLayout()
-        b1 = QPushButton("Generate | ولّد")
+        b1 = QPushButton("Generate | توليد")
         b1.clicked.connect(self.generate)
-        b2 = QPushButton("Save as... | احفظ باسم")
+        b2 = QPushButton("Save as... | حفظ باسم")
         b2.clicked.connect(self.save_generated)
-        b3 = QPushButton("Fill example | املا مثال")
+        b3 = QPushButton("Fill example | ملء مثال")
         b3.setToolTip("fills the form with a working example you can edit | بيملى الفورم بمثال شغال تعدّله")
         b3.clicked.connect(self.fill_example)
         r.addWidget(b1)
@@ -529,7 +529,7 @@ class ServerPage(QWidget):
         if not text:
             return None
         base = (self.gen_params()["names"][0] + (".conf" if self.kind == "apache" else ""))
-        path, _ = QFileDialog.getSaveFileName(self, "Save | احفظ", os.path.join(os.path.expanduser("~"), base))
+        path, _ = QFileDialog.getSaveFileName(self, "Save | حفظ", os.path.join(os.path.expanduser("~"), base))
         if not path:
             return None
         try:
@@ -556,7 +556,7 @@ class ServerPage(QWidget):
         self.log_filter = QLineEdit()
         self.log_filter.setPlaceholderText("Filter | فلتر")
         self.log_filter.textChanged.connect(self._filter_logs)
-        b = QPushButton("Load | حمّل")
+        b = QPushButton("Load | تحميل")
         b.clicked.connect(self.load_log)
         r.addWidget(self.log_file, 1)
         r.addWidget(self.log_n)
@@ -568,7 +568,7 @@ class ServerPage(QWidget):
         self.log_view.setMaximumBlockCount(6000)
         v.addWidget(self.log_view, 1)
         self._log_lines = []
-        self.tabs.addTab(w, "Logs | اللوجات")
+        self.tabs.addTab(w, "Logs | السجلات")
 
     def load_log(self):
         path = self.log_file.currentText().strip()
@@ -608,12 +608,12 @@ class ServerPage(QWidget):
         on.clicked.connect(lambda: self.priv("mod_on", self.mod_name.text().strip()))
         off = QPushButton("a2dismod")
         off.clicked.connect(lambda: self.priv("mod_off", self.mod_name.text().strip()))
-        vh = QPushButton("Virtual hosts (-S) | الفيرتشوال هوست")
+        vh = QPushButton("Virtual hosts (-S) | Virtual Hosts")
         vh.clicked.connect(lambda: self.bin and self.runner.run("vhosts", self.bin, ["-S"]))
         for x in (self.mod_name, on, off, vh):
             r.addWidget(x)
         v.addLayout(r)
-        self.tabs.addTab(w, "Modules | الموديولز")
+        self.tabs.addTab(w, "Modules | Modules")
 
     def _fill_modules(self, mods):
         self.mods.clear()

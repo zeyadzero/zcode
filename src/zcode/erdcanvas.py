@@ -299,7 +299,7 @@ class ErdPage(QWidget):
         self.conn = QComboBox()
         self.refresh_b = QPushButton("تحديث | refresh")
         self.all_b = QPushButton("كل الجداول | show all")
-        self.iso_b = QPushButton("اعزل المحدد وجيرانه | isolate selection + neighbours")
+        self.iso_b = QPushButton("عزل المحدد وما يجاوره | isolate selection + neighbours")
         self.png_b = QPushButton("PNG")
         self.svg_b = QPushButton("SVG")
         self.pdf_b = QPushButton("PDF")

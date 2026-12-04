@@ -210,9 +210,9 @@ class HooksPage(_GitPage):
         row = QHBoxLayout()
         for label, fn in (("Refresh | تحديث", self.refresh),
                           ("Toggle | بدّل", self._toggle),
-                          ("Edit | عدّل", self._edit),
+                          ("Edit | تعديل", self._edit),
                           ("Install pre-commit sample | سطّب مثال", self._install),
-                          ("Run pre-commit | شغّل", self._run)):
+                          ("Run pre-commit | تشغيل", self._run)):
             b = QPushButton(label)
             b.clicked.connect(fn)
             row.addWidget(b)
@@ -292,7 +292,7 @@ class ChangelogPage(_GitPage):
         note.setObjectName("hint")
         lay.addWidget(note)
         row = QHBoxLayout()
-        gen = QPushButton("Generate | اعمل")
+        gen = QPushButton("Generate | إنشاء")
         gen.setObjectName("accent")
         gen.clicked.connect(self.generate)
         row.addWidget(gen)
@@ -307,7 +307,7 @@ class ChangelogPage(_GitPage):
         self.out = QPlainTextEdit()
         lay.addWidget(self.out, 1)
         row2 = QHBoxLayout()
-        wr = QPushButton("Prepend to CHANGELOG.md | ضيفه على ملف التغييرات")
+        wr = QPushButton("Prepend to CHANGELOG.md | إضافته إلى ملف التغييرات")
         wr.clicked.connect(self._write)
         row2.addWidget(wr)
         row2.addStretch(1)
@@ -366,7 +366,7 @@ class PRsPage(_GitPage):
         self.kind = QComboBox()
         self.kind.addItems(["prs", "issues", "runs"])
         row.addWidget(self.kind)
-        go = QPushButton("Load | هات")
+        go = QPushButton("Load | جلب")
         go.clicked.connect(self.load)
         row.addWidget(go)
         row.addStretch(1)
@@ -422,8 +422,8 @@ class StashPage(_GitPage):
         for label, fn in (("Refresh | تحديث", self.refresh),
                           ("Stash now | اعمل ستاش", self._push),
                           ("Apply | طبّق", lambda: self._act("apply", False)),
-                          ("Pop | اسحب", lambda: self._act("pop", False)),
-                          ("Drop | امسح", lambda: self._act("drop", True))):
+                          ("Pop | سحب", lambda: self._act("pop", False)),
+                          ("Drop | مسح", lambda: self._act("drop", True))):
             b = QPushButton(label)
             b.clicked.connect(fn)
             row2.addWidget(b)
@@ -482,9 +482,9 @@ class WorktreesPage(_GitPage):
         row = QHBoxLayout()
         rf = QPushButton("Refresh | تحديث")
         rf.clicked.connect(self.refresh)
-        add = QPushButton("Add | ضيف")
+        add = QPushButton("Add | إضافة")
         add.clicked.connect(self._add)
-        rm = QPushButton("Remove | امسح")
+        rm = QPushButton("Remove | مسح")
         rm.clicked.connect(self._remove)
         row.addWidget(rf)
         row.addWidget(add)
@@ -545,7 +545,7 @@ class BlamePage(_GitPage):
         self.path = QLineEdit()
         self.path.setPlaceholderText("file path in the repo | مسار الملف داخل المستودع")
         row.addWidget(self.path, 1)
-        go = QPushButton("Blame | مين كتب")
+        go = QPushButton("Blame | من كتب")
         go.clicked.connect(self.load)
         row.addWidget(go)
         lay.addLayout(row)
@@ -613,14 +613,14 @@ class GitTabsPanel(QWidget):
         self.stash = StashPage(get_cwd, which)
         self.worktrees = WorktreesPage(get_cwd, which)
         self.blame = BlamePage(get_cwd, which)
-        self.tabs.addTab(self.repo, "Repo | الريبو")
+        self.tabs.addTab(self.repo, "Repo | المستودع")
         self.tabs.addTab(self.conflicts, "Conflicts | تعارضات")
-        self.tabs.addTab(self.hooks, "Hooks | هوكس")
+        self.tabs.addTab(self.hooks, "Hooks | Hooks")
         self.tabs.addTab(self.changelog, "Changelog | سجل التغييرات")
         self.tabs.addTab(self.prs, "PRs | طلبات")
-        self.tabs.addTab(self.stash, "Stash | ستاش")
-        self.tabs.addTab(self.worktrees, "Worktrees | وورك تريز")
-        self.tabs.addTab(self.blame, "Blame | مين كتب")
+        self.tabs.addTab(self.stash, "Stash | Stash")
+        self.tabs.addTab(self.worktrees, "Worktrees | Worktrees")
+        self.tabs.addTab(self.blame, "Blame | من كتب")
 
     def __getattr__(self, name):
         # Old callers (and tests) poke repo-panel attributes directly on the wrapper.
