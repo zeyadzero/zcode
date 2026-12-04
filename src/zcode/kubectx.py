@@ -74,11 +74,11 @@ class ContextBar(QWidget):
         self.label.setObjectName("k8sWhere")
         self.label.setTextInteractionFlags(Qt.TextSelectableByMouse)
         row.addWidget(self.label, 1)
-        self.ctx_btn = QPushButton("Switch context | غيّر الكونتكست")
+        self.ctx_btn = QPushButton("Switch context | تبديل context")
         self.ctx_btn.setObjectName("accent")
         self.ctx_btn.clicked.connect(self.show_contexts)
         row.addWidget(self.ctx_btn)
-        self.ns_btn = QPushButton("Namespace | النيم سبيس")
+        self.ns_btn = QPushButton("Namespace")
         self.ns_btn.clicked.connect(self.show_namespaces)
         row.addWidget(self.ns_btn)
         self._timer = QTimer(self, interval=15000)   # picks up changes made in a terminal

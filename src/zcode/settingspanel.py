@@ -154,7 +154,7 @@ class SettingsDialog(QDialog):
         _ovl.addWidget(self.ov_name)
         _ovl.addWidget(self.ov_hex)
         _ovl.addWidget(self.ov_note, 1)
-        self.ov_btn = QPushButton("pick a colour | اختار لون")
+        self.ov_btn = QPushButton("pick a colour | اختر لونًا")
         self.ov_btn.clicked.connect(self._ov_pick)
         self.ov_reset = QPushButton("reset this colour | استعادة هذا اللون")
         self.ov_reset.clicked.connect(lambda: self._ov_reset(False))
@@ -308,7 +308,7 @@ class SettingsDialog(QDialog):
         from PyQt5.QtGui import QColor
         from . import theme as _th
         t, k = self.theme.currentText(), self.ov_token.currentData()
-        c = QColorDialog.getColor(QColor(THEMES[t][k]), self, T("Pick a colour | اختار لون"))
+        c = QColorDialog.getColor(QColor(THEMES[t][k]), self, T("Pick a colour | اختر لونًا"))
         if not c.isValid():
             return
         _th.set_override(t, k, c.name().upper())
