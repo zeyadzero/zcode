@@ -16,7 +16,7 @@ from PyQt5.QtWidgets import (
     QPushButton, QPlainTextEdit, QComboBox, QMessageBox, QTableWidget,
     QTableWidgetItem, QHeaderView, QSplitter, QFileDialog,
 )
-from .i18n import T
+from .i18n import T, set_textT
 from .hint import need, say
 from .panels import CmdRunner, OutputBox
 from .netpanel import _Worker
@@ -189,7 +189,7 @@ class PromConfigPage(QWidget):
         return jobs
 
     def _gen(self):
-        self.status.setText(T("prometheus.yml rebuilt from the job list | أُعيد بناء prometheus.yml"))
+        set_textT(self.status, "prometheus.yml rebuilt from the job list | أُعيد بناء prometheus.yml")
         self.out.setPlainText(build_prom_yml(
             self.interval.text().strip() or "15s", self._job_list()))
 

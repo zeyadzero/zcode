@@ -13,7 +13,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushBut
 from PyQt5.QtCore import Qt, pyqtSignal
 
 from .panels import CmdRunner, GitPanel
-from .i18n import T, plural_pair
+from .i18n import T, plural_pair, set_textT
 
 
 # ---------- pure helpers (unit-tested) ----------
@@ -127,7 +127,7 @@ class ConflictsPage(_GitPage):
         super().__init__(get_cwd, which)
         self.open_diff = open_diff
         lay = QVBoxLayout(self)
-        note = QLabel("Files with unresolved merge conflicts. Open one, fix the markers, then mark it resolved. "
+        note = QLabel("Files with unresolved merge conflicts. Open one, fix the markers, then mark it resolved. | "
                       "ملفات فيها تعارضات دمج لم تُحل بعد. افتحها، عدّل العلامات، ثم علّمها كمحلولة.")
         note.setWordWrap(True)
         note.setObjectName("hint")
@@ -197,7 +197,7 @@ class HooksPage(_GitPage):
         super().__init__(get_cwd, which)
         self.open_path = open_path
         lay = QVBoxLayout(self)
-        note = QLabel("Git hooks live in .git/hooks. A hook runs when it is executable. Toggle, edit, or install a sample pre-commit. "
+        note = QLabel("Git hooks live in .git/hooks. A hook runs when it is executable. Toggle, edit, or install a sample pre-commit. | "
                       "توجد Hooks الخاصة بـ Git في مجلد مخفي داخل المستودع. يعمل Hook عندما يكون قابلًا للتنفيذ. فعّل أو عطّل أو عدّل أو ثبّت مثالًا.")
         note.setWordWrap(True)
         note.setObjectName("hint")
@@ -286,7 +286,7 @@ class ChangelogPage(_GitPage):
     def __init__(self, get_cwd, which=shutil.which):
         super().__init__(get_cwd, which)
         lay = QVBoxLayout(self)
-        note = QLabel("Build a changelog from commits since the last tag, grouped by conventional prefixes, with a semver suggestion. "
+        note = QLabel("Build a changelog from commits since the last tag, grouped by conventional prefixes, with a semver suggestion. | "
                       "أنشئ سجل تغييرات من Commits ما بعد آخر Tag، مجمّعة حسب البادئة، مع اقتراح رقم الإصدار.")
         note.setWordWrap(True)
         note.setObjectName("hint")
@@ -376,10 +376,10 @@ class PRsPage(_GitPage):
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
         lay.addWidget(self.table, 1)
         if not self.which("gh"):
-            self.note.setText("gh CLI is not installed, so this page is off. Install GitHub CLI and sign in with gh auth login. "
+            set_textT(self.note, "gh CLI is not installed, so this page is off. Install GitHub CLI and sign in with gh auth login. | "
                               "أداة GitHub غير مثبّتة، لذلك هذه الصفحة معطّلة. ثبّتها وسجّل الدخول من الطرفية.")
         else:
-            self.note.setText("Reads via the gh CLI using your own gh login. Nothing is stored here. "
+            set_textT(self.note, "Reads via the gh CLI using your own gh login. Nothing is stored here. | "
                               "يقرأ عبر أداة GitHub بحسابك المسجَّل دخوله. لا يُخزَّن شيء هنا.")
 
     def load(self):
@@ -469,7 +469,7 @@ class WorktreesPage(_GitPage):
     def __init__(self, get_cwd, which=shutil.which):
         super().__init__(get_cwd, which)
         lay = QVBoxLayout(self)
-        note = QLabel("Worktrees let you check out several branches at once in separate folders. "
+        note = QLabel("Worktrees let you check out several branches at once in separate folders. | "
                       "تتيح لك Worktrees فتح عدة فروع في وقت واحد داخل مجلدات منفصلة.")
         note.setWordWrap(True)
         note.setObjectName("hint")

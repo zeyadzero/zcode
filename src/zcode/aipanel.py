@@ -12,7 +12,7 @@ import threading
 
 from . import ai
 from .hint import need, say
-from .i18n import T
+from .i18n import T, set_textT
 
 
 class _Bridge(QObject):
@@ -111,9 +111,9 @@ class AIPanel(QWidget):
     def _refresh_status(self):
         st = QSettings("Zeyad", "Z Code")
         ready = ai.has_api_key() and ai.get_model(st) and ai.get_base_url(st)
-        self.status.setText(
-            T("Ready (%s) | جاهز (%s)" % (ai.get_model(st), ai.get_model(st)))
-            if ready else T("Set your provider and key first | ظبط المزود والمفتاح الأول"))
+        set_textT(self.status,
+            "Ready (%s) | جاهز (%s)" % (ai.get_model(st), ai.get_model(st))
+            if ready else "Set your provider and key first | اضبط المزوّد والمفتاح أولًا")
 
     def open_settings(self):
         if AISettingsDialog(self).exec_() == QDialog.Accepted:

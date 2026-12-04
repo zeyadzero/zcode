@@ -1,3 +1,4 @@
+import re
 """3.15.0: SysAdmin suite (RHCSA RH124+RH134 -> distro adapter) + rpm script."""
 import os
 import subprocess
@@ -71,7 +72,8 @@ check("preset runs and shows output", bool(done))
 # rpm build script present, declares noarch + deps, fails loudly without rpmbuild
 spec = open("build_rpm.sh").read()
 check("rpm script exists with spec", "%description" in spec and "BuildArch" in spec)
-check("rpm version matches", "VER=3.71.0" in spec)
+_cur = re.search(r'CURRENT_VERSION = "([^"]+)"', open("src/zcode/mainwindow.py", encoding="utf-8").read()).group(1)
+check("rpm version matches the app version", ("VER=" + _cur) in spec)
 r = subprocess.run(["bash", "-n", "build_rpm.sh"])
 check("rpm script syntax valid", r.returncode == 0)
 

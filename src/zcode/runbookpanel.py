@@ -11,6 +11,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
                              QApplication)
 from . import zrunbook
 from .hint import need, say
+from .i18n import T
 
 
 class RunbookPanel(QWidget):
@@ -158,7 +159,7 @@ class RunbookPanel(QWidget):
                 raw, nsteps = [], 0
             if not raw and lg != self._log:
                 continue                      # an empty session is not a recording: do not list it
-            label = (title if title == s else "%s (%s)" % (title, s)) + "  -  %d %s" % (nsteps, "steps | خطوات")
+            label = (title if title == s else "%s (%s)" % (title, s)) + "  -  %d %s" % (nsteps, T("steps | خطوات"))
             it = QListWidgetItem(label)
             it.setData(Qt.UserRole, s)   # the stamp is the real key; the title is what he sees
             self.list.addItem(it)
@@ -231,7 +232,7 @@ class RunbookPanel(QWidget):
             ns = len(zrunbook.clean_steps(zrunbook.load(self._log)))
         except Exception:
             ns = 0
-        self.state.setText("تم الحفظ | saved: %s  (%d %s)" % (os.path.basename(paths[0]), ns, "steps | خطوات"))
+        self.state.setText(T("saved: %s  (%d steps) | تم الحفظ: %s  (%d خطوة)" % (os.path.basename(paths[0]), ns, os.path.basename(paths[0]), ns)))
         self.refresh()
         self.open_file(paths[0])
         QMessageBox.information(self, "Zeyad Runbook",

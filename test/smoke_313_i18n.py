@@ -12,7 +12,7 @@ app = QApplication.instance() or QApplication([])
 from zcode.i18n import apply_language, AR_RE
 
 ALLOW = re.compile(
-    r"(?<![\w.])(?:Buildah|Skopeo|Minikube|kind|k3s|Argo|CD|Rollouts|Workflows|OpenTofu|KVM|LXC|UFW|APT|DEB|RPM|oc|docker\.io|C\#|Docker|requirements\.yml|kubeadm-config\.yaml|requirements|yml|kubeadm|control|plane|worker|workers|HA|Flannel|containerd|CRI|MD5|SHA|VPC|S3|AMI|CIDR|Nginx|ufw|htop|vim|curl|git|become|init|plan|apply|Git|GitHub|K8s|Kubernetes|SQL|SQLite|Redis|Mongo|MySQL|Postgre|Postman|"
+    r"(?<![\w.])(?:Role|role|Collection|collection|Postmortem|post-mortem|RDAP|Token|tokens|Secret|Debug|whois|Commits|Commit|Tag|Hooks|Hook|Worktrees|semver|db|log|oneline|graph|Microsoft|Virtual|Hosts|hosts|Secrets|env|zssh|zeroshell|Role|Buildah|Skopeo|Minikube|kind|k3s|Argo|CD|Rollouts|Workflows|OpenTofu|KVM|LXC|UFW|APT|DEB|RPM|oc|docker\.io|C\#|Docker|requirements\.yml|kubeadm-config\.yaml|requirements|yml|kubeadm|control|plane|worker|workers|HA|Flannel|containerd|CRI|MD5|SHA|VPC|S3|AMI|CIDR|Nginx|ufw|htop|vim|curl|git|become|init|plan|apply|Git|GitHub|K8s|Kubernetes|SQL|SQLite|Redis|Mongo|MySQL|Postgre|Postman|"
     r"Ctrl|Alt|Shift|Enter|URL|HTTP|HTTPS|GET|POST|PUT|PATCH|DELETE|JSON|YAML|XML|CSV|API|CLI|GUI|IDE|SDK|"
     r"PNG|PDF|SVG|HTML|CSS|JS|TS|Node|npm|CI|CD|IaC|AWS|Azure|GCP|Terraform|Ansible|"
     r"Jenkins|Mermaid|example\.com|root|ubuntu|ed25519|EdDSA|HMAC|PEM|JWT|exp|iat|nbf|now|logs|tail|openssl|ssh-keygen|ssh-add|ssh-copy-id|scp|HS|RS|ES|PS|Linux|Ubuntu|Debian|RedHat|RHEL|SSH|NFS|Samba|LVM|PC|IP|MAC|ARP|"
@@ -105,7 +105,7 @@ def scan(root, lang, tag):
             elif not has_ar and kind not in DATA_KINDS and len(real_latin) >= 3:
                 bad.append((kind, t))  # untranslated English sentence
     for kind, t in bad:
-        print("FLAG[%s/%s] %s: %s" % (tag, lang, kind, t[:90]))
+        print("FLAG[%s/%s] %s: %s" % (tag, lang, kind, t[:200]))
     return bad
 
 from zcode.mainwindow import MainWindow

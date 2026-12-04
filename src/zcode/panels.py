@@ -949,7 +949,7 @@ class SSHPanel(CmdRunner):
         import shutil as _sh
         from PyQt5.QtWidgets import QCheckBox
         from .pinning import use_zssh, set_use_zssh
-        self.zssh_box = QCheckBox(T("Use zeroshell on the remote (zssh) | zeroshell على الخادم (zssh)"))
+        self.zssh_box = QCheckBox("Use zeroshell on the remote (zssh) | zeroshell على الخادم (zssh)")
         from .pinning import suite_tool as _suite_tool
         if _suite_tool("zssh"):
             self.zssh_box.setChecked(use_zssh())
