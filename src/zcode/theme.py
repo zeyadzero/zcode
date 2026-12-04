@@ -41,7 +41,7 @@ THEMES = {
         keyword="#8A6414", string="#2E7D46", comment="#6D7483", number="#8B44AC",
         operator="#2B6EA6", cls="#0E7C74", func="#3A5FCD",
         caret_line="#EFE7CE", indent_guide="#D8CCAC",
-        term_bg="#FFFDF6", term_fg="#1A2340", ghost="#7A84A0",
+        term_bg="#FBF7EC", term_fg="#1A2340", ghost="#7A84A0",
     ),
     "High Contrast": dict(
         bg="#000000", panel="#0A0A0A", panel2="#141414", border="#3A3A3A",
@@ -217,6 +217,10 @@ QToolButton {{ background: transparent; border-radius: 7px; padding: 6px 10px; f
 QToolButton:hover {{ background: {c['panel2']}; }}
 QToolButton:pressed {{ background: {c['sel']}; }}
 QToolButton:checked {{ background: {c['sel']}; color: {accent}; }}
+QToolButton#tabStep {{ background: {c['panel']}; border: 1px solid {c['border']}; border-radius: 6px; padding: 2px 7px; font-weight: 700; color: {c['text']}; }}
+QToolButton#tabStep:hover {{ background: {c['panel2']}; border-color: {accent}; color: {accent}; }}
+QToolButton#tabStep:pressed {{ background: {c['sel']}; border-color: {accent}; }}
+QToolButton#tabStep:disabled {{ color: {c['dim']}; border-color: {c['border']}; }}
 QSplitter::handle {{ background: {c['border']}; }}
 QSplitter::handle:hover {{ background: {accent}; }}
 QMainWindow::separator {{ background: {c['border']}; width: 4px; height: 4px; }}

@@ -73,7 +73,7 @@ ssh.k_name.setText("id_new")
 ssh.k_pass.setText("a")
 ssh.k_pass2.setText("b")
 ssh.generate()
-check("passphrase mismatch blocked", ("متطابقتين" in ssh.err.text()) or ("do not match" in ssh.err.text()))
+check("passphrase mismatch blocked", ("متطابقتين" in ssh.out.toPlainText()) or ("do not match" in ssh.out.toPlainText()))
 
 # term_command signal wired for ssh-add
 got = []

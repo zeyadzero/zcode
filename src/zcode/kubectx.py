@@ -10,7 +10,7 @@ from PyQt5.QtCore import Qt, QTimer, pyqtSignal
 from PyQt5.QtWidgets import (QWidget, QHBoxLayout, QLabel, QPushButton, QMenu,
                              QInputDialog, QMessageBox)
 
-from .i18n import T
+from .i18n import T, set_textT
 
 
 def kubeconfig_paths(env=None):
@@ -46,7 +46,7 @@ def read_kube(paths=None):
             out["contexts"].append({"name": n, "cluster": ctx.get("cluster", ""),
                                     "user": ctx.get("user", ""), "namespace": ctx.get("namespace") or "default"})
     if not out["contexts"] and not out["error"]:
-        out["error"] = "no kubeconfig contexts found"
+        out["error"] = "no kubeconfig contexts found | لم يُعثر على أي سياق في ملف kubeconfig"
     return out
 
 
@@ -74,11 +74,11 @@ class ContextBar(QWidget):
         self.label.setObjectName("k8sWhere")
         self.label.setTextInteractionFlags(Qt.TextSelectableByMouse)
         row.addWidget(self.label, 1)
-        self.ctx_btn = QPushButton(T("Switch context | غيّر الكونتكست"))
+        self.ctx_btn = QPushButton("Switch context | غيّر الكونتكست")
         self.ctx_btn.setObjectName("accent")
         self.ctx_btn.clicked.connect(self.show_contexts)
         row.addWidget(self.ctx_btn)
-        self.ns_btn = QPushButton(T("Namespace | النيم سبيس"))
+        self.ns_btn = QPushButton("Namespace | النيم سبيس")
         self.ns_btn.clicked.connect(self.show_namespaces)
         row.addWidget(self.ns_btn)
         self._timer = QTimer(self, interval=15000)   # picks up changes made in a terminal
@@ -91,8 +91,10 @@ class ContextBar(QWidget):
         self.state = read_kube(self._paths)
         text = describe(self.state)
         if self.state.get("error") and not self.state["contexts"]:
-            text = "⎈ " + self.state["error"]
-        self.label.setText(text)
+            text = "⎈ " + T(self.state["error"])
+            set_textT(self.label, "⎈ " + self.state["error"])   # follows a later language switch
+        else:
+            self.label.setText(text)
         self.ctx_btn.setEnabled(bool(self.state["contexts"]))
         self.ns_btn.setEnabled(bool(self.state["current"]))
         self.state_changed.emit(text)

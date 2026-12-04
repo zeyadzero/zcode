@@ -139,6 +139,7 @@ class ToolGroups(QWidget):
         self.btn_next = self._btn("▶", "Next tool | الأداة التالية", +1)
         self.btn_reset = QToolButton()
         self.btn_reset.setText("⟲")
+        self.btn_reset.setObjectName("tabStep")   # 3.90.12: same rule as the two arrows
         self.btn_reset.setAutoRaise(True)
         self.btn_reset.setFocusPolicy(Qt.NoFocus)
         self.btn_reset.setToolTip("Reset layout | استعادة الترتيب الافتراضي")
@@ -164,6 +165,7 @@ class ToolGroups(QWidget):
     # ------------------------------------------------------------ keys / model
     def _btn(self, text, tip, step):
         b = QToolButton()
+        b.setObjectName("tabStep")   # 3.90.12: the strip arrows carry their own theme rule
         b.setText(text)
         b.setAutoRaise(True)
         b.setToolTip(tip)
@@ -173,6 +175,7 @@ class ToolGroups(QWidget):
 
     def _gbtn(self, text, tip, step):
         b = QToolButton()
+        b.setObjectName("tabStep")
         b.setText(text)
         b.setAutoRaise(True)
         b.setToolTip(tip)

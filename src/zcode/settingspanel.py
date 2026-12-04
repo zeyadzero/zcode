@@ -108,11 +108,16 @@ class SettingsDialog(QDialog):
                                           "مستوحاة من ألوان Visual Studio: أقرب القيم المنشورة التي أمكن استخدامها، وليست نسخة مطابقة."))
             else:
                 self.theme_note.setText("")
+            # an empty note must not leave a blank row between the theme box and the language row
+            self.theme_note.setVisible(bool(self.theme_note.text()))
         self.theme.currentTextChanged.connect(_theme_note)
         _theme_note()
         self.lang = QComboBox()
-        self.lang.addItems(["en", "ar"])
-        self.lang.setCurrentText(mainwindow.lang)
+        # 3.90.12: the box shows the language names; the stored code ("en"/"ar") rides along as item data
+        self.lang.addItem("العربية", "ar")
+        self.lang.addItem("English", "en")
+        _li = self.lang.findData(str(mainwindow.lang))
+        self.lang.setCurrentIndex(_li if _li >= 0 else 1)
         form.addRow(QLabel("language | اللغة:"), self.lang)
         self.zoom = QSpinBox()
         self.zoom.setRange(-8, 20)
@@ -127,11 +132,29 @@ class SettingsDialog(QDialog):
         from . import theme as _th
         self.ov_token = QComboBox()
         self._ov_labels = {"text": "text | النص", "dim": "dim text | النص الخافت", "accent": "accent | اللون المميز",
-                           "term_fg": "terminal text | نص الطرفية", "term_bg": "terminal background | خلفية التيرمنال",
+                           "term_fg": "terminal text | نص الطرفية", "term_bg": "terminal background | خلفية الطرفية",
                            "caret": "caret | المؤشر", "sel": "selection | التحديد", "ghost": "ghost text | الاقتراح الباهت"}
         for k in _th.OVERRIDE_TOKENS:
             self.ov_token.addItem(T(self._ov_labels[k]), k)
-        self.ov_btn = QPushButton("")
+        # 3.90.12: the swatch is its own widget and the hex sits in its own LTR label, so neither
+        # the colour block nor "#1B1B1B" gets pushed around (or clipped) by the RTL form
+        self.ov_sw = QLabel()
+        self.ov_sw.setFixedSize(18, 18)
+        self.ov_name = QLabel("")
+        self.ov_hex = QLabel("")
+        self.ov_hex.setLayoutDirection(Qt.LeftToRight)
+        self.ov_hex.setStyleSheet("font-family: monospace;")
+        self.ov_note = QLabel("")
+        self.ov_note.setObjectName("hint")
+        self.ov_row = QWidget()
+        _ovl = QHBoxLayout(self.ov_row)
+        _ovl.setContentsMargins(0, 0, 0, 0)
+        _ovl.setSpacing(8)
+        _ovl.addWidget(self.ov_sw)
+        _ovl.addWidget(self.ov_name)
+        _ovl.addWidget(self.ov_hex)
+        _ovl.addWidget(self.ov_note, 1)
+        self.ov_btn = QPushButton("pick a colour | اختار لون")
         self.ov_btn.clicked.connect(self._ov_pick)
         self.ov_reset = QPushButton("reset this colour | استعادة هذا اللون")
         self.ov_reset.clicked.connect(lambda: self._ov_reset(False))
@@ -140,6 +163,7 @@ class SettingsDialog(QDialog):
         self.ov_state = QLabel("")
         self.ov_state.setObjectName("hint")
         form.addRow(QLabel("colour override for the selected theme | تعديل لون للسمة المختارة:"), self.ov_token)
+        form.addRow(self.ov_row)
         form.addRow(self.ov_btn)
         form.addRow(self.ov_reset)
         form.addRow(self.ov_reset_all)
@@ -216,7 +240,7 @@ class SettingsDialog(QDialog):
 
         # live apply
         self.theme.currentTextChanged.connect(self._apply_theme)
-        self.lang.currentTextChanged.connect(self._apply_lang)
+        self.lang.currentIndexChanged.connect(self._apply_lang)
         self.zoom.valueChanged.connect(self._apply_zoom)
         self.autosave.toggled.connect(self._apply_autosave)
         self.render_ws.toggled.connect(self._apply_render_ws)
@@ -234,8 +258,10 @@ class SettingsDialog(QDialog):
     def _apply_theme(self, name):
         self.mw.apply_theme(name)
 
-    def _apply_lang(self, code):
-        if code != self.mw.lang:
+    def _apply_lang(self, _index):
+        # the code the app stores is the item's data, never the visible label
+        code = self.lang.currentData()
+        if code and code != self.mw.lang:
             self.mw.set_language(code)
             self._retranslate()
 
@@ -261,11 +287,14 @@ class SettingsDialog(QDialog):
         t, k = self.theme.currentText(), self.ov_token.currentData()
         if t not in THEMES or not k:
             return
+        from .i18n import set_textT
         cur = THEMES[t][k]
         mine = k in _th.get_overrides(t)
-        self.ov_btn.setText("%s: %s  (%s)" % (T(self._ov_labels[k]), cur,
-                                              T("changed by you | معدّل منك") if mine else T("theme default | افتراضي السمة")))
-        self.ov_btn.setStyleSheet("border-left: 18px solid %s;" % cur)
+        set_textT(self.ov_name, self._ov_labels[k])
+        self.ov_hex.setText(str(cur).upper())
+        set_textT(self.ov_note, "changed by you | معدّل منك" if mine else "theme default | افتراضي السمة")
+        self.ov_sw.setStyleSheet("background: %s; border: 1px solid %s; border-radius: 4px;"
+                                 % (cur, THEMES[t]["border"]))
         self.ov_reset.setEnabled(mine)
         self.ov_reset_all.setEnabled(bool(_th.get_overrides(t)))
 
