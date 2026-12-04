@@ -78,7 +78,7 @@ class _RegPage(QWidget):
         row.addWidget(self.user, 1)
         self.pw = QLineEdit()
         self.pw.setEchoMode(QLineEdit.Password)
-        self.pw.setPlaceholderText("password | كلمة السر")
+        self.pw.setPlaceholderText("password | كلمة المرور")
         row.addWidget(self.pw, 1)
         go = QPushButton("connect | اتصل")
         go.setObjectName("accent")
@@ -101,7 +101,7 @@ class _RegPage(QWidget):
     def _creds(self):
         base = self.url.text().strip()
         if not base:
-            self.status.setText(T("enter the registry URL first | اكتب عنوان السجل الأول"))
+            self.status.setText(T("enter the registry URL first | اكتب عنوان السجل أولًا"))
             return None
         if not base.startswith("http"):
             base = "http://" + base
@@ -110,13 +110,13 @@ class _RegPage(QWidget):
     def _login(self):
         host = self.url.text().strip().split("://")[-1].split("/")[0]
         if not host:
-            self.status.setText(T("enter the registry URL first | اكتب عنوان السجل الأول"))
+            self.status.setText(T("enter the registry URL first | اكتب عنوان السجل أولًا"))
             return
         cmd = "docker login " + host
         if self._term:
             self.status.setText(T(
                 "running in the terminal - docker asks for the password itself; nothing is stored | "
-                "بيشتغل في الترمينال - docker بيسأل عن كلمة السر بنفسه؛ مفيش حاجة بتتخزن"))
+                "يعمل في الطرفية - docker يسأل عن كلمة المرور بنفسه؛ لا شيء يُخزَّن"))
             self._term(cmd)
         else:
             self.status.setText("$ " + cmd)
@@ -125,14 +125,14 @@ class _RegPage(QWidget):
         c = self._creds()
         if not c:
             return
-        self.status.setText(T("connecting... | بيتصل..."))
+        self.status.setText(T("connecting... | جارٍ الاتصال..."))
         _Worker.start_fn(self, "_worker", lambda: self._fetch(*c), self._done)
 
     def _done(self, res):
         if isinstance(res, Exception):
             msg = str(res)
             if isinstance(res, urllib.error.HTTPError) and res.code == 401:
-                msg = T("unauthorized - check username/password | مرفوض - اتأكد من اسم المستخدم وكلمة السر")
+                msg = T("unauthorized - check username/password | مرفوض - تحقّق من اسم المستخدم وكلمة المرور")
             self.status.setText(T("connection failed: %s | فشل الاتصال: %s" % (msg, msg)))
             return
         rows, note = res
@@ -150,7 +150,7 @@ class HarborPage(_RegPage):
     """Harbor: projects, then repositories of the selected project."""
 
     TITLE = ("Real Harbor API (read-only browse). Credentials stay in this dialog only - never saved. | "
-             "واجهة Harbor الحقيقية (تصفح للقراءة فقط). بيانات الدخول بتفضل في الصفحة دي بس - مش بتتخزن أبد.")
+             "واجهة Harbor الحقيقية (تصفح للقراءة فقط). بيانات الدخول تبقى في هذه الصفحة فقط - لا تُخزَّن أبدًا.")
     HEADERS = ["project/repo | المشروع/المستودع", "repos/pulls | المستودعات والسحبات", "public/artifacts | عام والحزم"]
 
     def __init__(self, run_in_terminal=None, parent=None):
@@ -162,13 +162,13 @@ class HarborPage(_RegPage):
             rows = harbor_repos(base, user, pw, self._project)
             return rows, T("%d repositories in %s | %d مستودع في %s" % (len(rows), self._project, len(rows), self._project))
         rows = harbor_projects(base, user, pw)
-        return rows, T("%d projects - select one to list its repositories | %d مشروع - اختار واحد عشان تشوف مستودعاته" % (len(rows), len(rows)))
+        return rows, T("%d projects - select one to list its repositories | %d مشروع - اختر واحدًا لعرض مستودعاته" % (len(rows), len(rows)))
 
     def _sel(self):
         r = self.table.currentRow()
         if r >= 0 and not self._project:
             self._project = self.table.item(r, 0).text()
-            self.status.setText(T("project %s - connect again for its repositories | مشروع %s - اتصل تاني عشان مستودعاته" % (self._project, self._project)))
+            self.status.setText(T("project %s - connect again for its repositories | مشروع %s - اتصل مرة أخرى لعرض مستودعاته" % (self._project, self._project)))
 
     def connect(self):
         if not self._project:
@@ -180,7 +180,7 @@ class NexusPage(_RegPage):
     """Nexus: repositories, then components of the selected repository."""
 
     TITLE = ("Real Nexus API (read-only browse). Credentials stay in this dialog only - never saved. | "
-             "واجهة Nexus الحقيقية (تصفح للقراءة فقط). بيانات الدخول بتفضل في الصفحة دي بس - مش بتتخزن أبد.")
+             "واجهة Nexus الحقيقية (تصفح للقراءة فقط). بيانات الدخول تبقى في هذه الصفحة فقط - لا تُخزَّن أبدًا.")
     HEADERS = ["repository/component | المستودع/المكوّن", "format/version | الصيغة والإصدار", "type | النوع"]
 
     def __init__(self, run_in_terminal=None, parent=None):
@@ -193,13 +193,13 @@ class NexusPage(_RegPage):
             rows = [(n, v, "") for n, v in rows]
             return rows, T("%d components in %s | %d مكوّن في %s" % (len(rows), self._repo, len(rows), self._repo))
         rows = nexus_repositories(base, user, pw)
-        return rows, T("%d repositories - select one to list its components | %d مستودع - اختار واحد عشان تشوف مكوّناته" % (len(rows), len(rows)))
+        return rows, T("%d repositories - select one to list its components | %d مستودع - اختر واحدًا لعرض مكوّناته" % (len(rows), len(rows)))
 
     def _sel(self):
         r = self.table.currentRow()
         if r >= 0 and not self._repo:
             self._repo = self.table.item(r, 0).text()
-            self.status.setText(T("repository %s - connect again for its components | مستودع %s - اتصل تاني عشان مكوّناته" % (self._repo, self._repo)))
+            self.status.setText(T("repository %s - connect again for its components | مستودع %s - اتصل مرة أخرى لعرض مكوّناته" % (self._repo, self._repo)))
 
     def connect(self):
         if not self._repo:

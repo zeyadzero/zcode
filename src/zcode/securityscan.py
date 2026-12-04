@@ -12,7 +12,7 @@ RULES = [
     ("Dockerfile", re.compile(r"^ADD ", re.M), "MED", "ADD — استخدم COPY | prefer COPY"),
     ("Dockerfile", re.compile(r"(?i)(password|secret|token|api[_-]?key)\s*[= ]\s*\S+"), "HIGH", "سر في الصورة | secret in image"),
     ("compose", re.compile(r":latest"), "MED", "image :latest في compose | pin versions"),
-    ("compose", re.compile(r'"(?:0\.0\.0\.0)?(\d+):'), "LOW", "بورتات مكشوفة — راجع اللي محتاج 0.0.0.0 | review exposed ports"),
+    ("compose", re.compile(r'"(?:0\.0\.0\.0)?(\d+):'), "LOW", "منافذ مكشوفة — راجع اللي محتاج 0.0.0.0 | review exposed ports"),
     ("terraform", re.compile(r"0\.0\.0\.0/0"), "HIGH", "CIDR مفتوح للعالم | 0.0.0.0/0 open to the world"),
     ("terraform", re.compile(r'(?i)(password|secret)\s*=\s*"[^"$]'), "HIGH", "سر هاردكود في terraform | hardcoded secret"),
     ("env", re.compile(r".+"), "INFO", "ملف .env — اتأكد إنه في .gitignore وصلاحياته 600 | keep out of git, chmod 600"),

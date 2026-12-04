@@ -128,10 +128,10 @@ def overview_facts():
     except OSError:
         pass
     return [
-        ("host | الهوست", u.nodename),
+        ("host | المضيف", u.nodename),
         ("distro | التوزيعة", distro or "?"),
         ("kernel | النواة", u.release),
-        ("uptime | شغال من", uptime or "?"),
+        ("uptime | يعمل منذ", uptime or "?"),
         ("CPU", "%d cores | أنوية" % (os.cpu_count() or 1)),
         ("memory | الذاكرة", "%d / %d MB" % (used, total)),
         ("load | الحمل", load or "?"),
@@ -189,7 +189,7 @@ class SystemdPage(CmdRunner):
         lay = QVBoxLayout(self)
         note = QLabel("Inspect services and timers. Start/stop/restart show the exact "
                       "command first; systemctl itself asks for admin rights when needed. | "
-                      "اعرض الخدمات والمؤقتات. التشغيل/الإيقاف بيعرض الأمر الأول، و systemctl نفسه بيطلب صلاحيات الأدمن.")
+                      "اعرض الخدمات والمؤقتات. التشغيل/الإيقاف يعرض الأمر أولًا، و systemctl نفسه يطلب صلاحيات المدير.")
         note.setWordWrap(True)
         note.setObjectName("hint")
         lay.addWidget(note)
@@ -270,13 +270,13 @@ class SystemdPage(CmdRunner):
     def _act(self, action):
         unit = self._selected_unit()
         if not unit:
-            self.out.setPlainText(T("select a unit first | اختر خدمة الأول"))
+            self.out.setPlainText(T("select a unit first | اختر خدمة أولًا"))
             return
         args = ["systemctl", action, unit]
         if action != "status":
             r = QMessageBox.question(
                 self, T("Confirm | تأكيد"),
-                T("run exactly: | هينفذ بالظبط:") + "\n" + " ".join(args))
+                T("run exactly: | سيُنفَّذ بالضبط:") + "\n" + " ".join(args))
             if r != QMessageBox.Yes:
                 return
         self.run(args, on_done=lambda o, c: self.out.setPlainText(o))
@@ -289,7 +289,7 @@ class ProcessPage(QWidget):
         self._killer = killer or os.kill
         lay = QVBoxLayout(self)
         note = QLabel("Top processes by memory. Kill asks first and shows the PID. | "
-                      "أعلى العمليات بالذاكرة. القتل بيسأل الأول وبيعرض PID.")
+                      "أعلى العمليات استهلاكًا للذاكرة. الإنهاء يطلب تأكيدًا ويعرض PID.")
         note.setWordWrap(True)
         note.setObjectName("hint")
         lay.addWidget(note)
@@ -334,7 +334,7 @@ class ProcessPage(QWidget):
         r = self.table.currentRow()
         it = self.table.item(r, 0) if r >= 0 else None
         if not it:
-            self.status.setText(T("select a process first | اختر عملية الأول"))
+            self.status.setText(T("select a process first | اختر عملية أولًا"))
             return
         pid = int(it.text())
         name = self.table.item(r, 3).text()
@@ -434,7 +434,7 @@ class BackupPage(QWidget):
         note = QLabel()
         set_textT(note,
                   en + " - commands run in the terminal; the tool asks for the password itself, nothing is stored. | "
-                  + ar + " - الأوامر بتشتغل في الطرفية؛ الأداة نفسها بتسأل عن كلمة المرور ومفيش حاجة بتتحفظ.")
+                  + ar + " - الأوامر تعمل في الطرفية؛ الأداة نفسها تسأل عن كلمة المرور ولا شيء يُحفظ.")
         note.setWordWrap(True)
         note.setObjectName("hint")
         lay.addWidget(note)
@@ -443,7 +443,7 @@ class BackupPage(QWidget):
         self.repo.setPlaceholderText("repository path e.g. /mnt/backup/repo | مسار المخزن")
         form.addWidget(self.repo)
         self.src = QLineEdit(os.path.expanduser("~"))
-        self.src.setPlaceholderText("what to back up | إيه اللي يتاخد نسخة منه")
+        self.src.setPlaceholderText("what to back up | ما الذي تُؤخذ منه نسخة")
         form.addWidget(self.src)
         lay.addLayout(form)
         row = QHBoxLayout()
@@ -476,7 +476,7 @@ class BackupPage(QWidget):
     def _go(self, kind):
         args = self.build_cmd(kind)
         if not args:
-            self.preview.setPlainText(T("no supported backup tool installed | مفيش أداة نسخ متثبتة"))
+            self.preview.setPlainText(T("no supported backup tool installed | لا توجد أداة نسخ مثبّتة"))
             return
         if not self.repo.text().strip():
             self.preview.setPlainText(T("type the repository path first | اكتب مسار المخزن الأول"))
@@ -484,7 +484,7 @@ class BackupPage(QWidget):
         cmdline = " ".join(args)
         r = QMessageBox.question(
             self, T("Run in terminal | تشغيل في الطرفية"),
-            T("run exactly (the tool asks for the password itself): | هينفذ بالظبط (الأداة هتسأل عن كلمة المرور):") + "\n" + cmdline)
+            T("run exactly (the tool asks for the password itself): | سيُنفَّذ بالضبط (الأداة تسأل عن كلمة المرور):") + "\n" + cmdline)
         if r != QMessageBox.Yes:
             return
         self.preview.setPlainText("$ " + cmdline)
@@ -498,7 +498,7 @@ class SSHConfigPage(QWidget):
         self._path = path or os.path.expanduser("~/.ssh/config")
         lay = QVBoxLayout(self)
         note = QLabel("Edit ~/.ssh/config directly. Save keeps a one-time .bak copy. | "
-                      "عدّل ملف ~/.ssh/config مباشرة. الحفظ بيحتفظ بنسخة .bak.")
+                      "عدّل ملف ~/.ssh/config مباشرة. الحفظ يُبقي نسخة .bak.")
         note.setWordWrap(True)
         note.setObjectName("hint")
         lay.addWidget(note)
@@ -525,7 +525,7 @@ class SSHConfigPage(QWidget):
             text = ""
         self.edit.setPlainText(text)
         hosts = ssh_config_hosts(text)
-        self.hosts.setText(T("%d host block(s) | %d هوست" % (len(hosts), len(hosts))) +
+        self.hosts.setText(T("%d host block(s) | %d مضيف" % (len(hosts), len(hosts))) +
                            (": " + ", ".join(h for h, _ in hosts[:8]) if hosts else ""))
 
     def save(self):

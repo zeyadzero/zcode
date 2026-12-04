@@ -146,7 +146,7 @@ class TerraformGen(_GenBase):
             f.addRow(QLabel(lab), w)
         lay.addLayout(f)
         self.vpc = QCheckBox("Create new VPC + subnet | اعمل VPC وشبكة فرعية جديدة"); self.vpc.setChecked(True)
-        self.http = QCheckBox("Open HTTP (port 80) | افتح HTTP (بورت 80)"); self.http.setChecked(True)
+        self.http = QCheckBox("Open HTTP (port 80) | افتح HTTP (منفذ 80)"); self.http.setChecked(True)
         self.s3 = QCheckBox("Add S3 bucket | ضيف مخزن S3")
         for c in (self.vpc, self.http, self.s3):
             lay.addWidget(c)

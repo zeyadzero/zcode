@@ -45,7 +45,7 @@ class WorkspacePanel(QWidget):
 
         w = QWidget(); r = QHBoxLayout(w); r.setContentsMargins(0, 0, 0, 0)   # ssh
         self.user = QLineEdit(); self.user.setPlaceholderText("user | المستخدم")
-        self.host = QLineEdit(); self.host.setPlaceholderText("host | الهوست")
+        self.host = QLineEdit(); self.host.setPlaceholderText("host | المضيف")
         self.port = QLineEdit(); self.port.setPlaceholderText("22"); self.port.setMaximumWidth(60)
         self.key = QLineEdit(); self.key.setPlaceholderText("~/.ssh/id_ed25519")
         for x in (self.user, self.host, self.port, self.key):

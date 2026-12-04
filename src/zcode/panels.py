@@ -981,9 +981,9 @@ class SSHPanel(CmdRunner):
         keyrow.addWidget(kb)
         keyrow.addWidget(gb)
         kw = QWidget(); kw.setLayout(keyrow)
-        form.addRow("Host | الهوست", self.f_host)
+        form.addRow("Host | المضيف", self.f_host)
         form.addRow("User | المستخدم", self.f_user)
-        form.addRow("Port | البورت", self.f_port)
+        form.addRow("Port | المنفذ", self.f_port)
         form.addRow("Key | المفتاح", kw)
         lay.addLayout(form)
 
@@ -1103,7 +1103,7 @@ class SSHPanel(CmdRunner):
     def connect_now(self):
         user, host, port, key = self._target()
         if not host:
-            self.out.setPlainText("Type the server host first | اكتب الهوست الأول")
+            self.out.setPlainText("Type the server host first | اكتب مضيف الخادم أولًا")
             return
         cb = getattr(self, "term_requested", None)
         if not cb:
@@ -1126,7 +1126,7 @@ class SSHPanel(CmdRunner):
         """Reachability check with key auth only (BatchMode) - no password prompt possible here."""
         user, host, port, key = self._target()
         if not host:
-            self.out.setPlainText("Type the server host first | اكتب الهوست الأول")
+            self.out.setPlainText("Type the server host first | اكتب مضيف الخادم أولًا")
             return
         args = (self._ssh_base()[:1] + ["-o", "BatchMode=yes", "-o", "ConnectTimeout=6"]
                 + self._ssh_base()[1:] + ["echo z-ssh-ok"])
@@ -1212,7 +1212,7 @@ class SSHPanel(CmdRunner):
     def save_conn(self):
         user, host, port, key = self._target()
         if not host:
-            self.out.setPlainText("Type the server host first | اكتب الهوست الأول")
+            self.out.setPlainText("Type the server host first | اكتب مضيف الخادم أولًا")
             return
         rec = {"user": user, "host": host, "port": str(self.f_port.value()), "key": key}
         edited = False
@@ -1314,7 +1314,7 @@ class SSHPanel(CmdRunner):
     def ls(self):
         user, host, port, key = self._target()
         if not host:
-            self.out.setPlainText("Type the server host first | اكتب الهوست الأول")
+            self.out.setPlainText("Type the server host first | اكتب مضيف الخادم أولًا")
             return
         self.tabs.setCurrentWidget(self.browser)
         self.browser.connect_here()
@@ -1472,7 +1472,7 @@ class SSHPanel(CmdRunner):
         local = self.up_local.text().strip()
         remote = self.up_remote.text().strip() or "~/"
         if not host or not local:
-            self.tout.setPlainText("Pick host + local file first | اختر الهوست والملف الأول")
+            self.tout.setPlainText("Pick host + local file first | اختر المضيف والملف أولًا")
             return
         dst = (user + "@" if user else "") + host + ":" + remote
         args = self._scp_argv(local, dst)
@@ -1486,7 +1486,7 @@ class SSHPanel(CmdRunner):
         remote = self.dl_remote.text().strip()
         localdir = self.dl_dir.text().strip() or os.path.expanduser("~/Downloads")
         if not host or not remote:
-            self.tout.setPlainText("Type host + remote path first | اكتب الهوست والمسار الأول")
+            self.tout.setPlainText("Type host + remote path first | اكتب المضيف والمسار أولًا")
             return
         src = (user + "@" if user else "") + host + ":" + remote
         args = self._scp_argv(src, localdir)
@@ -1516,9 +1516,9 @@ class SSHPanel(CmdRunner):
         self.tn_thost = QLineEdit("127.0.0.1")
         self.tn_tport = QSpinBox(); self.tn_tport.setRange(1, 65535); self.tn_tport.setValue(80); self.tn_tport.setMinimumWidth(110)
         form.addRow("Direction | الاتجاه", self.tn_dir)
-        form.addRow("Listen port | بورت الاستماع", self.tn_lport)
-        form.addRow("Target host | هوست الهدف", self.tn_thost)
-        form.addRow("Target port | بورت الهدف", self.tn_tport)
+        form.addRow("Listen port | منفذ الاستماع", self.tn_lport)
+        form.addRow("Target host | مضيف الهدف", self.tn_thost)
+        form.addRow("Target port | منفذ الهدف", self.tn_tport)
         lay.addLayout(form)
         add = QPushButton("Start tunnel | تشغيل النفق")
         add.setObjectName("accent")
@@ -1544,7 +1544,7 @@ class SSHPanel(CmdRunner):
     def add_tunnel(self):
         user, host, _port, _key = self._target()
         if not host:
-            self.fout.setPlainText("Type the server host first | اكتب الهوست الأول")
+            self.fout.setPlainText("Type the server host first | اكتب مضيف الخادم أولًا")
             return
         direction = "-L" if self.tn_dir.currentIndex() == 0 else "-R"
         args = self._tunnel_argv(direction, self.tn_lport.value(),

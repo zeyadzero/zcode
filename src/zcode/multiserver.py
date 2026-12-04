@@ -32,7 +32,7 @@ class MultiServerPanel(QWidget):
         lay = QVBoxLayout(self)
         row = QHBoxLayout()
         self.name = QLineEdit(); self.name.setPlaceholderText("اسم | name")
-        self.host = QLineEdit(); self.host.setPlaceholderText("host or IP | الهوست أو العنوان")
+        self.host = QLineEdit(); self.host.setPlaceholderText("host or IP | المضيف أو العنوان")
         self.user = QLineEdit(); self.user.setPlaceholderText("user | المستخدم")
         self.port = QLineEdit("22"); self.port.setMaximumWidth(60)
         addb = QPushButton("+ خادم | add")
@@ -42,7 +42,7 @@ class MultiServerPanel(QWidget):
             row.addWidget(x)
         lay.addLayout(row)
         self.table = QTableWidget(0, 5)
-        self.table.setHorizontalHeaderLabels(["Name | الاسم", "Host | الهوست", "User | المستخدم", "Port | البورت", "Status | الحالة"])
+        self.table.setHorizontalHeaderLabels(["Name | الاسم", "Host | المضيف", "User | المستخدم", "Port | المنفذ", "Status | الحالة"])
         self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         lay.addWidget(self.table, 1)
@@ -82,7 +82,7 @@ class MultiServerPanel(QWidget):
     def _add(self):
         ptxt = self.port.text().strip() or "22"
         if not need(self, ptxt.isdigit() and 0 < int(ptxt) < 65536,
-                    "Port must be a number between 1 and 65535. | البورت لازم يكون رقم من 1 لـ 65535."):
+                    "Port must be a number between 1 and 65535. | يجب أن يكون المنفذ رقمًا بين 1 و 65535."):
             return
         s = {"name": self.name.text().strip(), "host": self.host.text().strip(),
              "user": self.user.text().strip(), "port": int(ptxt)}
@@ -130,7 +130,7 @@ class MultiServerPanel(QWidget):
         user = self.table.item(r, 2).text()
         host = self.table.item(r, 1).text()
         port = self.table.item(r, 3).text() or "22"
-        if not need(self, host, "This row has no host. | السطر ده مفيهوش هوست."):
+        if not need(self, host, "This row has no host. | هذا السطر لا يحتوي على مضيف."):
             return
         if not need(self, self.ssh_requested, "The terminal is not available here. | التيرمنال مش متاح هنا."):
             return

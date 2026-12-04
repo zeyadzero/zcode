@@ -332,7 +332,7 @@ class SshKeysTab(CmdRunner):
         cp.clicked.connect(self.copy_id)
         grow.addWidget(cp)
         self.c_target = QLineEdit()
-        self.c_target.setPlaceholderText("user@host -p 22 | المستخدم@الهوست")
+        self.c_target.setPlaceholderText("user@host -p 22 | المستخدم@المضيف")
         grow.addWidget(self.c_target, 1)
         lay.addLayout(grow)
 
@@ -402,7 +402,7 @@ class SshKeysTab(CmdRunner):
             cmd = "ssh-copy-id -i %s.pub %s" % (path, target)
             self.term_command.emit(cmd)
         else:
-            self.out.setPlainText("pick a key and type user@host first | اختار مفتاح واكتب المستخدم@الهوست")
+            self.out.setPlainText("pick a key and type user@host first | اختر مفتاحًا واكتب المستخدم@المضيف")
 
     def fix_perms(self):
         path = self._sel()

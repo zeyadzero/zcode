@@ -428,7 +428,7 @@ class NetLabPanel(QWidget):
              "real HTTP request from this machine, verbose | طلب HTTP حقيقي من هذا الجهاز مع عرض التفاصيل"),
             ("iperf3 to a server… | قياس السرعة بـ iperf3", lambda: self._host_tool("iperf3", "iperf3 -c {t}", "iperf3 server IP (run 'iperf3 -s' there first) | عنوان IP لخادم iperf3 (شغّل عليه iperf3 -s أولًا)"),
              "real bandwidth test against an iperf3 server | قياس سرعة حقيقي مع خادم iperf3"),
-            ("hping3 SYN flood test… | اختبار SYN بـ hping3", lambda: self._host_tool("hping3", "sudo hping3 -S -p 80 --faster -c 100 {t}", "target host for 100 TCP SYN packets on port 80 | الهدف: 100 باكت TCP SYN على بورت 80"),
+            ("hping3 SYN flood test… | اختبار SYN بـ hping3", lambda: self._host_tool("hping3", "sudo hping3 -S -p 80 --faster -c 100 {t}", "target host for 100 TCP SYN packets on port 80 | الهدف: 100 باكت TCP SYN على منفذ 80"),
              "real crafted packets (needs root; the terminal asks for sudo password) | باكتس مصنوعة حقيقية (محتاجة root)"),
         ):
             a = QAction(text, self)

@@ -85,10 +85,10 @@ class PortsPanel(QWidget):
         row.addWidget(self.pcount, 1)
         pl.addLayout(row)
         self.ptable = QTableWidget(0, 4)
-        self.ptable.setHorizontalHeaderLabels(["Proto", "Port", "PID", "Process"])
+        self.ptable.setHorizontalHeaderLabels(["Proto | Proto", "Port | المنفذ", "PID | PID", "Process | العملية"])
         self.ptable.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         pl.addWidget(self.ptable, 1)
-        killp = QPushButton("Kill selected port PID | إغلاق المنفذ")
+        killp = QPushButton("Kill selected port PID | إنهاء العملية على المنفذ")
         killp.clicked.connect(lambda: self._kill(self.ptable, 2))
         pl.addWidget(killp)
         tabs.addTab(pw, "Ports | المنافذ")
@@ -106,7 +106,7 @@ class PortsPanel(QWidget):
         row2.addWidget(ref2)
         cl.addLayout(row2)
         self.ctable = QTableWidget(0, 4)
-        self.ctable.setHorizontalHeaderLabels(["PID", "CPU%", "MEM%", "Command"])
+        self.ctable.setHorizontalHeaderLabels(["PID", "CPU%", "MEM%", "Command | الأمر"])
         self.ctable.horizontalHeader().setSectionResizeMode(3, QHeaderView.Stretch)
         cl.addWidget(self.ctable, 1)
         killc = QPushButton("Kill selected | إنهاء العملية")
@@ -131,7 +131,7 @@ class PortsPanel(QWidget):
         for i, (proto, port, pid, proc) in enumerate(rows):
             for j, val in enumerate((proto, port, pid, proc)):
                 self.ptable.setItem(i, j, QTableWidgetItem(val))
-        self.pcount.setText(f"{len(rows)} بورت مفتوح | listening")
+        self.pcount.setText(f"{len(rows)} منفذ مفتوح | listening")
 
     def refresh_procs(self):
         q = self.pfilter.text().lower()
@@ -151,12 +151,12 @@ class PortsPanel(QWidget):
                     "السطر ده مفيهوش رقم عملية تتقفل (ممكن يكون لمستخدم تاني)."):
             return
         r = QMessageBox.question(self, "Z Code",
-                                 f"تقفل PID {pid.text()}؟ | kill it?",
+                                 f"أُنهي العملية PID {pid.text()}؟ | kill it?",
                                  QMessageBox.Yes | QMessageBox.No)
         if r == QMessageBox.Yes:
             try:
                 os.kill(int(pid.text()), signal.SIGTERM)
-                say(self, "Sent stop signal to PID %s. | اتبعت إشارة إيقاف لـ PID %s." % (pid.text(), pid.text()))
+                say(self, "Sent stop signal to PID %s. | أُرسلت إشارة إيقاف إلى PID %s." % (pid.text(), pid.text()))
             except OSError as ex:
                 QMessageBox.warning(self, "Z Code", str(ex))
         self.refresh_ports()

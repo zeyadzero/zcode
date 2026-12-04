@@ -1516,7 +1516,7 @@ class DBPanel(QWidget):
             try:
                 dbs = b.list_databases()
             except Exception as e:
-                conn_item.addChild(self._note_item("⚠ cannot list databases | مقدرتش أعرض قاعدة البيانات: %s" % e, "error"))
+                conn_item.addChild(self._note_item("⚠ cannot list databases | تعذّر عرض قاعدة البيانات: %s" % e, "error"))
                 self.status.setText("schema error: %s" % e)
                 conn_item.setExpanded(True)
                 return
@@ -1534,8 +1534,8 @@ class DBPanel(QWidget):
             with busy(self, "تحميل الجداول | loading tables"):
                 tables = b.list_tables()
         except Exception as e:
-            conn_item.addChild(self._note_item("⚠ cannot list tables | مقدرتش أعرض الجداول: %s" % e, "error"))
-            conn_item.addChild(self._note_item("right-click > refresh to retry | كليك يمين > تحديث للمحاولة تاني"))
+            conn_item.addChild(self._note_item("⚠ cannot list tables | تعذّر عرض الجداول: %s" % e, "error"))
+            conn_item.addChild(self._note_item("right-click > refresh to retry | انقر بزر الفأرة الأيمن > تحديث لإعادة المحاولة"))
             self.status.setText("schema error: %s" % e)
             conn_item.setExpanded(True)
             return
@@ -1778,7 +1778,7 @@ class DBPanel(QWidget):
         try:
             definition = dbstudio.trigger_full_definition(b, trigger, table)
         except Exception as e:
-            QMessageBox.warning(self, "Trigger | تريجر", "%s" % e)
+            QMessageBox.warning(self, "Trigger | Trigger", "%s" % e)
             return
         d = dbadminui.SqlObjectEditDialog(
             b, "trigger %s | %s" % (trigger, b.kind), trigger, definition,
@@ -1815,7 +1815,7 @@ class DBPanel(QWidget):
     def show_triggers(self, conn_name, table):
         b = self._backends.get(conn_name)
         if not b or not b.is_sql:
-            self.status.setText("التريجرز للـ SQL بس | triggers are SQL-only")
+            self.status.setText("Triggers متاحة لـ SQL فقط | triggers are SQL-only")
             return
         tab = self.open_query(conn_name, "-- triggers%s\n-- right-click a trigger in the tree to view / drop it" % (" on " + table if table else ""))
         try:

@@ -195,7 +195,7 @@ class MockServerPage(_ServerBase):
         row.addWidget(add)
         row.addWidget(rm)
         row.addStretch(1)
-        row.addWidget(QLabel("port | بورت"))
+        row.addWidget(QLabel("port | منفذ"))
         self.port = QSpinBox()
         self.port.setRange(1024, 65535)
         self.port.setValue(8901)
@@ -257,7 +257,7 @@ class MockServerPage(_ServerBase):
         try:
             port = self._start(make_mock_handler(self.routes, self._log_line), self.port.value())
         except OSError as e:
-            self.url_label.setText(T("cannot bind: %s | مش قادر يحجز البورت: %s" % (e, e)))
+            self.url_label.setText(T("cannot bind: %s | تعذّر حجز المنفذ: %s" % (e, e)))
             return
         self.toggle.setText(T("Stop | إيقاف"))
         self.url_label.setText("http://127.0.0.1:%d  (%d routes)" % (port, len(routes)))
@@ -278,7 +278,7 @@ class WebhookPage(_ServerBase):
             "Local senders only - no tunnel is created. | "
             "مستمع حقيقي على 127.0.0.1 بيلتقط أي حاجة بتتبعتله. للإرسال المحلي بس - مفيش نفق خارجي."))
         row = QHBoxLayout()
-        row.addWidget(QLabel("port | بورت"))
+        row.addWidget(QLabel("port | منفذ"))
         self.port = QSpinBox()
         self.port.setRange(1024, 65535)
         self.port.setValue(8902)
@@ -330,7 +330,7 @@ class WebhookPage(_ServerBase):
                                                  self._capture),
                                self.port.value())
         except OSError as e:
-            self.url_label.setText(T("cannot bind: %s | مش قادر يحجز البورت: %s" % (e, e)))
+            self.url_label.setText(T("cannot bind: %s | تعذّر حجز المنفذ: %s" % (e, e)))
             return
         self.toggle.setText(T("Stop | إيقاف"))
         self.url_label.setText("http://127.0.0.1:%d/<anything>" % port)

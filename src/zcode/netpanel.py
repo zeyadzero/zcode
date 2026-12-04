@@ -197,7 +197,7 @@ class LanScanPage(QWidget):
         lay = QVBoxLayout(self)
         note = QLabel("Scan the local network for alive hosts (ping sweep, max 254). "
                       "The ARP table shows hosts your machine already talked to. | "
-                      "فحص للشبكة المحلية (بينج، 254 جهاز كحد أقصى). جدول ARP يعرض الأجهزة التي تواصل معها جهازك.")
+                      "فحص للشبكة المحلية (ping، بحد أقصى 254 جهازًا). جدول ARP يعرض الأجهزة التي تواصل معها جهازك.")
         note.setWordWrap(True)
         note.setObjectName("hint")
         lay.addWidget(note)
@@ -232,16 +232,16 @@ class LanScanPage(QWidget):
         cidrs = local_cidrs(out)
         if cidrs:
             self.cidr.setText(cidrs[0])
-        self.status.setText(T("detected %d network(s) | اتكتشف %d شبكة" % (len(cidrs), len(cidrs))))
+        self.status.setText(T("detected %d network(s) | تم اكتشاف %d شبكة" % (len(cidrs), len(cidrs))))
 
     def _scan(self):
         cidr = self.cidr.text().strip()
         try:
             ipaddress.ip_network(cidr, strict=False)
         except ValueError:
-            self.status.setText(T("type a valid CIDR first | اكتب نطاق صحيح الأول"))
+            self.status.setText(T("type a valid CIDR first | اكتب نطاقًا صحيحًا أولًا"))
             return
-        self.status.setText(T("scanning | بيفحص") + "...")
+        self.status.setText(T("scanning | جارٍ الفحص") + "...")
         _Worker.start_fn(self, "_w", lambda: self._runner(cidr), self._scanned)
 
     def _scanned(self, res):
@@ -275,7 +275,7 @@ class DnsSslPage(QWidget):
         lay = QVBoxLayout(self)
         row = QHBoxLayout()
         self.name = QLineEdit()
-        self.name.setPlaceholderText("domain or host | دومين أو هوست")
+        self.name.setPlaceholderText("domain or host | نطاق أو مضيف")
         row.addWidget(self.name, 1)
         go = QPushButton("DNS | استعلام DNS")
         go.setObjectName("accent")
@@ -302,7 +302,7 @@ class DnsSslPage(QWidget):
         name = self.name.text().strip()
         if not name:
             return
-        self.out.setPlainText(T("looking up | بيدور") + " " + name + " ...")
+        self.out.setPlainText(T("looking up | جارٍ البحث") + " " + name + " ...")
         _Worker.start_fn(self, "_w", lambda: self._dns_fn(name), self._got_dns)
 
     def _got_dns(self, res):
@@ -319,7 +319,7 @@ class DnsSslPage(QWidget):
         if not host:
             return
         port = self.port.value()
-        self.out.setPlainText(T("checking the certificate | بيفحص الشهادة") + "...")
+        self.out.setPlainText(T("checking the certificate | جارٍ فحص الشهادة") + "...")
         _Worker.start_fn(self, "_w", lambda: self._ssl_fn(host, port), self._got_ssl)
 
     def _got_ssl(self, res):
@@ -345,7 +345,7 @@ class UptimePage(QWidget):
         lay = QVBoxLayout(self)
         note = QLabel("Watch URLs: status code + latency, history kept on disk. "
                       "Auto-check runs only while Z Code is open. | "
-                      "راقب روابط: كود الحالة والسرعة، والسجل بيتحفظ على الجهاز. الفحص التلقائي شغال طالما البرنامج مفتوح.")
+                      "راقب روابط: كود الحالة وزمن الاستجابة، والسجل يُحفظ على الجهاز. الفحص التلقائي يعمل طالما البرنامج مفتوح.")
         note.setWordWrap(True)
         note.setObjectName("hint")
         lay.addWidget(note)
@@ -461,7 +461,7 @@ class NetToolsPage(QWidget):
         lay = QVBoxLayout(self)
         row = QHBoxLayout()
         self.target = QLineEdit()
-        self.target.setPlaceholderText("domain or IP | دومين أو IP")
+        self.target.setPlaceholderText("domain or IP | نطاق أو IP")
         row.addWidget(self.target, 1)
         go = QPushButton("RDAP | استعلام RDAP")
         go.setObjectName("accent")
@@ -502,11 +502,11 @@ class NetToolsPage(QWidget):
         try:
             magic_packet(mac)  # validate first
         except ValueError:
-            self.out.setPlainText(T("type a valid MAC address | اكتب MAC صحيح"))
+            self.out.setPlainText(T("type a valid MAC address | اكتب عنوان MAC صحيحًا"))
             return
         try:
             n = self._wol_fn(mac, self.bcast.text().strip() or "255.255.255.255")
-            self.out.setPlainText(T("magic packet sent (%d bytes) | اتبعت (%d بايت)" % (n, n)))
+            self.out.setPlainText(T("magic packet sent (%d bytes) | أُرسلت (%d بايت)" % (n, n)))
         except OSError as e:
             self.out.setPlainText(T("send failed | فشل الإرسال") + ": " + str(e))
 

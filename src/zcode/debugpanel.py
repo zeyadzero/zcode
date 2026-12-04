@@ -174,7 +174,7 @@ class DebugPanel(QWidget):
             port, ok = QInputDialog.getInt(
                 self, T("Attach to Node | اربط مع Node"),
                 T("Inspector port of the running node (node --inspect) | "
-                  "بورت الـ inspector للـ node الشغال (node --inspect)"), 9229, 1, 65535)
+                  "منفذ inspector لـ node العامل (node --inspect)"), 9229, 1, 65535)
             if not ok:
                 return
         self._attach_port = int(port)

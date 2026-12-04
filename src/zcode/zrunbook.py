@@ -70,20 +70,20 @@ DESC = {
  "useradd": ("Create a user", "إنشاء مستخدم"),
  "export": ("Set an environment variable", "تعريف متغير بيئة"),
  "echo": ("Print text", "طباعة نص"),
- "source": ("Load a script into the shell", "تحميل سكربت في الـ shell"),
+ "source": ("Load a script into the shell", "تحميل سكربت في shell"),
  "sudo": ("Run a command as administrator", "تنفيذ أمر بصلاحيات الأدمن"),
 }
 SUBDESC = {
  ("git","clone"): ("Clone a repository","نسخ مستودع Git"),
  ("git","commit"): ("Commit changes","حفظ التغييرات في commit"),
- ("git","push"): ("Push commits to the remote","رفع الـ commits للمستودع البعيد"),
+ ("git","push"): ("Push commits to the remote","رفع commits إلى المستودع البعيد"),
  ("git","pull"): ("Pull latest changes","جلب آخر التحديثات"),
  ("git","checkout"): ("Switch or create a branch","التبديل بين الفروع أو إنشاء فرع"),
  ("git","status"): ("Show the working tree state","عرض حالة الملفات"),
  ("git","add"): ("Stage changes","تجهيز التغييرات للـ commit"),
  ("docker","build"): ("Build a Docker image","بناء Docker image"),
  ("docker","run"): ("Start a container","تشغيل container"),
- ("docker","ps"): ("List containers","عرض الـ containers"),
+ ("docker","ps"): ("List containers","عرض containers"),
  ("docker","push"): ("Push an image to a registry","رفع image للـ registry"),
  ("docker","pull"): ("Download an image","تحميل image"),
  ("docker","logs"): ("Read container logs","قراءة لوج container"),
@@ -236,9 +236,9 @@ FLAGS = {
  "mkdir": {"-p": ("create parent folders as needed", "إنشاء المجلدات الأب لو ناقصة")},
  "chmod": {"-R": ("apply to everything inside", "تطبيق على كل ما بداخل المجلد")},
  "tar": {"-x": ("extract", "فك الضغط"), "-c": ("create an archive", "إنشاء أرشيف"), "-z": ("gzip", "ضغط gzip"), "-f": ("archive file name follows", "اسم ملف الأرشيف"), "-v": ("verbose", "عرض التفاصيل"), "-xzf": ("extract a .tar.gz", "فك ملف tar.gz"), "-czf": ("create a .tar.gz", "إنشاء ملف tar.gz")},
- "curl": {"-s": ("silent", "بدون تقدم"), "-o": ("save to a file", "حفظ في ملف"), "-X": ("HTTP method", "نوع الطلب"), "-H": ("add a header", "إضافة header"), "-d": ("send a request body", "إرسال بيانات"), "-L": ("follow redirects", "تتبع التحويلات"), "-I": ("headers only", "الـ headers فقط")},
- "docker": {"-d": ("run in the background", "يشتغل في الخلفية"), "-p": ("publish a port", "فتح بورت"), "-v": ("mount a volume", "ربط مجلد"), "--rm": ("remove the container when it exits", "يتحذف الـ container بعد ما يخلص"), "-it": ("interactive terminal", "طرفية تفاعلية"), "--name": ("container name", "اسم الـ container"), "-t": ("tag / name the image", "اسم الـ image"), "-f": ("use a specific file", "ملف محدد")},
- "git": {"-m": ("commit message", "رسالة الـ commit"), "-a": ("include all tracked changes", "كل التغييرات المتتبعة"), "-b": ("create a new branch", "إنشاء فرع جديد"), "--force": ("overwrite remote history", "يكتب فوق تاريخ الريبو البعيد")},
+ "curl": {"-s": ("silent", "بدون تقدم"), "-o": ("save to a file", "حفظ في ملف"), "-X": ("HTTP method", "نوع الطلب"), "-H": ("add a header", "إضافة header"), "-d": ("send a request body", "إرسال بيانات"), "-L": ("follow redirects", "تتبع التحويلات"), "-I": ("headers only", "headers فقط")},
+ "docker": {"-d": ("run in the background", "يشتغل في الخلفية"), "-p": ("publish a port", "فتح منفذ"), "-v": ("mount a volume", "ربط مجلد"), "--rm": ("remove the container when it exits", "يُحذف container بعد انتهائه"), "-it": ("interactive terminal", "طرفية تفاعلية"), "--name": ("container name", "اسم container"), "-t": ("tag / name the image", "اسم image"), "-f": ("use a specific file", "ملف محدد")},
+ "git": {"-m": ("commit message", "رسالة commit"), "-a": ("include all tracked changes", "كل التغييرات المتتبعة"), "-b": ("create a new branch", "إنشاء فرع جديد"), "--force": ("overwrite remote history", "يكتب فوق تاريخ الريبو البعيد")},
  "apt": {"-y": ("answer yes automatically", "يوافق تلقائيا")}, "apt-get": {"-y": ("answer yes automatically", "يوافق تلقائيا")},
  "pip": {"-r": ("install from a requirements file", "التثبيت من ملف requirements"), "-U": ("upgrade", "ترقية")},
  "pip3": {"-r": ("install from a requirements file", "التثبيت من ملف requirements"), "-U": ("upgrade", "ترقية")},
@@ -415,7 +415,7 @@ def record(title=None):
     _m = json.load(open(meta)); json.dump({**_m, "ended": time.time()}, _private_open(meta, "w"), ensure_ascii=False)
     if os.path.exists(log) and os.path.getsize(log):
         p = build(log)
-        print(f"[Zeyad Runbook] Runbook saved / تم حفظ الـ runbook:\n  {p[0]}\n  {p[1]}")
+        print(f"[Zeyad Runbook] Runbook saved / تم حفظ runbook:\n  {p[0]}\n  {p[1]}")
     else:
         print("[Zeyad Runbook] No commands were recorded / لم يتم تسجيل أي أمر.")
 

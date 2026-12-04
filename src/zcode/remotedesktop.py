@@ -174,12 +174,12 @@ def validate(p):
     errs = []
     h = p.get("host", "").strip()
     if not h or any(c in h for c in " \t\n/\\'\"`$;|&<>"):
-        errs.append("Host is empty or has invalid characters. | الهوست فاضي أو فيه رموز غلط.")
+        errs.append("Host is empty or has invalid characters. | المضيف فارغ أو به رموز غير صحيحة.")
     try:
         if not 1 <= int(p.get("port", 0)) <= 65535:
             raise ValueError
     except (TypeError, ValueError):
-        errs.append("Port must be 1-65535. | البورت لازم يكون من 1 لـ 65535.")
+        errs.append("Port must be 1-65535. | يجب أن يكون المنفذ رقمًا بين 1 و 65535.")
     for k in ("user", "domain"):
         if any(c in p.get(k, "") for c in "\n\r\0"):
             errs.append("%s has invalid characters. | %s فيه رموز غلط." % (k, k))
@@ -247,8 +247,8 @@ class RemotePanel(QWidget):
         self.f_cert = QCheckBox("Ignore certificate errors (unsafe) | تجاهل أخطاء الشهادة (غير آمن)")
         form.addRow("Name | الاسم", self.f_name)
         form.addRow("Protocol | البروتوكول", self.f_proto)
-        form.addRow("Host | الهوست", self.f_host)
-        form.addRow("Port | البورت", self.f_port)
+        form.addRow("Host | المضيف", self.f_host)
+        form.addRow("Port | المنفذ", self.f_port)
         form.addRow("User | المستخدم", self.f_user)
         form.addRow("Domain | الدومين", self.f_domain)
         form.addRow("Screen | الشاشة", self.f_res)

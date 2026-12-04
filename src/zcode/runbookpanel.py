@@ -29,8 +29,8 @@ class RunbookPanel(QWidget):
             "Every edit and every command is recorded as a numbered step with an explanation. Press Stop + Build to get a bilingual step-by-step runbook "
             "(Markdown + HTML) with secrets masked. Example: Start → run 'ls -la', 'docker ps', 'df -h' → "
             "Stop + Build → the runbook opens in the editor. | "
-            "إزاي بيشتغل: دوس ● تسجيل وبعدين اشتغل عادي: اكتب كود في أي ملف (من غير حفظ) ونفّذ أوامر في الطرفية. "
-            "كل تعديل وكل أمر بيتسجل كخطوة مرقمة بشرحها. دوس ■ وقف وابني عشان يطلعلك runbook خطوة بخطوة بالعربي والإنجليزي "
+            "طريقة العمل: اضغط ● تسجيل ثم اعمل بشكل عادي: اكتب كودًا في أي ملف (دون حفظ) ونفّذ أوامر في الطرفية. "
+            "كل تعديل وكل أمر يُسجَّل كخطوة مرقّمة مع شرحها. اضغط ■ إيقاف وبناء ليظهر لك runbook خطوة بخطوة بالعربية والإنجليزية "
             "(Markdown + HTML) والأسرار متخبية. مثال: تسجيل ← نفّذ 'ls -la' و'docker ps' و'df -h' ← "
             "وقف وابني ← يفتح runbook في المحرر.")
         how.setWordWrap(True)
@@ -63,7 +63,7 @@ class RunbookPanel(QWidget):
         self.empty = QLabel(
             "No recorded sessions yet. Press ● Start above, run commands in the terminal, "
             "then ■ Stop + Build - your runbooks will be listed here. | "
-            "مفيش جلسات متسجلة لسه. دوس ● تسجيل فوق، نفّذ أوامر في الطرفية، "
+            "لا توجد جلسات مسجّلة بعد. اضغط ● تسجيل بالأعلى، نفّذ أوامر في الطرفية، "
             "وبعدين ■ وقف وابني - ستظهر runbooks هنا.")
         self.empty.setWordWrap(True)
         self.empty.setObjectName("hint")
@@ -104,7 +104,7 @@ class RunbookPanel(QWidget):
 
     def preview_selected(self):
         it = self.list.currentItem()
-        if not need(self, it, "Pick a runbook entry first. | اختار سطر من الـ runbook الأول."):
+        if not need(self, it, "Pick a runbook entry first. | اختر سطرًا من runbook أولًا."):
             return
         if not self.show_preview:
             say(self, "Preview needs a file or browser view here. | المعاينة محتاجة ملف أو متصفح هنا.")
@@ -115,7 +115,7 @@ class RunbookPanel(QWidget):
 
     def open_external(self):
         it = self.list.currentItem()
-        if not need(self, it, "Pick a runbook entry first. | اختار سطر من الـ runbook الأول."):
+        if not need(self, it, "Pick a runbook entry first. | اختر سطرًا من runbook أولًا."):
             return
         _md, phtml = self._paths_for(self._stamp_of(it))
         if os.path.exists(phtml):
@@ -134,7 +134,7 @@ class RunbookPanel(QWidget):
     def open_selected(self):
         """Open the built runbook (.md) from the chosen save folder inside the IDE."""
         it = self.list.currentItem()
-        if not need(self, it, "Pick a runbook entry first. | اختار سطر من الـ runbook الأول."):
+        if not need(self, it, "Pick a runbook entry first. | اختر سطرًا من runbook أولًا."):
             return
         md, _phtml = self._paths_for(self._stamp_of(it))
         if os.path.exists(md):
@@ -206,9 +206,9 @@ class RunbookPanel(QWidget):
         skipped = term.set_runbook_hook(zrunbook.HOOK,
                                         {"ZR_LOG": self._log,
                                          "ZR_PY": os.path.abspath(zrunbook.__file__)})
-        msg = '<span style="color:#E5484D">●</span> بتسجل الطرفية والمحرر… | recording terminal + editor'
+        msg = '<span style="color:#E5484D">●</span> يسجّل الطرفية والمحرر… | recording terminal + editor'
         if skipped:
-            msg += ('<br><span style="color:#E5A50A">تابات مش هتتسجل (فيها برنامج شغال أو كتابة غير مرسلة): %s | '
+            msg += ('<br><span style="color:#E5A50A">تبويبات لن تُسجَّل (بها برنامج يعمل أو كتابة غير مرسلة): %s | '
                     'not recorded (busy or has unsent input): %s</span>' % (", ".join(skipped), ", ".join(skipped)))
         self.state.setText(msg)
         if getattr(self, 'on_start', None): self.on_start()
@@ -224,22 +224,22 @@ class RunbookPanel(QWidget):
         self.start_btn.setEnabled(True)
         self.stop_btn.setEnabled(False)
         if not self._log or not os.path.exists(self._log) or not os.path.getsize(self._log):
-            self.state.setText("مفيش حاجة اتسجلت | nothing recorded")
+            self.state.setText("لم يُسجَّل شيء | nothing recorded")
             return
         paths = zrunbook.build(self._log, out_dir=self._out_dir())
         try:
             ns = len(zrunbook.clean_steps(zrunbook.load(self._log)))
         except Exception:
             ns = 0
-        self.state.setText("اتحفظ | saved: %s  (%d %s)" % (os.path.basename(paths[0]), ns, "steps | خطوات"))
+        self.state.setText("تم الحفظ | saved: %s  (%d %s)" % (os.path.basename(paths[0]), ns, "steps | خطوات"))
         self.refresh()
         self.open_file(paths[0])
         QMessageBox.information(self, "Zeyad Runbook",
-                                "runbook created | اتعمل الـ runbook:\n" + "\n".join(paths))
+                                "runbook created | تم إنشاء runbook:\n" + "\n".join(paths))
 
     def rebuild(self):
         it = self.list.currentItem()
-        if not need(self, it, "Pick a runbook entry first. | اختار سطر من الـ runbook الأول."):
+        if not need(self, it, "Pick a runbook entry first. | اختر سطرًا من runbook أولًا."):
             return
         log = os.path.join(zrunbook.SESSIONS, self._stamp_of(it) + ".jsonl")
         if os.path.exists(log):

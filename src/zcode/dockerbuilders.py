@@ -34,7 +34,7 @@ class DockerBuilders(QWidget):
         for name, mb in BASE_IMAGES:
             self.base.addItem(f"{name}  (~{mb}MB)", (name, mb))
         row.addWidget(self.base, 1)
-        row.addWidget(QLabel("بورت | port:"))
+        row.addWidget(QLabel("منفذ | port:"))
         self.port = QLineEdit("8000")
         self.port.setMaximumWidth(80)
         row.addWidget(self.port)
