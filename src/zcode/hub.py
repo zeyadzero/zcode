@@ -228,6 +228,10 @@ class HubHost:
             win = DetachedWindow(self, title, widget)
             self._detached[title] = win
             win.show()
+            # R56: a window that never appears (or loses its page) must not leave the
+            # tool invisible. Check shortly after showing and dock it back if so.
+            from PyQt5.QtCore import QTimer
+            QTimer.singleShot(1500, lambda t=title: self._verify_detached(t))
             st = QSettings("Zeyad", "Z Code")
             cur = list(st.value(SET_DETACHED, []) or [])
             if title not in cur:
@@ -253,13 +257,21 @@ class HubHost:
         # put the widget back where it came from
         tabs, dock, idx = getattr(self, "_detached_src", {}).pop(
             title, (None, None, 0))
+        if widget is None:
+            win.hide()
+            win.deleteLater()
+            return
         if tabs is not None:
             tabs.insertTab(min(idx, tabs.count()), widget, title)
             tabs.setCurrentWidget(widget)
+            if tabs.indexOf(widget) < 0:      # R56: never lose the tool
+                tabs.addTab(widget, title)
         elif dock is not None:
             dock.setWidget(widget)
             dock.show()
             dock.raise_()
+        else:
+            self.tools_tabs.addTab(widget, title)   # R56: no known source, give it a tab
         win.hide()
         win.deleteLater()
 
@@ -276,6 +288,26 @@ class HubHost:
             return
         from PyQt5.QtCore import QTimer
         QTimer.singleShot(0, lambda: self.redock(title))
+
+    def _verify_detached(self, title):
+        """R56: dock a popped-out tool back in place if its window did not really open."""
+        win = getattr(self, "_detached", {}).get(title)
+        if win is None:
+            return
+        page = getattr(win, "_page", None)
+        try:
+            ok = win.isVisible() and page is not None and page.window() is win
+        except RuntimeError:          # the window's C++ side is already gone
+            ok = False
+        if ok:
+            return
+        self.redock(title)
+        try:
+            self.statusBar().showMessage(
+                T("could not open in its own window, the tool is back in its tab | "
+                  "تعذّر فتح النافذة، أُعيدت الأداة إلى تبويبها"), 6000)
+        except Exception:
+            pass
 
     def restore_tools(self):
         """Bring every tool back: re-dock detached windows, return pinned
