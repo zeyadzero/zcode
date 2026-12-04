@@ -43,6 +43,7 @@ RAW_LOG = []     # raw "failed (exit N): command" lines, newest last; also appen
 
 
 def _failed_text(rc, nm):
+    from .i18n import T
     """Status-bar text for a failed command. A git exit 128 is almost always 'not a repository' (a background probe
     in a plain folder): say that, and keep the raw exit code out of the status bar (it goes to the raw log)."""
     raw = "failed (exit %s): %s" % (rc, nm)
@@ -57,8 +58,8 @@ def _failed_text(rc, nm):
     except OSError:
         pass
     if rc == 128 and nm.split(" ")[0].endswith("git"):
-        return "this folder is not a Git repository | هذا المجلد ليس مستودع Git"
-    return "انتهى بخطأ | " + raw
+        return T("this folder is not a Git repository | هذا المجلد ليس مستودع Git")
+    return T("failed | انتهى بخطأ") + " (exit %s): %s" % (rc, nm)
 
 
 def install_subprocess_feedback(window):

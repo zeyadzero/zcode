@@ -32,8 +32,15 @@ for lang in ("en", "ar"):
             chk(ls[0].heightForWidth(ls[0].width()) <= ls[0].height() + 4 or ls[0].sizeHint().width() <= w.width(), "%s/%s: not clipped at 380px" % (nm, lang))
         w.grab().save("/downloads/review/missing_%s_%s.png" % (nm, lang))
 # git exit 128 -> friendly status, raw text kept
+import zcode.i18n as _i0
+_i0._CURRENT = "en"
 t = busy._failed_text(128, "git log --all")
 chk("not a Git repository" in t and "128" not in t and any("exit 128" in r for r in busy.RAW_LOG) and "exit 128" in open(HOME + "/.config/zcode/command.log").read(), "git 128: friendly text in status, raw kept in RAW_LOG + command.log: %r" % t)
+import zcode.i18n as _i
+_i._CURRENT = "ar"
+_ta = busy._failed_text(128, "git log --all")
+chk("ليس مستودع Git" in _ta and " | " not in _ta and "not a Git" not in _ta, "git 128 in AR is one language: %r" % _ta)
+_i._CURRENT = "en"
 chk("exit 2" in busy._failed_text(2, "ls /nope") and "exit 2" in busy._failed_text(2, "ls /nope"), "other failures keep the exit code")
 # brand-free generated content
 from zcode import iacgen, completion
