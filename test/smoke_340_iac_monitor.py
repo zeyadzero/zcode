@@ -55,7 +55,7 @@ names = [iac.findChildren(type(iac.ansible))[0]]
 from PyQt5.QtWidgets import QTabWidget
 tw = iac.findChild(QTabWidget)
 titles = [tw.tabText(i) for i in range(tw.count())]
-check("iac: 4 tabs", titles == ["Ansible", "Terraform", "Inventory | المخزون", "Cost | تكلفة"])
+check("iac: tab set", titles == ["Ansible", "Terraform", "Terraform generate | توليد Terraform", "Ansible generate | توليد Ansible", "Galaxy | Galaxy", "Inventory | Inventory", "Cost | التكلفة"])
 
 # cost calc with the preset rows
 iac._calc_cost()

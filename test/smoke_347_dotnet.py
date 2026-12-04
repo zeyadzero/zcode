@@ -22,7 +22,7 @@ def main():
 
     t = w.toolchain
     if not t._cmd_buttons[0].isEnabled():
-        assert "dotnet-sdk-8.0" in t.note.text(), "absent SDK needs an install hint"
+        assert "dotnet SDK" in t.note.text() and ("software center" in t.note.text() or "مركز البرامج" in t.note.text()), "absent SDK needs an honest install hint"
         assert not any(b.isEnabled() for b in t._cmd_buttons), "buttons disabled without SDK"
     t.out.clear()
     t.name.setText("")

@@ -1369,6 +1369,7 @@ class MainWindow(HubHost, QMainWindow):
         from .fileicons import file_icon
         g.setTabIcon(idx, file_icon(path or "", theme=self.mode))
         g.setCurrentIndex(idx)
+        self._active_editor = ed  # a new tab is the active editor even before focus events arrive
         ed.setFocus()
         if path:
             self._push_recent(path)
@@ -1774,7 +1775,7 @@ class MainWindow(HubHost, QMainWindow):
                 self.open_path(paths[0])
                 self._show_preview_file(paths[1])
             except Exception as ex:
-                QMessageBox.warning(self, "Z Code", f"تعذر فتح الـ runbook | cannot open runbook:\n{ex}")
+                QMessageBox.warning(self, "Z Code", f"تعذر فتح Runbook | cannot open runbook:\n{ex}")
             return
         for w in self._all_editors():
             if w.file_path == path:
@@ -1989,13 +1990,14 @@ class MainWindow(HubHost, QMainWindow):
                     g = self.tabs
             i = g.currentIndex() if i is None else i
         if i is None and g is not None:
-            i = g.currentIndex()        # 3.90.7: Ctrl+W / Close Tab did nothing whenever the active editor's group was found
+            ae = self._active_editor
+            i = g.indexOf(ae) if ae is not None and g.indexOf(ae) >= 0 else g.currentIndex()        # 3.90.7: Ctrl+W / Close Tab did nothing whenever the active editor's group was found
         if i is None or i < 0:
             return
         w = g.widget(i)
         if isinstance(w, CodeEditor) and w.isModified():
             r = QMessageBox.question(self, "Z Code",
-                                     "الملف متغير ومش محفوظ. تقفله من غير حفظ؟ | Close without saving?",
+                                     "الملف معدّل وغير محفوظ. هل تريد إغلاقه دون حفظ؟ | Close without saving?",
                                      QMessageBox.Yes | QMessageBox.No)
             if r != QMessageBox.Yes:
                 return

@@ -290,7 +290,7 @@ class LogsTabsPanel(QWidget):
         self.stats = StatsPage()
         self.incidents = IncidentsPage()
         self.tabs.addTab(self.files, "Files | ملفات")
-        self.tabs.addTab(self.journal, "journalctl | Journal")
+        self.tabs.addTab(self.journal, "journalctl | سجل النظام")
         self.tabs.addTab(self.stats, "Stats | إحصائيات")
         self.tabs.addTab(self.incidents, "Incidents | المشكلات")
 

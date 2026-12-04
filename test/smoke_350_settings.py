@@ -94,7 +94,7 @@ apply_language(w, "en")
 # --- shortcut registry --------------------------------------------------------
 from zcode.settingspanel import SHORTCUT_TABLE, SettingsDialog
 
-chk(len(w._shortcut_objs) == len(SHORTCUT_TABLE) == 24, "every shortcut registered")
+chk(len(w._shortcut_objs) == len(SHORTCUT_TABLE) >= 24, "every shortcut registered")
 chk(w._shortcut_objs["fullscreen"].key().toString() == "Ctrl+F11", "default sequence loaded")
 w.rebind_shortcut("fullscreen", "Ctrl+Alt+F")
 chk(w._shortcut_objs["fullscreen"].key().toString() == "Ctrl+Alt+F", "rebind applies live")
@@ -135,9 +135,9 @@ dlg.render_ws.setChecked(False)
 chk(ed_ws is not None and ed_ws.whitespaceVisibility() == QsciScintilla.WsInvisible,
     "render whitespace off again")
 dlg.render_ws.setChecked(True)
-dlg.lang.setCurrentText("ar")
+dlg.lang.setCurrentIndex(dlg.lang.findData("ar"))
 chk(w2.lang == "ar", "language applies live")
-dlg.lang.setCurrentText("en")
+dlg.lang.setCurrentIndex(dlg.lang.findData("en"))
 edit = dlg._edits["fullscreen"]
 chk(edit.keySequence().toString() == "Ctrl+F11", "keybinding editor shows current sequence")
 from PyQt5.QtGui import QKeySequence

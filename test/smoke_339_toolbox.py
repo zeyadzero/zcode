@@ -135,17 +135,7 @@ check("diff: folder tree filled", dp.folder_page.tree.topLevelItemCount() == 3)
 
 # snippets: templates scaffold + readme gen + cheatsheet
 sp = SnippetTabsPanel()
-check("snippets: 4 sub-tabs", sp.tabs.count() == 4)
-sp.templates.tree.setCurrentItem(sp.templates.tree.topLevelItem(0))
-dest = os.path.join(tmp, "scaf")
-os.makedirs(dest)
-sp.templates.dest.setText(dest)
-sp.templates.scaffold()
-key = sorted(TEMPLATES)[0]
-check("snippets: scaffold wrote files",
-      os.path.exists(os.path.join(dest, "README.md")))
-sp.templates.scaffold()  # second run must refuse overwrite
-check("snippets: scaffold refuses overwrite", "refused" in sp.templates.status.text())
+check("snippets: 3 sub-tabs (templates moved to the Command tab in 3.58.22)", sp.tabs.count() == 3)
 proj = os.path.join(tmp, "proj")
 os.makedirs(proj)
 open(os.path.join(proj, "main.py"), "w").write("print(1)\n")
