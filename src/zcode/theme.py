@@ -379,3 +379,40 @@ def reset_overrides(theme, token=None):
 def base_color(theme, token):
     _remember_base(theme)
     return _BASE[theme][token]
+
+
+def app_palette(theme=DEFAULT_THEME):
+    """3.90.12: a QPalette built from the theme tokens. Widgets the stylesheet
+    does not paint (tab scroll arrows, corner buttons, the strip behind them,
+    native dialogs) otherwise take the SYSTEM palette: a light desktop put white
+    blocks into dark themes and a dark desktop put black blocks into light ones."""
+    from PyQt5.QtGui import QPalette, QColor
+    c = THEMES.get(theme, THEMES[DEFAULT_THEME])
+    p = QPalette()
+    def q(k):
+        return QColor(c[k])
+    dim = q("dim")
+    for grp in (QPalette.Active, QPalette.Inactive, QPalette.Disabled):
+        off = grp == QPalette.Disabled
+        p.setColor(grp, QPalette.Window, q("bg"))
+        p.setColor(grp, QPalette.WindowText, dim if off else q("text"))
+        p.setColor(grp, QPalette.Base, q("editor_bg"))
+        p.setColor(grp, QPalette.AlternateBase, q("panel"))
+        p.setColor(grp, QPalette.Text, dim if off else q("text"))
+        p.setColor(grp, QPalette.Button, q("panel"))
+        p.setColor(grp, QPalette.ButtonText, dim if off else q("text"))
+        p.setColor(grp, QPalette.Highlight, q("sel"))
+        p.setColor(grp, QPalette.HighlightedText, q("text"))
+        p.setColor(grp, QPalette.ToolTipBase, q("panel2"))
+        p.setColor(grp, QPalette.ToolTipText, q("text"))
+        p.setColor(grp, QPalette.Link, q("accent"))
+        p.setColor(grp, QPalette.Light, q("panel2"))
+        p.setColor(grp, QPalette.Midlight, q("panel2"))
+        p.setColor(grp, QPalette.Mid, q("border"))
+        p.setColor(grp, QPalette.Dark, q("border"))
+        p.setColor(grp, QPalette.Shadow, q("border"))
+        try:
+            p.setColor(grp, QPalette.PlaceholderText, dim)
+        except Exception:
+            pass
+    return p

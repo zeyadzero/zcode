@@ -2297,6 +2297,8 @@ class MainWindow(HubHost, QMainWindow):
             _thm.apply_overrides()
         self.mode = theme
         set_current(theme)
+        from .theme import app_palette
+        QApplication.instance().setPalette(app_palette(theme))
         QApplication.instance().setStyleSheet(qss(theme))
         # custom-painted panels follow the theme live, no restart
         from PyQt5.QtWidgets import QWidget as _W
