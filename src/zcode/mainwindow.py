@@ -894,6 +894,15 @@ class MainWindow(HubHost, QMainWindow):
                   self.act_newterm, self.act_max_tools, self.act_reset_layout, self.act_restore_tools, self.act_fullscreen,
                   self.act_settings, self.act_history, self.act_diffdisk):
             m_view.addAction(a)
+        m_lang = _menu("Language | اللغة")
+        for label, fn in (("Format Document | تنسيق المستند", self._lsp_format),
+                          ("Rename Symbol | تغيير اسم الرمز", self._lsp_rename),
+                          ("Symbol Help | مساعدة الرمز",
+                           lambda: self.current_editor() and self._lsp_hover(self.current_editor())),
+                          ("Language Servers | خوادم اللغة", self.show_lsp_servers)):
+            a = QAction(label, self)       # shortcuts live in Settings > Shortcuts (single owner)
+            a.triggered.connect(lambda _=False, f=fn: f())
+            m_lang.addAction(a)
         m_gen = _menu("Generate | توليد")
         for g in GENERATORS:
             a = QAction(g["name"], self)
@@ -1241,6 +1250,8 @@ class MainWindow(HubHost, QMainWindow):
             ("Stop debugging | إيقاف التنقيح", "Shift+F5", lambda: self.debug_panel.stop_action()),
             ("Step over / into / out | خطوات", "F10 / F11 / Shift+F11", lambda: self.debug_panel.step("next")),
             ("Lint | فحص", "F7", self.lint_current),
+            ("Format Document | تنسيق المستند", "Ctrl+Alt+L", self._lsp_format),
+            ("Language Servers | خوادم اللغة", "Ctrl+Alt+Shift+S", self.show_lsp_servers),
             ("Run + capture errors | تشغيل مع التقاط الأخطاء", "Ctrl+F5", self.run_capture_current),
             ("Toggle Bookmark | علامة", "Ctrl+F2", lambda: self.current_editor() and self.current_editor().toggle_bookmark()),
             ("Next Bookmark | العلامة التالية", "F2", lambda: self.current_editor() and self.current_editor().next_bookmark()),

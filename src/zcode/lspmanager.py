@@ -105,11 +105,14 @@ class LspManagerDialog(QDialog):
             live = cl not in (None, False) and cl.ready
             feats = ", ".join(T(n) for key, n in FEATURES if cl.supports(key)) if live else "-"
             ver = R.version_of(k) if state in ("running", "installed") else ""
-            mv = re.search(r"\d+(?:\.\d+)+", ver)
-            ver = mv.group(0) if mv and not ver.startswith("Traceback") else ("?" if ver else "")
-            txt = T(STATE_TXT[state]) + ((": " + detail[:90]) if detail else "")
+            ver = ver or "-"
+            txt = T(STATE_TXT[state])
+            if state == "failed" and detail:
+                txt += ": " + detail[:90]
             for c, v in enumerate((rec["name"], ", ".join(sorted(rec["langs"])), txt, ver, feats)):
                 self.table.item(r, c).setText(v)
+            # the install command is a tooltip on the state cell and goes to the log when selected
+            self.table.item(r, 2).setToolTip(rec["hint"] if state == "missing" else "")
         self._sel()
 
     def _key(self):
@@ -123,6 +126,9 @@ class LspManagerDialog(QDialog):
                 b.setEnabled(False)
             return
         st = self._state_of(k)[0]
+        if st == "missing" and getattr(self, "_hinted", None) != k:
+            self._hinted = k
+            self.log.appendPlainText(R.SERVERS[k]["name"] + ": " + R.SERVERS[k]["hint"])
         self.btn_start.setEnabled(st in ("installed", "failed"))
         self.btn_install.setEnabled(st in ("missing", "failed") and k not in self.busy
                                     and not R.SERVERS[k].get("bundled"))

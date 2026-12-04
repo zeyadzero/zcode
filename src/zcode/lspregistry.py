@@ -153,18 +153,34 @@ def init_options(key):
 
 
 def version_of(key):
+    """Detected version, or "" when it cannot be told (callers show a dash)."""
+    import re
     r = SERVERS[key]
     try:
         if key == "python":
             out = subprocess.run([sys.executable, "-c", "import pylsp;print(pylsp.__version__)"],
                                  capture_output=True, text=True, timeout=10, env=child_env())
             return out.stdout.strip()
+        kind = r["install"]
+        if kind[0] == "npm":     # the package's own version, no need to start the server
+            pkg = kind[1][-1].split("@")[0] if not kind[1][-1].startswith("@") else "@" + kind[1][-1].split("@")[1]
+            pj = os.path.join(lsp_home(), "node_modules", pkg, "package.json")
+            if os.path.exists(pj):
+                return str(json.load(open(pj)).get("version", ""))
         exe = which(r["bin"])
         if not exe:
             return ""
-        out = subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=8, env=child_env())
-        line = (out.stdout or out.stderr).strip().splitlines()
-        return line[0][:80] if line else ""
+        cmd = [exe, "version"] if key == "go" else [exe, "--version"]
+        if key == "java":     # version is in the plugin jar name
+            import glob
+            for j in glob.glob(os.path.join(lsp_home(), "jdtls", "plugins", "org.eclipse.jdt.ls.core_*.jar")):
+                m = re.search(r"core_(\d+\.\d+(?:\.\d+)*)", j)
+                if m:
+                    return m.group(1)
+            return ""
+        out = subprocess.run(cmd, capture_output=True, text=True, timeout=8, env=child_env())
+        m = re.search(r"\d+\.\d+(?:\.\d+)*", (out.stdout or "") + (out.stderr or ""))
+        return m.group(0) if m else ""
     except Exception:
         return ""
 
