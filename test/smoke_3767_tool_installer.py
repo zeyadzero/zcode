@@ -43,10 +43,12 @@ OUT = "/downloads/review"; os.makedirs(OUT, exist_ok=True)
 w = MainWindow(); w._offer_recovery = lambda: None; w.recovery.clear_all(); w.show(); w.set_language("en")
 w._lazy_extras(); app.processEvents()
 P = w.tool_installer
+def row(tid): return [P.table.item(P._idx(tid), c).text() for c in range(4)]
 chk(w.tools_tabs.indexOf(P) >= 0, "Tool Installer tab exists")
 chk(wait(lambda: len(P.info) == len(TI.TOOLS), 60), "all %d tools detected" % len(TI.TOOLS))
 chk(len(TI.TOOLS) == 21, "21 tools in the list")
 real_git = shutil.which("git")
+chk(row("kubectl")[3] == "Download" and row("git")[3] == "apt" and "sudo" in P.table.item(P._idx("git"), 3).toolTip(), "Method cell is the short word, sentence in the tooltip")
 chk(P.info["git"][0] == bool(real_git) and (P.info["git"][1] or not real_git), "git state matches the machine: %s" % (P.info["git"][:2],))
 for tid in ("kubectl", "helm", "terraform"):
     chk(P.info[tid][0] is False, tid + " not installed in the clean HOME")
@@ -58,7 +60,6 @@ P.search.setText("")
 chk(not any(P.table.isRowHidden(r) for r in range(len(TI.TOOLS))), "clearing search shows all")
 
 # ---- REAL no-root downloads
-def row(tid): return [P.table.item(P._idx(tid), c).text() for c in range(4)]
 for tid in ("terraform", "helm", "kubectl"):
     P.table.selectRow(P._idx(tid)); app.processEvents()
     chk(P.btn_install.isEnabled(), tid + ": Install enabled")
@@ -80,7 +81,7 @@ chk(not P.info["helm"][0] and not os.path.exists(os.path.join(TI.LOCAL_BIN, "hel
 n0 = w.terminal.tabs.count()
 P.table.selectRow(P._idx("nginx")); app.processEvents()
 chk(P.info["nginx"][0] is False, "nginx not installed before")
-chk(P.btn_install.isEnabled() and "apt" in row("nginx")[3], "nginx: apt method offered: %s" % row("nginx")[3])
+chk(P.btn_install.isEnabled() and row("nginx")[3] == "apt", "nginx: apt method offered: %s" % row("nginx")[3])
 P._install()
 chk(w.terminal.tabs.count() == n0 + 1, "install opens a new Terminal tab")
 chk(row("nginx")[1].startswith("Installing"), "row shows Installing while the terminal runs")
@@ -102,6 +103,7 @@ w.set_language("ar"); app.processEvents()
 chk(P.table.item(P._idx("redis"), 1).text() != "" , "AR state text present")
 chk("Installed" not in P.table.item(P._idx("git"), 1).text() and "مثبّت" in P.table.item(P._idx("git"), 1).text(), "AR mode shows only Arabic state")
 chk("Installed" not in "".join(P.table.item(r, c).text() for r in range(len(TI.TOOLS)) for c in (1, 3)) and P.table.horizontalHeaderItem(1).text() == "الحالة", "AR: every state/method cell and the headers are Arabic only")
+chk(P.table.item(P._idx("kubectl"), 3).text() == "تنزيل", "AR Method cell is تنزيل")
 w.grab().save(OUT + "/tools_installer_ar.png")
 w._lsp_shutdown(); w.recovery.clear_all()
 print("FAILS", len(bad), bad); sys.stdout.flush(); os._exit(1 if bad else 0)

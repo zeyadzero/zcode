@@ -246,7 +246,7 @@ class ToolInstallerPanel(QWidget):
         h = self.table.horizontalHeader()
         for c in (0, 1, 2):
             h.setSectionResizeMode(c, QHeaderView.ResizeToContents)
-        h.setSectionResizeMode(3, QHeaderView.Stretch)
+        h.setSectionResizeMode(3, QHeaderView.ResizeToContents)
         for r, t in enumerate(TOOLS):
             for c in range(4):
                 self.table.setItem(r, c, QTableWidgetItem())
@@ -291,17 +291,18 @@ class ToolInstallerPanel(QWidget):
         return [t[0] for t in TOOLS].index(tid)
 
     def _method(self, tid):
+        """-> (backend or None, short visible text, full sentence for the tooltip)."""
         _i, _l, _b, _v, apt, user, _w = BY_ID[tid]
         cands = self.info.get(tid, (0, 0, 0, {}))[3]
         if user:
-            return "user", T("Download, no root needed | تنزيل بدون الحاجة إلى root")
+            return "user", T("Download | تنزيل"), T("Download from the vendor, no root needed | تنزيل من المصدر بدون الحاجة إلى root")
         if apt and have_apt() and cands and all(cands.get(p) for p in apt):
-            return "apt", T("apt, sudo prompt in the Terminal | apt مع طلب sudo في الطرفية")
+            return "apt", "apt", T("apt, sudo prompt in the Terminal | apt مع طلب sudo في الطرفية") + "  (apt-get install -y " + " ".join(apt) + ")"
         if apt and have_apt() and tid in self.info:
-            return None, T("No apt package found, run apt update first | لا توجد حزمة apt، حدّث apt أولًا")
+            return None, "-", T("No apt package found, run apt update first | لا توجد حزمة apt، حدّث apt أولًا")
         if not have_apt():
-            return None, T("apt is not available on this system | apt غير متاح على هذا النظام")
-        return None, ""
+            return None, "-", T("apt is not available on this system | apt غير متاح على هذا النظام")
+        return None, "-", ""
 
     def _row(self, tid, inst, ver, path, cands):
         self.info[tid] = (inst, ver, path, cands)
@@ -318,9 +319,9 @@ class ToolInstallerPanel(QWidget):
         self.table.item(r, 1).setText(state)
         self.table.item(r, 1).setToolTip(path)
         self.table.item(r, 2).setText(ver or "-")
-        self.table.item(r, 3).setText(self._method(tid)[1])
-        apt = BY_ID[tid][4]
-        self.table.item(r, 3).setToolTip("apt-get install -y " + " ".join(apt) if apt else "")
+        _k, short, full = self._method(tid)
+        self.table.item(r, 3).setText(short)
+        self.table.item(r, 3).setToolTip(full)
         self._sel()
 
     def _filter(self, text):
