@@ -559,7 +559,8 @@ class LinuxTabsPanel(QWidget):
         super().__init__(parent)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
-        self.tabs = QTabWidget()
+        from .scrolltabs import ScrollTabs   # pages scroll, so a narrow dock never widens the panel
+        self.tabs = ScrollTabs()
         lay.addWidget(self.tabs)
         self.overview = OverviewPage()
         self.sysadmin = SysAdminPanel()

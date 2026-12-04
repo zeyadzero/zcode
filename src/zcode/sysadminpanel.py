@@ -181,7 +181,8 @@ class SysAdminPanel(QWidget):
         note.setWordWrap(True)
         lay.addWidget(note)
         tabs = QTabWidget()
-        tabs.setUsesScrollButtons(True)
+        from .fitbar import fit_tabs
+        fit_tabs(tabs)
         for title, rhcsa, presets in SECTIONS:
             page = SectionPage(rhcsa, presets, fam)
             scroll = QScrollArea()

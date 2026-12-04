@@ -1,37 +1,170 @@
-"""A tab bar that never leaves a tab cut off at the bar's edge.
+"""Tab bars that never leave a tab cut off at the bar's edge.
 
-Qt clips the tab that straddles the right edge when the bar is narrower than
-the tabs' natural widths (with scroll buttons the last tab is drawn half
-visible). This bar shrinks every tab proportionally instead, so each tab is
-drawn whole and its text elides inside its own rect.
+Two modes:
+
+paging=True   every tab keeps its natural width. The tabs that do not fit are
+              hidden and two small arrows at the right end page through them, so
+              what you see is always a whole tab with its whole label.
+paging=False  every visible tab is shrunk proportionally to fit the bar. Used
+              where an outer control already pages the set (the group strip).
+
+A tab hidden by someone else (the group strip hides the tools of the other
+groups) is left alone: the bar only ever re-shows tabs it hid itself.
 
 The available width is taken from the tab widget that owns the bar, never from
-the bar itself: using the bar's own width would feed its size hint back into
-its layout and collapse it.
+the bar itself: the bar's own width would feed its size hint back into the
+layout and collapse it.
 """
-from PyQt5.QtWidgets import QTabBar
+from PyQt5.QtCore import QSize, Qt, QTimer
+from PyQt5.QtWidgets import QTabBar, QToolButton
 
 
 class FitTabBar(QTabBar):
-    def __init__(self, parent=None, min_width=64):
+    def __init__(self, parent=None, min_width=64, paging=False):
         super().__init__(parent)
         self._min_width = min_width
+        self._paging = paging
+        self._offset = 0
+        self._mine = set()        # tabs this bar hid, so it may show them again
+        self._fitting = False
+        self._prev = self._arrow("\u2039", -1, "Previous tabs | التابات السابقة")
+        self._next = self._arrow("\u203a", +1, "Next tabs | التابات التالية")
+
+    def _arrow(self, text, step, tip):
+        b = QToolButton(self)
+        b.setText(text)
+        b.setObjectName("tabPage")
+        b.setAutoRaise(True)
+        b.setFocusPolicy(Qt.NoFocus)
+        b.setCursor(Qt.PointingHandCursor)
+        b.setFixedSize(18, 18)
+        b.setToolTip(tip)
+        b.clicked.connect(lambda: self.page(step))
+        b.hide()
+        return b
 
     def _available(self):
         p = self.parentWidget()
         w = p.width() if p is not None else self.width()
-        return w - 4 if w > 220 else 0
+        return w - 4 if w > 200 else 0
+
+    def minimumSizeHint(self):
+        return QSize(120, super().minimumSizeHint().height())
 
     def tabSizeHint(self, i):
-        sup = super().tabSizeHint          # bound before any genexp: zero-arg super breaks inside one
+        sup = super().tabSizeHint
         s = sup(i)
+        if self._paging:
+            return s
         avail = self._available()
         n = self.count()
         if not n or avail <= 0:
             return s
-        vis = [k for k in range(n) if self.isTabVisible(k)]   # hidden tabs take no room
+        vis = [k for k in range(n) if self.isTabVisible(k)]
         total = sum(sup(k).width() for k in vis)
         if total <= avail:
             return s
         s.setWidth(max(self._min_width, int(avail * s.width() / total)))
         return s
+
+    # ------------------------------------------------------------- paging
+    def _pool(self):
+        """Tabs that may be shown, with their natural widths."""
+        sup = super().tabSizeHint
+        return [(i, sup(i).width()) for i in range(self.count()) if self.isTabVisible(i)]
+
+    def _window(self):
+        """(start, end) slice of the visible pool that fits, from the offset."""
+        pool = self._pool()
+        avail = self._available()
+        if not pool or avail <= 0:
+            return 0, len(pool)
+        total = sum(w for _i, w in pool)
+        if total <= avail:
+            return 0, len(pool)
+        budget = avail - 46
+        start = max(0, min(self._offset, len(pool) - 1))
+        used, end = 0, start
+        while end < len(pool) and used + pool[end][1] <= budget:
+            used += pool[end][1]
+            end += 1
+        if end == start:
+            end = start + 1
+        return start, end
+
+    def refit(self):
+        if not self._paging or self._fitting:
+            return
+        self._fitting = True
+        try:
+            for i in sorted(self._mine):          # undo our own hiding only
+                self.setTabVisible(i, True)
+            self._mine.clear()
+            start, end = self._window()
+            pool = [i for i, _w in self._pool()]
+            cur = self.currentIndex()
+            if cur in pool and cur not in pool[start:end]:
+                self._offset = pool.index(cur)
+                start, end = self._window()
+            keep = set(pool[start:end])
+            for i in pool:
+                if i not in keep:
+                    self.setTabVisible(i, False)
+                    self._mine.add(i)
+            self._place_arrows(start, end, len(pool))
+        finally:
+            self._fitting = False
+
+    def _place_arrows(self, start, end, total):
+        over = start > 0 or end < total
+        self._prev.setVisible(over and start > 0)
+        self._next.setVisible(over and end < total)
+        y = max(0, (self.height() - 18) // 2)
+        x = max(0, self.width() - 44)
+        self._prev.move(x, y)
+        self._next.move(x + 22, y)
+        self._prev.raise_()
+        self._next.raise_()
+
+    def page(self, step):
+        start, end = self._window()
+        pool = self._pool()
+        if step > 0:
+            self._offset = min(end, max(0, len(pool) - 1))
+        else:
+            self._offset = max(0, start - 1)
+        self.refit()
+
+    def reveal(self, i):
+        if not self._paging or i < 0:
+            return
+        pool = [k for k, _w in self._pool()]
+        start, end = self._window()
+        if i in pool and i not in pool[start:end]:
+            self._offset = pool.index(i)
+            self.refit()
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self.refit()
+
+    def tabInserted(self, i):
+        super().tabInserted(i)
+        if self._paging:
+            QTimer.singleShot(0, self.refit)
+
+    def tabRemoved(self, i):
+        super().tabRemoved(i)
+        if self._paging:
+            QTimer.singleShot(0, self.refit)
+
+
+def fit_tabs(tw, min_width=64):
+    """Give a QTabWidget a paging bar: whole tabs only, arrows for the rest."""
+    bar = FitTabBar(tw, min_width=min_width, paging=True)
+    tw.setTabBar(bar)
+    bar.setExpanding(False)
+    bar.setElideMode(Qt.ElideNone)
+    bar.setUsesScrollButtons(False)
+    tw.currentChanged.connect(bar.reveal)
+    return bar

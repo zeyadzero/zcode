@@ -161,8 +161,8 @@ class SecurityTools(QWidget):
         split = QSplitter(Qt.Vertical)
         self.tabs = QTabWidget()
         self.tabs.setObjectName("subTabs")
-        self.tabs.setElideMode(Qt.ElideNone)
-        self.tabs.setUsesScrollButtons(False)
+        from .fitbar import fit_tabs
+        fit_tabs(self.tabs)
         split.addWidget(self.tabs)
         self.out = make_output()
         split.addWidget(self.out)

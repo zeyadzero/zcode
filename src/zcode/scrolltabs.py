@@ -16,7 +16,7 @@ class ScrollTabs(QTabWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         from .fitbar import FitTabBar
-        self.setTabBar(FitTabBar(self, min_width=58))
+        self.setTabBar(FitTabBar(self, min_width=58, paging=True))
         self._pages = {}      # id(scroll) -> page
         self.currentChanged.connect(self._show_page)
 
@@ -136,7 +136,7 @@ class LooseTabs(QTabWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         from .fitbar import FitTabBar
-        self.setTabBar(FitTabBar(self, min_width=70))
+        self.setTabBar(FitTabBar(self, min_width=70, paging=True))
     def minimumSizeHint(self):
         from PyQt5.QtCore import QSize
         return QSize(200, 130)

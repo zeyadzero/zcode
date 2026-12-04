@@ -334,6 +334,8 @@ class FirewallTabs(QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         self.tabs = QTabWidget()
+        from .fitbar import fit_tabs
+        fit_tabs(self.tabs)
         lay.addWidget(self.tabs)
         self.ufw = UfwPage(run_in_terminal)
         self.iptables = IptablesPage(run_in_terminal)

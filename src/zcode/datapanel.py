@@ -420,8 +420,8 @@ class DataTabsPanel(QWidget):
         lay = QVBoxLayout(self)
         self.tabs = QTabWidget()
         self.tabs.setObjectName("subTabs")
-        self.tabs.setElideMode(Qt.ElideNone)
-        self.tabs.setUsesScrollButtons(False)
+        from .fitbar import fit_tabs
+        fit_tabs(self.tabs)
         lay.addWidget(self.tabs)
         self.client = DBPanel()
         self.qb = QueryBuilderPage()

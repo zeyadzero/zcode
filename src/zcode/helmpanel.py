@@ -235,8 +235,8 @@ class HelmPage(_Base):
         self.bin = which("helm")
         self.tabs = QTabWidget()
         self.tabs.setObjectName("subTabs")
-        self.tabs.setElideMode(Qt.ElideNone)
-        self.tabs.setUsesScrollButtons(False)
+        from .fitbar import fit_tabs
+        fit_tabs(self.tabs)
         self._build_releases()
         self._build_repos()
         self._build_chart()
@@ -609,8 +609,8 @@ class ChartsPanel(QWidget):
         lay.setContentsMargins(0, 0, 0, 0)
         self.tabs = QTabWidget()
         self.tabs.setObjectName("subTabs")
-        self.tabs.setElideMode(Qt.ElideNone)
-        self.tabs.setUsesScrollButtons(False)
+        from .fitbar import fit_tabs
+        fit_tabs(self.tabs)
         self.helm = HelmPage(project_root, open_file, None, which)
         self.kustomize = KustomizePage(project_root, open_file, which)
         self.tabs.addTab(self.helm, "Helm")

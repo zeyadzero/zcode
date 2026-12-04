@@ -129,7 +129,7 @@ class EditorTabs(QTabWidget):
         # buttons, ellipsis at the end instead of clipping mid-filename
         from .fitbar import FitTabBar
         self.setObjectName("editorTabs")
-        self.setTabBar(FitTabBar(self, min_width=96))
+        self.setTabBar(FitTabBar(self, min_width=96, paging=True))
         self.tabBar().setExpanding(False)
         self.tabBar().setElideMode(Qt.ElideMiddle)
         self.tabBar().setUsesScrollButtons(False)

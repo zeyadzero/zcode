@@ -286,8 +286,8 @@ class ServerPage(QWidget):
         lay.addLayout(row)
         self.tabs = QTabWidget()
         self.tabs.setObjectName("subTabs")
-        self.tabs.setElideMode(Qt.ElideNone)
-        self.tabs.setUsesScrollButtons(False)
+        from .fitbar import fit_tabs
+        fit_tabs(self.tabs)
         lay.addWidget(self.tabs, 1)
         self._build_sites()
         self._build_gen()
@@ -629,8 +629,8 @@ class WebServers(QWidget):
         lay.setContentsMargins(0, 0, 0, 0)
         self.tabs = QTabWidget()
         self.tabs.setObjectName("subTabs")
-        self.tabs.setElideMode(Qt.ElideNone)
-        self.tabs.setUsesScrollButtons(False)
+        from .fitbar import fit_tabs
+        fit_tabs(self.tabs)
         of = open_file or (lambda p: None)
         rt = run_in_terminal or (lambda c: None)
         self.nginx = ServerPage("nginx", of, rt, root_nginx, which)
