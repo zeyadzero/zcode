@@ -307,7 +307,7 @@ class ProcessPage(QWidget):
         row.addWidget(kill)
         lay.addLayout(row)
         self.table = QTableWidget(0, 4)
-        self.table.setHorizontalHeaderLabels(["PID", "user | المستخدم", "RSS MB | الذاكرة RSS (MB)", "name | الاسم"])
+        self.table.setHorizontalHeaderLabels(["PID", "user | المستخدم", "RSS MB | الذاكرة (MB)", "name | الاسم"])
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
         self.table.setSelectionBehavior(QTableWidget.SelectRows)
