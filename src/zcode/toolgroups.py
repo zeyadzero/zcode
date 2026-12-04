@@ -123,7 +123,7 @@ class ToolGroups(QWidget):
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(0)
         from .fitbar import FitTabBar
-        self.bar = FitTabBar(min_width=84)   # shrinks the group tabs to fit: never a cut tab at the edge
+        self.bar = FitTabBar(min_width=84, paging=True, measure="self")   # whole group tabs, arrows for the rest: never a cut tab at the edge
         self.bar.setObjectName("toolGroups")
         self.bar.setExpanding(False)
         self.bar.setUsesScrollButtons(False)

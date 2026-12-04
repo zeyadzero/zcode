@@ -20,10 +20,11 @@ from PyQt5.QtWidgets import QTabBar, QToolButton
 
 
 class FitTabBar(QTabBar):
-    def __init__(self, parent=None, min_width=64, paging=False):
+    def __init__(self, parent=None, min_width=64, paging=False, measure="parent"):
         super().__init__(parent)
         self._min_width = min_width
         self._paging = paging
+        self._measure = measure
         self._offset = 0
         self._mine = set()        # tabs this bar hid, so it may show them again
         self._fitting = False
@@ -44,8 +45,18 @@ class FitTabBar(QTabBar):
         return b
 
     def _available(self):
-        p = self.parentWidget()
-        w = p.width() if p is not None else self.width()
+        # Where the room is measured. A QTabBar shrinks to its tabs, so a bar
+        # that may use the whole row (the editor tabs) has to measure the
+        # parent, or it pages away tabs that would have fitted. A bar sitting
+        # in a row beside other widgets (the tool group strip) has to measure
+        # itself, because the row is wider than the space the bar really gets.
+        if self._paging and self._measure == "self" and self.width() > 0:
+            w = self.width()
+        else:
+            p = self.parentWidget()
+            w = p.width() if p is not None else self.width()
+            if w <= 0:
+                w = self.width()
         return w - 4 if w > 200 else 0
 
     def minimumSizeHint(self):
