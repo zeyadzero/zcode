@@ -25,7 +25,7 @@ from PyQt5.QtGui import (QPainter, QPen, QColor, QBrush, QFont, QPainterPath,
 PALETTE = [
     ("service", "Service | خدمة", "#61AFEF", "Generic", "SVC"),
     ("rect", "Rectangle | مستطيل", "#8A94B8", "Generic", ""),
-    ("ellipse", "Ellipse | بيضاوي", "#8A94B8", "Generic", ""),
+    ("ellipse", "Ellipse | شكل بيضاوي", "#8A94B8", "Generic", ""),
     ("diamond", "Decision | قرار", "#E8B33C", "Generic", ""),
     ("text", "Text | نص", "#5C6784", "Generic", ""),
     ("note", "Note | ملاحظة", "#5C6784", "Generic", "TXT"),
@@ -53,7 +53,7 @@ PALETTE = [
     ("database", "Database | قاعدة", "#E8B33C", "Data", "DB"),
     ("queue", "Queue | طابور", "#E06C75", "Data", "MQ"),
     ("cache", "Cache | كاش", "#E06C75", "Data", "RDS"),
-    ("server", "Server | سيرفر", "#3EB489", "Network", "SRV"),
+    ("server", "Server | خادم", "#3EB489", "Network", "SRV"),
     ("router", "Router | راوتر", "#3EB489", "Network", "RTR"),
     ("switch", "Switch | سويتش", "#3EB489", "Network", "SW"),
     ("firewall", "Firewall | جدار الحماية", "#E06C75", "Network", "FW"),
@@ -645,7 +645,7 @@ class DrawPanel(QWidget):
             self.pal.addItem(it)
         self.pal.itemDoubleClicked.connect(self._add_shape)
         shl.addWidget(self.pal, 1)
-        shl.addWidget(QLabel("دوس مرتين للإضافة | double-click adds"))
+        shl.addWidget(QLabel("انقر مرتين للإضافة | double-click adds"))
         self.side_tabs.addTab(shapes_w, "أشكال | Shapes")
         self.side_tabs.addTab(self._build_icons_tab(), "أيقونات | Icons")
         sl.addWidget(self.side_tabs, 1)
@@ -869,19 +869,19 @@ class DrawPanel(QWidget):
 
     def undo(self):
         if not self._undo:
-            self.status.setText("مفيش تراجع | nothing to undo")
+            self.status.setText("لا يوجد ما يُتراجع عنه | nothing to undo")
             return
         self._redo.append(self.to_model())
         self.load_model(self._undo.pop())
-        self.status.setText("اتراجع ✓ | undone")
+        self.status.setText("تم التراجع ✓ | undone")
 
     def redo(self):
         if not self._redo:
-            self.status.setText("مفيش إعادة | nothing to redo")
+            self.status.setText("لا يوجد ما يُعاد | nothing to redo")
             return
         self._undo.append(self.to_model())
         self.load_model(self._redo.pop())
-        self.status.setText("اتعادت ✓ | redone")
+        self.status.setText("تمت الإعادة ✓ | redone")
 
     # ---------- editing ----------
     def _add_shape(self, item):
@@ -904,7 +904,7 @@ class DrawPanel(QWidget):
             self.status.setText("حدد عنصر الأول | select something to delete first")
             return
         self._snapshot_push()
-        self.status.setText("اتمسح %d | deleted %d" % (len(sel), len(sel)))
+        self.status.setText("تم حذف %d | deleted %d" % (len(sel), len(sel)))
         for it in sel:
             if isinstance(it, Edge):
                 for node in (it.a, it.b):
@@ -928,7 +928,7 @@ class DrawPanel(QWidget):
             "edges": [{"a": idx[id(e.a)], "b": idx[id(e.b)], "label": e.label, "style": e.style}
                       for e in self.edges() if e.a in sel and e.b in sel],
         }
-        self.status.setText("اتنسخ %d | copied" % len(sel))
+        self.status.setText("تم نسخ %d | copied" % len(sel))
 
     def paste(self):
         if not self._clipboard:
@@ -947,27 +947,27 @@ class DrawPanel(QWidget):
         for e in self._clipboard["edges"]:
             self.canvas._scene.addItem(
                 Edge(shapes[e["a"]], shapes[e["b"]], e.get("label", ""), e.get("style", "straight")))
-        self.status.setText("اتلصق %d | pasted %d" % (len(shapes), len(shapes)))
+        self.status.setText("تم لصق %d | pasted %d" % (len(shapes), len(shapes)))
 
     def group_selected(self):
         sel = self._selected_shapes()
         if len(sel) < 2:
-            self.status.setText("حدد شكلين على الأقل عشان تجمّع | select at least 2 shapes to group")
+            self.status.setText("حدّد شكلين على الأقل للتجميع | select at least 2 shapes to group")
             return
         self._group_seq += 1
         gid = self._group_seq
         for s in sel:
             s.group_id = gid
-        self.status.setText("اتجمعوا | grouped %d" % len(sel))
+        self.status.setText("تم التجميع | grouped %d" % len(sel))
 
     def ungroup_selected(self):
         sel = [s for s in self._selected_shapes() if s.group_id is not None]
         if not sel:
-            self.status.setText("مفيش مجموعة متحددة | no grouped shape selected")
+            self.status.setText("لم تُحدَّد أي مجموعة | no grouped shape selected")
             return
         for s in self._selected_shapes():
             s.group_id = None
-        self.status.setText("اتفكّت المجموعة ✓ | ungrouped %d" % len(sel))
+        self.status.setText("تم فك التجميع ✓ | ungrouped %d" % len(sel))
 
     def rename_item(self, it):
         if not isinstance(it, ShapeItem):
@@ -1104,7 +1104,7 @@ class DrawPanel(QWidget):
             self.conn_act.setChecked(on)
         if not on:
             self.canvas._connect_src = None
-        self.status.setText("دوس على عنصرين للتوصيل | click two shapes" if on else "")
+        self.status.setText("انقر شكلين للتوصيل | click two shapes" if on else "")
 
     # ---------- files ----------
     def open_diagram(self):
@@ -1131,11 +1131,11 @@ class DrawPanel(QWidget):
             from . import drawiofmt
             model = drawiofmt.mmd_to_model(text)
         else:
-            raise ValueError("صيغة مش مدعومة | unsupported: " + os.path.splitext(path)[1])
+            raise ValueError("صيغة غير مدعومة | unsupported: " + os.path.splitext(path)[1])
         self._snapshot_push()
         self.load_model(model)
         self._file = path if low.endswith(".zdraw") else None
-        self.status.setText("اتفتح ✓ | opened: " + os.path.basename(path))
+        self.status.setText("تم الفتح ✓ | opened: " + os.path.basename(path))
 
     def save_diagram(self):
         if getattr(self, "_file", None):
@@ -1163,7 +1163,7 @@ class DrawPanel(QWidget):
             text = json.dumps(self.to_model(), indent=1, ensure_ascii=False)
         with open(path, "w", encoding="utf-8") as f:
             f.write(text)
-        self.status.setText("اتحفظ ✓ | saved: " + os.path.basename(path))
+        self.status.setText("تم الحفظ ✓ | saved: " + os.path.basename(path))
 
     # ---------- model ----------
     def to_model(self):
@@ -1217,11 +1217,11 @@ class DrawPanel(QWidget):
 
     def zoom_fit(self):
         if not self.items():
-            self.status.setText("مفيش عناصر للملاءمة | nothing to fit - the canvas is empty")
+            self.status.setText("لا توجد عناصر للملاءمة | nothing to fit - the canvas is empty")
             return
         self.canvas.fitInView(self.canvas._scene.itemsBoundingRect().adjusted(-60, -60, 60, 60),
                               Qt.KeepAspectRatio)
-        self.status.setText("اتظبط الحجم ✓ | fitted to view")
+        self.status.setText("تمت ملاءمة الحجم ✓ | fitted to view")
 
     # ---------- export ----------
     def to_svg(self, animated=True):
@@ -1313,7 +1313,7 @@ document.querySelectorAll('.node').forEach(n => n.addEventListener('click', () =
         if path:
             with open(path, "w", encoding="utf-8") as f:
                 f.write(body)
-            self.status.setText("اتصدر ✓ | exported: " + os.path.basename(path))
+            self.status.setText("تم التصدير ✓ | exported: " + os.path.basename(path))
 
     def export_png(self):
         if not self.items():
@@ -1330,7 +1330,7 @@ document.querySelectorAll('.node').forEach(n => n.addEventListener('click', () =
         self.canvas._scene.render(p, source=rect)
         p.end()
         img.save(path)
-        self.status.setText("اتصدر ✓ | exported: " + os.path.basename(path))
+        self.status.setText("تم التصدير ✓ | exported: " + os.path.basename(path))
 
     def export_pdf(self):
         if not self.items():
@@ -1347,7 +1347,7 @@ document.querySelectorAll('.node').forEach(n => n.addEventListener('click', () =
         target = QRectF(0, 0, writer.width(), writer.height())
         self.canvas._scene.render(p, target, rect, Qt.KeepAspectRatio)
         p.end()
-        self.status.setText("اتصدر ✓ | exported: " + os.path.basename(path))
+        self.status.setText("تم التصدير ✓ | exported: " + os.path.basename(path))
 
     # ---------- auto-build from project ----------
     def auto_build(self):
@@ -1357,7 +1357,7 @@ document.querySelectorAll('.node').forEach(n => n.addEventListener('click', () =
             return
         self._snapshot_push()
         self.load_model(model)
-        self.status.setText("اتبنى من المشروع ✓ | built from project")
+        self.status.setText("تم البناء من المشروع ✓ | built from project")
 
 
 def autobuild(root):
