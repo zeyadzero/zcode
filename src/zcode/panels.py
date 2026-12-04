@@ -1753,7 +1753,7 @@ class ToolsPanel(QWidget):
         names = ["minute (0-59)", "hour (0-23)", "day of month (1-31)",
                  "month (1-12)", "day of week (0-6, Sun=0)"]
         if len(expr) < 5:
-            self.cron_out.setPlainText(pick("need 5 fields | اكتب 5 خانات", current_lang()))
+            self.cron_out.setPlainText(pick("need 5 fields | اكتب 5 حقول", current_lang()))
             return
         lines = []
         for name, field in zip(names, expr[:5]):

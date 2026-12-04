@@ -199,7 +199,7 @@ class JwtStudio(QWidget):
         if alg.startswith("HS"):
             self.key.setPlainText(jwtlib.gen_secret())
             self.out.setPlainText("random secret generated in the Key box - use the same value to sign and verify | "
-                                  "تم توليد سر عشوائي في خانة المفتاح. استخدم القيمة نفسها للتوقيع والتحقق")
+                                  "تم توليد سر عشوائي في حقل المفتاح. استخدم القيمة نفسها للتوقيع والتحقق")
             self.status.setText("secret generated ✓ | تم توليد السر ✓")
             return
         if _which("openssl") is None:
@@ -223,7 +223,7 @@ class JwtStudio(QWidget):
                               "\nPUBLIC KEY (share / verify with this) | المفتاح العام (للتحقق والمشاركة):\n" + pub)
         self.status.setText(
             "generated ✓ private key in the key box, public key below - save them yourself, Z Code keeps nothing | "
-            "تم توليد المفتاحين ✓ الخاص في خانة المفتاح والعام بالأسفل. احفظهما بنفسك. لا يحفظ Z Code شيئًا.")
+            "تم توليد المفتاحين ✓ الخاص في حقل المفتاح والعام بالأسفل. احفظهما بنفسك. لا يحفظ Z Code شيئًا.")
 
     def copy_token(self):
         from PyQt5.QtWidgets import QApplication

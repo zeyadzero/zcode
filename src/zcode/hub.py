@@ -428,7 +428,7 @@ class HubDialog(QDialog):
         self.count.setText(s)
         if shown == 0:
             self.status.setText(T("Nothing matches that search. Clear the box to see every tool. | "
-                                  "مفيش حاجة بتطابق البحث. امسح الخانة عشان تشوف كل الأدوات."))
+                                  "مفيش حاجة بتطابق البحث. امسح الحقل عشان تشوف كل الأدوات."))
         else:
             self._clear_status()
 

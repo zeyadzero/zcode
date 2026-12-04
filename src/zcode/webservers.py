@@ -174,20 +174,20 @@ def validate_gen(server, kind, d):
     if not d.get("names") or not all(valid_domain(n) for n in d["names"]):
         errs.append("Server name is empty or invalid. | اسم السيرفر فاضي أو غلط.")
     if kind in ("static", "php") and not valid_path(d.get("root", "")):
-        errs.append("Root must be an absolute path without '..' or special characters. | المسار لازم يكون مطلق وبدون رموز غريبة.")
+        errs.append("Root must be an absolute path without '..' or special characters. | يجب أن يكون المسار مطلقًا وبلا رموز خاصة.")
     if kind == "proxy" and not valid_upstream(d.get("upstream", "")):
-        errs.append("Upstream must look like http://127.0.0.1:3000 | الـ upstream لازم يبقى زي http://127.0.0.1:3000")
+        errs.append("Upstream must look like http://127.0.0.1:3000 | يجب أن يكون upstream بالشكل http://127.0.0.1:3000")
     if kind == "php":
         up = d.get("upstream", "")
         okp = up.startswith("unix:/") and valid_path(up[5:]) if server == "nginx" else valid_path(up)
         if not okp:
             errs.append("PHP-FPM socket path is invalid. | مسار سوكت PHP-FPM غلط.")
     if not _port_ok(d.get("port", 80)):
-        errs.append("Port must be 1-65535. | البورت لازم من 1 لـ 65535.")
+        errs.append("Port must be 1-65535. | يجب أن يكون المنفذ بين 1 و65535.")
     if d.get("ssl"):
         for k in ("cert", "key"):
             if not valid_path(d.get(k, "")):
-                errs.append("TLS certificate and key paths must be absolute. | مسارات الشهادة والمفتاح لازم تبقى مطلقة.")
+                errs.append("TLS certificate and key paths must be absolute. | يجب أن تكون مسارات الشهادة والمفتاح مطلقة.")
                 break
     return errs
 
@@ -305,7 +305,7 @@ class ServerPage(QWidget):
     # ----- status / commands -----
     def refresh(self):
         if not self.bin:
-            set_textT(self.status, "%s is not on this machine. Z Code does not install web servers (they start a service); add it from your system software center. | %s مش موجود على الجهاز. Z Code مبيسطّبش سيرفرات الويب (بتشغّل خدمة لوحدها)؛ ضيفه من مركز البرامج." % (
+            set_textT(self.status, "%s is not on this machine. Z Code does not install web servers (they start a service); add it from your system software center. | %s غير موجود على هذا الجهاز. لا يثبّت Z Code خوادم الويب (لأنها تشغّل خدمة)؛ أضِفه من مركز البرامج في نظامك." % (
                 self.pretty, self.pretty))
         else:
             set_textT(self.status, "%s found: %s | %s موجود: %s" % (self.pretty, self.bin, self.pretty, self.bin))
@@ -354,7 +354,7 @@ class ServerPage(QWidget):
 
     def test_config(self):
         if not self.bin:
-            self.runner.log("%s is not installed. | %s مش متسطب." % (self.pretty, self.pretty))
+            self.runner.log("%s is not installed. | %s غير مثبّت." % (self.pretty, self.pretty))
             return
         args = ["-t"] if self.kind == "nginx" else ["configtest"]
         if self.kind == "apache" and os.path.basename(self.bin) == "httpd":
@@ -367,7 +367,7 @@ class ServerPage(QWidget):
             self.runner.log("Invalid name. | الاسم غلط.")
             return False
         if QMessageBox.question(self, "Z Code", T("Run this in the terminal (you type the sudo password there)?\n\n%s | "
-                                                  "تشغّل الأمر ده في الطرفية (هتكتب باسورد sudo هناك)؟\n\n%s") % cmd) \
+                                                  "تشغيل هذا الأمر في الطرفية (ستكتب كلمة مرور sudo هناك)؟\n\n%s") % cmd) \
                 != QMessageBox.Yes:
             return False
         self.run_in_terminal(cmd)
@@ -484,7 +484,7 @@ class ServerPage(QWidget):
         b2 = QPushButton("Save as... | حفظ باسم")
         b2.clicked.connect(self.save_generated)
         b3 = QPushButton("Fill example | ملء مثال")
-        b3.setToolTip("fills the form with a working example you can edit | بيملى الفورم بمثال شغال تعدّله")
+        b3.setToolTip("fills the form with a working example you can edit | يملأ النموذج بمثال يعمل يمكنك تعديله")
         b3.clicked.connect(self.fill_example)
         r.addWidget(b1)
         r.addWidget(b2)
@@ -494,8 +494,8 @@ class ServerPage(QWidget):
         self.g_out.setPlaceholderText(
             "The generated server block appears here. Fill the fields above (or press Fill example) "
             "and press Generate - no nginx install needed for generation. | "
-            "الإعداد المولّد بيظهر هنا. املا الخانات اللي فوق (أو دوس املا مثال) "
-            "ودوس Generate - التوليد مش محتاج nginx متسطب.")
+            "يظهر الإعداد المولَّد هنا. املأ الحقول أعلاه (أو انقر زر ملء مثال) "
+            "ثم انقر زر توليد. التوليد لا يحتاج إلى تثبيت nginx.")
         v.addWidget(self.g_out, 1)
         self.tabs.addTab(w, "Generator | مولّد")
 
@@ -536,9 +536,9 @@ class ServerPage(QWidget):
             with open(path, "w", encoding="utf-8") as f:
                 f.write(text)
         except OSError as e:
-            self.runner.log("Cannot write %s: %s | مش قادر أكتب %s: %s" % (path, e, path, e))
+            self.runner.log("Cannot write %s: %s | تعذّرت الكتابة في %s: %s" % (path, e, path, e))
             return None
-        self.runner.log("Saved %s. Copy it to %s/%s with sudo, then enable it and run Test config. | اتحفظ %s. انسخه لـ %s/%s بـ sudo، فعّله وبعدين اختبر الإعداد." % (
+        self.runner.log("Saved %s. Copy it to %s/%s with sudo, then enable it and run Test config. | تم حفظ %s. انسخه إلى %s/%s باستخدام sudo، ثم فعّله، ثم اختبر الإعداد." % (
             path, self.root, self.L["avail"], path, self.root, self.L["avail"]))
         return path
 
@@ -573,7 +573,7 @@ class ServerPage(QWidget):
     def load_log(self):
         path = self.log_file.currentText().strip()
         if not os.path.isfile(path):
-            self.log_view.setPlainText(T("Not found: %s | مش موجود: %s" % (path, path)))
+            self.log_view.setPlainText(T("Not found: %s | غير موجود: %s" % (path, path)))
             return
         try:
             with open(path, "rb") as f:
@@ -583,7 +583,7 @@ class ServerPage(QWidget):
                 data = f.read().decode("utf-8", "replace")
         except OSError as e:
             self.log_view.setPlainText(T("Cannot read %s: %s (log files usually need root or the adm group) | "
-                                         "مش قادر أقرا %s: %s (اللوجات غالبا بتحتاج root أو جروب adm)") % (path, e))
+                                         "تعذّرت قراءة %s: %s (تحتاج السجلات غالبًا إلى root أو إلى المجموعة adm)") % (path, e))
             return
         self._log_lines = data.splitlines()[-self.log_n.value():]
         self._filter_logs()
