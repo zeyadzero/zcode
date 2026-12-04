@@ -844,7 +844,7 @@ class SSHKeyGenDialog(QDialog):
     def _accept(self):
         path = self.k_path.text().strip()
         if not path:
-            self.err.setText(T("choose where to save the key | اختر مكان الحفظ الأول"))
+            self.err.setText(T("choose where to save the key | اختر مكان الحفظ أولًا"))
             return
         if self.k_pass.text() != self.k_pass2.text():
             self.err.setText(T("passphrases do not match | عبارتا المرور غير متطابقتين"))
