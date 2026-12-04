@@ -5,6 +5,7 @@ speaks initialize/didOpen/didChange/didSave, and surfaces diagnostics,
 hover and definition through callbacks. No server installed -> nothing
 starts, the IDE works as before (servers are optional pip/npm packages)."""
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -52,26 +53,46 @@ class LSPClient:
         self._reader = None
         self.version = {}   # uri -> doc version
         self.ready = False
+        self.capabilities = {}
+        self.init_timeout = 20
+        self.init_options = {}
+        self.log_lines = []
 
     # ------------- transport -------------
     def start(self):
         self.proc = subprocess.Popen(
             self.argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL, env=child_env())
+            stderr=subprocess.PIPE, env=child_env())
+        threading.Thread(target=self._err_loop, daemon=True).start()
         self._reader = threading.Thread(target=self._read_loop, daemon=True)
         self._reader.start()
         caps = self.request("initialize", {
             "processId": None,
             "rootUri": "file://" + self.root,
+            "rootPath": self.root,
+            "workspaceFolders": [{"uri": "file://" + self.root, "name": os.path.basename(self.root) or "root"}],
+            "clientInfo": {"name": "Z Code"},
+            "initializationOptions": self.init_options,
             "capabilities": {
+                "workspace": {"workspaceFolders": True, "configuration": True,
+                              "applyEdit": False, "didChangeConfiguration": {}},
+                "window": {"workDoneProgress": True},
                 "textDocument": {
-                    "publishDiagnostics": {},
+                    "synchronization": {"didSave": True},
+                    "publishDiagnostics": {"relatedInformation": True},
                     "hover": {"contentFormat": ["plaintext", "markdown"]},
                     "definition": {},
+                    "references": {},
                     "rename": {},
+                    "formatting": {},
+                    "rangeFormatting": {},
+                    "documentSymbol": {"hierarchicalDocumentSymbolSupport": True},
+                    "completion": {"completionItem": {"snippetSupport": False,
+                                                      "documentationFormat": ["plaintext", "markdown"]}},
                 },
             },
-        }, timeout=15)
+        }, timeout=self.init_timeout)
+        self.capabilities = (caps or {}).get("capabilities", {}) if isinstance(caps, dict) else {}
         self.notify("initialized", {})
         self.ready = True
         return caps
@@ -151,8 +172,32 @@ class LSPClient:
                 except Exception:
                     pass
 
+    def _err_loop(self):
+        try:
+            for line in self.proc.stderr:
+                self.log_lines.append(line.decode("utf-8", "replace").rstrip())
+                del self.log_lines[:-200]
+        except Exception:
+            pass
+
+    def _reply(self, mid, result):
+        self._send({"jsonrpc": "2.0", "id": mid, "result": result})
+
+    def _server_request(self, msg):
+        """Servers ask the client things (settings, capability registration, progress tokens). A server
+        that gets no answer can stall, so every request is answered."""
+        m, mid = msg.get("method"), msg["id"]
+        if m == "workspace/configuration":
+            self._reply(mid, [{} for _ in msg.get("params", {}).get("items", [])])
+        elif m == "workspace/workspaceFolders":
+            self._reply(mid, [{"uri": "file://" + self.root, "name": os.path.basename(self.root) or "root"}])
+        else:   # client/registerCapability, window/workDoneProgress/create, showMessageRequest ...
+            self._reply(mid, None)
+
     def _dispatch(self, msg):
-        if "id" in msg and ("result" in msg or "error" in msg):
+        if "id" in msg and "method" in msg:
+            self._server_request(msg)
+        elif "id" in msg and ("result" in msg or "error" in msg):
             with self._lock:
                 ev = self._pending.pop(msg["id"], None)
             if ev:
@@ -216,3 +261,66 @@ class LSPClient:
             "textDocument": {"uri": uri},
             "position": {"line": line, "character": col},
             "newName": new_name}, timeout=timeout)
+
+
+    # ------------- 3.91 stage A: completion, formatting, references, symbols -------------
+    def _pos(self, uri, line, col):
+        return {"textDocument": {"uri": uri}, "position": {"line": line, "character": col}}
+
+    def completion(self, uri, line, col, timeout=8):
+        """-> list of dicts {label, insert, kind, detail} (isIncomplete lists accepted)."""
+        res = self.request("textDocument/completion", self._pos(uri, line, col), timeout=timeout)
+        items = res.get("items", []) if isinstance(res, dict) and "items" in res else (res if isinstance(res, list) else [])
+        out = []
+        for it in items:
+            if not isinstance(it, dict) or "label" not in it:
+                continue
+            te = it.get("textEdit") or {}
+            ins = te.get("newText") or it.get("insertText") or it["label"]
+            out.append({"label": it["label"], "insert": ins, "kind": COMPLETION_KINDS.get(it.get("kind"), ""),
+                        "detail": it.get("detail", "") or ""})
+        return out
+
+    def references(self, uri, line, col, timeout=10):
+        p = self._pos(uri, line, col)
+        p["context"] = {"includeDeclaration": True}
+        return self.request("textDocument/references", p, timeout=timeout) or []
+
+    def format_document(self, uri, tab_size=4, insert_spaces=True, timeout=15):
+        """-> list of TextEdit (apply with apply_text_edits)."""
+        res = self.request("textDocument/formatting", {
+            "textDocument": {"uri": uri},
+            "options": {"tabSize": tab_size, "insertSpaces": insert_spaces}}, timeout=timeout)
+        return res if isinstance(res, list) else []
+
+    def document_symbols(self, uri, timeout=10):
+        res = self.request("textDocument/documentSymbol", {"textDocument": {"uri": uri}}, timeout=timeout)
+        return res if isinstance(res, list) else []
+
+    def supports(self, feature):
+        c = self.capabilities or {}
+        return bool(c.get(feature))
+
+
+COMPLETION_KINDS = {1: "text", 2: "method", 3: "function", 4: "constructor", 5: "field", 6: "variable",
+                    7: "class", 8: "interface", 9: "module", 10: "property", 11: "unit", 12: "value",
+                    13: "enum", 14: "keyword", 15: "snippet", 16: "color", 17: "file", 18: "reference",
+                    19: "folder", 20: "enum member", 21: "constant", 22: "struct", 23: "event",
+                    24: "operator", 25: "type parameter"}
+
+
+def _offset(lines, line, ch):
+    return sum(len(l) + 1 for l in lines[:line]) + min(ch, len(lines[line]) if line < len(lines) else 0)
+
+
+def apply_text_edits(text, edits):
+    """Apply LSP TextEdits (UTF-16 columns treated as characters, correct for BMP text) to `text`."""
+    lines = text.split("\n")
+    spans = []
+    for e in edits or []:
+        r = e["range"]
+        spans.append((_offset(lines, r["start"]["line"], r["start"]["character"]),
+                      _offset(lines, r["end"]["line"], r["end"]["character"]), e.get("newText", "")))
+    for a, b, new in sorted(spans, key=lambda x: (x[0], x[1]), reverse=True):
+        text = text[:a] + new + text[b:]
+    return text
