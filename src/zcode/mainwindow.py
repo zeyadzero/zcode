@@ -70,6 +70,7 @@ def _scrolled(w):
     sa.setWidget(w)
     sa._zc_inner = w  # direct ref for tests/panels that reach in
     return sa
+from .i18n import plural_pair
 from .i18n import apply_language, pick, set_textT, T
 
 CURRENT_VERSION = "3.90.9"
@@ -405,8 +406,8 @@ class MainWindow(HubHost, QMainWindow):
                     p.drawText(self.viewport().rect(), _Qt.AlignCenter, T(
                         "No problems found. Lint runs on save and on the Lint button; "
                         "errors and warnings land here, double-click jumps to the line. | "
-                        "مفيش مشاكل. الفحص بيشتغل عند الحفظ ومن زرار Lint؛ الأخطاء والتحذيرات "
-                        "بتظهر هنا، والدوس المزدوج يوصلك للسطر."))
+                        "لا توجد مشاكل. يعمل الفحص عند الحفظ ومن زر Lint؛ تظهر الأخطاء والتحذيرات هنا، "
+                        "والنقر المزدوج ينقلك إلى السطر."))
                     p.end()
         self.problems = _ProblemsTree()
         self.problems.setHeaderLabels(["File | الملف", "Ln | سطر", "Issue | المشكلة"])
@@ -554,7 +555,7 @@ class MainWindow(HubHost, QMainWindow):
         if not ask_yes_no(
                 self, "Z Code",
                 "Z Code closed unexpectedly with %d unsaved file(s). Restore them? | "
-                "Z Code اتقفل فجأة وفيه %d ملف مش محفوظ. ترجّعهم؟" % (len(backups), len(backups))):
+                "أُغلق Z Code بشكل مفاجئ. الملفات غير المحفوظة: %d. هل تريد استرجاعها؟" % (len(backups), len(backups))):
             self.recovery.clear_all()
             return
         restored = 0
@@ -576,7 +577,7 @@ class MainWindow(HubHost, QMainWindow):
         self.recovery.clear_all()  # restored buffers re-backup themselves on edit
         if restored:
             self.statusBar().showMessage(
-                T("restored %d unsaved file(s) | رجّعنا %d ملف مش محفوظ" % (restored, restored)), 5000)
+                T("restored %d unsaved file(s) | تم استرجاع الملفات غير المحفوظة: %d" % (restored, restored)), 5000)
 
     # ---------- zoom ----------
     def _sync_zoom(self, ed):
@@ -644,7 +645,7 @@ class MainWindow(HubHost, QMainWindow):
         self.act_dbg_cont = A("Continue | كمّل", lambda: self.debug_panel.step("continue"))
         self.act_dbg_cond = A("Edit breakpoint (condition / log) | تعديل نقطة توقف (شرط / رسالة)",
                               self._edit_breakpoint, "Shift+F9")
-        self.act_dbg_tocursor = A("Run to cursor | كمّل لحد السطر",
+        self.act_dbg_tocursor = A("Run to cursor | أكمل حتى السطر",
                                   lambda: self.debug_panel.run_to_cursor(), "Ctrl+F10")
         self.act_dbg_attach = A("Attach to Node (--inspect) | اربط مع Node شغال",
                                 lambda: self.debug_panel.attach_node())
@@ -828,7 +829,7 @@ class MainWindow(HubHost, QMainWindow):
             return
         ok = ed.findFirst(q, False, False, False, True)
         if not ok:
-            self.statusBar().showMessage("مش موجود | not found", 2500)
+            self.statusBar().showMessage("غير موجود | not found", 2500)
 
     def replace_one(self):
         ed = self.current_editor()
@@ -849,7 +850,7 @@ class MainWindow(HubHost, QMainWindow):
         n = body.count(q)
         if n:
             ed.setText(body.replace(q, r))
-            self.statusBar().showMessage(f"اتبدلت {n} | replaced {n}", 3000)
+            self.statusBar().showMessage(f"تم استبدال {n} | replaced {n}", 3000)
 
     # ---------- menus ----------
     def _build_menus(self):
@@ -1014,7 +1015,7 @@ class MainWindow(HubHost, QMainWindow):
         ed = self.current_editor()
         if not ed or not ed.file_path:
             self.statusBar().showMessage(
-                T("no file open | مفيش ملف مفتوح"), 3000)
+                T("no file open | لا يوجد ملف مفتوح"), 3000)
             return
         from .historypanel import HistoryDialog
         HistoryDialog(self, ed.file_path, self.history).exec_()
@@ -1036,7 +1037,7 @@ class MainWindow(HubHost, QMainWindow):
             ed.setCursorPosition(min(line, ed.lines() - 1), 0)
         self.statusBar().showMessage(
             T("%s: %s | %s: %s" % ("formatted" if new != old else "already formatted", note,
-                                    "اتنسّق" if new != old else "منسّق أصلا", note)), 5000)
+                                    "تم التنسيق" if new != old else "منسّق أصلا", note)), 5000)
         return new != old
 
     def goto_symbol(self):
@@ -1047,7 +1048,7 @@ class MainWindow(HubHost, QMainWindow):
         from .outlinepanel import outline
         rows = outline(getattr(ed, "lang", "") or "", ed.text())
         if not rows:
-            self.statusBar().showMessage(T("no symbols in this file | مفيش رموز في الملف ده"), 3000)
+            self.statusBar().showMessage(T("no symbols in this file | لا توجد رموز في هذا الملف"), 3000)
             return
         d = QDialog(self)
         d.setWindowTitle(T("go to symbol | روح للرمز"))
@@ -1089,7 +1090,7 @@ class MainWindow(HubHost, QMainWindow):
         ed = self.current_editor()
         if not ed or not ed.file_path:
             self.statusBar().showMessage(
-                T("no file open | مفيش ملف مفتوح"), 3000)
+                T("no file open | لا يوجد ملف مفتوح"), 3000)
             return
         try:
             with open(ed.file_path, encoding="utf-8", errors="replace") as fh:
@@ -1290,7 +1291,7 @@ class MainWindow(HubHost, QMainWindow):
 
     def unsplit_editor(self):
         if not self.tabs2.count():
-            self.statusBar().showMessage(T("The editor is not split | المحرر مش مقسوم"), 4000)
+            self.statusBar().showMessage(T("The editor is not split | المحرر غير مقسوم"), 4000)
         while self.tabs2.count():
             w = self.tabs2.widget(0)
             self.tabs2.removeTab(0)
@@ -1483,7 +1484,7 @@ class MainWindow(HubHost, QMainWindow):
         client = self._lsp_client_for(ed)
         if not client:
             self.statusBar().showMessage(
-                T("no language server for this file | مفيش خادم لغة للملف ده"), 4000)
+                T("no language server for this file | لا يوجد خادم لغة لهذا الملف"), 4000)
             return
         old = ed.selectedText()
         if not old:
@@ -1577,8 +1578,9 @@ class MainWindow(HubHost, QMainWindow):
             total += len(edits)
             files += 1
         self.statusBar().showMessage(
-            T("renamed: %d edit(s) in %d file(s) | اتغيّر: %d تعديل في %d ملف"
-              % (total, files, total, files)), 6000)
+            T("renamed: %s in %s | تم التغيير: %s في %s"
+              % (plural_pair(total, "edit")[0], plural_pair(files, "file")[0],
+                 plural_pair(total, "edit")[1], plural_pair(files, "file")[1])), 6000)
 
     def _update_tab_title(self, ed):
         g = self._group_of(ed)
@@ -1792,7 +1794,7 @@ class MainWindow(HubHost, QMainWindow):
             return
         ed.setModified(False)
         self._update_tab_title(ed)
-        self.statusBar().showMessage("saved on %s ✓ | اتحفظ على %s" % (target.label(), target.label()), 3000)
+        self.statusBar().showMessage("saved on %s ✓ | تم الحفظ على %s" % (target.label(), target.label()), 3000)
 
     def save_as(self):
         ed = self.current_editor()
@@ -1873,7 +1875,7 @@ class MainWindow(HubHost, QMainWindow):
 
     def restore_all_tools(self):
         n = self.restore_tools()
-        self.statusBar().showMessage(T("Tools restored | الأدوات اترجعت") + " (%d)" % n, 4000)
+        self.statusBar().showMessage(T("Tools restored | تمت استعادة الأدوات") + " (%d)" % n, 4000)
 
     def reset_layout(self):
         """Back to the default arrangement, always fully on screen: every main
@@ -1943,14 +1945,14 @@ class MainWindow(HubHost, QMainWindow):
         for w in self._all_editors():
             if w.file_path == old:
                 w.file_path = new
-                self.statusBar().showMessage("renamed | اتغير الاسم", 3000)
+                self.statusBar().showMessage("renamed | تمت إعادة التسمية", 3000)
 
     def _explorer_deleted(self, path):
         for w in self._all_editors():
             fp = w.file_path
             if fp and (fp == path or fp.startswith(path.rstrip(os.sep) + os.sep)):
                 self.statusBar().showMessage(
-                    "الملف المفتوح اتحذف من القرص — احفظ لو عايزه | open file was deleted from disk - save to keep it", 5000)
+                    "حُذف الملف المفتوح من القرص. احفظه إن أردت الاحتفاظ به. | open file was deleted from disk - save to keep it", 5000)
                 break
 
     def _cwd_changed(self, path):
@@ -2023,7 +2025,7 @@ class MainWindow(HubHost, QMainWindow):
             if ed.text().startswith("#!"):
                 cmd = "bash '{f}'"
             else:
-                self.statusBar().showMessage("مفيش أمر تشغيل للنوع ده | no runner for this type", 3000)
+                self.statusBar().showMessage("لا يوجد أمر تشغيل لهذا النوع | no runner for this type", 3000)
                 return
         self.terminal.set_cwd(self._run_cwd(f))
         self._focus_terminal()
@@ -2039,16 +2041,16 @@ class MainWindow(HubHost, QMainWindow):
         ext = os.path.splitext(f)[1].lower()
         cmd = DEBUG_CMD.get(ext)
         if cmd is None:
-            self.statusBar().showMessage("مفيش ديبجر للنوع ده | no debugger", 3000)
+            self.statusBar().showMessage("لا يوجد مُنقِّح لهذا النوع | no debugger", 3000)
             return
         if ext == ".go" and not shutil.which("dlv"):
             cmd = "go run '{f}'"
-            self.statusBar().showMessage("delve مش متثبت — شغلت عادي | dlv missing, plain run", 4000)
+            self.statusBar().showMessage("delve غير مثبّت. تم التشغيل بشكل عادي | dlv missing, plain run", 4000)
         if ext == ".cs" and not shutil.which("dotnet"):
-            self.statusBar().showMessage("dotnet SDK مش متثبت | dotnet SDK missing", 4000)
+            self.statusBar().showMessage("dotnet SDK غير مثبّت | dotnet SDK missing", 4000)
             return
         if ext in (".c", ".cpp", ".cc") and not shutil.which("gdb"):
-            self.statusBar().showMessage("gdb مش متثبت | gdb missing", 4000)
+            self.statusBar().showMessage("gdb غير مثبّت | gdb missing", 4000)
             return
         self.terminal.set_cwd(self._run_cwd(f))
         self._focus_terminal()
@@ -2066,13 +2068,13 @@ class MainWindow(HubHost, QMainWindow):
         ext = os.path.splitext(f)[1].lower()
         cmd = RUN_CMD.get(ext)
         if cmd is None:
-            self.statusBar().showMessage("مفيش أمر تشغيل للنوع ده | no runner for this type", 3000)
+            self.statusBar().showMessage("لا يوجد أمر تشغيل لهذا النوع | no runner for this type", 3000)
             return
         cwd = self._run_cwd(f)
         self.terminal_dock.setVisible(True)
         self.bottom_tabs.setCurrentWidget(self.errors_panel)
         self.errors_panel.set_errors([])
-        self.errors_panel.set_result("بيشتغل… | running…")
+        self.errors_panel.set_result("قيد التشغيل… | running…")
         proc = QProcess(self)
         proc.setProcessChannelMode(QProcess.MergedChannels)
         proc.setWorkingDirectory(cwd)
@@ -2095,7 +2097,8 @@ class MainWindow(HubHost, QMainWindow):
                          "msg": text.strip().splitlines()[-1][:160], "lang": ""}]
         self.errors_panel.set_errors(errs, cwd)
         if errs:
-            self.errors_panel.set_result("%d خطأ — دوس مرتين للقفز، Explain+Fix للإصلاح | %d error(s)" % (len(errs), len(errs)))
+            self.errors_panel.set_result(T("%s. Double-click to jump, Explain+Fix to repair | %s. انقر مرتين للانتقال، Explain+Fix للإصلاح"
+                % (plural_pair(len(errs), "error")[0], plural_pair(len(errs), "error")[1])))
             self._error_jump(errs[0]["file"], errs[0]["line"])
         else:
             self.errors_panel.set_result("خلص بدون أخطاء ✓ | finished clean (exit %d)" % code)
@@ -2124,7 +2127,7 @@ class MainWindow(HubHost, QMainWindow):
             return
         ed.setText(new_text)
         ed.setModified(True)
-        self.errors_panel.set_result("اتصلح ✓ (راجع واحفظ) | fixed - review and save: " + desc)
+        self.errors_panel.set_result("تم الإصلاح ✓ (راجع الملف ثم احفظه) | fixed - review and save: " + desc)
         self._lint_editor(ed)
 
     def _outline_maybe(self, ed):
@@ -2157,7 +2160,7 @@ class MainWindow(HubHost, QMainWindow):
             if launch_external(argv):
                 self.statusBar().showMessage(T("Opened %s in a separate terminal window | فتحت %s في نافذة طرفية منفصلة" % (argv[0], argv[0])), 4000)
                 return
-            self.statusBar().showMessage(T("No system terminal found, using the built-in one | مفيش طرفية نظام، هستخدم الطرفية الداخلية"), 5000)
+            self.statusBar().showMessage(T("No system terminal found, using the built-in one | لا توجد طرفية للنظام، سيتم استخدام الطرفية الداخلية"), 5000)
         self.terminal_dock.setVisible(True)
         self.bottom_tabs.setCurrentWidget(self.terminal)
         t = self.terminal.new_tab()
@@ -2168,7 +2171,7 @@ class MainWindow(HubHost, QMainWindow):
     def lint_current(self):
         ed = self.current_editor()
         if not ed or not ed.file_path:
-            self.statusBar().showMessage(T("Open a saved file to lint | افتح ملف محفوظ عشان تفحصه"), 5000)
+            self.statusBar().showMessage(T("Open a saved file to lint | افتح ملفًا محفوظًا لفحصه"), 5000)
             return
         self.save_current()
         f = ed.file_path
@@ -2186,7 +2189,7 @@ class MainWindow(HubHost, QMainWindow):
                    "except ImportError:\n print('pyyaml غير متثبت — مش متفحص')\n"
                    "except Exception as e:\n print('yaml error:', e); sys.exit(1)", f]
         else:
-            self.statusBar().showMessage("مفيش فحص للنوع ده | no linter", 3000)
+            self.statusBar().showMessage("لا يوجد فاحص لهذا النوع | no linter", 3000)
             return
         p = subprocess.run(cmd, capture_output=True, text=True)
         out = (p.stdout + p.stderr).strip()
@@ -2203,10 +2206,10 @@ class MainWindow(HubHost, QMainWindow):
                     msg = line
                 if "ok" not in line.lower() and "تمام" not in line:
                     rows.append((f, ln, msg))
-        msg = out.splitlines()[-1][:200] if out else "تمام — مفيش أخطاء | no issues ✓"
+        msg = out.splitlines()[-1][:200] if out else "لا توجد أخطاء ✓ | no issues ✓"
         if p.returncode == 0 and not rows:
             self._show_problems([])
-            self.statusBar().showMessage("تمام — مفيش أخطاء | no issues ✓", 6000)
+            self.statusBar().showMessage("لا توجد أخطاء ✓ | no issues ✓", 6000)
         else:
             self._show_problems(rows)
             self.statusBar().showMessage(msg, 6000)
@@ -2394,7 +2397,7 @@ class MainWindow(HubHost, QMainWindow):
         gdir = os.path.join(here, "data", "guide", lang)
         if not os.path.isdir(gdir) or not any(f.endswith(".jpg") for f in os.listdir(gdir)):
             self.statusBar().showMessage(
-                T("the guide is missing from this install | الدليل مش موجود في التثبيت ده"), 6000)
+                T("the guide is missing from this install | الدليل غير موجود في هذا التثبيت"), 6000)
             return
         from .guideview import GuideViewer
         old = getattr(self, "_guide_tab", None)
@@ -2412,7 +2415,7 @@ class MainWindow(HubHost, QMainWindow):
         if self.terminal_dock.height() < 420:
             self.resizeDocks([self.terminal_dock], [520], Qt.Vertical)
         self.statusBar().showMessage(
-            T("opened the guide | الدليل اتفتح") + ": " + ("AR" if lang == "ar" else "EN"), 5000)
+            T("opened the guide | تم فتح الدليل") + ": " + ("AR" if lang == "ar" else "EN"), 5000)
 
     # ---------- generators ----------
     def run_generator(self, g):
@@ -2502,7 +2505,7 @@ class MainWindow(HubHost, QMainWindow):
             if manual:
                 QMessageBox.information(self, T("Updates | التحديثات"), T(
                     "No update repo is set yet - use Set update repo first. | "
-                    "لسه مفيش مستودع تحديثات متظبط - استخدم ظبط مستودع التحديث الأول."))
+                    "لم يُضبط مستودع التحديثات بعد. اضبط مستودع التحديث أولًا."))
             return
         if not updater.updates_enabled(st):
             if manual:
@@ -2531,7 +2534,7 @@ class MainWindow(HubHost, QMainWindow):
             if manual:
                 QMessageBox.information(self, T("Updates | التحديثات"), T(
                     "A newer release exists but it has no verified .deb package yet. | "
-                    "في إصدار أحدث لكن مفيهوش حزمة deb موثّقة لسه."))
+                    "يوجد إصدار أحدث لكن لا تتوفر له حزمة deb موثّقة بعد."))
             return
         self._update_info = info
         tag = info.get("tag", "")
@@ -2558,9 +2561,9 @@ class MainWindow(HubHost, QMainWindow):
             return
         path = getattr(ed, "path", "") or T("untitled | بدون اسم")
         if mode == "explain":
-            prompt = T("Explain this code from %s: | اشرح الكود ده من %s:" % (path, path))
+            prompt = T("Explain this code from %s: | اشرح هذا الكود من %s:" % (path, path))
         else:
-            prompt = T("Fix this code from %s and show the fixed version: | ظبط الكود ده من %s ووريني النسخة المصححة:" % (path, path))
+            prompt = T("Fix this code from %s and show the fixed version: | أصلح هذا الكود من %s وأرني النسخة المصححة:" % (path, path))
         self._ai_focus()
         self.ai_panel.ask(prompt, context=sel)
 
@@ -2571,7 +2574,7 @@ class MainWindow(HubHost, QMainWindow):
             self.update_banner.hide()
             QMessageBox.information(self, T("Updates | التحديثات"), T(
                 "Installing the downloaded, checksum-verified package. Restart Z Code when it finishes. | "
-                "بيتحط دلوقتي الحزمة اللي اتنزّلت واتأكدنا منها. اقفل وافتح Z Code لما التثبيت يخلص."))
+                "يجري الآن تثبيت الحزمة التي تم تنزيلها والتحقق منها. أغلق Z Code وافتحه من جديد عند انتهاء التثبيت."))
         except Exception as e:
             self.update_btn.setEnabled(True)
             QMessageBox.warning(self, T("Updates | التحديثات"),
@@ -2590,7 +2593,7 @@ class MainWindow(HubHost, QMainWindow):
             return
         from . import updater
         self.update_btn.setEnabled(False)
-        self.update_label.setText(T("Downloading and verifying... | بيتحمّل وبيتراجع..."))
+        self.update_label.setText(T("Downloading and verifying... | جارٍ التنزيل والتحقق…"))
         bridge = self._update_bridge
         dest = os.path.join(os.path.expanduser("~"), ".cache", "z-code-update")
 
@@ -2643,7 +2646,7 @@ class MainWindow(HubHost, QMainWindow):
             ("F5 / Ctrl+F5 / Shift+F5", "ديبج · debug / تشغيل · run / إيقاف · stop"),
             ("F9 / F10 / F11 / Shift+F11", "نقطة توقف / خطوات · breakpoint / step"),
             ("F7", "فحص الأخطاء · lint"),
-            ("F1", "الشيت ده · this sheet"),
+            ("F1", "ورقة الاختصارات · this sheet"),
         ]
         d = QDialog(self)
         d.setWindowTitle("Shortcuts | الاختصارات")
@@ -2688,7 +2691,7 @@ class MainWindow(HubHost, QMainWindow):
     def open_diff(self, path):
         text = gitplus.file_diff(path)
         if not text.strip():
-            self.statusBar().showMessage("مفيش فروق | no diff", 3000)
+            self.statusBar().showMessage("لا توجد فروقات | no diff", 3000)
             return
         ed = self.new_tab(title="diff: " + os.path.basename(path))
         if ed:
@@ -2785,7 +2788,8 @@ class MainWindow(HubHost, QMainWindow):
         if os.path.isfile(main_file):
             self.open_path(main_file)
         self.statusBar().showMessage(
-            T("project created (%d files) ✓ | اتعمل المشروع (%d ملف) ✓" % (len(written), len(written))), 4000)
+            T("project created (%s) ✓ | تم إنشاء المشروع (%s) ✓"
+              % (plural_pair(len(written), "file")[0], plural_pair(len(written), "file")[1])), 4000)
 
     def _pick_project_root(self):
         d = QFileDialog.getExistingDirectory(
@@ -2810,7 +2814,7 @@ class MainWindow(HubHost, QMainWindow):
             for _ in sess.get("terminal_dirs", [])[1:]:
                 self.terminal.new_tab()
         self.statusBar().showMessage(
-            "رجعت الجلسة زي ما كانت ✓ | session restored" if sess else "اتفتح المشروع | project opened", 4000)
+            "رجعت الجلسة زي ما كانت ✓ | session restored" if sess else "تم فتح المشروع | project opened", 4000)
 
     def _save_session(self):
         root = self.explorer.root_path
@@ -2918,7 +2922,7 @@ class MainWindow(HubHost, QMainWindow):
         res = codeshot.export_code_shot(self, ed)
         if res:
             self.statusBar().showMessage(
-                f"اتحفظت الصورة | saved: {res} (وفي الحافظة | and in clipboard)", 5000)
+                f"تم حفظ الصورة | saved: {res} (وفي الحافظة | and in clipboard)", 5000)
 
     # ---------- settings ----------
     def _save_settings(self):

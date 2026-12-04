@@ -375,3 +375,34 @@ def relabel_std_buttons(box):
         b = box.button(std)
         if b is not None:
             _AB.setText(b, pick(pair, _CURRENT))
+
+
+# ---- counted nouns -------------------------------------------------------
+# Arabic needs four forms: 1 -> singular, 2 -> dual (no digits), 3..10 -> plural,
+# 11 and up -> accusative singular (tamyiz).  0 takes the plural.
+AR_FORMS = {
+    "file": ("ملف", "ملفان", "ملفات", "ملفًا"),
+    "edit": ("تعديل", "تعديلان", "تعديلات", "تعديلًا"),
+    "error": ("خطأ", "خطآن", "أخطاء", "خطأً"),
+}
+
+
+def plural_ar(n, forms):
+    """The full Arabic phrase for a count: '1 ملف', 'ملفان', '3 ملفات', '11 ملفًا'."""
+    one, two, few, many = forms
+    n = int(n)
+    if n == 2:
+        return two
+    if n == 1:
+        return "%d %s" % (n, one)
+    if 3 <= n % 100 <= 10 or n == 0:
+        return "%d %s" % (n, few)
+    if n >= 11:
+        return "%d %s" % (n, many)
+    return "%d %s" % (n, few)
+
+
+def plural_pair(n, key, en=None):
+    """(english phrase, arabic phrase) for a counted noun, e.g. plural_pair(3, "file")."""
+    en_one, en_many = en or (key, key + "s")
+    return ("%d %s" % (n, en_one if int(n) == 1 else en_many)), plural_ar(n, AR_FORMS[key])
