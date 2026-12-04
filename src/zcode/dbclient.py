@@ -1697,7 +1697,6 @@ class DBPanel(QWidget):
             QMessageBox.warning(self, "Import failed | فشل الاستيراد",
                                 "%s\n(rolled back, nothing changed) | (تم التراجع عن الكل ولم يتغير شيء)" % e)
             return
-        self.status.setText("✓ imported %d rows into %s | ✓ تم الاستيراد إلى %s (الصفوف: %d)" % (n, name, name, n))
         try:
             ci = self._conn_item(conn_name)
             if ci is not None:
@@ -1705,6 +1704,9 @@ class DBPanel(QWidget):
                 self._populate_schema(ci, conn_name)
         except Exception:
             pass
+        # after the refresh: _populate_schema writes its own "N tables" line,
+        # which used to wipe the import confirmation before the user saw it
+        self.status.setText("✓ imported %d rows into %s | ✓ تم الاستيراد إلى %s (الصفوف: %d)" % (n, name, name, n))
 
     def transfer_table_dialog(self, conn_name, table):
         from . import dbstudio

@@ -24,7 +24,11 @@ from zcode.dbclient import DBBackend
 from zcode import dbstudio as S
 from zcode import dbadminui as U
 
-m = DBBackend({"type": "MySQL", "host": "127.0.0.1", "port": "3307", "user": "root", "db": ""}, "").connect()
+try:
+    m = DBBackend({"type": "MySQL", "host": "127.0.0.1", "port": "3307", "user": "root", "db": ""}, "").connect()
+except Exception as e:
+    print("SKIP: this test drives a MariaDB server and there is none on 127.0.0.1:3307 (%s)" % e)
+    raise SystemExit(0)
 m.execute("DROP DATABASE IF EXISTS zc_ui89"); m.execute("CREATE DATABASE zc_ui89 CHARACTER SET utf8mb4")
 m.close()
 m = DBBackend({"type": "MySQL", "host": "127.0.0.1", "port": "3307", "user": "root", "db": "zc_ui89"}, "").connect()

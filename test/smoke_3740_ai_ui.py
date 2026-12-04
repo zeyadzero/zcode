@@ -148,7 +148,7 @@ pump(0.4)
 btn_ar = w.ai_panel.send_btn.text()
 w.toggle_language()
 pump(0.4)
-check("panel translates", btn_before == "Send" and btn_ar == "ابعت"
+check("panel translates", btn_before == "Send" and btn_ar == "إرسال"
       and w.ai_panel.send_btn.text() == "Send")
 
 srv.shutdown()

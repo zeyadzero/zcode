@@ -36,7 +36,10 @@ try:
     engines["PostgreSQL"] = pg_backend()
 except Exception as e:
     print("PostgreSQL skipped:", e)
-check("three real engines ready", len(engines) == 3)
+if "MySQL" in engines:
+    check("three real engines ready", len(engines) == 3)
+else:
+    print("SKIP MySQL engine: no MariaDB on 127.0.0.1:3307 (ran: %s)" % ", ".join(sorted(engines)))
 
 TYPES = {"SQLite": "INTEGER", "MySQL": "INT", "PostgreSQL": "integer"}
 TEXT = {"SQLite": "TEXT", "MySQL": "VARCHAR(200)", "PostgreSQL": "text"}

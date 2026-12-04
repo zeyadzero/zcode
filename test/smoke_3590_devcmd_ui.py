@@ -1,7 +1,11 @@
 import inspect
-import os, sys
+import os, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+# a clean settings store: the panel remembers the terminal target the user
+# picked, so a leftover setting from an earlier run must not decide this check
+os.environ["HOME"] = tempfile.mkdtemp(prefix="z3590home")
+os.environ["XDG_CONFIG_HOME"] = os.path.join(os.environ["HOME"], ".config")
 from PyQt5.QtWidgets import QApplication
 app = QApplication(sys.argv)
 bad = []

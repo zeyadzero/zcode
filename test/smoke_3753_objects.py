@@ -36,7 +36,10 @@ try:
     engines["PostgreSQL"] = pg_backend()
 except Exception as e:
     print("PostgreSQL skipped:", e)
-check("three real engines ready", len(engines) == 3)
+if "MySQL" in engines:
+    check("three real engines ready", len(engines) == 3)
+else:
+    print("SKIP MySQL engine: no MariaDB on 127.0.0.1:3307 (ran: %s)" % ", ".join(sorted(engines)))
 
 T = {"SQLite": "INTEGER", "MySQL": "INT", "PostgreSQL": "integer"}
 TX = {"SQLite": "TEXT", "MySQL": "VARCHAR(100)", "PostgreSQL": "text"}
@@ -74,6 +77,9 @@ TRG = {
  "PostgreSQL": None,
 }
 for kind in ("SQLite", "MySQL"):
+    if kind not in engines:
+        print("SKIP %s triggers: no server for it here" % kind)
+        continue
     b = engines[kind]
     S.trigger_apply(b, "trg1", TRG[kind])
     defi = S.trigger_full_definition(b, "trg1")
@@ -95,23 +101,29 @@ cols, rows, _ = p.execute("SELECT name FROM t1 WHERE id = 10")
 check("PostgreSQL: trigger fired", rows[0][0] == "x!")
 
 # ---- MariaDB events ----
-m = engines["MySQL"]
-m.execute("SET GLOBAL event_scheduler = ON")
-S.event_apply(m, "ev1", "CREATE EVENT ev1 ON SCHEDULE EVERY 1 HOUR DO UPDATE t1 SET name = name WHERE id = -1")
-cols, rows = S.list_events(m)
-check("MySQL: event listed", any(r[0] == "ev1" and r[1] == "ENABLED" for r in rows))
-defi = S.event_definition(m, "ev1")
-check("MySQL: event definition read back", "ev1" in defi and "EVERY 1 HOUR" in defi)
-S.event_set_status(m, "ev1", enable=False)
-cols, rows = S.list_events(m)
-check("MySQL: event disabled", any(r[0] == "ev1" and r[1] == "DISABLED" for r in rows))
-S.event_set_status(m, "ev1", enable=True)
-S.event_apply(m, "ev1", "CREATE EVENT ev1 ON SCHEDULE EVERY 2 HOUR DO UPDATE t1 SET name = name WHERE id = -1", old_sql=defi)
-defi = S.event_definition(m, "ev1")
-check("MySQL: event edited (2 HOUR)", "2 HOUR" in defi)
-S.event_drop(m, "ev1")
-cols, rows = S.list_events(m)
-check("MySQL: event dropped", not any(r[0] == "ev1" for r in rows))
+m = engines.get("MySQL")
+if m is None:
+    print("SKIP MariaDB events: no server on 127.0.0.1:3307")
+else:
+    # ---- MariaDB events ----
+    m.execute("SET GLOBAL event_scheduler = ON")
+    S.event_apply(m, "ev1", "CREATE EVENT ev1 ON SCHEDULE EVERY 1 HOUR DO UPDATE t1 SET name = name WHERE id = -1")
+    cols, rows = S.list_events(m)
+    check("MySQL: event listed", any(r[0] == "ev1" and r[1] == "ENABLED" for r in rows))
+    defi = S.event_definition(m, "ev1")
+    check("MySQL: event definition read back", "ev1" in defi and "EVERY 1 HOUR" in defi)
+    S.event_set_status(m, "ev1", enable=False)
+    cols, rows = S.list_events(m)
+    check("MySQL: event disabled", any(r[0] == "ev1" and r[1] == "DISABLED" for r in rows))
+    S.event_set_status(m, "ev1", enable=True)
+    S.event_apply(m, "ev1", "CREATE EVENT ev1 ON SCHEDULE EVERY 2 HOUR DO UPDATE t1 SET name = name WHERE id = -1", old_sql=defi)
+    defi = S.event_definition(m, "ev1")
+    check("MySQL: event edited (2 HOUR)", "2 HOUR" in defi)
+    S.event_drop(m, "ev1")
+    cols, rows = S.list_events(m)
+    check("MySQL: event dropped", not any(r[0] == "ev1" for r in rows))
+
+
 
 # ---- PostgreSQL sequences + types ----
 S.create_sequence(p, "seq1", start=100, increment=5)
