@@ -25,7 +25,7 @@ class WorkspacePanel(QWidget):
         hint = QLabel("Work on files inside a server, a container or a pod as if they were local: "
                       "pick the kind, connect, double-click a file to edit it, Ctrl+S saves it back. "
                       "Uses your own ssh / docker / podman / kubectl; passwords are never stored. | "
-                      "اعمل على ملفات داخل خادم أو حاوية أو Pod كأنها على جهازك: اختر النوع ثم اتصل. انقر مرتين على ملف لفتحه للتعديل، و Ctrl+S يحفظه في مكانه. يستخدم ssh و docker و podman و kubectl الموجودة عندك، ولا تُخزَّن أي كلمة مرور."
+                      "اعمل على ملفات داخل خادم أو حاوية أو Pod كأنها على جهازك: اختر النوع ثم اتصل. انقر مرتين على ملف لفتحه للتعديل، و Ctrl+S يحفظه في مكانه. يستخدم ssh و docker و podman و kubectl الموجودة لديك، ولا تُخزَّن أي كلمة مرور."
                       )
         hint.setWordWrap(True)
         hint.setObjectName("hint")
@@ -400,7 +400,7 @@ class WorkspacePanel(QWidget):
 
     def new_file(self):
         if self.target is None:
-            self._say(T("connect first | اتصل الأول"))
+            self._say(T("connect first | اتصل أولًا"))
             return
         if not self._need_write(T("cannot create a file in | تعذّر إنشاء ملف في")):
             return
@@ -457,7 +457,7 @@ class WorkspacePanel(QWidget):
 
         def done(res):
             if isinstance(res, Exception):
-                self._say(T("cannot open the folder | مش قادر أفتح المجلد") + ": " + str(res))
+                self._say(T("cannot open the folder | تعذّر فتح المجلد") + ": " + str(res))
                 return
             try:
                 if self.list.row(it) < 0 or it.data(Qt.UserRole + 1):
@@ -504,7 +504,7 @@ class WorkspacePanel(QWidget):
 
     def _need_target(self):
         if self.target is None:
-            self._say(T("connect first | اتصل الأول"))
+            self._say(T("connect first | اتصل أولًا"))
             return False
         return True
 
@@ -527,7 +527,7 @@ class WorkspacePanel(QWidget):
                 return
         t, p = self.target, posixpath.join(self.cwd, name.strip())
         self._bg(lambda: remotefs.make_dir(t, p), self._after(T("folder created | تم إنشاء المجلد"),
-                                                             T("cannot create | مش قادر أنشئ"), p))
+                                                             T("cannot create | تعذّر الإنشاء"), p))
 
     def rename_selected(self, new=None):
         sel = self._selected()
@@ -676,7 +676,7 @@ class SSHBrowser(WorkspacePanel):
             self._say(T("fill in the target first | املا الهدف الأول"))
             return
         self.target = t
-        self._say(T("connecting to %s... | بتصل بـ %s..." % (t.label(), t.label())))
+        self._say(T("connecting to %s... | جارٍ الاتصال بـ %s..." % (t.label(), t.label())))
         if path and path not in ("~",):
             self.browse(path)
             return

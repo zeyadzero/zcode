@@ -177,7 +177,7 @@ class QuickTools(QWidget):
                 if i >= 99:
                     lines.append("…")
                     break
-            out.setPlainText("\n".join(lines) or "مفيش matches | no matches")
+            out.setPlainText("\n".join(lines) or "لا توجد نتائج | no matches")
         for wdg in (pat, f_i, f_m, f_s):
             if isinstance(wdg, QLineEdit):
                 wdg.textChanged.connect(go)
@@ -191,7 +191,7 @@ class QuickTools(QWidget):
             ("رقم \\d | digit", r"\\d"),
             ("حرف/كلمة \\w | word char", r"\\w"),
             ("مسافة \\s | space", r"\\s"),
-            ("أي حاجة .+ | anything", r".+"),
+            ("أي شيء .+ | anything", r".+"),
             ("حروف صغيرة | lowercase", r"[a-z]+"),
             ("حروف كبيرة | uppercase", r"[A-Z]+"),
             ("إيميل | email", r"[\\w.+-]+@[\\w-]+\\.[\\w.]+"),
@@ -251,8 +251,8 @@ class QuickTools(QWidget):
             "Scans a folder for committed secrets (keys, passwords, tokens). Runs in the background, skips "
             "binaries and dependency folders, stops at 20,000 files. Pick the PROJECT folder, not your whole home. "
             "Result: a list of file:line hits; empty = clean. | "
-            "بيفحص مجلد عن أسرار متخزنة (مفاتيح، كلمات المرور، توكنز). بيشتغل في الخلفية وبيتخطى الملفات الثنائية "
-            "ومجلدات المكتبات وبيقف عند 20,000 ملف. اختار مجلد المشروع مش الهوم كله. النتيجة: قايمة ملف:سطر، فاضية = نضيف."))
+            "يفحص مجلدًا بحثًا عن أسرار مخزّنة (مفاتيح، كلمات مرور، tokens). يعمل في الخلفية ويتخطى الملفات الثنائية "
+            "ومجلدات المكتبات ويتوقف عند 20,000 ملف. اختر مجلد المشروع لا مجلد المستخدم كاملًا. النتيجة: قائمة ملف:سطر، وفارغة = سليم."))
         row = QHBoxLayout()
         path = QLineEdit(self._get_cwd() or os.getcwd())
         pick = QPushButton("…")
@@ -273,7 +273,7 @@ class QuickTools(QWidget):
                 tree.addTopLevelItem(QTreeWidgetItem([name, loc]))
 
         def progress(n):
-            status.setText(T("scanning... | بيفحص...") + " %d" % n)
+            status.setText(T("scanning... | جارٍ الفحص...") + " %d" % n)
 
         def done(res):
             th, state["th"] = state["th"], None
@@ -285,7 +285,7 @@ class QuickTools(QWidget):
             if res.get("capped"):
                 tail = " — " + T("stopped at the 20,000-file limit, pick a smaller folder | وقف عند حد 20,000 ملف، اختار مجلد أصغر")
             elif res.get("stopped"):
-                tail = " — " + T("stopped | اتوقف")
+                tail = " — " + T("stopped | أُوقف")
             msg = (T("found | لقيت") + " %d" % n) if n else T("clean ✓ | نظيف ✓")
             status.setText(msg + " (%d files)" % res.get("files", 0) + tail)
 
@@ -294,14 +294,14 @@ class QuickTools(QWidget):
                 return
             root = path.text().strip()
             if not os.path.isdir(root):
-                status.setText(T("folder not found | المجلد مش موجود"))
+                status.setText(T("folder not found | المجلد غير موجود"))
                 return
             tree.clear()
             th = _SecretScanThread(root, self.SECRET_RES, w)
             th.hit.connect(hit); th.prog.connect(progress); th.done.connect(done)
             state["th"] = th
             go.setEnabled(False); stop.setEnabled(True)
-            status.setText(T("scanning... | بيفحص..."))
+            status.setText(T("scanning... | جارٍ الفحص..."))
             th.start()
         go.clicked.connect(scan)
         stop.clicked.connect(lambda: state["th"] and state["th"].stop())

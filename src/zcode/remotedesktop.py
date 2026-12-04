@@ -29,7 +29,7 @@ from .hint import need, say
 RDP_CLIENTS = ("xfreerdp3", "xfreerdp", "rdesktop", "remmina")
 VNC_CLIENTS = ("vncviewer", "xtigervncviewer", "remmina", "krdc")
 INSTALL_HINT = ("RDP/VNC clients come with the Z Code package: reinstall Z Code to get them. | "
-                "برامج RDP و VNC بتيجي مع حزمة Z Code: أعد تسطيب Z Code وهتتسطب.")
+                "برامج RDP و VNC تأتي مع حزمة Z Code: أعد تثبيت Z Code وستُثبَّت.")
 RESOLUTIONS = ["Client default | افتراضي", "Fullscreen | ملء الشاشة",
                "Dynamic (resizable) | متغير", "1280x720", "1366x768", "1600x900",
                "1920x1080", "2560x1440"]
@@ -318,7 +318,7 @@ class RemotePanel(QWidget):
         if have:
             names = ", ".join(have)
             set_textT(self.status, "Installed clients: %s (the remote screen opens in the client's own window) | "
-                      "البرامج المتسطبة: %s (الشاشة البعيدة بتفتح في نافذة البرنامج نفسه)" % (names, names))
+                      "البرامج المثبّتة: %s (الشاشة البعيدة تفتح في نافذة البرنامج نفسه)" % (names, names))
         else:
             set_textT(self.status, "No RDP/VNC client found. " + INSTALL_HINT)
         self._fill_clients()
@@ -432,13 +432,13 @@ class RemotePanel(QWidget):
             row = len(self.profiles) - 1
         save_profiles(self.profiles, self._cfg)
         self._reload_list(row)
-        self._say("Saved. Passwords are never saved. | اتحفظ. كلمات المرور مبتتحفظش.")
+        self._say("Saved. Passwords are never saved. | تم الحفظ. كلمات المرور لا تُحفظ.")
         return True
 
     def _delete(self):
         row = self.list.currentRow()
         if not need(self, 0 <= row < len(self.profiles),
-                    "Pick a saved connection to delete. | اختار اتصال محفوظ تتمسحه."):
+                    "Pick a saved connection to delete. | اختر اتصالًا محفوظًا لحذفه."):
             return
         if QMessageBox.question(self, "Z Code", "Delete this saved connection? | تحذف الاتصال ده؟") != QMessageBox.Yes:
             return
@@ -479,7 +479,7 @@ class RemotePanel(QWidget):
         cmd = exe + " " + " ".join(args)
         if kind:
             set_textT(self.preview, cmd + "   [password is asked at connect, sent over stdin] | " +
-                      cmd + "   [كلمة المرور بيتسأل وقت الاتصال، وبيتبعت stdin]")
+                      cmd + "   [كلمة المرور تُطلب وقت الاتصال وتُرسل عبر stdin]")
         else:
             self.preview.setText(cmd)
 
@@ -506,7 +506,7 @@ class RemotePanel(QWidget):
             who = (p["user"] + "@" if p["user"] else "") + p["host"]
             pw = self._ask_password(who)
             if pw is None:
-                self._say("Cancelled. | اتلغى.")
+                self._say("Cancelled. | أُلغيت العملية.")
                 return None
         proc = QProcess(self)
         proc.setProgram(self.found[client])
@@ -576,7 +576,7 @@ class RemotePanel(QWidget):
             sock.abort()
             sock.deleteLater()
             self._say(msg)
-        sock.connected.connect(lambda: finish("%s:%d is reachable. | %s:%d بيرد." % (p["host"], p["port"], p["host"], p["port"])))
+        sock.connected.connect(lambda: finish("%s:%d is reachable. | %s:%d يستجيب." % (p["host"], p["port"], p["host"], p["port"])))
         sock.errorOccurred.connect(lambda _e: finish("%s:%d is not reachable: %s | %s:%d مبيردش: %s" % (
             p["host"], p["port"], sock.errorString(), p["host"], p["port"], sock.errorString())))
         t.timeout.connect(lambda: finish("%s:%d timed out. | %s:%d انتهى الوقت." % (p["host"], p["port"], p["host"], p["port"])))

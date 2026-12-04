@@ -76,7 +76,7 @@ class NotebooksPage(QWidget):
                   self.add_code, self.add_md):
             bar.addWidget(b)
         lay.addLayout(bar)
-        self.status = QLabel("No notebook open | مفيش دفتر مفتوح")
+        self.status = QLabel("No notebook open | لا يوجد دفتر مفتوح")
         self.status.setObjectName("hint")
         lay.addWidget(self.status)
         self.cells_box = QVBoxLayout()
@@ -136,7 +136,7 @@ class NotebooksPage(QWidget):
                 return
         err = mltools.save_notebook(self.nb, p)
         set_textT(self.status, T("Error: | خطأ: ") + err if err
-                  else T("Saved | اتحفظ") + " " + p)
+                  else T("Saved | تم الحفظ") + " " + p)
 
     def sync_sources(self):
         for i in range(self.cells_box.count()):
@@ -170,7 +170,7 @@ class DataPage(QWidget):
         bar.addWidget(self.open_btn)
         bar.addStretch(1)
         lay.addLayout(bar)
-        self.status = QLabel("No file | مفيش ملف")
+        self.status = QLabel("No file | لا يوجد ملف")
         self.status.setObjectName("hint")
         lay.addWidget(self.status)
         self.table = QTreeWidget()
@@ -232,8 +232,8 @@ class MLPanel(QWidget):
         lay.addWidget(self.tabs)
         note = QLabel(
             "Cells run in your real Python (state kept between cells) - not a "
-            "Jupyter kernel; text output only. | الخلايا بتشتغل ببايثون حقيقي "
-            "(الحالة محفوظة بين الخلايا) - مش كيرنل Jupyter؛ الناتج نص بس.")
+            "Jupyter kernel; text output only. | الخلايا تعمل بـ Python حقيقي "
+            "(الحالة محفوظة بين الخلايا) - ليست نواة Jupyter؛ الناتج نص فقط.")
         note.setWordWrap(True)
         note.setObjectName("hint")
         lay.addWidget(note)
@@ -268,7 +268,7 @@ class MLPanel(QWidget):
             return
         text = result["stdout"] + (("\n" + result["stderr"])
                                    if result["stderr"] else "")
-        w.out.setText(text[-2000:] if text else T("(no output) | (مفيش ناتج)"))
+        w.out.setText(text[-2000:] if text else T("(no output) | (لا يوجد ناتج)"))
         if nb is not None and index < len(nb["cells"]):
             nb["cells"][index]["outputs"] = [text]
 

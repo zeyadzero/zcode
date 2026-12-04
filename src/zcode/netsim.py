@@ -221,7 +221,7 @@ class Topology:
         """Returns (ok, events, reason). events: list of PDU dicts for animation."""
         events = []
         if src not in self.devices:
-            return False, events, "source مش موجود | unknown source"
+            return False, events, "المصدر غير موجود | unknown source"
         try:
             ipaddress.ip_address(dst_ip)
         except ValueError:
@@ -241,20 +241,20 @@ class Topology:
             r = self.route_lookup(dev, dst_ip)
             if r is None:
                 events.append({"at": cur, "action": "drop", "why": "no route"})
-                return False, events, "مفيش route عند %s | no route" % cur
+                return False, events, "لا يوجد route عند %s | no route" % cur
             kind, nxt = r
             if kind == "connected":
                 target = self._arp_resolve(dev, dst_ip)
                 if target is None:
                     events.append({"at": cur, "action": "drop", "why": "arp failed"})
-                    return False, events, "ARP فشل — الجهاز مش على الشبكة | ARP failed (host down/vlan?)"
+                    return False, events, "فشل ARP — الجهاز ليس على الشبكة | ARP failed (host down/vlan?)"
                 events.append({"at": cur, "action": "forward", "to": target, "ttl": ttl})
                 events.append({"at": target, "action": "deliver", "ttl": ttl})
                 return True, events, "وصل ✓ | reachable"
             gw_dev = self._arp_resolve(dev, nxt)
             if gw_dev is None:
                 events.append({"at": cur, "action": "drop", "why": "gateway unreachable"})
-                return False, events, "الجيتواي %s مش واصل من %s | gateway unreachable" % (nxt, cur)
+                return False, events, "البوابة %s غير قابلة للوصول من %s | gateway unreachable" % (nxt, cur)
             events.append({"at": cur, "action": "forward", "to": gw_dev, "ttl": ttl})
             cur = gw_dev
         return False, events, "TTL خلص | TTL exceeded"
@@ -471,7 +471,7 @@ class CLI:
                 name = self._norm_if(parts[1])
                 if name in self.dev.ports:
                     self.cur_if = name; self.mode = "if"; return ""
-                return "% مفيش منفذ بالاسم ده | no such interface (%s)" % ", ".join(self.dev.ports)
+                return "% لا يوجد منفذ بهذا الاسم | no such interface (%s)" % ", ".join(self.dev.ports)
             if c == "ip" and len(parts) >= 5 and parts[1] == "route":
                 self.dev.routes.append((parts[2], parts[3], parts[4], "S", 1))
                 return ""
@@ -498,15 +498,15 @@ class CLI:
                 name = self._norm_if(parts[1])
                 if name in self.dev.ports:
                     self.cur_if = name; return ""
-                return "% مفيش منفذ بالاسم ده | no such interface"
+                return "% لا يوجد منفذ بهذا الاسم | no such interface"
             iface = self.dev.ports[self.cur_if]
             if c == "ip" and len(parts) >= 3 and parts[1] == "address":
                 if parts[2] == "dhcp":
                     self.dev.dhcp_clients[self.cur_if] = True
                     got = self.topo.dhcp_run()
                     if got:
-                        return "DHCP: اتسند %s | assigned" % got[-1][2]
-                    return "DHCP: مفيش عرض | no offer"
+                        return "DHCP: تم الإسناد %s | assigned" % got[-1][2]
+                    return "DHCP: لا يوجد عرض | no offer"
                 iface.ip, iface.mask = parts[2], parts[3]
                 self.dev.dhcp_clients.pop(self.cur_if, None)
                 return ""

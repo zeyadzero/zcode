@@ -469,7 +469,7 @@ class VagrantPanel(QWidget):
         r.addWidget(self.scan_stop_btn)
         v.addLayout(r)
         self.scan_status = QLabel("Finds every Vagrant project on disk, including ones Z Code did not create. "
-                                  "Double-click a result to open it. | بيلاقي كل مشاريع Vagrant على القرص حتى اللي مش من Z Code. انقر مرتين لفتح مشروع.")
+                                  "Double-click a result to open it. | يجد كل مشاريع Vagrant على القرص حتى التي لم تُنشأ من Z Code. انقر مرتين لفتح مشروع.")
         self.scan_status.setWordWrap(True)
         v.addWidget(self.scan_status)
         self.scan_tree = QTreeWidget()
@@ -505,7 +505,7 @@ class VagrantPanel(QWidget):
         self._scan_thread.done.connect(self._scan_done)
         self.scan_btn.setEnabled(False)
         self.scan_stop_btn.setEnabled(True)
-        self.scan_status.setText("Scanning %s ... | بيفحص" % rt[0])
+        self.scan_status.setText("Scanning %s ... | جارٍ الفحص" % rt[0])
         self._scan_thread.start()
 
     def scan_stop(self):
@@ -576,7 +576,7 @@ class VagrantPanel(QWidget):
             if not quiet:                      # keep the user's action, run it next
                 self._queued = (job, args, quiet)
                 self.status.setText(T("a vagrant command is still running: your click is queued and runs next | "
-                                      "فيه أمر vagrant لسه شغال: ضغطتك اتحفظت وهتشتغل بعده"))
+                                      "هناك أمر vagrant لا يزال يعمل: تم حفظ نقرتك وستُنفَّذ بعده"))
             return False
         cwd = self.project()
         self._job, self._buf, self._quiet = job, "", quiet
@@ -634,7 +634,7 @@ class VagrantPanel(QWidget):
                 if r[0] == keep:
                     it.setSelected(True)
             self.status.setText("%d machine(s)." % len(rows) if code == 0 else
-                                "vagrant status failed (is there a Vagrantfile here?). | مفيش Vagrantfile؟")
+                                "vagrant status failed (is there a Vagrantfile here?). | لا يوجد Vagrantfile؟")
             if code == 0 and rows and self.proc is None:
                 self.snap_list()
         elif job == "boxes":
@@ -675,7 +675,7 @@ class VagrantPanel(QWidget):
         if not find_vagrantfile(self.project()):
             self.mtree.clear()
             self.status.setText("No Vagrantfile in this folder: use Init or pick another folder. | "
-                                "مفيش Vagrantfile هنا.")
+                                "لا يوجد Vagrantfile هنا.")
             return
         self.load_file(quiet=True)
         self._run("status", machine_cmd("status"), quiet=True)
@@ -726,7 +726,7 @@ class VagrantPanel(QWidget):
             return
         if find_vagrantfile(d):
             self.status.setText("A Vagrantfile already exists here; Z Code will not overwrite it. | "
-                                "فيه Vagrantfile أصلاً، مش هستبدله.")
+                                "يوجد Vagrantfile بالفعل، ولن يُستبدل.")
             return
         box, ok = QInputDialog.getText(self, "vagrant init", "Box (e.g. ubuntu/jammy64) | اسم الصندوق")
         box = box.strip()

@@ -29,7 +29,7 @@ class HAProxyPage(CmdRunner):
         lay = QVBoxLayout(self)
         lay.addWidget(QLabel(
             "Builds a real haproxy.cfg and validates it with the real haproxy binary when installed (haproxy -c). Saving writes the file where you choose. | "
-            "بيبني haproxy.cfg حقيقي وبيتحقق منه بـ haproxy الحقيقي لو متسطب (haproxy -c). الحفظ بيكتب الملف في المكان اللي تختاره."))
+            "يبني haproxy.cfg حقيقيًا ويتحقق منه بـ haproxy الحقيقي إن كان مثبّتًا (haproxy -c). الحفظ يكتب الملف في المكان الذي تختاره."))
         row = QHBoxLayout()
         row.addWidget(QLabel("mode | الوضع:"))
         self.mode = QComboBox()
@@ -75,7 +75,7 @@ class HAProxyPage(CmdRunner):
         if not _have("haproxy"):
             self.out.setPlainText(T(
                 "haproxy is not on this machine. The config still generates; to validate it, add haproxy from your system software center (Z Code does not install it because it would start a service). | "
-                "haproxy مش موجود على الجهاز. الإعداد بيتولّد عادي؛ عشان تتحقق منه ضيف haproxy من مركز البرامج (Z Code مبيسطّبهوش عشان بيشغّل خدمة لوحده)."))
+                "haproxy غير موجود على الجهاز. الإعداد يُولَّد عاديًا؛ للتحقق منه أضف haproxy من مركز البرامج (Z Code لا يثبّته لأنه يشغّل خدمة مستقلة)."))
 
     def config_text(self):
         """Compose the haproxy.cfg text from the form (unit-testable)."""
@@ -115,7 +115,7 @@ class HAProxyPage(CmdRunner):
         cfg = self.config_text()
         if not _have("haproxy"):
             self.out.setPlainText(T(
-                "haproxy not installed - showing the config instead. | haproxy مش متسطب - بنعرض الإعداد بدل التحقق.")
+                "haproxy not installed - showing the config instead. | haproxy غير مثبّت - يُعرض الإعداد بدل التحقق.")
                 + "\n\n" + cfg)
             return
         fd, path = tempfile.mkstemp(suffix=".cfg", prefix="haproxy-")
@@ -134,7 +134,7 @@ class HAProxyPage(CmdRunner):
             return
         with open(f, "w") as fh:
             fh.write(self.config_text())
-        self.out.setPlainText(T("wrote %s | اتكتب %s" % (f, f)) +
+        self.out.setPlainText(T("wrote %s | تمت كتابة %s" % (f, f)) +
                               "\n" + T("deploy with: sudo cp %s /etc/haproxy/haproxy.cfg && sudo systemctl reload haproxy | انشره بـ: sudo cp %s /etc/haproxy/haproxy.cfg && sudo systemctl reload haproxy" % (f, f)))
 
 
@@ -146,7 +146,7 @@ class TraefikPage(CmdRunner):
         lay = QVBoxLayout(self)
         lay.addWidget(QLabel(
             "Builds real Traefik static (traefik.yml) and dynamic (routers/services) config. Traefik has no offline validator, so the page says what it generated instead of pretending to check it. | "
-            "بيبني إعداد Traefik الحقيقي الثابت (traefik.yml) والديناميكي (routers/services). مفيش تحقق offline في Traefik، فالصفحة بتقول بوضوح إيه اللي اتولّد من غير ما تدّعي إنها فحصته."))
+            "يبني إعداد Traefik الحقيقي الثابت (traefik.yml) والديناميكي (routers/services). لا يوجد تحقق offline في Traefik، فالصفحة توضح ما تم توليده دون ادعاء أنها فحصته."))
         row = QHBoxLayout()
         row.addWidget(QLabel("entrypoints | المداخل:"))
         self.ep_web = QCheckBox("web :80")
@@ -255,7 +255,7 @@ class TraefikPage(CmdRunner):
         with open(os.path.join(d, "dynamic.yml"), "w") as f:
             f.write(self.dynamic_yaml())
         self.out.setPlainText(T(
-            "wrote traefik.yml and dynamic.yml in %s | اتكتب traefik.yml و dynamic.yml في %s" % (d, d)))
+            "wrote traefik.yml and dynamic.yml in %s | تمت كتابة traefik.yml و dynamic.yml في %s" % (d, d)))
 
 
 class ProxyTabs(QWidget):

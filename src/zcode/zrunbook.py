@@ -112,9 +112,9 @@ SUBDESC = {
 }
 DANGER = [
  (re.compile(r"\brm\s+(-[a-zA-Z]*r[a-zA-Z]*f|-[a-zA-Z]*f[a-zA-Z]*r)\b"), "Recursive force delete. Double-check the path.", "حذف إجباري متكرر. راجع المسار كويس."),
- (re.compile(r"\bmkfs\b|\bdd\s+.*of=/dev/"), "Can erase a disk. Confirm the device name.", "ممكن يمسح قرص كامل. اتأكد من اسم الجهاز."),
- (re.compile(r"chmod\s+(-R\s+)?777"), "Opens permissions to everyone.", "بيفتح الصلاحيات للكل."),
- (re.compile(r"curl[^|]*\|\s*(sudo\s+)?(ba)?sh"), "Runs a downloaded script directly.", "بيشغل سكربت محمل مباشرة."),
+ (re.compile(r"\bmkfs\b|\bdd\s+.*of=/dev/"), "Can erase a disk. Confirm the device name.", "قد يمحو بيانات قرص كامل. تحقّق من اسم الجهاز."),
+ (re.compile(r"chmod\s+(-R\s+)?777"), "Opens permissions to everyone.", "يفتح الصلاحيات للجميع."),
+ (re.compile(r"curl[^|]*\|\s*(sudo\s+)?(ba)?sh"), "Runs a downloaded script directly.", "يشغّل سكربتًا محمّلًا مباشرة."),
  (re.compile(r":\(\)\s*\{"), "Fork bomb.", "Fork bomb."),
 ]
 MASK = "****"
@@ -268,16 +268,16 @@ def command_details(cmd):
         segs = [x.strip().split()[0] for x in cmd.split("|") if x.strip().split()]
         if len(segs) > 1:
             out.append(("Pipes the output of `%s` into `%s`." % (segs[0], "` then `".join(segs[1:])),
-                        "بيمرر ناتج `%s` إلى `%s`." % (segs[0], "` ثم `".join(segs[1:]))))
+                        "يمرّر ناتج `%s` إلى `%s`." % (segs[0], "` ثم `".join(segs[1:]))))
     m = re.search(r"(?<![>0-9&])(>>|>)\s*([^\s|;&]+)", cmd)
     if m:
         ap = m.group(1) == ">>"
         out.append((f"{'Appends' if ap else 'Writes (overwrites)'} the output to `{m.group(2)}`.",
                     f"{'يضيف' if ap else 'يكتب (ويستبدل)'} الناتج في `{m.group(2)}`."))
     if "&&" in cmd:
-        out.append(("`&&`: the next command runs only if this one succeeds.", "`&&`: الأمر التالي يشتغل فقط لو ده نجح."))
+        out.append(("`&&`: the next command runs only if this one succeeds.", "`&&`: الأمر التالي يعمل فقط إذا نجح هذا."))
     if "2>&1" in cmd:
-        out.append(("`2>&1`: errors are merged into the normal output.", "`2>&1`: الأخطاء بتتدمج مع الناتج العادي."))
+        out.append(("`2>&1`: errors are merged into the normal output.", "`2>&1`: تُدمج الأخطاء مع الناتج العادي."))
     return out
 
 _SYM = {

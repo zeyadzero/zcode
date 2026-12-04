@@ -26,7 +26,7 @@ class CertbotPage(CmdRunner):
         lay = QVBoxLayout(self)
         lay.addWidget(QLabel(
             "Runs the real certbot. Issue needs root + a domain pointing at this machine. Dry-run proves the flow without touching real certs. | "
-            "بيشغّل certbot الحقيقي. الإصدار محتاج root ودومين رايح للجهاز ده. الـ dry-run بيثبت الإعداد من غير ما يلمس شهادات حقيقية."))
+            "يشغّل certbot الحقيقي. الإصدار يتطلب root ونطاقًا يشير إلى هذا الجهاز. dry-run يتحقق من الإعداد دون المساس بشهادات حقيقية."))
         row = QHBoxLayout()
         row.addWidget(QLabel("domain | الدومين:"))
         self.domain = QLineEdit("example.com")
@@ -64,11 +64,11 @@ class CertbotPage(CmdRunner):
         if shutil.which("certbot") is None:
             self.out.setPlainText(
                 "certbot is part of the Z Code package: reinstall Z Code (with recommended packages) to get it. | "
-                "certbot بييجي مع حزمة Z Code: أعد تسطيب Z Code (مع الحزم الموصى بيها) وهيتسطب.")
+                "certbot يأتي مع حزمة Z Code: أعد تثبيت Z Code (مع الحزم الموصى بها) وسيُثبَّت.")
 
     def _run(self, args, confirm=False):
         if shutil.which(args[0]) is None:
-            self.out.setPlainText(T("%s not installed | %s مش متسطب" % (args[0], args[0])))
+            self.out.setPlainText(T("%s not installed | %s غير مثبّت" % (args[0], args[0])))
             return
         if confirm:
             r = QMessageBox.question(
@@ -185,7 +185,7 @@ class OpenSSLPage(CmdRunner):
                 "-nodes", "-subj", "/CN=%s" % cn]
         self.run(args, on_done=lambda o, c: self.out.setPlainText(
             "$ " + " ".join(args) + "\n" + o +
-            ("\n" + T("wrote %s and %s | اتكتب %s و %s" % (key, crt, key, crt)) if c == 0 else "")))
+            ("\n" + T("wrote %s and %s | تمت كتابة %s و %s" % (key, crt, key, crt)) if c == 0 else "")))
 
     def _csr(self):
         cn = self._cn()
@@ -200,7 +200,7 @@ class OpenSSLPage(CmdRunner):
                 "-keyout", key, "-out", csr, "-subj", "/CN=%s" % cn]
         self.run(args, on_done=lambda o, c: self.out.setPlainText(
             "$ " + " ".join(args) + "\n" + o +
-            ("\n" + T("wrote %s and %s | اتكتب %s و %s" % (key, csr, key, csr)) if c == 0 else "")))
+            ("\n" + T("wrote %s and %s | تمت كتابة %s و %s" % (key, csr, key, csr)) if c == 0 else "")))
 
     def _match(self):
         cert = QFileDialog.getOpenFileName(
@@ -214,10 +214,10 @@ class OpenSSLPage(CmdRunner):
         hc = openssl_modulus_hash("cert", cert)
         hk = openssl_modulus_hash("key", key)
         if not hc or not hk:
-            self.out.setPlainText(T("could not read one of the files | ملف مش متقري"))
+            self.out.setPlainText(T("could not read one of the files | تعذّرت قراءة أحد الملفات"))
             return
         same = hc == hk
-        m = T("MATCH | متطابقين") if same else T("DO NOT MATCH | مش متطابقين")
+        m = T("MATCH | متطابقين") if same else T("DO NOT MATCH | غير متطابقين")
         self.out.setPlainText(T(
             "cert md5: %s\nkey  md5: %s\n%s | الشهادة md5: %s\nالمفتاح  md5: %s\n%s"
             % (hc, hk, m, hc, hk, m)))
@@ -281,14 +281,14 @@ class WireGuardPage(QWidget):
         if shutil.which("wg") is None:
             self.status.setText(
                 "wireguard-tools comes with the Z Code package: reinstall Z Code to get it. | "
-                "wireguard-tools بييجي مع حزمة Z Code: أعد تسطيب Z Code وهيتسطب.")
+                "wireguard-tools يأتي مع حزمة Z Code: أعد تثبيت Z Code وسيُثبَّت.")
         self.priv = ""
         self.pub = ""
 
     def _gen(self):
         kp = wg_keypair()
         if kp is None:
-            self.status.setText(T("wg tool not available | أداة wg مش متاحة"))
+            self.status.setText(T("wg tool not available | أداة wg غير متاحة"))
             return
         self.priv, self.pub = kp
         self.status.setText(T("public key | المفتاح العام: ") + self.pub)
