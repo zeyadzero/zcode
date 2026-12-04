@@ -761,6 +761,12 @@ class MainWindow(HubHost, QMainWindow):
             i = self.tools_tabs.indexOf(pi)
             if i >= 0:
                 self.tools_tabs.setTabText(i, T("Plugins | الإضافات"))
+        ti = getattr(self, "tool_installer", None)
+        if ti is not None:
+            i = self.tools_tabs.indexOf(ti)
+            if i >= 0:
+                self.tools_tabs.setTabText(i, T("Tool Installer | مثبّت الأدوات"))
+            ti.retranslate()
         ep = getattr(self, "errors_panel", None)
         if ep is not None:
             ep.retranslate()
@@ -899,7 +905,8 @@ class MainWindow(HubHost, QMainWindow):
                           ("Rename Symbol | تغيير اسم الرمز", self._lsp_rename),
                           ("Symbol Help | مساعدة الرمز",
                            lambda: self.current_editor() and self._lsp_hover(self.current_editor())),
-                          ("Language Servers | خوادم اللغة", self.show_lsp_servers)):
+                          ("Language Servers | خوادم اللغة", self.show_lsp_servers),
+                          ("Tool Installer | مثبّت الأدوات", self.show_tool_installer)):
             a = QAction(label, self)       # shortcuts live in Settings > Shortcuts (single owner)
             a.triggered.connect(lambda _=False, f=fn: f())
             m_lang.addAction(a)
@@ -1252,6 +1259,7 @@ class MainWindow(HubHost, QMainWindow):
             ("Lint | فحص", "F7", self.lint_current),
             ("Format Document | تنسيق المستند", "Ctrl+Alt+L", self._lsp_format),
             ("Language Servers | خوادم اللغة", "Ctrl+Alt+Shift+S", self.show_lsp_servers),
+            ("Tool Installer | مثبّت الأدوات", "", self.show_tool_installer),
             ("Run + capture errors | تشغيل مع التقاط الأخطاء", "Ctrl+F5", self.run_capture_current),
             ("Toggle Bookmark | علامة", "Ctrl+F2", lambda: self.current_editor() and self.current_editor().toggle_bookmark()),
             ("Next Bookmark | العلامة التالية", "F2", lambda: self.current_editor() and self.current_editor().next_bookmark()),
@@ -1550,6 +1558,12 @@ class MainWindow(HubHost, QMainWindow):
             ed.endUndoAction()
         ed.setCursorPosition(min(line, ed.lines() - 1), idx)
         self.statusBar().showMessage(T("formatted | تم التنسيق"), 3000)
+
+    def show_tool_installer(self):
+        self._lazy_extras()
+        self.tools_dock.setVisible(True)
+        self.tools_dock.raise_()
+        self.tools_tabs.setCurrentWidget(self.tool_installer)
 
     def show_lsp_servers(self):
         from .lspmanager import LspManagerDialog
@@ -3037,6 +3051,10 @@ class MainWindow(HubHost, QMainWindow):
             self.tools_tabs.addTab(widget, T(title))
         self.plugins_info = self._build_plugins_info()
         self.tools_tabs.addTab(self.plugins_info, T("Plugins | الإضافات"))
+        from .toolinstaller import ToolInstallerPanel
+        self.tool_installer = ToolInstallerPanel(self)
+        self.tools_tabs.addTab(self.tool_installer, T("Tool Installer | مثبّت الأدوات"))
+        self.tool_installer.refresh()
         # widgets built after startup's apply_language: translate them now
         from PyQt5.QtWidgets import QApplication as _QA
         apply_language(self, self.lang, _QA.instance())

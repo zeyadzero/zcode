@@ -76,6 +76,7 @@ AR_EN = {"نظام": "SysAdmin", "لينكس": "Linux", "صلاحيات": "Perms
          # 3.90.9 corrected Arabic (MSA, definite article)
          "الأوامر": "Command", "عن بعد": "Remote", "مساحة العمل": "Workspace", "السيرفرات": "Servers", "الخوادم": "Servers", "خوادم الويب": "Web Servers", "السحابة": "Cloud", "السجلات": "Logs", "الشبكة": "Network", "المراقبة": "Monitor", "الحزم": "Packages", "الأمان": "Security", "المتصفح": "Browser", "الويب": "Web", "البيانات": "Data", "المقاييس": "Metrics", "الرسوم البيانية": "Charts", "التعلم الآلي": "ML", "الذكاء الاصطناعي": "AI", "الفروقات": "Diff", "المخطط": "Outline", "المقتطفات": "Snippets", "التشفير": "Crypto", "صندوق الأدوات": "Toolbox", "الأدوات": "Tools", "معمل الشبكات": "Net Lab", "مثال": "Hello Sample", "الإضافات": "Plugins", "البحث": "Search", "المشاكل": "Problems", "الأخطاء": "Errors", "التنقيح": "Debug", "المهام": "Tasks"}
 
+AR_EN.update({"مثبّت الأدوات": "Tool Installer"})
 AR_EN.update({"المشكلات": "Problems", "التنقيح (Debug)": "Debug", "التنقيح": "Debug"})  # 3.90.10 sweep names
 
 
