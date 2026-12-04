@@ -45,3 +45,37 @@ Rule: every new request gets a row at once. No release is called done until its 
 | R38 | DB navigator (Dec 2-3: full GUI like SQL Server/MySQL/Postgres/Mongo tools) | P | dbstudio/dbclient/dbadminui/dbtabledesign | build plan |
 | R39 | Arabic UI: one language at a time, MSA | P | sweep committed, flagger count pending | 3.90.12 |
 | R40 | Review zeyad mentor and zeyad command repos, give opinion (Dec 3 9:19PM) | ? | not a Z Code build item | ask parent |
+
+
+Scope change Dec 4 1:10PM: Obsidian-, Notion-, Miro-like tools and the DB tool must each be COMPLETE (single-user local). See FEATURE_INVENTORY.md.
+
+| id | request | status | proof | planned |
+|----|---------|--------|-------|---------|
+| R35a | Vault + editor + wikilinks + backlinks | N | | vault V1-V4 |
+| R35b | Tags + properties + search + outline | N | | vault V1-V4 |
+| R35c | Graph view | N | | vault V1-V4 |
+| R35d | Embeds + canvas + bookmarks | N | | vault V1-V4 |
+| R35e | Daily notes + templates + command palette + hotkeys | N | | vault V1-V4 |
+| R35f | Callouts/math/mermaid | N | | vault V1-V4 |
+| R35g | Extension API (local) | N | | vault V1-V4 |
+| R35h | Snapshots/history + export | N | | vault V1-V4 |
+| R36a | Infinite canvas + stickies + shapes + connectors | N | | whiteboard V1-V3 |
+| R36b | Frames + templates | N | | whiteboard V1-V3 |
+| R36c | Comments + presentation mode | N | | whiteboard V1-V3 |
+| R36d | Mind map + flowchart auto-layout + diagram from text | N | | whiteboard V1-V3 |
+| R36e | Export PNG/SVG/PDF/JSON, import | N | | whiteboard V1-V3 |
+| R37a | Pages tree + core blocks + slash menu | N | | pages V1-V6 |
+| R37b | All block types, columns, toggles, synced blocks | N | | pages V1-V6 |
+| R37c | Databases: properties + table view | N | | pages V1-V6 |
+| R37d | Board/list/gallery views | N | | pages V1-V6 |
+| R37e | Calendar + timeline views | N | | pages V1-V6 |
+| R37f | Relations + rollups + formulas | N | | pages V1-V6 |
+| R37g | Templates + import/export + charts + buttons + history | N | | pages V1-V6 |
+| R38a | Navigator completion (all object types, DDL) | N | | db V1-V7 |
+| R38b | SQL editor parity (plan, snippets, history, export) | N | | db V1-V7 |
+| R38c | Data editor + import wizard | N | | db V1-V7 |
+| R38d | Designer + ERD parity | N | | db V1-V7 |
+| R38e | Admin (users, backup, sessions, status) | N | | db V1-V7 |
+| R38f | Schema and data compare | N | | db V1-V7 |
+| R38g | Mongo/Redis parity | N | | db V1-V7 |
+| R41 | Server-only parts of the four tools (sync, collab, publish, cloud, SQL Server Agent) | N | | [S] not built, shown as unavailable offline |
