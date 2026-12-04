@@ -36,5 +36,5 @@ def prepare(environ=None, euid=None):
     notes.append("Z Code is running as root: the web engine sandbox is off "
                  "(--no-sandbox) and files you edit keep root ownership. "
                  "Use root only for system files. | Z Code شغال كـ root: "
-                 "الـ sandbox متعطل وأي ملف بتعدله بيبقى بصلاحيات root.")
+                 "sandbox معطّل وأي ملف تعدّله يصبح بصلاحيات root.")
     return notes

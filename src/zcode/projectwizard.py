@@ -276,7 +276,7 @@ class ProjectWizardDialog(QDialog):
             self.desc.setText(T(tpl["desc"]))
 
     def _pick_dir(self):
-        d = QFileDialog.getExistingDirectory(self, T("Create inside | يتعمل جوه أنهي مجلد"), self.loc.text())
+        d = QFileDialog.getExistingDirectory(self, T("Create inside | داخل أي مجلد"), self.loc.text())
         if d:
             self.loc.setText(d)
 

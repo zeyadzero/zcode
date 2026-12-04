@@ -189,7 +189,7 @@ class PromConfigPage(QWidget):
         return jobs
 
     def _gen(self):
-        self.status.setText(T("prometheus.yml rebuilt from the job list | اتبنى prometheus.yml من جديد"))
+        self.status.setText(T("prometheus.yml rebuilt from the job list | أُعيد بناء prometheus.yml"))
         self.out.setPlainText(build_prom_yml(
             self.interval.text().strip() or "15s", self._job_list()))
 
@@ -305,7 +305,7 @@ class GrafanaPage(QWidget):
         lay.addWidget(self.out, 1)
         lay.addWidget(QLabel(
             "Import the JSON in Grafana: Dashboards > New > Import. Service control runs in the terminal. | "
-            "استورد الـ JSON في جرافانا: Dashboards > New > Import. التحكم في الخدمة بيحصل في الطرفية."))
+            "استورد JSON في Grafana: Dashboards > New > Import. التحكم في الخدمة يتم في الطرفية."))
         row = QHBoxLayout()
         for label, svc in (("prometheus status", "prometheus"),
                            ("grafana status", "grafana-server")):

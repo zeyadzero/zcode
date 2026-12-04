@@ -102,7 +102,7 @@ class LayersPage(CmdRunner):
     def show_layers(self):
         img = self.images.currentText().strip()
         if not valid_image_ref(img):
-            self.status.setText(T("bad image name | اسم صورة مش صح"))
+            self.status.setText(T("bad image name | اسم صورة غير صحيح"))
             return
         self.run(["docker", "history", "--format", "{{.ID}}\t{{.Size}}\t{{.CreatedBy}}", img],
                  on_done=self._layers_done)
@@ -115,7 +115,7 @@ class LayersPage(CmdRunner):
             self.table.setItem(i, 1, QTableWidgetItem(size))
             self.table.setItem(i, 2, QTableWidgetItem(cmd))
         self.status.setText(T("%d layers | %d طبقة" % (len(rows), len(rows))) if rows else
-                            T("no layers - is the image pulled? | مفيش طبقات - الصورة متسحوبة؟"))
+                            T("no layers - is the image pulled? | لا توجد طبقات - هل الصورة مسحوبة؟"))
 
 
 class RegistryPage(QWidget):
@@ -157,7 +157,7 @@ class RegistryPage(QWidget):
         q = self.q.text().strip()
         if not q:
             return
-        self.status.setText(T("searching... | بيدوّر..."))
+        self.status.setText(T("searching... | جارٍ البحث..."))
         _Worker.start_fn(self, "_worker", lambda: self._fetch(q), self._done)
 
     @staticmethod
@@ -179,7 +179,7 @@ class RegistryPage(QWidget):
             self.table.setItem(i, 2, QTableWidgetItem(str(r["pulls"])))
             self.table.setItem(i, 3, QTableWidgetItem(r["desc"][:200]))
         self.status.setText(T("%d results | %d نتيجة" % (len(res), len(res))) if res else
-                            T("no results | مفيش نتائج"))
+                            T("no results | لا توجد نتائج"))
 
     def pull(self):
         r = self.table.currentRow()

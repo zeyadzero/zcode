@@ -2186,7 +2186,7 @@ class MainWindow(HubHost, QMainWindow):
             cmd = ["python3", "-c",
                    "import sys\n"
                    "try:\n import yaml; yaml.safe_load(open(sys.argv[1])); print('yaml ok')\n"
-                   "except ImportError:\n print('pyyaml غير متثبت — مش متفحص')\n"
+                   "except ImportError:\n print('pyyaml غير مثبّت — لم يُفحص')\n"
                    "except Exception as e:\n print('yaml error:', e); sys.exit(1)", f]
         else:
             self.statusBar().showMessage("لا يوجد فاحص لهذا النوع | no linter", 3000)

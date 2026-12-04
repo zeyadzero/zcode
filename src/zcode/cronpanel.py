@@ -178,7 +178,7 @@ class CronPanel(QWidget):
         self.expr_label.setText(("✓ " if ok else "✗ ") + expr)
         self.expr_label.setStyleSheet(
             "font-weight: 700; color: %s;" % ("#7ec699" if ok else "#e06c75"))
-        self.meaning_label.setText(humanize(expr) if ok else "الصيغة مش صح | invalid expression")
+        self.meaning_label.setText(humanize(expr) if ok else "الصيغة غير صحيحة | invalid expression")
 
     # ---------- crontab I/O ----------
     def _read(self):
@@ -226,7 +226,7 @@ class CronPanel(QWidget):
         sched = self._expr()
         cmd = self.cmd.text().strip()
         if not valid_expr(sched):
-            QMessageBox.warning(self, "Cron", "الجدول مش صحيح | invalid schedule: " + sched)
+            QMessageBox.warning(self, "Cron", "الجدول غير صحيح | invalid schedule: " + sched)
             return
         if not cmd:
             QMessageBox.warning(self, "Cron", "اكتب الأمر | enter a command")

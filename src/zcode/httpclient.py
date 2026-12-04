@@ -139,7 +139,7 @@ class HttpClient(QWidget):
         self.collection.addItem("%s %s" % (r["method"], r["url"]))
         it = self.collection.item(self.collection.count() - 1)
         it.setData(Qt.UserRole, r)
-        self.status.setText("اتحفظت في المجموعة ✓ | saved to collection")
+        self.status.setText("تم الحفظ في المجموعة ✓ | saved to collection")
 
     def _reuse_saved(self, item):
         r = item.data(Qt.UserRole)
@@ -169,14 +169,14 @@ class HttpClient(QWidget):
             else:
                 reqs = httpfmt.httpfile_to_requests(text)
             if not reqs:
-                self.status.setText("مفيش طلبات | no requests found")
+                self.status.setText("لا توجد طلبات | no requests found")
                 return
             self.collection.clear()
             for r in reqs:
                 self.collection.addItem("%s %s" % (r["method"], r["url"] or r.get("name", "")))
                 self.collection.item(self.collection.count() - 1).setData(Qt.UserRole, r)
             self._load_request(reqs[0])
-            self.status.setText("اتفتحت %d طلب ✓ | imported %d requests" % (len(reqs), len(reqs)))
+            self.status.setText("تم استيراد %d طلب ✓ | imported %d requests" % (len(reqs), len(reqs)))
         except Exception as e:
             self.status.setText("فشل الفتح | open failed: %s" % e)
 
@@ -186,7 +186,7 @@ class HttpClient(QWidget):
         if not reqs:
             cur = self._current_request()
             if not cur["url"]:
-                self.status.setText("مفيش طلبات للتصدير | nothing to export")
+                self.status.setText("لا توجد طلبات للتصدير | nothing to export")
                 return
             reqs = [cur]
         path, filt = QFileDialog.getSaveFileName(
@@ -201,7 +201,7 @@ class HttpClient(QWidget):
                 f.write(httpfmt.requests_to_postman(reqs))
             else:
                 f.write(httpfmt.requests_to_httpfile(reqs))
-        self.status.setText("اتصدر ✓ | exported: " + os.path.basename(path))
+        self.status.setText("تم التصدير ✓ | exported: " + os.path.basename(path))
 
     def _headers_list(self):
         out = []

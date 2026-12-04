@@ -68,10 +68,10 @@ class Base64Widget(QWidget):
 
     def _copy(self, text, what):
         if not text:
-            self.err.setText(pick("nothing to copy yet | مفيش حاجة تنسخها لسه", current_lang()))
+            self.err.setText(pick("nothing to copy yet | لا يوجد ما يمكن نسخه بعد", current_lang()))
             return
         QApplication.clipboard().setText(text)
-        self.err.setText(pick("copied %s ✓ | اتنسخ %s ✓" % (what, what), current_lang()))
+        self.err.setText(pick("copied %s ✓ | تم النسخ %s ✓" % (what, what), current_lang()))
 
     def refresh(self):
         text = self.src.toPlainText()

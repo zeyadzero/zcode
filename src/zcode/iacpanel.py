@@ -63,7 +63,7 @@ class _Runner(QWidget):
         if not args:
             return
         if shutil.which(args[0]) is None:
-            self.out.setPlainText(f"{args[0]} مش متثبت | not installed — ثبته الأول")
+            self.out.setPlainText(f"{args[0]} غير مثبّت | not installed — ثبّته أولًا")
             return
         self.out.setPlainText("$ " + " ".join(args) + "\n…")
         self.proc = QProcess(self)
@@ -158,7 +158,7 @@ class IaCPanel(QWidget):
         lay = QVBoxLayout(w)
         lay.addWidget(QLabel(
             "Editable reference prices, NOT live quotes - put your provider's real price before trusting the total. | "
-            "أسعار مرجعية قابلة للتعديل، مش عروض لايف - حط سعر المزود الحقيقي قبل ما تعتمد على الإجمالي."))
+            "أسعار مرجعية قابلة للتعديل وليست عروضًا حية - ضع سعر المزوّد الحقيقي قبل الاعتماد على الإجمالي."))
         self.cost_table = QTableWidget(0, 4)
         self.cost_table.setHorizontalHeaderLabels(
             ["item | البند", "$/hour | $/ساعة", "count | العدد", "hours/day | ساعات/يوم"])

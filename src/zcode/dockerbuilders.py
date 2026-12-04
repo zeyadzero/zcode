@@ -40,7 +40,7 @@ class DockerBuilders(QWidget):
         row.addWidget(self.port)
         lay.addLayout(row)
         self.pkgs = QLineEdit()
-        self.pkgs.setPlaceholderText("apt/apk packages, space separated | حزم النظام، مسافات بينهم")
+        self.pkgs.setPlaceholderText("apt/apk packages, space separated | حزم النظام، مفصولة بمسافات")
         lay.addWidget(self.pkgs)
         self.pip = QLineEdit()
         self.pip.setPlaceholderText("حزم pip (اختياري) | pip packages")

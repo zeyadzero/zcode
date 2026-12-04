@@ -200,12 +200,12 @@ class _Base(QWidget):
         ctx = self.ctx or T("unknown | غير معروف")
         return QMessageBox.question(
             self, "Z Code",
-            T("This changes the cluster.\n\nContext: %s\nCommand: %s\n\nRun it? | هيغيّر الكلاستر.\n\n"
+            T("This changes the cluster.\n\nContext: %s\nCommand: %s\n\nRun it? | سيغيّر العنقود (cluster).\n\n"
               "السياق: %s\nالأمر: %s\n\nتنفذه؟") % (ctx, cmdline)) == QMessageBox.Yes
 
     def run_cli(self, job, prog, args, quiet=False):
         if not self._which(prog):
-            self.runner.log("%s is not installed. | %s مش متسطب." % (prog, prog))
+            self.runner.log("%s is not installed. | %s غير مثبّت." % (prog, prog))
             return False
         return self.runner.run(job, prog, args, quiet=quiet)
 
@@ -250,7 +250,7 @@ class HelmPage(_Base):
     # ----- status -----
     def refresh(self):
         if not self.bin:
-            set_textT(self.status, "Helm is not installed. See helm.sh/docs/intro/install | Helm مش متسطب. راجع توثيق التثبيت الرسمي.")
+            set_textT(self.status, "Helm is not installed. See helm.sh/docs/intro/install | Helm غير مثبّت. راجع توثيق التثبيت الرسمي.")
         else:
             set_textT(self.status, "Helm found: %s | Helm موجود: %s" % (self.bin, self.bin))
         for b in self._cluster_btns:
@@ -496,7 +496,7 @@ class HelmPage(_Base):
 
     def _chart_info(self):
         n, ver = chart_info(self.c_dir.text().strip())
-        self.c_info.setText(("%s %s" % (n, ver)) if n else T("No Chart.yaml in this folder. | مفيش Chart.yaml هنا."))
+        self.c_info.setText(("%s %s" % (n, ver)) if n else T("No Chart.yaml in this folder. | لا يوجد Chart.yaml هنا."))
 
     def chart_action(self, act):
         a = helm_cmd(act, dir=self.c_dir.text().strip(), name=self.c_name.text().strip())
@@ -557,8 +557,8 @@ class KustomizePage(_Base):
             self.k_bin or "not installed (kubectl kustomize is used if present)",
             self.kubectl or "not installed", ctx)
         ar = "kustomize: %s  ·  kubectl: %s%s" % (
-            self.k_bin or "مش متسطب (هيستعمل kubectl kustomize لو موجود)",
-            self.kubectl or "مش متسطب", ctx)
+            self.k_bin or "غير مثبّت (سيستخدم kubectl kustomize إن وُجد)",
+            self.kubectl or "غير مثبّت", ctx)
         set_textT(self.status, en + " | " + ar)
 
     def pick_dir(self):

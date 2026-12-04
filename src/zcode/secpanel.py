@@ -220,7 +220,7 @@ class VaultPage(QWidget):
             "Commands run in the terminal; the tool asks for the password itself, nothing is stored. "
             "In-place encrypt/decrypt confirms the exact command first. | "
             "تعمل الأوامر في الطرفية، وتسأل الأداة نفسها عن كلمة المرور ولا يُحفظ شيء. "
-            "التشفير/فك التشفير في نفس الملف بيعرض الأمر الأول."))
+            "التشفير/فك التشفير في نفس الملف يعرض الأمر أولًا."))
         row = QHBoxLayout()
         self.file = QLineEdit()
         self.file.setPlaceholderText("secrets file - e.g. secrets.yaml | ملف الأسرار")
@@ -337,7 +337,7 @@ class DepAuditPage(CmdRunner):
         lay.addWidget(_hint(
             "Audit the project's dependencies against public vulnerability databases. "
             "Runs the real audit tool for each ecosystem found. | "
-            "دقّق مكتبات المشروع مقابل قواعد الثغرات العامة. بيشغّل أداة الفحص الحقيقية "
+            "دقّق مكتبات المشروع مقابل قواعد الثغرات العامة. يشغّل أداة الفحص الحقيقية "
             "لكل نظام يلاقيه."))
         row = QHBoxLayout()
         self.dir = QLineEdit()

@@ -59,7 +59,7 @@ class NpmPanel(QWidget):
         lay.addLayout(row)
         self.pkg_name = QLabel("")
         lay.addWidget(self.pkg_name)
-        lay.addWidget(QLabel("scripts - double-click to run | السكربتات - دوس مرتين للتشغيل"))
+        lay.addWidget(QLabel("scripts - double-click to run | السكربتات - انقر مرتين للتشغيل"))
         self.scripts = QListWidget()
         self.scripts.itemDoubleClicked.connect(self._run_script)
         lay.addWidget(self.scripts, 1)
@@ -95,7 +95,7 @@ class NpmPanel(QWidget):
     def load(self):
         d = self.dir.text().strip() or self.get_cwd()
         name, scripts = read_scripts(d)
-        self.pkg_name.setText(name or "مفيش package.json | no package.json")
+        self.pkg_name.setText(name or "لا يوجد package.json | no package.json")
         self.scripts.clear()
         for k, v in scripts.items():
             it = QListWidgetItem("%s  →  %s" % (k, v))
@@ -130,7 +130,7 @@ class NpmPanel(QWidget):
             scaffold_node_api(dest, name)
             self.dir.setText(dest)
             self.load()
-            self.status.setText("اتعمل محليًا بدون إنترنت ✓ | created locally, no network: " + dest)
+            self.status.setText("أُنشئ محليًا دون إنترنت ✓ | created locally, no network: " + dest)
         else:
             self._term(cmd.replace("{name}", name))
-            self.status.setText("بيتنزّل من npm (محتاج إنترنت) | needs network: " + cmd.replace("{name}", name))
+            self.status.setText("يُنزَّل من npm (يتطلب إنترنت) | needs network: " + cmd.replace("{name}", name))

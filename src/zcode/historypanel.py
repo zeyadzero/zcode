@@ -53,7 +53,7 @@ class DiffDialog(QDialog):
         view = QTextBrowser()
         view.setFont(QFontDatabase.systemFont(QFontDatabase.FixedFont))
         if body is None:
-            view.setPlainText(T("no differences | مفيش فرق"))
+            view.setPlainText(T("no differences | لا يوجد فرق"))
         else:
             view.setHtml(body)
         lay.addWidget(view, 1)

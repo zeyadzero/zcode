@@ -35,7 +35,7 @@ class _CloudCliPage(CmdRunner):
         self.run_in_terminal = run_in_terminal
         lay = QVBoxLayout(self)
         bar = QHBoxLayout()
-        bar.addWidget(QLabel("Acts on | بيشتغل على:"))
+        bar.addWidget(QLabel("Acts on | يعمل على:"))
         bar.addWidget(QLabel(self.FIELD_LABEL))
         self.field = QComboBox()
         self.field.setEditable(True)
@@ -103,7 +103,7 @@ class _CloudCliPage(CmdRunner):
         if self.run_in_terminal:
             self.out.setPlainText(T(
                 "running in the terminal - %s asks for credentials itself; Z Code never stores them | "
-                "بيشتغل في الطرفية - %s بيسأل عن بيانات الدخول بنفسه؛ Z Code مبيخزنش حاجة"
+                "يعمل في الطرفية - %s يسأل عن بيانات الدخول بنفسه؛ Z Code لا يخزّن شيئًا"
                 % (self.TOOL, self.TOOL)))
             self.run_in_terminal(cmd)
         else:
@@ -127,8 +127,8 @@ class AzurePage(_CloudCliPage):
     MISSING_HINT = (
         "Azure CLI (az) is not installed. Install it (https://aka.ms/installazurecli), then login via the "
         "terminal - credentials stay with the az cli, Z Code never stores them. | "
-        "Azure CLI (az) مش متسطب. سطّبه (https://aka.ms/installazurecli)، وبعدين اعمل دخول من الطرفية - "
-        "البيانات بتفضل عند az، Z Code مبيخزنش حاجة.")
+        "Azure CLI (az) غير مثبّت. ثبّته (https://aka.ms/installazurecli)، ثم سجّل الدخول من الطرفية - "
+        "البيانات تبقى عند az، و Z Code لا يخزّن شيئًا.")
 
 
 class GCloudPage(_CloudCliPage):
@@ -147,8 +147,8 @@ class GCloudPage(_CloudCliPage):
     MISSING_HINT = (
         "Google Cloud CLI (gcloud) is not installed. Install it (https://cloud.google.com/sdk/docs/install), "
         "then login via the terminal - credentials stay with gcloud, Z Code never stores them. | "
-        "Google Cloud CLI (gcloud) مش متسطب. سطّبه (https://cloud.google.com/sdk/docs/install)، وبعدين اعمل دخول "
-        "من الطرفية - البيانات بتفضل عند gcloud، Z Code مبيخزنش حاجة.")
+        "Google Cloud CLI (gcloud) غير مثبّت. ثبّته (https://cloud.google.com/sdk/docs/install)، ثم سجّل الدخول "
+        "من الطرفية - البيانات تبقى عند gcloud، و Z Code لا يخزّن شيئًا.")
 
 
 class CloudTabsPanel(QWidget):

@@ -121,7 +121,7 @@ class IconLib:
                         shutil.copy2(os.path.join(dirpath, fn), os.path.join(dest, fn))
                         count += 1
         else:
-            return 0, "لازم مجلد أو zip | need a folder or zip"
+            return 0, "يلزم مجلد أو zip | need a folder or zip"
         before = len(self.icons)
         self._load_dir(USER_PACKS_DIR, bundled=False)
         # dedupe by id
@@ -132,7 +132,7 @@ class IconLib:
             seen.add(i["id"])
             uniq.append(i)
         self.icons = uniq
-        return count, "اتضاف %d أيقونة من %s | imported" % (count, name)
+        return count, "تمت إضافة %d أيقونة من %s | imported" % (count, name)
 
     def licenses_text(self):
         lines = []
@@ -147,5 +147,5 @@ class IconLib:
         ar.append("حزم AWS/Azure/GCP الرسمية: استيراد بس (شروط المورد نفسه)")
         if any(i["license"] == "user-imported" for i in self.icons):
             en.append("user packs: imported by the user; the pack's own license applies")
-            ar.append("حزم المستخدم: المستخدم هو اللي استوردها؛ ورخصة كل حزمة هي اللي بتتطبق")
+            ar.append("حزم المستخدم: المستخدم هو من استوردها؛ وتُطبَّق رخصة كل حزمة.")
         return "\n".join(en) + " | " + "\n".join(ar)

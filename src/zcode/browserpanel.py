@@ -135,9 +135,9 @@ class Launcher(QWidget):
             "Logins persist per console (cookies on disk, like any browser). "
             "Z Code never stores passwords. Google/Microsoft sign-in and some "
             "MFA may block embedded browsers - that is their policy, not a bug."
-            " | تسجيل الدخول بيفضل محفوظ لكل منصة (كوكيز على الجهاز). "
-            "Z Code مش بيخزن كلمات المرور خالص. جوجل ومايكروسوفت ممكن يرفضوا "
-            "المتصفح المدمج - ده منهم مش عيب.")
+            " | تسجيل الدخول يبقى محفوظًا لكل منصة (cookies على الجهاز). "
+            "Z Code لا يخزّن كلمات المرور إطلاقًا. قد ترفض Google و Microsoft "
+            "المتصفح المدمج، وهذا من جانبهما وليس عيبًا في Z Code.")
         note.setWordWrap(True)
         note.setObjectName("hint")
         note.setStyleSheet("font-size:11px;")

@@ -58,7 +58,7 @@ def terraform_warning(ssh_cidr):
     if c in ("0.0.0.0/0", "::/0"):
         return "Warning: SSH from %s is open to the world. | تحذير: الـ SSH مفتوح للعالم كله من %s." % (c, c)
     if not re.match(r"^\d{1,3}(\.\d{1,3}){3}/\d{1,2}$", c):
-        return "Warning: this does not look like a CIDR (example 203.0.113.5/32). | تحذير: ده شكله مش CIDR (مثال 203.0.113.5/32)."
+        return "Warning: this does not look like a CIDR (example 203.0.113.5/32). | تحذير: هذا لا يبدو CIDR (مثال 203.0.113.5/32)."
     return ""
 
 
@@ -133,7 +133,7 @@ class TerraformGen(_GenBase):
         super().__init__()
         lay = QVBoxLayout(self)
         hint = QLabel("Fill the form, the main.tf updates live. Copy it or save it, then run init / plan / apply in the Terraform tab. | "
-                      "املا الفورم والملف بيتحدث لوحده. انسخه أو احفظه، وبعدين شغّل init و plan و apply من تبويب Terraform.")
+                      "املأ النموذج وسيُحدَّث الملف تلقائيًا. انسخه أو احفظه، ثم شغّل init و plan و apply من تبويب Terraform.")
         hint.setObjectName("hint"); hint.setWordWrap(True); lay.addWidget(hint)
         f = QFormLayout()
         self.project = QLineEdit("my-app"); self.region = QLineEdit("us-east-1")
@@ -172,7 +172,7 @@ class AnsibleGen(_GenBase):
         super().__init__()
         lay = QVBoxLayout(self)
         hint = QLabel("Tick what the servers need, the playbook updates live. Save it, then run the command shown below. | "
-                      "علّم اللي الخوادم محتاجاه والـ playbook بيتحدث لوحده. احفظه وشغّل الأمر اللي تحته.")
+                      "حدّد ما تحتاجه الخوادم وسيُحدَّث playbook تلقائيًا. احفظه وشغّل الأمر أدناه.")
         hint.setObjectName("hint"); hint.setWordWrap(True); lay.addWidget(hint)
         f = QFormLayout()
         self.hosts = QLineEdit("servers"); self.user = QLineEdit("zeyad")

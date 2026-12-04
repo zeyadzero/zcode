@@ -78,7 +78,7 @@ class PSSession:
         self.prog = args.get("program", "")
         ps = args.get("psPath") or ps_binary()
         if not ps:
-            raise RuntimeError("pwsh not found - install PowerShell 7 (or set psPath) | باورشيل مش متسطبة")
+            raise RuntimeError("pwsh not found - install PowerShell 7 (or set psPath) | PowerShell (pwsh) غير مثبّت")
         cmd_r, cmd_w = os.pipe()
         evt_r, evt_w = os.pipe()
         lines = [str(ln) for ln, _c in self.pending_bp.get(self.prog, [])]

@@ -179,7 +179,7 @@ class MockServerPage(_ServerBase):
         lay = QVBoxLayout(self)
         lay.addWidget(self._hint(
             "A real HTTP server on 127.0.0.1 with the routes below. Reachable from this machine only. | "
-            "خادم HTTP حقيقي على 127.0.0.1 بالمسارات اللي تحت. متاح من الجهاز ده بس."))
+            "خادم HTTP حقيقي على 127.0.0.1 بالمسارات أدناه. متاح من هذا الجهاز فقط."))
         self.table = QTableWidget(1, 4)
         self.table.setHorizontalHeaderLabels(
             ["Method | الطريقة", "Path | المسار", "Status | الكود", "Body | الجسم"])
@@ -276,7 +276,7 @@ class WebhookPage(_ServerBase):
         lay.addWidget(self._hint(
             "A real listener on 127.0.0.1 that captures whatever is posted to it. "
             "Local senders only - no tunnel is created. | "
-            "مستمع حقيقي على 127.0.0.1 بيلتقط أي حاجة بتتبعتله. للإرسال المحلي بس - مفيش نفق خارجي."))
+            "مستمع حقيقي على 127.0.0.1 يلتقط كل ما يُرسل إليه. للإرسال المحلي فقط - لا يوجد نفق خارجي."))
         row = QHBoxLayout()
         row.addWidget(QLabel("port | منفذ"))
         self.port = QSpinBox()
@@ -363,7 +363,7 @@ class LoadTestPage(CmdRunner):
         tools = [t for t in ("k6", "ab", "wrk") if self._which(t)]
         lay.addWidget(self._hint(
             "Fire real HTTP load at a URL and see latency + status breakdown. "
-            "Uses %s. | وجّه حمل HTTP حقيقي على رابط وشوف زمن الاستجابة والأكواد. بيستخدم %s." % (
+            "Uses %s. | وجّه حمل HTTP حقيقي على رابط وشاهد زمن الاستجابة والأكواد. يستخدم %s." % (
                 ", ".join(tools) if tools else "the built-in generator",
                 ", ".join(tools) if tools else "المولّد المدمج")))
         row = QHBoxLayout()
@@ -421,7 +421,7 @@ class LoadTestPage(CmdRunner):
             self.run(["wrk", "-t%d" % min(c, 8), "-c%d" % c, "-d10s", url],
                      on_done=lambda o, cd: self.out.setPlainText(o))
         else:
-            self.out.setPlainText(T("running %d requests x%d... | بيشغّل %d طلب x%d..." % (n, c, n, c)))
+            self.out.setPlainText(T("running %d requests x%d... | يشغّل %d طلب x%d..." % (n, c, n, c)))
             _Worker.start_fn(self, "_worker",
                              lambda: run_builtin_load(url, n, c), self._builtin_done)
 

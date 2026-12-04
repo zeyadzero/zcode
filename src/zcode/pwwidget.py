@@ -125,7 +125,7 @@ class PasswordWidget(QWidget):
     def _check_tab(self):
         w = QWidget(); lay = QVBoxLayout(w)
         info = QLabel("Type any password to see how strong it is. It stays on this screen only. | "
-                      "اكتب أي كلمة المرور وشوف قوته. مبيتحفظش ولا بيتبعت لأي مكان.")
+                      "اكتب أي كلمة مرور وشاهد قوتها. لا تُحفظ ولا تُرسل إلى أي مكان.")
         info.setObjectName("hint"); info.setWordWrap(True); lay.addWidget(info)
         self.chk_in = QLineEdit(); self.chk_in.setEchoMode(QLineEdit.Password)
         self.chk_in.setPlaceholderText("Password | كلمة المرور")

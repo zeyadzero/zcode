@@ -251,7 +251,7 @@ class FakeDataPage(QWidget):
             "Generate realistic INSERT rows for a table definition. Names, emails, phones, "
             "dates, numbers - deterministic with the same seed. Nothing runs until you copy or run it. | "
             "ولّد صفوف INSERT شكلها حقيقي لتعريف جدول. أسماء وإيميلات وتليفونات وتواريخ وأرقام - "
-            "نفس البذرة بتطلع نفس البيانات. مفيش حاجة بتتنفذ غير لما تنسخ أو تشغّل."))
+            "نفس البذرة تنتج نفس البيانات. لا يُنفَّذ شيء إلا عند النسخ أو التشغيل."))
         row = QHBoxLayout()
         self.table = QLineEdit()
         self.table.setPlaceholderText("table | الجدول")
@@ -341,7 +341,7 @@ class ERDiagramPage(QWidget):
         cfg = self.conn.currentData()
         if not cfg:
             self.out.setPlainText(T("-- no saved connections (add one in the Client sub-tab) | "
-                                    "-- مفيش اتصالات محفوظة (ضيف واحد من تاب العميل)"))
+                                    "-- لا توجد اتصالات محفوظة (أضف واحدًا من تبويب العميل)"))
             return
         dbtype = cfg.get("dbtype", "sqlite")
         if driver_missing(dbtype):
@@ -405,8 +405,8 @@ class MQPage(QWidget):
         self.ready = True
         lay.addWidget(_hint(
             "Peek at topics/queues and publish a message. Credentials are asked each time, "
-            "never stored. | اطلع على التوبيكس/الطوابير وانشر رسالة. البيانات السرية بتتسأل كل مرة "
-            "ومش بتتحفظ."))
+            "never stored. | اطلع على التوبيكس/الطوابير وانشر رسالة. البيانات السرية تُطلب كل مرة "
+            "ولا تُحفظ."))
         # full browser UI lands with the first broker to test against
         lay.addStretch(1)
 

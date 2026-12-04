@@ -149,7 +149,7 @@ class TaskPanel(QWidget):
             self.list.addItem(it)
         if not self._tasks:
             self.list.addItem(T("No tasks found. Open a folder with package.json, a Makefile, tests, or .zcode/tasks.json | "
-                                "مفيش مهام. افتح مجلد فيه package.json أو Makefile أو اختبارات أو .zcode/tasks.json"))
+                                "لا توجد مهام. افتح مجلدًا يحتوي package.json أو Makefile أو اختبارات أو .zcode/tasks.json"))
         self.run_btn.setEnabled(bool(self._tasks))
         self.tests_btn.setEnabled(any(t["kind"] == "test" for t in self._tasks))
 
@@ -179,7 +179,7 @@ class TaskPanel(QWidget):
         p.errorOccurred.connect(lambda _e: self._failed_start(t))
         self.proc = p
         self.stop_btn.setEnabled(True)
-        self.status.setText(T("running... | بيشتغل..."))
+        self.status.setText(T("running... | جارٍ التشغيل..."))
         p.start("bash", ["-c", t["cmd"]])
 
     def _read(self):

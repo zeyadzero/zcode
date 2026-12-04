@@ -72,11 +72,11 @@ def render_postmortem(title, started, notes):
     from .i18n import T
     lines = ["# Postmortem: %s" % title, "",
              T("started | بدأ") + ": %s" % started,
-             T("written | اتكتب") + ": %s" % datetime.datetime.now().isoformat(timespec="seconds"), "",
+             T("written | تمت الكتابة") + ": %s" % datetime.datetime.now().isoformat(timespec="seconds"), "",
              "## " + T("Timeline | الخط الزمني"), ""]
     for ts, text in notes:
         lines.append("- %s - %s" % (ts, text))
-    lines += ["", "## " + T("What went wrong | إيه اللي حصل"), "",
+    lines += ["", "## " + T("What went wrong | ماذا حدث"), "",
               "## " + T("What fixes it | الإصلاح"), ""]
     return "\n".join(lines)
 
@@ -127,7 +127,7 @@ class JournalPage(CmdRunner):
         row2.addWidget(self.count)
         lay.addLayout(row2)
         if not self.which("journalctl"):
-            self.note.setText("journalctl is not available on this system. | journalctl مش موجود على الجهاز ده.")
+            self.note.setText("journalctl is not available on this system. | journalctl غير موجود على هذا الجهاز.")
         else:
             self.note.setText("Read-only journalctl view. Nothing here can change the journal. | عرض journalctl للقراءة بس.")
 
@@ -188,7 +188,7 @@ class StatsPage(QWidget):
             with open(self.path.text().strip(), encoding="utf-8", errors="replace") as f:
                 lines = f.read().splitlines()
         except OSError:
-            self.summary.setText(T("cannot read the file | مش قادر أقرا الملف"))
+            self.summary.setText(T("cannot read the file | تعذّرت قراءة الملف"))
             return
         levels = aggregate_levels(lines)
         order = sorted(levels.items(), key=lambda kv: _PRI.get(kv[0], 9))
@@ -214,7 +214,7 @@ class IncidentsPage(QWidget):
         self._notes = []
         lay = QVBoxLayout(self)
         note = QLabel("Take timestamped notes during an incident, then generate the postmortem skeleton. "
-                      "| سجّل ملاحظات بتوقيتها وقت المشكلة، وبعدين اعمل هيكل البوست مورتيم بضغطة.")
+                      "| سجّل ملاحظات بتوقيتها أثناء المشكلة، ثم أنشئ هيكل post-mortem بنقرة واحدة.")
         note.setWordWrap(True)
         note.setObjectName("hint")
         lay.addWidget(note)
@@ -229,7 +229,7 @@ class IncidentsPage(QWidget):
         lay.addLayout(row)
         row2 = QHBoxLayout()
         self.note_edit = QLineEdit()
-        self.note_edit.setPlaceholderText("what happened / what you did | إيه اللي حصل / إيه اللي عملته")
+        self.note_edit.setPlaceholderText("what happened / what you did | ماذا حدث / ماذا فعلت")
         self.note_edit.returnPressed.connect(self._add)
         row2.addWidget(self.note_edit, 1)
         add = QPushButton("Add note | إضافة")

@@ -251,7 +251,7 @@ class LanScanPage(QWidget):
         self.table.setRowCount(len(res))
         for i, ip in enumerate(res):
             self.table.setItem(i, 0, QTableWidgetItem(ip))
-            self.table.setItem(i, 1, QTableWidgetItem(T("alive (ping) | حي (بينج)")))
+            self.table.setItem(i, 1, QTableWidgetItem(T("alive (ping) | حي (ping)")))
         self.status.setText(T("%d host(s) alive | %d جهاز حي" % (len(res), len(res))))
 
     def _arp(self):

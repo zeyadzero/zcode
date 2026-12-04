@@ -225,7 +225,7 @@ class PortForwardPage(QWidget):
 
     def start(self):
         if not self.which("kubectl"):
-            self.out.setPlainText("kubectl is not installed | kubectl مش متسطب")
+            self.out.setPlainText("kubectl is not installed | kubectl غير مثبّت")
             return
         name = self.name.text().strip()
         if not name:
@@ -315,7 +315,7 @@ class SecretsEnvPage(CmdRunner):
 
     def fetch(self):
         if not self.which("kubectl"):
-            self.summary.setText("kubectl is not installed | kubectl مش متسطب")
+            self.summary.setText("kubectl is not installed | kubectl غير مثبّت")
             return
         name = self.name.text().strip()
         if not name:

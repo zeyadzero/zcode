@@ -100,7 +100,7 @@ _L("diff", "Diff | الفروقات", extensions=(".diff", ".patch"), lexer="dif
 
 # ---- 3.65: wider language coverage (lexer keys map to QScintilla lexers in editor.py)
 _L("lua", "Lua | لوا", extensions=(".lua",), lexer="lua", comment="--")
-_L("perl", "Perl | بيرل", extensions=(".pl", ".pm", ".t"), lexer="perl")
+_L("perl", "Perl | Perl", extensions=(".pl", ".pm", ".t"), lexer="perl")
 _L("ruby", "Ruby | روبي", extensions=(".rb", ".rake", ".gemspec", ".ru"),
    filenames=("gemfile", "rakefile"), lexer="ruby")
 _L("elixir", "Elixir | إليكسير", extensions=(".ex", ".exs"), lexer="ruby")
@@ -128,9 +128,9 @@ _L("tex", "TeX / LaTeX | تيك", extensions=(".tex", ".sty"), lexer="tex", comm
 _L("matlab", "MATLAB / Octave | ماتلاب", extensions=(".m",), lexer="matlab", comment="%")
 _L("fortran", "Fortran | فورتران", extensions=(".f90", ".f95", ".f", ".for"), lexer="fortran", comment="!")
 _L("pascal", "Pascal | باسكال", extensions=(".pas", ".pp"), lexer="pascal", comment="//")
-_L("d", "D | دي", extensions=(".d",), lexer="d", comment="//")
+_L("d", "D | D", extensions=(".d",), lexer="d", comment="//")
 _L("verilog", "Verilog | فيريلوج", extensions=(".v", ".sv", ".vh"), lexer="verilog", comment="//")
-_L("vhdl", "VHDL | في إتش دي إل", extensions=(".vhd", ".vhdl"), lexer="vhdl", comment="--")
+_L("vhdl", "VHDL | VHDL", extensions=(".vhd", ".vhdl"), lexer="vhdl", comment="--")
 _L("coffee", "CoffeeScript | كوفي سكربت", extensions=(".coffee",), lexer="coffee")
 _L("asm", "Assembly | أسمبلي", extensions=(".asm", ".s", ".nasm"), lexer="asm", comment=";")
 _L("vue", "Vue / Svelte | فيو", extensions=(".vue", ".svelte"), lexer="html", comment=None)

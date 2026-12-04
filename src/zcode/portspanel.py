@@ -148,7 +148,7 @@ class PortsPanel(QWidget):
         pid = table.item(row, pid_col)
         if not need(self, pid is not None and pid.text().isdigit(),
                     "This row has no process id to stop (it may belong to another user). | "
-                    "السطر ده مفيهوش رقم عملية تتقفل (ممكن يكون لمستخدم تاني)."):
+                    "هذا السطر لا يحتوي على رقم عملية يمكن إنهاؤها (قد يكون لمستخدم آخر)."):
             return
         r = QMessageBox.question(self, "Z Code",
                                  f"أُنهي العملية PID {pid.text()}؟ | kill it?",

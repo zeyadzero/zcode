@@ -1197,7 +1197,7 @@ def view_definition(backend, name):
         if not rows:
             raise RuntimeError("view not found: %s" % name)
         return rows[0][0]
-    raise RuntimeError("الـ views مش متاحة في %s | views not available for %s" % (kind, kind))
+    raise RuntimeError("views غير متاحة في %s | views not available for %s" % (kind, kind))
 
 
 def view_apply(backend, name, sql, old_sql=None):
@@ -1248,7 +1248,7 @@ def view_drop(backend, name):
     if kind in ("SQLite", "MySQL", "PostgreSQL", "SQL Server"):
         backend.execute("DROP VIEW IF EXISTS %s" % qtable(kind, name))
         return
-    raise RuntimeError("الـ views مش متاحة في %s | views not available for %s" % (kind, kind))
+    raise RuntimeError("views غير متاحة في %s | views not available for %s" % (kind, kind))
 
 
 # ---------------- trigger editing ----------------
@@ -1283,7 +1283,7 @@ def trigger_apply(backend, name, sql, old_sql=None, table=None):
     if "CREATE" not in sql.upper() or "TRIGGER" not in sql.upper():
         raise RuntimeError("يجب أن يكون النص CREATE TRIGGER | the text must be a CREATE TRIGGER statement")
     if kind not in ("MySQL", "PostgreSQL", "SQLite"):
-        raise RuntimeError("تعديل التريجرز مش متاح في %s | trigger editing not available for %s" % (kind, kind))
+        raise RuntimeError("تعديل Triggers غير متاح في %s | trigger editing not available for %s" % (kind, kind))
     if kind == "PostgreSQL":
         if not table:
             _, rows, _ = backend.execute(

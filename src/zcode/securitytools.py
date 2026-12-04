@@ -254,7 +254,7 @@ class SecurityTools(QWidget):
         sevs = None if sev.startswith("All") else sev.split(",")
         self.runner.run("trivy", "trivy", trivy_cmd(mode, target, sevs),
                         cwd=self.get_cwd(), quiet=True)
-        self.status.setText("Scanning… (Trivy may download its vulnerability DB the first time) | بيفحص…")
+        self.status.setText("Scanning… (Trivy may download its vulnerability DB the first time) | جارٍ الفحص…")
 
     def _fill_trivy(self, *_):
         f = self.t_filter.currentText()
@@ -288,7 +288,7 @@ class SecurityTools(QWidget):
         g2.addWidget(QLabel("Server | الخادم")); g2.addWidget(self.s_url, 1); g2.addWidget(self.s_key, 1)
         v.addLayout(g2)
         self.s_note = QLabel("Token: read from the SONAR_TOKEN environment variable, otherwise asked in a masked "
-                             "prompt for this run only. It is never saved. | التوكن مش بيتحفظ.")
+                             "prompt for this run only. It is never saved. | التوكن لا يُحفظ.")
         self.s_note.setWordWrap(True)
         v.addWidget(self.s_note)
         r = QHBoxLayout()
@@ -333,7 +333,7 @@ class SecurityTools(QWidget):
         d = self.s_dir.text().strip()
         if os.path.isdir(d):
             open(self._props_path(), "w", encoding="utf-8").write(self.s_props.toPlainText())
-            self.status.setText("Saved. | اتحفظ")
+            self.status.setText("Saved. | تم الحفظ")
 
     def sonar_run(self):
         d, url, key = self.s_dir.text().strip(), self.s_url.text().strip(), self.s_key.text().strip()

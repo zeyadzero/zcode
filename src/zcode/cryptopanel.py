@@ -485,7 +485,7 @@ class SshKeysTab(CmdRunner):
                     "or use the Copy to server button) | المفتاح العام:\n%s" % (path, path, fp, pub))
             else:
                 self.out.setPlainText("ssh-keygen failed | فشل: " + o)
-        self.out.setPlainText("generating… | بيولّد…")
+        self.out.setPlainText("generating… | جارٍ التوليد…")
         self.run(args, input_text=stdin, on_done=done, no_tty=True)
         # never leave "generating…" on screen: a stuck ssh-keygen is killed after 60 s
         proc = self.proc

@@ -81,7 +81,7 @@ class ErrorPanel(QWidget):
             return
         e, fix, match = self._current
         if fix is None:
-            self.status.setText("مفيش إصلاح تلقائي — الشرح فوق | no auto-fix, see explanation")
+            self.status.setText("لا يوجد إصلاح تلقائي — الشرح أعلاه | no auto-fix, see explanation")
             return
         self.fix_requested.emit(e["file"], e["line"] - 1, {"fix": fix, "match": match, "msg": e["msg"], "lang": e["lang"]})
 

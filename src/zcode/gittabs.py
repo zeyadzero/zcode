@@ -550,7 +550,7 @@ class BlamePage(_GitPage):
         row.addWidget(go)
         lay.addLayout(row)
         self.table = QTableWidget(0, 4)
-        self.table.setHorizontalHeaderLabels(["line | سطر", "author | الكاتب", "commit | كوميت", "code | Commit"])
+        self.table.setHorizontalHeaderLabels(["line | سطر", "author | الكاتب", "commit | commit", "code | Commit"])
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
         lay.addWidget(self.table, 1)

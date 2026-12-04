@@ -93,7 +93,7 @@ class LuaSession:
         self.stop_on_entry = bool(args.get("stopOnEntry", True))
         lua = args.get("luaPath") or lua_binary()
         if not lua:
-            raise RuntimeError("lua not found - install lua5.4 (or set luaPath) | لوا مش متسطب")
+            raise RuntimeError("lua not found - install lua5.4 (or set luaPath) | Lua غير مثبّت")
         cmd_r, cmd_w = os.pipe()
         evt_r, evt_w = os.pipe()
         env = dict(os.environ, ZDB_CMD_FD=str(cmd_r), ZDB_EVT_FD=str(evt_w))

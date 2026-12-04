@@ -108,7 +108,7 @@ class ContextBar(QWidget):
     def _kubectl(self, args, timeout=8):
         exe = self.which("kubectl")
         if not exe:
-            raise RuntimeError(T("kubectl is not installed | kubectl مش متسطب"))
+            raise RuntimeError(T("kubectl is not installed | kubectl غير مثبّت"))
         env = dict(os.environ)
         if self._paths:
             env["KUBECONFIG"] = os.pathsep.join(self._paths)

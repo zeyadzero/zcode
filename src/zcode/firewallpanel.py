@@ -44,7 +44,7 @@ class _FwPage(CmdRunner):
         if not _have(self.TOOL):
             self._hint = T(
                 "%s is not installed here. Commands below still compose so you can copy them. | "
-                "%s مش متسطب هنا. الأوامر تحت بتتكوّن عادي عشان تنسخها."
+                "%s غير مثبّت هنا. الأوامر أدناه تُولَّد بشكل عادي لتنسخها."
                 % (self.TOOL, self.TOOL))
             self.out.setPlainText(self._hint)
 
@@ -72,7 +72,7 @@ class UfwPage(_FwPage):
         super().__init__(run_in_terminal)
         self.lay.addWidget(QLabel(
             "Real ufw (Uncomplicated Firewall). Status/list read directly; every change asks first and runs in the terminal with sudo. | "
-            "ufw الحقيقي. الحالة والقوايم بتتقري على طول؛ أي تغيير بيسأل الأول وبيشتغل في الطرفية بـ sudo."))
+            "ufw الحقيقي. الحالة والقواعد تُقرأ دائمًا؛ أي تغيير يُطلب تأكيده أولًا ويعمل في الطرفية بـ sudo."))
         row = QHBoxLayout()
         for label, fn in (
             ("status verbose | الحالة", self._status),
@@ -178,7 +178,7 @@ class IptablesPage(_FwPage):
         super().__init__(run_in_terminal)
         self.lay.addWidget(QLabel(
             "Real iptables. Lists read directly (need root on most machines); every change asks first and runs in the terminal with sudo. | "
-            "iptables الحقيقي. القوايم بتتقري على طول (محتاجة root على أغلب الأجهزة)؛ أي تغيير بيسأل الأول وبيشتغل في الطرفية بـ sudo."))
+            "iptables الحقيقي. القواعد تُقرأ دائمًا (تتطلب root على أغلب الأجهزة)؛ أي تغيير يُطلب تأكيده أولًا ويعمل في الطرفية بـ sudo."))
         row = QHBoxLayout()
         for label, fn in (
             ("list rules | اعرض القواعد", self._list),
@@ -220,7 +220,7 @@ class IptablesPage(_FwPage):
         args = ["iptables", "-L", "-n", "-v", "--line-numbers"]
         if _have("iptables"):
             self.run(args, on_done=lambda o, c: self.out.setPlainText(
-                "$ " + " ".join(args) + "\n" + (o or T("(no output - needs root?) | (مفيش ناتج - محتاج root؟)"))))
+                "$ " + " ".join(args) + "\n" + (o or T("(no output - needs root?) | (لا يوجد ناتج - يتطلب root؟)"))))
         else:
             self._show(args)
 
@@ -261,7 +261,7 @@ class NftablesPage(_FwPage):
         super().__init__(run_in_terminal)
         self.lay.addWidget(QLabel(
             "Real nftables (nft). 'check file' validates a config without applying it (nft -c). Changes ask first and run in the terminal with sudo. | "
-            "nftables الحقيقي (nft). زرار 'check file' بيفحص الإعداد من غير ما يطبّقه (nft -c). أي تغيير بيسأل الأول وبيشتغل في الطرفية بـ sudo."))
+            "nftables الحقيقي (nft). زر 'check file' يفحص الإعداد دون تطبيقه (nft -c). أي تغيير يُطلب تأكيده أولًا ويعمل في الطرفية بـ sudo."))
         row = QHBoxLayout()
         for label, fn in (
             ("list ruleset | اعرض القواعد", self._list),
@@ -298,7 +298,7 @@ class NftablesPage(_FwPage):
         args = ["nft", "list", "ruleset"]
         if _have("nft"):
             self.run(args, on_done=lambda o, c: self.out.setPlainText(
-                "$ " + " ".join(args) + "\n" + (o or T("(no output - needs root?) | (مفيش ناتج - محتاج root؟)"))))
+                "$ " + " ".join(args) + "\n" + (o or T("(no output - needs root?) | (لا يوجد ناتج - يتطلب root؟)"))))
         else:
             self._show(args)
 

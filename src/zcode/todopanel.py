@@ -46,7 +46,7 @@ class TodoPanel(QWidget):
         row.addWidget(self.count, 1)
         lay.addLayout(row)
         hint = QLabel("Scans the project for TODO/FIXME comments; double-click a note to jump to it. | "
-                      "بيمسح المشروع يدور على تعليقات TODO/FIXME؛ دوس مرتين على أي ملاحظة توصلك ليها.")
+                      "يفحص المشروع بحثًا عن تعليقات TODO/FIXME؛ انقر مرتين على أي ملاحظة للانتقال إليها.")
         hint.setWordWrap(True)
         hint.setObjectName("hint")
         lay.addWidget(hint)

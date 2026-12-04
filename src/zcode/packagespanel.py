@@ -312,7 +312,7 @@ class PackagesPanel(QWidget):
             py, venv = python_for(project)
             return ("venv: " + py) if venv else T(
                 "No project venv found: installs go to --user (system python: %s) | "
-                "مفيش venv للمشروع: التسطيب هيحصل في --user (بايثون النظام: %s)" % (py, py))
+                "لا يوجد venv للمشروع: سيتم التثبيت في --user (Python النظام: %s)" % (py, py))
         return ""
 
     # ----- run -----
@@ -321,7 +321,7 @@ class PackagesPanel(QWidget):
             return False
         exe = prog if os.path.isabs(prog) else shutil.which(prog)
         if not exe:
-            self.status.setText("'%s' is not installed. | '%s' مش متسطب." % (prog, prog))
+            self.status.setText("'%s' is not installed. | '%s' غير مثبّت." % (prog, prog))
             return False
         self._job, self._buf = job, ""
         self._job_key = (self.eco.currentText(), self.current_project())
@@ -407,7 +407,7 @@ class PackagesPanel(QWidget):
         self._outdated = {}
         note = self._env_note(eco, project)
         if tool_path(eco) is None and eco != "pip":
-            self.status.setText("%s is not installed on this machine. | الأداة مش متسطبة." % TOOL[eco])
+            self.status.setText("%s is not installed on this machine. | الأداة غير مثبّتة." % TOOL[eco])
             self._rows = []
             self._fill()
             return
@@ -418,7 +418,7 @@ class PackagesPanel(QWidget):
                 self.status.setText("Dependencies from Cargo.toml (declared, not resolved). " + note)
             except Exception:
                 self._rows = []
-                self.status.setText("No Cargo.toml in this folder. | مفيش Cargo.toml")
+                self.status.setText("No Cargo.toml in this folder. | لا يوجد Cargo.toml")
             self._fill()
             return
         prog, args = list_cmd(eco, project)
@@ -450,7 +450,7 @@ class PackagesPanel(QWidget):
         eco, project = self.eco.currentText(), self.current_project()
         c = outdated_cmd(eco, project)
         if c:
-            self.status.setText("Checking for updates (contacts the registry)… | بيشوف التحديثات…")
+            self.status.setText("Checking for updates (contacts the registry)… | جارٍ التحقق من التحديثات…")
             self._start("outdated", c[0], c[1], project)
 
     def _selected(self):

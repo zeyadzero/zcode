@@ -90,7 +90,7 @@ class MonitorPanel(QWidget):
         self.dsk = Spark("Disk /", "#C678DD")
         for s in (self.cpu, self.mem, self.dsk):
             lay.addWidget(s)
-        note = QLabel("بيتجدد كل ثانية وهو ظاهر بس | refreshes only while visible")
+        note = QLabel("يتجدد كل ثانية أثناء ظهوره فقط | refreshes only while visible")
         note.setStyleSheet("color:%s;" % ui()["dim"])
         lay.addWidget(note)
         self._prev_cpu = None
@@ -186,7 +186,7 @@ class SSHRemotePage(QWidget):
         lay = QVBoxLayout(self)
         lay.addWidget(QLabel(
             "Uses your system ssh + keys (BatchMode, no passwords). Collects uptime, memory, disk via one ssh call. | "
-            "بيستخدم ssh بتاع جهازك ومفاتيحك (من غير كلمات المرور). بيجمع التشغيل والذاكرة والمساحة بمكالمة واحدة."))
+            "يستخدم ssh الخاص بجهازك ومفاتيحك (دون كلمات المرور). يجمع التشغيل والذاكرة والمساحة بمكالمة واحدة."))
         row = QHBoxLayout()
         self.host = QLineEdit()
         self.host.setPlaceholderText("user@host or host | مستخدم@خادم")
@@ -260,7 +260,7 @@ class SSHRemotePage(QWidget):
 
     def refresh_all(self):
         if shutil.which("ssh") is None:
-            self.status.setText("ssh مش متسطب | ssh not installed")
+            self.status.setText("ssh غير مثبّت | ssh not installed")
             return
         for r in range(self.table.rowCount()):
             host = self.table.item(r, 0).text()

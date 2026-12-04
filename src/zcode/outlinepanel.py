@@ -147,9 +147,9 @@ class OutlinePanel(QWidget):
             "No symbols here. Open a code file (Python, JS, Go, Rust, shell, C/C++, C#, SQL, "
             "YAML, JSON, Markdown, Dockerfile, Terraform, nginx, Makefile, HTML, CSS) and its "
             "functions, classes and sections show up here; click one to jump to it. | "
-            "مفيش رموز هنا. افتح ملف كود (Python أو JS أو Go أو Rust أو شل أو C/C++ أو C# أو SQL "
+            "لا توجد رموز هنا. افتح ملف كود (Python أو JS أو Go أو Rust أو شل أو C/C++ أو C# أو SQL "
             "أو YAML أو JSON أو Markdown أو Dockerfile أو Terraform أو nginx أو Makefile أو HTML أو CSS) "
-            "والدوال والكلاسات والأقسام بتاعته هتظهر هنا؛ دوس على أي واحد عشان تروح له.")
+            "وستظهر هنا الدوال والكلاسات والأقسام؛ انقر على أي منها للانتقال إليه.")
         self.hint.setWordWrap(True)
         self.hint.setObjectName("hint")
         self.hint.setAlignment(Qt.AlignTop)

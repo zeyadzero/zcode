@@ -40,7 +40,7 @@ class CliRunner(QObject):
         cannot start. If busy, a non-quiet request is queued as the next one."""
         exe = program if os.path.isabs(program) else shutil.which(program)
         if not exe:
-            self.log("'%s' is not installed. | '%s' مش متسطب." % (program, program))
+            self.log("'%s' is not installed. | '%s' غير مثبّت." % (program, program))
             return False
         if self.proc is not None:
             if not quiet:
@@ -116,6 +116,6 @@ def make_output(max_blocks=5000):
 
 
 def tool_missing_label(name):
-    l = QLabel("%s is not installed on this machine. | %s مش متسطب." % (name, name))
+    l = QLabel("%s is not installed on this machine. | %s غير مثبّت." % (name, name))
     l.setWordWrap(True)
     return l

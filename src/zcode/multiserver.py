@@ -100,7 +100,7 @@ class MultiServerPanel(QWidget):
 
     def _ping_all(self):
         if not need(self, self.table.rowCount(),
-                    "Add a server first, then ping all. | ضيف خادم الأول، وبعدين اعمل بينج للكل."):
+                    "Add a server first, then ping all. | أضف خادمًا أولًا، ثم اعمل ping للكل."):
             return
         for r in range(self.table.rowCount()):
             host = self.table.item(r, 1).text()

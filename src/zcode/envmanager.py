@@ -78,7 +78,7 @@ class EnvManager(QWidget):
             self.table.setItem(i, 0, QTableWidgetItem(k))
             self.table.setItem(i, 1, QTableWidgetItem(v))
         self._remask()
-        self.status.setText(f"loaded {len(self._values)} vars | اتحمل {len(self._values)} متغير")
+        self.status.setText(f"loaded {len(self._values)} vars | تم تحميل {len(self._values)} متغير")
 
     def _remask(self):
         for i in range(self.table.rowCount()):
@@ -117,7 +117,7 @@ class EnvManager(QWidget):
                 for k, v in rows:
                     f.write(f"{k}={v}\n")
             os.chmod(self.path.text(), 0o600)
-            self.status.setText(f"saved ({len(rows)}) with 600 perms ✓ | اتحفظ ({len(rows)}) بصلاحيات 600 ✓")
+            self.status.setText(f"saved ({len(rows)}) with 600 perms ✓ | تم الحفظ ({len(rows)}) بصلاحيات 600 ✓")
         except OSError as ex:
             self.status.setText(f"خطأ | error: {ex}")
 

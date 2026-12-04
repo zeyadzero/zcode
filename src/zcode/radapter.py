@@ -84,7 +84,7 @@ class RSession:
         self.prog = args.get("program", "")
         rbin = args.get("rPath") or r_binary()
         if not rbin:
-            raise RuntimeError("R not found - install r-base-core (or set rPath) | آر مش متسطب")
+            raise RuntimeError("R not found - install r-base-core (or set rPath) | R غير مثبّت")
         cmd_r, cmd_w = os.pipe()
         evt_r, evt_w = os.pipe()
         lines = [str(ln) for ln, _c in self.pending_bp.get(self.prog, [])]

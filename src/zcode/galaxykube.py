@@ -163,7 +163,7 @@ class GalaxyPage(QWidget):
             return None
         with open(path, "w", encoding="utf-8") as f:
             f.write(self.requirements_text())
-        self._say("Saved " + path, "اتحفظ " + path)
+        self._say("Saved " + path, "تم الحفظ " + path)
         return path
 
     def command_for(self, action):

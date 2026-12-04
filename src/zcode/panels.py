@@ -1230,7 +1230,7 @@ class SSHPanel(CmdRunner):
                 self.saved.setCurrentRow(r)
                 break
         self.out.setPlainText(T(("updated %s | تم تعديل %s") if edited else ("saved %s | تم حفظ %s"))
-                              if False else T(("updated %s | اتعدّل %s" if edited else "saved %s | اتحفظ %s") % (self._conn_label(), self._conn_label())))
+                              if False else T(("updated %s | تم تعديل %s" if edited else "saved %s | تم الحفظ %s") % (self._conn_label(), self._conn_label())))
 
     @staticmethod
     def _row_matches(label, rec):

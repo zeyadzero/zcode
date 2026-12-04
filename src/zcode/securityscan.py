@@ -8,14 +8,14 @@ from PyQt5.QtGui import QColor
 
 RULES = [
     ("Dockerfile", re.compile(r"^FROM .*:latest", re.M), "HIGH", "صورة :latest — ثبت نسخة | pin a version"),
-    ("Dockerfile", re.compile(r"^USER root", re.M | re.I), "HIGH", "بيشتغل root — ضيف USER عادي | run as non-root"),
+    ("Dockerfile", re.compile(r"^USER root", re.M | re.I), "HIGH", "يعمل بـ root — أضف USER عادي | run as non-root"),
     ("Dockerfile", re.compile(r"^ADD ", re.M), "MED", "ADD — استخدم COPY | prefer COPY"),
     ("Dockerfile", re.compile(r"(?i)(password|secret|token|api[_-]?key)\s*[= ]\s*\S+"), "HIGH", "سر في الصورة | secret in image"),
     ("compose", re.compile(r":latest"), "MED", "image :latest في compose | pin versions"),
-    ("compose", re.compile(r'"(?:0\.0\.0\.0)?(\d+):'), "LOW", "منافذ مكشوفة — راجع اللي محتاج 0.0.0.0 | review exposed ports"),
+    ("compose", re.compile(r'"(?:0\.0\.0\.0)?(\d+):'), "LOW", "منافذ مكشوفة — راجع ما يحتاج 0.0.0.0 | review exposed ports"),
     ("terraform", re.compile(r"0\.0\.0\.0/0"), "HIGH", "CIDR مفتوح للعالم | 0.0.0.0/0 open to the world"),
     ("terraform", re.compile(r'(?i)(password|secret)\s*=\s*"[^"$]'), "HIGH", "سر هاردكود في terraform | hardcoded secret"),
-    ("env", re.compile(r".+"), "INFO", "ملف .env — اتأكد إنه في .gitignore وصلاحياته 600 | keep out of git, chmod 600"),
+    ("env", re.compile(r".+"), "INFO", "ملف .env — تحقّق من وجوده في .gitignore وأن صلاحياته 600 | keep out of git, chmod 600"),
     ("requirements", re.compile(r"^([a-zA-Z0-9_-]+)$", re.M), "LOW", "حزمة بدون تثبيت نسخة | unpinned dependency"),
 ]
 

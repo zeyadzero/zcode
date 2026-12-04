@@ -54,8 +54,8 @@ class WebPreview(QWidget):
             msg = QLabel(
                 "Web preview needs the Qt WebEngine component. It comes with the Z Code package, "
                 "so it looks like it is missing on this system: reinstall the Z Code package. | "
-                "معاينة الويب محتاجة مكوّن Qt WebEngine. هو بييجي مع حزمة Z Code، "
-                "فشكله ناقص على الجهاز ده: أعد تثبيت حزمة Z Code.")
+                "معاينة الويب تتطلب مكوّن Qt WebEngine. يأتي مع حزمة Z Code، "
+                "ويبدو ناقصًا على هذا الجهاز: أعد تثبيت حزمة Z Code.")
             msg.setAlignment(Qt.AlignCenter)
             msg.setWordWrap(True)
             lay.addWidget(msg, 1)

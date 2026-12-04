@@ -54,7 +54,7 @@ class ShellTracePanel(QWidget):
     def run(self):
         path = self.path.text().strip()
         if not os.path.isfile(path):
-            self.status.setText("ملف مش موجود | file not found")
+            self.status.setText("الملف غير موجود | file not found")
             return
         lines, rc = trace_script(path)
         self._lines = lines

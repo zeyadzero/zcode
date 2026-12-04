@@ -1049,7 +1049,7 @@ class CodeEditor(QsciScintilla):
         cond.setPlaceholderText(T("i == 3 | x > 10"))
         v.addWidget(cond)
         v.addWidget(QLabel(T("Log message: prints and keeps running, never stops (use {name} for a value) | "
-                             "رسالة: بتتطبع والبرنامج بيكمّل، مش بيقف (استخدم {name} لقيمة متغير)")))
+                             "رسالة: تُطبع ويستمر البرنامج دون توقف (استخدم {name} لقيمة متغير)")))
         logm = QLineEdit(cur.get("logMessage", ""))
         logm.setPlaceholderText(T("i is {i}"))
         v.addWidget(logm)

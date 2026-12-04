@@ -99,13 +99,13 @@ class SettingsDialog(QDialog):
             t = self.theme.currentText()
             if t.startswith("Rider"):
                 self.theme_note.setText(T("Inspired by JetBrains Rider colours: the closest published values we could use, not an exact copy. | "
-                                          "مستوحاة من ألوان JetBrains Rider: أقرب قيم منشورة قدرنا نستخدمها، مش نسخة طبق الأصل."))
+                                          "مستوحاة من ألوان JetBrains Rider: أقرب القيم المنشورة التي أمكن استخدامها، وليست نسخة مطابقة."))
             elif t == "VS Blue":
                 self.theme_note.setText(T("Our own blue design, inspired by classic Visual Studio. Not a copy of any Microsoft theme. | "
-                                          "تصميم أزرق من عندنا مستوحى من Visual Studio القديم. مش نسخة من أي سمة لمايكروسوفت."))
+                                          "تصميم أزرق خاص بنا مستوحى من Visual Studio القديم، وليس نسخة من أي سمة من Microsoft."))
             elif t.startswith("VS"):
                 self.theme_note.setText(T("Inspired by Visual Studio colours: the closest published values we could use, not an exact copy. | "
-                                          "مستوحاة من ألوان Visual Studio: أقرب قيم منشورة قدرنا نستخدمها، مش نسخة طبق الأصل."))
+                                          "مستوحاة من ألوان Visual Studio: أقرب القيم المنشورة التي أمكن استخدامها، وليست نسخة مطابقة."))
             else:
                 self.theme_note.setText("")
         self.theme.currentTextChanged.connect(_theme_note)
@@ -166,7 +166,7 @@ class SettingsDialog(QDialog):
         self.ed_lh.setValue(float(P["line_height"]))
         ef.addRow(QLabel("line height | ارتفاع السطر:"), self.ed_lh)
         note = QLabel("letter spacing: not supported by the editor engine, so it is not offered | "
-                      "تباعد الحروف: محرك المحرر ما بيدعمهوش فمش معروض")
+                      "تباعد الحروف: محرك المحرر لا يدعمه، لذا غير معروض")
         note.setWordWrap(True)
         ef.addRow(note)
         self.render_ws.setText("show whitespace (dots for spaces, arrows for tabs) | أظهر المسافات (نقط للمسافات وأسهم للتاب)")
@@ -283,7 +283,7 @@ class SettingsDialog(QDialog):
         if not c.isValid():
             return
         _th.set_override(t, k, c.name().upper())
-        self.ov_state.setText(T("Saved. It stays after restart. | اتحفظ. هيفضل بعد إعادة التشغيل."))
+        self.ov_state.setText(T("Saved. It stays after restart. | تم الحفظ. سيبقى بعد إعادة التشغيل."))
         self._ov_apply(t)
 
     def _ov_reset(self, everything):

@@ -123,7 +123,7 @@ class NewTableDialog(QDialog):
         name, columns, pk, fks = self.spec()
         if not name or not columns:
             QMessageBox.warning(self, "new table | جدول جديد",
-                                "لازم اسم وعمود واحد على الأقل | a name and at least one column")
+                                "يلزم اسم وعمود واحد على الأقل | a name and at least one column")
             return
         try:
             sql = dbstudio.create_table_design(self.backend, name, columns, pk=pk, fks=fks)

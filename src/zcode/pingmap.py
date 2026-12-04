@@ -180,7 +180,7 @@ class PingMapPage(QWidget):
         self.worker.hop.connect(self.add_hop)
         self.worker.done.connect(self.finished)
         self.go.setEnabled(False); self.stop_btn.setEnabled(True)
-        self._say("Tracing %s ..." % h, "بتتبع %s ..." % h)
+        self._say("Tracing %s ..." % h, "جارٍ التتبع %s ..." % h)
         self.worker.start()
 
     def stop(self):
@@ -193,7 +193,7 @@ class PingMapPage(QWidget):
         r = self.table.rowCount(); self.table.insertRow(r)
         self.table.setItem(r, 0, QTableWidgetItem(str(n)))
         self.table.setItem(r, 1, QTableWidgetItem(addr or "*"))
-        self.table.setItem(r, 2, QTableWidgetItem("%g" % ms if ms is not None else T("No reply | مفيش رد")))
+        self.table.setItem(r, 2, QTableWidgetItem("%g" % ms if ms is not None else T("No reply | لا يوجد رد")))
         self.map.set_hops(self._hops)
 
     def finished(self, state):
@@ -201,6 +201,6 @@ class PingMapPage(QWidget):
         msg = {"ok": ("Done. %d hops." % len(self._hops), "خلص. %d نقطة." % len(self._hops)),
                "unreached": ("The host did not answer within the hop limit.", "الجهاز مردش في حدود عدد النقاط."),
                "no-tool": ("Neither traceroute nor ping is installed.", "لا traceroute ولا ping متثبتين."),
-               "no-output": ("No answer. Check the name and your network.", "مفيش رد. اتأكد من الاسم والشبكة."),
-               "stopped": ("Stopped.", "اتوقف.")}.get(state, (state, state))
+               "no-output": ("No answer. Check the name and your network.", "لا يوجد رد. تحقّق من الاسم والشبكة."),
+               "stopped": ("Stopped.", "أُوقف.")}.get(state, (state, state))
         self._say(*msg)

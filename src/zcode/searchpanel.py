@@ -85,7 +85,7 @@ class SearchPanel(QWidget):
         root = self.get_root()
         if not need(self, q.strip() and root,
                     "Type what to search for, and open a folder first. | "
-                    "اكتب اللي بتدور عليه، وافتح مجلد الأول."):
+                    "اكتب ما تبحث عنه، وافتح مجلدًا أولًا."):
             return
         try:
             running = bool(self.worker) and self.worker.isRunning()
@@ -118,7 +118,7 @@ class SearchPanel(QWidget):
                 it.setData(0, Qt.UserRole, (path, int(ln)))
                 top.addChild(it)
         self.tree.expandAll()
-        self.status.setText(f"{len(hits)} نتيجة | results" if hits else "مفيش نتائج | no results")
+        self.status.setText(f"{len(hits)} نتيجة | results" if hits else "لا توجد نتائج | no results")
 
     def _jump(self, item, _col):
         data = item.data(0, Qt.UserRole)
@@ -131,7 +131,7 @@ class SearchPanel(QWidget):
         root = self.get_root()
         if not need(self, q.strip() and root,
                     "Type what to find, and open a folder first. | "
-                    "اكتب الكلمة اللي تدور عليها، وافتح مجلد الأول."):
+                    "اكتب الكلمة التي تبحث عنها، وافتح مجلدًا أولًا."):
             return
         # list files with matches, then sed -i on them (fixed-string-ish via python)
         try:
@@ -155,5 +155,5 @@ class SearchPanel(QWidget):
                     count += n
             except Exception:
                 pass
-        self.status.setText(f"اتبدلت {count} في {len(files)} ملف | replaced {count} in {len(files)} files")
+        self.status.setText(f"تم الاستبدال {count} في {len(files)} ملف | replaced {count} in {len(files)} files")
         self.search()

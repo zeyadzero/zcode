@@ -341,7 +341,7 @@ class ErdPage(QWidget):
         name = self.conn.currentText()
         b = self._get_backends().get(name)
         if not b or not b.is_sql:
-            self.info.setText("اتصل بقاعدة SQL الأول | connect to a SQL connection first")
+            self.info.setText("اتصل بقاعدة SQL أولًا | connect to a SQL connection first")
             return
         try:
             self.scene.load(b, name)
@@ -360,7 +360,7 @@ class ErdPage(QWidget):
 
     def _export(self, kind):
         if not self.scene.boxes:
-            self.info.setText("مفيش رسم لسه | nothing to export")
+            self.info.setText("لا يوجد رسم بعد | nothing to export")
             return
         self.scene.save_layout()
         path, _ = QFileDialog.getSaveFileName(self, "Export " + kind.upper(), "erd." + kind,

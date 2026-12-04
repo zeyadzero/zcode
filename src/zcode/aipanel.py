@@ -41,15 +41,15 @@ class AISettingsDialog(QDialog):
         self.key = QLineEdit()
         self.key.setEchoMode(QLineEdit.Password)
         self.key.setPlaceholderText(T(
-            "Typed per session, never saved | بتتكتب كل جلسة، مش بتتحفظ"))
+            "Typed per session, never saved | تُكتب لكل جلسة، ولا تُحفظ"))
         if ai.has_api_key():
             self.key.setText(ai.api_key())
         form.addRow(T("API key (this session only) | مفتاح الجلسة بس"), self.key)
         lay.addLayout(form)
         note = QLabel(T(
             "Your own provider and your own key. The key stays in memory and is "
-            "never written to disk. | مزودك ومفتاحك أنت. المفتاح بيفضل في الذاكرة "
-            "ومش بيتكتب على القرص خالص."))
+            "never written to disk. | مزوّدك ومفتاحك أنت. المفتاح يبقى في الذاكرة "
+            "ولا يُكتب على القرص إطلاقًا."))
         note.setWordWrap(True)
         note.setObjectName("hint")
         lay.addWidget(note)

@@ -73,7 +73,7 @@ class LogPanel(QWidget):
     def open_log(self):
         p = self.path.text().strip()
         if not os.path.isfile(p):
-            self.count.setText("مش موجود | not found")
+            self.count.setText("غير موجود | not found")
             return
         self._timer.stop()
         with open(p, "r", encoding="utf-8", errors="replace") as f:
