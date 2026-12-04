@@ -954,7 +954,7 @@ class NetLabPanel(QWidget):
     def import_pkt(self):
         """Experimental .pkt import via the community pktlib (MIT). Honest scope:
         the .pkt format is proprietary/reverse-engineered; this is best-effort."""
-        path, _ = QFileDialog.getOpenFileName(self, ".pkt | فتح", "", "Packet Tracer (*.pkt *.pka)")
+        path, _ = QFileDialog.getOpenFileName(self, ".pkt | استيراد", "", "Packet Tracer (*.pkt *.pka)")
         if not path:
             return
         try:
