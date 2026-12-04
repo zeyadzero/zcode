@@ -47,7 +47,7 @@ end
   end
 end
 ''',
-    "Shell-provisioned web server | سيرفر ويب": '''Vagrant.configure("2") do |config|
+    "Shell-provisioned web server | خادم ويب": '''Vagrant.configure("2") do |config|
   config.vm.box = "ubuntu/jammy64"
   config.vm.network "forwarded_port", guest: 80, host: 8080
   config.vm.provision "shell", inline: <<-SHELL
@@ -278,7 +278,7 @@ def machine_console(project, machine, provider, state, which=None):
     except OSError:
         pass
     if not uid:
-        return None, False, ("no %s id for %s (was it ever up?) | مفيش %s id لـ %s (اتعمله up قبل كده؟)"
+        return None, False, ("no %s id for %s (was it ever up?) | لا يوجد معرّف %s لـ %s (هل نُفّذ له أمر up من قبل؟)"
                               % (prov, machine, prov, machine))
     if prov == "virtualbox":
         if state == "running":
@@ -286,7 +286,7 @@ def machine_console(project, machine, provider, state, which=None):
                 return ["VirtualBoxVM", "--startvm", uid], True, "VirtualBoxVM"
         if which("VBoxManage"):
             return ["VBoxManage", "startvm", uid, "--type", "gui"], False, "VBoxManage"
-        return None, False, "VirtualBox tools not on PATH | أدوات VirtualBox مش على PATH"
+        return None, False, "VirtualBox tools not on PATH | أدوات VirtualBox غير موجودة في PATH"
     if prov == "libvirt":
         if which("virt-viewer"):
             return ["virt-viewer", "--connect", "qemu:///system", uid], True, "virt-viewer"
@@ -300,12 +300,12 @@ def machine_console(project, machine, provider, state, which=None):
             return ["vmware", vmx], True, "vmware"
         if which("vmrun"):
             return ["vmrun", "-T", "ws", "start", vmx, "gui"], False, "vmrun"
-        return None, False, "VMware tools not on PATH | أدوات VMware مش على PATH"
+        return None, False, "VMware tools not on PATH | أدوات VMware غير موجودة في PATH"
     if prov == "hyperv":
         if which("vmconnect.exe"):
             return ["vmconnect.exe", "localhost", machine], True, "vmconnect"
-        return None, False, "vmconnect not found | vmconnect مش موجود"
-    return None, False, ("no console support for provider %s | مفيش دعم شاشة للمزود %s" % (prov, prov))
+        return None, False, "vmconnect not found | vmconnect غير موجود"
+    return None, False, ("no console support for provider %s | لا يوجد دعم للعرض الرسومي مع المزوّد %s" % (prov, prov))
 
 
 def box_cmd(action, name="", extra=None):
@@ -400,7 +400,7 @@ class VagrantPanel(QWidget):
             self._btn(text, lambda _=False, a=act: self.machine_action(a), r1)
         self._btn("SSH", self.ssh, r2)
         self._btn("Console | شاشة", self.console, r2)
-        self._btn("Destroy | حذف", self.destroy, r2)
+        self._btn("Destroy | حذف الجهاز الافتراضي", self.destroy, r2)
         self._btn("Init… | جديد", self.init_project, r2)
         self._btn("Global status | كل المشاريع", lambda: self._run("global", machine_cmd("global")), r2)
         v.addLayout(r1)
@@ -411,7 +411,7 @@ class VagrantPanel(QWidget):
         r3.addWidget(self.snaps)
         self._btn("List snapshots | اللقطات", self.snap_list, r3)
         self._btn("Save | احفظ لقطة", self.snap_save, r3)
-        self._btn("Restore | رجّع", self.snap_restore, r3)
+        self._btn("Restore | استرجاع", self.snap_restore, r3)
         self._btn("Delete | مسح", self.snap_delete, r3)
         v.addLayout(r3)
         self.tabs.addTab(w, "Machines | الأجهزة")
@@ -559,7 +559,7 @@ class VagrantPanel(QWidget):
     def _need_vagrant(self):
         if vagrant_path():
             return True
-        self.status.setText("vagrant is not installed on this machine. | vagrant مش متسطب.")
+        self.status.setText("vagrant is not installed on this machine. | vagrant غير مثبّت.")
         return False
 
     def showEvent(self, e):
@@ -689,8 +689,8 @@ class VagrantPanel(QWidget):
 
     def destroy(self):
         t = self._target() or "all machines in this project | كل الأجهزة"
-        r = QMessageBox.question(self, "Destroy | حذف",
-                                 "Destroy %s? This deletes the VM and its disk. | هتحذف %s والديسك بتاعه؟" % (t, t))
+        r = QMessageBox.question(self, "Destroy | حذف الجهاز الافتراضي",
+                                 "Destroy %s? This deletes the VM and its disk. | سيُحذف %s وقرصه. هل تريد المتابعة؟" % (t, t))
         if r == QMessageBox.Yes:
             self._run("destroy", machine_cmd("destroy", self._target()))
 
@@ -715,7 +715,7 @@ class VagrantPanel(QWidget):
         if detached:
             ok = QProcess.startDetached(argv[0], argv[1:], self.project())
             self.status.setText(("opening the console via %s … | بفتح الشاشة عن طريق %s …" % (note, note))
-                                if ok else ("could not start %s | %s مش شغال" % (note, note)))
+                                if ok else ("could not start %s | تعذّر تشغيل %s" % (note, note)))
         else:
             self._run("console", argv)
 
@@ -812,7 +812,7 @@ class VagrantPanel(QWidget):
             return
         with open(os.path.join(d, "Vagrantfile"), "w", encoding="utf-8") as f:
             f.write(self.editor.toPlainText())
-        self.status.setText("Saved Vagrantfile. | اتحفظ")
+        self.status.setText("Saved Vagrantfile. | تم حفظ Vagrantfile")
 
     def validate(self):
         self.save_file()

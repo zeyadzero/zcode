@@ -131,7 +131,7 @@ def _hint(text_pair):
 
 def _missing(page, tool, install_pair):
     lay = page.layout()
-    lay.addWidget(_hint("%s is not installed. %s | %s مش متسطب. %s" % (
+    lay.addWidget(_hint("%s is not installed. %s | %s غير مثبّت. %s" % (
         (tool, install_pair[0], tool, install_pair[1]))))
 
 
@@ -146,13 +146,13 @@ class SecretsPage(CmdRunner):
         if not self._which("gitleaks"):
             lay.addWidget(_hint(
                 "gitleaks is not installed. Install it (https://github.com/gitleaks/gitleaks) and reopen, "
-                "or use the built-in SecScan sub-tab. | gitleaks مش متسطب. سطّبه "
-                "(https://github.com/gitleaks/gitleaks) وافتح تاني، أو استخدم تاب SecScan المدمج."))
+                "or use the built-in SecScan sub-tab. | gitleaks غير مثبّت. ثبّته "
+                "(https://github.com/gitleaks/gitleaks) وأعد فتح التبويب، أو استخدم تبويب SecScan المدمج."))
             self.table = None
             return
         lay.addWidget(_hint(
             "Scan the project folder for committed secrets. Read-only; findings are masked. | "
-            "افحص فولدر المشروع عن أسرار متخزنة. قراءة بس؛ النتايج بتتخفي جزئيا."))
+            "فحص مجلد المشروع بحثًا عن الأسرار المخزّنة. للقراءة فقط، وتُخفى النتائج جزئيًا."))
         row = QHBoxLayout()
         self.dir = QLineEdit()
         self.dir.setPlaceholderText("project folder (default: current) | فولدر المشروع")
@@ -173,7 +173,7 @@ class SecretsPage(CmdRunner):
     def scan(self):
         root = self.dir.text().strip() or (self.get_cwd() or os.getcwd())
         if not os.path.isdir(root):
-            self.status.setText(T("folder not found | الفولدر مش موجود"))
+            self.status.setText(T("folder not found | المجلد غير موجود"))
             return
         import tempfile
         self._report = os.path.join(tempfile.mkdtemp(prefix="zcleaks-"), "report.json")
@@ -197,7 +197,7 @@ class SecretsPage(CmdRunner):
             self.table.setItem(i, 3, QTableWidgetItem(desc))
         self.status.setText(
             T("%d findings | %d نتيجة" % (len(rows), len(rows))) if rows else
-            T("no secrets found | مفيش أسرار"))
+            T("no secrets found | لا توجد أسرار"))
 
 
 class VaultPage(QWidget):
@@ -214,12 +214,12 @@ class VaultPage(QWidget):
         if not (have_sops or have_av):
             lay.addWidget(_hint(
                 "Neither sops nor ansible-vault is installed. Install one and reopen this tab. | "
-                "لا sops ولا ansible-vault متسطبين. سطّب واحد وأعد فتح التاب."))
+                "لا sops ولا ansible-vault متسطبين. سطّب واحد وأعد فتح التبويب."))
             return
         lay.addWidget(_hint(
             "Commands run in the terminal; the tool asks for the password itself, nothing is stored. "
             "In-place encrypt/decrypt confirms the exact command first. | "
-            "الأوامر بتشتغل في الترمنال؛ الأداة نفسها بتسأل عن الباسورد ومفيش حاجة بتتحفظ. "
+            "تعمل الأوامر في الطرفية، وتسأل الأداة نفسها عن كلمة المرور ولا يُحفظ شيء. "
             "التشفير/فك التشفير في نفس الملف بيعرض الأمر الأول."))
         row = QHBoxLayout()
         self.file = QLineEdit()
@@ -268,7 +268,7 @@ class VaultPage(QWidget):
         cmd = " ".join(args)
         r = QMessageBox.question(
             self, "Z Code",
-            T("Run this in the terminal? | تشغّل الأمر ده في الترمنال؟") + "\n\n" + cmd,
+            T("Run this in the terminal? | تشغيل هذا الأمر في الطرفية؟") + "\n\n" + cmd,
             QMessageBox.Yes | QMessageBox.No)
         if r == QMessageBox.Yes:
             self._term(args)
@@ -285,7 +285,7 @@ class SBOMPage(CmdRunner):
         if not self._which("syft"):
             lay.addWidget(_hint(
                 "syft is not installed. Install it (https://github.com/anchore/syft) and reopen this tab. | "
-                "syft مش متسطب. سطّبه (https://github.com/anchore/syft) وأعد فتح التاب."))
+                "syft غير مثبّت. ثبّته (https://github.com/anchore/syft) وأعد فتح التبويب."))
             self.table = None
             return
         row = QHBoxLayout()
@@ -322,7 +322,7 @@ class SBOMPage(CmdRunner):
             self.table.setItem(i, 1, QTableWidgetItem(v))
             self.table.setItem(i, 2, QTableWidgetItem(t))
         self.status.setText(T("%d packages | %d حزمة" % (len(rows), len(rows))) if rows else
-                            T("no packages found | مفيش حزم"))
+                            T("no packages found | لا توجد حزم"))
 
 
 class DepAuditPage(CmdRunner):
@@ -363,7 +363,7 @@ class DepAuditPage(CmdRunner):
 
     def _need(self, tool):
         if not self._which(tool):
-            self.status.setText(T("%s is not installed | %s مش متسطب" % (tool, tool)))
+            self.status.setText(T("%s is not installed | %s غير مثبّت" % (tool, tool)))
             return True
         return False
 
@@ -373,7 +373,7 @@ class DepAuditPage(CmdRunner):
             for j, cell in enumerate(r[:4]):
                 self.table.setItem(i, j, QTableWidgetItem(str(cell)))
         self.status.setText(T("%d advisories | %d ثغرة" % (len(rows), len(rows))) if rows else
-                            T("no known vulnerabilities | مفيش ثغرات معروفة"))
+                            T("no known vulnerabilities | لا توجد ثغرات معروفة"))
 
     def pip_audit(self):
         if self._need("pip-audit"):
@@ -391,7 +391,7 @@ class DepAuditPage(CmdRunner):
             return
         root = self._root()
         if not os.path.isfile(os.path.join(root, "package.json")):
-            self.status.setText(T("no package.json here | مفيش package.json هنا"))
+            self.status.setText(T("no package.json here | لا يوجد package.json هنا"))
             return
         self.run(["npm", "audit", "--json"], cwd=root,
                  on_done=lambda o, c: self._fill(parse_npm_audit(o)))
@@ -401,7 +401,7 @@ class DepAuditPage(CmdRunner):
             return
         root = self._root()
         if not os.path.isfile(os.path.join(root, "Cargo.lock")):
-            self.status.setText(T("no Cargo.lock here | مفيش Cargo.lock هنا"))
+            self.status.setText(T("no Cargo.lock here | لا يوجد Cargo.lock هنا"))
             return
         self.run(["cargo", "audit", "--json"], cwd=root,
                  on_done=lambda o, c: self._fill(parse_cargo_audit(o)))
@@ -419,7 +419,7 @@ class TrivyPage(CmdRunner):
         if not self._which("trivy"):
             lay.addWidget(_hint(
                 "trivy is not installed. Install it (https://github.com/aquasecurity/trivy) and reopen this tab. | "
-                "trivy مش متسطب. سطّبه (https://github.com/aquasecurity/trivy) وأعد فتح التاب."))
+                "trivy غير مثبّت. ثبّته (https://github.com/aquasecurity/trivy) وأعد فتح التبويب."))
             self.table = None
             return
         row = QHBoxLayout()
@@ -484,7 +484,7 @@ class HadolintPage(CmdRunner):
         if not self._which("hadolint"):
             lay.addWidget(_hint(
                 "hadolint is not installed. Install it (https://github.com/hadolint/hadolint) and reopen this tab. | "
-                "hadolint مش متسطب. سطّبه (https://github.com/hadolint/hadolint) وأعد فتح التاب."))
+                "hadolint غير مثبّت. ثبّته (https://github.com/hadolint/hadolint) وأعد فتح التبويب."))
             self.table = None
             return
         row = QHBoxLayout()
@@ -516,7 +516,7 @@ class HadolintPage(CmdRunner):
     def lint(self):
         f = self.file.text().strip() or os.path.join(self._root(), "Dockerfile")
         if not os.path.isfile(f):
-            self.status.setText(T("Dockerfile not found | Dockerfile مش موجود"))
+            self.status.setText(T("Dockerfile not found | Dockerfile غير موجود"))
             return
         self.run(["hadolint", f], on_done=self._done)
 

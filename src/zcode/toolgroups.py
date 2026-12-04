@@ -28,7 +28,7 @@ DEFAULTS = [
     ("git", None, ["git_panel"]),
     ("remote", "Remote | عن بعد", ["ssh_panel", "remote_panel", "remote_ws", "multi_server"]),
     ("containers", "Containers | الحاويات", ["docker_panel", "docker_builders", "compose_panel", "vagrant_panel", "k8s_panel"]),
-    ("servers", "Servers | السيرفرات", ["iac_panel", "cloud_panel"]),
+    ("servers", "Servers | الخوادم", ["iac_panel", "cloud_panel"]),
     ("ops", "Linux & Ops | لينكس والعمليات", ["sysadmin_panel", "log_panel", "ports_panel", "monitor_panel", "cron_panel", "packages_panel", "security_panel"]),
     ("web", "Web & API | الويب و API", ["web_servers", "api_panel", "browser_panel", "npm_panel", "mermaid_panel"]),
     ("data", "Data & AI | البيانات", ["data_panel", "metrics_panel", "charts_panel", "ml_panel", "ai_panel"]),
@@ -141,7 +141,7 @@ class ToolGroups(QWidget):
         self.btn_reset.setText("⟲")
         self.btn_reset.setAutoRaise(True)
         self.btn_reset.setFocusPolicy(Qt.NoFocus)
-        self.btn_reset.setToolTip("Reset layout | رجّع الترتيب الافتراضي")
+        self.btn_reset.setToolTip("Reset layout | استعادة الترتيب الافتراضي")
         self.btn_reset.clicked.connect(self.reset_layout)
         row.addWidget(self.btn_reset)
         row.addWidget(self.btn_prev)

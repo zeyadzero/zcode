@@ -434,7 +434,7 @@ class BackupPage(QWidget):
         note = QLabel()
         set_textT(note,
                   en + " - commands run in the terminal; the tool asks for the password itself, nothing is stored. | "
-                  + ar + " - الأوامر بتشتغل في الترمنال؛ الأداة نفسها بتسأل عن الباسورد ومفيش حاجة بتتحفظ.")
+                  + ar + " - الأوامر بتشتغل في الطرفية؛ الأداة نفسها بتسأل عن الباسورد ومفيش حاجة بتتحفظ.")
         note.setWordWrap(True)
         note.setObjectName("hint")
         lay.addWidget(note)
@@ -483,7 +483,7 @@ class BackupPage(QWidget):
             return
         cmdline = " ".join(args)
         r = QMessageBox.question(
-            self, T("Run in terminal | تشغيل في الترمنال"),
+            self, T("Run in terminal | تشغيل في الطرفية"),
             T("run exactly (the tool asks for the password itself): | هينفذ بالظبط (الأداة هتسأل عن الباسورد):") + "\n" + cmdline)
         if r != QMessageBox.Yes:
             return

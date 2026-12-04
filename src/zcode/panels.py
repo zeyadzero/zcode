@@ -220,10 +220,10 @@ class GitPanel(CmdRunner):
         crow.addWidget(cb)
         lay.addLayout(crow)
         row2 = QHBoxLayout()
-        for label, fn in (("Fetch | هات التحديثات", lambda: self._git_then_refresh(["fetch"])),
+        for label, fn in (("Fetch | جلب", lambda: self._git_then_refresh(["fetch"])),
                           ("Stash", self.git_stash),
-                          ("Stash pop | رجّع", self.git_stash_pop),
-                          ("Del branch | امسح فرع", self.git_del_branch)):
+                          ("Stash pop | استرجاع", self.git_stash_pop),
+                          ("Del branch | حذف الفرع", self.git_del_branch)):
             b2 = QPushButton(label)
             b2.clicked.connect(fn)
             row2.addWidget(b2)
@@ -457,7 +457,7 @@ class GitPanel(CmdRunner):
         if name == cur:
             self.out.setPlainText("مش هينفع تمسح الفرع الحالي | لا يمكن حذف الفرع الحالي")
             return
-        r = QMessageBox.question(self, "Del branch | امسح فرع",
+        r = QMessageBox.question(self, "Del branch | حذف الفرع",
                                  "Delete branch %s? | تمسح الفرع؟" % name)
         if r == QMessageBox.Yes:
             self._git(["branch", "-d", name], lambda o, c: (self.out.setPlainText(o), self.refresh()))
