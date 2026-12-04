@@ -884,13 +884,12 @@ class MainWindow(HubHost, QMainWindow):
         self.m_recent = m_file.addMenu("Recent Files | ملفات قريبة")
         self._rebuild_recent_menu()
         m_view = _menu("View | عرض")
+        from . import themeimport as _ti
+        _ti.load_user_themes()
         m_theme = m_view.addMenu("Theme | السمة")
-        for name in THEMES:
-            a = QAction(name, self)
-            a.setCheckable(True)
-            a.triggered.connect(lambda _=False, n=name: self.apply_theme(n))
-            m_theme.addAction(a)
-        self._theme_actions = list(m_theme.actions())
+        self._m_theme = m_theme
+        self._menu_titles.append((m_theme, "Theme | السمة"))
+        self._rebuild_theme_menu()
         for a in (self.act_theme, self.act_explorer, self.act_tools, self.act_term,
                   self.act_split, self.act_unsplit, self.act_wrap, self.act_autosave,
                   self.act_zin, self.act_zout, self.act_zreset,
@@ -2438,6 +2437,27 @@ class MainWindow(HubHost, QMainWindow):
                 if isinstance(w, CodeEditor) and w.file_path:
                     g.setTabIcon(i, file_icon(w.file_path, theme=theme))
 
+    def _rebuild_theme_menu(self):
+        m = self._m_theme
+        m.clear()
+        for name in THEMES:
+            a = QAction(name, self)
+            a.setCheckable(True)
+            a.triggered.connect(lambda _=False, n=name: self.apply_theme(n))
+            m.addAction(a)
+        self._theme_actions = list(m.actions())
+        m.addSeparator()
+        mg = QAction("Theme Manager | مدير السمات", self)
+        mg.triggered.connect(self.show_theme_manager)
+        m.addAction(mg)
+        self._theme_mgr_action = mg
+        for a in self._theme_actions:
+            a.setChecked(a.text() == getattr(self, "mode", None))
+
+    def show_theme_manager(self):
+        from .thememanager import ThemeManagerDialog
+        ThemeManagerDialog(self).exec_()
+
     def apply_theme(self, theme):
         theme = LEGACY.get(theme, theme)
         if theme not in THEMES:
@@ -3122,6 +3142,8 @@ class MainWindow(HubHost, QMainWindow):
         self.lang = st.value("lang", "en")
         if self.lang not in ("ar", "en"):
             self.lang = "en"
+        from . import themeimport as _ti
+        _ti.load_user_themes()
         theme = st.value("theme_name", st.value("theme", DEFAULT_THEME))
         theme = LEGACY.get(theme, theme)
         if theme in THEMES:
