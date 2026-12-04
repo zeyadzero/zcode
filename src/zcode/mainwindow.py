@@ -754,6 +754,9 @@ class MainWindow(HubHost, QMainWindow):
         ep = getattr(self, "errors_panel", None)
         if ep is not None:
             ep.retranslate()
+        tg = getattr(self, "tool_groups", None)
+        if tg is not None:
+            tg._restructure()          # group tab labels follow the language too
         self._apply_tool_tab_icons()
 
     def toggle_language(self):

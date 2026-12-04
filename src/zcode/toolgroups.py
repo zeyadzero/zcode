@@ -267,7 +267,8 @@ class ToolGroups(QWidget):
 
     def label_of(self, e):
         if e.get("label"):
-            return e["label"]
+            from .i18n import T
+            return T(e["label"])        # one language at a time, like every other label
         for k in self.present(e) or e["tools"]:
             w = self.pages.get(k)
             if w is not None:
