@@ -328,11 +328,18 @@ class DBBackend:
             if not parts:
                 return [], [], "أمر فاضي | empty command"
             res = self._db.execute_command(*parts)
+            def _txt(x):
+                # redis-py hands back bytes; the grid must show readable text
+                if isinstance(x, bytes):
+                    return x.decode("utf-8", "replace")
+                if isinstance(x, (list, tuple)):
+                    return [_txt(i) for i in x]
+                return x
             if isinstance(res, dict):
-                return ["key", "value"], [(k, v) for k, v in res.items()], ""
+                return ["key", "value"], [(_txt(k), _txt(v)) for k, v in res.items()], ""
             if isinstance(res, (list, tuple, set)):
-                return ["value"], [(x,) for x in res], ""
-            return ["result"], [(res,)], ""
+                return ["value"], [(_txt(x),) for x in res], ""
+            return ["result"], [(_txt(res),)], ""
         if t == "MongoDB":
             db = self._db[self.cfg.get("db") or "test"]
             spec = json.loads(query)

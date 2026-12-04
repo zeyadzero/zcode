@@ -16,6 +16,7 @@ from PyQt5.QtWidgets import (QHeaderView, QWidget, QVBoxLayout, QHBoxLayout, QLa
                              QPushButton, QComboBox, QLineEdit, QTreeWidget,
                              QTreeWidgetItem, QPlainTextEdit, QMessageBox,
                              QInputDialog, QSplitter, QTabWidget, QFileDialog)
+from .i18n import T
 
 TEMPLATES = {
     "Ubuntu 22.04 (VirtualBox) | أوبونتو": '''Vagrant.configure("2") do |config|
@@ -574,6 +575,8 @@ class VagrantPanel(QWidget):
         if self.proc is not None:
             if not quiet:                      # keep the user's action, run it next
                 self._queued = (job, args, quiet)
+                self.status.setText(T("a vagrant command is still running: your click is queued and runs next | "
+                                      "فيه أمر vagrant لسه شغال: ضغطتك اتحفظت وهتشتغل بعده"))
             return False
         cwd = self.project()
         self._job, self._buf, self._quiet = job, "", quiet

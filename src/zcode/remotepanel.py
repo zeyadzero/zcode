@@ -157,7 +157,15 @@ class WorkspacePanel(QWidget):
         threading.Thread(target=work, daemon=True).start()
 
     def _say(self, text):
-        self.status.setText(text)
+        # A second click on the same missing precondition used to look like a
+        # dead button: the line already said this. Mark the repeat so the user
+        # sees the click landed, then drop the mark after a moment.
+        if self.status.text() == text:
+            self.status.setText("⚠ " + text)
+            from PyQt5.QtCore import QTimer
+            QTimer.singleShot(2500, lambda t=text: self.status.text() == "⚠ " + t and self.status.setText(t))
+        else:
+            self.status.setText(text)
         self._raw = ""
         self.details_btn.hide(); self.details.hide(); self.details_btn.setChecked(False)
 
