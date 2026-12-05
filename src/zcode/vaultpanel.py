@@ -79,6 +79,8 @@ class VaultPage(QWidget):
             "عيّن كلمة سر رئيسية. لا تُحفظ أبدًا: يُحفظ فقط بصمة مملّحة منها، "
             "والعناصر مشفّرة بمفتاح مشتق منها.")
         hint.setWordWrap(True)
+        hint.setMinimumWidth(280)
+        hint.setMaximumWidth(620)
         sb.addWidget(hint)
         self.new1 = QLineEdit()
         self.new1.setEchoMode(QLineEdit.Password)
@@ -93,6 +95,7 @@ class VaultPage(QWidget):
         mk.setObjectName("accent")
         mk.clicked.connect(self.create_vault)
         sb.addWidget(mk)
+        sb.addStretch(1)
         lay.addWidget(self.setup_box)
 
         # locked: ask for the password
