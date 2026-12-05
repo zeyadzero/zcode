@@ -1,0 +1,325 @@
+"""The local vault page: master password, then the entries.
+
+Everything here is local. The password is never stored, the file holds only
+ciphertext, and the vault locks itself after a few idle minutes.
+"""
+
+from PyQt5.QtCore import QTimer
+from PyQt5.QtWidgets import (QApplication, QDialog, QDialogButtonBox,
+                             QFormLayout, QHBoxLayout, QHeaderView, QLabel,
+                             QLineEdit, QMessageBox, QPushButton, QTableWidget,
+                             QTableWidgetItem, QVBoxLayout, QWidget)
+
+from .i18n import T, set_textT
+from .vaultstore import VaultStore, have_crypto
+
+IDLE_MINUTES = 5
+IDLE_MS = IDLE_MINUTES * 60 * 1000
+
+
+class EntryDialog(QDialog):
+    """Name, value and note for one secret."""
+
+    def __init__(self, parent=None, entry=None):
+        super().__init__(parent)
+        entry = entry or {}
+        self.setWindowTitle(T("Vault entry | عنصر في الخزنة"))
+        form = QFormLayout(self)
+        self.name = QLineEdit(entry.get("name", ""))
+        self.name.setPlaceholderText("e.g. github token | مثال: توكن github")
+        self.value = QLineEdit(entry.get("value", ""))
+        self.value.setEchoMode(QLineEdit.Password)
+        self.value.setPlaceholderText("the secret itself | السر نفسه")
+        self.note = QLineEdit(entry.get("note", ""))
+        self.note.setPlaceholderText("optional note | ملاحظة اختيارية")
+        form.addRow("Name | الاسم", self.name)
+        form.addRow("Value | القيمة", self.value)
+        form.addRow("Note | ملاحظة", self.note)
+        self.err = QLabel("")
+        form.addRow(self.err)
+        bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        bb.accepted.connect(self._ok)
+        bb.rejected.connect(self.reject)
+        form.addRow(bb)
+
+    def _ok(self):
+        if not self.name.text().strip():
+            set_textT(self.err, "the entry needs a name | العنصر محتاج اسمًا")
+            return
+        if not self.value.text():
+            set_textT(self.err, "the entry needs a value | العنصر محتاج قيمة")
+            return
+        self.accept()
+
+    def result_entry(self):
+        return {"name": self.name.text().strip(),
+                "value": self.value.text(),
+                "note": self.note.text().strip()}
+
+
+class VaultPage(QWidget):
+    """One encrypted file, one master password, entries that survive a restart."""
+
+    def __init__(self, parent=None, store=None):
+        super().__init__(parent)
+        self.store = store or VaultStore()
+        self._revealed = set()
+        lay = QVBoxLayout(self)
+
+        self.status = QLabel("")
+        self.status.setObjectName("hint")
+        lay.addWidget(self.status)
+
+        # first run: choose the master password
+        self.setup_box = QWidget()
+        sb = QVBoxLayout(self.setup_box)
+        sb.addWidget(QLabel(
+            "Set a master password. It is never stored: only a salted hash of it "
+            "is kept, and the entries are encrypted with a key derived from it. | "
+            "عيّن كلمة سر رئيسية. لا تُحفظ أبدًا: يُحفظ فقط بصمة مملّحة منها، "
+            "والعناصر مشفّرة بمفتاح مشتق منها."))
+        self.new1 = QLineEdit()
+        self.new1.setEchoMode(QLineEdit.Password)
+        self.new1.setPlaceholderText(
+            "master password, at least 8 characters | كلمة السر الرئيسية، ٨ أحرف على الأقل")
+        self.new2 = QLineEdit()
+        self.new2.setEchoMode(QLineEdit.Password)
+        self.new2.setPlaceholderText("repeat it | أعد كتابتها")
+        sb.addWidget(self.new1)
+        sb.addWidget(self.new2)
+        mk = QPushButton("Create vault | إنشاء الخزنة")
+        mk.setObjectName("accent")
+        mk.clicked.connect(self.create_vault)
+        sb.addWidget(mk)
+        lay.addWidget(self.setup_box)
+
+        # locked: ask for the password
+        self.unlock_box = QWidget()
+        ub = QHBoxLayout(self.unlock_box)
+        self.pw = QLineEdit()
+        self.pw.setEchoMode(QLineEdit.Password)
+        self.pw.setPlaceholderText("master password | كلمة السر الرئيسية")
+        self.pw.returnPressed.connect(self.unlock)
+        ub.addWidget(self.pw, 1)
+        self.unlock_btn = QPushButton("Unlock | فتح")
+        self.unlock_btn.setObjectName("accent")
+        self.unlock_btn.clicked.connect(self.unlock)
+        ub.addWidget(self.unlock_btn)
+        lay.addWidget(self.unlock_box)
+
+        # unlocked: the entries
+        self.body = QWidget()
+        bl = QVBoxLayout(self.body)
+        self.table = QTableWidget(0, 3)
+        self.table.setHorizontalHeaderLabels(
+            ["Name | الاسم", "Note | ملاحظة", "Value | القيمة"])
+        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
+        self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
+        self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeToContents)
+        self.table.setSelectionBehavior(QTableWidget.SelectRows)
+        self.table.setEditTriggers(QTableWidget.NoEditTriggers)
+        bl.addWidget(self.table, 1)
+        row = QHBoxLayout()
+        for label, fn in (("Add | إضافة", self.add_entry),
+                          ("Edit | تعديل", self.edit_entry),
+                          ("Delete | حذف", self.delete_entry),
+                          ("Reveal | إظهار", self.reveal_entry),
+                          ("Copy | نسخ", self.copy_entry),
+                          ("Lock | قفل", self.lock)):
+            b = QPushButton(label)
+            b.clicked.connect(fn)
+            row.addWidget(b)
+        bl.addLayout(row)
+        lay.addWidget(self.body, 1)
+
+        self.timer = QTimer(self)
+        self.timer.setSingleShot(True)
+        self.timer.timeout.connect(self._idle_lock)
+        self._refresh()
+
+    # -- state ---------------------------------------------------------
+    def _refresh(self):
+        exists = self.store.exists()
+        locked = self.store.locked()
+        self.setup_box.setVisible(not exists)
+        self.unlock_box.setVisible(exists and locked)
+        self.body.setVisible(exists and not locked)
+        self.table.setRowCount(0)
+        if exists and not locked:
+            for e in self.store.entries:
+                i = self.table.rowCount()
+                self.table.insertRow(i)
+                self.table.setItem(i, 0, QTableWidgetItem(e.get("name", "")))
+                self.table.setItem(i, 1, QTableWidgetItem(e.get("note", "")))
+                shown = (e.get("value", "") if e.get("name") in self._revealed
+                         else "\u2022" * 8)
+                self.table.setItem(i, 2, QTableWidgetItem(shown))
+            n = len(self.store.entries)
+            set_textT(self.status,
+                      "unlocked, %d entries | مفتوحة، %d عنصر" % (n, n))
+            self._touch()
+        elif not exists:
+            set_textT(self.status,
+                      "no vault yet, set a master password | لا خزنة بعد، عيّن كلمة سر رئيسية")
+        else:
+            set_textT(self.status,
+                      "locked, unlock with the master password | مقفلة، افتحها بكلمة السر")
+
+    def _touch(self):
+        if self.store.locked():
+            self.timer.stop()
+        else:
+            self.timer.start(IDLE_MS)
+
+    def _idle_lock(self):
+        if not self.store.locked():
+            self.lock(idle=True)
+
+    def mousePressEvent(self, ev):
+        self._touch()
+        super().mousePressEvent(ev)
+
+    def keyPressEvent(self, ev):
+        self._touch()
+        super().keyPressEvent(ev)
+
+    # -- opening -------------------------------------------------------
+    def create_vault(self):
+        a, b = self.new1.text(), self.new2.text()
+        if a != b:
+            set_textT(self.status,
+                      "the two passwords do not match | كلمتا السر غير متطابقتين")
+            return
+        if len(a) < 8:
+            set_textT(self.status,
+                      "the master password needs at least 8 characters | كلمة السر تحتاج ٨ أحرف على الأقل")
+            return
+        if not have_crypto():
+            set_textT(self.status,
+                      "the cryptography module is missing, install python3-cryptography | وحدة cryptography غير مثبتة، ثبّت python3-cryptography")
+            return
+        if not self.store.create(a):
+            why = self.store.last_error
+            set_textT(self.status, "could not create the vault: %s | تعذّر إنشاء الخزنة: %s" % (why, why))
+            return
+        self.new1.clear()
+        self.new2.clear()
+        self._refresh()
+
+    def unlock(self):
+        if not have_crypto():
+            set_textT(self.status,
+                      "the cryptography module is missing, install python3-cryptography | وحدة cryptography غير مثبتة، ثبّت python3-cryptography")
+            return
+        pw = self.pw.text()
+        if not pw:
+            set_textT(self.status, "type the master password | اكتب كلمة السر")
+            return
+        if self.store.unlock(pw):
+            self.pw.clear()
+            self._refresh()
+        else:
+            why = self.store.last_error
+            if why == "wrong password":
+                set_textT(self.status,
+                          "wrong password, the vault stays locked | كلمة السر غلط، الخزنة تظل مقفلة")
+            else:
+                set_textT(self.status,
+                          "could not open the vault: %s | تعذّر فتح الخزنة: %s" % (why, why))
+            self.pw.selectAll()
+
+    def lock(self, idle=False):
+        self.store.lock()
+        self._revealed.clear()
+        self._refresh()
+        if idle:
+            set_textT(self.status,
+                      "locked after %d minutes without use | قُفلت بعد %d دقيقة بدون استخدام"
+                      % (IDLE_MINUTES, IDLE_MINUTES))
+
+    # -- entries -------------------------------------------------------
+    def _selected(self):
+        r = self.table.currentRow()
+        if r < 0:
+            set_textT(self.status, "pick an entry first | اختر عنصرًا أولًا")
+            return None
+        it = self.table.item(r, 0)
+        return it.text() if it else None
+
+    def add_entry(self):
+        if self.store.locked():
+            return
+        self._touch()
+        d = EntryDialog(self)
+        if d.exec_() != QDialog.Accepted:
+            return
+        e = d.result_entry()
+        if self.store.add(e["name"], e["value"], e["note"]):
+            self._refresh()
+            set_textT(self.status, "saved '%s', %d entries | حُفظ '%s'، %d عنصر"
+                      % (e["name"], len(self.store.entries), e["name"],
+                         len(self.store.entries)))
+        else:
+            why = self.store.last_error
+            set_textT(self.status, "could not save: %s | تعذّر الحفظ: %s" % (why, why))
+
+    def edit_entry(self):
+        name = self._selected()
+        if not name:
+            return
+        self._touch()
+        cur = self.store.get(name)
+        if cur is None:
+            return
+        d = EntryDialog(self, cur)
+        if d.exec_() != QDialog.Accepted:
+            return
+        e = d.result_entry()
+        if self.store.update(name, e["name"], e["value"], e["note"]):
+            self._revealed.discard(name)
+            self._refresh()
+            set_textT(self.status, "updated '%s' | حُدّث '%s'" % (e["name"], e["name"]))
+        else:
+            why = self.store.last_error
+            set_textT(self.status, "could not save: %s | تعذّر الحفظ: %s" % (why, why))
+
+    def delete_entry(self):
+        name = self._selected()
+        if not name:
+            return
+        self._touch()
+        r = QMessageBox.question(
+            self, "Z Code",
+            T("Delete '%s' from the vault? | أحذف '%s' من الخزنة؟" % (name, name)),
+            QMessageBox.Yes | QMessageBox.No)
+        if r != QMessageBox.Yes:
+            return
+        if self.store.remove(name):
+            self._revealed.discard(name)
+            self._refresh()
+            set_textT(self.status, "deleted '%s' | حُذف '%s'" % (name, name))
+        else:
+            why = self.store.last_error
+            set_textT(self.status, "could not delete: %s | تعذّر الحذف: %s" % (why, why))
+
+    def reveal_entry(self):
+        name = self._selected()
+        if not name:
+            return
+        self._touch()
+        if name in self._revealed:
+            self._revealed.discard(name)
+        else:
+            self._revealed.add(name)
+        self._refresh()
+
+    def copy_entry(self):
+        name = self._selected()
+        if not name:
+            return
+        self._touch()
+        cur = self.store.get(name) or {}
+        QApplication.clipboard().setText(cur.get("value", ""))
+        set_textT(self.status,
+                  "copied the value of '%s' to the clipboard | نُسخت قيمة '%s' إلى الحافظة"
+                  % (name, name))

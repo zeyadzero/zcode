@@ -17,6 +17,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushBut
                              QComboBox, QFileDialog, QMessageBox, QTabWidget)
 
 from .i18n import T, set_textT
+from .vaultpanel import VaultPage as LocalVaultPage
 from .panels import CmdRunner, OutputBox
 from .securityscan import SecurityScanPanel
 from .securitytools import SecurityTools, trivy_cmd, parse_trivy, severity_counts
@@ -553,6 +554,7 @@ class SecurityTabsPanel(QWidget):
         self.secscan = SecurityScanPanel()
         self.sectools = SecurityTools(get_cwd, open_file, open_url)
         self.secrets = SecretsPage(get_cwd)
+        self.localvault = LocalVaultPage()
         self.vault = VaultPage(run_in_terminal or (lambda c: None))
         self.sbom = SBOMPage(get_cwd)
         self.depaudit = DepAuditPage(get_cwd)
@@ -561,7 +563,8 @@ class SecurityTabsPanel(QWidget):
         self.tabs.addTab(self.secscan, "SecScan | فحص")
         self.tabs.addTab(self.sectools, "Sec Tools | أدوات")
         self.tabs.addTab(self.secrets, "Secrets | Secrets")
-        self.tabs.addTab(self.vault, "Vault | Vault")
+        self.tabs.addTab(self.localvault, "Vault | الخزنة")
+        self.tabs.addTab(self.vault, "SOPS / Ansible | SOPS / Ansible")
         self.tabs.addTab(self.sbom, "SBOM")
         self.tabs.addTab(self.depaudit, "Dep Audit | تدقيق")
         self.tabs.addTab(self.trivy, "Trivy | Trivy")
