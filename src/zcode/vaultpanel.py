@@ -13,6 +13,13 @@ from PyQt5.QtWidgets import (QApplication, QDialog, QDialogButtonBox,
 from .i18n import T, set_textT
 from .vaultstore import VaultStore, have_crypto
 
+def _count_pair(n):
+    """'1 entry' / '2 entries', and the Arabic that goes with the number."""
+    en = "%d %s" % (n, "entry" if n == 1 else "entries")
+    ar = "عنصر واحد" if n == 1 else "%d عناصر" % n
+    return en, ar
+
+
 IDLE_MINUTES = 5
 IDLE_MS = IDLE_MINUTES * 60 * 1000
 
@@ -74,10 +81,9 @@ class VaultPage(QWidget):
         self.setup_box = QWidget()
         sb = QVBoxLayout(self.setup_box)
         hint = QLabel(
-            "Set a master password. It is never stored: only a salted hash of it "
-            "is kept, and the entries are encrypted with a key derived from it. | "
-            "عيّن كلمة سر رئيسية. لا تُحفظ أبدًا: يُحفظ فقط بصمة مملّحة منها، "
-            "والعناصر مشفّرة بمفتاح مشتق منها.")
+            "Set a master password. It is never stored: only an encrypted "
+            "fingerprint of it is kept. | "
+            "عيّن كلمة سر رئيسية. لا تُحفظ أبدًا، ويُحفظ فقط بصمة مشفّرة منها.")
         hint.setWordWrap(True)
         hint.setMinimumWidth(280)
         hint.setMaximumWidth(620)
@@ -159,9 +165,8 @@ class VaultPage(QWidget):
                 shown = (e.get("value", "") if e.get("name") in self._revealed
                          else "\u2022" * 8)
                 self.table.setItem(i, 2, QTableWidgetItem(shown))
-            n = len(self.store.entries)
-            set_textT(self.status,
-                      "unlocked, %d entries | مفتوحة، %d عنصر" % (n, n))
+            en, ar = _count_pair(len(self.store.entries))
+            set_textT(self.status, "unlocked, %s | مفتوحة، %s" % (en, ar))
             self._touch()
         elif not exists:
             set_textT(self.status,
@@ -261,9 +266,9 @@ class VaultPage(QWidget):
         e = d.result_entry()
         if self.store.add(e["name"], e["value"], e["note"]):
             self._refresh()
-            set_textT(self.status, "saved '%s', %d entries | حُفظ '%s'، %d عنصر"
-                      % (e["name"], len(self.store.entries), e["name"],
-                         len(self.store.entries)))
+            en, ar = _count_pair(len(self.store.entries))
+            set_textT(self.status, "saved '%s', %s | حُفظ '%s'، %s"
+                      % (e["name"], en, e["name"], ar))
         else:
             why = self.store.last_error
             set_textT(self.status, "could not save: %s | تعذّر الحفظ: %s" % (why, why))
