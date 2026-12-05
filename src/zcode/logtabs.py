@@ -127,9 +127,9 @@ class JournalPage(CmdRunner):
         row2.addWidget(self.count)
         lay.addLayout(row2)
         if not self.which("journalctl"):
-            self.note.setText("journalctl is not available on this system. | journalctl غير موجود على هذا الجهاز.")
+            self.note.setText(T("journalctl is not available on this system. | journalctl غير موجود على هذا الجهاز."))
         else:
-            self.note.setText("Read-only journalctl view. Nothing here can change the journal. | عرض journalctl للللقراءة فقط.")
+            self.note.setText(T("Read-only journalctl view. Nothing here can change the journal. | عرض journalctl للللقراءة فقط."))
 
     def load(self):
         if not self.which("journalctl"):

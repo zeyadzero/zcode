@@ -484,7 +484,7 @@ class ServerPage(QWidget):
         b2 = QPushButton("Save as... | حفظ باسم")
         b2.clicked.connect(self.save_generated)
         b3 = QPushButton("Fill example | ملء مثال")
-        b3.setToolTip("fills the form with a working example you can edit | يملأ النموذج بمثال يعمل يمكنك تعديله")
+        b3.setToolTip(T("fills the form with a working example you can edit | يملأ النموذج بمثال يعمل يمكنك تعديله"))
         b3.clicked.connect(self.fill_example)
         r.addWidget(b1)
         r.addWidget(b2)

@@ -190,7 +190,7 @@ class MainWindow(HubHost, QMainWindow):
         self.k8s_panel = K8sLivePanel(lambda: self.explorer.root_path, self._pick_project_root,
                                      run_in_terminal=lambda c: self.terminal.run_command(c))
         self._k8s_lbl = QLabel()
-        self._k8s_lbl.setToolTip("Kubernetes: current context / cluster / namespace | الكونتكست الحالي")
+        self._k8s_lbl.setToolTip(T("Kubernetes: current context / cluster / namespace | الكونتكست الحالي"))
 
         def _k8s_status(text, lbl=self._k8s_lbl):
             lbl.setText(text)
@@ -693,10 +693,10 @@ class MainWindow(HubHost, QMainWindow):
         self.act_lint = A("Lint | فحص", self.lint_current, "F7", "lint")
         self.act_theme = A("Next theme | الثيم التالي", self.cycle_theme, "Ctrl+Shift+T", "theme")
         self.act_explorer = self.explorer_dock.toggleViewAction()
-        self.act_explorer.setText("Explorer | الملفات")
+        self.act_explorer.setText(T("Explorer | الملفات"))
         self.act_explorer.setShortcut("Ctrl+B")
         self.act_tools = self.tools_dock.toggleViewAction()
-        self.act_tools.setText("Tools panel | لوحة الأدوات")
+        self.act_tools.setText(T("Tools panel | لوحة الأدوات"))
         self.act_tools.setShortcut("Ctrl+J")
         self.act_term = A("Terminal | الطرفية", self.toggle_terminal, "Ctrl+`", "terminal")
         self.act_restore_tools = A("Restore all tools | استرجاع كل الأدوات", self.restore_all_tools)
@@ -705,7 +705,7 @@ class MainWindow(HubHost, QMainWindow):
         self.act_max_tools = A("Maximize tools panel | تكبير لوحة الأدوات", self.toggle_tools_maximized)
         self.act_md = A("Markdown Preview | معاينة MD", self.md_preview)
         self.act_preview = self.preview_dock.toggleViewAction()
-        self.act_preview.setText("Web Preview | معاينة الويب")
+        self.act_preview.setText(T("Web Preview | معاينة الويب"))
         self.act_preview.setShortcut("Ctrl+Shift+V")
         self.act_find = A("Find | بحث", self.show_find_bar, "Ctrl+F", "search")
         self.act_replace = A("Replace | استبدال", self.show_replace_bar, "Ctrl+H", "replace")
@@ -753,13 +753,13 @@ class MainWindow(HubHost, QMainWindow):
             self.act_bar.addAction(a)
         self.act_hub = QAction(self)
         self._icon_actions.append((self.act_hub, "palette"))
-        self.act_hub.setToolTip("Hub | المركز (Ctrl+Shift+H)")
+        self.act_hub.setToolTip(T("Hub | المركز (Ctrl+Shift+H)"))
         self.act_hub.triggered.connect(self.show_hub)
         self.act_bar.addAction(self.act_hub)
         self.act_bar.addSeparator()
         self.act_lang = QAction(self)
         self._icon_actions.append((self.act_lang, "globe"))
-        self.act_lang.setToolTip("Language | اللغة")
+        self.act_lang.setToolTip(T("Language | اللغة"))
         self.act_lang.triggered.connect(self.toggle_language)
         self.act_bar.addAction(self.act_lang)
         self.addToolBar(Qt.LeftToolBarArea, self.act_bar)
@@ -2721,7 +2721,7 @@ class MainWindow(HubHost, QMainWindow):
         if not ed:
             return
         d = QDialog(self)
-        d.setWindowTitle("Markdown Preview | معاينة")
+        d.setWindowTitle(T("Markdown Preview | معاينة"))
         d.resize(720, 640)
         v = QVBoxLayout(d)
         from PyQt5.QtWidgets import QTextBrowser
@@ -3062,7 +3062,7 @@ class MainWindow(HubHost, QMainWindow):
             ("F1", "ورقة الاختصارات · this sheet"),
         ]
         d = QDialog(self)
-        d.setWindowTitle("Shortcuts | الاختصارات")
+        d.setWindowTitle(T("Shortcuts | الاختصارات"))
         d.resize(640, 560)
         v = QVBoxLayout(d)
         scroll = QScrollArea()

@@ -354,7 +354,7 @@ class PackagesPanel(QWidget):
 
     def _on_error(self, err):
         if err == QProcess.FailedToStart:
-            self.status.setText("Could not start the tool | مقدرتش أشغل الأداة")
+            self.status.setText(T("Could not start the tool | مقدرتش أشغل الأداة"))
             self._finish()
 
     def _finish(self):
@@ -418,7 +418,7 @@ class PackagesPanel(QWidget):
                 self.status.setText("Dependencies from Cargo.toml (declared, not resolved). " + note)
             except Exception:
                 self._rows = []
-                self.status.setText("No Cargo.toml in this folder. | لا يوجد Cargo.toml")
+                self.status.setText(T("No Cargo.toml in this folder. | لا يوجد Cargo.toml"))
             self._fill()
             return
         prog, args = list_cmd(eco, project)
@@ -450,7 +450,7 @@ class PackagesPanel(QWidget):
         eco, project = self.eco.currentText(), self.current_project()
         c = outdated_cmd(eco, project)
         if c:
-            self.status.setText("Checking for updates (contacts the registry)… | جارٍ التحقق من التحديثات…")
+            self.status.setText(T("Checking for updates (contacts the registry)… | جارٍ التحقق من التحديثات…"))
             self._start("outdated", c[0], c[1], project)
 
     def _selected(self):
@@ -464,7 +464,7 @@ class PackagesPanel(QWidget):
         if not ok or not spec:
             return
         if not valid_spec(spec):
-            self.status.setText("Invalid package spec (no spaces or leading '-'). | اسم غير صالح")
+            self.status.setText(T("Invalid package spec (no spaces or leading '-'). | اسم غير صالح"))
             return
         prog, args = install_cmd(eco, project, spec)
         self._start("install", prog, args, project)
@@ -473,7 +473,7 @@ class PackagesPanel(QWidget):
         eco, project = self.eco.currentText(), self.current_project()
         names = self._selected()
         if not names:
-            self.status.setText("Select a package first. | اختر حزمةً")
+            self.status.setText(T("Select a package first. | اختر حزمةً"))
             return
         prog, args = upgrade_cmd(eco, project, names[0])
         if len(names) > 1:
@@ -484,7 +484,7 @@ class PackagesPanel(QWidget):
         eco, project = self.eco.currentText(), self.current_project()
         names = self._selected()
         if not names:
-            self.status.setText("Select a package first. | اختر حزمةً")
+            self.status.setText(T("Select a package first. | اختر حزمةً"))
             return
         if eco == "go":
             QMessageBox.information(self, "go",

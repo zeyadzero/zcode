@@ -20,6 +20,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
                              QGridLayout, QPushButton, QSizePolicy)
 
 from .i18n import pick
+from .i18n import T
 
 try:
     from PyQt5.QtWebEngineWidgets import (QWebEngineView, QWebEngineProfile,
@@ -193,7 +194,7 @@ class BrowserTab(QWidget):
         self.home = QToolButton(text="⌂")
         self.url = QLineEdit()
         self.star = QToolButton(text="☆")
-        self.star.setToolTip("bookmark | حفظ في المفضلة")
+        self.star.setToolTip(T("bookmark | حفظ في المفضلة"))
         self.zout = QToolButton(text="A-")
         self.zin = QToolButton(text="A+")
         for b in (self.back, self.fwd, self.reload, self.home):
@@ -263,7 +264,7 @@ class BrowserPanel(QWidget):
         bar = self.tabs.tabBar()
         bar.setTabButton(0, bar.ButtonPosition.RightSide, None)
         plus = QToolButton(text="+")
-        plus.setToolTip("new tab | تبويب جديد")
+        plus.setToolTip(T("new tab | تبويب جديد"))
         plus.clicked.connect(lambda: self.open_text("", new_tab=True))
         self.tabs.setCornerWidget(plus)
         from PyQt5.QtWidgets import QApplication

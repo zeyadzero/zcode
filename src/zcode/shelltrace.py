@@ -4,6 +4,7 @@ import subprocess
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
                              QLineEdit, QPlainTextEdit, QListWidget, QFileDialog, QSplitter)
 from PyQt5.QtCore import Qt
+from .i18n import T
 
 
 def trace_script(path, timeout=20):
@@ -54,7 +55,7 @@ class ShellTracePanel(QWidget):
     def run(self):
         path = self.path.text().strip()
         if not os.path.isfile(path):
-            self.status.setText("الملف غير موجود | file not found")
+            self.status.setText(T("الملف غير موجود | file not found"))
             return
         lines, rc = trace_script(path)
         self._lines = lines

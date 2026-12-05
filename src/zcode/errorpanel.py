@@ -4,6 +4,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushBut
                              QTreeWidget, QTreeWidgetItem, QPlainTextEdit, QSplitter)
 from PyQt5.QtCore import Qt, pyqtSignal
 from . import errors as errmod
+from .i18n import T
 
 
 class ErrorPanel(QWidget):
@@ -81,7 +82,7 @@ class ErrorPanel(QWidget):
             return
         e, fix, match = self._current
         if fix is None:
-            self.status.setText("لا يوجد إصلاح تلقائي — الشرح أعلاه | no auto-fix, see explanation")
+            self.status.setText(T("لا يوجد إصلاح تلقائي — الشرح أعلاه | no auto-fix, see explanation"))
             return
         self.fix_requested.emit(e["file"], e["line"] - 1, {"fix": fix, "match": match, "msg": e["msg"], "lang": e["lang"]})
 

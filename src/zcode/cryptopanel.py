@@ -15,6 +15,7 @@ from PyQt5.QtGui import QFont
 from .panels import CmdRunner, OutputBox, _which
 from .hint import need, say
 from . import jwtlib
+from .i18n import T
 
 
 def _mono(placeholder=""):
@@ -135,7 +136,7 @@ class JwtStudio(QWidget):
         if alg.startswith("HS"):
             set_textT(self.gen, "Generate secret | ولّد سر")
             self.gen.setEnabled(True)
-            self.gen.setToolTip("Random 256-bit secret | سر عشوائي 256 بت")
+            self.gen.setToolTip(T("Random 256-bit secret | سر عشوائي 256 بت"))
         else:
             set_textT(self.gen, "Generate key pair | توليد مفتاح")
             self.gen.setEnabled(True)
@@ -167,7 +168,7 @@ class JwtStudio(QWidget):
         for _claim, text, bad in jwtlib.expiry_info(payload):
             parts.append(("⚠ " if bad else "✓ ") + text)
         self.exp_lbl.setText("  ".join(parts))
-        self.status.setText("decoded ✓ (signature not verified yet) | تم فك الترميز ✓ (التوقيع لم يُتحقق منه بعد)")
+        self.status.setText(T("decoded ✓ (signature not verified yet) | تم فك الترميز ✓ (التوقيع لم يُتحقق منه بعد)"))
 
     def verify(self):
         t = self.token.toPlainText().strip()
@@ -184,7 +185,7 @@ class JwtStudio(QWidget):
             return
         k = self.key.toPlainText().strip()
         if not k:
-            self.status.setText("paste the secret or public key first | الصق السر أو المفتاح العام أولًا")
+            self.status.setText(T("paste the secret or public key first | الصق السر أو المفتاح العام أولًا"))
             return
         try:
             ok, err = jwtlib.verify(alg, si, sig, k)
@@ -200,13 +201,13 @@ class JwtStudio(QWidget):
             self.key.setPlainText(jwtlib.gen_secret())
             self.out.setPlainText("random secret generated in the Key box - use the same value to sign and verify | "
                                   "تم توليد سر عشوائي في حقل المفتاح. استخدم القيمة نفسها للتوقيع والتحقق")
-            self.status.setText("secret generated ✓ | تم توليد السر ✓")
+            self.status.setText(T("secret generated ✓ | تم توليد السر ✓"))
             return
         if _which("openssl") is None:
             self.status.setText("openssl was not found on this machine; the Z Code package depends on it, "
                                 "reinstall Z Code | openssl غير موجود، وحزمة Z Code تعتمد عليه. أعد تثبيت Z Code")
             return
-        self.status.setText("generating… | جارٍ التوليد…")
+        self.status.setText(T("generating… | جارٍ التوليد…"))
         self.gen.setEnabled(False)
         self._gen_thread = _GenKeyThread(alg, self)
         self._gen_thread.done.connect(self._gen_done)
@@ -229,16 +230,16 @@ class JwtStudio(QWidget):
         from PyQt5.QtWidgets import QApplication
         t = self.token.toPlainText().strip()
         if not t:
-            self.status.setText("no token yet: press Sign first | لا يوجد Token بعد: انقر زر توقيع أولًا")
+            self.status.setText(T("no token yet: press Sign first | لا يوجد Token بعد: انقر زر توقيع أولًا"))
             return
         QApplication.clipboard().setText(t)
-        self.status.setText("token copied ✓ | تم نسخ Token ✓")
+        self.status.setText(T("token copied ✓ | تم نسخ Token ✓"))
 
     def sign(self):
         alg = self.alg.currentText()
         k = self.key.toPlainText().strip()
         if not k:
-            self.status.setText("type a secret or paste a private key first | اكتب سرًّا أو الصق مفتاحًا خاصًا أولًا")
+            self.status.setText(T("type a secret or paste a private key first | اكتب سرًّا أو الصق مفتاحًا خاصًا أولًا"))
             return
         try:
             payload = json.loads(self.claims.toPlainText() or "{}")
@@ -252,7 +253,7 @@ class JwtStudio(QWidget):
             return
         self.token.setPlainText(tok)
         self.out.setPlainText("JWT:\n" + tok)
-        self.status.setText("signed ✓ the token is in the Token box (and below) | تم التوقيع ✓ ستجد Token في خانته (وبالأسفل)")
+        self.status.setText(T("signed ✓ the token is in the Token box (and below) | تم التوقيع ✓ ستجد Token في خانته (وبالأسفل)"))
         for _c, text, bad in jwtlib.expiry_info(payload):
             self.exp_lbl.setText(("⚠ " if bad else "✓ ") + text)
             break
@@ -370,7 +371,7 @@ class SshKeysTab(CmdRunner):
     def fingerprint(self):
         path = self._sel()
         if not path:
-            self.out.setPlainText("pick a key first | اختر مفتاحًا أولًا")
+            self.out.setPlainText(T("pick a key first | اختر مفتاحًا أولًا"))
             return
         self.run(["ssh-keygen", "-lf", path + ".pub"],
                  on_done=lambda o, c: self.run(
@@ -402,7 +403,7 @@ class SshKeysTab(CmdRunner):
             cmd = "ssh-copy-id -i %s.pub %s" % (path, target)
             self.term_command.emit(cmd)
         else:
-            self.out.setPlainText("pick a key and type user@host first | اختر مفتاحًا واكتب المستخدم@المضيف")
+            self.out.setPlainText(T("pick a key and type user@host first | اختر مفتاحًا واكتب المستخدم@المضيف"))
 
     def fix_perms(self):
         path = self._sel()
@@ -411,7 +412,7 @@ class SshKeysTab(CmdRunner):
         os.chmod(path, 0o600)
         if os.path.isfile(path + ".pub"):
             os.chmod(path + ".pub", 0o644)
-        self.out.setPlainText("permissions fixed: 600 private, 644 public ✓ | تم ضبط الصلاحيات ✓")
+        self.out.setPlainText(T("permissions fixed: 600 private, 644 public ✓ | تم ضبط الصلاحيات ✓"))
 
     def delete_key(self):
         path = self._sel()
@@ -425,15 +426,15 @@ class SshKeysTab(CmdRunner):
                 if os.path.isfile(p):
                     os.unlink(p)
             self.refresh()
-            self.out.setPlainText("deleted | تم الحذف")
+            self.out.setPlainText(T("deleted | تم الحذف"))
 
     def generate(self):
         name = self.k_name.text().strip()
         if not name:
-            self.out.setPlainText("type a file name first (e.g. id_ed25519) | اكتب اسم ملف أولًا (مثلًا id_ed25519)")
+            self.out.setPlainText(T("type a file name first (e.g. id_ed25519) | اكتب اسم ملف أولًا (مثلًا id_ed25519)"))
             return
         if "/" in name or name.startswith("."):
-            self.out.setPlainText("file name only, no folders | اسم الملف فقط دون مسار")
+            self.out.setPlainText(T("file name only, no folders | اسم الملف فقط دون مسار"))
             return
         if shutil.which("ssh-keygen") is None:
             self.out.setPlainText("ssh-keygen not found; the Z Code package depends on openssh-client, reinstall Z Code | "
@@ -450,7 +451,7 @@ class SshKeysTab(CmdRunner):
                 return
         p1, p2 = self.k_pass.text(), self.k_pass2.text()
         if p1 != p2:
-            self.out.setPlainText("passphrases do not match | عبارتا المرور غير متطابقتين")
+            self.out.setPlainText(T("passphrases do not match | عبارتا المرور غير متطابقتين"))
             return
         args = ["ssh-keygen", "-q", "-t", self.k_type.currentText(),
                 "-f", path, "-C", self.k_comment.text().strip()]
@@ -485,7 +486,7 @@ class SshKeysTab(CmdRunner):
                     "or use the Copy to server button) | المفتاح العام:\n%s" % (path, path, fp, pub))
             else:
                 self.out.setPlainText("ssh-keygen failed | فشل: " + o)
-        self.out.setPlainText("generating… | جارٍ التوليد…")
+        self.out.setPlainText(T("generating… | جارٍ التوليد…"))
         self.run(args, input_text=stdin, on_done=done, no_tty=True)
         # never leave "generating…" on screen: a stuck ssh-keygen is killed after 60 s
         proc = self.proc
@@ -539,7 +540,7 @@ class CertInspector(CmdRunner):
         if not host:
             return
         port = str(self.port.value())
-        self.summary.setText("connecting… | جارٍ الاتصال…")
+        self.summary.setText(T("connecting… | جارٍ الاتصال…"))
         def got_pem(out, code):
             cert = ""
             start = out.find("-----BEGIN CERTIFICATE-----")
@@ -547,7 +548,7 @@ class CertInspector(CmdRunner):
             if start >= 0 and end > start:
                 cert = out[start:end + len("-----END CERTIFICATE-----")] + "\n"
             if not cert:
-                self.summary.setText("no certificate returned | لم تُرجَع أي شهادة")
+                self.summary.setText(T("no certificate returned | لم تُرجَع أي شهادة"))
                 self.out.setPlainText(out)
                 return
             self._show_pem(cert.encode())
@@ -583,7 +584,7 @@ class CertInspector(CmdRunner):
 
     def _show_text(self, out, code):
         if code != 0:
-            self.summary.setText("openssl could not read it | openssl مقدرش يقراها")
+            self.summary.setText(T("openssl could not read it | openssl مقدرش يقراها"))
             self.out.setPlainText(out)
             return
         self.out.setPlainText(out)

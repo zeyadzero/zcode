@@ -11,6 +11,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushBut
                              QHeaderView, QFileDialog)
 from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QFont
+from .i18n import T
 
 HIST_FILE = __import__("zcode.userfile", fromlist=["userfile"]).userfile("http_history.json")
 
@@ -60,14 +61,14 @@ class HttpClient(QWidget):
         row.addWidget(self.url, 1)
         row.addWidget(send)
         imp = QPushButton("فتح | open")
-        imp.setToolTip("Postman collection v2.1 / .http / .rest | افتح مجموعة")
+        imp.setToolTip(T("Postman collection v2.1 / .http / .rest | افتح مجموعة"))
         imp.clicked.connect(self.import_file)
         row.addWidget(imp)
         exp = QPushButton("تصدير | export")
         exp.clicked.connect(self.export_file)
         row.addWidget(exp)
         saveb = QPushButton("+ احفظها | save req")
-        saveb.setToolTip("add current request to the collection | ضيف الطلب الحالي للمجموعة")
+        saveb.setToolTip(T("add current request to the collection | ضيف الطلب الحالي للمجموعة"))
         saveb.clicked.connect(self.save_current)
         row.addWidget(saveb)
         lay.addLayout(row)
@@ -134,12 +135,12 @@ class HttpClient(QWidget):
     def save_current(self):
         r = self._current_request()
         if not r["url"]:
-            self.status.setText("اكتب URL أولًا | enter a URL first")
+            self.status.setText(T("اكتب URL أولًا | enter a URL first"))
             return
         self.collection.addItem("%s %s" % (r["method"], r["url"]))
         it = self.collection.item(self.collection.count() - 1)
         it.setData(Qt.UserRole, r)
-        self.status.setText("تم الحفظ في المجموعة ✓ | saved to collection")
+        self.status.setText(T("تم الحفظ في المجموعة ✓ | saved to collection"))
 
     def _reuse_saved(self, item):
         r = item.data(Qt.UserRole)
@@ -169,7 +170,7 @@ class HttpClient(QWidget):
             else:
                 reqs = httpfmt.httpfile_to_requests(text)
             if not reqs:
-                self.status.setText("لا توجد طلبات | no requests found")
+                self.status.setText(T("لا توجد طلبات | no requests found"))
                 return
             self.collection.clear()
             for r in reqs:
@@ -186,7 +187,7 @@ class HttpClient(QWidget):
         if not reqs:
             cur = self._current_request()
             if not cur["url"]:
-                self.status.setText("لا توجد طلبات للتصدير | nothing to export")
+                self.status.setText(T("لا توجد طلبات للتصدير | nothing to export"))
                 return
             reqs = [cur]
         path, filt = QFileDialog.getSaveFileName(

@@ -18,6 +18,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
                              QHeaderView)
 
 from .cliwidgets import CliRunner, make_output
+from .i18n import T
 import shutil
 
 SEV_ORDER = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3, "UNKNOWN": 4}
@@ -248,13 +249,13 @@ class SecurityTools(QWidget):
     def trivy_scan(self):
         mode, target = self.t_mode.currentText(), self.t_target.text().strip()
         if not valid_target(target):
-            self.status.setText("Enter a folder or image name. | اكتب مجلد أو صورة")
+            self.status.setText(T("Enter a folder or image name. | اكتب مجلد أو صورة"))
             return
         sev = self.t_sev.currentText()
         sevs = None if sev.startswith("All") else sev.split(",")
         self.runner.run("trivy", "trivy", trivy_cmd(mode, target, sevs),
                         cwd=self.get_cwd(), quiet=True)
-        self.status.setText("Scanning… (Trivy may download its vulnerability DB the first time) | جارٍ الفحص…")
+        self.status.setText(T("Scanning… (Trivy may download its vulnerability DB the first time) | جارٍ الفحص…"))
 
     def _fill_trivy(self, *_):
         f = self.t_filter.currentText()
@@ -321,10 +322,10 @@ class SecurityTools(QWidget):
     def sonar_props(self):
         k = self.s_key.text().strip() or os.path.basename(self.s_dir.text().rstrip("/")) or "project"
         if not valid_key(k):
-            self.status.setText("Invalid project key. | مفتاح غير صالح")
+            self.status.setText(T("Invalid project key. | مفتاح غير صالح"))
             return
         if os.path.exists(self._props_path()):
-            self.status.setText("sonar-project.properties already exists; loading it, not overwriting. | موجود، هفتحه")
+            self.status.setText(T("sonar-project.properties already exists; loading it, not overwriting. | موجود، هفتحه"))
             self.sonar_load()
             return
         self.s_props.setPlainText(SONAR_PROPS.format(key=k))
@@ -333,16 +334,16 @@ class SecurityTools(QWidget):
         d = self.s_dir.text().strip()
         if os.path.isdir(d):
             open(self._props_path(), "w", encoding="utf-8").write(self.s_props.toPlainText())
-            self.status.setText("Saved. | تم الحفظ")
+            self.status.setText(T("Saved. | تم الحفظ"))
 
     def sonar_run(self):
         d, url, key = self.s_dir.text().strip(), self.s_url.text().strip(), self.s_key.text().strip()
         if not os.path.isdir(d) or not valid_url(url):
-            self.status.setText("Pick a folder and a valid http(s) server URL. | اختر مجلدًا وURL صحيحًا")
+            self.status.setText(T("Pick a folder and a valid http(s) server URL. | اختر مجلدًا وURL صحيحًا"))
             return
         exists = os.path.isfile(self._props_path())
         if not exists and not valid_key(key):
-            self.status.setText("Enter a project key (or create the properties file). | اكتب مفتاح المشروع")
+            self.status.setText(T("Enter a project key (or create the properties file). | اكتب مفتاح المشروع"))
             return
         token = os.environ.get("SONAR_TOKEN", "")
         if not token:
@@ -357,7 +358,7 @@ class SecurityTools(QWidget):
         if valid_url(url) and valid_key(key):
             self.open_url(sonar_dashboard_url(url, key))
         else:
-            self.status.setText("Need a valid server URL and project key. | يلزم URL ومفتاح")
+            self.status.setText(T("Need a valid server URL and project key. | يلزم URL ومفتاح"))
 
     # ---- Vault tab ----
     def _build_vault(self):
@@ -399,7 +400,7 @@ class SecurityTools(QWidget):
         t, ok = QInputDialog.getText(self, "Vault", "Token (kept in memory only, never saved) | التوكن", QLineEdit.Password)
         if ok:
             self._vault_token = t.strip()
-            self.v_info.setText("Token set for this session (memory only). | Token في الذاكرة فقط")
+            self.v_info.setText(T("Token set for this session (memory only). | Token في الذاكرة فقط"))
 
     def vault_status(self):
         self.runner.run("v-status", "vault", ["status", "-format=json"], env=self._venv(), quiet=True)
@@ -409,14 +410,14 @@ class SecurityTools(QWidget):
         if valid_path(p):
             self.runner.run("v-list", "vault", ["kv", "list", "-format=json", p], env=self._venv(), quiet=True)
         else:
-            self.v_info.setText("Invalid path. | مسار غير صالح")
+            self.v_info.setText(T("Invalid path. | مسار غير صالح"))
 
     def vault_get(self):
         p = self.v_path.text().strip()
         if valid_path(p):
             self.runner.run("v-get", "vault", ["kv", "get", "-format=json", p], env=self._venv(), quiet=True)
         else:
-            self.v_info.setText("Invalid path. | مسار غير صالح")
+            self.v_info.setText(T("Invalid path. | مسار غير صالح"))
 
     def _vault_pick(self, item, _c):
         base = self.v_path.text().strip()
@@ -443,14 +444,14 @@ class SecurityTools(QWidget):
     def vault_put(self):
         p = self.v_path.text().strip()
         if not valid_path(p) or p.endswith("/"):
-            self.v_info.setText("Put needs a full secret path, not a folder. | يلزم مسار كامل")
+            self.v_info.setText(T("Put needs a full secret path, not a folder. | يلزم مسار كامل"))
             return
         kv, ok = QInputDialog.getText(self, "Vault put", "key=value | مفتاح=قيمة", QLineEdit.Password)
         if not ok or "=" not in kv:
             return
         k, val = kv.split("=", 1)
         if not re.fullmatch(r"[A-Za-z0-9_.-]+", k):
-            self.v_info.setText("Invalid key name. | اسم مفتاح غير صالح")
+            self.v_info.setText(T("Invalid key name. | اسم مفتاح غير صالح"))
             return
         if QMessageBox.question(self, "Vault", "Write key '%s' to %s? This changes the secret. | تكتب؟" % (k, p)) != QMessageBox.Yes:
             return
@@ -462,7 +463,7 @@ class SecurityTools(QWidget):
     def _finished(self, job, code, buf):
         if job == "trivy":
             if code != 0 and not buf.strip():
-                self.status.setText("Trivy failed, see output. | فشل")
+                self.status.setText(T("Trivy failed, see output. | فشل"))
                 return
             self._rows = parse_trivy(buf)
             c = severity_counts(self._rows)
@@ -475,13 +476,13 @@ class SecurityTools(QWidget):
                 self.v_info.setText("initialized=%s sealed=%s version=%s storage=%s" % (
                     s["initialized"], s["sealed"], s["version"], s["storage"]))
             else:
-                self.v_info.setText("Vault status failed (address / TLS / sealed?). | فشل")
+                self.v_info.setText(T("Vault status failed (address / TLS / sealed?). | فشل"))
         elif job == "v-list":
             self.v_list.clear()
             for n in parse_vault_list(buf):
                 self.v_list.addTopLevelItem(QTreeWidgetItem([n]))
             if code != 0:
-                self.v_info.setText("List failed (token / path?). | فشل")
+                self.v_info.setText(T("List failed (token / path?). | فشل"))
         elif job == "v-get":
             self._vault_data, ver = parse_vault_kv(buf)
             self._fill_vault_data(False)

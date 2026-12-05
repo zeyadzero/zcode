@@ -424,7 +424,7 @@ class VagrantPanel(QWidget):
         r3 = QHBoxLayout()
         self.snaps = QComboBox()
         self.snaps.setMinimumWidth(160)
-        self.snaps.setToolTip("Snapshot | لقطة")
+        self.snaps.setToolTip(T("Snapshot | لقطة"))
         r3.addWidget(QLabel("Snapshot | لقطة"))
         r3.addWidget(self.snaps)
         self._btn("List snapshots | اللقطات", self.snap_list, r3)
@@ -584,7 +584,7 @@ class VagrantPanel(QWidget):
     def _need_vagrant(self):
         if vagrant_path():
             return True
-        self.status.setText("vagrant is not installed on this machine. | vagrant غير مثبّت.")
+        self.status.setText(T("vagrant is not installed on this machine. | vagrant غير مثبّت."))
         return False
 
     def showEvent(self, e):
@@ -634,7 +634,7 @@ class VagrantPanel(QWidget):
 
     def _on_error(self, err):
         if err == QProcess.FailedToStart:
-            self.status.setText("Could not start vagrant. | مقدرتش أشغل vagrant")
+            self.status.setText(T("Could not start vagrant. | مقدرتش أشغل vagrant"))
             self._end()
 
     def _end(self):
@@ -730,7 +730,7 @@ class VagrantPanel(QWidget):
         virt-viewer/virt-manager, VMware Workstation, Hyper-V vmconnect)."""
         it = self.mtree.selectedItems()
         if not it:
-            self.status.setText("Pick a machine first. | اختر جهازًا أولًا")
+            self.status.setText(T("Pick a machine first. | اختر جهازًا أولًا"))
             return
         row = it[0]
         argv, detached, note = machine_console(self.project(), row.text(0), row.text(2), row.text(1))
@@ -747,7 +747,7 @@ class VagrantPanel(QWidget):
     def init_project(self):
         d = self.project()
         if not os.path.isdir(d):
-            self.status.setText("Pick a folder first. | اختر مجلدًا")
+            self.status.setText(T("Pick a folder first. | اختر مجلدًا"))
             return
         if find_vagrantfile(d):
             self.status.setText("A Vagrantfile already exists here; Z Code will not overwrite it. | "
@@ -758,13 +758,13 @@ class VagrantPanel(QWidget):
         if ok and valid_name(box):
             self._run("init", ["init", box])
         elif ok:
-            self.status.setText("Invalid box name. | اسم غير صالح")
+            self.status.setText(T("Invalid box name. | اسم غير صالح"))
 
     def _snap_name(self, title):
         n, ok = QInputDialog.getText(self, title, "Snapshot name | اسم اللقطة")
         n = n.strip()
         if ok and not valid_name(n):
-            self.status.setText("Invalid snapshot name. | اسم غير صالح")
+            self.status.setText(T("Invalid snapshot name. | اسم غير صالح"))
             return ""
         return n if ok else ""
 
@@ -779,7 +779,7 @@ class VagrantPanel(QWidget):
     def snap_restore(self):
         n = self.snaps.currentText().strip()
         if not valid_name(n):
-            self.status.setText("Pick a snapshot first (List snapshots). | اختر لقطةً")
+            self.status.setText(T("Pick a snapshot first (List snapshots). | اختر لقطةً"))
             return
         self._run("snap-restore", machine_cmd("snap-restore", self._target(), [n]))
 
@@ -804,7 +804,7 @@ class VagrantPanel(QWidget):
         if ok and valid_name(n):
             self._run("box-add", box_cmd("add", n))
         elif ok:
-            self.status.setText("Invalid box name. | اسم غير صالح")
+            self.status.setText(T("Invalid box name. | اسم غير صالح"))
 
     def box_remove(self):
         n = self._box()
@@ -837,7 +837,7 @@ class VagrantPanel(QWidget):
             return
         with open(os.path.join(d, "Vagrantfile"), "w", encoding="utf-8") as f:
             f.write(self.editor.toPlainText())
-        self.status.setText("Saved Vagrantfile. | تم حفظ Vagrantfile")
+        self.status.setText(T("Saved Vagrantfile. | تم حفظ Vagrantfile"))
 
     def validate(self):
         self.save_file()

@@ -195,7 +195,7 @@ class SettingsDialog(QDialog):
                       "تباعد الحروف: محرك المحرر لا يدعمه، لذا غير معروض")
         note.setWordWrap(True)
         ef.addRow(note)
-        self.render_ws.setText("show whitespace (dots for spaces, arrows for tabs) | أظهر المسافات (نقط للمسافات وأسهم للتاب)")
+        self.render_ws.setText(T("show whitespace (dots for spaces, arrows for tabs) | أظهر المسافات (نقط للمسافات وأسهم للتاب)"))
         ef.addRow(self.render_ws)
         self.ed_rb = QCheckBox("rainbow brackets | أقواس ملونة")
         self.ed_rb.setChecked(bool(P["rainbow_brackets"]))

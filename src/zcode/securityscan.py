@@ -85,7 +85,7 @@ class SecurityScanPanel(QWidget):
         self.tree.clear()
         root = self.dir.text().strip()
         if not root or not os.path.isdir(root):
-            self.status.setText("اختر مجلدًا صالحًا | pick a directory")
+            self.status.setText(T("اختر مجلدًا صالحًا | pick a directory"))
             return
         from .i18n import T, set_textT
         findings = scan_dir(root)

@@ -10,6 +10,7 @@ from PyQt5.QtCore import Qt
 
 from . import dbstudio
 from .i18n import set_textT, pick
+from .i18n import T
 
 
 def _fill(table, cols, rows):
@@ -142,7 +143,7 @@ class UsersDialog(QDialog):
 
     def _create(self):
         d = QDialog(self)
-        d.setWindowTitle("مستخدم جديد | new user")
+        d.setWindowTitle(T("مستخدم جديد | new user"))
         f = QFormLayout(d)
         name = QLineEdit()
         host = QLineEdit("%")
@@ -775,7 +776,7 @@ class SequencesTypesDialog(QDialog):
     def __init__(self, backend, parent=None):
         super().__init__(parent)
         self.backend = backend
-        self.setWindowTitle("Sequences والأنواع | sequences & types - PostgreSQL")
+        self.setWindowTitle(T("Sequences والأنواع | sequences & types - PostgreSQL"))
         self.resize(820, 460)
         lay = QVBoxLayout(self)
         split = QSplitter(Qt.Horizontal)

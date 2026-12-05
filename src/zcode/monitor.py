@@ -3,6 +3,7 @@ import os
 import subprocess
 from PyQt5.QtCore import Qt, QTimer
 from .theme import ui
+from .i18n import T
 from PyQt5.QtGui import QPainter, QColor, QPen, QFont
 from PyQt5.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel
 
@@ -260,7 +261,7 @@ class SSHRemotePage(QWidget):
 
     def refresh_all(self):
         if shutil.which("ssh") is None:
-            self.status.setText("ssh غير مثبّت | ssh not installed")
+            self.status.setText(T("ssh غير مثبّت | ssh not installed"))
             return
         for r in range(self.table.rowCount()):
             host = self.table.item(r, 0).text()

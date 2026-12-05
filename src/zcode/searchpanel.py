@@ -2,6 +2,7 @@
 import os
 import subprocess
 from .hint import need, say
+from .i18n import T
 from PyQt5.QtCore import QThread, pyqtSignal, Qt
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLineEdit,
                              QPushButton, QTreeWidget, QTreeWidgetItem, QLabel,
@@ -54,7 +55,7 @@ class SearchPanel(QWidget):
         self.query.setPlaceholderText("Search in files | ابحث في الملفات")
         self.query.returnPressed.connect(self.search)
         self.case = QCheckBox("Aa")
-        self.case.setToolTip("Case sensitive | تمييز الحروف")
+        self.case.setToolTip(T("Case sensitive | تمييز الحروف"))
         go = QPushButton("Search | بحث")
         go.setObjectName("accent")
         go.clicked.connect(self.search)

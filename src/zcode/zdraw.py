@@ -18,6 +18,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushBut
 from PyQt5.QtCore import Qt, QRectF, QPointF
 from .theme import ui
 from .hint import need, say
+from .i18n import T
 from PyQt5.QtGui import (QPainter, QPen, QColor, QBrush, QFont, QPainterPath,
                          QPolygonF, QImage, QPdfWriter, QPageSize)
 
@@ -869,19 +870,19 @@ class DrawPanel(QWidget):
 
     def undo(self):
         if not self._undo:
-            self.status.setText("لا يوجد ما يُتراجع عنه | nothing to undo")
+            self.status.setText(T("لا يوجد ما يُتراجع عنه | nothing to undo"))
             return
         self._redo.append(self.to_model())
         self.load_model(self._undo.pop())
-        self.status.setText("تم التراجع ✓ | undone")
+        self.status.setText(T("تم التراجع ✓ | undone"))
 
     def redo(self):
         if not self._redo:
-            self.status.setText("لا يوجد ما يُعاد | nothing to redo")
+            self.status.setText(T("لا يوجد ما يُعاد | nothing to redo"))
             return
         self._undo.append(self.to_model())
         self.load_model(self._redo.pop())
-        self.status.setText("تمت الإعادة ✓ | redone")
+        self.status.setText(T("تمت الإعادة ✓ | redone"))
 
     # ---------- editing ----------
     def _add_shape(self, item):
@@ -901,7 +902,7 @@ class DrawPanel(QWidget):
     def delete_selected(self):
         sel = self.canvas._scene.selectedItems()
         if not sel:
-            self.status.setText("حدّد عنصرًا أولًا | select something to delete first")
+            self.status.setText(T("حدّد عنصرًا أولًا | select something to delete first"))
             return
         self._snapshot_push()
         self.status.setText("تم حذف %d | deleted %d" % (len(sel), len(sel)))
@@ -919,7 +920,7 @@ class DrawPanel(QWidget):
     def copy_selected(self):
         sel = self._selected_shapes()
         if not sel:
-            self.status.setText("حدّد شكلًا أولًا | select a shape to copy first")
+            self.status.setText(T("حدّد شكلًا أولًا | select a shape to copy first"))
             return
         idx = {id(s): i for i, s in enumerate(sel)}
         self._clipboard = {
@@ -932,7 +933,7 @@ class DrawPanel(QWidget):
 
     def paste(self):
         if not self._clipboard:
-            self.status.setText("الحافظة فارغة - انسخ شكلًا أولًا | clipboard is empty - copy a shape first")
+            self.status.setText(T("الحافظة فارغة - انسخ شكلًا أولًا | clipboard is empty - copy a shape first"))
             return
         self._snapshot_push()
         self.canvas._scene.clearSelection()
@@ -952,7 +953,7 @@ class DrawPanel(QWidget):
     def group_selected(self):
         sel = self._selected_shapes()
         if len(sel) < 2:
-            self.status.setText("حدّد شكلين على الأقل للتجميع | select at least 2 shapes to group")
+            self.status.setText(T("حدّد شكلين على الأقل للتجميع | select at least 2 shapes to group"))
             return
         self._group_seq += 1
         gid = self._group_seq
@@ -963,7 +964,7 @@ class DrawPanel(QWidget):
     def ungroup_selected(self):
         sel = [s for s in self._selected_shapes() if s.group_id is not None]
         if not sel:
-            self.status.setText("لم تُحدَّد أي مجموعة | no grouped shape selected")
+            self.status.setText(T("لم تُحدَّد أي مجموعة | no grouped shape selected"))
             return
         for s in self._selected_shapes():
             s.group_id = None
@@ -1004,13 +1005,13 @@ class DrawPanel(QWidget):
             if isinstance(it, Edge):
                 it._edit_label()
                 return
-        self.status.setText("حدّد وصلة أولًا | select an edge first")
+        self.status.setText(T("حدّد وصلة أولًا | select an edge first"))
 
     # ---------- align / distribute ----------
     def align_selected(self, mode):
         sel = self._selected_shapes()
         if len(sel) < 2:
-            self.status.setText("حدد عنصرين+ | select 2+")
+            self.status.setText(T("حدد عنصرين+ | select 2+"))
             return
         self._snapshot_push()
         if mode == "left":
@@ -1036,7 +1037,7 @@ class DrawPanel(QWidget):
         sel = sorted(self._selected_shapes(),
                      key=lambda s: s.pos().x() if axis == "h" else s.pos().y())
         if len(sel) < 3:
-            self.status.setText("حدد 3+ | select 3+")
+            self.status.setText(T("حدد 3+ | select 3+"))
             return
         self._snapshot_push()
         if axis == "h":
@@ -1217,11 +1218,11 @@ class DrawPanel(QWidget):
 
     def zoom_fit(self):
         if not self.items():
-            self.status.setText("لا توجد عناصر للملاءمة | nothing to fit - the canvas is empty")
+            self.status.setText(T("لا توجد عناصر للملاءمة | nothing to fit - the canvas is empty"))
             return
         self.canvas.fitInView(self.canvas._scene.itemsBoundingRect().adjusted(-60, -60, 60, 60),
                               Qt.KeepAspectRatio)
-        self.status.setText("تمت ملاءمة الحجم ✓ | fitted to view")
+        self.status.setText(T("تمت ملاءمة الحجم ✓ | fitted to view"))
 
     # ---------- export ----------
     def to_svg(self, animated=True):
@@ -1286,7 +1287,7 @@ class DrawPanel(QWidget):
 
     def export_svg(self, as_html):
         if not self.items():
-            self.status.setText("فاضي | canvas empty")
+            self.status.setText(T("فاضي | canvas empty"))
             return
         svg = self.to_svg(animated=True)
         if as_html:
@@ -1317,7 +1318,7 @@ document.querySelectorAll('.node').forEach(n => n.addEventListener('click', () =
 
     def export_png(self):
         if not self.items():
-            self.status.setText("فاضي | canvas empty")
+            self.status.setText(T("فاضي | canvas empty"))
             return
         path, _ = QFileDialog.getSaveFileName(self, "PNG | صورة", "diagram.png", "PNG (*.png)")
         if not path:
@@ -1334,7 +1335,7 @@ document.querySelectorAll('.node').forEach(n => n.addEventListener('click', () =
 
     def export_pdf(self):
         if not self.items():
-            self.status.setText("فاضي | canvas empty")
+            self.status.setText(T("فاضي | canvas empty"))
             return
         path, _ = QFileDialog.getSaveFileName(self, "PDF", "diagram.pdf", "PDF (*.pdf)")
         if not path:
@@ -1353,11 +1354,11 @@ document.querySelectorAll('.node').forEach(n => n.addEventListener('click', () =
     def auto_build(self):
         model = autobuild(self.get_cwd())
         if not model["items"]:
-            self.status.setText("ملقتش Dockerfile/compose/k8s | nothing found")
+            self.status.setText(T("ملقتش Dockerfile/compose/k8s | nothing found"))
             return
         self._snapshot_push()
         self.load_model(model)
-        self.status.setText("تم البناء من المشروع ✓ | built from project")
+        self.status.setText(T("تم البناء من المشروع ✓ | built from project"))
 
 
 def autobuild(root):

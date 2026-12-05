@@ -125,7 +125,7 @@ class LivePage(CmdRunner):
 
     def refresh(self):
         if not self.which("kubectl"):
-            self.out.setPlainText("kubectl is not installed | kubectl غير مثبّت")
+            self.out.setPlainText(T("kubectl is not installed | kubectl غير مثبّت"))
             return
         self.run(["kubectl", "get", "pods", "-n", self._ns(), "-o", "wide"],
                  on_done=self._fill)
@@ -225,11 +225,11 @@ class PortForwardPage(QWidget):
 
     def start(self):
         if not self.which("kubectl"):
-            self.out.setPlainText("kubectl is not installed | kubectl غير مثبّت")
+            self.out.setPlainText(T("kubectl is not installed | kubectl غير مثبّت"))
             return
         name = self.name.text().strip()
         if not name:
-            self.out.setPlainText("type the pod/service name first | اكتب الاسم أولًا")
+            self.out.setPlainText(T("type the pod/service name first | اكتب الاسم أولًا"))
             return
         args = ["kubectl", "port-forward", "-n", self.ns.text().strip() or "default",
                 "%s/%s" % (self.kind.currentText(), name),
@@ -315,11 +315,11 @@ class SecretsEnvPage(CmdRunner):
 
     def fetch(self):
         if not self.which("kubectl"):
-            self.summary.setText("kubectl is not installed | kubectl غير مثبّت")
+            self.summary.setText(T("kubectl is not installed | kubectl غير مثبّت"))
             return
         name = self.name.text().strip()
         if not name:
-            self.summary.setText("type the name first | اكتب الاسم أولًا")
+            self.summary.setText(T("type the name first | اكتب الاسم أولًا"))
             return
         self.run(["kubectl", "get", self.kind.currentText(), name,
                   "-n", self.ns.text().strip() or "default", "-o", "json"],

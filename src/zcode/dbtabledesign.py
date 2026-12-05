@@ -10,6 +10,7 @@ from PyQt5.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, QLa
 from PyQt5.QtCore import Qt
 
 from . import dbstudio, dbmigrate
+from .i18n import T
 
 COMMON_TYPES = {
     "SQLite": ["INTEGER", "REAL", "TEXT", "BLOB"],
@@ -30,7 +31,7 @@ class NewTableDialog(QDialog):
         super().__init__(parent)
         self.backend = backend
         self.created = None
-        self.setWindowTitle("جدول جديد | new table")
+        self.setWindowTitle(T("جدول جديد | new table"))
         self.resize(720, 520)
         lay = QVBoxLayout(self)
         form = QFormLayout()

@@ -172,7 +172,7 @@ class RunbookPanel(QWidget):
 
     def start(self):
         self.start_btn.setEnabled(False)
-        self.state.setText("بجهز التسجيل… | starting the recording…")
+        self.state.setText(T("بجهز التسجيل… | starting the recording…"))
         try:
             QApplication.processEvents()
         except Exception:
@@ -225,7 +225,7 @@ class RunbookPanel(QWidget):
         self.start_btn.setEnabled(True)
         self.stop_btn.setEnabled(False)
         if not self._log or not os.path.exists(self._log) or not os.path.getsize(self._log):
-            self.state.setText("لم يُسجَّل شيء | nothing recorded")
+            self.state.setText(T("لم يُسجَّل شيء | nothing recorded"))
             return
         paths = zrunbook.build(self._log, out_dir=self._out_dir())
         try:

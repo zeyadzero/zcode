@@ -780,7 +780,7 @@ class QueryTab(QWidget):
         # One export button instead of five: the row of nine buttons was wider
         # than its pane at 1000 px and pushed the page into a scrollbar.
         exp = QToolButton()
-        exp.setText("تصدير | export")
+        exp.setText(T("تصدير | export"))
         exp.setPopupMode(QToolButton.InstantPopup)
         em = QMenu(exp)
         em.addAction("CSV", lambda: panel.export(self, "csv"))
@@ -1084,7 +1084,7 @@ class DataTab(QWidget):
 
     def _mark(self, item):
         self._dirty.add(item.row())
-        self.msg.setText("تعديلات غير محفوظة | unsaved edits")
+        self.msg.setText(T("تعديلات غير محفوظة | unsaved edits"))
 
     def _where_for(self, row):
         orig = self._orig[row] if row < len(self._orig) else None
@@ -1364,7 +1364,7 @@ class DBPanel(QWidget):
 
     def _add(self):
         d = QDialog(self)
-        d.setWindowTitle("اتصال جديد | new connection")
+        d.setWindowTitle(T("اتصال جديد | new connection"))
         f = QFormLayout(d)
         typ = QComboBox()
         typ.addItems(list(DRIVERS))
@@ -1448,7 +1448,7 @@ class DBPanel(QWidget):
             try:
                 b = DBBackend(cfg(), pwrd).connect()
                 b.close()
-                res.setText("✓ الاتصال يعمل | connection works")
+                res.setText(T("✓ الاتصال يعمل | connection works"))
             except Exception as e:
                 res.setText("✗ %s" % e)
 
@@ -1738,7 +1738,7 @@ class DBPanel(QWidget):
         from . import dbstudio
         b = self._backends.get(conn_name)
         if not b or not b.is_sql:
-            self.status.setText("اتصل بقاعدة SQL أولًا | connect to a SQL connection first")
+            self.status.setText(T("اتصل بقاعدة SQL أولًا | connect to a SQL connection first"))
             return
         path, _ = QFileDialog.getOpenFileName(self, "Import | استيراد", "",
                                               "Data (*.csv *.tsv *.json);;All (*)")
@@ -1808,7 +1808,7 @@ class DBPanel(QWidget):
         from . import dbadminui
         b = self._backends.get(conn_name)
         if not b:
-            self.status.setText("اتصل أولًا | connect first")
+            self.status.setText(T("اتصل أولًا | connect first"))
             return
         cls = getattr(dbadminui, cls)
         try:
@@ -1846,7 +1846,7 @@ class DBPanel(QWidget):
         from . import dbstudio, dbadminui
         b = self._backends.get(conn_name)
         if not b:
-            self.status.setText("اتصل أولًا | connect first")
+            self.status.setText(T("اتصل أولًا | connect first"))
             return
         try:
             definition = dbstudio.trigger_full_definition(b, trigger, table)
@@ -1863,7 +1863,7 @@ class DBPanel(QWidget):
     def new_table_designer(self, conn_name):
         b = self._backends.get(conn_name)
         if not b or not b.is_sql:
-            self.status.setText("اتصل بقاعدة SQL أولًا | connect to a SQL connection first")
+            self.status.setText(T("اتصل بقاعدة SQL أولًا | connect to a SQL connection first"))
             return
         from .dbtabledesign import NewTableDialog
         d = NewTableDialog(b, self)
@@ -1926,7 +1926,7 @@ class DBPanel(QWidget):
     def show_triggers(self, conn_name, table):
         b = self._backends.get(conn_name)
         if not b or not b.is_sql:
-            self.status.setText("Triggers متاحة لـ SQL فقط | triggers are SQL-only")
+            self.status.setText(T("Triggers متاحة لـ SQL فقط | triggers are SQL-only"))
             return
         tab = self.open_query(conn_name, "-- triggers%s\n-- right-click a trigger in the tree to view / drop it" % (" on " + table if table else ""))
         try:
@@ -1957,7 +1957,7 @@ class DBPanel(QWidget):
 
     def show_connection_strings(self, cfg):
         d = QDialog(self)
-        d.setWindowTitle("Connection strings | سلاسل الاتصال")
+        d.setWindowTitle(T("Connection strings | سلاسل الاتصال"))
         lay = QVBoxLayout(d)
         lay.addWidget(QLabel("كلمة المرور لا تُخزَّن. استبدل <password> | password is never stored: replace <password>"))
         for label, text in connection_strings(cfg):
@@ -2189,7 +2189,7 @@ class DBPanel(QWidget):
     def _designer(self):
         name, b = self._current_backend()
         if not b:
-            self.status.setText("اتصل أولًا | connect first")
+            self.status.setText(T("اتصل أولًا | connect first"))
             return
         d = QDialog(self)
         d.setWindowTitle("جدول جديد | new table — " + name)
@@ -2266,7 +2266,7 @@ class DBPanel(QWidget):
         q = '"' if b.kind == "SQLite" else ""
         try:
             b.execute("ALTER TABLE %s%s%s ADD COLUMN %s" % (q, table, q, col.strip()))
-            self.status.setText("تمت الإضافة ✓ | column added")
+            self.status.setText(T("تمت الإضافة ✓ | column added"))
         except Exception as e:
             self.status.setText("خطأ | error: %s" % e)
 
@@ -2274,7 +2274,7 @@ class DBPanel(QWidget):
     def export(self, tab, fmt):
         cols, rows = tab._last
         if not cols:
-            tab.count.setText("لا توجد نتائج | no results")
+            tab.count.setText(T("لا توجد نتائج | no results"))
             return
         if fmt == "csv":
             path, _ = QFileDialog.getSaveFileName(self, "CSV", "result.csv", "CSV (*.csv)")

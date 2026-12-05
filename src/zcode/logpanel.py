@@ -6,6 +6,7 @@ from PyQt5.QtCore import QTimer
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLineEdit,
                              QPushButton, QTextEdit, QFileDialog, QCheckBox,
                              QLabel)
+from .i18n import T
 
 LEVEL_COLORS = [
     (re.compile(r"\b(ERROR|FATAL|CRITICAL|failed|exception)\b", re.I), "#E06C75"),
@@ -73,7 +74,7 @@ class LogPanel(QWidget):
     def open_log(self):
         p = self.path.text().strip()
         if not os.path.isfile(p):
-            self.count.setText("غير موجود | not found")
+            self.count.setText(T("غير موجود | not found"))
             return
         self._timer.stop()
         with open(p, "r", encoding="utf-8", errors="replace") as f:

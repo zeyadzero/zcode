@@ -121,7 +121,7 @@ class QuickTools(QWidget):
                     payload["_expires_in"] = f"{left // 60} min" if left > 0 else "EXPIRED | منتهي"
                 out.setPlainText(json.dumps({"header": header, "payload": payload},
                                             ensure_ascii=False, indent=2))
-                status.setText("OK ✓ (signature not verified) | سليم ✓ (لم يُتحقق من التوقيع)")
+                status.setText(T("OK ✓ (signature not verified) | سليم ✓ (لم يُتحقق من التوقيع)"))
             except Exception as ex:
                 out.setPlainText("")
                 status.setText("invalid token ✗ | توكن غلط ✗ " + str(ex)[:120])

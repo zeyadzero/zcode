@@ -17,6 +17,7 @@ from PyQt5.QtGui import (QPainter, QPen, QColor, QBrush, QFont, QPainterPath, QP
                          QIcon, QLinearGradient, QPixmap)
 from .netsim import Topology, Device, CLI, PORT_NAMES
 from .theme import ui
+from .i18n import T
 
 DEVICES = [
     ("router", "Router | راوتر", "#D8A03C"),
@@ -401,7 +402,7 @@ class NetLabPanel(QWidget):
         from PyQt5.QtWidgets import QToolButton, QMenu
         tb.addSeparator()
         self.traffic_btn = QToolButton()
-        self.traffic_btn.setText("Traffic | ترافيك")
+        self.traffic_btn.setText(T("Traffic | ترافيك"))
         self.traffic_btn.setPopupMode(QToolButton.InstantPopup)
         self.traffic_btn.setToolTip(
             "generate traffic: simulated ping/traceroute between lab devices, "
@@ -512,7 +513,7 @@ class NetLabPanel(QWidget):
             b = QPushButton(label)
             b.setCheckable(True)
             b.setStyleSheet("QPushButton{color:%s;padding:4px 10px;}" % color)
-            b.setToolTip("اختر ثم انقر لوحة الرسم | pick then click the canvas")
+            b.setToolTip(T("اختر ثم انقر لوحة الرسم | pick then click the canvas"))
             b.clicked.connect(lambda _c=False, k=kind, btn=b: self.set_place(k, btn))
             bl.addWidget(b)
             self._place_btns.append(b)
@@ -532,7 +533,7 @@ class NetLabPanel(QWidget):
     def _traffic_pick(self, title):
         names = [n for n, d in self.topo.devices.items() if d.kind != "cloud"]
         if not names:
-            self.status.setText("add devices first | أضف أجهزة أولًا")
+            self.status.setText(T("add devices first | أضف أجهزة أولًا"))
             return None, None
         from PyQt5.QtWidgets import QInputDialog as QID
         src, ok = QID.getItem(self, title, "source device | الجهاز المصدر:", names, 0, False)
@@ -567,7 +568,7 @@ class NetLabPanel(QWidget):
     def traffic_ping_all(self):
         hosts = [n for n, d in self.topo.devices.items() if d.kind in ("pc", "server", "router")]
         if len(hosts) < 2:
-            self.status.setText("need 2+ devices with cables and IPs | يلزم جهازان على الأقل متصلان ولهما IP")
+            self.status.setText(T("need 2+ devices with cables and IPs | يلزم جهازان على الأقل متصلان ولهما IP"))
             return
         ok_n = fail_n = 0
         for name in hosts:
@@ -595,7 +596,7 @@ class NetLabPanel(QWidget):
             self.run_in_terminal(cmd_t.format(t=target.strip()))
             self.status.setText("running in the terminal | قيد التشغيل في الطرفية: " + cmd_t.format(t=target.strip()))
         else:
-            self.status.setText("no terminal available | لا توجد طرفية متاحة")
+            self.status.setText(T("no terminal available | لا توجد طرفية متاحة"))
 
     def _refresh_guide(self):
         has = bool(self.topo.devices)
@@ -667,7 +668,7 @@ class NetLabPanel(QWidget):
     def delete_selected(self):
         sel = list(self.canvas._scene.selectedItems())
         if not sel:
-            self.status.setText("حدّد جهازًا أو كابلًا أولًا | select a device or cable to delete first")
+            self.status.setText(T("حدّد جهازًا أو كابلًا أولًا | select a device or cable to delete first"))
             return
         self.status.setText("تم حذف %d | deleted %d" % (len(sel), len(sel)))
         for it in list(self.canvas._scene.selectedItems()):
@@ -699,7 +700,7 @@ class NetLabPanel(QWidget):
         self._cable_src.setSelected(False)
         self._cable_src = None
         if link is None:
-            self.status.setText("لا يوجد منفذ فارغ | no free port")
+            self.status.setText(T("لا يوجد منفذ فارغ | no free port"))
         else:
             self.status.setText("connected %s (%s) ↔ %s (%s) | تم توصيل %s (%s) ↔ %s (%s)" % (a, link[1], b, link[3], a, link[1], b, link[3]))
         self.rebuild_links()
@@ -840,7 +841,7 @@ class NetLabPanel(QWidget):
 
     def icon_map_dialog(self):
         d = QDialog(self)
-        d.setWindowTitle("أيقونات الأجهزة | device icons")
+        d.setWindowTitle(T("أيقونات الأجهزة | device icons"))
         f = QFormLayout(d)
         f.addRow(QLabel("اختر أيقونةً لكل نوع (فاضي = الرسمة المدمجة) | pick an icon per type (empty = built-in glyph)"))
         combos = {}
@@ -865,7 +866,7 @@ class NetLabPanel(QWidget):
             self.icon_map = {k: cb.currentData() for k, cb in combos.items()}
             save_icon_map(self.icon_map)
             self.canvas._scene.update()
-            self.status.setText("تم حفظ ربط الأيقونات ✓ | icon map saved")
+            self.status.setText(T("تم حفظ ربط الأيقونات ✓ | icon map saved"))
 
     # ---------- interchange formats ----------
     def export_yaml(self):
@@ -960,7 +961,7 @@ class NetLabPanel(QWidget):
         try:
             import pktlib  # optional, user-installed: pip install --user pktlib
         except ImportError:
-            self.status.setText(".pkt تجريبي — ثبّت pktlib أولًا | experimental: pip install --user pktlib")
+            self.status.setText(T(".pkt تجريبي — ثبّت pktlib أولًا | experimental: pip install --user pktlib"))
             return
         try:
             topo = pktlib.load(path)
@@ -988,7 +989,7 @@ class NetLabPanel(QWidget):
         if path:
             with open(path, "w", encoding="utf-8") as f:
                 json.dump({"topology": self.topo.to_dict(), "icons": self.custom_icons}, f, indent=2)
-            self.status.setText("تم الحفظ ✓ | saved")
+            self.status.setText(T("تم الحفظ ✓ | saved"))
 
     def load_topo(self):
         path, _ = QFileDialog.getOpenFileName(self, "load | فتح", "", "JSON (*.json)")
@@ -1021,7 +1022,7 @@ class NetLabPanel(QWidget):
         self.topo = demo_topology()
         self._redraw_all()
         self._refresh_guide()
-        self.status.setText("ديمو جاهزة — دبل-كليك على أي جهاز يفتح الCLI | demo ready, double-click a device")
+        self.status.setText(T("ديمو جاهزة — دبل-كليك على أي جهاز يفتح الCLI | demo ready, double-click a device"))
 
 
 def demo_topology():
@@ -1051,7 +1052,7 @@ class IconPickerDialog(QDialog):
     """Grid picker over every bundled/imported icon pack."""
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("اختر أيقونةً | pick an icon")
+        self.setWindowTitle(T("اختر أيقونةً | pick an icon"))
         self.chosen = None
         lay = QVBoxLayout(self)
         top = QHBoxLayout()

@@ -155,7 +155,7 @@ class ConflictsPage(_GitPage):
     def refresh(self):
         self.list.clear()
         if self._no_repo():
-            self.status.setText("open a git project first | افتح مشروع Git أولًا")
+            self.status.setText(T("open a git project first | افتح مشروع Git أولًا"))
             return
         self.git(["diff", "--name-only", "--diff-filter=U"], self._got)
 
@@ -166,7 +166,7 @@ class ConflictsPage(_GitPage):
         if paths:
             self.status.setText("%d conflicted file(s) | %d ملف متعارض" % (len(paths), len(paths)))
         else:
-            self.status.setText("no conflicts ✓ | لا توجد تعارضات ✓")
+            self.status.setText(T("no conflicts ✓ | لا توجد تعارضات ✓"))
 
     def _open(self):
         p = self._selected()
@@ -276,7 +276,7 @@ class HooksPage(_GitPage):
     def _run(self):
         p = os.path.join(self._hooks_dir(), "pre-commit")
         if not os.path.exists(p):
-            self.out.setPlainText("no pre-commit hook | لا يوجد خطاف باسم pre-commit")
+            self.out.setPlainText(T("no pre-commit hook | لا يوجد خطاف باسم pre-commit"))
             return
         self.run(["sh", p], cwd=self.get_cwd() or None,
                  on_done=lambda o, c: self.out.setPlainText(o or ("exit %d" % c)))
@@ -315,7 +315,7 @@ class ChangelogPage(_GitPage):
 
     def generate(self):
         if self._no_repo():
-            self.out.setPlainText("open a git project first | افتح مشروع Git أولًا")
+            self.out.setPlainText(T("open a git project first | افتح مشروع Git أولًا"))
             return
         self.git(["describe", "--tags", "--abbrev=0"], self._got_tag)
 
@@ -327,7 +327,7 @@ class ChangelogPage(_GitPage):
 
     def _got_log(self, out, code):
         if not out.strip():
-            self.out.setPlainText("no commits in range | لا توجد Commits في هذه المدة")
+            self.out.setPlainText(T("no commits in range | لا توجد Commits في هذه المدة"))
             return
         groups = group_commits(out)
         bump = semver_bump(groups, out)
@@ -435,7 +435,7 @@ class StashPage(_GitPage):
     def refresh(self):
         self.list.clear()
         if self._no_repo():
-            self.status.setText("open a git project first | افتح مشروع Git أولًا")
+            self.status.setText(T("open a git project first | افتح مشروع Git أولًا"))
             return
         self.git(["stash", "list"], self._got)
 
@@ -498,7 +498,7 @@ class WorktreesPage(_GitPage):
     def refresh(self):
         self.table.setRowCount(0)
         if self._no_repo():
-            self.status.setText("open a git project first | افتح مشروع Git أولًا")
+            self.status.setText(T("open a git project first | افتح مشروع Git أولًا"))
             return
         self.git(["worktree", "list", "--porcelain"], self._got)
 
@@ -560,7 +560,7 @@ class BlamePage(_GitPage):
     def load(self):
         rel = self.path.text().strip()
         if not rel or self._no_repo():
-            self.status.setText("type a file path first | اكتب مسار الملف أولًا")
+            self.status.setText(T("type a file path first | اكتب مسار الملف أولًا"))
             return
         self.git(["blame", "--line-porcelain", "--", rel], self._got)
 

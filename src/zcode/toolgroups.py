@@ -130,7 +130,7 @@ class ToolGroups(QWidget):
         self.bar.setElideMode(Qt.ElideRight)
         self.bar.setDrawBase(False)
         self.bar.setStyleSheet("QTabBar#toolGroups::tab { padding: 7px 10px; } QTabBar#toolGroups::tab:selected { padding: 7px 10px; font-weight: normal; }")
-        self.bar.setToolTip("Drag a tab onto another group to move it in, or drop it on the tool area to make it its own tab | اسحب التاب على جروب تاني")
+        self.bar.setToolTip(T("Drag a tab onto another group to move it in, or drop it on the tool area to make it its own tab | اسحب التاب على جروب تاني"))
         self.gprev = self._gbtn("‹", "Previous group | الجروب السابق", -1)
         self.gnext = self._gbtn("›", "Next group | الجروب التالي", +1)
         row.addWidget(self.gprev)
@@ -143,7 +143,7 @@ class ToolGroups(QWidget):
         self.btn_reset.setObjectName("tabStep")   # 3.90.12: same rule as the two arrows
         self.btn_reset.setAutoRaise(True)
         self.btn_reset.setFocusPolicy(Qt.NoFocus)
-        self.btn_reset.setToolTip("Reset layout | استعادة الترتيب الافتراضي")
+        self.btn_reset.setToolTip(T("Reset layout | استعادة الترتيب الافتراضي"))
         self.btn_reset.clicked.connect(self.reset_layout)
         row.addWidget(self.btn_reset)
         row.addWidget(self.btn_prev)

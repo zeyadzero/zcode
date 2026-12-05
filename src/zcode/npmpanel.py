@@ -5,6 +5,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushBut
                              QListWidget, QListWidgetItem, QFileDialog, QLineEdit,
                              QComboBox, QInputDialog)
 from PyQt5.QtCore import Qt
+from .i18n import T
 
 SCAFFOLDS = [
     ("Node API (simple) | Node API (بسيط)", None),  # generated locally, no network
@@ -115,7 +116,7 @@ class NpmPanel(QWidget):
     def _dev(self):
         self._term("npm run dev")
         self.open_preview("http://localhost:3000")
-        self.status.setText("npm run dev في الطرفية + معاينة على :3000 | dev server + preview on :3000")
+        self.status.setText(T("npm run dev في الطرفية + معاينة على :3000 | dev server + preview on :3000"))
 
     def _scaffold(self):
         name, ok = QInputDialog.getText(self, "اسم المشروع | project name", "name:")

@@ -181,7 +181,7 @@ class ActsOnBar(QWidget):
         lay.addWidget(self.lbl, 1)
         if pick_dir is not None:
             b = QPushButton("Change… | تغيير")
-            b.setToolTip("pick the folder this tool works on | اختر المجلد الذي تعمل عليه الأداة")
+            b.setToolTip(T("pick the folder this tool works on | اختر المجلد الذي تعمل عليه الأداة"))
             b.clicked.connect(self._pick)
             lay.addWidget(b)
         self.refresh()
@@ -307,7 +307,7 @@ class GitPanel(CmdRunner):
     def refresh(self):
         self.acts.refresh()
         if not _which("git"):
-            self.out.setPlainText("git not installed | Git غير مثبّت")
+            self.out.setPlainText(T("git not installed | Git غير مثبّت"))
             return
         self._gen = getattr(self, "_gen", 0) + 1
         gen = self._gen
@@ -449,7 +449,7 @@ class GitPanel(CmdRunner):
         name = self.branch_combo.currentText().strip()
         cur = self.branch.text().replace("⎇ ", "").strip()
         if not name or name == cur:
-            self.out.setPlainText("Pick another branch to merge | اختر فرعًا آخر للدمج")
+            self.out.setPlainText(T("Pick another branch to merge | اختر فرعًا آخر للدمج"))
             return
         r = QMessageBox.question(self, "Merge | دمج",
                                  "This runs: git merge %s | سينفّذ: git merge %s" % (name, name))
@@ -493,7 +493,7 @@ class GitPanel(CmdRunner):
             return
         cur = self.branch.text().replace("⎇ ", "").strip()
         if name == cur:
-            self.out.setPlainText("cannot delete the current branch | لا يمكن حذف الفرع الحالي")
+            self.out.setPlainText(T("cannot delete the current branch | لا يمكن حذف الفرع الحالي"))
             return
         r = QMessageBox.question(self, "Del branch | حذف الفرع",
                                  "Delete branch %s? | تمسح الفرع؟" % name)
@@ -1182,7 +1182,7 @@ class SSHPanel(CmdRunner):
 
     def _test_done(self, out, code):
         if code == 0 and "z-ssh-ok" in out:
-            self.out.setPlainText("reachable ✓ | الخادم متاح ✓")
+            self.out.setPlainText(T("reachable ✓ | الخادم متاح ✓"))
         else:
             why = explain_ssh_error(out)
             _d, warn = explain_host(self.f_host.text())
@@ -1299,7 +1299,7 @@ class SSHPanel(CmdRunner):
             label = (gone.get("user", "") + "@" if gone.get("user") else "") + gone.get("host", "")
             self.out.setPlainText(T("deleted %s | تم حذف %s" % (label, label)))
         else:
-            self.out.setPlainText("Select a saved server first (or fill the form to match it) | اختر خادمًا محفوظًا أولًا (أو املأ النموذج ببياناته)")
+            self.out.setPlainText(T("Select a saved server first (or fill the form to match it) | اختر خادمًا محفوظًا أولًا (أو املأ النموذج ببياناته)"))
 
     def _load_into_form(self, item):
         r = self.saved.row(item)
@@ -1314,7 +1314,7 @@ class SSHPanel(CmdRunner):
         """Import Host entries from ~/.ssh/config into the saved servers list."""
         cfg = os.path.expanduser("~/.ssh/config")
         if not os.path.exists(cfg):
-            self.out.setPlainText("no ~/.ssh/config | لا يوجد ملف ~/.ssh/config")
+            self.out.setPlainText(T("no ~/.ssh/config | لا يوجد ملف ~/.ssh/config"))
             return
         added = 0
         try:
@@ -1442,7 +1442,7 @@ class SSHPanel(CmdRunner):
         prow = QHBoxLayout()
         self._scp_password = ""  # memory only, never saved
         self.scp_pw_btn = QPushButton("Password… | كلمة المرور…")
-        self.scp_pw_btn.setToolTip("Ask once and use password auth for scp (memory only) | كلمة المرور للنقل، في الذاكرة فقط")
+        self.scp_pw_btn.setToolTip(T("Ask once and use password auth for scp (memory only) | كلمة المرور للنقل، في الذاكرة فقط"))
         self.scp_pw_btn.clicked.connect(self.ask_scp_password)
         prow.addWidget(self.scp_pw_btn)
         trm = QPushButton("Run last transfer in terminal | تشغيل آخر نقل في الطرفية")
@@ -1515,7 +1515,7 @@ class SSHPanel(CmdRunner):
         local = self.up_local.text().strip()
         remote = self.up_remote.text().strip() or "~/"
         if not host or not local:
-            self.tout.setPlainText("Pick host + local file first | اختر المضيف والملف أولًا")
+            self.tout.setPlainText(T("Pick host + local file first | اختر المضيف والملف أولًا"))
             return
         dst = (user + "@" if user else "") + host + ":" + remote
         args = self._scp_argv(local, dst)
@@ -1529,7 +1529,7 @@ class SSHPanel(CmdRunner):
         remote = self.dl_remote.text().strip()
         localdir = self.dl_dir.text().strip() or os.path.expanduser("~/Downloads")
         if not host or not remote:
-            self.tout.setPlainText("Type host + remote path first | اكتب المضيف والمسار أولًا")
+            self.tout.setPlainText(T("Type host + remote path first | اكتب المضيف والمسار أولًا"))
             return
         src = (user + "@" if user else "") + host + ":" + remote
         args = self._scp_argv(src, localdir)
@@ -1587,7 +1587,7 @@ class SSHPanel(CmdRunner):
     def add_tunnel(self):
         user, host, _port, _key = self._target()
         if not host:
-            self.fout.setPlainText("Type the server host first | اكتب مضيف الخادم أولًا")
+            self.fout.setPlainText(T("Type the server host first | اكتب مضيف الخادم أولًا"))
             return
         direction = "-L" if self.tn_dir.currentIndex() == 0 else "-R"
         args = self._tunnel_argv(direction, self.tn_lport.value(),
@@ -1666,11 +1666,11 @@ class AWSPanel(CmdRunner):
         bar.addWidget(QLabel("Acts on | يعمل على:"))
         self.profile = QComboBox()
         self.profile.setEditable(True)
-        self.profile.setToolTip("aws cli profile (from ~/.aws/credentials) | بروفايل aws cli")
+        self.profile.setToolTip(T("aws cli profile (from ~/.aws/credentials) | بروفايل aws cli"))
         self.region = QComboBox()
         self.region.setEditable(True)
         self.region.addItems(self.REGIONS)
-        self.region.setToolTip("AWS region every command uses | المنطقة التي يستخدمها كل أمر")
+        self.region.setToolTip(T("AWS region every command uses | المنطقة التي يستخدمها كل أمر"))
         bar.addWidget(QLabel("profile | بروفايل:"))
         bar.addWidget(self.profile, 1)
         bar.addWidget(QLabel("region | المنطقة:"))
@@ -1869,7 +1869,7 @@ class ToolsPanel(QWidget):
         def do_val():
             try:
                 json.loads(self.js_in.toPlainText())
-                self.js_out.setPlainText("صالح | valid JSON ✓")
+                self.js_out.setPlainText(T("صالح | valid JSON ✓"))
             except Exception as ex:
                 self.js_out.setPlainText("غير صالح | invalid: " + str(ex))
         def do_mini():

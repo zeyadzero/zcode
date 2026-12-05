@@ -3,6 +3,7 @@ from PyQt5.QtCore import Qt, QEvent
 from PyQt5.QtWidgets import QListWidget, QListWidgetItem, QStyle
 from PyQt5.QtGui import QIcon
 from .theme import ACCENT
+from .i18n import T
 
 class CompletionPopup(QListWidget):
     def __init__(self, editor):
@@ -34,7 +35,7 @@ class CompletionPopup(QListWidget):
                 icon = word_icon
             it = QListWidgetItem(icon, s.label)
             if s.kind == "template":
-                it.setToolTip("قالب سطر كامل | whole-line template")
+                it.setToolTip(T("قالب سطر كامل | whole-line template"))
             self.addItem(it)
         if suggestions:
             self.setCurrentRow(0)

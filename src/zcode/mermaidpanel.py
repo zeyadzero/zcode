@@ -190,7 +190,7 @@ class MermaidPanel(QWidget):
                 from PyQt5.QtCore import Qt, QRectF
                 r = QSvgRenderer(bytearray(svg, "utf-8"))
                 if not r.isValid():
-                    self.status.setText("SVG parse failed | فشل قراءة SVG")
+                    self.status.setText(T("SVG parse failed | فشل قراءة SVG"))
                     return
                 size = r.defaultSize()
                 w = max(size.width(), 400) * 2
