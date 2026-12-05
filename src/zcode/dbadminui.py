@@ -464,6 +464,14 @@ class RoutinesDialog(QDialog):
             QMessageBox.warning(self, "Routines | الإجراءات", "%s" % e)
             return
         _fill(self.table, cols, rows)
+        # the server's own column names (proname / case / lanname) are not
+        # something a user should have to read; name them the way a studio does
+        heads = {"proname": "name | الاسم", "case": "type | النوع",
+                 "lanname": "language | اللغة"}
+        for c in range(self.table.columnCount()):
+            h = self.table.horizontalHeaderItem(c)
+            if h is not None and h.text() in heads:
+                h.setText(heads[h.text()])
 
     def _sel(self):
         r = self.table.currentRow()
