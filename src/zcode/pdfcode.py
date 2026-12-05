@@ -4,7 +4,7 @@ Rendering is Qt's own engine: QTextDocument renders the Markdown and QPrinter
 writes the PDF file. Nothing external is needed and nothing is installed.
 """
 
-from PyQt5.QtCore import Qt
+from PyQt5.QtCore import QSizeF, Qt
 from PyQt5.QtGui import QPageSize, QTextDocument
 from PyQt5.QtPrintSupport import QPrinter
 from PyQt5.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QLabel,
@@ -29,6 +29,34 @@ Written as Markdown, exported as a real PDF.
 
 **bold**, *italic*, `code`.
 """
+
+
+def _pages(n):
+    """English and Arabic number agreement for pages."""
+    en = "%d %s" % (n, "page" if n == 1 else "pages")
+    if n == 1:
+        ar = "صفحة واحدة"
+    elif n == 2:
+        ar = "صفحتان"
+    elif 3 <= n <= 10:
+        ar = "%d صفحات" % n
+    else:
+        ar = "%d صفحة" % n
+    return en, ar
+
+
+def _words(n):
+    """English and Arabic number agreement for words."""
+    en = "%d %s" % (n, "word" if n == 1 else "words")
+    if n == 1:
+        ar = "كلمة واحدة"
+    elif n == 2:
+        ar = "كلمتان"
+    elif 3 <= n <= 10:
+        ar = "%d كلمات" % n
+    else:
+        ar = "%d كلمة" % n
+    return en, ar
 
 
 class PdfCodePage(QWidget):
@@ -76,12 +104,14 @@ class PdfCodePage(QWidget):
         d = QTextDocument()
         d.setMarkdown(self.src.toPlainText())
         d.setDefaultFont(self.font())
+        # a tight marker column: the default leaves the bullet far from its text
+        d.setIndentWidth(16)
         return d
 
     def render(self):
         self.view.setHtml(self._doc().toHtml())
-        words = len(self.src.toPlainText().split())
-        set_textT(self.status, "rendered, %d words | جاهز، %d كلمة" % (words, words))
+        en, ar = _words(len(self.src.toPlainText().split()))
+        set_textT(self.status, "rendered, %s | جاهز، %s" % (en, ar))
 
     def export_pdf(self, path=None):
         if not path:
@@ -97,8 +127,10 @@ class PdfCodePage(QWidget):
         # too, or HighResolution draws the text at 1/16 of the page
         pr.setResolution(72)
         doc = self._doc()
+        # lay the document out on the printer's page first, so the page count
+        # we report is the count that was actually written
+        doc.setPageSize(QSizeF(pr.pageRect().width(), pr.pageRect().height()))
         doc.print_(pr)
-        pages = doc.pageCount()
-        set_textT(self.status, "saved %s, %d pages | حُفظ %s، %d صفحة"
-                  % (path, pages, path, pages))
+        en, ar = _pages(doc.pageCount())
+        set_textT(self.status, "saved %s, %s | حُفظ %s، %s" % (path, en, path, ar))
         return path

@@ -1,0 +1,264 @@
+"""The markdown vault: notes on disk, links between them, and the queries the
+UI needs. No UI here, no network, no database - just the folder of .md files.
+
+Everything is plain text on disk so a vault stays readable and portable.
+"""
+
+import os
+import re
+
+WIKILINK = re.compile(r"!?\[\[([^\]\|#]+)(?:#[^\]\|]*)?(?:\|([^\]]*))?\]\]")
+TAG = re.compile(r"(?<![\w#])#([A-Za-z0-9_\-/]+)")
+HEADING = re.compile(r"^(#{1,6})\s+(.*)$")
+FENCE = re.compile(r"^(```|~~~)")
+
+
+def _read(path):
+    with open(path, encoding="utf-8", errors="replace") as f:
+        return f.read()
+
+
+def _write(path, text):
+    d = os.path.dirname(path)
+    if d:
+        os.makedirs(d, exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(text)
+    os.replace(tmp, path)
+
+
+def split_frontmatter(text):
+    """('---' yaml block, body). The block is returned raw; the caller parses it."""
+    if text.startswith("---"):
+        end = text.find("\n---", 3)
+        if end != -1:
+            head = text[3:end].strip("\n")
+            body = text[end + 4:]
+            if body.startswith("\n"):
+                body = body[1:]
+            return head, body
+    return "", text
+
+
+def parse_properties(text):
+    """YAML frontmatter, flat keys only: enough for typed properties."""
+    head, _ = split_frontmatter(text)
+    props = {}
+    for line in head.splitlines():
+        line = line.rstrip()
+        if not line or line.lstrip().startswith("#") or ":" not in line:
+            continue
+        k, v = line.split(":", 1)
+        k = k.strip()
+        v = v.strip()
+        if v.startswith("[") and v.endswith("]"):
+            props[k] = [x.strip().strip("'\"") for x in v[1:-1].split(",") if x.strip()]
+        elif v.lower() in ("true", "false"):
+            props[k] = v.lower() == "true"
+        elif v == "":
+            props[k] = ""
+        else:
+            try:
+                props[k] = int(v)
+            except ValueError:
+                try:
+                    props[k] = float(v)
+                except ValueError:
+                    props[k] = v.strip("'\"")
+    return props
+
+
+def strip_code(text):
+    """Body with fenced code removed, so tags and links inside code do not count."""
+    out, inside = [], False
+    for line in text.splitlines():
+        if FENCE.match(line.strip()):
+            inside = not inside
+            continue
+        if not inside:
+            out.append(line)
+    return "\n".join(out)
+
+
+class Vault:
+    def __init__(self, root):
+        self.root = os.path.abspath(root or "")
+
+    # -- the folder ----------------------------------------------------
+    def exists(self):
+        return os.path.isdir(self.root)
+
+    def notes(self):
+        """Every .md file in the vault, as paths relative to the root."""
+        found = []
+        for dirpath, dirnames, filenames in os.walk(self.root):
+            dirnames[:] = [d for d in dirnames if not d.startswith(".")]
+            for fn in filenames:
+                if fn.lower().endswith(".md"):
+                    full = os.path.join(dirpath, fn)
+                    found.append(os.path.relpath(full, self.root))
+        return sorted(found)
+
+    def path_of(self, rel):
+        return os.path.join(self.root, rel)
+
+    def name_of(self, rel):
+        base = os.path.basename(rel)
+        return base[:-3] if base.lower().endswith(".md") else base
+
+    def read(self, rel):
+        return _read(self.path_of(rel))
+
+    def write(self, rel, text):
+        _write(self.path_of(rel), text)
+        return rel
+
+    def create(self, rel, text=""):
+        p = self.path_of(rel)
+        if os.path.exists(p):
+            raise FileExistsError(rel)
+        _write(p, text)
+        return rel
+
+    def rename(self, old, new):
+        """Rename a note and repoint every link that named it."""
+        old_name = self.name_of(old)
+        os.makedirs(os.path.dirname(self.path_of(new)) or self.root, exist_ok=True)
+        os.replace(self.path_of(old), self.path_of(new))
+        new_name = self.name_of(new)
+        changed = []
+        for rel in self.notes():
+            text = self.read(rel)
+            fixed = self.rewrite_links(text, old_name, new_name)
+            if fixed != text:
+                self.write(rel, fixed)
+                changed.append(rel)
+        return changed
+
+    def delete(self, rel):
+        os.remove(self.path_of(rel))
+
+    def resolve(self, name, current=None):
+        """Find the note a [[name]] points at. Same folder first, then anywhere."""
+        target = name.strip()
+        if target.lower().endswith(".md"):
+            target = target[:-3]
+        notes = self.notes()
+        by_name = {}
+        for rel in notes:
+            by_name.setdefault(self.name_of(rel).lower(), []).append(rel)
+        hit = by_name.get(target.lower())
+        if not hit:
+            for rel in notes:
+                if rel[:-3].lower() == target.lower():
+                    return rel
+            return None
+        if current and len(hit) > 1:
+            here = os.path.dirname(current)
+            for rel in hit:
+                if os.path.dirname(rel) == here:
+                    return rel
+        return hit[0]
+
+    # -- links ---------------------------------------------------------
+    def links(self, rel):
+        """Outgoing [[links]] of one note, in order, with their alias."""
+        text = strip_code(self.read(rel))
+        out = []
+        for m in WIKILINK.finditer(text):
+            out.append((m.group(1).strip(), (m.group(2) or "").strip()))
+        return out
+
+    def backlinks(self, rel):
+        """Notes that link to this one."""
+        name = self.name_of(rel).lower()
+        found = []
+        for other in self.notes():
+            if other == rel:
+                continue
+            for target, _alias in self.links(other):
+                if self.name_of(target).lower() == name:
+                    found.append(other)
+                    break
+        return found
+
+    def unlinked_mentions(self, rel):
+        """Notes that name this note in plain text without linking it."""
+        name = self.name_of(rel)
+        found = []
+        for other in self.notes():
+            if other == rel:
+                continue
+            body = strip_code(self.read(other))
+            if name in body and not any(self.name_of(t).lower() == name.lower()
+                                        for t, _a in self.links(other)):
+                found.append(other)
+        return found
+
+    @staticmethod
+    def rewrite_links(text, old_name, new_name):
+        def sub(m):
+            bang = "!" if m.group(0).startswith("!") else ""
+            target = m.group(1)
+            alias = m.group(2)
+            if target.strip().lower() != old_name.lower():
+                return m.group(0)
+            return "%s[[%s%s]]" % (bang, new_name, ("|" + alias) if alias else "")
+        return WIKILINK.sub(sub, text)
+
+    # -- tags, headings, properties ------------------------------------
+    def tags(self, rel):
+        props = parse_properties(self.read(rel))
+        found = set()
+        for key in ("tags", "tag"):
+            v = props.get(key)
+            if isinstance(v, list):
+                found.update(str(x).lstrip("#") for x in v)
+            elif isinstance(v, str) and v:
+                found.update(x.strip().lstrip("#") for x in v.split(",") if x.strip())
+        body = strip_code(split_frontmatter(self.read(rel))[1])
+        found.update(TAG.findall(body))
+        return sorted(found)
+
+    def tag_index(self):
+        idx = {}
+        for rel in self.notes():
+            for t in self.tags(rel):
+                idx.setdefault(t, []).append(rel)
+        return {k: sorted(v) for k, v in sorted(idx.items())}
+
+    def outline(self, rel):
+        body = strip_code(split_frontmatter(self.read(rel))[1])
+        out = []
+        for line in body.splitlines():
+            m = HEADING.match(line)
+            if m:
+                out.append((len(m.group(1)), m.group(2).strip()))
+        return out
+
+    # -- search --------------------------------------------------------
+    def search(self, query="", regex=False, tag=None, folder=None, name=None):
+        """Return [(rel, line number, line)] for the notes that match.
+
+        query is plain text unless regex=True; tag and folder narrow the set.
+        """
+        hits = []
+        pat = None
+        if query:
+            pat = re.compile(query if regex else re.escape(query),
+                             re.IGNORECASE if not regex else 0)
+        for rel in self.notes():
+            if folder and not rel.startswith(folder.strip("/") + "/"):
+                continue
+            if name and name.lower() not in self.name_of(rel).lower():
+                continue
+            if tag and tag.lstrip("#") not in self.tags(rel):
+                continue
+            if not pat:
+                hits.append((rel, 0, ""))
+                continue
+            for i, line in enumerate(self.read(rel).splitlines(), 1):
+                if pat.search(line):
+                    hits.append((rel, i, line.strip()))
+        return hits
