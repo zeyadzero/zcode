@@ -550,6 +550,10 @@ class MainWindow(HubHost, QMainWindow):
         orig_focus = ed.focusInEvent
         def _focus(ev, e=ed, f=orig_focus):
             self._active_editor = e
+            try:
+                self._tab_changed(-1)      # breadcrumb and status follow the editor you are in
+            except Exception:
+                pass
             f(ev)
         ed.focusInEvent = _focus
         return ed
@@ -2079,6 +2083,13 @@ class MainWindow(HubHost, QMainWindow):
         return msg
 
     def _tab_changed(self, _i):
+        # the tab that is now in front is the active editor: current_editor() prefers
+        # the last editor that had focus, which is still the old one at this point
+        tw = self.sender()
+        if isinstance(tw, QTabWidget):
+            cw = tw.currentWidget()
+            if isinstance(cw, CodeEditor):
+                self._active_editor = cw
         ed = self.current_editor()
         if ed and getattr(ed, "tm_grammar", None) is not None:
             QTimer.singleShot(400, self.tm_notice)
