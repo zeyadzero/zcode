@@ -1146,11 +1146,11 @@ class SSHPanel(CmdRunner):
     def connect_now(self):
         user, host, port, key = self._target()
         if not host:
-            self.out.setPlainText("Type the server host first | اكتب مضيف الخادم أولًا")
+            self.out.setPlainText(T("Type the server host first | اكتب مضيف الخادم أولًا"))
             return
         cb = getattr(self, "term_requested", None)
         if not cb:
-            self.out.setPlainText("internal error: terminal callback not wired | خطأ داخلي: الطرفية غير موصولة")
+            self.out.setPlainText(T("internal error: terminal callback not wired | خطأ داخلي: الطرفية غير موصولة"))
             return
         dialed, warn = explain_host(host)
         lines = [T("opening a terminal for %s … | بفتح طرفية لـ %s …" % (self._conn_label(), self._conn_label()))]
@@ -1169,7 +1169,7 @@ class SSHPanel(CmdRunner):
         """Reachability check with key auth only (BatchMode) - no password prompt possible here."""
         user, host, port, key = self._target()
         if not host:
-            self.out.setPlainText("Type the server host first | اكتب مضيف الخادم أولًا")
+            self.out.setPlainText(T("Type the server host first | اكتب مضيف الخادم أولًا"))
             return
         args = (self._ssh_base()[:1] + ["-o", "BatchMode=yes", "-o", "ConnectTimeout=6"]
                 + self._ssh_base()[1:] + ["echo z-ssh-ok"])
@@ -1255,7 +1255,7 @@ class SSHPanel(CmdRunner):
     def save_conn(self):
         user, host, port, key = self._target()
         if not host:
-            self.out.setPlainText("Type the server host first | اكتب مضيف الخادم أولًا")
+            self.out.setPlainText(T("Type the server host first | اكتب مضيف الخادم أولًا"))
             return
         rec = {"user": user, "host": host, "port": str(self.f_port.value()), "key": key}
         edited = False
@@ -1357,7 +1357,7 @@ class SSHPanel(CmdRunner):
     def ls(self):
         user, host, port, key = self._target()
         if not host:
-            self.out.setPlainText("Type the server host first | اكتب مضيف الخادم أولًا")
+            self.out.setPlainText(T("Type the server host first | اكتب مضيف الخادم أولًا"))
             return
         self.tabs.setCurrentWidget(self.browser)
         self.browser.connect_here()
