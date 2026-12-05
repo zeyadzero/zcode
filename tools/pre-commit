@@ -8,3 +8,5 @@ python3 test/latin_article_lint.py --cached || exit 1
 # Boot smoke: build MainWindow offscreen and open every hub tab and subtab.
 # Imports alone do not execute panel __init__ code; this does.
 timeout 180 python3 test/smoke_boot.py || exit 1
+# Lazy panels: a page built after a language switch must not keep a raw EN | AR pair.
+timeout 200 python3 test/lazy_i18n_lint.py || exit 1

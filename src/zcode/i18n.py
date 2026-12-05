@@ -182,8 +182,8 @@ def apply_language(root, lang, app=None):
     for w in root.findChildren(QDockWidget):
         if not _managed(w):
             _swap(w.windowTitle, w.setWindowTitle, w, lang)
-    from PyQt5.QtWidgets import QPlainTextEdit, QTextEdit
-    for cls in (QLineEdit, QPlainTextEdit, QTextEdit):
+    from PyQt5.QtWidgets import QPlainTextEdit, QTextEdit, QComboBox
+    for cls in (QLineEdit, QPlainTextEdit, QTextEdit, QComboBox):
         for w in root.findChildren(cls):
             if not _managed(w):
                 _swap(w.placeholderText, w.setPlaceholderText, w, lang)
