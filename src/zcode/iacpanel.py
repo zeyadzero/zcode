@@ -65,7 +65,7 @@ class _Runner(QWidget):
         if not args:
             return
         if shutil.which(args[0]) is None:
-            self.out.setPlainText(T("%s غير مثبّت | not installed — ثبّته أولًا" % args[0]))
+            self.out.setPlainText(T("not installed | %s غير مثبّت — ثبّته أولًا" % args[0]))
             return
         self.out.setPlainText("$ " + " ".join(args) + "\n…")
         self.proc = QProcess(self)
