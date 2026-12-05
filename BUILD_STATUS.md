@@ -3,6 +3,16 @@
 One list, kept exact. "Driven" means the feature was run on a real screen or
 against a real server in this sandbox. Everything else is listed as unproven.
 
+## Release shape (set Dec 5)
+
+Split so a version he installs carries less untested surface at once:
+
+- **3.92.0** - the new panels on their own (password vault, SSH/SFTP, PDF as
+  code, notes library, AI assistant).
+- **3.93.0** - auto-update, RPM packaging and the Windows build.
+
+Nothing goes to 1.0 without him installing a build and saying so.
+
 ## Built and driven
 
 - **Password vault** (local): first-run master password, add/edit/delete, reveal,
