@@ -14,6 +14,19 @@ from .i18n import T, set_textT
 from .mdvault import Vault
 
 
+def _count(n):
+    """'3 notes in the library' with the Arabic count that matches the number."""
+    if n == 0:
+        return "0 notes in the library | لا ملاحظات في المكتبة"
+    if n == 1:
+        return "1 note in the library | ملاحظة واحدة في المكتبة"
+    if n == 2:
+        return "2 notes in the library | ملاحظتان في المكتبة"
+    if 3 <= n <= 10:
+        return "%d notes in the library | %d ملاحظات في المكتبة" % (n, n)
+    return "%d notes in the library | %d ملاحظة في المكتبة" % (n, n)
+
+
 class _NoteEditor(QPlainTextEdit):
     """A plain editor that asks for a modest height, so the whole page fits the
     dock without a scrollbar the first time it is opened."""
@@ -42,15 +55,16 @@ class VaultPage(QWidget):
         self.current = None
         lay = QVBoxLayout(self)
         hint = QLabel(
-            "Open a folder as a vault: its .md files are the notes. Double-click a note "
-            "to edit it, Ctrl+S saves, and the strip under the editor shows what links to "
-            "it, its tags and its outline. | "
-            "افتح مجلدًا كخزنة: ملفات .md فيه هي الملاحظات. انقر نقرًا مزدوجًا على ملاحظة "
-            "لتعديلها، وCtrl+S يحفظ، والشريط أسفل المحرر يعرض ما يشير إليها ووسومها ومخططها.")
+            "Open a folder as a notes library: its .md files are the notes. Double-click a "
+            "note to edit it, Ctrl+S saves, and the strip under the editor shows what "
+            "links to it, its tags and its outline. | "
+            "افتح مجلدًا كمكتبة ملاحظات: ملفات .md فيه هي الملاحظات. انقر نقرًا مزدوجًا "
+            "على ملاحظة لتعديلها، وCtrl+S يحفظ، والشريط أسفل المحرر يعرض ما يشير إليها "
+            "ووسومها ومخططها.")
         hint.setWordWrap(True)
         lay.addWidget(hint)
         row = QHBoxLayout()
-        self.open_btn = QPushButton("Open vault | افتح خزنة")
+        self.open_btn = QPushButton("Open library | افتح مكتبة ملاحظات")
         self.open_btn.clicked.connect(self.pick_root)
         row.addWidget(self.open_btn)
         self.new_btn = QPushButton("New note | ملاحظة جديدة")
@@ -108,6 +122,22 @@ class VaultPage(QWidget):
         lay.addWidget(self.status)
         self.refresh()
 
+    def retranslate(self):
+        """Re-apply this page's own words after a language switch: the folder
+        label, the count line and the note list all carry live text."""
+        self.open_btn.setText(T("Open library | افتح مكتبة ملاحظات"))
+        self.new_btn.setText(T("New note | ملاحظة جديدة"))
+        self.save_btn.setText(T("Save | حفظ"))
+        self.follow_btn.setText(T("Follow link | اتبع الرابط"))
+        self.search.setPlaceholderText(T("search notes | ابحث في الملاحظات"))
+        self.editor.setPlaceholderText(T("pick a note | اختر ملاحظة"))
+        for i, pair in enumerate(("Backlinks | الروابط الخلفية", "Tags | الوسوم",
+                                  "Outline | المخطط")):
+            self.side.setTabText(i, T(pair))
+        self.refresh()
+        if self.current:
+            set_textT(self.status, "editing %s | تعديل %s" % (self.current, self.current))
+
     # -- vault ---------------------------------------------------------
     def pick_root(self):
         d = QFileDialog.getExistingDirectory(self, "Z Code", os.path.expanduser("~"))
@@ -121,11 +151,11 @@ class VaultPage(QWidget):
         self.refresh()
 
     def refresh(self):
-        self.root_lbl.setText(self.vault.root or T("no vault open | لا توجد خزنة مفتوحة"))
+        self.root_lbl.setText(self.vault.root or T("no library open | لا توجد مكتبة مفتوحة"))
         self.fill_tree()
         if self.vault.exists():
-            set_textT(self.status, "%d notes in the vault | %d ملاحظة في الخزنة"
-                      % (len(self.vault.notes()), len(self.vault.notes())))
+            n = len(self.vault.notes())
+            set_textT(self.status, _count(n))
         else:
             set_textT(self.status, "open a folder to start | افتح مجلدًا للبدء")
 
@@ -150,7 +180,7 @@ class VaultPage(QWidget):
         self.current = rel
         self.editor.setPlainText(self.vault.read(rel))
         self.side_refresh()
-        set_textT(self.status, "editing %s | تعدّل %s" % (rel, rel))
+        set_textT(self.status, "editing %s | تعديل %s" % (rel, rel))
 
     def side_refresh(self):
         self.backlinks.clear()
@@ -176,7 +206,7 @@ class VaultPage(QWidget):
 
     def new_note(self):
         if not self.vault.exists():
-            set_textT(self.status, "open a vault first | افتح خزنة أولًا")
+            set_textT(self.status, "open a library first | افتح مكتبة أولًا")
             return
         name, ok = QInputDialog.getText(self, "Z Code", T("note name | اسم الملاحظة"))
         if not ok or not name.strip():

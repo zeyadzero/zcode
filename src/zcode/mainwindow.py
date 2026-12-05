@@ -794,6 +794,12 @@ class MainWindow(HubHost, QMainWindow):
         ep = getattr(self, "errors_panel", None)
         if ep is not None:
             ep.retranslate()
+        nv = getattr(self, "notes_vault", None)
+        if nv is not None:
+            i = self.tools_tabs.indexOf(nv)
+            if i >= 0:
+                self.tools_tabs.setTabText(i, T("Notes | الملاحظات"))
+            nv.retranslate()
         tg = getattr(self, "tool_groups", None)
         if tg is not None:
             tg._restructure()          # group tab labels follow the language too
