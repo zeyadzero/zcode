@@ -132,7 +132,9 @@ class DockerBuilders(QWidget):
         self._render_compose()
 
     def _render_compose(self):
-        lines = ['version: "3.8"', "services:"]
+        # Compose v2 ignores the top-level version key and warns about it, so the
+        # generated file no longer carries one.
+        lines = ["services:"]
         for s in self._services:
             lines.append(f"  {s['name']}:")
             lines.append(f"    image: {s['image']}")
