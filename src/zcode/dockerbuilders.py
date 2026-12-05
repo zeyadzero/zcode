@@ -134,11 +134,11 @@ class DockerBuilders(QWidget):
     def _save(self, text, fname):
         if not text.strip():
             return
-        path, _ = QFileDialog.getSaveFileName(self, "حفظ | save", fname)
+        path, _ = QFileDialog.getSaveFileName(self, T("save | حفظ"), fname)
         if path:
             with open(path, "w", encoding="utf-8") as f:
                 f.write(text)
-            self.df_size.setText("تم الحفظ ✓ | saved: " + path)
+            self.df_size.setText(T("saved: | تم الحفظ: ") + path)
 
     # ---------- Compose ----------
     def _compose(self):
