@@ -9,7 +9,8 @@ from .hint import need, say
 from .i18n import set_textT, pick, current_lang, T, plural_pair
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
                              QPushButton, QLineEdit, QPlainTextEdit, QComboBox,
-                             QListWidget, QTabWidget, QTableWidget, QTableWidgetItem,
+                             QListWidget, QListWidgetItem, QTabWidget,
+                             QTableWidget, QTableWidgetItem,
                              QHeaderView, QMessageBox, QInputDialog, QSpinBox,
                              QCheckBox, QFormLayout, QDialog, QDialogButtonBox,
                              QApplication)
@@ -22,6 +23,41 @@ def _which(name):
 def _is_err_line(line):
     low = line.strip().lower()
     return low.startswith(("fatal:", "error:", "warning:"))
+
+
+_STATUS_WORDS = {"M": "mod", "A": "add", "D": "del", "R": "ren",
+                 "C": "cop", "U": "cfl", "T": "typ"}
+
+
+def _status_label(code):
+    """Readable marker for a git porcelain XY code ("new", "mod", "mod+")."""
+    if code == "??":
+        return "new"
+    if code == "!!":
+        return "ign"
+    word = ""
+    for ch in code:
+        if ch in _STATUS_WORDS:
+            word = _STATUS_WORDS[ch]
+            break
+    if not word:
+        return (code.strip() or "?")[:3]
+    if code[:1].strip():          # X column set = staged in the index
+        word += "+"
+    return word
+
+
+def _row_code_path(item):
+    """(code, path) of a changes-list row; item data first, text as fallback."""
+    code = item.data(Qt.UserRole)
+    path = item.data(Qt.UserRole + 1)
+    if code is None or path is None:
+        text = item.text()
+        code, path = text[:2], text[3:]
+    path = (path or "").strip()
+    if " -> " in path:
+        path = path.split(" -> ")[-1]
+    return code or "", path
 
 
 def _first_clean_line(out):
@@ -323,9 +359,7 @@ class GitPanel(CmdRunner):
         if not self.open_diff:
             say(self, "No diff viewer is available here. | لا يوجد عارض فروقات متاح هنا.")
             return
-        path = it.text()[3:].strip()
-        if " -> " in path:
-            path = path.split(" -> ")[-1]
+        code, path = _row_code_path(it)
         root = self.get_cwd()
         self.open_diff(os.path.join(root, path) if root else path)
 
@@ -334,8 +368,14 @@ class GitPanel(CmdRunner):
         if code != 0:
             return
         for line in out.splitlines():
-            if not _is_err_line(line):
-                self.status_list.addItem(line)
+            if _is_err_line(line) or len(line) < 4:
+                continue
+            code, path = line[:2], line[3:].strip()
+            item = QListWidgetItem("%s %s" % (_status_label(code), path))
+            item.setData(Qt.UserRole, code)
+            item.setData(Qt.UserRole + 1, path)
+            item.setToolTip(line)
+            self.status_list.addItem(item)
 
     def git_init(self):
         self._git(["init"], lambda o, c: self.refresh())
@@ -377,13 +417,11 @@ class GitPanel(CmdRunner):
                   lambda o, c: self.out.setPlainText(o))
 
     def git_toggle_stage(self, item):
-        line = item.text()
-        if len(line) < 4:
+        code, path = _row_code_path(item)
+        if not path:
             return
-        x, y = line[0], line[1]
-        path = line[3:].strip()
-        if " -> " in path:
-            path = path.split(" -> ")[-1]
+        code = (code + "  ")[:2]
+        x, y = code[0], code[1]
         if x == "?" or y != " ":
             self._git(["add", "--", path], lambda o, c: self.refresh())
         else:
