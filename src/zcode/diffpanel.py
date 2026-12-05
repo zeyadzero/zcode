@@ -8,7 +8,7 @@ from PyQt5.QtGui import QColor, QFont
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QTabWidget, QLabel, QLineEdit,
     QPushButton, QPlainTextEdit, QFileDialog, QTreeWidget, QTreeWidgetItem,
-    QSplitter, QTableWidget, QTableWidgetItem,
+    QSplitter, QTableWidget, QTableWidgetItem, QHeaderView,
 )
 from .i18n import T
 from . import icons
@@ -77,7 +77,11 @@ class FileDiffPage(QWidget):
         self.view = QTabWidget()
         self.side = QTableWidget(0, 3)
         self.side.setHorizontalHeaderLabels(["#", "left | يسار", "right | يمين"])
-        self.side.horizontalHeader().setStretchLastSection(True)
+        hh = self.side.horizontalHeader()
+        hh.setStretchLastSection(False)
+        hh.setSectionResizeMode(0, QHeaderView.ResizeToContents)
+        hh.setSectionResizeMode(1, QHeaderView.Stretch)
+        hh.setSectionResizeMode(2, QHeaderView.Stretch)
         self.side.verticalHeader().setVisible(False)
         self.unified = QPlainTextEdit()
         self.unified.setReadOnly(True)
