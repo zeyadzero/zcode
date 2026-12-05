@@ -1,6 +1,7 @@
 """JSON <-> YAML converter with validation (both directions)."""
 import json
 from .hint import need, say
+from .i18n import T
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QPlainTextEdit,
                              QPushButton, QLabel)
 
@@ -52,29 +53,29 @@ class JsonYamlTool(QWidget):
         try:
             if mode == "yaml":
                 if not HAS_YAML:
-                    self.status.setText("python3-yaml غير متثبت | not installed")
+                    self.status.setText(T("python3-yaml غير متثبت | not installed"))
                     return
                 data = json.loads(text)
                 self.out.setPlainText(yaml.safe_dump(data, allow_unicode=True, sort_keys=False))
-                self.status.setText("valid JSON ✓ → YAML | JSON سليم ✓ → YAML")
+                self.status.setText(T("valid JSON ✓ → YAML | JSON سليم ✓ → YAML"))
             elif mode == "json":
                 if not HAS_YAML:
-                    self.status.setText("python3-yaml غير متثبت | not installed")
+                    self.status.setText(T("python3-yaml غير متثبت | not installed"))
                     return
                 data = yaml.safe_load(text)
                 self.out.setPlainText(json.dumps(data, ensure_ascii=False, indent=2))
-                self.status.setText("valid YAML ✓ → JSON | YAML سليم ✓ → JSON")
+                self.status.setText(T("valid YAML ✓ → JSON | YAML سليم ✓ → JSON"))
             else:
                 data = json.loads(text)
                 self.out.setPlainText(json.dumps(data, ensure_ascii=False, indent=2))
-                self.status.setText("valid JSON ✓ | JSON سليم ✓")
+                self.status.setText(T("valid JSON ✓ | JSON سليم ✓"))
         except json.JSONDecodeError as ex:
             self.out.setPlainText("")
-            self.status.setText(f"invalid JSON ✗ line {ex.lineno}: {ex.msg} | JSON غلط ✗ سطر {ex.lineno}: {ex.msg}")
+            self.status.setText(T("invalid JSON ✗ line %s: %s | JSON غلط ✗ سطر %s: %s" % (ex.lineno, ex.msg, ex.lineno, ex.msg)))
         except Exception as ex:
             self.out.setPlainText("")
             msg = str(ex).splitlines()[0] if str(ex) else type(ex).__name__
-            self.status.setText("invalid YAML ✗ | YAML غلط ✗ " + msg[:200])
+            self.status.setText(T("invalid YAML ✗ | YAML غلط ✗ %s" % msg[:200]))
 
     def set_text(self, text):
         self.src.setPlainText(text)

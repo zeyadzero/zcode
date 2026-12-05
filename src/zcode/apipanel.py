@@ -465,5 +465,5 @@ class ApiTabsPanel(QWidget):
         self.load = LoadTestPage()
         self.tabs.addTab(self.client, "Client | عميل")
         self.tabs.addTab(self.mock, "Mock server | خادم تجريبي")
-        self.tabs.addTab(self.webhook, "Webhooks | Webhook")
+        self.tabs.addTab(self.webhook, "Webhooks")
         self.tabs.addTab(self.load, "Load test | تحميل")
