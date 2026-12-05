@@ -4,6 +4,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushBut
                              QTabWidget, QLineEdit, QPlainTextEdit, QComboBox,
                              QTableWidget, QTableWidgetItem, QFileDialog, QHeaderView,
                              QSpinBox, QCheckBox)
+from PyQt5.QtCore import Qt
 from . import theme
 
 PORT_ERR = "المنفذ من 1 إلى 65535 | port 1-65535"
@@ -53,6 +54,7 @@ class DockerBuilders(QWidget):
         self.port_err = QLabel("")
         self.port_err.setVisible(False)
         self.port_err.setWordWrap(True)
+        self.port_err.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
         self.port_err.setStyleSheet(
             "color:%s;" % ("#e06c75" if theme.is_dark(theme.current()) else "#b3261e"))
         lay.addWidget(self.port_err)
