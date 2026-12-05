@@ -123,8 +123,8 @@ class FileDiffPage(QWidget):
         mono = QFont("monospace")
         for i, (tag, text) in enumerate(rows):
             num = QTableWidgetItem(str(i + 1))
-            lit = QTableWidgetItem(text if tag in ("- ", "? ") else text)
-            rit = QTableWidgetItem(text if tag in ("+ ", "? ") else text)
+            lit = QTableWidgetItem(text)
+            rit = QTableWidgetItem(text)
             for it in (num, lit, rit):
                 it.setFont(mono)
                 it.setFlags(it.flags() & ~Qt.ItemIsEditable)
