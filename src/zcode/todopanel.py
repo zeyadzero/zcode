@@ -3,6 +3,7 @@ import os
 import re
 from PyQt5.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QTreeWidget, QTreeWidgetItem, QLabel
 from PyQt5.QtCore import Qt
+from .i18n import T
 
 RX = re.compile(r"\b(TODO|FIXME|HACK|XXX|BUG)\b[:\s]?(.*)")
 SKIP = (".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build")
@@ -64,7 +65,7 @@ class TodoPanel(QWidget):
             it = QTreeWidgetItem([tag, "%s:%d" % (os.path.relpath(fp, root), ln), text[:140]])
             it.setData(0, Qt.UserRole, (fp, ln))
             self.tree.addTopLevelItem(it)
-        self.count.setText("%d notes | %d ملاحظة" % (len(hits), len(hits)))
+        self.count.setText(T("%d notes | %d ملاحظة" % (len(hits), len(hits))))
 
     def _jump(self, item, _c=0):
         data = item.data(0, Qt.UserRole)

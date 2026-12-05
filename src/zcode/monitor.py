@@ -298,7 +298,7 @@ class SSHRemotePage(QWidget):
             msg = "unreachable/auth" if code else "parse error"
             for c in range(1, 5):
                 self.table.item(row, c).setText(msg)
-            self.status.setText("%s: %s (exit %d) | المشكلة" % (host, msg, code))
+            self.status.setText(T("%s: %s (exit %d) | المشكلة" % (host, msg, code)))
 
 
 class MonitorTabsPanel(QWidget):

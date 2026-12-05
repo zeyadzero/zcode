@@ -177,9 +177,9 @@ class HttpClient(QWidget):
                 self.collection.addItem("%s %s" % (r["method"], r["url"] or r.get("name", "")))
                 self.collection.item(self.collection.count() - 1).setData(Qt.UserRole, r)
             self._load_request(reqs[0])
-            self.status.setText("تم استيراد %d طلب ✓ | imported %d requests" % (len(reqs), len(reqs)))
+            self.status.setText(T("تم استيراد %d طلب ✓ | imported %d requests" % (len(reqs), len(reqs))))
         except Exception as e:
-            self.status.setText("فشل الفتح | open failed: %s" % e)
+            self.status.setText(T("فشل الفتح | open failed: %s" % e))
 
     def export_file(self):
         from . import httpfmt
@@ -202,7 +202,7 @@ class HttpClient(QWidget):
                 f.write(httpfmt.requests_to_postman(reqs))
             else:
                 f.write(httpfmt.requests_to_httpfile(reqs))
-        self.status.setText("تم التصدير ✓ | exported: " + os.path.basename(path))
+        self.status.setText(T("تم التصدير ✓ | exported: ") + os.path.basename(path))
 
     def _headers_list(self):
         out = []
@@ -225,7 +225,7 @@ class HttpClient(QWidget):
         headers = self._headers_list()
         status, rheaders, rbody, err = do_request(method, url, headers, body)
         if err:
-            self.status.setText("خطأ | error: " + err[:200])
+            self.status.setText(T("خطأ | error: ") + err[:200])
             self.resp.setPlainText(err)
             return
         ct = dict((k.lower(), v) for k, v in rheaders).get("content-type", "")

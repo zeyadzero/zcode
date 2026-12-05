@@ -7,6 +7,7 @@ from PyQt5.QtCore import Qt, pyqtSignal, QRectF, QPointF
 from PyQt5.QtGui import QColor, QPainter, QPainterPath, QPen, QFontMetrics
 from PyQt5.QtWidgets import QWidget, QMenu, QInputDialog
 from .theme import editor_colors, current
+from .i18n import T
 
 LANE_TOKENS = ("accent", "string", "func", "number", "cls", "operator")
 ROW_H = 26
@@ -129,17 +130,17 @@ class CommitGraphView(QWidget):
         def run(args):
             self.run_git(args, lambda o, c: self.refresh())
 
-        menu.addAction("Show diff | التغييرات",
+        menu.addAction(T("Show diff | التغييرات"),
                        lambda: self.commit_selected.emit(commit.full))
-        menu.addAction("Checkout | تبديل",
+        menu.addAction(T("Checkout | تبديل"),
                        lambda: run(["checkout", short]))
-        menu.addAction("New branch here | فرع جديد من هنا", lambda: self._branch_here(short))
+        menu.addAction(T("New branch here | فرع جديد من هنا"), lambda: self._branch_here(short))
         cur = self.current_branch()
-        menu.addAction("Merge into %s | دمج" % cur,
+        menu.addAction(T("Merge into %s | دمج" % cur),
                        lambda: run(["merge", short]))
-        menu.addAction("Cherry-pick | التقاط",
+        menu.addAction(T("Cherry-pick | التقاط"),
                        lambda: run(["cherry-pick", short]))
-        menu.addAction("Revert | تراجع", lambda: run(["revert", short]))
+        menu.addAction(T("Revert | تراجع"), lambda: run(["revert", short]))
         menu.exec_(pos)
 
     def _branch_here(self, short):

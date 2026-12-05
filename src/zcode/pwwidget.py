@@ -5,6 +5,7 @@ import secrets
 import string
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QTabWidget, QLabel, QSpinBox,
                              QCheckBox, QLineEdit, QPushButton, QProgressBar, QApplication)
+from .i18n import T
 
 SYMBOLS = "!@#$%^&*()-_=+[]{}"
 LOOKALIKE = set("Il1O0o")
@@ -75,7 +76,7 @@ class PasswordWidget(QWidget):
     def _show(self, pw, bar, lab):
         pct, label, bits = strength(pw)
         bar.setValue(pct if pw else 0)
-        from .i18n import set_textT
+        from .i18n import set_textT, T
         if pw:
             en, ar = label.split(" | ")
             set_textT(lab, "%s - Entropy: %d bits | %s - الإنتروبيا: %d بت" % (en, bits, ar, bits))
@@ -119,7 +120,7 @@ class PasswordWidget(QWidget):
                        self.c_sym.isChecked(), self.c_avoid.isChecked())
         pw = generate(self.len.value(), g)
         self.out.setText(pw)
-        self.out.setPlaceholderText("Pick at least one type | اختر نوعًا واحدًا على الأقل")
+        self.out.setPlaceholderText(T("Pick at least one type | اختر نوعًا واحدًا على الأقل"))
         self._show(pw, self.bar, self.lab)
 
     def _check_tab(self):
@@ -128,7 +129,7 @@ class PasswordWidget(QWidget):
                       "اكتب أي كلمة مرور وشاهد قوتها. لا تُحفظ ولا تُرسل إلى أي مكان.")
         info.setObjectName("hint"); info.setWordWrap(True); lay.addWidget(info)
         self.chk_in = QLineEdit(); self.chk_in.setEchoMode(QLineEdit.Password)
-        self.chk_in.setPlaceholderText("Password | كلمة المرور")
+        self.chk_in.setPlaceholderText(T("Password | كلمة المرور"))
         lay.addWidget(self.chk_in)
         self.chk_show = QCheckBox("Show | إظهار"); lay.addWidget(self.chk_show)
         self.chk_bar = self._bar(); lay.addWidget(self.chk_bar)

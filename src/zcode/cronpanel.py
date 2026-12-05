@@ -10,6 +10,7 @@ from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QFormLayout, QLabel,
                              QPushButton, QLineEdit, QTableWidget, QTableWidgetItem,
                              QHeaderView, QComboBox, QMessageBox)
+from .i18n import T
 
 PRESETS = [
     ("مخصص | custom", "* * * * *"),
@@ -93,7 +94,7 @@ class CronPanel(QWidget):
         if not shutil.which("crontab"):
             _l = QLabel("crontab is not installed (sudo apt install cron) | "
                         "crontab غير مثبّت (sudo apt install cron)")
-            from .i18n import set_textT
+            from .i18n import set_textT, T
             set_textT(_l, _l.text())
             _l.setWordWrap(True)
             _l.setContentsMargins(10, 8, 10, 8)
@@ -185,7 +186,7 @@ class CronPanel(QWidget):
         self.expr_label.setText(("✓ " if ok else "✗ ") + expr)
         self.expr_label.setStyleSheet(
             "font-weight: 700; color: %s;" % ("#7ec699" if ok else "#e06c75"))
-        self.meaning_label.setText(humanize(expr) if ok else "الصيغة غير صحيحة | invalid expression")
+        self.meaning_label.setText(humanize(expr) if ok else T("الصيغة غير صحيحة | invalid expression"))
 
     # ---------- crontab I/O ----------
     def _read(self):

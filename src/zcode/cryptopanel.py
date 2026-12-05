@@ -146,7 +146,7 @@ class JwtStudio(QWidget):
         try:
             p = json.loads(self.claims.toPlainText() or "{}")
         except Exception as e:
-            self.status.setText("claims JSON error | خطأ في الجيسون: " + str(e)[:100])
+            self.status.setText(T("claims JSON error | خطأ في الجيسون: ") + str(e)[:100])
             return
         p[name] = int(time.time()) + delta
         self.claims.setPlainText(json.dumps(p, ensure_ascii=False, indent=2))
@@ -159,7 +159,7 @@ class JwtStudio(QWidget):
             header, payload, _sig, _si = jwtlib.decode(t)
         except Exception as e:
             self.out.setPlainText("")
-            self.status.setText("invalid token ✗ | توكن غلط ✗ " + str(e)[:120])
+            self.status.setText(T("invalid token ✗ | توكن غلط ✗ ") + str(e)[:120])
             return
         self.alg.setCurrentText(header.get("alg", self.alg.currentText()))
         self.claims.setPlainText(json.dumps(payload, ensure_ascii=False, indent=2))
@@ -177,11 +177,11 @@ class JwtStudio(QWidget):
         try:
             header, payload, sig, si = jwtlib.decode(t)
         except Exception as e:
-            self.status.setText("invalid token ✗ | توكن غلط ✗ " + str(e)[:120])
+            self.status.setText(T("invalid token ✗ | توكن غلط ✗ ") + str(e)[:120])
             return
         alg = header.get("alg", "")
         if alg not in jwtlib.ALGS:
-            self.status.setText("unknown alg | خوارزمية غير مدعومة: " + alg)
+            self.status.setText(T("unknown alg | خوارزمية غير مدعومة: ") + alg)
             return
         k = self.key.toPlainText().strip()
         if not k:
@@ -192,8 +192,8 @@ class JwtStudio(QWidget):
         except Exception as e:
             ok, err = False, str(e)
         self.decode()
-        self.status.setText(("VALID signature ✓ | توقيع سليم ✓" if ok
-                             else "INVALID ✗ | غير سليم ✗ " + err[:120]))
+        self.status.setText((T("VALID signature ✓ | توقيع سليم ✓") if ok
+                             else T("INVALID ✗ | غير سليم ✗ ") + err[:120]))
 
     def generate(self):
         alg = self.alg.currentText()
@@ -204,8 +204,8 @@ class JwtStudio(QWidget):
             self.status.setText(T("secret generated ✓ | تم توليد السر ✓"))
             return
         if _which("openssl") is None:
-            self.status.setText("openssl was not found on this machine; the Z Code package depends on it, "
-                                "reinstall Z Code | openssl غير موجود، وحزمة Z Code تعتمد عليه. أعد تثبيت Z Code")
+            self.status.setText(T("openssl was not found on this machine; the Z Code package depends on it, "
+                                "reinstall Z Code | openssl غير موجود، وحزمة Z Code تعتمد عليه. أعد تثبيت Z Code"))
             return
         self.status.setText(T("generating… | جارٍ التوليد…"))
         self.gen.setEnabled(False)
@@ -217,14 +217,14 @@ class JwtStudio(QWidget):
     def _gen_done(self, alg, priv, pub):
         self.gen.setEnabled(True)
         if not priv:
-            self.status.setText("key generation failed | فشل توليد المفتاح: " + pub[:150])
+            self.status.setText(T("key generation failed | فشل توليد المفتاح: ") + pub[:150])
             return
         self.key.setPlainText(priv if self.show_pub.isChecked() else pub)
         self.out.setPlainText("PRIVATE KEY (sign with this, keep it secret) | المفتاح الخاص (للتوقيع، احتفظ به سرًا):\n" + priv +
                               "\nPUBLIC KEY (share / verify with this) | المفتاح العام (للتحقق والمشاركة):\n" + pub)
         self.status.setText(
-            "generated ✓ private key in the key box, public key below - save them yourself, Z Code keeps nothing | "
-            "تم توليد المفتاحين ✓ الخاص في حقل المفتاح والعام بالأسفل. احفظهما بنفسك. لا يحفظ Z Code شيئًا.")
+            T("generated ✓ private key in the key box, public key below - save them yourself, Z Code keeps nothing | "
+            "تم توليد المفتاحين ✓ الخاص في حقل المفتاح والعام بالأسفل. احفظهما بنفسك. لا يحفظ Z Code شيئًا."))
 
     def copy_token(self):
         from PyQt5.QtWidgets import QApplication
@@ -244,12 +244,12 @@ class JwtStudio(QWidget):
         try:
             payload = json.loads(self.claims.toPlainText() or "{}")
         except Exception as e:
-            self.status.setText("claims JSON error | خطأ في الجيسون: " + str(e)[:100])
+            self.status.setText(T("claims JSON error | خطأ في الجيسون: ") + str(e)[:100])
             return
         try:
             tok = jwtlib.encode_and_sign(alg, payload, k)
         except Exception as e:
-            self.status.setText("sign failed | فشل التوقيع: " + str(e)[:150])
+            self.status.setText(T("sign failed | فشل التوقيع: ") + str(e)[:150])
             return
         self.token.setPlainText(tok)
         self.out.setPlainText("JWT:\n" + tok)

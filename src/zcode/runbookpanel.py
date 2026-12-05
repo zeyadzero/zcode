@@ -182,7 +182,7 @@ class RunbookPanel(QWidget):
         except Exception as e:
             self.start_btn.setEnabled(True)
             self.stop_btn.setEnabled(False)
-            self.state.setText('<span style="color:#E5484D">فشل بدء التسجيل | could not start recording: %s</span>' % e)
+            self.state.setText(T('<span style="color:#E5484D">فشل بدء التسجيل | could not start recording: %s</span>' % e))
             QMessageBox.warning(self, "Runbook", "فشل بدء التسجيل | could not start recording:\n%s" % e)
 
     def _start_impl(self):

@@ -369,7 +369,7 @@ class SecretsEnvPage(CmdRunner):
             parts.append(T("different values | قيم مختلفة") + ": " + ", ".join(different))
         if getattr(self, "_env_missing", False):
             parts.append("no .env in the project folder | لا يوجد .env في مجلد المشروع")
-        self.summary.setText("\n".join(parts) if parts else "in sync ✓ | متطابقين ✓")
+        self.summary.setText("\n".join(parts) if parts else T("in sync ✓ | متطابقين ✓"))
 
 
 class K8sLivePanel(QWidget):

@@ -180,7 +180,7 @@ class UsersDialog(QDialog):
         if not u:
             return
         d = QDialog(self)
-        d.setWindowTitle("امنح | grant" if grant else "سحب | revoke")
+        d.setWindowTitle(T("امنح | grant") if grant else T("سحب | revoke"))
         f = QFormLayout(d)
         privs = QLineEdit("SELECT")
         db = QLineEdit("*")
@@ -311,8 +311,8 @@ class BackupDialog(QDialog):
         except Exception as e:
             QMessageBox.warning(self, "Backup | نسخ", "%s" % e)
             return
-        self.status.setText("✓ تم نسخ %d عنصر، %d صف/مفتاح | backed up %d objects, %d rows/keys → %s"
-                            % (objs, rows, objs, rows, p))
+        self.status.setText(T("✓ تم نسخ %d عنصر، %d صف/مفتاح | backed up %d objects, %d rows/keys → %s"
+                            % (objs, rows, objs, rows, p)))
 
 
 class RestoreDialog(QDialog):
@@ -365,7 +365,7 @@ class RestoreDialog(QDialog):
         except Exception as e:
             QMessageBox.warning(self, "Restore | استعادة", "%s" % e)
             return
-        self.status.setText("✓ تم تنفيذ %d عنصر/أمر | restored %d statements/objects" % (n, n))
+        self.status.setText(T("✓ تم تنفيذ %d عنصر/أمر | restored %d statements/objects" % (n, n)))
 
 
 class RoutineEditDialog(QDialog):

@@ -3,6 +3,7 @@ import os
 import re
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QFormLayout, QLabel, QLineEdit, QCheckBox,
                              QPushButton, QPlainTextEdit, QFileDialog, QApplication)
+from .i18n import T
 
 
 def _name(s):
@@ -121,7 +122,7 @@ class _GenBase(QWidget):
             return None
         with open(path, "w", encoding="utf-8") as f:
             f.write(self.out.toPlainText())
-        self.warn.setText("Saved: %s | تم الحفظ: %s" % (path, path))
+        self.warn.setText(T("Saved: %s | تم الحفظ: %s" % (path, path)))
         return path
 
     _ask_overwrite = None
@@ -158,7 +159,7 @@ class TerraformGen(_GenBase):
                                              self.itype.text().strip() or "t3.micro", self.ami.text().strip(),
                                              self.key.text().strip(), self.cidr.text().strip() or "0.0.0.0/0",
                                              self.vpc.isChecked(), self.http.isChecked(), self.s3.isChecked()))
-        from .i18n import set_textT
+        from .i18n import set_textT, T
         w = terraform_warning(self.cidr.text())
         if w:
             set_textT(self.warn, w)

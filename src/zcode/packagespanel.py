@@ -321,7 +321,7 @@ class PackagesPanel(QWidget):
             return False
         exe = prog if os.path.isabs(prog) else shutil.which(prog)
         if not exe:
-            self.status.setText("'%s' is not installed. | '%s' غير مثبّت." % (prog, prog))
+            self.status.setText(T("'%s' is not installed. | '%s' غير مثبّت." % (prog, prog)))
             return False
         self._job, self._buf = job, ""
         self._job_key = (self.eco.currentText(), self.current_project())
@@ -385,8 +385,8 @@ class PackagesPanel(QWidget):
                 self._outdated = {}
                 self.out.appendPlainText(buf)
             self._fill()
-            self.status.setText("%d package(s) with updates | %d فيها تحديث"
-                                % (len(self._outdated), len(self._outdated)))
+            self.status.setText(T("%d package(s) with updates | %d فيها تحديث"
+                                % (len(self._outdated), len(self._outdated))))
         else:
             ok = code == 0
             self.out.appendPlainText("[exit %d] %s" % (code, "done | تمام" if ok else "failed | فشل"))
@@ -407,7 +407,7 @@ class PackagesPanel(QWidget):
         self._outdated = {}
         note = self._env_note(eco, project)
         if tool_path(eco) is None and eco != "pip":
-            self.status.setText("%s is not installed on this machine. | الأداة غير مثبّتة." % TOOL[eco])
+            self.status.setText(T("%s is not installed on this machine. | الأداة غير مثبّتة." % TOOL[eco]))
             self._rows = []
             self._fill()
             return

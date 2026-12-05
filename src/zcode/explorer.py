@@ -153,25 +153,25 @@ class FileExplorer(QWidget):
         p = self.model.filePath(idx) if idx.isValid() else None
         m = QMenu(self)
         if p and os.path.isfile(p):
-            m.addAction("Open | فتح", lambda: self.file_open.emit(p))
-        m.addAction("New file... | ملف جديد…", lambda: self.new_file(self._target_dir(p)))
-        m.addAction("New folder... | مجلد جديد…", lambda: self.new_folder(self._target_dir(p)))
+            m.addAction(T("Open | فتح"), lambda: self.file_open.emit(p))
+        m.addAction(T("New file... | ملف جديد…"), lambda: self.new_file(self._target_dir(p)))
+        m.addAction(T("New folder... | مجلد جديد…"), lambda: self.new_folder(self._target_dir(p)))
         if p:
             m.addSeparator()
-            m.addAction("Rename... | إعادة تسمية…", lambda: self.rename(p))
-            m.addAction("Delete... | حذف…", lambda: self.delete(p))
+            m.addAction(T("Rename... | إعادة تسمية…"), lambda: self.rename(p))
+            m.addAction(T("Delete... | حذف…"), lambda: self.delete(p))
             m.addSeparator()
-            m.addAction("Copy path | نسخ المسار", lambda: QApplication.clipboard().setText(p))
-            m.addAction("Copy relative path | نسخ المسار النسبي",
+            m.addAction(T("Copy path | نسخ المسار"), lambda: QApplication.clipboard().setText(p))
+            m.addAction(T("Copy relative path | نسخ المسار النسبي"),
                         lambda: QApplication.clipboard().setText(os.path.relpath(p, self.root_path)))
-            m.addAction("Reveal in file manager | عرض في مدير الملفات",
+            m.addAction(T("Reveal in file manager | عرض في مدير الملفات"),
                         lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(self._target_dir(p))))
-            m.addAction("Open terminal here | فتح طرفية هنا",
+            m.addAction(T("Open terminal here | فتح طرفية هنا"),
                         lambda: self.terminal_here.emit(self._target_dir(p)))
             m.addSeparator()
-            m.addAction("Properties | خصائص", lambda: self.properties(p))
+            m.addAction(T("Properties | خصائص"), lambda: self.properties(p))
         else:
-            m.addAction("Refresh | تحديث", lambda: self.set_root(self.root_path))
+            m.addAction(T("Refresh | تحديث"), lambda: self.set_root(self.root_path))
         from .i18n import T
         for a in m.actions():
             if a.text():

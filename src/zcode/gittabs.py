@@ -164,7 +164,7 @@ class ConflictsPage(_GitPage):
         for p in paths:
             self.list.addItem(p)
         if paths:
-            self.status.setText("%d conflicted file(s) | %d ملف متعارض" % (len(paths), len(paths)))
+            self.status.setText(T("%d conflicted file(s) | %d ملف متعارض" % (len(paths), len(paths))))
         else:
             self.status.setText(T("no conflicts ✓ | لا توجد تعارضات ✓"))
 
@@ -331,7 +331,7 @@ class ChangelogPage(_GitPage):
             return
         groups = group_commits(out)
         bump = semver_bump(groups, out)
-        self.bump.setText("suggested bump | الاقتراح: " + bump)
+        self.bump.setText(T("suggested bump | الاقتراح: ") + bump)
         import datetime
         ver = self.ver.text().strip() or "vNEXT"
         self._md = render_changelog(groups, ver, datetime.date.today().isoformat())
@@ -443,7 +443,7 @@ class StashPage(_GitPage):
         self._rows = parse_stash_list(out)
         for r in self._rows:
             self.list.addItem("%s: %s" % (r["ref"], r["msg"]))
-        self.status.setText("" if self._rows else "no stashes | لا توجد Stash")
+        self.status.setText("" if self._rows else T("no stashes | لا توجد Stash"))
 
     def _push(self):
         args = ["stash", "push"]
@@ -575,7 +575,7 @@ class BlamePage(_GitPage):
             for j, v in enumerate(r):
                 self.table.setItem(i, j, QTableWidgetItem(v))
         self.status.setText(("%s | %s" % (plural_pair(len(rows),"line")[0], plural_pair(len(rows),"line")[1])) +
-                            (" (showing first 2000) | (يظهر أول 2000)" if len(rows) > 2000 else ""))
+                            (T(" (showing first 2000) | (يظهر أول 2000)") if len(rows) > 2000 else ""))
 
 
 def parse_blame(out):

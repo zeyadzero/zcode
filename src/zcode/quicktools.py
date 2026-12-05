@@ -106,7 +106,7 @@ class QuickTools(QWidget):
     def _jwt(self):
         w, lay = _page(self)
         src = QPlainTextEdit()
-        src.setPlaceholderText("الصق التوكن | paste JWT…")
+        src.setPlaceholderText(T("الصق التوكن | paste JWT…"))
         out = QPlainTextEdit(); out.setReadOnly(True)
         status = QLabel("")
         def dec():
@@ -124,7 +124,7 @@ class QuickTools(QWidget):
                 status.setText(T("OK ✓ (signature not verified) | سليم ✓ (لم يُتحقق من التوقيع)"))
             except Exception as ex:
                 out.setPlainText("")
-                status.setText("invalid token ✗ | توكن غلط ✗ " + str(ex)[:120])
+                status.setText(T("invalid token ✗ | توكن غلط ✗ ") + str(ex)[:120])
         btn = QPushButton("Decode | فك الترميز")
         btn.setObjectName("accent")
         btn.clicked.connect(dec)
@@ -151,14 +151,14 @@ class QuickTools(QWidget):
     def _regex(self):
         w, lay = _page(self)
         pat = QLineEdit()
-        pat.setPlaceholderText(r"pattern, e.g. (\d+)-(\d+) | النمط، مثال: (\d+)-(\d+)")
+        pat.setPlaceholderText(T(r"pattern, e.g. (\d+)-(\d+) | النمط، مثال: (\d+)-(\d+)"))
         flags_row = QHBoxLayout()
         from PyQt5.QtWidgets import QCheckBox
         f_i = QCheckBox("i"); f_m = QCheckBox("m"); f_s = QCheckBox("s")
         for f in (f_i, f_m, f_s):
             flags_row.addWidget(f)
         flags_row.addStretch(1)
-        src = QPlainTextEdit(); src.setPlaceholderText("النص | test text…")
+        src = QPlainTextEdit(); src.setPlaceholderText(T("النص | test text…"))
         out = QPlainTextEdit(); out.setReadOnly(True)
         def go():
             flags = 0
@@ -214,7 +214,7 @@ class QuickTools(QWidget):
     def _envjson(self):
         w, lay = _page(self)
         src = QPlainTextEdit()
-        src.setPlaceholderText("NAME=value\n... | الاسم=القيمة")
+        src.setPlaceholderText(T("NAME=value\n... | الاسم=القيمة"))
         out = QPlainTextEdit(); out.setReadOnly(True)
         def to_json():
             d = {}
@@ -257,7 +257,7 @@ class QuickTools(QWidget):
         path = QLineEdit(self._get_cwd() or os.getcwd())
         pick = QPushButton("…")
         pick.clicked.connect(lambda: path.setText(
-            QFileDialog.getExistingDirectory(w, "المجلد | directory", path.text()) or path.text()))
+            QFileDialog.getExistingDirectory(w, T("المجلد | directory"), path.text()) or path.text()))
         go = QPushButton("Scan | فحص")
         go.setObjectName("accent")
         stop = QPushButton("Stop | إيقاف")

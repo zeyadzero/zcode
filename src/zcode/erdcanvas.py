@@ -347,17 +347,17 @@ class ErdPage(QWidget):
         try:
             self.scene.load(b, name)
             self.view.fitInView(self.scene._target_rect(), Qt.KeepAspectRatio)
-            self.info.setText("%d جدول، %d علاقة | %d tables, %d relations"
+            self.info.setText(T("%d جدول، %d علاقة | %d tables, %d relations"
                               % (len(self.scene.boxes), len(self.scene.edges),
-                                 len(self.scene.boxes), len(self.scene.edges)))
+                                 len(self.scene.boxes), len(self.scene.edges))))
         except Exception as e:
-            self.info.setText("خطأ | error: %s" % e)
+            self.info.setText(T("خطأ | error: %s" % e))
 
     def _isolate_sel(self):
         names = [b.name for b in self.scene.boxes.values() if b.isSelected()]
         if names:
             self.scene.isolate(names)
-        self.info.setText("%d جدول ظاهر | %d tables shown" % (len(self.scene.boxes), len(self.scene.boxes)))
+        self.info.setText(T("%d جدول ظاهر | %d tables shown" % (len(self.scene.boxes), len(self.scene.boxes))))
 
     def _export(self, kind):
         if not self.scene.boxes:
@@ -372,7 +372,7 @@ class ErdPage(QWidget):
             getattr(self.scene, "export_" + kind)(path)
             self.info.setText("✓ %s" % path)
         except Exception as e:
-            self.info.setText("خطأ | error: %s" % e)
+            self.info.setText(T("خطأ | error: %s" % e))
 
     def hideEvent(self, ev):
         try:

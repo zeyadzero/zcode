@@ -1008,7 +1008,7 @@ class MainWindow(HubHost, QMainWindow):
             a.triggered.connect(lambda _=False, p=f: self.open_path(p))
             self.m_recent.addAction(a)
         if not recents:
-            self.m_recent.addAction("(empty) | (فارغ)").setEnabled(False)
+            self.m_recent.addAction(T("(empty) | (فارغ)")).setEnabled(False)
 
     def _push_recent(self, path):
         if not path:

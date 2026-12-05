@@ -119,7 +119,7 @@ class SearchPanel(QWidget):
                 it.setData(0, Qt.UserRole, (path, int(ln)))
                 top.addChild(it)
         self.tree.expandAll()
-        self.status.setText(f"{len(hits)} نتيجة | results" if hits else "لا توجد نتائج | no results")
+        self.status.setText(T(f"{len(hits)} نتيجة | results") if hits else T("لا توجد نتائج | no results"))
 
     def _jump(self, item, _col):
         data = item.data(0, Qt.UserRole)

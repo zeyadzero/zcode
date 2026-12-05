@@ -337,7 +337,7 @@ class Edge(QGraphicsItem):
         menu = QMenu()
         for s in ("straight", "ortho", "curved"):
             menu.addAction("style: " + s, lambda st=s: self._set_style(st))
-        menu.addAction("edit label | تسمية الوصلة", self._edit_label)
+        menu.addAction(T("edit label | تسمية الوصلة"), self._edit_label)
         menu.exec_(ev.screenPos())
 
     def _set_style(self, st):
@@ -523,29 +523,29 @@ class DrawCanvas(QGraphicsView):
         item = self.itemAt(ev.pos())
         menu = QMenu(self)
         if isinstance(item, ShapeItem):
-            menu.addAction("rename | إعادة تسمية", lambda: self.panel.rename_item(item))
-            menu.addAction("color... | لون", lambda: self.panel.color_item(item))
+            menu.addAction(T("rename | إعادة تسمية"), lambda: self.panel.rename_item(item))
+            menu.addAction(T("color... | لون"), lambda: self.panel.color_item(item))
             menu.addSeparator()
             am = menu.addMenu("align | محاذاة")
             for key, lbl in (("left", "left | يسار"), ("center", "center | نص"),
                              ("right", "right | يمين"), ("top", "top | أعلى"),
                              ("middle", "middle | وسط"), ("bottom", "bottom | أسفل")):
                 am.addAction(lbl, lambda kk=key: self.panel.align_selected(kk))
-            am.addAction("distribute H | توزيع أفقي", lambda: self.panel.distribute_selected("h"))
-            am.addAction("distribute V | توزيع رأسي", lambda: self.panel.distribute_selected("v"))
-            menu.addAction("group | تجميع  Ctrl+G", self.panel.group_selected)
-            menu.addAction("ungroup | فك التجميع", self.panel.ungroup_selected)
+            am.addAction(T("distribute H | توزيع أفقي"), lambda: self.panel.distribute_selected("h"))
+            am.addAction(T("distribute V | توزيع رأسي"), lambda: self.panel.distribute_selected("v"))
+            menu.addAction(T("group | تجميع  Ctrl+G"), self.panel.group_selected)
+            menu.addAction(T("ungroup | فك التجميع"), self.panel.ungroup_selected)
             lm = menu.addMenu("layer | طبقة")
             for lay in self.panel.layer_names():
                 lm.addAction(lay, lambda ln=lay: self.panel.set_layer(item, ln))
             menu.addSeparator()
-            menu.addAction("delete | مسح", self.panel.delete_selected)
+            menu.addAction(T("delete | مسح"), self.panel.delete_selected)
         else:
-            menu.addAction("paste | لصق  Ctrl+V", self.panel.paste)
-            menu.addAction("select all | تحديد الكل  Ctrl+A", lambda: [
+            menu.addAction(T("paste | لصق  Ctrl+V"), self.panel.paste)
+            menu.addAction(T("select all | تحديد الكل  Ctrl+A"), lambda: [
                 it.setSelected(True) for it in self.panel.items()])
             menu.addSeparator()
-            menu.addAction("zoom fit | ملاءمة", self.panel.zoom_fit)
+            menu.addAction(T("zoom fit | ملاءمة"), self.panel.zoom_fit)
             menu.addAction("zoom reset 100%", lambda: self.resetTransform())
         menu.exec_(ev.globalPos())
 
@@ -905,7 +905,7 @@ class DrawPanel(QWidget):
             self.status.setText(T("حدّد عنصرًا أولًا | select something to delete first"))
             return
         self._snapshot_push()
-        self.status.setText("تم حذف %d | deleted %d" % (len(sel), len(sel)))
+        self.status.setText(T("تم حذف %d | deleted %d" % (len(sel), len(sel))))
         for it in sel:
             if isinstance(it, Edge):
                 for node in (it.a, it.b):
@@ -929,7 +929,7 @@ class DrawPanel(QWidget):
             "edges": [{"a": idx[id(e.a)], "b": idx[id(e.b)], "label": e.label, "style": e.style}
                       for e in self.edges() if e.a in sel and e.b in sel],
         }
-        self.status.setText("تم نسخ %d | copied" % len(sel))
+        self.status.setText(T("تم نسخ %d | copied" % len(sel)))
 
     def paste(self):
         if not self._clipboard:
@@ -948,7 +948,7 @@ class DrawPanel(QWidget):
         for e in self._clipboard["edges"]:
             self.canvas._scene.addItem(
                 Edge(shapes[e["a"]], shapes[e["b"]], e.get("label", ""), e.get("style", "straight")))
-        self.status.setText("تم لصق %d | pasted %d" % (len(shapes), len(shapes)))
+        self.status.setText(T("تم لصق %d | pasted %d" % (len(shapes), len(shapes))))
 
     def group_selected(self):
         sel = self._selected_shapes()
@@ -959,7 +959,7 @@ class DrawPanel(QWidget):
         gid = self._group_seq
         for s in sel:
             s.group_id = gid
-        self.status.setText("تم التجميع | grouped %d" % len(sel))
+        self.status.setText(T("تم التجميع | grouped %d" % len(sel)))
 
     def ungroup_selected(self):
         sel = [s for s in self._selected_shapes() if s.group_id is not None]
@@ -968,7 +968,7 @@ class DrawPanel(QWidget):
             return
         for s in self._selected_shapes():
             s.group_id = None
-        self.status.setText("تم فك التجميع ✓ | ungrouped %d" % len(sel))
+        self.status.setText(T("تم فك التجميع ✓ | ungrouped %d" % len(sel)))
 
     def rename_item(self, it):
         if not isinstance(it, ShapeItem):
@@ -1105,7 +1105,7 @@ class DrawPanel(QWidget):
             self.conn_act.setChecked(on)
         if not on:
             self.canvas._connect_src = None
-        self.status.setText("انقر شكلين للتوصيل | click two shapes" if on else "")
+        self.status.setText(T("انقر شكلين للتوصيل | click two shapes") if on else "")
 
     # ---------- files ----------
     def open_diagram(self):
@@ -1117,7 +1117,7 @@ class DrawPanel(QWidget):
         try:
             self.open_path(path)
         except Exception as e:
-            self.status.setText("فشل الفتح | open failed: %s" % e)
+            self.status.setText(T("فشل الفتح | open failed: %s" % e))
 
     def open_path(self, path):
         with open(path, encoding="utf-8") as f:
@@ -1136,7 +1136,7 @@ class DrawPanel(QWidget):
         self._snapshot_push()
         self.load_model(model)
         self._file = path if low.endswith(".zdraw") else None
-        self.status.setText("تم الفتح ✓ | opened: " + os.path.basename(path))
+        self.status.setText(T("تم الفتح ✓ | opened: ") + os.path.basename(path))
 
     def save_diagram(self):
         if getattr(self, "_file", None):
@@ -1164,7 +1164,7 @@ class DrawPanel(QWidget):
             text = json.dumps(self.to_model(), indent=1, ensure_ascii=False)
         with open(path, "w", encoding="utf-8") as f:
             f.write(text)
-        self.status.setText("تم الحفظ ✓ | saved: " + os.path.basename(path))
+        self.status.setText(T("تم الحفظ ✓ | saved: ") + os.path.basename(path))
 
     # ---------- model ----------
     def to_model(self):
@@ -1210,7 +1210,7 @@ class DrawPanel(QWidget):
         self._snapshot_push()
         self.load_model(copy.deepcopy(TEMPLATES[name]))
         self.tpl.setCurrentIndex(0)
-        self.status.setText("template | قالب: " + name)
+        self.status.setText(T("template | قالب: ") + name)
 
     def _zoom_by(self, f):
         self.canvas.scale(f, f)
@@ -1314,7 +1314,7 @@ document.querySelectorAll('.node').forEach(n => n.addEventListener('click', () =
         if path:
             with open(path, "w", encoding="utf-8") as f:
                 f.write(body)
-            self.status.setText("تم التصدير ✓ | exported: " + os.path.basename(path))
+            self.status.setText(T("تم التصدير ✓ | exported: ") + os.path.basename(path))
 
     def export_png(self):
         if not self.items():
@@ -1331,7 +1331,7 @@ document.querySelectorAll('.node').forEach(n => n.addEventListener('click', () =
         self.canvas._scene.render(p, source=rect)
         p.end()
         img.save(path)
-        self.status.setText("تم التصدير ✓ | exported: " + os.path.basename(path))
+        self.status.setText(T("تم التصدير ✓ | exported: ") + os.path.basename(path))
 
     def export_pdf(self):
         if not self.items():
@@ -1348,7 +1348,7 @@ document.querySelectorAll('.node').forEach(n => n.addEventListener('click', () =
         target = QRectF(0, 0, writer.width(), writer.height())
         self.canvas._scene.render(p, target, rect, Qt.KeepAspectRatio)
         p.end()
-        self.status.setText("تم التصدير ✓ | exported: " + os.path.basename(path))
+        self.status.setText(T("تم التصدير ✓ | exported: ") + os.path.basename(path))
 
     # ---------- auto-build from project ----------
     def auto_build(self):

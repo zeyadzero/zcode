@@ -469,7 +469,7 @@ class SecurityTools(QWidget):
             c = severity_counts(self._rows)
             self.t_summary.setText("  ".join("%s: %d" % (k, c[k]) for k in SEV_ORDER))
             self._fill_trivy()
-            self.status.setText("%d finding(s). | %d نتيجة" % (len(self._rows), len(self._rows)))
+            self.status.setText(T("%d finding(s). | %d نتيجة" % (len(self._rows), len(self._rows))))
         elif job == "v-status":
             s = parse_vault_status(buf)
             if s:
@@ -486,7 +486,7 @@ class SecurityTools(QWidget):
         elif job == "v-get":
             self._vault_data, ver = parse_vault_kv(buf)
             self._fill_vault_data(False)
-            self.v_info.setText("%d key(s)%s. Values are masked. | القيم مخفية" % (
-                len(self._vault_data), (" (version %s)" % ver) if ver else ""))
+            self.v_info.setText(T("%d key(s)%s. Values are masked. | القيم مخفية" % (
+                len(self._vault_data), (" (version %s)" % ver) if ver else "")))
         elif job in ("sonar", "v-put"):
             self.out.appendPlainText("[exit %d] %s" % (code, "done | تمام" if code == 0 else "failed | فشل"))

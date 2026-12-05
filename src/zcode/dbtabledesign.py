@@ -411,7 +411,7 @@ class EditTableDialog(QDialog):
         if not self._apply(st, "تغيير اسم الجدول | rename table"):
             return
         self.table = new.strip()
-        self.setWindowTitle("تصميم %s | design %s" % (self.table, self.table))
+        self.setWindowTitle(T("تصميم %s | design %s" % (self.table, self.table)))
         self._reload()
 
     def _create_idx(self):

@@ -143,8 +143,8 @@ class MermaidPanel(QWidget):
             self.status.setText(T("rendered ✓ | تم الرسم ✓"))
         else:
             self.status.setText(
-                "WebEngine missing, no live preview - the .mmd source and Save still work. | "
-                "WebEngine غير مثبّت - لا توجد معاينة حية، لكن الحفظ يعمل")
+                T("WebEngine missing, no live preview - the .mmd source and Save still work. | "
+                "WebEngine غير مثبّت - لا توجد معاينة حية، لكن الحفظ يعمل"))
 
     def save_src(self):
         f, _ = QFileDialog.getSaveFileName(self, "Save Mermaid source", "diagram.mmd",
@@ -152,7 +152,7 @@ class MermaidPanel(QWidget):
         if f:
             with open(f, "w", encoding="utf-8") as fh:
                 fh.write(self.src.toPlainText())
-            self.status.setText("saved | تم الحفظ: " + f)
+            self.status.setText(T("saved | تم الحفظ: ") + f)
 
     def _grab_svg(self, cb):
         if not (HAS_WEBENGINE and self.preview.view is not None):
@@ -166,20 +166,20 @@ class MermaidPanel(QWidget):
         def got(svg):
             if not svg:
                 self.status.setText(
-                    "nothing rendered yet - press Render first | لا توجد رسمة بعد - انقر زر رسم أولًا")
+                    T("nothing rendered yet - press Render first | لا توجد رسمة بعد - انقر زر رسم أولًا"))
                 return
             f, _ = QFileDialog.getSaveFileName(self, "Export SVG", "diagram.svg", "SVG (*.svg)")
             if f:
                 with open(f, "w", encoding="utf-8") as fh:
                     fh.write(svg)
-                self.status.setText("saved | تم الحفظ: " + f)
+                self.status.setText(T("saved | تم الحفظ: ") + f)
         self._grab_svg(got)
 
     def export_png(self):
         def got(svg):
             if not svg:
                 self.status.setText(
-                    "nothing rendered yet - press Render first | لا توجد رسمة بعد - انقر زر رسم أولًا")
+                    T("nothing rendered yet - press Render first | لا توجد رسمة بعد - انقر زر رسم أولًا"))
                 return
             f, _ = QFileDialog.getSaveFileName(self, "Export PNG", "diagram.png", "PNG (*.png)")
             if not f:
@@ -201,7 +201,7 @@ class MermaidPanel(QWidget):
                 r.render(p, QRectF(0, 0, w, h))
                 p.end()
                 img.save(f)
-                self.status.setText("saved | تم الحفظ: " + f)
+                self.status.setText(T("saved | تم الحفظ: ") + f)
             except Exception as e:
-                self.status.setText("PNG export failed | فشل تصدير PNG: " + str(e))
+                self.status.setText(T("PNG export failed | فشل تصدير PNG: ") + str(e))
         self._grab_svg(got)

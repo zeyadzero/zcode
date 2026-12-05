@@ -279,20 +279,20 @@ class NetCanvas(QGraphicsView):
         menu = QMenu(self)
         if isinstance(item, DeviceItem):
             n = item.dev_name
-            menu.addAction("CLI | الطرفية", lambda: self.panel.open_cli(n))
-            menu.addAction("rename | إعادة تسمية", lambda: self.panel.rename_device(n))
-            menu.addAction("ping from here... | Ping من هنا", lambda: self.panel.ping_from(n))
+            menu.addAction(T("CLI | الطرفية"), lambda: self.panel.open_cli(n))
+            menu.addAction(T("rename | إعادة تسمية"), lambda: self.panel.rename_device(n))
+            menu.addAction(T("ping from here... | Ping من هنا"), lambda: self.panel.ping_from(n))
             menu.addSeparator()
-            menu.addAction("change icon | تغيير الأيقونة…", lambda: self.panel.pick_icon_for(n))
-            menu.addAction("reset icon | استعادة الأيقونة", lambda: self.panel.reset_device_icon(n))
+            menu.addAction(T("change icon | تغيير الأيقونة…"), lambda: self.panel.pick_icon_for(n))
+            menu.addAction(T("reset icon | استعادة الأيقونة"), lambda: self.panel.reset_device_icon(n))
             menu.addSeparator()
-            menu.addAction("delete | مسح", lambda: self.panel.delete_device(n))
+            menu.addAction(T("delete | مسح"), lambda: self.panel.delete_device(n))
         elif isinstance(item, LinkItem):
-            menu.addAction("link up/down | تشغيل/إيقاف Link",
+            menu.addAction(T("link up/down | تشغيل/إيقاف Link"),
                            lambda: self.panel.toggle_link(item))
-            menu.addAction("delete cable | حذف الكابل", lambda: self.panel.delete_link(item))
+            menu.addAction(T("delete cable | حذف الكابل"), lambda: self.panel.delete_link(item))
         else:
-            menu.addAction("delete selected | حذف المحدد", self.panel.delete_selected)
+            menu.addAction(T("delete selected | حذف المحدد"), self.panel.delete_selected)
         menu.exec_(ev.globalPos())
 
     def keyPressEvent(self, ev):
@@ -579,22 +579,22 @@ class NetLabPanel(QWidget):
             self.show_pdu(events)
             ok_n += 1 if okk else 0
             fail_n += 0 if okk else 1
-        self.status.setText("ping all: %d ok, %d failed | Ping للكل: نجح %d، فشل %d" % (ok_n, fail_n, ok_n, fail_n))
+        self.status.setText(T("ping all: %d ok, %d failed | Ping للكل: نجح %d، فشل %d" % (ok_n, fail_n, ok_n, fail_n)))
 
     def _host_tool(self, tool, cmd_t, tip):
         import shutil as _sh
         from PyQt5.QtWidgets import QInputDialog as QID
         if not _sh.which(tool):
             self.status.setText(
-                "%s is part of the Z Code package: reinstall Z Code to get it. | %s يأتي مع حزمة Z Code. أعد تثبيت Z Code ليُثبَّت."
-                % (tool, tool))
+                T("%s is part of the Z Code package: reinstall Z Code to get it. | %s يأتي مع حزمة Z Code. أعد تثبيت Z Code ليُثبَّت."
+                % (tool, tool)))
             return
         target, ok = QID.getText(self, tool, tip)
         if not ok or not target.strip():
             return
         if self.run_in_terminal:
             self.run_in_terminal(cmd_t.format(t=target.strip()))
-            self.status.setText("running in the terminal | قيد التشغيل في الطرفية: " + cmd_t.format(t=target.strip()))
+            self.status.setText(T("running in the terminal | قيد التشغيل في الطرفية: ") + cmd_t.format(t=target.strip()))
         else:
             self.status.setText(T("no terminal available | لا توجد طرفية متاحة"))
 
@@ -632,7 +632,7 @@ class NetLabPanel(QWidget):
         name = "%s%d" % (base, n)
         self.topo.add(name, kind, x, y)
         self.canvas._scene.addItem(DeviceItem(name, kind, x, y))
-        self.status.setText("added %s | تمت إضافة %s" % (name, name))
+        self.status.setText(T("added %s | تمت إضافة %s" % (name, name)))
         self._refresh_guide()
 
     def device_moved(self, name, x, y):
@@ -670,7 +670,7 @@ class NetLabPanel(QWidget):
         if not sel:
             self.status.setText(T("حدّد جهازًا أو كابلًا أولًا | select a device or cable to delete first"))
             return
-        self.status.setText("تم حذف %d | deleted %d" % (len(sel), len(sel)))
+        self.status.setText(T("تم حذف %d | deleted %d" % (len(sel), len(sel))))
         for it in list(self.canvas._scene.selectedItems()):
             if isinstance(it, DeviceItem):
                 self.delete_device(it.dev_name)
@@ -688,7 +688,7 @@ class NetLabPanel(QWidget):
             self.place_kind = None
             for b in self._place_btns:
                 b.setChecked(False)
-        self.status.setText("انقر جهازين للتوصيل | click two devices" if on else "")
+        self.status.setText(T("انقر جهازين للتوصيل | click two devices") if on else "")
 
     def cable_click(self, item):
         if self._cable_src is None:
@@ -702,7 +702,7 @@ class NetLabPanel(QWidget):
         if link is None:
             self.status.setText(T("لا يوجد منفذ فارغ | no free port"))
         else:
-            self.status.setText("connected %s (%s) ↔ %s (%s) | تم توصيل %s (%s) ↔ %s (%s)" % (a, link[1], b, link[3], a, link[1], b, link[3]))
+            self.status.setText(T("connected %s (%s) ↔ %s (%s) | تم توصيل %s (%s) ↔ %s (%s)" % (a, link[1], b, link[3], a, link[1], b, link[3])))
         self.rebuild_links()
 
     def refresh_links(self):
@@ -745,7 +745,7 @@ class NetLabPanel(QWidget):
             return
         okk, events, reason = self.topo.ping(name, ip.strip())
         self.show_pdu(events)
-        self.status.setText(("نجح ✓ | " if okk else "فشل ✗ | ") + reason)
+        self.status.setText((T("نجح ✓ | ") if okk else T("فشل ✗ | ")) + reason)
         if events:
             self.animate_events(events)
 
@@ -816,7 +816,7 @@ class NetLabPanel(QWidget):
         item.icon_id = d.chosen
         self.custom_icons[name] = d.chosen
         item.update()
-        self.status.setText("تم تغيير الأيقونة ✓ | icon set: " + d.chosen)
+        self.status.setText(T("تم تغيير الأيقونة ✓ | icon set: ") + d.chosen)
 
     def reset_device_icon(self, name):
         item = self.node(name)
@@ -874,7 +874,7 @@ class NetLabPanel(QWidget):
         if not path:
             return
         self.write_yaml(path)
-        self.status.setText("تم التصدير ✓ | exported: " + os.path.basename(path))
+        self.status.setText(T("تم التصدير ✓ | exported: ") + os.path.basename(path))
 
     def write_yaml(self, path):
         import yaml
@@ -912,9 +912,9 @@ class NetLabPanel(QWidget):
             return
         try:
             self.read_yaml(path)
-            self.status.setText("تم الاستيراد ✓ | imported: " + os.path.basename(path))
+            self.status.setText(T("تم الاستيراد ✓ | imported: ") + os.path.basename(path))
         except Exception as e:
-            self.status.setText("فشل | failed: %s" % e)
+            self.status.setText(T("فشل | failed: %s" % e))
 
     def read_yaml(self, path):
         import yaml
@@ -979,9 +979,9 @@ class NetLabPanel(QWidget):
                     self.topo.connect(a, b)
             self._redraw_all()
             self._refresh_guide()
-            self.status.setText("تم الاستيراد (تجريبي) ✓ | imported (experimental): " + os.path.basename(path))
+            self.status.setText(T("تم الاستيراد (تجريبي) ✓ | imported (experimental): ") + os.path.basename(path))
         except Exception as e:
-            self.status.setText(".pkt فشل | failed: %s" % e)
+            self.status.setText(T(".pkt فشل | failed: %s" % e))
 
     # ---------- persistence ----------
     def save_topo(self):

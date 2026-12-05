@@ -142,4 +142,4 @@ class EnvManager(QWidget):
                 lines.append(f"+ {k}  (only in yours) | + {k}  (موجود في ملفك فقط)")
             elif mine[k] != theirs[k]:
                 lines.append(f"≠ {k}: قيم مختلفة | values differ")
-        self.status.setText("\n".join(lines) if lines else "متطابقين ✓ | identical")
+        self.status.setText("\n".join(lines) if lines else T("متطابقين ✓ | identical"))

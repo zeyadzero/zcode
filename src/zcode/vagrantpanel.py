@@ -523,7 +523,7 @@ class VagrantPanel(QWidget):
         self._scan_thread.done.connect(self._scan_done)
         self.scan_btn.setEnabled(False)
         self.scan_stop_btn.setEnabled(True)
-        self.scan_status.setText("Scanning %s ... | جارٍ الفحص" % rt[0])
+        self.scan_status.setText(T("Scanning %s ... | جارٍ الفحص" % rt[0]))
         self._scan_thread.start()
 
     def scan_stop(self):
@@ -540,7 +540,7 @@ class VagrantPanel(QWidget):
         self.scan_btn.setEnabled(True)
         self.scan_stop_btn.setEnabled(False)
         n_m = sum(len(d["machines"]) for d in res)
-        self.scan_status.setText("%d project(s), %d machine(s) found | لقى %d مشروع و %d جهاز" % (len(res), n_m, len(res), n_m))
+        self.scan_status.setText(T("%d project(s), %d machine(s) found | لقى %d مشروع و %d جهاز" % (len(res), n_m, len(res), n_m)))
 
     def _scan_open(self, item, _c=0):
         proj = item.text(0)
@@ -659,7 +659,7 @@ class VagrantPanel(QWidget):
                 if r[0] == keep:
                     it.setSelected(True)
             self.status.setText("%d machine(s)." % len(rows) if code == 0 else
-                                "vagrant status failed (is there a Vagrantfile here?). | لا يوجد Vagrantfile؟")
+                                T("vagrant status failed (is there a Vagrantfile here?). | لا يوجد Vagrantfile؟"))
             if code == 0 and rows and self.proc is None:
                 self.snap_list()
         elif job == "boxes":
@@ -675,8 +675,8 @@ class VagrantPanel(QWidget):
                 if i >= 0:
                     self.snaps.setCurrentIndex(i)
         elif job == "validate":
-            self.status.setText("Vagrantfile is valid. | الملف سليم" if code == 0
-                                else "Validation failed, see output. | في خطأ، شوف الأوتبوت")
+            self.status.setText(T("Vagrantfile is valid. | الملف سليم") if code == 0
+                                else T("Validation failed, see output. | في خطأ، شوف الأوتبوت"))
         else:
             if not quiet:
                 self.out.appendPlainText("[exit %d] %s" % (code, "done | تمام" if code == 0 else "failed | فشل"))
@@ -699,8 +699,8 @@ class VagrantPanel(QWidget):
             return
         if not find_vagrantfile(self.project()):
             self.mtree.clear()
-            self.status.setText("No Vagrantfile in this folder: use Init or pick another folder. | "
-                                "لا يوجد Vagrantfile هنا.")
+            self.status.setText(T("No Vagrantfile in this folder: use Init or pick another folder. | "
+                                "لا يوجد Vagrantfile هنا."))
             return
         self.load_file(quiet=True)
         self._run("status", machine_cmd("status"), quiet=True)
@@ -739,8 +739,8 @@ class VagrantPanel(QWidget):
             return
         if detached:
             ok = QProcess.startDetached(argv[0], argv[1:], self.project())
-            self.status.setText(("opening the console via %s … | بفتح الشاشة عن طريق %s …" % (note, note))
-                                if ok else ("could not start %s | تعذّر تشغيل %s" % (note, note)))
+            self.status.setText((T("opening the console via %s … | بفتح الشاشة عن طريق %s …" % (note, note)))
+                                if ok else (T("could not start %s | تعذّر تشغيل %s" % (note, note))))
         else:
             self._run("console", argv)
 
@@ -750,8 +750,8 @@ class VagrantPanel(QWidget):
             self.status.setText(T("Pick a folder first. | اختر مجلدًا"))
             return
         if find_vagrantfile(d):
-            self.status.setText("A Vagrantfile already exists here; Z Code will not overwrite it. | "
-                                "يوجد Vagrantfile بالفعل، ولن يُستبدل.")
+            self.status.setText(T("A Vagrantfile already exists here; Z Code will not overwrite it. | "
+                                "يوجد Vagrantfile بالفعل، ولن يُستبدل."))
             return
         box, ok = QInputDialog.getText(self, "vagrant init", "Box (e.g. ubuntu/jammy64) | اسم الصندوق")
         box = box.strip()

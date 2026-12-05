@@ -96,7 +96,7 @@ class NpmPanel(QWidget):
     def load(self):
         d = self.dir.text().strip() or self.get_cwd()
         name, scripts = read_scripts(d)
-        self.pkg_name.setText(name or "لا يوجد package.json | no package.json")
+        self.pkg_name.setText(name or T("لا يوجد package.json | no package.json"))
         self.scripts.clear()
         for k, v in scripts.items():
             it = QListWidgetItem("%s  →  %s" % (k, v))
@@ -105,7 +105,7 @@ class NpmPanel(QWidget):
 
     def _term(self, cmd):
         self.run_in_terminal(cmd, self.dir.text().strip() or self.get_cwd())
-        self.status.setText("يعمل في الطرفية | running: " + cmd)
+        self.status.setText(T("يعمل في الطرفية | running: ") + cmd)
 
     def _run_script(self, item):
         self._term("npm run " + item.data(Qt.UserRole))
@@ -131,7 +131,7 @@ class NpmPanel(QWidget):
             scaffold_node_api(dest, name)
             self.dir.setText(dest)
             self.load()
-            self.status.setText("أُنشئ محليًا دون إنترنت ✓ | created locally, no network: " + dest)
+            self.status.setText(T("أُنشئ محليًا دون إنترنت ✓ | created locally, no network: ") + dest)
         else:
             self._term(cmd.replace("{name}", name))
-            self.status.setText("يُنزَّل من npm (يتطلب إنترنت) | needs network: " + cmd.replace("{name}", name))
+            self.status.setText(T("يُنزَّل من npm (يتطلب إنترنت) | needs network: ") + cmd.replace("{name}", name))
