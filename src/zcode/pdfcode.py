@@ -93,6 +93,9 @@ class PdfCodePage(QWidget):
         pr.setOutputFormat(QPrinter.PdfFormat)
         pr.setOutputFileName(path)
         pr.setPageSize(self.size.currentData())
+        # the document lays out in points, so the device has to be a point grid
+        # too, or HighResolution draws the text at 1/16 of the page
+        pr.setResolution(72)
         doc = self._doc()
         doc.print_(pr)
         pages = doc.pageCount()
