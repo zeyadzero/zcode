@@ -155,7 +155,7 @@ _i18n._CURRENT = "en"
 # --- full Security tab wiring ---
 panel = SecurityTabsPanel(lambda: cwd, run_in_terminal=lambda c: term_calls.append(c))
 names = [panel.tabs.tabText(i) for i in range(panel.tabs.count())]
-check("8 sub-tabs", panel.tabs.count() == 8)
+check("9 sub-tabs", panel.tabs.count() == 9)
 check("sub-tab titles are pairs", all(" | " in n or n == "SBOM" or n == "Hadolint" for n in names))
 check("secscan folded in", panel.secscan is not None and panel.sectools is not None)
 
