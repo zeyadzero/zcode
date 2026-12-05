@@ -199,6 +199,11 @@ def _run(app):
     install_guards()
     from zcode.pathcomplete import install_auto
     install_auto()
+    try:
+        from zcode import msgbox
+        msgbox.install()
+    except Exception:
+        pass
     from zcode.mainwindow import MainWindow
     start = sys.argv[1] if len(sys.argv) > 1 and os.path.isdir(sys.argv[1]) else None
     w = MainWindow(start)

@@ -2948,7 +2948,7 @@ class MainWindow(HubHost, QMainWindow):
         self.update_banner.hide()
         self.statusBar().showMessage(T(
             "Installing the verified package. Approve the admin prompt to finish. | "
-            "جارٍ تثبيت الحزمة الموثّقة. وافق على طلب صلاحية المدير لإتمام التثبيت."), 0)
+            "جارٍ تثبيت الحزمة المتحقَّق من بصمتها. وافق على طلب صلاحية المدير لإتمام التثبيت."), 0)
         bridge = self._update_bridge
 
         def wait():
