@@ -111,10 +111,13 @@ class FileDiffPage(QWidget):
         dark = theme.is_dark(theme.current())
         c_add = QColor("#1e4620") if dark else QColor("#d4f7d4")
         c_del = QColor("#5a1d1d") if dark else QColor("#f7d4d4")
-        c_chg = QColor("#4a3d10") if dark else QColor("#fdf3c8")
         rows = []
         for line in difflib.ndiff(a, b):
             tag, text = line[:2], line[2:]
+            if tag == "? ":
+                # ndiff caret hints ("?      ^^") are not a line of the file;
+                # as their own row they read as a stub between the changes.
+                continue
             rows.append((tag, text))
         self.side.setRowCount(len(rows))
         mono = QFont("monospace")
@@ -131,9 +134,6 @@ class FileDiffPage(QWidget):
             elif tag == "+ ":
                 rit.setBackground(c_add)
                 lit.setText("")
-            elif tag == "? ":
-                lit.setBackground(c_chg)
-                rit.setBackground(c_chg)
             self.side.setItem(i, 0, num)
             self.side.setItem(i, 1, lit)
             self.side.setItem(i, 2, rit)
