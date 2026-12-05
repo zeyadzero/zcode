@@ -361,6 +361,7 @@ class VagrantPanel(QWidget):
         self.out.setMaximumBlockCount(5000)
         split.addWidget(self.out)
         split.setSizes([380, 110])
+        lay.addSpacing(8)
         lay.addWidget(split, 1)
         self._buttons = []
         self._build_machines()
@@ -370,7 +371,12 @@ class VagrantPanel(QWidget):
         self.cancel_btn = QPushButton("Cancel | إلغاء")
         self.cancel_btn.setEnabled(False)
         self.cancel_btn.clicked.connect(self.cancel)
-        lay.addWidget(self.cancel_btn)
+        self.close_btn = QPushButton("Close | إغلاق")
+        self.close_btn.clicked.connect(self._close_window)
+        brow = QHBoxLayout()
+        brow.addWidget(self.close_btn)
+        brow.addWidget(self.cancel_btn, 1)
+        lay.addLayout(brow)
         self._show_providers()
 
     # ---------- UI ----------
@@ -408,6 +414,8 @@ class VagrantPanel(QWidget):
         r3 = QHBoxLayout()
         self.snaps = QComboBox()
         self.snaps.setMinimumWidth(160)
+        self.snaps.setToolTip("Snapshot | لقطة")
+        r3.addWidget(QLabel("Snapshot | لقطة"))
         r3.addWidget(self.snaps)
         self._btn("List snapshots | اللقطات", self.snap_list, r3)
         self._btn("Save | احفظ لقطة", self.snap_save, r3)
@@ -555,6 +563,13 @@ class VagrantPanel(QWidget):
         for b in self._buttons + [self.refresh_btn]:
             b.setEnabled(not on)
         self.cancel_btn.setEnabled(on)
+
+    def _close_window(self):
+        """In a window this panel is not a dialog, so the bottom bar needs a
+        button that really closes it; Cancel stays for a running job."""
+        win = self.window()
+        if win is not self:
+            win.close()
 
     def _need_vagrant(self):
         if vagrant_path():
