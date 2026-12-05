@@ -288,6 +288,8 @@ class MainWindow(HubHost, QMainWindow):
         from .devcmd import CommandPanel
         self.devcmd_panel = CommandPanel(self._devcmd_run, term=self._devcmd_term)
         self.tools_tabs.addTab(self.devcmd_panel, T("Command | الأوامر"))
+        from .pdfcode import PdfCodePage
+        self.pdfcode_panel = PdfCodePage()
         for w, t in ((self.git_panel, "Git"),
                      (self.docker_panel, "Docker"),
                      (self.compose_panel, "Compose"),
@@ -332,7 +334,8 @@ class MainWindow(HubHost, QMainWindow):
                      (self.outline_panel, "Outline | مخطط الرموز"),
                      (self.utils_panel, "Tools | الأدوات"),
                      (self.ai_panel, "AI | الذكاء الاصطناعي"),
-                     (self.ml_panel, "ML | التعلم الآلي")):
+                     (self.ml_panel, "ML | التعلم الآلي"),
+                     (self.pdfcode_panel, "PDF | PDF")):
             self.tools_tabs.addTab(_scrolled(w), t)
         self.tools_tabs.currentChanged.connect(self._flush_tab)
         self.ssh_panel.open_remote.connect(self.open_remote_file)
