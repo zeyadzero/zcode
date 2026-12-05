@@ -29,6 +29,18 @@ against a real server in this sandbox. Everything else is listed as unproven.
   (wrong key shows the provider's HTTP 401). Driven end to end against a local
   OpenAI-compatible stub on 127.0.0.1:8791. NOT proven against a real provider:
   no real key here, and no network from the app to OpenAI/Anthropic.
+- **Auto-update**: repo setting (owner/name, nothing hardcoded), a background
+  check on start and every 6 hours, a passive banner with Update/Later, the
+  .deb downloaded with its .sha256 and the checksum checked before anything is
+  installed, install through pkexec dpkg -i, and the real exit code of that
+  process read back before the app says anything. Success, refused admin prompt
+  and checksum mismatch each get their own dialog, and the banner comes back
+  with Update enabled after a failure. Driven against a local release feed on
+  127.0.0.1 with a dummy .deb: banner, verified download, exit 0, exit 126,
+  tampered sha256 (package deleted, nothing installed). Unproven: a real GitHub
+  release, a real root dpkg install (the pkexec step ran through a stand-in
+  that returns the same exit codes), and the terminal fallback for machines
+  without pkexec.
 - **i18n sweep** of the generic tool-tab labels. Still English in Arabic mode:
   HTTP client Headers/Body/Resp headers, "unified" in the diff view, product names.
 
@@ -40,7 +52,8 @@ against a real server in this sandbox. Everything else is listed as unproven.
 ## Not built, in the order set
 
 1. **AI** - built and driven against the local stub; a real provider still needs his key.
-2. **Auto-update** - next.
+2. **Auto-update** - built and driven against the local feed; a real GitHub release
+   and a real root install are still unproven.
 3. **RPM packaging**.
 4. **Windows build** (cannot be proven in this sandbox).
 

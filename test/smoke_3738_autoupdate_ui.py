@@ -40,6 +40,9 @@ release = {"tag_name": "v3.83.0", "body": "notes", "html_url": "", "assets": [
     {"name": DEB_NAME + ".sha256", "browser_download_url": "BASE/" + DEB_NAME + ".sha256"}]}
 
 
+STATE = {"bad_sha": False}
+
+
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         p = self.path.split("?")[0]
@@ -48,7 +51,8 @@ class H(http.server.BaseHTTPRequestHandler):
         elif p == "/" + DEB_NAME:
             body = deb_bytes
         elif p == "/" + DEB_NAME + ".sha256":
-            body = ("%s  %s" % (deb_sha, DEB_NAME)).encode()
+            got = "0" * 64 if STATE["bad_sha"] else deb_sha
+            body = ("%s  %s" % (got, DEB_NAME)).encode()
         else:
             self.send_response(404)
             self.end_headers()
@@ -77,8 +81,22 @@ updater.check_for_update = lambda repo, cur, api_template=None: _real_check(
     repo, cur, api_template="http://127.0.0.1:%d/release.json?{repo}" % port)
 
 installed = []
+
+
+class _Proc(object):
+    """stands in for the pkexec/dpkg process: the app must read its exit code"""
+    def __init__(self, code, delay=0.0):
+        self.code = code
+        self.delay = delay
+
+    def wait(self):
+        time.sleep(self.delay)
+        return self.code
+
+
+NEXT_CODE = {"v": 0}
 _real_install = updater.install_deb
-updater.install_deb = lambda path: installed.append(path) or None
+updater.install_deb = lambda path: installed.append(path) or _Proc(NEXT_CODE["v"], 1.2)
 
 messages = []
 QMessageBox.information = staticmethod(lambda *a, **k: messages.append(("info", str(a[2]))) or 0)
@@ -128,14 +146,45 @@ check("update button enabled", w.update_btn.isEnabled())
 
 # 3. click Update -> download + verify + install called with the deb
 w.update_btn.click()
-pump(5.0)
+pump(0.6)  # the fake process is still "running" here
+check("install status line shown while the prompt is up",
+      "Installing the verified package" in w.statusBar().currentMessage())
+pump(4.4)
 check("install_deb called once", len(installed) == 1)
 if installed:
     check("installed file is the verified deb",
           os.path.basename(installed[0]) == DEB_NAME and
           hashlib.sha256(open(installed[0], "rb").read()).hexdigest() == deb_sha)
 check("banner hidden after install starts", w.update_banner.isHidden())
-check("install info message shown", any("Installing the downloaded" in m[1] for m in messages))
+check("success dialog only after the process exits 0",
+      any("new version is installed" in m[1] for m in messages))
+messages.clear()
+
+# 3b. the admin prompt is refused (pkexec exit 126) -> nothing claimed, banner back
+NEXT_CODE["v"] = 126
+w._update_info = _real_check("owner/name", "1.0.0",
+                             api_template="http://127.0.0.1:%d/release.json?{repo}" % port)
+w._update_restore_banner()
+w.update_btn.click()
+pump(3.0)
+check("refused install warns", any("Nothing was installed" in m[1] for m in messages))
+check("banner back after refusal", not w.update_banner.isHidden())
+check("Update enabled again after refusal", w.update_btn.isEnabled())
+check("no success message on refusal", not any("new version is installed" in m[1] for m in messages))
+messages.clear()
+
+# 3c. a checksum mismatch from the banner press must be a dialog, not a status line
+STATE["bad_sha"] = True
+NEXT_CODE["v"] = 0
+w._update_info = _real_check("owner/name", "1.0.0",
+                             api_template="http://127.0.0.1:%d/release.json?{repo}" % port)
+w._update_restore_banner()
+w.update_btn.click()
+pump(3.0)
+check("checksum refusal warns", any("checksum mismatch" in m[1] for m in messages))
+check("banner back after checksum refusal", not w.update_banner.isHidden())
+check("Update enabled again after checksum refusal", w.update_btn.isEnabled())
+STATE["bad_sha"] = False
 messages.clear()
 
 # 4. up-to-date manual check -> message

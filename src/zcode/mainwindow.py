@@ -85,6 +85,7 @@ class _UpdateBridge(QObject):
     result = pyqtSignal(dict)
     installed = pyqtSignal(str)
     error = pyqtSignal(str)
+    install_done = pyqtSignal(int)
 from . import icons, zrunbook
 from .hub import HubHost
 
@@ -401,9 +402,11 @@ class MainWindow(HubHost, QMainWindow):
         # auto-update (3.82.0): background check on start + every 6 hours
         self._update_info = None
         self._update_manual = False
+        self._update_busy = False
         self._update_bridge = _UpdateBridge(self)
         self._update_bridge.result.connect(self._update_on_result)
         self._update_bridge.installed.connect(self._update_on_installed)
+        self._update_bridge.install_done.connect(self._update_on_install_finished)
         self._update_bridge.error.connect(self._update_on_error)
         self._update_timer = QTimer(self)
         self._update_timer.setInterval(6 * 3600 * 1000)
@@ -2919,20 +2922,65 @@ class MainWindow(HubHost, QMainWindow):
         ed.insert(text)
         return True
 
+    def _update_restore_banner(self):
+        """Put the banner back to its idle 'available' state after a failure."""
+        self._update_busy = False
+        self.update_btn.setEnabled(True)
+        info = getattr(self, "_update_info", None) or {}
+        tag = info.get("tag", "")
+        set_textT(self.update_label,
+                  "Z Code %s is available | Z Code %s متاح" % (tag, tag))
+        if info:
+            self.update_banner.show()
+
     def _update_on_installed(self, path):
         from . import updater
         try:
-            updater.install_deb(path)
-            self.update_banner.hide()
-            QMessageBox.information(self, T("Updates | التحديثات"), T(
-                "Installing the downloaded, checksum-verified package. Restart Z Code when it finishes. | "
-                "يجري الآن تثبيت الحزمة التي تم تنزيلها والتحقق منها. أغلق Z Code وافتحه من جديد عند انتهاء التثبيت."))
+            proc = updater.install_deb(path)
         except Exception as e:
-            self.update_btn.setEnabled(True)
+            self._update_restore_banner()
             QMessageBox.warning(self, T("Updates | التحديثات"),
                                 T("Install failed: %s | فشل التثبيت: %s" % (str(e), str(e))))
+            return
+        # the admin prompt belongs to pkexec/terminal; keep the window out of
+        # its way and wait for the real exit code before telling the user anything
+        self._update_busy = False
+        self.update_banner.hide()
+        self.statusBar().showMessage(T(
+            "Installing the verified package. Approve the admin prompt to finish. | "
+            "جارٍ تثبيت الحزمة الموثّقة. وافق على طلب صلاحية المدير لإتمام التثبيت."), 0)
+        bridge = self._update_bridge
+
+        def wait():
+            try:
+                code = proc.wait()
+            except Exception:
+                code = -1
+            bridge.install_done.emit(int(code))
+        threading.Thread(target=wait, daemon=True).start()
+
+    def _update_on_install_finished(self, code):
+        self.statusBar().clearMessage()
+        if code == 0:
+            self.update_banner.hide()
+            QMessageBox.information(self, T("Updates | التحديثات"), T(
+                "The new version is installed. Close Z Code and open it again to use it. | "
+                "تم تثبيت الإصدار الجديد. أغلق Z Code وافتحه من جديد لاستخدامه."))
+        else:
+            self._update_restore_banner()
+            QMessageBox.warning(self, T("Updates | التحديثات"), T(
+                "Nothing was installed: the admin prompt was cancelled or refused, so this machine is unchanged. "
+                "Press Update to try again. | "
+                "لم يُثبَّت شيء: أُلغي طلب صلاحية المدير أو رُفض، والجهاز كما هو. "
+                "اضغط تحديث للمحاولة مرة أخرى."))
 
     def _update_on_error(self, msg):
+        if getattr(self, "_update_busy", False):
+            # a download or checksum failure the user asked for: never silent
+            self._update_restore_banner()
+            QMessageBox.warning(self, T("Updates | التحديثات"), T(
+                "The update was not installed: %s | لم يتم تثبيت التحديث: %s" % (msg, msg)))
+            return
         if getattr(self, "_update_manual", False):
             QMessageBox.warning(self, T("Updates | التحديثات"),
                                 T("Update check failed: %s | فشل فحص التحديث: %s" % (msg, msg)))
@@ -2944,6 +2992,7 @@ class MainWindow(HubHost, QMainWindow):
         if not info:
             return
         from . import updater
+        self._update_busy = True
         self.update_btn.setEnabled(False)
         self.update_label.setText(T("Downloading and verifying... | جارٍ التنزيل والتحقق…"))
         bridge = self._update_bridge
