@@ -1851,7 +1851,7 @@ class DBPanel(QWidget):
         try:
             definition = dbstudio.trigger_full_definition(b, trigger, table)
         except Exception as e:
-            QMessageBox.warning(self, "Trigger | Trigger", "%s" % e)
+            QMessageBox.warning(self, "Trigger | المشغّل", "%s" % e)
             return
         d = dbadminui.SqlObjectEditDialog(
             b, "trigger %s | %s" % (trigger, b.kind), trigger, definition,

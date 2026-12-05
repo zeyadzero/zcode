@@ -487,7 +487,7 @@ class HelmPage(_Base):
         v.addLayout(row)
         v.addStretch(1)
         self.c_dir.textChanged.connect(self._chart_info)
-        self.tabs.addTab(w, "Chart | Chart")
+        self.tabs.addTab(w, "Chart | المخطط")
 
     def pick_dir(self):
         d = QFileDialog.getExistingDirectory(self, "Chart folder", self.project_root())

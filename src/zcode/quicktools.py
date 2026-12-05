@@ -101,7 +101,7 @@ class QuickTools(QWidget):
         tabs.addTab(self._hash(), "Hash")
         tabs.addTab(self._regex(), "Regex")
         tabs.addTab(self._envjson(), "env⇄json")
-        tabs.addTab(self._secrets(), "Secrets | Secrets")
+        tabs.addTab(self._secrets(), "Secrets | الأسرار")
 
     def _jwt(self):
         w, lay = _page(self)

@@ -451,7 +451,7 @@ class VagrantPanel(QWidget):
         self._btn("Update | حدّث الصندوق", self.box_update, r)
         self._btn("Prune | نضّف", self.box_prune, r)
         v.addLayout(r)
-        self.tabs.addTab(w, "Boxes | Boxes")
+        self.tabs.addTab(w, "Boxes | الصناديق")
 
     def _build_file(self):
         w = QWidget()

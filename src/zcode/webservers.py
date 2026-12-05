@@ -613,7 +613,7 @@ class ServerPage(QWidget):
         for x in (self.mod_name, on, off, vh):
             r.addWidget(x)
         v.addLayout(r)
-        self.tabs.addTab(w, "Modules | Modules")
+        self.tabs.addTab(w, "Modules | الوحدات")
 
     def _fill_modules(self, mods):
         self.mods.clear()

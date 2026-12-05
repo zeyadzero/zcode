@@ -532,7 +532,7 @@ class NetworkTabsPanel(QWidget):
         self.tabs.addTab(self.dns_ssl, "DNS+SSL | DNS والشهادات")
         self.tabs.addTab(self.uptime, "Uptime | زمن التشغيل")
         self.tabs.addTab(self.tools, "whois+WoL | whois والإيقاظ")
-        self.tabs.addTab(self.proxy, "Proxy | Proxy")
+        self.tabs.addTab(self.proxy, "Proxy | الوسيط")
         from .pingmap import PingMapPage
         self.pingmap = PingMapPage()
         self.tabs.addTab(self.pingmap, "Ping Map | خريطة الاتصال")

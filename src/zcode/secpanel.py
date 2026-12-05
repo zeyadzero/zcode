@@ -562,7 +562,7 @@ class SecurityTabsPanel(QWidget):
         self.hadolint = HadolintPage(get_cwd)
         self.tabs.addTab(self.secscan, "Scan | فحص")
         self.tabs.addTab(self.sectools, "Tools | أدوات")
-        self.tabs.addTab(self.secrets, "Secrets | Secrets")
+        self.tabs.addTab(self.secrets, "Secrets | الأسرار")
         self.tabs.addTab(self.localvault, "Vault | الخزنة")
         self.tabs.addTab(self.vault, "SOPS")
         self.scanners = QTabWidget()
