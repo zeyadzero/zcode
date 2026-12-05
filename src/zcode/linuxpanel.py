@@ -294,6 +294,9 @@ class ProcessPage(QWidget):
         self._reader = reader or read_processes
         self._killer = killer or os.kill
         lay = QVBoxLayout(self)
+        # the filter row ends in two buttons; without an inner margin the last
+        # one sits flush against the panel edge and reads as clipped
+        lay.setContentsMargins(10, 6, 10, 6)
         note = QLabel("Top processes by memory. Kill asks first and shows the PID. | "
                       "أعلى العمليات استهلاكًا للذاكرة. الإنهاء يطلب تأكيدًا ويعرض PID.")
         note.setWordWrap(True)
