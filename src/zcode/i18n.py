@@ -4,7 +4,8 @@ selected language. Arabic switches the app to RTL."""
 import re
 
 from PyQt5.QtCore import Qt
-from PyQt5.QtWidgets import (QLabel, QAbstractButton, QTabWidget, QDockWidget,
+from PyQt5.QtCore import QTimer
+from PyQt5.QtWidgets import (QLabel, QAbstractButton, QTabWidget, QDockWidget, QWidget,
                              QComboBox, QLineEdit, QTableWidget, QGroupBox, QAction)
 
 AR_RE = re.compile(r"[؀-ۿ]")
@@ -93,6 +94,57 @@ def retranslate_tree(widget):
     if widget is None:
         return
     apply_language(widget, _CURRENT)
+
+
+# Content that must stay left-to-right even inside a mirrored page: a mirrored
+# code editor, terminal or path list is unreadable. Anything else follows the
+# interface language.
+_LTR_TYPES = ("CodeEditor", "QsciScintilla", "PtyTerminal", "TerminalTabs",
+              "QPlainTextEdit", "QTextEdit")
+
+
+def _keeps_ltr(w):
+    if getattr(w, "_i18n_ltr", False):
+        return True
+    return type(w).__name__ in _LTR_TYPES
+
+
+def apply_direction(root, lang, app=None):
+    """Arabic mirrors rows: the tool tab strip starts at the right and a table
+    puts its first column there too.
+
+    The window chrome keeps its order in both languages (menu bar, toolbar,
+    docks, the editor tabs and the terminal stay where a developer expects
+    them), so the mirroring is applied to the tool area and to anything
+    rebuilt from a panel, not to the app as a whole.
+    """
+    d = Qt.RightToLeft if lang == "ar" else Qt.LeftToRight
+    if app is not None:
+        app.setLayoutDirection(Qt.LeftToRight)   # chrome stays put in both languages
+    hosts = []
+    for name in ("tool_groups", "tools_tabs"):
+        w = getattr(root, name, None)
+        if w is not None and all(w is not h for h in hosts):
+            hosts.append(w)
+    if not hosts:
+        hosts = [root]        # a single page re-translated on its own
+    for h in hosts:
+        if h is None:
+            continue
+        h.setLayoutDirection(d)
+        # Set the direction on the whole subtree, not just on its root: a page
+        # that was reparented into a scroll area keeps the direction it was
+        # polished with, so inheriting alone left half the tool area LTR.
+        for w in h.findChildren(QWidget):
+            if _keeps_ltr(w):
+                w.setLayoutDirection(Qt.LeftToRight)
+                continue
+            w.setLayoutDirection(d)
+        bar = getattr(h, "tabBar", None)
+        if callable(bar):
+            b = bar()
+            if b is not None and hasattr(b, "refit"):
+                QTimer.singleShot(0, b.refit)
 
 
 def apply_language(root, lang, app=None):
@@ -218,9 +270,8 @@ def apply_language(root, lang, app=None):
             if o is not None:
                 lw.item(i).setText(pick(o, lang))
 
-    # keep the IDE chrome LTR in both languages: code, terminal and docks stay put
-    if app is not None:
-        app.setLayoutDirection(Qt.LeftToRight)
+    # 3.92: Arabic mirrors the interface, not only the words (see apply_direction)
+    apply_direction(root, lang, app)
 
 
 def install_guards():

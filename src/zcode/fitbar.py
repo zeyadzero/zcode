@@ -126,14 +126,27 @@ class FitTabBar(QTabBar):
         finally:
             self._fitting = False
 
+    def _rtl(self):
+        return self.layoutDirection() == Qt.RightToLeft
+
     def _place_arrows(self, start, end, total):
         over = start > 0 or end < total
         self._prev.setVisible(over and start > 0)
         self._next.setVisible(over and end < total)
         y = max(0, (self.height() - 18) // 2)
-        x = max(0, self.width() - 44)
-        self._prev.move(x, y)
-        self._next.move(x + 22, y)
+        if self._rtl():
+            # tabs run right to left: the arrows sit at the left end, and the
+            # leftmost one pages on to the tabs that are further left
+            self._prev.setText("\u203a")
+            self._next.setText("\u2039")
+            self._next.move(4, y)
+            self._prev.move(26, y)
+        else:
+            self._prev.setText("\u2039")
+            self._next.setText("\u203a")
+            x = max(0, self.width() - 44)
+            self._prev.move(x, y)
+            self._next.move(x + 22, y)
         self._prev.raise_()
         self._next.raise_()
 
