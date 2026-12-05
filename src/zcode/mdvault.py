@@ -83,7 +83,9 @@ def strip_code(text):
 
 class Vault:
     def __init__(self, root):
-        self.root = os.path.abspath(root or "")
+        # An unopened vault has no folder. os.path.abspath("") would silently
+        # adopt the process working directory and list its .md files.
+        self.root = os.path.abspath(root) if root else ""
 
     # -- the folder ----------------------------------------------------
     def exists(self):

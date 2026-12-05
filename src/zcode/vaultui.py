@@ -3,7 +3,7 @@ the links, tags and outline that go with it."""
 
 import os
 
-from PyQt5.QtCore import Qt
+from PyQt5.QtCore import QSize, Qt
 from PyQt5.QtWidgets import (QFileDialog, QHBoxLayout, QInputDialog, QLabel,
                              QLineEdit, QListWidget, QListWidgetItem,
                              QPlainTextEdit, QPushButton, QSplitter,
@@ -12,6 +12,25 @@ from PyQt5.QtWidgets import (QFileDialog, QHBoxLayout, QInputDialog, QLabel,
 
 from .i18n import T, set_textT
 from .mdvault import Vault
+
+
+class _NoteEditor(QPlainTextEdit):
+    """A plain editor that asks for a modest height, so the whole page fits the
+    dock without a scrollbar the first time it is opened."""
+
+    def sizeHint(self):
+        s = super().sizeHint()
+        s.setHeight(190)
+        return s
+
+
+class _SideTabs(QTabWidget):
+    """The links/tags/outline strip, kept short for the same reason."""
+
+    def sizeHint(self):
+        s = super().sizeHint()
+        s.setHeight(130)
+        return s
 
 
 class VaultPage(QWidget):
@@ -24,10 +43,10 @@ class VaultPage(QWidget):
         lay = QVBoxLayout(self)
         hint = QLabel(
             "Open a folder as a vault: its .md files are the notes. Double-click a note "
-            "to edit it, Ctrl+S saves, and the right side shows what links to it, its tags "
-            "and its outline. | "
+            "to edit it, Ctrl+S saves, and the strip under the editor shows what links to "
+            "it, its tags and its outline. | "
             "افتح مجلدًا كخزنة: ملفات .md فيه هي الملاحظات. انقر نقرًا مزدوجًا على ملاحظة "
-            "لتعديلها، وCtrl+S يحفظ، والجانب الأيمن يعرض ما يشير إليها ووسومها ومخططها.")
+            "لتعديلها، وCtrl+S يحفظ، والشريط أسفل المحرر يعرض ما يشير إليها ووسومها ومخططها.")
         hint.setWordWrap(True)
         lay.addWidget(hint)
         row = QHBoxLayout()
@@ -56,24 +75,36 @@ class VaultPage(QWidget):
         ll.addWidget(self.search)
         self.tree = QTreeWidget()
         self.tree.setHeaderHidden(True)
+        self.tree.setMinimumWidth(150)
         self.tree.itemDoubleClicked.connect(self._open_item)
         ll.addWidget(self.tree, 1)
         split.addWidget(left)
-        self.editor = QPlainTextEdit()
+        right = QWidget()
+        rl = QVBoxLayout(right)
+        rl.setContentsMargins(0, 0, 0, 0)
+        rsplit = QSplitter(Qt.Vertical)
+        self.editor = _NoteEditor()
         self.editor.setPlaceholderText("pick a note | اختر ملاحظة")
-        split.addWidget(self.editor)
-        self.side = QTabWidget()
+        rsplit.addWidget(self.editor)
+        self.side = _SideTabs()
+        self.side.setMinimumHeight(110)
         self.backlinks = QListWidget()
         self.side.addTab(self.backlinks, "Backlinks | الروابط الخلفية")
         self.tags = QListWidget()
         self.side.addTab(self.tags, "Tags | الوسوم")
         self.outline = QListWidget()
         self.side.addTab(self.outline, "Outline | المخطط")
-        split.addWidget(self.side)
-        split.setSizes([220, 520, 240])
+        rsplit.addWidget(self.side)
+        rsplit.setStretchFactor(0, 1)
+        rsplit.setSizes([400, 170])
+        rl.addWidget(rsplit)
+        split.addWidget(right)
+        split.setStretchFactor(1, 1)
+        split.setSizes([180, 720])
         lay.addWidget(split, 1)
         self.status = QLabel("")
         self.status.setObjectName("hint")
+        self.status.setMinimumHeight(18)
         lay.addWidget(self.status)
         self.refresh()
 
@@ -106,6 +137,7 @@ class VaultPage(QWidget):
             notes = sorted({h[0] for h in self.vault.search(q)})
         for rel in notes:
             it = QTreeWidgetItem([rel])
+            it.setToolTip(0, rel)
             it.setData(0, Qt.UserRole, rel)
             self.tree.addTopLevelItem(it)
 
