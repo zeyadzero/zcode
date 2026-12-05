@@ -134,6 +134,6 @@ class LogPanel(QWidget):
                 parts.append("<i>…</i>")
                 break
         self.view.setHtml("<br>".join(parts) or "<i>فاضي | empty</i>")
-        self.count.setText(f"{shown} سطر | lines")
+        self.count.setText(T("%s lines | %s سطر" % (shown, shown)))
         sb = self.view.verticalScrollBar()
         sb.setValue(sb.maximum())

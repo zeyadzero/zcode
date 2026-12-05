@@ -8,6 +8,8 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushBut
                              QTableWidget, QTableWidgetItem, QComboBox, QHeaderView,
                              QMessageBox, QInputDialog)
 
+from .i18n import T
+
 LEVELS = ((("fatal", "failed", "error", "unreachable"), "#E06C75"),
           (("changed", "warning", "warn"), "#E8B33C"),
           (("ok", "success", "created"), "#28C840"))
@@ -63,7 +65,7 @@ class _Runner(QWidget):
         if not args:
             return
         if shutil.which(args[0]) is None:
-            self.out.setPlainText(f"{args[0]} غير مثبّت | not installed — ثبّته أولًا")
+            self.out.setPlainText(T("%s غير مثبّت | not installed — ثبّته أولًا" % args[0]))
             return
         self.out.setPlainText("$ " + " ".join(args) + "\n…")
         self.proc = QProcess(self)

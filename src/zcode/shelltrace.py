@@ -63,7 +63,7 @@ class ShellTracePanel(QWidget):
         for ln in lines:
             shown = ln if len(ln) < 90 else ln[:87] + "..."
             self.steps.addItem(shown)
-        self.status.setText(f"{len(lines)} خطوة | steps — خروج | exit: {rc}")
+        self.status.setText(T("%s خطوة | steps — خروج | exit: %s" % (len(lines), rc)))
 
     def _show(self, i):
         if 0 <= i < len(self._lines):

@@ -1,6 +1,7 @@
 """.env manager | إدارة .env: table editor, masked secrets, diff between environments."""
 import os
 from .hint import need, say
+from .i18n import T
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
                              QTableWidget, QTableWidgetItem, QLineEdit, QFileDialog,
@@ -71,14 +72,14 @@ class EnvManager(QWidget):
             with open(self.path.text(), "r", encoding="utf-8") as f:
                 self._values = parse_env(f.read())
         except OSError as ex:
-            self.status.setText(f"خطأ | error: {ex}")
+            self.status.setText(T("خطأ | error: %s" % ex))
             return
         self.table.setRowCount(len(self._values))
         for i, (k, v) in enumerate(self._values):
             self.table.setItem(i, 0, QTableWidgetItem(k))
             self.table.setItem(i, 1, QTableWidgetItem(v))
         self._remask()
-        self.status.setText(f"loaded {len(self._values)} vars | تم تحميل {len(self._values)} متغير")
+        self.status.setText(T("loaded %s vars | تم تحميل %s متغير" % (len(self._values), len(self._values))))
 
     def _remask(self):
         for i in range(self.table.rowCount()):
@@ -117,9 +118,9 @@ class EnvManager(QWidget):
                 for k, v in rows:
                     f.write(f"{k}={v}\n")
             os.chmod(self.path.text(), 0o600)
-            self.status.setText(f"saved ({len(rows)}) with 600 perms ✓ | تم الحفظ ({len(rows)}) بصلاحيات 600 ✓")
+            self.status.setText(T("saved (%s) with 600 perms ✓ | تم الحفظ (%s) بصلاحيات 600 ✓" % (len(rows), len(rows))))
         except OSError as ex:
-            self.status.setText(f"خطأ | error: {ex}")
+            self.status.setText(T("خطأ | error: %s" % ex))
 
     def compare(self):
         other, _ = QFileDialog.getOpenFileName(self, "قارن مع | compare with",
@@ -130,7 +131,7 @@ class EnvManager(QWidget):
             with open(other, "r", encoding="utf-8") as f:
                 theirs = dict(parse_env(f.read()))
         except OSError as ex:
-            self.status.setText(f"خطأ | error: {ex}")
+            self.status.setText(T("خطأ | error: %s" % ex))
             return
         mine = dict(self._row_values())
         lines = []

@@ -156,5 +156,5 @@ class SearchPanel(QWidget):
                     count += n
             except Exception:
                 pass
-        self.status.setText(f"تم الاستبدال {count} في {len(files)} ملف | replaced {count} in {len(files)} files")
+        self.status.setText(T("تم الاستبدال %s في %s ملف | replaced %s in %s files" % (count, len(files), count, len(files))))
         self.search()

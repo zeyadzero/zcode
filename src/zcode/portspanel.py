@@ -7,6 +7,8 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QPushButton,
                              QTableWidget, QTableWidgetItem, QLineEdit, QLabel,
                              QMessageBox, QTabWidget, QHeaderView)
 
+from .i18n import T
+
 
 def _listening():
     """Return [(proto, port, pid, proc)] using ss, or /proc as fallback."""
@@ -131,7 +133,7 @@ class PortsPanel(QWidget):
         for i, (proto, port, pid, proc) in enumerate(rows):
             for j, val in enumerate((proto, port, pid, proc)):
                 self.ptable.setItem(i, j, QTableWidgetItem(val))
-        self.pcount.setText(f"{len(rows)} منفذ مفتوح | listening")
+        self.pcount.setText(T("%s listening | %s منفذ مفتوح" % (len(rows), len(rows))))
 
     def refresh_procs(self):
         q = self.pfilter.text().lower()
