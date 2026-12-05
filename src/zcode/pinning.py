@@ -8,6 +8,7 @@ import subprocess
 from PyQt5.QtCore import Qt, QSettings, QProcess
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QListWidget, QListWidgetItem, QMenu, QLabel,
                              QDockWidget, QMainWindow)
+from .i18n import T
 
 _SUITE_BIN = os.environ.get("ZCODE_SUITE_BIN", "/usr/lib/zcode/vendor/bin")
 

@@ -20,6 +20,7 @@ except ImportError:
 from . import completion as comp
 from .popup import CompletionPopup
 from .theme import editor_colors, DEFAULT_THEME, LEGACY, is_dark
+from .i18n import T
 
 GHOST_INDIC = 30
 LINT_INDIC = 29

@@ -8,6 +8,7 @@ import time
 from contextlib import contextmanager
 from PyQt5.QtWidgets import QApplication
 from PyQt5.QtCore import Qt
+from .i18n import T
 
 
 def _bar(widget):

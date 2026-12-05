@@ -11,6 +11,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QTreeView,
                              QApplication, QDialog, QFormLayout, QLabel,
                              QDialogButtonBox, QMessageBox)
 from .fileicons import ZFileSystemModelMixin
+from .i18n import T
 
 
 class ZFileSystemModel(ZFileSystemModelMixin, QFileSystemModel):

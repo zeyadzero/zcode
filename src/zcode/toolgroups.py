@@ -16,6 +16,7 @@ import json
 from PyQt5.QtCore import Qt, QSettings, QObject, QEvent, QMimeData, QPoint, QByteArray
 from PyQt5.QtGui import QDrag
 from PyQt5.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QTabBar, QToolButton, QApplication
+from .i18n import T
 
 SET_GROUP = "toolgroups/group"
 SET_LAST = "toolgroups/last/"

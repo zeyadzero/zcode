@@ -7,6 +7,7 @@ import shlex
 import shutil
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QFormLayout, QLabel, QLineEdit, QComboBox,
                              QPushButton, QPlainTextEdit, QListWidget, QFileDialog, QApplication, QCheckBox)
+from .i18n import T
 
 NAME_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
 

@@ -5,6 +5,7 @@ import re
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
                              QLineEdit, QFileDialog, QTreeWidget, QTreeWidgetItem)
 from PyQt5.QtGui import QColor
+from .i18n import T
 
 RULES = [
     ("Dockerfile", re.compile(r"^FROM .*:latest", re.M), "HIGH", "صورة :latest — ثبت نسخة | pin a version"),

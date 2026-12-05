@@ -11,6 +11,7 @@ import shutil
 
 from PyQt5.QtCore import QObject, QProcess, QProcessEnvironment, pyqtSignal
 from PyQt5.QtWidgets import QPlainTextEdit, QLabel
+from .i18n import T
 
 
 class CliRunner(QObject):
