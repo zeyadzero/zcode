@@ -197,13 +197,13 @@ class HooksPage(_GitPage):
         super().__init__(get_cwd, which)
         self.open_path = open_path
         lay = QVBoxLayout(self)
-        note = QLabel("Git hooks live in .git/hooks. A hook runs when it is executable. Toggle, edit, or install a sample pre-commit. | "
-                      "توجد Hooks الخاصة بـ Git في مجلد مخفي داخل المستودع. يعمل Hook عندما يكون قابلًا للتنفيذ. فعّل أو عطّل أو عدّل أو ثبّت مثالًا.")
+        note = QLabel("Git hooks are scripts in the repository's hidden hooks folder. A hook only runs when its file is executable and the hook is enabled. Toggle, edit, or install a sample pre-commit. | "
+                      "خطافات Git سكربتات داخل مجلد مخفي في المستودع. الخطاف لا يعمل إلا إذا كان ملفه قابلًا للتنفيذ وكان الخطاف مفعّلًا. فعّل أو عطّل أو عدّل أو ثبّت نموذج pre-commit.")
         note.setWordWrap(True)
         note.setObjectName("hint")
         lay.addWidget(note)
         self.table = QTableWidget(0, 2)
-        self.table.setHorizontalHeaderLabels(["hook | Hook", "enabled | مفعّل"])
+        self.table.setHorizontalHeaderLabels(["hook | الخطاف", "enabled | مفعّل"])
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
         lay.addWidget(self.table, 1)
@@ -265,7 +265,7 @@ class HooksPage(_GitPage):
         p = os.path.join(d, "pre-commit")
         if os.path.exists(p):
             r = QMessageBox.question(self, "Z Code",
-                                     "a pre-commit hook already exists. Overwrite it? | فيه Hook pre-commit موجود. تكتب فوقه؟")
+                                     "a pre-commit hook already exists. Overwrite it? | فيه خطاف pre-commit موجود. تكتب فوقه؟")
             if r != QMessageBox.Yes:
                 return
         with open(p, "w", encoding="utf-8") as f:
@@ -276,7 +276,7 @@ class HooksPage(_GitPage):
     def _run(self):
         p = os.path.join(self._hooks_dir(), "pre-commit")
         if not os.path.exists(p):
-            self.out.setPlainText("no pre-commit hook | لا يوجد Hook باسم pre-commit")
+            self.out.setPlainText("no pre-commit hook | لا يوجد خطاف باسم pre-commit")
             return
         self.run(["sh", p], cwd=self.get_cwd() or None,
                  on_done=lambda o, c: self.out.setPlainText(o or ("exit %d" % c)))

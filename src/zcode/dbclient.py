@@ -1669,7 +1669,7 @@ class DBPanel(QWidget):
             menu.addAction("عدد الصفوف | count rows",
                            lambda: self.run_snippet(data["conn"],
                                "SELECT COUNT(*) FROM %s;" % qtable(k, data["table"])))
-            menu.addAction("Triggers | triggers",
+            menu.addAction("Triggers | المشغّلات",
                            lambda: self.show_triggers(data["conn"], data["table"]))
             menu.addAction("Trigger جديد | new trigger (template)",
                            lambda: self.open_query(data["conn"], trigger_template(k, data["table"])))
@@ -1723,7 +1723,7 @@ class DBPanel(QWidget):
                                    lambda: self.open_routines(cfg.get("name")))
                 # 3.89.0: the remaining object types
                 if cfg.get("type") in SQL_KINDS:
-                    menu.addAction("Views | views",
+                    menu.addAction("Views | العروض",
                                    lambda: self.open_views(cfg.get("name")))
                 if cfg.get("type") == "MySQL":
                     menu.addAction("الأحداث المجدولة | events",
