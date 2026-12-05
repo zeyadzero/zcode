@@ -1547,7 +1547,7 @@ class DBPanel(QWidget):
         self._backends[name] = b
         self._populate_schema(item, name)
         self.open_query(name)
-        self.status.setText("متصل ✓ | connected: " + name)
+        self.status.setText(T("connected: | متصل ✓") + " " + name)
 
     def _note_item(self, text, kind="note"):
         it = QTreeWidgetItem([text])
@@ -1560,7 +1560,7 @@ class DBPanel(QWidget):
         if it is not None:
             it.setExpanded(True)
             self.tree.refresh_node(it)
-        self.status.setText("متصل ✓ | connected: " + name)
+        self.status.setText(T("connected: | متصل ✓") + " " + name)
 
     def _populate_schema_old(self, conn_item, name):
         """Fill the connection node. Never leaves an empty panel: an error, an empty database or a
@@ -1591,7 +1591,7 @@ class DBPanel(QWidget):
                 di.setData(0, Qt.UserRole, {"conn": name, "database": d})
                 conn_item.addChild(di)
             conn_item.setExpanded(True)
-            self.status.setText("متصل ✓ — اختر قاعدة بيانات (%d) | connected: pick a database (%d)" % (len(dbs), len(dbs)))
+            self.status.setText(T("pick a database (%d) | اختر قاعدة بيانات (%d)") % len(dbs))
             return
         try:
             from .busy import busy
