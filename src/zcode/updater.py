@@ -30,6 +30,11 @@ API_TEMPLATE = "https://api.github.com/repos/{repo}/releases/latest"
 USER_AGENT = "z-code-updater"
 
 
+class UpdateError(RuntimeError):
+    """A refusal the user has to read. Messages are 'EN | AR' so the window
+    can show one language at a time."""
+
+
 def get_repo(st):
     return (st.value(REPO_KEY, "") or "").strip()
 
@@ -137,9 +142,10 @@ def download_update(info, dest_dir):
     """Download the deb + its sha256 and verify. Returns the verified deb
     path. Raises RuntimeError with a clear message on any failure."""
     if not info.get("deb_asset"):
-        raise RuntimeError("release has no z-code .deb asset")
+        raise UpdateError("the release has no z-code .deb file | لا يحتوي الإصدار على ملف deb لـ Z Code")
     if not info.get("sha_asset"):
-        raise RuntimeError("release has no .sha256 asset - refusing to install an unverified package")
+        raise UpdateError("the release has no .sha256 file, so nothing is installed | "
+                          "لا يحتوي الإصدار على ملف sha256، لذلك لا يُثبَّت أي شيء")
     os.makedirs(dest_dir, exist_ok=True)
     deb_path = os.path.join(dest_dir, info["deb_asset"]["name"])
     download(info["deb_asset"]["url"], deb_path)
@@ -151,7 +157,8 @@ def download_update(info, dest_dir):
             os.unlink(deb_path)
         except OSError:
             pass
-        raise RuntimeError("checksum mismatch - the downloaded package was deleted")
+        raise UpdateError("checksum mismatch: the downloaded file was deleted and nothing was installed | "
+                          "بصمة الملف المنزَّل لا تطابق البصمة المنشورة، فحُذف الملف ولم يُثبَّت شيء")
     return deb_path
 
 
@@ -166,4 +173,5 @@ def install_deb(deb_path):
             if term in ("gnome-terminal", "konsole"):
                 return subprocess.Popen([t, "--", "sudo", "dpkg", "-i", deb_path])
             return subprocess.Popen([t, "-e", "sudo dpkg -i %s; echo; echo 'Press Enter to close'; read" % deb_path])
-    raise RuntimeError("no pkexec or terminal found for the install step")
+    raise UpdateError("no pkexec and no terminal were found for the install step | "
+                      "لا يوجد pkexec ولا طرفية لتشغيل خطوة التثبيت")

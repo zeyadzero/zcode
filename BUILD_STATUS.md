@@ -37,7 +37,8 @@ against a real server in this sandbox. Everything else is listed as unproven.
   and checksum mismatch each get their own dialog, and the banner comes back
   with Update enabled after a failure. Driven against a local release feed on
   127.0.0.1 with a dummy .deb: banner, verified download, exit 0, exit 126,
-  tampered sha256 (package deleted, nothing installed). Unproven: a real GitHub
+  tampered sha256 (package deleted, nothing installed). Every updater refusal
+  is a bilingual pair, so the dialog is one language in either mode. Unproven: a real GitHub
   release, a real root dpkg install (the pkexec step ran through a stand-in
   that returns the same exit codes), and the terminal fallback for machines
   without pkexec.

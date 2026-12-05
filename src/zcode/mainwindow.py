@@ -2940,7 +2940,7 @@ class MainWindow(HubHost, QMainWindow):
         except Exception as e:
             self._update_restore_banner()
             QMessageBox.warning(self, T("Updates | التحديثات"),
-                                T("Install failed: %s | فشل التثبيت: %s" % (str(e), str(e))))
+                                T("Install failed: %s | فشل التثبيت: %s" % (pick(str(e), "en"), pick(str(e), "ar"))))
             return
         # the admin prompt belongs to pkexec/terminal; keep the window out of
         # its way and wait for the real exit code before telling the user anything
@@ -2975,15 +2975,16 @@ class MainWindow(HubHost, QMainWindow):
                 "اضغط تحديث للمحاولة مرة أخرى."))
 
     def _update_on_error(self, msg):
+        en, ar = pick(str(msg), "en"), pick(str(msg), "ar")
         if getattr(self, "_update_busy", False):
             # a download or checksum failure the user asked for: never silent
             self._update_restore_banner()
             QMessageBox.warning(self, T("Updates | التحديثات"), T(
-                "The update was not installed: %s | لم يتم تثبيت التحديث: %s" % (msg, msg)))
+                "The update was not installed: %s | لم يتم تثبيت التحديث: %s" % (en, ar)))
             return
         if getattr(self, "_update_manual", False):
             QMessageBox.warning(self, T("Updates | التحديثات"),
-                                T("Update check failed: %s | فشل فحص التحديث: %s" % (msg, msg)))
+                                T("Update check failed: %s | فشل فحص التحديث: %s" % (en, ar)))
         else:
             self.statusBar().showMessage(T("Update check failed | فشل فحص التحديث"), 5000)
 
