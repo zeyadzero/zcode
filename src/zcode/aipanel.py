@@ -1,23 +1,41 @@
-"""AI assistant panel (3.83.0): chat with the user's own provider.
+"""AI assistant panel: chat with the user's own provider.
 
 The API key lives in memory for the session only (ai.set_api_key) and is
 never saved. Provider, base URL and model persist as ordinary preferences.
-All network I/O runs on a worker thread; replies come back via a signal.
+All network I/O runs on a worker thread; replies stream back via signals.
 """
+import threading
+
 from PyQt5.QtCore import QObject, pyqtSignal, QSettings, Qt
+from PyQt5.QtGui import QTextCursor
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
                              QPlainTextEdit, QPushButton, QLineEdit, QComboBox,
                              QDialog, QDialogButtonBox, QFormLayout)
-import threading
 
 from . import ai
-from .hint import need, say
+from .hint import need
 from .i18n import T, set_textT
 
 
+def _model_count(n):
+    """'2 models' with the Arabic count that matches the number."""
+    if n == 1:
+        return "1 model | موديل واحد"
+    if n == 2:
+        return "2 models | موديلان"
+    if 3 <= n <= 10:
+        return "%d models | %d موديلات" % (n, n)
+    return "%d models | %d موديلًا" % (n, n)
+
+
 class _Bridge(QObject):
-    reply = pyqtSignal(str)
+    delta = pyqtSignal(str)
+    done = pyqtSignal(str)
     error = pyqtSignal(str)
+
+
+class _TestBridge(QObject):
+    result = pyqtSignal(str, bool)
 
 
 class AISettingsDialog(QDialog):
@@ -26,6 +44,8 @@ class AISettingsDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle(T("AI Settings | إعدادات الذكاء"))
+        self._bridge = _TestBridge()
+        self._bridge.result.connect(self._on_test)
         st = QSettings("Zeyad", "Z Code")
         lay = QVBoxLayout(self)
         form = QFormLayout()
@@ -33,11 +53,19 @@ class AISettingsDialog(QDialog):
         for p in ai.PROVIDERS:
             self.provider.addItem(p, p)
         self.provider.setCurrentText(ai.get_provider(st))
-        form.addRow(T("Provider | المزود"), self.provider)
+        form.addRow(T("Provider | المزوّد"), self.provider)
         self.base = QLineEdit(ai.get_base_url(st))
         form.addRow(T("Base URL | الرابط"), self.base)
-        self.model = QLineEdit(ai.get_model(st))
-        form.addRow(T("Model | الموديل"), self.model)
+        mrow = QHBoxLayout()
+        self.model = QComboBox()
+        self.model.setEditable(True)
+        self.model.addItem(ai.get_model(st))
+        self.model.setCurrentText(ai.get_model(st))
+        mrow.addWidget(self.model, 1)
+        self.fetch_btn = QPushButton(T("Fetch models | جلب الموديلات"))
+        self.fetch_btn.clicked.connect(self.fetch_models)
+        mrow.addWidget(self.fetch_btn)
+        form.addRow(T("Model | الموديل"), mrow)
         self.key = QLineEdit()
         self.key.setEchoMode(QLineEdit.Password)
         self.key.setPlaceholderText(T(
@@ -46,6 +74,18 @@ class AISettingsDialog(QDialog):
             self.key.setText(ai.api_key())
         form.addRow(T("API key (this session only) | مفتاح الجلسة فقط"), self.key)
         lay.addLayout(form)
+        trow = QHBoxLayout()
+        self.test_btn = QPushButton(T("Test connection | اختبار الاتصال"))
+        self.test_btn.clicked.connect(self.test_connection)
+        trow.addWidget(self.test_btn)
+        self.test_lbl = QLabel("")
+        self.test_lbl.setObjectName("hint")
+        self.test_lbl.setWordWrap(True)
+        trow.addWidget(self.test_lbl, 1)
+        lay.addLayout(trow)
+        self.models_lbl = QLabel("")
+        self.models_lbl.setObjectName("hint")
+        lay.addWidget(self.models_lbl)
         note = QLabel(T(
             "Your own provider and your own key. The key stays in memory and is "
             "never written to disk. | المزوّد والمفتاح من اختيارك. المفتاح يبقى في الذاكرة "
@@ -58,11 +98,56 @@ class AISettingsDialog(QDialog):
         bb.rejected.connect(self.reject)
         lay.addWidget(bb)
 
+    # -- actions -------------------------------------------------------
+    def _values(self):
+        return (self.provider.currentData(), self.base.text(),
+                self.model.currentText(), self.key.text())
+
+    def test_connection(self):
+        provider, base, model, key = self._values()
+        set_textT(self.test_lbl, "Testing… | جارٍ الاختبار…")
+        self.test_btn.setEnabled(False)
+
+        def work():
+            try:
+                reply = ai.test_connection(provider, base, model, key)
+                self._bridge.result.emit(reply, True)
+            except Exception as e:
+                self._bridge.result.emit(str(e), False)
+        threading.Thread(target=work, daemon=True).start()
+
+    def _on_test(self, text, ok):
+        self.test_btn.setEnabled(True)
+        if ok:
+            set_textT(self.test_lbl,
+                      "Reached the provider. It replied: %s | "
+                      "تم الوصول إلى المزوّد. ردّ بـ: %s" % (text, text))
+        else:
+            set_textT(self.test_lbl, text)
+
+    def fetch_models(self):
+        provider, base, _model, key = self._values()
+        try:
+            ids = ai.list_models(provider, base, key)
+        except Exception as e:
+            set_textT(self.models_lbl, str(e))
+            return
+        if not ids:
+            set_textT(self.models_lbl, T("The provider returned no models. | "
+                                         "لم يُرجع المزوّد أي موديل."))
+            return
+        current = self.model.currentText()
+        self.model.clear()
+        self.model.addItems(ids)
+        if current in ids:
+            self.model.setCurrentText(current)
+        set_textT(self.models_lbl, _model_count(len(ids)))
+
     def accept(self):
         st = QSettings("Zeyad", "Z Code")
         ai.set_provider(st, self.provider.currentData())
         ai.set_base_url(st, self.base.text())
-        ai.set_model(st, self.model.text())
+        ai.set_model(st, self.model.currentText())
         if self.key.text().strip():
             ai.set_api_key(self.key.text())
         st.sync()
@@ -70,14 +155,20 @@ class AISettingsDialog(QDialog):
 
 
 class AIPanel(QWidget):
-    """Chat tab: history on top, input + Send at the bottom."""
+    """Chat tab: conversation on top, input and actions below."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._bridge = _Bridge()
-        self._bridge.reply.connect(self._on_reply)
+        self._bridge.delta.connect(self._on_delta)
+        self._bridge.done.connect(self._on_done)
         self._bridge.error.connect(self._on_error)
         self._busy = False
+        self.cancel = None
+        self.messages = [{"role": "system", "content": ai.SYSTEM_PROMPT}]
+        self.last_reply = ""
+        self.insert_cb = None
+        self._need_prefix = True
 
         lay = QVBoxLayout(self)
         top = QHBoxLayout()
@@ -101,39 +192,52 @@ class AIPanel(QWidget):
         self.send_btn = QPushButton("Send | إرسال")
         self.send_btn.clicked.connect(self.send)
         row.addWidget(self.send_btn)
+        self.stop_btn = QPushButton("Stop | إيقاف")
+        self.stop_btn.clicked.connect(self.stop)
+        self.stop_btn.setEnabled(False)
+        row.addWidget(self.stop_btn)
         self.clear_btn = QPushButton("Clear | مسح")
-        self.clear_btn.clicked.connect(self.history.clear)
+        self.clear_btn.clicked.connect(self.clear_chat)
         row.addWidget(self.clear_btn)
+        self.copy_btn = QPushButton("Copy reply | نسخ الرد")
+        self.copy_btn.clicked.connect(self.copy_reply)
+        row.addWidget(self.copy_btn)
+        self.insert_btn = QPushButton("Insert into editor | أدخل في المحرر")
+        self.insert_btn.clicked.connect(self.insert_reply)
+        row.addWidget(self.insert_btn)
         row.addStretch(1)
         lay.addLayout(row)
         self._refresh_status()
 
+    # -- state ---------------------------------------------------------
     def _refresh_status(self):
         st = QSettings("Zeyad", "Z Code")
-        ready = ai.has_api_key() and ai.get_model(st) and ai.get_base_url(st)
-        set_textT(self.status,
-            "Ready (%s) | جاهز (%s)" % (ai.get_model(st), ai.get_model(st))
-            if ready else "Set your provider and key first | اضبط المزوّد والمفتاح أولًا")
+        prov = ai.get_provider(st)
+        model = ai.get_model(st)
+        ready = ai.has_api_key() and model and ai.get_base_url(st)
+        if ready:
+            set_textT(self.status,
+                      "Ready: %s / %s | جاهز: %s / %s" % (prov, model, prov, model))
+        else:
+            set_textT(self.status,
+                      "Set your provider and key first | اضبط المزوّد والمفتاح أولًا")
 
     def open_settings(self):
         if AISettingsDialog(self).exec_() == QDialog.Accepted:
             self._refresh_status()
 
+    # -- talking -------------------------------------------------------
     def ask(self, prompt, context=""):
-        """Send a prompt (used by editor actions and the Send button)."""
+        """Send a prompt; the conversation keeps its earlier turns."""
         if self._busy:
-            return
-        self._busy = True
-        self.send_btn.setEnabled(False)
+            return False
+        content = prompt
+        if context:
+            content = "%s\n\n```\n%s\n```" % (prompt, context)
+        self.messages.append({"role": "user", "content": content})
         self.history.appendPlainText(T("You: | أنت:") + " " + prompt)
-        self.history.appendPlainText("…")
-        def work():
-            try:
-                self._bridge.reply.emit(ai.ask(prompt, QSettings("Zeyad", "Z Code"),
-                                               context=context))
-            except Exception as e:
-                self._bridge.error.emit(str(e))
-        threading.Thread(target=work, daemon=True).start()
+        self._start()
+        return True
 
     def send(self):
         text = self.input.toPlainText().strip()
@@ -142,14 +246,97 @@ class AIPanel(QWidget):
         self.input.clear()
         self.ask(text)
 
-    def _on_reply(self, text):
+    def _start(self):
+        self._busy = True
+        self.send_btn.setEnabled(False)
+        self.stop_btn.setEnabled(True)
+        self.cancel = ai.Cancel()
+        self._stopped = False
+        self.last_reply = ""
+        self._need_prefix = True
+        st = QSettings("Zeyad", "Z Code")
+        msgs = list(self.messages)
+        cancel = self.cancel
+
+        def work():
+            try:
+                reply = ai.chat_stream(msgs, st, self._bridge.delta.emit,
+                                       cancel=cancel)
+                self._bridge.done.emit(reply)
+            except Exception as e:
+                self._bridge.error.emit(str(e))
+        threading.Thread(target=work, daemon=True).start()
+
+    def stop(self):
+        if self.cancel is not None:
+            self._stopped = True
+            self.cancel.stopped = True
+            set_textT(self.status, "Stopping… | جارٍ الإيقاف…")
+
+    def _write(self, text):
+        cur = self.history.textCursor()
+        cur.movePosition(QTextCursor.End)
+        if self._need_prefix:
+            if self.history.toPlainText().strip():
+                cur.insertText("\n")
+            cur.insertText(T("AI: | الذكاء:") + " ")
+            self._need_prefix = False
+        cur.insertText(text)
+        self.history.setTextCursor(cur)
+        self.history.ensureCursorVisible()
+
+    def _on_delta(self, chunk):
+        self.last_reply += chunk
+        self._write(chunk)
+
+    def _on_done(self, reply):
+        if reply and not self.last_reply:
+            self.last_reply = reply
+            self._write(reply)
+        if self._stopped:
+            self._write(T(" … (stopped) | … (أُوقف)"))
+        self._write("\n")
+        self._need_prefix = True
+        self.messages.append({"role": "assistant", "content": self.last_reply})
         self._busy = False
         self.send_btn.setEnabled(True)
-        self.history.appendPlainText(T("AI: | الذكاء:") + " " + text)
-        self.history.verticalScrollBar().setValue(
-            self.history.verticalScrollBar().maximum())
+        self.stop_btn.setEnabled(False)
+        if self._stopped:
+            set_textT(self.status, "Stopped. | أُوقف.")
+        else:
+            self._refresh_status()
 
     def _on_error(self, msg):
         self._busy = False
         self.send_btn.setEnabled(True)
+        self.stop_btn.setEnabled(False)
+        if self.messages and self.messages[-1]["role"] == "user":
+            self.messages.pop()          # so a retry does not send the question twice
         self.history.appendPlainText(T("Error: | خطأ:") + " " + msg)
+        self._need_prefix = True
+        self._refresh_status()
+
+    # -- results -------------------------------------------------------
+    def clear_chat(self):
+        self.history.clear()
+        self.messages = [{"role": "system", "content": ai.SYSTEM_PROMPT}]
+        self.last_reply = ""
+        self._need_prefix = True
+        set_textT(self.status, "Conversation cleared. | مُسحت المحادثة.")
+
+    def copy_reply(self):
+        if not self.last_reply:
+            set_textT(self.status, "No reply yet. | لا يوجد رد بعد.")
+            return
+        from PyQt5.QtWidgets import QApplication
+        QApplication.clipboard().setText(self.last_reply)
+        set_textT(self.status, "Reply copied. | نُسخ الرد.")
+
+    def insert_reply(self):
+        if not self.last_reply:
+            set_textT(self.status, "No reply to insert yet. | لا يوجد رد لإدراجه.")
+            return
+        if self.insert_cb is None or not self.insert_cb(self.last_reply):
+            set_textT(self.status, "Open a file to insert into. | افتح ملفًا لإدراج الرد فيه.")
+            return
+        set_textT(self.status, "Reply inserted at the cursor. | أُدرج الرد عند المؤشر.")

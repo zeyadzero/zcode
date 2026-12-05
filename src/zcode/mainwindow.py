@@ -208,6 +208,7 @@ class MainWindow(HubHost, QMainWindow):
         self.utils_panel = ToolsPanel()
         from .aipanel import AIPanel
         self.ai_panel = AIPanel()
+        self.ai_panel.insert_cb = self._ai_insert_text
         from .mlpanel import MLPanel
         self.ml_panel = MLPanel()
         self.link_panel = LinkPanel()
@@ -981,9 +982,12 @@ class MainWindow(HubHost, QMainWindow):
         ai_ex.triggered.connect(lambda: self._ai_on_selection("explain"))
         ai_fix = QAction("AI: Fix selection | الذكاء: إصلاح المحدد", self)
         ai_fix.triggered.connect(lambda: self._ai_on_selection("fix"))
+        ai_tests = QAction("AI: Write tests for selection | الذكاء: اختبارات للمحدد", self)
+        ai_tests.triggered.connect(lambda: self._ai_on_selection("tests"))
         m_help.addAction(ai_open)
         m_help.addAction(ai_ex)
         m_help.addAction(ai_fix)
+        m_help.addAction(ai_tests)
         m_help.addAction(about)
 
     def _rebuild_recent_menu(self):
@@ -2900,10 +2904,20 @@ class MainWindow(HubHost, QMainWindow):
         path = getattr(ed, "path", "") or T("untitled | بدون اسم")
         if mode == "explain":
             prompt = T("Explain this code from %s: | اشرح هذا الكود من %s:" % (path, path))
+        elif mode == "tests":
+            prompt = T("Write tests for this code from %s: | اكتب اختبارات لهذا الكود من %s:" % (path, path))
         else:
             prompt = T("Fix this code from %s and show the fixed version: | أصلح هذا الكود من %s وأرني النسخة المصححة:" % (path, path))
         self._ai_focus()
         self.ai_panel.ask(prompt, context=sel)
+
+    def _ai_insert_text(self, text):
+        """Put the assistant's reply into the file the user is editing."""
+        ed = self.current_editor()
+        if ed is None or not (text or "").strip():
+            return False
+        ed.insert(text)
+        return True
 
     def _update_on_installed(self, path):
         from . import updater

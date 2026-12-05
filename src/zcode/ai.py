@@ -69,6 +69,13 @@ def set_model(st, model):
     st.setValue("ai/model", (model or "").strip())
 
 
+class Cancel:
+    """Set .stopped to true to stop a streaming reply at the next chunk."""
+
+    def __init__(self):
+        self.stopped = False
+
+
 class AIError(Exception):
     """Honest failure: HTTP status, network problem, or bad config."""
 
@@ -132,6 +139,151 @@ def chat(messages, st, timeout=60):
         return data["choices"][0]["message"]["content"]
     except (KeyError, IndexError, TypeError):
         raise AIError("Unexpected provider reply shape.")
+
+
+def _sse_lines(resp):
+    """Yield the payload of each `data:` line in a server-sent event stream."""
+    for raw in resp:
+        line = raw.decode("utf-8", "replace").strip()
+        if not line or line.startswith(":"):
+            continue
+        if line.startswith("data:"):
+            line = line[5:].strip()
+        if line == "[DONE]":
+            return
+        yield line
+
+
+def chat_stream(messages, st, on_delta, cancel=None, timeout=120):
+    """Same request as chat(), but the reply arrives in pieces.
+
+    on_delta(text) is called for every piece as it arrives; the full reply is
+    returned at the end. cancel is a Cancel; when it is stopped the stream ends
+    and whatever arrived so far is returned.
+    """
+    provider = get_provider(st)
+    base = get_base_url(st)
+    model = get_model(st)
+    key = api_key().strip()
+    if not base:
+        raise AIError("No provider URL is set - open AI Settings first.")
+    if not model:
+        raise AIError("No model is set - open AI Settings first.")
+    if not key:
+        raise AIError("No API key for this session - open AI Settings and type it.")
+
+    if provider == "anthropic":
+        system = "\n".join(m["content"] for m in messages if m["role"] == "system")
+        turns = [m for m in messages if m["role"] != "system"]
+        payload = {"model": model, "max_tokens": 4096, "messages": turns,
+                   "stream": True}
+        if system:
+            payload["system"] = system
+        url = base + "/v1/messages"
+        headers = {"x-api-key": key, "anthropic-version": "2023-06-01"}
+    else:
+        payload = {"model": model, "messages": messages, "stream": True}
+        url = base + "/v1/chat/completions"
+        headers = {"Authorization": "Bearer " + key}
+
+    req = urllib.request.Request(
+        url, data=json.dumps(payload).encode("utf-8"),
+        headers=dict({"Content-Type": "application/json",
+                      "Accept": "text/event-stream"}, **headers),
+        method="POST")
+    out = []
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            for line in _sse_lines(r):
+                if cancel is not None and cancel.stopped:
+                    break
+                try:
+                    data = json.loads(line)
+                except ValueError:
+                    continue
+                piece = _delta_text(provider, data)
+                if piece:
+                    out.append(piece)
+                    on_delta(piece)
+    except urllib.error.HTTPError as e:
+        try:
+            body = e.read().decode("utf-8", "replace")[:300]
+        except Exception:
+            body = ""
+        raise AIError("HTTP %s from the provider: %s" % (e.code, body or e.reason))
+    except urllib.error.URLError as e:
+        raise AIError("Could not reach the provider: %s" % e.reason)
+    return "".join(out)
+
+
+def _delta_text(provider, data):
+    """Pull the text of one streamed event out of a provider's chunk."""
+    try:
+        if provider == "anthropic":
+            if data.get("type") == "content_block_delta":
+                return data["delta"].get("text", "")
+            return ""
+        choices = data.get("choices") or []
+        if not choices:
+            return ""
+        return (choices[0].get("delta") or {}).get("content") or ""
+    except (AttributeError, KeyError, TypeError):
+        return ""
+
+
+def test_connection(provider, base, model, key, timeout=20):
+    """One small round trip, using the values on screen rather than saved ones."""
+    saved_key = _SESSION_KEY[0]
+    _SESSION_KEY[0] = (key or "").strip()
+    st = _Stub(provider=provider, base=base, model=model)
+    try:
+        reply = chat([{"role": "user", "content": "Reply with the single word: ready"}],
+                     st, timeout=timeout)
+        return reply.strip() or "(empty reply)"
+    finally:
+        _SESSION_KEY[0] = saved_key
+
+
+class _Stub:
+    """A QSettings lookalike so the pure functions can be called with plain values."""
+
+    def __init__(self, provider=None, base=None, model=None):
+        self._v = {}
+        if provider is not None:
+            self._v["ai/provider"] = provider
+        if base is not None:
+            self._v["ai/base_url"] = (base or "").strip().rstrip("/")
+        if model is not None:
+            self._v["ai/model"] = (model or "").strip()
+
+    def value(self, key, default=None):
+        return self._v.get(key, default)
+
+
+def list_models(provider, base, key, timeout=20):
+    """Model ids the provider offers (OpenAI-compatible /v1/models only)."""
+    if provider == "anthropic":
+        raise AIError("Listing models is only supported for OpenAI-compatible "
+                      "providers; type the model name for Anthropic.")
+    base = (base or "").strip().rstrip("/")
+    if not base:
+        raise AIError("No provider URL is set.")
+    req = urllib.request.Request(
+        base + "/v1/models",
+        headers={"Authorization": "Bearer " + (key or "").strip()}, method="GET")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            data = json.loads(r.read().decode("utf-8", "replace"))
+    except urllib.error.HTTPError as e:
+        raise AIError("HTTP %s from the provider: %s" % (e.code, e.reason))
+    except urllib.error.URLError as e:
+        raise AIError("Could not reach the provider: %s" % e.reason)
+    except ValueError:
+        raise AIError("The provider returned a reply that is not valid JSON.")
+    try:
+        return sorted(str(m["id"]) for m in data.get("data", []))
+    except (KeyError, TypeError):
+        raise AIError("Unexpected model list shape.")
 
 
 SYSTEM_PROMPT = (

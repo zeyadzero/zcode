@@ -23,6 +23,12 @@ against a real server in this sandbox. Everything else is listed as unproven.
   index, outline, rename with link repointing, Arabic mode. Gaps: no graph, no
   canvas, no daily notes, no templates, no export, no preview pane, no YAML
   property editor.
+- **AI assistant**: multi-turn chat with streaming replies, Stop mid-answer, Clear,
+  Copy reply, Insert into the editor at the cursor, Settings (provider, base URL,
+  model, session-only key), Test connection, Fetch models, honest error lines
+  (wrong key shows the provider's HTTP 401). Driven end to end against a local
+  OpenAI-compatible stub on 127.0.0.1:8791. NOT proven against a real provider:
+  no real key here, and no network from the app to OpenAI/Anthropic.
 - **i18n sweep** of the generic tool-tab labels. Still English in Arabic mode:
   HTTP client Headers/Body/Resp headers, "unified" in the diff view, product names.
 
@@ -33,8 +39,8 @@ against a real server in this sandbox. Everything else is listed as unproven.
 
 ## Not built, in the order set
 
-1. **AI** - next.
-2. **Auto-update**.
+1. **AI** - built and driven against the local stub; a real provider still needs his key.
+2. **Auto-update** - next.
 3. **RPM packaging**.
 4. **Windows build** (cannot be proven in this sandbox).
 
