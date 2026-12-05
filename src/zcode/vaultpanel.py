@@ -124,9 +124,12 @@ class VaultPage(QWidget):
         self.table = QTableWidget(0, 3)
         self.table.setHorizontalHeaderLabels(
             ["Name | الاسم", "Note | ملاحظة", "Value | القيمة"])
-        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
+        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
         self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
         self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeToContents)
+        # a long secret must not stretch the column past the panel: cap it, the
+        # cell elides and the tooltip still carries the whole value
+        self.table.horizontalHeader().setMaximumSectionSize(240)
         self.table.setSelectionBehavior(QTableWidget.SelectRows)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
         row = QHBoxLayout()
@@ -162,11 +165,17 @@ class VaultPage(QWidget):
             for e in self.store.entries:
                 i = self.table.rowCount()
                 self.table.insertRow(i)
-                self.table.setItem(i, 0, QTableWidgetItem(e.get("name", "")))
-                self.table.setItem(i, 1, QTableWidgetItem(e.get("note", "")))
+                name_cell = QTableWidgetItem(e.get("name", ""))
+                name_cell.setToolTip(e.get("name", ""))
+                note_cell = QTableWidgetItem(e.get("note", ""))
+                note_cell.setToolTip(e.get("note", ""))
+                self.table.setItem(i, 0, name_cell)
+                self.table.setItem(i, 1, note_cell)
                 shown = (e.get("value", "") if e.get("name") in self._revealed
                          else "\u2022" * 8)
-                self.table.setItem(i, 2, QTableWidgetItem(shown))
+                cell = QTableWidgetItem(shown)
+                cell.setToolTip(e.get("value", "") if e.get("name") in self._revealed else "")
+                self.table.setItem(i, 2, cell)
             en, ar = _count_pair(len(self.store.entries))
             set_textT(self.status, "unlocked, %s | مفتوحة، %s" % (en, ar))
             self._touch()
