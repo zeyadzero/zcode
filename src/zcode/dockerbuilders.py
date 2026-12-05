@@ -6,8 +6,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushBut
                              QSpinBox, QCheckBox)
 from . import theme
 
-PORT_ERR = ("يجب أن يكون المنفذ رقمًا صحيحًا بين 1 و65535"
-            " | port must be a whole number 1-65535")
+PORT_ERR = "المنفذ من 1 إلى 65535 | port 1-65535"
 
 
 class PortEdit(QLineEdit):
@@ -53,6 +52,7 @@ class DockerBuilders(QWidget):
         lay.addLayout(row)
         self.port_err = QLabel("")
         self.port_err.setVisible(False)
+        self.port_err.setWordWrap(True)
         self.port_err.setStyleSheet(
             "color:%s;" % ("#e06c75" if theme.is_dark(theme.current()) else "#b3261e"))
         lay.addWidget(self.port_err)
