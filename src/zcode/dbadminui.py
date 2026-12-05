@@ -9,7 +9,7 @@ from PyQt5.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, QLa
 from PyQt5.QtCore import Qt
 
 from . import dbstudio
-from .i18n import set_textT
+from .i18n import set_textT, pick
 
 
 def _fill(table, cols, rows):
@@ -695,6 +695,15 @@ class EventsDialog(QDialog):
             QMessageBox.warning(self, "Events | الأحداث", "%s" % e)
             return
         _fill(self.table, cols, rows)
+        # the server's column names are long enough to elide in this width;
+        # name them the way the dialog talks about events
+        heads = {"EVENT_NAME": "event | الحدث", "STATUS": "status | الحالة",
+                 "EVENT_TYPE": "type | النوع", "INTERVAL_VALUE": "every | كل",
+                 "INTERVAL_FIELD": "unit | الوحدة", "LAST_EXECUTED": "last run | آخر تشغيل"}
+        for c in range(self.table.columnCount()):
+            h = self.table.horizontalHeaderItem(c)
+            if h is not None and h.text().upper() in heads:
+                h.setText(heads[h.text().upper()])
 
     def _sel(self):
         r = self.table.currentRow()
@@ -736,7 +745,8 @@ class EventsDialog(QDialog):
             return
         name = name.strip()
         b = self.backend
-        tpl = "CREATE EVENT %s\nON SCHEDULE EVERY 1 HOUR\nDO\n  -- SQL هنا | your SQL here" % name
+        tpl = "CREATE EVENT %s\nON SCHEDULE EVERY 1 HOUR\nDO\n  -- %s" % (
+            name, pick("your SQL here | SQL هنا"))
         d = SqlObjectEditDialog(
             b, "حدث جديد | new event", name, tpl,
             lambda sql, old_sql=None: dbstudio.event_apply(b, name, sql, old_sql=old_sql),
