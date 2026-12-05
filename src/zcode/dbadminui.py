@@ -9,6 +9,7 @@ from PyQt5.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, QLa
 from PyQt5.QtCore import Qt
 
 from . import dbstudio
+from .i18n import set_textT
 
 
 def _fill(table, cols, rows):
@@ -410,7 +411,7 @@ class RoutineEditDialog(QDialog):
             QMessageBox.warning(self, "Apply | تطبيق",
                                 "%s\n(the old definition was restored) | (تمت استعادة التعريف القديم)" % e)
             return
-        self.status.setText("✓ تم الحفظ على الخادم | saved on the server")
+        set_textT(self.status, "✓ saved on the server | ✓ تم الحفظ على الخادم")
         self.old_sql = self.sql.toPlainText()
 
     def _drop(self):
@@ -561,7 +562,7 @@ class SqlObjectEditDialog(QDialog):
             QMessageBox.warning(self, "Apply | تطبيق",
                                 "%s\n(the old definition was restored) | (تمت استعادة التعريف القديم)" % e)
             return
-        self.status.setText("✓ تم الحفظ على الخادم | saved on the server")
+        set_textT(self.status, "✓ saved on the server | ✓ تم الحفظ على الخادم")
         self.old_sql = self.sql.toPlainText()
 
     def _drop(self):
