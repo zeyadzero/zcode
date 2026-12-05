@@ -6,8 +6,9 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushBut
                              QSpinBox, QCheckBox)
 from PyQt5.QtCore import Qt
 from . import theme
+from .i18n import T
 
-PORT_ERR = "المنفذ من 1 إلى 65535 | port 1-65535"
+PORT_ERR = "port 1-65535 | المنفذ من 1 إلى 65535"
 
 
 class PortEdit(QLineEdit):
@@ -102,7 +103,7 @@ class DockerBuilders(QWidget):
             self.port_err.setText("")
             self.port_err.setVisible(False)
         else:
-            self.port_err.setText(PORT_ERR)
+            self.port_err.setText(T(PORT_ERR))
             self.port_err.setVisible(True)
         return ok
 
