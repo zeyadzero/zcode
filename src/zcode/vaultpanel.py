@@ -73,11 +73,13 @@ class VaultPage(QWidget):
         # first run: choose the master password
         self.setup_box = QWidget()
         sb = QVBoxLayout(self.setup_box)
-        sb.addWidget(QLabel(
+        hint = QLabel(
             "Set a master password. It is never stored: only a salted hash of it "
             "is kept, and the entries are encrypted with a key derived from it. | "
             "عيّن كلمة سر رئيسية. لا تُحفظ أبدًا: يُحفظ فقط بصمة مملّحة منها، "
-            "والعناصر مشفّرة بمفتاح مشتق منها."))
+            "والعناصر مشفّرة بمفتاح مشتق منها.")
+        hint.setWordWrap(True)
+        sb.addWidget(hint)
         self.new1 = QLineEdit()
         self.new1.setEchoMode(QLineEdit.Password)
         self.new1.setPlaceholderText(
