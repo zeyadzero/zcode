@@ -1,0 +1,178 @@
+"""The markdown vault page: a folder of notes, the note you are editing, and
+the links, tags and outline that go with it."""
+
+import os
+
+from PyQt5.QtCore import Qt
+from PyQt5.QtWidgets import (QFileDialog, QHBoxLayout, QInputDialog, QLabel,
+                             QLineEdit, QListWidget, QListWidgetItem,
+                             QPlainTextEdit, QPushButton, QSplitter,
+                             QTabWidget, QTreeWidget, QTreeWidgetItem,
+                             QVBoxLayout, QWidget)
+
+from .i18n import T, set_textT
+from .mdvault import Vault
+
+
+class VaultPage(QWidget):
+    """Open a folder as a vault and work on its notes."""
+
+    def __init__(self, parent=None, root=None):
+        super().__init__(parent)
+        self.vault = Vault(root or "")
+        self.current = None
+        lay = QVBoxLayout(self)
+        hint = QLabel(
+            "Open a folder as a vault: its .md files are the notes. Double-click a note "
+            "to edit it, Ctrl+S saves, and the right side shows what links to it, its tags "
+            "and its outline. | "
+            "افتح مجلدًا كخزنة: ملفات .md فيه هي الملاحظات. انقر نقرًا مزدوجًا على ملاحظة "
+            "لتعديلها، وCtrl+S يحفظ، والجانب الأيمن يعرض ما يشير إليها ووسومها ومخططها.")
+        hint.setWordWrap(True)
+        lay.addWidget(hint)
+        row = QHBoxLayout()
+        self.open_btn = QPushButton("Open vault | افتح خزنة")
+        self.open_btn.clicked.connect(self.pick_root)
+        row.addWidget(self.open_btn)
+        self.new_btn = QPushButton("New note | ملاحظة جديدة")
+        self.new_btn.clicked.connect(self.new_note)
+        row.addWidget(self.new_btn)
+        self.save_btn = QPushButton("Save | حفظ")
+        self.save_btn.clicked.connect(self.save)
+        row.addWidget(self.save_btn)
+        self.follow_btn = QPushButton("Follow link | اتبع الرابط")
+        self.follow_btn.clicked.connect(self.follow_link)
+        row.addWidget(self.follow_btn)
+        self.root_lbl = QLabel("")
+        self.root_lbl.setObjectName("hint")
+        row.addWidget(self.root_lbl, 1)
+        lay.addLayout(row)
+        split = QSplitter(Qt.Horizontal)
+        left = QWidget()
+        ll = QVBoxLayout(left)
+        self.search = QLineEdit()
+        self.search.setPlaceholderText("search notes | ابحث في الملاحظات")
+        self.search.textChanged.connect(self.fill_tree)
+        ll.addWidget(self.search)
+        self.tree = QTreeWidget()
+        self.tree.setHeaderHidden(True)
+        self.tree.itemDoubleClicked.connect(self._open_item)
+        ll.addWidget(self.tree, 1)
+        split.addWidget(left)
+        self.editor = QPlainTextEdit()
+        self.editor.setPlaceholderText("pick a note | اختر ملاحظة")
+        split.addWidget(self.editor)
+        self.side = QTabWidget()
+        self.backlinks = QListWidget()
+        self.side.addTab(self.backlinks, "Backlinks | الروابط الخلفية")
+        self.tags = QListWidget()
+        self.side.addTab(self.tags, "Tags | الوسوم")
+        self.outline = QListWidget()
+        self.side.addTab(self.outline, "Outline | المخطط")
+        split.addWidget(self.side)
+        split.setSizes([220, 520, 240])
+        lay.addWidget(split, 1)
+        self.status = QLabel("")
+        self.status.setObjectName("hint")
+        lay.addWidget(self.status)
+        self.refresh()
+
+    # -- vault ---------------------------------------------------------
+    def pick_root(self):
+        d = QFileDialog.getExistingDirectory(self, "Z Code", os.path.expanduser("~"))
+        if d:
+            self.set_root(d)
+
+    def set_root(self, d):
+        self.vault = Vault(d)
+        self.current = None
+        self.editor.clear()
+        self.refresh()
+
+    def refresh(self):
+        self.root_lbl.setText(self.vault.root or T("no vault open | لا توجد خزنة مفتوحة"))
+        self.fill_tree()
+        if self.vault.exists():
+            set_textT(self.status, "%d notes in the vault | %d ملاحظة في الخزنة"
+                      % (len(self.vault.notes()), len(self.vault.notes())))
+        else:
+            set_textT(self.status, "open a folder to start | افتح مجلدًا للبدء")
+
+    def fill_tree(self):
+        q = self.search.text().strip()
+        self.tree.clear()
+        notes = self.vault.notes() if self.vault.exists() else []
+        if q:
+            notes = sorted({h[0] for h in self.vault.search(q)})
+        for rel in notes:
+            it = QTreeWidgetItem([rel])
+            it.setData(0, Qt.UserRole, rel)
+            self.tree.addTopLevelItem(it)
+
+    def _open_item(self, item, _col=0):
+        rel = item.data(0, Qt.UserRole)
+        if rel:
+            self.open_note(rel)
+
+    def open_note(self, rel):
+        self.current = rel
+        self.editor.setPlainText(self.vault.read(rel))
+        self.side_refresh()
+        set_textT(self.status, "editing %s | تعدّل %s" % (rel, rel))
+
+    def side_refresh(self):
+        self.backlinks.clear()
+        self.tags.clear()
+        self.outline.clear()
+        if not self.current:
+            return
+        for rel in self.vault.backlinks(self.current):
+            self.backlinks.addItem(QListWidgetItem(rel))
+        for tag in self.vault.tags(self.current):
+            self.tags.addItem(QListWidgetItem("#" + tag))
+        for level, title in self.vault.outline(self.current):
+            self.outline.addItem(QListWidgetItem("  " * (level - 1) + title))
+
+    def save(self):
+        if not self.current:
+            set_textT(self.status, "pick a note first | اختر ملاحظة أولًا")
+            return False
+        self.vault.write(self.current, self.editor.toPlainText())
+        self.side_refresh()
+        set_textT(self.status, "saved %s | حُفظت %s" % (self.current, self.current))
+        return True
+
+    def new_note(self):
+        if not self.vault.exists():
+            set_textT(self.status, "open a vault first | افتح خزنة أولًا")
+            return
+        name, ok = QInputDialog.getText(self, "Z Code", T("note name | اسم الملاحظة"))
+        if not ok or not name.strip():
+            return
+        rel = name.strip()
+        if not rel.lower().endswith(".md"):
+            rel += ".md"
+        try:
+            self.vault.create(rel, "# %s\n" % os.path.basename(rel)[:-3])
+        except FileExistsError:
+            set_textT(self.status, "%s already exists | موجودة بالفعل" % rel)
+            return
+        self.fill_tree()
+        self.open_note(rel)
+
+    def follow_link(self):
+        if not self.current:
+            return
+        text = self.editor.toPlainText()
+        pos = self.editor.textCursor().position()
+        start = text.rfind("[[", 0, pos)
+        end = text.find("]]", pos)
+        if start == -1 or end == -1:
+            set_textT(self.status, "put the cursor inside a [[link]] | ضع المؤشر داخل [[رابط]]")
+            return
+        name = text[start + 2:end].split("|")[0].split("#")[0].strip()
+        rel = self.vault.resolve(name, current=self.current)
+        if not rel:
+            set_textT(self.status, "no note named %s | لا توجد ملاحظة بهذا الاسم" % name)
+            return
+        self.open_note(rel)

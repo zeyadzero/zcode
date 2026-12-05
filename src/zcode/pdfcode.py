@@ -4,8 +4,8 @@ Rendering is Qt's own engine: QTextDocument renders the Markdown and QPrinter
 writes the PDF file. Nothing external is needed and nothing is installed.
 """
 
-from PyQt5.QtCore import QSizeF, Qt
-from PyQt5.QtGui import QPageSize, QTextDocument
+from PyQt5.QtCore import QRectF, QSizeF, Qt
+from PyQt5.QtGui import QPageSize, QPainter, QTextDocument
 from PyQt5.QtPrintSupport import QPrinter
 from PyQt5.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QLabel,
                              QPlainTextEdit, QPushButton, QSplitter,
@@ -126,11 +126,26 @@ class PdfCodePage(QWidget):
         # the document lays out in points, so the device has to be a point grid
         # too, or HighResolution draws the text at 1/16 of the page
         pr.setResolution(72)
+        # equal margins on every page, with room under the text for the number
+        pr.setPageMargins(20, 18, 20, 26, QPrinter.Millimeter)
         doc = self._doc()
-        # lay the document out on the printer's page first, so the page count
-        # we report is the count that was actually written
-        doc.setPageSize(QSizeF(pr.pageRect().width(), pr.pageRect().height()))
-        doc.print_(pr)
-        en, ar = _pages(doc.pageCount())
+        rect = pr.pageRect()
+        footer = 18.0
+        doc.setPageSize(QSizeF(rect.width(), rect.height() - footer))
+        pages = doc.pageCount()
+        painter = QPainter()
+        painter.begin(pr)
+        for i in range(pages):
+            if i:
+                pr.newPage()
+            painter.save()
+            painter.translate(0, -i * (rect.height() - footer))
+            doc.drawContents(painter, QRectF(0, i * (rect.height() - footer),
+                                             rect.width(), rect.height() - footer))
+            painter.restore()
+            painter.drawText(QRectF(0, rect.height() - footer + 4, rect.width(), footer - 4),
+                             Qt.AlignHCenter | Qt.AlignTop, "%d" % (i + 1))
+        painter.end()
+        en, ar = _pages(pages)
         set_textT(self.status, "saved %s, %s | حُفظ %s، %s" % (path, en, path, ar))
         return path
