@@ -4,6 +4,18 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushBut
                              QTabWidget, QLineEdit, QPlainTextEdit, QComboBox,
                              QTableWidget, QTableWidgetItem, QFileDialog, QHeaderView,
                              QSpinBox, QCheckBox)
+from . import theme
+
+PORT_ERR = ("يجب أن يكون المنفذ رقمًا صحيحًا بين 1 و65535"
+            " | port must be a whole number 1-65535")
+
+
+class PortEdit(QLineEdit):
+    """Port field: selects its contents on focus, so typing replaces the default."""
+
+    def focusInEvent(self, event):
+        super().focusInEvent(event)
+        self.selectAll()
 
 BASE_IMAGES = [
     # (name, approx compressed MB)
@@ -35,10 +47,16 @@ class DockerBuilders(QWidget):
             self.base.addItem(f"{name}  (~{mb}MB)", (name, mb))
         row.addWidget(self.base, 1)
         row.addWidget(QLabel("منفذ | port:"))
-        self.port = QLineEdit("8000")
+        self.port = PortEdit("8000")
         self.port.setMaximumWidth(80)
         row.addWidget(self.port)
         lay.addLayout(row)
+        self.port_err = QLabel("")
+        self.port_err.setVisible(False)
+        self.port_err.setStyleSheet(
+            "color:%s;" % ("#e06c75" if theme.is_dark(theme.current()) else "#b3261e"))
+        lay.addWidget(self.port_err)
+        self.port.textChanged.connect(self._check_port)
         self.pkgs = QLineEdit()
         self.pkgs.setPlaceholderText("apt/apk packages, space separated | حزم النظام، مفصولة بمسافات")
         lay.addWidget(self.pkgs)
@@ -65,7 +83,30 @@ class DockerBuilders(QWidget):
         self._df_path = None
         return w
 
+    def _port_ok(self):
+        """Empty is fine (no EXPOSE line); anything else must be a real port."""
+        txt = self.port.text().strip()
+        if not txt:
+            return True
+        try:
+            num = int(txt)
+        except ValueError:
+            return False
+        return 1 <= num <= 65535
+
+    def _check_port(self):
+        ok = self._port_ok()
+        if ok:
+            self.port_err.setText("")
+            self.port_err.setVisible(False)
+        else:
+            self.port_err.setText(PORT_ERR)
+            self.port_err.setVisible(True)
+        return ok
+
     def _gen_dockerfile(self):
+        if not self._check_port():
+            return
         name, mb = self.base.currentData()
         apk = "alpine" in name
         lines = [f"FROM {name}", "WORKDIR /app"]
