@@ -202,7 +202,7 @@ class AIPanel(QWidget):
         self.copy_btn = QPushButton("Copy reply | نسخ الرد")
         self.copy_btn.clicked.connect(self.copy_reply)
         row.addWidget(self.copy_btn)
-        self.insert_btn = QPushButton("Insert into editor | أدخل في المحرر")
+        self.insert_btn = QPushButton("Insert into editor | إدراج في المحرر")
         self.insert_btn.clicked.connect(self.insert_reply)
         row.addWidget(self.insert_btn)
         row.addStretch(1)

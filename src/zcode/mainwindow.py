@@ -982,7 +982,7 @@ class MainWindow(HubHost, QMainWindow):
         ai_ex.triggered.connect(lambda: self._ai_on_selection("explain"))
         ai_fix = QAction("AI: Fix selection | الذكاء: إصلاح المحدد", self)
         ai_fix.triggered.connect(lambda: self._ai_on_selection("fix"))
-        ai_tests = QAction("AI: Write tests for selection | الذكاء: اختبارات للمحدد", self)
+        ai_tests = QAction("AI: Write tests for selection | الذكاء: اختبارات للنص المحدد", self)
         ai_tests.triggered.connect(lambda: self._ai_on_selection("tests"))
         m_help.addAction(ai_open)
         m_help.addAction(ai_ex)
