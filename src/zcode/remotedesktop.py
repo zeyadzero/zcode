@@ -28,8 +28,8 @@ from .hint import need, say
 
 RDP_CLIENTS = ("xfreerdp3", "xfreerdp", "rdesktop", "remmina")
 VNC_CLIENTS = ("vncviewer", "xtigervncviewer", "remmina", "krdc")
-INSTALL_HINT = ("RDP/VNC clients come with the Z Code package: reinstall Z Code to get them. | "
-                "برامج RDP و VNC تأتي مع حزمة Z Code: أعد تثبيت Z Code وستُثبَّت.")
+INSTALL_HINT = ("Install one: sudo apt install freerdp2-x11, remmina, rdesktop or tigervnc-viewer. | "
+                "ثبّت أحدها بالأمر: sudo apt install freerdp2-x11 أو remmina أو rdesktop أو tigervnc-viewer.")
 RESOLUTIONS = ["Client default | افتراضي", "Fullscreen | ملء الشاشة",
                "Dynamic (resizable) | متغير", "1280x720", "1366x768", "1600x900",
                "1920x1080", "2560x1440"]
