@@ -129,7 +129,6 @@ class VaultPage(QWidget):
         self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeToContents)
         self.table.setSelectionBehavior(QTableWidget.SelectRows)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
-        bl.addWidget(self.table, 1)
         row = QHBoxLayout()
         for label, fn in (("Add | إضافة", self.add_entry),
                           ("Edit | تعديل", self.edit_entry),
@@ -140,7 +139,10 @@ class VaultPage(QWidget):
             b = QPushButton(label)
             b.clicked.connect(fn)
             row.addWidget(b)
+        # the actions sit above the list so they never fall below the panel
+        # when the dock is short or the Arabic text makes the rows taller
         bl.addLayout(row)
+        bl.addWidget(self.table, 1)
         lay.addWidget(self.body, 1)
 
         self.timer = QTimer(self)
