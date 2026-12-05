@@ -1483,7 +1483,7 @@ class SSHPanel(CmdRunner):
                                       % (user, host, user, host), _LE.Password)
         if ok:
             self._scp_password = pw
-            self.scp_pw_btn.setText("Password ✓ | كلمة المرور ✓" if pw else "Password… | كلمة المرور…")
+            set_textT(self.scp_pw_btn, "Password ✓ | كلمة المرور ✓" if pw else "Password… | كلمة المرور…")
 
     def _scp_argv(self, src, dst):
         """scp argv for the current form target; BatchMode unless a session password is set."""

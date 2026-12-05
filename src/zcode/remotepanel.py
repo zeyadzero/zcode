@@ -230,7 +230,7 @@ class WorkspacePanel(QWidget):
                                       _LE.Password)
         if ok:
             self._password = pw
-            self.pw_btn.setText(("Password ✓ | كلمة المرور ✓" if pw else "Password… | كلمة المرور…"))
+            set_textT(self.pw_btn, ("Password ✓ | كلمة المرور ✓" if pw else "Password… | كلمة المرور…"))
             self._say("password auth on for this session - nothing stored | كلمة المرور مفعّلة لهذه الجلسة فقط"
                       if pw else "password cleared - key/agent auth | تم مسح كلمة المرور. المصادقة بالمفتاح أو agent")
 
@@ -302,7 +302,7 @@ class WorkspacePanel(QWidget):
 
     def _fresh_connection(self):
         self.root_btn.blockSignals(True); self.root_btn.setChecked(False); self.root_btn.blockSignals(False)
-        self.root_btn.setText("Sudo | سودو" if self.kind.currentData() == "ssh" else "Root | root")
+        set_textT(self.root_btn, "Sudo | سودو" if self.kind.currentData() == "ssh" else "Root | root")
 
     def connect_target(self):
         self._fresh_connection()
