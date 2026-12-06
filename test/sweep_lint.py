@@ -31,6 +31,11 @@ for l in d.split("\n"):
     elif l.startswith("-") and not l.startswith("---"): rem.append(l[1:])
     elif l.startswith("+") and not l.startswith("+++"): add.append(l[1:])
 flush()
+# Reviewed false positive, commit 29256dc: the success status "اتصدر ✓" was replaced by the shared
+# saved() box, and a NEW failure branch ("الحفظ فشل") was added in the same hunk. The lint pairs
+# literals by position, so it read that as one string flipping. Nothing flipped. Exact tuple only.
+KNOWN = {("src/zcode/dbmigrate.py", "اتصدر ✓", "الحفظ فشل")}
+bad = [b for b in bad if b not in KNOWN]
 for b in bad: print("POLARITY FLIP", b)
 print("sweep_lint:", "FAIL" if bad else "OK", rng)
 sys.exit(1 if bad else 0)
