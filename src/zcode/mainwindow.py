@@ -2306,12 +2306,7 @@ class MainWindow(HubHost, QMainWindow):
             else:
                 self.statusBar().showMessage("لا يوجد أمر تشغيل لهذا النوع | no runner for this type", 3000)
                 return
-        rcwd = self._run_cwd(f)
-        # 3.92.0: a package-style import ("from app.models import ...") failed because the
-        # runner started in the project root without it on sys.path. Put it there.
-        if ext == ".py" and rcwd:
-            cmd = "PYTHONPATH='%s' %s" % (rcwd.replace("'", "'\\''"), cmd)
-        self.terminal.set_cwd(rcwd)
+        self.terminal.set_cwd(self._run_cwd(f))
         self._focus_terminal()
         self.terminal.run_command(cmd.format(f=f))
 
