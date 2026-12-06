@@ -6,7 +6,7 @@ All network I/O runs on a worker thread; replies stream back via signals.
 """
 import threading
 
-from PyQt5.QtCore import QObject, pyqtSignal, QSettings, Qt
+from PyQt5.QtCore import QEvent, QObject, pyqtSignal, QSettings, Qt
 from PyQt5.QtGui import QTextCursor
 from PyQt5.QtWidgets import (QComboBox,
                              QDialog,
@@ -206,6 +206,8 @@ class AIPanel(QWidget):
         lay.addWidget(QLabel("Ask | اسأل"))
         self.input = QPlainTextEdit()
         self.input.setMaximumHeight(70)
+        self.input.setPlaceholderText(T("Ctrl+Enter sends | Ctrl+Enter للإرسال"))
+        self.input.installEventFilter(self)
         lay.addWidget(self.input)
         row = QHBoxLayout()
         self.send_btn = QPushButton("Send | إرسال")
@@ -227,6 +229,14 @@ class AIPanel(QWidget):
         row.addStretch(1)
         lay.addLayout(row)
         self._refresh_status()
+
+    def eventFilter(self, obj, ev):
+        """Ctrl+Enter in the question box sends it; a plain Enter is a new line."""
+        if obj is self.input and ev.type() == QEvent.KeyPress:
+            if ev.key() in (Qt.Key_Return, Qt.Key_Enter) and (ev.modifiers() & Qt.ControlModifier):
+                self.send()
+                return True
+        return super().eventFilter(obj, ev)
 
     # -- state ---------------------------------------------------------
     def _refresh_status(self):
@@ -256,6 +266,7 @@ class AIPanel(QWidget):
         if context:
             content = "%s\n\n```\n%s\n```" % (prompt, context)
         self.messages.append({"role": "user", "content": content})
+        self._asked = prompt
         self.history.appendPlainText(T("You: | أنت:") + " " + prompt)
         self._start()
         return True
@@ -348,8 +359,17 @@ class AIPanel(QWidget):
         self.stop_btn.setEnabled(False)
         if self.messages and self.messages[-1]["role"] == "user":
             self.messages.pop()          # so a retry does not send the question twice
+        # what already arrived stays in the conversation, so the next turn's
+        # context matches what is on screen
+        if self.last_reply.strip():
+            self.messages.append({"role": "assistant", "content": self.last_reply})
+            self._write(T(" … (cut off by the error) | … (انقطع بسبب الخطأ)"))
         self.history.appendPlainText(T("Error: | خطأ:") + " " + msg)
         self._need_prefix = True
+        if getattr(self, "_asked", ""):
+            # the question goes back in the box, so one click sends it again
+            self.input.setPlainText(self._asked)
+            self.input.selectAll()
         self._refresh_status()
 
     # -- results -------------------------------------------------------
