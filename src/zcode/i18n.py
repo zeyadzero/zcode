@@ -479,10 +479,27 @@ def install_guards():
     # never goes through the exec_ patch. Catch it as it is shown instead.
     from PyQt5.QtCore import QObject, QEvent
 
+    def _file_dialog_labels(dlg):
+        """QFileDialog's own labels come from Qt in English; it has an API for them."""
+        from PyQt5.QtWidgets import QFileDialog
+        for lab, pair in ((QFileDialog.LookIn, "Look in: | المكان:"),
+                          (QFileDialog.FileName, "File name: | اسم الملف:"),
+                          (QFileDialog.FileType, "Files of type: | نوع الملف:"),
+                          (QFileDialog.Accept, "Open | افتح"
+                           if dlg.acceptMode() == QFileDialog.AcceptOpen else "Save | حفظ"),
+                          (QFileDialog.Reject, "Cancel | إلغاء")):
+            try:
+                dlg.setLabelText(lab, T(pair))
+            except Exception:
+                pass
+
     class _DialogButtonRelabeler(QObject):
         def eventFilter(self, obj, ev):
             try:
                 if ev.type() == QEvent.Show and isinstance(obj, QDialog):
+                    from PyQt5.QtWidgets import QFileDialog
+                    if isinstance(obj, QFileDialog):
+                        _file_dialog_labels(obj)
                     relabel_dialog_buttons(obj)
                     QTimer.singleShot(0, lambda _d=obj: relabel_dialog_buttons(_d))
             except Exception:
