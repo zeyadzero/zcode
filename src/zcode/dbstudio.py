@@ -1924,3 +1924,316 @@ def run_maintenance(backend, table, op):
     except Exception:
         pass
     return sql, cols, rows, msg
+
+
+# ---------------- compare, sync and snapshots (3.92.2) ----------------
+# A snapshot is plain JSON, so two snapshots can be diffed offline - the servers do
+# not have to be reachable at the same time, and an old snapshot keeps its evidence.
+
+SNAP_DIR = os.path.expanduser("~/.zcode/db_snapshots")
+
+
+def _col_detail(backend, table):
+    """[(name, type, nullable, default)] - the four things a compare cares about."""
+    k = backend.kind
+    esc = lambda s: str(s).replace("'", "''")
+    if k == "SQLite":
+        rows = backend.execute('PRAGMA table_info("%s")' % str(table).replace('"', ''))[1]
+        return [(r[1], str(r[2] or ""), not bool(r[3]), r[4]) for r in rows]
+    if k == "MySQL":
+        rows = backend.execute(
+            "SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT FROM information_schema.COLUMNS "
+            "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '%s' ORDER BY ORDINAL_POSITION" % esc(table))[1]
+        return [(r[0], r[1], r[2] == "YES", r[3]) for r in rows]
+    if k == "PostgreSQL":
+        rows = backend.execute(
+            "SELECT column_name, data_type, is_nullable, column_default FROM information_schema.columns "
+            "WHERE table_name = '%s' ORDER BY ordinal_position" % esc(table))[1]
+        return [(r[0], r[1], r[2] == "YES", r[3]) for r in rows]
+    if k == "SQL Server":
+        rows = backend.execute(
+            "SELECT c.name, ty.name, c.is_nullable, dc.definition FROM sys.columns c "
+            "JOIN sys.types ty ON ty.user_type_id = c.user_type_id "
+            "LEFT JOIN sys.default_constraints dc ON dc.object_id = c.default_object_id "
+            "WHERE c.object_id = OBJECT_ID('%s') ORDER BY c.column_id" % esc(table))[1]
+        return [(r[0], r[1], bool(r[2]), r[3]) for r in rows]
+    return []
+
+
+def schema_snapshot(backend, tables=None):
+    """{table: {columns, pk, fks, indexes}} read from the live server.
+    `tables` narrows the snapshot to those tables (a compare of two schemas, not two servers)."""
+    from .datapanel import table_fks
+    snap = {}
+    have = sorted(str(x) for x in backend.list_tables())
+    if tables is not None:
+        want = [str(t) for t in tables]
+        have = [t for t in want if t in have]
+    for t in have:
+        try:
+            cols = _col_detail(backend, t)
+        except Exception:
+            cols = []
+        try:
+            pk = [str(c) for c in backend.primary_keys(t)]
+        except Exception:
+            pk = []
+        try:
+            fks = [[str(a), str(b), str(c)] for a, b, c in table_fks(backend, t)]
+        except Exception:
+            fks = []
+        try:
+            idx = sorted(str(i[0]) for i in backend.list_indexes(t))
+        except Exception:
+            idx = []
+        snap[t] = {"columns": [[c[0], str(c[1] or ""), bool(c[2]),
+                                None if c[3] is None else str(c[3])] for c in cols],
+                   "pk": pk, "fks": fks, "indexes": idx}
+    return snap
+
+
+def snapshot_save(name, snap):
+    os.makedirs(SNAP_DIR, exist_ok=True)
+    safe = "".join(ch if (ch.isalnum() or ch in "-_.") else "_" for ch in str(name)) or "snapshot"
+    path = os.path.join(SNAP_DIR, safe + ".json")
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(snap, f, indent=1, sort_keys=True)
+    return path
+
+
+def snapshot_load(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def list_snapshots():
+    try:
+        return sorted(os.path.join(SNAP_DIR, n) for n in os.listdir(SNAP_DIR) if n.endswith(".json"))
+    except OSError:
+        return []
+
+
+def diff_snapshots(left, right):
+    """[(kind, table, detail)] describing how `right` differs from `left`."""
+    out = []
+    for t in sorted(set(left) | set(right)):
+        if t not in right:
+            out.append(("table_missing", t, "in left only"))
+            continue
+        if t not in left:
+            out.append(("table_extra", t, "in right only"))
+            continue
+        lc = {c[0]: c for c in left[t].get("columns", [])}
+        rc = {c[0]: c for c in right[t].get("columns", [])}
+        for name in [c[0] for c in left[t].get("columns", [])]:
+            if name not in rc:
+                out.append(("column_missing", t, name))
+                continue
+            a, b = lc[name], rc[name]
+            if str(a[1]).lower() != str(b[1]).lower():
+                out.append(("type_differs", t, "%s: %s -> %s" % (name, b[1], a[1])))
+            if bool(a[2]) != bool(b[2]):
+                out.append(("null_differs", t, "%s: nullable %s -> %s" % (name, b[2], a[2])))
+            if (a[3] or None) != (b[3] or None):
+                out.append(("default_differs", t, "%s: %s -> %s" % (name, b[3], a[3])))
+        for name in [c[0] for c in right[t].get("columns", [])]:
+            if name not in lc:
+                out.append(("column_extra", t, name))
+        if sorted(left[t].get("pk", [])) != sorted(right[t].get("pk", [])):
+            out.append(("pk_differs", t, "%s -> %s" % (right[t].get("pk"), left[t].get("pk"))))
+        lf = {tuple(x) for x in left[t].get("fks", [])}
+        rf = {tuple(x) for x in right[t].get("fks", [])}
+        for f in sorted(lf - rf):
+            out.append(("fk_missing", t, " -> ".join(f)))
+        for f in sorted(rf - lf):
+            out.append(("fk_extra", t, " -> ".join(f)))
+        li = set(left[t].get("indexes", []))
+        ri = set(right[t].get("indexes", []))
+        for i in sorted(li - ri):
+            out.append(("index_missing", t, i))
+        for i in sorted(ri - li):
+            out.append(("index_extra", t, i))
+    return out
+
+
+def _sql_lit(v):
+    if v is None:
+        return "NULL"
+    if isinstance(v, bool):
+        return "1" if v else "0"
+    if isinstance(v, (int, float)):
+        return str(v)
+    return "'" + str(v).replace("'", "''") + "'"
+
+
+def _col_def(kind, col):
+    """One column definition from a snapshot entry [name, type, nullable, default]."""
+    name, ctype, nullable, default = col[0], col[1], col[2], col[3]
+    d = "%s %s" % (qident(kind, name), ctype)
+    d += "" if nullable else " NOT NULL"
+    if default is not None and str(default) != "":
+        d += " DEFAULT %s" % (default if str(default).upper().startswith(("CURRENT_", "NOW(", "NULL")) or str(default).replace(".", "", 1).isdigit() else _sql_lit(default))
+    return d
+
+
+def sync_plan(diffs, kind, left_snap=None, ddl_of=None):
+    """(statements to run, comments to review) that make the right side look like the
+    left. Additive changes and type fixes run; anything that drops a table, column or
+    index is left as a comment, because a compare tool that deletes on its own is not one."""
+    left_snap = left_snap or {}
+    run, manual = [], []
+    qt = lambda n: qtable(kind, n)
+    def col_of(table, name):
+        for c in left_snap.get(table, {}).get("columns", []):
+            if c[0] == name:
+                return c
+        return None
+    # a child table cannot be created before its parent: order the missing tables so
+    # every table comes after the tables it points at
+    missing = [d[1] for d in diffs if d[0] == "table_missing"]
+    order, placed = [], set()
+    for _ in range(len(missing) + 1):
+        for t in missing:
+            if t in placed:
+                continue
+            refs = {f[1] for f in left_snap.get(t, {}).get("fks", [])}
+            if all((r not in missing) or (r in placed) for r in refs):
+                order.append(t); placed.add(t)
+    order += [t for t in missing if t not in placed]
+    rest = [d for d in diffs if d[0] != "table_missing"]
+    table_diffs = [("table_missing", t, "in left only") for t in order]
+    for kind_name, table, detail in table_diffs + rest:
+        if kind_name == "table_missing":
+            ddl = ddl_of(table) if ddl_of else None
+            if ddl:
+                run.append(str(ddl).strip().rstrip(";") + ";")
+            else:
+                manual.append("-- create table %s (no DDL available)" % table)
+        elif kind_name == "column_missing":
+            c = col_of(table, detail)
+            if c and kind in ("MySQL", "MariaDB", "PostgreSQL", "SQL Server", "SQLite"):
+                run.append("ALTER TABLE %s ADD COLUMN %s;" % (qt(table), _col_def(kind, c)))
+            else:
+                manual.append("-- add column %s.%s (type unknown)" % (table, detail))
+        elif kind_name in ("type_differs", "null_differs", "default_differs"):
+            colname = detail.split(":")[0].strip()
+            c = col_of(table, colname)
+            if not c:
+                manual.append("-- %s %s.%s (no definition in the snapshot)" % (kind_name, table, colname))
+            elif kind in ("MySQL", "MariaDB"):
+                run.append("ALTER TABLE %s MODIFY COLUMN %s;" % (qt(table), _col_def(kind, c)))
+            elif kind == "PostgreSQL":
+                run.append("ALTER TABLE %s ALTER COLUMN %s TYPE %s;" % (qt(table), qident(kind, colname), c[1]))
+                run.append("ALTER TABLE %s ALTER COLUMN %s %s NOT NULL;"
+                           % (qt(table), qident(kind, colname), "DROP" if c[2] else "SET"))
+            else:
+                manual.append("-- fix %s on %s.%s (this engine needs a table rebuild)"
+                              % (kind_name, table, colname))
+        elif kind_name in ("table_extra", "column_extra", "index_extra", "fk_extra"):
+            manual.append("-- %s %s %s exists only on the right (dropping it is your call)"
+                          % (kind_name.split("_")[0], table, detail))
+        else:
+            manual.append("-- %s on %s: %s" % (kind_name, table, detail))
+    return run, manual
+
+
+def sync_sql(diffs, kind, left_snap=None, ddl_of=None):
+    """The sync script as text: the statements, then what a human must decide."""
+    run, manual = sync_plan(diffs, kind, left_snap, ddl_of)
+    head = ["-- %d statement(s) to run, %d to review" % (len(run), len(manual))]
+    body = ["-- run:"] + (run or ["-- (none)"])
+    if manual:
+        body += ["", "-- review (not run):"] + manual
+    return "\n".join(head + [""] + body) + "\n"
+
+
+def apply_sync(backend, diffs, kind, left_snap=None, ddl_of=None):
+    """Run the additive part of the sync and return (ran, failed)."""
+    ran, failed = [], []
+    stmts, _manual = sync_plan(diffs, kind, left_snap, ddl_of)
+    for st in stmts:
+        try:
+            backend.execute(st)
+            ran.append(st)
+        except Exception as e:
+            failed.append((st, str(e)))
+    try:
+        backend._db.commit()
+    except Exception:
+        pass
+    return ran, failed
+
+
+def compare_data(backend_a, backend_b, table, key_cols=None, limit=20000):
+    """Row-level compare keyed by the primary key. -> (columns, rows, note)."""
+    kind_a, kind_b = backend_a.kind, backend_b.kind
+    cols = [c[0] for c in _col_detail(backend_a, table)]
+    key = list(key_cols or [])
+    if not key:
+        try:
+            key = [str(c) for c in backend_a.primary_keys(table)]
+        except Exception:
+            key = []
+    if not key:
+        return (["note"], [["no primary key on %s - a row compare needs a key" % table]],
+                "no primary key")
+    sel = ", ".join(qident(kind_a, c) for c in cols)
+    qa = "SELECT %s FROM %s ORDER BY %s LIMIT %d" % (sel, qtable(kind_a, table),
+                                                     ", ".join(qident(kind_a, k) for k in key), int(limit))
+    qb = "SELECT %s FROM %s ORDER BY %s LIMIT %d" % (sel, qtable(kind_b, table),
+                                                     ", ".join(qident(kind_b, k) for k in key), int(limit))
+    ra = backend_a.execute(qa)[1]
+    rb = backend_b.execute(qb)[1]
+    ki = [cols.index(k) for k in key]
+    def index(rows):
+        d = {}
+        for r in rows:
+            d[tuple(str(r[i]) for i in ki)] = tuple(r)
+        return d
+    da, db_ = index(ra), index(rb)
+    rows = []
+    for k in sorted(set(da) | set(db_)):
+        if k not in db_:
+            rows.append([", ".join(k), "only in left", ""])
+        elif k not in da:
+            rows.append([", ".join(k), "only in right", ""])
+        elif da[k] != db_[k]:
+            diff_cols = [cols[i] for i in range(len(cols)) if da[k][i] != db_[k][i]]
+            rows.append([", ".join(k), "differs", ", ".join(diff_cols)])
+    note = "%d row(s) on the left, %d on the right, %d difference(s)" % (len(ra), len(rb), len(rows))
+    return (["key", "state", "columns"], rows, note)
+
+
+def data_sync_sql(backend_a, backend_b, table, key_cols=None, limit=20000):
+    """INSERT the rows that exist only on the left and UPDATE the rows that differ,
+    with the left's own values. Never deletes anything on the right."""
+    kind = backend_b.kind
+    cols = [c[0] for c in _col_detail(backend_a, table)]
+    key = list(key_cols or [])
+    if not key:
+        try:
+            key = [str(c) for c in backend_a.primary_keys(table)]
+        except Exception:
+            key = []
+    if not key:
+        return ""
+    sel = ", ".join(qident(kind, c) for c in cols)
+    ra = backend_a.execute("SELECT %s FROM %s LIMIT %d" % (sel, qtable(kind, table), int(limit)))[1]
+    rb = backend_b.execute("SELECT %s FROM %s LIMIT %d" % (sel, qtable(kind, table), int(limit)))[1]
+    ki = [cols.index(k) for k in key]
+    index = lambda rows: {tuple(str(r[i]) for i in ki): tuple(r) for r in rows}
+    da, db_ = index(ra), index(rb)
+    out = []
+    for k, row in sorted(da.items()):
+        if k not in db_:
+            out.append("INSERT INTO %s (%s) VALUES (%s);" % (
+                qtable(kind, table), ", ".join(qident(kind, c) for c in cols),
+                ", ".join(_sql_lit(v) for v in row)))
+            continue
+        other = db_[k]
+        if row != other:
+            where = " AND ".join("%s = %s" % (qident(kind, c), _sql_lit(row[cols.index(c)])) for c in key)
+            changed = [cols[i] for i in range(len(cols)) if row[i] != other[i]]
+            sets = ", ".join("%s = %s" % (qident(kind, c), _sql_lit(row[cols.index(c)])) for c in changed)
+            out.append("UPDATE %s SET %s WHERE %s;" % (qtable(kind, table), sets, where))
+    return "\n".join(out) + ("\n" if out else "")

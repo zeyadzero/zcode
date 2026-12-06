@@ -73,3 +73,24 @@ Parked or blocked elsewhere:
 - RTL layout mirroring - separate decision for Zeyad; not started on purpose.
 - Tree right-click truncate/drop path - open item, not scheduled.
 - Stock OpenSSH interop and any server that cannot run here - needs his machine.
+
+## Tool-strip reload (⟳) - which pages really reload
+
+The button calls `reload()` or `refresh()` on the page that is showing. Two traps:
+
+1. Qt's own `QTextBrowser.reload()` / `QTextEdit.reload()` exist on every text view, so a page
+   built on one looks like it has a reload and the button reports success for doing nothing.
+   `mainwindow._qt_builtin_slot()` rejects those; a page must define its own reload/refresh.
+2. A page whose reload returns `False` is reported as "this tool has nothing to reload".
+
+Matrix measured on 2026-12-06 by walking every tool tab (`/tmp/clip/app_db20.py`):
+
+| page | reload |
+|---|---|
+| Notes | yes |
+| Tool Installer | yes |
+| Data / DB panel (Connections, Client, ...) | yes (`DBPanel.reload`) |
+| JSON⇄YAML, .env, Crypto, Quick, Toolbox, Tools, Link, Z Draw, Net Lab, ShTrace, PDF, Plugins | no |
+
+A new tool page that holds state should define `reload()`; one that holds nothing should not
+add a fake one - the button will say so honestly.
