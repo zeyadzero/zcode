@@ -123,7 +123,7 @@ class _GraphDialog(QDialog):
             it.setFlag(QGraphicsEllipseItem.ItemIsSelectable, True)
             it.setData(0, rel)
             self.scene.addItem(it)
-            label = QGraphicsTextItem(self.vault.name_of(rel))
+            label = QGraphicsTextItem(rel[:-3] if rel.lower().endswith(".md") else rel)
             label.setDefaultTextColor(QColor("#e8eef5"))
             label.setPos(x - label.boundingRect().width() / 2, y + r + 2)
             self.scene.addItem(label)
