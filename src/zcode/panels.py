@@ -745,7 +745,8 @@ class ComposePanel(CmdRunner):
         from .composehelp import create_env_from_example
         cwd = self.get_cwd() or ""
         ok, msg = create_env_from_example(cwd)
-        self.out.setPlainText(T(msg))
+        from .danger import isolate
+        self.out.setPlainText(isolate(T(msg)))
         if ok:
             from .savefeedback import saved
             saved(self, os.path.join(cwd, ".env"))

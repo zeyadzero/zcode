@@ -79,8 +79,9 @@ def create_env_from_example(cwd):
         return False, "no .env.example in this folder | لا يوجد .env.example في المجلد"
     shutil.copyfile(ex, dst)
     os.chmod(dst, 0o600)
-    return True, "created .env from %s: open it and fill the values | أُنشئ .env من %s: افتحه واملأ القيم" % (
-        os.path.basename(ex), os.path.basename(ex))
+    return True, ("created .env from %s in %s: open it and fill the values | "
+                  "أُنشئ .env من %s في %s: افتحه واملأ القيم") % (
+        os.path.basename(ex), dst, os.path.basename(ex), dst)
 
 
 def humanize(output, cwd=None):
