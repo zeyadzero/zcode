@@ -1960,6 +1960,79 @@ def _col_detail(backend, table):
     return []
 
 
+def _index_detail(backend, table):
+    """[{"name","unique","columns"}] - enough to recreate the index."""
+    k = backend.kind
+    esc = lambda s: str(s).replace("'", "''")
+    out = []
+    if k == "SQLite":
+        for r in backend.execute('PRAGMA index_list("%s")' % str(table).replace('"', ''))[1]:
+            cols = [c[2] for c in backend.execute('PRAGMA index_info("%s")' % str(r[1]).replace('"', ''))[1]]
+            out.append({"name": str(r[1]), "unique": bool(r[2]), "columns": [str(c) for c in cols if c]})
+    elif k in ("MySQL", "MariaDB"):
+        rows = backend.execute("SHOW INDEX FROM `%s`" % str(table).replace("`", ""))[1]
+        grouped = {}
+        for r in rows:
+            name = str(r[2]); col = str(r[4])
+            if name == "PRIMARY":
+                continue
+            grouped.setdefault(name, {"name": name, "unique": not bool(r[1]), "columns": []})
+            grouped[name]["columns"].append((int(r[3]), col))
+        for g in grouped.values():
+            g["columns"] = [c for _i, c in sorted(g["columns"])]
+            out.append(g)
+    elif k == "PostgreSQL":
+        for r in backend.execute(
+                "SELECT indexname, indexdef FROM pg_indexes WHERE tablename = '%s'" % esc(table))[1]:
+            definition = str(r[1])
+            unique = " UNIQUE " in definition.upper()
+            cols = definition[definition.find("(") + 1:definition.rfind(")")]
+            out.append({"name": str(r[0]), "unique": unique,
+                        "columns": [c.strip().strip('"') for c in cols.split(",") if c.strip()]})
+    return out
+
+
+def _fk_detail(backend, table):
+    """[{"name","columns","ref_table","ref_columns","on_delete"}]."""
+    k = backend.kind
+    esc = lambda s: str(s).replace("'", "''")
+    out = []
+    if k == "SQLite":
+        for r in backend.execute('PRAGMA foreign_key_list("%s")' % str(table).replace('"', ''))[1]:
+            out.append({"name": "fk_%s_%s" % (table, r[3]), "columns": [str(r[3])],
+                        "ref_table": str(r[2]), "ref_columns": [str(r[4])], "on_delete": str(r[6] or "")})
+    elif k in ("MySQL", "MariaDB"):
+        rows = backend.execute(
+            "SELECT k.CONSTRAINT_NAME, k.COLUMN_NAME, k.REFERENCED_TABLE_NAME, k.REFERENCED_COLUMN_NAME, "
+            "r.DELETE_RULE FROM information_schema.KEY_COLUMN_USAGE k "
+            "JOIN information_schema.REFERENTIAL_CONSTRAINTS r ON r.CONSTRAINT_NAME = k.CONSTRAINT_NAME "
+            "AND r.CONSTRAINT_SCHEMA = k.TABLE_SCHEMA "
+            "WHERE k.TABLE_SCHEMA = DATABASE() AND k.TABLE_NAME = '%s' "
+            "AND k.REFERENCED_TABLE_NAME IS NOT NULL ORDER BY k.ORDINAL_POSITION" % esc(table))[1]
+        grouped = {}
+        for r in rows:
+            g = grouped.setdefault(str(r[0]), {"name": str(r[0]), "columns": [], "ref_table": str(r[2]),
+                                               "ref_columns": [], "on_delete": str(r[4] or "")})
+            g["columns"].append(str(r[1])); g["ref_columns"].append(str(r[3]))
+        out = list(grouped.values())
+    elif k == "PostgreSQL":
+        rows = backend.execute(
+            "SELECT tc.constraint_name, kcu.column_name, ccu.table_name, ccu.column_name, rc.delete_rule "
+            "FROM information_schema.table_constraints tc "
+            "JOIN information_schema.key_column_usage kcu ON tc.constraint_name = kcu.constraint_name "
+            "JOIN information_schema.constraint_column_usage ccu ON ccu.constraint_name = tc.constraint_name "
+            "LEFT JOIN information_schema.referential_constraints rc ON rc.constraint_name = tc.constraint_name "
+            "WHERE tc.constraint_type = 'FOREIGN KEY' AND tc.table_name = '%s' "
+            "ORDER BY kcu.ordinal_position" % esc(table))[1]
+        grouped = {}
+        for r in rows:
+            g = grouped.setdefault(str(r[0]), {"name": str(r[0]), "columns": [], "ref_table": str(r[2]),
+                                               "ref_columns": [], "on_delete": str(r[4] or "")})
+            g["columns"].append(str(r[1])); g["ref_columns"].append(str(r[3]))
+        out = list(grouped.values())
+    return out
+
+
 def schema_snapshot(backend, tables=None):
     """{table: {columns, pk, fks, indexes}} read from the live server.
     `tables` narrows the snapshot to those tables (a compare of two schemas, not two servers)."""
@@ -1979,11 +2052,11 @@ def schema_snapshot(backend, tables=None):
         except Exception:
             pk = []
         try:
-            fks = [[str(a), str(b), str(c)] for a, b, c in table_fks(backend, t)]
+            fks = _fk_detail(backend, t)
         except Exception:
             fks = []
         try:
-            idx = sorted(str(i[0]) for i in backend.list_indexes(t))
+            idx = _index_detail(backend, t)
         except Exception:
             idx = []
         snap[t] = {"columns": [[c[0], str(c[1] or ""), bool(c[2]),
@@ -2041,18 +2114,25 @@ def diff_snapshots(left, right):
                 out.append(("column_extra", t, name))
         if sorted(left[t].get("pk", [])) != sorted(right[t].get("pk", [])):
             out.append(("pk_differs", t, "%s -> %s" % (right[t].get("pk"), left[t].get("pk"))))
-        lf = {tuple(x) for x in left[t].get("fks", [])}
-        rf = {tuple(x) for x in right[t].get("fks", [])}
-        for f in sorted(lf - rf):
-            out.append(("fk_missing", t, " -> ".join(f)))
-        for f in sorted(rf - lf):
-            out.append(("fk_extra", t, " -> ".join(f)))
-        li = set(left[t].get("indexes", []))
-        ri = set(right[t].get("indexes", []))
-        for i in sorted(li - ri):
-            out.append(("index_missing", t, i))
-        for i in sorted(ri - li):
-            out.append(("index_extra", t, i))
+        def fk_key(f):
+            return (tuple(f.get("columns", [])), f.get("ref_table", ""),
+                    tuple(f.get("ref_columns", [])), (f.get("on_delete") or "").upper())
+        lf = {fk_key(f): f for f in left[t].get("fks", [])}
+        rf = {fk_key(f): f for f in right[t].get("fks", [])}
+        for k in sorted(set(lf) - set(rf)):
+            out.append(("fk_missing", t, "%s -> %s" % (",".join(k[0]), k[1])))
+        for k in sorted(set(rf) - set(lf)):
+            out.append(("fk_extra", t, "%s -> %s" % (",".join(k[0]), k[1])))
+
+        def ix_key(i):
+            return (tuple(i.get("columns", [])), bool(i.get("unique")))
+        li = {ix_key(i): i for i in left[t].get("indexes", [])}
+        ri = {ix_key(i): i for i in right[t].get("indexes", [])}
+        for k in sorted(set(li) - set(ri)):
+            out.append(("index_missing", t, "%s%s on (%s)" % (
+                "unique " if k[1] else "", li[k].get("name", ""), ", ".join(k[0]))))
+        for k in sorted(set(ri) - set(li)):
+            out.append(("index_extra", t, "%s on (%s)" % (ri[k].get("name", ""), ", ".join(k[0]))))
     return out
 
 
@@ -2129,6 +2209,36 @@ def sync_plan(diffs, kind, left_snap=None, ddl_of=None):
             else:
                 manual.append("-- fix %s on %s.%s (this engine needs a table rebuild)"
                               % (kind_name, table, colname))
+        elif kind_name == "index_missing":
+            idx = None
+            for i in left_snap.get(table, {}).get("indexes", []):
+                label = "%s%s on (%s)" % ("unique " if i.get("unique") else "", i.get("name", ""),
+                                          ", ".join(i.get("columns", [])))
+                if label == detail:
+                    idx = i
+                    break
+            if idx and kind in ("MySQL", "MariaDB", "PostgreSQL", "SQLite", "SQL Server"):
+                run.append("CREATE %sINDEX %s ON %s (%s);" % (
+                    "UNIQUE " if idx.get("unique") else "", qident(kind, idx["name"]), qt(table),
+                    ", ".join(qident(kind, c) for c in idx["columns"])))
+            else:
+                manual.append("-- create index on %s: %s" % (table, detail))
+        elif kind_name == "fk_missing":
+            fk = None
+            for f in left_snap.get(table, {}).get("fks", []):
+                label = "%s -> %s" % (",".join(f.get("columns", [])), f.get("ref_table", ""))
+                if label == detail:
+                    fk = f
+                    break
+            if fk:
+                run.append("ALTER TABLE %s ADD CONSTRAINT %s FOREIGN KEY (%s) REFERENCES %s (%s)%s;" % (
+                    qt(table), qident(kind, fk.get("name") or ("fk_%s" % table)),
+                    ", ".join(qident(kind, c) for c in fk["columns"]), qt(fk["ref_table"]),
+                    ", ".join(qident(kind, c) for c in fk["ref_columns"]),
+                    (" ON DELETE " + fk["on_delete"]) if fk.get("on_delete") and
+                    fk["on_delete"].upper() not in ("NO ACTION", "RESTRICT") else ""))
+            else:
+                manual.append("-- add foreign key on %s: %s" % (table, detail))
         elif kind_name in ("table_extra", "column_extra", "index_extra", "fk_extra"):
             manual.append("-- %s %s %s exists only on the right (dropping it is your call)"
                           % (kind_name.split("_")[0], table, detail))

@@ -2037,6 +2037,187 @@ class _TableDialog(QDialog):
         lay.addWidget(bb)
 
 
+class _CompareDialog(QDialog):
+    """Compare two connected databases: schema, rows, a sync script that can be run,
+    and snapshots that can be diffed later without either server."""
+
+    def __init__(self, backends, parent=None):
+        super().__init__(parent)
+        self.backends = backends
+        self.setWindowTitle(T("مقارنة قاعدتي بيانات | compare two databases"))
+        self.resize(980, 660)
+        self._diffs = None
+        self._left = None
+        lay = QVBoxLayout(self)
+        pick = QHBoxLayout()
+        pick.addWidget(QLabel(T("الأول | left")))
+        self.lb = QComboBox(); pick.addWidget(self.lb, 1)
+        pick.addWidget(QLabel(T("الثاني | right")))
+        self.rb = QComboBox(); pick.addWidget(self.rb, 1)
+        pick.addWidget(QLabel(T("الجدول | table")))
+        self.tb = QComboBox(); pick.addWidget(self.tb, 1)
+        lay.addLayout(pick)
+        names = sorted(backends.keys())
+        self.lb.addItems(names); self.rb.addItems(names)
+        if len(names) > 1:
+            self.rb.setCurrentIndex(1)
+        self.lb.currentTextChanged.connect(self.fill_tables)
+        self.fill_tables()
+        row = QHBoxLayout()
+        for text, fn in ((T("قارن المخطط | compare schema"), self.do_schema),
+                         (T("قارن البيانات | compare data"), self.do_data),
+                         (T("نص المزامنة | sync script"), self.show_sync),
+                         (T("شغّل المزامنة | run sync"), self.run_sync),
+                         (T("احفظ لقطة | save snapshot"), self.save_snapshot),
+                         (T("قارن لقطتين | diff snapshots"), self.diff_files)):
+            b = QPushButton(text)
+            b.clicked.connect(fn)
+            row.addWidget(b)
+        lay.addLayout(row)
+        self.out = QPlainTextEdit()
+        self.out.setReadOnly(True)
+        lay.addWidget(self.out, 1)
+        bb = QDialogButtonBox(QDialogButtonBox.Close)
+        bb.rejected.connect(self.reject)
+        lay.addWidget(bb)
+
+    # ---------- helpers ----------
+    def _pair(self):
+        a = self.backends.get(self.lb.currentText())
+        b = self.backends.get(self.rb.currentText())
+        if a is None or b is None:
+            self.out.setPlainText(T("-- اتصل بقاعدتين أولًا | -- connect both databases first"))
+            return None, None
+        if a is b:
+            self.out.setPlainText(T("-- اختر قاعدتين مختلفتين | -- pick two different databases"))
+            return None, None
+        return a, b
+
+    def fill_tables(self, *_):
+        self.tb.clear()
+        a = self.backends.get(self.lb.currentText())
+        if a is None:
+            return
+        try:
+            self.tb.addItems([str(t) for t in list(a.list_tables())[:500]])
+        except Exception:
+            pass
+
+    def do_schema(self):
+        from . import dbstudio as S
+        a, b = self._pair()
+        if a is None:
+            return
+        try:
+            self._left = S.schema_snapshot(a)
+            right = S.schema_snapshot(b)
+        except Exception as e:
+            self.out.setPlainText("-- %s" % e)
+            return
+        self._diffs = S.diff_snapshots(self._left, right)
+        lines = ["%s -> %s" % (self.lb.currentText(), self.rb.currentText()),
+                 T("%d اختلافًا | %d difference(s)" % (len(self._diffs), len(self._diffs))), ""]
+        for k, t, d in self._diffs:
+            lines.append("  %-16s %-24s %s" % (k, t, d))
+        self.out.setPlainText("\n".join(lines))
+
+    def do_data(self):
+        from . import dbstudio as S
+        a, b = self._pair()
+        if a is None:
+            return
+        table = self.tb.currentText().strip()
+        if not table:
+            return
+        try:
+            cols, rows, note = S.compare_data(a, b, table)
+        except Exception as e:
+            self.out.setPlainText("-- %s" % e)
+            return
+        lines = [note, ""]
+        for r in rows[:200]:
+            lines.append("  %-12s %-14s %s" % (r[0], r[1], r[2]))
+        self.out.setPlainText("\n".join(lines))
+
+    def _snap_left(self):
+        from . import dbstudio as S
+        a, b = self._pair()
+        if a is None:
+            return None, None, None
+        if self._left is None:
+            self._left = S.schema_snapshot(a)
+        if self._diffs is None:
+            self._diffs = S.diff_snapshots(self._left, S.schema_snapshot(b))
+        return a, b, self._left
+
+    def show_sync(self):
+        from . import dbstudio as S
+        a, b, left = self._snap_left()
+        if a is None:
+            return
+        self.out.setPlainText(S.sync_sql(self._diffs, b.kind, left,
+                                         ddl_of=lambda t: S.object_ddl(a, "table", t)))
+
+    def run_sync(self):
+        from . import dbstudio as S
+        a, b, left = self._snap_left()
+        if a is None:
+            return
+        ran, failed = S.apply_sync(b, self._diffs, b.kind, left,
+                                   ddl_of=lambda t: S.object_ddl(a, "table", t))
+        again = S.diff_snapshots(left, S.schema_snapshot(b))
+        lines = [T("نُفّذت %d عبارة، فشلت %d | %d statement(s) ran, %d failed"
+                   % (len(ran), len(failed), len(ran), len(failed)))]
+        for st in ran:
+            lines.append("  ok  " + st.splitlines()[0][:90])
+        for st, err in failed:
+            lines.append("  ERR %s -> %s" % (st.splitlines()[0][:60], err))
+        lines.append("")
+        lines.append(T("بعد المزامنة: %d اختلافًا | after sync: %d difference(s)"
+                       % (len(again), len(again))))
+        for k, t, d in again:
+            lines.append("  %-16s %-24s %s" % (k, t, d))
+        self.out.setPlainText("\n".join(lines))
+
+    def save_snapshot(self):
+        from . import dbstudio as S
+        a, b = self._pair()
+        if a is None:
+            return
+        name, ok = QInputDialog.getText(self, T("لقطة | snapshot"),
+                                        T("اسم اللقطة | snapshot name"),
+                                        text=self.lb.currentText().replace(" ", "_"))
+        if not ok or not name.strip():
+            return
+        try:
+            path = S.snapshot_save(name.strip(), S.schema_snapshot(a))
+        except Exception as e:
+            self.out.setPlainText("-- %s" % e)
+            return
+        self.out.setPlainText(T("حُفظت اللقطة | snapshot saved: %s" % path))
+
+    def diff_files(self):
+        from . import dbstudio as S
+        f1, _ = QFileDialog.getOpenFileName(self, T("اللقطة الأولى | first snapshot"),
+                                            S.SNAP_DIR, "JSON (*.json)")
+        if not f1:
+            return
+        f2, _ = QFileDialog.getOpenFileName(self, T("اللقطة الثانية | second snapshot"),
+                                            S.SNAP_DIR, "JSON (*.json)")
+        if not f2:
+            return
+        try:
+            diffs = S.diff_snapshots(S.snapshot_load(f1), S.snapshot_load(f2))
+        except Exception as e:
+            self.out.setPlainText("-- %s" % e)
+            return
+        lines = [os.path.basename(f1) + "  ->  " + os.path.basename(f2),
+                 T("%d اختلافًا | %d difference(s)" % (len(diffs), len(diffs))), ""]
+        for k, t, d in diffs:
+            lines.append("  %-16s %-24s %s" % (k, t, d))
+        self.out.setPlainText("\n".join(lines))
+
+
 class DBPanel(QWidget):
     def __init__(self, parent=None):
         super().__init__()
@@ -2557,6 +2738,8 @@ class DBPanel(QWidget):
                                lambda: self.show_server_status(cfg.get("name")))
                 menu.addAction(T("استعلامات بطيئة | slow queries"),
                                lambda: self.show_slow_queries(cfg.get("name")))
+                menu.addAction(T("مقارنة قاعدتي بيانات | compare databases"),
+                               lambda: self.open_compare())
                 menu.addAction(T("المستخدمون والأدوار | users & roles"),
                                lambda: self.open_users(cfg.get("name")))
                 menu.addAction(T("نسخ احتياطي | backup"),
@@ -2812,6 +2995,15 @@ class DBPanel(QWidget):
                            [T("الخاصية | property"), T("القيمة | value")], rows,
                            T("قُرئت من الخادم الآن | read from the server just now"), self)
         dlg.exec_()
+
+    def open_compare(self):
+        """Compare two databases that are both connected right now."""
+        if len(self._backends) < 2:
+            QMessageBox.information(self, T("مقارنة قاعدتي بيانات | compare databases"),
+                                    T("اتصل بقاعدتين أولًا، ثم افتح المقارنة | "
+                                      "connect two databases first, then open the compare"))
+            return
+        _CompareDialog(self._backends, self).exec_()
 
     def show_slow_queries(self, conn_name):
         """The heaviest statements the server knows about, or the live list (3.92.2)."""
