@@ -29,9 +29,10 @@ class FitTabBar(QTabBar):
         self._mine = set()        # tabs this bar hid, so it may show them again
         self._fitting = False
         if paging:
-            # 3.92.0: with Qt's scroll buttons off and our own arrows unreachable, whole tool
-            # groups (More, with PDF and Notes) could not be reached at all. Keep them on.
-            self.setUsesScrollButtons(True)
+            # 3.92.x: our own arrows page exactly one tab per click and stay put at either
+            # end; Qt's scroll buttons move by a few pixels and can leave the current tab
+            # off screen, so the paging bars use ours.
+            self.setUsesScrollButtons(False)
         self._prev = self._arrow("\u2039", -1, "Previous tabs | التابات السابقة")
         self._next = self._arrow("\u203a", +1, "Next tabs | التابات التالية")
 
@@ -117,20 +118,21 @@ class FitTabBar(QTabBar):
         if self.usesScrollButtons():
             self._prev.setVisible(False)
             self._next.setVisible(False)
-            if self._mine:
-                self._fitting = True
-                try:
-                    for i in sorted(self._mine):
-                        self.setTabVisible(i, True)
-                    self._mine.clear()
-                finally:
-                    self._fitting = False
+            return
+        if self._mine:                     # undo our own hiding before measuring again
+            self._fitting = True
+            try:
+                for i in sorted(self._mine):
+                    self.setTabVisible(i, True)
+                self._mine.clear()
+            finally:
+                self._fitting = False
+        if self._available() <= 0:
+            # before the first layout pass the bar has no width yet; hiding tabs on that
+            # measurement hid every tab in the strip and left nothing to click.
             return
         self._fitting = True
         try:
-            for i in sorted(self._mine):          # undo our own hiding only
-                self.setTabVisible(i, True)
-            self._mine.clear()
             start, end = self._window()
             pool = [i for i, _w in self._pool()]
             cur = self.currentIndex()
@@ -164,24 +166,33 @@ class FitTabBar(QTabBar):
         else:
             self._prev.setText("\u2039")
             self._next.setText("\u203a")
-            x = max(0, self.width() - 44)
+            x = max(0, self.width() - 46)
             self._prev.move(x, y)
             self._next.move(x + 22, y)
         self._prev.raise_()
         self._next.raise_()
 
     def page(self, step):
+        """One tab per click. At either end the offset stays where it is."""
         start, end = self._window()
         pool = self._pool()
+        if not pool:
+            return
         if step > 0:
-            self._offset = min(end, max(0, len(pool) - 1))
+            if end >= len(pool):
+                return                      # already showing the last tab
+            self._offset = min(start + 1, len(pool) - 1)
         else:
+            if start <= 0:
+                return                      # already showing the first tab
             self._offset = max(0, start - 1)
         self.refit()
 
     def reveal(self, i):
         if not self._paging or i < 0:
             return
+        if i in self._mine:                # a tab this bar hid must be shown on demand
+            self.refit()
         pool = [k for k, _w in self._pool()]
         start, end = self._window()
         if i in pool and i not in pool[start:end]:
@@ -209,6 +220,6 @@ def fit_tabs(tw, min_width=64):
     tw.setTabBar(bar)
     bar.setExpanding(False)
     bar.setElideMode(Qt.ElideNone)
-    bar.setUsesScrollButtons(True)
+    bar.setUsesScrollButtons(False)
     tw.currentChanged.connect(bar.reveal)
     return bar
