@@ -2109,6 +2109,19 @@ class DBPanel(QWidget):
             pass
 
     # ---------- connections ----------
+    def reload(self):
+        """The tool-strip reload: re-read the saved connections and refresh every
+        connection node that is open, without dropping live connections."""
+        try:
+            self._reload()
+        except Exception:
+            pass
+        for name in list(self._backends.keys()):
+            it = self.tree.connection_item(name)
+            if it is not None:
+                self._populate_schema(it, name)
+        self.status.setText(T("تم إعادة التحميل ✓ | reloaded"))
+
     def _reload(self):
         self.tree.set_connections(load_conns())
         try:

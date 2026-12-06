@@ -184,6 +184,13 @@ class MainWindow(HubHost, QMainWindow):
 
         # right: tools tabs
         self.tools_tabs = ScrollTabs()
+        # reload control for the tool page that is showing (asked for at 04:16)
+        self.reload_tool_b = QToolButton(self.tools_tabs)
+        self.reload_tool_b.setText("\u27f3")
+        self.reload_tool_b.setToolTip("أعد تحميل الأداة الحالية | reload the current tool page")
+        self.reload_tool_b.setAutoRaise(True)
+        self.reload_tool_b.clicked.connect(self.reload_current_tool)
+        self.tools_tabs.setCornerWidget(self.reload_tool_b, Qt.TopRightCorner)
         self.git_panel = GitTabsPanel(lambda: self.explorer.root_path, self._pick_project_root)
         self.git_panel.open_diff = self.open_diff
         self.git_panel.open_path = self.open_path
@@ -2653,6 +2660,37 @@ class MainWindow(HubHost, QMainWindow):
             rt = getattr(x, "refresh_theme", None)
             if callable(rt):
                 rt()
+
+    def reload_current_tool(self):
+        """Reload the tool page that is showing: the refresh control on the tool strip."""
+        page = self.tools_tabs.currentWidget()
+        if self._reload_page(page):
+            self.statusBar().showMessage(T("تم إعادة تحميل الأداة ✓ | tool reloaded"), 5000)
+        else:
+            self.statusBar().showMessage(
+                T("هذه الأداة لا تحتاج إعادة تحميل | this tool has nothing to reload"), 5000)
+
+    def _reload_page(self, page, depth=0):
+        """Call the page's own reload/refresh. Scroll wrappers, tab containers and
+        tool pages that hold their own tab widget are followed down to the real page."""
+        if page is None or depth > 4:
+            return False
+        for name in ("reload", "refresh"):
+            fn = getattr(page, name, None)
+            if callable(fn):
+                try:
+                    fn()
+                    return True
+                except Exception:
+                    pass
+        if isinstance(page, QScrollArea):
+            return self._reload_page(page.widget(), depth + 1)
+        if isinstance(page, QTabWidget):
+            return self._reload_page(page.currentWidget(), depth + 1)
+        inner = getattr(page, "tabs", None)
+        if isinstance(inner, QTabWidget):
+            return self._reload_page(inner.currentWidget(), depth + 1)
+        return False
 
     def _flush_tab(self, idx=None):
         """R49: bring the tool page that was just shown up to date.
