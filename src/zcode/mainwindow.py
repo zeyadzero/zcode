@@ -2229,8 +2229,7 @@ class MainWindow(HubHost, QMainWindow):
         for w in self._all_editors():
             fp = w.file_path
             if fp and (fp == path or fp.startswith(path.rstrip(os.sep) + os.sep)):
-                self.statusBar().showMessage(
-                    "حُذف الملف المفتوح من القرص. احفظه إن أردت الاحتفاظ به. | open file was deleted from disk - save to keep it", 5000)
+                self.statusBar().showMessage(T("open file was deleted from disk - save to keep it | حُذف الملف المفتوح من القرص. احفظه إن أردت الاحتفاظ به"), 5000)
                 break
 
     def _cwd_changed(self, path):
