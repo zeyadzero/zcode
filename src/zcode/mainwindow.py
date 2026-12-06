@@ -2300,8 +2300,9 @@ class MainWindow(HubHost, QMainWindow):
             self.show_web_preview(f)
             return
         if ext in (".md", ".markdown"):
-            # 3.92.0: Run on a Markdown file did nothing. Show the rendered page.
-            self.md_preview()
+            # 3.92.0: Run on a Markdown file did nothing. Render it into the preview dock,
+            # inside the window, so the page appears next to the source.
+            self._md_run_preview(ed)
             return
         cmd = RUN_CMD.get(ext)
         if cmd is None:
@@ -2721,6 +2722,26 @@ class MainWindow(HubHost, QMainWindow):
                     self._update_tab_title(ed)
                 except Exception:
                     pass
+
+    def _md_run_preview(self, ed):
+        """Run on a Markdown file: render it and show the page in the preview dock."""
+        import tempfile
+        from PyQt5.QtGui import QTextDocument
+        doc = QTextDocument()
+        doc.setMarkdown(ed.text())
+        path = os.path.join(tempfile.gettempdir(), "zcode-md-preview.html")
+        try:
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(doc.toHtml())
+        except OSError:
+            self.md_preview()
+            return
+        if not self.preview.load_file(path):
+            self.md_preview()
+            return
+        self.preview_dock.show()
+        self.preview_dock.raise_()
+        self.statusBar().showMessage(T("Markdown rendered in the preview | تم عرض Markdown"), 3000)
 
     def md_preview(self):
         ed = self.current_editor()
