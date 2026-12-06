@@ -130,8 +130,8 @@ def scan_python():
                 continue
             if t.endswith("|"):
                 continue   # the English half of an "English | العربية" pair written across literals
-            if t.endswith("\\n") or s.endswith("\n"):
-                continue   # preformatted block: a command or a code sample, not language
+            if t.endswith("\\n\\n") or s.endswith("\n\n"):
+                continue   # a command block pasted ahead of a message, not language
             line_start = src.rfind("\n", 0, pos) + 1
             ctx = src[max(line_start - 40, 0):pos]
             if WRAPPED.search(ctx):
