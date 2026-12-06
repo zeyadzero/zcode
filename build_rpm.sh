@@ -1,9 +1,12 @@
 #!/bin/bash
 # Build z-code .rpm. Needs rpmbuild (dnf install rpm-build, or apt install rpm).
-# UNTESTED in the current dev environment (no rpmbuild there) - verify on Fedora.
+# The version is read from src/zcode/mainwindow.py, never typed here, so the
+# package can never disagree with the app. When rpmbuild is missing the script
+# stages the tree, says what it staged, and stops - it does not pretend.
 set -e
 cd "$(dirname "$0")"
-VER=3.91.0
+VER=$(python3 -c 'import re;print(re.search(r"CURRENT_VERSION\s*=\s*\"([^\"]+)\"", open("src/zcode/mainwindow.py", encoding="utf-8").read()).group(1))')
+[ -n "$VER" ] || { echo "could not read CURRENT_VERSION from src/zcode/mainwindow.py" >&2; exit 1; }
 TOP=$(pwd)/dist/rpmbuild
 rm -rf "$TOP"
 mkdir -p "$TOP"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
@@ -79,6 +82,15 @@ cp assets/z-code-48.png %{buildroot}%{_datadir}/icons/hicolor/48x48/apps/z-code.
 * Tue Dec 01 2026 Eng. Zeyad Hossam <zeyadzero250@gmail.com>
 - $VER-1 sysadmin suite + first rpm
 SPEC
+if ! command -v rpmbuild >/dev/null 2>&1; then
+  TAR="$TOP/SOURCES/z-code-$VER.tar.gz"
+  FILES=$(tar -tzf "$TAR" | grep -vc '/$' || true)
+  SIZE=$(du -h "$TAR" | cut -f1)
+  echo "staged $TAR ($FILES files, $SIZE compressed)"
+  echo "the spec is at $TOP/SPECS/z-code.spec and its Version is $(grep -m1 '^Version:' "$TOP/SPECS/z-code.spec")"
+  echo "rpmbuild is not installed, so no .rpm was built. Install it (dnf install rpm-build, or apt install rpm) and run this again." >&2
+  exit 2
+fi
 rpmbuild --define "_topdir $TOP" -bb "$TOP/SPECS/z-code.spec"
 mkdir -p "${ZCODE_OUT:-dist}"
 find "$TOP/RPMS" -name "*.rpm" -exec cp {} "${ZCODE_OUT:-dist}/" \;
