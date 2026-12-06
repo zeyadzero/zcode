@@ -8,7 +8,8 @@ import threading
 
 from PyQt5.QtCore import QEvent, QObject, pyqtSignal, QSettings, Qt
 from PyQt5.QtGui import QTextCursor
-from PyQt5.QtWidgets import (QComboBox,
+from PyQt5.QtWidgets import (QCheckBox,
+                             QComboBox,
                              QDialog,
                              QDialogButtonBox,
                              QFormLayout,
@@ -84,6 +85,14 @@ class AISettingsDialog(QDialog):
             "chat grows past this. | مقدار المحادثة الذي يُرسل؛ تُستبعد أقدم الرسائل "
             "عندما تتجاوز المحادثة هذا الحد."))
         form.addRow(T("Conversation budget (tokens) | حد المحادثة (رمز)"), self.budget)
+        self.attach = QCheckBox(T("Attach the file I am editing | أرفق الملف الذي أحرره"))
+        self.attach.setChecked(ai.attach_enabled(st))
+        self.attach.setToolTip(T(
+            "Off by default. When it is on, every question also sends the file you "
+            "are editing to your provider, and the chat says which file and how "
+            "much of it. | مغلق افتراضيًا. عند تشغيله يُرسل مع كل سؤال الملف الذي "
+            "تعدّله إلى المزوّد، ويذكر الشات اسم الملف وحجمه."))
+        form.addRow(T("File context | سياق الملف"), self.attach)
         self.key = QLineEdit()
         self.key.setEchoMode(QLineEdit.Password)
         self.key.setPlaceholderText(T(
@@ -167,6 +176,7 @@ class AISettingsDialog(QDialog):
         ai.set_base_url(st, self.base.text())
         ai.set_model(st, self.model.currentText())
         st.setValue("ai/max_tokens", int(self.budget.value()))
+        ai.set_attach(st, self.attach.isChecked())
         if self.key.text().strip():
             ai.set_api_key(self.key.text())
         st.sync()
@@ -187,6 +197,7 @@ class AIPanel(QWidget):
         self.messages = [{"role": "system", "content": ai.SYSTEM_PROMPT}]
         self.last_reply = ""
         self.insert_cb = None
+        self.attach_cb = None
         self._need_prefix = True
 
         lay = QVBoxLayout(self)
@@ -228,6 +239,7 @@ class AIPanel(QWidget):
         row.addWidget(self.insert_btn)
         row.addStretch(1)
         lay.addLayout(row)
+        self._restore_chat()
         self._refresh_status()
 
     def eventFilter(self, obj, ev):
@@ -239,6 +251,20 @@ class AIPanel(QWidget):
         return super().eventFilter(obj, ev)
 
     # -- state ---------------------------------------------------------
+    def _save_chat(self):
+        ai.save_chat(self.messages, self.history.toPlainText())
+
+    def _restore_chat(self):
+        """Bring back the last conversation, so closing the app is not a loss."""
+        data = ai.load_chat()
+        if not data or len(data.get("messages") or []) < 2:
+            return
+        self.messages = data["messages"]
+        self.history.setPlainText(data.get("transcript") or "")
+        self.history.appendPlainText(
+            T("(restored the conversation saved %s) | (استُرجعت المحادثة المحفوظة في %s)"
+              % (data.get("saved", "?"), data.get("saved", "?"))))
+
     def _refresh_status(self):
         st = QSettings("Zeyad", "Z Code")
         prov = ai.get_provider(st)
@@ -265,6 +291,20 @@ class AIPanel(QWidget):
         content = prompt
         if context:
             content = "%s\n\n```\n%s\n```" % (prompt, context)
+        st = QSettings("Zeyad", "Z Code")
+        if ai.attach_enabled(st) and self.attach_cb is not None:
+            path, text = self.attach_cb()
+            text = text or ""
+            if text.strip():
+                cut = text[:20000]
+                more = ("" if len(text) <= 20000
+                        else T(" (first 20000 only) | (أول 20000 حرف فقط)"))
+                self.history.appendPlainText(
+                    T("(attached %s - %d line(s), %d character(s)%s) | "
+                      "(أُرفق %s - %d سطرًا، %d حرفًا%s)"
+                      % (path, cut.count("\n") + 1, len(cut), more,
+                         path, cut.count("\n") + 1, len(cut), more)))
+                content = "%s\n\n```%s\n%s\n```" % (content, path, cut)
         self.messages.append({"role": "user", "content": content})
         self._asked = prompt
         self.history.appendPlainText(T("You: | أنت:") + " " + prompt)
@@ -348,6 +388,7 @@ class AIPanel(QWidget):
         self._busy = False
         self.send_btn.setEnabled(True)
         self.stop_btn.setEnabled(False)
+        self._save_chat()
         if self._stopped:
             set_textT(self.status, "Stopped. | أُوقف.")
         else:
@@ -378,6 +419,7 @@ class AIPanel(QWidget):
         self.messages = [{"role": "system", "content": ai.SYSTEM_PROMPT}]
         self.last_reply = ""
         self._need_prefix = True
+        self._save_chat()
         set_textT(self.status, "Conversation cleared. | مُسحت المحادثة.")
 
     def copy_reply(self):

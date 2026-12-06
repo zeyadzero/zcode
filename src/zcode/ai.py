@@ -10,6 +10,8 @@ Supported providers:
   - "anthropic": POST {base}/v1/messages with x-api-key
 """
 import json
+import os
+import time
 import urllib.error
 import urllib.request
 
@@ -67,6 +69,48 @@ def get_model(st):
 
 def set_model(st, model):
     st.setValue("ai/model", (model or "").strip())
+
+
+CHAT_FILE = os.path.expanduser("~/.zcode/ai_last_chat.json")
+ATTACH_KEY = "ai/attach_file"
+
+
+def attach_enabled(st):
+    """Is sending the file being edited turned on? Off unless the user says so."""
+    v = st.value(ATTACH_KEY, False)
+    return v is True or str(v).lower() in ("true", "1")
+
+
+def set_attach(st, on):
+    st.setValue(ATTACH_KEY, bool(on))
+
+
+def save_chat(messages, transcript):
+    """Keep the last conversation so it survives a restart. The API key is
+    never part of it: it lives in memory only."""
+    try:
+        d = os.path.dirname(CHAT_FILE)
+        if d:
+            os.makedirs(d, exist_ok=True)
+        with open(CHAT_FILE, "w", encoding="utf-8") as f:
+            json.dump({"messages": messages, "transcript": transcript,
+                       "saved": time.strftime("%Y-%m-%d %H:%M:%S")},
+                      f, ensure_ascii=False)
+        return True
+    except (OSError, TypeError, ValueError):
+        return False
+
+
+def load_chat():
+    """The saved conversation, or None when there is none to restore."""
+    try:
+        with open(CHAT_FILE, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict) or not isinstance(data.get("messages"), list):
+        return None
+    return data
 
 
 class Cancel:

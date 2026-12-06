@@ -232,6 +232,7 @@ class MainWindow(HubHost, QMainWindow):
         from .aipanel import AIPanel
         self.ai_panel = AIPanel()
         self.ai_panel.insert_cb = self._ai_insert_text
+        self.ai_panel.attach_cb = self._ai_current_file
         from .mlpanel import MLPanel
         self.ml_panel = MLPanel()
         self.link_panel = LinkPanel()
@@ -3051,6 +3052,18 @@ class MainWindow(HubHost, QMainWindow):
             prompt = T("Fix this code from %s and show the fixed version: | أصلح هذا الكود من %s وأرني النسخة المصححة:" % (path, path))
         self._ai_focus()
         self.ai_panel.ask(prompt, context=sel)
+
+    def _ai_current_file(self):
+        """Path and text of the file being edited, for the AI attach toggle."""
+        ed = self.current_editor()
+        if ed is None:
+            return "", ""
+        path = getattr(ed, "file_path", "") or getattr(ed, "path", "")
+        try:
+            text = ed.text()
+        except Exception:
+            text = ""
+        return (path or T("untitled | بدون اسم"), text or "")
 
     def _ai_insert_text(self, text):
         """Put the assistant's reply into the file the user is editing."""
