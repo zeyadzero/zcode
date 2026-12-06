@@ -85,9 +85,12 @@ class FitTabBar(QTabBar):
 
     # ------------------------------------------------------------- paging
     def _pool(self):
-        """Tabs that may be shown, with their natural widths."""
+        """Tabs that may be shown, with their natural widths. A tab this bar hid itself is
+        still part of the pool, otherwise the paging window collapses to the one tab that is
+        left on screen and the next arrow has nowhere to go."""
         sup = super().tabSizeHint
-        return [(i, sup(i).width()) for i in range(self.count()) if self.isTabVisible(i)]
+        return [(i, sup(i).width()) for i in range(self.count())
+                if self.isTabVisible(i) or i in self._mine]
 
     def _window(self):
         """(start, end) slice of the visible pool that fits, from the offset."""
