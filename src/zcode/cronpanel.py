@@ -4,9 +4,12 @@ Matches the original Zeyad Cron tool: 5 fields (minute, hour, day of month,
 month, day of week) + command, presets, live expression and a plain-language
 meaning, then Add writes it to the user's crontab.
 """
+import json
+import os
 import shutil
 import subprocess
-from PyQt5.QtCore import Qt
+import time
+from PyQt5.QtCore import Qt, QThread, pyqtSignal
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QFormLayout, QLabel,
                              QPushButton, QLineEdit, QTableWidget, QTableWidgetItem,
                              QHeaderView, QComboBox, QMessageBox)
@@ -87,6 +90,60 @@ def valid_expr(expr):
     return all(valid_field(v, lo, hi) for v, (lo, hi) in zip(parts, limits))
 
 
+# ---------- last-run record (3.92.2) ----------
+LAST_RUN = os.path.expanduser("~/.zcode/cron_lastrun.json")
+
+
+def _run_key(sched, cmd):
+    return "%s||%s" % (sched, cmd)
+
+
+def load_last_run():
+    try:
+        with open(LAST_RUN, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def save_last_run(key, rec):
+    data = load_last_run()
+    data[key] = rec
+    try:
+        os.makedirs(os.path.dirname(LAST_RUN), exist_ok=True)
+        with open(LAST_RUN, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=1)
+    except OSError:
+        pass
+
+
+class _CronRunner(QThread):
+    """Runs one scheduled command now, off the UI thread, and hands back what happened."""
+
+    done = pyqtSignal(object)
+
+    def __init__(self, cmd, timeout=900):
+        super().__init__()
+        self.cmd = cmd
+        self.timeout = timeout
+
+    def run(self):
+        started = time.time()
+        rec = {"exit": None, "out": "", "err": "", "secs": 0.0,
+               "when": time.strftime("%Y-%m-%d %H:%M:%S")}
+        try:
+            p = subprocess.run(["bash", "-lc", self.cmd], capture_output=True,
+                               text=True, timeout=self.timeout)
+            rec.update({"exit": p.returncode, "out": (p.stdout or "")[-4000:],
+                        "err": (p.stderr or "")[-2000:]})
+        except subprocess.TimeoutExpired:
+            rec["err"] = "timeout after %ss" % self.timeout
+        except Exception as e:
+            rec["err"] = str(e)
+        rec["secs"] = round(time.time() - started, 2)
+        self.done.emit(rec)
+
+
 class CronPanel(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -145,12 +202,13 @@ class CronPanel(QWidget):
         row2.addWidget(b)
         lay.addLayout(row2)
 
-        self.table = QTableWidget(0, 3)
-        self.table.setHorizontalHeaderLabels(["On", "Schedule", "Command"])
+        self.table = QTableWidget(0, 4)
+        self.table.setHorizontalHeaderLabels(["On", "Schedule", "Command", "Last run | آخر تشغيل"])
         self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.Stretch)
         lay.addWidget(self.table, 1)
         row3 = QHBoxLayout()
-        for label, fn in (("Toggle | تشغيل/إيقاف", self.toggle), ("Delete | حذف", self.delete),
+        for label, fn in (("Run now | شغّل الآن", self.run_now),
+                          ("Toggle | تشغيل/إيقاف", self.toggle), ("Delete | حذف", self.delete),
                           ("Refresh | تحديث", self.refresh)):
             bb = QPushButton(label)
             bb.clicked.connect(fn)
@@ -222,6 +280,7 @@ class CronPanel(QWidget):
 
     def refresh(self):
         self._lines = self._read()
+        last = load_last_run()
         self.table.setRowCount(len(self._lines))
         for i, l in enumerate(self._lines):
             on = QTableWidgetItem("✓" if l["on"] else "✗")
@@ -229,6 +288,17 @@ class CronPanel(QWidget):
             self.table.setItem(i, 0, on)
             self.table.setItem(i, 1, QTableWidgetItem(l["sched"]))
             self.table.setItem(i, 2, QTableWidgetItem(l["cmd"]))
+            rec = last.get(_run_key(l["sched"], l["cmd"]))
+            if rec:
+                mark = "\u2713" if rec.get("exit") == 0 else ("\u2717" if rec.get("exit") else "\u2026")
+                cell = QTableWidgetItem("%s %s  %ss" % (mark, str(rec.get("when", ""))[-8:], rec.get("secs", "")))
+                cell.setToolTip("exit %s\n%s\n%s" % (rec.get("exit"), rec.get("out", ""), rec.get("err", "")))
+                if rec.get("exit") not in (0, None):
+                    cell.setForeground(Qt.red)
+            else:
+                cell = QTableWidgetItem("\u2014")
+                cell.setForeground(Qt.gray)
+            self.table.setItem(i, 3, cell)
 
     def add_entry(self):
         sched = self._expr()
@@ -248,6 +318,35 @@ class CronPanel(QWidget):
     def _sel(self):
         r = self.table.currentRow()
         return r if 0 <= r < len(self._lines) else None
+
+    def run_now(self):
+        """Run the selected entry's command right now and record what it did."""
+        r = self._sel()
+        if r is None:
+            QMessageBox.information(self, "Cron", T("اختر سطرًا أولًا | pick an entry first"))
+            return
+        if getattr(self, "_runner", None) is not None:
+            return
+        line = self._lines[r]
+        cmd = line["cmd"]
+        if QMessageBox.question(
+                self, T("تشغيل الآن | run now"),
+                T("سيُشغَّل هذا الأمر الآن بالحرف:\n%s\n\nCommand to run now:\n%s" % (cmd, cmd)),
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+            return
+        self._runner = _CronRunner(cmd)
+        self._runner.done.connect(lambda rec: self._ran(line, rec))
+        self._runner.start()
+
+    def _ran(self, line, rec):
+        save_last_run(_run_key(line["sched"], line["cmd"]), rec)
+        self._runner = None
+        self.refresh()
+        QMessageBox.information(
+            self, T("نتيجة التشغيل | run result"),
+            T("خرج بكود %s بعد %s ثانية\n\n%s\n%s"
+              % (rec.get("exit"), rec.get("secs"), (rec.get("out") or "")[-800:],
+                 (rec.get("err") or "")[-400:])))
 
     def toggle(self):
         r = self._sel()
