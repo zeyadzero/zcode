@@ -2028,6 +2028,8 @@ class _TableDialog(QDialog):
             for j, v in enumerate(r):
                 t.setItem(i, j, QTableWidgetItem("" if v is None else str(v)))
         t.resizeColumnsToContents()
+        if t.columnWidth(0) < 190:
+            t.setColumnWidth(0, 190)      # long labels like Threads_connected must not be cut
         t.horizontalHeader().setStretchLastSection(True)
         lay.addWidget(t, 1)
         bb = QDialogButtonBox(QDialogButtonBox.Close)
