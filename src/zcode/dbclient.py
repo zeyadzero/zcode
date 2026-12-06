@@ -872,6 +872,12 @@ def write_xlsx(path, cols, rows):
             return '<c r="%s" t="inlineStr"><is><t>%s</t></is></c>' % (ref, "TRUE" if v else "FALSE")
         if isinstance(v, (int, float)):
             return '<c r="%s"><v>%s</v></c>' % (ref, v)
+        try:
+            import decimal
+            if isinstance(v, decimal.Decimal):     # a DECIMAL column stays a number
+                return '<c r="%s"><v>%s</v></c>' % (ref, v)
+        except Exception:
+            pass
         return ('<c r="%s" t="inlineStr"><is><t xml:space="preserve">%s</t></is></c>'
                 % (ref, escape(str(v))))
 
@@ -1327,8 +1333,21 @@ class QueryTab(QWidget):
         if not cols:
             self.count.setText(T("لا توجد نتائج | no results"))
             return
-        data = [dict(zip([str(c) for c in cols], [None if v is None else str(v) for v in r]))
-                for r in rows]
+        def conv(v):
+            """Keep the column's real type: numbers stay numbers, NULL stays null.
+            Only what JSON cannot carry (dates, bytes, Decimal) is converted."""
+            if v is None or isinstance(v, (bool, int, float, str)):
+                return v
+            if isinstance(v, (bytes, bytearray)):
+                return v.decode("utf-8", "replace")
+            try:
+                import decimal
+                if isinstance(v, decimal.Decimal):
+                    return float(v)
+            except Exception:
+                pass
+            return str(v)
+        data = [dict(zip([str(c) for c in cols], [conv(v) for v in r])) for r in rows]
         view = QPlainTextEdit()
         view.setReadOnly(True)
         view.setPlainText(json.dumps(data, indent=2, ensure_ascii=False, default=str))
