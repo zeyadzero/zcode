@@ -1981,6 +1981,19 @@ def _index_detail(backend, table):
         for g in grouped.values():
             g["columns"] = [c for _i, c in sorted(g["columns"])]
             out.append(g)
+    elif k == "SQL Server":
+        # unproven here: there is no SQL Server on this machine to drive it against
+        rows = backend.execute(
+            "SELECT i.name, i.is_unique, c.name, ic.key_ordinal FROM sys.indexes i "
+            "JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id "
+            "JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id "
+            "WHERE i.object_id = OBJECT_ID('%s') AND i.is_primary_key = 0 AND i.name IS NOT NULL "
+            "ORDER BY i.name, ic.key_ordinal" % esc(table))[1]
+        grouped = {}
+        for r in rows:
+            g = grouped.setdefault(str(r[0]), {"name": str(r[0]), "unique": bool(r[1]), "columns": []})
+            g["columns"].append(str(r[2]))
+        out = list(grouped.values())
     elif k == "PostgreSQL":
         for r in backend.execute(
                 "SELECT indexname, indexdef FROM pg_indexes WHERE tablename = '%s'" % esc(table))[1]:
