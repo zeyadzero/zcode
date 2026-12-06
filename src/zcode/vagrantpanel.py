@@ -835,9 +835,11 @@ class VagrantPanel(QWidget):
         d = self.project()
         if not os.path.isdir(d):
             return
-        with open(os.path.join(d, "Vagrantfile"), "w", encoding="utf-8") as f:
+        path = os.path.join(d, "Vagrantfile")
+        with open(path, "w", encoding="utf-8") as f:
             f.write(self.editor.toPlainText())
-        self.status.setText(T("Saved Vagrantfile. | تم حفظ Vagrantfile"))
+        from .savefeedback import saved
+        saved(self, path, status=self.status)
 
     def validate(self):
         self.save_file()

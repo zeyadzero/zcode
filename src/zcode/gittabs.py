@@ -272,6 +272,8 @@ class HooksPage(_GitPage):
             f.write(self.SAMPLE)
         os.chmod(p, 0o755)
         self.refresh()
+        from .savefeedback import saved
+        saved(self, p)
 
     def _run(self):
         p = os.path.join(self._hooks_dir(), "pre-commit")
@@ -349,6 +351,8 @@ class ChangelogPage(_GitPage):
                 old = f.read()
         with open(p, "w", encoding="utf-8") as f:
             f.write(md + "\n" + old)
+        from .savefeedback import saved
+        saved(self, p)
         self.out.setPlainText(md + "\n\n" + "written to CHANGELOG.md ✓ | تمت الكتابة في CHANGELOG.md ✓")
 
 

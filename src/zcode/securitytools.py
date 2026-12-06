@@ -333,8 +333,10 @@ class SecurityTools(QWidget):
     def sonar_save(self):
         d = self.s_dir.text().strip()
         if os.path.isdir(d):
-            open(self._props_path(), "w", encoding="utf-8").write(self.s_props.toPlainText())
-            self.status.setText(T("Saved. | تم الحفظ"))
+            p = self._props_path()
+            open(p, "w", encoding="utf-8").write(self.s_props.toPlainText())
+            from .savefeedback import saved
+            saved(self, p, status=self.status)
 
     def sonar_run(self):
         d, url, key = self.s_dir.text().strip(), self.s_url.text().strip(), self.s_key.text().strip()

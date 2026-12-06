@@ -145,6 +145,8 @@ class IaCPanel(QWidget):
                 f.write(content)
             written.append(rel)
         self.ansible.out.setPlainText("wrote role %s:\n" % name + "\n".join(written))
+        from .savefeedback import saved
+        saved(self, root)
 
     def _vault(self, action):
         """ansible-vault runs in the app terminal so the tool itself asks for

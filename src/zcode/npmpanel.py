@@ -132,6 +132,8 @@ class NpmPanel(QWidget):
             self.dir.setText(dest)
             self.load()
             self.status.setText(T("أُنشئ محليًا دون إنترنت ✓ | created locally, no network: ") + dest)
+            from .savefeedback import saved
+            saved(self, dest, status=self.status)
         else:
             self._term(cmd.replace("{name}", name))
             self.status.setText(T("يُنزَّل من npm (يتطلب إنترنت) | needs network: ") + cmd.replace("{name}", name))

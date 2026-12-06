@@ -165,6 +165,8 @@ class GalaxyPage(QWidget):
         with open(path, "w", encoding="utf-8") as f:
             f.write(self.requirements_text())
         self._say("Saved " + path, "تم الحفظ " + path)
+        from .savefeedback import saved
+        saved(self, path)
         return path
 
     def command_for(self, action):
@@ -257,6 +259,8 @@ class KubeadmPage(QWidget):
             f.write(self.out.toPlainText())
         from .i18n import set_textT
         set_textT(self.status, "Saved %s | تم الحفظ %s" % (path, path))
+        from .savefeedback import saved
+        saved(self, path, status=self.status)
         return path
 
     def current_step(self):

@@ -243,6 +243,8 @@ class TemplatesPage(QWidget):
                 f.write(content)
             written.append(rel)
         self.status.setText(T("wrote %s | تمت كتابة %s" % (plural_pair(len(written),"file")[0], plural_pair(len(written),"file",oblique=True)[1])))
+        from .savefeedback import saved
+        saved(self, dest, status=self.status)
 
 
 class CheatSheetPage(QWidget):
@@ -376,7 +378,8 @@ class ReadmePage(QWidget):
             return
         with open(path, "w", encoding="utf-8") as f:
             f.write(text)
-        self.status.setText("wrote " + path)
+        from .savefeedback import saved
+        saved(self, path, status=self.status)
 
 
 class SnippetTabsPanel(QWidget):

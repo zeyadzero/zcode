@@ -2929,6 +2929,8 @@ class MainWindow(HubHost, QMainWindow):
                 body = format_text(body, path)[0]
             f.write(body)
         self.open_path(path)
+        from .savefeedback import saved
+        saved(self, path)
         self.statusBar().showMessage("generated: " + path, 4000)
 
     # ---------- help ----------
