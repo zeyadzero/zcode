@@ -87,7 +87,10 @@ def install_subprocess_feedback(window):
         bar = _bar(window)
         nm = _name(a[0] if a else k.get("args", ""))
         t0 = time.time()
-        if bar is not None:
+        # 3.92.0: internal probes (git rev-parse and friends) flashed "running: ..." in the
+        # status bar on the first Run click. Only announce work the user asked for.
+        probe = ("rev-parse" in nm) or ("--show-toplevel" in nm)
+        if bar is not None and not probe:
             bar.showMessage("تشغيل | running: %s ..." % nm)
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
