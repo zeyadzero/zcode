@@ -1698,9 +1698,11 @@ class AWSPanel(CmdRunner):
         lay.addWidget(self.out, 1)
         if not _which("aws"):
             set_textT(self.note,
-                      "aws cli is not installed on this machine (install it with: sudo apt install awscli). "
+                      "aws cli is not installed on this machine. Install it with: sudo snap install aws-cli --classic "
+                      "(on Ubuntu 22.04 and older the archive package still exists: sudo apt install awscli; on 24.04 it does not). "
                       "After that, press Configure to run 'aws configure' in the terminal - credentials stay with the aws cli, "
-                      "Z Code never stores them. | aws cli غير مثبّت على هذا الجهاز (ثبّته بالأمر: sudo apt install awscli). "
+                      "Z Code never stores them. | aws cli غير مثبّت على هذا الجهاز. ثبّته بالأمر: sudo snap install aws-cli --classic "
+                      "(وعلى أوبونتو 22.04 وما قبلها لا تزال حزمة الأرشيف موجودة: sudo apt install awscli، أما في 24.04 فلا). "
                       "بعدها انقر \"الضبط من الطرفية\" ليعمل aws configure داخل الطرفية. تبقى البيانات عند aws cli ولا يخزّن Z Code شيئًا."
                       )
             for b in self._cmd_buttons:
