@@ -16,7 +16,7 @@ from PyQt5.QtWidgets import (QSizePolicy, QWidget, QVBoxLayout, QHBoxLayout, QLa
                              QTableWidget, QTableWidgetItem, QFileDialog, QComboBox,
                              QLineEdit, QInputDialog, QSplitter, QHeaderView, QFormLayout,
                              QDialog, QDialogButtonBox, QAbstractItemView, QToolButton)
-from PyQt5.QtCore import Qt
+from PyQt5.QtCore import Qt, QThread, pyqtSignal
 from PyQt5.QtWidgets import QMessageBox, QMenu
 from PyQt5.QtGui import QFont
 from . import drivers
@@ -176,6 +176,9 @@ class DBBackend:
         self.kind = conn_cfg.get("type", "SQLite")
         self._db = None
         self._pg8000 = False
+        self._server_pid = None      # 3.92.2: session id on the server, for KILL/cancel
+        self._cancelled = False      # set by cancel(), read when the error comes back
+        self._tunnel = None
 
     @property
     def is_sql(self):
@@ -200,10 +203,96 @@ class DBBackend:
             self._port_override = self._tunnel.start()
             host = "127.0.0.1"
         try:
-            return self._connect_inner(t, host)
+            res = self._connect_inner(t, host)
         except Exception:
             self.close()
             raise
+        # 3.92.2: remember the server-side session id so a running statement can be killed
+        self._capture_pid()
+        return res
+
+    # ---------- cancel a running statement (3.92.2) ----------
+    def _conn_args(self):
+        """(host, port) of the server this backend talks to, SSH tunnel included."""
+        host = "127.0.0.1" if getattr(self, "_tunnel", None) else (self.cfg.get("host") or "localhost")
+        return host, self._port()
+
+    def _capture_pid(self):
+        self._server_pid = None
+        try:
+            if self.kind == "MySQL":
+                self._server_pid = int(self._db.thread_id())
+            elif self.kind == "PostgreSQL":
+                cur = self._db.cursor()
+                cur.execute("SELECT pg_backend_pid()")
+                self._server_pid = int(cur.fetchone()[0])
+                try:
+                    self._db.commit()
+                except Exception:
+                    pass
+            elif self.kind == "SQL Server":
+                cur = self._db.cursor()
+                cur.execute("SELECT @@SPID")
+                self._server_pid = int(cur.fetchone()[0])
+        except Exception:
+            self._server_pid = None
+
+    def cancel(self):
+        """Stop the statement running on this connection. Returns (ok, note).
+        SQLite interrupts in-process; MySQL, PostgreSQL and SQL Server get a
+        KILL / pg_cancel_backend from a second connection, because the first one
+        is busy inside the statement."""
+        self._cancelled = True
+        t = self.kind
+        if t == "SQLite":
+            try:
+                self._db.interrupt()      # sqlite3 interrupt() is safe from another thread
+                return True, ""
+            except Exception as e:
+                return False, str(e)
+        pid = getattr(self, "_server_pid", None)
+        if not pid:
+            return False, T("رقم الجلسة على الخادم غير معروف | the server session id is unknown")
+        host, port = self._conn_args()
+        try:
+            if t == "MySQL":
+                pymysql = drivers.use("pymysql")
+                c = pymysql.connect(host=host, port=int(port), user=self.cfg.get("user") or "root",
+                                    password=self.password or "", connect_timeout=6)
+                try:
+                    c.cursor().execute("KILL QUERY %d" % int(pid))
+                finally:
+                    c.close()
+                return True, ""
+            if t == "PostgreSQL":
+                if self._pg8000:
+                    pg = drivers.use("pg8000.dbapi")
+                    c = pg.connect(user=self.cfg.get("user", ""), host=host, port=int(port),
+                                   password=self.password or "", database=self.cfg.get("db") or "postgres",
+                                   timeout=6)
+                else:
+                    psycopg2 = drivers.use("psycopg2")
+                    c = psycopg2.connect(host=host, port=int(port), user=self.cfg.get("user") or "postgres",
+                                         password=self.password or "", dbname=self.cfg.get("db") or "postgres",
+                                         connect_timeout=6)
+                try:
+                    c.cursor().execute("SELECT pg_cancel_backend(%d)" % int(pid))
+                finally:
+                    c.close()
+                return True, ""
+            if t == "SQL Server":
+                pytds = drivers.use("pytds")
+                c = pytds.connect(server=host, port=int(port), user=self.cfg.get("user") or "sa",
+                                  password=self.password or "", database=self.cfg.get("db") or "master",
+                                  timeout=6, login_timeout=6)
+                try:
+                    c.cursor().execute("KILL %d" % int(pid))
+                finally:
+                    c.close()
+                return True, ""
+        except Exception as e:
+            return False, str(e)
+        return False, T("هذا المحرك لا يدعم الإلغاء | this engine cannot cancel a running statement")
 
     def _ssl_on(self):
         return str(self.cfg.get("ssl", "")).lower() in ("1", "true", "yes", "on")
@@ -718,6 +807,62 @@ def create_table_sql(table, cols, sqlite_style=True):
     return "CREATE TABLE %s%s%s (\n  %s\n);" % (q, table, q, ",\n  ".join(defs))
 
 
+class _Bg(QThread):
+    """Run one blocking database call off the GUI thread, so the window keeps
+    painting (and the cancel button keeps working) while a slow statement runs."""
+    done = pyqtSignal(object)
+
+    def __init__(self, fn, parent=None):
+        super().__init__(parent)
+        self.fn = fn
+
+    def run(self):
+        try:
+            self.done.emit(("ok", self.fn()))
+        except Exception as e:      # a driver error is the normal path for a bad query
+            self.done.emit(("err", str(e)))
+
+
+def run_statements(b, stmts):
+    """Run statements one by one on backend b, committing each success.
+    Returns (sets, failed); failed is (index, total, exception) or None."""
+    sets = []
+    n = 0
+    failed = None
+    for k, stmt in enumerate(stmts):
+        try:
+            cur = b._db.cursor()
+            cur.execute(stmt)
+            while True:
+                if cur.description:
+                    cols = [d[0] for d in cur.description]
+                    rows = cur.fetchmany(1000)
+                    sets.append(("نتيجة %d | result %d" % (n + 1, n + 1), cols, rows))
+                else:
+                    sets.append(("متأثر | affected", ["rows"], [(cur.rowcount,)]))
+                n += 1
+                # psycopg2 HAS nextset() and it raises "not supported by
+                # PostgreSQL", which used to land as a fake error result.
+                _nxt = getattr(cur, "nextset", None)
+                _more = False
+                if _nxt is not None:
+                    try:
+                        _more = bool(_nxt())
+                    except Exception:
+                        _more = False
+                if not _more:
+                    break
+            b._db.commit()
+        except Exception as ex:
+            try:
+                b._db.rollback()
+            except Exception:
+                pass
+            failed = (k + 1, len(stmts), ex)
+            break
+    return sets, failed
+
+
 class QueryTab(QWidget):
     """One query editor tab: SQL editor with schema autocomplete, multi result
     sets, explain, history, saved queries, CSV/JSON/SQL export."""
@@ -771,6 +916,14 @@ class QueryTab(QWidget):
         run.setObjectName("accent")
         run.clicked.connect(lambda: panel.run_query(self))
         row.addWidget(run)
+        self.run_b = run
+        self.stop_b = QPushButton("■ إيقاف | cancel")
+        self.stop_b.setEnabled(False)
+        self.stop_b.setToolTip("أوقف الاستعلام الذي يعمل الآن، والنافذة تبقى مستجيبة | "
+                               "stop the statement that is running now; the window stays responsive")
+        self.stop_b.clicked.connect(lambda: panel.cancel_query(self))
+        row.addWidget(self.stop_b)
+        self._bg = None
         ex = QPushButton("Explain | خطة")
         ex.clicked.connect(lambda: panel.explain_query(self))
         row.addWidget(ex)
@@ -2016,81 +2169,110 @@ class DBPanel(QWidget):
         b = self._backends.get(tab._conn)
         if not b:
             return
+        if tab._bg is not None:
+            set_textT(self.status, "استعلام آخر يعمل في هذا التبويب | another statement is still running in this tab")
+            return
         q = tab.query_text()
         if not q:
             return
-        from .busy import busy
-        try:
-          with busy(self, "تشغيل الاستعلام | running query"):
-            if not b.is_sql:
+        if not b.is_sql:
+            stmts = None
+        else:
+            stmts = _split_sql(q) if b.kind == "SQLite" else (split_go(q) if b.kind == "SQL Server" else [q])
+        b._cancelled = False
+
+        def work():
+            if stmts is None:
                 cols, rows, msg = b.execute(q)
-                tab.show_result(cols, rows, msg)
-            else:
-                sets = []
-                stmts = _split_sql(q) if b.kind == "SQLite" else (split_go(q) if b.kind == "SQL Server" else [q])
-                n = 0
-                failed = None
-                # 3.90.4: each statement is committed as it succeeds (auto-commit, like DBeaver's
-                # default). A later failing statement can no longer leave the earlier ones
-                # uncommitted and invisible; the message says which statement failed.
-                for k, stmt in enumerate(stmts):
-                    try:
-                        cur = b._db.cursor()
-                        cur.execute(stmt)
-                        while True:
-                            if cur.description:
-                                cols = [d[0] for d in cur.description]
-                                rows = cur.fetchmany(1000)
-                                sets.append(("نتيجة %d | result %d" % (n + 1, n + 1), cols, rows))
-                            else:
-                                sets.append(("متأثر | affected", ["rows"], [(cur.rowcount,)]))
-                            n += 1
-                            # psycopg2 HAS nextset() and it raises "not supported
-                            # by PostgreSQL", which used to land as a fake error
-                            # result under every query. Only follow real chains.
-                            _nxt = getattr(cur, "nextset", None)
-                            _more = False
-                            if _nxt is not None:
-                                try:
-                                    _more = bool(_nxt())
-                                except Exception:
-                                    _more = False
-                            if not _more:
-                                break
-                        b._db.commit()
-                    except Exception as ex:
-                        try:
-                            b._db.rollback()
-                        except Exception:
-                            pass
-                        failed = (k + 1, len(stmts), ex)
-                        break
-                if failed and failed[1] == 1:
-                    sets.append(("خطأ | error", ["error"], [("%s -- nothing from this run was saved (rolled back) | "
-                                 "%s -- لم يُحفظ شيء من هذا التشغيل (أُجري rollback)" % (failed[2], failed[2]),)]))
-                elif failed:
-                    sets.append(("خطأ | error", ["error"], [("statement %d of %d failed: %s | الجملة %d من %d فشلت: %s"
-                                 % (failed[0], failed[1], failed[2], failed[0], failed[1], failed[2]),)]))
-                    if failed[0] > 1:
-                        sets.append(("تم Commit مسبقًا | already committed", ["info"],
-                                     [("statements 1-%d were committed | تم إجراء Commit للجمل 1-%d" % (failed[0] - 1, failed[0] - 1),)]))
-                tab.show_result_sets(sets or [("result", [], [])])
-        except Exception as e:
-            tab.show_result([], [], "خطأ | error: %s" % e)
+                return ([(T("نتيجة | result"), cols, rows)], None, msg)
+            sets, failed = run_statements(b, stmts)
+            return (sets, failed, "")
+
         self.record_history(q)
+        self._start_bg(tab, b, work)
 
     def explain_query(self, tab):
         b = self._backends.get(tab._conn)
         if not b:
             return
+        if tab._bg is not None:
+            set_textT(self.status, "استعلام آخر يعمل في هذا التبويب | another statement is still running in this tab")
+            return
         q = tab.query_text()
         if not q:
             return
-        try:
+        b._cancelled = False
+
+        def work():
             cols, rows, msg = b.explain(q)
-            tab.show_result_sets([("خطة | plan", cols, rows)], msg)
-        except Exception as e:
-            tab.show_result([], [], "explain error: %s" % e)
+            return ([(T("خطة | plan"), cols, rows)], None, msg)
+
+        self._start_bg(tab, b, work)
+
+    def cancel_query(self, tab):
+        b = self._backends.get(tab._conn)
+        if not b or tab._bg is None:
+            return
+        ok, note = b.cancel()
+        if ok:
+            set_textT(tab.count, "جارٍ الإيقاف… | stopping…")
+            set_textT(self.status, "جارٍ الإيقاف… | stopping…")
+        else:
+            set_textT(self.status, T("تعذر الإيقاف | could not cancel: ") + note)
+
+    def _start_bg(self, tab, b, work):
+        """Run a database call off the GUI thread, so the window stays live and
+        the cancel button has something to cancel (3.92.2)."""
+        tab.run_b.setEnabled(False)
+        tab.stop_b.setEnabled(True)
+        set_textT(tab.count, "جارٍ التنفيذ… | running…")
+        set_textT(self.status, "جارٍ التنفيذ… الإيقاف متاح | running… cancel is available")
+        w = _Bg(work, tab)
+        tab._bg = w
+
+        def finished(payload):
+            tab._bg = None
+            tab.run_b.setEnabled(True)
+            tab.stop_b.setEnabled(False)
+            kind, data = payload
+            was_cancelled = bool(getattr(b, "_cancelled", False))
+            b._cancelled = False
+            if was_cancelled:
+                # the driver reports an interruption as an error; say plainly that
+                # this was the operator's cancel and that the connection survived
+                tab.show_result_sets([(T("أُلغي | cancelled"), ["result"],
+                                       [(T("أوقفت هذا الاستعلام. الاتصال سليم وجاهز للاستعلام التالي. | "
+                                           "you stopped this statement. the connection is fine and ready "
+                                           "for the next query."),)])], "")
+                set_textT(tab.count, T("أُلغي ✓ | cancelled"))
+                set_textT(self.status, T("أُلغي الاستعلام والاتصال سليم | statement cancelled, the connection is fine"))
+                return
+            if kind == "err":
+                msg = ("أُلغي | cancelled: %s" % data) if was_cancelled else ("خطأ | error: %s" % data)
+                tab.show_result([], [], msg)
+                set_textT(self.status, msg)
+                return
+            sets, failed, note = data
+            if failed and failed[1] == 1:
+                sets.append(("خطأ | error", ["error"], [("%s -- nothing from this run was saved (rolled back) | "
+                                                       "%s -- لم يُحفظ شيء من هذا التشغيل (أُجري rollback)"
+                                                       % (failed[2], failed[2]),)]))
+            elif failed:
+                sets.append(("خطأ | error", ["error"], [("statement %d of %d failed: %s | الجملة %d من %d فشلت: %s"
+                                                       % (failed[0], failed[1], failed[2], failed[0], failed[1], failed[2]),)]))
+                if failed[0] > 1:
+                    sets.append(("تم Commit مسبقًا | already committed", ["info"],
+                                 [("statements 1-%d were committed | تم إجراء Commit للجمل 1-%d"
+                                   % (failed[0] - 1, failed[0] - 1),)]))
+            tab.show_result_sets(sets or [("result", [], [])], note or "")
+            if was_cancelled:
+                set_textT(tab.count, "أُلغي ✓ | cancelled")
+                set_textT(self.status, "أُلغي الاستعلام والاتصال سليم | statement cancelled, the connection is fine")
+            else:
+                set_textT(self.status, "تم ✓ | done")
+
+        w.done.connect(finished)
+        w.start()
 
     # ---------- history / saved ----------
     def record_history(self, q):
