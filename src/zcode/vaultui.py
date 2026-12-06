@@ -4,11 +4,15 @@ the links, tags and outline that go with it."""
 import os
 
 from PyQt5.QtCore import QSize, Qt, pyqtSignal
-from PyQt5.QtWidgets import (QFileDialog, QHBoxLayout, QInputDialog, QLabel,
-                             QLineEdit, QListWidget, QListWidgetItem,
-                             QPlainTextEdit, QPushButton, QSplitter,
-                             QTabWidget, QTreeWidget, QTreeWidgetItem,
-                             QVBoxLayout, QWidget)
+import math
+
+from PyQt5.QtGui import QBrush, QColor, QPainter, QPen
+from PyQt5.QtWidgets import (QDialog, QFileDialog, QGraphicsEllipseItem,
+                             QGraphicsScene, QGraphicsTextItem, QGraphicsView,
+                             QHBoxLayout, QInputDialog, QLabel, QLineEdit,
+                             QListWidget, QListWidgetItem, QPlainTextEdit,
+                             QPushButton, QSplitter, QTabWidget, QTreeWidget,
+                             QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from .i18n import T, set_textT
 from .mdvault import Vault
@@ -62,6 +66,80 @@ class _SideTabs(QTabWidget):
         return s
 
 
+class _GraphDialog(QDialog):
+    """The vault as a map: one circle per note, one line per link between notes,
+    and a red stub for a link that points at a note that does not exist.
+    Click a circle to open that note."""
+
+    def __init__(self, vault, open_note, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(T("notes graph | خريطة الملاحظات"))
+        self.resize(760, 620)
+        self.vault, self.open_note = vault, open_note
+        lay = QVBoxLayout(self)
+        self.counts = QLabel("")
+        self.counts.setObjectName("hint")
+        lay.addWidget(self.counts)
+        self.view = QGraphicsView()
+        self.view.setRenderHints(QPainter.Antialiasing)
+        self.scene = QGraphicsScene(self)
+        self.view.setScene(self.scene)
+        lay.addWidget(self.view, 1)
+        self.build()
+
+    def build(self):
+        self.scene.clear()
+        notes = self.vault.notes()
+        n = len(notes)
+        if not n:
+            self.counts.setText(T("no notes to draw | لا توجد ملاحظات لرسمها"))
+            return
+        R = max(150.0, 26.0 * n)
+        pos, edges, missing = {}, 0, 0
+        for i, rel in enumerate(notes):
+            a = 2 * math.pi * i / n
+            pos[rel] = (R * math.cos(a), R * math.sin(a))
+        pen = QPen(QColor("#5a6472")); pen.setWidth(1)
+        for rel in notes:
+            for name, _alias in self.vault.links(rel):
+                dst = self.vault.resolve(name, current=rel)
+                if dst and dst != rel and dst in pos:
+                    self.scene.addLine(pos[rel][0], pos[rel][1], pos[dst][0], pos[dst][1], pen)
+                    edges += 1
+                elif not dst:
+                    x, y = pos[rel]
+                    tip = QGraphicsEllipseItem(x + 18, y + 18, 9, 9)
+                    tip.setPen(QPen(QColor("#d9534f")))
+                    tip.setBrush(QBrush(QColor("#d9534f")))
+                    tip.setToolTip(T("missing note: %s | ملاحظة غير موجودة: %s" % (name, name)))
+                    self.scene.addItem(tip)
+                    missing += 1
+        for rel, (x, y) in pos.items():
+            r = 34 if self.vault.backlinks(rel) else 26
+            it = QGraphicsEllipseItem(x - r, y - r, 2 * r, 2 * r)
+            it.setBrush(QBrush(QColor("#2f6f4f")))
+            it.setPen(QPen(QColor("#8fd6b0")))
+            it.setToolTip(rel)
+            it.setFlag(QGraphicsEllipseItem.ItemIsSelectable, True)
+            it.setData(0, rel)
+            self.scene.addItem(it)
+            label = QGraphicsTextItem(self.vault.name_of(rel))
+            label.setDefaultTextColor(QColor("#e8eef5"))
+            label.setPos(x - label.boundingRect().width() / 2, y + r + 2)
+            self.scene.addItem(label)
+        self.scene.selectionChanged.connect(self._picked)
+        self.counts.setText(T("%d notes, %d links, %d missing | %d ملاحظة، %d رابطًا، %d مفقود"
+                              % (n, edges, missing, n, edges, missing)))
+
+    def _picked(self):
+        for it in self.scene.selectedItems():
+            rel = it.data(0)
+            if rel:
+                self.open_note(rel)
+                self.accept()
+                return
+
+
 class VaultPage(QWidget):
     """Open a folder as a vault and work on its notes."""
 
@@ -92,6 +170,9 @@ class VaultPage(QWidget):
         self.follow_btn = QPushButton("Follow link | اتبع الرابط")
         self.follow_btn.clicked.connect(self.follow_link)
         row.addWidget(self.follow_btn)
+        self.graph_btn = QPushButton("Graph | الخريطة")
+        self.graph_btn.clicked.connect(self.show_graph)
+        row.addWidget(self.graph_btn)
         self.root_lbl = QLabel("")
         self.root_lbl.setObjectName("hint")
         row.addWidget(self.root_lbl, 1)
@@ -156,6 +237,7 @@ class VaultPage(QWidget):
         self.new_btn.setText(T("New note | ملاحظة جديدة"))
         self.save_btn.setText(T("Save | حفظ"))
         self.follow_btn.setText(T("Follow link | اتبع الرابط"))
+        self.graph_btn.setText(T("Graph | الخريطة"))
         self.search.setPlaceholderText(T("search notes | ابحث في الملاحظات"))
         self.editor.setPlaceholderText(T("pick a note | اختر ملاحظة"))
         for i, pair in enumerate(("Backlinks | الروابط الخلفية", "Tags | الوسوم",
@@ -245,6 +327,14 @@ class VaultPage(QWidget):
             set_textT(self.status, "no note named %s | لا توجد ملاحظة بهذا الاسم" % name)
             return
         self.open_note(rel)
+
+    def show_graph(self):
+        """Draw the whole library as a map and open whichever note is clicked."""
+        if not self.vault.exists():
+            set_textT(self.status, "open a library first | افتح مكتبة أولًا")
+            return
+        d = _GraphDialog(self.vault, self.open_note, self)
+        d.exec_()
 
     def side_refresh(self):
         self.backlinks.clear()
