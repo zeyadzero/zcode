@@ -415,12 +415,11 @@ class AIPanel(QWidget):
 
     # -- results -------------------------------------------------------
     def clear_chat(self):
-        if QMessageBox.question(
-                self, T("مسح المحادثة | clear conversation"),
-                T("The conversation on screen is cleared and the saved chat is overwritten with it. "
-                  "There is no undo. Continue? | "
-                  "تُمسح المحادثة على الشاشة وتُكتب فوق المحفوظة، ولا رجوع بعدها. أنكمل؟"),
-                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+        from .danger import ask
+        if not ask(self, "clear conversation | مسح المحادثة",
+                   "The conversation on screen is cleared and the saved chat is overwritten with it. "
+                   "There is no undo. | "
+                   "تُمسح المحادثة على الشاشة وتُكتب فوق المحفوظة، ولا رجوع بعدها."):
             return
         self.history.clear()
         self.messages = [{"role": "system", "content": ai.SYSTEM_PROMPT}]

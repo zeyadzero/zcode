@@ -659,12 +659,12 @@ class NetLabPanel(QWidget):
         self.rebuild_links()
 
     def delete_device(self, name, confirm=True):
-        if confirm and QMessageBox.question(
-                self, T("حذف جهاز | delete device"),
-                T("Device %s and its cables will be removed from the topology and there is no undo. Continue? | "
-                  "سيُحذف الجهاز %s وكل كابلاته من المخطط ولا رجوع بعدها. أنكمل؟" % (name, name)),
-                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
-            return
+        if confirm:
+            from .danger import ask
+            if not ask(self, "delete device | حذف جهاز",
+                       "Device %s and its cables will be removed from the topology and there is no undo. | "
+                       "سيُحذف الجهاز %s وكل كابلاته من المخطط ولا رجوع بعدها." % (name, name)):
+                return
         self.topo.remove(name)
         it = self.node(name)
         if it:
@@ -676,11 +676,10 @@ class NetLabPanel(QWidget):
         if not sel:
             self.status.setText(T("حدّد جهازًا أو كابلًا أولًا | select a device or cable to delete first"))
             return
-        if QMessageBox.question(
-                self, T("حذف من المخطط | delete from the topology"),
-                T("%d selected item(s) will be removed from the topology and there is no undo. Continue? | "
-                  "سيُحذف %d عنصرًا محددًا من المخطط ولا رجوع بعدها. أنكمل؟" % (len(sel), len(sel))),
-                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+        from .danger import ask
+        if not ask(self, "delete from the topology | حذف من المخطط",
+                   "%d selected item(s) will be removed from the topology and there is no undo. | "
+                   "سيُحذف %d عنصرًا محددًا من المخطط ولا رجوع بعدها." % (len(sel), len(sel))):
             return
         self.status.setText(T("تم حذف %d | deleted %d" % (len(sel), len(sel))))
         for it in list(self.canvas._scene.selectedItems()):

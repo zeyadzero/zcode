@@ -407,12 +407,11 @@ class LoadTestPage(CmdRunner):
             self.out.setPlainText(T("enter an http(s) URL | اكتب رابط http(s)"))
             return
         n, c = self.n.value(), self.c.value()
-        if QMessageBox.question(
-                self, T("اختبار حمل | load test"),
-                T("This sends %d real requests to %s with %d at a time. Continue? | "
-                  "سيُرسل %d طلبًا حقيقيًا إلى %s بواقع %d في المرة. أنكمل؟"
-                  % (n, url, c, n, url, c)),
-                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+        from .danger import ask
+        if not ask(self, "load test | اختبار حمل",
+                   "This sends %d real requests to %s with %d at a time. | "
+                   "سيُرسل %d طلبًا حقيقيًا إلى %s بواقع %d في المرة."
+                   % (n, url, c, n, url, c)):
             return
         tool = self.tool.currentText() if self.tool else "builtin"
         if tool == "ab":

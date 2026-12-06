@@ -398,13 +398,12 @@ class FakeDataPage(QWidget):
         if self._w is not None:
             self.out.setPlainText(T("-- عملية إدخال أخرى ما زالت تعمل | -- another insert is still running"))
             return
-        if QMessageBox.question(
-                self, T("إدراج في القاعدة | insert into the database"),
-                T("Rows will be written into table %s on connection %s, inside one transaction, "
-                  "and there is no undo. Continue? | "
-                  "ستُكتب صفوف في الجدول %s على الاتصال %s داخل معاملة واحدة، ولا رجوع بعدها. أنكمل؟"
-                  % (table, self.conn.currentText(), table, self.conn.currentText())),
-                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+        from .danger import ask
+        if not ask(self, "insert into the database | إدراج في القاعدة",
+                   "Rows will be written into table %s on connection %s, inside one transaction, "
+                   "and there is no undo. | "
+                   "ستُكتب صفوف في الجدول %s على الاتصال %s داخل معاملة واحدة، ولا رجوع بعدها."
+                   % (table, self.conn.currentText(), table, self.conn.currentText())):
             return
         from .dbclient import _Bg, _split_sql, qident, qtable
         k = b.kind

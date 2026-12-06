@@ -258,6 +258,8 @@ class TraefikPage(CmdRunner):
             f.write(self.dynamic_yaml())
         self.out.setPlainText(T(
             "wrote traefik.yml and dynamic.yml in %s | تمت كتابة traefik.yml و dynamic.yml في %s" % (d, d)))
+        from .savefeedback import saved
+        saved(self, d)
 
 
 class ProxyTabs(QWidget):

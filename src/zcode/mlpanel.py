@@ -160,12 +160,11 @@ class NotebooksPage(QWidget):
         self.sync_sources()
         if 0 <= index < len(self.nb["cells"]):
             kind = self.nb["cells"][index].get("cell_type", "code")
-            if QMessageBox.question(
-                    self, T("حذف خلية | delete cell"),
-                    T("Cell %d (%s) will be deleted from the notebook and there is no undo. Continue? | "
-                      "ستُحذف الخلية %d (%s) من الدفتر ولا رجوع بعدها. أنكمل؟"
-                      % (index + 1, kind, index + 1, kind)),
-                    QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+            from .danger import ask
+            if not ask(self, "delete cell | حذف خلية",
+                       "Cell %d (%s) will be deleted from the notebook and there is no undo. | "
+                       "ستُحذف الخلية %d (%s) من الدفتر ولا رجوع بعدها."
+                       % (index + 1, kind, index + 1, kind)):
                 return
             del self.nb["cells"][index]
         self._render()

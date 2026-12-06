@@ -609,10 +609,9 @@ class DockerPanel(CmdRunner):
             self.run(["docker", "stop", n], on_done=lambda o, c: self.refresh())
 
     def _confirm(self, title, text):
-        """A destructive docker action names exactly what goes, and No is the default."""
-        return QMessageBox.question(self, T(title), T(text),
-                                    QMessageBox.Yes | QMessageBox.No,
-                                    QMessageBox.No) == QMessageBox.Yes
+        """A destructive docker action names exactly what goes; إلغاء is the default."""
+        from .danger import ask
+        return ask(self, title, text)
 
     def rm(self):
         n = self._sel_name()
@@ -689,6 +688,8 @@ class ComposePanel(CmdRunner):
             lay.addWidget(QLabel(
                 "Docker is not installed. Compose commands run in the project folder above once Docker is available. | "
                 "Docker غير مثبّت. تعمل أوامر Compose في مجلد المشروع بالأعلى بمجرد تثبيت Docker."))
+            self.out = OutputBox()      # exists even here: no method may find it missing
+            lay.addWidget(self.out, 1)
             return
         row = QHBoxLayout()
         for label, cmd in (("Up -d", ["up", "-d"]), ("Down", ["down"]),
@@ -742,9 +743,12 @@ class ComposePanel(CmdRunner):
 
     def make_env(self):
         from .composehelp import create_env_from_example
-        ok, msg = create_env_from_example(self.get_cwd() or "")
+        cwd = self.get_cwd() or ""
+        ok, msg = create_env_from_example(cwd)
         self.out.setPlainText(T(msg))
         if ok:
+            from .savefeedback import saved
+            saved(self, os.path.join(cwd, ".env"))
             self.check_env_after = True
             self.out.appendPlainText("\n" + T("Still empty values will be listed when you press Check .env. | "
                                               "ستظهر القيم الفارغة عند النقر على زر \"فحص .env\"."))

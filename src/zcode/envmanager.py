@@ -115,12 +115,11 @@ class EnvManager(QWidget):
         rows = self._row_values()
         target = self.path.text().strip()
         if os.path.exists(target):
-            if QMessageBox.question(
-                    self, T("استبدال | overwrite"),
-                    T("%s will be overwritten with %d keys and the old file is not kept. Continue? | "
-                      "سيُكتب فوق %s بعدد %d مفتاحًا، ولا نسخة من القديم. أنكمل؟"
-                      % (target, len(rows), target, len(rows))),
-                    QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+            from .danger import ask
+            if not ask(self, "overwrite | استبدال",
+                       "%s will be overwritten with %d keys and the old file is not kept. | "
+                       "سيُكتب فوق %s بعدد %d مفتاحًا، ولا نسخة من القديم."
+                       % (target, len(rows), target, len(rows))):
                 return
         try:
             with open(self.path.text(), "w", encoding="utf-8") as f:
