@@ -539,10 +539,10 @@ class SSHConfigPage(QWidget):
 
     def save(self):
         text = self.edit.toPlainText()
-        r = QMessageBox.question(
-            self, T("Save SSH config | حفظ إعدادات SSH"),
-            T("overwrite | استبدال") + " " + self._path + " ?")
-        if r != QMessageBox.Yes:
+        from .danger import ask
+        if not ask(self, "Save SSH config | حفظ إعدادات SSH",
+                   "%s will be overwritten. A copy is kept as %s.bak. | "
+                   "سيُكتب فوق %s وتُحفظ نسخة منه باسم %s.bak." % (self._path, self._path, self._path, self._path)):
             return
         try:
             if os.path.isfile(self._path):
@@ -550,6 +550,8 @@ class SSHConfigPage(QWidget):
             with open(self._path, "w") as f:
                 f.write(text)
             self.hosts.setText(T("saved | تم الحفظ ✓"))
+            from .savefeedback import saved
+            saved(self, self._path, note=T("نسخة من القديم: %s.bak | previous copy: %s.bak" % (self._path, self._path)))
         except OSError as e:
             self.hosts.setText(T("save failed | فشل الحفظ") + ": " + str(e))
         self.reload()

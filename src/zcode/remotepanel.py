@@ -596,6 +596,12 @@ class WorkspacePanel(QWidget):
         import os
         t, p = self.target, posixpath.join(self.cwd, sel[0])
         dst = os.path.join(local_dir, posixpath.basename(sel[0]))
+        if os.path.exists(dst):
+            from .danger import ask
+            if not ask(self, "overwrite | استبدال",
+                       "%s already exists and will be overwritten by the download. | "
+                       "%s موجود وسيُكتب فوقه بالملف المنزَّل." % (dst, dst)):
+                return
 
         def work():
             data = remotefs.read_bytes(t, p)
@@ -608,6 +614,8 @@ class WorkspacePanel(QWidget):
                 self._fail(T("cannot download | تعذّر التنزيل"), p, res)
             else:
                 self._say(T("saved to | تم الحفظ في") + " " + res)
+                from .savefeedback import saved
+                saved(self, res)
         self._bg(work, done)
 
 
