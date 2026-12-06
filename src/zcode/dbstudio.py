@@ -2368,3 +2368,94 @@ def data_sync_sql(backend_a, backend_b, table, key_cols=None, limit=20000):
             sets = ", ".join("%s = %s" % (qident(kind, c), _sql_lit(row[cols.index(c)])) for c in changed)
             out.append("UPDATE %s SET %s WHERE %s;" % (qtable(kind, table), sets, where))
     return "\n".join(out) + ("\n" if out else "")
+
+
+# ---------------- MongoDB: aggregation builder and index management (3.92.2) ----------------
+
+MONGO_STAGES = [
+    ("$match", '{"field": "value"}'),
+    ("$group", '{"_id": "$field", "count": {"$sum": 1}}'),
+    ("$sort", '{"field": -1}'),
+    ("$project", '{"field": 1, "_id": 0}'),
+    ("$limit", "10"),
+    ("$skip", "0"),
+    ("$unwind", '"$arrayField"'),
+    ("$lookup", '{"from": "other", "localField": "a", "foreignField": "_id", "as": "joined"}'),
+    ("$addFields", '{"newField": {"$multiply": ["$price", 1.2]}}'),
+    ("$count", '"total"'),
+]
+
+
+def mongo_coll(backend, coll):
+    return backend._db[backend.cfg.get("db") or "test"][coll]
+
+
+def mongo_aggregate(backend, coll, pipeline, limit=200):
+    """Run an aggregation pipeline (a JSON list of stages) and return (columns, rows).
+    Raises ValueError with the server's own message when the pipeline is bad."""
+    try:
+        stages = json.loads(pipeline) if isinstance(pipeline, str) else list(pipeline)
+    except ValueError as e:
+        raise ValueError("pipeline is not valid JSON: %s" % e)
+    if not isinstance(stages, list):
+        raise ValueError("the pipeline must be a JSON list of stages, e.g. [{\"$match\": {...}}]")
+    cur = mongo_coll(backend, coll).aggregate(stages)
+    docs = []
+    for d in cur:                      # a CommandCursor has no limit(); stop at the cap
+        docs.append(d)
+        if len(docs) >= int(limit):
+            break
+    cols = []
+    for d in docs:
+        for k in d:
+            if k not in cols:
+                cols.append(k)
+    rows = [[json.dumps(d.get(c), default=str) if isinstance(d.get(c), (dict, list)) else d.get(c)
+             for c in cols] for d in docs]
+    return cols, rows
+
+
+def mongo_explain_pipeline(backend, coll, pipeline):
+    """The server's own plan for the pipeline: stage names in order."""
+    stages = json.loads(pipeline) if isinstance(pipeline, str) else list(pipeline)
+    db = backend._db[backend.cfg.get("db") or "test"]
+    rep = db.command("aggregate", coll, pipeline=stages, explain=True)
+    out = []
+    def walk(node, depth=0):
+        if isinstance(node, dict):
+            for k, v in node.items():
+                if k == "stage":
+                    out.append("  " * depth + str(v))
+                elif isinstance(v, (dict, list)):
+                    walk(v, depth + 1)
+        elif isinstance(node, list):
+            for x in node:
+                walk(x, depth)
+    walk(rep)
+    return out
+
+
+def mongo_indexes(backend, coll):
+    """[(name, keys, unique)] read from the collection itself."""
+    out = []
+    for name, spec in mongo_coll(backend, coll).index_information().items():
+        keys = ", ".join("%s %s" % (k, v) for k, v in spec.get("key", []))
+        out.append((str(name), keys, bool(spec.get("unique"))))
+    return out
+
+
+def mongo_create_index(backend, coll, keys, unique=False, name=None):
+    """keys: {"field": 1, "other": -1}. Returns the server's own answer (the index name)."""
+    if isinstance(keys, str):
+        keys = json.loads(keys)
+    if not isinstance(keys, dict) or not keys:
+        raise ValueError('index keys must be a JSON object, e.g. {"email": 1}')
+    kwargs = {"unique": True} if unique else {}
+    if name:
+        kwargs["name"] = str(name)
+    return str(mongo_coll(backend, coll).create_index(list(keys.items()), **kwargs))
+
+
+def mongo_drop_index(backend, coll, name):
+    mongo_coll(backend, coll).drop_index(str(name))
+    return str(name)
