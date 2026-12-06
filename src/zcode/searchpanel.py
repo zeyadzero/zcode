@@ -6,7 +6,7 @@ from .i18n import T
 from PyQt5.QtCore import QThread, pyqtSignal, Qt
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLineEdit,
                              QPushButton, QTreeWidget, QTreeWidgetItem, QLabel,
-                             QCheckBox)
+                             QCheckBox, QMessageBox)
 
 
 class _GrepWorker(QThread):
@@ -144,17 +144,59 @@ class SearchPanel(QWidget):
             self.status.setText(str(ex))
             return
         files = [f for f in p.stdout.splitlines() if f]
-        count = 0
+        # read every file first: strict UTF-8 only, so a Latin-1 or binary file is
+        # skipped instead of being rewritten with replacement characters
+        plan, skipped = [], []
         for f in files:
             try:
-                with open(f, "r", encoding="utf-8", errors="replace") as fh:
-                    body = fh.read()
-                n = body.count(q)
-                if n:
-                    with open(f, "w", encoding="utf-8") as fh:
-                        fh.write(body.replace(q, r))
-                    count += n
-            except Exception:
-                pass
-        self.status.setText(T("تم الاستبدال %s في %s ملف | replaced %s in %s files" % (count, len(files), count, len(files))))
+                with open(f, "rb") as fh:
+                    raw = fh.read()
+                body = raw.decode("utf-8")
+            except (OSError, UnicodeDecodeError):
+                skipped.append(f)
+                continue
+            n = body.count(q)
+            if n:
+                plan.append((f, raw, body, n))
+        total = sum(x[3] for x in plan)
+        if not plan:
+            self.status.setText(T("لا شيء للاستبدال | nothing to replace"
+                                  + (" (%d skipped) | (تخطّي %d)" % (len(skipped), len(skipped)) if skipped else "")))
+            return
+        from .danger import ask
+        if not ask(self, "replace in files | استبدال في الملفات",
+                   "%d occurrences in %d files under %s will be changed. The originals are copied to a backup folder first. | "
+                   "سيُغيَّر %d موضعًا في %d ملفًا داخل %s. تُنسخ الأصول إلى مجلد نسخ احتياطي أولًا."
+                   % (total, len(plan), root, total, len(plan), root)):
+            return
+        import time
+        bdir = os.path.join(os.path.expanduser("~"), ".local", "share", "zcode", "replace-backup",
+                            time.strftime("%Y%m%d-%H%M%S"))
+        count, failed = 0, []
+        try:
+            os.makedirs(bdir, exist_ok=True)
+        except OSError as ex:
+            self.status.setText(T("خطأ | error: %s" % ex))
+            return
+        for i, (f, raw, body, n) in enumerate(plan):
+            try:
+                rel = os.path.relpath(f, root).replace(os.sep, "__")
+                with open(os.path.join(bdir, "%03d__%s" % (i, rel)), "wb") as bf:
+                    bf.write(raw)
+                with open(f, "w", encoding="utf-8", newline="") as fh:
+                    fh.write(body.replace(q, r))
+                count += n
+            except OSError as ex:
+                failed.append("%s: %s" % (f, ex))
+        msg = T("تم الاستبدال %s في %s ملف | replaced %s in %s files" % (count, len(plan) - len(failed), count, len(plan) - len(failed)))
+        msg += T(" - النسخ الاحتياطية في %s | - backups in %s" % (bdir, bdir))
+        if failed:
+            msg += T(" - فشل %d | - %d failed" % (len(failed), len(failed)))
+        self.status.setText(msg)
+        if failed:
+            QMessageBox.warning(self, "Z Code", "\n".join(failed[:20]))
+        # the search that follows rewrites the status line, so the backup folder is
+        # also told to the user in the shared box (full path, open folder)
+        from .savefeedback import saved
+        saved(self, bdir, note=T("النسخ الاحتياطية للملفات قبل الاستبدال | the files as they were before the replace"))
         self.search()
