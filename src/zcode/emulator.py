@@ -6,6 +6,7 @@ import copy
 import os
 import re
 import sys
+import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "_vendor"))
 import pyte  # noqa: E402  (vendored, MIT)
@@ -125,6 +126,15 @@ class EmulatorView(QWidget):
         self.sel = None               # ((row, col), (row, col)) absolute rows
         self._anchor = None
         self._pending = False
+        # 3.92.x: a terminal that stops painting while output keeps arriving is the
+        # "terminal hangs" report. Keep a record, so a hang on the user's machine leaves
+        # a log line instead of a description.
+        self._last_paint = time.time()
+        self._feed_since_paint = 0
+        self._paint_count = 0
+        self._watch = QTimer(self)
+        self._watch.timeout.connect(self._watchdog)
+        self._watch.start(4000)
         self.set_colors(DEFAULT_THEME)
 
     # ----- look -----
@@ -167,6 +177,7 @@ class EmulatorView(QWidget):
 
     # ----- data in -----
     def feed_bytes(self, data):
+        self._feed_since_paint += len(data)
         self.stream.feed(data)
         if self.scroll and not self.screen.alt:
             pass
@@ -179,6 +190,22 @@ class EmulatorView(QWidget):
 
     def clear(self):
         self.screen.reset()
+
+    def _watchdog(self):
+        """Log a paint stall: output is arriving but nothing has been drawn for seconds."""
+        try:
+            gap = time.time() - self._last_paint
+            if self._feed_since_paint <= 0 or gap <= 4.0:
+                return
+            d = os.path.join(os.path.expanduser("~"), ".cache", "zcode")
+            os.makedirs(d, exist_ok=True)
+            with open(os.path.join(d, "terminal-watch.log"), "a") as fh:
+                fh.write("%s no paint for %.1fs while %d bytes arrived (paints=%d)\n"
+                         % (time.strftime("%Y-%m-%d %H:%M:%S"), gap,
+                            self._feed_since_paint, self._paint_count))
+            self._feed_since_paint = 0
+        except Exception:
+            pass
         self.screen.history.top.clear()
         self.screen.history.bottom.clear()
         self.scroll = 0
@@ -280,6 +307,9 @@ class EmulatorView(QWidget):
         # batched renderer: consecutive same-style ASCII cells are drawn as ONE
         # drawText run. Per-cell painting (~10k drawText on a big terminal) is
         # what made typing feel like the whole IDE froze.
+        self._paint_count += 1
+        self._last_paint = time.time()
+        self._feed_since_paint = 0
         p = QPainter(self)
         p.setFont(self._font)
         p.fillRect(self.rect(), self.bg)
