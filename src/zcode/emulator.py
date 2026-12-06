@@ -255,6 +255,7 @@ class EmulatorView(QWidget):
         lay = QTextLayout(text, f)
         opt = QTextOption()
         opt.setTextDirection(Qt.RightToLeft)
+        opt.setAlignment(Qt.AlignRight)
         lay.setTextOption(opt)
         lay.beginLayout()
         line = lay.createLine()
@@ -331,8 +332,22 @@ class EmulatorView(QWidget):
                 if curs[x] and not has_focus:
                     p.setPen(self.fg)
                     p.drawRect(x * self.cw, y, self.cw - 1, self.ch - 1)
+            # 3.92.0: a row whose first strong character is Arabic is a right-to-left
+            # paragraph: lay the whole row out RTL so the run ends at the right margin and a
+            # wrapped continuation starts from the right edge. LTR rows keep the cell grid.
+            _first = ""
+            for _d in datas:
+                if _d.strip():
+                    _first = _d
+                    break
+            _rtl = bool(_first) and any("\u0590" <= c <= "\u08ff" or "\ufb50" <= c <= "\ufdff"
+                                        or "\ufe70" <= c <= "\ufeff" for c in _first)
+            if _rtl:
+                _txt = "".join(datas).rstrip()
+                if _txt:
+                    self._draw_rtl(p, _txt, 0, y, self.cols * self.cw, fgs[0], keys[0])
             # pass 2: text runs (same fg + same style, ASCII batchable)
-            x = 0
+            x = self.cols if _rtl else 0
             while x < self.cols:
                 data, fg, key = datas[x], fgs[x], keys[x]
                 if data == " " and not key[2]:
