@@ -3,7 +3,7 @@ the links, tags and outline that go with it."""
 
 import os
 
-from PyQt5.QtCore import QSize, Qt
+from PyQt5.QtCore import QSize, Qt, pyqtSignal
 from PyQt5.QtWidgets import (QFileDialog, QHBoxLayout, QInputDialog, QLabel,
                              QLineEdit, QListWidget, QListWidgetItem,
                              QPlainTextEdit, QPushButton, QSplitter,
@@ -29,7 +29,23 @@ def _count(n):
 
 class _NoteEditor(QPlainTextEdit):
     """A plain editor that asks for a modest height, so the whole page fits the
-    dock without a scrollbar the first time it is opened."""
+    dock without a scrollbar the first time it is opened. Ctrl+click on a
+    [[link]] asks the page to open the note it points at."""
+
+    link_clicked = pyqtSignal(str)
+
+    def mouseReleaseEvent(self, e):
+        if e.modifiers() & Qt.ControlModifier:
+            text = self.toPlainText()
+            pos = self.cursorForPosition(e.pos()).position()
+            start = text.rfind("[[", 0, pos)
+            end = text.find("]]", pos)
+            if start != -1 and end != -1 and "\n" not in text[start:end]:
+                name = text[start + 2:end].split("|")[0].split("#")[0].strip()
+                if name:
+                    self.link_clicked.emit(name)
+                    return
+        super().mouseReleaseEvent(e)
 
     def sizeHint(self):
         s = super().sizeHint()
@@ -92,6 +108,16 @@ class VaultPage(QWidget):
         self.tree.setMinimumWidth(150)
         self.tree.itemDoubleClicked.connect(self._open_item)
         ll.addWidget(self.tree, 1)
+        self.hits_lbl = QLabel("")
+        self.hits_lbl.setObjectName("hint")
+        self.hits_lbl.hide()
+        ll.addWidget(self.hits_lbl)
+        self.hits = QListWidget()
+        self.hits.setMinimumHeight(90)
+        self.hits.itemActivated.connect(self._open_hit)
+        self.hits.itemClicked.connect(self._open_hit)
+        self.hits.hide()
+        ll.addWidget(self.hits, 1)
         split.addWidget(left)
         right = QWidget()
         rl = QVBoxLayout(right)
@@ -99,6 +125,7 @@ class VaultPage(QWidget):
         rsplit = QSplitter(Qt.Vertical)
         self.editor = _NoteEditor()
         self.editor.setPlaceholderText("pick a note | اختر ملاحظة")
+        self.editor.link_clicked.connect(self._open_link_name)
         rsplit.addWidget(self.editor)
         self.side = _SideTabs()
         self.side.setMinimumHeight(110)
@@ -162,9 +189,25 @@ class VaultPage(QWidget):
     def fill_tree(self):
         q = self.search.text().strip()
         self.tree.clear()
+        self.hits.clear()
         notes = self.vault.notes() if self.vault.exists() else []
         if q:
-            notes = sorted({h[0] for h in self.vault.search(q)})
+            found = self.vault.search(q) if self.vault.exists() else []
+            notes = sorted({h[0] for h in found})
+            self.hits_lbl.setText(
+                T("%d hit(s) inside %d note(s) | %d نتيجة داخل %d ملاحظة"
+                  % (len(found), len(notes), len(found), len(notes))))
+            self.hits_lbl.show()
+            self.hits.show()
+            for rel, line, text in found[:400]:
+                it = QListWidgetItem("%s \u00b7 %s \u00b7 %s"
+                                     % (rel, T("line %d | سطر %d" % (line, line)), text))
+                it.setData(Qt.UserRole, (rel, line))
+                it.setToolTip("%s:%d" % (self.vault.path_of(rel), line))
+                self.hits.addItem(it)
+        else:
+            self.hits_lbl.hide()
+            self.hits.hide()
         for rel in notes:
             it = QTreeWidgetItem([rel])
             it.setToolTip(0, rel)
@@ -181,6 +224,27 @@ class VaultPage(QWidget):
         self.editor.setPlainText(self.vault.read(rel))
         self.side_refresh()
         set_textT(self.status, "editing %s | تعديل %s" % (rel, rel))
+
+    def _open_hit(self, item):
+        """Jump to the note and the line the search matched."""
+        rel, line = item.data(Qt.UserRole)
+        self.open_note(rel)
+        if line:
+            cur = self.editor.textCursor()
+            blk = self.editor.document().findBlockByNumber(max(0, line - 1))
+            if blk.isValid():
+                cur.setPosition(blk.position())
+                self.editor.setTextCursor(cur)
+                self.editor.centerCursor()
+        set_textT(self.status, "%s \u00b7 %s | %s" % (rel, "line %d" % line, "سطر %d" % line))
+
+    def _open_link_name(self, name):
+        """Open the note a clicked [[link]] points at."""
+        rel = self.vault.resolve(name, current=self.current)
+        if not rel:
+            set_textT(self.status, "no note named %s | لا توجد ملاحظة بهذا الاسم" % name)
+            return
+        self.open_note(rel)
 
     def side_refresh(self):
         self.backlinks.clear()
