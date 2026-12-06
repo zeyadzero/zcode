@@ -2129,10 +2129,14 @@ class MainWindow(HubHost, QMainWindow):
         self.resizeDocks([self.tools_dock], [max(220, w)], Qt.Horizontal)
 
     def restore_all_tools(self):
-        n = self.restore_tools()
+        n = self.restore_panels()
+        try:
+            n += self.restore_tools()   # HubHost: re-dock detached tools, return pinned windows
+        except Exception:
+            pass
         self.statusBar().showMessage(T("Tools restored | تمت استعادة الأدوات") + " (%d)" % n, 4000)
 
-    def restore_tools(self):
+    def restore_panels(self):
         """Bring back everything that can be hidden: the four panels, in their home areas,
         and every bottom-strip page (Terminal, Search, Problems, Errors, Debug, Tasks).
         Returns how many of them were off screen before the call."""

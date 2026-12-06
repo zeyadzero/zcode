@@ -519,6 +519,9 @@ class HubDialog(QDialog):
         self.list.setResizeMode(QListWidget.Adjust)
         self.list.setWordWrap(True)
         self.list.itemActivated.connect(self._open)
+        # right-click a tile: open it as a page, or in its own window
+        self.list.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.list.customContextMenuRequested.connect(self._tile_menu)
         lay.addWidget(self.list, 1)
         self.count = QLabel("")
         self.count.setObjectName("hint")
@@ -585,6 +588,25 @@ class HubDialog(QDialog):
         if title:
             self.host.open_tool(title)
             self.accept()
+
+    def _tile_menu(self, pos):
+        """Right-click on a tool tile: open it as a page in its panel, or in its own window."""
+        it = self.list.itemAt(pos)
+        if it is None:
+            return
+        self.list.setCurrentItem(it)
+        title = it.data(Qt.UserRole)
+        from PyQt5.QtWidgets import QMenu
+        m = QMenu(self.list)
+        a_page = m.addAction(T("Open as page | فتح كصفحة"))
+        detached = title in getattr(self.host, "_detached", {})
+        a_win = m.addAction(T("Re-dock | إرجاع إلى اللوحة") if detached
+                            else T("Open in its own window | فتح في نافذة خارجية"))
+        a_page.triggered.connect(lambda: self._open())
+        a_win.triggered.connect(lambda: self._detach())
+        self._last_menu = m          # keep the popup alive while it is open
+        m.exec_(self.list.viewport().mapToGlobal(pos))
+        self._last_menu = None
 
     def _detach(self):
         title = self._current_title()
