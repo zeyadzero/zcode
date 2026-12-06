@@ -1668,7 +1668,7 @@ class GenView(QWidget):
         if path and self._keep(path):
             with open(path, "w", encoding="utf-8") as f:
                 f.write(self.out.toPlainText())
-            self.last_dir = d
+            self.last_dir = os.path.dirname(path)   # was a bare "d": NameError on every save here
             self.path()
             from .savefeedback import saved
             saved(self, path)
@@ -1694,6 +1694,6 @@ class GenView(QWidget):
                 os.makedirs(parent, exist_ok=True)
             with open(path, "w", encoding="utf-8") as f:
                 f.write(self.out.toPlainText())
-            self.last_dir = d
+            self.last_dir = os.path.dirname(path)   # was a bare "d": NameError on every save here
             self.path()
             self.p.say(I("savedTo") + path, raw=True)
