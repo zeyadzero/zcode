@@ -470,6 +470,13 @@ class MainWindow(HubHost, QMainWindow):
         from .taskpanel import TaskPanel
         self.task_panel = TaskPanel(self)
         self.bottom_tabs.addTab(self.task_panel, "Tasks | المهام")
+        # every page of the bottom strip, so "Restore all tools" can put back one that is gone
+        self._bottom_pages = [(self.terminal, "Terminal | الطرفية"),
+                              (self.search_panel, "Search | البحث"),
+                              (self.problems, "Problems | المشكلات"),
+                              (self.errors_panel, "Errors | الأخطاء"),
+                              (self.debug_panel, "Debug | التنقيح (Debug)"),
+                              (self.task_panel, "Tasks | المهام")]
         self._apply_tool_tab_icons()
         self.terminal_dock = QDockWidget("Terminal | الطرفية", self)
         self.terminal_dock.setObjectName("terminalDock")
@@ -2112,15 +2119,9 @@ class MainWindow(HubHost, QMainWindow):
 
     def resizeEvent(self, ev):
         super().resizeEvent(ev)
-        # narrow window: the Files dock steps aside so editor and terminal stay usable;
-        # it comes back when the window is wide again (unless the user closed it)
-        narrow = self.width() < 900
-        if narrow and not getattr(self, "_auto_hid", False) and self.explorer_dock.isVisible():
-            self._auto_hid = True
-            self.explorer_dock.hide()
-        elif not narrow and getattr(self, "_auto_hid", False):
-            self._auto_hid = False
-            self.explorer_dock.show()
+        # 3.92.x: a panel only ever moves because the user moved it. This used to hide the
+        # Files dock on a narrow window and show it again when the window grew, so a panel
+        # vanished (or came back) with no click behind it. Nothing here touches the docks now.
 
     # ----- dock sizing: drag the handles, double-click one to reset, or use the shortcuts -----
     def resize_tools(self, delta):
@@ -2130,6 +2131,37 @@ class MainWindow(HubHost, QMainWindow):
     def restore_all_tools(self):
         n = self.restore_tools()
         self.statusBar().showMessage(T("Tools restored | تمت استعادة الأدوات") + " (%d)" % n, 4000)
+
+    def restore_tools(self):
+        """Bring back everything that can be hidden: the four panels, in their home areas,
+        and every bottom-strip page (Terminal, Search, Problems, Errors, Debug, Tasks).
+        Returns how many of them were off screen before the call."""
+        n = 0
+        for d, area in ((self.explorer_dock, Qt.LeftDockWidgetArea),
+                        (self.tools_dock, Qt.RightDockWidgetArea),
+                        (self.preview_dock, Qt.RightDockWidgetArea),
+                        (self.terminal_dock, Qt.BottomDockWidgetArea)):
+            if not d.isVisible():
+                n += 1
+            d.setFloating(False)
+            self.addDockWidget(area, d)
+            d.setVisible(True)
+        for widget, title in getattr(self, "_bottom_pages", ()):
+            if widget is None:
+                continue
+            if self.bottom_tabs.indexOf(widget) < 0:
+                self.bottom_tabs.addTab(widget, T(title))
+                n += 1
+            self.bottom_tabs.setTabVisible(self.bottom_tabs.indexOf(widget), True)
+        bar = self.bottom_tabs.tabBar()
+        if hasattr(bar, "_mine"):          # a paging strip that hid a page re-shows it
+            for i in sorted(bar._mine):
+                self.bottom_tabs.setTabVisible(i, True)
+            bar._mine.clear()
+            bar.refit()
+        self.bottom_tabs.setCurrentWidget(self.terminal)
+        self.tools_dock.raise_()
+        return n
 
     def reset_layout(self):
         """Back to the default arrangement, always fully on screen: every main
@@ -2157,6 +2189,11 @@ class MainWindow(HubHost, QMainWindow):
     def fit_to_screen(self):
         scr = QApplication.primaryScreen()
         if scr is None:
+            return
+        if self.isMaximized() or self.isFullScreen():
+            # resizing a maximized window is ignored by the window manager but still
+            # re-lays the docks out for the size that was asked for, which left the
+            # panels squashed and never restored. The window already fills the screen.
             return
         a = scr.availableGeometry()
         w, h = min(self.width(), a.width() - 20), min(self.height(), a.height() - 40)
@@ -2189,10 +2226,16 @@ class MainWindow(HubHost, QMainWindow):
         elif ev.type() == QEvent.Show:
             # R49: a top-level window that is nobody's child (a popped-out panel, a
             # dialog opened without a parent) does not inherit the window-level sheet.
-            from PyQt5.QtWidgets import QWidget as _W2
+            # 3.92.x: menus, tooltips and popup views are top-level windows too, and
+            # re-polishing one while it is open is what closed context menus as they
+            # appeared. They carry their own look, so they are left alone.
+            from PyQt5.QtWidgets import QWidget as _W2, QMenu as _M2
+            from PyQt5.QtCore import Qt as _Qt2
             if isinstance(obj, _W2) and obj is not self and obj.isWindow() and obj.parentWidget() is None:
-                from .theme import restyle_window as _rw
-                _rw(obj)
+                kind = obj.windowFlags() & _Qt2.WindowType_Mask
+                if not isinstance(obj, _M2) and kind not in (_Qt2.Popup, _Qt2.ToolTip, _Qt2.SplashScreen):
+                    from .theme import restyle_window as _rw
+                    _rw(obj)
         return super().eventFilter(obj, ev)
 
     def _f11(self):

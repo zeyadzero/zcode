@@ -110,12 +110,21 @@ class FitTabBar(QTabBar):
     def refit(self):
         if not self._paging or self._fitting:
             return
-        # 3.92.0: a paging strip that hid tabs behind arrows which were not reachable made
-        # whole tool groups (and the More group with PDF and Notes) unreachable. Qt's own
-        # scroll buttons are always there when the strip overflows, so let it page.
+        # 3.92.x: whatever this bar hid itself has to come back first, even when Qt's own
+        # scroll buttons are on. They were left hidden for good otherwise, which is how a
+        # page at the end of a strip (a bottom-strip tab, a tool group) could go missing
+        # with no arrow and no menu entry to reach it.
         if self.usesScrollButtons():
             self._prev.setVisible(False)
             self._next.setVisible(False)
+            if self._mine:
+                self._fitting = True
+                try:
+                    for i in sorted(self._mine):
+                        self.setTabVisible(i, True)
+                    self._mine.clear()
+                finally:
+                    self._fitting = False
             return
         self._fitting = True
         try:
