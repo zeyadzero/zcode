@@ -295,6 +295,20 @@ class EmulatorView(QWidget):
                 break
             ln = self._line(absrow)
             y = r * self.ch
+            # 3.92.0: a row whose first strong character is Arabic is a right-to-left
+            # paragraph: the whole row is laid out RTL, so the cell a character sits in is
+            # mirrored. Decide that before the cells are resolved, because the cursor block
+            # has to be painted at the mirrored cell too, or the caret sits at the far left
+            # of the row while the text it belongs to ends at the right margin.
+            _first = ""
+            for _x in range(self.cols):
+                _d = ln[_x].data if _x in ln else ""
+                if _d and _d.strip():
+                    _first = _d
+                    break
+            _rtl = bool(_first) and any("\u0590" <= c <= "\u08ff" or "\ufb50" <= c <= "\ufdff"
+                                        or "\ufe70" <= c <= "\ufeff" for c in _first)
+            cur_paint = (self.cols - 1 - cur.x) if _rtl else cur.x
             # resolve the row once: (data, fg, bg, stylekey, is_cur) per cell
             datas, fgs, bgs, keys, curs = [], [], [], [], []
             for x in range(self.cols):
@@ -308,7 +322,7 @@ class EmulatorView(QWidget):
                     fg, bg = bg, fg
                 if chd is not None and chd.bold and chd.fg in NAMES:
                     fg = self.palette16[8 + NAMES.index(chd.fg)]
-                is_cur = (absrow == cur_abs and x == cur.x and not cur.hidden and self.scroll == 0)
+                is_cur = (absrow == cur_abs and x == cur_paint and not cur.hidden and self.scroll == 0)
                 if is_cur and has_focus:
                     fg, bg = self.bg, self.fg
                 datas.append(data)
@@ -335,13 +349,7 @@ class EmulatorView(QWidget):
             # 3.92.0: a row whose first strong character is Arabic is a right-to-left
             # paragraph: lay the whole row out RTL so the run ends at the right margin and a
             # wrapped continuation starts from the right edge. LTR rows keep the cell grid.
-            _first = ""
-            for _d in datas:
-                if _d.strip():
-                    _first = _d
-                    break
-            _rtl = bool(_first) and any("\u0590" <= c <= "\u08ff" or "\ufb50" <= c <= "\ufdff"
-                                        or "\ufe70" <= c <= "\ufeff" for c in _first)
+            # (_rtl was decided above, before the cursor cell was placed.)
             if _rtl:
                 _txt = "".join(datas).rstrip()
                 if _txt:
