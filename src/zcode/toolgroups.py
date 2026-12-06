@@ -127,7 +127,9 @@ class ToolGroups(QWidget):
         self.bar = FitTabBar(min_width=84, paging=True, measure="self")   # whole group tabs, arrows for the rest: never a cut tab at the edge
         self.bar.setObjectName("toolGroups")
         self.bar.setExpanding(False)
-        self.bar.setUsesScrollButtons(False)
+        # 3.92.0: scroll buttons off + our own hidden tabs meant every group after
+        # Converter (including More, which holds PDF and Notes) was unreachable.
+        self.bar.setUsesScrollButtons(True)
         self.bar.setElideMode(Qt.ElideRight)
         self.bar.setDrawBase(False)
         self.bar.setStyleSheet("QTabBar#toolGroups::tab { padding: 7px 10px; } QTabBar#toolGroups::tab:selected { padding: 7px 10px; font-weight: normal; }")

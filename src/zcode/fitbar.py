@@ -28,6 +28,10 @@ class FitTabBar(QTabBar):
         self._offset = 0
         self._mine = set()        # tabs this bar hid, so it may show them again
         self._fitting = False
+        if paging:
+            # 3.92.0: with Qt's scroll buttons off and our own arrows unreachable, whole tool
+            # groups (More, with PDF and Notes) could not be reached at all. Keep them on.
+            self.setUsesScrollButtons(True)
         self._prev = self._arrow("\u2039", -1, "Previous tabs | التابات السابقة")
         self._next = self._arrow("\u203a", +1, "Next tabs | التابات التالية")
 
@@ -105,6 +109,13 @@ class FitTabBar(QTabBar):
 
     def refit(self):
         if not self._paging or self._fitting:
+            return
+        # 3.92.0: a paging strip that hid tabs behind arrows which were not reachable made
+        # whole tool groups (and the More group with PDF and Notes) unreachable. Qt's own
+        # scroll buttons are always there when the strip overflows, so let it page.
+        if self.usesScrollButtons():
+            self._prev.setVisible(False)
+            self._next.setVisible(False)
             return
         self._fitting = True
         try:
@@ -189,6 +200,6 @@ def fit_tabs(tw, min_width=64):
     tw.setTabBar(bar)
     bar.setExpanding(False)
     bar.setElideMode(Qt.ElideNone)
-    bar.setUsesScrollButtons(False)
+    bar.setUsesScrollButtons(True)
     tw.currentChanged.connect(bar.reveal)
     return bar
