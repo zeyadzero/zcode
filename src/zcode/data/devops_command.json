@@ -698,7 +698,7 @@
   },
   {
    "c": "Docker",
-   "n": "Dockerfile — Python (Flask/FastAPI)|Dockerfile: Python (Flask/FastAPI)",
+   "n": "Dockerfile — Python (Flask/FastAPI)|تطبيق Python (Flask/FastAPI)",
    "f": "Dockerfile",
    "k": [
     "name",
@@ -718,7 +718,7 @@
   },
   {
    "c": "Docker",
-   "n": "Dockerfile — Java Spring (Maven)|Dockerfile: Java Spring (Maven)",
+   "n": "Dockerfile — Java Spring (Maven)|تطبيق Java Spring (Maven)",
    "f": "Dockerfile",
    "k": [
     "name",
@@ -1427,7 +1427,7 @@
   },
   {
    "c": "Docker",
-   "n": "docker-compose.yml — WordPress + MariaDB|compose: WordPress + MariaDB",
+   "n": "docker-compose.yml — WordPress + MariaDB|تطبيق WordPress + MariaDB",
    "f": "docker-compose.yml",
    "k": [
     "name",
@@ -1438,14 +1438,14 @@
   },
   {
    "c": "Docker",
-   "n": "docker-compose.yml — Prometheus + Grafana + Node Exporter|compose: Prometheus + Grafana",
+   "n": "docker-compose.yml — Prometheus + Grafana + Node Exporter|مراقبة: Prometheus + Grafana",
    "f": "docker-compose.yml",
    "k": [],
    "body": "services:\n  prometheus:\n    image: prom/prometheus\n    ports: [\"9090:9090\"]\n    volumes: [\"./prometheus.yml:/etc/prometheus/prometheus.yml:ro\", \"prom_data:/prometheus\"]\n  grafana:\n    image: grafana/grafana\n    ports: [\"3000:3000\"]\n    volumes: [grafana_data:/var/lib/grafana]\n  node-exporter:\n    image: prom/node-exporter\n    ports: [\"9100:9100\"]\nvolumes:\n  prom_data:\n  grafana_data:\n"
   },
   {
    "c": "Docker",
-   "n": "docker-compose.yml — Jenkins + Docker-in-Docker|compose: Jenkins + DinD",
+   "n": "docker-compose.yml — Jenkins + Docker-in-Docker|بناء: Jenkins + DinD",
    "f": "docker-compose.yml",
    "k": [
     "port"
@@ -1584,7 +1584,7 @@
   },
   {
    "c": "Linux",
-   "n": "Dockerfile-less: Podman Quadlet (.container)|Podman Quadlet (.container)",
+   "n": "Dockerfile-less: Podman Quadlet (.container)|بدون Dockerfile: Podman Quadlet",
    "f": "app.container",
    "k": [
     "name",
