@@ -64,9 +64,21 @@ def is_newer(latest_tag, current_version):
     return lv > cv
 
 
-def fetch_latest_release(repo, api_template=API_TEMPLATE, timeout=15):
+TEMPLATE_KEY = "updates/api_template"
+
+
+def api_template(st=None):
+    """The release API to ask. Defaults to GitHub; a settings override lets a
+    test server (or a mirror) stand in without touching the code."""
+    from PyQt5.QtCore import QSettings
+    st = st or QSettings("Zeyad", "Z Code")
+    t = (st.value(TEMPLATE_KEY, "") or "").strip()
+    return t or API_TEMPLATE
+
+
+def fetch_latest_release(repo, api_template=None, timeout=15):
     """Return the parsed JSON of the latest release, or raise."""
-    url = api_template.format(repo=repo)
+    url = (api_template or globals()["api_template"]()).format(repo=repo)
     req = urllib.request.Request(url, headers={
         "Accept": "application/vnd.github+json",
         "User-Agent": USER_AGENT,
@@ -114,7 +126,7 @@ def verify_checksum(deb_path, sha256_text):
     return sha256_of(deb_path) == want
 
 
-def check_for_update(repo, current_version, api_template=API_TEMPLATE):
+def check_for_update(repo, current_version, api_template=None):
     """Return dict(latest=True/False, tag, notes, deb_asset, sha_asset) or
     raise on network/parse errors. Pure data - the caller decides the UI."""
     rel = fetch_latest_release(repo, api_template)
