@@ -134,18 +134,64 @@ def sql_literal(v):
     return "'" + str(v).replace("'", "''") + "'"
 
 
-def generate_inserts_sql(table, cols, n, seed=42, quote_table=None, quote_col=None):
+def generate_inserts_sql(table, cols, n, seed=42, quote_table=None, quote_col=None,
+                         overrides=None):
     """cols: [(name, type)]. n rows of INSERTs with deterministic fake data.
-    quote_table / quote_col let the caller use the target engine's own quoting."""
+    quote_table / quote_col let the caller use the target engine's own quoting.
+    overrides: {column: [values]} - real parent keys for foreign-key columns; the
+    values cycle over the rows so every child row points at a row that exists."""
     rng = random.Random(seed)
     qt = quote_table or quote_ident
     qc = quote_col or quote_ident
+    overrides = overrides or {}
     col_names = ", ".join(qc(c) for c, _t in cols)
     out = []
-    for _ in range(n):
-        vals = ", ".join(sql_literal(fake_value(c, t, rng)) for c, t in cols)
-        out.append("INSERT INTO %s (%s) VALUES (%s);" % (qt(table), col_names, vals))
+    for i in range(n):
+        vals = []
+        for c, t in cols:
+            src = overrides.get(c)
+            if src:
+                vals.append(sql_literal(src[i % len(src)]))
+            else:
+                vals.append(sql_literal(fake_value(c, t, rng)))
+        out.append("INSERT INTO %s (%s) VALUES (%s);" % (qt(table), col_names, ", ".join(vals)))
     return "\n".join(out) + "\n"
+
+
+def table_fks(backend, table):
+    """[(column, ref_table, ref_column)] foreign keys that leave this table."""
+    out = []
+    k = getattr(backend, "kind", "")
+    try:
+        if k == "SQLite":
+            for row in backend.execute("PRAGMA foreign_key_list(%s)" % quote_ident(table))[1]:
+                out.append((str(row[3]), str(row[2]), str(row[4])))
+        elif k in ("MySQL", "MariaDB"):
+            for row in backend.execute(
+                    "SELECT COLUMN_NAME, REFERENCED_TABLE_NAME, REFERENCED_COLUMN_NAME "
+                    "FROM information_schema.KEY_COLUMN_USAGE WHERE REFERENCED_TABLE_NAME IS NOT NULL "
+                    "AND TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s" % sql_literal(table))[1]:
+                out.append((str(row[0]), str(row[1]), str(row[2])))
+        elif k == "PostgreSQL":
+            for row in backend.execute(
+                    "SELECT kcu.column_name, ccu.table_name, ccu.column_name "
+                    "FROM information_schema.table_constraints tc "
+                    "JOIN information_schema.key_column_usage kcu ON tc.constraint_name = kcu.constraint_name "
+                    "JOIN information_schema.constraint_column_usage ccu ON ccu.constraint_name = tc.constraint_name "
+                    "WHERE tc.constraint_type = 'FOREIGN KEY' AND tc.table_name = %s" % sql_literal(table))[1]:
+                out.append((str(row[0]), str(row[1]), str(row[2])))
+    except Exception:
+        return []
+    return out
+
+
+def parent_keys(backend, ref_table, ref_column, limit=500):
+    """The real key values that already exist in the parent table."""
+    from .dbclient import qident, qtable
+    k = getattr(backend, "kind", "")
+    sql = "SELECT DISTINCT %s FROM %s LIMIT %d" % (qident(k, ref_column), qtable(k, ref_table), int(limit))
+    rows = backend.execute(sql)[1]
+    return [r[0] for r in rows if r and r[0] is not None]
 
 
 # ---------- pages ----------
@@ -354,9 +400,32 @@ class FakeDataPage(QWidget):
             return
         from .dbclient import _Bg, _split_sql, qident, qtable
         k = b.kind
+        # a child row whose parent does not exist is a broken database that looks fine,
+        # so every foreign-key column is filled from the real parent table (or refused)
+        names = [c for c, _t in specs]
+        overrides = {}
+        for col, ref_table, ref_col in table_fks(b, table):
+            if col not in names:
+                continue
+            try:
+                keys = parent_keys(b, ref_table, ref_col)
+            except Exception as e:
+                self.out.setPlainText(T("-- تعذّر قراءة مفاتيح الجدول الأب %s | -- could not read "
+                                        "parent keys from %s: %s" % (ref_table, ref_table, e)))
+                return
+            if not keys:
+                self.out.setPlainText(T(
+                    "-- الجدول الأب %s فارغ، فلا توجد مفاتيح صالحة للعمود %s. "
+                    "املأ الجدول الأب أولًا ثم أعد المحاولة.\n"
+                    "-- parent table %s has no rows, so there is no valid %s to point at. "
+                    "Fill the parent table first, then run this again."
+                    % (ref_table, col, ref_table, col)))
+                return
+            overrides[col] = keys
         sql = generate_inserts_sql(table, specs, self.n.value(),
                                    quote_table=lambda name: qtable(k, name),
-                                   quote_col=lambda name: qident(k, name))
+                                   quote_col=lambda name: qident(k, name),
+                                   overrides=overrides)
         stmts = _split_sql(sql)
         self.out.setPlainText(T("-- جارٍ إدخال %d صف... | -- inserting %d rows..." % (len(stmts), len(stmts))))
         self._w = _Bg(lambda: self._insert_now(b, stmts))

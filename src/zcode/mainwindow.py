@@ -81,6 +81,19 @@ CURRENT_VERSION = "3.92.1"
 AUTHOR_EMAIL = "zeyadzero250@gmail.com"
 
 
+def _qt_builtin_slot(page, name):
+    """True when `name` on this widget is Qt's own do-nothing slot (QTextBrowser.reload
+    reloads the browser's source, not our page), so the reload button never reports
+    success for a page that has nothing to reload."""
+    from PyQt5.QtWidgets import QTextEdit, QTextBrowser
+    for base in (QTextBrowser, QTextEdit):
+        if isinstance(page, base):
+            own = type(page).__dict__.get(name)
+            if own is None or own is getattr(base, name, None):
+                return True
+    return False
+
+
 class _UpdateBridge(QObject):
     result = pyqtSignal(dict)
     installed = pyqtSignal(str)
@@ -2677,9 +2690,10 @@ class MainWindow(HubHost, QMainWindow):
             return False
         for name in ("reload", "refresh"):
             fn = getattr(page, name, None)
-            if callable(fn):
+            if callable(fn) and not _qt_builtin_slot(page, name):
                 try:
-                    fn()
+                    if fn() is False:      # the page said it has nothing to reload
+                        continue
                     return True
                 except Exception:
                     pass
