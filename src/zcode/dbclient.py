@@ -917,6 +917,110 @@ def write_xlsx(path, cols, rows):
     return path
 
 
+def _split_literals(sql):
+    """[(is_literal, text)] so a placeholder inside '...' is never mistaken for one."""
+    out, buf, i, n = [], "", 0, len(sql)
+    while i < n:
+        c = sql[i]
+        if c == "'":
+            if buf:
+                out.append((False, buf)); buf = ""
+            j = i + 1
+            while j < n:
+                if sql[j] == "'" and j + 1 < n and sql[j + 1] == "'":
+                    j += 2; continue
+                if sql[j] == "'":
+                    j += 1; break
+                j += 1
+            out.append((True, sql[i:j])); i = j
+        else:
+            buf += c; i += 1
+    if buf:
+        out.append((False, buf))
+    return out
+
+
+def find_params(sql):
+    """Names of :placeholders in a statement, in order of appearance."""
+    seen, out = set(), []
+    for is_lit, chunk in _split_literals(str(sql or "")):
+        if is_lit:
+            continue
+        chunk = re.sub(r"::\w+", "", chunk)          # PostgreSQL cast, not a parameter
+        for m in re.finditer(r"(?<![:\w]):([A-Za-z_]\w*)", chunk):
+            name = m.group(1)
+            if name not in seen:
+                seen.add(name); out.append(name)
+    return out
+
+
+def bind_params(sql, values, kind):
+    """Replace :name with the driver's own placeholder and return (sql, args).
+    The values travel as driver parameters, never pasted into the statement text."""
+    ph = "?" if kind == "SQLite" else "%s"
+    args, pieces = [], []
+    for is_lit, chunk in _split_literals(str(sql or "")):
+        if is_lit:
+            pieces.append(chunk); continue
+        chunk = re.sub(r"::\w+", "", chunk)
+
+        def _sub(m):
+            name = m.group(1)
+            if name not in values:
+                return m.group(0)
+            args.append(values[name])
+            return ph
+        pieces.append(re.sub(r"(?<![:\w]):([A-Za-z_]\w*)", _sub, chunk))
+    return "".join(pieces), args
+
+
+def param_value(text):
+    """A typed parameter value: empty means NULL, digits mean a number."""
+    t = (text or "").strip()
+    if t == "":
+        return None
+    try:
+        return int(t)
+    except ValueError:
+        pass
+    try:
+        return float(t)
+    except ValueError:
+        pass
+    return t
+
+
+class _ParamsDialog(QDialog):
+    """Ask for the :placeholders in the statement before it runs."""
+
+    def __init__(self, names, values=None, parent=None):
+        super().__init__(parent)
+        self.values = {}
+        values = values or {}
+        self.setWindowTitle(T("قيم المعاملات | parameter values"))
+        lay = QVBoxLayout(self)
+        lay.addWidget(QLabel(T("الاستعلام فيه معاملات. اكتب قيمة كل واحد. اتركه فارغًا لـ NULL | "
+                               "the statement has parameters. Fill each one. Empty means NULL")))
+        form = QFormLayout()
+        self.edits = {}
+        for n in names:
+            e = QLineEdit("" if values.get(n) is None else str(values.get(n)))
+            e.setPlaceholderText("NULL")
+            form.addRow(":" + n, e)
+            self.edits[n] = e
+        lay.addLayout(form)
+        bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        bb.accepted.connect(self._ok)
+        bb.rejected.connect(self.reject)
+        lay.addWidget(bb)
+        self.resize(520, 160 + 34 * len(names))
+
+    def _ok(self):
+        for n, e in self.edits.items():
+            self.values[n] = param_value(e.text())
+        self.accept()
+
+
 class _Bg(QThread):
     """Run one blocking database call off the GUI thread, so the window keeps
     painting (and the cancel button keeps working) while a slow statement runs."""
@@ -947,7 +1051,14 @@ def _run_statements_locked(b, stmts):
     for k, stmt in enumerate(stmts):
         try:
             cur = b._db.cursor()
-            cur.execute(stmt)
+            if isinstance(stmt, (tuple, list)):
+                _sql, _args = stmt
+                if _args:
+                    cur.execute(_sql, _args)
+                else:
+                    cur.execute(_sql)
+            else:
+                cur.execute(stmt)
             while True:
                 if cur.description:
                     cols = [d[0] for d in cur.description]
@@ -2517,6 +2628,19 @@ class DBPanel(QWidget):
             stmts = None
         else:
             stmts = _split_sql(q) if b.kind == "SQLite" else (split_go(q) if b.kind == "SQL Server" else [q])
+        vals = None
+        names = find_params(q) if b.is_sql else []
+        if names:
+            known = dict(getattr(tab, "_param_values", {}) or {})
+            if [n for n in names if n not in known]:
+                dlg = _ParamsDialog(names, known, self)
+                if not dlg.exec_():
+                    return
+                known = dlg.values
+            tab._param_values = known
+            vals = known
+            stmts = [bind_params(st, vals, b.kind) for st in stmts]
+            tab.count.setText(T("المعاملات: ") + ", ".join(":%s" % n for n in names))
         b._cancelled = False
 
         def work():
