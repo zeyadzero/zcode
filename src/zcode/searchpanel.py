@@ -178,16 +178,29 @@ class SearchPanel(QWidget):
         except OSError as ex:
             self.status.setText(T("خطأ | error: %s" % ex))
             return
+        manifest = []
         for i, (f, raw, body, n) in enumerate(plan):
             try:
                 rel = os.path.relpath(f, root).replace(os.sep, "__")
-                with open(os.path.join(bdir, "%03d__%s" % (i, rel)), "wb") as bf:
+                bname = "%03d__%s" % (i, rel)
+                with open(os.path.join(bdir, bname), "wb") as bf:
                     bf.write(raw)
                 with open(f, "w", encoding="utf-8", newline="") as fh:
                     fh.write(body.replace(q, r))
                 count += n
+                manifest.append({"backup": bname, "path": f, "bytes": len(raw)})
             except OSError as ex:
                 failed.append("%s: %s" % (f, ex))
+        # the backup file names throw the directory structure away, so the way back
+        # has to be written down: one manifest, inside the folder, next to the copies
+        try:
+            import json
+            with open(os.path.join(bdir, "manifest.json"), "w", encoding="utf-8") as mf:
+                json.dump({"root": root, "when": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                           "query": q, "replacement": r, "files": manifest}, mf,
+                          ensure_ascii=False, indent=1)
+        except OSError as ex:
+            failed.append("manifest: %s" % ex)
         msg = T("تم الاستبدال %s في %s ملف | replaced %s in %s files" % (count, len(plan) - len(failed), count, len(plan) - len(failed)))
         msg += T(" - النسخ الاحتياطية في %s | - backups in %s" % (bdir, bdir))
         if failed:
@@ -198,5 +211,56 @@ class SearchPanel(QWidget):
         # the search that follows rewrites the status line, so the backup folder is
         # also told to the user in the shared box (full path, open folder)
         from .savefeedback import saved
-        saved(self, bdir, note=T("النسخ الاحتياطية للملفات قبل الاستبدال | the files as they were before the replace"))
+        saved(self, bdir, note=T("النسخ الاحتياطية للملفات قبل الاستبدال | the files as they were before the replace"),
+              on_undo=(lambda: self.undo_replace(bdir)) if manifest else None)
         self.search()
+
+    def undo_replace(self, bdir):
+        """Put every file the last replace touched back exactly as it was.
+
+        The replace is the thing being undone, so this is destructive too: it asks
+        first and names how many files go back and where. Anything edited in those
+        files after the replace is overwritten - the question says so."""
+        import json
+        import shutil
+        from .danger import ask
+        from .savefeedback import saved
+        try:
+            with open(os.path.join(bdir, "manifest.json"), encoding="utf-8") as mf:
+                data = json.load(mf)
+        except (OSError, ValueError) as ex:
+            QMessageBox.warning(self, "Z Code", T(
+                "مفيش ملف مانيفست في %s، فمش عارف أرجع الملفات لفين | "
+                "no manifest in %s, so there is no way back to the original paths" % (bdir, bdir)))
+            return 0, 0
+        files = data.get("files") or []
+        root = data.get("root") or ""
+        if not files:
+            QMessageBox.warning(self, "Z Code", T("المانيفست فاضي | the manifest is empty"))
+            return 0, 0
+        shown = [e.get("path", "?") for e in files[:8]]
+        note = "\n".join(shown)
+        if len(files) > len(shown):
+            note += "\n" + T("و%s غيرهم | and %d more" % (len(files) - len(shown), len(files) - len(shown)))
+        if not ask(self, "undo the replace | تراجع عن الاستبدال",
+                   "%d files under %s go back to how they were before the replace. "
+                   "Anything edited in them since the replace is overwritten. | "
+                   "%d ملف جوه %s هيرجعوا زي ما كانوا قبل الاستبدال. "
+                   "أي تعديل اتعمل فيهم بعد الاستبدال هيتشال."
+                   % (len(files), root, len(files), root), note=note):
+            return 0, 0
+        ok, failed = 0, []
+        for e in files:
+            try:
+                shutil.copy2(os.path.join(bdir, e["backup"]), e["path"])
+                ok += 1
+            except (OSError, KeyError) as ex:
+                failed.append("%s: %s" % (e.get("path", "?"), ex))
+        if failed:
+            QMessageBox.warning(self, "Z Code", "\n".join(failed[:20]))
+        saved(self, root or bdir, what=T("تراجع عن الاستبدال | undo the replace"),
+              note=T("%d ملف رجعوا زي ما كانوا%s | %d files are back as they were%s"
+                     % (ok, "" if not failed else T("، و%d فشلوا" % len(failed)),
+                        ok, "" if not failed else T(", %d failed" % len(failed)))))
+        self.search()
+        return ok, len(failed)

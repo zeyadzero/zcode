@@ -77,12 +77,14 @@ def _open(parent, path):
     return False
 
 
-def saved(parent, path, status=None, note="", what=""):
+def saved(parent, path, status=None, note="", what="", on_undo=None, undo_label=""):
     """Say where the file went, and offer to open the folder or the file.
 
     path   : the file that was just written (or the folder, for a download)
     status : a QLabel / QLineEdit to carry the full path, when the panel has one
     note   : an extra line (a deploy hint, a page count, a warning)
+    on_undo: a callable that undoes what just happened; adds a button for it. The
+             callable does its own confirm - putting files back is destructive too.
     """
     if not path:
         return None
@@ -118,6 +120,11 @@ def saved(parent, path, status=None, note="", what=""):
     if has_file_manager():
         folder = QPushButton(T("افتح المجلد | open folder"))
         box.addButton(folder, QMessageBox.ActionRole)
+    undo = None
+    if on_undo is not None:
+        undo = QPushButton(T(undo_label or "تراجع | undo"))
+        box.addButton(undo, QMessageBox.ActionRole)
+
     fileb = None
     if os.path.isfile(p):
         # a folder has no file to open - "open folder" already takes you there
@@ -130,6 +137,11 @@ def saved(parent, path, status=None, note="", what=""):
         folder.clicked.connect(lambda _c=False: _reveal(parent, p))
     if fileb is not None:
         fileb.clicked.connect(lambda _c=False: _open(parent, p))
+    if undo is not None:
+        def _run_undo(_c=False):
+            box.accept()          # close the box first, the undo asks its own question
+            on_undo()
+        undo.clicked.connect(_run_undo)
 
     def _drop(_r=0, b=box):
         try:
