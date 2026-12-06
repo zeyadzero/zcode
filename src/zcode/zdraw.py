@@ -822,12 +822,17 @@ class DrawPanel(QWidget):
         if not path:
             return
         count, msg = _iconlib().import_pack(path)
+        if count:
+            from .iconpack import dest_dir
+            from .savefeedback import saved
         cats = _iconlib().categories()
         self.icon_cat.clear()
         self.icon_cat.addItem("all")
         self.icon_cat.addItems(cats)
         self._refresh_icon_list()
         self.status.setText(msg)
+        if count:
+            saved(self, dest_dir(path), status=self.status)
 
     # ---------- helpers ----------
     def items(self):

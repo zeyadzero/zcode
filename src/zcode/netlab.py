@@ -848,7 +848,10 @@ class NetLabPanel(QWidget):
         if n:
             global _ICONLIB
             from .iconpack import IconLib
+            from .iconpack import dest_dir
+            from .savefeedback import saved
             _ICONLIB = IconLib()  # reload with the new pack
+            saved(self, dest_dir(path), status=self.status)
 
     def icon_map_dialog(self):
         d = QDialog(self)

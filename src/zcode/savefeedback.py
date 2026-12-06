@@ -118,14 +118,18 @@ def saved(parent, path, status=None, note="", what=""):
     if has_file_manager():
         folder = QPushButton(T("افتح المجلد | open folder"))
         box.addButton(folder, QMessageBox.ActionRole)
-    fileb = QPushButton(T("افتح الملف | open file"))
-    box.addButton(fileb, QMessageBox.ActionRole)
+    fileb = None
+    if os.path.isfile(p):
+        # a folder has no file to open - "open folder" already takes you there
+        fileb = QPushButton(T("افتح الملف | open file"))
+        box.addButton(fileb, QMessageBox.ActionRole)
     close = QPushButton(T("إغلاق | close"))
     box.addButton(close, QMessageBox.RejectRole)
     box.setDefaultButton(folder if folder is not None else close)
     if folder is not None:
         folder.clicked.connect(lambda _c=False: _reveal(parent, p))
-    fileb.clicked.connect(lambda _c=False: _open(parent, p))
+    if fileb is not None:
+        fileb.clicked.connect(lambda _c=False: _open(parent, p))
 
     def _drop(_r=0, b=box):
         try:

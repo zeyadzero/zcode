@@ -31,6 +31,14 @@ def _builtin_dir():
     return None
 
 
+def dest_dir(path):
+    """The user pack folder an import path lands in. None when the path can't be imported."""
+    if not os.path.exists(path):
+        return None
+    name = os.path.splitext(os.path.basename(path.rstrip("/")))[0]
+    return os.path.join(USER_PACKS_DIR, name)
+
+
 class IconLib:
     def __init__(self):
         self.icons = []  # dicts: id, name, cat, path, license, pack
@@ -102,7 +110,7 @@ class IconLib:
         if not os.path.exists(path):
             return 0, "not found | غير موجود"
         name = os.path.splitext(os.path.basename(path.rstrip("/")))[0]
-        dest = os.path.join(USER_PACKS_DIR, name)
+        dest = dest_dir(path)
         os.makedirs(dest, exist_ok=True)
         count = 0
         if zipfile.is_zipfile(path):

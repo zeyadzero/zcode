@@ -322,9 +322,15 @@ class PluginManagerWidget(QWidget):
             install_file(os.path.join(BUNDLED_DIR, fn))
             ok = self._enable(fn)
             self._msg_text = ("installed %s | تم تثبيت %s" if ok else "installed with errors %s | تم التثبيت مع وجود أخطاء: %s") % (fn, fn)
+            from .savefeedback import saved
+            _dest, _ok = os.path.join(PLUGIN_DIR, fn), ok
         except (OSError, ValueError) as e:
             self._msg_text = "install failed: %s | فشل التسطيب: %s" % (e, e)
+            _dest, _ok = None, False
         self.rebuild()
+        if _dest:
+            saved(self, _dest, note="" if _ok else
+                  "the plugin loaded with errors - see the line above | الإضافة اتحملت بأخطاء، شوف السطر اللي فوق")
 
     def _install_file(self):
         from PyQt5.QtWidgets import QFileDialog
@@ -339,9 +345,15 @@ class PluginManagerWidget(QWidget):
             self._tab_drop(fn)
             ok = self._enable(fn)
             self._msg_text = ("installed %s | تم تثبيت %s" if ok else "installed with errors %s | تم التثبيت مع وجود أخطاء: %s") % (fn, fn)
+            from .savefeedback import saved
+            _dest, _ok = os.path.join(PLUGIN_DIR, fn), ok
         except (OSError, ValueError) as e:
             self._msg_text = "install failed: %s | فشل التسطيب: %s" % (e, e)
+            _dest, _ok = None, False
         self.rebuild()
+        if _dest:
+            saved(self, _dest, note="" if _ok else
+                  "the plugin loaded with errors - see the line above | الإضافة اتحملت بأخطاء، شوف السطر اللي فوق")
 
     def _sample(self):
         path = os.path.join(PLUGIN_DIR, "hello_plugin.py")
@@ -350,6 +362,8 @@ class PluginManagerWidget(QWidget):
         else:
             write_sample()
             self._msg_text = "sample created: hello_plugin.py - restart Z Code to load it | تم إنشاء العينة: hello_plugin.py - أعد تشغيل Z Code لتحميلها"
+            from .savefeedback import saved
+            saved(self, path, note="restart Z Code to load it | أعد تشغيل Z Code لتحميلها")
         self.rebuild()
 
     # ----- UI -----
