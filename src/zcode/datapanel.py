@@ -12,7 +12,7 @@ from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
                              QLineEdit, QTableWidget, QTableWidgetItem, QHeaderView,
                              QComboBox, QSpinBox, QTabWidget, QPlainTextEdit,
-                             QMessageBox)
+                             QMessageBox, QListWidget, QCheckBox)
 
 from .i18n import T, set_textT
 from .dbclient import DBPanel, DBBackend, load_conns, driver_missing
@@ -574,6 +574,262 @@ class ERDiagramPage(QWidget):
                 pass
 
 
+class MongoPage(QWidget):
+    """MongoDB: build an aggregation pipeline stage by stage, run it against the real
+    collection, see the server's plan, and manage that collection's indexes."""
+
+    def __init__(self, get_backends=None, parent=None):
+        super().__init__(parent)
+        self._get_backends = get_backends or (lambda: {})
+        from .dbstudio import MONGO_STAGES as _STAGES
+        lay = QVBoxLayout(self)
+        lay.addWidget(_hint(
+            "Build an aggregation pipeline stage by stage and run it against the collection. "
+            "The index panel lists, creates and drops indexes on that collection. | "
+            "ابْنِ خط أنابيب التجميع مرحلة بمرحلة وشغّله على المجموعة. "
+            "لوحة الفهارس تعرض وتنشئ وتحذف فهارس هذه المجموعة."))
+        pick = QHBoxLayout()
+        pick.addWidget(QLabel("connection | الاتصال"))
+        self.conn = QComboBox()
+        self.conn.currentIndexChanged.connect(self.fill_colls)
+        pick.addWidget(self.conn, 1)
+        pick.addWidget(QLabel("collection | المجموعة"))
+        self.coll = QComboBox()
+        self.coll.currentIndexChanged.connect(self.load_indexes)
+        pick.addWidget(self.coll, 1)
+        lay.addLayout(pick)
+
+        body = QHBoxLayout()
+        # ---- left: the stages ----
+        left = QVBoxLayout()
+        addrow = QHBoxLayout()
+        self.stage_pick = QComboBox()
+        for name, _tpl in _STAGES:
+            self.stage_pick.addItem(name)
+        addrow.addWidget(self.stage_pick, 1)
+        addb = QPushButton(T("أضف مرحلة | add stage"))
+        addb.clicked.connect(self.add_stage)
+        addrow.addWidget(addb)
+        left.addLayout(addrow)
+        self.stages = QListWidget()
+        self.stages.setMinimumWidth(260)
+        left.addWidget(self.stages, 1)
+        mv = QHBoxLayout()
+        for text, fn in (("▲", lambda: self.move_stage(-1)), ("▼", lambda: self.move_stage(1)),
+                         (T("احذف | remove"), self.remove_stage),
+                         (T("امسح الكل | clear"), self.clear_stages)):
+            b = QPushButton(text)
+            b.clicked.connect(fn)
+            mv.addWidget(b)
+        left.addLayout(mv)
+        body.addLayout(left)
+
+        # ---- right: pipeline text, run, results ----
+        right = QVBoxLayout()
+        right.addWidget(QLabel("pipeline | خط الأنابيب"))
+        self.pipe = QPlainTextEdit()
+        self.pipe.setPlaceholderText('[{"$match": {"tag": "x"}}]')
+        self.pipe.setMaximumHeight(120)
+        right.addWidget(self.pipe)
+        runrow = QHBoxLayout()
+        runb = QPushButton(T("شغّل | run"))
+        runb.setObjectName("accent")
+        runb.clicked.connect(self.run_pipeline)
+        runrow.addWidget(runb)
+        expb = QPushButton(T("خطة الخادم | server plan"))
+        expb.clicked.connect(self.explain_pipeline)
+        runrow.addWidget(expb)
+        self.status = QLabel("")
+        runrow.addWidget(self.status, 1)
+        right.addLayout(runrow)
+        self.result = QTableWidget(0, 0)
+        right.addWidget(self.result, 1)
+
+        right.addWidget(QLabel(T("الفهارس | indexes")))
+        self.idx = QTableWidget(0, 3)
+        self.idx.setHorizontalHeaderLabels(["name", "keys", "unique"])
+        self.idx.setMinimumHeight(120)      # three rows of indexes must stay visible
+        right.addWidget(self.idx, 1)
+        ixrow = QHBoxLayout()
+        self.keys = QLineEdit()
+        self.keys.setPlaceholderText('{"field": 1}')
+        ixrow.addWidget(self.keys, 2)
+        self.uniq = QCheckBox(T("فريد | unique"))
+        ixrow.addWidget(self.uniq)
+        mk = QPushButton(T("أنشئ فهرسًا | create index"))
+        mk.clicked.connect(self.create_index)
+        ixrow.addWidget(mk)
+        rm = QPushButton(T("احذف المحدد | drop selected"))
+        rm.clicked.connect(self.drop_index)
+        ixrow.addWidget(rm)
+        right.addLayout(ixrow)
+        body.addLayout(right, 1)
+        lay.addLayout(body, 1)
+
+    # ---------- lists ----------
+    def showEvent(self, e):
+        self.fill_conns()
+        super().showEvent(e)
+
+    def _mongo_backends(self):
+        return {k: v for k, v in self._get_backends().items()
+                if getattr(v, "kind", "") == "MongoDB"}
+
+    def fill_conns(self):
+        cur = self.conn.currentText()
+        names = sorted(self._mongo_backends().keys())
+        if [self.conn.itemText(i) for i in range(self.conn.count())] == names:
+            return
+        self.conn.blockSignals(True)
+        self.conn.clear()
+        self.conn.addItems(names)
+        if cur in names:
+            self.conn.setCurrentText(cur)
+        self.conn.blockSignals(False)
+        self.fill_colls()
+
+    def _backend(self):
+        return self._mongo_backends().get(self.conn.currentText())
+
+    def fill_colls(self):
+        b = self._backend()
+        self.coll.clear()
+        self.idx.setRowCount(0)
+        if b is None:
+            return
+        try:
+            self.coll.addItems([str(t) for t in list(b.list_tables())[:500]])
+        except Exception as e:
+            self.status.setText("-- %s" % e)
+        self.load_indexes()
+
+    # ---------- stages ----------
+    def add_stage(self):
+        name = self.stage_pick.currentText()
+        from .dbstudio import MONGO_STAGES as _S2
+        tpl = dict(_S2).get(name, "{}")
+        self.stages.addItem("%s %s" % (name, tpl))
+        self._sync_pipeline()
+
+    def remove_stage(self):
+        row = self.stages.currentRow()
+        if row >= 0:
+            self.stages.takeItem(row)
+            self._sync_pipeline()
+
+    def clear_stages(self):
+        self.stages.clear()
+        self._sync_pipeline()
+
+    def move_stage(self, delta):
+        row = self.stages.currentRow()
+        to = row + delta
+        if row < 0 or to < 0 or to >= self.stages.count():
+            return
+        item = self.stages.takeItem(row)
+        self.stages.insertItem(to, item)
+        self.stages.setCurrentRow(to)
+        self._sync_pipeline()
+
+    def _sync_pipeline(self):
+        parts = []
+        for i in range(self.stages.count()):
+            text = self.stages.item(i).text()
+            name, _, tpl = text.partition(" ")
+            parts.append('{"%s": %s}' % (name, tpl.strip() or "{}"))
+        self.pipe.setPlainText("[" + ", ".join(parts) + "]" if parts else "")
+
+    # ---------- run ----------
+    def _coll(self):
+        return self.coll.currentText().strip()
+
+    def run_pipeline(self):
+        from . import dbstudio as S
+        b = self._backend()
+        coll = self._coll()
+        if b is None or not coll:
+            self.status.setText(T("-- اختر اتصالًا ومجموعة | -- pick a connection and a collection"))
+            return
+        try:
+            cols, rows = S.mongo_aggregate(b, coll, self.pipe.toPlainText().strip() or "[]")
+        except Exception as e:
+            self.status.setText("-- %s" % e)
+            return
+        self.result.setColumnCount(len(cols))
+        self.result.setHorizontalHeaderLabels([str(c) for c in cols])
+        self.result.setRowCount(len(rows))
+        for i, r in enumerate(rows):
+            for j, v in enumerate(r):
+                self.result.setItem(i, j, QTableWidgetItem("" if v is None else str(v)))
+        self.result.resizeColumnsToContents()
+        self.status.setText(T("%d صفًا من الخادم | %d row(s) from the server"
+                              % (len(rows), len(rows))))
+
+    def explain_pipeline(self):
+        from . import dbstudio as S
+        b = self._backend()
+        coll = self._coll()
+        if b is None or not coll:
+            return
+        try:
+            plan = S.mongo_explain_pipeline(b, coll, self.pipe.toPlainText().strip() or "[]")
+        except Exception as e:
+            self.status.setText("-- %s" % e)
+            return
+        self.status.setText(" | ".join(p.strip() for p in plan[:6]))
+
+    # ---------- indexes ----------
+    def load_indexes(self):
+        from . import dbstudio as S
+        b = self._backend()
+        coll = self._coll()
+        self.idx.setRowCount(0)
+        if b is None or not coll:
+            return
+        try:
+            rows = S.mongo_indexes(b, coll)
+        except Exception as e:
+            self.status.setText("-- %s" % e)
+            return
+        self.idx.setRowCount(len(rows))
+        for i, (name, keys, uniq) in enumerate(rows):
+            self.idx.setItem(i, 0, QTableWidgetItem(name))
+            self.idx.setItem(i, 1, QTableWidgetItem(keys))
+            self.idx.setItem(i, 2, QTableWidgetItem("yes" if uniq else ""))
+        self.idx.resizeColumnsToContents()
+
+    def create_index(self):
+        from . import dbstudio as S
+        b = self._backend()
+        coll = self._coll()
+        if b is None or not coll:
+            return
+        try:
+            name = S.mongo_create_index(b, coll, self.keys.text().strip(), self.uniq.isChecked())
+        except Exception as e:
+            self.status.setText("-- %s" % e)
+            return
+        self.status.setText(T("أنشأ الخادم الفهرس %s | the server created index %s" % (name, name)))
+        self.load_indexes()
+
+    def drop_index(self):
+        from . import dbstudio as S
+        b = self._backend()
+        coll = self._coll()
+        row = self.idx.currentRow()
+        if b is None or not coll or row < 0:
+            self.status.setText(T("-- اختر فهرسًا أولًا | -- pick an index first"))
+            return
+        name = self.idx.item(row, 0).text()
+        try:
+            S.mongo_drop_index(b, coll, name)
+        except Exception as e:
+            self.status.setText("-- %s" % e)
+            return
+        self.status.setText(T("حُذف الفهرس %s | dropped index %s" % (name, name)))
+        self.load_indexes()
+
+
 class MQPage(QWidget):
     """Kafka / RabbitMQ browser. Uses kafka-python / pika only if installed;
     honest hint otherwise. Read-only peek + publish."""
@@ -643,11 +899,13 @@ class DataTabsPanel(QWidget):
         self.client.conns_changed = self.er._fill_conns    # keep the connection list fresh
         self.fake = FakeDataPage(lambda: self.client._backends)
         self.mq = MQPage()
+        self.mongo = MongoPage(lambda: self.client._backends)
         self.tabs.addTab(self.client, "Client | عميل")
         self.tabs.addTab(self.qb, "Query builder | بناء الاستعلام")
         self.tabs.addTab(self.er, "ER diagram | مخطط ER")
         self.tabs.addTab(self.fake, "Fake data | بيانات تجريبية")
         self.tabs.addTab(self.mq, "Kafka/MQ")
+        self.tabs.addTab(self.mongo, "Mongo | تجميع")
         # labels built after the startup language pass: split them now so no
         # raw "EN | AR" pair can show while one language is selected
         try:
