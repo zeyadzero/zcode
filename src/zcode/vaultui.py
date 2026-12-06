@@ -203,7 +203,7 @@ class VaultPage(QWidget):
                 it = QListWidgetItem("%s \u00b7 %s \u00b7 %s"
                                      % (rel, T("line %d | سطر %d" % (line, line)), text))
                 it.setData(Qt.UserRole, (rel, line))
-                it.setToolTip("%s:%d" % (self.vault.path_of(rel), line))
+                it.setToolTip("%s:%d\n%s" % (self.vault.path_of(rel), line, text))
                 self.hits.addItem(it)
         else:
             self.hits_lbl.hide()
