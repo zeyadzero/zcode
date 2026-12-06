@@ -29,6 +29,18 @@ _OPEN = []          # keep each box alive until it is closed
 _FILE_MANAGERS = ("xdg-open", "gio", "nautilus", "dolphin", "thunar", "nemo", "pcmanfm", "caja")
 
 
+def _ltr(s):
+    """A file path shown inside an Arabic paragraph.
+
+    Arabic runs right to left, so a Latin path is laid out as one left-to-right
+    run inside it and the leading "/" of an absolute path jumps to the end
+    ("home/zeyad/out/result.xlsx/"). Wrapping the path in an explicit
+    left-to-right embedding keeps it in reading order; the characters are
+    invisible, so a copy out of the box is still the plain path.
+    """
+    return "\u202a%s\u202c" % s
+
+
 def has_file_manager():
     """False only where we can tell there is nothing to open a folder with."""
     if sys.platform.startswith("win") or sys.platform == "darwin":
@@ -75,7 +87,7 @@ def saved(parent, path, status=None, note="", what=""):
     if not path:
         return None
     p = os.path.abspath(path)
-    text = T("saved: %s | تم الحفظ: %s" % (p, p))
+    text = T("saved: %s | تم الحفظ: %s" % (_ltr(p), _ltr(p)))
     if status is not None:
         try:
             if isinstance(status, (QLabel, QLineEdit)):
