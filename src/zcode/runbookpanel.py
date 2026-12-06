@@ -234,7 +234,9 @@ class RunbookPanel(QWidget):
             lg = os.path.join(zrunbook.SESSIONS, s + ".jsonl")
             try:
                 raw = zrunbook.load(lg)
-                nsteps = len(zrunbook.clean_steps(raw))
+                # count what the timeline will show: it keeps the failed attempts and the
+                # navigation commands, so a plain clean_steps() here reads one short
+                nsteps = len(zrunbook.clean_steps(raw, keep_failed=True))
             except Exception:
                 raw, nsteps = [], 0
             if not raw and lg != self._log:
