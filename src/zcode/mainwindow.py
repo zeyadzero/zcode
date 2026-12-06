@@ -3188,8 +3188,10 @@ class MainWindow(HubHost, QMainWindow):
 
     def new_project_dialog(self):
         from . import projectwizard
-        dlg = projectwizard.ProjectWizardDialog(
-            self, base_dir=self.explorer.root_path or os.path.expanduser("~"))
+        # 3.92.0: "Create inside" defaulted to whatever node the tree was standing on, so
+        # creating a project while inside another one silently nested them. Default to Home;
+        # the field stays editable for anyone who means to nest on purpose.
+        dlg = projectwizard.ProjectWizardDialog(self, base_dir=os.path.expanduser("~"))
         if not dlg.exec_() or not dlg.result:
             return
         tpl_id, name, root, git_init = dlg.result
