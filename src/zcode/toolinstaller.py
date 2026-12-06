@@ -25,7 +25,8 @@ STATE_DIR = os.path.join(os.path.expanduser("~"), ".cache", "zcode", "installs")
 
 
 def _path():
-    return os.pathsep.join([LOCAL_BIN, CARGO_BIN, os.environ.get("PATH", "")])
+    from .envpath import path_value
+    return path_value()
 
 
 def which(b):
@@ -55,6 +56,14 @@ TOOLS = [
     ("psql", "PostgreSQL client (psql)", "psql", ["--version"], ["postgresql-client"], None, "database postgres"),
     ("redis", "Redis", "redis-server", ["--version"], ["redis-server"], None, "cache database"),
     ("nginx", "nginx", "nginx", ["-v"], ["nginx"], None, "web server proxy"),
+    ("dotnet", ".NET SDK", "dotnet", ["--version"], ["dotnet-sdk-8.0"], None, "dotnet csharp csproj"),
+    ("javac", "javac (JDK compiler)", "javac", ["-version"], ["default-jdk"], None, "jdk compile java"),
+    ("ruby", "Ruby", "ruby", ["--version"], ["ruby"], None, "ruby gem"),
+    ("perl", "Perl", "perl", ["-v"], ["perl"], None, "perl script"),
+    ("clang", "clang", "clang", ["--version"], ["clang"], None, "c c++ llvm"),
+    ("sqlite3", "SQLite 3", "sqlite3", ["-version"], ["sqlite3"], None, "database sqlite"),
+    ("mvn", "Maven", "mvn", ["-v"], ["maven"], None, "jdk build maven"),
+    ("gradle", "Gradle", "gradle", ["--version"], ["gradle"], None, "jdk build gradle"),
 ]
 BY_ID = {t[0]: t for t in TOOLS}
 VER_RE = re.compile(r"\d+\.\d+(?:\.\d+)*")

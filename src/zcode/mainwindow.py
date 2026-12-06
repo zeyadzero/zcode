@@ -139,6 +139,8 @@ class EditorTabs(QTabWidget):
 class MainWindow(HubHost, QMainWindow):
     def __init__(self, start_dir=None):
         super().__init__()
+        from .envpath import apply_to_environ
+        apply_to_environ()   # one PATH for the app, the terminal tabs and every Run
         from .busy import install_subprocess_feedback, install_qprocess_feedback
         install_subprocess_feedback(self)
         install_qprocess_feedback(self)   # 3.90.3: no silent UI-thread command
