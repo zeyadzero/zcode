@@ -6,7 +6,7 @@ import re
 
 from PyQt5.QtCore import Qt
 from PyQt5.QtCore import QTimer
-from PyQt5.QtWidgets import (QLabel, QAbstractButton, QTabWidget, QDockWidget, QWidget,
+from PyQt5.QtWidgets import (QApplication, QLabel, QAbstractButton, QTabWidget, QDockWidget, QWidget,
                              QComboBox, QLineEdit, QTableWidget, QGroupBox, QAction)
 
 AR_RE = re.compile(r"[؀-ۿ]")
@@ -365,7 +365,8 @@ def install_guards():
     _STD_BUTTON_PAIRS = (
         (QMessageBox.Yes, "Yes | نعم"), (QMessageBox.No, "No | لا"),
         (QMessageBox.Ok, "OK | حسنا"), (QMessageBox.Cancel, "Cancel | إلغاء"),
-        (QMessageBox.Save, "Save | حفظ"), (QMessageBox.Discard, "Don't save | متتحفظش"),
+        (QMessageBox.Save, "Save | حفظ"), (QMessageBox.Open, "Open | افتح"),
+        (QMessageBox.Discard, "Don't save | متتحفظش"),
         (QMessageBox.Close, "Close | إغلاق"), (QMessageBox.Retry, "Retry | حاول تاني"),
         (QMessageBox.Abort, "Abort | إيقاف"), (QMessageBox.Ignore, "Ignore | تجاهل"),
     )
@@ -474,6 +475,26 @@ def install_guards():
     for _n, _k in (("getText", "text"), ("getItem", "item"), ("getInt", "int"),
                    ("getDouble", "double"), ("getMultiLineText", "multi")):
         setattr(QInputDialog, _n, _make_input(_k))
+    # QFileDialog's statics run their own loop as well, so a save or open dialog
+    # never goes through the exec_ patch. Catch it as it is shown instead.
+    from PyQt5.QtCore import QObject, QEvent
+
+    class _DialogButtonRelabeler(QObject):
+        def eventFilter(self, obj, ev):
+            try:
+                if ev.type() == QEvent.Show and isinstance(obj, QDialog):
+                    relabel_dialog_buttons(obj)
+                    QTimer.singleShot(0, lambda _d=obj: relabel_dialog_buttons(_d))
+            except Exception:
+                pass
+            return False
+
+    _REL = _DialogButtonRelabeler()
+    _app = QApplication.instance()
+    if _app is not None:
+        _app.installEventFilter(_REL)
+        globals()["_BUTTON_RELABELER"] = _REL
+
     wrap_method(QWidget, "setWindowTitle")
     wrap_method(QStatusBar, "showMessage")
 
