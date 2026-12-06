@@ -8,7 +8,7 @@ from PyQt5.QtCore import Qt, QUrl, QSettings
 from PyQt5.QtGui import QDesktopServices
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
                              QPushButton, QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QFileDialog,
-                             QApplication)
+                             QApplication, QTreeWidget, QTreeWidgetItem, QSplitter)
 from . import zrunbook
 from .hint import need, say
 from .i18n import T
@@ -23,6 +23,7 @@ class RunbookPanel(QWidget):
         self.show_preview = show_preview
         self._log = None
         lay = QVBoxLayout(self)
+        self.setMinimumHeight(560)   # in a short dock the page scrolls; the actions stay on top
         self.state = QLabel("idle | خامل")
         lay.addWidget(self.state)
         how = QLabel(
@@ -58,17 +59,7 @@ class RunbookPanel(QWidget):
         orow.addWidget(self.out_edit, 1)
         orow.addWidget(pick)
         lay.addLayout(orow)
-        self.list = QListWidget()
-        self.list.itemDoubleClicked.connect(lambda _i: self.open_selected())
-        lay.addWidget(self.list, 1)
-        self.empty = QLabel(
-            "No recorded sessions yet. Press ● Start above, run commands in the terminal, "
-            "then ■ Stop + Build - your runbooks will be listed here. | "
-            "لا توجد جلسات مسجّلة بعد. انقر زر ● تسجيل بالأعلى، نفّذ أوامر في الطرفية، "
-            "وبعدين ■ وقف وابني - ستظهر runbooks هنا.")
-        self.empty.setWordWrap(True)
-        self.empty.setObjectName("hint")
-        lay.addWidget(self.empty)
+        # the actions sit above the timeline so they never scroll out of reach
         row2 = QHBoxLayout()
         rb = QPushButton("Rebuild | إعادة بناء")
         rb.clicked.connect(self.rebuild)
@@ -86,6 +77,35 @@ class RunbookPanel(QWidget):
         row2.addWidget(rb)
         row2.addWidget(rf)
         lay.addLayout(row2)
+        split = QSplitter(Qt.Vertical)
+        self.list = QListWidget()
+        self.list.itemDoubleClicked.connect(lambda _i: self.open_selected())
+        self.list.currentItemChanged.connect(lambda *_: self.show_timeline())
+        split.addWidget(self.list)
+        # the timeline: every recorded step, in order, with what it did
+        self.timeline = QTreeWidget()
+        self.timeline.setColumnCount(3)
+        self.timeline.setHeaderLabels([T("# | #"), T("الخطوة | step"), T("ما فعلته | what it did")])
+        self.timeline.setColumnWidth(0, 44)
+        self.timeline.setColumnWidth(1, 300)
+        self.timeline.setAlternatingRowColors(True)
+        split.addWidget(self.timeline)
+        split.setSizes([120, 460])
+        split.setMinimumHeight(260)   # the buttons below stay visible; the page scrolls instead
+        self.tl_note = QLabel(T("الخط الزمني يعرض كل خطوة مسجّلة، بما فيها أوامر التنقل والمحاولات المتكررة | "
+                                "the timeline shows every recorded step, including navigation commands and retries"))
+        self.tl_note.setObjectName("hint")
+        self.tl_note.setWordWrap(False)
+        lay.addWidget(split, 1)
+        lay.addWidget(self.tl_note)
+        self.empty = QLabel(
+            "No recorded sessions yet. Press ● Start above, run commands in the terminal, "
+            "then ■ Stop + Build - your runbooks will be listed here. | "
+            "لا توجد جلسات مسجّلة بعد. انقر زر ● تسجيل بالأعلى، نفّذ أوامر في الطرفية، "
+            "وبعدين ■ وقف وابني - ستظهر runbooks هنا.")
+        self.empty.setWordWrap(True)
+        self.empty.setObjectName("hint")
+        lay.addWidget(self.empty)
         self.refresh()
 
     def recording(self):
@@ -140,6 +160,66 @@ class RunbookPanel(QWidget):
         md, _phtml = self._paths_for(self._stamp_of(it))
         if os.path.exists(md):
             self.open_file(md)
+
+    # ---------- the step timeline ----------
+    def show_timeline(self):
+        """Every step of the selected session, in order, each with the explanation
+        the recorder can give for it: what the command does, its flags, its warnings."""
+        self.timeline.clear()
+        it = self.list.currentItem()
+        if it is None:
+            return
+        stamp = self._stamp_of(it)
+        log = os.path.join(zrunbook.SESSIONS, stamp + ".jsonl")
+        if not os.path.exists(log):
+            return
+        try:
+            # keep_failed: the timeline is the record of what happened, so it keeps the
+            # navigation commands and the retries the built runbook leaves out
+            steps = zrunbook.clean_steps(zrunbook.load(log), keep_failed=True)
+        except Exception as e:
+            top = QTreeWidgetItem(["", "-- %s" % e, ""])
+            self.timeline.addTopLevelItem(top)
+            return
+        for i, r in enumerate(steps, 1):
+            kind = r.get("type") or "cmd"
+            if kind == "edit":
+                head = "✎ " + str(r.get("path", ""))
+                what = T("تعديل ملف | edit: +%s / -%s" % (r.get("added", 0), r.get("removed", 0)))
+            elif kind == "tui":
+                head = "▣ " + str(r.get("prog") or r.get("cmd") or "")
+                what = T("برنامج بشاشة كاملة | full-screen program")
+            else:
+                head = "● " + str(r.get("cmd", ""))
+                en, ar = zrunbook.describe(str(r.get("cmd", "")))
+                what = T("%s | %s" % (en, ar))
+            top = QTreeWidgetItem([str(i), head, what])
+            top.setToolTip(1, str(r.get("cmd") or r.get("path") or ""))
+            self.timeline.addTopLevelItem(top)
+            if kind == "cmd":
+                for en, ar in zrunbook.command_details(str(r.get("cmd", ""))):
+                    top.addChild(QTreeWidgetItem(["", "", T("%s | %s" % (en, ar))]))
+                for en, ar in zrunbook.warnings(str(r.get("cmd", ""))):
+                    w = QTreeWidgetItem(["", "", "⚠ " + T("%s | %s" % (en, ar))])
+                    top.addChild(w)
+                ec = r.get("exit")
+                if ec not in (None, 0):
+                    top.addChild(QTreeWidgetItem(["", "", T("خرج بكود %s | exited with %s" % (ec, ec))]))
+            elif kind == "edit":
+                exp = r.get("explain")
+                if isinstance(exp, dict):
+                    top.addChild(QTreeWidgetItem(["", "", T("%s | %s" % (exp.get("en", ""), exp.get("ar", "")))]))
+                    for en, ar in exp.get("points", []):
+                        top.addChild(QTreeWidgetItem(["", "", "• " + T("%s | %s" % (en, ar))]))
+                elif exp:
+                    top.addChild(QTreeWidgetItem(["", "", str(exp)]))
+                diff = str(r.get("diff") or "")
+                for line in diff.splitlines()[:40]:
+                    if line.startswith("+") or line.startswith("-"):
+                        top.addChild(QTreeWidgetItem(["", "", line[:160]]))
+            if r.get("cwd"):
+                top.addChild(QTreeWidgetItem(["", "", T("في %s | in %s" % (r.get("cwd"), r.get("cwd")))]))
+        self.timeline.expandToDepth(0)
 
     def refresh(self):
         self.list.clear()
