@@ -33,6 +33,14 @@ class FitTabBar(QTabBar):
             # end; Qt's scroll buttons move by a few pixels and can leave the current tab
             # off screen, so the paging bars use ours.
             self.setUsesScrollButtons(False)
+        # the strip itself keeps the current tab in view: a tab widget built with this bar
+        # directly (the tool and bottom strips) never connected currentChanged to reveal.
+        _p = self.parentWidget()
+        if _p is not None and hasattr(_p, "currentChanged"):
+            try:
+                _p.currentChanged.connect(self.reveal)
+            except Exception:
+                pass
         self._prev = self._arrow("\u2039", -1, "Previous tabs | التابات السابقة")
         self._next = self._arrow("\u203a", +1, "Next tabs | التابات التالية")
 
@@ -139,9 +147,13 @@ class FitTabBar(QTabBar):
             start, end = self._window()
             pool = [i for i, _w in self._pool()]
             cur = self.currentIndex()
-            if cur in pool and cur not in pool[start:end]:
+            # Snap to the current tab only when it CHANGED (a click, a keyboard move, the
+            # Hub opening a tool). Snapping on every refit undid the arrow paging: the strip
+            # jumped back to the tab it was on and the arrows looked dead.
+            if cur != getattr(self, "_last_cur", -1) and cur in pool and cur not in pool[start:end]:
                 self._offset = pool.index(cur)
                 start, end = self._window()
+            self._last_cur = cur
             keep = set(pool[start:end])
             for i in pool:
                 if i not in keep:
@@ -196,6 +208,7 @@ class FitTabBar(QTabBar):
             return
         if i in self._mine:                # a tab this bar hid must be shown on demand
             self.refit()
+        self._last_cur = -1                # force the snap for an explicit reveal
         pool = [k for k, _w in self._pool()]
         start, end = self._window()
         if i in pool and i not in pool[start:end]:
