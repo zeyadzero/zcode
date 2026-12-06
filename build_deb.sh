@@ -10,11 +10,10 @@ mkdir -p dist/$PKG/DEBIAN dist/$PKG/opt/z-code dist/$PKG/usr/bin \
   dist/$PKG/usr/share/icons/hicolor/256x256/apps \
   dist/$PKG/usr/share/icons/hicolor/48x48/apps
 cp -r src/zcode dist/$PKG/opt/z-code/
-# 3.92.0: the three debug adapters are fetched on first debug use instead of
-# riding in the package (codelldb alone is 140 MB, and the channel caps at 50 MB).
-rm -rf dist/$PKG/opt/z-code/zcode/data/codelldb \
-       dist/$PKG/opt/z-code/zcode/data/netcoredbg \
-       dist/$PKG/opt/z-code/zcode/data/kotlin-debug-adapter
+# 3.92.0: netcoredbg and kotlin-debug-adapter ride in the package (linux x64);
+# codelldb stays out because it is one 101 MB shared library and is fetched on
+# first C/C++ debug from its official release (see src/zcode/adapters.py).
+rm -rf dist/$PKG/opt/z-code/zcode/data/codelldb
 # 3.90.1: zeroshell + zterminal are bundled as a PRIVATE copy under /usr/lib/zcode/vendor.
 # z-code owns none of the standalone packages' paths (/usr/bin/zeroshell, /usr/lib/zeroshell,
 # /etc/zeroshell, /usr/lib/zterminal ...), so the standalone zeroshell/zterminal debs install

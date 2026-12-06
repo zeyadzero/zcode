@@ -207,10 +207,13 @@ class RunbookPanel(QWidget):
         skipped = term.set_runbook_hook(zrunbook.HOOK,
                                         {"ZR_LOG": self._log,
                                          "ZR_PY": os.path.abspath(zrunbook.__file__)})
-        msg = '<span style="color:#E5484D">●</span> يسجّل الطرفية والمحرر… | recording terminal + editor'
+        msg = ('<span style="color:#E5484D">●</span> '
+               + T("recording terminal + editor | يسجّل الطرفية والمحرر…"))
         if skipped:
-            msg += ('<br><span style="color:#E5A50A">تبويبات لن تُسجَّل (بها برنامج يعمل أو كتابة غير مرسلة): %s | '
-                    'not recorded (busy or has unsent input): %s</span>' % (", ".join(skipped), ", ".join(skipped)))
+            msg += ('<br><span style="color:#E5A50A">'
+                    + T("not recorded (busy or has unsent input): %s | تبويبات لن تُسجَّل (بها برنامج يعمل أو كتابة غير مرسلة): %s"
+                        % (", ".join(skipped), ", ".join(skipped)))
+                    + '</span>')
         self.state.setText(msg)
         if getattr(self, 'on_start', None): self.on_start()
         self.start_btn.setEnabled(False)
