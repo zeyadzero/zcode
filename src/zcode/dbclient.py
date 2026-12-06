@@ -1520,30 +1520,82 @@ class DataTab(QWidget):
         sv.setObjectName("accent")
         sv.clicked.connect(self.save_edits)
         top.addWidget(sv)
+        self.reload_b, self.add_b, self.del_b, self.save_b = rf, add, dele, sv
         self.msg = QLabel("")
         top.addWidget(self.msg, 1)
         lay.addLayout(top)
+        # find / replace inside the grid (3.92.2)
+        fr = QHBoxLayout()
+        self.find_e = QLineEdit()
+        self.find_e.setPlaceholderText("ابحث في الشبكة | find in the grid")
+        self.find_e.returnPressed.connect(self.find_next)
+        fr.addWidget(self.find_e)
+        nxt = QPushButton(T("التالي | next"))
+        nxt.clicked.connect(self.find_next)
+        fr.addWidget(nxt)
+        self.repl_e = QLineEdit()
+        self.repl_e.setPlaceholderText("استبدل بـ | replace with")
+        fr.addWidget(self.repl_e)
+        allb = QPushButton(T("استبدل الكل | replace all"))
+        allb.clicked.connect(self.replace_all)
+        fr.addWidget(allb)
+        lay.addLayout(fr)
         self.grid = QTableWidget()
         self.grid.setAlternatingRowColors(True)
         self.grid.itemChanged.connect(self._mark)
+        self.grid.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.grid.customContextMenuRequested.connect(self._cell_menu)
         lay.addWidget(self.grid, 1)
         self._dirty = set()
         self._pk = []
+        self._fks = None
+        self._bg = None
+        self.conn_name = ""
         self.reload()
+
+    # ---------- background work (3.92.2): the grid never blocks the window ----------
+    def _bg_run(self, work, done):
+        if self._bg is not None:
+            self.msg.setText(T("عملية أخرى ما زالت تعمل | another operation is still running"))
+            return
+        for b in (self.reload_b, self.add_b, self.del_b, self.save_b):
+            b.setEnabled(False)
+        w = _Bg(work, self)
+        self._bg = w
+
+        def _fin(payload):
+            self._bg = None
+            for b in (self.reload_b, self.add_b, self.del_b, self.save_b):
+                b.setEnabled(True)
+            done(payload[0], payload[1])
+
+        w.done.connect(_fin)
+        w.start()
 
     def reload(self):
         self._dirty = set()
         b = self.backend
-        try:
-            cols, rows, _m = b.execute(select_sql(b.kind, self.table, 500).rstrip(";"))
-        except Exception as e:
-            self.msg.setText(T("خطأ | error: %s" % e))
-            return
+
+        def work():
+            with b._lock:
+                cols, rows, _m = b.execute(select_sql(b.kind, self.table, 500).rstrip(";"))
+                try:
+                    pk = b.primary_keys(self.table)
+                except Exception:
+                    pk = []
+            return cols, rows, pk
+
+        def done(kind, data):
+            if kind == "err":
+                self.msg.setText(T("خطأ | error: %s" % data))
+                return
+            self._fill(*data)
+
+        self._bg_run(work, done)
+
+    def _fill(self, cols, rows, pk):
         self._cols = [str(c) for c in cols]
-        try:
-            self._pk = b.primary_keys(self.table)
-        except Exception:
-            self._pk = []
+        self._pk = pk
         # originals are remembered so Save matches the row as it WAS read (PK edits and no-PK tables work)
         self._orig = [tuple(r) for r in rows]
         self.grid.blockSignals(True)
@@ -1556,6 +1608,9 @@ class DataTab(QWidget):
                 self.grid.setItem(i, j, QTableWidgetItem("" if v is None else str(v)))
         self.grid.blockSignals(False)
         self.grid.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        if getattr(self, "_pending_msg", ""):
+            self.msg.setText(self._pending_msg)
+            self._pending_msg = ""
         _pk_en = ", ".join(self._pk) or "none, matching on all columns"
         _pk_ar = ", ".join(self._pk) or "لا يوجد: تتم المطابقة بكل الأعمدة"
         self.msg.setText(T("%d rows — PK: %s | %d صف — PK: %s" % (len(rows), _pk_en, len(rows), _pk_ar)))
@@ -1585,7 +1640,7 @@ class DataTab(QWidget):
                 self.grid.closeEditor(fw, QAbstractItemDelegate.NoHint)
         except Exception:
             pass
-        ok_n, fail = 0, []
+        plan = []
         for row in sorted(self._dirty):
             changes = []
             orig = self._orig[row] if row < len(self._orig) else None
@@ -1600,29 +1655,52 @@ class DataTab(QWidget):
                     changes.append((c, it.text()))
             if not changes:
                 continue
-            try:
-                n = self.backend.update_cells(self.table, changes, self._where_for(row))
-            except Exception as e:
-                fail.append("صف %d | row %d: %s" % (row + 1, row + 1, e))
-                try:
-                    self.backend._db.rollback()
-                except Exception:
-                    pass
-                continue
-            if n == 1:
-                ok_n += 1
-            elif n == 0:
-                fail.append("صف %d | row %d: لم يتغير (تغيّر الصف في قاعدة البيانات) | not changed (row no longer matches)" % (row + 1, row + 1))
-            else:
-                fail.append("صف %d | row %d: أُلغي. عدد الصفوف المتأثرة: %d (لا يوجد مفتاح أساسي PK مميز) | cancelled - would touch %d rows" % (row + 1, row + 1, n, n))
-        if fail:
-            self.msg.setText(T("تم حفظ %d وفشل %d | saved %d, failed %d — %s" % (ok_n, len(fail), ok_n, len(fail), fail[0])))
-            self._dirty = set()
+            plan.append((row, changes, self._where_for(row)))
+        if not plan:
+            self.msg.setText(T("لا توجد تعديلات | nothing to save"))
             return
-        self.reload()
-        self.msg.setText(T("تم الحفظ ✓ الصفوف: %d | saved %d row(s)" % (ok_n, ok_n)) if ok_n else T("لا توجد تعديلات | nothing to save"))
-        if ok_n:
-            self.panel.record_history("-- edit %s" % self.table)
+        b = self.backend
+
+        def work():
+            ok_n, fail = 0, []
+            with b._lock:
+                for row, changes, where in plan:
+                    try:
+                        n = b.update_cells(self.table, changes, where)
+                    except Exception as e:
+                        fail.append("صف %d | row %d: %s" % (row + 1, row + 1, e))
+                        try:
+                            b._db.rollback()
+                        except Exception:
+                            pass
+                        continue
+                    if n == 1:
+                        ok_n += 1
+                    elif n == 0:
+                        fail.append("صف %d | row %d: لم يتغير (تغيّر الصف في قاعدة البيانات) | "
+                                    "not changed (row no longer matches)" % (row + 1, row + 1))
+                    else:
+                        fail.append("صف %d | row %d: أُلغي. عدد الصفوف المتأثرة: %d | "
+                                    "cancelled - would touch %d rows" % (row + 1, row + 1, n, n))
+            return ok_n, fail
+
+        def done(kind, data):
+            if kind == "err":
+                self.msg.setText(T("خطأ | error: %s" % data))
+                return
+            ok_n, fail = data
+            if fail:
+                self.msg.setText(T("تم حفظ %d وفشل %d | saved %d, failed %d — %s"
+                                   % (ok_n, len(fail), ok_n, len(fail), fail[0])))
+                self._dirty = set()
+                return
+            self._pending_msg = (T("تم الحفظ ✓ الصفوف: %d | saved %d row(s)" % (ok_n, ok_n))
+                                 if ok_n else T("لا توجد تعديلات | nothing to save"))
+            self.reload()
+            if ok_n:
+                self.panel.record_history("-- edit %s" % self.table)
+
+        self._bg_run(work, done)
 
     def add_row(self):
         vals = {}
@@ -1631,26 +1709,140 @@ class DataTab(QWidget):
             if not ok:
                 return
             vals[c] = v
-        try:
-            self.backend.insert_row(self.table, list(vals), list(vals.values()))
+        b = self.backend
+
+        def work():
+            with b._lock:
+                return b.insert_row(self.table, list(vals), list(vals.values()))
+
+        def done(kind, data):
+            if kind == "err":
+                self.msg.setText(T("خطأ | error: %s" % data))
+                return
             self.reload()
-        except Exception as e:
-            self.msg.setText(T("خطأ | error: %s" % e))
+
+        self._bg_run(work, done)
 
     def delete_row(self):
         row = self.grid.currentRow()
         if row < 0:
             return
-        try:
-            w = self._where_for(row)
-            n = self.backend.delete_row(self.table, [c for c, _ in w], [v for _, v in w])
-            if n != 1:
-                self.msg.setText(T("لم يُحذف | not deleted (%d rows matched)" % n))
+        where = self._where_for(row)
+        b = self.backend
+
+        def work():
+            with b._lock:
+                return b.delete_row(self.table, [c for c, _ in where], [v for _, v in where])
+
+        def done(kind, data):
+            if kind == "err":
+                self.msg.setText(T("خطأ | error: %s" % data))
+                return
+            if data != 1:
+                self.msg.setText(T("لم يُحذف | not deleted (%d rows matched)" % data))
                 return
             self.reload()
-        except Exception as e:
-            self.msg.setText(T("خطأ | error: %s" % e))
 
+        self._bg_run(work, done)
+
+
+    # ---------- find / replace / cell tools / FK navigation (3.92.2) ----------
+    def _cell_at(self, row, col):
+        return self.grid.item(row, col)
+
+    def find_next(self):
+        needle = self.find_e.text()
+        if not needle:
+            return
+        rows, cols = self.grid.rowCount(), self.grid.columnCount()
+        start = self.grid.currentRow() * cols + max(self.grid.currentColumn(), 0)
+        total = rows * cols
+        for k in range(1, total + 1):
+            idx = (start + k) % total
+            r, c = divmod(idx, cols)
+            it = self.grid.item(r, c)
+            if it is not None and needle.lower() in it.text().lower():
+                self.grid.setCurrentCell(r, c)
+                self.grid.scrollToItem(it)
+                self.msg.setText(T("موجود في الصف %d والعمود %s | found at row %d, column %s"
+                                   % (r + 1, self._cols[c], r + 1, self._cols[c])))
+                return
+        self.msg.setText(T("لا يوجد «%s» في هذه الشبكة | no match for that in this grid" % needle))
+
+    def replace_all(self):
+        needle, repl = self.find_e.text(), self.repl_e.text()
+        if not needle:
+            return
+        n = 0
+        for r in range(self.grid.rowCount()):
+            for c in range(self.grid.columnCount()):
+                it = self.grid.item(r, c)
+                if it is not None and needle in it.text():
+                    it.setText(it.text().replace(needle, repl))
+                    n += 1
+        self.msg.setText(T("استُبدل في %d خانة — اضغط حفظ لكتابتها | replaced in %d cell(s) - press save to write them" % (n, n))
+                         if n else T("لا يوجد ما يُستبدل | nothing to replace"))
+
+    def _cell_menu(self, pos):
+        it = self.grid.itemAt(pos)
+        if it is None:
+            return
+        row, col = it.row(), it.column()
+        colname = self._cols[col]
+        if self._fks is None:
+            try:
+                from . import dbstudio
+                self._fks = dbstudio.list_fks(self.backend, None)
+            except Exception:
+                self._fks = []
+        menu = QMenu(self)
+        menu.addAction(T("اعرض القيمة كاملة | view the full value"),
+                       lambda: self.view_value(row, col))
+        tname = str(self.table).split(".")[-1]
+        for t, c, rt, rc in self._fks:
+            if c == colname and str(t).lower() == tname.lower():
+                menu.addAction(T("اذهب إلى %s | go to %s" % (rt, rt)),
+                               lambda rt=rt, rc=rc, row=row, col=col: self.goto_ref(rt, rc, row, col))
+        for t, c, rt, rc in self._fks:
+            if str(rt).lower() == tname.lower() and rc == colname:
+                menu.addAction(T("اعرض صفوف %s المرتبطة | show related rows in %s" % (t, t)),
+                               lambda t=t, c=c, row=row, col=col: self.goto_ref(t, c, row, col))
+        menu.exec_(self.grid.viewport().mapToGlobal(pos))
+
+    def view_value(self, row, col):
+        it = self.grid.item(row, col)
+        if it is None:
+            return
+        text = it.text()
+        shown = text
+        if len(text) > 2 and text[0] == "b" and text[1] in "'\"":
+            try:                       # a BLOB cell: show the bytes as text, not as a repr
+                import ast
+                shown = ast.literal_eval(text)
+                if isinstance(shown, (bytes, bytearray)):
+                    shown = bytes(shown).decode("utf-8", "replace")
+            except Exception:
+                shown = text
+        try:
+            shown = json.dumps(json.loads(shown), indent=2, ensure_ascii=False)
+        except Exception:
+            pass
+        dlg = _SqlTextDialog(T("القيمة | value") + " - %s[%d]" % (self._cols[col], row + 1), shown, self)
+        dlg.exec_()
+
+    def goto_ref(self, table, column, row, col):
+        """Open the referenced table filtered to this cell's value, through the
+        same :parameter binding the editor uses (so the value cannot become SQL)."""
+        it = self.grid.item(row, col)
+        if it is None:
+            return
+        k = self.backend.kind
+        sql = "SELECT * FROM %s WHERE %s = :p" % (qtable(k, table), qident(k, column))
+        tab = self.panel.open_query(self.conn_name or "", sql)
+        if tab is None:
+            return
+        tab._param_values = {"p": param_value(it.text())}
+        self.panel.run_query(tab)
 
 def _split_sql(q):
     """Split a script into statements on ; outside quotes/comments (SQLite runs one at a time)."""
@@ -2607,8 +2799,10 @@ class DBPanel(QWidget):
             self.run_snippet(conn_name, snip)
             return
         tab = DataTab(self, b, table)
+        tab.conn_name = conn_name
         self.tabs.addTab(tab, table)
         self.tabs.setCurrentWidget(tab)
+        return tab
 
     def run_snippet(self, conn_name, sql):
         tab = self.open_query(conn_name, sql)
