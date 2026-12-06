@@ -161,8 +161,12 @@ class MainWindow(HubHost, QMainWindow):
         self.lang = "en"
         try:   # language first, so panels built below (terminal banner) start in it
             from . import i18n as _i18n
-            _l = QSettings("Zeyad", "Z Code").value("lang", "en")
+            _l = str(QSettings("Zeyad", "Z Code").value("lang", "en") or "en")
             _i18n._CURRENT = _l if _l in ("ar", "en") else "en"
+            # the window state and the i18n module never disagree while the panels are
+            # built: a panel that reads either one at construction time gets the saved
+            # language, not the default. _restore_settings() re-reads it later, harmlessly.
+            self.lang = _i18n._CURRENT
         except Exception:
             pass
         self._active_editor = None
