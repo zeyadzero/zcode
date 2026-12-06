@@ -69,8 +69,13 @@ class SearchPanel(QWidget):
         self.repl.setPlaceholderText("Replace with | استبدل بـ")
         rep = QPushButton("Replace all | استبدال الكل")
         rep.clicked.connect(self.replace_all)
+        self.undo_btn = QPushButton("Undo last replace | تراجع عن آخر استبدال")
+        self.undo_btn.setToolTip(T("رجّع الملفات اللي آخر استبدال غيّرها | "
+                                   "put back the files the last replace changed"))
+        self.undo_btn.clicked.connect(self.undo_last)
         row2.addWidget(self.repl, 1)
         row2.addWidget(rep)
+        row2.addWidget(self.undo_btn)
         lay.addLayout(row2)
 
         self.status = QLabel("")
@@ -215,6 +220,23 @@ class SearchPanel(QWidget):
               on_undo=(lambda: self.undo_replace(bdir)) if manifest else None)
         self.search()
 
+    def undo_last(self):
+        """Undo the newest replace that has not been undone yet.
+
+        The button on the saved box only lives as long as that box, so this is the
+        way back once it is closed: the folders are all still on disk, each with the
+        manifest that says which file came from where."""
+        base = os.path.join(os.path.expanduser("~"), ".local", "share", "zcode", "replace-backup")
+        try:
+            ready = sorted(d for d in os.listdir(base)
+                           if os.path.isfile(os.path.join(base, d, "manifest.json")))
+        except OSError:
+            ready = []
+        if not ready:
+            self.status.setText(T("مفيش استبدال سابق له تراجع | no earlier replace left to undo"))
+            return 0, 0
+        return self.undo_replace(os.path.join(base, ready[-1]))
+
     def undo_replace(self, bdir):
         """Put every file the last replace touched back exactly as it was.
 
@@ -229,9 +251,14 @@ class SearchPanel(QWidget):
             with open(os.path.join(bdir, "manifest.json"), encoding="utf-8") as mf:
                 data = json.load(mf)
         except (OSError, ValueError) as ex:
-            QMessageBox.warning(self, "Z Code", T(
-                "مفيش ملف مانيفست في %s، فمش عارف أرجع الملفات لفين | "
-                "no manifest in %s, so there is no way back to the original paths" % (bdir, bdir)))
+            done = os.path.join(bdir, "manifest.undone.json")
+            if os.path.isfile(done):
+                QMessageBox.information(self, "Z Code", T(
+                    "الاستبدال ده اتعمل عليه تراجع قبل كده | this replace was already undone"))
+            else:
+                QMessageBox.warning(self, "Z Code", T(
+                    "مفيش ملف مانيفست في %s، فمش عارف أرجع الملفات لفين | "
+                    "no manifest in %s, so there is no way back to the original paths" % (bdir, bdir)))
             return 0, 0
         files = data.get("files") or []
         root = data.get("root") or ""
@@ -258,6 +285,14 @@ class SearchPanel(QWidget):
                 failed.append("%s: %s" % (e.get("path", "?"), ex))
         if failed:
             QMessageBox.warning(self, "Z Code", "\n".join(failed[:20]))
+        if ok:
+            # this backup is spent: mark it so the panel's undo button moves on to the
+            # next one instead of putting the same files back twice
+            try:
+                os.replace(os.path.join(bdir, "manifest.json"),
+                           os.path.join(bdir, "manifest.undone.json"))
+            except OSError:
+                pass
         saved(self, root or bdir, what=T("تراجع عن الاستبدال | undo the replace"),
               note=T("%d ملف رجعوا زي ما كانوا%s | %d files are back as they were%s"
                      % (ok, "" if not failed else T("، و%d فشلوا" % len(failed)),
