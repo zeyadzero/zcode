@@ -2222,6 +2222,7 @@ class MainWindow(HubHost, QMainWindow):
         for w in self._all_editors():
             if w.file_path == old:
                 w.file_path = new
+                self._update_tab_title(w)
                 self.statusBar().showMessage("renamed | تمت إعادة التسمية", 3000)
 
     def _explorer_deleted(self, path):

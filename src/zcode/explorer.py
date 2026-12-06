@@ -3,7 +3,7 @@ import os
 import shutil
 import stat
 import time
-from PyQt5.QtCore import Qt, QDir, pyqtSignal, QUrl
+from PyQt5.QtCore import Qt, QDir, QTimer, pyqtSignal, QUrl
 from PyQt5.QtGui import QDesktopServices
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QTreeView,
                              QLineEdit, QToolButton, QFileSystemModel,
@@ -186,6 +186,40 @@ class FileExplorer(QWidget):
             return None
         return name
 
+    def refresh(self, path=None):
+        """Re-read the tree from disk after a change we made ourselves.
+
+        QFileSystemModel does not reliably notice our own os.remove / os.rename,
+        so the deleted row or the old name can stay on screen. The root path is
+        reset to force a re-scan, then the folders that were open are opened
+        again so the tree looks untouched."""
+        m, t = self.model, self.tree
+        open_dirs = []
+        stack = [t.rootIndex()]
+        while stack:
+            idx = stack.pop()
+            if not idx.isValid():
+                continue
+            if t.isExpanded(idx):
+                open_dirs.append(m.filePath(idx))
+            for r in range(m.rowCount(idx)):
+                stack.append(m.index(r, 0, idx))
+        cur = m.rootPath() or self.root_path
+        m.setRootPath("")
+        m.setRootPath(cur)
+        t.setRootIndex(m.index(self.root_path))
+
+        def _reopen():
+            for d in open_dirs:
+                i = m.index(d)
+                if i.isValid():
+                    t.expand(i)
+            if path:
+                i = m.index(path)
+                if i.isValid():
+                    t.scrollTo(i)
+        QTimer.singleShot(120, _reopen)
+
     def new_file(self, folder):
         n = self._ask_name("New file | ملف جديد", "Name | الاسم:")
         if not n:
@@ -194,6 +228,7 @@ class FileExplorer(QWidget):
         if os.path.exists(path):
             return None
         open(path, "w").close()
+        self.refresh(path)
         self.file_open.emit(path)
         return path
 
@@ -203,6 +238,7 @@ class FileExplorer(QWidget):
             return None
         path = os.path.join(folder, n)
         os.makedirs(path, exist_ok=True)
+        self.refresh(path)
         return path
 
     def rename(self, p, new_name=None):
@@ -213,6 +249,7 @@ class FileExplorer(QWidget):
         if os.path.exists(dest):
             return None
         os.rename(p, dest)
+        self.refresh(dest)
         self.path_renamed.emit(p, dest)
         return dest
 
@@ -229,6 +266,7 @@ class FileExplorer(QWidget):
             shutil.rmtree(p)
         else:
             os.remove(p)
+        self.refresh(os.path.dirname(p) or None)
         self.path_deleted.emit(p)
         return True
 
