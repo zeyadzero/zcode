@@ -811,6 +811,106 @@ def create_table_sql(table, cols, sqlite_style=True):
     return "CREATE TABLE %s%s%s (\n  %s\n);" % (q, table, q, ",\n  ".join(defs))
 
 
+SNIP_FILE = os.path.expanduser("~/.zcode/db_snippets.json")
+
+_SQL_KEYWORDS = (
+    "SELECT", "FROM", "WHERE", "GROUP BY", "ORDER BY", "HAVING", "LIMIT", "OFFSET", "AS",
+    "INNER JOIN", "LEFT JOIN", "RIGHT JOIN", "FULL JOIN", "CROSS JOIN", "JOIN", "ON",
+    "UNION ALL", "UNION", "INSERT INTO", "VALUES", "UPDATE", "SET", "DELETE FROM", "RETURNING",
+    "CREATE TABLE", "ALTER TABLE", "DROP TABLE", "CREATE INDEX", "DISTINCT", "AND", "OR", "NOT",
+    "NULL", "IS", "IN", "LIKE", "BETWEEN", "EXISTS", "ASC", "DESC", "COUNT", "SUM", "AVG",
+    "MIN", "MAX", "CASE", "WHEN", "THEN", "ELSE", "END", "LEFT", "RIGHT", "INNER", "OUTER",
+    "PRIMARY KEY", "FOREIGN KEY", "REFERENCES", "DEFAULT", "WITH", "RECURSIVE", "EXPLAIN",
+)
+_SQL_LINES = ("SELECT", "FROM", "WHERE", "GROUP BY", "ORDER BY", "HAVING", "LIMIT", "OFFSET",
+              "INNER JOIN", "LEFT JOIN", "RIGHT JOIN", "FULL JOIN", "CROSS JOIN", "JOIN",
+              "UNION ALL", "UNION", "INSERT INTO", "VALUES", "UPDATE", "SET", "DELETE FROM",
+              "RETURNING", "CREATE TABLE", "ALTER TABLE", "DROP TABLE", "WITH")
+
+
+def format_sql(text):
+    """A small, predictable SQL formatter: upper-cases keywords, one clause per
+    line, AND/OR indented. It never reorders or rewrites tokens, and string
+    literals are left exactly as typed."""
+    s = " ".join(str(text or "").split())
+    if not s:
+        return s
+    holes = []
+
+    def _hide(m):
+        holes.append(m.group(0))
+        return "\x00%d\x00" % (len(holes) - 1)
+
+    s = re.sub(r"'(?:[^']|'')*'", _hide, s)
+    for kw in sorted(_SQL_KEYWORDS, key=len, reverse=True):
+        s = re.sub(r"(?<![A-Za-z0-9_])%s(?![A-Za-z0-9_])" % re.escape(kw), kw, s, flags=re.I)
+    for cl in sorted(_SQL_LINES, key=len, reverse=True):
+        s = re.sub(r"\s+(%s)\b" % re.escape(cl), lambda m: "\n" + m.group(1), s)
+    s = re.sub(r"\s+(AND|OR)\s+", lambda m: "\n  " + m.group(1) + " ", s)
+    s = re.sub(r"\x00(\d+)\x00", lambda m: holes[int(m.group(1))], s)
+    return s.strip()
+
+
+def write_xlsx(path, cols, rows):
+    """A minimal .xlsx (one sheet, header row, numbers kept numeric). Written
+    with the standard library only: no third-party Excel package to install."""
+    import zipfile
+    from xml.sax.saxutils import escape
+
+    def colname(i):
+        out = ""
+        i += 1
+        while i:
+            i, r = divmod(i - 1, 26)
+            out = chr(65 + r) + out
+        return out
+
+    def cell(ref, v):
+        if v is None:
+            return '<c r="%s"/>' % ref
+        if isinstance(v, bool):
+            return '<c r="%s" t="inlineStr"><is><t>%s</t></is></c>' % (ref, "TRUE" if v else "FALSE")
+        if isinstance(v, (int, float)):
+            return '<c r="%s"><v>%s</v></c>' % (ref, v)
+        return ('<c r="%s" t="inlineStr"><is><t xml:space="preserve">%s</t></is></c>'
+                % (ref, escape(str(v))))
+
+    body = []
+    for ri, row in enumerate([list(cols)] + [list(r) for r in rows], start=1):
+        body.append('<row r="%d">%s</row>' % (ri, "".join(
+            cell("%s%d" % (colname(ci), ri), v) for ci, v in enumerate(row))))
+    sheet = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+             '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+             '<sheetData>%s</sheetData></worksheet>' % "".join(body))
+    ct = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+          '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+          '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+          '<Default Extension="xml" ContentType="application/xml"/>'
+          '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-'
+          'officedocument.spreadsheetml.sheet.main+xml"/>'
+          '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-'
+          'officedocument.spreadsheetml.worksheet+xml"/></Types>')
+    rels = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/'
+            'relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>')
+    wb = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+          '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+          'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+          '<sheets><sheet name="result" sheetId="1" r:id="rId1"/></sheets></workbook>')
+    wbrels = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+              '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+              '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/'
+              'relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>')
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("[Content_Types].xml", ct)
+        z.writestr("_rels/.rels", rels)
+        z.writestr("xl/workbook.xml", wb)
+        z.writestr("xl/_rels/workbook.xml.rels", wbrels)
+        z.writestr("xl/worksheets/sheet1.xml", sheet)
+    return path
+
+
 class _Bg(QThread):
     """Run one blocking database call off the GUI thread, so the window keeps
     painting (and the cancel button keeps working) while a slow statement runs."""
@@ -932,6 +1032,20 @@ class QueryTab(QWidget):
                                "stop the statement that is running now; the window stays responsive")
         self.stop_b.clicked.connect(lambda: panel.cancel_query(self))
         row.addWidget(self.stop_b)
+        fmt_b = QPushButton(T("نسّق | format"))
+        fmt_b.setToolTip(T("رتّب الاستعلام: كلمات مفتاحية كبيرة وسطر لكل جملة | "
+                           "tidy the statement: upper-case keywords, one clause per line"))
+        fmt_b.clicked.connect(self.format_now)
+        row.addWidget(fmt_b)
+        snip = QToolButton()
+        snip.setText(T("مقتطفات | snippets"))
+        snip.setPopupMode(QToolButton.InstantPopup)
+        self.snip_menu = QMenu(snip)
+        self.snip_menu.aboutToShow.connect(self._fill_snippets)
+        snip.setMenu(self.snip_menu)
+        snip.setToolTip(T("أدخل مقتطفًا محفوظًا أو احفظ هذا الاستعلام | "
+                          "insert a saved snippet or save this query"))
+        row.addWidget(snip)
         self._bg = None
         ex = QPushButton("Explain | خطة")
         ex.clicked.connect(lambda: panel.explain_query(self))
@@ -947,7 +1061,10 @@ class QueryTab(QWidget):
         em = QMenu(exp)
         em.addAction("CSV", lambda: panel.export(self, "csv"))
         em.addAction("JSON", lambda: panel.export(self, "json"))
+        em.addAction(T("Excel (.xlsx)"), lambda: panel.export(self, "xlsx"))
         em.addAction("SQL", lambda: panel.export(self, "sql"))
+        em.addSeparator()
+        em.addAction(T("اعرض النتيجة كـ JSON | view result as JSON"), self.show_json_view)
         em.addSeparator()
         em.addAction("افتح سكربت SQL | open .sql", self.open_sql_file)
         em.addAction("احفظ كسكربت SQL | save as .sql", lambda: self.save_sql_file(True))
@@ -1147,7 +1264,76 @@ class QueryTab(QWidget):
             self._apis.prepare()
 
     def query_text(self):
-        return self.sql.text().strip()
+        """Selected text when there is a selection, otherwise the whole editor."""
+        sel = ""
+        try:
+            if self.sql.hasSelectedText():
+                sel = self.sql.selectedText() or ""
+        except Exception:
+            sel = ""
+        return (sel or self.sql.text()).strip()
+
+    # ---------- format / snippets / JSON view (3.92.2) ----------
+    def format_now(self):
+        txt = self.sql.text()
+        if not txt.strip():
+            return
+        self.sql.setText(format_sql(txt))
+        self.count.setText(T("تم التنسيق ✓ | formatted"))
+
+    def _fill_snippets(self):
+        self.snip_menu.clear()
+        rows = _load_json(SNIP_FILE, [])
+        if not isinstance(rows, list):
+            rows = []
+        for row in rows:
+            name = str(row.get("name") or "")
+            sql = str(row.get("sql") or "")
+            if not name:
+                continue
+            act = self.snip_menu.addAction(name)
+            act.setToolTip(sql[:200])
+            act.triggered.connect(lambda _c=False, q=sql: self.insert_snippet(q))
+        if rows:
+            self.snip_menu.addSeparator()
+        self.snip_menu.addAction(T("احفظ هذا الاستعلام كمقتطف | save this query as a snippet"),
+                                 self.save_snippet)
+
+    def insert_snippet(self, sql):
+        cur = self.sql.getCursorPosition()
+        text = self.sql.text()
+        self.sql.setText((text[:0] if not text else text) + ("" if not text else "\n") + sql)
+        self.sql.setCursorPosition(cur[0], cur[1])
+        self.count.setText(T("أُدرج المقتطف | snippet inserted"))
+
+    def save_snippet(self):
+        sql = self.sql.text().strip()
+        if not sql:
+            return
+        name, ok = QInputDialog.getText(self, T("مقتطف جديد | new snippet"),
+                                        T("اسم المقتطف | snippet name") + ":")
+        if not ok or not name.strip():
+            return
+        rows = _load_json(SNIP_FILE, [])
+        if not isinstance(rows, list):
+            rows = []
+        rows = [r for r in rows if str(r.get("name")) != name.strip()]
+        rows.append({"name": name.strip(), "sql": sql})
+        _save_json(SNIP_FILE, rows)
+        self.count.setText(T("حُفظ المقتطف ✓ | snippet saved"))
+
+    def show_json_view(self):
+        cols, rows = self._last
+        if not cols:
+            self.count.setText(T("لا توجد نتائج | no results"))
+            return
+        data = [dict(zip([str(c) for c in cols], [None if v is None else str(v) for v in r]))
+                for r in rows]
+        view = QPlainTextEdit()
+        view.setReadOnly(True)
+        view.setPlainText(json.dumps(data, indent=2, ensure_ascii=False, default=str))
+        self.results.addTab(view, T("JSON"))
+        self.results.setCurrentWidget(view)
 
     def show_result_sets(self, sets, msg=""):
         """sets: [(title, cols, rows)]."""
@@ -2615,6 +2801,15 @@ class DBPanel(QWidget):
                               f, indent=2, ensure_ascii=False, default=str)
             except OSError as ex:
                 QMessageBox.warning(self, "JSON", "الحفظ فشل | save failed: " + str(ex))
+                return
+        elif fmt == "xlsx":
+            path, _ = QFileDialog.getSaveFileName(self, "Excel", "result.xlsx", "Excel (*.xlsx)")
+            if not path:
+                return
+            try:
+                write_xlsx(path, [str(c) for c in cols], rows)
+            except Exception as ex:
+                QMessageBox.warning(self, "Excel", T("الحفظ فشل | save failed: ") + str(ex))
                 return
         else:
             table, ok = QInputDialog.getText(self, "SQL inserts", "table name | اسم الجدول:")
