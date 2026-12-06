@@ -2299,6 +2299,10 @@ class MainWindow(HubHost, QMainWindow):
         if ext in (".html", ".htm"):
             self.show_web_preview(f)
             return
+        if ext in (".md", ".markdown"):
+            # 3.92.0: Run on a Markdown file did nothing. Show the rendered page.
+            self.md_preview()
+            return
         cmd = RUN_CMD.get(ext)
         if cmd is None:
             if ed.text().startswith("#!"):
