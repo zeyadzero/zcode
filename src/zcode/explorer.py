@@ -220,12 +220,21 @@ class FileExplorer(QWidget):
                     t.scrollTo(i)
         QTimer.singleShot(120, _reopen)
 
+    def _name_taken(self, path):
+        """Say why nothing happened, instead of returning silently."""
+        from .i18n import T, isolate
+        QMessageBox.information(
+            self, T("name already used | الاسم ده مستعمل"),
+            T("There is already something with this name:\n%s"
+              " | فيه حاجة بالاسم ده أصلاً:\n%s" % (isolate(path), isolate(path))))
+
     def new_file(self, folder):
         n = self._ask_name("New file | ملف جديد", "Name | الاسم:")
         if not n:
             return None
         path = os.path.join(folder, n)
         if os.path.exists(path):
+            self._name_taken(path)
             return None
         open(path, "w").close()
         self.refresh(path)
@@ -237,6 +246,9 @@ class FileExplorer(QWidget):
         if not n:
             return None
         path = os.path.join(folder, n)
+        if os.path.exists(path):
+            self._name_taken(path)
+            return None
         os.makedirs(path, exist_ok=True)
         self.refresh(path)
         return path
@@ -247,6 +259,7 @@ class FileExplorer(QWidget):
             return None
         dest = os.path.join(os.path.dirname(p), n)
         if os.path.exists(dest):
+            self._name_taken(dest)
             return None
         os.rename(p, dest)
         self.refresh(dest)
