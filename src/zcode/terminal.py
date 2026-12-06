@@ -134,6 +134,7 @@ class PtyTerminal(QWidget):
         self.view.zoom_request.connect(self.zoom)
         lay.addWidget(self.view, 1)
         self.master_fd = None
+        self._pending_input = bytearray()
         self.proc = None
         self.notifier = None
         self._fmt = QTextCharFormat()
@@ -229,6 +230,13 @@ class PtyTerminal(QWidget):
         # size cache, so the resize was skipped and the shell drew its prompt on a 0-row screen.
         self._last_size = None
         self._resize_pty()
+        # flush anything a command sent before the shell existed
+        if self._pending_input:
+            try:
+                os.write(self.master_fd, bytes(self._pending_input))
+            except OSError:
+                pass
+            self._pending_input = bytearray()
 
     def restart_shell(self):
         self.shutdown()
@@ -265,6 +273,10 @@ class PtyTerminal(QWidget):
                 os.write(self.master_fd, data)
             except OSError:
                 pass
+        else:
+            # 3.92.0: a command sent before the shell was spawned was dropped, so the
+            # first Run click did nothing and the user had to click twice. Hold it.
+            self._pending_input.extend(data)
 
     def _resize_pty(self):
         if self.master_fd is None:

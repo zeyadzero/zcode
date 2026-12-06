@@ -99,6 +99,14 @@ case "$1" in
     # dpkg normalises mtimes, so an old __pycache__ whose source has the same size stays "valid" and
     # Python would keep running (and reporting) the previous version. Always start clean.
     find /usr/lib/zcode/vendor /opt/z-code -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null || true
+    # 3.92.0: a desktop that caches icons showed the app with no icon after install.
+    # Refresh the hicolor cache and the desktop database so the launcher picks it up.
+    if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+      gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor >/dev/null 2>&1 || true
+    fi
+    if command -v update-desktop-database >/dev/null 2>&1; then
+      update-desktop-database -q /usr/share/applications >/dev/null 2>&1 || true
+    fi
     update-alternatives --install /usr/bin/zeroshell zeroshell /usr/lib/zcode/vendor/bin/zeroshell 10
     update-alternatives --install /usr/bin/zterminal zterminal /usr/lib/zcode/vendor/bin/zterminal 10
     ;;
@@ -124,7 +132,7 @@ Section: devel
 Priority: optional
 Architecture: all
 Maintainer: Eng. Zeyad Hossam <zeyadzero250@gmail.com>
-Depends: python3 (>= 3.8), python3-pyqt5, python3-cryptography, python3-pyqt5.qsci, python3-pyqt5.qtsvg, python3-yaml, python3-pyqt5.qtwebengine, openssl, openssh-client, iputils-ping, python3-prompt-toolkit, man-db, python3-gi, gir1.2-gtk-3.0, gir1.2-vte-2.91
+Depends: python3 (>= 3.8), python3-pyqt5, python3-cryptography, python3-pyqt5.qsci, python3-pyqt5.qtsvg, python3-yaml, python3-pyqt5.qtwebengine, openssl, openssh-client, iputils-ping, python3-prompt-toolkit, man-db, python3-gi, gir1.2-gtk-3.0, gir1.2-vte-2.91, gcc, g++
 Recommends: perl, ruby, gradle, maven, php-cli, php-xdebug, default-jdk, gdb, g++, node-typescript, python3-paramiko, ansible, traceroute, certbot, wireguard-tools, docker.io, rdesktop, remmina, freerdp2-x11, awscli, git, shellcheck
 Description: Z Code - native DevOps IDE
  A native desktop IDE for DevOps and web: smart completion with ghost text,
