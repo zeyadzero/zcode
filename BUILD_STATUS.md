@@ -94,3 +94,13 @@ Matrix measured on 2026-12-06 by walking every tool tab (`/tmp/clip/app_db20.py`
 
 A new tool page that holds state should define `reload()`; one that holds nothing should not
 add a fake one - the button will say so honestly.
+
+## Proof rig stand-ins (read before trusting a proof line)
+- **Cron panel, Run now / Last run**: the machine has no `crontab` binary, so the
+  listing was driven against a stand-in `crontab` on PATH that keeps its file on
+  disk. That proves the panel's own code path and the run record; it does not
+  prove a real cron daemon. UNPROVEN: the 900 s timeout branch on Run now.
+- **Vagrant panel, SSH and Console**: `vagrant` is not installed, so both buttons
+  were driven against a stand-in `vagrant` that logs its argv. That proves the
+  command, its working folder and the terminal-tab wiring; it does not prove a
+  real VM session or a real provider display window.
