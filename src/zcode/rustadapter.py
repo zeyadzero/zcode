@@ -18,16 +18,43 @@ RUST_EXT = (".rs",)
 
 
 def _data_root():
-    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "codelldb")
+    from .adapters import root_for
+    return root_for("codelldb", os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "codelldb"))
 
 
 def codelldb_path():
     if os.environ.get("ZC_CODELLLB"):
         return os.environ["ZC_CODELLLB"]
-    here = os.path.join(_data_root(), "adapter", "codelldb")
-    if os.path.isfile(here) and os.access(here, os.X_OK):
+    here = _look(os.path.join(_data_root(), "adapter/codelldb"))
+    if here:
         return here
+    fetched = _fetch()
+    if fetched:
+        here = _look(os.path.join(fetched, "adapter/codelldb"))
+        if here:
+            return here
     return shutil.which("codelldb")
+
+
+def _look(here):
+    if not os.path.isfile(here):
+        return None
+    if not os.access(here, os.X_OK):
+        try:
+            os.chmod(here, 0o755)
+        except OSError:
+            pass
+    return here if os.access(here, os.X_OK) else None
+
+
+def _fetch():
+    from .adapters import fetch_once
+    return fetch_once("codelldb")
+
+
+def _fetch():
+    from .adapters import fetch_once
+    return fetch_once("codelldb")
 
 
 def liblldb_path():

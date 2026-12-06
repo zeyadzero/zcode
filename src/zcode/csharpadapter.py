@@ -22,16 +22,43 @@ CSHARP_EXT = (".cs",)
 
 
 def _data_root():
-    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "netcoredbg")
+    from .adapters import root_for
+    return root_for("netcoredbg", os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "netcoredbg"))
 
 
 def netcoredbg_path():
     if os.environ.get("ZC_NETCOREDBG"):
         return os.environ["ZC_NETCOREDBG"]
-    here = os.path.join(_data_root(), "netcoredbg")
-    if os.path.isfile(here) and os.access(here, os.X_OK):
+    here = _look(os.path.join(_data_root(), "netcoredbg"))
+    if here:
         return here
+    fetched = _fetch()
+    if fetched:
+        here = _look(os.path.join(fetched, "netcoredbg"))
+        if here:
+            return here
     return shutil.which("netcoredbg")
+
+
+def _look(here):
+    if not os.path.isfile(here):
+        return None
+    if not os.access(here, os.X_OK):
+        try:
+            os.chmod(here, 0o755)
+        except OSError:
+            pass
+    return here if os.access(here, os.X_OK) else None
+
+
+def _fetch():
+    from .adapters import fetch_once
+    return fetch_once("netcoredbg")
+
+
+def _fetch():
+    from .adapters import fetch_once
+    return fetch_once("netcoredbg")
 
 
 def dotnet_path():

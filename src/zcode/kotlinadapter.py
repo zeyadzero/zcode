@@ -22,18 +22,45 @@ KOTLIN_EXT = (".kt", ".kts")
 
 
 def _data_root():
-    return os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                        "data", "kotlin-debug-adapter")
+    from .adapters import root_for
+    return root_for("kotlin-debug-adapter", os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                        "data", "kotlin-debug-adapter"))
 
 
 def adapter_script():
     env = os.environ.get("ZC_KOTLIN_ADAPTER")
     if env and os.path.isfile(env) and os.access(env, os.X_OK):
         return env
-    here = os.path.join(_data_root(), "bin", "kotlin-debug-adapter")
-    if os.path.isfile(here) and os.access(here, os.X_OK):
+    here = _look(os.path.join(_data_root(), "bin/kotlin-debug-adapter"))
+    if here:
         return here
+    fetched = _fetch()
+    if fetched:
+        here = _look(os.path.join(fetched, "bin/kotlin-debug-adapter"))
+        if here:
+            return here
     return shutil.which("kotlin-debug-adapter")
+
+
+def _look(here):
+    if not os.path.isfile(here):
+        return None
+    if not os.access(here, os.X_OK):
+        try:
+            os.chmod(here, 0o755)
+        except OSError:
+            pass
+    return here if os.access(here, os.X_OK) else None
+
+
+def _fetch():
+    from .adapters import fetch_once
+    return fetch_once("kotlin-debug-adapter")
+
+
+def _fetch():
+    from .adapters import fetch_once
+    return fetch_once("kotlin-debug-adapter")
 
 
 def java_path():

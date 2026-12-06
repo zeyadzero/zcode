@@ -3,13 +3,18 @@ set -e
 cd "$(dirname "$0")"
 python3 test/bracket_lint.py || { echo "bracket lint failed"; exit 1; }
 if git rev-parse --git-dir >/dev/null 2>&1; then python3 test/sweep_lint.py "$(git rev-list --max-parents=0 HEAD | tail -1)..HEAD" >/dev/null || { echo "polarity lint failed"; exit 1; }; fi
-PKG=z-code_3.91.0_all
+PKG=z-code_3.92.0_all
 rm -rf dist/$PKG dist/$PKG.deb
 mkdir -p dist/$PKG/DEBIAN dist/$PKG/opt/z-code dist/$PKG/usr/bin \
   dist/$PKG/usr/share/applications \
   dist/$PKG/usr/share/icons/hicolor/256x256/apps \
   dist/$PKG/usr/share/icons/hicolor/48x48/apps
 cp -r src/zcode dist/$PKG/opt/z-code/
+# 3.92.0: the three debug adapters are fetched on first debug use instead of
+# riding in the package (codelldb alone is 140 MB, and the channel caps at 50 MB).
+rm -rf dist/$PKG/opt/z-code/zcode/data/codelldb \
+       dist/$PKG/opt/z-code/zcode/data/netcoredbg \
+       dist/$PKG/opt/z-code/zcode/data/kotlin-debug-adapter
 # 3.90.1: zeroshell + zterminal are bundled as a PRIVATE copy under /usr/lib/zcode/vendor.
 # z-code owns none of the standalone packages' paths (/usr/bin/zeroshell, /usr/lib/zeroshell,
 # /etc/zeroshell, /usr/lib/zterminal ...), so the standalone zeroshell/zterminal debs install
@@ -117,7 +122,7 @@ PRERM
 chmod 755 dist/$PKG/DEBIAN/postinst dist/$PKG/DEBIAN/prerm
 cat > dist/$PKG/DEBIAN/control <<'CTRL'
 Package: z-code
-Version: 3.91.0
+Version: 3.92.0
 Section: devel
 Priority: optional
 Architecture: all
@@ -131,7 +136,7 @@ Description: Z Code - native DevOps IDE
  permissions tool, and an embedded web preview.
  Developed by Eng. Zeyad Hossam
 CTRL
-dpkg-deb -Zxz -z9 -Sextreme --build dist/$PKG
+dpkg-deb -Zxz -z1 --build dist/$PKG
 OUTDIR="${ZCODE_OUT:-dist}"; mkdir -p "$OUTDIR"; [ "$OUTDIR/$PKG.deb" -ef "dist/$PKG.deb" ] || mv dist/$PKG.deb "$OUTDIR/$PKG.deb"
 bash "$(dirname "$0")/test/check_maintainer.sh" "$OUTDIR/$PKG.deb" || { echo "BUILD FAILED: maintainer email missing"; exit 1; }
 if dpkg-deb -c "$OUTDIR/$PKG.deb" | grep -E "\.pyc$|__pycache__"; then echo "BUILD FAILED: bytecode in payload"; exit 1; fi
