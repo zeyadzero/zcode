@@ -273,8 +273,8 @@ class TemplateLibrary(QWidget):
         self.list.blockSignals(True)
         self.list.clear()
         for i, t in self.visible():
-            name = t["n"].replace("|", "/")
-            pair = split_pair(name)   # only splits where the right side is Arabic
+            name = t["n"]
+            pair = split_pair(name)   # "English|العربية", splits only where the right side is Arabic
             if pair is not None:
                 en, ar = pair
                 name = ar if self.lang == "ar" else en

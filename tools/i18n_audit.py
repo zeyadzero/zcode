@@ -176,9 +176,25 @@ def scan_pairs(path):
     return out
 
 
+def load_allow():
+    """tools/i18n_allow.txt: hand-reviewed product / protocol / format names."""
+    p = os.path.join(ROOT, "tools", "i18n_allow.txt")
+    out = set()
+    if not os.path.exists(p):
+        return out
+    for line in open(p, encoding="utf-8"):
+        s = line.strip()
+        if s and not s.startswith("#"):
+            out.add(s)
+    return out
+
+
 def main():
     pairs = scan_pairs(os.path.join(DATA, "devops_command.json")) + \
         scan_pairs(os.path.join(DATA, "devops_command_ui.json"))
+    allow = load_allow()
+    allowed = [r for r in pairs if r["text"].split("|")[-1].strip() in allow or r["text"] in allow]
+    work = [r for r in pairs if r not in allowed]
     py = scan_python()
     prose = [r for r in py if r["kind"] == "prose"]
     token = [r for r in py if r["kind"] == "token"]
@@ -190,31 +206,36 @@ def main():
         "method": __doc__.split("WHAT IT COUNTS")[1].split("REGEXES")[0].strip(),
         "pair_gaps": len(pairs),
         "pair_gaps_unique": len({(r["file"], r["text"]) for r in pairs}),
+        "pair_gaps_allowlisted": len(allowed),
+        "pair_gaps_work": len(work),
+        "pair_gaps_work_unique": len({(r["file"], r["text"]) for r in work}),
         "python_literals_no_arabic": len(py),
         "python_prose": len(prose),
         "python_prose_unique": len({r["text"] for r in prose}),
         "python_tokens": len(token),
         "python_tokens_unique": len({r["text"] for r in token}),
+        "work_total": len(prose) + len(work),
         "files_scanned": len(list(py_files())),
     }
     if "--json" in sys.argv:
-        print(json.dumps({"summary": summary, "pairs": pairs,
+        print(json.dumps({"summary": summary, "pairs": work,
                           "python": py if "--list" in sys.argv else []},
                          ensure_ascii=False, indent=1))
         return
     print("files scanned:", summary["files_scanned"])
-    print("data pair gaps: %d (%d unique)" % (summary["pair_gaps"], summary["pair_gaps_unique"]))
+    print("data pair gaps: %d (%d unique) | on the allowlist: %d | work left: %d"
+          % (len(pairs), summary["pair_gaps_unique"], len(allowed), len(work)))
     print("python literals with no Arabic and no translation call: %d" % len(py))
     print("   prose (Arabic-able): %d  (%d unique)" % (len(prose), summary["python_prose_unique"]))
-    print("   technical token    : %d  (%d unique)" % (len(token), summary["python_tokens_unique"]))
-    print("   total Arabic-able work = %d prose + %d pair gaps = %d"
-          % (len(prose), len(pairs), len(prose) + len(pairs)))
+    print("   technical token    : %d  (%d unique, out of the work count)"
+          % (len(token), summary["python_tokens_unique"]))
+    print("WORK = %d prose + %d pair gaps = %d" % (len(prose), len(work), len(prose) + len(work)))
     print("top files by prose count:")
     for f, (p, t) in sorted(by_file.items(), key=lambda kv: -kv[1][0])[:25]:
         print("   %-52s prose %4d   token %4d" % (f, p, t))
     if "--list" in sys.argv:
-        print("\n--- pair gaps")
-        for r in pairs:
+        print("\n--- pair gaps (work)")
+        for r in work:
             print("   %s %s :: %s" % (r["file"], r["where"], r["text"]))
         print("\n--- python prose")
         for r in sorted(prose, key=lambda r: (r["file"], r["line"])):

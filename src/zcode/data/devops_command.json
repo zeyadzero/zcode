@@ -198,7 +198,7 @@
      ]
     ]
    ],
-   "text": "\n#Inspect|الفحص\n1§List block devices§عرض الأقراص§lsblk {*}§-f|Filesystems|نظم الملفات¶-p|Full paths|المسارات الكاملة¶-o NAME,SIZE,FSTYPE,MOUNTPOINT,UUID|Custom columns|أعمدة مخصصة¶-d|Disks only|الأقراص فقط\n1§Partition table§جدول التقسيم§fdisk -l {dev?}\n2§UUID & labels§UUID والتسميات§blkid {dev?}\n2§Mounted filesystems§نظم الملفات المركبة§findmnt {*}§-t {type=ext4}|By type|حسب النوع¶--df|With usage|مع الاستخدام¶-T {path=/}|For path|لمسار\n2§Disk health (SMART)§صحة القرص§smartctl {*} {dev=/dev/sda}§-a|All info|كل المعلومات¶-H|Health|الصحة¶-t short|Short self-test|فحص قصير¶-t long|Long self-test|فحص طويل\n2§Disk speed test§اختبار سرعة القرص§hdparm -Tt {dev=/dev/sda}\n3§IO stats§إحصائيات IO§iostat {*} {interval=1}§-x|Extended|موسع¶-d|Devices only|الأقراص فقط¶-h|Human|مقروء\n#Partition & format|التقسيم والتهيئة\n2§Partition (interactive)§تقسيم تفاعلي§fdisk {dev=/dev/sdb}\n2§Create GPT partition§إنشاء قسم GPT§parted -s {dev=/dev/sdb} mklabel gpt mkpart primary {fs=ext4} 0% 100%\n2§Format ext4§تهيئة ext4§mkfs.ext4 {*} {dev=/dev/sdb1}§-L {label=data}|Label|التسمية¶-F|Force|إجبار¶-m {pct=1}|Reserved %|نسبة محجوزة\n2§Format XFS§تهيئة XFS§mkfs.xfs {*} {dev=/dev/sdb1}§-L {label=data}|Label|التسمية¶-f|Force|إجبار\n2§Format FAT32§تهيئة FAT32§mkfs.vfat {*} {dev=/dev/sdb1}§-F 32|FAT32|FAT32¶-n {label=USB}|Label|التسمية\n3§Wipe signatures§مسح التواقيع§wipefs {*} {dev=/dev/sdb}§-a|Erase all|مسح الكل\n2§Check filesystem§فحص نظام الملفات§fsck {*} {dev=/dev/sdb1}§-f|Force|إجبار¶-y|Auto yes|موافقة تلقائية¶-n|Dry run|بدون تغيير\n3§Repair XFS§إصلاح XFS§xfs_repair {*} {dev=/dev/sdb1}§-n|No modify|بدون تعديل\n3§ext4 tuning§ضبط ext4§tune2fs {*} {dev=/dev/sdb1}§-l|List|عرض¶-L {label=data}|Label|التسمية¶-m {pct=1}|Reserved %|نسبة محجوزة\n#Mount|Mount\n1§Mount§ربط§mount {*} {dev=/dev/sdb1} {mnt=/mnt/data}§-t {type=ext4}|Filesystem type|نوع النظام¶-o {opts=ro}|Options|خيارات¶-U {uuid}|By UUID|بالـ UUID¶--bind|Bind mount|ربط مجلد\n1§Unmount§فك الربط§umount {*} {mnt=/mnt/data}§-l|Lazy|كسول¶-f|Force|إجبار¶-R|Recursive|متداخل\n2§Remount read-write§إعادة ربط للكتابة§mount -o remount,{mode=@rw,ro} {mnt=/}\n2§Persistent mount (fstab)§ربط دائم§echo 'UUID={uuid} {mnt=/data} {type=ext4} {opts=defaults} 0 2' | tee -a /etc/fstab && mount -a\n2§Who is using the mount§من يستخدم نقطة الربط§fuser -vm {mnt=/mnt/data}\n2§Mount ISO§ربط ملف ISO§mount -o loop,ro {iso=disk.iso} {mnt=/mnt/iso}\n#LVM|LVM\n2§Create physical volume§إنشاء PV§pvcreate {dev=/dev/sdb}\n2§Create volume group§إنشاء VG§vgcreate {vg=vg0} {dev=/dev/sdb}\n2§Create logical volume§إنشاء LV§lvcreate {*} {vg=vg0}§-n {lv=data}|Name|الاسم¶-L {size=10G}|Size|الحجم¶-l {extents=100%FREE}|Extents|الامتدادات\n2§Show LVM§عرض LVM§{mode=@pvs,vgs,lvs,pvdisplay,vgdisplay,lvdisplay}\n2§Extend LV + filesystem§توسيع LV مع النظام§lvextend -r -L +{size=5G} /dev/{vg=vg0}/{lv=data}\n2§Extend LV to all free§توسيع لكل المساحة§lvextend -r -l +100%FREE /dev/{vg=vg0}/{lv=data}\n2§Add disk to VG§إضافة قرص لـ VG§vgextend {vg=vg0} {dev=/dev/sdc}\n3§Shrink LV (ext4)§تصغير LV§lvreduce -r -L {size=5G} /dev/{vg=vg0}/{lv=data}\n3§Snapshot§لقطة§lvcreate -s -n {snap=snap1} -L {size=1G} /dev/{vg=vg0}/{lv=data}\n3§Remove LV / VG / PV§حذف LV / VG / PV§{mode=@lvremove,vgremove,pvremove} {target}\n3§Move data off PV§نقل البيانات من PV§pvmove {dev=/dev/sdb}\n2§Resize filesystem§تغيير حجم نظام الملفات§{mode=@resize2fs,xfs_growfs} {target=/dev/vg0/data}\n#RAID & encryption|RAID والتشفير\n3§Create RAID§إنشاء RAID§mdadm --create /dev/{md=md0} --level={level=@1,0,5,6,10} --raid-devices={n=2} {devs=/dev/sdb /dev/sdc}\n3§RAID status§حالة RAID§cat /proc/mdstat && mdadm --detail /dev/{md=md0}\n3§Save RAID config§حفظ إعداد RAID§mdadm --detail --scan | tee -a /etc/mdadm/mdadm.conf\n3§Fail / remove / add disk§إدارة قرص RAID§mdadm /dev/{md=md0} {mode=@--fail,--remove,--add} {dev=/dev/sdb}\n3§LUKS format§تشفير LUKS§cryptsetup luksFormat {dev=/dev/sdb1}\n3§LUKS open / close§فتح / غلق LUKS§cryptsetup {mode=@open,close} {dev=/dev/sdb1} {name=secure}\n3§LUKS info§معلومات LUKS§cryptsetup luksDump {dev=/dev/sdb1}\n#Swap|Swap\n2§Create swap file§إنشاء ملف swap§fallocate -l {size=2G} {file=/swapfile} && chmod 600 {file} && mkswap {file} && swapon {file}\n2§Swap status§حالة swap§swapon --show; free -h\n2§Disable swap§تعطيل swap§swapoff {target=-a}\n2§Swappiness§ضبط swappiness§sysctl vm.swappiness={val=10}\n#NFS|NFS\n2§Export directory§تصدير مجلد§echo '{dir=/srv/share} {net=192.168.1.0/24}(rw,sync,no_subtree_squash)' | tee -a /etc/exports && exportfs -ra\n2§Show exports§عرض التصدير§exportfs -v\n2§Show remote exports§عرض تصدير جهاز بعيد§showmount -e {host=192.168.1.10}\n2§Mount NFS§ربط NFS§mount -t nfs {*} {host=192.168.1.10}:{export=/srv/share} {mnt=/mnt/nfs}§-o ro|Read-only|قراءة فقط¶-o vers=4.2|NFS v4.2|NFS v4.2\n#Disk quotas & copy|الحصص والنسخ\n3§Raw disk copy§نسخ القرص الخام§dd if={src=/dev/sda} of={dst=disk.img} bs={bs=4M} status=progress\n3§Write ISO to USB§كتابة ISO على USB§dd if={iso=file.iso} of={dev=/dev/sdX} bs=4M status=progress oflag=sync\n3§Set user quota§حصة مستخدم§edquota -u {user}\n3§Quota report§تقرير الحصص§repquota -a\n"
+   "text": "\n#Inspect|الفحص\n1§List block devices§عرض الأقراص§lsblk {*}§-f|Filesystems|نظم الملفات¶-p|Full paths|المسارات الكاملة¶-o NAME,SIZE,FSTYPE,MOUNTPOINT,UUID|Custom columns|أعمدة مخصصة¶-d|Disks only|الأقراص فقط\n1§Partition table§جدول التقسيم§fdisk -l {dev?}\n2§UUID & labels§UUID والتسميات§blkid {dev?}\n2§Mounted filesystems§نظم الملفات المركبة§findmnt {*}§-t {type=ext4}|By type|حسب النوع¶--df|With usage|مع الاستخدام¶-T {path=/}|For path|لمسار\n2§Disk health (SMART)§صحة القرص§smartctl {*} {dev=/dev/sda}§-a|All info|كل المعلومات¶-H|Health|الصحة¶-t short|Short self-test|فحص قصير¶-t long|Long self-test|فحص طويل\n2§Disk speed test§اختبار سرعة القرص§hdparm -Tt {dev=/dev/sda}\n3§IO stats§إحصائيات IO§iostat {*} {interval=1}§-x|Extended|موسع¶-d|Devices only|الأقراص فقط¶-h|Human|مقروء\n#Partition & format|التقسيم والتهيئة\n2§Partition (interactive)§تقسيم تفاعلي§fdisk {dev=/dev/sdb}\n2§Create GPT partition§إنشاء قسم GPT§parted -s {dev=/dev/sdb} mklabel gpt mkpart primary {fs=ext4} 0% 100%\n2§Format ext4§تهيئة ext4§mkfs.ext4 {*} {dev=/dev/sdb1}§-L {label=data}|Label|التسمية¶-F|Force|إجبار¶-m {pct=1}|Reserved %|نسبة محجوزة\n2§Format XFS§تهيئة XFS§mkfs.xfs {*} {dev=/dev/sdb1}§-L {label=data}|Label|التسمية¶-f|Force|إجبار\n2§Format FAT32§تهيئة FAT32§mkfs.vfat {*} {dev=/dev/sdb1}§-F 32|FAT32|FAT32¶-n {label=USB}|Label|التسمية\n3§Wipe signatures§مسح التواقيع§wipefs {*} {dev=/dev/sdb}§-a|Erase all|مسح الكل\n2§Check filesystem§فحص نظام الملفات§fsck {*} {dev=/dev/sdb1}§-f|Force|إجبار¶-y|Auto yes|موافقة تلقائية¶-n|Dry run|بدون تغيير\n3§Repair XFS§إصلاح XFS§xfs_repair {*} {dev=/dev/sdb1}§-n|No modify|بدون تعديل\n3§ext4 tuning§ضبط ext4§tune2fs {*} {dev=/dev/sdb1}§-l|List|عرض¶-L {label=data}|Label|التسمية¶-m {pct=1}|Reserved %|نسبة محجوزة\n#Mount|تركيب\n1§Mount§ربط§mount {*} {dev=/dev/sdb1} {mnt=/mnt/data}§-t {type=ext4}|Filesystem type|نوع النظام¶-o {opts=ro}|Options|خيارات¶-U {uuid}|By UUID|بالـ UUID¶--bind|Bind mount|ربط مجلد\n1§Unmount§فك الربط§umount {*} {mnt=/mnt/data}§-l|Lazy|كسول¶-f|Force|إجبار¶-R|Recursive|متداخل\n2§Remount read-write§إعادة ربط للكتابة§mount -o remount,{mode=@rw,ro} {mnt=/}\n2§Persistent mount (fstab)§ربط دائم§echo 'UUID={uuid} {mnt=/data} {type=ext4} {opts=defaults} 0 2' | tee -a /etc/fstab && mount -a\n2§Who is using the mount§من يستخدم نقطة الربط§fuser -vm {mnt=/mnt/data}\n2§Mount ISO§ربط ملف ISO§mount -o loop,ro {iso=disk.iso} {mnt=/mnt/iso}\n#LVM|LVM\n2§Create physical volume§إنشاء PV§pvcreate {dev=/dev/sdb}\n2§Create volume group§إنشاء VG§vgcreate {vg=vg0} {dev=/dev/sdb}\n2§Create logical volume§إنشاء LV§lvcreate {*} {vg=vg0}§-n {lv=data}|Name|الاسم¶-L {size=10G}|Size|الحجم¶-l {extents=100%FREE}|Extents|الامتدادات\n2§Show LVM§عرض LVM§{mode=@pvs,vgs,lvs,pvdisplay,vgdisplay,lvdisplay}\n2§Extend LV + filesystem§توسيع LV مع النظام§lvextend -r -L +{size=5G} /dev/{vg=vg0}/{lv=data}\n2§Extend LV to all free§توسيع لكل المساحة§lvextend -r -l +100%FREE /dev/{vg=vg0}/{lv=data}\n2§Add disk to VG§إضافة قرص لـ VG§vgextend {vg=vg0} {dev=/dev/sdc}\n3§Shrink LV (ext4)§تصغير LV§lvreduce -r -L {size=5G} /dev/{vg=vg0}/{lv=data}\n3§Snapshot§لقطة§lvcreate -s -n {snap=snap1} -L {size=1G} /dev/{vg=vg0}/{lv=data}\n3§Remove LV / VG / PV§حذف LV / VG / PV§{mode=@lvremove,vgremove,pvremove} {target}\n3§Move data off PV§نقل البيانات من PV§pvmove {dev=/dev/sdb}\n2§Resize filesystem§تغيير حجم نظام الملفات§{mode=@resize2fs,xfs_growfs} {target=/dev/vg0/data}\n#RAID & encryption|RAID والتشفير\n3§Create RAID§إنشاء RAID§mdadm --create /dev/{md=md0} --level={level=@1,0,5,6,10} --raid-devices={n=2} {devs=/dev/sdb /dev/sdc}\n3§RAID status§حالة RAID§cat /proc/mdstat && mdadm --detail /dev/{md=md0}\n3§Save RAID config§حفظ إعداد RAID§mdadm --detail --scan | tee -a /etc/mdadm/mdadm.conf\n3§Fail / remove / add disk§إدارة قرص RAID§mdadm /dev/{md=md0} {mode=@--fail,--remove,--add} {dev=/dev/sdb}\n3§LUKS format§تشفير LUKS§cryptsetup luksFormat {dev=/dev/sdb1}\n3§LUKS open / close§فتح / غلق LUKS§cryptsetup {mode=@open,close} {dev=/dev/sdb1} {name=secure}\n3§LUKS info§معلومات LUKS§cryptsetup luksDump {dev=/dev/sdb1}\n#Swap|مساحة التبديل\n2§Create swap file§إنشاء ملف swap§fallocate -l {size=2G} {file=/swapfile} && chmod 600 {file} && mkswap {file} && swapon {file}\n2§Swap status§حالة swap§swapon --show; free -h\n2§Disable swap§تعطيل swap§swapoff {target=-a}\n2§Swappiness§ضبط swappiness§sysctl vm.swappiness={val=10}\n#NFS|NFS\n2§Export directory§تصدير مجلد§echo '{dir=/srv/share} {net=192.168.1.0/24}(rw,sync,no_subtree_squash)' | tee -a /etc/exports && exportfs -ra\n2§Show exports§عرض التصدير§exportfs -v\n2§Show remote exports§عرض تصدير جهاز بعيد§showmount -e {host=192.168.1.10}\n2§Mount NFS§ربط NFS§mount -t nfs {*} {host=192.168.1.10}:{export=/srv/share} {mnt=/mnt/nfs}§-o ro|Read-only|قراءة فقط¶-o vers=4.2|NFS v4.2|NFS v4.2\n#Disk quotas & copy|الحصص والنسخ\n3§Raw disk copy§نسخ القرص الخام§dd if={src=/dev/sda} of={dst=disk.img} bs={bs=4M} status=progress\n3§Write ISO to USB§كتابة ISO على USB§dd if={iso=file.iso} of={dev=/dev/sdX} bs=4M status=progress oflag=sync\n3§Set user quota§حصة مستخدم§edquota -u {user}\n3§Quota report§تقرير الحصص§repquota -a\n"
   },
   {
    "meta": [
@@ -223,7 +223,7 @@
      ]
     ]
    ],
-   "text": "\n#Setup & config|الإعداد\n1§Set identity§ضبط الهوية§git config --global {key=@user.name,user.email,core.editor,init.defaultBranch,pull.rebase,push.autoSetupRemote,credential.helper,color.ui} '{value=value}'\n1§Show config§عرض الإعدادات§git config {*} --list§--global|Global|عام¶--local|Repo|المستودع¶--show-origin|Show file|مكان الملف\n2§Create alias§إنشاء اختصار§git config --global alias.{alias=st} '{value=status -sb}'\n2§Cache credentials§حفظ بيانات الدخول§git config --global credential.helper '{helper=@cache --timeout=3600,store,manager}'\n1§Init repository§إنشاء مستودع§git init {*} {dir?}§-b {branch=main}|Initial branch|الفرع الأولي¶--bare|Bare repo|مستودع bare\n1§Clone repository§نسخ مستودع§git clone {*} {url=https://github.com/user/repo.git} {dir?}§-b {branch=main}|Branch|الفرع¶--depth {n=1}|Shallow clone|نسخ سطحي¶--recurse-submodules|With submodules|مع submodules¶--single-branch|Single branch|فرع واحد¶--filter=blob:none|Partial clone|نسخ جزئي¶--mirror|Mirror|مرآة\n#Stage & commit|التجهيز و commit\n1§Status§الحالة§git status {*}§-s|Short|مختصر¶-b|Branch info|معلومات الفرع¶--ignored|Show ignored|إظهار المتجاهل\n1§Stage changes§تجهيز التغييرات§git add {*} {path=.}§-A|All changes|كل التغييرات¶-p|Interactive hunks|مقاطع تفاعلية¶-u|Tracked only|المتتبعة فقط¶-n|Dry run|تجربة¶-f|Force ignored|إجبار المتجاهل\n1§Commit§حفظ التغييرات§git commit {*}§-m '{msg=update}'|Message|الرسالة¶-a|Stage tracked|تجهيز المتتبع¶--amend|Amend last|تعديل آخر commit¶--no-edit|Keep message|إبقاء الرسالة¶-S|GPG sign|توقيع GPG¶--allow-empty|Allow empty|السماح بفارغ¶--no-verify|Skip hooks|تجاوز hooks¶--author='{author=Name <mail@x.com>}'|Author|المؤلف\n1§Show changes§عرض التغييرات§git diff {*} {path?}§--staged|Staged|المجهز¶--stat|Summary|ملخص¶--name-only|File names|أسماء الملفات¶-w|Ignore whitespace|تجاهل المسافات¶--word-diff|Word diff|فرق الكلمات¶{a=main}..{b=feature}|Between refs|بين فرعين\n1§Unstage / restore file§إلغاء التجهيز / استعادة§git restore {*} {path=.}§--staged|Unstage|إلغاء التجهيز¶--source={ref=HEAD~1}|From commit|من commit¶-p|Interactive|تفاعلي\n1§Remove tracked file§حذف ملف متتبع§git rm {*} {path}§--cached|Keep on disk|إبقاؤه على القرص¶-r|Recursive|متداخل¶-f|Force|إجبار\n1§Move / rename file§نقل أو تسمية ملف§git mv {src} {dst}\n#History|السجل\n1§Commit log§سجل commits§git log {*}§--oneline|One line|سطر واحد¶--graph|Graph|رسم¶--all|All branches|كل الفروع¶--decorate|Show refs|إظهار المراجع¶-n {n=10}|Limit|حد¶--author='{author=bob}'|Author|المؤلف¶--since='{since=2 weeks ago}'|Since|منذ¶--until='{until=yesterday}'|Until|حتى¶--grep='{text=fix}'|Message grep|بحث في الرسائل¶-p|Patches|التغييرات¶--stat|Stats|إحصائيات¶-S'{text=function}'|Code search|بحث في الكود¶--follow {file=README.md}|Follow file|تتبع ملف¶--pretty=format:'%h %an %ar %s'|Custom format|صيغة مخصصة\n1§Show a commit§عرض commit§git show {*} {ref=HEAD}§--stat|Stats|إحصائيات¶--name-only|Names|الأسماء¶--format=fuller|Full info|معلومات كاملة\n2§Who changed each line§من عدّل كل سطر§git blame {*} {file}§-L {range=1,20}|Line range|نطاق الأسطر¶-w|Ignore whitespace|تجاهل المسافات\n2§Search in code§بحث في الكود§git grep {*} '{text}'§-n|Line numbers|أرقام الأسطر¶-i|Ignore case|تجاهل الحالة¶-c|Count|عدّ\n2§Contributors summary§ملخص المساهمين§git shortlog {*}§-sn|Commits per author|عدد لكل مؤلف¶--all|All branches|كل الفروع\n2§Reference log§سجل المراجع§git reflog {*}§-n {n=20}|Limit|حد\n2§Describe commit§وصف commit§git describe {*} {ref?}§--tags|Use tags|استخدام الوسوم¶--always|Always|دائماً\n2§List files tracked§الملفات المتتبعة§git ls-files {*}§-m|Modified|المعدّلة¶-o|Untracked|غير المتتبعة¶--others --exclude-standard|Untracked (clean)|غير متتبعة (منظف)\n#Branches|الفروع\n1§List branches§عرض الفروع§git branch {*}§-a|All|الكل¶-r|Remote|البعيدة¶-vv|Verbose + tracking|تفصيل وتتبع¶--merged|Merged|المدموجة¶--no-merged|Not merged|غير المدموجة¶--sort=-committerdate|Newest first|الأحدث أولاً\n1§Create & switch branch§إنشاء فرع والانتقال§git switch {*} {branch=feature/x}§-c|Create|إنشاء¶--track|Track remote|تتبع البعيد¶-|Previous branch|الفرع السابق\n2§Checkout (legacy)§checkout القديم§git checkout {*} {ref=main}§-b|New branch|فرع جديد¶--|Files from index|ملفات من الفهرس\n1§Rename branch§إعادة تسمية فرع§git branch -m {old=old} {new=new}\n1§Delete branch§حذف فرع§git branch {mode=@-d,-D} {branch}\n2§Delete remote branch§حذف فرع بعيد§git push {remote=origin} --delete {branch}\n2§Set upstream§ضبط التتبع§git branch --set-upstream-to={remote=origin}/{branch=main}\n#Merge & rebase|الدمج وإعادة التأسيس\n1§Merge branch§دمج فرع§git merge {*} {branch=feature/x}§--no-ff|Always create merge commit|دائماً commit دمج¶--squash|Squash|ضغط¶--ff-only|Fast-forward only|تقديم سريع فقط¶--abort|Abort|إلغاء¶-m '{msg=merge}'|Message|الرسالة¶-X theirs|Prefer theirs|تفضيل الطرف الآخر¶-X ours|Prefer ours|تفضيل الحالي\n2§Rebase§إعادة التأسيس§git rebase {*} {onto=main}§-i|Interactive|تفاعلي¶--continue|Continue|متابعة¶--abort|Abort|إلغاء¶--skip|Skip|تخطي¶--autosquash|Autosquash|دمج تلقائي¶--onto {newbase=main}|Onto|على قاعدة جديدة¶--rebase-merges|Keep merges|إبقاء الدمج\n2§Interactive rebase last N§rebase تفاعلي لآخر N§git rebase -i HEAD~{n=5}\n2§Cherry-pick§اختيار commit§git cherry-pick {*} {commit}§-x|Add source note|إضافة مصدر¶-n|No commit|بدون commit¶--continue|Continue|متابعة¶--abort|Abort|إلغاء\n2§Resolve conflicts (list)§الصراعات§git diff --name-only --diff-filter=U\n2§Merge tool§أداة الدمج§git mergetool {*}§--tool={tool=vimdiff}|Tool|الأداة\n#Remotes & sync|المستودعات البعيدة\n1§List remotes§عرض البعيد§git remote -v\n1§Add remote§إضافة بعيد§git remote add {name=origin} {url=https://github.com/user/repo.git}\n2§Change remote URL§تغيير رابط البعيد§git remote set-url {name=origin} {url}\n2§Remove remote§حذف بعيد§git remote remove {name=origin}\n1§Fetch§جلب§git fetch {*} {remote?}§--all|All remotes|كل البعيد¶--prune|Prune|تنظيف¶--tags|Tags|الوسوم¶--depth={n=1}|Shallow|سطحي\n1§Pull§سحب§git pull {*} {remote?} {branch?}§--rebase|Rebase|إعادة تأسيس¶--ff-only|Fast-forward only|تقديم سريع فقط¶--no-rebase|Merge|دمج¶--autostash|Autostash|stash تلقائي\n1§Push§رفع§git push {*} {remote=origin} {branch=main}§-u|Set upstream|ضبط التتبع¶--force-with-lease|Safe force|إجبار آمن¶--force|Force|إجبار¶--tags|Tags|الوسوم¶--all|All branches|كل الفروع¶--delete|Delete|حذف¶--dry-run|Dry run|تجربة¶--no-verify|Skip hooks|تجاوز hooks\n2§Remote branches info§معلومات فروع بعيدة§git ls-remote {*} {remote=origin}§--heads|Branches|الفروع¶--tags|Tags|الوسوم\n#Stash|Stash\n1§Stash changes§إخفاء التغييرات§git stash push {*}§-m '{msg=wip}'|Message|الرسالة¶-u|Include untracked|مع غير المتتبعة¶-a|Include ignored|مع المتجاهلة¶-p|Interactive|تفاعلي\n1§Stash list§قائمة المخبأ§git stash list\n1§Apply / pop stash§تطبيق المخبأ§git stash {mode=@pop,apply,drop,show -p,branch newbranch,clear} {ref?}\n#Undo|التراجع\n1§Reset§إعادة الضبط§git reset {*} {ref=HEAD~1}§--soft|Keep staged|إبقاء المجهز¶--mixed|Keep working tree|إبقاء الملفات¶--hard|Discard all|تجاهل كل شيء\n2§Revert commit§عكس commit§git revert {*} {commit=HEAD}§--no-edit|Keep message|إبقاء الرسالة¶-n|No commit|بدون commit¶-m 1|Merge parent 1|والد الدمج 1\n2§Clean untracked§تنظيف غير المتتبع§git clean {*}§-n|Dry run|تجربة¶-f|Force|إجبار¶-d|Directories|المجلدات¶-x|Ignored too|مع المتجاهل\n3§Find bad commit (bisect)§البحث عن commit معيب§git bisect {mode=@start,good,bad,reset,skip,run ./test.sh,log} {ref?}\n3§Recover lost commit§استرجاع commit مفقود§git reflog && git branch recover {commit=abc1234}\n3§Remove file from all history§حذف ملف من كل التاريخ§git filter-repo --invert-paths --path {path=secret.txt}\n#Tags|Tags\n1§List tags§عرض الوسوم§git tag {*}§-l '{pattern=v1.*}'|Pattern|نمط¶-n|With messages|مع الرسائل¶--sort=-v:refname|Version sort|ترتيب الإصدارات\n1§Create tag§إنشاء وسم§git tag {*} {tag=v1.0.0} {commit?}§-a|Annotated|موصوف¶-m '{msg=release}'|Message|الرسالة¶-s|Signed|موقّع¶-f|Force|إجبار\n1§Delete tag§حذف وسم§git tag -d {tag}\n2§Push tag(s)§رفع الوسوم§git push {remote=origin} {what=@--tags,v1.0.0}\n#Advanced|متقدم\n3§Submodule§submodule — الوحدات الفرعية§git submodule {mode=@update --init --recursive,add,status,sync,foreach git pull} {url?}\n3§Worktree§worktree — نسخ عمل منفصلة§git worktree {mode=@list,add ../wt,remove ../wt,prune} {branch?}\n3§Archive§أرشفة§git archive --format={fmt=@tar.gz,zip} -o {out=release.tar.gz} {ref=HEAD}\n3§Garbage collect§تنظيف المستودع§git gc {*}§--aggressive|Aggressive|مكثف¶--prune=now|Prune now|حذف فوري\n3§Verify integrity§فحص السلامة§git fsck {*}§--full|Full|كامل¶--lost-found|Lost & found|المفقود\n3§Repo size§حجم المستودع§git count-objects -vH\n3§LFS track§تتبع LFS§git lfs {mode=@install,track '*.psd',ls-files,pull,status}\n3§Sparse checkout§checkout جزئي§git sparse-checkout {mode=@init --cone,set src,list,disable}\n3§Hooks directory§مجلد hooks§ls .git/hooks && chmod +x .git/hooks/{hook=pre-commit}\n3§Ignore file patterns§ملف التجاهل§echo '{pattern=node_modules/}' >> .gitignore\n3§Untrack ignored files§إيقاف تتبع المتجاهل§git rm -r --cached . && git add . && git commit -m 'untrack ignored files'\n"
+   "text": "\n#Setup & config|الإعداد\n1§Set identity§ضبط الهوية§git config --global {key=@user.name,user.email,core.editor,init.defaultBranch,pull.rebase,push.autoSetupRemote,credential.helper,color.ui} '{value=value}'\n1§Show config§عرض الإعدادات§git config {*} --list§--global|Global|عام¶--local|Repo|المستودع¶--show-origin|Show file|مكان الملف\n2§Create alias§إنشاء اختصار§git config --global alias.{alias=st} '{value=status -sb}'\n2§Cache credentials§حفظ بيانات الدخول§git config --global credential.helper '{helper=@cache --timeout=3600,store,manager}'\n1§Init repository§إنشاء مستودع§git init {*} {dir?}§-b {branch=main}|Initial branch|الفرع الأولي¶--bare|Bare repo|مستودع bare\n1§Clone repository§نسخ مستودع§git clone {*} {url=https://github.com/user/repo.git} {dir?}§-b {branch=main}|Branch|الفرع¶--depth {n=1}|Shallow clone|نسخ سطحي¶--recurse-submodules|With submodules|مع submodules¶--single-branch|Single branch|فرع واحد¶--filter=blob:none|Partial clone|نسخ جزئي¶--mirror|Mirror|مرآة\n#Stage & commit|التجهيز و commit\n1§Status§الحالة§git status {*}§-s|Short|مختصر¶-b|Branch info|معلومات الفرع¶--ignored|Show ignored|إظهار المتجاهل\n1§Stage changes§تجهيز التغييرات§git add {*} {path=.}§-A|All changes|كل التغييرات¶-p|Interactive hunks|مقاطع تفاعلية¶-u|Tracked only|المتتبعة فقط¶-n|Dry run|تجربة¶-f|Force ignored|إجبار المتجاهل\n1§Commit§حفظ التغييرات§git commit {*}§-m '{msg=update}'|Message|الرسالة¶-a|Stage tracked|تجهيز المتتبع¶--amend|Amend last|تعديل آخر commit¶--no-edit|Keep message|إبقاء الرسالة¶-S|GPG sign|توقيع GPG¶--allow-empty|Allow empty|السماح بفارغ¶--no-verify|Skip hooks|تجاوز hooks¶--author='{author=Name <mail@x.com>}'|Author|المؤلف\n1§Show changes§عرض التغييرات§git diff {*} {path?}§--staged|Staged|المجهز¶--stat|Summary|ملخص¶--name-only|File names|أسماء الملفات¶-w|Ignore whitespace|تجاهل المسافات¶--word-diff|Word diff|فرق الكلمات¶{a=main}..{b=feature}|Between refs|بين فرعين\n1§Unstage / restore file§إلغاء التجهيز / استعادة§git restore {*} {path=.}§--staged|Unstage|إلغاء التجهيز¶--source={ref=HEAD~1}|From commit|من commit¶-p|Interactive|تفاعلي\n1§Remove tracked file§حذف ملف متتبع§git rm {*} {path}§--cached|Keep on disk|إبقاؤه على القرص¶-r|Recursive|متداخل¶-f|Force|إجبار\n1§Move / rename file§نقل أو تسمية ملف§git mv {src} {dst}\n#History|السجل\n1§Commit log§سجل commits§git log {*}§--oneline|One line|سطر واحد¶--graph|Graph|رسم¶--all|All branches|كل الفروع¶--decorate|Show refs|إظهار المراجع¶-n {n=10}|Limit|حد¶--author='{author=bob}'|Author|المؤلف¶--since='{since=2 weeks ago}'|Since|منذ¶--until='{until=yesterday}'|Until|حتى¶--grep='{text=fix}'|Message grep|بحث في الرسائل¶-p|Patches|التغييرات¶--stat|Stats|إحصائيات¶-S'{text=function}'|Code search|بحث في الكود¶--follow {file=README.md}|Follow file|تتبع ملف¶--pretty=format:'%h %an %ar %s'|Custom format|صيغة مخصصة\n1§Show a commit§عرض commit§git show {*} {ref=HEAD}§--stat|Stats|إحصائيات¶--name-only|Names|الأسماء¶--format=fuller|Full info|معلومات كاملة\n2§Who changed each line§من عدّل كل سطر§git blame {*} {file}§-L {range=1,20}|Line range|نطاق الأسطر¶-w|Ignore whitespace|تجاهل المسافات\n2§Search in code§بحث في الكود§git grep {*} '{text}'§-n|Line numbers|أرقام الأسطر¶-i|Ignore case|تجاهل الحالة¶-c|Count|عدّ\n2§Contributors summary§ملخص المساهمين§git shortlog {*}§-sn|Commits per author|عدد لكل مؤلف¶--all|All branches|كل الفروع\n2§Reference log§سجل المراجع§git reflog {*}§-n {n=20}|Limit|حد\n2§Describe commit§وصف commit§git describe {*} {ref?}§--tags|Use tags|استخدام الوسوم¶--always|Always|دائماً\n2§List files tracked§الملفات المتتبعة§git ls-files {*}§-m|Modified|المعدّلة¶-o|Untracked|غير المتتبعة¶--others --exclude-standard|Untracked (clean)|غير متتبعة (منظف)\n#Branches|الفروع\n1§List branches§عرض الفروع§git branch {*}§-a|All|الكل¶-r|Remote|البعيدة¶-vv|Verbose + tracking|تفصيل وتتبع¶--merged|Merged|المدموجة¶--no-merged|Not merged|غير المدموجة¶--sort=-committerdate|Newest first|الأحدث أولاً\n1§Create & switch branch§إنشاء فرع والانتقال§git switch {*} {branch=feature/x}§-c|Create|إنشاء¶--track|Track remote|تتبع البعيد¶-|Previous branch|الفرع السابق\n2§Checkout (legacy)§checkout القديم§git checkout {*} {ref=main}§-b|New branch|فرع جديد¶--|Files from index|ملفات من الفهرس\n1§Rename branch§إعادة تسمية فرع§git branch -m {old=old} {new=new}\n1§Delete branch§حذف فرع§git branch {mode=@-d,-D} {branch}\n2§Delete remote branch§حذف فرع بعيد§git push {remote=origin} --delete {branch}\n2§Set upstream§ضبط التتبع§git branch --set-upstream-to={remote=origin}/{branch=main}\n#Merge & rebase|الدمج وإعادة التأسيس\n1§Merge branch§دمج فرع§git merge {*} {branch=feature/x}§--no-ff|Always create merge commit|دائماً commit دمج¶--squash|Squash|ضغط¶--ff-only|Fast-forward only|تقديم سريع فقط¶--abort|Abort|إلغاء¶-m '{msg=merge}'|Message|الرسالة¶-X theirs|Prefer theirs|تفضيل الطرف الآخر¶-X ours|Prefer ours|تفضيل الحالي\n2§Rebase§إعادة التأسيس§git rebase {*} {onto=main}§-i|Interactive|تفاعلي¶--continue|Continue|متابعة¶--abort|Abort|إلغاء¶--skip|Skip|تخطي¶--autosquash|Autosquash|دمج تلقائي¶--onto {newbase=main}|Onto|على قاعدة جديدة¶--rebase-merges|Keep merges|إبقاء الدمج\n2§Interactive rebase last N§rebase تفاعلي لآخر N§git rebase -i HEAD~{n=5}\n2§Cherry-pick§اختيار commit§git cherry-pick {*} {commit}§-x|Add source note|إضافة مصدر¶-n|No commit|بدون commit¶--continue|Continue|متابعة¶--abort|Abort|إلغاء\n2§Resolve conflicts (list)§الصراعات§git diff --name-only --diff-filter=U\n2§Merge tool§أداة الدمج§git mergetool {*}§--tool={tool=vimdiff}|Tool|الأداة\n#Remotes & sync|المستودعات البعيدة\n1§List remotes§عرض البعيد§git remote -v\n1§Add remote§إضافة بعيد§git remote add {name=origin} {url=https://github.com/user/repo.git}\n2§Change remote URL§تغيير رابط البعيد§git remote set-url {name=origin} {url}\n2§Remove remote§حذف بعيد§git remote remove {name=origin}\n1§Fetch§جلب§git fetch {*} {remote?}§--all|All remotes|كل البعيد¶--prune|Prune|تنظيف¶--tags|Tags|الوسوم¶--depth={n=1}|Shallow|سطحي\n1§Pull§سحب§git pull {*} {remote?} {branch?}§--rebase|Rebase|إعادة تأسيس¶--ff-only|Fast-forward only|تقديم سريع فقط¶--no-rebase|Merge|دمج¶--autostash|Autostash|stash تلقائي\n1§Push§رفع§git push {*} {remote=origin} {branch=main}§-u|Set upstream|ضبط التتبع¶--force-with-lease|Safe force|إجبار آمن¶--force|Force|إجبار¶--tags|Tags|الوسوم¶--all|All branches|كل الفروع¶--delete|Delete|حذف¶--dry-run|Dry run|تجربة¶--no-verify|Skip hooks|تجاوز hooks\n2§Remote branches info§معلومات فروع بعيدة§git ls-remote {*} {remote=origin}§--heads|Branches|الفروع¶--tags|Tags|الوسوم\n#Stash|تعليق التغييرات\n1§Stash changes§إخفاء التغييرات§git stash push {*}§-m '{msg=wip}'|Message|الرسالة¶-u|Include untracked|مع غير المتتبعة¶-a|Include ignored|مع المتجاهلة¶-p|Interactive|تفاعلي\n1§Stash list§قائمة المخبأ§git stash list\n1§Apply / pop stash§تطبيق المخبأ§git stash {mode=@pop,apply,drop,show -p,branch newbranch,clear} {ref?}\n#Undo|التراجع\n1§Reset§إعادة الضبط§git reset {*} {ref=HEAD~1}§--soft|Keep staged|إبقاء المجهز¶--mixed|Keep working tree|إبقاء الملفات¶--hard|Discard all|تجاهل كل شيء\n2§Revert commit§عكس commit§git revert {*} {commit=HEAD}§--no-edit|Keep message|إبقاء الرسالة¶-n|No commit|بدون commit¶-m 1|Merge parent 1|والد الدمج 1\n2§Clean untracked§تنظيف غير المتتبع§git clean {*}§-n|Dry run|تجربة¶-f|Force|إجبار¶-d|Directories|المجلدات¶-x|Ignored too|مع المتجاهل\n3§Find bad commit (bisect)§البحث عن commit معيب§git bisect {mode=@start,good,bad,reset,skip,run ./test.sh,log} {ref?}\n3§Recover lost commit§استرجاع commit مفقود§git reflog && git branch recover {commit=abc1234}\n3§Remove file from all history§حذف ملف من كل التاريخ§git filter-repo --invert-paths --path {path=secret.txt}\n#Tags|الوسوم\n1§List tags§عرض الوسوم§git tag {*}§-l '{pattern=v1.*}'|Pattern|نمط¶-n|With messages|مع الرسائل¶--sort=-v:refname|Version sort|ترتيب الإصدارات\n1§Create tag§إنشاء وسم§git tag {*} {tag=v1.0.0} {commit?}§-a|Annotated|موصوف¶-m '{msg=release}'|Message|الرسالة¶-s|Signed|موقّع¶-f|Force|إجبار\n1§Delete tag§حذف وسم§git tag -d {tag}\n2§Push tag(s)§رفع الوسوم§git push {remote=origin} {what=@--tags,v1.0.0}\n#Advanced|متقدم\n3§Submodule§submodule — الوحدات الفرعية§git submodule {mode=@update --init --recursive,add,status,sync,foreach git pull} {url?}\n3§Worktree§worktree — نسخ عمل منفصلة§git worktree {mode=@list,add ../wt,remove ../wt,prune} {branch?}\n3§Archive§أرشفة§git archive --format={fmt=@tar.gz,zip} -o {out=release.tar.gz} {ref=HEAD}\n3§Garbage collect§تنظيف المستودع§git gc {*}§--aggressive|Aggressive|مكثف¶--prune=now|Prune now|حذف فوري\n3§Verify integrity§فحص السلامة§git fsck {*}§--full|Full|كامل¶--lost-found|Lost & found|المفقود\n3§Repo size§حجم المستودع§git count-objects -vH\n3§LFS track§تتبع LFS§git lfs {mode=@install,track '*.psd',ls-files,pull,status}\n3§Sparse checkout§checkout جزئي§git sparse-checkout {mode=@init --cone,set src,list,disable}\n3§Hooks directory§مجلد hooks§ls .git/hooks && chmod +x .git/hooks/{hook=pre-commit}\n3§Ignore file patterns§ملف التجاهل§echo '{pattern=node_modules/}' >> .gitignore\n3§Untrack ignored files§إيقاف تتبع المتجاهل§git rm -r --cached . && git add . && git commit -m 'untrack ignored files'\n"
   },
   {
    "meta": [
@@ -260,7 +260,7 @@
      ]
     ]
    ],
-   "text": "\n#Run containers|تشغيل الحاويات\n1§Run a container§تشغيل حاوية§docker run {*} {image=nginx:latest} {cmd?}§-d|Detached (background)|في الخلفية¶-it|Interactive TTY|تفاعلي مع طرفية¶--rm|Remove on exit|حذف عند الخروج¶--name {name=web}|Container name|اسم الحاوية¶-p {ports=8080:80}|Publish port host:container|نشر منفذ¶-P|Publish all exposed|نشر كل المنافذ¶-v {volume=mydata:/data}|Volume / bind mount|volume أو مجلد¶-e {env=KEY=value}|Environment variable|متغير بيئة¶--env-file {envfile=.env}|Env file|ملف متغيرات¶--network {network=bridge}|Network|الشبكة¶--restart {policy=@no,always,unless-stopped,on-failure}|Restart policy|سياسة إعادة التشغيل¶--memory {mem=512m}|Memory limit|حد الذاكرة¶--cpus {cpus=1.5}|CPU limit|حد المعالج¶-u {user=1000:1000}|Run as user|المستخدم¶-w {workdir=/app}|Working dir|مجلد العمل¶--entrypoint {entry=/bin/sh}|Override entrypoint|تغيير نقطة الدخول¶--hostname {hostname=web01}|Hostname|اسم المضيف¶--privileged|Privileged|صلاحيات كاملة¶--cap-add {cap=NET_ADMIN}|Add capability|إضافة capability¶--cap-drop {cap=ALL}|Drop capability|حذف capability¶--read-only|Read-only rootfs|نظام قراءة فقط¶--add-host {host=db:10.0.0.5}|Add hosts entry|إضافة مدخل hosts¶--dns {dns=8.8.8.8}|DNS server|خادم DNS¶--pull {pull=@always,missing,never}|Pull policy|سياسة السحب¶--platform {platform=linux/amd64}|Platform|المنصة¶--gpus all|All GPUs|كل كروت GPU¶-l {label=app=web}|Label|وسم¶--health-cmd '{hcmd=curl -f http://localhost/}'|Health check|فحص الصحة¶--log-driver {driver=json-file}|Log driver|مشغل السجلات¶--init|Use init|استخدام init¶--shm-size {shm=1g}|Shared memory|الذاكرة المشتركة¶--tmpfs {tmpfs=/tmp}|tmpfs mount|تركيب tmpfs¶--ulimit nofile={n=65535}|Open files limit|حد الملفات¶--ip {ip=172.18.0.10}|Static IP|IP ثابت¶--pid host|Host PID ns|PID المضيف\n1§Create without starting§إنشاء بدون تشغيل§docker create {*} {image=nginx}§--name {name=web}|Name|الاسم¶-p {ports=8080:80}|Port|المنفذ¶-v {volume=mydata:/data}|Volume|الحجم\n1§Quick throwaway shell§شل مؤقت§docker run --rm -it {image=alpine} {shell=@sh,bash}\n#Manage containers|إدارة الحاويات\n1§List containers§عرض الحاويات§docker ps {*}§-a|All (incl. stopped)|الكل مع المتوقفة¶-q|IDs only|المعرفات فقط¶-s|Show sizes|إظهار الأحجام¶-l|Latest|الأحدث¶-n {n=5}|Last N|آخر N¶--no-trunc|Full IDs|معرفات كاملة¶--filter {filter=status=exited}|Filter|تصفية¶--format '{{.Names}}\\t{{.Status}}\\t{{.Ports}}'|Format|صيغة\n1§Start container§تشغيل حاوية§docker start {*} {name=web}§-a|Attach|ربط¶-i|Interactive|تفاعلي\n1§Stop container§إيقاف حاوية§docker stop {*} {name=web}§-t {secs=10}|Timeout|المهلة\n1§Restart container§إعادة تشغيل§docker restart {*} {name=web}§-t {secs=10}|Timeout|المهلة\n2§Pause / unpause§إيقاف مؤقت§docker {mode=@pause,unpause} {name=web}\n2§Kill container§قتل حاوية§docker kill {*} {name=web}§-s {signal=SIGKILL}|Signal|الإشارة\n1§Remove container§حذف حاوية§docker rm {*} {name=web}§-f|Force|إجبار¶-v|With volumes|مع volumes¶-l {link=link}|Remove link|حذف الرابط\n2§Rename container§إعادة تسمية§docker rename {old=web} {new=web2}\n2§Update limits§تحديث الحدود§docker update {*} {name=web}§--memory {mem=1g}|Memory|الذاكرة¶--cpus {cpus=2}|CPUs|المعالج¶--restart {policy=@always,no,unless-stopped,on-failure}|Restart policy|إعادة التشغيل\n2§Wait for exit§انتظار الخروج§docker wait {name=web}\n2§Attach to running§الاتصال بحاوية§docker attach {*} {name=web}§--no-stdin|No stdin|بدون إدخال¶--sig-proxy=false|No signal proxy|بدون تمرير الإشارات\n1§Execute in container§تنفيذ داخل حاوية§docker exec {*} {name=web} {cmd=sh}§-it|Interactive TTY|تفاعلي مع طرفية¶-u {user=root}|User|المستخدم¶-w {workdir=/app}|Working dir|مجلد العمل¶-e {env=KEY=value}|Env var|متغير¶-d|Detached|في الخلفية¶--privileged|Privileged|صلاحيات كاملة\n1§Container logs§سجلات الحاوية§docker logs {*} {name=web}§-f|Follow|متابعة¶--tail {n=100}|Last N lines|آخر N سطر¶--since {since=10m}|Since|منذ¶--until {until=5m}|Until|حتى¶-t|Timestamps|الوقت¶--details|Details|تفاصيل\n1§Live resource usage§استهلاك الموارد§docker stats {*} {name?}§--no-stream|One snapshot|لقطة واحدة¶-a|All|الكل¶--format 'table {{.Name}}\\t{{.CPUPerc}}\\t{{.MemUsage}}'|Format|صيغة\n2§Processes in container§عمليات الحاوية§docker top {name=web}\n2§Port mappings§المنافذ§docker port {name=web} {port?}\n1§Inspect§فحص§docker inspect {*} {name=web}§-f '{{.State.Status}}'|State|الحالة¶-f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}'|IP address|عنوان IP¶-f '{{json .Config.Env}}'|Env as JSON|المتغيرات JSON¶-f '{{.HostConfig.RestartPolicy.Name}}'|Restart policy|سياسة الإعادة¶--type {type=container}|Object type|نوع الكائن¶-s|Sizes|الأحجام\n2§Filesystem changes§تغييرات الملفات§docker diff {name=web}\n1§Copy files§نسخ الملفات§docker cp {src=./file.txt} {name=web}:{dst=/tmp/}\n2§Copy files out§نسخ ملفات للخارج§docker cp {name=web}:{src=/etc/nginx/nginx.conf} {dst=.}\n2§Commit container to image§حفظ الحاوية كصورة§docker commit {*} {name=web} {image=myimage:v1}§-m '{msg=changes}'|Message|الرسالة¶-a '{author=me}'|Author|المؤلف¶-p|Pause during commit|إيقاف أثناء الحفظ\n2§Export / import filesystem§تصدير / استيراد§docker export {name=web} -o {file=web.tar}\n2§Events stream§أحداث Docker§docker events {*}§--since {since=1h}|Since|منذ¶--filter {filter=type=container}|Filter|تصفية\n1§Remove stopped containers§حذف المتوقفة§docker container prune {*}§-f|No prompt|بدون سؤال¶--filter {filter=until=24h}|Filter|تصفية\n#Images|الصور\n1§List images§عرض الصور§docker images {*} {name?}§-a|All|الكل¶-q|IDs only|المعرفات فقط¶--digests|Digests|البصمات¶--filter dangling=true|Dangling|المعلقة¶--format '{{.Repository}}:{{.Tag}} {{.Size}}'|Format|صيغة\n1§Pull image§تحميل صورة§docker pull {*} {image=nginx:latest}§-a|All tags|كل tags¶--platform {platform=linux/arm64}|Platform|المنصة¶-q|Quiet|صامت\n1§Push image§رفع صورة§docker push {*} {image=registry.example.com/app:1.0}§-a|All tags|كل tags\n1§Tag image§وسم صورة§docker tag {src=app:latest} {dst=registry.example.com/app:1.0}\n1§Build image§بناء صورة§docker build {*} {context=.}§-t {tag=app:1.0}|Tag|الوسم¶-f {file=Dockerfile}|Dockerfile|ملف Dockerfile¶--build-arg {arg=VER=1.0}|Build arg|وسيط بناء¶--target {stage=prod}|Target stage|مرحلة محددة¶--no-cache|No cache|بدون كاش¶--pull|Always pull base|سحب القاعدة دائماً¶--platform {platform=linux/amd64}|Platform|المنصة¶--progress=plain|Plain output|إخراج نصي¶--label {label=version=1.0}|Label|وسم¶-q|Quiet|صامت¶--network {network=host}|Build network|شبكة البناء¶--secret id={id=mysecret},src={src=secret.txt}|Secret|سر¶--squash|Squash|ضغط الطبقات\n2§Build multi-arch & push§بناء متعدد المعماريات§docker buildx build --platform {platforms=linux/amd64,linux/arm64} -t {tag=registry/app:1.0} {*} {context=.}§--push|Push|رفع¶--load|Load locally|تحميل محلياً¶--cache-from type=registry,ref={ref=registry/app:cache}|Cache from|كاش من\n2§Create buildx builder§إنشاء builder§docker buildx create --name {name=mybuilder} --use\n2§Image history§تاريخ الصورة§docker history {*} {image=nginx}§--no-trunc|Full|كامل¶-H|Human|مقروء\n1§Remove image§حذف صورة§docker rmi {*} {image}§-f|Force|إجبار¶--no-prune|Keep untagged|إبقاء غير الموسومة\n1§Prune images§تنظيف الصور§docker image prune {*}§-a|All unused|كل غير المستخدم¶-f|No prompt|بدون سؤال¶--filter {filter=until=24h}|Filter|تصفية\n2§Save image to tar§حفظ صورة في ملف§docker save -o {file=image.tar} {image=nginx}\n2§Load image from tar§تحميل صورة من ملف§docker load -i {file=image.tar}\n2§Import from tarball§استيراد من أرشيف§docker import {file=rootfs.tar} {image=myimage:v1}\n1§Search Docker Hub§بحث في Docker Hub§docker search {*} {term=nginx}§--limit {n=10}|Limit|الحد¶--filter is-official=true|Official only|الرسمية فقط¶--filter stars={stars=100}|Min stars|أدنى نجوم\n2§Scan image vulnerabilities§فحص ثغرات الصورة§docker scout cves {image=nginx:latest}\n#Networks|الشبكات\n1§List networks§عرض الشبكات§docker network ls {*}§--filter driver=bridge|Bridge|جسر¶--no-trunc|Full IDs|معرفات كاملة\n1§Create network§إنشاء شبكة§docker network create {*} {name=mynet}§-d {driver=@bridge,overlay,macvlan,host}|Driver|المشغل¶--subnet {subnet=172.20.0.0/16}|Subnet|الشبكة الفرعية¶--gateway {gw=172.20.0.1}|Gateway|البوابة¶--ip-range {range=172.20.240.0/20}|IP range|نطاق IP¶--internal|Internal only|داخلية فقط¶--attachable|Attachable|قابلة للربط¶--ipv6|IPv6|IPv6\n1§Inspect network§فحص شبكة§docker network inspect {name=bridge}\n1§Connect container§ربط حاوية بشبكة§docker network connect {*} {network=mynet} {name=web}§--ip {ip=172.20.0.10}|Static IP|IP ثابت¶--alias {alias=db}|Alias|اسم بديل\n1§Disconnect container§فصل حاوية§docker network disconnect {network=mynet} {name=web}\n1§Remove / prune networks§حذف الشبكات§docker network {mode=@rm,prune -f} {name?}\n#Volumes|Volumes\n1§List volumes§عرض volumes§docker volume ls {*}§-q|Names only|الأسماء فقط¶--filter dangling=true|Unused|غير المستخدمة\n1§Create volume§إنشاء volume§docker volume create {*} {name=mydata}§--driver {driver=local}|Driver|المشغل¶--label {label=env=prod}|Label|وسم¶-o type=nfs -o o=addr={addr=10.0.0.5},rw -o device=:{export=/srv/share}|NFS volume|volume على NFS\n1§Inspect volume§فحص volume§docker volume inspect {name=mydata}\n1§Remove volume§حذف volume§docker volume rm {*} {name}§-f|Force|إجبار\n1§Prune volumes§تنظيف volumes§docker volume prune {*}§-f|No prompt|بدون سؤال¶-a|All unused|كل غير المستخدم\n2§Backup volume to tar§نسخ احتياطي لـ volume§docker run --rm -v {volume=mydata}:/data -v $PWD:/backup alpine tar czf /backup/{file=mydata.tar.gz} -C /data .\n2§Restore volume from tar§استرجاع volume§docker run --rm -v {volume=mydata}:/data -v $PWD:/backup alpine tar xzf /backup/{file=mydata.tar.gz} -C /data\n#System & registry|النظام و registry\n1§Docker info§معلومات Docker§docker info\n1§Docker version§إصدار Docker§docker version {*}§--format '{{.Server.Version}}'|Server version|إصدار الخادم\n1§Disk usage§استهلاك المساحة§docker system df {*}§-v|Verbose|تفصيل\n1§System prune§تنظيف النظام§docker system prune {*}§-a|All unused images|كل الصور غير المستخدمة¶--volumes|Include volumes|مع volumes¶-f|No prompt|بدون سؤال¶--filter {filter=until=72h}|Filter|تصفية\n1§Login to registry§تسجيل الدخول§docker login {*} {registry?}§-u {user=myuser}|Username|المستخدم¶-p {password=secret}|Password (insecure)|كلمة المرور (غير آمن)¶--password-stdin|Password from stdin|كلمة المرور من stdin\n1§Logout§تسجيل الخروج§docker logout {registry?}\n2§Contexts (remote hosts)§السياقات (أجهزة بعيدة)§docker context {mode=@ls,create remote --docker host=ssh://user@host,use remote,rm remote,inspect}\n2§Daemon config§إعداد daemon§nano /etc/docker/daemon.json && systemctl restart docker\n2§Run private registry§تشغيل registry خاص§docker run -d -p {port=5000}:5000 --restart=always --name registry {*} registry:2§-v registry-data:/var/lib/registry|Persist data|حفظ البيانات\n2§Rootless setup§تثبيت rootless§dockerd-rootless-setuptool.sh install\n#Docker Compose|Docker Compose\n1§Compose up§تشغيل Compose§docker compose {cf?} up {*} {svc?}§-d|Detached|في الخلفية¶--build|Rebuild images|إعادة بناء الصور¶--force-recreate|Force recreate|إعادة إنشاء إجبارية¶--no-deps|No dependencies|بدون اعتماديات¶--scale {svc=web}={n=3}|Scale|تكبير العدد¶--remove-orphans|Remove orphans|حذف اليتيمة¶--pull {pull=@always,missing,never}|Pull policy|سياسة السحب¶--wait|Wait healthy|انتظار الصحة¶--profile {profile=dev}|Profile|مجموعة خدمات¶--abort-on-container-exit|Stop all on exit|إيقاف الكل عند الخروج\n1§Compose down§إيقاف Compose§docker compose {cf?} down {*}§-v|Remove volumes|حذف volumes¶--rmi {what=@all,local}|Remove images|حذف الصور¶--remove-orphans|Remove orphans|حذف اليتيمة¶-t {secs=10}|Timeout|المهلة\n1§Compose status§حالة الخدمات§docker compose {cf?} ps {*}§-a|All|الكل¶--services|Names only|الأسماء فقط¶--format json|JSON|JSON\n1§Compose logs§سجلات Compose§docker compose {cf?} logs {*} {svc?}§-f|Follow|متابعة¶--tail {n=100}|Last N|آخر N¶-t|Timestamps|الوقت¶--since {since=10m}|Since|منذ\n1§Compose exec§تنفيذ في خدمة§docker compose {cf?} exec {*} {svc=web} {cmd=sh}§-u {user=root}|User|المستخدم¶-e {env=KEY=value}|Env|متغير¶-T|No TTY|بدون طرفية\n2§Compose run one-off§تشغيل مؤقت§docker compose {cf?} run {*} {svc=web} {cmd?}§--rm|Remove after|حذف بعد التنفيذ¶-e {env=KEY=value}|Env|متغير¶--no-deps|No deps|بدون اعتماديات¶--service-ports|Publish ports|نشر المنافذ¶-d|Detached|في الخلفية\n1§Compose build§بناء Compose§docker compose {cf?} build {*} {svc?}§--no-cache|No cache|بدون كاش¶--pull|Pull base|سحب القاعدة¶--build-arg {arg=VER=1}|Build arg|وسيط بناء\n1§Compose pull / push§سحب / رفع§docker compose {cf?} {mode=@pull,push} {svc?}\n1§Start / stop / restart§تشغيل / إيقاف / إعادة§docker compose {cf?} {mode=@start,stop,restart,pause,unpause,kill} {svc?}\n2§Validate & show config§فحص وعرض الإعداد§docker compose {cf?} config {*}§-q|Validate only|فحص فقط¶--services|Services|الخدمات¶--volumes|Volumes|الأحجام¶--images|Images|الصور\n2§List projects§قائمة المشاريع§docker compose ls {*}§-a|All|الكل\n2§Copy files§نسخ ملفات§docker compose {cf?} cp {src=web:/app/file} {dst=.}\n2§Images / top§الصور / العمليات§docker compose {cf?} {mode=@images,top,port web 80,events}\n2§Remove stopped§حذف المتوقفة§docker compose {cf?} rm {*} {svc?}§-f|Force|إجبار¶-v|With volumes|مع volumes¶-s|Stop first|إيقاف أولاً\n3§Watch for changes§مراقبة التغييرات§docker compose {cf?} watch\n#Swarm|Swarm\n2§Init swarm§بدء Swarm§docker swarm init {*}§--advertise-addr {ip=192.168.1.10}|Advertise address|عنوان الإعلان\n2§Join token§توكن الانضمام§docker swarm join-token {role=@worker,manager}\n2§Join swarm§الانضمام لـ Swarm§docker swarm join --token {token} {host=192.168.1.10}:2377\n2§Leave swarm§مغادرة Swarm§docker swarm leave {*}§--force|Force|إجبار\n2§List nodes§عرض العقد§docker node {mode=@ls,inspect self,promote node1,demote node1,rm node1} {*}§--pretty|Pretty|منسق\n2§Create service§إنشاء خدمة§docker service create {*} {image=nginx}§--name {name=web}|Name|الاسم¶--replicas {n=3}|Replicas|النسخ¶-p {ports=80:80}|Publish|نشر منفذ¶--network {network=mynet}|Network|الشبكة¶--mount type=volume,src={vol=data},dst={dst=/data}|Mount|ربط¶-e {env=KEY=value}|Env|متغير¶--constraint 'node.role==worker'|Worker nodes only|عقد worker فقط¶--limit-memory {mem=256M}|Memory limit|حد الذاكرة¶--update-delay {delay=10s}|Update delay|فاصل التحديث¶--secret {secret=db_pw}|Secret|سر¶--mode global|Global mode|وضع global\n2§Services overview§عرض الخدمات§docker service {mode=@ls,ps web,inspect --pretty web,logs -f web}\n2§Scale service§تغيير عدد النسخ§docker service scale {svc=web}={n=5}\n2§Update service§تحديث خدمة§docker service update {*} {svc=web}§--image {image=nginx:1.27}|New image|صورة جديدة¶--replicas {n=3}|Replicas|النسخ¶--force|Force rolling restart|إعادة تشغيل إجبارية¶--env-add {env=KEY=value}|Add env|إضافة متغير¶--rollback|Rollback|تراجع\n2§Remove service§حذف خدمة§docker service rm {svc=web}\n2§Deploy stack§نشر Stack§docker stack deploy {*} -c {file=stack.yml} {stack=mystack}§--with-registry-auth|Registry auth|مصادقة registry¶--prune|Prune|حذف القديم\n2§Stack commands§أوامر Stack§docker stack {mode=@ls,ps mystack,services mystack,rm mystack}\n2§Secrets & configs§الأسرار والإعدادات§docker {mode=@secret ls,secret create db_pw -,config ls,config create app_conf ./app.conf}\n"
+   "text": "\n#Run containers|تشغيل الحاويات\n1§Run a container§تشغيل حاوية§docker run {*} {image=nginx:latest} {cmd?}§-d|Detached (background)|في الخلفية¶-it|Interactive TTY|تفاعلي مع طرفية¶--rm|Remove on exit|حذف عند الخروج¶--name {name=web}|Container name|اسم الحاوية¶-p {ports=8080:80}|Publish port host:container|نشر منفذ¶-P|Publish all exposed|نشر كل المنافذ¶-v {volume=mydata:/data}|Volume / bind mount|volume أو مجلد¶-e {env=KEY=value}|Environment variable|متغير بيئة¶--env-file {envfile=.env}|Env file|ملف متغيرات¶--network {network=bridge}|Network|الشبكة¶--restart {policy=@no,always,unless-stopped,on-failure}|Restart policy|سياسة إعادة التشغيل¶--memory {mem=512m}|Memory limit|حد الذاكرة¶--cpus {cpus=1.5}|CPU limit|حد المعالج¶-u {user=1000:1000}|Run as user|المستخدم¶-w {workdir=/app}|Working dir|مجلد العمل¶--entrypoint {entry=/bin/sh}|Override entrypoint|تغيير نقطة الدخول¶--hostname {hostname=web01}|Hostname|اسم المضيف¶--privileged|Privileged|صلاحيات كاملة¶--cap-add {cap=NET_ADMIN}|Add capability|إضافة capability¶--cap-drop {cap=ALL}|Drop capability|حذف capability¶--read-only|Read-only rootfs|نظام قراءة فقط¶--add-host {host=db:10.0.0.5}|Add hosts entry|إضافة مدخل hosts¶--dns {dns=8.8.8.8}|DNS server|خادم DNS¶--pull {pull=@always,missing,never}|Pull policy|سياسة السحب¶--platform {platform=linux/amd64}|Platform|المنصة¶--gpus all|All GPUs|كل كروت GPU¶-l {label=app=web}|Label|وسم¶--health-cmd '{hcmd=curl -f http://localhost/}'|Health check|فحص الصحة¶--log-driver {driver=json-file}|Log driver|مشغل السجلات¶--init|Use init|استخدام init¶--shm-size {shm=1g}|Shared memory|الذاكرة المشتركة¶--tmpfs {tmpfs=/tmp}|tmpfs mount|تركيب tmpfs¶--ulimit nofile={n=65535}|Open files limit|حد الملفات¶--ip {ip=172.18.0.10}|Static IP|IP ثابت¶--pid host|Host PID ns|PID المضيف\n1§Create without starting§إنشاء بدون تشغيل§docker create {*} {image=nginx}§--name {name=web}|Name|الاسم¶-p {ports=8080:80}|Port|المنفذ¶-v {volume=mydata:/data}|Volume|الحجم\n1§Quick throwaway shell§شل مؤقت§docker run --rm -it {image=alpine} {shell=@sh,bash}\n#Manage containers|إدارة الحاويات\n1§List containers§عرض الحاويات§docker ps {*}§-a|All (incl. stopped)|الكل مع المتوقفة¶-q|IDs only|المعرفات فقط¶-s|Show sizes|إظهار الأحجام¶-l|Latest|الأحدث¶-n {n=5}|Last N|آخر N¶--no-trunc|Full IDs|معرفات كاملة¶--filter {filter=status=exited}|Filter|تصفية¶--format '{{.Names}}\\t{{.Status}}\\t{{.Ports}}'|Format|صيغة\n1§Start container§تشغيل حاوية§docker start {*} {name=web}§-a|Attach|ربط¶-i|Interactive|تفاعلي\n1§Stop container§إيقاف حاوية§docker stop {*} {name=web}§-t {secs=10}|Timeout|المهلة\n1§Restart container§إعادة تشغيل§docker restart {*} {name=web}§-t {secs=10}|Timeout|المهلة\n2§Pause / unpause§إيقاف مؤقت§docker {mode=@pause,unpause} {name=web}\n2§Kill container§قتل حاوية§docker kill {*} {name=web}§-s {signal=SIGKILL}|Signal|الإشارة\n1§Remove container§حذف حاوية§docker rm {*} {name=web}§-f|Force|إجبار¶-v|With volumes|مع volumes¶-l {link=link}|Remove link|حذف الرابط\n2§Rename container§إعادة تسمية§docker rename {old=web} {new=web2}\n2§Update limits§تحديث الحدود§docker update {*} {name=web}§--memory {mem=1g}|Memory|الذاكرة¶--cpus {cpus=2}|CPUs|المعالج¶--restart {policy=@always,no,unless-stopped,on-failure}|Restart policy|إعادة التشغيل\n2§Wait for exit§انتظار الخروج§docker wait {name=web}\n2§Attach to running§الاتصال بحاوية§docker attach {*} {name=web}§--no-stdin|No stdin|بدون إدخال¶--sig-proxy=false|No signal proxy|بدون تمرير الإشارات\n1§Execute in container§تنفيذ داخل حاوية§docker exec {*} {name=web} {cmd=sh}§-it|Interactive TTY|تفاعلي مع طرفية¶-u {user=root}|User|المستخدم¶-w {workdir=/app}|Working dir|مجلد العمل¶-e {env=KEY=value}|Env var|متغير¶-d|Detached|في الخلفية¶--privileged|Privileged|صلاحيات كاملة\n1§Container logs§سجلات الحاوية§docker logs {*} {name=web}§-f|Follow|متابعة¶--tail {n=100}|Last N lines|آخر N سطر¶--since {since=10m}|Since|منذ¶--until {until=5m}|Until|حتى¶-t|Timestamps|الوقت¶--details|Details|تفاصيل\n1§Live resource usage§استهلاك الموارد§docker stats {*} {name?}§--no-stream|One snapshot|لقطة واحدة¶-a|All|الكل¶--format 'table {{.Name}}\\t{{.CPUPerc}}\\t{{.MemUsage}}'|Format|صيغة\n2§Processes in container§عمليات الحاوية§docker top {name=web}\n2§Port mappings§المنافذ§docker port {name=web} {port?}\n1§Inspect§فحص§docker inspect {*} {name=web}§-f '{{.State.Status}}'|State|الحالة¶-f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}'|IP address|عنوان IP¶-f '{{json .Config.Env}}'|Env as JSON|المتغيرات JSON¶-f '{{.HostConfig.RestartPolicy.Name}}'|Restart policy|سياسة الإعادة¶--type {type=container}|Object type|نوع الكائن¶-s|Sizes|الأحجام\n2§Filesystem changes§تغييرات الملفات§docker diff {name=web}\n1§Copy files§نسخ الملفات§docker cp {src=./file.txt} {name=web}:{dst=/tmp/}\n2§Copy files out§نسخ ملفات للخارج§docker cp {name=web}:{src=/etc/nginx/nginx.conf} {dst=.}\n2§Commit container to image§حفظ الحاوية كصورة§docker commit {*} {name=web} {image=myimage:v1}§-m '{msg=changes}'|Message|الرسالة¶-a '{author=me}'|Author|المؤلف¶-p|Pause during commit|إيقاف أثناء الحفظ\n2§Export / import filesystem§تصدير / استيراد§docker export {name=web} -o {file=web.tar}\n2§Events stream§أحداث Docker§docker events {*}§--since {since=1h}|Since|منذ¶--filter {filter=type=container}|Filter|تصفية\n1§Remove stopped containers§حذف المتوقفة§docker container prune {*}§-f|No prompt|بدون سؤال¶--filter {filter=until=24h}|Filter|تصفية\n#Images|الصور\n1§List images§عرض الصور§docker images {*} {name?}§-a|All|الكل¶-q|IDs only|المعرفات فقط¶--digests|Digests|البصمات¶--filter dangling=true|Dangling|المعلقة¶--format '{{.Repository}}:{{.Tag}} {{.Size}}'|Format|صيغة\n1§Pull image§تحميل صورة§docker pull {*} {image=nginx:latest}§-a|All tags|كل tags¶--platform {platform=linux/arm64}|Platform|المنصة¶-q|Quiet|صامت\n1§Push image§رفع صورة§docker push {*} {image=registry.example.com/app:1.0}§-a|All tags|كل tags\n1§Tag image§وسم صورة§docker tag {src=app:latest} {dst=registry.example.com/app:1.0}\n1§Build image§بناء صورة§docker build {*} {context=.}§-t {tag=app:1.0}|Tag|الوسم¶-f {file=Dockerfile}|Dockerfile|ملف Dockerfile¶--build-arg {arg=VER=1.0}|Build arg|وسيط بناء¶--target {stage=prod}|Target stage|مرحلة محددة¶--no-cache|No cache|بدون كاش¶--pull|Always pull base|سحب القاعدة دائماً¶--platform {platform=linux/amd64}|Platform|المنصة¶--progress=plain|Plain output|إخراج نصي¶--label {label=version=1.0}|Label|وسم¶-q|Quiet|صامت¶--network {network=host}|Build network|شبكة البناء¶--secret id={id=mysecret},src={src=secret.txt}|Secret|سر¶--squash|Squash|ضغط الطبقات\n2§Build multi-arch & push§بناء متعدد المعماريات§docker buildx build --platform {platforms=linux/amd64,linux/arm64} -t {tag=registry/app:1.0} {*} {context=.}§--push|Push|رفع¶--load|Load locally|تحميل محلياً¶--cache-from type=registry,ref={ref=registry/app:cache}|Cache from|كاش من\n2§Create buildx builder§إنشاء builder§docker buildx create --name {name=mybuilder} --use\n2§Image history§تاريخ الصورة§docker history {*} {image=nginx}§--no-trunc|Full|كامل¶-H|Human|مقروء\n1§Remove image§حذف صورة§docker rmi {*} {image}§-f|Force|إجبار¶--no-prune|Keep untagged|إبقاء غير الموسومة\n1§Prune images§تنظيف الصور§docker image prune {*}§-a|All unused|كل غير المستخدم¶-f|No prompt|بدون سؤال¶--filter {filter=until=24h}|Filter|تصفية\n2§Save image to tar§حفظ صورة في ملف§docker save -o {file=image.tar} {image=nginx}\n2§Load image from tar§تحميل صورة من ملف§docker load -i {file=image.tar}\n2§Import from tarball§استيراد من أرشيف§docker import {file=rootfs.tar} {image=myimage:v1}\n1§Search Docker Hub§بحث في Docker Hub§docker search {*} {term=nginx}§--limit {n=10}|Limit|الحد¶--filter is-official=true|Official only|الرسمية فقط¶--filter stars={stars=100}|Min stars|أدنى نجوم\n2§Scan image vulnerabilities§فحص ثغرات الصورة§docker scout cves {image=nginx:latest}\n#Networks|الشبكات\n1§List networks§عرض الشبكات§docker network ls {*}§--filter driver=bridge|Bridge|جسر¶--no-trunc|Full IDs|معرفات كاملة\n1§Create network§إنشاء شبكة§docker network create {*} {name=mynet}§-d {driver=@bridge,overlay,macvlan,host}|Driver|المشغل¶--subnet {subnet=172.20.0.0/16}|Subnet|الشبكة الفرعية¶--gateway {gw=172.20.0.1}|Gateway|البوابة¶--ip-range {range=172.20.240.0/20}|IP range|نطاق IP¶--internal|Internal only|داخلية فقط¶--attachable|Attachable|قابلة للربط¶--ipv6|IPv6|IPv6\n1§Inspect network§فحص شبكة§docker network inspect {name=bridge}\n1§Connect container§ربط حاوية بشبكة§docker network connect {*} {network=mynet} {name=web}§--ip {ip=172.20.0.10}|Static IP|IP ثابت¶--alias {alias=db}|Alias|اسم بديل\n1§Disconnect container§فصل حاوية§docker network disconnect {network=mynet} {name=web}\n1§Remove / prune networks§حذف الشبكات§docker network {mode=@rm,prune -f} {name?}\n#Volumes|الأحجام\n1§List volumes§عرض volumes§docker volume ls {*}§-q|Names only|الأسماء فقط¶--filter dangling=true|Unused|غير المستخدمة\n1§Create volume§إنشاء volume§docker volume create {*} {name=mydata}§--driver {driver=local}|Driver|المشغل¶--label {label=env=prod}|Label|وسم¶-o type=nfs -o o=addr={addr=10.0.0.5},rw -o device=:{export=/srv/share}|NFS volume|volume على NFS\n1§Inspect volume§فحص volume§docker volume inspect {name=mydata}\n1§Remove volume§حذف volume§docker volume rm {*} {name}§-f|Force|إجبار\n1§Prune volumes§تنظيف volumes§docker volume prune {*}§-f|No prompt|بدون سؤال¶-a|All unused|كل غير المستخدم\n2§Backup volume to tar§نسخ احتياطي لـ volume§docker run --rm -v {volume=mydata}:/data -v $PWD:/backup alpine tar czf /backup/{file=mydata.tar.gz} -C /data .\n2§Restore volume from tar§استرجاع volume§docker run --rm -v {volume=mydata}:/data -v $PWD:/backup alpine tar xzf /backup/{file=mydata.tar.gz} -C /data\n#System & registry|النظام و registry\n1§Docker info§معلومات Docker§docker info\n1§Docker version§إصدار Docker§docker version {*}§--format '{{.Server.Version}}'|Server version|إصدار الخادم\n1§Disk usage§استهلاك المساحة§docker system df {*}§-v|Verbose|تفصيل\n1§System prune§تنظيف النظام§docker system prune {*}§-a|All unused images|كل الصور غير المستخدمة¶--volumes|Include volumes|مع volumes¶-f|No prompt|بدون سؤال¶--filter {filter=until=72h}|Filter|تصفية\n1§Login to registry§تسجيل الدخول§docker login {*} {registry?}§-u {user=myuser}|Username|المستخدم¶-p {password=secret}|Password (insecure)|كلمة المرور (غير آمن)¶--password-stdin|Password from stdin|كلمة المرور من stdin\n1§Logout§تسجيل الخروج§docker logout {registry?}\n2§Contexts (remote hosts)§السياقات (أجهزة بعيدة)§docker context {mode=@ls,create remote --docker host=ssh://user@host,use remote,rm remote,inspect}\n2§Daemon config§إعداد daemon§nano /etc/docker/daemon.json && systemctl restart docker\n2§Run private registry§تشغيل registry خاص§docker run -d -p {port=5000}:5000 --restart=always --name registry {*} registry:2§-v registry-data:/var/lib/registry|Persist data|حفظ البيانات\n2§Rootless setup§تثبيت rootless§dockerd-rootless-setuptool.sh install\n#Docker Compose|Docker Compose\n1§Compose up§تشغيل Compose§docker compose {cf?} up {*} {svc?}§-d|Detached|في الخلفية¶--build|Rebuild images|إعادة بناء الصور¶--force-recreate|Force recreate|إعادة إنشاء إجبارية¶--no-deps|No dependencies|بدون اعتماديات¶--scale {svc=web}={n=3}|Scale|تكبير العدد¶--remove-orphans|Remove orphans|حذف اليتيمة¶--pull {pull=@always,missing,never}|Pull policy|سياسة السحب¶--wait|Wait healthy|انتظار الصحة¶--profile {profile=dev}|Profile|مجموعة خدمات¶--abort-on-container-exit|Stop all on exit|إيقاف الكل عند الخروج\n1§Compose down§إيقاف Compose§docker compose {cf?} down {*}§-v|Remove volumes|حذف volumes¶--rmi {what=@all,local}|Remove images|حذف الصور¶--remove-orphans|Remove orphans|حذف اليتيمة¶-t {secs=10}|Timeout|المهلة\n1§Compose status§حالة الخدمات§docker compose {cf?} ps {*}§-a|All|الكل¶--services|Names only|الأسماء فقط¶--format json|JSON|JSON\n1§Compose logs§سجلات Compose§docker compose {cf?} logs {*} {svc?}§-f|Follow|متابعة¶--tail {n=100}|Last N|آخر N¶-t|Timestamps|الوقت¶--since {since=10m}|Since|منذ\n1§Compose exec§تنفيذ في خدمة§docker compose {cf?} exec {*} {svc=web} {cmd=sh}§-u {user=root}|User|المستخدم¶-e {env=KEY=value}|Env|متغير¶-T|No TTY|بدون طرفية\n2§Compose run one-off§تشغيل مؤقت§docker compose {cf?} run {*} {svc=web} {cmd?}§--rm|Remove after|حذف بعد التنفيذ¶-e {env=KEY=value}|Env|متغير¶--no-deps|No deps|بدون اعتماديات¶--service-ports|Publish ports|نشر المنافذ¶-d|Detached|في الخلفية\n1§Compose build§بناء Compose§docker compose {cf?} build {*} {svc?}§--no-cache|No cache|بدون كاش¶--pull|Pull base|سحب القاعدة¶--build-arg {arg=VER=1}|Build arg|وسيط بناء\n1§Compose pull / push§سحب / رفع§docker compose {cf?} {mode=@pull,push} {svc?}\n1§Start / stop / restart§تشغيل / إيقاف / إعادة§docker compose {cf?} {mode=@start,stop,restart,pause,unpause,kill} {svc?}\n2§Validate & show config§فحص وعرض الإعداد§docker compose {cf?} config {*}§-q|Validate only|فحص فقط¶--services|Services|الخدمات¶--volumes|Volumes|الأحجام¶--images|Images|الصور\n2§List projects§قائمة المشاريع§docker compose ls {*}§-a|All|الكل\n2§Copy files§نسخ ملفات§docker compose {cf?} cp {src=web:/app/file} {dst=.}\n2§Images / top§الصور / العمليات§docker compose {cf?} {mode=@images,top,port web 80,events}\n2§Remove stopped§حذف المتوقفة§docker compose {cf?} rm {*} {svc?}§-f|Force|إجبار¶-v|With volumes|مع volumes¶-s|Stop first|إيقاف أولاً\n3§Watch for changes§مراقبة التغييرات§docker compose {cf?} watch\n#Swarm|Swarm\n2§Init swarm§بدء Swarm§docker swarm init {*}§--advertise-addr {ip=192.168.1.10}|Advertise address|عنوان الإعلان\n2§Join token§توكن الانضمام§docker swarm join-token {role=@worker,manager}\n2§Join swarm§الانضمام لـ Swarm§docker swarm join --token {token} {host=192.168.1.10}:2377\n2§Leave swarm§مغادرة Swarm§docker swarm leave {*}§--force|Force|إجبار\n2§List nodes§عرض العقد§docker node {mode=@ls,inspect self,promote node1,demote node1,rm node1} {*}§--pretty|Pretty|منسق\n2§Create service§إنشاء خدمة§docker service create {*} {image=nginx}§--name {name=web}|Name|الاسم¶--replicas {n=3}|Replicas|النسخ¶-p {ports=80:80}|Publish|نشر منفذ¶--network {network=mynet}|Network|الشبكة¶--mount type=volume,src={vol=data},dst={dst=/data}|Mount|ربط¶-e {env=KEY=value}|Env|متغير¶--constraint 'node.role==worker'|Worker nodes only|عقد worker فقط¶--limit-memory {mem=256M}|Memory limit|حد الذاكرة¶--update-delay {delay=10s}|Update delay|فاصل التحديث¶--secret {secret=db_pw}|Secret|سر¶--mode global|Global mode|وضع global\n2§Services overview§عرض الخدمات§docker service {mode=@ls,ps web,inspect --pretty web,logs -f web}\n2§Scale service§تغيير عدد النسخ§docker service scale {svc=web}={n=5}\n2§Update service§تحديث خدمة§docker service update {*} {svc=web}§--image {image=nginx:1.27}|New image|صورة جديدة¶--replicas {n=3}|Replicas|النسخ¶--force|Force rolling restart|إعادة تشغيل إجبارية¶--env-add {env=KEY=value}|Add env|إضافة متغير¶--rollback|Rollback|تراجع\n2§Remove service§حذف خدمة§docker service rm {svc=web}\n2§Deploy stack§نشر Stack§docker stack deploy {*} -c {file=stack.yml} {stack=mystack}§--with-registry-auth|Registry auth|مصادقة registry¶--prune|Prune|حذف القديم\n2§Stack commands§أوامر Stack§docker stack {mode=@ls,ps mystack,services mystack,rm mystack}\n2§Secrets & configs§الأسرار والإعدادات§docker {mode=@secret ls,secret create db_pw -,config ls,config create app_conf ./app.conf}\n"
   },
   {
    "meta": [
@@ -452,7 +452,7 @@
      ]
     ]
    ],
-   "text": "\n#Ad-hoc commands|الأوامر المباشرة\n1§Ping hosts§اختبار الاتصال§ansible {pattern=all} -m ping {*}§<<AN>>\n1§Run shell command§تنفيذ أمر§ansible {pattern=all} -m {module=@shell,command,raw} -a '{cmd=uptime}' {*}§<<AN>>\n1§Gather facts§جمع الحقائق§ansible {pattern=all} -m setup {*}§-a 'filter={filter=ansible_distribution*}'|Filter|تصفية¶<<AN>>\n2§Install package§تثبيت حزمة§ansible {pattern=all} -m {module=@package,apt,dnf,yum} -a 'name={pkg=nginx} state={state=@present,latest,absent}' {*}§<<AN>>\n2§Manage service§إدارة خدمة§ansible {pattern=all} -m service -a 'name={svc=nginx} state={state=@started,stopped,restarted,reloaded} enabled={en=@yes,no}' {*}§<<AN>>\n2§Copy file§نسخ ملف§ansible {pattern=all} -m copy -a 'src={src=./file} dest={dst=/tmp/file} mode={mode=0644}' {*}§<<AN>>\n2§Fetch file§جلب ملف§ansible {pattern=all} -m fetch -a 'src={src=/etc/hosts} dest={dst=./fetched/}' {*}§<<AN>>\n2§Create user§إنشاء مستخدم§ansible {pattern=all} -m user -a 'name={user=bob} groups={groups=sudo} shell=/bin/bash state=present' {*}§<<AN>>\n2§Edit a line in file§تعديل سطر في ملف§ansible {pattern=all} -m lineinfile -a 'path={path=/etc/hosts} line=\"{line=10.0.0.5 db}\" state=present' {*}§<<AN>>\n2§Create directory§إنشاء مجلد§ansible {pattern=all} -m file -a 'path={path=/opt/app} state=directory mode=0755 owner={owner=root}' {*}§<<AN>>\n2§Reboot hosts§إعادة تشغيل§ansible {pattern=all} -m reboot {*}§<<AN>>\n2§Git checkout§سحب من Git§ansible {pattern=all} -m git -a 'repo={repo=https://github.com/user/repo.git} dest={dst=/opt/app} version={ver=main}' {*}§<<AN>>\n2§Run script§تشغيل سكربت§ansible {pattern=all} -m script -a '{script=./script.sh}' {*}§<<AN>>\n2§Unarchive§فك أرشيف§ansible {pattern=all} -m unarchive -a 'src={src=app.tar.gz} dest={dst=/opt/}' {*}§<<AN>>\n2§Run any module§تشغيل أي module§ansible {pattern=all} -m {module=ansible.builtin.debug} -a '{args=msg=hello}' {*}§<<AN>>\n#Playbooks|Playbooks\n1§Run playbook§تشغيل playbook§ansible-playbook {playbook=site.yml} {*}§<<AN>>¶--tags {tags=nginx}|Only tags|tags محددة¶--skip-tags {tags=slow}|Skip tags|تخطي tags¶--start-at-task '{task=Install nginx}'|Start at task|ابدأ من مهمة¶--step|Step by step|خطوة بخطوة¶--syntax-check|Syntax check|فحص الصياغة¶--list-tasks|List tasks|عرض المهام¶--list-hosts|List hosts|عرض الأجهزة¶--list-tags|List tags|عرض tags¶--ask-vault-pass|Ask vault password|اسأل كلمة Vault¶--vault-password-file {file=.vault_pass}|Vault pass file|ملف كلمة Vault¶-e @{varsfile=vars.yml}|Vars file|ملف متغيرات¶--force-handlers|Force handlers|إجبار handlers¶--flush-cache|Flush fact cache|مسح الكاش\n1§Dry run with diff§تجربة مع الفروق§ansible-playbook {playbook=site.yml} --check --diff {*}§-i {inv=inventory.ini}|Inventory|ملف الجرد¶-l {limit=web}|Limit|تحديد\n2§Syntax check§فحص الصياغة§ansible-playbook {playbook=site.yml} --syntax-check\n2§Lint playbook§فحص الجودة§ansible-lint {*} {playbook=site.yml}§-p|Parseable|مختصر¶--fix|Auto-fix|إصلاح تلقائي¶-x {rule=yaml}|Skip rule|تخطي قاعدة\n2§Run from Git (pull mode)§تشغيل من Git§ansible-pull -U {repo=https://github.com/user/repo.git} {*} {playbook=site.yml}§-C {branch=main}|Branch|الفرع¶-i localhost,|Local only|محلي فقط¶--purge|Purge checkout|حذف النسخة¶-f|Force|إجبار\n3§Playbook debugger / strategy§تصحيح أخطاء§ANSIBLE_STRATEGY=debug ansible-playbook {playbook=site.yml}\n3§Profile task time§قياس زمن المهام§ANSIBLE_CALLBACKS_ENABLED=profile_tasks ansible-playbook {playbook=site.yml}\n#Inventory & config|الجرد والإعدادات\n1§Show inventory§عرض الجرد§ansible-inventory -i {inv=inventory.ini} {*}§--list|JSON list|قائمة JSON¶--graph|Graph|رسم¶-y|YAML|YAML¶--host {host=web1}|One host|جهاز واحد\n2§List hosts matching§الأجهزة المطابقة§ansible {pattern=web} -i {inv=inventory.ini} --list-hosts\n2§Show config§عرض الإعدادات§ansible-config {mode=@dump --only-changed,list,view,init --disabled -t all}\n2§Dynamic inventory graph§جرد ديناميكي§ansible-inventory -i {plugin=aws_ec2.yml} --graph\n2§Version§الإصدار§ansible --version\n#Roles & Galaxy|Roles و Galaxy\n1§Init role§إنشاء role§ansible-galaxy role init {*} {role=myrole}§--offline|Offline|بدون اتصال¶--init-path {dir=roles}|Path|المسار\n1§Install role§تثبيت role§ansible-galaxy role install {*} {role=geerlingguy.nginx}§-p {path=roles}|Install path|مسار التثبيت¶--force|Force|إجبار¶-r {file=requirements.yml}|From requirements|من requirements\n1§Install collection§تثبيت collection§ansible-galaxy collection install {*} {col=community.general}§-r {file=requirements.yml}|From requirements|من requirements¶-p {path=collections}|Path|المسار¶--upgrade|Upgrade|ترقية¶--force|Force|إجبار\n2§List installed§قائمة المثبت§ansible-galaxy {type=@role,collection} list\n2§Search Galaxy§بحث في Galaxy§ansible-galaxy search {keyword=nginx} {*}§--author {author=geerlingguy}|Author|المؤلف¶--platforms {platform=EL}|Platform|المنصة\n3§Build / publish collection§بناء ونشر collection§ansible-galaxy collection {mode=@build,publish mynamespace-mycoll-1.0.0.tar.gz --api-key=TOKEN}\n3§Molecule testing§اختبار Molecule§molecule {mode=@init scenario,create,converge,verify,test,destroy,login,lint,list}\n#Vault & docs|Vault والتوثيق\n1§Encrypt file§تشفير ملف§ansible-vault encrypt {file=secrets.yml} {*}§--vault-password-file {pwfile=.vault_pass}|Password file|ملف كلمة المرور¶--vault-id {id=prod@prompt}|Vault ID|معرف Vault¶--output {out=secrets.enc.yml}|Output|الإخراج\n1§Decrypt / view / edit§فك / عرض / تعديل§ansible-vault {mode=@decrypt,view,edit,rekey} {file=secrets.yml} {*}§--vault-password-file {pwfile=.vault_pass}|Password file|ملف كلمة المرور\n2§Encrypt a string§تشفير نص§ansible-vault encrypt_string '{value=secret}' --name '{var=db_password}' {*}§--vault-password-file {pwfile=.vault_pass}|Password file|ملف كلمة المرور\n2§Module documentation§توثيق module§ansible-doc {*} {module=ansible.builtin.copy}§-s|Snippet|مقتطف¶-l|List all|عرض الكل¶-t {type=@module,lookup,filter,callback,connection}|Plugin type|نوع الإضافة¶-F|Show file path|مسار الملف\n2§Console REPL§الكونسول§ansible-console {*}§-i {inv=inventory.ini}|Inventory|الجرد¶-b|Become|رفع الصلاحيات\n2§Window facts quick§الحقائق السريعة§ansible {host=localhost} -m debug -a 'var=hostvars[inventory_hostname]' {*}§-i {inv=inventory.ini}|Inventory|الجرد\n"
+   "text": "\n#Ad-hoc commands|الأوامر المباشرة\n1§Ping hosts§اختبار الاتصال§ansible {pattern=all} -m ping {*}§<<AN>>\n1§Run shell command§تنفيذ أمر§ansible {pattern=all} -m {module=@shell,command,raw} -a '{cmd=uptime}' {*}§<<AN>>\n1§Gather facts§جمع الحقائق§ansible {pattern=all} -m setup {*}§-a 'filter={filter=ansible_distribution*}'|Filter|تصفية¶<<AN>>\n2§Install package§تثبيت حزمة§ansible {pattern=all} -m {module=@package,apt,dnf,yum} -a 'name={pkg=nginx} state={state=@present,latest,absent}' {*}§<<AN>>\n2§Manage service§إدارة خدمة§ansible {pattern=all} -m service -a 'name={svc=nginx} state={state=@started,stopped,restarted,reloaded} enabled={en=@yes,no}' {*}§<<AN>>\n2§Copy file§نسخ ملف§ansible {pattern=all} -m copy -a 'src={src=./file} dest={dst=/tmp/file} mode={mode=0644}' {*}§<<AN>>\n2§Fetch file§جلب ملف§ansible {pattern=all} -m fetch -a 'src={src=/etc/hosts} dest={dst=./fetched/}' {*}§<<AN>>\n2§Create user§إنشاء مستخدم§ansible {pattern=all} -m user -a 'name={user=bob} groups={groups=sudo} shell=/bin/bash state=present' {*}§<<AN>>\n2§Edit a line in file§تعديل سطر في ملف§ansible {pattern=all} -m lineinfile -a 'path={path=/etc/hosts} line=\"{line=10.0.0.5 db}\" state=present' {*}§<<AN>>\n2§Create directory§إنشاء مجلد§ansible {pattern=all} -m file -a 'path={path=/opt/app} state=directory mode=0755 owner={owner=root}' {*}§<<AN>>\n2§Reboot hosts§إعادة تشغيل§ansible {pattern=all} -m reboot {*}§<<AN>>\n2§Git checkout§سحب من Git§ansible {pattern=all} -m git -a 'repo={repo=https://github.com/user/repo.git} dest={dst=/opt/app} version={ver=main}' {*}§<<AN>>\n2§Run script§تشغيل سكربت§ansible {pattern=all} -m script -a '{script=./script.sh}' {*}§<<AN>>\n2§Unarchive§فك أرشيف§ansible {pattern=all} -m unarchive -a 'src={src=app.tar.gz} dest={dst=/opt/}' {*}§<<AN>>\n2§Run any module§تشغيل أي module§ansible {pattern=all} -m {module=ansible.builtin.debug} -a '{args=msg=hello}' {*}§<<AN>>\n#Playbooks|ملفات التشغيل\n1§Run playbook§تشغيل playbook§ansible-playbook {playbook=site.yml} {*}§<<AN>>¶--tags {tags=nginx}|Only tags|tags محددة¶--skip-tags {tags=slow}|Skip tags|تخطي tags¶--start-at-task '{task=Install nginx}'|Start at task|ابدأ من مهمة¶--step|Step by step|خطوة بخطوة¶--syntax-check|Syntax check|فحص الصياغة¶--list-tasks|List tasks|عرض المهام¶--list-hosts|List hosts|عرض الأجهزة¶--list-tags|List tags|عرض tags¶--ask-vault-pass|Ask vault password|اسأل كلمة Vault¶--vault-password-file {file=.vault_pass}|Vault pass file|ملف كلمة Vault¶-e @{varsfile=vars.yml}|Vars file|ملف متغيرات¶--force-handlers|Force handlers|إجبار handlers¶--flush-cache|Flush fact cache|مسح الكاش\n1§Dry run with diff§تجربة مع الفروق§ansible-playbook {playbook=site.yml} --check --diff {*}§-i {inv=inventory.ini}|Inventory|ملف الجرد¶-l {limit=web}|Limit|تحديد\n2§Syntax check§فحص الصياغة§ansible-playbook {playbook=site.yml} --syntax-check\n2§Lint playbook§فحص الجودة§ansible-lint {*} {playbook=site.yml}§-p|Parseable|مختصر¶--fix|Auto-fix|إصلاح تلقائي¶-x {rule=yaml}|Skip rule|تخطي قاعدة\n2§Run from Git (pull mode)§تشغيل من Git§ansible-pull -U {repo=https://github.com/user/repo.git} {*} {playbook=site.yml}§-C {branch=main}|Branch|الفرع¶-i localhost,|Local only|محلي فقط¶--purge|Purge checkout|حذف النسخة¶-f|Force|إجبار\n3§Playbook debugger / strategy§تصحيح أخطاء§ANSIBLE_STRATEGY=debug ansible-playbook {playbook=site.yml}\n3§Profile task time§قياس زمن المهام§ANSIBLE_CALLBACKS_ENABLED=profile_tasks ansible-playbook {playbook=site.yml}\n#Inventory & config|الجرد والإعدادات\n1§Show inventory§عرض الجرد§ansible-inventory -i {inv=inventory.ini} {*}§--list|JSON list|قائمة JSON¶--graph|Graph|رسم¶-y|YAML|YAML¶--host {host=web1}|One host|جهاز واحد\n2§List hosts matching§الأجهزة المطابقة§ansible {pattern=web} -i {inv=inventory.ini} --list-hosts\n2§Show config§عرض الإعدادات§ansible-config {mode=@dump --only-changed,list,view,init --disabled -t all}\n2§Dynamic inventory graph§جرد ديناميكي§ansible-inventory -i {plugin=aws_ec2.yml} --graph\n2§Version§الإصدار§ansible --version\n#Roles & Galaxy|Roles و Galaxy\n1§Init role§إنشاء role§ansible-galaxy role init {*} {role=myrole}§--offline|Offline|بدون اتصال¶--init-path {dir=roles}|Path|المسار\n1§Install role§تثبيت role§ansible-galaxy role install {*} {role=geerlingguy.nginx}§-p {path=roles}|Install path|مسار التثبيت¶--force|Force|إجبار¶-r {file=requirements.yml}|From requirements|من requirements\n1§Install collection§تثبيت collection§ansible-galaxy collection install {*} {col=community.general}§-r {file=requirements.yml}|From requirements|من requirements¶-p {path=collections}|Path|المسار¶--upgrade|Upgrade|ترقية¶--force|Force|إجبار\n2§List installed§قائمة المثبت§ansible-galaxy {type=@role,collection} list\n2§Search Galaxy§بحث في Galaxy§ansible-galaxy search {keyword=nginx} {*}§--author {author=geerlingguy}|Author|المؤلف¶--platforms {platform=EL}|Platform|المنصة\n3§Build / publish collection§بناء ونشر collection§ansible-galaxy collection {mode=@build,publish mynamespace-mycoll-1.0.0.tar.gz --api-key=TOKEN}\n3§Molecule testing§اختبار Molecule§molecule {mode=@init scenario,create,converge,verify,test,destroy,login,lint,list}\n#Vault & docs|Vault والتوثيق\n1§Encrypt file§تشفير ملف§ansible-vault encrypt {file=secrets.yml} {*}§--vault-password-file {pwfile=.vault_pass}|Password file|ملف كلمة المرور¶--vault-id {id=prod@prompt}|Vault ID|معرف Vault¶--output {out=secrets.enc.yml}|Output|الإخراج\n1§Decrypt / view / edit§فك / عرض / تعديل§ansible-vault {mode=@decrypt,view,edit,rekey} {file=secrets.yml} {*}§--vault-password-file {pwfile=.vault_pass}|Password file|ملف كلمة المرور\n2§Encrypt a string§تشفير نص§ansible-vault encrypt_string '{value=secret}' --name '{var=db_password}' {*}§--vault-password-file {pwfile=.vault_pass}|Password file|ملف كلمة المرور\n2§Module documentation§توثيق module§ansible-doc {*} {module=ansible.builtin.copy}§-s|Snippet|مقتطف¶-l|List all|عرض الكل¶-t {type=@module,lookup,filter,callback,connection}|Plugin type|نوع الإضافة¶-F|Show file path|مسار الملف\n2§Console REPL§الكونسول§ansible-console {*}§-i {inv=inventory.ini}|Inventory|الجرد¶-b|Become|رفع الصلاحيات\n2§Window facts quick§الحقائق السريعة§ansible {host=localhost} -m debug -a 'var=hostvars[inventory_hostname]' {*}§-i {inv=inventory.ini}|Inventory|الجرد\n"
   },
   {
    "meta": [
@@ -483,7 +483,7 @@
      ]
     ]
    ],
-   "text": "\n#Core workflow|الدورة الأساسية\n1§Initialize§تهيئة§terraform init {*}§-upgrade|Upgrade providers|ترقية providers¶-reconfigure|Reconfigure backend|إعادة ضبط backend¶-migrate-state|Migrate state|نقل state¶-backend-config={kv=bucket=my-state}|Backend config|إعداد backend¶-backend=false|Skip backend|بدون backend¶-input=false|No prompts|بدون أسئلة¶-lockfile=readonly|Readonly lockfile|قفل للقراءة فقط\n1§Format code§تنسيق الكود§terraform fmt {*}§-recursive|Recursive|متداخل¶-check|Check only|فحص فقط¶-diff|Show diff|إظهار الفروق\n1§Validate§فحص§terraform validate {*}§-json|JSON|JSON\n1§Plan§الخطة§terraform plan {*}§-out={file=tfplan}|Save plan|حفظ الخطة¶-var '{kv=region=us-east-1}'|Variable|متغير¶-var-file={file=prod.tfvars}|Var file|ملف متغيرات¶-target={res=aws_instance.web}|Target resource|مورد محدد¶-destroy|Plan destroy|خطة حذف¶-refresh=false|Skip refresh|بدون refresh¶-refresh-only|Refresh only|refresh فقط¶-replace={res=aws_instance.web}|Force replace|إجبار الاستبدال¶-parallelism={n=10}|Parallelism|التوازي¶-lock=false|No lock|بدون قفل¶-detailed-exitcode|Detailed exit code|كود خروج مفصل¶-compact-warnings|Compact warnings|تحذيرات مختصرة\n1§Apply§التطبيق§terraform apply {*} {planfile?}§-auto-approve|Auto approve|موافقة تلقائية¶-var '{kv=region=us-east-1}'|Variable|متغير¶-var-file={file=prod.tfvars}|Var file|ملف متغيرات¶-target={res=aws_instance.web}|Target|مورد محدد¶-replace={res=aws_instance.web}|Replace|استبدال¶-parallelism={n=10}|Parallelism|التوازي¶-lock-timeout={t=60s}|Lock timeout|مهلة القفل¶-refresh=false|Skip refresh|بدون refresh\n1§Destroy§الحذف§terraform destroy {*}§-auto-approve|Auto approve|موافقة تلقائية¶-target={res=aws_instance.web}|Target|مورد محدد¶-var-file={file=prod.tfvars}|Var file|ملف متغيرات\n1§Show outputs§المخرجات§terraform output {*} {name?}§-json|JSON|JSON¶-raw|Raw value|قيمة خام\n1§Show state / plan§عرض state أو الخطة§terraform show {*} {file?}§-json|JSON|JSON¶-no-color|No colors|بدون ألوان\n2§Refresh state§تحديث state§terraform apply -refresh-only {*}§-auto-approve|Auto approve|موافقة تلقائية\n2§Version§الإصدار§terraform version {*}§-json|JSON|JSON\n2§Providers§المزوّدون (Providers)§terraform providers {*}§lock -platform=linux_amd64 -platform=darwin_arm64|Lock for platforms|قفل لمنصات¶schema -json|Schema|المخطط¶mirror {dir=./mirror}|Mirror|نسخة محلية\n2§Get modules§تحميل modules§terraform get {*}§-update|Update|تحديث\n2§Interactive console§الكونسول§terraform console {*}§-var-file={file=prod.tfvars}|Var file|ملف متغيرات\n2§Dependency graph§رسم الاعتماديات§terraform graph | dot -Tsvg > {out=graph.svg}\n2§Login to Terraform Cloud§دخول Terraform Cloud§terraform {mode=@login,logout}\n#State management|إدارة State\n2§List resources in state§موارد state§terraform state list {*} {filter?}\n2§Show resource in state§عرض مورد§terraform state show {res=aws_instance.web}\n2§Move resource§نقل مورد§terraform state mv {src=aws_instance.old} {dst=aws_instance.new}\n2§Remove from state§إزالة من state§terraform state rm {res=aws_instance.web}\n2§Pull / push state§سحب / رفع state§terraform state {mode=@pull > terraform.tfstate,push terraform.tfstate}\n2§Import existing resource§استيراد مورد موجود§terraform import {*} {addr=aws_instance.web} {id=i-0123456789abcdef0}§-var-file={file=prod.tfvars}|Var file|ملف متغيرات¶-var '{kv=region=us-east-1}'|Variable|متغير\n2§Mark tainted§وسم كتالف§terraform {mode=@taint,untaint} {res=aws_instance.web}\n3§Force unlock§فك قفل إجباري§terraform force-unlock {*} {lockid}§-force|No prompt|بدون سؤال\n3§Replace provider in state§استبدال provider§terraform state replace-provider {from=registry.terraform.io/-/aws} {to=registry.terraform.io/hashicorp/aws}\n3§Generate config from import§توليد إعداد من import§terraform plan -generate-config-out={file=generated.tf}\n#Workspaces|Workspaces\n1§Workspaces§مساحات العمل (Workspaces)§terraform workspace {mode=@list,show,new dev,select dev,delete dev} {*}§-force|Force delete|حذف إجباري\n#Environment variables|متغيرات البيئة\n2§Enable logging§تفعيل السجلات§TF_LOG={lvl=@DEBUG,TRACE,INFO,WARN,ERROR} TF_LOG_PATH={file=terraform.log} terraform {cmd=plan}\n2§Pass variable by env§تمرير متغير بالبيئة§TF_VAR_{name=region}={value=us-east-1} terraform {cmd=plan}\n2§Disable prompts (CI)§بدون أسئلة (CI)§TF_IN_AUTOMATION=1 TF_INPUT=0 terraform {cmd=plan}\n2§Plugin cache§كاش plugins§export TF_PLUGIN_CACHE_DIR={dir=$HOME/.terraform.d/plugin-cache} && mkdir -p {dir}\n#Related tools|أدوات مرتبطة\n2§tflint§tflint — فحص جودة كود Terraform§tflint {*}§--init|Install plugins|تثبيت الإضافات¶--recursive|Recursive|متداخل¶-f {fmt=@default,json,sarif}|Format|الصيغة\n2§tfsec / trivy config§فحص أمني§tfsec {*} {dir=.}§--minimum-severity {sev=@MEDIUM,LOW,HIGH,CRITICAL}|Min severity|أقل خطورة¶--format {fmt=@default,json,sarif}|Format|الصيغة\n2§Checkov§Checkov — فحص أمني للكود§checkov -d {dir=.} {*}§--framework terraform|Terraform only|Terraform فقط¶--quiet|Quiet|صامت¶--compact|Compact|مختصر\n2§terraform-docs§terraform-docs — توليد توثيق الوحدات§terraform-docs {fmt=@markdown table,json,yaml} {dir=.} {*}§--output-file README.md|Write file|كتابة ملف¶--output-mode inject|Inject|حقن\n2§Infracost§Infracost — تقدير التكلفة§infracost breakdown --path {dir=.} {*}§--format {fmt=@table,json,html}|Format|الصيغة\n3§Terragrunt§Terragrunt — تشغيل Terraform على عدة بيئات§terragrunt {mode=@run-all plan,run-all apply,plan,apply,init,validate-inputs,graph-dependencies} {*}§--terragrunt-non-interactive|Non-interactive|بدون أسئلة¶--terragrunt-working-dir {dir=.}|Working dir|مجلد العمل\n2§OpenTofu equivalents§مقابلات OpenTofu§tofu {cmd=@init,plan,apply,destroy,validate,fmt,state list,output} {*}§-auto-approve|Auto approve|موافقة تلقائية\n"
+   "text": "\n#Core workflow|الدورة الأساسية\n1§Initialize§تهيئة§terraform init {*}§-upgrade|Upgrade providers|ترقية providers¶-reconfigure|Reconfigure backend|إعادة ضبط backend¶-migrate-state|Migrate state|نقل state¶-backend-config={kv=bucket=my-state}|Backend config|إعداد backend¶-backend=false|Skip backend|بدون backend¶-input=false|No prompts|بدون أسئلة¶-lockfile=readonly|Readonly lockfile|قفل للقراءة فقط\n1§Format code§تنسيق الكود§terraform fmt {*}§-recursive|Recursive|متداخل¶-check|Check only|فحص فقط¶-diff|Show diff|إظهار الفروق\n1§Validate§فحص§terraform validate {*}§-json|JSON|JSON\n1§Plan§الخطة§terraform plan {*}§-out={file=tfplan}|Save plan|حفظ الخطة¶-var '{kv=region=us-east-1}'|Variable|متغير¶-var-file={file=prod.tfvars}|Var file|ملف متغيرات¶-target={res=aws_instance.web}|Target resource|مورد محدد¶-destroy|Plan destroy|خطة حذف¶-refresh=false|Skip refresh|بدون refresh¶-refresh-only|Refresh only|refresh فقط¶-replace={res=aws_instance.web}|Force replace|إجبار الاستبدال¶-parallelism={n=10}|Parallelism|التوازي¶-lock=false|No lock|بدون قفل¶-detailed-exitcode|Detailed exit code|كود خروج مفصل¶-compact-warnings|Compact warnings|تحذيرات مختصرة\n1§Apply§التطبيق§terraform apply {*} {planfile?}§-auto-approve|Auto approve|موافقة تلقائية¶-var '{kv=region=us-east-1}'|Variable|متغير¶-var-file={file=prod.tfvars}|Var file|ملف متغيرات¶-target={res=aws_instance.web}|Target|مورد محدد¶-replace={res=aws_instance.web}|Replace|استبدال¶-parallelism={n=10}|Parallelism|التوازي¶-lock-timeout={t=60s}|Lock timeout|مهلة القفل¶-refresh=false|Skip refresh|بدون refresh\n1§Destroy§الحذف§terraform destroy {*}§-auto-approve|Auto approve|موافقة تلقائية¶-target={res=aws_instance.web}|Target|مورد محدد¶-var-file={file=prod.tfvars}|Var file|ملف متغيرات\n1§Show outputs§المخرجات§terraform output {*} {name?}§-json|JSON|JSON¶-raw|Raw value|قيمة خام\n1§Show state / plan§عرض state أو الخطة§terraform show {*} {file?}§-json|JSON|JSON¶-no-color|No colors|بدون ألوان\n2§Refresh state§تحديث state§terraform apply -refresh-only {*}§-auto-approve|Auto approve|موافقة تلقائية\n2§Version§الإصدار§terraform version {*}§-json|JSON|JSON\n2§Providers§المزوّدون (Providers)§terraform providers {*}§lock -platform=linux_amd64 -platform=darwin_arm64|Lock for platforms|قفل لمنصات¶schema -json|Schema|المخطط¶mirror {dir=./mirror}|Mirror|نسخة محلية\n2§Get modules§تحميل modules§terraform get {*}§-update|Update|تحديث\n2§Interactive console§الكونسول§terraform console {*}§-var-file={file=prod.tfvars}|Var file|ملف متغيرات\n2§Dependency graph§رسم الاعتماديات§terraform graph | dot -Tsvg > {out=graph.svg}\n2§Login to Terraform Cloud§دخول Terraform Cloud§terraform {mode=@login,logout}\n#State management|إدارة State\n2§List resources in state§موارد state§terraform state list {*} {filter?}\n2§Show resource in state§عرض مورد§terraform state show {res=aws_instance.web}\n2§Move resource§نقل مورد§terraform state mv {src=aws_instance.old} {dst=aws_instance.new}\n2§Remove from state§إزالة من state§terraform state rm {res=aws_instance.web}\n2§Pull / push state§سحب / رفع state§terraform state {mode=@pull > terraform.tfstate,push terraform.tfstate}\n2§Import existing resource§استيراد مورد موجود§terraform import {*} {addr=aws_instance.web} {id=i-0123456789abcdef0}§-var-file={file=prod.tfvars}|Var file|ملف متغيرات¶-var '{kv=region=us-east-1}'|Variable|متغير\n2§Mark tainted§وسم كتالف§terraform {mode=@taint,untaint} {res=aws_instance.web}\n3§Force unlock§فك قفل إجباري§terraform force-unlock {*} {lockid}§-force|No prompt|بدون سؤال\n3§Replace provider in state§استبدال provider§terraform state replace-provider {from=registry.terraform.io/-/aws} {to=registry.terraform.io/hashicorp/aws}\n3§Generate config from import§توليد إعداد من import§terraform plan -generate-config-out={file=generated.tf}\n#Workspaces|مساحات العمل\n1§Workspaces§مساحات العمل (Workspaces)§terraform workspace {mode=@list,show,new dev,select dev,delete dev} {*}§-force|Force delete|حذف إجباري\n#Environment variables|متغيرات البيئة\n2§Enable logging§تفعيل السجلات§TF_LOG={lvl=@DEBUG,TRACE,INFO,WARN,ERROR} TF_LOG_PATH={file=terraform.log} terraform {cmd=plan}\n2§Pass variable by env§تمرير متغير بالبيئة§TF_VAR_{name=region}={value=us-east-1} terraform {cmd=plan}\n2§Disable prompts (CI)§بدون أسئلة (CI)§TF_IN_AUTOMATION=1 TF_INPUT=0 terraform {cmd=plan}\n2§Plugin cache§كاش plugins§export TF_PLUGIN_CACHE_DIR={dir=$HOME/.terraform.d/plugin-cache} && mkdir -p {dir}\n#Related tools|أدوات مرتبطة\n2§tflint§tflint — فحص جودة كود Terraform§tflint {*}§--init|Install plugins|تثبيت الإضافات¶--recursive|Recursive|متداخل¶-f {fmt=@default,json,sarif}|Format|الصيغة\n2§tfsec / trivy config§فحص أمني§tfsec {*} {dir=.}§--minimum-severity {sev=@MEDIUM,LOW,HIGH,CRITICAL}|Min severity|أقل خطورة¶--format {fmt=@default,json,sarif}|Format|الصيغة\n2§Checkov§Checkov — فحص أمني للكود§checkov -d {dir=.} {*}§--framework terraform|Terraform only|Terraform فقط¶--quiet|Quiet|صامت¶--compact|Compact|مختصر\n2§terraform-docs§terraform-docs — توليد توثيق الوحدات§terraform-docs {fmt=@markdown table,json,yaml} {dir=.} {*}§--output-file README.md|Write file|كتابة ملف¶--output-mode inject|Inject|حقن\n2§Infracost§Infracost — تقدير التكلفة§infracost breakdown --path {dir=.} {*}§--format {fmt=@table,json,html}|Format|الصيغة\n3§Terragrunt§Terragrunt — تشغيل Terraform على عدة بيئات§terragrunt {mode=@run-all plan,run-all apply,plan,apply,init,validate-inputs,graph-dependencies} {*}§--terragrunt-non-interactive|Non-interactive|بدون أسئلة¶--terragrunt-working-dir {dir=.}|Working dir|مجلد العمل\n2§OpenTofu equivalents§مقابلات OpenTofu§tofu {cmd=@init,plan,apply,destroy,validate,fmt,state list,output} {*}§-auto-approve|Auto approve|موافقة تلقائية\n"
   },
   {
    "meta": [
@@ -520,7 +520,7 @@
      ]
     ]
    ],
-   "text": "\n#Service & files|الخدمة والملفات\n1§Service control§التحكم بالخدمة§systemctl {mode=@status,start,stop,restart,enable --now,disable} jenkins\n1§Live logs§السجلات الحية§journalctl -u jenkins {*}§-f|Follow|متابعة¶-n {n=200}|Last N|آخر N¶--since '{since=1 hour ago}'|Since|منذ\n1§Log file§ملف السجل§tail {*} /var/log/jenkins/jenkins.log§-f|Follow|متابعة¶-n {n=200}|Last N|آخر N\n2§Change HTTP port§تغيير المنفذ§systemctl edit jenkins   # [Service] Environment=\"JENKINS_PORT={port=9090}\"\n2§Java options (memory)§خيارات Java§systemctl edit jenkins   # [Service] Environment=\"JAVA_OPTS=-Xmx{mem=2g} -Djava.awt.headless=true\"\n2§Jenkins home§مجلد jenkins§ls -la /var/lib/jenkins/ && du -sh /var/lib/jenkins/*\n2§Backup JENKINS_HOME§نسخ احتياطي§tar czf {file=jenkins-backup.tgz} {*} /var/lib/jenkins§--exclude=workspace|Skip workspaces|بدون workspace¶--exclude=caches|Skip caches|بدون caches¶--exclude=builds|Skip build history|بدون سجل البناء\n2§Restore backup§استرجاع§systemctl stop jenkins && tar xzf {file=jenkins-backup.tgz} -C / && chown -R jenkins:jenkins /var/lib/jenkins && systemctl start jenkins\n2§Installed version§الإصدار§java -jar /usr/share/java/jenkins.war --version\n2§Update Jenkins§تحديث Jenkins§apt update && apt install --only-upgrade -y jenkins\n2§Disable setup wizard§تعطيل معالج الإعداد§systemctl edit jenkins   # Environment=\"JAVA_OPTS=-Djenkins.install.runSetupWizard=false\"\n#Jenkins CLI|Jenkins CLI\n1§Download CLI jar§تحميل CLI§wget {*} {url=http://localhost:8080}/jnlpJars/jenkins-cli.jar§-O {file=jenkins-cli.jar}|Output|الإخراج\n1§CLI command§أمر CLI§java -jar {jar=jenkins-cli.jar} -s {url=http://localhost:8080}/ -auth {user=admin}:{token=APITOKEN} {cmd=@who-am-i,version,list-jobs,list-plugins,help,get-node,list-credentials,quiet-down,cancel-quiet-down,safe-restart,reload-configuration,clear-queue}\n1§Build a job§بناء job§java -jar {jar=jenkins-cli.jar} -s {url=http://localhost:8080}/ -auth {user=admin}:{token=APITOKEN} build {job=my-job} {*}§-s|Wait for start|انتظار البدء¶-v|Show output|إظهار الإخراج¶-f|Follow|متابعة¶-p {param=ENV=prod}|Parameter|بارامتر¶-w|Wait complete|انتظار الاكتمال\n2§Create / get / delete job§إدارة job§java -jar {jar=jenkins-cli.jar} -s {url=http://localhost:8080}/ -auth {user=admin}:{token=APITOKEN} {mode=@create-job my-job < job.xml,get-job my-job > job.xml,update-job my-job < job.xml,delete-job my-job,enable-job my-job,disable-job my-job,copy-job my-job new-job}\n2§Install plugin§تثبيت plugin§java -jar {jar=jenkins-cli.jar} -s {url=http://localhost:8080}/ -auth {user=admin}:{token=APITOKEN} install-plugin {plugin=git workflow-aggregator docker-workflow} {*}§-deploy|Deploy now|تفعيل فوراً¶-restart|Restart after|إعادة تشغيل بعدها\n2§Console output§ناتج الكونسول§java -jar {jar=jenkins-cli.jar} -s {url=http://localhost:8080}/ -auth {user=admin}:{token=APITOKEN} console {job=my-job} {*}§-f|Follow|متابعة¶-n {n=100}|Last N lines|آخر N سطر\n3§Run Groovy script§تشغيل Groovy§java -jar {jar=jenkins-cli.jar} -s {url=http://localhost:8080}/ -auth {user=admin}:{token=APITOKEN} groovy = < {file=script.groovy}\n3§Lint Jenkinsfile§فحص Jenkinsfile§java -jar {jar=jenkins-cli.jar} -s {url=http://localhost:8080}/ -auth {user=admin}:{token=APITOKEN} declarative-linter < {file=Jenkinsfile}\n3§Plugin Manager Tool§أداة plugins§jenkins-plugin-cli {*} --plugins {plugins=git:latest workflow-aggregator:latest}§--plugin-file {file=plugins.txt}|From file|من ملف¶--verbose|Verbose|تفصيل¶--latest true|Latest|الأحدث\n#REST API|REST API\n1§Trigger build§تشغيل بناء§curl -X POST -u {user=admin}:{token=APITOKEN} {*} {url=http://localhost:8080}/job/{job=my-job}/build§--data-urlencode json='{}'|With JSON|مع JSON¶-v|Verbose|تفصيل\n1§Build with parameters§بناء ببارامترات§curl -X POST -u {user=admin}:{token=APITOKEN} '{url=http://localhost:8080}/job/{job=my-job}/buildWithParameters?{params=ENV=prod&VERSION=1.0}'\n2§Last build result§نتيجة آخر بناء§curl -s -u {user=admin}:{token=APITOKEN} {url=http://localhost:8080}/job/{job=my-job}/lastBuild/api/json | jq '{result,number,building,duration,url}'\n2§Console text§نص الكونسول§curl -s -u {user=admin}:{token=APITOKEN} {url=http://localhost:8080}/job/{job=my-job}/{build=lastBuild}/consoleText\n2§Queue status§حالة الطابور§curl -s -u {user=admin}:{token=APITOKEN} {url=http://localhost:8080}/queue/api/json | jq '.items[].why'\n2§Get CSRF crumb§الحصول على crumb§curl -s -u {user=admin}:{token=APITOKEN} '{url=http://localhost:8080}/crumbIssuer/api/json'\n2§List all jobs§كل jobs§curl -s -u {user=admin}:{token=APITOKEN} '{url=http://localhost:8080}/api/json?tree=jobs[name,color]' | jq -r '.jobs[]|\"\\(.name) \\(.color)\"'\n2§Stop a build§إيقاف بناء§curl -X POST -u {user=admin}:{token=APITOKEN} {url=http://localhost:8080}/job/{job=my-job}/{build=1}/stop\n2§Restart Jenkins§إعادة تشغيل§curl -X POST -u {user=admin}:{token=APITOKEN} {url=http://localhost:8080}/{mode=@safeRestart,restart,quietDown,cancelQuietDown}\n2§Reload configuration§إعادة تحميل الإعداد§curl -X POST -u {user=admin}:{token=APITOKEN} {url=http://localhost:8080}/reload\n#Agents|Agents\n2§Start inbound agent§تشغيل agent§java -jar agent.jar -url {url=http://localhost:8080}/ -secret {secret} -name {node=agent1} -webSocket {*}§-workDir {dir=/home/jenkins}|Work dir|مجلد العمل\n2§Agent as systemd service§agent كخدمة§printf '[Unit]\\nDescription=Jenkins Agent\\nAfter=network.target\\n[Service]\\nUser={user=jenkins}\\nExecStart=/usr/bin/java -jar /opt/agent.jar -url {url=http://localhost:8080}/ -secret {secret} -name {node=agent1} -webSocket -workDir /home/{user}\\nRestart=always\\n[Install]\\nWantedBy=multi-user.target\\n' > /etc/systemd/system/jenkins-agent.service && systemctl enable --now jenkins-agent\n2§Add Jenkins user to docker§إضافة jenkins لـ docker§usermod -aG docker jenkins && systemctl restart jenkins\n2§Give jenkins sudo (no password)§sudo لـ jenkins§echo 'jenkins ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/jenkins && chmod 440 /etc/sudoers.d/jenkins\n#Reverse proxy & TLS|البروكسي و TLS\n2§Nginx reverse proxy§بروكسي Nginx§certbot --nginx -d {domain=jenkins.example.com} && nginx -t && systemctl reload nginx\n3§Run Jenkins on HTTPS directly§HTTPS مباشر§systemctl edit jenkins   # Environment=\"JENKINS_HTTPS_PORT=8443\" \"JENKINS_HTTPS_KEYSTORE={ks=/etc/jenkins/jenkins.jks}\"\n3§Create keystore§إنشاء keystore§keytool -genkey -keyalg RSA -alias jenkins -keystore {file=jenkins.jks} -storepass {password} -keysize 2048 -validity 365\n#Pipeline syntax reference|مرجع صياغة Pipeline\n2§Declarative skeleton§هيكل Declarative§echo 'pipeline { agent any; stages { stage(\"Build\") { steps { sh \"make build\" } } stage(\"Test\") { steps { sh \"make test\" } } } }'\n2§Shared library import§استيراد مكتبة مشتركة§echo '@Library(\"{lib=my-shared-lib}@{ver=main}\") _'\n2§Credentials in pipeline§الأسرار في pipeline§echo 'withCredentials([string(credentialsId: \"{id=my-secret}\", variable: \"TOKEN\")]) { sh \"echo using token\" }'\n"
+   "text": "\n#Service & files|الخدمة والملفات\n1§Service control§التحكم بالخدمة§systemctl {mode=@status,start,stop,restart,enable --now,disable} jenkins\n1§Live logs§السجلات الحية§journalctl -u jenkins {*}§-f|Follow|متابعة¶-n {n=200}|Last N|آخر N¶--since '{since=1 hour ago}'|Since|منذ\n1§Log file§ملف السجل§tail {*} /var/log/jenkins/jenkins.log§-f|Follow|متابعة¶-n {n=200}|Last N|آخر N\n2§Change HTTP port§تغيير المنفذ§systemctl edit jenkins   # [Service] Environment=\"JENKINS_PORT={port=9090}\"\n2§Java options (memory)§خيارات Java§systemctl edit jenkins   # [Service] Environment=\"JAVA_OPTS=-Xmx{mem=2g} -Djava.awt.headless=true\"\n2§Jenkins home§مجلد jenkins§ls -la /var/lib/jenkins/ && du -sh /var/lib/jenkins/*\n2§Backup JENKINS_HOME§نسخ احتياطي§tar czf {file=jenkins-backup.tgz} {*} /var/lib/jenkins§--exclude=workspace|Skip workspaces|بدون workspace¶--exclude=caches|Skip caches|بدون caches¶--exclude=builds|Skip build history|بدون سجل البناء\n2§Restore backup§استرجاع§systemctl stop jenkins && tar xzf {file=jenkins-backup.tgz} -C / && chown -R jenkins:jenkins /var/lib/jenkins && systemctl start jenkins\n2§Installed version§الإصدار§java -jar /usr/share/java/jenkins.war --version\n2§Update Jenkins§تحديث Jenkins§apt update && apt install --only-upgrade -y jenkins\n2§Disable setup wizard§تعطيل معالج الإعداد§systemctl edit jenkins   # Environment=\"JAVA_OPTS=-Djenkins.install.runSetupWizard=false\"\n#Jenkins CLI|Jenkins CLI\n1§Download CLI jar§تحميل CLI§wget {*} {url=http://localhost:8080}/jnlpJars/jenkins-cli.jar§-O {file=jenkins-cli.jar}|Output|الإخراج\n1§CLI command§أمر CLI§java -jar {jar=jenkins-cli.jar} -s {url=http://localhost:8080}/ -auth {user=admin}:{token=APITOKEN} {cmd=@who-am-i,version,list-jobs,list-plugins,help,get-node,list-credentials,quiet-down,cancel-quiet-down,safe-restart,reload-configuration,clear-queue}\n1§Build a job§بناء job§java -jar {jar=jenkins-cli.jar} -s {url=http://localhost:8080}/ -auth {user=admin}:{token=APITOKEN} build {job=my-job} {*}§-s|Wait for start|انتظار البدء¶-v|Show output|إظهار الإخراج¶-f|Follow|متابعة¶-p {param=ENV=prod}|Parameter|بارامتر¶-w|Wait complete|انتظار الاكتمال\n2§Create / get / delete job§إدارة job§java -jar {jar=jenkins-cli.jar} -s {url=http://localhost:8080}/ -auth {user=admin}:{token=APITOKEN} {mode=@create-job my-job < job.xml,get-job my-job > job.xml,update-job my-job < job.xml,delete-job my-job,enable-job my-job,disable-job my-job,copy-job my-job new-job}\n2§Install plugin§تثبيت plugin§java -jar {jar=jenkins-cli.jar} -s {url=http://localhost:8080}/ -auth {user=admin}:{token=APITOKEN} install-plugin {plugin=git workflow-aggregator docker-workflow} {*}§-deploy|Deploy now|تفعيل فوراً¶-restart|Restart after|إعادة تشغيل بعدها\n2§Console output§ناتج الكونسول§java -jar {jar=jenkins-cli.jar} -s {url=http://localhost:8080}/ -auth {user=admin}:{token=APITOKEN} console {job=my-job} {*}§-f|Follow|متابعة¶-n {n=100}|Last N lines|آخر N سطر\n3§Run Groovy script§تشغيل Groovy§java -jar {jar=jenkins-cli.jar} -s {url=http://localhost:8080}/ -auth {user=admin}:{token=APITOKEN} groovy = < {file=script.groovy}\n3§Lint Jenkinsfile§فحص Jenkinsfile§java -jar {jar=jenkins-cli.jar} -s {url=http://localhost:8080}/ -auth {user=admin}:{token=APITOKEN} declarative-linter < {file=Jenkinsfile}\n3§Plugin Manager Tool§أداة plugins§jenkins-plugin-cli {*} --plugins {plugins=git:latest workflow-aggregator:latest}§--plugin-file {file=plugins.txt}|From file|من ملف¶--verbose|Verbose|تفصيل¶--latest true|Latest|الأحدث\n#REST API|REST API\n1§Trigger build§تشغيل بناء§curl -X POST -u {user=admin}:{token=APITOKEN} {*} {url=http://localhost:8080}/job/{job=my-job}/build§--data-urlencode json='{}'|With JSON|مع JSON¶-v|Verbose|تفصيل\n1§Build with parameters§بناء ببارامترات§curl -X POST -u {user=admin}:{token=APITOKEN} '{url=http://localhost:8080}/job/{job=my-job}/buildWithParameters?{params=ENV=prod&VERSION=1.0}'\n2§Last build result§نتيجة آخر بناء§curl -s -u {user=admin}:{token=APITOKEN} {url=http://localhost:8080}/job/{job=my-job}/lastBuild/api/json | jq '{result,number,building,duration,url}'\n2§Console text§نص الكونسول§curl -s -u {user=admin}:{token=APITOKEN} {url=http://localhost:8080}/job/{job=my-job}/{build=lastBuild}/consoleText\n2§Queue status§حالة الطابور§curl -s -u {user=admin}:{token=APITOKEN} {url=http://localhost:8080}/queue/api/json | jq '.items[].why'\n2§Get CSRF crumb§الحصول على crumb§curl -s -u {user=admin}:{token=APITOKEN} '{url=http://localhost:8080}/crumbIssuer/api/json'\n2§List all jobs§كل jobs§curl -s -u {user=admin}:{token=APITOKEN} '{url=http://localhost:8080}/api/json?tree=jobs[name,color]' | jq -r '.jobs[]|\"\\(.name) \\(.color)\"'\n2§Stop a build§إيقاف بناء§curl -X POST -u {user=admin}:{token=APITOKEN} {url=http://localhost:8080}/job/{job=my-job}/{build=1}/stop\n2§Restart Jenkins§إعادة تشغيل§curl -X POST -u {user=admin}:{token=APITOKEN} {url=http://localhost:8080}/{mode=@safeRestart,restart,quietDown,cancelQuietDown}\n2§Reload configuration§إعادة تحميل الإعداد§curl -X POST -u {user=admin}:{token=APITOKEN} {url=http://localhost:8080}/reload\n#Agents|العاملون\n2§Start inbound agent§تشغيل agent§java -jar agent.jar -url {url=http://localhost:8080}/ -secret {secret} -name {node=agent1} -webSocket {*}§-workDir {dir=/home/jenkins}|Work dir|مجلد العمل\n2§Agent as systemd service§agent كخدمة§printf '[Unit]\\nDescription=Jenkins Agent\\nAfter=network.target\\n[Service]\\nUser={user=jenkins}\\nExecStart=/usr/bin/java -jar /opt/agent.jar -url {url=http://localhost:8080}/ -secret {secret} -name {node=agent1} -webSocket -workDir /home/{user}\\nRestart=always\\n[Install]\\nWantedBy=multi-user.target\\n' > /etc/systemd/system/jenkins-agent.service && systemctl enable --now jenkins-agent\n2§Add Jenkins user to docker§إضافة jenkins لـ docker§usermod -aG docker jenkins && systemctl restart jenkins\n2§Give jenkins sudo (no password)§sudo لـ jenkins§echo 'jenkins ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/jenkins && chmod 440 /etc/sudoers.d/jenkins\n#Reverse proxy & TLS|البروكسي و TLS\n2§Nginx reverse proxy§بروكسي Nginx§certbot --nginx -d {domain=jenkins.example.com} && nginx -t && systemctl reload nginx\n3§Run Jenkins on HTTPS directly§HTTPS مباشر§systemctl edit jenkins   # Environment=\"JENKINS_HTTPS_PORT=8443\" \"JENKINS_HTTPS_KEYSTORE={ks=/etc/jenkins/jenkins.jks}\"\n3§Create keystore§إنشاء keystore§keytool -genkey -keyalg RSA -alias jenkins -keystore {file=jenkins.jks} -storepass {password} -keysize 2048 -validity 365\n#Pipeline syntax reference|مرجع صياغة Pipeline\n2§Declarative skeleton§هيكل Declarative§echo 'pipeline { agent any; stages { stage(\"Build\") { steps { sh \"make build\" } } stage(\"Test\") { steps { sh \"make test\" } } } }'\n2§Shared library import§استيراد مكتبة مشتركة§echo '@Library(\"{lib=my-shared-lib}@{ver=main}\") _'\n2§Credentials in pipeline§الأسرار في pipeline§echo 'withCredentials([string(credentialsId: \"{id=my-secret}\", variable: \"TOKEN\")]) { sh \"echo using token\" }'\n"
   },
   {
    "meta": [
@@ -545,7 +545,7 @@
      ]
     ]
    ],
-   "text": "\n#Prometheus|Prometheus\n1§Check config§فحص الإعداد§promtool check config {file=prometheus.yml}\n1§Check rules§فحص القواعد§promtool check rules {file=alerts.yml}\n2§Reload config§إعادة تحميل الإعداد§curl -X POST {url=http://localhost:9090}/-/reload\n2§Run Prometheus§تشغيل Prometheus§prometheus --config.file={file=prometheus.yml} {*}§--storage.tsdb.retention.time={ret=15d}|Retention|مدة الاحتفاظ¶--web.listen-address={addr=:9090}|Listen|عنوان الاستماع¶--web.enable-lifecycle|Enable reload API|تفعيل API reload¶--storage.tsdb.path={dir=./data}|Data path|مسار البيانات\n2§Instant query via API§استعلام عبر API§curl -s '{url=http://localhost:9090}/api/v1/query' --data-urlencode 'query={q=up}' | jq .\n2§Range query via API§استعلام نطاق§curl -s '{url=http://localhost:9090}/api/v1/query_range' --data-urlencode 'query={q=rate(http_requests_total[5m])}' --data-urlencode 'start={start=2026-01-01T00:00:00Z}' --data-urlencode 'end={end=2026-01-01T01:00:00Z}' --data-urlencode 'step={step=60}'\n2§Targets status§حالة الأهداف§curl -s {url=http://localhost:9090}/api/v1/targets | jq '.data.activeTargets[] | {job:.labels.job, health:.health, url:.scrapeUrl}'\n2§Query with promtool§استعلام بـ promtool§promtool query instant {url=http://localhost:9090} '{q=up}'\n3§TSDB analyze§تحليل TSDB§promtool tsdb analyze {dir=./data}\n3§Create TSDB snapshot§لقطة TSDB§curl -X POST {url=http://localhost:9090}/api/v1/admin/tsdb/snapshot\n2§Useful PromQL: CPU %§PromQL: المعالج§echo '100 - (avg by(instance)(rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)'\n2§Useful PromQL: memory %§PromQL: الذاكرة§echo '(1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100'\n2§Useful PromQL: disk %§PromQL: القرص§echo '(1 - node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay\"} / node_filesystem_size_bytes) * 100'\n2§Useful PromQL: request rate§PromQL: معدل الطلبات§echo 'sum by(job)(rate(http_requests_total[5m]))'\n#Exporters|Exporters\n1§Node exporter metrics§مقاييس node exporter§curl -s {url=http://localhost:9100}/metrics {*}§| grep {filter=node_load}|Filter|تصفية\n2§Install node exporter manually§تثبيت node exporter§curl -LO https://github.com/prometheus/node_exporter/releases/download/v{ver=1.8.2}/node_exporter-{ver}.linux-amd64.tar.gz && tar xzf node_exporter-{ver}.linux-amd64.tar.gz && sudo mv node_exporter-{ver}.linux-amd64/node_exporter /usr/local/bin/\n2§cAdvisor§cAdvisor — مراقبة الحاويات§docker run -d --name cadvisor -p {port=8081}:8080 -v /:/rootfs:ro -v /var/run:/var/run:ro -v /sys:/sys:ro -v /var/lib/docker/:/var/lib/docker:ro gcr.io/cadvisor/cadvisor\n2§Blackbox probe§فحص Blackbox§curl -s '{url=http://localhost:9115}/probe?target={target=https://example.com}&module={module=http_2xx}'\n#Alertmanager|Alertmanager\n2§Check config§فحص الإعداد§amtool check-config {file=alertmanager.yml}\n2§Active alerts§التنبيهات النشطة§amtool alert {*} --alertmanager.url={url=http://localhost:9093}§-o extended|Extended|موسع¶-q|Query|استعلام\n2§Create silence§إنشاء silence§amtool silence add {matcher=alertname=HighCPU} --duration={d=2h} --comment='{comment=maintenance}' --alertmanager.url={url=http://localhost:9093}\n2§List / expire silences§إدارة silences§amtool silence {mode=@query,expire ID} --alertmanager.url={url=http://localhost:9093}\n#Grafana|Grafana\n2§Service§الخدمة§systemctl {mode=@status,restart,enable --now} grafana-server\n2§Reset admin password§تصفير كلمة admin§grafana-cli admin reset-admin-password {password}\n2§Plugins§الإضافات§grafana-cli plugins {mode=@list-remote,ls,install grafana-piechart-panel,update-all,uninstall NAME}\n2§Create API token (service account)§توكن API§curl -s -X POST -H 'Content-Type: application/json' -u {user=admin}:{password=admin} {url=http://localhost:3000}/api/serviceaccounts -d '{\"name\":\"ci\",\"role\":\"Editor\"}'\n2§Export dashboard§تصدير dashboard§curl -s -H 'Authorization: Bearer {token}' {url=http://localhost:3000}/api/dashboards/uid/{uid} | jq .dashboard > {out=dashboard.json}\n#Loki & ELK|Loki و ELK\n2§Query Loki§استعلام Loki§logcli query '{q={app=\"web\"}}' {*}§--addr={addr=http://localhost:3100}|Address|العنوان¶--since={since=1h}|Since|منذ¶--limit={n=100}|Limit|الحد¶-o raw|Raw|خام\n2§Check Promtail config§فحص Promtail§promtail -config.file={file=promtail.yml} {*}§-dry-run|Dry run|تجربة\n2§Elasticsearch health§صحة Elasticsearch§curl -s {url=http://localhost:9200}/_cluster/health?pretty\n2§List indices§الفهارس§curl -s '{url=http://localhost:9200}/_cat/indices?v&s=store.size:desc'\n2§Search Elasticsearch§بحث§curl -s -H 'Content-Type: application/json' {url=http://localhost:9200}/{index=my-index}/_search?pretty -d '{\"query\":{\"match\":{\"message\":\"{text=error}\"}}}'\n2§Delete old index§حذف فهرس§curl -s -X DELETE {url=http://localhost:9200}/{index=my-index}\n2§Filebeat§Filebeat — شحن السجلات§filebeat {mode=@test config,test output,modules list,setup} {*}§-e|Log to stderr|السجل للشاشة\n2§Logstash pipeline test§اختبار Logstash§logstash -f {file=pipeline.conf} {*}§--config.test_and_exit|Test config|فحص الإعداد¶--config.reload.automatic|Auto reload|إعادة تحميل تلقائية\n2§Fluent Bit§Fluent Bit — جمع السجلات§fluent-bit -c {file=fluent-bit.conf} {*}§--dry-run|Dry run|تجربة\n2§Zabbix agent§Zabbix agent — وكيل المراقبة§zabbix_agentd {*} -t {key=system.cpu.load}§-c {file=/etc/zabbix/zabbix_agentd.conf}|Config|الإعداد\n2§Netdata install§تثبيت Netdata§curl -fsSL https://get.netdata.cloud/kickstart.sh | sh\n"
+   "text": "\n#Prometheus|Prometheus\n1§Check config§فحص الإعداد§promtool check config {file=prometheus.yml}\n1§Check rules§فحص القواعد§promtool check rules {file=alerts.yml}\n2§Reload config§إعادة تحميل الإعداد§curl -X POST {url=http://localhost:9090}/-/reload\n2§Run Prometheus§تشغيل Prometheus§prometheus --config.file={file=prometheus.yml} {*}§--storage.tsdb.retention.time={ret=15d}|Retention|مدة الاحتفاظ¶--web.listen-address={addr=:9090}|Listen|عنوان الاستماع¶--web.enable-lifecycle|Enable reload API|تفعيل API reload¶--storage.tsdb.path={dir=./data}|Data path|مسار البيانات\n2§Instant query via API§استعلام عبر API§curl -s '{url=http://localhost:9090}/api/v1/query' --data-urlencode 'query={q=up}' | jq .\n2§Range query via API§استعلام نطاق§curl -s '{url=http://localhost:9090}/api/v1/query_range' --data-urlencode 'query={q=rate(http_requests_total[5m])}' --data-urlencode 'start={start=2026-01-01T00:00:00Z}' --data-urlencode 'end={end=2026-01-01T01:00:00Z}' --data-urlencode 'step={step=60}'\n2§Targets status§حالة الأهداف§curl -s {url=http://localhost:9090}/api/v1/targets | jq '.data.activeTargets[] | {job:.labels.job, health:.health, url:.scrapeUrl}'\n2§Query with promtool§استعلام بـ promtool§promtool query instant {url=http://localhost:9090} '{q=up}'\n3§TSDB analyze§تحليل TSDB§promtool tsdb analyze {dir=./data}\n3§Create TSDB snapshot§لقطة TSDB§curl -X POST {url=http://localhost:9090}/api/v1/admin/tsdb/snapshot\n2§Useful PromQL: CPU %§PromQL: المعالج§echo '100 - (avg by(instance)(rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)'\n2§Useful PromQL: memory %§PromQL: الذاكرة§echo '(1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100'\n2§Useful PromQL: disk %§PromQL: القرص§echo '(1 - node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay\"} / node_filesystem_size_bytes) * 100'\n2§Useful PromQL: request rate§PromQL: معدل الطلبات§echo 'sum by(job)(rate(http_requests_total[5m]))'\n#Exporters|المصدّرون\n1§Node exporter metrics§مقاييس node exporter§curl -s {url=http://localhost:9100}/metrics {*}§| grep {filter=node_load}|Filter|تصفية\n2§Install node exporter manually§تثبيت node exporter§curl -LO https://github.com/prometheus/node_exporter/releases/download/v{ver=1.8.2}/node_exporter-{ver}.linux-amd64.tar.gz && tar xzf node_exporter-{ver}.linux-amd64.tar.gz && sudo mv node_exporter-{ver}.linux-amd64/node_exporter /usr/local/bin/\n2§cAdvisor§cAdvisor — مراقبة الحاويات§docker run -d --name cadvisor -p {port=8081}:8080 -v /:/rootfs:ro -v /var/run:/var/run:ro -v /sys:/sys:ro -v /var/lib/docker/:/var/lib/docker:ro gcr.io/cadvisor/cadvisor\n2§Blackbox probe§فحص Blackbox§curl -s '{url=http://localhost:9115}/probe?target={target=https://example.com}&module={module=http_2xx}'\n#Alertmanager|Alertmanager\n2§Check config§فحص الإعداد§amtool check-config {file=alertmanager.yml}\n2§Active alerts§التنبيهات النشطة§amtool alert {*} --alertmanager.url={url=http://localhost:9093}§-o extended|Extended|موسع¶-q|Query|استعلام\n2§Create silence§إنشاء silence§amtool silence add {matcher=alertname=HighCPU} --duration={d=2h} --comment='{comment=maintenance}' --alertmanager.url={url=http://localhost:9093}\n2§List / expire silences§إدارة silences§amtool silence {mode=@query,expire ID} --alertmanager.url={url=http://localhost:9093}\n#Grafana|Grafana\n2§Service§الخدمة§systemctl {mode=@status,restart,enable --now} grafana-server\n2§Reset admin password§تصفير كلمة admin§grafana-cli admin reset-admin-password {password}\n2§Plugins§الإضافات§grafana-cli plugins {mode=@list-remote,ls,install grafana-piechart-panel,update-all,uninstall NAME}\n2§Create API token (service account)§توكن API§curl -s -X POST -H 'Content-Type: application/json' -u {user=admin}:{password=admin} {url=http://localhost:3000}/api/serviceaccounts -d '{\"name\":\"ci\",\"role\":\"Editor\"}'\n2§Export dashboard§تصدير dashboard§curl -s -H 'Authorization: Bearer {token}' {url=http://localhost:3000}/api/dashboards/uid/{uid} | jq .dashboard > {out=dashboard.json}\n#Loki & ELK|Loki و ELK\n2§Query Loki§استعلام Loki§logcli query '{q={app=\"web\"}}' {*}§--addr={addr=http://localhost:3100}|Address|العنوان¶--since={since=1h}|Since|منذ¶--limit={n=100}|Limit|الحد¶-o raw|Raw|خام\n2§Check Promtail config§فحص Promtail§promtail -config.file={file=promtail.yml} {*}§-dry-run|Dry run|تجربة\n2§Elasticsearch health§صحة Elasticsearch§curl -s {url=http://localhost:9200}/_cluster/health?pretty\n2§List indices§الفهارس§curl -s '{url=http://localhost:9200}/_cat/indices?v&s=store.size:desc'\n2§Search Elasticsearch§بحث§curl -s -H 'Content-Type: application/json' {url=http://localhost:9200}/{index=my-index}/_search?pretty -d '{\"query\":{\"match\":{\"message\":\"{text=error}\"}}}'\n2§Delete old index§حذف فهرس§curl -s -X DELETE {url=http://localhost:9200}/{index=my-index}\n2§Filebeat§Filebeat — شحن السجلات§filebeat {mode=@test config,test output,modules list,setup} {*}§-e|Log to stderr|السجل للشاشة\n2§Logstash pipeline test§اختبار Logstash§logstash -f {file=pipeline.conf} {*}§--config.test_and_exit|Test config|فحص الإعداد¶--config.reload.automatic|Auto reload|إعادة تحميل تلقائية\n2§Fluent Bit§Fluent Bit — جمع السجلات§fluent-bit -c {file=fluent-bit.conf} {*}§--dry-run|Dry run|تجربة\n2§Zabbix agent§Zabbix agent — وكيل المراقبة§zabbix_agentd {*} -t {key=system.cpu.load}§-c {file=/etc/zabbix/zabbix_agentd.conf}|Config|الإعداد\n2§Netdata install§تثبيت Netdata§curl -fsSL https://get.netdata.cloud/kickstart.sh | sh\n"
   },
   {
    "meta": [
@@ -687,7 +687,7 @@
  "tpls": [
   {
    "c": "Docker",
-   "n": "Dockerfile — Node.js",
+   "n": "Dockerfile — Node.js|Dockerfile لتطبيق Node.js",
    "f": "Dockerfile",
    "k": [
     "name",
@@ -698,7 +698,7 @@
   },
   {
    "c": "Docker",
-   "n": "Dockerfile — Python (Flask/FastAPI)",
+   "n": "Dockerfile — Python (Flask/FastAPI)|Dockerfile لتطبيق Python (Flask/FastAPI)",
    "f": "Dockerfile",
    "k": [
     "name",
@@ -708,7 +708,7 @@
   },
   {
    "c": "Docker",
-   "n": "Dockerfile — Go (multi-stage)",
+   "n": "Dockerfile — Go (multi-stage)|Dockerfile لتطبيق Go (مراحل متعددة)",
    "f": "Dockerfile",
    "k": [
     "name",
@@ -718,7 +718,7 @@
   },
   {
    "c": "Docker",
-   "n": "Dockerfile — Java Spring (Maven)",
+   "n": "Dockerfile — Java Spring (Maven)|Dockerfile لتطبيق Java Spring (Maven)",
    "f": "Dockerfile",
    "k": [
     "name",
@@ -728,28 +728,28 @@
   },
   {
    "c": "Docker",
-   "n": "Dockerfile — Nginx static site",
+   "n": "Dockerfile — Nginx static site|Dockerfile لموقع ثابت على Nginx",
    "f": "Dockerfile",
    "k": [],
    "body": "FROM nginx:alpine\nCOPY nginx.conf /etc/nginx/conf.d/default.conf\nCOPY ./dist /usr/share/nginx/html\nEXPOSE 80\nCMD [\"nginx\",\"-g\",\"daemon off;\"]\n"
   },
   {
    "c": "Docker",
-   "n": "Dockerfile — PHP + Apache",
+   "n": "Dockerfile — PHP + Apache|Dockerfile لتطبيق PHP مع Apache",
    "f": "Dockerfile",
    "k": [],
    "body": "FROM php:8.3-apache\nRUN docker-php-ext-install pdo_mysql opcache && a2enmod rewrite\nCOPY . /var/www/html/\nRUN chown -R www-data:www-data /var/www/html\nEXPOSE 80\n"
   },
   {
    "c": "Docker",
-   "n": ".dockerignore",
+   "n": ".dockerignore|ملف .dockerignore",
    "f": ".dockerignore",
    "k": [],
    "body": ".git\nnode_modules\n*.log\n.env\n.vscode\nDockerfile\ndocker-compose*.yml\nREADME.md\n"
   },
   {
    "c": "Docker",
-   "n": "docker-compose.yml — App + PostgreSQL + Redis",
+   "n": "docker-compose.yml — App + PostgreSQL + Redis|docker-compose.yml لتطبيق مع PostgreSQL و Redis",
    "f": "docker-compose.yml",
    "k": [
     "name",
@@ -761,7 +761,7 @@
   },
   {
    "c": "Docker",
-   "n": "docker-compose.yml — Nginx + App (reverse proxy)",
+   "n": "docker-compose.yml — Nginx + App (reverse proxy)|docker-compose.yml: Nginx أمام التطبيق (وكيل عكسي)",
    "f": "docker-compose.yml",
    "k": [
     "name",
@@ -772,7 +772,7 @@
   },
   {
    "c": "Docker",
-   "n": "Docker Swarm stack",
+   "n": "Docker Swarm stack|حزمة Docker Swarm",
    "f": "stack.yml",
    "k": [
     "name",
@@ -784,7 +784,7 @@
   },
   {
    "c": "Kubernetes",
-   "n": "Namespace + ResourceQuota",
+   "n": "Namespace + ResourceQuota|النطاق مع حصة الموارد (ResourceQuota)",
    "f": "namespace.yaml",
    "k": [
     "ns"
@@ -808,7 +808,7 @@
   },
   {
    "c": "Kubernetes",
-   "n": "Service",
+   "n": "Service|خدمة (Service)",
    "f": "service.yaml",
    "k": [
     "name",
@@ -819,7 +819,7 @@
   },
   {
    "c": "Kubernetes",
-   "n": "Ingress (nginx + TLS)",
+   "n": "Ingress (nginx + TLS)|مدخل (Ingress) مع Nginx و TLS",
    "f": "ingress.yaml",
    "k": [
     "name",
@@ -831,7 +831,7 @@
   },
   {
    "c": "Kubernetes",
-   "n": "ConfigMap",
+   "n": "ConfigMap|خريطة إعدادات (ConfigMap)",
    "f": "configmap.yaml",
    "k": [
     "name",
@@ -842,7 +842,7 @@
   },
   {
    "c": "Kubernetes",
-   "n": "Secret",
+   "n": "Secret|سر (Secret)",
    "f": "secret.yaml",
    "k": [
     "name",
@@ -853,7 +853,7 @@
   },
   {
    "c": "Kubernetes",
-   "n": "PersistentVolumeClaim",
+   "n": "PersistentVolumeClaim|طلب تخزين دائم (PVC)",
    "f": "pvc.yaml",
    "k": [
     "name",
@@ -878,7 +878,7 @@
   },
   {
    "c": "Kubernetes",
-   "n": "DaemonSet",
+   "n": "DaemonSet|حاوية على كل عقدة (DaemonSet)",
    "f": "daemonset.yaml",
    "k": [
     "name",
@@ -889,7 +889,7 @@
   },
   {
    "c": "Kubernetes",
-   "n": "Job",
+   "n": "Job|مهمة لمرة واحدة (Job)",
    "f": "job.yaml",
    "k": [
     "name",
@@ -900,7 +900,7 @@
   },
   {
    "c": "Kubernetes",
-   "n": "CronJob",
+   "n": "CronJob|مهمة مجدولة (CronJob)",
    "f": "cronjob.yaml",
    "k": [
     "name",
@@ -912,7 +912,7 @@
   },
   {
    "c": "Kubernetes",
-   "n": "HorizontalPodAutoscaler",
+   "n": "HorizontalPodAutoscaler|توسيع تلقائي (HPA)",
    "f": "hpa.yaml",
    "k": [
     "name",
@@ -922,7 +922,7 @@
   },
   {
    "c": "Kubernetes",
-   "n": "NetworkPolicy (deny all + allow)",
+   "n": "NetworkPolicy (deny all + allow)|سياسة شبكة: منع الكل ثم السماح",
    "f": "networkpolicy.yaml",
    "k": [
     "name",
@@ -933,7 +933,7 @@
   },
   {
    "c": "Kubernetes",
-   "n": "RBAC (ServiceAccount + Role + Binding)",
+   "n": "RBAC (ServiceAccount + Role + Binding)|صلاحيات: حساب خدمة ودور وربط (RBAC)",
    "f": "rbac.yaml",
    "k": [
     "name",
@@ -955,7 +955,7 @@
   },
   {
    "c": "Kubernetes",
-   "n": "PodDisruptionBudget",
+   "n": "PodDisruptionBudget|ميزانية تعطّل (PodDisruptionBudget)",
    "f": "pdb.yaml",
    "k": [
     "name",
@@ -965,7 +965,7 @@
   },
   {
    "c": "Kubernetes",
-   "n": "kustomization.yaml",
+   "n": "kustomization.yaml|ملف kustomization.yaml",
    "f": "kustomization.yaml",
    "k": [
     "name",
@@ -975,14 +975,14 @@
   },
   {
    "c": "Kubernetes",
-   "n": "ClusterIssuer (cert-manager)",
+   "n": "ClusterIssuer (cert-manager)|مصدر شهادات للعنقود (cert-manager)",
    "f": "clusterissuer.yaml",
    "k": [],
    "body": "apiVersion: cert-manager.io/v1\nkind: ClusterIssuer\nmetadata: {name: letsencrypt}\nspec:\n  acme:\n    server: https://acme-v02.api.letsencrypt.org/directory\n    email: admin@example.com\n    privateKeySecretRef: {name: letsencrypt-key}\n    solvers:\n      - http01: {ingress: {class: nginx}}\n"
   },
   {
    "c": "Helm",
-   "n": "Chart.yaml + values.yaml",
+   "n": "Chart.yaml + values.yaml|Chart.yaml مع values.yaml",
    "f": "Chart.yaml",
    "k": [
     "name",
@@ -995,7 +995,7 @@
   },
   {
    "c": "OpenShift",
-   "n": "Route (TLS edge)",
+   "n": "Route (TLS edge)|مسار (Route) مع TLS",
    "f": "route.yaml",
    "k": [
     "name",
@@ -1006,7 +1006,7 @@
   },
   {
    "c": "OpenShift",
-   "n": "BuildConfig (S2I) + ImageStream",
+   "n": "BuildConfig (S2I) + ImageStream|بناء من المصدر (S2I) مع ImageStream",
    "f": "build.yaml",
    "k": [
     "name",
@@ -1018,7 +1018,7 @@
   },
   {
    "c": "OpenShift",
-   "n": "DeploymentConfig",
+   "n": "DeploymentConfig|إعداد نشر (DeploymentConfig)",
    "f": "dc.yaml",
    "k": [
     "name",
@@ -1030,7 +1030,7 @@
   },
   {
    "c": "OpenShift",
-   "n": "Template (oc process)",
+   "n": "Template (oc process)|قالب OpenShift (oc process)",
    "f": "template.yaml",
    "k": [
     "name",
@@ -1041,7 +1041,7 @@
   },
   {
    "c": "OpenShift",
-   "n": "SecurityContextConstraints (SCC)",
+   "n": "SecurityContextConstraints (SCC)|قيود سياق الأمان (SCC)",
    "f": "scc.yaml",
    "k": [
     "name"
@@ -1050,7 +1050,7 @@
   },
   {
    "c": "Argo CD",
-   "n": "Application",
+   "n": "Application|تطبيق Argo CD (Application)",
    "f": "application.yaml",
    "k": [
     "name",
@@ -1063,7 +1063,7 @@
   },
   {
    "c": "Argo CD",
-   "n": "AppProject",
+   "n": "AppProject|مشروع تطبيق (AppProject)",
    "f": "appproject.yaml",
    "k": [
     "name",
@@ -1073,7 +1073,7 @@
   },
   {
    "c": "Argo CD",
-   "n": "ApplicationSet",
+   "n": "ApplicationSet|مجموعة تطبيقات (ApplicationSet)",
    "f": "applicationset.yaml",
    "k": [
     "name",
@@ -1084,7 +1084,7 @@
   },
   {
    "c": "Argo CD",
-   "n": "Argo Rollout (Canary)",
+   "n": "Argo Rollout (Canary)|نشر تدريجي (Canary Rollout)",
    "f": "rollout.yaml",
    "k": [
     "name",
@@ -1096,7 +1096,7 @@
   },
   {
    "c": "Argo CD",
-   "n": "Argo Workflow",
+   "n": "Argo Workflow|سير عمل Argo (Workflow)",
    "f": "workflow.yaml",
    "k": [
     "name",
@@ -1115,7 +1115,7 @@
   },
   {
    "c": "Ansible",
-   "n": "Inventory (INI)",
+   "n": "Inventory (INI)|ملف جرد (INI)",
    "f": "inventory.ini",
    "k": [
     "user"
@@ -1124,7 +1124,7 @@
   },
   {
    "c": "Ansible",
-   "n": "Inventory (YAML)",
+   "n": "Inventory (YAML)|ملف جرد (YAML)",
    "f": "inventory.yml",
    "k": [
     "user"
@@ -1133,14 +1133,14 @@
   },
   {
    "c": "Ansible",
-   "n": "ansible.cfg",
+   "n": "ansible.cfg|ملف ansible.cfg",
    "f": "ansible.cfg",
    "k": [],
    "body": "[defaults]\ninventory = inventory.ini\nhost_key_checking = False\nforks = 20\nretry_files_enabled = False\nstdout_callback = yaml\n\n[privilege_escalation]\nbecome = True\nbecome_method = sudo\n"
   },
   {
    "c": "Ansible",
-   "n": "Role — tasks/main.yml",
+   "n": "Role — tasks/main.yml|دور: tasks/main.yml",
    "f": "tasks/main.yml",
    "k": [
     "pkg"
@@ -1169,7 +1169,7 @@
   },
   {
    "c": "Terraform",
-   "n": "AWS EC2 + Security Group",
+   "n": "AWS EC2 + Security Group|AWS EC2 مع مجموعة أمان",
    "f": "main.tf",
    "k": [
     "name",
@@ -1181,7 +1181,7 @@
   },
   {
    "c": "Terraform",
-   "n": "Backend S3 + DynamoDB lock",
+   "n": "Backend S3 + DynamoDB lock|خلفية الحالة S3 مع قفل DynamoDB",
    "f": "backend.tf",
    "k": [
     "bucket",
@@ -1192,7 +1192,7 @@
   },
   {
    "c": "Terraform",
-   "n": "variables.tf + terraform.tfvars",
+   "n": "variables.tf + terraform.tfvars|متغيرات: variables.tf مع terraform.tfvars",
    "f": "variables.tf",
    "k": [
     "region",
@@ -1203,7 +1203,7 @@
   },
   {
    "c": "Terraform",
-   "n": "VPC module",
+   "n": "VPC module|وحدة VPC",
    "f": "vpc.tf",
    "k": [
     "name",
@@ -1214,7 +1214,7 @@
   },
   {
    "c": "Terraform",
-   "n": "Kubernetes provider (Deployment)",
+   "n": "Kubernetes provider (Deployment)|مزوّد Kubernetes مع Deployment",
    "f": "k8s.tf",
    "k": [
     "name",
@@ -1226,7 +1226,7 @@
   },
   {
    "c": "CI/CD",
-   "n": "Jenkinsfile (Build → Test → Docker → Deploy K8s)",
+   "n": "Jenkinsfile (Build → Test → Docker → Deploy K8s)|Jenkinsfile: بناء ثم اختبار ثم صورة ثم نشر",
    "f": "Jenkinsfile",
    "k": [
     "name",
@@ -1237,7 +1237,7 @@
   },
   {
    "c": "CI/CD",
-   "n": "GitHub Actions — CI + Docker push",
+   "n": "GitHub Actions — CI + Docker push|GitHub Actions: تكامل مستمر ودفع الصورة",
    "f": ".github/workflows/ci.yml",
    "k": [
     "name",
@@ -1248,7 +1248,7 @@
   },
   {
    "c": "CI/CD",
-   "n": "GitLab CI — .gitlab-ci.yml",
+   "n": "GitLab CI — .gitlab-ci.yml|GitLab CI: ملف .gitlab-ci.yml",
    "f": ".gitlab-ci.yml",
    "k": [
     "name",
@@ -1258,7 +1258,7 @@
   },
   {
    "c": "CI/CD",
-   "n": "Tekton Pipeline + Task",
+   "n": "Tekton Pipeline + Task|خط Tekton مع مهمة",
    "f": "pipeline.yaml",
    "k": [
     "name",
@@ -1268,7 +1268,7 @@
   },
   {
    "c": "Linux",
-   "n": "systemd service",
+   "n": "systemd service|خدمة systemd",
    "f": "app.service",
    "k": [
     "name",
@@ -1279,7 +1279,7 @@
   },
   {
    "c": "Linux",
-   "n": "systemd timer + service",
+   "n": "systemd timer + service|مؤقت systemd مع خدمة",
    "f": "job.timer",
    "k": [
     "name",
@@ -1289,7 +1289,7 @@
   },
   {
    "c": "Linux",
-   "n": "Nginx — reverse proxy + SSL",
+   "n": "Nginx — reverse proxy + SSL|Nginx كوكيل عكسي مع SSL",
    "f": "nginx.conf",
    "k": [
     "host",
@@ -1299,7 +1299,7 @@
   },
   {
    "c": "Linux",
-   "n": "Nginx — load balancer",
+   "n": "Nginx — load balancer|Nginx لموازنة الحمل",
    "f": "lb.conf",
    "k": [
     "port"
@@ -1308,7 +1308,7 @@
   },
   {
    "c": "Linux",
-   "n": "Apache VirtualHost",
+   "n": "Apache VirtualHost|مضيف افتراضي Apache",
    "f": "site.conf",
    "k": [
     "host",
@@ -1318,7 +1318,7 @@
   },
   {
    "c": "Linux",
-   "n": "HAProxy",
+   "n": "HAProxy|إعداد HAProxy",
    "f": "haproxy.cfg",
    "k": [
     "port"
@@ -1327,7 +1327,7 @@
   },
   {
    "c": "Linux",
-   "n": "logrotate",
+   "n": "logrotate|إعداد logrotate",
    "f": "app.logrotate",
    "k": [
     "name"
@@ -1336,7 +1336,7 @@
   },
   {
    "c": "Linux",
-   "n": "cloud-init",
+   "n": "cloud-init|ملف cloud-init",
    "f": "user-data.yml",
    "k": [
     "user",
@@ -1346,7 +1346,7 @@
   },
   {
    "c": "Linux",
-   "n": "Vagrantfile",
+   "n": "Vagrantfile|ملف Vagrantfile",
    "f": "Vagrantfile",
    "k": [
     "name"
@@ -1355,7 +1355,7 @@
   },
   {
    "c": "Linux",
-   "n": "Makefile",
+   "n": "Makefile|ملف Makefile",
    "f": "Makefile",
    "k": [
     "name",
@@ -1401,7 +1401,7 @@
   },
   {
    "c": "Monitoring",
-   "n": "prometheus.yml",
+   "n": "prometheus.yml|ملف prometheus.yml",
    "f": "prometheus.yml",
    "k": [
     "port"
@@ -1410,14 +1410,14 @@
   },
   {
    "c": "Monitoring",
-   "n": "alerts.yml (Prometheus rules)",
+   "n": "alerts.yml (Prometheus rules)|alerts.yml: قواعد Prometheus",
    "f": "alerts.yml",
    "k": [],
    "body": "groups:\n  - name: node\n    rules:\n      - alert: InstanceDown\n        expr: up == 0\n        for: 2m\n        labels: {severity: critical}\n        annotations: {summary: \"{{ $labels.instance }} is down\"}\n      - alert: HighCPU\n        expr: 100 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100 > 85\n        for: 10m\n        labels: {severity: warning}\n      - alert: DiskAlmostFull\n        expr: (node_filesystem_avail_bytes / node_filesystem_size_bytes) * 100 < 10\n        for: 5m\n        labels: {severity: warning}\n"
   },
   {
    "c": "Monitoring",
-   "n": "ServiceMonitor (Prometheus Operator)",
+   "n": "ServiceMonitor (Prometheus Operator)|ServiceMonitor لمشغّل Prometheus",
    "f": "servicemonitor.yaml",
    "k": [
     "name",
@@ -1427,7 +1427,7 @@
   },
   {
    "c": "Docker",
-   "n": "docker-compose.yml — WordPress + MariaDB",
+   "n": "docker-compose.yml — WordPress + MariaDB|docker-compose.yml: WordPress مع MariaDB",
    "f": "docker-compose.yml",
    "k": [
     "name",
@@ -1438,14 +1438,14 @@
   },
   {
    "c": "Docker",
-   "n": "docker-compose.yml — Prometheus + Grafana + Node Exporter",
+   "n": "docker-compose.yml — Prometheus + Grafana + Node Exporter|docker-compose.yml: Prometheus و Grafana و Node Exporter",
    "f": "docker-compose.yml",
    "k": [],
    "body": "services:\n  prometheus:\n    image: prom/prometheus\n    ports: [\"9090:9090\"]\n    volumes: [\"./prometheus.yml:/etc/prometheus/prometheus.yml:ro\", \"prom_data:/prometheus\"]\n  grafana:\n    image: grafana/grafana\n    ports: [\"3000:3000\"]\n    volumes: [grafana_data:/var/lib/grafana]\n  node-exporter:\n    image: prom/node-exporter\n    ports: [\"9100:9100\"]\nvolumes:\n  prom_data:\n  grafana_data:\n"
   },
   {
    "c": "Docker",
-   "n": "docker-compose.yml — Jenkins + Docker-in-Docker",
+   "n": "docker-compose.yml — Jenkins + Docker-in-Docker|docker-compose.yml: Jenkins مع Docker داخل Docker",
    "f": "docker-compose.yml",
    "k": [
     "port"
@@ -1454,7 +1454,7 @@
   },
   {
    "c": "Docker",
-   "n": "Dockerfile — .NET (multi-stage)",
+   "n": "Dockerfile — .NET (multi-stage)|Dockerfile لتطبيق .NET (مراحل متعددة)",
    "f": "Dockerfile",
    "k": [
     "name",
@@ -1464,7 +1464,7 @@
   },
   {
    "c": "Docker",
-   "n": "Dockerfile — Rust (multi-stage)",
+   "n": "Dockerfile — Rust (multi-stage)|Dockerfile لتطبيق Rust (مراحل متعددة)",
    "f": "Dockerfile",
    "k": [
     "name",
@@ -1474,7 +1474,7 @@
   },
   {
    "c": "Docker",
-   "n": "Dockerfile — Ruby on Rails",
+   "n": "Dockerfile — Ruby on Rails|Dockerfile لتطبيق Ruby on Rails",
    "f": "Dockerfile",
    "k": [
     "port"
@@ -1483,7 +1483,7 @@
   },
   {
    "c": "Kubernetes",
-   "n": "PersistentVolume (hostPath / NFS)",
+   "n": "PersistentVolume (hostPath / NFS)|وحدة تخزين دائمة (hostPath أو NFS)",
    "f": "pv.yaml",
    "k": [
     "name",
@@ -1493,7 +1493,7 @@
   },
   {
    "c": "Kubernetes",
-   "n": "LimitRange",
+   "n": "LimitRange|حدود الموارد الافتراضية (LimitRange)",
    "f": "limitrange.yaml",
    "k": [
     "ns",
@@ -1504,7 +1504,7 @@
   },
   {
    "c": "Kubernetes",
-   "n": "Deployment + Service + Ingress (all in one)",
+   "n": "Deployment + Service + Ingress (all in one)|نشر وخدمة ومدخل في ملف واحد",
    "f": "app.yaml",
    "k": [
     "name",
@@ -1518,7 +1518,7 @@
   },
   {
    "c": "Terraform",
-   "n": "Azure VM (Linux)",
+   "n": "Azure VM (Linux)|جهاز Azure افتراضي (Linux)",
    "f": "azure.tf",
    "k": [
     "name",
@@ -1528,7 +1528,7 @@
   },
   {
    "c": "Terraform",
-   "n": "Google Cloud Compute instance",
+   "n": "Google Cloud Compute instance|جهاز Google Cloud",
    "f": "gcp.tf",
    "k": [
     "name",
@@ -1538,7 +1538,7 @@
   },
   {
    "c": "Ansible",
-   "n": "Playbook — Nginx with template + handler",
+   "n": "Playbook — Nginx with template + handler|Playbook: Nginx مع قالب ومعالج",
    "f": "nginx.yml",
    "k": [
     "host"
@@ -1547,14 +1547,14 @@
   },
   {
    "c": "Ansible",
-   "n": "Playbook — Install Kubernetes node prerequisites",
+   "n": "Playbook — Install Kubernetes node prerequisites|Playbook: متطلبات عقدة Kubernetes",
    "f": "k8s-prereq.yml",
    "k": [],
    "body": "---\n- hosts: k8s\n  become: true\n  tasks:\n    - name: Disable swap\n      ansible.builtin.command: swapoff -a\n    - name: Comment swap in fstab\n      ansible.builtin.replace: {path: /etc/fstab, regexp: '^([^#].*swap.*)$', replace: '# \\1'}\n    - name: Load kernel modules\n      community.general.modprobe: {name: \"{{ item }}\", state: present}\n      loop: [overlay, br_netfilter]\n    - name: Sysctl for k8s\n      ansible.posix.sysctl: {name: \"{{ item }}\", value: \"1\", sysctl_set: true, reload: true}\n      loop: [net.bridge.bridge-nf-call-iptables, net.ipv4.ip_forward]\n"
   },
   {
    "c": "CI/CD",
-   "n": "Jenkinsfile — Kubernetes agent pod (Kaniko)",
+   "n": "Jenkinsfile — Kubernetes agent pod (Kaniko)|Jenkinsfile: وكيل على Kubernetes (Kaniko)",
    "f": "Jenkinsfile",
    "k": [
     "name",
@@ -1564,7 +1564,7 @@
   },
   {
    "c": "CI/CD",
-   "n": "GitHub Actions — Deploy to Kubernetes",
+   "n": "GitHub Actions — Deploy to Kubernetes|GitHub Actions: نشر على Kubernetes",
    "f": "deploy.yml",
    "k": [
     "name",
@@ -1574,7 +1574,7 @@
   },
   {
    "c": "Linux",
-   "n": "SSH client config (~/.ssh/config)",
+   "n": "SSH client config (~/.ssh/config)|إعداد عميل SSH (~/.ssh/config)",
    "f": "config",
    "k": [
     "host",
@@ -1584,7 +1584,7 @@
   },
   {
    "c": "Linux",
-   "n": "Dockerfile-less: Podman Quadlet (.container)",
+   "n": "Dockerfile-less: Podman Quadlet (.container)|بدون Dockerfile: Podman Quadlet (.container)",
    "f": "app.container",
    "k": [
     "name",
@@ -1612,7 +1612,7 @@
    "3"
   ],
   "ns": [
-   "Namespace",
+   "النطاق",
    "default"
   ],
   "host": [
@@ -1636,11 +1636,11 @@
    "main"
   ],
   "cpu": [
-   "CPU limit",
+   "حد المعالج",
    "500m"
   ],
   "mem": [
-   "Memory limit",
+   "حد الذاكرة",
    "256Mi"
   ],
   "size": [
@@ -1664,7 +1664,7 @@
    "nginx"
   ],
   "region": [
-   "Region",
+   "المنطقة",
    "us-east-1"
   ],
   "itype": [
@@ -1680,15 +1680,15 @@
    "/usr/local/bin/app"
   ],
   "reg": [
-   "Registry",
+   "مستودع الصور",
    "registry.example.com"
   ],
   "bucket": [
-   "Bucket",
+   "دلو التخزين",
    "my-tf-state"
   ],
   "cidr": [
-   "CIDR",
+   "نطاق CIDR",
    "10.0.0.0/16"
   ],
   "dir": [

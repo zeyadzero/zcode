@@ -1,0 +1,84 @@
+# i18n_allow.txt - strings that stay Latin on purpose.
+#
+# Hand-reviewed. An entry here means a human decided the string is a product
+# name, a protocol name or a file/format name, and translating it would be
+# wrong. Nothing is added here because the audit happened to flag it: if a
+# string does not belong on this list, the string gets Arabic instead.
+#
+# Used by tools/i18n_audit.py: a flagged pair whose Arabic side matches an
+# entry below is excluded from the work count. One entry per line, exact text.
+
+# --- product and project names used as a section header
+NetworkManager
+iptables
+nftables
+GPG
+Let's Encrypt
+LVM
+NFS
+Docker Compose
+Swarm
+Quadlet
+Minikube
+Argo Rollouts
+Argo Workflows
+Jenkins CLI
+REST API
+Prometheus
+Alertmanager
+Grafana
+Azure
+Google Cloud
+Nginx
+Apache
+HAProxy
+PostgreSQL
+GitHub CLI
+GitLab
+Flux CD
+virsh
+Vagrant
+
+# --- product names used as a tool name
+Git
+Docker
+Ansible
+
+# --- protocol, format and API-object names used as an option label
+TCP
+UDP
+IPv4
+IPv6
+ICMP
+DNSSEC
+ASCII
+Hex+ASCII
+UID
+GID
+UTC
+ISO 8601
+AES-256
+FAT32
+NFS v4.2
+gzip
+bzip2
+xz
+HTML
+ctime
+YAML
+JSON
+SSO
+OCI
+gRPC-web
+GitHub
+ConfigMap
+Secret
+emptyDir
+ServiceAccount
+Ingress
+DNS
+
+# --- distro names and a placeholder file name in the UI table
+Debian / Ubuntu
+RedHat / Rocky / Alma / Fedora
+out.txt

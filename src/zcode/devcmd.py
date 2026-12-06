@@ -94,11 +94,17 @@ def bidi(s):
 
 
 def split_pair(name):
-    """'English/العربية' -> (english, arabic); None when the name is one language.
+    """'English|العربية' or 'English/العربية' -> (english, arabic); None when one language.
 
-    A slash inside a plain name ("Dockerfile — Python (Flask/FastAPI)") is not a
-    separator, so the split only happens where the right-hand side is Arabic.
+    "|" wins over "/": a template name may itself contain a slash
+    ("PersistentVolume (hostPath / NFS)"), so appending " / العربية" would split
+    in the wrong place. A separator only counts where the right-hand side is
+    Arabic, so a plain name ("Dockerfile — Python (Flask/FastAPI)") stays whole.
     """
+    if "|" in name:
+        en, _sep, ar = name.partition("|")
+        if _AR.search(ar):
+            return en.strip(), ar.strip()
     if "/" not in name:
         return None
     for i, ch in enumerate(name):
