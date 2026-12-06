@@ -134,14 +134,17 @@ def sql_literal(v):
     return "'" + str(v).replace("'", "''") + "'"
 
 
-def generate_inserts_sql(table, cols, n, seed=42):
-    """cols: [(name, type)]. n rows of INSERTs with deterministic fake data."""
+def generate_inserts_sql(table, cols, n, seed=42, quote_table=None, quote_col=None):
+    """cols: [(name, type)]. n rows of INSERTs with deterministic fake data.
+    quote_table / quote_col let the caller use the target engine's own quoting."""
     rng = random.Random(seed)
-    col_names = ", ".join(quote_ident(c) for c, _t in cols)
+    qt = quote_table or quote_ident
+    qc = quote_col or quote_ident
+    col_names = ", ".join(qc(c) for c, _t in cols)
     out = []
     for _ in range(n):
         vals = ", ".join(sql_literal(fake_value(c, t, rng)) for c, t in cols)
-        out.append("INSERT INTO %s (%s) VALUES (%s);" % (quote_ident(table), col_names, vals))
+        out.append("INSERT INTO %s (%s) VALUES (%s);" % (qt(table), col_names, vals))
     return "\n".join(out) + "\n"
 
 
@@ -242,16 +245,33 @@ class QueryBuilderPage(QWidget):
 
 
 class FakeDataPage(QWidget):
-    """Generate INSERT statements with plausible fake rows for a table."""
+    """Generate INSERT statements with plausible fake rows for a table, and run
+    them against the real table when asked."""
 
-    def __init__(self, parent=None):
+    def __init__(self, get_backends=None, parent=None):
         super().__init__(parent)
+        self._get_backends = get_backends or (lambda: {})
+        self._w = None
         lay = QVBoxLayout(self)
         lay.addWidget(_hint(
             "Generate realistic INSERT rows for a table definition. Names, emails, phones, "
             "dates, numbers - deterministic with the same seed. Nothing runs until you copy or run it. | "
-            "ولّد صفوف INSERT شكلها حقيقي لتعريف جدول. أسماء وإيميلات وتليفونات وتواريخ وأرقام - "
+            "ولّد صفوف INSERT شكلها حقيقي لتعريف جدول. "
+            "أسماء وإيميلات وتيليفونات وتواريخ وأرقام - "
             "نفس البذرة تنتج نفس البيانات. لا يُنفَّذ شيء إلا عند النسخ أو التشغيل."))
+        # read the columns of a real table, so nobody has to type them (3.92.2)
+        pick = QHBoxLayout()
+        pick.addWidget(QLabel("connection | الاتصال"))
+        self.conn = QComboBox()
+        self.conn.currentIndexChanged.connect(self.fill_tables)
+        pick.addWidget(self.conn, 1)
+        pick.addWidget(QLabel("table | الجدول"))
+        self.tbl = QComboBox()
+        pick.addWidget(self.tbl, 1)
+        read = QPushButton("اقرأ الأعمدة | read columns")
+        read.clicked.connect(self.read_columns)
+        pick.addWidget(read)
+        lay.addLayout(pick)
         row = QHBoxLayout()
         self.table = QLineEdit()
         self.table.setPlaceholderText("table | الجدول")
@@ -268,14 +288,123 @@ class FakeDataPage(QWidget):
         go.setObjectName("accent")
         go.clicked.connect(self.generate)
         row.addWidget(go)
+        ins = QPushButton(T("أدخلها في قاعدة البيانات | insert into the database"))
+        ins.setToolTip(T("شغّل الصفوف المولّدة داخل معاملة واحدة: إما كلها أو لا شيء | "
+                         "run the generated rows in one transaction: all or nothing"))
+        ins.clicked.connect(self.insert_rows)
+        row.addWidget(ins)
         lay.addLayout(row)
         self.out = QPlainTextEdit()
         self.out.setReadOnly(True)
         lay.addWidget(self.out, 1)
 
+    # ---------- read a real table, and insert into it (3.92.2) ----------
+    def showEvent(self, e):
+        self.fill_conns()
+        super().showEvent(e)
+
+    def fill_conns(self):
+        cur = self.conn.currentText()
+        names = sorted(self._get_backends().keys())
+        if [self.conn.itemText(i) for i in range(self.conn.count())] == names:
+            return
+        self.conn.blockSignals(True)
+        self.conn.clear()
+        self.conn.addItems(names)
+        if cur in names:
+            self.conn.setCurrentText(cur)
+        self.conn.blockSignals(False)
+        self.fill_tables()
+
+    def fill_tables(self):
+        b = self._get_backends().get(self.conn.currentText())
+        self.tbl.clear()
+        if b is None:
+            return
+        try:
+            self.tbl.addItems([str(t) for t in list(b.list_tables())[:500]])
+        except Exception:
+            pass
+
+    def read_columns(self):
+        b = self._get_backends().get(self.conn.currentText())
+        table = self.tbl.currentText().strip()
+        if b is None or not table:
+            self.out.setPlainText(T("-- اختر اتصالًا وجدولًا أولًا | -- pick a connection and a table first"))
+            return
+        try:
+            cols = b.list_columns(table)
+        except Exception as e:
+            self.out.setPlainText("-- %s" % e)
+            return
+        self.table.setText(table)
+        self.cols.setText(", ".join("%s:%s" % (c[0], c[1] or "text") for c in cols))
+        self.out.setPlainText(T("-- %d عمودًا من %s | -- %d columns read from %s"
+                                % (len(cols), table, len(cols), table)))
+
+    def insert_rows(self):
+        b = self._get_backends().get(self.conn.currentText())
+        table = self.table.text().strip()
+        specs = self.col_specs()
+        if b is None or not table or not specs:
+            self.out.setPlainText(T("-- اتصال وجدول وأعمدة مطلوبين | -- connection, table and columns needed"))
+            return
+        if self._w is not None:
+            self.out.setPlainText(T("-- عملية إدخال أخرى ما زالت تعمل | -- another insert is still running"))
+            return
+        from .dbclient import _Bg, _split_sql, qident, qtable
+        k = b.kind
+        sql = generate_inserts_sql(table, specs, self.n.value(),
+                                   quote_table=lambda name: qtable(k, name),
+                                   quote_col=lambda name: qident(k, name))
+        stmts = _split_sql(sql)
+        self.out.setPlainText(T("-- جارٍ إدخال %d صف... | -- inserting %d rows..." % (len(stmts), len(stmts))))
+        self._w = _Bg(lambda: self._insert_now(b, stmts))
+        self._w.done.connect(self._insert_done)
+        self._w.start()
+
+    def _insert_now(self, b, stmts):
+        n = 0
+        with b._lock:
+            cur = b._db.cursor()
+            try:
+                for st in stmts:
+                    cur.execute(st)
+                    n += 1
+                b._db.commit()
+            except Exception:
+                try:
+                    b._db.rollback()
+                except Exception:
+                    pass
+                raise
+        return n
+
+    def _insert_done(self, payload):
+        kind, data = payload
+        self._w = None
+        if kind == "err":
+            self.out.setPlainText(T("-- فشل الإدخال وتراجع كل شيء | -- insert failed, everything rolled back: %s" % data))
+            return
+        self.out.setPlainText(T("-- أُدخل %d صفًا في %s ✓ | -- inserted %d row(s) into %s"
+                                % (data, self.table.text().strip(), data, self.table.text().strip())))
+
     def col_specs(self):
         specs = []
-        for part in self.cols.text().split(","):
+        # split on commas that are not inside a type, so decimal(10,2) stays one type
+        parts, depth, buf = [], 0, ""
+        for ch in self.cols.text():
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth = max(0, depth - 1)
+            if ch == "," and depth == 0:
+                parts.append(buf); buf = ""
+            else:
+                buf += ch
+        if buf.strip():
+            parts.append(buf)
+        for part in parts:
             part = part.strip()
             if not part:
                 continue
@@ -443,7 +572,7 @@ class DataTabsPanel(QWidget):
         from .erdcanvas import ErdPage
         self.er = ErdPage(lambda: self.client._backends)   # 3.87.0: real drawn ERD canvas
         self.client.conns_changed = self.er._fill_conns    # keep the connection list fresh
-        self.fake = FakeDataPage()
+        self.fake = FakeDataPage(lambda: self.client._backends)
         self.mq = MQPage()
         self.tabs.addTab(self.client, "Client | عميل")
         self.tabs.addTab(self.qb, "Query builder | بناء الاستعلام")
