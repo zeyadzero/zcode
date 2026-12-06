@@ -1,6 +1,7 @@
 """Language split: every UI string is stored as "EN | AR" (either order).
 apply_language walks the widget tree and shows only the side for the
 selected language. Arabic switches the app to RTL."""
+import os
 import re
 
 from PyQt5.QtCore import Qt
@@ -390,6 +391,105 @@ def install_guards():
     QDialog.exec_ = _qdlg_exec_bilingual
     if hasattr(QDialog, "exec"):
         QDialog.exec = _qdlg_exec_bilingual
+
+    # 3.93: QInputDialog's own buttons (OK / Cancel) are drawn by Qt in English
+    # even in Arabic mode, and its C++ statics run their own loop, so the exec_
+    # patch above never sees them. Rebuild the five statics in Python on a real
+    # QInputDialog, relabel its buttons from the same table, and fall back to the
+    # original static if a call does not fit the shape below.
+    _INP_ORIG = {n: getattr(QInputDialog, n) for n in
+                 ("getText", "getItem", "getInt", "getDouble", "getMultiLineText")}
+
+    def _relabel_input_buttons(dlg):
+        from PyQt5.QtWidgets import QDialogButtonBox, QAbstractButton
+        seen = 0
+        for bb in dlg.findChildren(QDialogButtonBox):
+            for b in bb.buttons():
+                raw = b.text().replace("&", "")
+                for _flag, pair in _STD_BUTTON_PAIRS:
+                    if raw == pair.split(" | ")[0]:
+                        b.setText(T(pair))
+                        seen += 1
+                        break
+        if seen:
+            return
+        # some builds give QInputDialog plain buttons instead of a button box
+        for b in dlg.findChildren(QAbstractButton):
+            raw = b.text().replace("&", "")
+            for _flag, pair in _STD_BUTTON_PAIRS:
+                if raw == pair.split(" | ")[0]:
+                    b.setText(T(pair))
+                    break
+
+    def _make_input(kind):
+        def f(parent, title, label, *a, **k):
+            try:
+                from PyQt5.QtWidgets import QDialog, QLineEdit
+                d = QInputDialog(parent)
+                d.setWindowTitle(T(title) if isinstance(title, str) else title)
+                d.setLabelText(T(label) if isinstance(label, str) else label)
+                hints = k.get("inputMethodHints", k.get("input_method_hints"))
+                if hints is not None:
+                    d.setInputMethodHints(hints)
+                flags = k.get("flags")
+                if kind in ("text", "multi"):
+                    text = a[1] if len(a) > 1 else k.get("text", "")
+                    if kind == "text":
+                        d.setTextEchoMode(a[0] if len(a) > 0 else k.get("echo", QLineEdit.Normal))
+                        flags = a[2] if len(a) > 2 else flags
+                    else:
+                        flags = a[1] if len(a) > 1 else flags
+                    d.setInputMode(QInputDialog.TextInput)
+                    d.setTextValue(text)
+                elif kind == "item":
+                    items = list(a[0] if len(a) > 0 else k.get("items", []))
+                    cur = a[1] if len(a) > 1 else k.get("current", 0)
+                    editable = a[2] if len(a) > 2 else k.get("editable", True)
+                    d.setInputMode(QInputDialog.TextInput)
+                    d.setComboBoxItems([str(x) for x in items])
+                    d.setComboBoxEditable(bool(editable))
+                    try:
+                        d.setTextValue(str(items[int(cur)]))
+                    except Exception:
+                        pass
+                    flags = a[3] if len(a) > 3 else flags
+                elif kind == "int":
+                    d.setInputMode(QInputDialog.IntInput)
+                    d.setIntRange(int(a[1] if len(a) > 1 else k.get("min", -2147483647)),
+                                  int(a[2] if len(a) > 2 else k.get("max", 2147483647)))
+                    d.setIntStep(int(a[3] if len(a) > 3 else k.get("step", 1)))
+                    d.setIntValue(int(a[0] if len(a) > 0 else k.get("value", 0)))
+                    flags = a[4] if len(a) > 4 else flags
+                else:
+                    d.setInputMode(QInputDialog.DoubleInput)
+                    d.setDoubleRange(float(a[1] if len(a) > 1 else k.get("min", -2147483647.0)),
+                                     float(a[2] if len(a) > 2 else k.get("max", 2147483647.0)))
+                    d.setDoubleDecimals(int(a[3] if len(a) > 3 else k.get("decimals", 1)))
+                    d.setDoubleValue(float(a[0] if len(a) > 0 else k.get("value", 0.0)))
+                    flags = a[4] if len(a) > 4 else flags
+                if flags is not None:
+                    d.setWindowFlags(flags)
+                _relabel_input_buttons(d)
+                # the button box is only built when the dialog is shown, so label it
+                # again from inside the nested loop that exec_ starts
+                QTimer.singleShot(0, lambda _d=d: _relabel_input_buttons(_d))
+                QTimer.singleShot(60, lambda _d=d: _relabel_input_buttons(_d))
+                ok = d.exec_() == QDialog.Accepted
+                if kind == "int":
+                    return d.intValue(), ok
+                if kind == "double":
+                    return d.doubleValue(), ok
+                return d.textValue(), ok
+            except Exception:
+                if os.environ.get("ZC_INPUT_DEBUG"):
+                    import traceback
+                    traceback.print_exc()
+                return _INP_ORIG[kind](parent, title, label, *a, **k)
+        return staticmethod(f)
+
+    for _n, _k in (("getText", "text"), ("getItem", "item"), ("getInt", "int"),
+                   ("getDouble", "double"), ("getMultiLineText", "multi")):
+        setattr(QInputDialog, _n, _make_input(_k))
     wrap_method(QWidget, "setWindowTitle")
     wrap_method(QStatusBar, "showMessage")
 
