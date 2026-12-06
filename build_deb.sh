@@ -10,10 +10,8 @@ mkdir -p dist/$PKG/DEBIAN dist/$PKG/opt/z-code dist/$PKG/usr/bin \
   dist/$PKG/usr/share/icons/hicolor/256x256/apps \
   dist/$PKG/usr/share/icons/hicolor/48x48/apps
 cp -r src/zcode dist/$PKG/opt/z-code/
-# 3.92.0: netcoredbg and kotlin-debug-adapter ride in the package (linux x64);
-# codelldb stays out because it is one 101 MB shared library and is fetched on
-# first C/C++ debug from its official release (see src/zcode/adapters.py).
-rm -rf dist/$PKG/opt/z-code/zcode/data/codelldb
+# 3.92.0 full build (owner's order 2026-12-06 03:46): nothing is stripped.
+# All three debug adapters ride in the package; codelldb's 101 MB liblldb included.
 # 3.90.1: zeroshell + zterminal are bundled as a PRIVATE copy under /usr/lib/zcode/vendor.
 # z-code owns none of the standalone packages' paths (/usr/bin/zeroshell, /usr/lib/zeroshell,
 # /etc/zeroshell, /usr/lib/zterminal ...), so the standalone zeroshell/zterminal debs install
@@ -135,7 +133,7 @@ Description: Z Code - native DevOps IDE
  permissions tool, and an embedded web preview.
  Developed by Eng. Zeyad Hossam
 CTRL
-dpkg-deb -Zxz -z1 --build dist/$PKG
+dpkg-deb -Zxz --build dist/$PKG
 OUTDIR="${ZCODE_OUT:-dist}"; mkdir -p "$OUTDIR"; [ "$OUTDIR/$PKG.deb" -ef "dist/$PKG.deb" ] || mv dist/$PKG.deb "$OUTDIR/$PKG.deb"
 bash "$(dirname "$0")/test/check_maintainer.sh" "$OUTDIR/$PKG.deb" || { echo "BUILD FAILED: maintainer email missing"; exit 1; }
 if dpkg-deb -c "$OUTDIR/$PKG.deb" | grep -E "\.pyc$|__pycache__"; then echo "BUILD FAILED: bytecode in payload"; exit 1; fi
