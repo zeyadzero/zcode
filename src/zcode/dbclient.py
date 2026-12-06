@@ -1603,10 +1603,22 @@ class DataTab(QWidget):
         self.grid.setHorizontalHeaderLabels(
             [c + (" [PK]" if c in self._pk else "") for c in self._cols])
         self.grid.setRowCount(len(rows))
+        self._binary = set()
         for i, r in enumerate(rows):
             for j, v in enumerate(r):
-                self.grid.setItem(i, j, QTableWidgetItem("" if v is None else str(v)))
+                if isinstance(v, (bytes, bytearray)):
+                    self._binary.add((i, j))
+                    try:
+                        txt = bytes(v).decode("utf-8")
+                    except Exception:
+                        txt = bytes(v).hex()
+                    self.grid.setItem(i, j, QTableWidgetItem(txt))
+                else:
+                    self.grid.setItem(i, j, QTableWidgetItem("" if v is None else str(v)))
         self.grid.blockSignals(False)
+        # what the grid shows for each original cell, so an untouched BLOB is not seen as edited
+        self._orig_disp = [[(self.grid.item(i, j).text() if self.grid.item(i, j) else "")
+                            for j in range(len(self._cols))] for i in range(len(rows))]
         self.grid.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         if getattr(self, "_pending_msg", ""):
             self.msg.setText(self._pending_msg)
@@ -1650,9 +1662,15 @@ class DataTab(QWidget):
                 it = self.grid.item(row, j)
                 if it is None:
                     continue
-                old = "" if orig[j] is None else str(orig[j])
+                try:
+                    old = self._orig_disp[row][j]
+                except Exception:
+                    old = "" if orig[j] is None else str(orig[j])
                 if it.text() != old:
-                    changes.append((c, it.text()))
+                    val = it.text()
+                    if (row, j) in getattr(self, "_binary", set()):
+                        val = val.encode("utf-8")      # a BLOB column goes back as bytes
+                    changes.append((c, val))
             if not changes:
                 continue
             plan.append((row, changes, self._where_for(row)))
