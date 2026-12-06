@@ -76,6 +76,55 @@ class Cancel:
         self.stopped = False
 
 
+# Context budget. A provider rejects a conversation that is too long, and its
+# error does not say which part was too long, so the panel trims before it sends.
+# Characters are the measure because a real tokenizer would need a dependency:
+# about 4 characters per token for English, fewer for Arabic, so this is an
+# estimate and the wording says "about".
+CHARS_PER_TOKEN = 4
+DEFAULT_MAX_TOKENS = 12000
+
+
+def get_max_tokens(st):
+    """The conversation budget in tokens, from settings, with a sane default."""
+    try:
+        n = int(st.value("ai/max_tokens", DEFAULT_MAX_TOKENS))
+    except (TypeError, ValueError):
+        return DEFAULT_MAX_TOKENS
+    return n if n >= 500 else DEFAULT_MAX_TOKENS
+
+
+def estimate_tokens(messages):
+    """About how many tokens a conversation costs, by character count."""
+    chars = sum(len((m.get("content") or "")) for m in messages)
+    return chars // CHARS_PER_TOKEN
+
+
+def fit_messages(messages, max_tokens=DEFAULT_MAX_TOKENS, keep_last=2):
+    """Drop the oldest turns until the conversation fits the budget.
+
+    Returns (kept, dropped). The system prompt always stays, and so do the
+    newest keep_last turns: a cut question would be worse than an honest
+    provider error. `dropped` is the number of messages left out, so the panel
+    can say so instead of silently sending a different conversation.
+    """
+    if not messages:
+        return [], 0
+    system = [m for m in messages if m.get("role") == "system"]
+    rest = [m for m in messages if m.get("role") != "system"]
+    if estimate_tokens(system + rest) <= max_tokens:
+        return list(messages), 0
+    keep = max(1, int(keep_last))
+    dropped = 0
+    while rest and estimate_tokens(system + rest) > max_tokens and len(rest) > keep:
+        rest.pop(0)
+        dropped += 1
+    while rest and rest[0].get("role") != "user":
+        rest.pop(0)                 # a tail must open with a question, not an answer
+        dropped += 1
+    return system + rest, dropped
+
+
 class AIError(Exception):
     """Honest failure: HTTP status, network problem, or bad config."""
 

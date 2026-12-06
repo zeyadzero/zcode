@@ -8,9 +8,18 @@ import threading
 
 from PyQt5.QtCore import QObject, pyqtSignal, QSettings, Qt
 from PyQt5.QtGui import QTextCursor
-from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
-                             QPlainTextEdit, QPushButton, QLineEdit, QComboBox,
-                             QDialog, QDialogButtonBox, QFormLayout)
+from PyQt5.QtWidgets import (QComboBox,
+                             QDialog,
+                             QDialogButtonBox,
+                             QFormLayout,
+                             QHBoxLayout,
+                             QLabel,
+                             QLineEdit,
+                             QPlainTextEdit,
+                             QPushButton,
+                             QSpinBox,
+                             QVBoxLayout,
+                             QWidget)
 
 from . import ai
 from .hint import need
@@ -66,6 +75,15 @@ class AISettingsDialog(QDialog):
         self.fetch_btn.clicked.connect(self.fetch_models)
         mrow.addWidget(self.fetch_btn)
         form.addRow(T("Model | الموديل"), mrow)
+        self.budget = QSpinBox()
+        self.budget.setRange(500, 200000)
+        self.budget.setSingleStep(500)
+        self.budget.setValue(ai.get_max_tokens(st))
+        self.budget.setToolTip(T(
+            "How much conversation to send. Older turns are left out when the "
+            "chat grows past this. | مقدار المحادثة الذي يُرسل؛ تُستبعد أقدم الرسائل "
+            "عندما تتجاوز المحادثة هذا الحد."))
+        form.addRow(T("Conversation budget (tokens) | حد المحادثة (رمز)"), self.budget)
         self.key = QLineEdit()
         self.key.setEchoMode(QLineEdit.Password)
         self.key.setPlaceholderText(T(
@@ -148,6 +166,7 @@ class AISettingsDialog(QDialog):
         ai.set_provider(st, self.provider.currentData())
         ai.set_base_url(st, self.base.text())
         ai.set_model(st, self.model.currentText())
+        st.setValue("ai/max_tokens", int(self.budget.value()))
         if self.key.text().strip():
             ai.set_api_key(self.key.text())
         st.sync()
@@ -216,8 +235,10 @@ class AIPanel(QWidget):
         model = ai.get_model(st)
         ready = ai.has_api_key() and model and ai.get_base_url(st)
         if ready:
+            tok = ai.estimate_tokens(self.messages)
             set_textT(self.status,
-                      "Ready: %s / %s | جاهز: %s / %s" % (prov, model, prov, model))
+                      "Ready: %s / %s · about %d tokens in this chat | جاهز: %s / %s · نحو %d رمز في المحادثة"
+                      % (prov, model, tok, prov, model, tok))
         else:
             set_textT(self.status,
                       "Set your provider and key first | اضبط المزوّد والمفتاح أولًا")
@@ -255,7 +276,22 @@ class AIPanel(QWidget):
         self.last_reply = ""
         self._need_prefix = True
         st = QSettings("Zeyad", "Z Code")
-        msgs = list(self.messages)
+        budget = ai.get_max_tokens(st)
+        msgs, dropped = ai.fit_messages(self.messages, budget)
+        if dropped:
+            kept = ai.estimate_tokens(msgs)
+            if kept > budget:
+                note = ("(kept the newest turn only: it is about %d tokens, over the %d budget - sending it anyway) | "
+                        "(أُبقيت أحدث رسالة فقط: حجمها نحو %d رمز، أي فوق الحد %d - وتُرسل على أي حال)"
+                        % (kept, budget, kept, budget))
+            else:
+                note = ("(%d older message(s) left out to fit the model; about %d of %d tokens sent) | "
+                        "(استُبعدت %d رسالة قديمة لتناسب حجم النموذج؛ أُرسل نحو %d من %d رمز)"
+                        % (dropped, kept, budget, dropped, kept, budget))
+            self.history.appendPlainText(T(note))
+            set_textT(self.status,
+                      "Left out %d older message(s) to fit the model. | استُبعدت %d رسالة قديمة لتناسب النموذج."
+                      % (dropped, dropped))
         cancel = self.cancel
 
         def work():
