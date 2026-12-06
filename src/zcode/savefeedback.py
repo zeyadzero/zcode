@@ -87,7 +87,12 @@ def saved(parent, path, status=None, note="", what=""):
     if not path:
         return None
     p = os.path.abspath(path)
-    text = T("saved: %s | تم الحفظ: %s" % (_ltr(p), _ltr(p)))
+    if what:
+        # a caller that is not a plain save (a project created, a snapshot taken) says
+        # what happened instead of borrowing the word "saved"
+        text = "%s: %s" % (what, _ltr(p))
+    else:
+        text = T("saved: %s | تم الحفظ: %s" % (_ltr(p), _ltr(p)))
     if status is not None:
         try:
             if isinstance(status, (QLabel, QLineEdit)):
@@ -99,7 +104,7 @@ def saved(parent, path, status=None, note="", what=""):
             pass
 
     box = QMessageBox(parent)
-    box.setWindowTitle(T("saved | تم الحفظ"))
+    box.setWindowTitle(what or T("saved | تم الحفظ"))
     box.setText(text)
     extra = [note] if note else []
     if not has_file_manager():

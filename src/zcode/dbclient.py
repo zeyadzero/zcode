@@ -2196,6 +2196,8 @@ class _CompareDialog(QDialog):
             self.out.setPlainText("-- %s" % e)
             return
         self.out.setPlainText(T("حُفظت اللقطة | snapshot saved: %s" % path))
+        from .savefeedback import saved
+        saved(self, path, what=T("snapshot saved | حُفظت اللقطة"))
 
     def diff_files(self):
         from . import dbstudio as S

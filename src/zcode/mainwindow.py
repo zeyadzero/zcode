@@ -3374,6 +3374,11 @@ class MainWindow(HubHost, QMainWindow):
         self.statusBar().showMessage(
             T("project created (%s) ✓ | تم إنشاء المشروع (%s) ✓"
               % (plural_pair(len(written), "file")[0], plural_pair(len(written), "file")[1])), 4000)
+        # the status line is gone in four seconds and never said where: the same box every
+        # other save ends in names the project folder and offers to open it
+        from .savefeedback import saved
+        saved(self, root, what=T("project created | تم إنشاء المشروع"),
+              note=T("%d file(s) written | %d ملفًا" % (len(written), len(written))))
 
     def _pick_project_root(self):
         d = QFileDialog.getExistingDirectory(
