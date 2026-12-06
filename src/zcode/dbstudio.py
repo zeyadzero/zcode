@@ -1781,3 +1781,146 @@ def dependencies(backend, table, schema=""):
     except Exception:
         pass
     return out
+
+
+# ---------------- server status / slow queries / maintenance (3.92.2) ----------------
+
+def server_status(backend):
+    """[(label, value)] describing the server that is connected right now."""
+    k = backend.kind
+    out = []
+    def one(q):
+        try:
+            return backend.execute(q)[1]
+        except Exception:
+            return []
+    if k == "MySQL":
+        for q in ("SELECT VERSION()", "SELECT DATABASE()"):
+            r = one(q)
+            if r:
+                out.append(("version" if "VERSION" in q else "database", str(r[0][0])))
+        for name in ("Uptime", "Threads_connected", "Threads_running", "Questions",
+                     "Slow_queries", "Aborted_connects"):
+            r = one("SHOW GLOBAL STATUS LIKE '%s'" % name)
+            if r:
+                out.append((str(r[0][0]), str(r[0][1])))
+        r = one("SELECT ROUND(SUM(data_length + index_length) / 1024 / 1024, 2) "
+                "FROM information_schema.tables WHERE table_schema = DATABASE()")
+        if r and r[0][0] is not None:
+            out.append(("size_mb", str(r[0][0])))
+    elif k == "PostgreSQL":
+        for label, q in (("version", "SELECT version()"), ("database", "SELECT current_database()"),
+                         ("connections", "SELECT count(*) FROM pg_stat_activity"),
+                         ("active", "SELECT count(*) FROM pg_stat_activity WHERE state = 'active'"),
+                         ("size", "SELECT pg_size_pretty(pg_database_size(current_database()))")):
+            r = one(q)
+            if r:
+                out.append((label, str(r[0][0])))
+    elif k == "SQLite":
+        for label, q in (("file", "PRAGMA database_list"), ("page_size", "PRAGMA page_size"),
+                         ("page_count", "PRAGMA page_count"), ("journal", "PRAGMA journal_mode"),
+                         ("foreign_keys", "PRAGMA foreign_keys")):
+            r = one(q)
+            if r:
+                if label == "file":
+                    out.append(("file", str(r[0][2])))
+                else:
+                    out.append((label, str(r[0][0])))
+    elif k == "SQL Server":
+        for label, q in (("version", "SELECT @@VERSION"), ("database", "SELECT DB_NAME()"),
+                         ("connections", "SELECT COUNT(*) FROM sys.dm_exec_sessions"),
+                         ("size_mb", "SELECT CAST(SUM(size) * 8.0 / 1024 AS DECIMAL(10,2)) "
+                                     "FROM sys.database_files")):
+            r = one(q)
+            if r:
+                out.append((label, str(r[0][0])))
+    else:
+        out.append(("engine", k))
+    return out
+
+
+def slow_queries(backend, limit=20):
+    """(columns, rows, note). Real server data where the engine keeps it: MariaDB
+    and MySQL from performance_schema digests, PostgreSQL from pg_stat_statements
+    when that extension is installed, and the live process list as a fallback."""
+    k = backend.kind
+    if k == "MySQL":
+        try:
+            rows = backend.execute(
+                "SELECT DIGEST_TEXT, COUNT_STAR AS runs, "
+                "ROUND(SUM_TIMER_WAIT / 1000000000000, 3) AS total_s, "
+                "ROUND(AVG_TIMER_WAIT / 1000000000, 2) AS avg_ms "
+                "FROM performance_schema.events_statements_summary_by_digest "
+                "WHERE DIGEST_TEXT IS NOT NULL ORDER BY SUM_TIMER_WAIT DESC LIMIT %d" % int(limit))[1]
+            if rows:
+                return (["statement", "runs", "total_s", "avg_ms"], rows,
+                        "from performance_schema (totals since the server started)")
+        except Exception as e:
+            pass
+        rows = backend.execute(
+            "SELECT ID, USER, HOST, DB, TIME AS seconds, LEFT(INFO, 120) AS statement "
+            "FROM information_schema.PROCESSLIST WHERE COMMAND <> 'Sleep' ORDER BY TIME DESC "
+            "LIMIT %d" % int(limit))[1]
+        return (["id", "user", "host", "db", "seconds", "statement"], rows,
+                "live process list (performance_schema has no digests on this server)")
+    if k == "PostgreSQL":
+        try:
+            rows = backend.execute(
+                "SELECT left(query, 120) AS statement, calls, "
+                "round(total_exec_time::numeric, 2) AS total_ms, "
+                "round(mean_exec_time::numeric, 2) AS mean_ms "
+                "FROM pg_stat_statements ORDER BY total_exec_time DESC LIMIT %d" % int(limit))[1]
+            if rows:
+                return (["statement", "calls", "total_ms", "mean_ms"], rows,
+                        "from pg_stat_statements")
+        except Exception:
+            pass
+        rows = backend.execute(
+            "SELECT pid, usename, state, now() - query_start AS running, left(query, 120) AS statement "
+            "FROM pg_stat_activity WHERE state <> 'idle' ORDER BY query_start LIMIT %d" % int(limit))[1]
+        return (["pid", "user", "state", "running", "statement"], rows,
+                "live activity (pg_stat_statements is not installed here)")
+    if k == "SQL Server":
+        rows = backend.execute(
+            "SELECT TOP %d r.session_id, r.status, r.total_elapsed_time / 1000 AS seconds, "
+            "LEFT(t.text, 120) AS statement FROM sys.dm_exec_requests r "
+            "CROSS APPLY sys.dm_exec_sql_text(r.sql_handle) t ORDER BY r.total_elapsed_time DESC"
+            % int(limit))[1]
+        return (["session", "status", "seconds", "statement"], rows, "live requests")
+    return ([], [], "هذا المحرك لا يسجّل استعلامات | this engine keeps no query log")
+
+
+def maintenance_sql(backend, table, op):
+    """The statement that runs maintenance on one table, per engine."""
+    k = backend.kind
+    t = qtable(k, table)
+    if op == "analyze":
+        if k in ("MySQL", "MariaDB"):
+            return "ANALYZE TABLE %s" % t
+        if k == "SQLite":
+            return "ANALYZE"
+        if k == "PostgreSQL":
+            return "ANALYZE %s" % t
+        if k == "SQL Server":
+            return "UPDATE STATISTICS %s" % t
+    if op == "optimize":
+        if k == "MySQL":
+            return "OPTIMIZE TABLE %s" % t
+        if k == "SQLite":
+            return "VACUUM"
+        if k == "PostgreSQL":
+            return "VACUUM (ANALYZE) %s" % t
+        if k == "SQL Server":
+            return "ALTER INDEX ALL ON %s REORGANIZE" % t
+    raise RuntimeError("عملية غير مدعومة هنا | not supported on %s" % k)
+
+
+def run_maintenance(backend, table, op):
+    """Run the maintenance statement and return the server's own answer."""
+    sql = maintenance_sql(backend, table, op)
+    cols, rows, msg = backend.execute(sql)
+    try:
+        backend._db.commit()
+    except Exception:
+        pass
+    return sql, cols, rows, msg

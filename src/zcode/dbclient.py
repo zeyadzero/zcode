@@ -2009,6 +2009,32 @@ class _SqlTextDialog(QDialog):
         self.setWindowTitle(self.windowTitle().split("  [")[0] + "  [copied ✓]")
 
 
+class _TableDialog(QDialog):
+    """A read-only result table with a note line: server status, slow queries."""
+
+    def __init__(self, title, cols, rows, note="", parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(title)
+        self.resize(860, 520)
+        lay = QVBoxLayout(self)
+        self.note = QLabel(note or "")
+        self.note.setWordWrap(True)
+        lay.addWidget(self.note)
+        t = QTableWidget(len(rows), len(cols))
+        t.setHorizontalHeaderLabels([str(c) for c in cols])
+        t.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        t.setSelectionBehavior(QAbstractItemView.SelectRows)
+        for i, r in enumerate(rows):
+            for j, v in enumerate(r):
+                t.setItem(i, j, QTableWidgetItem("" if v is None else str(v)))
+        t.resizeColumnsToContents()
+        t.horizontalHeader().setStretchLastSection(True)
+        lay.addWidget(t, 1)
+        bb = QDialogButtonBox(QDialogButtonBox.Close)
+        bb.rejected.connect(self.reject)
+        lay.addWidget(bb)
+
+
 class DBPanel(QWidget):
     def __init__(self, parent=None):
         super().__init__()
@@ -2484,6 +2510,10 @@ class DBPanel(QWidget):
                 menu.addAction(T("عرض التعريف (DDL) | show definition (DDL)"),
                                lambda: self.show_definition(data.get("conn"), "table",
                                                             data.get("table"), ctx))
+                menu.addAction(T("تحليل الجدول (إحصاءات) | analyze table (statistics)"),
+                               lambda: self.run_maintenance(data.get("conn"), data.get("table"), "analyze"))
+                menu.addAction(T("تحسين الجدول | optimize / vacuum table"),
+                               lambda: self.run_maintenance(data.get("conn"), data.get("table"), "optimize"))
                 menu.addAction(T("التبعيات | dependencies"),
                                lambda: self.show_dependencies(data.get("conn"), data.get("table"),
                                                               ctx.get("schema") or ""))
@@ -2521,6 +2551,10 @@ class DBPanel(QWidget):
             if cfg.get("name") in self._backends:
                 menu.addAction(T("الجلسات | sessions"),
                                lambda: self.open_sessions(cfg.get("name")))
+                menu.addAction(T("حالة الخادم | server status"),
+                               lambda: self.show_server_status(cfg.get("name")))
+                menu.addAction(T("استعلامات بطيئة | slow queries"),
+                               lambda: self.show_slow_queries(cfg.get("name")))
                 menu.addAction(T("المستخدمون والأدوار | users & roles"),
                                lambda: self.open_users(cfg.get("name")))
                 menu.addAction(T("نسخ احتياطي | backup"),
@@ -2759,6 +2793,53 @@ class DBPanel(QWidget):
             QMessageBox.warning(self, T("التعريف | definition"), "%s" % e)
             return
         dlg = _SqlTextDialog(T("التعريف | definition") + " - " + str(name), sql, self)
+        dlg.exec_()
+
+    def show_server_status(self, conn_name):
+        """What the connected server says about itself right now (3.92.2)."""
+        from . import dbstudio
+        b = self._backends.get(conn_name)
+        if not b:
+            return
+        try:
+            rows = dbstudio.server_status(b)
+        except Exception as e:
+            QMessageBox.warning(self, T("حالة الخادم | server status"), "%s" % e)
+            return
+        dlg = _TableDialog(T("حالة الخادم | server status") + " - " + str(conn_name),
+                           [T("الخاصية | property"), T("القيمة | value")], rows,
+                           T("قُرئت من الخادم الآن | read from the server just now"), self)
+        dlg.exec_()
+
+    def show_slow_queries(self, conn_name):
+        """The heaviest statements the server knows about, or the live list (3.92.2)."""
+        from . import dbstudio
+        b = self._backends.get(conn_name)
+        if not b:
+            return
+        try:
+            cols, rows, note = dbstudio.slow_queries(b)
+        except Exception as e:
+            QMessageBox.warning(self, T("استعلامات بطيئة | slow queries"), "%s" % e)
+            return
+        dlg = _TableDialog(T("استعلامات بطيئة | slow queries") + " - " + str(conn_name),
+                           cols, rows, note, self)
+        dlg.exec_()
+
+    def run_maintenance(self, conn_name, table, op):
+        """ANALYZE / OPTIMIZE / VACUUM one table, and show the server's answer."""
+        from . import dbstudio
+        b = self._backends.get(conn_name)
+        if not b:
+            return
+        try:
+            sql, cols, rows, msg = dbstudio.run_maintenance(b, table, op)
+        except Exception as e:
+            QMessageBox.warning(self, T("صيانة الجدول | table maintenance"), "%s" % e)
+            return
+        set_textT(self.status, T("تم ✓ | done: ") + sql)
+        dlg = _TableDialog(T("صيانة الجدول | table maintenance") + " - " + str(table),
+                           cols or ["result"], rows or [(msg or sql,)], sql, self)
         dlg.exec_()
 
     def show_dependencies(self, conn_name, table, schema=""):
