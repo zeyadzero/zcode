@@ -10,8 +10,9 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "_vendor"))
 import pyte  # noqa: E402  (vendored, MIT)
 
-from PyQt5.QtCore import Qt, QRect, QTimer, QEvent, QUrl, pyqtSignal
-from PyQt5.QtGui import QColor, QFont, QFontMetrics, QPainter, QGuiApplication, QDesktopServices
+from PyQt5.QtCore import Qt, QRect, QTimer, QEvent, QUrl, QPointF, pyqtSignal
+from PyQt5.QtGui import (QColor, QFont, QFontMetrics, QPainter, QGuiApplication, QDesktopServices,
+                         QTextLayout, QTextOption)
 from PyQt5.QtWidgets import QWidget, QMenu, QApplication
 
 from .theme import THEMES, DEFAULT_THEME, is_dark, ansi16
@@ -245,6 +246,24 @@ class EmulatorView(QWidget):
     def _top_row(self):
         return max(0, self._total() - self.rows - self.scroll)
 
+    def _draw_rtl(self, p, text, x, y, width, fg, key):
+        """One right-to-left segment drawn into the cells it occupies. Qt shapes and
+        reorders it, so Arabic joins and a wrapped line starts at the right edge."""
+        f = self._font_for(*key)
+        p.setFont(f)
+        p.setPen(fg)
+        lay = QTextLayout(text, f)
+        opt = QTextOption()
+        opt.setTextDirection(Qt.RightToLeft)
+        lay.setTextOption(opt)
+        lay.beginLayout()
+        line = lay.createLine()
+        if line is not None:
+            line.setLineWidth(width)
+        lay.endLayout()
+        if line is not None:
+            line.draw(p, QPointF(x, y + self.asc - line.ascent()))
+
     def _font_for(self, bold, ital, und, strike):
         key = (bool(bold), bool(ital), bool(und), bool(strike))
         f = self._font_cache.get(key)
@@ -336,6 +355,20 @@ class EmulatorView(QWidget):
                     p.setFont(self._font_for(*key))
                     p.setPen(fg)
                     if data != " ":
+                        if any(ord(c) >= 128 for c in data):
+                            # 3.92.0: Arabic was drawn one glyph per cell, so it never joined
+                            # or reordered. Take the whole non-ASCII segment and let Qt lay it
+                            # out right-to-left inside the cells it occupies.
+                            seg = [data]
+                            x1 = x + 1
+                            while (x1 < self.cols and fgs[x1] == fg and keys[x1] == key
+                                   and any(ord(c) >= 128 for c in datas[x1])):
+                                seg.append(datas[x1])
+                                x1 += 1
+                            self._draw_rtl(p, "".join(seg), x * self.cw, y,
+                                           (x1 - x) * self.cw, fg, key)
+                            x = x1
+                            continue
                         p.drawText(x * self.cw, y + self.asc, data)
                     elif key[2]:
                         p.drawLine(x * self.cw, y + self.ch - 2, (x + 1) * self.cw, y + self.ch - 2)
