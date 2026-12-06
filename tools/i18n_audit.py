@@ -1,0 +1,228 @@
+# -*- coding: utf-8 -*-
+"""i18n_audit.py - count the Arabic-able UI strings in Z Code that have no Arabic yet.
+
+Repeatable method, no inherited numbers. Run from the repo root:
+
+    python3 tools/i18n_audit.py            # summary
+    python3 tools/i18n_audit.py --list     # every counted string, one per line
+    python3 tools/i18n_audit.py --json     # machine summary
+
+WHAT IT COUNTS
+  A. Data files (JSON, EN/AR pairs). Structural pairs only, in
+     src/zcode/data/devops_command.json (tool name, tool description, section
+     header, row title, option description, template name, macro option, form
+     label) and src/zcode/data/devops_command_ui.json (every [en, ar] list and
+     every I.ar entry). Free command text is never parsed: a shell pipe would
+     look like a pair separator. A pair counts as untranslated when the AR side
+     has no Arabic character.
+  B. Python UI literals. Every string literal passed straight to a UI call in
+     src/zcode/**.py (data/ excluded: vendored debuggers, not UI), where the
+     literal has no Arabic character and is NOT routed through a translation
+     helper (T(, L(, I(, tr(, _tr(, self._tr(, set_textT(, plabel(, split_pair().
+     Each counted string is bucketed:
+        prose      a sentence or phrase (has a space, or 2+ words) - Arabic-able
+        token      one word, no space (e.g. "bash", "utf-8", "json") - technical
+                   names stay Latin by the owner's rule; listed, not translated
+
+REGEXES (exact, so the number can be re-derived)
+  call:     \\b(?:<CALLS>)\\(\\s*(['\\"])((?:[^\\\\]|\\\\.)*?)\\1
+  ctor:     \\b(QLabel|QPushButton|QCheckBox|QRadioButton|QGroupBox|QToolButton|QMenu|QAction)\\(\\s*(['\\"])((?:[^\\\\]|\\\\.)*?)\\2
+  msgbox:   \\bQMessageBox\\.(?:information|warning|critical|question)\\(\\s*[^,]+,\\s*(['\\"])((?:[^\\\\]|\\\\.)*?)\\1\\s*,\\s*(['\\"])((?:[^\\\\]|\\\\.)*?)\\3
+  wrapped:  T\\(|L\\(|I\\(|\\btr\\(|_tr\\(|set_textT\\(|plabel\\(|split_pair\\(
+  arabic:   [\\u0600-\\u06FF]
+"""
+import json
+import os
+import re
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC = os.path.join(ROOT, "src", "zcode")
+DATA = os.path.join(SRC, "data")
+
+AR = re.compile("[\u0600-\u06FF]")
+CALLS = ["setText", "setToolTip", "setWindowTitle", "setPlaceholderText",
+         "setStatusTip", "setTabText", "setTitle", "showMessage", "addItem",
+         "addAction", "addTab", "setAccessibleName", "addButton"]
+CALL_RE = re.compile(r"\b(?:%s)\(\s*(['\"])((?:[^\\]|\\.)*?)\1" % "|".join(CALLS))
+CTOR_RE = re.compile(r"\b(QLabel|QPushButton|QCheckBox|QRadioButton|QGroupBox|QToolButton|QMenu|QAction)"
+                     r"\(\s*(['\"])((?:[^\\]|\\.)*?)\2")
+MSGBOX_RE = re.compile(r"\bQMessageBox\.(?:information|warning|critical|question|about)\(\s*[^,]+,\s*"
+                       r"(['\"])((?:[^\\]|\\.)*?)\1\s*,\s*(['\"])((?:[^\\]|\\.)*?)\3")
+WRAPPED = re.compile(r"T\(|L\(|I\(|\btr\(|_tr\(|set_textT\(|plabel\(|split_pair\(")
+WORD = re.compile(r"[A-Za-z]")
+HAS_SPACE = re.compile(r"\s")
+
+
+def py_files():
+    for base, dirs, files in os.walk(SRC):
+        if os.path.abspath(base).startswith(os.path.abspath(DATA)):
+            continue
+        dirs[:] = [d for d in dirs if os.path.join(base, d) != DATA and not d.startswith(".")]
+        for f in files:
+            if f.endswith(".py"):
+                yield os.path.join(base, f)
+
+
+def bucket(s):
+    if HAS_SPACE.search(s.strip()):
+        return "prose"
+    return "token"
+
+
+def scan_python():
+    out = []
+    for path in sorted(py_files()):
+        rel = os.path.relpath(path, ROOT)
+        try:
+            src = open(path, encoding="utf-8", errors="replace").read()
+        except OSError:
+            continue
+        hits = []
+        for m in CALL_RE.finditer(src):
+            hits.append((m.start(), m.group(2)))
+        for m in CTOR_RE.finditer(src):
+            hits.append((m.start(), m.group(3)))
+        for m in MSGBOX_RE.finditer(src):
+            hits.append((m.start(), m.group(2)))
+            hits.append((m.start(), m.group(4)))
+        for pos, s in hits:
+            t = s.strip()
+            if not t or AR.search(t) or not WORD.search(t):
+                continue
+            line_start = src.rfind("\n", 0, pos) + 1
+            ctx = src[max(line_start - 40, 0):pos]
+            if WRAPPED.search(ctx):
+                continue
+            out.append({"file": rel, "kind": bucket(t), "text": t,
+                        "line": src.count("\n", 0, pos) + 1})
+    return out
+
+
+def _pair_gap(out, rel, where, en, ar):
+    """One EN/AR pair: a gap when the AR side carries no Arabic."""
+    if not AR.search(ar or "") and WORD.search(en or ""):
+        out.append({"file": rel, "kind": "pair", "where": where,
+                    "text": "%s|%s" % (en, ar)})
+
+
+def scan_pairs(path):
+    """Structural EN|AR pairs only. Free command text is never parsed for pairs:
+    a shell pipe in a command template would look like a pair separator."""
+    out = []
+    if not os.path.exists(path):
+        return out
+    rel = os.path.relpath(path, ROOT)
+    d = json.load(open(path, encoding="utf-8"))
+
+    if "tools" in d:  # devops_command.json
+        SEP, OPT = "\u00a7", "\u00b6"
+        for t in d["tools"]:
+            tid = t["meta"][0]
+            for i in (2, 3):
+                v = t["meta"][i]
+                en, _, ar = v.partition("|")
+                _pair_gap(out, rel, "tool %s meta[%d]" % (tid, i), en, ar)
+            for ln in t["text"].split("\n"):
+                if not ln.strip():
+                    continue
+                if ln.startswith("#"):
+                    en, _, ar = ln[1:].partition("|")
+                    _pair_gap(out, rel, "tool %s section" % tid, en, ar)
+                    continue
+                f = ln.split(SEP)
+                if len(f) >= 3:
+                    _pair_gap(out, rel, "tool %s row %r" % (tid, f[1]), f[1], f[2])
+                if len(f) > 4 and f[4]:
+                    for o in f[4].split(OPT):
+                        p = o.split("|")
+                        if len(p) >= 2 and not p[-2].startswith("<"):
+                            _pair_gap(out, rel, "tool %s opt %r" % (tid, f[1]), p[-2], p[-1])
+        for i, tpl in enumerate(d.get("tpls") or []):
+            nm = tpl.get("n", "")
+            en, sep, ar = nm.partition("|")
+            _pair_gap(out, rel, "tpls[%d]" % i, en, ar if sep else "")
+        for k, v in (d.get("MAC") or {}).items():
+            for o in v.split(OPT):
+                p = o.split("|")
+                if len(p) >= 2:
+                    _pair_gap(out, rel, "MAC %s" % k, p[-2], p[-1])
+        for k, v in (d.get("F") or {}).items():
+            if isinstance(v, list) and len(v) >= 1 and not AR.search(v[0] or ""):
+                out.append({"file": rel, "kind": "pair", "where": "F.%s" % k,
+                            "text": "%s|%s" % (k, v[0])})
+        return out
+
+    # devops_command_ui.json: I (per-language dicts), CATS / PD ([en, ar] lists)
+    def walk(node, where):
+        if isinstance(node, dict):
+            for k, v in node.items():
+                walk(v, where + "." + str(k))
+        elif isinstance(node, list):
+            if len(node) == 2 and all(isinstance(x, str) for x in node) and WORD.search(node[0]):
+                _pair_gap(out, rel, where, node[0], node[1])
+            else:
+                for i, v in enumerate(node):
+                    walk(v, where + "[%d]" % i)
+
+    walk({k: v for k, v in d.items() if k != "I"}, "")
+    for lang, table in (d.get("I") or {}).items():
+        if lang != "ar" or not isinstance(table, dict):
+            continue
+        for k, v in table.items():
+            if not AR.search(v or ""):
+                out.append({"file": rel, "kind": "pair", "where": "I.ar.%s" % k,
+                            "text": "%s|%s" % (k, v)})
+    return out
+
+
+def main():
+    pairs = scan_pairs(os.path.join(DATA, "devops_command.json")) + \
+        scan_pairs(os.path.join(DATA, "devops_command_ui.json"))
+    py = scan_python()
+    prose = [r for r in py if r["kind"] == "prose"]
+    token = [r for r in py if r["kind"] == "token"]
+    by_file = {}
+    for r in py:
+        by_file.setdefault(r["file"], [0, 0])
+        by_file[r["file"]][0 if r["kind"] == "prose" else 1] += 1
+    summary = {
+        "method": __doc__.split("WHAT IT COUNTS")[1].split("REGEXES")[0].strip(),
+        "pair_gaps": len(pairs),
+        "pair_gaps_unique": len({(r["file"], r["text"]) for r in pairs}),
+        "python_literals_no_arabic": len(py),
+        "python_prose": len(prose),
+        "python_prose_unique": len({r["text"] for r in prose}),
+        "python_tokens": len(token),
+        "python_tokens_unique": len({r["text"] for r in token}),
+        "files_scanned": len(list(py_files())),
+    }
+    if "--json" in sys.argv:
+        print(json.dumps({"summary": summary, "pairs": pairs,
+                          "python": py if "--list" in sys.argv else []},
+                         ensure_ascii=False, indent=1))
+        return
+    print("files scanned:", summary["files_scanned"])
+    print("data pair gaps: %d (%d unique)" % (summary["pair_gaps"], summary["pair_gaps_unique"]))
+    print("python literals with no Arabic and no translation call: %d" % len(py))
+    print("   prose (Arabic-able): %d  (%d unique)" % (len(prose), summary["python_prose_unique"]))
+    print("   technical token    : %d  (%d unique)" % (len(token), summary["python_tokens_unique"]))
+    print("   total Arabic-able work = %d prose + %d pair gaps = %d"
+          % (len(prose), len(pairs), len(prose) + len(pairs)))
+    print("top files by prose count:")
+    for f, (p, t) in sorted(by_file.items(), key=lambda kv: -kv[1][0])[:25]:
+        print("   %-52s prose %4d   token %4d" % (f, p, t))
+    if "--list" in sys.argv:
+        print("\n--- pair gaps")
+        for r in pairs:
+            print("   %s %s :: %s" % (r["file"], r["where"], r["text"]))
+        print("\n--- python prose")
+        for r in sorted(prose, key=lambda r: (r["file"], r["line"])):
+            print("   %s:%d %r" % (r["file"], r["line"], r["text"]))
+        print("\n--- python tokens")
+        for r in sorted(token, key=lambda r: (r["file"], r["line"])):
+            print("   %s:%d %r" % (r["file"], r["line"], r["text"]))
+
+
+if __name__ == "__main__":
+    main()
