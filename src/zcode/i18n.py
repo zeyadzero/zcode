@@ -23,6 +23,33 @@ def T(text):
     return pick(text, _CURRENT)
 
 
+_LTR = re.compile(r"/?[A-Za-z0-9][A-Za-z0-9_./:@%?&=+#~\\-]*")
+
+
+def isolate(text):
+    """Keep every Latin run in its own left-to-right island.
+
+    Arabic reads right to left, so an absolute path inside an Arabic sentence is
+    laid out as one left-to-right run and its leading slash jumps to the far end:
+    "home/zeyad/envtest/.env/" instead of "/home/zeyad/envtest/.env". An LRM
+    (U+200E) on each side of the run gives the shaper an explicit left-to-right
+    neighbour, so the run keeps its own order. This Qt build ignores LRI/PDI, so
+    LRM is the one that works. A full stop, comma, semicolon or colon right after
+    the run belongs to the sentence and stays outside it.
+    """
+    if not re.search(r"[\u0600-\u06ff]", text or ""):
+        return text
+
+    def wrap(m):
+        run, tail = m.group(0), ""
+        while run and run[-1] in ".,;:":
+            tail = run[-1] + tail
+            run = run[:-1]
+        return "\u200e" + run + "\u200e" + tail
+
+    return _LTR.sub(wrap, text)
+
+
 def pick(text, lang):
     """Return only the Arabic or only the English side of an 'EN | AR' string."""
     if " | " not in text:
@@ -41,7 +68,7 @@ def set_textT(w, text):
     """Set a fresh 'EN | AR' pair on a widget whose text changes at runtime;
     replaces the i18n seed so later language toggles re-translate it."""
     w._i18n_orig = text
-    w.setText(pick(text, _CURRENT))
+    w.setText(isolate(pick(text, _CURRENT)))
 
 
 from PyQt5 import sip as _sip
@@ -82,7 +109,7 @@ def _swap(getter, setter, obj, lang):
     if orig is None:
         orig = getter()
         _orig_set(obj, orig)
-    setter(pick(orig, lang))
+    setter(isolate(pick(orig, lang)))
 
 
 def retranslate_tree(widget):

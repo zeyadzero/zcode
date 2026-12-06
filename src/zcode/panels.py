@@ -675,19 +675,19 @@ class ComposePanel(CmdRunner):
         lay = QVBoxLayout(self)
         self.acts = ActsOnBar(get_cwd, pick_dir)
         lay.addWidget(self.acts)
-        info = QLabel(
+        info = QLabel(T(
             "Runs docker compose in the project folder above (needs a compose.yaml / docker-compose.yml). "
             "Up -d starts the services, ps lists them (empty = nothing running yet), Logs shows output, Down stops. "
             "If your compose file uses ${VARS}, Z Code checks .env first and tells you what is missing. | "
             "يشغّل Docker في مجلد المشروع بالأعلى (يلزم وجود ملف Compose). زر التشغيل يشغّل الخدمات، وزر العرض يعرضها (فارغ يعني لا شيء يعمل بعد)، وزر المخرجات يعرض السجل، وزر الإيقاف يوقفها. إن كان في الملف متغيرات نفحص ملف البيئة أولًا ونبيّن الناقص."
-            )
+            ))
         info.setWordWrap(True)
         info.setObjectName("hint")
         lay.addWidget(info)
         if not _which("docker"):
-            lay.addWidget(QLabel(
+            lay.addWidget(QLabel(T(
                 "Docker is not installed. Compose commands run in the project folder above once Docker is available. | "
-                "Docker غير مثبّت. تعمل أوامر Compose في مجلد المشروع بالأعلى بمجرد تثبيت Docker."))
+                "Docker غير مثبّت. تعمل أوامر Compose في مجلد المشروع بالأعلى بمجرد تثبيت Docker.")))
             self.out = OutputBox()      # exists even here: no method may find it missing
             lay.addWidget(self.out, 1)
             return
