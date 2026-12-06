@@ -1525,6 +1525,15 @@ class DataTab(QWidget):
         top.addWidget(self.msg, 1)
         lay.addLayout(top)
         # find / replace inside the grid (3.92.2)
+        # row filter: hides rows that do not match. It never reorders the grid, so the
+        # row index still points at the same database row when Save writes.
+        fl = QHBoxLayout()
+        self.filter_e = QLineEdit()
+        self.filter_e.setPlaceholderText("رشّح الصفوف | filter rows")
+        self.filter_e.setClearButtonEnabled(True)
+        self.filter_e.textChanged.connect(self.apply_filter)
+        fl.addWidget(self.filter_e)
+        lay.addLayout(fl)
         fr = QHBoxLayout()
         self.find_e = QLineEdit()
         self.find_e.setPlaceholderText("ابحث في الشبكة | find in the grid")
@@ -1767,6 +1776,26 @@ class DataTab(QWidget):
     # ---------- find / replace / cell tools / FK navigation (3.92.2) ----------
     def _cell_at(self, row, col):
         return self.grid.item(row, col)
+
+    def apply_filter(self):
+        """Show only the rows that contain the typed text. Rows keep their index,
+        so a save still writes the row it was read from."""
+        needle = self.filter_e.text().strip().lower()
+        shown = 0
+        for r in range(self.grid.rowCount()):
+            hit = not needle
+            if needle:
+                for c in range(self.grid.columnCount()):
+                    it = self.grid.item(r, c)
+                    if it is not None and needle in it.text().lower():
+                        hit = True
+                        break
+            self.grid.setRowHidden(r, not hit)
+            if hit:
+                shown += 1
+        if needle:
+            self.msg.setText(T("ظاهر %d من %d صف | showing %d of %d rows"
+                               % (shown, self.grid.rowCount(), shown, self.grid.rowCount())))
 
     def find_next(self):
         needle = self.find_e.text()
