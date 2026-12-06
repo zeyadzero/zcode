@@ -2038,6 +2038,10 @@ def schema_snapshot(backend, tables=None):
     `tables` narrows the snapshot to those tables (a compare of two schemas, not two servers)."""
     from .datapanel import table_fks
     snap = {}
+    try:
+        views = {str(v[0]) for v in list_views(backend)}
+    except Exception:
+        views = set()
     have = sorted(str(x) for x in backend.list_tables())
     if tables is not None:
         want = [str(t) for t in tables]
@@ -2059,7 +2063,8 @@ def schema_snapshot(backend, tables=None):
             idx = _index_detail(backend, t)
         except Exception:
             idx = []
-        snap[t] = {"columns": [[c[0], str(c[1] or ""), bool(c[2]),
+        snap[t] = {"kind": "view" if t in views else "table",
+                   "columns": [[c[0], str(c[1] or ""), bool(c[2]),
                                 None if c[3] is None else str(c[3])] for c in cols],
                    "pk": pk, "fks": fks, "indexes": idx}
     return snap
@@ -2176,10 +2181,13 @@ def sync_plan(diffs, kind, left_snap=None, ddl_of=None):
         for t in missing:
             if t in placed:
                 continue
-            refs = {f[1] for f in left_snap.get(t, {}).get("fks", [])}
+            refs = {f.get("ref_table") for f in left_snap.get(t, {}).get("fks", []) if f.get("ref_table")}
             if all((r not in missing) or (r in placed) for r in refs):
                 order.append(t); placed.add(t)
     order += [t for t in missing if t not in placed]
+    # a view needs the tables it reads, so it is created after every table
+    order = ([t for t in order if left_snap.get(t, {}).get("kind") != "view"] +
+             [t for t in order if left_snap.get(t, {}).get("kind") == "view"])
     rest = [d for d in diffs if d[0] != "table_missing"]
     table_diffs = [("table_missing", t, "in left only") for t in order]
     for kind_name, table, detail in table_diffs + rest:
