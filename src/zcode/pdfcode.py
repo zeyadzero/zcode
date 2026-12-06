@@ -8,10 +8,10 @@ from PyQt5.QtCore import QRectF, QSizeF, Qt
 from PyQt5.QtGui import QPageSize, QPainter, QTextDocument
 from PyQt5.QtPrintSupport import QPrinter
 from PyQt5.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QLabel,
-                             QPlainTextEdit, QPushButton, QSplitter,
-                             QTextBrowser, QVBoxLayout, QWidget)
+                             QPlainTextEdit, QPushButton, QSplitter, QListWidget,
+                             QTabWidget, QTextBrowser, QVBoxLayout, QWidget)
 
-from .i18n import set_textT
+from .i18n import T, set_textT
 
 SAMPLE = """# Report
 
@@ -59,7 +59,7 @@ def _words(n):
     return en, ar
 
 
-class PdfCodePage(QWidget):
+class _PdfWritePage(QWidget):
     """Markdown in, PDF out, with a live preview."""
 
     def __init__(self, parent=None):
@@ -149,3 +149,100 @@ class PdfCodePage(QWidget):
         en, ar = _pages(pages)
         set_textT(self.status, "saved %s, %s | حُفظ %s، %s" % (path, en, path, ar))
         return path
+
+
+class PdfReadPage(QWidget):
+    """Read an existing PDF as code: its own objects, page by page, plus the text
+    layer read back through each font's ToUnicode map."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.doc = None
+        lay = QVBoxLayout(self)
+        hint = QLabel(
+            "Open a PDF and read it the way the file is written: its objects, its pages, "
+            "and the text it draws. Nothing is uploaded and nothing is rendered. | "
+            "افتح ملف PDF واقرأه كما هو مكتوب: كائناته وصفحاته والنص المرسوم فيه. "
+            "لا يُرسل الملف إلى أي مكان ولا يُعرض كصفحة.")
+        hint.setWordWrap(True)
+        lay.addWidget(hint)
+        row = QHBoxLayout()
+        self.open_btn = QPushButton(T("Open PDF | افتح PDF"))
+        self.open_btn.setObjectName("accent")
+        self.open_btn.clicked.connect(self.open_file)
+        row.addWidget(self.open_btn)
+        self.copy_btn = QPushButton(T("Copy | نسخ"))
+        self.copy_btn.clicked.connect(self.copy_text)
+        row.addWidget(self.copy_btn)
+        self.status = QLabel("")
+        self.status.setObjectName("hint")
+        row.addWidget(self.status, 1)
+        lay.addLayout(row)
+        split = QSplitter(Qt.Horizontal)
+        self.tree = QListWidget()
+        self.tree.setMinimumWidth(220)
+        self.tree.currentRowChanged.connect(self.show_item)
+        split.addWidget(self.tree)
+        self.code = QPlainTextEdit()
+        self.code.setReadOnly(True)
+        from PyQt5.QtGui import QFont
+        f = QFont("DejaVu Sans Mono")
+        f.setStyleHint(QFont.Monospace)
+        self.code.setFont(f)
+        split.addWidget(self.code)
+        split.setSizes([240, 700])
+        lay.addWidget(split, 1)
+
+    def open_file(self, path=None):
+        from .pdfread import parse_pdf
+        if not path:
+            path, _ = QFileDialog.getOpenFileName(self, "PDF | PDF", "", "PDF (*.pdf)")
+        if not path:
+            return
+        try:
+            self.doc = parse_pdf(path)
+        except Exception as e:
+            self.status.setText("-- %s" % e)
+            return
+        self.tree.clear()
+        for i in range(len(self.doc.pages)):
+            self.tree.addItem(T("page %d | صفحة %d" % (i + 1, i + 1)))
+        for i, o in enumerate(self.doc.objects):
+            self.tree.addItem("object %d 0  (%s)" % (o.num, o.kind))
+        self.tree.setCurrentRow(0)
+        set_textT(self.status, "%d pages, %d objects, PDF %s | %d صفحة، %d كائنًا، إصدار %s"
+                  % (len(self.doc.pages), len(self.doc.objects), self.doc.version,
+                     len(self.doc.pages), len(self.doc.objects), self.doc.version))
+
+    def show_item(self, row):
+        if self.doc is None or row < 0:
+            return
+        pages = len(self.doc.pages)
+        if row < pages:
+            text = self.doc.page_text(row).replace("\t", " ")
+            while "  " in text:
+                text = text.replace("  ", " ")
+            self.code.setPlainText(text or T("-- لا نص مرسوم في هذه الصفحة | -- this page draws no text"))
+            return
+        idx = row - pages
+        if 0 <= idx < len(self.doc.objects):
+            self.code.setPlainText(self.doc.object_text(idx))
+
+    def copy_text(self):
+        from PyQt5.QtWidgets import QApplication
+        QApplication.clipboard().setText(self.code.toPlainText())
+
+
+class PdfCodePage(QWidget):
+    """The PDF tool: write one from Markdown, or read an existing one as code."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        self.tabs = QTabWidget()
+        self.write = _PdfWritePage()
+        self.read = PdfReadPage()
+        self.tabs.addTab(self.write, T("write | كتابة"))
+        self.tabs.addTab(self.read, T("read | قراءة"))
+        lay.addWidget(self.tabs)

@@ -821,6 +821,16 @@ class MongoPage(QWidget):
             self.status.setText(T("-- اختر فهرسًا أولًا | -- pick an index first"))
             return
         name = self.idx.item(row, 0).text()
+        # dropping an index has no undo: say exactly what is about to go
+        ask = T("سيُحذف الفهرس %s من المجموعة %s على الاتصال %s. "
+                "لا يمكن التراجع. أنكمل؟\n"
+                "Index %s will be dropped from collection %s on %s. "
+                "This cannot be undone. Continue?"
+                % (name, coll, self.conn.currentText(), name, coll, self.conn.currentText()))
+        if QMessageBox.question(self, T("حذف فهرس | drop index"), ask,
+                                QMessageBox.Yes | QMessageBox.No,
+                                QMessageBox.No) != QMessageBox.Yes:
+            return
         try:
             S.mongo_drop_index(b, coll, name)
         except Exception as e:
