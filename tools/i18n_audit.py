@@ -31,6 +31,7 @@ REGEXES (exact, so the number can be re-derived)
   wrapped:  T\\(|L\\(|I\\(|\\btr\\(|_tr\\(|set_textT\\(|plabel\\(|split_pair\\(
   arabic:   [\\u0600-\\u06FF]
 """
+import ast
 import json
 import os
 import re
@@ -50,8 +51,42 @@ CTOR_RE = re.compile(r"\b(QLabel|QPushButton|QCheckBox|QRadioButton|QGroupBox|QT
 MSGBOX_RE = re.compile(r"\bQMessageBox\.(?:information|warning|critical|question|about)\(\s*[^,]+,\s*"
                        r"(['\"])((?:[^\\]|\\.)*?)\1\s*,\s*(['\"])((?:[^\\]|\\.)*?)\3")
 WRAPPED = re.compile(r"T\(|L\(|I\(|\btr\(|_tr\(|set_textT\(|plabel\(|split_pair\(")
+TRANSLATORS = {"T", "L", "I", "tr", "_tr", "set_textT", "plabel", "split_pair"}
 WORD = re.compile(r"[A-Za-z]")
+WORD2 = re.compile(r"[A-Za-z]{2,}")
 HAS_SPACE = re.compile(r"\s")
+
+
+def translator_spans(src):
+    """Character spans of every string literal passed to a translation helper.
+
+    Done with ast, not a regex: a T( pair is often written across two lines, so a
+    look-back window misses it and the string gets counted as untranslated.
+    """
+    spans = []
+    try:
+        tree = ast.parse(src)
+    except SyntaxError:
+        return spans
+    lines = src.splitlines(True)
+    starts = [0]
+    for ln in lines:
+        starts.append(starts[-1] + len(ln))
+
+    def off(lineno, col):
+        return starts[lineno - 1] + col
+
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        fn = node.func
+        name = fn.id if isinstance(fn, ast.Name) else (fn.attr if isinstance(fn, ast.Attribute) else None)
+        if name not in TRANSLATORS:
+            continue
+        for a in list(node.args) + [k.value for k in node.keywords]:
+            if isinstance(a, ast.Constant) and isinstance(a.value, str):
+                spans.append((off(a.lineno, a.col_offset), off(a.end_lineno, a.end_col_offset)))
+    return spans
 
 
 def py_files():
@@ -80,16 +115,23 @@ def scan_python():
             continue
         hits = []
         for m in CALL_RE.finditer(src):
-            hits.append((m.start(), m.group(2)))
+            hits.append((m.start(2), m.group(2)))
         for m in CTOR_RE.finditer(src):
-            hits.append((m.start(), m.group(3)))
+            hits.append((m.start(3), m.group(3)))
         for m in MSGBOX_RE.finditer(src):
-            hits.append((m.start(), m.group(2)))
-            hits.append((m.start(), m.group(4)))
+            hits.append((m.start(2), m.group(2)))
+            hits.append((m.start(4), m.group(4)))
+        spans = translator_spans(src)
         for pos, s in hits:
             t = s.strip()
-            if not t or AR.search(t) or not WORD.search(t):
+            if not t or AR.search(t) or not WORD2.search(t):
                 continue
+            if any(a <= pos < b for a, b in spans):
+                continue
+            if t.endswith("|"):
+                continue   # the English half of an "English | العربية" pair written across literals
+            if t.endswith("\\n") or s.endswith("\n"):
+                continue   # preformatted block: a command or a code sample, not language
             line_start = src.rfind("\n", 0, pos) + 1
             ctx = src[max(line_start - 40, 0):pos]
             if WRAPPED.search(ctx):

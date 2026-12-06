@@ -698,7 +698,7 @@
   },
   {
    "c": "Docker",
-   "n": "Dockerfile — Python (Flask/FastAPI)|Dockerfile لتطبيق Python (Flask/FastAPI)",
+   "n": "Dockerfile — Python (Flask/FastAPI)|Dockerfile: Python (Flask/FastAPI)",
    "f": "Dockerfile",
    "k": [
     "name",
@@ -708,7 +708,7 @@
   },
   {
    "c": "Docker",
-   "n": "Dockerfile — Go (multi-stage)|Dockerfile لتطبيق Go (مراحل متعددة)",
+   "n": "Dockerfile — Go (multi-stage)|Dockerfile لتطبيق Go بمراحل",
    "f": "Dockerfile",
    "k": [
     "name",
@@ -718,7 +718,7 @@
   },
   {
    "c": "Docker",
-   "n": "Dockerfile — Java Spring (Maven)|Dockerfile لتطبيق Java Spring (Maven)",
+   "n": "Dockerfile — Java Spring (Maven)|Dockerfile: Java Spring (Maven)",
    "f": "Dockerfile",
    "k": [
     "name",
@@ -749,7 +749,7 @@
   },
   {
    "c": "Docker",
-   "n": "docker-compose.yml — App + PostgreSQL + Redis|docker-compose.yml لتطبيق مع PostgreSQL و Redis",
+   "n": "docker-compose.yml — App + PostgreSQL + Redis|compose: تطبيق + Postgres + Redis",
    "f": "docker-compose.yml",
    "k": [
     "name",
@@ -761,7 +761,7 @@
   },
   {
    "c": "Docker",
-   "n": "docker-compose.yml — Nginx + App (reverse proxy)|docker-compose.yml: Nginx أمام التطبيق (وكيل عكسي)",
+   "n": "docker-compose.yml — Nginx + App (reverse proxy)|compose: Nginx أمام التطبيق",
    "f": "docker-compose.yml",
    "k": [
     "name",
@@ -784,7 +784,7 @@
   },
   {
    "c": "Kubernetes",
-   "n": "Namespace + ResourceQuota|النطاق مع حصة الموارد (ResourceQuota)",
+   "n": "Namespace + ResourceQuota|النطاق + ResourceQuota",
    "f": "namespace.yaml",
    "k": [
     "ns"
@@ -933,7 +933,7 @@
   },
   {
    "c": "Kubernetes",
-   "n": "RBAC (ServiceAccount + Role + Binding)|صلاحيات: حساب خدمة ودور وربط (RBAC)",
+   "n": "RBAC (ServiceAccount + Role + Binding)|صلاحيات RBAC: حساب ودور وربط",
    "f": "rbac.yaml",
    "k": [
     "name",
@@ -955,7 +955,7 @@
   },
   {
    "c": "Kubernetes",
-   "n": "PodDisruptionBudget|ميزانية تعطّل (PodDisruptionBudget)",
+   "n": "PodDisruptionBudget|ميزانية تعطّل (PDB)",
    "f": "pdb.yaml",
    "k": [
     "name",
@@ -1006,7 +1006,7 @@
   },
   {
    "c": "OpenShift",
-   "n": "BuildConfig (S2I) + ImageStream|بناء من المصدر (S2I) مع ImageStream",
+   "n": "BuildConfig (S2I) + ImageStream|بناء من المصدر (S2I)",
    "f": "build.yaml",
    "k": [
     "name",
@@ -1106,7 +1106,7 @@
   },
   {
    "c": "Ansible",
-   "n": "Playbook — install & start a service (Debian+RedHat)|Playbook — تثبيت وتشغيل خدمة (Debian+RedHat)",
+   "n": "Playbook — install & start a service (Debian+RedHat)|Playbook: تثبيت خدمة",
    "f": "site.yml",
    "k": [
     "pkg"
@@ -1149,7 +1149,7 @@
   },
   {
    "c": "Ansible",
-   "n": "Playbook — create user + SSH hardening|Playbook — إنشاء مستخدم + SSH hardening",
+   "n": "Playbook — create user + SSH hardening|Playbook: مستخدم + SSH",
    "f": "harden.yml",
    "k": [
     "user"
@@ -1192,7 +1192,7 @@
   },
   {
    "c": "Terraform",
-   "n": "variables.tf + terraform.tfvars|متغيرات: variables.tf مع terraform.tfvars",
+   "n": "variables.tf + terraform.tfvars|متغيرات: variables.tf",
    "f": "variables.tf",
    "k": [
     "region",
@@ -1226,7 +1226,7 @@
   },
   {
    "c": "CI/CD",
-   "n": "Jenkinsfile (Build → Test → Docker → Deploy K8s)|Jenkinsfile: بناء ثم اختبار ثم صورة ثم نشر",
+   "n": "Jenkinsfile (Build → Test → Docker → Deploy K8s)|Jenkinsfile: بناء واختبار ونشر",
    "f": "Jenkinsfile",
    "k": [
     "name",
@@ -1237,7 +1237,7 @@
   },
   {
    "c": "CI/CD",
-   "n": "GitHub Actions — CI + Docker push|GitHub Actions: تكامل مستمر ودفع الصورة",
+   "n": "GitHub Actions — CI + Docker push|GitHub Actions: CI + دفع الصورة",
    "f": ".github/workflows/ci.yml",
    "k": [
     "name",
@@ -1376,7 +1376,7 @@
   },
   {
    "c": "Bash",
-   "n": "Docker install script (Debian + RedHat)|سكربت تثبيت Docker (Debian + RedHat)",
+   "n": "Docker install script (Debian + RedHat)|سكربت تثبيت Docker",
    "f": "install-docker.sh",
    "k": [],
    "body": "#!/usr/bin/env bash\nset -euo pipefail\n[ \"$(id -u)\" -eq 0 ] || { echo \"run as root\"; exit 1; }\n. /etc/os-release\ncase \"$ID $ID_LIKE\" in\n  *debian*|*ubuntu*)\n    apt-get update && apt-get install -y ca-certificates curl gnupg\n    curl -fsSL https://get.docker.com | sh ;;\n  *rhel*|*fedora*|*centos*)\n    dnf install -y dnf-plugins-core\n    dnf config-manager --add-repo https://download.docker.com/linux/rhel/docker-ce.repo\n    dnf install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin ;;\n  *) echo \"unsupported OS\"; exit 1 ;;\nesac\nsystemctl enable --now docker\necho \"Docker installed: $(docker --version)\"\n"
@@ -1427,7 +1427,7 @@
   },
   {
    "c": "Docker",
-   "n": "docker-compose.yml — WordPress + MariaDB|docker-compose.yml: WordPress مع MariaDB",
+   "n": "docker-compose.yml — WordPress + MariaDB|compose: WordPress + MariaDB",
    "f": "docker-compose.yml",
    "k": [
     "name",
@@ -1438,14 +1438,14 @@
   },
   {
    "c": "Docker",
-   "n": "docker-compose.yml — Prometheus + Grafana + Node Exporter|docker-compose.yml: Prometheus و Grafana و Node Exporter",
+   "n": "docker-compose.yml — Prometheus + Grafana + Node Exporter|compose: Prometheus + Grafana",
    "f": "docker-compose.yml",
    "k": [],
    "body": "services:\n  prometheus:\n    image: prom/prometheus\n    ports: [\"9090:9090\"]\n    volumes: [\"./prometheus.yml:/etc/prometheus/prometheus.yml:ro\", \"prom_data:/prometheus\"]\n  grafana:\n    image: grafana/grafana\n    ports: [\"3000:3000\"]\n    volumes: [grafana_data:/var/lib/grafana]\n  node-exporter:\n    image: prom/node-exporter\n    ports: [\"9100:9100\"]\nvolumes:\n  prom_data:\n  grafana_data:\n"
   },
   {
    "c": "Docker",
-   "n": "docker-compose.yml — Jenkins + Docker-in-Docker|docker-compose.yml: Jenkins مع Docker داخل Docker",
+   "n": "docker-compose.yml — Jenkins + Docker-in-Docker|compose: Jenkins + DinD",
    "f": "docker-compose.yml",
    "k": [
     "port"
@@ -1454,7 +1454,7 @@
   },
   {
    "c": "Docker",
-   "n": "Dockerfile — .NET (multi-stage)|Dockerfile لتطبيق .NET (مراحل متعددة)",
+   "n": "Dockerfile — .NET (multi-stage)|Dockerfile لتطبيق .NET",
    "f": "Dockerfile",
    "k": [
     "name",
@@ -1464,7 +1464,7 @@
   },
   {
    "c": "Docker",
-   "n": "Dockerfile — Rust (multi-stage)|Dockerfile لتطبيق Rust (مراحل متعددة)",
+   "n": "Dockerfile — Rust (multi-stage)|Dockerfile لتطبيق Rust",
    "f": "Dockerfile",
    "k": [
     "name",
@@ -1493,7 +1493,7 @@
   },
   {
    "c": "Kubernetes",
-   "n": "LimitRange|حدود الموارد الافتراضية (LimitRange)",
+   "n": "LimitRange|حدود الموارد (LimitRange)",
    "f": "limitrange.yaml",
    "k": [
     "ns",
@@ -1554,7 +1554,7 @@
   },
   {
    "c": "CI/CD",
-   "n": "Jenkinsfile — Kubernetes agent pod (Kaniko)|Jenkinsfile: وكيل على Kubernetes (Kaniko)",
+   "n": "Jenkinsfile — Kubernetes agent pod (Kaniko)|Jenkinsfile: وكيل Kaniko",
    "f": "Jenkinsfile",
    "k": [
     "name",
@@ -1584,7 +1584,7 @@
   },
   {
    "c": "Linux",
-   "n": "Dockerfile-less: Podman Quadlet (.container)|بدون Dockerfile: Podman Quadlet (.container)",
+   "n": "Dockerfile-less: Podman Quadlet (.container)|Podman Quadlet (.container)",
    "f": "app.container",
    "k": [
     "name",
