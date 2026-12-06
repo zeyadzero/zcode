@@ -9,6 +9,7 @@ import json
 import os
 import re
 import socket
+import threading
 import sqlite3
 import urllib.request
 from PyQt5.QtWidgets import (QSizePolicy, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QCheckBox,
@@ -176,6 +177,7 @@ class DBBackend:
         self.kind = conn_cfg.get("type", "SQLite")
         self._db = None
         self._pg8000 = False
+        self._lock = threading.RLock()   # 3.92.2: serialise GUI-thread and worker-thread use
         self._server_pid = None      # 3.92.2: session id on the server, for KILL/cancel
         self._cancelled = False      # set by cancel(), read when the error comes back
         self._tunnel = None
@@ -313,7 +315,9 @@ class DBBackend:
         ssl_on = self._ssl_on() and t != "SQLite"
         ca = (self.cfg.get("ssl_ca") or "").strip()
         if t == "SQLite":
-            self._db = sqlite3.connect(self.cfg.get("path") or ":memory:")
+            # 3.92.2: statements run on a worker thread now, so the connection must
+            # accept being used from it; one lock keeps the two threads apart.
+            self._db = sqlite3.connect(self.cfg.get("path") or ":memory:", check_same_thread=False)
             self._db.execute("PRAGMA foreign_keys = ON")
         elif t == "MySQL":
             pymysql = drivers.use("pymysql")
@@ -826,6 +830,11 @@ class _Bg(QThread):
 def run_statements(b, stmts):
     """Run statements one by one on backend b, committing each success.
     Returns (sets, failed); failed is (index, total, exception) or None."""
+    with b._lock:
+        return _run_statements_locked(b, stmts)
+
+
+def _run_statements_locked(b, stmts):
     sets = []
     n = 0
     failed = None
