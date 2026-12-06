@@ -223,6 +223,7 @@ class _Sig(QObject):
     row = pyqtSignal(str, bool, str, str, object)   # tool id, installed, version, path, apt candidates
     log = pyqtSignal(str)
     done = pyqtSignal(str, bool, str)
+    show_path = pyqtSignal(str, bool)               # the file we just put in (or took out of) ~/.local/bin
 
 
 class ToolInstallerPanel(QWidget):
@@ -233,6 +234,7 @@ class ToolInstallerPanel(QWidget):
         self.sig.row.connect(self._row)
         self.sig.log.connect(lambda s: self.log.appendPlainText(s))
         self.sig.done.connect(self._done)
+        self.sig.show_path.connect(self._show_saved)
         self.info = {}      # id -> (installed, version, path, cands)
         self.jobs = {}      # id -> dict(kind, action, rc)
         lay = QVBoxLayout(self)
@@ -385,6 +387,14 @@ class ToolInstallerPanel(QWidget):
                                             "لم يُثبَّت عبر apt أو Z Code، أزِله بالأداة التي ثبّتّه بها")))
             return
         if kind == "user":
+            # no root, but it is still a change on his machine: name it before doing it
+            from .danger import ask
+            if not ask(self, "%s %s | %s %s" % (action, label, action, label),
+                       ("%s goes into %s, downloaded from the network, no root needed. | "
+                        "%s هيتحط في %s، بينزل من النت، وبدون root." % (label, LOCAL_BIN, label, LOCAL_BIN))
+                       if action == "install" else
+                       ("%s will be deleted from %s. | %s هيتشال من %s." % (label, LOCAL_BIN, label, LOCAL_BIN))):
+                return
             self.jobs[tid] = dict(kind="user", action=action)
             self._paint(tid)
             self._say("== %s %s (no root) ==" % (action, label))
@@ -442,6 +452,14 @@ class ToolInstallerPanel(QWidget):
         if not any(j["kind"] == "apt" for j in self.jobs.values()):
             self.timer.stop()
 
+    def _show_saved(self, path, installed):
+        """Say where the file went, in the shared box, like every other save."""
+        from .savefeedback import saved
+        saved(self, path,
+              what=T("اتسطّبت | installed") if installed else T("اتشالت | removed"),
+              note=T("الملف في مجلدك أنت، العملية ما استخدمتش root | "
+                     "the file is in your own folder, nothing used root"))
+
     def _done(self, tid, ok, msg):
         job = self.jobs.pop(tid, None)
         self._paint(tid)
@@ -453,6 +471,8 @@ class ToolInstallerPanel(QWidget):
             def verify():
                 inst, ver, path = detect(tid)
                 want = job["action"] == "install"
+                if job.get("kind") == "user" and inst == want and path:
+                    self.sig.show_path.emit(path, bool(want))
                 if inst != want:
                     self._say("%s: %s" % (label, T(
                         "exit code was 0 but the tool is still missing | انتهى الأمر بالرمز 0 لكن الأداة ما زالت غير موجودة"

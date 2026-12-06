@@ -310,6 +310,14 @@ class PluginManagerWidget(QWidget):
         self.rebuild()
 
     def _remove(self, fn):
+        from .danger import ask
+        if not ask(self, "remove a plugin | مسح إضافة",
+                   "%s will be deleted from %s and its tab closes now. | "
+                   "%s هيتشال من %s والتبويب بتاعه هيتقفل حالًا."
+                   % (fn, PLUGIN_DIR, fn, PLUGIN_DIR),
+                   note="مفيش سلة للإضافات: الملف بيتشال نهائي | "
+                        "plugins have no trash: the file is gone for good"):
+            return
         self._tab_drop(fn)
         remove_plugin(fn)
         self.api.entries.pop(fn, None)
@@ -395,6 +403,11 @@ class PluginManagerWidget(QWidget):
         ib = QPushButton(T("Install from file | تثبيت من ملف"))
         ib.clicked.connect(self._install_file)
         frow.addWidget(ib)
+        sb = QPushButton(T("Create a sample | اعمل عينة"))
+        sb.setToolTip(T("اكتب إضافة صغيرة جاهزة في المجلد ده عشان تشوف الشكل | "
+                        "write a small ready-made plugin into this folder to see the shape"))
+        sb.clicked.connect(self._sample)
+        frow.addWidget(sb)
         lay.addLayout(frow)
 
         self._msg = QLabel(T(self._msg_text) if self._msg_text else "")
