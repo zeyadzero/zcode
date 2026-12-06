@@ -386,6 +386,8 @@ def install_guards():
 
     def _qdlg_exec_bilingual(self):
         apply_language(self, _CURRENT)
+        relabel_dialog_buttons(self)
+        QTimer.singleShot(0, lambda _d=self: relabel_dialog_buttons(_d))
         return _orig_qdlg_exec(self)
 
     QDialog.exec_ = _qdlg_exec_bilingual
@@ -401,25 +403,7 @@ def install_guards():
                  ("getText", "getItem", "getInt", "getDouble", "getMultiLineText")}
 
     def _relabel_input_buttons(dlg):
-        from PyQt5.QtWidgets import QDialogButtonBox, QAbstractButton
-        seen = 0
-        for bb in dlg.findChildren(QDialogButtonBox):
-            for b in bb.buttons():
-                raw = b.text().replace("&", "")
-                for _flag, pair in _STD_BUTTON_PAIRS:
-                    if raw == pair.split(" | ")[0]:
-                        b.setText(T(pair))
-                        seen += 1
-                        break
-        if seen:
-            return
-        # some builds give QInputDialog plain buttons instead of a button box
-        for b in dlg.findChildren(QAbstractButton):
-            raw = b.text().replace("&", "")
-            for _flag, pair in _STD_BUTTON_PAIRS:
-                if raw == pair.split(" | ")[0]:
-                    b.setText(T(pair))
-                    break
+        relabel_dialog_buttons(dlg)
 
     def _make_input(kind):
         def f(parent, title, label, *a, **k):
@@ -630,6 +614,31 @@ def relabel_std_buttons(box):
         b = box.button(std)
         if b is not None:
             _AB.setText(b, pick(pair, _CURRENT))
+
+
+def relabel_dialog_buttons(dlg):
+    """Stock buttons in a plain QDialog (Close / OK / Cancel) are drawn by Qt in
+    English too; give them the app language. Safe to call twice: once a button
+    reads Arabic it no longer matches an English stock label."""
+    from PyQt5.QtWidgets import QDialogButtonBox, QAbstractButton
+    hit = False
+    for bb in dlg.findChildren(QDialogButtonBox):
+        for b in bb.buttons():
+            raw = b.text().replace("&", "")
+            for _std, pair in _STD_BUTTON_TABLE:
+                if raw == pair.split(" | ")[0]:
+                    QAbstractButton.setText(b, pick(pair, _CURRENT))
+                    hit = True
+                    break
+    if hit:
+        return True
+    for b in dlg.findChildren(QAbstractButton):
+        raw = b.text().replace("&", "")
+        for _std, pair in _STD_BUTTON_TABLE:
+            if raw == pair.split(" | ")[0]:
+                QAbstractButton.setText(b, pick(pair, _CURRENT))
+                break
+    return False
 
 
 # ---- counted nouns -------------------------------------------------------
