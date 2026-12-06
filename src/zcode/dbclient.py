@@ -1498,6 +1498,19 @@ class QueryTab(QWidget):
         self.show_result_sets([("نتيجة | result", cols, rows)], msg)
 
 
+def cell_text(v):
+    """What a grid cell shows for a database value: text stays text, bytes are
+    shown as their text (hex when they are not text), NULL as empty."""
+    if v is None:
+        return ""
+    if isinstance(v, (bytes, bytearray)):
+        try:
+            return bytes(v).decode("utf-8")
+        except Exception:
+            return bytes(v).hex()
+    return str(v)
+
+
 class DataTab(QWidget):
     """Editable table data grid: double-click cell, edit, Save writes UPDATEs by PK."""
     def __init__(self, panel, backend, table):
@@ -1612,22 +1625,21 @@ class DataTab(QWidget):
         self.grid.setHorizontalHeaderLabels(
             [c + (" [PK]" if c in self._pk else "") for c in self._cols])
         self.grid.setRowCount(len(rows))
-        self._binary = set()
+        self._binary_cols = set()
+        for j in range(len(self._cols)):
+            if any(isinstance(r[j], (bytes, bytearray)) for r in rows):
+                self._binary_cols.add(j)
+        # sorting is on, so each row carries the database row it was read from:
+        # the save then writes that row no matter where the view moved it.
+        self.grid.setSortingEnabled(False)
         for i, r in enumerate(rows):
             for j, v in enumerate(r):
-                if isinstance(v, (bytes, bytearray)):
-                    self._binary.add((i, j))
-                    try:
-                        txt = bytes(v).decode("utf-8")
-                    except Exception:
-                        txt = bytes(v).hex()
-                    self.grid.setItem(i, j, QTableWidgetItem(txt))
-                else:
-                    self.grid.setItem(i, j, QTableWidgetItem("" if v is None else str(v)))
+                item = QTableWidgetItem(cell_text(v))
+                if j == 0:
+                    item.setData(Qt.UserRole, tuple(r))
+                self.grid.setItem(i, j, item)
         self.grid.blockSignals(False)
-        # what the grid shows for each original cell, so an untouched BLOB is not seen as edited
-        self._orig_disp = [[(self.grid.item(i, j).text() if self.grid.item(i, j) else "")
-                            for j in range(len(self._cols))] for i in range(len(rows))]
+        self.grid.setSortingEnabled(True)
         self.grid.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         if getattr(self, "_pending_msg", ""):
             self.msg.setText(self._pending_msg)
@@ -1636,8 +1648,22 @@ class DataTab(QWidget):
         _pk_ar = ", ".join(self._pk) or "لا يوجد: تتم المطابقة بكل الأعمدة"
         self.msg.setText(T("%d rows — PK: %s | %d صف — PK: %s" % (len(rows), _pk_en, len(rows), _pk_ar)))
 
+    def _row_orig(self, row):
+        it = self.grid.item(row, 0)
+        if it is None:
+            return None
+        return it.data(Qt.UserRole)
+
+    def _row_of_orig(self, orig):
+        for r in range(self.grid.rowCount()):
+            if self._row_orig(r) == orig:
+                return r
+        return -1
+
     def _mark(self, item):
-        self._dirty.add(item.row())
+        orig = self._row_orig(item.row())
+        if orig is not None:
+            self._dirty.add(orig)
         self.msg.setText(T("تعديلات غير محفوظة | unsaved edits"))
 
     def _where_for(self, row):
@@ -1662,27 +1688,26 @@ class DataTab(QWidget):
         except Exception:
             pass
         plan = []
-        for row in sorted(self._dirty):
-            changes = []
-            orig = self._orig[row] if row < len(self._orig) else None
-            if orig is None:
+        for orig in list(self._dirty):
+            row = self._row_of_orig(orig)
+            if row < 0:
                 continue
+            changes = []
             for j, c in enumerate(self._cols):
                 it = self.grid.item(row, j)
                 if it is None:
                     continue
-                try:
-                    old = self._orig_disp[row][j]
-                except Exception:
-                    old = "" if orig[j] is None else str(orig[j])
+                old = cell_text(orig[j])
                 if it.text() != old:
                     val = it.text()
-                    if (row, j) in getattr(self, "_binary", set()):
+                    if j in getattr(self, "_binary_cols", set()):
                         val = val.encode("utf-8")      # a BLOB column goes back as bytes
                     changes.append((c, val))
             if not changes:
                 continue
-            plan.append((row, changes, self._where_for(row)))
+            keys = self._pk or self._cols
+            where = [(c, orig[self._cols.index(c)]) for c in keys]
+            plan.append((row, changes, where))
         if not plan:
             self.msg.setText(T("لا توجد تعديلات | nothing to save"))
             return
@@ -1754,7 +1779,11 @@ class DataTab(QWidget):
         row = self.grid.currentRow()
         if row < 0:
             return
-        where = self._where_for(row)
+        orig = self._row_orig(row)          # the row it was read from, wherever sorting put it
+        if orig is None:
+            return
+        keys = self._pk or self._cols
+        where = [(c, orig[self._cols.index(c)]) for c in keys]
         b = self.backend
 
         def work():
