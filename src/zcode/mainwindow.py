@@ -2300,9 +2300,9 @@ class MainWindow(HubHost, QMainWindow):
             self.show_web_preview(f)
             return
         if ext in (".md", ".markdown"):
-            # 3.92.0: Run on a Markdown file did nothing. Render it into the preview dock,
-            # inside the window, so the page appears next to the source.
-            self._md_run_preview(ed)
+            # 3.92.0: Run on a Markdown file did nothing. Render the page in the app's
+            # native Markdown window (no QtWebEngine involved, so it always paints).
+            self.md_preview()
             return
         cmd = RUN_CMD.get(ext)
         if cmd is None:
@@ -2734,14 +2734,13 @@ class MainWindow(HubHost, QMainWindow):
             with open(path, "w", encoding="utf-8") as fh:
                 fh.write(doc.toHtml())
         except OSError:
-            self.md_preview()
-            return
+            return False
         if not self.preview.load_file(path):
-            self.md_preview()
-            return
+            return False
         self.preview_dock.show()
         self.preview_dock.raise_()
         self.statusBar().showMessage(T("Markdown rendered in the preview | تم عرض Markdown"), 3000)
+        return True
 
     def md_preview(self):
         ed = self.current_editor()
