@@ -1393,6 +1393,38 @@ def _save_json(path, data):
     os.chmod(path, 0o600)
 
 
+class _SqlTextDialog(QDialog):
+    """Read-only SQL text with a copy button: object definitions, DDL."""
+
+    def __init__(self, title, text, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(title)
+        self.resize(820, 560)
+        lay = QVBoxLayout(self)
+        self.view = QPlainTextEdit()
+        self.view.setReadOnly(True)
+        f = QFont("DejaVu Sans Mono")
+        f.setStyleHint(QFont.Monospace)
+        f.setPointSize(10)
+        self.view.setFont(f)
+        self.view.setPlainText(text or "")
+        lay.addWidget(self.view, 1)
+        row = QHBoxLayout()
+        cp = QPushButton(T("انسخ | copy"))
+        cp.clicked.connect(self._copy)
+        row.addWidget(cp)
+        row.addStretch(1)
+        close = QPushButton(T("إغلاق | close"))
+        close.clicked.connect(self.accept)
+        row.addWidget(close)
+        lay.addLayout(row)
+
+    def _copy(self):
+        from PyQt5.QtWidgets import QApplication as _A
+        _A.clipboard().setText(self.view.toPlainText())
+        self.setWindowTitle(self.windowTitle().split("  [")[0] + "  [copied ✓]")
+
+
 class DBPanel(QWidget):
     def __init__(self, parent=None):
         super().__init__()
@@ -1848,6 +1880,24 @@ class DBPanel(QWidget):
                                lambda: self.import_file(data["conn"], data["table"]))
                 menu.addAction(T("نقل إلى اتصال آخر | transfer to another connection"),
                                lambda: self.transfer_table_dialog(data["conn"], data["table"]))
+        if isinstance(data, dict) and data.get("kind") in ("table", "index", "view", "routine",
+                                                           "function", "event", "trigger"):
+            ctx = self._node_ctx(item)
+            if data.get("kind") == "table":
+                menu.addAction(T("عرض التعريف (DDL) | show definition (DDL)"),
+                               lambda: self.show_definition(data.get("conn"), "table",
+                                                            data.get("table"), ctx))
+                menu.addAction(T("التبعيات | dependencies"),
+                               lambda: self.show_dependencies(data.get("conn"), data.get("table"),
+                                                              ctx.get("schema") or ""))
+            elif data.get("kind") == "index":
+                menu.addAction(T("عرض تعريف الفهرس | show index DDL"),
+                               lambda: self.show_definition(data.get("conn"), "index",
+                                                            data.get("name"), ctx))
+            else:
+                menu.addAction(T("عرض التعريف (DDL) | show definition (DDL)"),
+                               lambda: self.show_definition(data.get("conn"), data.get("kind"),
+                                                            data.get("name"), ctx))
         if isinstance(data, dict) and data.get("trigger"):
             menu.addAction(T("عرض التعريف | show definition"),
                            lambda: self.open_query(data["conn"], data.get("sql") or "-- (empty)"))
@@ -2084,6 +2134,80 @@ class DBPanel(QWidget):
             return
         if dbmigrate.preview_migration(b, st, self, title=title):
             self._refresh_after_migration(conn_name, table, op == "drop")
+
+    def _node_ctx(self, item):
+        """conn / schema / table for a tree node, walking up to its group."""
+        d = item.data(0, Qt.UserRole) or {} if item is not None else {}
+        out = {"conn": d.get("conn"), "schema": d.get("schema") or "", "table": d.get("table") or ""}
+        p = item.parent() if item is not None else None
+        while p is not None and (not out["table"] or not out["schema"]):
+            pd = p.data(0, Qt.UserRole) or {}
+            out["table"] = out["table"] or (pd.get("table") or "")
+            out["schema"] = out["schema"] or (pd.get("schema") or "")
+            p = p.parent()
+        return out
+
+    def show_definition(self, conn_name, kind, name, ctx=None):
+        """The object's own DDL, straight from the server catalog, in a read-only
+        dialog with a copy button (3.92.2)."""
+        from . import dbstudio
+        b = self._backends.get(conn_name)
+        if not b or not name:
+            return
+        ctx = ctx or {}
+        try:
+            sql = dbstudio.object_ddl(b, kind, name, table=ctx.get("table") or None,
+                                      schema=ctx.get("schema") or "")
+        except Exception as e:
+            QMessageBox.warning(self, T("التعريف | definition"), "%s" % e)
+            return
+        dlg = _SqlTextDialog(T("التعريف | definition") + " - " + str(name), sql, self)
+        dlg.exec_()
+
+    def show_dependencies(self, conn_name, table, schema=""):
+        """Foreign keys in and out, plus views, triggers and routines that name
+        this table (3.92.2)."""
+        from . import dbstudio
+        b = self._backends.get(conn_name)
+        if not b or not table:
+            return
+        try:
+            rows = dbstudio.dependencies(b, table, schema)
+        except Exception as e:
+            QMessageBox.warning(self, T("التبعيات | dependencies"), "%s" % e)
+            return
+        label = {"out": T("يشير إلى | points to"), "in": T("يشير إليه | pointed at by"),
+                 "view": T("عرض | view"), "trigger": T("محفّز | trigger"),
+                 "routine": T("إجراء أو دالة | routine")}
+        dlg = QDialog(self)
+        dlg.setWindowTitle(T("تبعيات | dependencies") + " - " + str(table))
+        dlg.resize(760, 460)
+        lay = QVBoxLayout(dlg)
+        head = QLabel(T("ما يعتمد على %s وما يعتمد عليه | what %s depends on and what depends on it"
+                        % (table, table)))
+        lay.addWidget(head)
+        t = QTableWidget(len(rows), 3)
+        t.setHorizontalHeaderLabels([T("النوع | kind"), T("الاسم | name"), T("التفصيل | detail")])
+        t.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        t.setSelectionBehavior(QAbstractItemView.SelectRows)
+        for i, (rel, name, detail) in enumerate(rows):
+            t.setItem(i, 0, QTableWidgetItem(label.get(rel, rel)))
+            t.setItem(i, 1, QTableWidgetItem(str(name)))
+            t.setItem(i, 2, QTableWidgetItem(str(detail)))
+        t.resizeColumnsToContents()
+        t.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        t.horizontalHeader().setStretchLastSection(True)
+        if t.columnWidth(0) < 150:
+            t.setColumnWidth(0, 150)
+        lay.addWidget(t, 1)
+        if not rows:
+            lay.addWidget(QLabel(T("لا شيء يعتمد على هذا الجدول ولا هو يعتمد على شيء | "
+                                   "nothing depends on this table and it depends on nothing")))
+        bb = QDialogButtonBox(QDialogButtonBox.Close)
+        bb.rejected.connect(dlg.reject)
+        bb.accepted.connect(dlg.accept)
+        lay.addWidget(bb)
+        dlg.exec_()
 
     def show_triggers(self, conn_name, table):
         b = self._backends.get(conn_name)

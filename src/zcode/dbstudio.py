@@ -1664,3 +1664,120 @@ def validate_constraint(backend, table, name):
     if backend.kind != "PostgreSQL":
         raise RuntimeError("VALIDATE CONSTRAINT متاح في PostgreSQL فقط | VALIDATE CONSTRAINT exists only on PostgreSQL")
     backend.execute("ALTER TABLE %s VALIDATE CONSTRAINT %s" % (qtable("PostgreSQL", table), qident("PostgreSQL", name)))
+
+
+# ---------------- definition + dependencies (3.92.2) ----------------
+
+def object_ddl(backend, kind, name, table=None, schema=""):
+    """The object's definition as SQL text, read from the server's own catalog.
+    Never guessed: an engine that cannot produce it raises with a plain reason."""
+    import re  # noqa: F401  (kept local; the module imports it inside helpers)
+    k = backend.kind
+    if kind == "table":
+        return _table_ddl_for_dump(backend, name)
+    if kind == "view":
+        return view_definition(backend, name)
+    if kind in ("routine", "function"):
+        return routine_definition(backend, name)
+    if kind == "trigger":
+        return trigger_full_definition(backend, name, table)
+    if kind == "event":
+        return event_definition(backend, name)
+    if kind == "index":
+        if k == "PostgreSQL":
+            rows = backend.execute("SELECT indexdef FROM pg_indexes WHERE indexname = '%s'" % _esc(name))[1]
+            if rows:
+                return rows[0][0]
+        elif k == "SQLite":
+            rows = backend.execute("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = '%s'"
+                                   % _esc(name))[1]
+            if rows and rows[0][0]:
+                return rows[0][0]
+            return "-- %s\n-- (auto index from a UNIQUE or PRIMARY KEY constraint: no separate DDL)" % name
+        elif k == "MySQL":
+            # MySQL keeps no index DDL: rebuild the statement from SHOW INDEX
+            rows = backend.execute("SHOW INDEX FROM %s" % qtable(k, table))[1]
+            want = [r for r in rows if r[2] == name]
+            if not want:
+                raise RuntimeError("index %s not found on %s | الفهرس غير موجود" % (name, table))
+            cols = [r[4] for r in sorted(want, key=lambda r: r[3])]
+            uniq = "UNIQUE " if not want[0][1] else ""
+            return "CREATE %sINDEX %s ON %s (%s);" % (
+                uniq, qident(k, name), qtable(k, table), ", ".join(qident(k, c) for c in cols))
+        raise RuntimeError("لا يوجد تعريف مخزّن لهذا الفهرس | no stored index definition on this engine")
+    if kind == "sequence":
+        if k != "PostgreSQL":
+            raise RuntimeError("Sequences على PostgreSQL فقط | sequences are PostgreSQL only")
+        rows = backend.execute(
+            "SELECT sequencename, start_value, increment_by, min_value, max_value, cycle "
+            "FROM pg_sequences WHERE sequencename = '%s'" % _esc(name))[1]
+        if not rows:
+            raise RuntimeError("sequence %s not found | غير موجود" % name)
+        r = rows[0]
+        return ("CREATE SEQUENCE %s\n    START WITH %s\n    INCREMENT BY %s\n"
+                "    MINVALUE %s\n    MAXVALUE %s\n    %s;" % (
+                    qident(k, r[0]), r[1], r[2], r[3], r[4], "CYCLE" if r[5] else "NO CYCLE"))
+    raise RuntimeError("نوع غير معروف | unknown object kind: %s" % kind)
+
+
+def dependencies(backend, table, schema=""):
+    """What this table depends on, and what depends on it.
+    Returns [(relation, name, detail)] with relation one of
+    out / in / view / trigger / routine."""
+    import re
+    k = backend.kind
+    tname = str(table).split(".")[-1]
+    out = []
+    try:
+        fks = list_fks(backend, None)
+    except Exception:
+        fks = []
+    for src, col, rt, rc in fks:
+        if str(src).lower() == tname.lower():
+            out.append(("out", str(rt), "%s.%s -> %s.%s" % (src, col, rt, rc)))
+        elif str(rt).lower() == tname.lower():
+            out.append(("in", str(src), "%s.%s -> %s.%s" % (src, col, rt, rc)))
+    try:
+        _cols, vrows = list_views(backend)      # (columns, rows): row 0 is the name
+        for row in list(vrows)[:300]:
+            vname = str(row[0])
+            body = str(row[1] or "") if len(row) > 1 else ""
+            if not body:
+                try:
+                    body = view_definition(backend, vname) or ""
+                except Exception:
+                    body = ""
+            if re.search(r"\b%s\b" % re.escape(tname), body, re.I):
+                out.append(("view", vname, ""))
+    except Exception:
+        pass
+    try:
+        if k == "MySQL":
+            rows = backend.execute("SELECT TRIGGER_NAME FROM information_schema.TRIGGERS "
+                                   "WHERE EVENT_OBJECT_TABLE = '%s' AND TRIGGER_SCHEMA = DATABASE()"
+                                   % _esc(tname))[1]
+        elif k == "SQLite":
+            rows = backend.execute("SELECT name FROM sqlite_master WHERE type = 'trigger' "
+                                   "AND tbl_name = '%s'" % _esc(tname))[1]
+        elif k == "PostgreSQL":
+            rows = backend.execute(
+                "SELECT t.tgname FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid "
+                "WHERE NOT t.tgisinternal AND c.relname = '%s'" % _esc(tname))[1]
+        elif k == "SQL Server":
+            rows = backend.execute("SELECT name FROM sys.triggers WHERE parent_id = OBJECT_ID('%s')"
+                                   % _esc(tname))[1]
+        else:
+            rows = []
+        for r in rows:
+            out.append(("trigger", str(r[0]), ""))
+    except Exception:
+        pass
+    try:
+        if k in ("MySQL", "PostgreSQL", "SQL Server"):
+            q = ("SELECT ROUTINE_NAME FROM information_schema.ROUTINES "
+                 "WHERE ROUTINE_DEFINITION LIKE '%%%s%%'" % tname)
+            for r in backend.execute(q)[1][:200]:
+                out.append(("routine", str(r[0]), ""))
+    except Exception:
+        pass
+    return out
