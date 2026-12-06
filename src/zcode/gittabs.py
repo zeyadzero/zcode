@@ -264,10 +264,18 @@ class HooksPage(_GitPage):
             return
         p = os.path.join(d, "pre-commit")
         if os.path.exists(p):
-            r = QMessageBox.question(self, "Z Code",
-                                     "a pre-commit hook already exists. Overwrite it? | فيه خطاف pre-commit موجود. تكتب فوقه؟")
+            r = QMessageBox.question(
+                self, T("خطاف موجود | hook exists"),
+                T("A pre-commit hook already exists. A copy of it is kept as pre-commit.bak before this one "
+                  "replaces it. Continue? | "
+                  "فيه خطاف pre-commit موجود. تُحفظ منه نسخة باسم pre-commit.bak قبل الاستبدال. أنكمل؟"),
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
             if r != QMessageBox.Yes:
                 return
+            try:
+                shutil.copy2(p, p + ".bak")
+            except OSError:
+                pass
         with open(p, "w", encoding="utf-8") as f:
             f.write(self.SAMPLE)
         os.chmod(p, 0o755)

@@ -9,7 +9,7 @@ import os
 import threading
 
 from PyQt5.QtCore import QObject, pyqtSignal
-from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
+from PyQt5.QtWidgets import (QMessageBox, QWidget, QVBoxLayout, QHBoxLayout, QLabel,
                              QPlainTextEdit, QPushButton, QTabWidget,
                              QFileDialog, QTreeWidget, QTreeWidgetItem,
                              QComboBox)
@@ -159,6 +159,14 @@ class NotebooksPage(QWidget):
             return
         self.sync_sources()
         if 0 <= index < len(self.nb["cells"]):
+            kind = self.nb["cells"][index].get("cell_type", "code")
+            if QMessageBox.question(
+                    self, T("حذف خلية | delete cell"),
+                    T("Cell %d (%s) will be deleted from the notebook and there is no undo. Continue? | "
+                      "ستُحذف الخلية %d (%s) من الدفتر ولا رجوع بعدها. أنكمل؟"
+                      % (index + 1, kind, index + 1, kind)),
+                    QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+                return
             del self.nb["cells"][index]
         self._render()
 

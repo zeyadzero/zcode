@@ -8,7 +8,7 @@ import threading
 
 from PyQt5.QtCore import QEvent, QObject, pyqtSignal, QSettings, Qt
 from PyQt5.QtGui import QTextCursor
-from PyQt5.QtWidgets import (QCheckBox,
+from PyQt5.QtWidgets import (QMessageBox, QCheckBox,
                              QComboBox,
                              QDialog,
                              QDialogButtonBox,
@@ -415,6 +415,13 @@ class AIPanel(QWidget):
 
     # -- results -------------------------------------------------------
     def clear_chat(self):
+        if QMessageBox.question(
+                self, T("مسح المحادثة | clear conversation"),
+                T("The conversation on screen is cleared and the saved chat is overwritten with it. "
+                  "There is no undo. Continue? | "
+                  "تُمسح المحادثة على الشاشة وتُكتب فوق المحفوظة، ولا رجوع بعدها. أنكمل؟"),
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+            return
         self.history.clear()
         self.messages = [{"role": "system", "content": ai.SYSTEM_PROMPT}]
         self.last_reply = ""

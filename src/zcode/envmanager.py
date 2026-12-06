@@ -113,12 +113,22 @@ class EnvManager(QWidget):
                     "Type the .env file path first. | اكتب مسار ملف .env أولًا."):
             return
         rows = self._row_values()
+        target = self.path.text().strip()
+        if os.path.exists(target):
+            if QMessageBox.question(
+                    self, T("استبدال | overwrite"),
+                    T("%s will be overwritten with %d keys and the old file is not kept. Continue? | "
+                      "سيُكتب فوق %s بعدد %d مفتاحًا، ولا نسخة من القديم. أنكمل؟"
+                      % (target, len(rows), target, len(rows))),
+                    QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+                return
         try:
             with open(self.path.text(), "w", encoding="utf-8") as f:
                 for k, v in rows:
                     f.write(f"{k}={v}\n")
             os.chmod(self.path.text(), 0o600)
-            self.status.setText(T("saved (%s) with 600 perms ✓ | تم الحفظ (%s) بصلاحيات 600 ✓" % (len(rows), len(rows))))
+            from .savefeedback import saved
+            saved(self, target, status=self.status)
         except OSError as ex:
             self.status.setText(T("خطأ | error: %s" % ex))
 
