@@ -299,6 +299,9 @@ class CronPanel(QWidget):
                 cell = QTableWidgetItem("\u2014")
                 cell.setForeground(Qt.gray)
             self.table.setItem(i, 3, cell)
+        self.table.resizeColumnToContents(3)
+        if self.table.columnWidth(3) < 160:
+            self.table.setColumnWidth(3, 160)
 
     def add_entry(self):
         sched = self._expr()
