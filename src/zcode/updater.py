@@ -17,6 +17,7 @@ mainwindow.py.
 import hashlib
 import json
 import os
+import time
 import re
 import shutil
 import subprocess
@@ -28,6 +29,39 @@ ENABLED_KEY = "updates/enabled"
 API_TEMPLATE = "https://api.github.com/repos/{repo}/releases/latest"
 
 USER_AGENT = "z-code-updater"
+
+
+LAST_CHECK_KEY = "updates/last_check"
+SKIPPED_KEY = "updates/skipped"
+AUTO_HOURS = 24
+
+
+def last_check(st):
+    """When the last automatic check ran, as a unix time (0 = never)."""
+    try:
+        return float(st.value(LAST_CHECK_KEY, 0) or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def set_last_check(st, when=None):
+    st.setValue(LAST_CHECK_KEY, float(when if when is not None else time.time()))
+
+
+def skipped_tag(st):
+    """The release the user pressed Later on, so it is not offered again."""
+    return str(st.value(SKIPPED_KEY, "") or "")
+
+
+def set_skipped(st, tag):
+    st.setValue(SKIPPED_KEY, tag or "")
+
+
+def auto_due(st, hours=AUTO_HOURS):
+    """Is an automatic check due? Enabled, repo set, and not checked recently."""
+    if not updates_enabled(st) or not get_repo(st):
+        return False
+    return (time.time() - last_check(st)) >= hours * 3600
 
 
 class UpdateError(RuntimeError):

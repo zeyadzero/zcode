@@ -2976,7 +2976,7 @@ class MainWindow(HubHost, QMainWindow):
         self.update_btn.clicked.connect(self._update_install)
         lay.addWidget(self.update_btn)
         later = QPushButton("Later | لاحقًا")
-        later.clicked.connect(fr.hide)
+        later.clicked.connect(self._update_later)
         lay.addWidget(later)
         fr.hide()
         return fr
@@ -3007,8 +3007,27 @@ class MainWindow(HubHost, QMainWindow):
                 bridge.error.emit(str(e))
         threading.Thread(target=work, daemon=True).start()
 
+    def _update_later(self):
+        """Hide the notice and remember this release, so it is not offered again
+        until a newer one exists. A manual check still reports it."""
+        from . import updater
+        info = getattr(self, "_update_info", None) or {}
+        tag = info.get("tag", "")
+        if tag:
+            updater.set_skipped(QSettings("Zeyad", "Z Code"), tag)
+        self.update_banner.hide()
+        if tag:
+            self.statusBar().showMessage(T(
+                "%s will not be offered again; Help > Check for updates still shows it. | "
+                "لن يُعرض %s مرة أخرى؛ أمر مساعدة > فحص التحديثات يعرضه." % (tag, tag)), 6000)
+
     def _update_on_result(self, info):
+        from . import updater
         manual = getattr(self, "_update_manual", False)
+        st = QSettings("Zeyad", "Z Code")
+        updater.set_last_check(st)
+        if not manual and info.get("tag") and info.get("tag") == updater.skipped_tag(st):
+            return                      # the user pressed Later on this release
         if info.get("latest"):
             if manual:
                 QMessageBox.information(self, T("Updates | التحديثات"), T(
@@ -3126,6 +3145,8 @@ class MainWindow(HubHost, QMainWindow):
                 "اضغط تحديث للمحاولة مرة أخرى."))
 
     def _update_on_error(self, msg):
+        from . import updater
+        updater.set_last_check(QSettings("Zeyad", "Z Code"))
         en, ar = pick(str(msg), "en"), pick(str(msg), "ar")
         if getattr(self, "_update_busy", False):
             # a download or checksum failure the user asked for: never silent
