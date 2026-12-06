@@ -152,7 +152,8 @@ class MermaidPanel(QWidget):
         if f:
             with open(f, "w", encoding="utf-8") as fh:
                 fh.write(self.src.toPlainText())
-            self.status.setText(T("saved | تم الحفظ: ") + f)
+            from .savefeedback import saved
+            saved(self, f, status=self.status)
 
     def _grab_svg(self, cb):
         if not (HAS_WEBENGINE and self.preview.view is not None):
@@ -172,7 +173,8 @@ class MermaidPanel(QWidget):
             if f:
                 with open(f, "w", encoding="utf-8") as fh:
                     fh.write(svg)
-                self.status.setText(T("saved | تم الحفظ: ") + f)
+                from .savefeedback import saved
+                saved(self, f, status=self.status)
         self._grab_svg(got)
 
     def export_png(self):
@@ -201,7 +203,8 @@ class MermaidPanel(QWidget):
                 r.render(p, QRectF(0, 0, w, h))
                 p.end()
                 img.save(f)
-                self.status.setText(T("saved | تم الحفظ: ") + f)
+                from .savefeedback import saved
+                saved(self, f, status=self.status)
             except Exception as e:
                 self.status.setText(T("PNG export failed | فشل تصدير PNG: ") + str(e))
         self._grab_svg(got)

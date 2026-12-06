@@ -313,6 +313,8 @@ class RunbookPanel(QWidget):
             self.state.setText(T("لم يُسجَّل شيء | nothing recorded"))
             return
         paths = zrunbook.build(self._log, out_dir=self._out_dir())
+        from .savefeedback import saved
+        saved(self, (paths[0] if paths else self._out_dir()))
         try:
             ns = len(zrunbook.clean_steps(zrunbook.load(self._log)))
         except Exception:

@@ -1535,8 +1535,14 @@ class SSHPanel(CmdRunner):
         args = self._scp_argv(src, localdir)
         self.tout.setPlainText("$ " + " ".join(args))
         self._last_scp = (src, localdir)
-        self._run_scp(args, lambda o, c: self.tout.setPlainText(
-            "$ " + " ".join(args) + ("\n\n" + T("downloaded ✓ | تم التنزيل ✓") if c == 0 else "\n\n" + (explain_ssh_error(o) + "\n\n" if explain_ssh_error(o) else "") + o)))
+        def _done(o, c):
+            self.tout.setPlainText(
+                "$ " + " ".join(args) + ("\n\n" + T("downloaded ✓ | تم التنزيل ✓") if c == 0
+                                        else "\n\n" + (explain_ssh_error(o) + "\n\n" if explain_ssh_error(o) else "") + o))
+            if c == 0:
+                from .savefeedback import saved
+                saved(self, localdir, note=T("the file landed in this folder | الملف نزل في هذا المجلد"))
+        self._run_scp(args, _done)
 
     # ================= Tunnels tab =================
     def _build_tunnels_tab(self):

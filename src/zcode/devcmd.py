@@ -1219,7 +1219,8 @@ class CommandPanel(QWidget):
         if path:
             with open(path, "w", encoding="utf-8") as f:
                 f.write(self.fav_script())
-            self.say(I("savedTo") + path, raw=True)
+            from .savefeedback import saved
+            saved(self, path)
 
     def gen_view(self):
         return GenView(self)
@@ -1669,7 +1670,8 @@ class GenView(QWidget):
                 f.write(self.out.toPlainText())
             self.last_dir = d
             self.path()
-            self.p.say(I("savedTo") + path, raw=True)
+            from .savefeedback import saved
+            saved(self, path)
 
     def _keep(self, path):
         """Never overwrite an existing file without asking."""

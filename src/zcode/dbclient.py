@@ -1252,7 +1252,8 @@ class QueryTab(QWidget):
         except OSError as ex:
             QMessageBox.warning(self, "SQL", "الحفظ فشل | save failed: " + str(ex))
             return
-        self.count.setText(T("تم الحفظ ✓ | saved: ") + os.path.basename(path))
+        from .savefeedback import saved
+        saved(self, path, status=self.count)
         try:
             self.panel.status.setText(T("تم الحفظ ✓ | saved: ") + path)
         except Exception:
@@ -3526,4 +3527,5 @@ class DBPanel(QWidget):
             except OSError as ex:
                 QMessageBox.warning(self, "SQL", "الحفظ فشل | save failed: " + str(ex))
                 return
-        tab.count.setText(T("تم التصدير ✓ | exported: ") + os.path.basename(path))
+        from .savefeedback import saved
+        saved(self, path, status=tab.count)

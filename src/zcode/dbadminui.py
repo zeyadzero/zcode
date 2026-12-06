@@ -313,6 +313,8 @@ class BackupDialog(QDialog):
             return
         self.status.setText(T("✓ تم نسخ %d عنصر، %d صف/مفتاح | backed up %d objects, %d rows/keys → %s"
                             % (objs, rows, objs, rows, p)))
+        from .savefeedback import saved
+        saved(self, p, note=T("%d objects, %d rows/keys | %d عنصر، %d صف/مفتاح" % (objs, rows, objs, rows)))
 
 
 class RestoreDialog(QDialog):

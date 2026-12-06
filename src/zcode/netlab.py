@@ -874,7 +874,8 @@ class NetLabPanel(QWidget):
         if not path:
             return
         self.write_yaml(path)
-        self.status.setText(T("تم التصدير ✓ | exported: ") + os.path.basename(path))
+        from .savefeedback import saved
+        saved(self, path, status=self.status)
 
     def write_yaml(self, path):
         import yaml
@@ -989,7 +990,8 @@ class NetLabPanel(QWidget):
         if path:
             with open(path, "w", encoding="utf-8") as f:
                 json.dump({"topology": self.topo.to_dict(), "icons": self.custom_icons}, f, indent=2)
-            self.status.setText(T("تم الحفظ ✓ | saved"))
+            from .savefeedback import saved
+            saved(self, path, status=self.status)
 
     def load_topo(self):
         path, _ = QFileDialog.getOpenFileName(self, "load | فتح", "", "JSON (*.json)")

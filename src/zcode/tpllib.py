@@ -357,6 +357,8 @@ class TemplateLibrary(QWidget):
         if path:
             with open(path, "w", encoding="utf-8") as f:
                 f.write(self.preview.toPlainText())
+            from .savefeedback import saved
+            saved(self, path)
 
     def write_dir(self):
         t = self.cur()
@@ -379,7 +381,8 @@ class TemplateLibrary(QWidget):
         return r == QMessageBox.Yes
 
     def _done(self, path):
-        QMessageBox.information(self, I("tplTitle"), I("savedTo") + path)
+        from .savefeedback import saved
+        saved(self, path)
 
     # ---------- bundles ----------
     def fill_bundles(self):

@@ -202,7 +202,8 @@ class HttpClient(QWidget):
                 f.write(httpfmt.requests_to_postman(reqs))
             else:
                 f.write(httpfmt.requests_to_httpfile(reqs))
-        self.status.setText(T("تم التصدير ✓ | exported: ") + os.path.basename(path))
+        from .savefeedback import saved
+        saved(self, path, status=self.status)
 
     def _headers_list(self):
         out = []

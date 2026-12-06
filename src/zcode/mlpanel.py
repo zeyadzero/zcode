@@ -135,8 +135,11 @@ class NotebooksPage(QWidget):
             if not p:
                 return
         err = mltools.save_notebook(self.nb, p)
-        set_textT(self.status, T("Error: | خطأ: ") + err if err
-                  else T("Saved | تم الحفظ") + " " + p)
+        if err:
+            set_textT(self.status, T("Error: | خطأ: ") + err)
+        else:
+            from .savefeedback import saved
+            saved(self, p, status=self.status)
 
     def sync_sources(self):
         for i in range(self.cells_box.count()):

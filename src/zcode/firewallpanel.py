@@ -241,6 +241,8 @@ class IptablesPage(_FwPage):
         if not f:
             return
         self._apply(["sh", "-c", "iptables-save > " + f])
+        from .savefeedback import saved
+        saved(self, f, note=T("written by iptables-save | كُتب بواسطة iptables-save"))
 
     def _restore(self):
         f, _ = QFileDialog.getOpenFileName(self, T("restore rules | استرجع القواعد"))

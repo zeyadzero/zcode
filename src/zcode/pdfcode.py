@@ -147,7 +147,8 @@ class _PdfWritePage(QWidget):
                              Qt.AlignHCenter | Qt.AlignTop, "%d" % (i + 1))
         painter.end()
         en, ar = _pages(pages)
-        set_textT(self.status, "saved %s, %s | حُفظ %s، %s" % (path, en, path, ar))
+        from .savefeedback import saved
+        saved(self, path, status=self.status, note=T("%s | %s" % (en, ar)))
         return path
 
 

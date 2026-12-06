@@ -261,6 +261,7 @@ class IaCPanel(QWidget):
             try:
                 with open(path, "w", encoding="utf-8") as f:
                     f.write(self._inv_text() + "\n")
-                self.inv_out.setPlainText("تم الحفظ ✓ | saved: " + path)
+                from .savefeedback import saved
+                saved(self, path, status=self.inv_out)
             except OSError as ex:
                 self.inv_out.setPlainText("خطأ | error: " + str(ex))

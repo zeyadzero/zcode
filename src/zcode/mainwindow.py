@@ -2063,6 +2063,8 @@ class MainWindow(HubHost, QMainWindow):
             ed.set_lang(__import__("zcode.completion", fromlist=["lang_for_path"]).lang_for_path(path))
             ed.set_lexer_for_lang()
             self.save_current()
+            from .savefeedback import saved
+            saved(self, path, status=getattr(self, "status_label", None))
 
     def close_tab(self, i=None):
         g = self._group_of(self._active_editor) if i is None else None

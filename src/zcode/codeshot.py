@@ -100,4 +100,8 @@ def export_code_shot(parent, editor):
     if path:
         pm.save(path, "PNG")
     QApplication.clipboard().setPixmap(pm)
+    if path:
+        from .savefeedback import saved
+        from .i18n import T as _T
+        saved(parent, path, note=_T("the image is also on the clipboard | الصورة أيضًا في الحافظة"))
     return path or "clipboard"

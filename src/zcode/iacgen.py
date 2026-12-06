@@ -122,7 +122,8 @@ class _GenBase(QWidget):
             return None
         with open(path, "w", encoding="utf-8") as f:
             f.write(self.out.toPlainText())
-        self.warn.setText(T("Saved: %s | تم الحفظ: %s" % (path, path)))
+        from .savefeedback import saved
+        saved(self, path, status=self.warn)
         return path
 
     _ask_overwrite = None

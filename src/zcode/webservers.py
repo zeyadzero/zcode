@@ -538,6 +538,8 @@ class ServerPage(QWidget):
         except OSError as e:
             self.runner.log("Cannot write %s: %s | تعذّرت الكتابة في %s: %s" % (path, e, path, e))
             return None
+        from .savefeedback import saved
+        saved(self, path, note=T("copy it into place, then test the config | انسخه إلى مكانه ثم اختبر الإعداد"))
         self.runner.log("Saved %s. Copy it to %s/%s with sudo, then enable it and run Test config. | تم حفظ %s. انسخه إلى %s/%s باستخدام sudo، ثم فعّله، ثم اختبر الإعداد." % (
             path, self.root, self.L["avail"], path, self.root, self.L["avail"]))
         return path

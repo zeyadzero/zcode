@@ -134,6 +134,8 @@ class HAProxyPage(CmdRunner):
             return
         with open(f, "w") as fh:
             fh.write(self.config_text())
+        from .savefeedback import saved
+        saved(self, f, status=self.out)
         self.out.setPlainText(T("wrote %s | تمت كتابة %s" % (f, f)) +
                               "\n" + T("deploy with: sudo cp %s /etc/haproxy/haproxy.cfg && sudo systemctl reload haproxy | انشره بـ: sudo cp %s /etc/haproxy/haproxy.cfg && sudo systemctl reload haproxy" % (f, f)))
 

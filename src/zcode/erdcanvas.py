@@ -370,7 +370,8 @@ class ErdPage(QWidget):
             return
         try:
             getattr(self.scene, "export_" + kind)(path)
-            self.info.setText("✓ %s" % path)
+            from .savefeedback import saved
+            saved(self, path, status=self.info)
         except Exception as e:
             self.info.setText(T("خطأ | error: %s" % e))
 

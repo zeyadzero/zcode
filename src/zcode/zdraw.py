@@ -1164,7 +1164,8 @@ class DrawPanel(QWidget):
             text = json.dumps(self.to_model(), indent=1, ensure_ascii=False)
         with open(path, "w", encoding="utf-8") as f:
             f.write(text)
-        self.status.setText(T("تم الحفظ ✓ | saved: ") + os.path.basename(path))
+        from .savefeedback import saved
+        saved(self, path, status=self.status)
 
     # ---------- model ----------
     def to_model(self):
@@ -1314,7 +1315,8 @@ document.querySelectorAll('.node').forEach(n => n.addEventListener('click', () =
         if path:
             with open(path, "w", encoding="utf-8") as f:
                 f.write(body)
-            self.status.setText(T("تم التصدير ✓ | exported: ") + os.path.basename(path))
+            from .savefeedback import saved
+            saved(self, path, status=self.status)
 
     def export_png(self):
         if not self.items():
@@ -1331,7 +1333,8 @@ document.querySelectorAll('.node').forEach(n => n.addEventListener('click', () =
         self.canvas._scene.render(p, source=rect)
         p.end()
         img.save(path)
-        self.status.setText(T("تم التصدير ✓ | exported: ") + os.path.basename(path))
+        from .savefeedback import saved
+        saved(self, path, status=self.status)
 
     def export_pdf(self):
         if not self.items():
@@ -1348,7 +1351,8 @@ document.querySelectorAll('.node').forEach(n => n.addEventListener('click', () =
         target = QRectF(0, 0, writer.width(), writer.height())
         self.canvas._scene.render(p, target, rect, Qt.KeepAspectRatio)
         p.end()
-        self.status.setText(T("تم التصدير ✓ | exported: ") + os.path.basename(path))
+        from .savefeedback import saved
+        saved(self, path, status=self.status)
 
     # ---------- auto-build from project ----------
     def auto_build(self):

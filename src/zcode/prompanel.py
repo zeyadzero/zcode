@@ -202,7 +202,8 @@ class PromConfigPage(QWidget):
         if p:
             with open(p, "w", encoding="utf-8") as f:
                 f.write(self.out.toPlainText())
-            self.status.setText("wrote " + p)
+            from .savefeedback import saved
+            saved(self, p, status=self.status)
 
 
 class PromQueryPage(QWidget):
@@ -346,6 +347,8 @@ class GrafanaPage(QWidget):
             self._gen()
             with open(p, "w", encoding="utf-8") as f:
                 f.write(self.out.toPlainText())
+            from .savefeedback import saved
+            saved(self, p)
 
     def _svc(self, action, svc):
         if self._term is not None:
