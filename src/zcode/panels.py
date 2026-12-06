@@ -608,10 +608,21 @@ class DockerPanel(CmdRunner):
         if n:
             self.run(["docker", "stop", n], on_done=lambda o, c: self.refresh())
 
+    def _confirm(self, title, text):
+        """A destructive docker action names exactly what goes, and No is the default."""
+        return QMessageBox.question(self, T(title), T(text),
+                                    QMessageBox.Yes | QMessageBox.No,
+                                    QMessageBox.No) == QMessageBox.Yes
+
     def rm(self):
         n = self._sel_name()
-        if n:
-            self.run(["docker", "rm", "-f", n], on_done=lambda o, c: self.refresh())
+        if not n:
+            return
+        if not self._confirm("حذف حاوية | delete container",
+                             "docker rm -f %s removes the container and there is no undo. | "
+                             "docker rm -f %s يحذف الحاوية ولا رجوع بعدها." % (n, n)):
+            return
+        self.run(["docker", "rm", "-f", n], on_done=lambda o, c: self.refresh())
 
     def logs(self):
         n = self._sel_name()
@@ -640,9 +651,20 @@ class DockerPanel(CmdRunner):
         if r < 0:
             return
         img = self.img_table.item(r, 0).text() + ":" + self.img_table.item(r, 1).text()
+        if not self._confirm("حذف صورة | delete image",
+                             "docker rmi %s removes the image and there is no undo. | "
+                             "docker rmi %s يحذف الصورة ولا رجوع بعدها." % (img, img)):
+            return
         self.run(["docker", "rmi", img], on_done=lambda o, c: self.img_refresh())
 
     def img_prune(self):
+        n = self.img_table.rowCount()
+        if not self._confirm("تنظيف الصور | prune",
+                             "docker system prune -af removes every image no running container uses "
+                             "(%d listed here) and there is no undo. | "
+                             "docker system prune -af يحذف كل صورة لا تستخدمها حاوية عاملة "
+                             "(%d في القائمة) ولا رجوع بعدها." % (n, n)):
+            return
         self.run(["docker", "system", "prune", "-af"],
                  on_done=lambda o, c: (self.out.setPlainText(o), self.img_refresh()))
 
