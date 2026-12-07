@@ -247,6 +247,11 @@ class RunbookPanel(QWidget):
             self.list.addItem(it)
         self.empty.setVisible(self.list.count() == 0)
         self.list.setVisible(self.list.count() > 0)
+        # a rebuilt list had no current row, so the timeline under it stayed blank
+        # right after Stop + Build while the page promised a step table. Select the
+        # newest entry so its steps show immediately.
+        if self.list.count() and self.list.currentRow() < 0:
+            self.list.setCurrentRow(0)
 
     @staticmethod
     def _stamp_of(it):
