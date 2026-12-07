@@ -6,7 +6,7 @@ import os
 import time
 from PyQt5.QtCore import Qt, QUrl, QSettings
 from PyQt5.QtGui import QDesktopServices
-from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
+from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QScrollArea,
                              QPushButton, QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QFileDialog,
                              QApplication, QTreeWidget, QTreeWidgetItem, QSplitter)
 from . import zrunbook
@@ -25,6 +25,10 @@ class RunbookPanel(QWidget):
         lay = QVBoxLayout(self)
         self.setMinimumHeight(560)   # in a short dock the page scrolls; the actions stay on top
         self.state = QLabel("idle | خامل")
+        # the sentence that explains a refusal is the most important line on the page: it
+        # wraps, and the page scrolls back to it, so it is never half cut above the viewport
+        self.state.setWordWrap(True)
+        self.state.setTextInteractionFlags(Qt.TextSelectableByMouse)
         lay.addWidget(self.state)
         how = QLabel(
             "How it works: press Start, then work normally: type code in ANY file (saving is not needed) and run commands in the built-in terminal. "
@@ -108,6 +112,19 @@ class RunbookPanel(QWidget):
         self.empty.setObjectName("hint")
         lay.addWidget(self.empty)
         self.refresh()
+
+    def _set_state(self, html):
+        """Set the status line and bring it into view.
+
+        The panel sits in a scrolling page; with the timeline selected the page can be
+        scrolled down, and a message that explains why nothing happened was arriving
+        clipped at the top edge. Every status goes through here."""
+        self.state.setText(html)
+        w = self.parentWidget()
+        while w is not None and not isinstance(w, QScrollArea):
+            w = w.parentWidget()
+        if w is not None:
+            w.verticalScrollBar().setValue(0)
 
     def recording(self):
         """Path of the active session log while recording, else None."""
@@ -294,7 +311,7 @@ class RunbookPanel(QWidget):
 
     def start(self):
         self.start_btn.setEnabled(False)
-        self.state.setText(T("بجهز التسجيل… | starting the recording…"))
+        self._set_state(T("بجهز التسجيل… | starting the recording…"))
         try:
             QApplication.processEvents()
         except Exception:
@@ -304,7 +321,7 @@ class RunbookPanel(QWidget):
         except Exception as e:
             self.start_btn.setEnabled(True)
             self.stop_btn.setEnabled(False)
-            self.state.setText(T('<span style="color:#E5484D">فشل بدء التسجيل | could not start recording: %s</span>' % e))
+            self._set_state(T('<span style="color:#E5484D">فشل بدء التسجيل | could not start recording: %s</span>' % e))
             QMessageBox.warning(self, "Runbook", "فشل بدء التسجيل | could not start recording:\n%s" % e)
 
     def _start_impl(self):
@@ -341,7 +358,7 @@ class RunbookPanel(QWidget):
             self._log = None
             self.start_btn.setEnabled(True)
             self.stop_btn.setEnabled(False)
-            self.state.setText(T('<span style="color:#E5484D">✕</span> '
+            self._set_state(T('<span style="color:#E5484D">✕</span> '
                                  'مفيش تاب هيتسجّل: كل تابات الطرفية مشغولة ببرنامج أو فيها كتابة ما اتبعتتش. '
                                  'افتح تاب طرفية فاضي واضغط تسجيل تاني. | '
                                  'nothing would be recorded: every terminal tab is busy or holds unsent text. '
@@ -354,7 +371,7 @@ class RunbookPanel(QWidget):
                     + T("not recorded (busy or has unsent input): %s | تبويبات لن تُسجَّل (بها برنامج يعمل أو كتابة غير مرسلة): %s"
                         % (", ".join(skipped), ", ".join(skipped)))
                     + '</span>')
-        self.state.setText(msg)
+        self._set_state(msg)
         if getattr(self, 'on_start', None): self.on_start()
         self.start_btn.setEnabled(False)
         self.stop_btn.setEnabled(True)
@@ -370,7 +387,7 @@ class RunbookPanel(QWidget):
         if not self._log or not os.path.exists(self._log) or not os.path.getsize(self._log):
             # the session stays visible in the list, labelled empty, instead of vanishing
             self._mark_empty(self._log)
-            self.state.setText(T("لم يُسجَّل شيء | nothing recorded"))
+            self._set_state(T("لم يُسجَّل شيء | nothing recorded"))
             self.refresh()
             return
         paths = zrunbook.build(self._log, out_dir=self._out_dir())
@@ -382,7 +399,7 @@ class RunbookPanel(QWidget):
             ns = len(zrunbook.clean_steps(zrunbook.load(self._log), keep_failed=True))
         except Exception:
             ns = 0
-        self.state.setText(T("saved: %s  (%d steps) | تم الحفظ: %s  (%d خطوة)" % (os.path.basename(paths[0]), ns, os.path.basename(paths[0]), ns)))
+        self._set_state(T("saved: %s  (%d steps) | تم الحفظ: %s  (%d خطوة)" % (os.path.basename(paths[0]), ns, os.path.basename(paths[0]), ns)))
         self.refresh()
         self.open_file(paths[0])
         QMessageBox.information(self, "Runbook",
