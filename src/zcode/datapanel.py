@@ -657,6 +657,14 @@ class MongoPage(QWidget):
         self.status = QLabel("")
         runrow.addWidget(self.status, 1)
         right.addLayout(runrow)
+        # 3.92.6: a failed read or run used to leave the previous result on screen
+        # with the reason tucked into the status line. The reason now gets its own
+        # line and the grid it belongs to is cleared, so nothing stale reads as current.
+        self.err = QLabel()
+        self.err.setObjectName("hint")
+        self.err.setWordWrap(True)
+        self.err.setVisible(False)
+        right.addWidget(self.err)
         self.result = QTableWidget(0, 0)
         right.addWidget(self.result, 1)
 
@@ -680,6 +688,13 @@ class MongoPage(QWidget):
         right.addLayout(ixrow)
         body.addLayout(right, 1)
         lay.addLayout(body, 1)
+
+    def _show_error(self, e):
+        set_textT(self.err, "-- %s" % e)
+        self.err.setVisible(True)
+
+    def _clear_error(self):
+        self.err.setVisible(False)
 
     # ---------- lists ----------
     def showEvent(self, e):
@@ -720,10 +735,22 @@ class MongoPage(QWidget):
         self.idx.setRowCount(0)
         if b is None:
             return
+        if getattr(b, "_db", None) is None:
+            # an unopened backend used to raise "'NoneType' object is not subscriptable",
+            # which tells the user nothing about what to do
+            self._show_error(T("الاتصال MongoDB مش مفتوح - اوصله من Data -> Client | "
+                               "the MongoDB connection is not open - connect it in Data -> Client"))
+            return
         try:
             self.coll.addItems([str(t) for t in list(b.list_tables())[:500]])
+            self._clear_error()
         except Exception as e:
-            self.status.setText("-- %s" % e)
+            msg = str(e)
+            if "after close" in msg:
+                # pymongo's wording for a connection that failed and closed itself
+                msg = T("الاتصال MongoDB مش مفتوح - اوصله من Data -> Client | "
+                        "the MongoDB connection is not open - connect it in Data -> Client")
+            self._show_error(msg)
         self.load_indexes()
 
     # ---------- stages ----------
@@ -776,8 +803,11 @@ class MongoPage(QWidget):
         try:
             cols, rows = S.mongo_aggregate(b, coll, self.pipe.toPlainText().strip() or "[]")
         except Exception as e:
-            self.status.setText("-- %s" % e)
+            self.result.setRowCount(0)
+            self.result.setColumnCount(0)
+            self._show_error(e)
             return
+        self._clear_error()
         self.result.setColumnCount(len(cols))
         self.result.setHorizontalHeaderLabels([str(c) for c in cols])
         self.result.setRowCount(len(rows))
@@ -797,8 +827,9 @@ class MongoPage(QWidget):
         try:
             plan = S.mongo_explain_pipeline(b, coll, self.pipe.toPlainText().strip() or "[]")
         except Exception as e:
-            self.status.setText("-- %s" % e)
+            self._show_error(e)
             return
+        self._clear_error()
         self.status.setText(" | ".join(p.strip() for p in plan[:6]))
 
     # ---------- indexes ----------
@@ -812,8 +843,9 @@ class MongoPage(QWidget):
         try:
             rows = S.mongo_indexes(b, coll)
         except Exception as e:
-            self.status.setText("-- %s" % e)
+            self._show_error(e)
             return
+        self._clear_error()
         self.idx.setRowCount(len(rows))
         for i, (name, keys, uniq) in enumerate(rows):
             self.idx.setItem(i, 0, QTableWidgetItem(name))
@@ -830,8 +862,9 @@ class MongoPage(QWidget):
         try:
             name = S.mongo_create_index(b, coll, self.keys.text().strip(), self.uniq.isChecked())
         except Exception as e:
-            self.status.setText("-- %s" % e)
+            self._show_error(e)
             return
+        self._clear_error()
         self.status.setText(T("أنشأ الخادم الفهرس %s | the server created index %s" % (name, name)))
         self.load_indexes()
 
@@ -857,8 +890,9 @@ class MongoPage(QWidget):
         try:
             S.mongo_drop_index(b, coll, name)
         except Exception as e:
-            self.status.setText("-- %s" % e)
+            self._show_error(e)
             return
+        self._clear_error()
         self.status.setText(T("حُذف الفهرس %s | dropped index %s" % (name, name)))
         self.load_indexes()
 

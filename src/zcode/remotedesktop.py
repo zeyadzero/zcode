@@ -187,6 +187,31 @@ def validate(p):
 
 
 
+class _ElidedLabel(QLabel):
+    """One line, cut with an ellipsis when the card is too narrow.
+
+    A wrapped host:port reads as two machines' worth of text; the card keeps it on
+    one line and elides the tail instead."""
+
+    def __init__(self, text="", parent=None):
+        super().__init__("", parent)
+        self._full = text
+        self.setWordWrap(False)
+        self.setText(text)
+
+    def setText(self, text):
+        self._full = text or ""
+        self._apply()
+
+    def _apply(self):
+        fm = self.fontMetrics()
+        super().setText(fm.elidedText(self._full, Qt.ElideRight, max(40, self.width())))
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._apply()
+
+
 class _DeviceCard(QFrame):
     """One saved machine as a card: name, host, user, state and its own Connect button.
 
@@ -211,15 +236,13 @@ class _DeviceCard(QFrame):
         col.addWidget(self.name)
         target = "%s · %s:%s" % (str(profile.get("protocol", "")).upper(),
                                  profile.get("host", ""), profile.get("port", ""))
-        self.target = QLabel(target)
-        self.target.setObjectName("hint")
-        self.target.setWordWrap(True)   # a long host:port was cut to "…:33"
+        self.target = _ElidedLabel(target)
+        self.target.setObjectName("hint")   # one line: host:port elides, never wraps
         col.addWidget(self.target)
         user = profile.get("user") or "—"
-        self.who = QLabel()
+        self.who = _ElidedLabel()
         set_textT(self.who, "user: %s | المستخدم: %s" % (user, user))
         self.who.setObjectName("hint")
-        self.who.setWordWrap(True)
         col.addWidget(self.who)
         lay.addLayout(col, 1)
         right = QVBoxLayout()
@@ -473,7 +496,7 @@ class RemotePanel(QWidget):
         running = {s.get("name") for s in self.sessions}
         for p in self.profiles:
             it = QListWidgetItem()
-            it.setSizeHint(QSize(0, 96))
+            it.setSizeHint(QSize(0, 84))
             self.list.addItem(it)
             row = self.list.count() - 1
             card = _DeviceCard(p, self._device_state(p, running),
