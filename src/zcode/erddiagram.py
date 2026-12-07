@@ -115,9 +115,37 @@ class ErdDslPage(QWidget):
                   % (len(order), n_cols, len(fks), len(order), n_cols, len(fks)))
         return True
 
+    FIT_FLOOR = 0.62          # below this a box is an unreadable sliver
+
     def fit(self):
-        if self.scene.boxes:
-            self.view.fitInView(self.scene._target_rect(), Qt.KeepAspectRatio)
+        if not self.scene.boxes:
+            return
+        self.view.refresh_theme()
+        self.view.resetTransform()
+        rect = self.scene._target_rect()
+        if rect.width() <= 0 or rect.height() <= 0:
+            return
+        vp = self.view.viewport()
+        s = min((vp.width() - 10) / rect.width(), (vp.height() - 10) / rect.height())
+        if s < self.FIT_FLOOR:
+            # too wide for the pane: stand the tables in one column instead of shrinking them
+            self.column_layout()
+            rect = self.scene._target_rect()
+            s = min((vp.width() - 10) / rect.width(), (vp.height() - 10) / rect.height())
+            s = max(s, self.FIT_FLOOR)
+        s = min(s, 2.0)
+        self.view.scale(s, s)
+        self.view.centerOn(rect.center())
+
+    def column_layout(self):
+        y = 40
+        for name in self.scene._all_tables:
+            box = self.scene.boxes.get(name)
+            if box is None:
+                continue
+            box.setPos(40, y)
+            y += box.h + 26
+        self.scene.update_edges()
 
     # ---------- files ----------
     def open_file(self):

@@ -285,6 +285,14 @@ class ErdView(QGraphicsView):
         self.setDragMode(QGraphicsView.RubberBandDrag)
         self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
 
+    def refresh_theme(self):
+        self.setBackgroundBrush(_pal()["bg"])
+
+    def showEvent(self, ev):
+        # the brush was fixed at construction, so a light theme still got a dark canvas
+        self.refresh_theme()
+        super().showEvent(ev)
+
     def mousePressEvent(self, ev):
         # ScrollHandDrag on the whole view meant the view panned instead of the
         # box moving, so a "draggable" box could never actually be dragged.
