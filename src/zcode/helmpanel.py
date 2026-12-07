@@ -19,6 +19,26 @@ from PyQt5.QtWidgets import (QHeaderView, QWidget, QVBoxLayout, QHBoxLayout, QLa
 from .cliwidgets import CliRunner, make_output
 from .i18n import T, set_textT
 
+
+def _which_or_local(name, which=shutil.which):
+    """shutil.which, then ~/.local/bin.
+
+    The Tool Installer puts tools in ~/.local/bin, and a GUI that is already
+    running keeps the PATH it started with, so a panel that only asks PATH
+    keeps saying "not installed" right after the installer finished. Ask PATH
+    first, then the installer's own folder.
+    """
+    try:
+        p = which(name)
+    except Exception:
+        p = None
+    if p:
+        return p
+    cand = os.path.join(os.path.expanduser("~/.local/bin"), name)
+    if os.path.isfile(cand) and os.access(cand, os.X_OK):
+        return cand
+    return None
+
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_\-\.]{0,62}$")
 CHART_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_\-\.]*(/[A-Za-z0-9][A-Za-z0-9_\-\.]*)?$|^oci://[A-Za-z0-9_\-\./:]+$")
 URL_RE = re.compile(r"^(https?|oci)://[A-Za-z0-9_\-\./:~%@+]+$")
@@ -204,10 +224,11 @@ class _Base(QWidget):
               "السياق: %s\nالأمر: %s\n\nتنفذه؟") % (ctx, cmdline)) == QMessageBox.Yes
 
     def run_cli(self, job, prog, args, quiet=False):
-        if not self._which(prog):
+        path = _which_or_local(prog, self._which)
+        if not path:
             self.runner.log("%s is not installed. | %s غير مثبّت." % (prog, prog))
             return False
-        return self.runner.run(job, prog, args, quiet=quiet)
+        return self.runner.run(job, path, args, quiet=quiet)
 
     def chain(self, steps):
         """Quiet read-only probes, one after another (the runner runs one job at a time)."""
@@ -232,7 +253,7 @@ class HelmPage(_Base):
         super().__init__(which, parent)
         self.project_root = project_root or (lambda: os.getcwd())
         self.open_file = open_file or (lambda p: None)
-        self.bin = which("helm")
+        self.bin = _which_or_local("helm", which)
         self.tabs = QTabWidget()
         self.tabs.setObjectName("subTabs")
         from .fitbar import fit_tabs
@@ -247,8 +268,25 @@ class HelmPage(_Base):
         self.lay.addWidget(split, 1)
         self.refresh()
 
+    def showEvent(self, ev):
+        """Re-resolve helm when the tab is opened.
+
+        The Tool Installer can put helm in ~/.local/bin while this page is
+        already built, and the page is not rebuilt afterwards. Cheap check,
+        and the full refresh only runs when the answer actually changed.
+        """
+        super().showEvent(ev)
+        try:
+            b = _which_or_local("helm", self._which)
+            if b != self.bin:
+                self.bin = b
+                self.refresh()
+        except Exception:
+            pass
+
     # ----- status -----
     def refresh(self):
+        self.bin = _which_or_local("helm", self._which)
         if not self.bin:
             set_textT(self.status, "Helm is not installed. See helm.sh/docs/intro/install | Helm غير مثبّت. راجع توثيق التثبيت الرسمي.")
         else:
@@ -516,8 +554,8 @@ class KustomizePage(_Base):
         super().__init__(which, parent)
         self.project_root = project_root or (lambda: os.getcwd())
         self.open_file = open_file or (lambda p: None)
-        self.k_bin = which("kustomize")
-        self.kubectl = which("kubectl")
+        self.k_bin = _which_or_local("kustomize", which)
+        self.kubectl = _which_or_local("kubectl", which)
         row = QHBoxLayout()
         self.dir = QLineEdit()
         self.dir.setPlaceholderText("folder with kustomization.yaml | مجلد فيه kustomization.yaml")
