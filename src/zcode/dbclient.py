@@ -16,7 +16,8 @@ from PyQt5.QtWidgets import (QSizePolicy, QWidget, QVBoxLayout, QHBoxLayout, QLa
                              QTreeWidget, QTreeWidgetItem, QTabWidget, QPlainTextEdit,
                              QTableWidget, QTableWidgetItem, QFileDialog, QComboBox,
                              QLineEdit, QInputDialog, QSplitter, QHeaderView, QFormLayout,
-                             QDialog, QDialogButtonBox, QAbstractItemView, QToolButton)
+                             QDialog, QDialogButtonBox, QAbstractItemView, QToolButton,
+                             QScrollArea, QFrame)
 from PyQt5.QtCore import Qt, QThread, pyqtSignal
 from PyQt5.QtWidgets import QMessageBox, QMenu
 from PyQt5.QtGui import QFont
@@ -1246,7 +1247,20 @@ class QueryTab(QWidget):
         row.addWidget(exp)
         self.count = QLabel("")
         row.addWidget(self.count, 1)
-        lay.addLayout(row)
+        # The query toolbar used to set the right pane's minimum width, which capped how wide the
+        # object tree could be dragged. Inside a horizontal scroll area the row can shrink instead
+        # of pushing the pane, so the splitter is free in both directions.
+        _bar = QWidget()
+        row.setContentsMargins(0, 0, 0, 0)
+        _bar.setLayout(row)
+        _scroll = QScrollArea()
+        _scroll.setWidget(_bar)
+        _scroll.setWidgetResizable(True)
+        _scroll.setFrameShape(QFrame.NoFrame)
+        _scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        _scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        _scroll.setMaximumHeight(_bar.sizeHint().height() + 4)
+        lay.addWidget(_scroll)
         self.results = QTabWidget()
         self.results.setTabsClosable(True)
         self.results.tabCloseRequested.connect(self.results.removeTab)
