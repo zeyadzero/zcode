@@ -88,7 +88,7 @@ class SecurityScanPanel(QWidget):
         if not root or not os.path.isdir(root):
             self.status.setText(T("اختر مجلدًا صالحًا | pick a directory"))
             return
-        from .i18n import T, set_textT
+        from .i18n import set_textT
         findings = scan_dir(root)
         colors = {"HIGH": "#E06C75", "MED": "#E8B33C", "LOW": "#61AFEF", "INFO": "#8A94B8"}
         for sev, fp, ln, msg in findings:
