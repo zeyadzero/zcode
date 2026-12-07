@@ -149,6 +149,7 @@ class FileExplorer(QWidget):
         return os.path.dirname(p) if p else self.root_path
 
     def _menu(self, pos):
+        from .i18n import T
         idx = self.tree.indexAt(pos)
         p = self.model.filePath(idx) if idx.isValid() else None
         m = QMenu(self)
@@ -174,7 +175,6 @@ class FileExplorer(QWidget):
             m.addAction(T("Properties | خصائص"), lambda: self.properties(p))
         else:
             m.addAction(T("Refresh | تحديث"), lambda: self.set_root(self.root_path))
-        from .i18n import T
         for a in m.actions():
             if a.text():
                 a.setText(T(a.text()))
