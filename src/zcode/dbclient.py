@@ -1601,11 +1601,20 @@ class DataTab(QWidget):
 
         def work():
             with b._lock:
-                cols, rows, _m = b.execute(select_sql(b.kind, self.table, 500).rstrip(";"))
                 try:
                     pk = b.primary_keys(self.table)
                 except Exception:
                     pk = []
+                sql = select_sql(b.kind, self.table, 500).rstrip(";")
+                if pk:
+                    # order by the key so a reload after Save does not shuffle the rows
+                    order = ", ".join(qident(b.kind, c) for c in pk)
+                    if " LIMIT " in sql:
+                        head, tail = sql.rsplit(" LIMIT ", 1)
+                        sql = head + " ORDER BY " + order + " LIMIT " + tail
+                    else:
+                        sql = sql + " ORDER BY " + order
+                cols, rows, _m = b.execute(sql)
             return cols, rows, pk
 
         def done(kind, data):
