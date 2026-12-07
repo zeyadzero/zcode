@@ -229,6 +229,23 @@ class RunbookPanel(QWidget):
         except Exception:
             pass
 
+    @staticmethod
+    def _mark_empty(log):
+        if not log:
+            return
+        meta = log[:-len(".jsonl")] + ".meta.json"
+        try:
+            with open(meta, encoding="utf-8") as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            d = {}
+        d["empty"] = True
+        try:
+            with zrunbook._private_open(meta, "w") as f:
+                json.dump(d, f, ensure_ascii=False)
+        except Exception:
+            pass
+
     def refresh(self):
         self.list.clear()
         for s in zrunbook.list_sessions():
@@ -247,9 +264,19 @@ class RunbookPanel(QWidget):
                 nsteps = len(zrunbook.clean_steps(raw, keep_failed=True))
             except Exception:
                 raw, nsteps = [], 0
-            if not raw and lg != self._log:
+            _empty = False
+            try:
+                with open(meta, encoding="utf-8") as f:
+                    _empty = bool(json.load(f).get("empty"))
+            except (OSError, ValueError):
+                pass
+            if not raw and lg != self._log and not _empty:
                 continue                      # an empty session is not a recording: do not list it
-            label = (title if title == s else "%s (%s)" % (title, s)) + "  -  %d %s" % (nsteps, T("steps | خطوات"))
+            if _empty and not raw:
+                label = (title if title == s else "%s (%s)" % (title, s)) + \
+                        "  -  " + T("nothing was captured | مفيش حاجة اتسجلت")
+            else:
+                label = (title if title == s else "%s (%s)" % (title, s)) + "  -  %d %s" % (nsteps, T("steps | خطوات"))
             it = QListWidgetItem(label)
             it.setData(Qt.UserRole, s)   # the stamp is the real key; the title is what he sees
             self.list.addItem(it)
@@ -302,6 +329,24 @@ class RunbookPanel(QWidget):
         skipped = term.set_runbook_hook(zrunbook.HOOK,
                                         {"ZR_LOG": self._log,
                                          "ZR_PY": os.path.abspath(zrunbook.__file__)})
+        if len(skipped) >= term.tabs.count():
+            # Nothing would be written: the panel must not put up a red ● and claim a
+            # recording that cannot happen. Refuse, say why, and leave no empty session.
+            term.clear_runbook_hook()
+            for _p in (self._log, self._log + ".active", meta):
+                try:
+                    os.unlink(_p)
+                except OSError:
+                    pass
+            self._log = None
+            self.start_btn.setEnabled(True)
+            self.stop_btn.setEnabled(False)
+            self.state.setText(T('<span style="color:#E5484D">✕</span> '
+                                 'مفيش تاب هيتسجّل: كل تابات الطرفية مشغولة ببرنامج أو فيها كتابة ما اتبعتتش. '
+                                 'افتح تاب طرفية فاضي واضغط تسجيل تاني. | '
+                                 'nothing would be recorded: every terminal tab is busy or holds unsent text. '
+                                 'Open an idle terminal tab and press Start again.'))
+            return
         msg = ('<span style="color:#E5484D">●</span> '
                + T("recording terminal + editor | يسجّل الطرفية والمحرر…"))
         if skipped:
@@ -323,7 +368,10 @@ class RunbookPanel(QWidget):
         self.start_btn.setEnabled(True)
         self.stop_btn.setEnabled(False)
         if not self._log or not os.path.exists(self._log) or not os.path.getsize(self._log):
+            # the session stays visible in the list, labelled empty, instead of vanishing
+            self._mark_empty(self._log)
             self.state.setText(T("لم يُسجَّل شيء | nothing recorded"))
+            self.refresh()
             return
         paths = zrunbook.build(self._log, out_dir=self._out_dir())
         from .savefeedback import saved
