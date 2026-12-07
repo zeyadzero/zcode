@@ -1916,9 +1916,34 @@ def maintenance_sql(backend, table, op):
 
 
 def run_maintenance(backend, table, op):
-    """Run the maintenance statement and return the server's own answer."""
+    """Run the maintenance statement and return the server's own answer.
+
+    VACUUM refuses to run inside a transaction, and the PostgreSQL connection is
+    normally left in transaction mode, so the statement failed with
+    "VACUUM cannot run inside a transaction block". Turn autocommit on for this one
+    statement and put the connection back the way it was afterwards."""
     sql = maintenance_sql(backend, table, op)
-    cols, rows, msg = backend.execute(sql)
+    db = getattr(backend, "_db", None)
+    was = None
+    if backend.kind == "PostgreSQL" and db is not None and hasattr(db, "autocommit"):
+        try:
+            was = bool(db.autocommit)
+            if not was:
+                try:
+                    db.rollback()
+                except Exception:
+                    pass
+                db.autocommit = True
+        except Exception:
+            was = None
+    try:
+        cols, rows, msg = backend.execute(sql)
+    finally:
+        if was is not None:
+            try:
+                db.autocommit = was
+            except Exception:
+                pass
     try:
         backend._db.commit()
     except Exception:
