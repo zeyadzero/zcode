@@ -2203,7 +2203,9 @@ class _TableDialog(QDialog):
             t.setColumnWidth(0, 190)      # long labels like Threads_connected must not be cut
         t.horizontalHeader().setStretchLastSection(True)
         lay.addWidget(t, 1)
-        bb = QDialogButtonBox(QDialogButtonBox.Close)
+        bb = QDialogButtonBox()
+        self._bb_close = bb.addButton(QDialogButtonBox.Close)
+        set_textT(self._bb_close, "إغلاق | close")
         bb.rejected.connect(self.reject)
         lay.addWidget(bb)
 
@@ -2251,7 +2253,9 @@ class _CompareDialog(QDialog):
         self.out = QPlainTextEdit()
         self.out.setReadOnly(True)
         lay.addWidget(self.out, 1)
-        bb = QDialogButtonBox(QDialogButtonBox.Close)
+        bb = QDialogButtonBox()
+        self._bb_close = bb.addButton(QDialogButtonBox.Close)
+        set_textT(self._bb_close, "إغلاق | close")
         bb.rejected.connect(self.reject)
         lay.addWidget(bb)
 
