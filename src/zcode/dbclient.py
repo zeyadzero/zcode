@@ -879,9 +879,25 @@ def write_xlsx(path, cols, rows):
             out = chr(65 + r) + out
         return out
 
+    def serial(v):
+        """Excel's day number: days since 1899-12-30, plus the time as a fraction."""
+        import datetime as _dt
+        base = _dt.datetime(1899, 12, 30)
+        if isinstance(v, _dt.datetime):
+            d = v.replace(tzinfo=None) if v.tzinfo is not None else v
+        else:
+            d = _dt.datetime(v.year, v.month, v.day)
+        delta = d - base
+        return delta.days + (delta.seconds + delta.microseconds / 1e6) / 86400.0
+
     def cell(ref, v):
         if v is None:
             return '<c r="%s"/>' % ref
+        import datetime as _dt
+        if isinstance(v, _dt.datetime):
+            return '<c r="%s" s="2"><v>%s</v></c>' % (ref, serial(v))
+        if isinstance(v, _dt.date):
+            return '<c r="%s" s="1"><v>%s</v></c>' % (ref, serial(v))
         if isinstance(v, bool):
             return '<c r="%s" t="inlineStr"><is><t>%s</t></is></c>' % (ref, "TRUE" if v else "FALSE")
         if isinstance(v, (int, float)):
@@ -922,11 +938,35 @@ def write_xlsx(path, cols, rows):
               '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
               '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/'
               'relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>')
+    styles = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+              '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+              '<numFmts count="2">'
+              '<numFmt numFmtId="164" formatCode="yyyy-mm-dd"/>'
+              '<numFmt numFmtId="165" formatCode="yyyy-mm-dd hh:mm:ss"/>'
+              '</numFmts>'
+              '<fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts>'
+              '<fills count="1"><fill><patternFill patternType="none"/></fill></fills>'
+              '<borders count="1"><border/></borders>'
+              '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+              '<cellXfs count="3">'
+              '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+              '<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
+              '<xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
+              '</cellXfs>'
+              '</styleSheet>')
+    ct = ct.replace('</Types>',
+                    '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-'
+                    'officedocument.spreadsheetml.styles+xml"/></Types>')
+    wbrels = wbrels.replace('</Relationships>',
+                            '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/'
+                            'officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+                            '</Relationships>')
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("[Content_Types].xml", ct)
         z.writestr("_rels/.rels", rels)
         z.writestr("xl/workbook.xml", wb)
         z.writestr("xl/_rels/workbook.xml.rels", wbrels)
+        z.writestr("xl/styles.xml", styles)
         z.writestr("xl/worksheets/sheet1.xml", sheet)
     return path
 
@@ -1423,9 +1463,14 @@ class QueryTab(QWidget):
             sql = str(row.get("sql") or "")
             if not name:
                 continue
-            act = self.snip_menu.addAction(name)
-            act.setToolTip(sql[:200])
-            act.triggered.connect(lambda _c=False, q=sql: self.insert_snippet(q))
+            sub = self.snip_menu.addMenu(name)
+            sub.setToolTip(sql[:200])
+            sub.addAction(T("أدرج | insert"),
+                          lambda _c=False, q=sql: self.insert_snippet(q))
+            sub.addAction(T("غيّر الاسم | rename…"),
+                          lambda _c=False, n=name: self.rename_snippet(n))
+            sub.addAction(T("احذف | delete…"),
+                          lambda _c=False, n=name: self.delete_snippet(n))
         if rows:
             self.snip_menu.addSeparator()
         self.snip_menu.addAction(T("احفظ هذا الاستعلام كمقتطف | save this query as a snippet"),
@@ -1453,6 +1498,40 @@ class QueryTab(QWidget):
         rows.append({"name": name.strip(), "sql": sql})
         _save_json(SNIP_FILE, rows)
         self.count.setText(T("حُفظ المقتطف ✓ | snippet saved"))
+
+    def rename_snippet(self, old_name):
+        rows = _load_json(SNIP_FILE, [])
+        if not isinstance(rows, list):
+            return
+        new_name, ok = QInputDialog.getText(self, T("غيّر اسم المقتطف | rename snippet"),
+                                           T("الاسم الجديد | new name") + ":", text=old_name)
+        new_name = (new_name or "").strip()
+        if not ok or not new_name or new_name == old_name:
+            return
+        if any(str(r.get("name")) == new_name for r in rows):
+            self.count.setText(T("الاسم موجود بالفعل | that name already exists"))
+            return
+        for r in rows:
+            if str(r.get("name")) == old_name:
+                r["name"] = new_name
+        _save_json(SNIP_FILE, rows)
+        self.count.setText(T("تم تغيير الاسم ✓ | renamed"))
+
+    def delete_snippet(self, name):
+        rows = _load_json(SNIP_FILE, [])
+        if not isinstance(rows, list):
+            return
+        if not any(str(r.get("name")) == name for r in rows):
+            return
+        if QMessageBox.question(
+                self, T("حذف مقتطف | delete snippet"),
+                T("هيتحذف المقتطف «%s» نهائيًا. مش هيبقى فيه تراجع. | "
+                  "the snippet «%s» is deleted permanently. there is no undo." % (name, name)),
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+            return
+        rows = [r for r in rows if str(r.get("name")) != name]
+        _save_json(SNIP_FILE, rows)
+        self.count.setText(T("اتحذف المقتطف | snippet deleted"))
 
     def show_json_view(self):
         cols, rows = self._last
