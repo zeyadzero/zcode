@@ -34,7 +34,11 @@ flush()
 # Reviewed false positive, commit 29256dc: the success status "اتصدر ✓" was replaced by the shared
 # saved() box, and a NEW failure branch ("الحفظ فشل") was added in the same hunk. The lint pairs
 # literals by position, so it read that as one string flipping. Nothing flipped. Exact tuple only.
-KNOWN = {("src/zcode/dbmigrate.py", "اتصدر ✓", "الحفظ فشل")}
+# Reviewed false positive, commit bede5a2: save_topo() got a try/except around the write and a
+# NEW failure branch ("تعذّر الحفظ في %s: %s") above the success path, which still calls saved()
+# with the same status widget. Nothing flipped; the literals are paired by position.
+KNOWN = {("src/zcode/dbmigrate.py", "اتصدر ✓", "الحفظ فشل"),
+         ("src/zcode/netlab.py", "اتحفظ ✓", "تعذّر الحفظ في %s: %s")}
 bad = [b for b in bad if b not in KNOWN]
 for b in bad: print("POLARITY FLIP", b)
 print("sweep_lint:", "FAIL" if bad else "OK", rng)
