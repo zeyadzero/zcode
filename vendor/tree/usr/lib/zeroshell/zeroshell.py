@@ -753,6 +753,22 @@ def lex(s):
             flush_chunk('lit'); flush_word()
             tokens.append(('op', '<<')); i += 2
             continue
+        if three in ('2>&', '1>&'):
+            flush_chunk('lit'); flush_word()
+            tokens.append(('op', three)); i += 3
+            continue
+        if two == '>&':
+            flush_chunk('lit'); flush_word()
+            tokens.append(('op', '>&')); i += 2
+            continue
+        if three == '&>>':
+            flush_chunk('lit'); flush_word()
+            tokens.append(('op', '&>>')); i += 3
+            continue
+        if two == '&>':
+            flush_chunk('lit'); flush_word()
+            tokens.append(('op', '&>')); i += 2
+            continue
         if three == '2>>':
             flush_chunk('lit'); flush_word()
             tokens.append(('op', '2>>')); i += 3
@@ -2399,7 +2415,8 @@ class ZeroShell:
                         redirs['herestring'] = self.expand_word(tokens[i + 1][1])[0]
                         i += 2
                         continue
-                if val in ('>', '>>', '2>', '2>>', '<'):
+                if val in ('>', '>>', '2>', '2>>', '<', '2>&', '1>&', '>&',
+                           '&>', '&>>'):
                     if i + 1 < n and tokens[i + 1][0] == 'word':
                         target = self.expand_word(tokens[i + 1][1])[0]
                         if val == '>':
@@ -2412,6 +2429,25 @@ class ZeroShell:
                             redirs['append_err'] = target
                         elif val == '<':
                             redirs['in'] = target
+                        elif val == '>&':
+                            # >&1 / >&2: the bare form moves stdout
+                            if target == '1':
+                                redirs['err_to_out'] = True
+                            elif target == '2':
+                                redirs['out_to_err'] = True
+                        elif val == '2>&':
+                            # 2>&1: stderr goes where stdout goes
+                            if target == '1':
+                                redirs['err_to_out'] = True
+                        elif val == '1>&':
+                            if target == '2':
+                                redirs['out_to_err'] = True
+                        elif val == '&>':
+                            redirs['out'] = target
+                            redirs['err'] = target
+                        elif val == '&>>':
+                            redirs['append_out'] = target
+                            redirs['append_err'] = target
                         i += 2
                         continue
                 elif val == '|':
@@ -3923,8 +3959,19 @@ class ZeroShell:
                 f.close()
             return 1
 
+        err_to_out = bool(redirs.get('err_to_out'))
+        out_to_err = bool(redirs.get('out_to_err'))
+        if err_to_out:
+            ferr = fout                      # 2>&1: stderr follows stdout
+        if out_to_err:
+            fout = ferr                      # 1>&2: stdout follows stderr
+
         if self.is_builtin(argv[0]):
             old_out, old_err, old_in = sys.stdout, sys.stderr, sys.stdin
+            if out_to_err and fout is None:
+                fout = sys.stderr
+            if err_to_out and ferr is None:
+                ferr = sys.stdout
             if fout:
                 sys.stdout = fout
             if ferr:
@@ -3962,7 +4009,9 @@ class ZeroShell:
                     for _s in (signal.SIGTSTP, signal.SIGINT, signal.SIGQUIT,
                                signal.SIGTTIN, signal.SIGTTOU, signal.SIGCHLD):
                         signal.signal(_s, signal.SIG_DFL)
-                p = subprocess.Popen(argv, stdin=fin, stdout=fout, stderr=ferr,
+                p = subprocess.Popen(argv, stdin=fin,
+                                     stdout=(2 if (out_to_err and fout is None) else fout),
+                                     stderr=(subprocess.STDOUT if (err_to_out and ferr is None) else ferr),
                                      preexec_fn=_child_setup)
                 try:
                     os.tcsetpgrp(sys.stdin.fileno(), p.pid)
@@ -4153,6 +4202,13 @@ class ZeroShell:
                     f.close()
                 return 1
 
+            err_to_out = bool(redirs.get('err_to_out'))
+            out_to_err = bool(redirs.get('out_to_err'))
+            if err_to_out:
+                err_target = out_target
+            if out_to_err:
+                out_target = err_target
+
             stdin_src = in_target if in_target is not None else prev_read
             next_read = None
             w_fd = None
@@ -4174,6 +4230,8 @@ class ZeroShell:
                     sys.stdout = tmp_out
                 if err_target is not None:
                     sys.stderr = err_target
+                elif err_to_out and out_target is None:
+                    sys.stderr = sys.stdout
                 if isinstance(stdin_src, int):
                     sys.stdin = io.TextIOWrapper(os.fdopen(os.dup(stdin_src), 'rb'))
                 try:
@@ -4199,7 +4257,10 @@ class ZeroShell:
                         argv,
                         stdin=stdin_src if stdin_src is not None else None,
                         stdout=stdout_dst if stdout_dst is not None else None,
-                        stderr=err_target,
+                        stderr=(subprocess.STDOUT
+                                if (err_to_out and err_target is None
+                                    and stdout_dst is not None)
+                                else err_target),
                         preexec_fn=(lambda: os.setpgid(0, 0)) if background else None,
                     )
                     procs.append(p)
