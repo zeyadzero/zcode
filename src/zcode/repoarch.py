@@ -1,0 +1,198 @@
+# -*- coding: utf-8 -*-
+"""Repo to architecture diagram (row 201, gitdiagram.com parity).
+
+Point it at a local folder or a public repo URL and it draws what it actually
+parsed: one box per top-level module, the files inside it, and an arrow for
+every import that crosses between two modules. Anything it could not resolve is
+listed and counted on screen - a guessed arrow is worse than a missing one.
+"""
+import ast
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+
+from .i18n import T, set_textT
+
+PY_EXT = (".py",)
+JS_EXT = (".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs")
+MAX_FILES = 4000
+MAX_FILES_PER_BOX = 12
+MAX_BYTES = 1_000_000
+ENTRY_NAMES = ("__main__.py", "main.py", "cli.py", "app.py", "manage.py", "server.py",
+               "index.js", "index.ts", "run.py")
+
+_JS_IMPORT = re.compile(r"""(?:from\s*|require\(\s*|import\s*\(\s*)['"]([^'"]+)['"]""")
+
+
+def _module_of(rel):
+    """The folder a file sits in, relative to the repo root ("." for top-level files)."""
+    parent = os.path.dirname(rel)
+    return parent if parent else "."
+
+
+def _py_imports(src):
+    try:
+        tree = ast.parse(src)
+    except SyntaxError:
+        return None
+    out = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for a in node.names:
+                out.append(a.name)
+        elif isinstance(node, ast.ImportFrom):
+            if node.level:
+                out.append("." * node.level + (node.module or ""))
+            elif node.module:
+                out.append(node.module)
+    return out
+
+
+def _resolve_py(dotted, rel_file, by_dotted, by_path):
+    if dotted.startswith("."):
+        base = os.path.dirname(rel_file)
+        up = len(dotted) - len(dotted.lstrip("."))
+        for _ in range(up - 1):
+            base = os.path.dirname(base)
+        rest = dotted.lstrip(".").replace(".", os.sep)
+        cand = os.path.normpath(os.path.join(base, rest)) if rest else base
+        for c in (cand + ".py", os.path.join(cand, "__init__.py")):
+            if c in by_path:
+                return c
+        return None
+    if dotted in by_dotted:
+        return by_dotted[dotted]
+    return by_dotted.get(dotted.split(".")[0])
+
+
+def scan(root, max_files=MAX_FILES):
+    files = []
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = sorted(d for d in dirnames
+                             if not d.startswith(".") and d not in
+                             ("node_modules", "__pycache__", "venv", ".venv", "dist", "build",
+                              "target", "vendor", "_vendor", "site-packages"))
+        for fn in sorted(filenames):
+            files.append(os.path.relpath(os.path.join(dirpath, fn), root))
+    files.sort()
+    read = files[:max_files]
+    skipped = len(files) - len(read)
+    by_path = set(read)
+    by_dotted = {}
+    for rel in read:
+        if rel.endswith(PY_EXT):
+            dotted = rel[:-3].replace(os.sep, ".")
+            if dotted.endswith(".__init__"):
+                dotted = dotted[:-9]
+            by_dotted[dotted] = rel
+
+    # a folder is the module; a folder too big to read becomes one module per file,
+    # because a flat package with 200 files in it says nothing as a single box
+    folder_count = {}
+    for rel in read:
+        folder_count[_module_of(rel)] = folder_count.get(_module_of(rel), 0) + 1
+    mod_of = {}
+    for rel in read:
+        folder = _module_of(rel)
+        mod_of[rel] = rel if folder_count.get(folder, 0) > 25 else folder
+
+    modules, edges, unresolved, not_parsed = {}, {}, [], {}
+    intra = 0
+    for rel in read:
+        mod = mod_of[rel]
+        modules.setdefault(mod, []).append(rel)
+        ext = os.path.splitext(rel)[1].lower()
+        targets = []
+        if ext in PY_EXT or ext in JS_EXT:
+            try:
+                if os.path.getsize(os.path.join(root, rel)) > MAX_BYTES:
+                    unresolved.append((rel, "bigger than the 1 MB parse cap"))
+                    continue
+                with open(os.path.join(root, rel), encoding="utf-8", errors="replace") as fh:
+                    src = fh.read()
+            except OSError as e:
+                unresolved.append((rel, str(e)))
+                continue
+            if ext in PY_EXT:
+                imports = _py_imports(src)
+                if imports is None:
+                    unresolved.append((rel, "not valid Python, so its imports were not read"))
+                    continue
+                for d in imports:
+                    hit = _resolve_py(d, rel, by_dotted, by_path)
+                    if hit:
+                        targets.append(hit)
+                    elif d.startswith("."):
+                        unresolved.append((rel, "relative import %s not found in the repo" % d))
+            else:
+                for spec in _JS_IMPORT.findall(src):
+                    if not spec.startswith("."):
+                        continue
+                    cand = os.path.normpath(os.path.join(os.path.dirname(rel), spec))
+                    for c in (cand, cand + ".js", cand + ".ts", cand + ".tsx",
+                              os.path.join(cand, "index.js"), os.path.join(cand, "index.ts")):
+                        if c in by_path:
+                            targets.append(c)
+                            break
+                    else:
+                        unresolved.append((rel, "import %s not found in the repo" % spec))
+        else:
+            key = ext or "(no extension)"
+            not_parsed[key] = not_parsed.get(key, 0) + 1
+            continue
+        for hit in targets:
+            dmod = mod_of.get(hit, _module_of(hit))
+            if dmod == mod:
+                intra += 1
+                continue
+            edges.setdefault((mod, dmod), (rel, hit))
+
+    if len(modules) > 60:                 # too many folders to read as boxes: group them
+        grouped = {}
+        for name, fs in modules.items():
+            parts = name.split(os.sep)
+            top = os.sep.join(parts[:2]) if name != "." else "."
+            grouped.setdefault(top, []).extend(fs)
+        modules = grouped
+    mods = []
+    for name, fs in sorted(modules.items()):
+        cols = [(os.path.basename(f),
+                 "▶ entry" if os.path.basename(f) in ENTRY_NAMES else "", False, False)
+                for f in fs[:MAX_FILES_PER_BOX]]
+        if len(fs) > MAX_FILES_PER_BOX:
+            cols.append(("+%d more" % (len(fs) - MAX_FILES_PER_BOX), "", False, False))
+        mods.append((name, cols))
+    return {"modules": mods,
+            "edges": [(a, os.path.basename(af), b, os.path.basename(bf))
+                      for (a, b), (af, bf) in sorted(edges.items())],
+            "unresolved": unresolved, "not_parsed": not_parsed,
+            "files": len(read), "skipped": skipped, "intra": intra,
+            "module_files": {n: len(fs) for n, fs in modules.items()}}
+
+
+def looks_like_url(s):
+    return bool(re.match(r"^(https?://|git@)", s.strip())) or s.strip().endswith(".git")
+
+
+def scan_target(target):
+    target = target.strip()
+    if not looks_like_url(target):
+        if not os.path.isdir(target):
+            raise ValueError("not a folder: %s" % target)
+        out = scan(target)
+        out["source"] = os.path.basename(os.path.abspath(target)) or target
+        return out
+    tmp = tempfile.mkdtemp(prefix="zcode-arch-")
+    try:
+        r = subprocess.run(["git", "clone", "--depth", "1", "--quiet", target, tmp],
+                           capture_output=True, text=True, timeout=180)
+        if r.returncode != 0:
+            raise ValueError((r.stderr or r.stdout or "git clone failed").strip())
+        out = scan(tmp)
+        out["source"] = os.path.basename(target.rstrip("/")).replace(".git", "")
+        out["cloned"] = True
+        return out
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)

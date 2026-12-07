@@ -1,0 +1,167 @@
+# -*- coding: utf-8 -*-
+"""The tab for row 201: a path or URL, the architecture it actually parsed, and
+the list of what it could not resolve. Qt lives here, the scanning lives in
+repoarch.py so it can be tested on its own."""
+import os
+
+from PyQt5.QtCore import Qt
+from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLabel,
+                             QLineEdit, QFileDialog, QPlainTextEdit, QSplitter)
+
+from .erdcanvas import BOX_W, ErdScene, ErdView
+from .repoarch import scan_target
+from .i18n import T, set_textT
+
+
+class RepoArchPage(QWidget):
+    """Draw a repo's modules, files and the imports between them."""
+
+    FIT_FLOOR = 0.55
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(6, 6, 6, 6)
+        row = QHBoxLayout()
+        self.path_e = QLineEdit()
+        self.path_e.setPlaceholderText("مسار مجلد أو رابط ريبو عام | a folder path or a public repo URL")
+        row.addWidget(self.path_e, 1)
+        self.browse_b = QPushButton("افتح مجلد | browse")
+        self.draw_b = QPushButton("ارسم | draw")
+        self.draw_b.setObjectName("accent")
+        self.png_b = QPushButton("PNG")
+        self.svg_b = QPushButton("SVG")
+        self.fit_b = QPushButton("ملاءمة | fit")
+        for w in (self.browse_b, self.draw_b, self.png_b, self.svg_b, self.fit_b):
+            row.addWidget(w)
+        lay.addLayout(row)
+        self.status = QLabel("")
+        self.status.setWordWrap(True)
+        self.status.setObjectName("hint")
+        lay.addWidget(self.status)
+
+        self.scene = ErdScene()
+        self.scene.conn_key = "repoarch"
+        self.view = ErdView(self.scene)
+        self.missed = QPlainTextEdit()
+        self.missed.setReadOnly(True)
+        self.missed.setMinimumWidth(240)
+        self.missed.setPlaceholderText("إيه اللي مقدرش يحلّه | what could not be resolved")
+        split = QSplitter(Qt.Horizontal)
+        split.addWidget(self.view)
+        split.addWidget(self.missed)
+        split.setSizes([760, 300])
+        lay.addWidget(split, 1)
+
+        self.browse_b.clicked.connect(self.browse)
+        self.draw_b.clicked.connect(self.draw)
+        self.png_b.clicked.connect(lambda: self._export("png"))
+        self.svg_b.clicked.connect(lambda: self._export("svg"))
+        self.fit_b.clicked.connect(self.fit)
+        self.path_e.returnPressed.connect(self.draw)
+        set_textT(self.status, "اكتب مسار مجلد أو رابط ريبو واضغط ارسم | type a folder path or a repo URL and press draw")
+
+    def browse(self):
+        d = QFileDialog.getExistingDirectory(self, T("افتح مجلد الريبو | open the repo folder"))
+        if d:
+            self.path_e.setText(d)
+            self.draw()
+
+    def draw(self):
+        target = self.path_e.text().strip()
+        if not target:
+            set_textT(self.status, "مفيش مسار ولا رابط | no path and no URL")
+            return False
+        set_textT(self.status, "بقرا الريبو… | reading the repo…")
+        from PyQt5.QtWidgets import QApplication
+        QApplication.processEvents()
+        try:
+            model = scan_target(target)
+        except Exception as e:
+            self.scene.clear()
+            self.scene.boxes, self.scene.edges = {}, []
+            set_textT(self.status, "مقدرتش أقرا الريبو: %s | could not read the repo: %s" % (e, e))
+            return False
+        order = [name for name, _cols in model["modules"]]
+        self.scene._all_tables = list(order)
+        self.scene._columns = {name: cols for name, cols in model["modules"]}
+        self.scene._fks = [(a, af, b, bf) for a, af, b, bf in model["edges"]
+                           if a in order and b in order]
+        self.scene.show_tables(order)
+        self.fit()
+        self._fill_missed(model)
+        set_textT(self.status, self._status_text(model))
+        return True
+
+    @staticmethod
+    def _n(n, word):
+        return "%d %s" % (n, word if n == 1 else word + "s")
+
+    def _status_text(self, m):
+        np_txt = ", ".join("%s %d" % (k, v) for k, v in sorted(m["not_parsed"].items()))
+        extra_ar = (" · ملفات مش مقروءة: %s" % np_txt) if np_txt else ""
+        extra_en = (" · not parsed: %s" % np_txt) if np_txt else ""
+        cap_ar = (" · اتقرا %d ملف وسيب %d" % (m["files"], m["skipped"])) if m["skipped"] else ""
+        cap_en = (" · %d files read, %d left out" % (m["files"], m["skipped"])) if m["skipped"] else ""
+        return ("%s: %d موديول · %d ملف · %d علاقة بين موديولات · %d استيراد جوّه الموديول · %d مش محلول%s%s | "
+                "%s: %d modules · %d files · %d cross-module imports · %d inside a module · %d unresolved%s%s"
+                % (m["source"], len(m["modules"]), m["files"], len(m["edges"]), m["intra"],
+                   len(m["unresolved"]), extra_ar, cap_ar,
+                   m["source"], len(m["modules"]), m["files"], len(m["edges"]), m["intra"],
+                   len(m["unresolved"]), extra_en, cap_en))
+
+    def _fill_missed(self, m):
+        lines = ["%s: %s" % (rel, why) for rel, why in m["unresolved"][:60]]
+        if len(m["unresolved"]) > 60:
+            lines.append("… +%d more" % (len(m["unresolved"]) - 60))
+        if not lines:
+            lines.append(T("مفيش حاجة مش محلولة | nothing left unresolved"))
+        self.missed.setPlainText("\n".join(lines))
+
+    def fit(self):
+        if not self.scene.boxes:
+            return
+        self.view.refresh_theme()
+        self.view.resetTransform()
+        rect = self.scene._target_rect()
+        if rect.width() <= 0 or rect.height() <= 0:
+            return
+        vp = self.view.viewport()
+        s = min((vp.width() - 10) / rect.width(), (vp.height() - 10) / rect.height())
+        if s < self.FIT_FLOOR:
+            self.column_layout()
+            rect = self.scene._target_rect()
+            s = min((vp.width() - 10) / rect.width(), (vp.height() - 10) / rect.height())
+            s = max(s, self.FIT_FLOOR)
+        s = min(s, 1.6)
+        self.view.scale(s, s)
+        self.view.centerOn(rect.left() + (vp.width() / 2.0) / s,
+                           rect.top() + (vp.height() / 2.0) / s)
+
+    def column_layout(self):
+        """A square-ish grid: one column hid every edge behind the boxes below it."""
+        names = [n for n in self.scene._all_tables if n in self.scene.boxes]
+        if not names:
+            return
+        import math
+        cols = max(1, int(math.ceil(math.sqrt(len(names)))))
+        tallest = max(self.scene.boxes[n].h for n in names)
+        for i, name in enumerate(names):
+            box = self.scene.boxes[name]
+            box.setPos(40 + (i % cols) * (BOX_W + 90), 40 + (i // cols) * (tallest + 50))
+        self.scene.update_edges()
+
+    def _export(self, kind):
+        if not self.scene.boxes:
+            set_textT(self.status, "مفيش رسم يتصدّر | nothing drawn to export")
+            return
+        path, _ = QFileDialog.getSaveFileName(self, "Export " + kind.upper(),
+                                              "repo-architecture." + kind, "*." + kind)
+        if not path:
+            return
+        try:
+            getattr(self.scene, "export_" + kind)(path)
+            from .savefeedback import saved
+            saved(self, path, status=self.status)
+        except Exception as e:
+            set_textT(self.status, "خطأ في التصدير: %s | export error: %s" % (e, e))
