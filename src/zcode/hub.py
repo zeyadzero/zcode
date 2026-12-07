@@ -110,6 +110,10 @@ def _tool_icon_raw(title, color):
         _pm = _logos.render(_lg, "#FFFFFF", 32)
         if _pm is not None:
             return QIcon(_pm)
+    from .toolicons import glyph_for          # one drawn motif per tool tab (row 75):
+    _g = glyph_for(title)                     # the tool tabs come before the older
+    if _g:                                    # shorthand map, so a stale key cannot
+        return icons.icon(_g, color)          # hand a tool the wrong glyph
     name = _match(_OFFICIAL, title)
     if name:
         pm = _render_svg(name, "#FFFFFF", 32)

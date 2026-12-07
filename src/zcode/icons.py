@@ -269,6 +269,8 @@ def icon(name, color="#E8B33C", size=32):
         p.drawPolygon(QPolygonF([QPointF(20, 9), QPointF(13, 13),
                                  QPointF(9, 23), QPointF(17, 17)]))
     else:
-        p.drawEllipse(QRectF(8, 8, 16, 16))
+        from .toolglyphs import draw as _motif      # the tool-tab motifs (row 75)
+        if not _motif(name, p, color):
+            p.drawEllipse(QRectF(8, 8, 16, 16))
     p.end()
     return QIcon(pm)

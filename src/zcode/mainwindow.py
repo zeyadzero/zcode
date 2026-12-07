@@ -3614,6 +3614,7 @@ class MainWindow(HubHost, QMainWindow):
         self.tool_installer = ToolInstallerPanel(self)
         self.tools_tabs.addTab(self.tool_installer, "Tool Installer | مثبّت الأدوات")
         self.tool_installer.refresh()
+        self._apply_tool_tab_icons()
         # widgets built after startup's apply_language: translate them now
         from PyQt5.QtWidgets import QApplication as _QA
         apply_language(self, self.lang, _QA.instance())
