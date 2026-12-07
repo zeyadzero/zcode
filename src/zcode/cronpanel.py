@@ -12,7 +12,8 @@ import time
 from PyQt5.QtCore import Qt, QThread, pyqtSignal
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QFormLayout, QLabel,
                              QPushButton, QLineEdit, QTableWidget, QTableWidgetItem,
-                             QHeaderView, QComboBox, QMessageBox)
+                             QHeaderView, QComboBox, QMessageBox,
+                             QPlainTextEdit)
 from .i18n import T
 
 PRESETS = [
@@ -149,14 +150,7 @@ class CronPanel(QWidget):
         super().__init__(parent)
         lay = QVBoxLayout(self)
         if not shutil.which("crontab"):
-            _l = QLabel("crontab is not installed (sudo apt install cron) | "
-                        "crontab غير مثبّت (sudo apt install cron)")
-            from .i18n import set_textT, T
-            set_textT(_l, _l.text())
-            _l.setWordWrap(True)
-            _l.setContentsMargins(10, 8, 10, 8)
-            lay.addWidget(_l)
-            lay.addStretch(1)
+            self._no_cron_ui(lay)
             return
 
         # presets fill the fields
@@ -216,6 +210,94 @@ class CronPanel(QWidget):
         lay.addLayout(row3)
         self._update_preview()
         self.refresh()
+
+    # ---- no crontab binary: still show what is really on the machine ----
+    def _no_cron_ui(self, lay):
+        """cron is missing. Do not leave an empty panel: read the cron files that
+        are on disk, say what this panel will do once cron exists, and hand over
+        the install command in a field you can copy."""
+        head = QLabel("crontab is not installed on this machine, so Z Code cannot add, run or "
+                      "toggle jobs. What is already on disk is read below. | "
+                      "crontab غير مثبّت على الجهاز، فـ Z Code لا يقدر يضيف أو يشغّل أو يوقف "
+                      "مهام. اللي موجود بالفعل على القرص مقروء تحت.")
+        head.setWordWrap(True)
+        head.setContentsMargins(10, 8, 10, 4)
+        lay.addWidget(head)
+
+        row = QHBoxLayout()
+        self.install_cmd = QLineEdit("sudo apt install cron && sudo systemctl enable --now cron")
+        self.install_cmd.setReadOnly(True)
+        self.install_cmd.setObjectName("mono")
+        row.addWidget(self.install_cmd, 1)
+        cp = QPushButton("Copy | نسخ")
+        cp.clicked.connect(self._copy_install)
+        row.addWidget(cp)
+        lay.addLayout(row)
+
+        self.no_cron_note = QLabel("")
+        self.no_cron_note.setWordWrap(True)
+        lay.addWidget(self.no_cron_note)
+
+        self.disk_view = QPlainTextEdit()
+        self.disk_view.setReadOnly(True)
+        self.disk_view.setObjectName("mono")
+        lay.addWidget(self.disk_view, 1)
+
+        row2 = QHBoxLayout()
+        rf = QPushButton("Refresh | تحديث")
+        rf.clicked.connect(self._read_cron_files)
+        row2.addWidget(rf)
+        row2.addStretch(1)
+        lay.addLayout(row2)
+
+        once = QLabel("Once cron is installed this panel builds the five fields, adds the job to "
+                      "your crontab, runs it now, toggles it off and on, deletes it, and shows the "
+                      "last run of each job. | "
+                      "أول ما cron يتسطّب، اللوحة هتكوّن الخمس خانات، تضيف المهمة للـ crontab، "
+                      "تشغّلها فورًا، توقفها وتشغّلها، تحذفها، وتوضّح آخر تشغيل لكل مهمة.")
+        once.setWordWrap(True)
+        once.setObjectName("hint")
+        lay.addWidget(once)
+        self._read_cron_files()
+
+    def _copy_install(self):
+        from PyQt5.QtWidgets import QApplication
+        QApplication.clipboard().setText(self.install_cmd.text())
+        self.no_cron_note.setText(T("copied the install command | اتنسخ أمر التركيب"))
+
+    def _read_cron_files(self):
+        """Everything cron reads, as it is on disk right now."""
+        chunks = []
+        for path in ("/etc/crontab",):
+            try:
+                with open(path, encoding="utf-8", errors="replace") as f:
+                    chunks.append("== %s\n%s" % (path, f.read().rstrip() or "(empty)"))
+            except OSError as e:
+                chunks.append("== %s\n(%s)" % (path, e.strerror or e))
+        for d in ("/etc/cron.d", "/var/spool/cron/crontabs", "/var/spool/cron"):
+            try:
+                names = sorted(n for n in os.listdir(d) if not n.startswith("."))
+            except OSError as e:
+                chunks.append("== %s\n(%s)" % (d, e.strerror or e))
+                continue
+            if not names:
+                chunks.append("== %s\n(no files)" % d)
+                continue
+            for n in names:
+                fp = os.path.join(d, n)
+                try:
+                    with open(fp, encoding="utf-8", errors="replace") as f:
+                        body = f.read().rstrip()
+                    chunks.append("== %s\n%s" % (fp, body or "(empty)"))
+                except OSError as e:
+                    chunks.append("== %s\n(%s)" % (fp, e.strerror or e))
+        self.disk_view.setPlainText("\n\n".join(chunks))
+        live = [c for c in chunks if c.split("\n", 1)[1].strip() not in
+                ("", "(empty)", "(no files)") and not c.split("\n", 1)[1].startswith("(")]
+        self.no_cron_note.setText(
+            T("%d cron file(s) with content on disk | %d ملف كرون فيه محتوى على القرص"
+              % (len(live), len(live))) if live else
+            T("no cron files with content on this machine | مفيش ملفات كرون فيها محتوى على الجهاز"))
 
     def _apply_preset(self, _i):
         expr = self.preset.currentData()

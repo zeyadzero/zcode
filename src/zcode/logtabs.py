@@ -9,7 +9,7 @@ import datetime
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
                              QTabWidget, QLineEdit, QTableWidget, QTableWidgetItem,
                              QComboBox, QPlainTextEdit, QSpinBox, QMessageBox,
-                             QInputDialog, QFileDialog)
+                             QInputDialog, QFileDialog, QHeaderView)
 from PyQt5.QtCore import Qt
 
 from .panels import CmdRunner
@@ -239,6 +239,9 @@ class IncidentsPage(QWidget):
         self.table = QTableWidget(0, 2)
         self.table.setHorizontalHeaderLabels(["time | الوقت", "note | الملاحظة"])
         self.table.horizontalHeader().setStretchLastSection(True)
+        # the timestamp is ISO and wide: size the column to it instead of cutting it to "2026-12-07T0…"
+        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
+        self.table.setColumnWidth(0, 170)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
         lay.addWidget(self.table, 1)
         row3 = QHBoxLayout()
