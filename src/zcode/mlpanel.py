@@ -35,10 +35,10 @@ class _Cell(QWidget):
         head.addWidget(self.kind)
         head.addStretch(1)
         if cell["type"] == "code":
-            self.run_btn = QPushButton(T("Run | تشغيل"))
+            self.run_btn = QPushButton("Run | تشغيل")
             self.run_btn.clicked.connect(lambda: panel.run_cell(self.index))
             head.addWidget(self.run_btn)
-        self.del_btn = QPushButton(T("Delete | مسح"))
+        self.del_btn = QPushButton("Delete | مسح")
         self.del_btn.clicked.connect(lambda: panel.delete_cell(self.index))
         head.addWidget(self.del_btn)
         lay.addLayout(head)

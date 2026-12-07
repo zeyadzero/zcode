@@ -92,8 +92,8 @@ class RunbookPanel(QWidget):
         split.addWidget(self.timeline)
         split.setSizes([120, 460])
         split.setMinimumHeight(260)   # the buttons below stay visible; the page scrolls instead
-        self.tl_note = QLabel(T("الخط الزمني يعرض كل خطوة مسجّلة، بما فيها أوامر التنقل والمحاولات المتكررة | "
-                                "the timeline shows every recorded step, including navigation commands and retries"))
+        self.tl_note = QLabel("الخط الزمني يعرض كل خطوة مسجّلة، بما فيها أوامر التنقل والمحاولات المتكررة | "
+                              "the timeline shows every recorded step, including navigation commands and retries")
         self.tl_note.setObjectName("hint")
         self.tl_note.setWordWrap(False)
         lay.addWidget(split, 1)

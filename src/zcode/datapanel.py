@@ -334,7 +334,7 @@ class FakeDataPage(QWidget):
         go.setObjectName("accent")
         go.clicked.connect(self.generate)
         row.addWidget(go)
-        ins = QPushButton(T("أدخلها في قاعدة البيانات | insert into the database"))
+        ins = QPushButton("أدخلها في قاعدة البيانات | insert into the database")
         ins.setToolTip(T("شغّل الصفوف المولّدة داخل معاملة واحدة: إما كلها أو لا شيء | "
                          "run the generated rows in one transaction: all or nothing"))
         ins.clicked.connect(self.insert_rows)

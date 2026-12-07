@@ -220,7 +220,7 @@ class GitPanel(CmdRunner):
         lay = QVBoxLayout(self)
         self.acts = ActsOnBar(get_cwd, pick_dir)
         lay.addWidget(self.acts)
-        self.branch = QLabel(T("no repository | لا مستودع"))
+        self.branch = QLabel("no repository | لا مستودع")
         self.branch.setStyleSheet("font-weight:700;")
         lay.addWidget(self.branch)
         # its own status line: a hint ("pick a changed file first") must never

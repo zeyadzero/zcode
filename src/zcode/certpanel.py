@@ -48,7 +48,7 @@ class CertbotPage(CmdRunner):
         row.addWidget(self.dry)
         lay.addLayout(row)
         row = QHBoxLayout()
-        issue = QPushButton(T("Issue cert | أصدر شهادة"))
+        issue = QPushButton("Issue cert | أصدر شهادة")
         issue.setObjectName("accent")
         issue.clicked.connect(self._issue)
         renew = QPushButton("renew --dry-run")
@@ -244,7 +244,7 @@ class WireGuardPage(QWidget):
         if wg_keypair is None:
             pass
         row = QHBoxLayout()
-        gen = QPushButton(T("Generate keypair | ولّد مفاتيح"))
+        gen = QPushButton("Generate keypair | ولّد مفاتيح")
         gen.clicked.connect(self._gen)
         row.addWidget(gen)
         row.addWidget(QLabel("mode | الوضع:"))
@@ -265,7 +265,7 @@ class WireGuardPage(QWidget):
         self.peer = QLineEdit()
         row.addWidget(self.peer, 1)
         lay.addLayout(row)
-        build = QPushButton(T("Build wg0.conf | أنشئ wg0.conf"))
+        build = QPushButton("Build wg0.conf | أنشئ wg0.conf")
         build.clicked.connect(self._build)
         lay.addWidget(build)
         self.out = OutputBox()

@@ -29,8 +29,8 @@ class WordCounter(QWidget):
         super().__init__()
         self.api = api
         lay = QVBoxLayout(self)
-        self.lbl = QLabel(T("click to count the words of the open file | انقر لعدّ كلمات الملف المفتوح"))
-        btn = QPushButton(T("Count | عدّ"))
+        self.lbl = QLabel("click to count the words of the open file | انقر لعدّ كلمات الملف المفتوح")
+        btn = QPushButton("Count | عدّ")
         btn.clicked.connect(self.count)
         lay.addWidget(self.lbl)
         lay.addWidget(btn)
@@ -398,18 +398,18 @@ class PluginManagerWidget(QWidget):
         lay.addWidget(head)
 
         frow = QHBoxLayout()
-        frow.addWidget(QLabel(T("Folder | المجلد:")))
+        frow.addWidget(QLabel("Folder | المجلد:"))
         path_lbl = QLabel(PLUGIN_DIR)
         path_lbl.setTextInteractionFlags(Qt.TextSelectableByMouse)
         path_lbl.setObjectName("hint")
         frow.addWidget(path_lbl, 1)
-        ob = QPushButton(T("Open folder | افتح المجلد"))
+        ob = QPushButton("Open folder | افتح المجلد")
         ob.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(PLUGIN_DIR)))
         frow.addWidget(ob)
-        ib = QPushButton(T("Install from file | تثبيت من ملف"))
+        ib = QPushButton("Install from file | تثبيت من ملف")
         ib.clicked.connect(self._install_file)
         frow.addWidget(ib)
-        sb = QPushButton(T("Create a sample | اعمل عينة"))
+        sb = QPushButton("Create a sample | اعمل عينة")
         sb.setToolTip(T("اكتب إضافة صغيرة جاهزة في المجلد ده عشان تشوف الشكل | "
                         "write a small ready-made plugin into this folder to see the shape"))
         sb.clicked.connect(self._sample)
@@ -421,7 +421,7 @@ class PluginManagerWidget(QWidget):
         self._msg.setWordWrap(True)
         lay.addWidget(self._msg)
 
-        gb = QGroupBox(T("Installed plugins | الإضافات المتسطبة"))
+        gb = QGroupBox("Installed plugins | الإضافات المتسطبة")
         gl = QVBoxLayout(gb)
         files = sorted(fn for fn in os.listdir(PLUGIN_DIR)
                        if fn.endswith(".py") and not fn.startswith("_"))
@@ -442,14 +442,14 @@ class PluginManagerWidget(QWidget):
             dl.setObjectName("hint")
             dl.setWordWrap(True)
             row.addWidget(dl, 2)
-            rb = QPushButton(T("Remove | مسح"))
+            rb = QPushButton("Remove | مسح")
             rb.clicked.connect(lambda _c=False, f=fn: self._remove(f))
             row.addWidget(rb)
             gl.addLayout(row)
         lay.addWidget(gb)
 
         if self.errors:
-            ge = QGroupBox(T("Plugins with errors | إضافات فيها أخطاء"))
+            ge = QGroupBox("Plugins with errors | إضافات فيها أخطاء")
             el = QVBoxLayout(ge)
             for fn, err in self.errors:
                 lbl = QLabel(fn + ":\n" + err.strip().splitlines()[-1])
@@ -457,7 +457,7 @@ class PluginManagerWidget(QWidget):
                 el.addWidget(lbl)
             lay.addWidget(ge)
 
-        dg = QGroupBox(T("Plugin directory (bundled) | دليل الإضافات (مرفقة)"))
+        dg = QGroupBox("Plugin directory (bundled) | دليل الإضافات (مرفقة)")
         dl_ = QVBoxLayout(dg)
         for fn, desc in bundled_catalog():
             row = QHBoxLayout()
@@ -468,7 +468,7 @@ class PluginManagerWidget(QWidget):
             dd.setWordWrap(True)
             row.addWidget(dd, 2)
             have = os.path.exists(os.path.join(PLUGIN_DIR, fn))
-            b = QPushButton(T("Installed | مثبّتة") if have else T("Install | تثبيت"))
+            b = QPushButton("Installed | مثبّتة" if have else "Install | تثبيت")
             b.setEnabled(not have)
             b.clicked.connect(lambda _c=False, f=fn: self._install_bundled(f))
             row.addWidget(b)
