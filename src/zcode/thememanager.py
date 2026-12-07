@@ -13,11 +13,13 @@ class ThemeManagerDialog(QDialog):
     def __init__(self, win):
         super().__init__(win)
         self.win = win
-        self.setWindowTitle(T("Theme manager | مدير السمات"))
+        self._i18n_title = "Theme manager | مدير السمات"
+        self.setWindowTitle(T(self._i18n_title))
         self.resize(520, 560)
         lay = QVBoxLayout(self)
-        self.note = QLabel(T("Click a theme to see it live. Import reads a VS Code theme .json file. | "
-                           "انقر على سمة لمعاينتها مباشرة. الاستيراد يقرأ ملف سمة VS Code بصيغة json."))
+        self.note = QLabel()
+        set_textT(self.note, "Click a theme to see it live. Import reads a VS Code theme .json file. | "
+                   "انقر على سمة لمعاينتها مباشرة. الاستيراد يقرأ ملف سمة VS Code بصيغة json.")
         self.note.setWordWrap(True)
         lay.addWidget(self.note)
         self.list = QListWidget()
@@ -29,9 +31,10 @@ class ThemeManagerDialog(QDialog):
         self.btn_import = QPushButton("Import | استيراد")
         self.btn_delete = QPushButton("Delete | حذف")
         self.btn_close = QPushButton("Close | إغلاق")
-        for b, f in ((self.btn_import, self.import_dialog), (self.btn_delete, self.delete_selected),
-                     (self.btn_close, self.accept)):
-            set_textT(b, b.text())
+        for b, pair, f in ((self.btn_import, "Import | استيراد", self.import_dialog),
+                           (self.btn_delete, "Delete | حذف", self.delete_selected),
+                           (self.btn_close, "Close | إغلاق", self.accept)):
+            set_textT(b, pair)
             b.clicked.connect(f)
             row.addWidget(b)
         lay.addLayout(row)
