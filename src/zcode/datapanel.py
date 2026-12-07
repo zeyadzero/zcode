@@ -900,6 +900,144 @@ class MongoPage(QWidget):
         self.load_indexes()
 
 
+class RedisPage(QWidget):
+    """Redis: browse keys by pattern, read each key's TTL, open one key's value.
+
+    Read-only on purpose: a key browser that can also delete is one mis-click from
+    losing data, and the point of this page is to see what is on the server."""
+
+    def __init__(self, get_backends=None, parent=None):
+        super().__init__(parent)
+        self._get_backends = get_backends or (lambda: {})
+        lay = QVBoxLayout(self)
+        lay.addWidget(_hint(
+            "Browse keys by pattern, read each key's TTL and open its value. Read-only: nothing "
+            "on this page writes to the server. | "
+            "اتصفّح المفاتيح بنمط، شوف مدة الصلاحية (TTL) لكل مفتاح وافتح قيمته. "
+            "للقراءة فقط: مفيش حاجة في الصفحة دي بتكتب على السيرفر."))
+        pick = QHBoxLayout()
+        pick.addWidget(QLabel("connection | الاتصال"))
+        self.conn = QComboBox()
+        self.conn.currentIndexChanged.connect(self.scan)
+        pick.addWidget(self.conn, 1)
+        pick.addWidget(QLabel("pattern | النمط"))
+        self.pattern = QLineEdit("*")
+        self.pattern.returnPressed.connect(self.scan)
+        pick.addWidget(self.pattern, 1)
+        gob = QPushButton()
+        set_textT(gob, "امسح | scan")
+        gob.clicked.connect(self.scan)
+        pick.addWidget(gob)
+        lay.addLayout(pick)
+        self.err = QLabel()
+        self.err.setObjectName("hint")
+        self.err.setWordWrap(True)
+        self.err.setVisible(False)
+        lay.addWidget(self.err)
+        body = QHBoxLayout()
+        self.keys = QTableWidget(0, 4)
+        self.keys.setHorizontalHeaderLabels(["key", "type", "ttl_s", "bytes"])
+        self.keys.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.keys.setSelectionBehavior(QTableWidget.SelectRows)
+        self.keys.itemSelectionChanged.connect(self.load_value)
+        body.addWidget(self.keys, 3)
+        right = QVBoxLayout()
+        self.type_lbl = QLabel("")
+        self.type_lbl.setObjectName("hint")
+        right.addWidget(self.type_lbl)
+        self.value = QPlainTextEdit()
+        self.value.setReadOnly(True)
+        right.addWidget(self.value, 1)
+        body.addLayout(right, 2)
+        lay.addLayout(body, 1)
+        self.status = QLabel("")
+        self.status.setObjectName("hint")
+        lay.addWidget(self.status)
+
+    def showEvent(self, e):
+        self.fill_conns()
+        super().showEvent(e)
+
+    def _backends(self):
+        return {k: v for k, v in self._get_backends().items()
+                if getattr(v, "kind", "") == "Redis"}
+
+    def _backend(self):
+        return self._backends().get(self.conn.currentText())
+
+    def fill_conns(self):
+        cur = self.conn.currentText()
+        names = sorted(self._backends().keys())
+        if [self.conn.itemText(i) for i in range(self.conn.count())] == names:
+            return
+        self.conn.blockSignals(True)
+        self.conn.clear()
+        self.conn.addItems(names)
+        if cur in names:
+            self.conn.setCurrentText(cur)
+        self.conn.blockSignals(False)
+        self.scan()
+
+    def _show_error(self, e):
+        # same rule as the admin dialogs and the Mongo page: no stale rows, no stale count
+        self.status.clear()
+        self.keys.setRowCount(0)
+        self.value.clear()
+        self.type_lbl.clear()
+        set_textT(self.err, "-- %s" % e)
+        self.err.setVisible(True)
+
+    def scan(self):
+        from . import dbstudio as S
+        b = self._backend()
+        self.keys.setRowCount(0)
+        if b is None:
+            set_textT(self.err, "no Redis connection yet - connect one in Client | "
+                                "مفيش اتصال Redis بعد - اوصله من Client")
+            self.err.setVisible(True)
+            return
+        if getattr(b, "_db", None) is None:
+            self._show_error("the Redis connection is not open - connect it in Client | "
+                             "الاتصال Redis مش مفتوح - اوصله من Client")
+            return
+        try:
+            cols, rows = S.redis_scan(b, self.pattern.text().strip() or "*")
+        except Exception as e:
+            self._show_error(e)
+            return
+        self.err.setVisible(False)
+        self.keys.setRowCount(len(rows))
+        for i, r in enumerate(rows):
+            for j, v in enumerate(r):
+                self.keys.setItem(i, j, QTableWidgetItem("" if v is None else str(v)))
+        self.keys.resizeColumnsToContents()
+        # headers are wider than the values ("ttl_s", "bytes" ran together)
+        for c in range(self.keys.columnCount()):
+            need = self.keys.horizontalHeader().sectionSizeHint(c)
+            if self.keys.columnWidth(c) < need:
+                self.keys.setColumnWidth(c, need)
+        self.status.setText(T("%d مفتاح | %d key(s)" % (len(rows), len(rows))))
+
+    def load_value(self):
+        from . import dbstudio as S
+        b = self._backend()
+        row = self.keys.currentRow()
+        if b is None or row < 0:
+            return
+        item = self.keys.item(row, 0)
+        if item is None:
+            return
+        key = item.text()
+        try:
+            t, text = S.redis_value(b, key)
+        except Exception as e:
+            self._show_error(e)
+            return
+        self.err.setVisible(False)
+        self.type_lbl.setText("%s · %s" % (key, t))
+        self.value.setPlainText(text)
+
+
 class MQPage(QWidget):
     """Kafka / RabbitMQ browser. Uses kafka-python / pika only if installed;
     honest hint otherwise. Read-only peek + publish."""
@@ -970,12 +1108,14 @@ class DataTabsPanel(QWidget):
         self.fake = FakeDataPage(lambda: self.client._backends)
         self.mq = MQPage()
         self.mongo = MongoPage(lambda: self.client._backends)
+        self.redis = RedisPage(lambda: self.client._backends)
         self.tabs.addTab(self.client, "Client | عميل")
         self.tabs.addTab(self.qb, "Query builder | بناء الاستعلام")
         self.tabs.addTab(self.er, "ER diagram | مخطط ER")
         self.tabs.addTab(self.fake, "Fake data | بيانات تجريبية")
         self.tabs.addTab(self.mq, "Kafka/MQ")
         self.tabs.addTab(self.mongo, "Mongo | تجميع")
+        self.tabs.addTab(self.redis, "Redis | مفاتيح")
         # labels built after the startup language pass: split them now so no
         # raw "EN | AR" pair can show while one language is selected
         try:

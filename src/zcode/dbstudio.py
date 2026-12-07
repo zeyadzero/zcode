@@ -510,6 +510,66 @@ def list_sessions(backend):
     raise RuntimeError("الجلسات غير متاحة في %s | sessions not available for %s" % (kind, kind))
 
 
+def redis_scan(backend, pattern="*", limit=500):
+    """(columns, rows) of keys matching a pattern: key, type, ttl, size.
+
+    The TTL is what a key browser is for: a key with no expiry shows an em dash,
+    never -1, so "never expires" cannot be misread as "about to expire"."""
+    if backend.kind != "Redis":
+        raise RuntimeError("متصفح المفاتيح للـRedis فقط | the key browser is Redis only")
+    db = backend._db
+
+    def _s(v):
+        return v.decode("utf-8", "replace") if isinstance(v, bytes) else str(v)
+
+    rows = []
+    for raw in db.scan_iter(match=pattern or "*", count=200):
+        if len(rows) >= limit:
+            break
+        try:
+            ktype = _s(db.type(raw))
+        except Exception:
+            ktype = "?"
+        try:
+            ttl = db.ttl(raw)
+        except Exception:
+            ttl = None
+        try:
+            size = db.memory_usage(raw)
+        except Exception:
+            size = None
+        rows.append((_s(raw), ktype, "—" if ttl in (None, -1) else ttl,
+                     "" if size is None else size))
+    return ["key", "type", "ttl_s", "bytes"], rows
+
+
+def redis_value(backend, key):
+    """(type, readable text) of one Redis key, capped so a huge value cannot hang the UI."""
+    if backend.kind != "Redis":
+        raise RuntimeError("متصفح المفاتيح للـRedis فقط | the key browser is Redis only")
+    db = backend._db
+
+    def _s(v):
+        return v.decode("utf-8", "replace") if isinstance(v, bytes) else str(v)
+
+    t = _s(db.type(key))
+    if t == "none":
+        return t, ""
+    if t == "string":
+        return t, _s(db.get(key))
+    if t == "list":
+        return t, "\n".join(_s(v) for v in db.lrange(key, 0, 199))
+    if t == "hash":
+        return t, "\n".join("%s: %s" % (_s(k), _s(v)) for k, v in db.hgetall(key).items())
+    if t == "set":
+        return t, "\n".join(_s(v) for v in list(db.smembers(key))[:200])
+    if t == "zset":
+        return t, "\n".join("%s  %s" % (_s(v), sc) for v, sc in db.zrange(key, 0, 199, withscores=True))
+    if t == "stream":
+        return t, "\n".join(str(x) for x in db.xrange(key, count=50))
+    return t, "(type %s not rendered) | (النوع %s غير معروض)" % (t, t)
+
+
 def kill_session(backend, sid):
     """Terminate one session by the id shown in list_sessions."""
     kind = backend.kind
