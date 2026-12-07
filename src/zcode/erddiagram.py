@@ -135,7 +135,9 @@ class ErdDslPage(QWidget):
             s = max(s, self.FIT_FLOOR)
         s = min(s, 2.0)
         self.view.scale(s, s)
-        self.view.centerOn(rect.center())
+        # open at the top of the diagram: centring a tall column cut off the first table's header
+        self.view.centerOn(rect.left() + (vp.width() / 2.0) / s,
+                           rect.top() + (vp.height() / 2.0) / s)
 
     def column_layout(self):
         y = 40

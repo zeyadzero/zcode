@@ -60,11 +60,25 @@ def preview(v, kind):
 
 
 class _Node:
-    __slots__ = ("path", "key", "kind", "rect", "text")
+    __slots__ = ("path", "key", "kind", "rect", "text", "nchild")
 
-    def __init__(self, path, key, kind, text):
+    def __init__(self, path, key, kind, text, nchild=0):
         self.path, self.key, self.kind, self.text = path, key, kind, text
         self.rect = None
+        self.nchild = nchild          # direct children, so a fold knows what it hides
+
+
+def count_nodes(value, cap=2_000_000):
+    """Every value in the document, so a cut-off note can say what was left out."""
+    total, stack = 0, [value]
+    while stack and total < cap:
+        v = stack.pop()
+        total += 1
+        if isinstance(v, dict):
+            stack.extend(v.values())
+        elif isinstance(v, list):
+            stack.extend(v)
+    return total
 
 
 class _View(QGraphicsView):
@@ -91,6 +105,9 @@ class JsonGraph(QWidget):
         super().__init__(parent)
         self._nodes = []
         self._items = {}
+        self._edges = []
+        self._data = None
+        self._collapsed = set()
         lay = QVBoxLayout(self)
         lay.setContentsMargins(6, 6, 6, 6)
         hint = QLabel(
@@ -98,8 +115,9 @@ class JsonGraph(QWidget):
             "وقيمتها باختصار. عجلة الماوس بتقرّب وتباعد، والسحب بيمشّي اللوحة، والبحث بينوّر المطابق، "
             "والضغط على صندوق بينسخ مساره (زي $.items[0].name). | Paste JSON or open a .json file: it "
             "is drawn as boxes and edges, each box carrying the key, the value type and a short preview. "
-            "The wheel zooms, a drag pans, search lights up the matches, and clicking a box copies its "
-            "JSON path.")
+            "The wheel zooms, a drag pans, search lights up the matches and jumps to the first one, "
+            "clicking a box copies its JSON path, dragging a box moves it with its edges, and a "
+            "double-click folds or unfolds a branch.")
         hint.setWordWrap(True)
         lay.addWidget(hint)
         row = QHBoxLayout()
@@ -130,6 +148,8 @@ class JsonGraph(QWidget):
         self.view = _View()
         self.view.setScene(self.scene)
         self.view.mousePressEvent = self._click      # click a box -> its JSON path is copied
+        self.view.mouseMoveEvent = self._move        # a dragged box drags its edges with it
+        self.view.mouseDoubleClickEvent = self._dblclick   # double-click folds a branch
         split.addWidget(self.view)
         split.setSizes([320, 900])
         lay.addWidget(split, 1)
@@ -180,22 +200,31 @@ class JsonGraph(QWidget):
                       "JSON غلط عند سطر %d عمود %d: %s | invalid JSON at line %d column %d: %s"
                       % (e.lineno, e.colno, e.msg, e.lineno, e.colno, e.msg))
             return
+        self._data = data
+        self._collapsed = set()
+        self._render()
+
+    def _render(self):
+        """Draw the kept document, honouring the folds, then say what is on screen."""
         self.scene.clear()
-        self._nodes, self._items = [], {}
-        self._draw(data, "", "$", 0, [0])
+        self._nodes, self._items, self._edges = [], {}, []
+        self._draw(self._data, "", "$", 0, [0])
         self.scene.setSceneRect(self.scene.itemsBoundingRect().adjusted(-40, -40, 40, 40))
         self.fit()
         kinds = {}
         for n in self._nodes:
             kinds[n.kind] = kinds.get(n.kind, 0) + 1
         drawn = len(self._nodes)
-        # the cut-off note must not carry its own pipe: it would split the EN|AR pair
-        cut_ar = (" · اتقصّ عند %d صندوق" % MAX_NODES) if drawn >= MAX_NODES else ""
-        cut_en = (" · cut off at %d boxes" % MAX_NODES) if drawn >= MAX_NODES else ""
+        total = count_nodes(self._data)
+        left = max(0, total - drawn)
+        cut_ar = (" · اتقصّ عند %d صندوق، وفيه %d مش مرسومين" % (MAX_NODES, left)) if drawn >= MAX_NODES else ""
+        cut_en = (" · cut off at %d boxes, %d not drawn" % (MAX_NODES, left)) if drawn >= MAX_NODES else ""
         kinds_txt = ", ".join("%s %d" % (k, v) for k, v in sorted(kinds.items()))
+        fold_ar = (" · %d فرع مطوي" % len(self._collapsed)) if self._collapsed else ""
+        fold_en = (" · %d branch(es) folded" % len(self._collapsed)) if self._collapsed else ""
         set_textT(self.status,
-                  "%d صندوق (%s)%s | %d boxes (%s)%s"
-                  % (drawn, kinds_txt, cut_ar, drawn, kinds_txt, cut_en))
+                  "%d صندوق (%s)%s%s | %d boxes (%s)%s%s"
+                  % (drawn, kinds_txt, cut_ar, fold_ar, drawn, kinds_txt, cut_en, fold_en))
 
     # -- drawing -------------------------------------------------------
     def _draw(self, value, key, path, depth, cursor):
@@ -203,10 +232,14 @@ class JsonGraph(QWidget):
         next free row, so leaves never overlap and a parent sits between its children."""
         kind = kind_of(value)
         label = (key + ": " if key else "") + preview(value, kind)
-        node = _Node(path, key, kind, label)
+        has_kids = isinstance(value, (dict, list)) and len(value) > 0
+        folded = has_kids and path in self._collapsed
+        if folded:
+            label += "  (+%d)" % len(value)
+        node = _Node(path, key, kind, label, len(value) if has_kids else 0)
         self._nodes.append(node)
         children = []
-        if isinstance(value, (dict, list)) and len(value):
+        if has_kids and not folded:
             items = value.items() if isinstance(value, dict) else list(enumerate(value))
             for k, v in items:
                 if len(self._nodes) >= MAX_NODES:
@@ -230,23 +263,44 @@ class JsonGraph(QWidget):
         rect = self.scene.addRect(node.rect, QPen(base.darker(125)), QBrush(base.lighter(185)))
         rect.setData(0, node.path)
         rect.setToolTip(node.path)
+        # a box can be picked up and moved; the label must not eat the press
+        rect.setFlag(QGraphicsRectItem.ItemIsMovable, True)
+        rect.setFlag(QGraphicsRectItem.ItemIsSelectable, True)
+        rect.setFlag(QGraphicsRectItem.ItemSendsGeometryChanges, True)
+        rect.setCursor(Qt.OpenHandCursor)
         txt = self.scene.addSimpleText(node.text)
         f = QFont()
         f.setPointSizeF(8.6)
         txt.setFont(f)
         txt.setBrush(QBrush(base.darker(170)))
+        txt.setAcceptedMouseButtons(Qt.NoButton)
         br = txt.boundingRect()
         txt.setPos(node.rect.left() + 9, node.rect.center().y() - br.height() / 2.0)
         self._items[node.path] = (rect, txt)
 
     def _edge(self, a, b):
-        p1 = QPointF(a.rect.right(), a.rect.center().y())
-        p2 = QPointF(b.rect.left(), b.rect.center().y())
+        item = self.scene.addPath(QPainterPath(), QPen(QColor("#b9b0a0"), 1.4))
+        item.setZValue(-1)
+        self._edges.append({"item": item, "a": a.path, "b": b.path})
+        self._edge_path(self._edges[-1])
+
+    def _edge_path(self, edge):
+        """Recompute one edge from where its two boxes are now, so a moved box keeps it."""
+        ia = self._items.get(edge["a"])
+        ib = self._items.get(edge["b"])
+        if not ia or not ib:
+            return
+        ra, rb = ia[0].sceneBoundingRect(), ib[0].sceneBoundingRect()
+        p1 = QPointF(ra.right(), ra.center().y())
+        p2 = QPointF(rb.left(), rb.center().y())
         mid = (p1.x() + p2.x()) / 2.0
         path = QPainterPath(p1)
         path.cubicTo(QPointF(mid, p1.y()), QPointF(mid, p2.y()), p2)
-        item = self.scene.addPath(path, QPen(QColor("#b9b0a0"), 1.4))
-        item.setZValue(-1)
+        edge["item"].setPath(path)
+
+    def _update_edges(self):
+        for e in self._edges:
+            self._edge_path(e)
 
     # -- interaction ---------------------------------------------------
     def _click(self, ev):
@@ -256,8 +310,33 @@ class JsonGraph(QWidget):
             if path:
                 QApplication.clipboard().setText(path)
                 set_textT(self.status, "المسار اتنسخ: %s | path copied: %s" % (path, path))
+                # NoDrag so the press moves the box itself; ScrollHandDrag would pan instead
+                self.view.setDragMode(QGraphicsView.NoDrag)
+                QGraphicsView.mousePressEvent(self.view, ev)
                 return
+        self.view.setDragMode(QGraphicsView.ScrollHandDrag)
         QGraphicsView.mousePressEvent(self.view, ev)
+
+    def _move(self, ev):
+        QGraphicsView.mouseMoveEvent(self.view, ev)
+        if self._edges and ev.buttons():
+            self._update_edges()
+
+    def _dblclick(self, ev):
+        """Double-click a box that has children to fold or unfold that branch."""
+        pos = self.view.mapToScene(ev.pos())
+        for it in self.scene.items(pos):
+            path = it.data(0)
+            if path:
+                node = next((n for n in self._nodes if n.path == path), None)
+                if node is not None and node.nchild:
+                    if path in self._collapsed:
+                        self._collapsed.discard(path)
+                    else:
+                        self._collapsed.add(path)
+                    self._render()
+                return
+        QGraphicsView.mouseDoubleClickEvent(self.view, ev)
 
     def find(self):
         needle = self.find_e.text().strip().lower()
@@ -265,15 +344,25 @@ class JsonGraph(QWidget):
             set_textT(self.status, "اكتب حاجة تبحث عنها | type something to search for")
             return
         hits = 0
+        first = None
         for n in self._nodes:
             hit = needle in (n.key or "").lower() or needle in n.text.lower()
             items = self._items.get(n.path)
             if items:
                 base = COL[n.kind]
                 items[0].setBrush(QBrush(HILITE if hit else base.lighter(185)))
-            hits += 1 if hit else 0
-        set_textT(self.status, "%d صندوق مطابق من %d | %d matching box(es) of %d"
-                  % (hits, len(self._nodes), hits, len(self._nodes)))
+            if hit:
+                hits += 1
+                if first is None and items:
+                    first = items[0]
+        if first is not None:
+            self.view.centerOn(first)          # a match you cannot see is not a match
+            set_textT(self.status, "%d صندوق مطابق من %d · اللوحة قفزت على أول واحد | "
+                      "%d matching box(es) of %d · jumped to the first one"
+                      % (hits, len(self._nodes), hits, len(self._nodes)))
+        else:
+            set_textT(self.status, "%d صندوق مطابق من %d | %d matching box(es) of %d"
+                      % (hits, len(self._nodes), hits, len(self._nodes)))
 
     def fit(self):
         if not self.scene.items():
