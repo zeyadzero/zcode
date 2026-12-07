@@ -17,10 +17,11 @@ import os
 from PyQt5.QtCore import QUrl, Qt, QSettings
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
                              QToolButton, QLineEdit, QTabWidget, QScrollArea,
-                             QGridLayout, QPushButton, QSizePolicy)
+                             QGridLayout, QPushButton, QSizePolicy,
+                             QComboBox)
 
 from .i18n import pick
-from .i18n import T
+from .i18n import T, set_textT
 
 try:
     from PyQt5.QtWebEngineWidgets import (QWebEngineView, QWebEngineProfile,
@@ -244,12 +245,7 @@ class BrowserPanel(QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         if not HAS_WEBENGINE:
-            lay.addStretch(1)
-            t = "The browser needs Qt WebEngine, which comes with the Z Code package. Reinstall Z Code. | المتصفح يتطلب Qt WebEngine وهو مضمّن مع حزمة Z Code. أعد تثبيت Z Code."
-            l = QLabel(t)
-            l.setAlignment(Qt.AlignCenter)
-            lay.addWidget(l)
-            lay.addStretch(1)
+            self._no_webengine_ui(lay)
             self.tabs = None
             return
         os.makedirs(DATA_DIR, exist_ok=True)
@@ -328,6 +324,82 @@ class BrowserPanel(QWidget):
     def _current_web_tab(self):
         w = self.tabs.currentWidget()
         return w if isinstance(w, BrowserTab) else None
+
+    def _no_webengine_ui(self, lay):
+        """No Qt WebEngine in this build. Teach instead of one centred sentence:
+        what the tab does, what is missing, what still works, and the package to
+        install with the command ready to copy."""
+        head = QLabel(
+            "Qt WebEngine is not in this build, so the built-in browser cannot open a page. "
+            "Everything else in Z Code is unaffected. | "
+            "Qt WebEngine مش موجود في النسخة دي، فالمتصفح المدمج مش هيقدر يفتح صفحة. "
+            "باقي Z Code كله شغال عادي.")
+        head.setWordWrap(True)
+        head.setObjectName("hint")
+        head.setContentsMargins(10, 8, 10, 4)
+        lay.addWidget(head)
+
+        row = QHBoxLayout()
+        self.pkg_cmd = QLineEdit("sudo apt install python3-pyqt5.qtwebengine")
+        self.pkg_cmd.setReadOnly(True)
+        self.pkg_cmd.setObjectName("mono")
+        row.addWidget(self.pkg_cmd, 1)
+        cp = QPushButton("Copy | نسخ")
+        cp.clicked.connect(self._copy_pkg)
+        row.addWidget(cp)
+        lay.addLayout(row)
+        self.pkg_note = QLabel("")
+        self.pkg_note.setWordWrap(True)
+        lay.addWidget(self.pkg_note)
+
+        works = QLabel(
+            "Without it Z Code cannot draw a web page anywhere - the preview window needs it too. "
+            "What still works: the terminal (curl, ssh, git), the Web tool's dev server reached "
+            "from your own browser, and the console links below, copied and pasted into it. | "
+            "من غيرها Z Code مش بيقدر يرسم صفحة ويب في أي مكان - ونافذة المعاينة محتاجاها هي كمان. "
+            "اللي بيفضل شغال: الطرفية (curl وssh وgit)، وdev server بتاع أداة Web توصل له من "
+            "متصفحك، وروابط الكونسولات تحت، تنسخها وتلزقها فيه.")
+        works.setWordWrap(True)
+        works.setObjectName("hint")
+        lay.addWidget(works)
+
+        crow = QHBoxLayout()
+        self.console_pick = QComboBox()
+        for key, name, url, _icon in CONSOLES:
+            self.console_pick.addItem(name, url)
+        crow.addWidget(self.console_pick, 1)
+        cpurl = QPushButton("Copy link | انسخ الرابط")
+        cpurl.clicked.connect(self._copy_console)
+        crow.addWidget(cpurl)
+        lay.addLayout(crow)
+        self.console_note = QLabel("")
+        self.console_note.setWordWrap(True)
+        self.console_note.setObjectName("hint")
+        lay.addWidget(self.console_note)
+
+        once = QLabel(
+            "With WebEngine installed this tab is a real browser: tabs, back/forward/reload, "
+            "zoom, one isolated profile per console so a login survives a restart, a launcher "
+            "grid for 14 consoles, and bookmarks. | "
+            "لما WebEngine يتسطّب، التاب ده متصفح حقيقي: تابات، رجوع/تقدّم/تحميل، تكبير، "
+            "بروفايل منفصل لكل كونسول فالدخول بيفضل بعد إعادة التشغيل، شبكة تشغيل لـ١٤ كونسول، "
+            "وإشارات محفوظة.")
+        once.setWordWrap(True)
+        once.setObjectName("hint")
+        lay.addWidget(once)
+        lay.addStretch(1)
+
+    def _copy_console(self):
+        from PyQt5.QtWidgets import QApplication
+        url = self.console_pick.currentData()
+        QApplication.clipboard().setText(url)
+        set_textT(self.console_note,
+                  "copied %s - paste it in your browser | اتنسخ %s - الزقه في متصفحك" % (url, url))
+
+    def _copy_pkg(self):
+        from PyQt5.QtWidgets import QApplication
+        QApplication.clipboard().setText(self.pkg_cmd.text())
+        set_textT(self.pkg_note, "copied | اتنسخ")
 
     def _close(self, i):
         if i <= 0:  # launcher stays
