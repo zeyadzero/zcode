@@ -3392,9 +3392,31 @@ class ZeroShell:
             os.environ[k] = v
         return 0
 
+    def exit_code_for(self, argv):
+        """The code the process must return for `exit N` / `quit N`. With no
+        argument the status of the last command is kept, like bash and zsh."""
+        if len(argv) >= 2:
+            try:
+                return int(argv[1]) & 0xFF
+            except (TypeError, ValueError):
+                return 1
+        return self.last_status
+
     def builtin_let(self, argv):
-        rc = self.arith_eval(' '.join(argv[1:]))
-        return 0 if rc != 0 else 1
+        """let EXPR ... - arithmetic, and `let x=3+4` really sets x. The return
+        code is 0 when the last expression is non-zero, 1 when it is zero."""
+        if len(argv) < 2:
+            return 1
+        rc = 1
+        for expr in argv[1:]:
+            m = re.fullmatch(r'\s*([A-Za-z_]\w*)\s*=\s*(.+)', expr, re.S)
+            if m:
+                val = self.arith_eval(m.group(2))
+                os.environ[m.group(1)] = str(val)
+            else:
+                val = self.arith_eval(expr)
+            rc = 0 if val != 0 else 1
+        return rc
 
     def builtin_print(self, argv):
         args = argv[1:]
@@ -3739,7 +3761,7 @@ class ZeroShell:
             'clear': lambda a: (os.system('clear'), 0)[1],
             'reload': lambda a: self.load_rc(),
             'plugin': self.builtin_plugin,
-            'exit': lambda a: (setattr(self, 'running', False), 0)[1],
+            'exit': lambda a: (setattr(self, 'running', False), self.exit_code_for(a))[1],
             'quit': lambda a: (setattr(self, 'running', False), 0)[1],
             '[[': self.builtin_cond, 'set': self.builtin_set,
             'trap': self.builtin_trap, 'getopts': self.builtin_getopts,
@@ -3830,7 +3852,8 @@ class ZeroShell:
         if argv[0] in ('exit', 'quit') and (len(argv) < 2
                                             or argv[1] not in ('--help', '-h')):
             self.running = False
-            return 0
+            self.exit_status = self.exit_code_for(argv)
+            return self.exit_status
         # assoc/array element assignment: name[key]=value
         mn = re.fullmatch(r'([A-Za-z_]\w*)\[(\d+)\]\[(\d+)\]=(.*)',
                           argv[0], re.S) if len(argv) == 1 else None
@@ -7224,7 +7247,9 @@ def main():
         # run_script tolerates multi-line input: function definitions,
         # compound commands and mixed one-liners all parse (v1.17)
         sh.run_script([args[idx + 1]])
-        rc = sh.last_status
+        rc = getattr(sh, 'exit_status', None)
+        if rc is None:
+            rc = sh.last_status
         sh.fire_trap('EXIT')
         return rc
     if args and not args[0].startswith('-'):
@@ -7241,7 +7266,8 @@ def main():
             sys.stderr.write("zeroshell: %s\n" % e)
             return 1
         sh.fire_trap('EXIT')
-        return sh.last_status
+        rc = getattr(sh, 'exit_status', None)
+        return sh.last_status if rc is None else rc
     interactive_main()
     return 0
 
