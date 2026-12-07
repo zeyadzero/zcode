@@ -9,7 +9,7 @@ import datetime
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
                              QTabWidget, QLineEdit, QTableWidget, QTableWidgetItem,
                              QComboBox, QPlainTextEdit, QSpinBox, QMessageBox,
-                             QInputDialog)
+                             QInputDialog, QFileDialog)
 from PyQt5.QtCore import Qt
 
 from .panels import CmdRunner
@@ -241,9 +241,16 @@ class IncidentsPage(QWidget):
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
         lay.addWidget(self.table, 1)
+        row3 = QHBoxLayout()
         gen = QPushButton("Generate postmortem | إنشاء Postmortem")
         gen.clicked.connect(self._gen)
-        lay.addWidget(gen)
+        row3.addWidget(gen)
+        self.save_md = QPushButton("Save .md… | احفظ .md…")
+        self.save_md.setEnabled(False)
+        self.save_md.clicked.connect(self._save_md)
+        row3.addWidget(self.save_md)
+        row3.addStretch(1)
+        lay.addLayout(row3)
         self.out = QPlainTextEdit()
         self.out.setReadOnly(True)
         lay.addWidget(self.out, 1)
@@ -271,9 +278,34 @@ class IncidentsPage(QWidget):
     def _gen(self):
         if not self._notes:
             self.out.setPlainText(T("start an incident and add notes first | ابدأ حادثة وأضف ملاحظات أولًا"))
+            self.save_md.setEnabled(False)
             return
-        title = self.title.text().strip() or "incident | مشكلة"
+        title = self.title.text().strip() or T("incident | مشكلة")
         self.out.setPlainText(render_postmortem(title, self._started, self._notes))
+        self.save_md.setEnabled(True)
+
+    def _save_md(self):
+        """Write the generated postmortem where the user chooses, then offer it back."""
+        text = self.out.toPlainText().strip()
+        if not text:
+            return
+        stem = re.sub(r"[^\w.-]+", "-", (self.title.text().strip() or "incident"))[:40].strip("-") or "incident"
+        default = "%s-postmortem-%s.md" % (stem, (self._started or "")[:10] or "incident")
+        f, _ = QFileDialog.getSaveFileName(self, T("save postmortem | احفظ postmortem"), default,
+                                          "Markdown (*.md)")
+        if not f:
+            return
+        if not f.lower().endswith(".md"):
+            f += ".md"
+        try:
+            with open(f, "w", encoding="utf-8") as fh:
+                fh.write(text + "\n")
+        except OSError as e:
+            QMessageBox.warning(self, T("could not write the file | تعذّر كتابة الملف"), str(e))
+            return
+        from .savefeedback import saved
+        saved(self, f, status=self.out, note=T("Markdown: opens in the editor, GitHub and any wiki"
+                                               " | Markdown: يفتح في المحرر وعلى GitHub وأي wiki"))
 
 
 class LogsTabsPanel(QWidget):
