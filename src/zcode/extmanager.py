@@ -11,17 +11,19 @@ class ExtManagerDialog(QDialog):
     def __init__(self, win):
         super().__init__(win)
         self.win = win
-        self.setWindowTitle(T("Extensions (.vsix) | الامتدادات (.vsix)"))
+        self._i18n_title = "Extensions (.vsix) | الامتدادات (.vsix)"
+        self.setWindowTitle(T(self._i18n_title))
         self.resize(640, 600)
         lay = QVBoxLayout(self)
-        self.limits = QLabel(
+        _limits_pair = (
             "Z Code imports what a .vsix contains as data: colour themes, snippets and TextMate grammars (simple rules only).\n"
             "It cannot run extension code, webviews, custom editors or debuggers, and it cannot download from the "
             "Marketplace: bring the .vsix file yourself. | "
             "يستورد Z Code ما تحتويه حزمة vsix كبيانات: سمات الألوان والمقتطفات وقواعد TextMate (قواعد بسيطة فقط).\n"
             "لا يستطيع تشغيل شيفرة الامتداد أو webviews أو المحررات المخصصة أو المنقّحات، "
             "ولا التنزيل من Marketplace. أحضر ملف vsix بنفسك.")
-        set_textT(self.limits, self.limits.text())
+        self.limits = QLabel()
+        set_textT(self.limits, _limits_pair)
         self.limits.setWordWrap(True)
         self.limits.setContentsMargins(10, 4, 10, 4)
         lay.addWidget(self.limits)
@@ -36,8 +38,10 @@ class ExtManagerDialog(QDialog):
         self.b_imp = QPushButton("Import | استيراد")
         self.b_rm = QPushButton("Remove | إزالة")
         self.b_close = QPushButton("Close | إغلاق")
-        for b, f in ((self.b_imp, self.import_dialog), (self.b_rm, self.remove_selected), (self.b_close, self.accept)):
-            set_textT(b, b.text())
+        for b, pair, f in ((self.b_imp, "Import | استيراد", self.import_dialog),
+                           (self.b_rm, "Remove | إزالة", self.remove_selected),
+                           (self.b_close, "Close | إغلاق", self.accept)):
+            set_textT(b, pair)
             b.clicked.connect(f)
             row.addWidget(b)
         lay.addLayout(row)

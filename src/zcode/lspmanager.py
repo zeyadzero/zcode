@@ -23,13 +23,15 @@ class LspManagerDialog(QDialog):
     def __init__(self, win):
         super().__init__(win)
         self.win = win
-        self.setWindowTitle(T("Language servers | خوادم اللغة"))
+        self._i18n_title = "Language servers | خوادم اللغة"
+        self.setWindowTitle(T(self._i18n_title))
         self.resize(1120, 680)
         self.busy = set()
         lay = QVBoxLayout(self)
-        self.note = QLabel(T("Z Code lists a language as supported only while its server is running. "
-                           "Install puts the server in your user folder, no root needed. | "
-                           "تُعدّ اللغة مدعومة فقط أثناء عمل خادمها. التثبيت يضع الخادم في مجلد المستخدم دون صلاحيات root."))
+        self.note = QLabel()
+        set_textT(self.note, "Z Code lists a language as supported only while its server is running. "
+                   "Install puts the server in your user folder, no root needed. | "
+                   "تُعدّ اللغة مدعومة فقط أثناء عمل خادمها. التثبيت يضع الخادم في مجلد المستخدم دون صلاحيات root.")
         self.note.setWordWrap(True)
         lay.addWidget(self.note)
         self.table = QTableWidget(0, 5)
@@ -52,9 +54,11 @@ class LspManagerDialog(QDialog):
         self.btn_install = QPushButton("Install | تثبيت")
         self.btn_remove = QPushButton("Remove | إزالة")
         self.btn_close = QPushButton("Close | إغلاق")
-        for b, f in ((self.btn_start, self._start), (self.btn_install, self._install),
-                     (self.btn_remove, self._remove), (self.btn_close, self.accept)):
-            set_textT(b, b.text())
+        for b, pair, f in ((self.btn_start, "Start | تشغيل", self._start),
+                           (self.btn_install, "Install | تثبيت", self._install),
+                           (self.btn_remove, "Remove | إزالة", self._remove),
+                           (self.btn_close, "Close | إغلاق", self.accept)):
+            set_textT(b, pair)
             b.clicked.connect(f)
             row.addWidget(b)
         row.insertStretch(3)
