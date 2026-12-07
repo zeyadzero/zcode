@@ -1561,6 +1561,9 @@ class GenView(QWidget):
         comp = QCompleter([self.sel.itemText(i) for i in range(self.sel.count())])
         comp.setFilterMode(Qt.MatchContains)
         comp.setCaseSensitivity(Qt.CaseInsensitive)
+        # 3.92.x: this is the last stock Qt popup in the app; it follows the field's
+        # direction so it does not read as a foreign widget inside an Arabic interface
+        comp.popup().setLayoutDirection(self.sel.layoutDirection())
         self.sel.setCompleter(comp)
         self.sel.currentIndexChanged.connect(self.pick)
         lay.addWidget(self.sel)
