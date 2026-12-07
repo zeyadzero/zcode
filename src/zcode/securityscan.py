@@ -37,11 +37,21 @@ TARGETS = {
 }
 
 
-def scan_dir(root, progress=None):
+SKIP_DIRS = ("_vendor", "vendor", "node_modules", "third_party", "site-packages",
+             "data", ".git", "__pycache__")
+
+
+def scan_dir(root, progress=None, skip_vendored=True):
+    """Pattern scan of one folder. Vendored and bundled code is skipped by default:
+    flagging the standard library that ships inside a debugger is noise, not a finding."""
     findings = []  # (severity, file, line_no, message)
     walked = 0
+    skipped = 0
     for kind, names in TARGETS.items():
         for dirpath, _dirs, files in os.walk(root):
+            if skip_vendored and any(part in SKIP_DIRS for part in dirpath.replace(root, "").split(os.sep)):
+                skipped += len(files)
+                continue
             for fn in files:
                 if not any(fn == n or (n.startswith(".") and fn.endswith(n)) for n in names):
                     continue
@@ -64,6 +74,7 @@ def scan_dir(root, progress=None):
                             break
     if progress is not None:
         progress(walked)
+    scan_dir.last_skipped = skipped
     order = {"HIGH": 0, "MED": 1, "LOW": 2, "INFO": 3}
     findings.sort(key=lambda x: (order.get(x[0], 9), x[1]))
     return findings
@@ -140,11 +151,15 @@ class SecurityScanPanel(QWidget):
             it.setForeground(0, QColor(colors.get(sev, "#8A94B8")))
             self.tree.addTopLevelItem(it)
         n_high = sum(1 for f in findings if f[0] == "HIGH")
-        checked = sum(1 for _dp, _d, fs in os.walk(root) for f in fs
+        checked = sum(1 for _dp, _d, fs in os.walk(root)
+                      if not any(part in SKIP_DIRS for part in _dp.replace(root, "").split(os.sep))
+                      for f in fs
                       if any(f == n or (n.startswith(".") and f.endswith(n))
                              for names in TARGETS.values() for n in names))
+        skipped = getattr(scan_dir, "last_skipped", 0)
         scope = ("Dockerfile / compose / .tf / .env / requirements / .py,.js,.ts source - "
-                 "pattern-based, not dataflow: a secret assembled at runtime is not flagged")
+                 "pattern-based, not dataflow: a secret assembled at runtime is not flagged - "
+                 "vendored/bundled folders skipped (%d file(s))" % skipped)
         set_textT(self.status,
                   (T("found %d (%d high) in %d file(s) - checked: %s | "
                      "تم العثور على %d (%d خطيرة) في %d ملف - المفحوص: %s"
