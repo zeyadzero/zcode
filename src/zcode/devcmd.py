@@ -1697,3 +1697,5 @@ class GenView(QWidget):
             self.last_dir = os.path.dirname(path)   # was a bare "d": NameError on every save here
             self.path()
             self.p.say(I("savedTo") + path, raw=True)
+            from .savefeedback import saved
+            saved(self, path)
