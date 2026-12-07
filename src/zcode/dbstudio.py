@@ -478,7 +478,8 @@ def list_sessions(backend):
             "SELECT pid, coalesce(usename, '') AS usename, coalesce(datname, '') AS datname, "
             "coalesce(client_addr::text, '') AS client_addr, backend_type, "
             "coalesce(state, '') AS state, "
-            "coalesce(round(extract(epoch FROM now() - query_start))::bigint, 0) AS duration_s, "
+            "CASE WHEN query_start IS NULL THEN NULL "
+            "ELSE round(extract(epoch FROM now() - query_start))::text END AS duration_s, "
             "coalesce(left(query, 200), '') AS query "
             "FROM pg_stat_activity WHERE pid <> pg_backend_pid() "
             "ORDER BY (backend_type = 'client backend') DESC, query_start NULLS LAST, pid")

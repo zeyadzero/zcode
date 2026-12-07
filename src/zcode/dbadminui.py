@@ -65,6 +65,25 @@ class SessionsDialog(QDialog):
             QMessageBox.warning(self, "Sessions | الجلسات", "%s" % e)
             return
         _fill(self.table, cols, rows)
+        # 3.92.6: the worker-type column was elided to "background ..." at the default
+        # width, so size the columns to their content and cap only the long ones.
+        self.table.resizeColumnsToContents()
+        for c in range(self.table.columnCount()):
+            if self.table.columnWidth(c) > 240:
+                self.table.setColumnWidth(c, 240)
+        di = cols.index("duration_s") if "duration_s" in cols else -1
+        if di >= 0:
+            # no query_start on the server means "no duration measured", not zero seconds
+            for r in range(self.table.rowCount()):
+                cell = self.table.item(r, di)
+                if cell is not None and cell.text() == "":
+                    cell.setText("\u2014")
+        bi = cols.index("backend_type") if "backend_type" in cols else -1
+        if bi >= 0:
+            for r in range(self.table.rowCount()):
+                cell = self.table.item(r, bi)
+                if cell is not None:
+                    cell.setToolTip(cell.text())
 
     def _kill(self):
         r = self.table.currentRow()
@@ -693,8 +712,16 @@ class EventsDialog(QDialog):
         # the dialog used to open as an empty grid with dead buttons. Say so in place.
         self.note = QLabel("")
         self.note.setWordWrap(True)
-        self.note.setVisible(False)
-        lay.addWidget(self.note)
+        self.note.setAlignment(Qt.AlignCenter)
+        self.note.setStyleSheet("color: palette(midlight); padding: 18px;")
+        # a centred empty state instead of a bare line pinned to the top-left corner
+        self._empty = QWidget()
+        _el = QVBoxLayout(self._empty)
+        _el.addStretch(1)
+        _el.addWidget(self.note)   # full width so word wrap cannot clip the line
+        _el.addStretch(1)
+        self._empty.setVisible(False)
+        lay.addWidget(self._empty, 1)
         lay.addWidget(self.table, 1)
         row = QHBoxLayout()
         self._act_btns = []
@@ -718,7 +745,7 @@ class EventsDialog(QDialog):
             msg = str(e)
             if "MariaDB/MySQL" in msg:
                 self.note.setText(T(msg))
-                self.note.setVisible(True)
+                self._empty.setVisible(True)
                 self.table.setVisible(False)
                 for b in self._act_btns:
                     b.setEnabled(False)
