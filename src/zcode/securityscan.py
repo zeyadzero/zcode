@@ -37,13 +37,17 @@ TARGETS = {
 }
 
 
-def scan_dir(root):
+def scan_dir(root, progress=None):
     findings = []  # (severity, file, line_no, message)
+    walked = 0
     for kind, names in TARGETS.items():
         for dirpath, _dirs, files in os.walk(root):
             for fn in files:
                 if not any(fn == n or (n.startswith(".") and fn.endswith(n)) for n in names):
                     continue
+                walked += 1
+                if progress is not None and walked % 25 == 0:
+                    progress(walked)
                 fp = os.path.join(dirpath, fn)
                 try:
                     with open(fp, "r", encoding="utf-8", errors="ignore") as f:
@@ -58,6 +62,8 @@ def scan_dir(root):
                         findings.append((sev, fp, ln, msg))
                         if sev == "INFO":
                             break
+    if progress is not None:
+        progress(walked)
     order = {"HIGH": 0, "MED": 1, "LOW": 2, "INFO": 3}
     findings.sort(key=lambda x: (order.get(x[0], 9), x[1]))
     return findings
@@ -91,13 +97,43 @@ class SecurityScanPanel(QWidget):
             self.dir.setText(d)
 
     def scan(self):
+        """Walk the folder on a worker thread, so a real project does not freeze the window."""
+        import threading
+        from PyQt5.QtCore import QTimer
         self.tree.clear()
         root = self.dir.text().strip()
         if not root or not os.path.isdir(root):
             self.status.setText(T("اختر مجلدًا صالحًا | pick a directory"))
             return
         from .i18n import set_textT
-        findings = scan_dir(root)
+        holder = {"walked": 0}
+        set_textT(self.status, T("جارٍ المسح… | scanning…"))
+
+        def work():
+            try:
+                holder["findings"] = scan_dir(
+                    root, progress=lambda n: holder.__setitem__("walked", n))
+            except Exception as e:
+                holder["err"] = "%s" % e
+
+        th = threading.Thread(target=work, daemon=True)
+        th.start()
+
+        def poll():
+            if th.is_alive():
+                set_textT(self.status, T("جارٍ المسح… %d ملف | scanning… %d file(s)"
+                                         % (holder.get("walked", 0), holder.get("walked", 0))))
+                QTimer.singleShot(150, poll)
+                return
+            if holder.get("err"):
+                set_textT(self.status, T("خطأ | error: %s" % holder["err"]))
+                return
+            self._show(root, holder.get("findings") or [])
+
+        QTimer.singleShot(150, poll)
+
+    def _show(self, root, findings):
+        from .i18n import set_textT
         colors = {"HIGH": "#E06C75", "MED": "#E8B33C", "LOW": "#61AFEF", "INFO": "#8A94B8"}
         for sev, fp, ln, msg in findings:
             it = QTreeWidgetItem([sev, f"{os.path.relpath(fp, root)}:{ln}", T(msg)])
@@ -107,7 +143,8 @@ class SecurityScanPanel(QWidget):
         checked = sum(1 for _dp, _d, fs in os.walk(root) for f in fs
                       if any(f == n or (n.startswith(".") and f.endswith(n))
                              for names in TARGETS.values() for n in names))
-        scope = "Dockerfile / compose / .tf / .env / requirements / .py,.js,.ts source"
+        scope = ("Dockerfile / compose / .tf / .env / requirements / .py,.js,.ts source - "
+                 "pattern-based, not dataflow: a secret assembled at runtime is not flagged")
         set_textT(self.status,
                   (T("found %d (%d high) in %d file(s) - checked: %s | "
                      "تم العثور على %d (%d خطيرة) في %d ملف - المفحوص: %s"
