@@ -13,7 +13,7 @@ from PyQt5.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLineEdit,
 from PyQt5.QtGui import QKeySequence
 
 from . import icons
-from .i18n import T, pick, current_lang
+from .i18n import T, pick, current_lang, set_textT
 from .theme import THEMES, DEFAULT_THEME
 from .fileicons import _badge
 from PyQt5.QtGui import QIcon
@@ -502,7 +502,8 @@ class HubDialog(QDialog):
     def __init__(self, host):
         super().__init__(host)
         self.host = host
-        self.setWindowTitle(T("Hub | المركز"))
+        self._i18n_title = "Hub | المركز"
+        self.setWindowTitle(T(self._i18n_title))
         from .i18n import current_lang as _cl
         if _cl() == "ar":
             self.setLayoutDirection(Qt.RightToLeft)   # whole dialog follows the language
@@ -531,10 +532,12 @@ class HubDialog(QDialog):
         self.status.setWordWrap(True)
         lay.addWidget(self.status)
         row = QHBoxLayout()
-        self.hint = QLabel(T("Enter: open, Ctrl+D: detach or re-dock, Esc: close | ⁦Enter⁩ للفتح، ⁦Ctrl+D⁩ للفصل أو الإرجاع، ⁦Esc⁩ للإغلاق"))
+        self.hint = QLabel()
+        set_textT(self.hint, "Enter: open, Ctrl+D: detach or re-dock, Esc: close | ⁦Enter⁩ للفتح، ⁦Ctrl+D⁩ للفصل أو الإرجاع، ⁦Esc⁩ للإغلاق")
         self.hint.setAlignment(Qt.AlignLeading | Qt.AlignVCenter)
         row.addWidget(self.hint, 1)
-        self.btn_detach = QPushButton(T("Detach / Re-dock | فصل / إرجاع"))
+        self.btn_detach = QPushButton()
+        set_textT(self.btn_detach, "Detach / Re-dock | فصل / إرجاع")
         self.btn_detach.clicked.connect(self._detach)
         row.addWidget(self.btn_detach)
         lay.addLayout(row)
@@ -560,11 +563,12 @@ class HubDialog(QDialog):
     def _update_count(self):
         total = self.list.count()
         shown = sum(0 if self.list.item(i).isHidden() else 1 for i in range(total))
-        s = T("%d tools in the Hub, %d shown | %d أداة في المركز، ظاهر %d") % (total, shown)
-        self.count.setText(s)
+        _pair = "%d tools in the Hub, %d shown | %d أداة في المركز، ظاهر %d"
+        _en, _ar = _pair.split(" | ", 1)
+        set_textT(self.count, (_en % (total, shown)) + " | " + (_ar % (total, shown)))
         if shown == 0:
-            self.status.setText(T("Nothing matches that search. Clear the box to see every tool. | "
-                                  "لا يوجد ما يطابق البحث. امسح الحقل لعرض كل الأدوات."))
+            set_textT(self.status, "Nothing matches that search. Clear the box to see every tool. | "
+                       "لا يوجد ما يطابق البحث. امسح الحقل لعرض كل الأدوات.")
         else:
             self._clear_status()
 
