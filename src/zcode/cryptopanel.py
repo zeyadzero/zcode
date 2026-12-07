@@ -484,6 +484,8 @@ class SshKeysTab(CmdRunner):
                     "key generated ✓ permissions 600 ✓ | تم إنشاء المفتاح ✓ الصلاحيات 600 ✓\n\n"
                     "Private: %s\nPublic: %s.pub\nFingerprint: %s\n\nPublic key (paste into the server's authorized_keys "
                     "or use the Copy to server button) | المفتاح العام:\n%s" % (path, path, fp, pub))
+                from .savefeedback import saved
+                saved(self, path, what=T("key created | تم إنشاء المفتاح"))
             else:
                 self.out.setPlainText("ssh-keygen failed | فشل: " + o)
         self.out.setPlainText(T("generating… | جارٍ التوليد…"))
