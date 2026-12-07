@@ -690,6 +690,9 @@ class MongoPage(QWidget):
         lay.addLayout(body, 1)
 
     def _show_error(self, e):
+        # the row counter from the last successful run must not survive a failure:
+        # "2 row(s) from the server" above an empty grid reads as a fresh result
+        self.status.clear()
         set_textT(self.err, "-- %s" % e)
         self.err.setVisible(True)
 
