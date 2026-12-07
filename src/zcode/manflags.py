@@ -18,7 +18,7 @@ _TIMEOUT = 6
 
 # "-r, --recursive" / "--recursive" / "-r" at the start of a definition line, then the text
 _OPT_LINE = re.compile(r"^\s{0,10}((?:-[A-Za-z0-9?],?\s*)*--?[A-Za-z0-9][\w-]*"
-                       r"(?:[= ][A-Za-z0-9_.\[\]<>|-]*)?(?:\s*,\s*-[A-Za-z0-9?])*)\s{1,}(.*)$")
+                       r"(?:[= ][A-Za-z0-9_.\[\]<>|-]*)?(?:\s*,\s*--?[A-Za-z0-9][\w-]*)*)\s{1,}(.*)$")
 _FLAG = re.compile(r"--?[A-Za-z0-9][\w-]*")
 
 
