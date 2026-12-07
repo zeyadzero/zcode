@@ -1232,6 +1232,7 @@ class QueryTab(QWidget):
         em = QMenu(exp)
         em.addAction("CSV", lambda: panel.export(self, "csv"))
         em.addAction("JSON", lambda: panel.export(self, "json"))
+        em.addAction(T("شجرة الخطة | plan tree"), lambda: panel.plan_tree(self))
         em.addAction(T("Excel (.xlsx)"), lambda: panel.export(self, "xlsx"))
         em.addAction("SQL", lambda: panel.export(self, "sql"))
         em.addSeparator()
@@ -3400,6 +3401,95 @@ class DBPanel(QWidget):
             return ([(T("خطة | plan"), cols, rows)], None, msg)
 
         self._start_bg(tab, b, work)
+
+    def plan_tree(self, tab):
+        """A drawn plan: EXPLAIN (FORMAT JSON) as a tree, one node per plan step."""
+        import threading
+        from PyQt5.QtCore import QTimer
+        b = self._backends.get(tab._conn)
+        if not b:
+            return
+        q = tab.query_text()
+        if not q:
+            return
+        if b.kind != "PostgreSQL":
+            set_textT(self.status, T("شجرة الخطة على PostgreSQL فقط | "
+                                     "the plan tree is PostgreSQL only"))
+            return
+        holder = {}
+
+        def work():
+            try:
+                with b._lock:
+                    _c, rows, _m = b.execute("EXPLAIN (FORMAT JSON) " + q)
+                holder["rows"] = rows
+            except Exception as e:
+                holder["err"] = "%s" % e
+
+        th = threading.Thread(target=work, daemon=True)
+        th.start()
+
+        def check():
+            if th.is_alive():
+                QTimer.singleShot(120, check)
+                return
+            if holder.get("err"):
+                set_textT(tab.count, T("خطأ | error: %s" % holder["err"]))
+                return
+            try:
+                doc = holder["rows"][0][0]
+                if isinstance(doc, (str, bytes)):
+                    doc = json.loads(doc)
+                plan = doc[0]["Plan"] if isinstance(doc, list) else doc["Plan"]
+            except Exception as e:
+                set_textT(tab.count, T("تعذّرت قراءة الخطة | cannot read the plan: %s" % e))
+                return
+            self._plan_dialog(plan)
+
+        QTimer.singleShot(120, check)
+
+    def _plan_dialog(self, plan):
+        d = QDialog(self)
+        d.setWindowTitle(T("خطة التنفيذ | execution plan"))
+        d.resize(940, 520)
+        lay = QVBoxLayout(d)
+        tree = QTreeWidget()
+        tree.setHeaderLabels([T("الخطوة | step"), "cost", T("صفوف | rows"), "time (ms)"])
+        tree.setUniformRowHeights(True)
+        lay.addWidget(tree, 1)
+
+        def add(parent, node):
+            label = str(node.get("Node Type") or "")
+            det = node.get("Join Type") or node.get("Index Name") or node.get("Relation Name") or ""
+            if det:
+                label += "  [%s]" % det
+            cost = "%s..%s" % (node.get("Startup Cost", ""), node.get("Total Cost", ""))
+            rows = str(node.get("Plan Rows", ""))
+            if "Actual Rows" in node:
+                rows += " (%s)" % node.get("Actual Rows")
+            tms = ""
+            if "Actual Total Time" in node:
+                tms = "%.3f" % float(node.get("Actual Total Time") or 0)
+            it = QTreeWidgetItem([label, cost, rows, tms])
+            if parent is None:
+                tree.addTopLevelItem(it)
+            else:
+                parent.addChild(it)
+            for ch in node.get("Plans") or []:
+                add(it, ch)
+            return it
+
+        add(None, plan)
+        tree.expandAll()
+        for c in range(4):
+            tree.resizeColumnToContents(c)
+        close = QPushButton(T("إغلاق | close"))
+        close.clicked.connect(d.accept)
+        row = QHBoxLayout()
+        row.addStretch(1)
+        row.addWidget(close)
+        lay.addLayout(row)
+        d.exec_()
 
     def cancel_query(self, tab):
         b = self._backends.get(tab._conn)
