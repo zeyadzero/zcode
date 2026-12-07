@@ -10,6 +10,7 @@ from PyQt5.QtCore import Qt
 
 from . import dbstudio
 from .i18n import set_textT, pick
+from .i18n import current_lang as _cur_lang
 from .i18n import T
 
 
@@ -30,7 +31,8 @@ class SessionsDialog(QDialog):
     def __init__(self, backend, parent=None):
         super().__init__(parent)
         self.backend = backend
-        self.setWindowTitle("الجلسات | sessions - %s" % backend.kind)
+        self._i18n_title = "sessions - %s | الجلسات - %s" % (backend.kind, backend.kind)
+        self.setWindowTitle(pick(self._i18n_title, _cur_lang()))
         self.resize(860, 480)
         lay = QVBoxLayout(self)
         self.table = QTableWidget(0, 0)

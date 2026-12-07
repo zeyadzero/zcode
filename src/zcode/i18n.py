@@ -217,6 +217,11 @@ def apply_language(root, lang, app=None):
         if tl is not None and (w is tl or tl.isAncestorOf(w)):
             return True
         return False
+    from PyQt5.QtWidgets import QDialog
+    for _d in ([root] if isinstance(root, QDialog) else []) + root.findChildren(QDialog):
+        _pair = getattr(_d, "_i18n_title", None)
+        if _pair:
+            _d.setWindowTitle(pick(_pair, lang))
     from PyQt5.QtWidgets import QTreeWidget, QListWidget
     for w in root.findChildren(QLabel):
         if not _managed(w):
