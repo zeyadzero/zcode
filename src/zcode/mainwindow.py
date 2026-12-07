@@ -322,6 +322,9 @@ class MainWindow(HubHost, QMainWindow):
         from .devcmd import CommandPanel
         self.devcmd_panel = CommandPanel(self._devcmd_run, term=self._devcmd_term)
         self.tools_tabs.addTab(self.devcmd_panel, T("Command | الأوامر"))
+        from .cmdexplain import CmdExplainPanel
+        self.cmdexplain_panel = CmdExplainPanel()
+        self.tools_tabs.addTab(self.cmdexplain_panel, T("Explain | اشرح"))
         from .pdfcode import PdfCodePage
         self.pdfcode_panel = PdfCodePage()
         from .vaultui import VaultPage as NotesVaultPage
