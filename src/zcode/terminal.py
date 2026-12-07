@@ -723,7 +723,11 @@ class TerminalTabs(QWidget):
             return cur
         t = self.new_tab()
         if t is not None:
-            t.run_command("sudo -i")
+            # 3.92.x: sudo -i on its own starts the ROOT account's login shell, so the
+            # shell picked in the header was silently ignored for the root tab. Pass the
+            # picked shell through, so root opens the shell he chose.
+            _picked = (self.shell_box.currentData() or "").strip()
+            t.run_command("sudo -i %s" % shlex.quote(_picked) if _picked else "sudo -i")
             j = self.tabs.indexOf(t)
             if j >= 0:
                 self.tabs.setTabText(j, "root")
