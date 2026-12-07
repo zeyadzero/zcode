@@ -693,7 +693,7 @@ class MainWindow(HubHost, QMainWindow):
 
     def _build_statusbar(self):
         self.sb_file = QLabel("—")
-        self.sb_pos = QLabel("Ln 1, Col 1")
+        self.sb_pos = QLabel("سطر ١، عمود ١ | Ln 1, Col 1")
         self.sb_lang = QLabel("")
         hint = QLabel("Tab: accept suggestion · Alt+←/→: panes · Ctrl+`: terminal · Ctrl+P: quick open · F5: debug · Ctrl+F5: run | "
                       "Tab: يقبل الاقتراح · Alt+←/→: تنقل · Ctrl+`: الطرفية · Ctrl+P: فتح سريع · F5: تتبع · Ctrl+F5: تشغيل")
@@ -1861,7 +1861,7 @@ class MainWindow(HubHost, QMainWindow):
         g.setTabText(i, ("● " if ed.isModified() else "") + base)
 
     def _update_pos(self, line, index):
-        self.sb_pos.setText(f"Ln {line + 1}, Col {index + 1}")
+        self.sb_pos.setText(T("سطر %d، عمود %d | Ln %d, Col %d" % (line + 1, index + 1, line + 1, index + 1)))
 
     def _open_pdf_tool(self, path):
         """3.92.6 (row 29): show the PDF tool with this file in its read tab,
@@ -2889,7 +2889,7 @@ class MainWindow(HubHost, QMainWindow):
         for ed in self._all_editors():
             ed.set_whitespace_visible(on)
         self.statusBar().showMessage(
-            "whitespace dots: " + ("on | مفعّل" if on else "off | معطّل"), 2000)
+            "whitespace dots | نقط المسافات: " + ("on | مفعّل" if on else "off | معطّل"), 2000)
 
     def toggle_autosave(self):
         self._autosave_on = not getattr(self, "_autosave_on", False)

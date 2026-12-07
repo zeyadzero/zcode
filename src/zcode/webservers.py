@@ -610,7 +610,7 @@ class ServerPage(QWidget):
         on.clicked.connect(lambda: self.priv("mod_on", self.mod_name.text().strip()))
         off = QPushButton("a2dismod")
         off.clicked.connect(lambda: self.priv("mod_off", self.mod_name.text().strip()))
-        vh = QPushButton("Virtual hosts (-S) | Virtual Hosts")
+        vh = QPushButton("الاستضافة الافتراضية (-S) | Virtual hosts (-S)")
         vh.clicked.connect(lambda: self.bin and self.runner.run("vhosts", self.bin, ["-S"]))
         for x in (self.mod_name, on, off, vh):
             r.addWidget(x)

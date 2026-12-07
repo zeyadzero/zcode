@@ -415,7 +415,7 @@ class PackagesPanel(QWidget):
             try:
                 with open(os.path.join(project, "Cargo.toml"), encoding="utf-8") as f:
                     self._rows = parse_cargo_toml(f.read())
-                self.status.setText("Dependencies from Cargo.toml (declared, not resolved). " + note)
+                self.status.setText(T("التبعيات من Cargo.toml (معلنة، مش محلولة). | Dependencies from Cargo.toml (declared, not resolved). ") + note)
             except Exception:
                 self._rows = []
                 self.status.setText(T("No Cargo.toml in this folder. | لا يوجد Cargo.toml"))

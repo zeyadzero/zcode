@@ -86,7 +86,7 @@ class FileDiffPage(QWidget):
         self.unified = QPlainTextEdit()
         self.unified.setReadOnly(True)
         self.view.addTab(self.side, "side by side | جنبًا إلى جنب")
-        self.view.addTab(self.unified, "unified")
+        self.view.addTab(self.unified, "unified | موحّد")
         lay.addWidget(self.view, 1)
         self.status = QLabel("")
         lay.addWidget(self.status)
@@ -106,7 +106,7 @@ class FileDiffPage(QWidget):
         uni = list(difflib.unified_diff(
             a, b, fromfile=os.path.basename(lp), tofile=os.path.basename(rp),
             lineterm=""))
-        self.unified.setPlainText("\n".join(uni) if uni else "(identical)")
+        self.unified.setPlainText("\n".join(uni) if uni else "(متطابق) | (identical)")
         # side by side via ndiff
         dark = theme.is_dark(theme.current())
         c_add = QColor("#1e4620") if dark else QColor("#d4f7d4")
@@ -218,7 +218,7 @@ class DiffPanel(QWidget):
         self.file_page = FileDiffPage()
         self.folder_page = FolderDiffPage()
         self.tabs.addTab(self.file_page, icons.icon("files"),
-                         T("Files | ملفات"))
+                         "Files | ملفات")
         self.tabs.addTab(self.folder_page, icons.icon("search"),
-                         T("Folders | مجلدات"))
+                         "Folders | مجلدات")
         lay.addWidget(self.tabs)

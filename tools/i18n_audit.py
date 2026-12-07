@@ -99,6 +99,25 @@ def py_files():
                 yield os.path.join(base, f)
 
 
+FRAG_RE = re.compile(r"\s*(?:\r?\n\s*)?(['\"])((?:[^\\]|\\.)*?)\1")
+
+
+def extend(src, end):
+    """Text of the string literals that Python implicitly concatenates after this one.
+
+    'first half | ' on one line and 'العربية' on the next is ONE literal to Python, and
+    that is how every bilingual pair in this tree is written. Judging only the first
+    fragment counted finished pairs as untranslated work.
+    """
+    text = ""
+    while True:
+        m = FRAG_RE.match(src, end)
+        if not m:
+            return text, end
+        text += m.group(2)
+        end = m.end()
+
+
 def bucket(s):
     if HAS_SPACE.search(s.strip()):
         return "prose"
@@ -115,17 +134,22 @@ def scan_python():
             continue
         hits = []
         for m in CALL_RE.finditer(src):
-            hits.append((m.start(2), m.group(2)))
+            hits.append((m.start(2), m.group(2), m.end(2) + 1))
         for m in CTOR_RE.finditer(src):
-            hits.append((m.start(3), m.group(3)))
+            hits.append((m.start(3), m.group(3), m.end(3) + 1))
         for m in MSGBOX_RE.finditer(src):
-            hits.append((m.start(2), m.group(2)))
-            hits.append((m.start(4), m.group(4)))
+            hits.append((m.start(2), m.group(2), m.end(2) + 1))
+            hits.append((m.start(4), m.group(4), m.end(4) + 1))
         spans = translator_spans(src)
-        for pos, s in hits:
+        for pos, s, lend in hits:
             t = s.strip()
             if not t or AR.search(t) or not WORD2.search(t):
                 continue
+            rest, _e = extend(src, lend)
+            if AR.search(rest):
+                continue   # the Arabic half is in the next fragment of the same literal
+            if rest.strip():
+                t = (t + rest).strip().split("\n")[0][:400]
             if any(a <= pos < b for a, b in spans):
                 continue
             if t.endswith("|"):

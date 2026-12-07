@@ -298,7 +298,7 @@ class ConvertPage(QWidget):
         row.addStretch(1)
         lay.addLayout(row)
         self.src = QPlainTextEdit()
-        self.src.setPlaceholderText("paste JSON, YAML or TOML")
+        self.src.setPlaceholderText("paste JSON, YAML or TOML | الصق JSON أو YAML أو TOML")
         self.dst = OutputBox()
         sp = QSplitter(Qt.Vertical)
         sp.addWidget(self.src)
