@@ -1651,6 +1651,13 @@ class DataTab(QWidget):
         sv.setObjectName("accent")
         sv.clicked.connect(self.save_edits)
         top.addWidget(sv)
+        # undo of the last Save (row 207): the old cell values are kept at write time
+        self.undo_b = QPushButton("تراجع عن آخر تعديل | undo last edit")
+        self.undo_b.setToolTip("يرجّع قيم الخلايا اللي آخر حفظ كتب فوقها | puts back the values the last save overwrote")
+        self.undo_b.setEnabled(False)
+        self.undo_b.clicked.connect(self.undo_last_edit)
+        top.addWidget(self.undo_b)
+        self._undo = None
         self.reload_b, self.add_b, self.del_b, self.save_b = rf, add, dele, sv
         self.msg = QLabel("")
         top.addWidget(self.msg, 1)
@@ -1698,7 +1705,7 @@ class DataTab(QWidget):
         if self._bg is not None:
             self.msg.setText(T("عملية أخرى ما زالت تعمل | another operation is still running"))
             return
-        for b in (self.reload_b, self.add_b, self.del_b, self.save_b):
+        for b in (self.reload_b, self.add_b, self.del_b, self.save_b, self.undo_b):
             b.setEnabled(False)
         w = _Bg(work, self)
         self._bg = w
@@ -1707,6 +1714,7 @@ class DataTab(QWidget):
             self._bg = None
             for b in (self.reload_b, self.add_b, self.del_b, self.save_b):
                 b.setEnabled(True)
+            self.undo_b.setEnabled(self._undo is not None)
             done(payload[0], payload[1])
 
         w.done.connect(_fin)
@@ -1768,12 +1776,14 @@ class DataTab(QWidget):
         self.grid.blockSignals(False)
         self.grid.setSortingEnabled(True)
         self.grid.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
-        if getattr(self, "_pending_msg", ""):
-            self.msg.setText(self._pending_msg)
-            self._pending_msg = ""
         _pk_en = ", ".join(self._pk) or "none, matching on all columns"
         _pk_ar = ", ".join(self._pk) or "لا يوجد: تتم المطابقة بكل الأعمدة"
         self.msg.setText(T("%d rows — PK: %s | %d صف — PK: %s" % (len(rows), _pk_en, len(rows), _pk_ar)))
+        # the line about the save/undo that caused this reload goes LAST: it used to be
+        # written first and then overwritten by the row count, so a save said nothing
+        if getattr(self, "_pending_msg", ""):
+            self.msg.setText(self._pending_msg)
+            self._pending_msg = ""
 
     def _row_orig(self, row):
         it = self.grid.item(row, 0)
@@ -1834,7 +1844,8 @@ class DataTab(QWidget):
                 continue
             keys = self._pk or self._cols
             where = [(c, orig[self._cols.index(c)]) for c in keys]
-            plan.append((row, changes, where))
+            olds = [(c, orig[self._cols.index(c)]) for c, _ in changes]
+            plan.append((row, changes, where, olds))
         if not plan:
             self.msg.setText(T("لا توجد تعديلات | nothing to save"))
             return
@@ -1843,8 +1854,9 @@ class DataTab(QWidget):
         def work():
             ok_n, fail = 0, []
             back = []                     # rows read back from the server after a no-PK write
+            applied = []                  # (where, old values, changes) of the rows that really wrote
             with b._lock:
-                for row, changes, where in plan:
+                for row, changes, where, olds in plan:
                     try:
                         n = b.update_cells(self.table, changes, where)
                         if n == 1 and not self._pk:
@@ -1863,19 +1875,23 @@ class DataTab(QWidget):
                         continue
                     if n == 1:
                         ok_n += 1
+                        applied.append((where, olds, changes))
                     elif n == 0:
                         fail.append("صف %d | row %d: لم يتغير (تغيّر الصف في قاعدة البيانات) | "
                                     "not changed (row no longer matches)" % (row + 1, row + 1))
                     else:
                         fail.append("صف %d | row %d: أُلغي. عدد الصفوف المتأثرة: %d | "
                                     "cancelled - would touch %d rows" % (row + 1, row + 1, n, n))
-            return ok_n, fail, back
+            return ok_n, fail, back, applied
 
         def done(kind, data):
             if kind == "err":
                 self.msg.setText(T("خطأ | error: %s" % data))
                 return
-            ok_n, fail, back = data
+            ok_n, fail, back, applied = data
+            if applied:
+                self._undo = {"rows": applied}
+                self.undo_b.setEnabled(True)
             if fail:
                 self.msg.setText(T("تم حفظ %d وفشل %d | saved %d, failed %d — %s"
                                    % (ok_n, len(fail), ok_n, len(fail), fail[0])))
@@ -1918,6 +1934,60 @@ class DataTab(QWidget):
             self.reload()
             if ok_n:
                 self.panel.record_history("-- edit %s" % self.table)
+
+        self._bg_run(work, done)
+
+    def _undo_where(self, where, changes):
+        """The WHERE that still finds the row: a key column that was edited is matched on
+        its new value, every other key on the value the row had when it was read."""
+        new = dict(changes)
+        return [(c, new[c] if c in new else v) for c, v in where]
+
+    def undo_last_edit(self):
+        """Put back the cell values the last Save wrote over. One level: the record is
+        dropped once it is used, and it covers cell edits saved from this tab only."""
+        rec = self._undo
+        if not rec or not rec.get("rows"):
+            self.msg.setText(T("مفيش تعديل محفوظ يترجع | nothing saved to undo"))
+            return
+        b = self.backend
+        table = self.table
+        jobs = [(self._undo_where(where, changes), olds)
+                for where, olds, changes in rec["rows"]]
+
+        def work():
+            ok_n, fail = 0, []
+            with b._lock:
+                for where, olds in jobs:
+                    try:
+                        n = b.update_cells(table, olds, where)
+                    except Exception as e:
+                        fail.append(str(e))
+                        try:
+                            b._db.rollback()
+                        except Exception:
+                            pass
+                        continue
+                    if n == 1:
+                        ok_n += 1
+                    else:
+                        fail.append(T("صف لم يرجع: %d صف مطابق | row not restored: %d matched") % (n, n))
+            return ok_n, fail
+
+        def done(kind, data):
+            if kind == "err":
+                self.msg.setText(T("خطأ | error: %s" % data))
+                return
+            ok_n, fail = data
+            self._undo = None
+            self.undo_b.setEnabled(False)
+            if ok_n:
+                self.panel.record_history("-- undo edit %s" % table)
+            self._pending_msg = (
+                T("تم التراجع ✓ الصفوف: %d | undone %d row(s)" % (ok_n, ok_n)) if not fail else
+                T("تم التراجع عن %d وفشل %d | undone %d, failed %d — %s"
+                  % (ok_n, len(fail), ok_n, len(fail), fail[0])))
+            self.reload()
 
         self._bg_run(work, done)
 
