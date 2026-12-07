@@ -61,7 +61,9 @@ class CmdExplainPanel(QWidget):
                 lines.append("    %s%s  %s  (line %d)" % (f["flag"], extra, f["text"], f["line"]))
             for a in r["args"]:
                 lines.append("    arg: %s" % a)
-            if r["not_found"]:
+            if r.get("missing_cmd"):
+                missing += 1          # the note already says the name is not a command here
+            elif r["not_found"]:
                 missing += len(r["not_found"])
                 lines.append("    not found on this machine's page: %s" % ", ".join(r["not_found"]))
             if r.get("note"):

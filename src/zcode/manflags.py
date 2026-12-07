@@ -38,19 +38,45 @@ def _clean(text):
     return re.sub(r".\x08", "", text)
 
 
+def _run_man(cmd):
+    """(text, ok) from man, and ok is False unless man both exited 0 and printed a page.
+    man's own "No manual entry" goes to stderr, and man will happily show a FILE as if it
+    were a manual page, so the exit code and stderr are checked before stdout is trusted."""
+    try:
+        p = subprocess.run(["man", "-P", "cat", cmd], capture_output=True, timeout=_TIMEOUT,
+                           env={"LC_ALL": "C", "LANG": "C", "PATH": "/usr/local/bin:/usr/bin:/bin"})
+    except Exception:
+        return "", False
+    err = p.stderr.decode("utf-8", "replace")
+    out = p.stdout.decode("utf-8", "replace")
+    if p.returncode != 0 or re.search(r"No manual entry|No such file or directory|^man: ", err, re.M):
+        return "", False
+    if re.search(r"No manual entry|No such file or directory|^man: ", out.strip()[:200], re.M):
+        return "", False
+    return _clean(out), bool(out.strip())
+
+
+def resolve(cmd):
+    """The path of a real command on this machine, or '' when the name is not a command at all.
+    A path is never resolved: man would show the file itself as if it were a manual page."""
+    if not cmd or "/" in cmd:
+        return ""
+    return shutil.which(cmd) or ""
+
+
 def doc_text(cmd):
-    """(text, source) for a command, from its man page or its own --help."""
+    """(text, source) for a command, from its man page or its own --help.
+    Nothing is read for a name that is not installed and for anything with a slash in it."""
     if cmd in _CACHE:
         return _CACHE[cmd]
     text, src = "", ""
-    if shutil.which(cmd) and shutil.which("man"):
-        text = _run(["man", "-P", "cat", cmd])
-        src = "man %s" % cmd
-        if re.search(r"No manual entry|No such file or directory|^man: ", text.strip()[:200], re.M):
-            text, src = "", ""        # man is installed but this page is not on the machine
-    text = _clean(text)
-    if not text.strip():
-        text = _clean(_run([cmd, "--help"]))
+    path = resolve(cmd)
+    if path and shutil.which("man"):
+        text, ok = _run_man(cmd)
+        if ok:
+            src = "man %s" % cmd
+    if path and not text.strip():
+        text = _clean(_run([path, "--help"]))
         src = "%s --help" % cmd
     if not text.strip():
         text, src = "", ""
@@ -131,8 +157,17 @@ def explain(cmdline):
         opts = options(cmd)
         text, src = doc_text(cmd)
         rec = {"cmd": cmd, "source": src, "has_doc": bool(text), "flags": [],
-               "args": [], "not_found": [], "note": ""}
-        if text and not opts:
+               "args": [], "not_found": [], "note": "", "missing_cmd": not bool(resolve(cmd))}
+        if not resolve(cmd):
+            if "/" in cmd:
+                rec["note"] = ("this is a path, not a command on PATH: %s - only commands are "
+                               "explained, a file is never read as if it were its own manual page" % cmd)
+            else:
+                rec["note"] = ("this machine has no such command: %s - check the name, or install it" % cmd)
+        elif not text and not opts:
+            rec["note"] = ("this machine has no manual page for %s and its --help printed nothing, "
+                           "so there is nothing to quote" % cmd)
+        elif text and not opts:
             # some tools print only a usage synopsis from --help (ssh does): say that,
             # rather than letting an empty list read as "this command has no options"
             rec["note"] = ("this machine has no man page for %s and its --help carries only a usage "
