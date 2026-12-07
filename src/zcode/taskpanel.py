@@ -198,7 +198,7 @@ class TaskPanel(QWidget):
         text = "".join(self._out)
         self.proc = None
         self.stop_btn.setEnabled(False)
-        mark = T("OK | تمام") if code == 0 else T("FAILED | فشل")
+        mark = T("OK | موافق") if code == 0 else T("FAILED | فشل")
         self.status.setText("%s - %s" % (mark, summarize(text, code)))
         self.last_result = (t["name"], code, summarize(text, code))
 

@@ -47,7 +47,7 @@ class NewTableDialog(QDialog):
         lay.addWidget(self.cols, 1)
         row = QHBoxLayout()
         add = QPushButton("+ عمود | column")
-        rm = QPushButton("- حذف المحدد | remove selected")
+        rm = QPushButton("إزالة المحدد | remove selected")
         add.clicked.connect(lambda: self._add_col())
         rm.clicked.connect(lambda: self.cols.removeRow(self.cols.currentRow()) if self.cols.currentRow() >= 0 else None)
         row.addWidget(add)
@@ -205,7 +205,7 @@ class EditTableDialog(QDialog):
         cl.addLayout(row2)
         row3 = QHBoxLayout()
         self.trunc = QPushButton("تفريغ الجدول | truncate table")
-        self.dropt = QPushButton("مسح الجدول | drop table")
+        self.dropt = QPushButton("حذف الجدول | drop table")
         self.trunc.clicked.connect(self._truncate)
         self.dropt.clicked.connect(self._drop_table)
         row3.addStretch(1)
@@ -281,7 +281,7 @@ class EditTableDialog(QDialog):
             krow2.addWidget(w)
         kl.addLayout(krow2)
         tabs.addTab(kw, "القيود | constraints")
-        close = QPushButton("قفل | close")
+        close = QPushButton("إغلاق | close")
         close.clicked.connect(self.accept)
         lay.addWidget(close)
         self._reload()
@@ -375,15 +375,15 @@ class EditTableDialog(QDialog):
                                     "تم تفريغ %s | %s is empty now" % (self.table, self.table))
 
     def _drop_table(self):
-        if QMessageBox.question(self, "drop table | مسح جدول",
+        if QMessageBox.question(self, "drop table | حذف الجدول",
                                 "امسح الجدول %s نهائي؟ | drop table %s for good?" % (self.table, self.table)) != QMessageBox.Yes:
             return
         try:
             st = dbmigrate.sql_drop_table(self.backend.kind, self.table)
         except Exception as e:
-            QMessageBox.warning(self, "drop table | مسح جدول", "%s" % e)
+            QMessageBox.warning(self, "drop table | حذف الجدول", "%s" % e)
             return
-        if self._apply(st, "مسح الجدول | drop table"):
+        if self._apply(st, "حذف الجدول | drop table"):
             self.dropped = True
             self.accept()
 
@@ -403,16 +403,16 @@ class EditTableDialog(QDialog):
         self._apply(st, "مسح عمود | drop column")
 
     def _rename(self):
-        new, ok = QInputDialog.getText(self, "rename table | تغيير الاسم",
+        new, ok = QInputDialog.getText(self, "rename table | إعادة تسمية الجدول",
                                        "الاسم الجديد | new name:", text=self.table)
         if not ok or not new.strip() or new.strip() == self.table:
             return
         try:
             st = dbmigrate.sql_rename_table(self.backend.kind, self.table, new.strip())
         except Exception as e:
-            QMessageBox.warning(self, "rename | تغيير الاسم", "%s" % e)
+            QMessageBox.warning(self, "rename | إعادة تسمية", "%s" % e)
             return
-        if not self._apply(st, "تغيير اسم الجدول | rename table"):
+        if not self._apply(st, "إعادة تسمية الجدول | rename table"):
             return
         self.table = new.strip()
         self._i18n_title = "تصميم %s | design %s" % (self.table, self.table)
@@ -445,9 +445,9 @@ class EditTableDialog(QDialog):
         try:
             st = dbmigrate.sql_drop_index(self.backend.kind, self.table, name)
         except Exception as e:
-            QMessageBox.warning(self, "drop index | مسح فهرس", "%s" % e)
+            QMessageBox.warning(self, "drop index | حذف الفهرس", "%s" % e)
             return
-        self._apply(st, "مسح فهرس | drop index")
+        self._apply(st, "حذف الفهرس | drop index")
 
     def _reload_cons(self):
         self.cons.setRowCount(0)

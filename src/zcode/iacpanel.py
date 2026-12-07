@@ -165,7 +165,7 @@ class IaCPanel(QWidget):
             "أسعار مرجعية قابلة للتعديل وليست عروضًا حية - ضع سعر المزوّد الحقيقي قبل الاعتماد على الإجمالي."))
         self.cost_table = QTableWidget(0, 4)
         self.cost_table.setHorizontalHeaderLabels(
-            ["item | البند", "$/hour | $/ساعة", "count | العدد", "hours/day | ساعات/يوم"])
+            ["item | العنصر", "$/hour | $/ساعة", "count | العدد", "hours/day | ساعات/يوم"])
         self.cost_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         lay.addWidget(self.cost_table, 1)
         presets = [

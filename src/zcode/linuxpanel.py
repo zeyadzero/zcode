@@ -131,7 +131,7 @@ def overview_facts():
         ("host | المضيف", u.nodename),
         ("distro | التوزيعة", distro or "?"),
         ("kernel | النواة", u.release),
-        ("uptime | يعمل منذ", uptime or "?"),
+        ("uptime | زمن التشغيل", uptime or "?"),
         ("CPU", "%d cores | أنوية" % (os.cpu_count() or 1)),
         ("memory | الذاكرة", "%d / %d MB" % (used, total)),
         ("load | الحمل", load or "?"),
@@ -221,7 +221,7 @@ class SystemdPage(CmdRunner):
         lay.addWidget(self.table, 1)
         row2 = QHBoxLayout()
         for label, action in (("Start | تشغيل", "start"), ("Stop | إيقاف", "stop"),
-                              ("Restart | إعادة", "restart"), ("Status | الحالة", "status")):
+                              ("Restart | إعادة تشغيل", "restart"), ("Status | الحالة", "status")):
             b = QPushButton(label)
             b.clicked.connect(lambda _c=False, a=action: self._act(a))
             row2.addWidget(b)
@@ -583,7 +583,7 @@ class LinuxTabsPanel(QWidget):
         self.tabs.addTab(self.procs, "Processes | العمليات")
         self.tabs.addTab(self.disks, "Disks | الأقراص")
         self.tabs.addTab(self.perms, "Perms | الصلاحيات")
-        self.tabs.addTab(self.backup, "Backup | نسخ")
+        self.tabs.addTab(self.backup, "Backup | نسخ احتياطي")
         self.tabs.addTab(self.sshconfig, "SSH config | إعداد SSH")
         self.tabs.addTab(self.firewall, "Firewall | جدار الحماية")
 

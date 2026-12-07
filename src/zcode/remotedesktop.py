@@ -332,7 +332,7 @@ class RemotePanel(QWidget):
         form.addRow("Domain | الدومين", self.f_domain)
         form.addRow("Screen | الشاشة", self.f_res)
         form.addRow("Security | الأمان", self.f_sec)
-        form.addRow("Client | البرنامج", self.f_client)
+        form.addRow("Client | عميل", self.f_client)
         form.addRow("", self.f_clip)
         form.addRow("", self.f_cert)
         rl.addLayout(form)
@@ -365,7 +365,7 @@ class RemotePanel(QWidget):
             br.addWidget(b)
         rl.addLayout(br)
         self.tree = QTreeWidget()
-        self.tree.setHeaderLabels(["Session | الجلسة", "Client | البرنامج", "PID", "Started | بدأت"])
+        self.tree.setHeaderLabels(["Session | الجلسة", "Client | عميل", "PID", "Started | بدأ"])
         self.tree.setRootIsDecorated(False)
         self.tree.header().setSectionResizeMode(QHeaderView.ResizeToContents)
         self.tree.setMaximumHeight(110)
@@ -474,7 +474,7 @@ class RemotePanel(QWidget):
     def _device_state(self, p, running):
         """What the card says about this machine right now, in words."""
         if (p.get("name") or p.get("host")) in running:
-            return "running | شغّال"
+            return "running | يعمل"
         clients = RDP_CLIENTS if p.get("protocol") == "rdp" else VNC_CLIENTS
         if not any(self.found.get(c) for c in clients):
             return "no client installed | مفيش برنامج مثبّت"

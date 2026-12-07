@@ -54,7 +54,7 @@ SHORTCUT_TABLE = [
      lambda w: (lambda: w.current_editor() and w.current_editor().select_all_occurrences())),
     ("format_document", "format document | نسّق المستند", "Ctrl+Alt+L", lambda w: w._lsp_format),
     ("lsp_servers", "language servers | خوادم اللغة", "Ctrl+Alt+Shift+S", lambda w: w.show_lsp_servers),
-    ("rename_symbol", "rename symbol | غيّر اسم الرمز", "Ctrl+R",
+    ("rename_symbol", "rename symbol | إعادة تسمية الرمز", "Ctrl+R",
      lambda w: w._lsp_rename),
     ("fold_toggle", "fold/unfold block | اطوِ أو افرد البلوك", "Ctrl+Shift+[",
      lambda w: (lambda: w.current_editor() and w.current_editor().fold_toggle_current())),
@@ -66,7 +66,7 @@ SHORTCUT_TABLE = [
      lambda w: (lambda: w.current_editor() and w.current_editor().goto_bracket())),
     ("goto_symbol", "go to symbol | انتقال إلى رمز", "Ctrl+Shift+O",
      lambda w: w.goto_symbol),
-    ("format_doc", "format document | نسّق الملف", "Shift+Alt+F",
+    ("format_doc", "format document | نسّق المستند", "Shift+Alt+F",
      lambda w: w.format_document),
 ]
 

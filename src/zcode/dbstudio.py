@@ -1243,7 +1243,7 @@ def list_views(backend):
             "JOIN sys.schemas s ON s.schema_id = v.schema_id "
             "JOIN sys.sql_modules m ON m.object_id = v.object_id "
             "WHERE v.is_ms_shipped = 0 ORDER BY 1")[:2]
-    raise RuntimeError("Views غير متاحة في %s | views not available for %s" % (kind, kind))
+    raise RuntimeError("views غير متاحة في %s | views not available for %s" % (kind, kind))
 
 
 def view_definition(backend, name):

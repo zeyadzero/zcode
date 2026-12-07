@@ -31,7 +31,7 @@ class MultiServerPanel(QWidget):
         super().__init__()
         lay = QVBoxLayout(self)
         row = QHBoxLayout()
-        self.name = QLineEdit(); self.name.setPlaceholderText("اسم | name")
+        self.name = QLineEdit(); self.name.setPlaceholderText("الاسم | name")
         self.host = QLineEdit(); self.host.setPlaceholderText("host or IP | المضيف أو العنوان")
         self.user = QLineEdit(); self.user.setPlaceholderText("user | المستخدم")
         self.port = QLineEdit("22"); self.port.setMaximumWidth(60)
@@ -49,7 +49,7 @@ class MultiServerPanel(QWidget):
         row2 = QHBoxLayout()
         for label, fn in (("اختبر الكل | ping all", self._ping_all),
                           ("احذف المحدد | remove", self._remove),
-                          ("SSH طرفية | ssh terminal", self._ssh)):
+                          ("طرفية SSH | ssh terminal", self._ssh)):
             b = QPushButton(label)
             b.clicked.connect(fn)
             row2.addWidget(b)

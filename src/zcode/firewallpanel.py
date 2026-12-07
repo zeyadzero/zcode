@@ -111,7 +111,7 @@ class UfwPage(_FwPage):
         self.delnum = QLineEdit()
         self.delnum.setFixedWidth(70)
         row.addWidget(self.delnum)
-        dele = QPushButton("delete | مسح")
+        dele = QPushButton("delete | حذف")
         dele.clicked.connect(self._delete)
         row.addWidget(dele)
         row.addStretch(1)

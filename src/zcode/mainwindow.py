@@ -378,7 +378,7 @@ class MainWindow(HubHost, QMainWindow):
                      (self.todo_panel, "TODO"),
                      (self.snippet_panel, "Snippets | المقتطفات"),
                      (self.toolbox_panel, "Toolbox | صندوق الأدوات"),
-                     (self.diff_panel, "Diff | الفروقات"),
+                     (self.diff_panel, "Diff | فروقات"),
                      (self.shell_trace, "ShTrace"),
                      (self.browser_panel, "Browser | المتصفح"),
                      (self.outline_panel, "Outline | مخطط الرموز"),
@@ -744,7 +744,7 @@ class MainWindow(HubHost, QMainWindow):
         self.act_dbg_out = A("Step out | خروج", lambda: self.debug_panel.step("stepOut"), "Shift+F11")
         self.act_dbg_stop = A("Stop debugging | إيقاف التنقيح", lambda: self.debug_panel.stop_action(), "Shift+F5")
         self.act_dbg_restart = A("Restart debugging | إعادة التنقيح", lambda: self.debug_panel.restart(), "Ctrl+Shift+F5")
-        self.act_dbg_cont = A("Continue | كمّل", lambda: self.debug_panel.step("continue"))
+        self.act_dbg_cont = A("Continue | متابعة", lambda: self.debug_panel.step("continue"))
         self.act_dbg_cond = A("Edit breakpoint (condition / log) | تعديل نقطة توقف (شرط / رسالة)",
                               self._edit_breakpoint, "Shift+F9")
         self.act_dbg_tocursor = A("Run to cursor | أكمل حتى السطر",
@@ -1011,7 +1011,7 @@ class MainWindow(HubHost, QMainWindow):
             m_view.addAction(a)
         m_lang = _menu("Language | اللغة")
         for label, fn in (("Format Document | تنسيق المستند", self._lsp_format),
-                          ("Rename Symbol | تغيير اسم الرمز", self._lsp_rename),
+                          ("Rename Symbol | إعادة تسمية الرمز", self._lsp_rename),
                           ("Symbol Help | مساعدة الرمز",
                            lambda: self.current_editor() and self._lsp_hover(self.current_editor())),
                           ("Language Servers | خوادم اللغة", self.show_lsp_servers),
@@ -1379,7 +1379,7 @@ class MainWindow(HubHost, QMainWindow):
             ("Run + capture errors | تشغيل مع التقاط الأخطاء", "Ctrl+F5", self.run_capture_current),
             ("Toggle Bookmark | علامة", "Ctrl+F2", lambda: self.current_editor() and self.current_editor().toggle_bookmark()),
             ("Next Bookmark | العلامة التالية", "F2", lambda: self.current_editor() and self.current_editor().next_bookmark()),
-            ("Duplicate Line | كرر السطر", "Ctrl+D", lambda: self.current_editor() and self.current_editor().duplicate_line()),
+            ("Duplicate Line | كرّر السطر", "Ctrl+D", lambda: self.current_editor() and self.current_editor().duplicate_line()),
             ("Move Line Up/Down | حرك السطر", "Alt+Up/Down", lambda: None),
             ("Sort Lines | رتب الأسطر", "", lambda: self.current_editor() and self.current_editor().sort_selected_lines()),
             ("Sort + Dedupe Lines | رتب بدون تكرار", "", lambda: self.current_editor() and self.current_editor().sort_selected_lines(dedupe=True)),
@@ -1775,7 +1775,7 @@ class MainWindow(HubHost, QMainWindow):
             e = ed.SendScintilla(ed.SCI_WORDENDPOSITION, pos, True)
             old = ed.text()[s:e] if e > s else ""
         new, ok = QInputDialog.getText(
-            self, T("Rename symbol | تغيير اسم الرمز"),
+            self, T("Rename symbol | إعادة تسمية الرمز"),
             T("new name for '%s' | الاسم الجديد لـ '%s'" % (old, old)), text=old)
         new = str(new).strip()
         if not ok or not new or new == old:
@@ -2518,7 +2518,7 @@ class MainWindow(HubHost, QMainWindow):
         self.terminal_dock.setVisible(True)
         self.bottom_tabs.setCurrentWidget(self.errors_panel)
         self.errors_panel.set_errors([])
-        self.errors_panel.set_result("قيد التشغيل… | running…")
+        self.errors_panel.set_result("جارٍ التشغيل… | running…")
         proc = QProcess(self)
         proc.setProcessChannelMode(QProcess.MergedChannels)
         proc.setWorkingDirectory(cwd)

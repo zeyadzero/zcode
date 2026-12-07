@@ -53,14 +53,14 @@ class JsonYamlTool(QWidget):
         try:
             if mode == "yaml":
                 if not HAS_YAML:
-                    self.status.setText(T("python3-yaml غير متثبت | not installed"))
+                    self.status.setText(T("python3-yaml غير مثبّت | not installed"))
                     return
                 data = json.loads(text)
                 self.out.setPlainText(yaml.safe_dump(data, allow_unicode=True, sort_keys=False))
                 self.status.setText(T("valid JSON ✓ → YAML | JSON سليم ✓ → YAML"))
             elif mode == "json":
                 if not HAS_YAML:
-                    self.status.setText(T("python3-yaml غير متثبت | not installed"))
+                    self.status.setText(T("python3-yaml غير مثبّت | not installed"))
                     return
                 data = yaml.safe_load(text)
                 self.out.setPlainText(json.dumps(data, ensure_ascii=False, indent=2))

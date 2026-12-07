@@ -23,7 +23,7 @@ def ask(parent, title, text, note=""):
     box.setText(isolate(T(text)))
     if note:
         box.setInformativeText(T(note))
-    go = box.addButton(T("continue | أنكمل"), QMessageBox.AcceptRole)
+    go = box.addButton(T("continue | متابعة"), QMessageBox.AcceptRole)
     stop = box.addButton(T("cancel | إلغاء"), QMessageBox.RejectRole)
     box.setDefaultButton(stop)
     box.setEscapeButton(stop)

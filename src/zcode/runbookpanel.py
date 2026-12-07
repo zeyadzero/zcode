@@ -85,7 +85,8 @@ class RunbookPanel(QWidget):
         # the timeline: every recorded step, in order, with what it did
         self.timeline = QTreeWidget()
         self.timeline.setColumnCount(3)
-        self.timeline.setHeaderLabels([T("# | #"), T("الخطوة | step"), T("ما فعلته | what it did")])
+        # the pair, not T(): the header must follow a later language switch
+        self.timeline.setHeaderLabels(["#", "step | الخطوة", "what it did | ما فعلته"])
         self.timeline.setColumnWidth(0, 44)
         self.timeline.setColumnWidth(1, 300)
         self.timeline.setAlternatingRowColors(True)
@@ -220,6 +221,13 @@ class RunbookPanel(QWidget):
             if r.get("cwd"):
                 top.addChild(QTreeWidgetItem(["", "", T("في %s | in %s" % (r.get("cwd"), r.get("cwd")))]))
         self.timeline.expandToDepth(0)
+
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        try:
+            self.refresh()          # labels are built with the language of the moment
+        except Exception:
+            pass
 
     def refresh(self):
         self.list.clear()

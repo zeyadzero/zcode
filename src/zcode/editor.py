@@ -1122,7 +1122,7 @@ class CodeEditor(QsciScintilla):
         logm.setPlaceholderText(T("i is {i}"))
         v.addWidget(logm)
         row = QHBoxLayout()
-        ok = QPushButton(T("OK | تمام"))
+        ok = QPushButton(T("OK | موافق"))
         ok.setObjectName("accent")
         cancel = QPushButton(T("Cancel | إلغاء"))
         rm = QPushButton(T("Remove breakpoint | احذف نقطة التوقف"))

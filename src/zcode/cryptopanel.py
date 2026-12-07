@@ -80,7 +80,7 @@ class JwtStudio(QWidget):
         lay.addWidget(self.token, 2)
         trow = QHBoxLayout()
         for label, fn in (("Decode | فك الترميز", self.decode),
-                          ("Verify | تحقق", self.verify)):
+                          ("Verify | تحقّق", self.verify)):
             b = QPushButton(label)
             b.clicked.connect(fn)
             trow.addWidget(b)
@@ -288,7 +288,7 @@ class SshKeysTab(CmdRunner):
                           ("Copy public key | انسخ العام", self.copy_pub),
                           ("Add to ssh-agent | ضيف للوكيل", self.agent_add),
                           ("Fix permissions | ظبط الصلاحيات", self.fix_perms),
-                          ("Delete | مسح", self.delete_key)):
+                          ("Delete | حذف", self.delete_key)):
             b = QPushButton(label)
             b.clicked.connect(fn)
             krow.addWidget(b)
@@ -521,7 +521,7 @@ class CertInspector(CmdRunner):
         fetch = QPushButton("Fetch & inspect | جلب وفحص")
         fetch.setObjectName("accent")
         fetch.clicked.connect(self.fetch_cert)
-        op = QPushButton("Open file | فتح ملف")
+        op = QPushButton("Open file | افتح ملف")
         op.clicked.connect(self.open_file)
         row.addWidget(self.host, 1)
         row.addWidget(self.port)

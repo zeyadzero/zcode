@@ -230,8 +230,8 @@ class SecurityTools(QWidget):
         self.t_summary = QLabel("")
         v.addWidget(self.t_summary)
         self.t_tree = QTreeWidget()
-        self.t_tree.setHeaderLabels(["Severity | الدرجة", "Target | الهدف", "ID", "Title | العنوان",
-                                     "Package | الحزمة", "Installed | الحالية", "Fixed / Fix | الإصلاح"])
+        self.t_tree.setHeaderLabels(["Severity | الخطورة", "Target | الهدف", "ID", "Title | العنوان",
+                                     "Package | الحزمة", "Installed | مثبّتة", "Fixed / Fix | الإصلاح"])
         self.t_tree.setRootIsDecorated(False)
         self.t_tree.setSortingEnabled(False)
         self.t_tree.itemDoubleClicked.connect(self._trivy_open)
@@ -491,4 +491,4 @@ class SecurityTools(QWidget):
             self.v_info.setText(T("%d key(s)%s. Values are masked. | القيم مخفية" % (
                 len(self._vault_data), (" (version %s)" % ver) if ver else "")))
         elif job in ("sonar", "v-put"):
-            self.out.appendPlainText("[exit %d] %s" % (code, "done | تمام" if code == 0 else "failed | فشل"))
+            self.out.appendPlainText("[exit %d] %s" % (code, "done | تم" if code == 0 else "failed | فشل"))

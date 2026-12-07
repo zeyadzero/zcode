@@ -146,7 +146,7 @@ class DockerBuilders(QWidget):
         w = QWidget()
         lay = QVBoxLayout(w)
         row = QHBoxLayout()
-        self.svc_name = QLineEdit(); self.svc_name.setPlaceholderText(T("اسم | name"))
+        self.svc_name = QLineEdit(); self.svc_name.setPlaceholderText(T("الاسم | name"))
         self.svc_image = QComboBox(); self.svc_image.setEditable(True)
         for name, _mb in BASE_IMAGES:
             self.svc_image.addItem(name)

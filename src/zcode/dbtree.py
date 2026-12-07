@@ -666,7 +666,7 @@ def load_children(b, d, hide_system=True):
                   ("views", T("Views | العروض")),
                   ("routines", T("Routines | الإجراءات")),
                   ("functions", T("Functions | الدوال")),
-                  ("triggers", T("Triggers | المحفزات"))]
+                  ("triggers", T("Triggers | المشغّلات"))]
         if b.kind == "MySQL":
             groups.append(("events", T("Events | الأحداث")))
         for key, label in groups:
@@ -687,7 +687,7 @@ def load_children(b, d, hide_system=True):
                   ("views", T("Views | العروض")),
                   ("routines", T("Routines | الإجراءات")),
                   ("functions", T("Functions | الدوال")),
-                  ("triggers", T("Triggers | المحفزات"))]
+                  ("triggers", T("Triggers | المشغّلات"))]
         if b.kind == "MySQL":
             groups.append(("events", T("Events | الأحداث")))
         if b.kind == "PostgreSQL":

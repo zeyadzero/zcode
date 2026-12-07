@@ -332,7 +332,7 @@ class ToolInstallerPanel(QWidget):
         if job:
             state = T("Installing | جارٍ التثبيت") if job["action"] == "install" else T("Removing | جارٍ الإزالة")
         else:
-            state = T("Installed | مثبّت") if inst else T("Not installed | غير مثبّت")
+            state = T("Installed | مثبّتة") if inst else T("Not installed | غير مثبّت")
         self.table.item(r, 1).setText(state)
         self.table.item(r, 1).setToolTip(path)
         self.table.item(r, 2).setText(ver or "-")
@@ -459,7 +459,7 @@ class ToolInstallerPanel(QWidget):
         """Say where the file went, in the shared box, like every other save."""
         from .savefeedback import saved
         saved(self, path,
-              what=T("اتسطّبت | installed") if installed else T("اتشالت | removed"),
+              what=T("مثبّتة | installed") if installed else T("اتشالت | removed"),
               note=T("الملف في مجلدك أنت، العملية ما استخدمتش root | "
                      "the file is in your own folder, nothing used root"))
 

@@ -275,8 +275,8 @@ class ServerPage(QWidget):
         self.buttons = {}
         for key, label, fn in (("test", "Test config | اختبر الإعداد", self.test_config),
                                ("refresh", "Refresh | تحديث", self.refresh),
-                               ("reload", "Reload | ريلود", lambda: self.priv("reload")),
-                               ("restart", "Restart | ريستارت", lambda: self.priv("restart")),
+                               ("reload", "Reload | إعادة تحميل", lambda: self.priv("reload")),
+                               ("restart", "Restart | إعادة تشغيل", lambda: self.priv("restart")),
                                ("start", "Start | تشغيل", lambda: self.priv("start")),
                                ("stop", "Stop | إيقاف", lambda: self.priv("stop"))):
             b = QPushButton(label)
@@ -417,7 +417,7 @@ class ServerPage(QWidget):
                     if os.path.isfile(os.path.join(d, n)):
                         entries.append((sub + "/" + n, os.path.join(d, n), None))
         for name, path, on in entries:
-            it = QTreeWidgetItem([name, "" if on is None else (T("yes | أيوه") if on else T("no | لأ")), path])
+            it = QTreeWidgetItem([name, "" if on is None else (T("yes | نعم") if on else T("no | لا")), path])
             it.setData(0, Qt.UserRole, (path, name, on))
             self.files.addTopLevelItem(it)
             if on is not None or name == self.L["main"] or name.startswith("conf.d/"):

@@ -401,7 +401,7 @@ class VagrantPanel(QWidget):
         w = QWidget()
         v = QVBoxLayout(w)
         self.mtree = QTreeWidget()
-        self.mtree.setHeaderLabels(["Machine | الجهاز", "State | الحالة", "Provider | المزود"])
+        self.mtree.setHeaderLabels(["Machine | الجهاز", "State | الحالة", "Provider | المزوّد"])
         self.mtree.setRootIsDecorated(False)
         self.mtree.setMinimumHeight(110)
         self.mtree.header().setSectionResizeMode(0, QHeaderView.ResizeToContents)
@@ -412,7 +412,7 @@ class VagrantPanel(QWidget):
         r1, r2 = QHBoxLayout(), QHBoxLayout()
         for text, act in (("Up | تشغيل", "up"), ("Halt | إيقاف", "halt"),
                           ("Suspend | تعليق", "suspend"), ("Resume | كمّل", "resume"),
-                          ("Reload | إعادة", "reload"), ("Provision | تجهيز", "provision")):
+                          ("Reload | إعادة تحميل", "reload"), ("Provision | تجهيز", "provision")):
             self._btn(text, lambda _=False, a=act: self.machine_action(a), r1)
         self._btn("SSH", self.ssh, r2)
         self._btn("Console | شاشة", self.console, r2)
@@ -429,8 +429,8 @@ class VagrantPanel(QWidget):
         r3.addWidget(self.snaps)
         self._btn("List snapshots | اللقطات", self.snap_list, r3)
         self._btn("Save | احفظ لقطة", self.snap_save, r3)
-        self._btn("Restore | استرجاع", self.snap_restore, r3)
-        self._btn("Delete | مسح", self.snap_delete, r3)
+        self._btn("Restore | استعادة", self.snap_restore, r3)
+        self._btn("Delete | حذف", self.snap_delete, r3)
         v.addLayout(r3)
         self.tabs.addTab(w, "Machines | الأجهزة")
 
@@ -438,7 +438,7 @@ class VagrantPanel(QWidget):
         w = QWidget()
         v = QVBoxLayout(w)
         self.btree = QTreeWidget()
-        self.btree.setHeaderLabels(["Box | الصندوق", "Provider | المزود", "Version | النسخة"])
+        self.btree.setHeaderLabels(["Box | الصندوق", "Provider | المزوّد", "Version | الإصدار"])
         self.btree.setRootIsDecorated(False)
         self.btree.header().setSectionResizeMode(0, QHeaderView.ResizeToContents)
         self.btree.header().setSectionResizeMode(1, QHeaderView.ResizeToContents)
@@ -447,9 +447,9 @@ class VagrantPanel(QWidget):
         r = QHBoxLayout()
         self._btn("List | تحديث", self.box_list, r)
         self._btn("Add… | إضافة", self.box_add, r)
-        self._btn("Remove | مسح", self.box_remove, r)
+        self._btn("Remove | إزالة", self.box_remove, r)
         self._btn("Update | حدّث الصندوق", self.box_update, r)
-        self._btn("Prune | نضّف", self.box_prune, r)
+        self._btn("Prune | نظّف", self.box_prune, r)
         v.addLayout(r)
         self.tabs.addTab(w, "Boxes | الصناديق")
 
@@ -679,7 +679,7 @@ class VagrantPanel(QWidget):
                                 else T("Validation failed, see output. | في خطأ، شوف الأوتبوت"))
         else:
             if not quiet:
-                self.out.appendPlainText("[exit %d] %s" % (code, "done | تمام" if code == 0 else "failed | فشل"))
+                self.out.appendPlainText("[exit %d] %s" % (code, "done | تم" if code == 0 else "failed | فشل"))
             if job in ("up", "halt", "suspend", "resume", "reload", "destroy", "provision"):
                 self.refresh()
             elif job.startswith("box-"):

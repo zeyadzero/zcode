@@ -251,7 +251,7 @@ class PackagesPanel(QWidget):
         lay.addWidget(self.filter)
         split = QSplitter(Qt.Vertical)
         self.tree = QTreeWidget()
-        self.tree.setHeaderLabels(["Package | الحزمة", "Version | النسخة",
+        self.tree.setHeaderLabels(["Package | الحزمة", "Version | الإصدار",
                                    "Latest | الأحدث"])
         self.tree.setRootIsDecorated(False)
         self.tree.setSelectionMode(QTreeWidget.ExtendedSelection)
@@ -389,7 +389,7 @@ class PackagesPanel(QWidget):
                                 % (len(self._outdated), len(self._outdated))))
         else:
             ok = code == 0
-            self.out.appendPlainText("[exit %d] %s" % (code, "done | تمام" if ok else "failed | فشل"))
+            self.out.appendPlainText("[exit %d] %s" % (code, "done | تم" if ok else "failed | فشل"))
             self.refresh()
 
     def cancel(self):

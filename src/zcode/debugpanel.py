@@ -57,7 +57,7 @@ class DebugPanel(QWidget):
         self.start_btn.clicked.connect(self.start)
         row.addWidget(self.start_btn)
         self._step_buttons = []
-        for label, cmd in (("continue | كمّل", "continue"), ("pause | إيقاف", "pause"),
+        for label, cmd in (("continue | متابعة", "continue"), ("pause | إيقاف", "pause"),
                            ("over | تخطٍّ", "next"), ("into | دخول", "stepIn"),
                            ("out | خروج", "stepOut")):
             b = QPushButton(label)
@@ -107,7 +107,7 @@ class DebugPanel(QWidget):
         brow = QHBoxLayout()
         brow.addWidget(QLabel("breakpoints | نقاط التوقف:"))
         brow.addStretch(1)
-        brm = QPushButton("remove | حذف")
+        brm = QPushButton("remove | إزالة")
         brm.clicked.connect(self._bp_remove_selected)
         brall = QPushButton("remove all | حذف الكل")
         brall.clicked.connect(self._bp_remove_all)
@@ -452,13 +452,13 @@ class DebugPanel(QWidget):
             return
         self._stopped = False
         self._set_stepping(False)
-        set_textT(self.status, "Running... | شغّال...")
+        set_textT(self.status, "Running... | جارٍ التشغيل...")
         self._clear_current_line()
         try:
             args = {} if command == "pause" else {"threadId": self._thread_id()}
             self.client.request(command, args)
             if command == "continue":
-                self.out.setPlainText(T("running... | شغّال..."))
+                self.out.setPlainText(T("running... | جارٍ التشغيل..."))
         except DAPError as ex:
             self.out.setPlainText(str(ex))
 

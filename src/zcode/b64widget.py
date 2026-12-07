@@ -45,7 +45,7 @@ class Base64Widget(QWidget):
         self.clear_btn = QPushButton("Clear | مسح")
         row.addWidget(self.clear_btn); row.addStretch(1)
         lay.addLayout(row)
-        lay.addWidget(QLabel("Output | الناتج"))
+        lay.addWidget(QLabel("Output | المخرجات"))
         self.out = QPlainTextEdit(); self.out.setReadOnly(True); lay.addWidget(self.out, 2)
         self.err = QLabel(""); self.err.setObjectName("hint"); lay.addWidget(self.err)
         self.copy_btn = QPushButton("Copy | نسخ"); lay.addWidget(self.copy_btn)

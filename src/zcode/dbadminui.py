@@ -257,7 +257,7 @@ class UsersDialog(QDialog):
             f.addRow("قاعدة | database", db)
             f.addRow("جدول | table", table)
         btns = QHBoxLayout()
-        ok = QPushButton("تنفيذ | apply")
+        ok = QPushButton("تطبيق | apply")
         ok.setObjectName("accent")
         ok.clicked.connect(d.accept)
         btns.addStretch(1)
@@ -369,7 +369,7 @@ class BackupDialog(QDialog):
                 self.backend, p, tables=tables,
                 progress=lambda t: self.status.setText("… %s" % t))
         except Exception as e:
-            QMessageBox.warning(self, "Backup | نسخ", "%s" % e)
+            QMessageBox.warning(self, "Backup | نسخ احتياطي", "%s" % e)
             return
         self.status.setText(T("✓ تم نسخ %d عنصر، %d صف/مفتاح | backed up %d objects, %d rows/keys → %s"
                             % (objs, rows, objs, rows, p)))
@@ -572,7 +572,7 @@ class RoutinesDialog(QDialog):
                    "LANGUAGE plpgsql AS $$\nBEGIN\n  RETURN 1;\nEND;\n$$;")
         else:
             tpl = "-- CREATE %s ..." % rtype
-        name, ok = QInputDialog.getText(self, "اسم | name", "اسم الإجراء/الدالة | routine name:")
+        name, ok = QInputDialog.getText(self, "الاسم | name", "اسم الإجراء/الدالة | routine name:")
         if not ok or not name.strip():
             return
         d = RoutineEditDialog(self.backend, name.strip(), rtype, tpl, self)

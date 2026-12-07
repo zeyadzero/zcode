@@ -73,7 +73,7 @@ class SnippetPanel(QWidget):
         row.addWidget(self.lang, 1)
         lay.addLayout(row)
         self.tree = QTreeWidget()
-        self.tree.setHeaderLabels(["Trigger | الاختصار", "Description | الوصف"])
+        self.tree.setHeaderLabels(["Trigger | المشغّل", "Description | الوصف"])
         self.tree.itemDoubleClicked.connect(self._insert)
         lay.addWidget(self.tree, 1)
         lay.addWidget(QLabel("انقر مرتين للإدخال عند المؤشر | double-click to insert at cursor"))

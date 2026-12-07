@@ -30,7 +30,7 @@ class WordCounter(QWidget):
         self.api = api
         lay = QVBoxLayout(self)
         self.lbl = QLabel("click to count the words of the open file | انقر لعدّ كلمات الملف المفتوح")
-        btn = QPushButton("Count | عدّ")
+        btn = QPushButton("Count | العدد")
         btn.clicked.connect(self.count)
         lay.addWidget(self.lbl)
         lay.addWidget(btn)
@@ -333,7 +333,7 @@ class PluginManagerWidget(QWidget):
             from .savefeedback import saved
             _dest, _ok = os.path.join(PLUGIN_DIR, fn), ok
         except (OSError, ValueError) as e:
-            self._msg_text = "install failed: %s | فشل التسطيب: %s" % (e, e)
+            self._msg_text = "install failed: %s | فشل التثبيت: %s" % (e, e)
             _dest, _ok = None, False
         self.rebuild()
         if _dest:
@@ -356,7 +356,7 @@ class PluginManagerWidget(QWidget):
             from .savefeedback import saved
             _dest, _ok = os.path.join(PLUGIN_DIR, fn), ok
         except (OSError, ValueError) as e:
-            self._msg_text = "install failed: %s | فشل التسطيب: %s" % (e, e)
+            self._msg_text = "install failed: %s | فشل التثبيت: %s" % (e, e)
             _dest, _ok = None, False
         self.rebuild()
         if _dest:
@@ -421,7 +421,7 @@ class PluginManagerWidget(QWidget):
         self._msg.setWordWrap(True)
         lay.addWidget(self._msg)
 
-        gb = QGroupBox("Installed plugins | الإضافات المتسطبة")
+        gb = QGroupBox("Installed plugins | الإضافات المثبّتة")
         gl = QVBoxLayout(gb)
         files = sorted(fn for fn in os.listdir(PLUGIN_DIR)
                        if fn.endswith(".py") and not fn.startswith("_"))
@@ -442,7 +442,7 @@ class PluginManagerWidget(QWidget):
             dl.setObjectName("hint")
             dl.setWordWrap(True)
             row.addWidget(dl, 2)
-            rb = QPushButton("Remove | مسح")
+            rb = QPushButton("Remove | إزالة")
             rb.clicked.connect(lambda _c=False, f=fn: self._remove(f))
             row.addWidget(rb)
             gl.addLayout(row)

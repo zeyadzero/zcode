@@ -257,7 +257,7 @@ class FileExplorer(QWidget):
         return path
 
     def rename(self, p, new_name=None):
-        n = new_name or self._ask_name("Rename | غيّر الاسم", "New name | الاسم الجديد:", os.path.basename(p))
+        n = new_name or self._ask_name("Rename | إعادة تسمية", "New name | الاسم الجديد:", os.path.basename(p))
         if not n or n == os.path.basename(p):
             return None
         dest = os.path.join(os.path.dirname(p), n)

@@ -81,7 +81,7 @@ class LivePage(CmdRunner):
         self.which = which
         lay = QVBoxLayout(self)
         top = QHBoxLayout()
-        top.addWidget(QLabel("namespace | النيم سبيس:"))
+        top.addWidget(QLabel("namespace | النيمسبيس:"))
         self.ns = QLineEdit("default")
         top.addWidget(self.ns, 1)
         self.auto = QCheckBox("auto refresh 5s | تحديث تلقائي")
@@ -105,7 +105,7 @@ class LivePage(CmdRunner):
         for label, fn in (("Logs | السجلات", self.logs),
                           ("Describe | وصف", self.describe),
                           ("Exec shell | إزالة", self.exec_shell),
-                          ("Delete pod | مسح", self.delete_pod)):
+                          ("Delete pod | حذف البود", self.delete_pod)):
             b = QPushButton(label)
             b.clicked.connect(fn)
             brow.addWidget(b)
@@ -169,7 +169,7 @@ class LivePage(CmdRunner):
         if not n:
             return
         r = QMessageBox.question(
-            self, "Delete pod | امسح البود",
+            self, "Delete pod | حذف البود",
             "This runs: kubectl delete pod %s -n %s | سينفّذ: الأمر أعلاه. سيُحذف Pod" % (n, self._ns()))
         if r == QMessageBox.Yes:
             self.run(["kubectl", "delete", "pod", n, "-n", self._ns()],
@@ -193,7 +193,7 @@ class PortForwardPage(QWidget):
         lay.addWidget(note)
         form = QFormLayout()
         self.ns = QLineEdit("default")
-        form.addRow("namespace | النيم سبيس", self.ns)
+        form.addRow("namespace | النيمسبيس", self.ns)
         self.kind = QComboBox()
         self.kind.addItems(["pod", "svc", "deploy"])
         form.addRow("type | النوع", self.kind)
@@ -243,7 +243,7 @@ class PortForwardPage(QWidget):
         proc.start(args[0], args[1:])
         self._procs.append((proc, label))
         self.list.addItem(label)
-        self.out.setPlainText("started | بدأت: " + " ".join(args))
+        self.out.setPlainText("started | بدأ: " + " ".join(args))
 
     def _ended(self, proc, label):
         self._procs = [(p, l) for p, l in self._procs if p is not proc]
@@ -288,7 +288,7 @@ class SecretsEnvPage(CmdRunner):
         self.name = QLineEdit()
         form.addRow("name | الاسم", self.name)
         self.ns = QLineEdit("default")
-        form.addRow("namespace | النيم سبيس", self.ns)
+        form.addRow("namespace | النيمسبيس", self.ns)
         lay.addLayout(form)
         row = QHBoxLayout()
         fetch = QPushButton("Fetch & diff | جلب ومقارنة")

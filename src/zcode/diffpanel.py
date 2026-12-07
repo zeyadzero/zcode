@@ -66,7 +66,7 @@ class FileDiffPage(QWidget):
         self.right.setPlaceholderText("right file | الملف الثاني")
         b2 = QPushButton("...")
         b2.clicked.connect(lambda: self._pick(self.right))
-        go = QPushButton("Diff | مقارنة")
+        go = QPushButton("Diff | فروقات")
         go.clicked.connect(self.diff)
         row.addWidget(self.left, 1)
         row.addWidget(b)

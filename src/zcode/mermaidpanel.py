@@ -75,7 +75,7 @@ class MermaidPanel(QWidget):
         load.clicked.connect(self.load_template)
         bar.addWidget(load)
         bar.addSpacing(12)
-        bar.addWidget(QLabel("Theme | ستايل:"))
+        bar.addWidget(QLabel("Theme | السمة:"))
         self.theme = QComboBox()
         self.theme.addItems(_THEMES)
         bar.addWidget(self.theme)

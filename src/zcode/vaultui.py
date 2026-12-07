@@ -245,7 +245,7 @@ class VaultPage(QWidget):
         self.tags = QListWidget()
         self.side.addTab(self.tags, "Tags | الوسوم")
         self.outline = QListWidget()
-        self.side.addTab(self.outline, "Outline | المخطط")
+        self.side.addTab(self.outline, "Outline | مخطط الرموز")
         rsplit.addWidget(self.side)
         rsplit.setStretchFactor(0, 1)
         rsplit.setSizes([400, 170])
@@ -271,7 +271,7 @@ class VaultPage(QWidget):
         self.search.setPlaceholderText(T("search notes | ابحث في الملاحظات"))
         self.editor.setPlaceholderText(T("pick a note | اختر ملاحظة"))
         for i, pair in enumerate(("Backlinks | الروابط الخلفية", "Tags | الوسوم",
-                                  "Outline | المخطط")):
+                                  "Outline | مخطط الرموز")):
             self.side.setTabText(i, T(pair))
         self.refresh()
         if self.current:
@@ -385,7 +385,7 @@ class VaultPage(QWidget):
             return False
         self.vault.write(self.current, self.editor.toPlainText())
         self.side_refresh()
-        set_textT(self.status, "saved %s | حُفظت %s" % (self.current, self.current))
+        set_textT(self.status, "saved %s | تم حفظ %s" % (self.current, self.current))
         return True
 
     def new_note(self):

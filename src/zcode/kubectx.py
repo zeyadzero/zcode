@@ -164,7 +164,7 @@ class ContextBar(QWidget):
         else:
             err = ""
         if not names:
-            ns, ok = QInputDialog.getText(self, "Namespace | النيم سبيس",
+            ns, ok = QInputDialog.getText(self, "Namespace | النيمسبيس",
                                           (err + "\n" if err else "") + "namespace:", text=self.current_namespace())
             if ok and ns.strip():
                 self._pick_ns(ns.strip())

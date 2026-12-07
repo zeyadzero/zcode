@@ -42,7 +42,7 @@ class WebPreview(QWidget):
         bar.setContentsMargins(8, 3, 8, 3)
         self.label = QLabel(title)
         bar.addWidget(self.label, 1)
-        self.reload_btn = QToolButton(text="Reload | تحديث")
+        self.reload_btn = QToolButton(text="Reload | إعادة تحميل")
         self.reload_btn.clicked.connect(self.reload)
         bar.addWidget(self.reload_btn)
         lay.addLayout(bar)

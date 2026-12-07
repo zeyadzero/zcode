@@ -103,7 +103,7 @@ class GalaxyPage(QWidget):
             row.addWidget(b)
         row.addStretch(1); lay.addLayout(row)
         r2 = QHBoxLayout()
-        self.kind = QComboBox(); self.kind.addItem("role | رول", "role"); self.kind.addItem("collection | كوليكشن", "collection")
+        self.kind = QComboBox(); self.kind.addItem("role | رول", "role"); self.kind.addItem("collection | المجموعة", "collection")
         self.ver = QLineEdit(); self.ver.setPlaceholderText("version (optional) | الإصدار (اختياري)")
         self.b_add = QPushButton("Add to requirements | إضافة إلى requirements")
         for w in (self.kind, self.ver, self.b_add):
@@ -258,7 +258,7 @@ class KubeadmPage(QWidget):
         with open(path, "w", encoding="utf-8") as f:
             f.write(self.out.toPlainText())
         from .i18n import set_textT
-        set_textT(self.status, "Saved %s | تم الحفظ %s" % (path, path))
+        set_textT(self.status, "Saved %s | تم حفظ %s" % (path, path))
         from .savefeedback import saved
         saved(self, path, status=self.status)
         return path

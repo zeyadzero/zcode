@@ -21,7 +21,7 @@ from .i18n import T
 
 DEVICES = [
     ("router", "Router | راوتر", "#D8A03C"),
-    ("switch", "Switch | سويتش", "#4C9BD8"),
+    ("switch", "Switch | تبديل", "#4C9BD8"),
     ("pc", "PC", "#7AB648"),
     ("server", "Server | خادم", "#9B59B6"),
     ("cloud", "Cloud | سحابة", "#8A94B8"),
@@ -286,7 +286,7 @@ class NetCanvas(QGraphicsView):
             menu.addAction(T("change icon | تغيير الأيقونة…"), lambda: self.panel.pick_icon_for(n))
             menu.addAction(T("reset icon | استعادة الأيقونة"), lambda: self.panel.reset_device_icon(n))
             menu.addSeparator()
-            menu.addAction(T("delete | مسح"), lambda: self.panel.delete_device(n))
+            menu.addAction(T("delete | حذف"), lambda: self.panel.delete_device(n))
         elif isinstance(item, LinkItem):
             menu.addAction(T("link up/down | تشغيل/إيقاف Link"),
                            lambda: self.panel.toggle_link(item))

@@ -1539,7 +1539,7 @@ class QueryTab(QWidget):
             if str(r.get("name")) == old_name:
                 r["name"] = new_name
         _save_json(SNIP_FILE, rows)
-        self.count.setText(T("تم تغيير الاسم ✓ | renamed"))
+        self.count.setText(T("تمت إعادة التسمية ✓ | renamed"))
 
     def delete_snippet(self, name):
         rows = _load_json(SNIP_FILE, [])
@@ -2233,7 +2233,7 @@ class _SqlTextDialog(QDialog):
         lay.addWidget(self.view, 1)
         row = QHBoxLayout()
         cp = QPushButton()
-        set_textT(cp, "انسخ | copy")
+        set_textT(cp, "نسخ | copy")
         cp.clicked.connect(self._copy)
         row.addWidget(cp)
         row.addStretch(1)
@@ -2969,7 +2969,7 @@ class DBPanel(QWidget):
                                lambda: self.design_table(data["conn"], data["table"]))
                 menu.addAction(T("تفريغ الجدول | truncate table"),
                                lambda: self.migrate_table(data["conn"], data["table"], "truncate"))
-                menu.addAction(T("مسح الجدول | drop table"),
+                menu.addAction(T("حذف الجدول | drop table"),
                                lambda: self.migrate_table(data["conn"], data["table"], "drop"))
                 menu.addAction(T("استيراد ملف إلى هذا الجدول | import file into this table"),
                                lambda: self.import_file(data["conn"], data["table"]))
@@ -3338,7 +3338,7 @@ class DBPanel(QWidget):
             QMessageBox.warning(self, T("التبعيات | dependencies"), "%s" % e)
             return
         label = {"out": T("يشير إلى | points to"), "in": T("يشير إليه | pointed at by"),
-                 "view": T("عرض | view"), "trigger": T("محفّز | trigger"),
+                 "view": T("عرض | view"), "trigger": T("المشغّل | trigger"),
                  "routine": T("إجراء أو دالة | routine")}
         dlg = QDialog(self)
         dlg.setWindowTitle(T("تبعيات | dependencies") + " - " + str(table))
@@ -3629,7 +3629,7 @@ class DBPanel(QWidget):
         the cancel button has something to cancel (3.92.2)."""
         tab.run_b.setEnabled(False)
         tab.stop_b.setEnabled(True)
-        set_textT(tab.count, "جارٍ التنفيذ… | running…")
+        set_textT(tab.count, "جارٍ التشغيل… | running…")
         set_textT(self.status, "جارٍ التنفيذ… الإيقاف متاح | running… cancel is available")
         w = _Bg(work, tab)
         tab._bg = w
@@ -3696,7 +3696,7 @@ class DBPanel(QWidget):
             tab.sql.setText(item.text(0))
 
     def save_query(self, tab):
-        name, ok = QInputDialog.getText(self, "حفظ | save query", "name:")
+        name, ok = QInputDialog.getText(self, "حفظ الاستعلام | save query", "name:")
         if not ok or not name.strip():
             return
         saved = _load_json(SAVED_FILE, {})

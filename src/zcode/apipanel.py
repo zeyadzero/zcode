@@ -182,7 +182,7 @@ class MockServerPage(_ServerBase):
             "خادم HTTP حقيقي على 127.0.0.1 بالمسارات أدناه. متاح من هذا الجهاز فقط."))
         self.table = QTableWidget(1, 4)
         self.table.setHorizontalHeaderLabels(
-            ["Method | الطريقة", "Path | المسار", "Status | الكود", "Body | الجسم"])
+            ["Method | الطريقة", "Path | المسار", "Status | الكود", "Body | النص"])
         self.table.horizontalHeader().setSectionResizeMode(3, QHeaderView.Stretch)
         for j, v in enumerate(("GET", "/hello", "200", '{"msg": "hi"}')):
             self.table.setItem(0, j, QTableWidgetItem(v))
@@ -195,7 +195,7 @@ class MockServerPage(_ServerBase):
         row.addWidget(add)
         row.addWidget(rm)
         row.addStretch(1)
-        row.addWidget(QLabel("port | منفذ"))
+        row.addWidget(QLabel("port | المنفذ"))
         self.port = QSpinBox()
         self.port.setRange(1024, 65535)
         self.port.setValue(8901)
@@ -278,7 +278,7 @@ class WebhookPage(_ServerBase):
             "Local senders only - no tunnel is created. | "
             "مستمع حقيقي على 127.0.0.1 يلتقط كل ما يُرسل إليه. للإرسال المحلي فقط - لا يوجد نفق خارجي."))
         row = QHBoxLayout()
-        row.addWidget(QLabel("port | منفذ"))
+        row.addWidget(QLabel("port | المنفذ"))
         self.port = QSpinBox()
         self.port.setRange(1024, 65535)
         self.port.setValue(8902)
@@ -299,7 +299,7 @@ class WebhookPage(_ServerBase):
         lay.addWidget(self.url_label)
         self.table = QTableWidget(0, 4)
         self.table.setHorizontalHeaderLabels(
-            ["Time | الوقت", "Method | الطريقة", "Path | المسار", "Body | الجسم"])
+            ["Time | الوقت", "Method | الطريقة", "Path | المسار", "Body | النص"])
         self.table.horizontalHeader().setSectionResizeMode(3, QHeaderView.Stretch)
         lay.addWidget(self.table, 1)
 
@@ -386,7 +386,7 @@ class LoadTestPage(CmdRunner):
             row.addWidget(self.tool)
         else:
             self.tool = None
-        go = QPushButton("Run | بدء")
+        go = QPushButton("Run | تشغيل")
         go.setObjectName("accent")
         go.clicked.connect(self.run_test)
         row.addWidget(go)
@@ -408,7 +408,7 @@ class LoadTestPage(CmdRunner):
             return
         n, c = self.n.value(), self.c.value()
         from .danger import ask
-        if not ask(self, "load test | اختبار حمل",
+        if not ask(self, "load test | اختبار تحميل",
                    "This sends %d real requests to %s with %d at a time. | "
                    "سيُرسل %d طلبًا حقيقيًا إلى %s بواقع %d في المرة."
                    % (n, url, c, n, url, c)):
@@ -472,4 +472,4 @@ class ApiTabsPanel(QWidget):
         self.tabs.addTab(self.client, "Client | عميل")
         self.tabs.addTab(self.mock, "Mock server | خادم تجريبي")
         self.tabs.addTab(self.webhook, "Webhooks")
-        self.tabs.addTab(self.load, "Load test | تحميل")
+        self.tabs.addTab(self.load, "Load test | اختبار تحميل")

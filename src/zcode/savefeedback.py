@@ -128,7 +128,7 @@ def saved(parent, path, status=None, note="", what="", on_undo=None, undo_label=
     fileb = None
     if os.path.isfile(p):
         # a folder has no file to open - "open folder" already takes you there
-        fileb = QPushButton(T("افتح الملف | open file"))
+        fileb = QPushButton(T("افتح ملف | open file"))
         box.addButton(fileb, QMessageBox.ActionRole)
     close = QPushButton(T("إغلاق | close"))
     box.addButton(close, QMessageBox.RejectRole)

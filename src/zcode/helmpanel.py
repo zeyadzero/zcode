@@ -333,12 +333,12 @@ class HelmPage(_Base):
         row.addWidget(b)
         v.addLayout(row)
         self.rel = _tree(["Name | الاسم", "Namespace | النيمسبيس", "Rev | رقم", "Status | الحالة",
-                          "Chart | الشارت", "App | التطبيق"])
+                          "Chart | المخطط", "App | التطبيق"])
         v.addWidget(self.rel, 1)
         row = QHBoxLayout()
         self._cluster_btns = []
         for label, fn in (("Status | الحالة", lambda: self._rel("status")), ("Values | القيم", lambda: self._rel("get-values")),
-                          ("History | التاريخ", lambda: self._rel("history")),
+                          ("History | السجل", lambda: self._rel("history")),
                           ("Rollback… | رجوع", self.rollback), ("Uninstall… | إزالة", self.uninstall)):
             b = QPushButton(label)
             b.clicked.connect(fn)
@@ -397,7 +397,7 @@ class HelmPage(_Base):
         self.r_url.setPlaceholderText("https://charts.example.com")
         row.addWidget(self.r_name)
         row.addWidget(self.r_url, 2)
-        for label, fn in (("Add | إضافة", self.repo_add), ("Remove | حذف", self.repo_remove),
+        for label, fn in (("Add | إضافة", self.repo_add), ("Remove | إزالة", self.repo_remove),
                           ("Update | تحديث", lambda: self.run_cli("repo-update", "helm", helm_cmd("repo-update")))):
             b = QPushButton(label)
             b.clicked.connect(fn)
@@ -415,7 +415,7 @@ class HelmPage(_Base):
             row.addWidget(b)
             self._cluster_btns.append(b)
         v.addLayout(row)
-        self.found = _tree(["Chart | الشارت", "Version | الإصدار", "App | التطبيق", "Description | الوصف"])
+        self.found = _tree(["Chart | المخطط", "Version | الإصدار", "App | التطبيق", "Description | الوصف"])
         v.addWidget(self.found, 1)
         row = QHBoxLayout()
         self.i_name = QLineEdit()
@@ -509,7 +509,7 @@ class HelmPage(_Base):
         row.addWidget(self.c_name)
         v.addLayout(row)
         row = QHBoxLayout()
-        for label, act in (("Lint | فحص", "lint"), ("Template | رندر", "template"),
+        for label, act in (("Lint | فحص", "lint"), ("Template | قالب", "template"),
                            ("Dependency update | تحديث الاعتماديات", "dep-update"), ("Package | تغليف", "package")):
             b = QPushButton(label)
             b.clicked.connect(lambda _c, a=act: self.chart_action(a))

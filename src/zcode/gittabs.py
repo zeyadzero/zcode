@@ -237,7 +237,7 @@ class HooksPage(_GitPage):
             p = os.path.join(d, n)
             en = os.access(p, os.X_OK)
             self.table.setItem(i, 0, QTableWidgetItem(n))
-            self.table.setItem(i, 1, QTableWidgetItem("yes | أيوه" if en else "no | لأ"))
+            self.table.setItem(i, 1, QTableWidgetItem("yes | نعم" if en else "no | لا"))
 
     def _sel(self):
         r = self.table.currentRow()
@@ -305,7 +305,7 @@ class ChangelogPage(_GitPage):
         gen.clicked.connect(self.generate)
         row.addWidget(gen)
         self.ver = QLineEdit()
-        self.ver.setPlaceholderText("version | رقم النسخة")
+        self.ver.setPlaceholderText("version | الإصدار")
         self.ver.setMaximumWidth(140)
         row.addWidget(self.ver)
         self.bump = QLabel("")
@@ -431,9 +431,9 @@ class StashPage(_GitPage):
         row2 = QHBoxLayout()
         for label, fn in (("Refresh | تحديث", self.refresh),
                           ("Stash now | اعمل ستاش", self._push),
-                          ("Apply | طبّق", lambda: self._act("apply", False)),
+                          ("Apply | تطبيق", lambda: self._act("apply", False)),
                           ("Pop | سحب", lambda: self._act("pop", False)),
-                          ("Drop | مسح", lambda: self._act("drop", True))):
+                          ("Drop | حذف", lambda: self._act("drop", True))):
             b = QPushButton(label)
             b.clicked.connect(fn)
             row2.addWidget(b)
@@ -494,7 +494,7 @@ class WorktreesPage(_GitPage):
         rf.clicked.connect(self.refresh)
         add = QPushButton("Add | إضافة")
         add.clicked.connect(self._add)
-        rm = QPushButton("Remove | مسح")
+        rm = QPushButton("Remove | إزالة")
         rm.clicked.connect(self._remove)
         row.addWidget(rf)
         row.addWidget(add)

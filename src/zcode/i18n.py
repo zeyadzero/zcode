@@ -429,10 +429,10 @@ def install_guards():
     _STD_BUTTON_TABLE.clear()
     _STD_BUTTON_PAIRS = (
         (QMessageBox.Yes, "Yes | نعم"), (QMessageBox.No, "No | لا"),
-        (QMessageBox.Ok, "OK | حسنا"), (QMessageBox.Cancel, "Cancel | إلغاء"),
+        (QMessageBox.Ok, "OK | موافق"), (QMessageBox.Cancel, "Cancel | إلغاء"),
         (QMessageBox.Save, "Save | حفظ"), (QMessageBox.Open, "Open | افتح"),
         (QMessageBox.Discard, "Don't save | متتحفظش"),
-        (QMessageBox.Close, "Close | إغلاق"), (QMessageBox.Retry, "Retry | حاول تاني"),
+        (QMessageBox.Close, "Close | إغلاق"), (QMessageBox.Retry, "Retry | إعادة المحاولة"),
         (QMessageBox.Abort, "Abort | إيقاف"), (QMessageBox.Ignore, "Ignore | تجاهل"),
     )
     _STD_BUTTON_TABLE.extend(_STD_BUTTON_PAIRS)
@@ -607,7 +607,7 @@ def install_guards():
     QGroupBox.setTitle = _grp_title
 
     # Table cells: apply_language only re-splits headers, so pair text put in a
-    # cell would show BOTH languages forever (3.27.0 Hooks "yes | أيوه" bug).
+    # cell would show BOTH languages forever (3.27.0 Hooks "yes | نعم" bug).
     # Split at creation like every other runtime string.
     from PyQt5.QtWidgets import QTableWidgetItem
     _twi_set = QTableWidgetItem.setText

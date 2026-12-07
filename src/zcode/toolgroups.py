@@ -146,7 +146,7 @@ class ToolGroups(QWidget):
         self.btn_reset.setObjectName("tabStep")   # 3.90.12: same rule as the two arrows
         self.btn_reset.setAutoRaise(True)
         self.btn_reset.setFocusPolicy(Qt.NoFocus)
-        self.btn_reset.setToolTip(T("Reset layout | استعادة الترتيب الافتراضي"))
+        self.btn_reset.setToolTip(T("Reset layout | إعادة ضبط التخطيط"))
         self.btn_reset.clicked.connect(self.reset_layout)
         row.addWidget(self.btn_reset)
         row.addWidget(self.btn_prev)

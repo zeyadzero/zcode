@@ -102,7 +102,7 @@ class JWTPanel(QWidget):
         self.inp.setMaximumHeight(90)
         lay.addWidget(self.inp)
         row = QHBoxLayout()
-        self.btn = QPushButton("Decode | فك التشفير")
+        self.btn = QPushButton("Decode | فك الترميز")
         self.btn.clicked.connect(lambda: self.run())
         row.addWidget(self.btn)
         self.secret = QLineEdit()

@@ -471,7 +471,7 @@ class TrivyPage(CmdRunner):
             self.table.setItem(i, 4, QTableWidgetItem(fix[:60]))
         c = severity_counts(rows)
         self.status.setText("  ".join("%s: %d" % (k, v) for k, v in c.items() if v)
-                            or T("clean | نضيف"))
+                            or T("clean | نظّف"))
 
 
 class HadolintPage(CmdRunner):

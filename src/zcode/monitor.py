@@ -244,7 +244,7 @@ class SSHRemotePage(QWidget):
         lay.addLayout(row)
         self.table = QTableWidget(0, 6)
         self.table.setHorizontalHeaderLabels(
-            ["host | الخادم", "load | الحمل", "mem | الذاكرة",
+            ["host | المضيف", "load | الحمل", "mem | الذاكرة",
              "disk / | المساحة", "cpus", ""])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         lay.addWidget(self.table, 1)

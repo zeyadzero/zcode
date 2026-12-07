@@ -631,7 +631,7 @@ class MongoPage(QWidget):
         left.addWidget(self.stages, 1)
         mv = QHBoxLayout()
         for text, fn in (("▲", lambda: self.move_stage(-1)), ("▼", lambda: self.move_stage(1)),
-                         ("remove | احذف", self.remove_stage),
+                         ("remove | إزالة", self.remove_stage),
                          ("clear | امسح الكل", self.clear_stages)):
             b = QPushButton(text)
             b.clicked.connect(fn)
@@ -647,7 +647,7 @@ class MongoPage(QWidget):
         self.pipe.setMaximumHeight(120)
         right.addWidget(self.pipe)
         runrow = QHBoxLayout()
-        runb = QPushButton("run | شغّل")
+        runb = QPushButton("run | تشغيل")
         runb.setObjectName("accent")
         runb.clicked.connect(self.run_pipeline)
         runrow.addWidget(runb)
@@ -682,7 +682,7 @@ class MongoPage(QWidget):
         mk = QPushButton("create index | أنشئ فهرسًا")
         mk.clicked.connect(self.create_index)
         ixrow.addWidget(mk)
-        rm = QPushButton("drop selected | احذف المحدد")
+        rm = QPushButton("drop selected | حذف المحدد")
         rm.clicked.connect(self.drop_index)
         ixrow.addWidget(rm)
         right.addLayout(ixrow)
@@ -886,7 +886,7 @@ class MongoPage(QWidget):
                 "Index %s will be dropped from collection %s on %s. "
                 "This cannot be undone. Continue?"
                 % (name, coll, self.conn.currentText(), name, coll, self.conn.currentText()))
-        if QMessageBox.question(self, T("حذف فهرس | drop index"), ask,
+        if QMessageBox.question(self, T("حذف الفهرس | drop index"), ask,
                                 QMessageBox.Yes | QMessageBox.No,
                                 QMessageBox.No) != QMessageBox.Yes:
             return

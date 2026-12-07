@@ -233,7 +233,7 @@ class GitPanel(CmdRunner):
         self.branch_combo.activated.connect(self.git_checkout)
         newb = QPushButton("+ Branch | فرع")
         newb.clicked.connect(self.git_new_branch)
-        diffb = QPushButton("Diff | الفروقات")
+        diffb = QPushButton("Diff | فروقات")
         diffb.clicked.connect(self.git_diff_selected)
         brow.addWidget(self.branch_combo, 1)
         brow.addWidget(newb)
@@ -254,7 +254,7 @@ class GitPanel(CmdRunner):
         crow = QHBoxLayout()
         self.msg = QLineEdit()
         self.msg.setPlaceholderText("commit message | رسالة Commit")
-        cb = QPushButton("Commit | تسجيل")
+        cb = QPushButton("Commit | الالتزام")
         cb.clicked.connect(self.git_commit)
         crow.addWidget(self.msg, 1)
         crow.addWidget(cb)
@@ -463,7 +463,7 @@ class GitPanel(CmdRunner):
 
     def git_tag(self):
         from PyQt5.QtWidgets import QInputDialog
-        name, ok = QInputDialog.getText(self, "Tag | تاج", "tag name | اسم التاج:")
+        name, ok = QInputDialog.getText(self, "Tag | الوسم", "tag name | اسم التاج:")
         if ok and name.strip():
             self._git(["tag", name.strip()], lambda o, c: (self.out.setPlainText(o), self.refresh()))
 
@@ -876,7 +876,7 @@ class SSHKeyGenDialog(QDialog):
         prow.addWidget(self.k_path, 1)
         prow.addWidget(pb)
         pw = QWidget(); pw.setLayout(prow)
-        _l = QLabel(); set_textT(_l, "Save as | مكان الحفظ"); form.addRow(_l, pw)
+        _l = QLabel(); set_textT(_l, "Save as | حفظ باسم"); form.addRow(_l, pw)
         self.k_comment = QLineEdit()
         self.k_comment.setPlaceholderText(T("zeyad@my-server (optional) | تعليق (اختياري)"))
         _l = QLabel(); set_textT(_l, "Comment | تعليق"); form.addRow(_l, self.k_comment)
@@ -1212,7 +1212,7 @@ class SSHPanel(CmdRunner):
                 + self._ssh_base()[1:] + ["echo z-ssh-ok"])
         self.run(args, on_done=self._test_done)
         dialed, warn = explain_host(host)
-        head = "testing… | بنجرّب…  " + " ".join(args)
+        head = "testing… | جارٍ الاختبار…  " + " ".join(args)
         if warn:
             head = "⚠ " + warn + "\n" + head
         self.out.setPlainText(head)
@@ -1310,7 +1310,7 @@ class SSHPanel(CmdRunner):
                 self.saved.setCurrentRow(r)
                 break
         self.out.setPlainText(T(("updated %s | تم تعديل %s") if edited else ("saved %s | تم حفظ %s"))
-                              if False else T(("updated %s | تم تعديل %s" if edited else "saved %s | تم الحفظ %s") % (self._conn_label(), self._conn_label())))
+                              if False else T(("updated %s | تم تعديل %s" if edited else "saved %s | تم حفظ %s") % (self._conn_label(), self._conn_label())))
 
     @staticmethod
     def _row_matches(label, rec):

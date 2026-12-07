@@ -56,7 +56,7 @@ PALETTE = [
     ("cache", "Cache | كاش", "#E06C75", "Data", "RDS"),
     ("server", "Server | خادم", "#3EB489", "Network", "SRV"),
     ("router", "Router | راوتر", "#3EB489", "Network", "RTR"),
-    ("switch", "Switch | سويتش", "#3EB489", "Network", "SW"),
+    ("switch", "Switch | تبديل", "#3EB489", "Network", "SW"),
     ("firewall", "Firewall | جدار الحماية", "#E06C75", "Network", "FW"),
     ("lb", "Load balancer", "#3EB489", "Network", "LB"),
     ("cloud", "Cloud / Internet", "#8A94B8", "Network", "NET"),
@@ -533,13 +533,13 @@ class DrawCanvas(QGraphicsView):
                 am.addAction(lbl, lambda kk=key: self.panel.align_selected(kk))
             am.addAction(T("distribute H | توزيع أفقي"), lambda: self.panel.distribute_selected("h"))
             am.addAction(T("distribute V | توزيع رأسي"), lambda: self.panel.distribute_selected("v"))
-            menu.addAction(T("group | تجميع  Ctrl+G"), self.panel.group_selected)
+            menu.addAction(T("group | تجميع Ctrl+G"), self.panel.group_selected)
             menu.addAction(T("ungroup | فك التجميع"), self.panel.ungroup_selected)
             lm = menu.addMenu("layer | طبقة")
             for lay in self.panel.layer_names():
                 lm.addAction(lay, lambda ln=lay: self.panel.set_layer(item, ln))
             menu.addSeparator()
-            menu.addAction(T("delete | مسح"), self.panel.delete_selected)
+            menu.addAction(T("delete | حذف"), self.panel.delete_selected)
         else:
             menu.addAction(T("paste | لصق  Ctrl+V"), self.panel.paste)
             menu.addAction(T("select all | تحديد الكل  Ctrl+A"), lambda: [
@@ -679,14 +679,14 @@ class DrawPanel(QWidget):
         act("paste | لصق", self.paste, tip="paste | لصق Ctrl+V")
         act("group | جمّع", self.group_selected, tip="group | تجميع Ctrl+G")
         act("ungrp | فك التجميع", self.ungroup_selected, tip="ungroup | فك التجميع  Ctrl+Shift+G")
-        act("del | مسح", self.delete_selected, tip="delete | مسح Del")
+        act("del | مسح", self.delete_selected, tip="delete | حذف Del")
         tb.addSeparator()
         act("grid | شبكة", self._toggle_grid, checkable=True, checked=True, tip="show grid")
         act("snap | التصاق", self._toggle_snap, checkable=True, checked=True, tip="snap to grid")
         tb.addSeparator()
         act("open | فتح", self.open_diagram, tip="open .zdraw/.drawio/.xml/.mmd | فتح ملف")
         act("save | حفظ", self.save_diagram, tip="save | احفظ Ctrl+S")
-        act("save as | حفظ كـ", self.save_diagram_as, tip="save as .zdraw or .drawio | حفظ كـ")
+        act("save as | حفظ باسم", self.save_diagram_as, tip="save as .zdraw or .drawio | حفظ كـ")
         tb.addSeparator()
         act("z+", lambda: self._zoom_by(1.2))
         act("z-", lambda: self._zoom_by(1 / 1.2))
@@ -1151,7 +1151,7 @@ class DrawPanel(QWidget):
 
     def save_diagram_as(self):
         path, filt = QFileDialog.getSaveFileName(
-            self, "حفظ كـ | save as", "diagram.zdraw",
+            self, "حفظ باسم | save as", "diagram.zdraw",
             "Z Draw (*.zdraw);;draw.io (*.drawio)")
         if not path:
             return

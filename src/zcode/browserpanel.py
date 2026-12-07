@@ -399,7 +399,7 @@ class BrowserPanel(QWidget):
     def _copy_pkg(self):
         from PyQt5.QtWidgets import QApplication
         QApplication.clipboard().setText(self.pkg_cmd.text())
-        set_textT(self.pkg_note, "copied | اتنسخ")
+        set_textT(self.pkg_note, "copied | تم النسخ")
 
     def _close(self, i):
         if i <= 0:  # launcher stays

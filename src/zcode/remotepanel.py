@@ -102,7 +102,7 @@ class WorkspacePanel(QWidget):
         r.addWidget(self.cont, 1)
         self.stack.addWidget(w)
         w = QWidget(); r = QHBoxLayout(w); r.setContentsMargins(0, 0, 0, 0)   # k8s
-        self.ns = QLineEdit(); self.ns.setPlaceholderText("namespace | النيم سبيس"); self.ns.setMaximumWidth(160)
+        self.ns = QLineEdit(); self.ns.setPlaceholderText("namespace | النيمسبيس"); self.ns.setMaximumWidth(160)
         self.pod = QComboBox(); self.pod.setEditable(True)
         self.pod.lineEdit().setPlaceholderText("pod | الـ pod")
         self.kc = QLineEdit(); self.kc.setPlaceholderText("container (optional) | كونتينر (اختياري)")
@@ -133,7 +133,7 @@ class WorkspacePanel(QWidget):
         self.up_btn.clicked.connect(self.go_up)
         self.path = QLineEdit()
         self.path.returnPressed.connect(lambda: self.browse(self.path.text().strip() or "/"))
-        self.reload_btn = QPushButton("Reload | تحديث")
+        self.reload_btn = QPushButton("Reload | إعادة تحميل")
         self.reload_btn.clicked.connect(lambda: self.browse(self.cwd))
         self.new_btn = QPushButton("New file | ملف جديد")
         self.new_btn.clicked.connect(self.new_file)
@@ -143,9 +143,9 @@ class WorkspacePanel(QWidget):
         orow = QHBoxLayout()
         self.dir_btn = QPushButton("New folder | مجلد جديد")
         self.dir_btn.clicked.connect(self.new_folder)
-        self.ren_btn = QPushButton("Rename | تغيير الاسم")
+        self.ren_btn = QPushButton("Rename | إعادة تسمية")
         self.ren_btn.clicked.connect(self.rename_selected)
-        self.del_btn = QPushButton("Delete | مسح")
+        self.del_btn = QPushButton("Delete | حذف")
         # clicked emits a bool, and delete_selected(confirm=True) would take it as confirm=False -
         # the Delete button used to delete with no question at all. Bind it explicitly.
         self.del_btn.clicked.connect(lambda: self.delete_selected())
@@ -541,8 +541,8 @@ class WorkspacePanel(QWidget):
         for label, fn in (("Open | فتح", lambda: self._open_item(self.list.currentItem())),
                           ("Expand / collapse | افتح / اقفل المجلد", self.toggle_current),
                           ("New folder | مجلد جديد", self.new_folder),
-                          ("Rename | تغيير الاسم", self.rename_selected),
-                          ("Delete | مسح", self.delete_selected),
+                          ("Rename | إعادة تسمية", self.rename_selected),
+                          ("Delete | حذف", self.delete_selected),
                           ("Download | تنزيل", self.download),
                           ("Copy path | نسخ المسار", self.copy_path)):
             m.addAction(label).triggered.connect(lambda _=False, f=fn: f())
