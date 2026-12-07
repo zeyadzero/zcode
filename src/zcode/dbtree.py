@@ -23,7 +23,7 @@ performance_schema and sys.
 import os
 
 from PyQt5.QtCore import Qt, QThread, pyqtSignal
-from PyQt5.QtWidgets import QTreeWidget, QTreeWidgetItem
+from PyQt5.QtWidgets import QTreeWidget, QTreeWidgetItem, QHeaderView
 
 from . import icons
 from .i18n import T
@@ -344,6 +344,11 @@ class DBTree(QTreeWidget):
         self.setUniformRowHeights(True)
         self.setExpandsOnDoubleClick(False)
         self.setTextElideMode(Qt.ElideNone)
+        # a deep label must stay readable: the column is as wide as its content and the view
+        # scrolls sideways instead of cutting the name short
+        self.header().setStretchLastSection(False)   # otherwise the last section is forced to the viewport
+        self.header().setSectionResizeMode(0, QHeaderView.ResizeToContents)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         self.setHorizontalScrollMode(self.ScrollPerPixel)
         self._connector = None                 # name -> fresh connected DBBackend
@@ -444,8 +449,7 @@ class DBTree(QTreeWidget):
         ic = self._icon(GLYPH.get(data.get("kind") or "note", "doc"))
         if ic is not None:
             it.setIcon(0, ic)
-        if tip:
-            it.setToolTip(0, tip)
+        it.setToolTip(0, tip or str(label))     # the full name is always readable on hover
         if group:
             self._placeholder(it)
         return it
