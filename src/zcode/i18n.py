@@ -178,6 +178,26 @@ def apply_direction(root, lang, app=None):
 def apply_language(root, lang, app=None):
     global _CURRENT
     _CURRENT = lang
+    # The direction is part of the language, not a build-time choice: a dialog that is open when
+    # the language changes has to mirror too, otherwise the words turn Arabic and the layout stays
+    # left-to-right. Setting it on every top-level widget covers dialogs the walk never reaches,
+    # and unpolish/polish + updateGeometry makes the style re-lay out the widgets it already drew.
+    _dir = Qt.RightToLeft if lang == "ar" else Qt.LeftToRight
+
+    def _flip(w):
+        try:
+            w.setLayoutDirection(_dir)
+            w.style().unpolish(w)
+            w.style().polish(w)
+            w.updateGeometry()
+            w.update()
+        except Exception:
+            pass
+
+    _flip(root)
+    if app is not None:
+        for _t in app.topLevelWidgets():
+            _flip(_t)
     # A dialog that is already open is not a child of the main window, so the widget walk
     # below never reaches it and it would keep the old language until it is closed. Anything
     # that knows how to translate itself gets the new language here.
