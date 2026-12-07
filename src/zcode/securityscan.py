@@ -4,6 +4,7 @@ import os
 import re
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
                              QLineEdit, QFileDialog, QTreeWidget, QTreeWidgetItem)
+from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QColor
 from .i18n import T
 
@@ -96,11 +97,14 @@ class SecurityScanPanel(QWidget):
             row.addWidget(x)
         row.setStretch(0, 1)
         lay.addLayout(row)
+        # the final status line is long: wrap it and keep it above the grid so it is never cut off
+        self.status = QLabel("")
+        self.status.setWordWrap(True)
+        self.status.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        lay.addWidget(self.status)
         self.tree = QTreeWidget()
         self.tree.setHeaderLabels(["Severity | الخطورة", "File:line | ملف:سطر", "Issue | المشكلة"])
         lay.addWidget(self.tree, 1)
-        self.status = QLabel("")
-        lay.addWidget(self.status)
 
     def _pick(self):
         d = QFileDialog.getExistingDirectory(self, "المشروع | project", self.dir.text() or os.path.expanduser("~"))
