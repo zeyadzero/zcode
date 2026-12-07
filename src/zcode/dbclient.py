@@ -757,6 +757,20 @@ class DBBackend:
     def update_row(self, table, pk_cols, pk_vals, col, new_val):
         return self.update_cells(table, [(col, new_val)], list(zip(pk_cols, pk_vals)))
 
+    def select_where(self, table, where, limit=1):
+        """Read back the row an UPDATE just wrote. where: [(col, value)].
+        Returns (cols, rows); rows is empty when the row no longer matches."""
+        ph = self._ph()
+        w, wp = self._where(where)
+        if self.kind == "SQL Server":
+            sql = "SELECT TOP %d * FROM %s WHERE %s" % (limit, qtable(self.kind, table), w)
+        else:
+            sql = "SELECT * FROM %s WHERE %s LIMIT %d" % (qtable(self.kind, table), w, limit)
+        cur = self._db.cursor()
+        cur.execute(sql, wp)
+        cols = [d[0] for d in cur.description]
+        return cols, cur.fetchall()
+
     def insert_row(self, table, cols, vals):
         ph = self._ph()
         sql = "INSERT INTO %s (%s) VALUES (%s)" % (
@@ -1725,10 +1739,18 @@ class DataTab(QWidget):
 
         def work():
             ok_n, fail = 0, []
+            back = []                     # rows read back from the server after a no-PK write
             with b._lock:
                 for row, changes, where in plan:
                     try:
                         n = b.update_cells(self.table, changes, where)
+                        if n == 1 and not self._pk:
+                            try:
+                                cols, rows = b.select_where(self.table, where)
+                                if rows:
+                                    back.append((row, cols, rows[0]))
+                            except Exception:
+                                pass
                     except Exception as e:
                         fail.append("صف %d | row %d: %s" % (row + 1, row + 1, e))
                         try:
@@ -1744,13 +1766,13 @@ class DataTab(QWidget):
                     else:
                         fail.append("صف %d | row %d: أُلغي. عدد الصفوف المتأثرة: %d | "
                                     "cancelled - would touch %d rows" % (row + 1, row + 1, n, n))
-            return ok_n, fail
+            return ok_n, fail, back
 
         def done(kind, data):
             if kind == "err":
                 self.msg.setText(T("خطأ | error: %s" % data))
                 return
-            ok_n, fail = data
+            ok_n, fail, back = data
             if fail:
                 self.msg.setText(T("تم حفظ %d وفشل %d | saved %d, failed %d — %s"
                                    % (ok_n, len(fail), ok_n, len(fail), fail[0])))
@@ -1760,10 +1782,33 @@ class DataTab(QWidget):
                                  if ok_n else T("لا توجد تعديلات | nothing to save"))
             if not self._pk:
                 # a table with no primary key cannot be re-read in a stable order, so a
-                # reload shuffles the rows under the user's hands. The grid already shows
-                # exactly what was written, so keep it and only clear the edit marks.
+                # reload would shuffle the rows under the user's hands. Instead each saved
+                # row is read back by the same WHERE it was written with and only that row
+                # is updated, in place - so the grid shows what the server holds (triggers
+                # and defaults included) without anything moving.
                 self._dirty = set()
-                self.msg.setText(self._pending_msg)
+                self.grid.blockSignals(True)
+                try:
+                    for row, cols, vals in back:
+                        for j, c in enumerate(self._cols):
+                            if c not in cols:
+                                continue
+                            it = self.grid.item(row, j)
+                            if it is None:
+                                continue
+                            txt = cell_text(vals[cols.index(c)])
+                            if it.text() != txt:
+                                it.setText(txt)
+                finally:
+                    self.grid.blockSignals(False)
+                missed = max(0, ok_n - len(back))
+                if missed:
+                    self.msg.setText(T("تم الحفظ ✓ الصفوف: %d — %d صف لم يُقرأ مرة أخرى، "
+                                       "والمعروض هو ما كُتب؛ اضغط تحديث | saved %d — %d row(s) "
+                                       "could not be read back, shown is what was written; "
+                                       "press refresh" % (ok_n, missed, ok_n, missed)))
+                else:
+                    self.msg.setText(self._pending_msg)
                 if ok_n:
                     self.panel.record_history("-- edit %s" % self.table)
                 return
