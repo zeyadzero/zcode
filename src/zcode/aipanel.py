@@ -127,6 +127,13 @@ class AISettingsDialog(QDialog):
         note.setObjectName("hint")
         lay.addWidget(note)
         bb = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
+        # Qt ships these two in English only (no Qt translation is loaded), so the box is
+        # given real pairs like every other button in the dialog
+        # the wrappers must stay alive or the pair stored on them is lost with them
+        self._bb_btns = [b for b in (bb.button(QDialogButtonBox.Save),
+                                     bb.button(QDialogButtonBox.Cancel)) if b is not None]
+        for _btn, _pair in zip(self._bb_btns, ("Save | حفظ", "Cancel | إلغاء")):
+            set_textT(_btn, _pair)
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)
         lay.addWidget(bb)

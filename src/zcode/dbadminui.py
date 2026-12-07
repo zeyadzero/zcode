@@ -335,8 +335,11 @@ class RestoreDialog(QDialog):
         _title(self, "restore - %s | استعادة - %s" % (backend.kind, backend.kind))
         self.resize(560, 220)
         lay = QVBoxLayout(self)
-        warn = QLabel("⚠ الاستعادة تحذف الجداول/المفاتيح الموجودة بنفس الاسم وتضع محتوى الملف بدلًا منها\n"
-                      "restore DROPS same-named objects and replaces them with the file contents")
+        warn = QLabel()
+        # one "EN | AR" pair, not two lines: pick() splits on the pipe, so a two-line label
+        # stayed Arabic in English mode and could never follow a language change
+        set_textT(warn, "restore DROPS same-named objects and replaces them with the file contents | "
+                        "⚠ الاستعادة تحذف الجداول/المفاتيح الموجودة بنفس الاسم وتضع محتوى الملف بدلًا منها")
         warn.setWordWrap(True)
         lay.addWidget(warn)
         form = QHBoxLayout()
