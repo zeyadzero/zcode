@@ -218,11 +218,12 @@ class MainWindow(HubHost, QMainWindow):
         self._k8s_lbl = QLabel()
         self._k8s_lbl.setToolTip(T("Kubernetes: current context / cluster / namespace | الكونتكست الحالي"))
 
-        def _k8s_status(text, lbl=self._k8s_lbl):
-            lbl.setText(text)
-            lbl.setVisible(not text.startswith("⎈ no") and "kubeconfig" not in text)
+        def _k8s_status(pair, lbl=self._k8s_lbl):
+            # the pair, not one side of it: the status bar has to follow a language switch too
+            set_textT(lbl, pair)
+            lbl.setVisible(not pair.startswith("⎈ no") and "kubeconfig" not in pair)
         self.k8s_panel.ctxbar.state_changed.connect(_k8s_status)
-        _k8s_status(self.k8s_panel.ctxbar.label.text())
+        _k8s_status(getattr(self.k8s_panel.ctxbar.label, "_i18n_orig", self.k8s_panel.ctxbar.label.text()))
         self.statusBar().addPermanentWidget(self._k8s_lbl)
         self.ssh_panel = SSHPanel()
         from .remotepanel import WorkspacePanel

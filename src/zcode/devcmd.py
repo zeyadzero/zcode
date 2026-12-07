@@ -858,6 +858,7 @@ class CommandPanel(QWidget):
         i18n._CURRENT = lang
         self.lang = lang
         self.setLayoutDirection(Qt.RightToLeft if lang == "ar" else Qt.LeftToRight)
+        self.brand.setText("أوامر DevOps" if lang == "ar" else "DevOps Commands")
         self.q.setPlaceholderText(I("ph"))
         self.q.setLayoutDirection(Qt.LeftToRight)
         self.dist_btns["all"].setText(I("all"))
