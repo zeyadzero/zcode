@@ -514,7 +514,9 @@ def redis_scan(backend, pattern="*", limit=500):
     """(columns, rows) of keys matching a pattern: key, type, ttl, size.
 
     The TTL is what a key browser is for: a key with no expiry shows an em dash,
-    never -1, so "never expires" cannot be misread as "about to expire"."""
+    never -1, so "never expires" cannot be misread as "about to expire". The same
+    em dash stands in for a size the server did not report (MEMORY USAGE disabled
+    or refused): an empty cell there reads as "0 bytes" instead of "unknown"."""
     if backend.kind != "Redis":
         raise RuntimeError("متصفح المفاتيح للـRedis فقط | the key browser is Redis only")
     db = backend._db
@@ -539,7 +541,7 @@ def redis_scan(backend, pattern="*", limit=500):
         except Exception:
             size = None
         rows.append((_s(raw), ktype, "—" if ttl in (None, -1) else ttl,
-                     "" if size is None else size))
+                     "—" if size is None else size))
     return ["key", "type", "ttl_s", "bytes"], rows
 
 
