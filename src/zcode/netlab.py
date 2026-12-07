@@ -1001,18 +1001,28 @@ class NetLabPanel(QWidget):
     # ---------- persistence ----------
     def save_topo(self):
         path, _ = QFileDialog.getSaveFileName(self, "save | حفظ", "topology.json", "JSON (*.json)")
-        if path:
+        if not path:
+            return
+        try:
             with open(path, "w", encoding="utf-8") as f:
                 json.dump({"topology": self.topo.to_dict(), "icons": self.custom_icons}, f, indent=2)
-            from .savefeedback import saved
-            saved(self, path, status=self.status)
+        except OSError as e:
+            self.status.setText(T("could not save to %s: %s | تعذّر الحفظ في %s: %s"
+                                  % (path, e, path, e)))
+            return
+        from .savefeedback import saved
+        saved(self, path, status=self.status)
 
     def load_topo(self):
         path, _ = QFileDialog.getOpenFileName(self, "load | فتح", "", "JSON (*.json)")
         if not path:
             return
-        with open(path, encoding="utf-8") as f:
-            data = json.load(f)
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError) as e:
+            self.status.setText(T("could not open %s: %s | تعذّر فتح %s: %s" % (path, e, path, e)))
+            return
         if "topology" in data:  # 3.10.1+ format with icon assignments
             self.topo = Topology.from_dict(data["topology"])
             self.custom_icons = dict(data.get("icons", {}))
