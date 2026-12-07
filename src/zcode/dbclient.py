@@ -1758,6 +1758,15 @@ class DataTab(QWidget):
                 return
             self._pending_msg = (T("تم الحفظ ✓ الصفوف: %d | saved %d row(s)" % (ok_n, ok_n))
                                  if ok_n else T("لا توجد تعديلات | nothing to save"))
+            if not self._pk:
+                # a table with no primary key cannot be re-read in a stable order, so a
+                # reload shuffles the rows under the user's hands. The grid already shows
+                # exactly what was written, so keep it and only clear the edit marks.
+                self._dirty = set()
+                self.msg.setText(self._pending_msg)
+                if ok_n:
+                    self.panel.record_history("-- edit %s" % self.table)
+                return
             self.reload()
             if ok_n:
                 self.panel.record_history("-- edit %s" % self.table)
