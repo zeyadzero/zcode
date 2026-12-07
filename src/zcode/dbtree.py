@@ -126,6 +126,23 @@ def list_sequences(b, schema):
            "WHERE sequence_schema = '%s' ORDER BY 1" % _esc(schema))]
 
 
+def list_matviews(b, schema):
+    """Materialized views in one schema. PostgreSQL only - information_schema.views does not list them."""
+    if b.kind != "PostgreSQL":
+        return []
+    return [r[0] for r in _rows(
+        b, "SELECT matviewname FROM pg_matviews WHERE schemaname = '%s' ORDER BY 1" % _esc(schema))]
+
+
+def list_roles(b):
+    """[(name, superuser, can_login)] - PostgreSQL roles/users. Cluster-wide, so not per schema."""
+    if b.kind != "PostgreSQL":
+        return []
+    return [(r[0], bool(r[1]), bool(r[2])) for r in _rows(
+        b, "SELECT rolname, rolsuper, rolcanlogin FROM pg_roles "
+           "WHERE rolname NOT LIKE 'pg\_%' ORDER BY 1")]
+
+
 def list_routines(b, schema):
     """[(name, 'PROCEDURE'|'FUNCTION')] for one schema."""
     k = b.kind
@@ -585,7 +602,8 @@ class DBTree(QTreeWidget):
                 table = "%s.%s" % (d["schema"], table)
             self.open_table.emit(conn, table)
             return
-        if kind in ("view", "routine", "function", "trigger", "event", "sequence", "type"):
+        if kind in ("view", "matview", "routine", "function", "trigger", "event", "sequence", "type",
+                    "role"):
             self.open_object.emit(d.get("conn"), kind, d.get("name"), d.get("table") or "")
 
 
@@ -621,6 +639,9 @@ def load_children(b, d, hide_system=True):
             out.append({"label": T("Schemas | المخططات"),
                         "data": {"conn": conn, "kind": "schemas", "database": db, "node_group": True},
                         "group": True})
+            if b.kind == "PostgreSQL":
+                grp("roles", T("Users & Roles | المستخدمون والأدوار"), "roles",
+                    database=db, schema=None)
             return out
         if b.kind == "MySQL" and db:
             try:
@@ -658,6 +679,7 @@ def load_children(b, d, hide_system=True):
         if b.kind == "PostgreSQL":
             groups.append(("sequences", T("Sequences | التسلسلات")))
             groups.append(("types", T("Types | الأنواع")))
+            groups.append(("matviews", T("Materialized views | العروض المحسوبة")))
         for key, label in groups:
             grp(key, label, key)
         return out
@@ -693,6 +715,20 @@ def load_children(b, d, hide_system=True):
                 out.append({"label": "%s  (%s)" % (name, kind_label.get(typtype, typtype)),
                             "data": {"conn": conn, "kind": "type", "name": name,
                                      "schema": schema}})
+        elif which == "matviews":
+            for mv in list_matviews(b, schema):
+                out.append({"label": "%s  (matview)" % mv,
+                            "data": {"conn": conn, "kind": "matview", "name": mv,
+                                     "schema": schema}})
+        elif which == "roles":
+            for rname, is_super, can_login in list_roles(b):
+                bits = []
+                if is_super:
+                    bits.append("superuser")
+                bits.append("login" if can_login else "no login")
+                out.append({"label": "%s  (%s)" % (rname, ", ".join(bits)),
+                            "data": {"conn": conn, "kind": "role", "name": rname,
+                                     "super": is_super, "login": can_login}})
         elif which == "sequences":
             for sq in list_sequences(b, schema):
                 out.append({"label": sq, "data": {"conn": conn, "kind": "sequence", "name": sq,

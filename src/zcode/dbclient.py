@@ -2528,8 +2528,10 @@ class DBPanel(QWidget):
             self.edit_trigger(conn, name, table or None)
         elif kind in ("routine", "function"):
             self.open_routines(conn)
-        elif kind == "view":
+        elif kind in ("view", "matview"):
             self.open_views(conn)
+        elif kind == "role":
+            self.open_users(conn)
         elif kind == "event":
             self.open_events(conn)
         elif kind == "sequence":
