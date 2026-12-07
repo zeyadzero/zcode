@@ -159,6 +159,8 @@ class FileExplorer(QWidget):
         if p:
             m.addSeparator()
             m.addAction(T("Rename... | إعادة تسمية…"), lambda: self.rename(p))
+            m.addAction(T("Undo last delete | رجّع آخر حذف"), self.undo_last_delete)
+            m.addSeparator()
             m.addAction(T("Delete... | حذف…"), lambda: self.delete(p))
             m.addSeparator()
             m.addAction(T("Copy path | نسخ المسار"), lambda: QApplication.clipboard().setText(p))
@@ -266,22 +268,87 @@ class FileExplorer(QWidget):
         self.path_renamed.emit(p, dest)
         return dest
 
+    TRASH = os.path.join(os.path.expanduser("~"), ".local", "share", "zcode", "trash")
+
     def delete(self, p, confirmed=None):
+        """Move to the app's own trash with a manifest, so a delete can be undone."""
         from .i18n import ask_yes_no, T
         if confirmed is None:
             kind = T("folder and everything in it | المجلد وكل ما فيه") if os.path.isdir(p) else T("file | الملف")
             confirmed = ask_yes_no(self, T("Delete | حذف"),
-                                   T("Permanently delete this %s? This cannot be undone.\n%s | "
-                                     "حذف %s نهائيًا؟ لا يمكن التراجع.\n%s" % (kind, p, kind, p)))
+                                   T("Move this %s to the trash?\n%s\n\nYou can put it back from the "
+                                     "tree menu: undo last delete. | هيتنقل %s إلى سلة المهملات؟\n%s\n\n"
+                                     "ينفع ترجّعه من قائمة الشجرة: رجّع آخر حذف."
+                                     % (kind, p, kind, p)))
         if not confirmed:
             return False
-        if os.path.isdir(p) and not os.path.islink(p):
-            shutil.rmtree(p)
-        else:
-            os.remove(p)
+        when = time.strftime("%Y%m%d-%H%M%S")
+        bdir = os.path.join(self.TRASH, when)
+        n = 1
+        while os.path.isdir(bdir):
+            n += 1
+            bdir = os.path.join(self.TRASH, "%s-%d" % (when, n))
+        try:
+            os.makedirs(bdir, exist_ok=True)
+            dest = os.path.join(bdir, "001__" + (os.path.basename(p.rstrip("/")) or "item"))
+            shutil.move(p, dest)
+        except OSError:
+            return False
+        try:
+            import json
+            with open(os.path.join(bdir, "manifest.json"), "w") as fh:
+                json.dump({"when": when,
+                           "items": [{"path": os.path.abspath(p), "trash": dest}]}, fh, indent=2)
+        except OSError:
+            pass
         self.refresh(os.path.dirname(p) or None)
         self.path_deleted.emit(p)
         return True
+
+    def undo_last_delete(self):
+        """Put the newest trash entry back where it came from. Returns how many came back."""
+        from .i18n import ask_yes_no, T
+        import json
+        root = self.TRASH
+        if not os.path.isdir(root):
+            return 0
+        dirs = sorted((d for d in os.listdir(root) if os.path.isdir(os.path.join(root, d))), reverse=True)
+        for d in dirs:
+            mpath = os.path.join(root, d, "manifest.json")
+            if not os.path.exists(mpath):
+                continue
+            try:
+                with open(mpath) as fh:
+                    man = json.load(fh)
+            except (OSError, ValueError):
+                continue
+            items = man.get("items") or []
+            if not items:
+                continue
+            names = "\n".join(str(i.get("path") or "") for i in items)
+            if not ask_yes_no(self, T("Undo delete | رجّع الحذف"),
+                              T("These go back where they came from:\n%s\n\nNothing at those "
+                                "paths is overwritten. | دول هيرجعوا لمكانهم:\n%s\n\nأي حاجة موجودة "
+                                "في المسارات دي مش هتتغطى." % (names, names))):
+                return 0
+            back = 0
+            for it in items:
+                src, dst = it.get("trash"), it.get("path")
+                if not src or not dst or not os.path.exists(src) or os.path.exists(dst):
+                    continue
+                try:
+                    os.makedirs(os.path.dirname(dst) or ".", exist_ok=True)
+                    shutil.move(src, dst)
+                    back += 1
+                except OSError:
+                    pass
+            try:
+                os.rename(mpath, os.path.join(root, d, "manifest.undone.json"))
+            except OSError:
+                pass
+            self.refresh(os.path.dirname(str(items[0].get("path") or "")) or None)
+            return back
+        return 0
 
     def file_info(self, p):
         st = os.lstat(p)
