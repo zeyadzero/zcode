@@ -237,8 +237,8 @@ class MLPanel(QWidget):
         self._bridge.done.connect(self._cell_done)
         self.notebooks = NotebooksPage(self)
         self.data = DataPage()
-        self.tabs.addTab(self.notebooks, T("Notebooks | دفاتر"))
-        self.tabs.addTab(self.data, T("Data | بيانات"))
+        self.tabs.addTab(self.notebooks, "Notebooks | دفاتر")
+        self.tabs.addTab(self.data, "Data | بيانات")
         lay.addWidget(self.tabs)
         note = QLabel(
             "Cells run in your real Python (state kept between cells) - not a "

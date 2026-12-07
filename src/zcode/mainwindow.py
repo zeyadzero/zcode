@@ -321,13 +321,13 @@ class MainWindow(HubHost, QMainWindow):
         # 3.77.0: Command is the first tool tab by default (user request).
         from .devcmd import CommandPanel
         self.devcmd_panel = CommandPanel(self._devcmd_run, term=self._devcmd_term)
-        self.tools_tabs.addTab(self.devcmd_panel, T("Command | الأوامر"))
+        self.tools_tabs.addTab(self.devcmd_panel, "Command | الأوامر")
         from .cmdexplain import CmdExplainPanel
         self.cmdexplain_panel = CmdExplainPanel()
-        self.tools_tabs.addTab(self.cmdexplain_panel, T("Explain | اشرح"))
+        self.tools_tabs.addTab(self.cmdexplain_panel, "Explain | اشرح")
         from .jwtpanel import JWTPanel
         self.jwt_panel = JWTPanel()
-        self.tools_tabs.addTab(self.jwt_panel, T("JWT | توكن"))
+        self.tools_tabs.addTab(self.jwt_panel, "JWT | توكن")
         from .pdfcode import PdfCodePage
         self.pdfcode_panel = PdfCodePage()
         from .vaultui import VaultPage as NotesVaultPage
@@ -2978,7 +2978,7 @@ class MainWindow(HubHost, QMainWindow):
         title = ("دليل Z Code" if lang == "ar" else "Z Code guide")
         viewer = GuideViewer(gdir, title, rtl=(lang == "ar"), parent=self)
         self._guide_tab = viewer
-        i = self.bottom_tabs.addTab(viewer, T("Guide | دليل"))
+        i = self.bottom_tabs.addTab(viewer, "Guide | دليل")
         self.bottom_tabs.setCurrentIndex(i)
         self.terminal_dock.show()
         if self.terminal_dock.height() < 420:
@@ -3597,10 +3597,10 @@ class MainWindow(HubHost, QMainWindow):
         for title, widget in self._plugin_api.tabs:
             self.tools_tabs.addTab(widget, T(title))
         self.plugins_info = self._build_plugins_info()
-        self.tools_tabs.addTab(self.plugins_info, T("Plugins | الإضافات"))
+        self.tools_tabs.addTab(self.plugins_info, "Plugins | الإضافات")
         from .toolinstaller import ToolInstallerPanel
         self.tool_installer = ToolInstallerPanel(self)
-        self.tools_tabs.addTab(self.tool_installer, T("Tool Installer | مثبّت الأدوات"))
+        self.tools_tabs.addTab(self.tool_installer, "Tool Installer | مثبّت الأدوات")
         self.tool_installer.refresh()
         # widgets built after startup's apply_language: translate them now
         from PyQt5.QtWidgets import QApplication as _QA
