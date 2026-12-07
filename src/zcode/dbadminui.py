@@ -689,8 +689,15 @@ class EventsDialog(QDialog):
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.doubleClicked.connect(lambda *_: self._edit())
+        # 3.92.6: on a server with no scheduled events (anything but MariaDB/MySQL)
+        # the dialog used to open as an empty grid with dead buttons. Say so in place.
+        self.note = QLabel("")
+        self.note.setWordWrap(True)
+        self.note.setVisible(False)
+        lay.addWidget(self.note)
         lay.addWidget(self.table, 1)
         row = QHBoxLayout()
+        self._act_btns = []
         for label, fn in (("تحديث | refresh", self.reload),
                           ("تعديل | edit", self._edit),
                           ("فعّل/عطّل | enable/disable", self._toggle),
@@ -699,6 +706,7 @@ class EventsDialog(QDialog):
             b = QPushButton(label)
             b.clicked.connect(fn)
             row.addWidget(b)
+            self._act_btns.append(b)
         row.addStretch(1)
         lay.addLayout(row)
         self.reload()
@@ -707,7 +715,15 @@ class EventsDialog(QDialog):
         try:
             cols, rows = dbstudio.list_events(self.backend)
         except Exception as e:
-            QMessageBox.warning(self, "Events | الأحداث", "%s" % e)
+            msg = str(e)
+            if "MariaDB/MySQL" in msg:
+                self.note.setText(T(msg))
+                self.note.setVisible(True)
+                self.table.setVisible(False)
+                for b in self._act_btns:
+                    b.setEnabled(False)
+            else:
+                QMessageBox.warning(self, "Events | الأحداث", "%s" % e)
             return
         _fill(self.table, cols, rows)
         # the server's column names are long enough to elide in this width;

@@ -470,11 +470,18 @@ def list_sessions(backend):
         cols, rows, _ = backend.execute("SHOW FULL PROCESSLIST")
         return cols, rows
     if kind == "PostgreSQL":
+        # 3.92.6: background workers (checkpointer, walwriter, autovacuum launcher...)
+        # have NULL user/db/state/query, so the list used to open on rows of blanks
+        # with no way to tell what they were. Name the worker type, put real client
+        # sessions first, and give the duration in seconds instead of a timedelta.
         cols, rows, _ = backend.execute(
-            "SELECT pid, usename, datname, client_addr::text, state, "
-            "now() - query_start AS duration, left(query, 200) AS query "
+            "SELECT pid, coalesce(usename, '') AS usename, coalesce(datname, '') AS datname, "
+            "coalesce(client_addr::text, '') AS client_addr, backend_type, "
+            "coalesce(state, '') AS state, "
+            "coalesce(round(extract(epoch FROM now() - query_start))::bigint, 0) AS duration_s, "
+            "coalesce(left(query, 200), '') AS query "
             "FROM pg_stat_activity WHERE pid <> pg_backend_pid() "
-            "ORDER BY query_start NULLS LAST")
+            "ORDER BY (backend_type = 'client backend') DESC, query_start NULLS LAST, pid")
         return cols, rows
     if kind == "SQL Server":
         cols, rows, _ = backend.execute(

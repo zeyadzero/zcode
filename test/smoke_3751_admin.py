@@ -55,6 +55,18 @@ for kind in ("MySQL", "PostgreSQL", "MongoDB", "Redis"):
     if kind not in engines: continue
     cols, rows = S.list_sessions(engines[kind])
     check(kind + ": sessions listed (%d rows)" % len(rows), len(rows) >= 1)
+if "PostgreSQL" in engines:
+    # 3.92.6: pg_stat_activity also lists background workers, whose user/db/state/query
+    # are NULL; the dialog used to open on rows of blanks. The type must be named and
+    # real client sessions must come first.
+    cols, rows = S.list_sessions(engines["PostgreSQL"])
+    bi = cols.index("backend_type") if "backend_type" in cols else -1
+    check("PostgreSQL: every session row carries its worker type",
+          bi >= 0 and bool(rows) and all(len(r) == len(cols) for r in rows))
+    if bi >= 0:
+        n = sum(1 for r in rows if r[bi] == "client backend")
+        check("PostgreSQL: client sessions sorted before background workers",
+              all(r[bi] == "client backend" for r in rows[:n]))
 b = engines.get("SQLite")
 try:
     S.list_sessions(b); check("SQLite: sessions refused", False)
