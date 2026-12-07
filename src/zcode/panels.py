@@ -7,7 +7,7 @@ from PyQt5.QtCore import Qt, QProcess, pyqtSignal
 from .gitgraph import CommitGraphView, parse_log
 from .hint import need, say
 from .i18n import set_textT, pick, current_lang, T, plural_pair
-from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
+from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel,
                              QPushButton, QLineEdit, QPlainTextEdit, QComboBox,
                              QListWidget, QListWidgetItem, QTabWidget,
                              QTableWidget, QTableWidgetItem,
@@ -220,7 +220,7 @@ class GitPanel(CmdRunner):
         lay = QVBoxLayout(self)
         self.acts = ActsOnBar(get_cwd, pick_dir)
         lay.addWidget(self.acts)
-        self.branch = QLabel("—")
+        self.branch = QLabel(T("no repository | لا مستودع"))
         self.branch.setStyleSheet("font-weight:700;")
         lay.addWidget(self.branch)
         # its own status line: a hint ("pick a changed file first") must never
@@ -239,14 +239,18 @@ class GitPanel(CmdRunner):
         brow.addWidget(newb)
         brow.addWidget(diffb)
         lay.addLayout(brow)
-        row = QHBoxLayout()
-        for label, fn in (("Init | بدء", self.git_init), ("Add all | ضيف الكل", self.git_add),
-                          ("Pull | سحب", self.git_pull), ("Push | رفع", self.git_push),
-                          ("Refresh | تحديث", self.refresh)):
+        # 4 columns, every action button the same width: separate HBoxes made the
+        # last row (3 buttons) wider than the rows above it.
+        top = QGridLayout()
+        top.setSpacing(6)
+        for i, (label, fn) in enumerate((("Init | بدء", self.git_init),
+                                         ("Add all | ضيف الكل", self.git_add),
+                                         ("Pull | سحب", self.git_pull),
+                                         ("Push | رفع", self.git_push))):
             b = QPushButton(label)
             b.clicked.connect(fn)
-            row.addWidget(b)
-        lay.addLayout(row)
+            top.addWidget(b, 0, i)
+        lay.addLayout(top)
         crow = QHBoxLayout()
         self.msg = QLineEdit()
         self.msg.setPlaceholderText("commit message | رسالة Commit")
@@ -255,32 +259,25 @@ class GitPanel(CmdRunner):
         crow.addWidget(self.msg, 1)
         crow.addWidget(cb)
         lay.addLayout(crow)
-        row2 = QHBoxLayout()
-        for label, fn in (("Fetch | جلب", lambda: self._git_then_refresh(["fetch"])),
-                          ("Stash", self.git_stash),
-                          ("Stash pop | استرجاع", self.git_stash_pop),
-                          ("Del branch | حذف الفرع", self.git_del_branch)):
-            b2 = QPushButton(label)
-            b2.clicked.connect(fn)
-            row2.addWidget(b2)
-        lay.addLayout(row2)
-        row3 = QHBoxLayout()
-        for label, fn in (("Checkout… | انتقل", self.git_checkout_ask),
-                          ("Switch… | بدّل", self.git_switch_ask),
-                          ("Merge… | ادمج", self.git_merge),
-                          ("Tag… | تاج", self.git_tag)):
-            b3 = QPushButton(label)
-            b3.clicked.connect(fn)
-            row3.addWidget(b3)
-        lay.addLayout(row3)
-        row4 = QHBoxLayout()
-        for label, fn in (("Pull rebase | اسحب ريبيس", self.git_pull_rebase),
-                          ("Undo commit | تراجع عن Commit", self.git_reset_soft),
-                          ("Clean | نظّف", self.git_clean)):
-            b4 = QPushButton(label)
-            b4.clicked.connect(fn)
-            row4.addWidget(b4)
-        lay.addLayout(row4)
+        grid = QGridLayout()
+        grid.setSpacing(6)
+        acts = (("Refresh | تحديث", self.refresh),
+                ("Fetch | جلب", lambda: self._git_then_refresh(["fetch"])),
+                ("Stash", self.git_stash),
+                ("Stash pop | استرجاع", self.git_stash_pop),
+                ("Del branch | حذف الفرع", self.git_del_branch),
+                ("Checkout… | انتقل", self.git_checkout_ask),
+                ("Switch… | بدّل", self.git_switch_ask),
+                ("Merge… | ادمج", self.git_merge),
+                ("Tag… | تاج", self.git_tag),
+                ("Pull rebase | اسحب ريبيس", self.git_pull_rebase),
+                ("Undo commit | تراجع عن Commit", self.git_reset_soft),
+                ("Clean | نظّف", self.git_clean))
+        for i, (label, fn) in enumerate(acts):
+            b = QPushButton(label)
+            b.clicked.connect(fn)
+            grid.addWidget(b, i // 4, i % 4)
+        lay.addLayout(grid)
         from PyQt5.QtWidgets import QSplitter
         split = QSplitter(Qt.Vertical)
         self.graph = CommitGraphView()
@@ -334,16 +331,24 @@ class GitPanel(CmdRunner):
                 names.append(parts[0])
                 if len(parts) > 1 and parts[1] == "*":
                     cur = parts[0]
+        self._branch_names = list(names)
         self.branch_combo.blockSignals(True)
         self.branch_combo.clear()
-        self.branch_combo.addItems(names)
-        if cur in names:
-            self.branch_combo.setCurrentText(cur)
+        if names:
+            self.branch_combo.addItems(names)
+            if cur in names:
+                self.branch_combo.setCurrentText(cur)
+        else:
+            # an empty combo is a blank box with a dropdown arrow: say what it is
+            self.branch_combo.addItem(T("no branches yet | لا فروع بعد"))
+            it = self.branch_combo.model().item(0)
+            if it is not None:
+                it.setEnabled(False)
         self.branch_combo.blockSignals(False)
 
     def git_checkout(self, _i):
         name = self.branch_combo.currentText().strip()
-        if name:
+        if name and name in getattr(self, "_branch_names", []):
             self._git(["checkout", name], lambda o, c: self.refresh())
 
     def git_new_branch(self):
@@ -512,9 +517,11 @@ class DockerPanel(CmdRunner):
         lay.addWidget(self.acts)
         if not _which("docker"):
             _l = QLabel(
-                "Docker is not installed on this machine. Install it from Language > Tool Installer, "
-                "then this panel manages containers and images here. | "
-                "Docker غير مثبّت على هذا الجهاز. ثبّته من اللغة > مثبّت الأدوات، وبعدها تدير هذه اللوحة الحاويات والصور من هنا.")
+                "Docker is not installed on this machine. Install it from the Tool Installer tab "
+                "in the tools dock (or Ctrl+Shift+P and type Tool Installer), then this panel "
+                "manages containers and images here. | "
+                "Docker غير مثبّت على هذا الجهاز. ثبّته من تبويب مثبّت الأدوات في دوك الأدوات "
+                "(أو Ctrl+Shift+P واكتب Tool Installer)، وبعدها تدير هذه اللوحة الحاويات والصور من هنا.")
             set_textT(_l, _l.text())
             _l.setWordWrap(True)
             _l.setContentsMargins(10, 8, 10, 8)
