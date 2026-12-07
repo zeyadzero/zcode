@@ -1,11 +1,13 @@
 """Monitor tab | مونيتور: live CPU/RAM/disk sparklines from /proc. No dependencies."""
 import os
 import subprocess
+import time
 from PyQt5.QtCore import Qt, QTimer
 from .theme import ui
 from .i18n import T
 from PyQt5.QtGui import QPainter, QColor, QPen, QFont
-from PyQt5.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel
+from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QGridLayout,
+                             QSizePolicy)
 
 HIST = 60  # seconds of history
 
@@ -43,57 +45,98 @@ def _disk_percent(path="/"):
 
 
 class Spark(QWidget):
+    """One metric card: the number, the label, the value in words, the line over
+    the last minute, and the time it last refreshed."""
+
     def __init__(self, title, color, unit="%"):
         super().__init__()
         self.title, self.color, self.unit = title, QColor(color), unit
         self.values = []
         self.detail = ""
-        self.setMinimumHeight(110)
+        self.last = ""
+        self.setMinimumHeight(150)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
 
     def push(self, v, detail=""):
         self.values.append(v)
         self.values = self.values[-HIST:]
         self.detail = detail
+        self.last = time.strftime("%H:%M:%S")
         self.update()
 
     def paintEvent(self, _ev):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         W, H = self.width(), self.height()
-        p.setPen(QPen(QColor(ui()["dim"])))
-        f = QFont(); f.setPointSize(9); f.setBold(True)
-        p.setFont(f)
+        p.setPen(QPen(QColor(ui()["border"]), 1))
+        p.setBrush(QColor(ui()["editor_bg"]))
+        p.drawRoundedRect(1, 1, W - 2, H - 2, 8, 8)
         cur = self.values[-1] if self.values else 0
-        p.drawText(10, 20, f"{cur:.0f}{self.unit}  {self.title}  {self.detail}")
+        f = QFont(); f.setPointSize(24); f.setBold(True)
+        p.setFont(f)
+        p.setPen(QPen(self.color))
+        p.drawText(16, 46, "%d%s" % (int(round(cur)), self.unit))
+        f2 = QFont(); f2.setPointSize(10); f2.setBold(True)
+        p.setFont(f2)
+        p.setPen(QPen(QColor(ui()["text"])))
+        p.drawText(16, 68, self.title)
+        f3 = QFont(); f3.setPointSize(9)
+        if self.detail:
+            p.setFont(f3)
+            p.setPen(QPen(QColor(ui()["dim"])))
+            p.drawText(16, 86, self.detail)
+        if self.last:
+            p.setFont(f3)
+            p.setPen(QPen(QColor(ui()["dim"])))
+            p.drawText(0, 0, W - 16, H - 10, Qt.AlignRight | Qt.AlignBottom, self.last)
+        top = 104
+        bot = max(top + 24, H - 26)
+        # faint grid so a tall card does not read as an empty box
+        gc = QColor(ui()["dim"])
+        gc.setAlpha(60)
+        grid_pen = QPen(gc)
+        grid_pen.setStyle(Qt.DotLine)
+        p.setPen(grid_pen)
+        for frac in (0.25, 0.5, 0.75):
+            y = bot - frac * (bot - top)
+            p.drawLine(16, int(y), W - 16, int(y))
         if len(self.values) > 1:
-            top, bot = 30, H - 12
             n = len(self.values)
-            step = (W - 20) / (HIST - 1)
+            # fill the card with what we have; once a full minute of samples is
+            # in, the window is time-proportional and slides right
+            denom = float(HIST - 1) if n >= HIST else float(max(n - 1, 1))
+            step = (W - 32) / denom
             p.setPen(QPen(self.color, 2))
             prev = None
             for i, v in enumerate(self.values):
-                x = 10 + (HIST - n + i) * step
+                x = 16 + i * step
                 y = bot - (v / 100.0) * (bot - top)
                 if prev:
                     p.drawLine(int(prev[0]), int(prev[1]), int(x), int(y))
                 prev = (x, y)
             p.setPen(QPen(QColor(ui()["border"])))
-            p.drawLine(10, bot, W - 10, bot)
+            p.drawLine(16, bot, W - 16, bot)
         p.end()
 
 
 class MonitorPanel(QWidget):
     def __init__(self, parent=None):
         super().__init__()
-        lay = QVBoxLayout(self)
+        grid = QGridLayout(self)
+        grid.setSpacing(10)
         self.cpu = Spark("CPU", "#E8B33C")
         self.mem = Spark("RAM", "#61AFEF")
         self.dsk = Spark("Disk /", "#C678DD")
-        for s in (self.cpu, self.mem, self.dsk):
-            lay.addWidget(s)
+        grid.addWidget(self.cpu, 0, 0)
+        grid.addWidget(self.mem, 0, 1)
+        grid.addWidget(self.dsk, 1, 0, 1, 2)
+        for c in (0, 1):
+            grid.setColumnStretch(c, 1)
+        for r in (0, 1):
+            grid.setRowStretch(r, 1)
         note = QLabel("يتجدد كل ثانية أثناء ظهوره فقط | refreshes only while visible")
         note.setStyleSheet("color:%s;" % ui()["dim"])
-        lay.addWidget(note)
+        grid.addWidget(note, 2, 0, 1, 2)
         self._prev_cpu = None
         self._timer = QTimer(self, interval=1000)
         self._timer.timeout.connect(self.tick)
@@ -116,7 +159,7 @@ class MonitorPanel(QWidget):
             mp, total, used = _mem_percent()
             self.mem.push(mp, f"{used}/{total} MB")
             dp, mnt = _disk_percent("/")
-            self.dsk.push(dp, mnt)
+            self.dsk.push(dp, "")
         except Exception:
             pass
 
