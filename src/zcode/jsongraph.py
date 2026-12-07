@@ -1,0 +1,282 @@
+# -*- coding: utf-8 -*-
+"""JSON to a graph: paste JSON or open a .json file and get boxes and edges.
+
+Objects and arrays become a box with their children under them, every box carries
+its key, its type and a short preview of its value, the wheel zooms and a drag
+pans, a search lights up the matching keys and values, and clicking a box puts its
+JSON path on the clipboard. A document too big to draw is said so on screen with
+the exact count it stopped at - never a silent half picture.
+"""
+import json
+import os
+
+from PyQt5.QtCore import QPointF, QRectF, Qt
+from PyQt5.QtGui import QBrush, QColor, QFont, QPainter, QPainterPath, QPen
+from PyQt5.QtWidgets import (QApplication, QFileDialog, QGraphicsPathItem, QGraphicsRectItem,
+                             QGraphicsScene, QGraphicsSimpleTextItem, QGraphicsView,
+                             QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QPushButton,
+                             QSplitter, QVBoxLayout, QWidget)
+
+from .i18n import T, set_textT
+
+MAX_NODES = 1200          # drawn boxes; past this the status says how many were left out
+MAX_BYTES = 12_000_000    # a bigger file is refused before it is parsed
+
+COL = {"object": QColor("#3d6ea8"), "array": QColor("#7a5aa8"), "string": QColor("#2f7d4f"),
+       "number": QColor("#a8703d"), "bool": QColor("#a8443d"), "null": QColor("#777777")}
+HILITE = QColor("#ffe27a")
+ROW = 44.0
+GAP = 230.0
+
+
+def kind_of(v):
+    if isinstance(v, dict):
+        return "object"
+    if isinstance(v, list):
+        return "array"
+    if isinstance(v, bool):
+        return "bool"
+    if v is None:
+        return "null"
+    if isinstance(v, (int, float)):
+        return "number"
+    return "string"
+
+
+def preview(v, kind):
+    if kind == "object":
+        return "{%d}" % len(v)
+    if kind == "array":
+        return "[%d]" % len(v)
+    if kind == "string":
+        return '"%s"' % (v if len(v) <= 40 else v[:37] + "...")
+    if v is True:
+        return "true"
+    if v is False:
+        return "false"
+    if v is None:
+        return "null"
+    return str(v)
+
+
+class _Node:
+    __slots__ = ("path", "key", "kind", "rect", "text")
+
+    def __init__(self, path, key, kind, text):
+        self.path, self.key, self.kind, self.text = path, key, kind, text
+        self.rect = None
+
+
+class _View(QGraphicsView):
+    """Zoom with the wheel, pan with a drag."""
+
+    def __init__(self):
+        super().__init__()
+        self.setRenderHint(QPainter.Antialiasing, True)
+        self.setDragMode(QGraphicsView.ScrollHandDrag)
+        self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
+        self.setBackgroundBrush(QBrush(QColor("#fbf8f0")))
+
+    def wheelEvent(self, ev):
+        f = 1.15 if ev.angleDelta().y() > 0 else 1 / 1.15
+        cur = self.transform().m11()
+        if 0.15 < cur * f < 4.0:
+            self.scale(f, f)
+
+
+class JsonGraph(QWidget):
+    """Paste or open JSON, draw it as a graph, copy any box's path."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._nodes = []
+        self._items = {}
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(6, 6, 6, 6)
+        hint = QLabel(
+            "الصق JSON أو افتح ملف .json: بيترسم كصناديق ووصلات، كل صندوق عليه المفتاح ونوع القيمة "
+            "وقيمتها باختصار. عجلة الماوس بتقرّب وتباعد، والسحب بيمشّي اللوحة، والبحث بينوّر المطابق، "
+            "والضغط على صندوق بينسخ مساره (زي $.items[0].name). | Paste JSON or open a .json file: it "
+            "is drawn as boxes and edges, each box carrying the key, the value type and a short preview. "
+            "The wheel zooms, a drag pans, search lights up the matches, and clicking a box copies its "
+            "JSON path.")
+        hint.setWordWrap(True)
+        lay.addWidget(hint)
+        row = QHBoxLayout()
+        self.open_b = QPushButton("افتح ملف | open file")
+        self.open_b.clicked.connect(self.open_file)
+        row.addWidget(self.open_b)
+        self.draw_b = QPushButton("ارسم | draw")
+        self.draw_b.setObjectName("accent")
+        self.draw_b.clicked.connect(self.draw)
+        row.addWidget(self.draw_b)
+        self.find_e = QLineEdit()
+        self.find_e.setPlaceholderText("ابحث في المفاتيح والقيم | search keys and values")
+        self.find_e.returnPressed.connect(self.find)
+        row.addWidget(self.find_e, 1)
+        self.find_b = QPushButton("ابحث | find")
+        self.find_b.clicked.connect(self.find)
+        row.addWidget(self.find_b)
+        self.fit_b = QPushButton("ملاءمة الشاشة | fit")
+        self.fit_b.clicked.connect(self.fit)
+        row.addWidget(self.fit_b)
+        lay.addLayout(row)
+        split = QSplitter(Qt.Horizontal)
+        self.text = QPlainTextEdit()
+        self.text.setPlaceholderText('{"name": "zcode", "tags": ["ide", "pyqt"], "n": 3, "ok": true}')
+        self.text.setMinimumWidth(260)
+        split.addWidget(self.text)
+        self.scene = QGraphicsScene(self)
+        self.view = _View()
+        self.view.setScene(self.scene)
+        self.view.mousePressEvent = self._click      # click a box -> its JSON path is copied
+        split.addWidget(self.view)
+        split.setSizes([320, 900])
+        lay.addWidget(split, 1)
+        self.status = QLabel("")
+        self.status.setObjectName("hint")
+        self.status.setWordWrap(True)
+        lay.addWidget(self.status)
+        set_textT(self.status, "لسه مفيش رسم | nothing drawn yet")
+
+    # -- input ---------------------------------------------------------
+    def open_file(self):
+        p, _f = QFileDialog.getOpenFileName(self, T("افتح ملف JSON | open a JSON file"),
+                                           os.path.expanduser("~"), "JSON (*.json);;All files (*)")
+        if not p:
+            return
+        try:
+            size = os.path.getsize(p)
+        except OSError as e:
+            set_textT(self.status, "مش قادر أقرا %s: %s | could not read %s: %s" % (p, e, p, e))
+            return
+        if size > MAX_BYTES:
+            set_textT(self.status,
+                      "الملف %d ميجا وأكبر من السقف (%d ميجا) فمش هيتحاول يتفتح | the file is %d MB, "
+                      "above the %d MB cap, so it is not opened"
+                      % (size // 1_000_000, MAX_BYTES // 1_000_000, size // 1_000_000,
+                         MAX_BYTES // 1_000_000))
+            return
+        try:
+            with open(p, encoding="utf-8", errors="replace") as fh:
+                text = fh.read()
+        except OSError as e:
+            set_textT(self.status, "مش قادر أقرا %s: %s | could not read %s: %s" % (p, e, p, e))
+            return
+        self.text.setPlainText(text)
+        self.draw()
+
+    def draw(self):
+        raw = self.text.toPlainText().strip()
+        if not raw:
+            set_textT(self.status, "الصق JSON أو افتح ملف الأول | paste JSON or open a file first")
+            return
+        try:
+            data = json.loads(raw)
+        except json.JSONDecodeError as e:
+            self.scene.clear()
+            self._nodes, self._items = [], {}
+            set_textT(self.status,
+                      "JSON غلط عند سطر %d عمود %d: %s | invalid JSON at line %d column %d: %s"
+                      % (e.lineno, e.colno, e.msg, e.lineno, e.colno, e.msg))
+            return
+        self.scene.clear()
+        self._nodes, self._items = [], {}
+        self._draw(data, "", "$", 0, [0])
+        self.scene.setSceneRect(self.scene.itemsBoundingRect().adjusted(-40, -40, 40, 40))
+        self.fit()
+        kinds = {}
+        for n in self._nodes:
+            kinds[n.kind] = kinds.get(n.kind, 0) + 1
+        drawn = len(self._nodes)
+        # the cut-off note must not carry its own pipe: it would split the EN|AR pair
+        cut_ar = (" · اتقصّ عند %d صندوق" % MAX_NODES) if drawn >= MAX_NODES else ""
+        cut_en = (" · cut off at %d boxes" % MAX_NODES) if drawn >= MAX_NODES else ""
+        kinds_txt = ", ".join("%s %d" % (k, v) for k, v in sorted(kinds.items()))
+        set_textT(self.status,
+                  "%d صندوق (%s)%s | %d boxes (%s)%s"
+                  % (drawn, kinds_txt, cut_ar, drawn, kinds_txt, cut_en))
+
+    # -- drawing -------------------------------------------------------
+    def _draw(self, value, key, path, depth, cursor):
+        """Place one box and its children under it, then the edges. cursor[0] is the
+        next free row, so leaves never overlap and a parent sits between its children."""
+        kind = kind_of(value)
+        label = (key + ": " if key else "") + preview(value, kind)
+        node = _Node(path, key, kind, label)
+        self._nodes.append(node)
+        children = []
+        if isinstance(value, (dict, list)) and len(value):
+            items = value.items() if isinstance(value, dict) else list(enumerate(value))
+            for k, v in items:
+                if len(self._nodes) >= MAX_NODES:
+                    break
+                sub = path + ("." + str(k) if isinstance(value, dict) else "[%d]" % k)
+                children.append(self._draw(v, str(k), sub, depth + 1, cursor))
+        if children:
+            y = (children[0].rect.center().y() + children[-1].rect.center().y()) / 2.0
+        else:
+            y = cursor[0] * ROW
+            cursor[0] += 1
+        w = max(80.0, 8.2 * len(label) + 24.0)
+        node.rect = QRectF(depth * GAP, y - 13.0, w, 26.0)
+        self._paint(node)
+        for ch in children:
+            self._edge(node, ch)
+        return node
+
+    def _paint(self, node):
+        base = COL[node.kind]
+        rect = self.scene.addRect(node.rect, QPen(base.darker(125)), QBrush(base.lighter(185)))
+        rect.setData(0, node.path)
+        rect.setToolTip(node.path)
+        txt = self.scene.addSimpleText(node.text)
+        f = QFont()
+        f.setPointSizeF(8.6)
+        txt.setFont(f)
+        txt.setBrush(QBrush(base.darker(170)))
+        br = txt.boundingRect()
+        txt.setPos(node.rect.left() + 9, node.rect.center().y() - br.height() / 2.0)
+        self._items[node.path] = (rect, txt)
+
+    def _edge(self, a, b):
+        p1 = QPointF(a.rect.right(), a.rect.center().y())
+        p2 = QPointF(b.rect.left(), b.rect.center().y())
+        mid = (p1.x() + p2.x()) / 2.0
+        path = QPainterPath(p1)
+        path.cubicTo(QPointF(mid, p1.y()), QPointF(mid, p2.y()), p2)
+        item = self.scene.addPath(path, QPen(QColor("#b9b0a0"), 1.4))
+        item.setZValue(-1)
+
+    # -- interaction ---------------------------------------------------
+    def _click(self, ev):
+        pos = self.view.mapToScene(ev.pos())
+        for it in self.scene.items(pos):
+            path = it.data(0)
+            if path:
+                QApplication.clipboard().setText(path)
+                set_textT(self.status, "المسار اتنسخ: %s | path copied: %s" % (path, path))
+                return
+        QGraphicsView.mousePressEvent(self.view, ev)
+
+    def find(self):
+        needle = self.find_e.text().strip().lower()
+        if not needle:
+            set_textT(self.status, "اكتب حاجة تبحث عنها | type something to search for")
+            return
+        hits = 0
+        for n in self._nodes:
+            hit = needle in (n.key or "").lower() or needle in n.text.lower()
+            items = self._items.get(n.path)
+            if items:
+                base = COL[n.kind]
+                items[0].setBrush(QBrush(HILITE if hit else base.lighter(185)))
+            hits += 1 if hit else 0
+        set_textT(self.status, "%d صندوق مطابق من %d | %d matching box(es) of %d"
+                  % (hits, len(self._nodes), hits, len(self._nodes)))
+
+    def fit(self):
+        if not self.scene.items():
+            return
+        self.view.fitInView(self.scene.itemsBoundingRect().adjusted(-20, -20, 20, 20),
+                            Qt.KeepAspectRatio)
