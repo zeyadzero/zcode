@@ -53,7 +53,8 @@ class AISettingsDialog(QDialog):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle(T("AI Settings | إعدادات الذكاء"))
+        self._i18n_title = "AI Settings | إعدادات الذكاء"
+        self.setWindowTitle(T(self._i18n_title))
         self._bridge = _TestBridge()
         self._bridge.result.connect(self._on_test)
         st = QSettings("Zeyad", "Z Code")
@@ -63,19 +64,20 @@ class AISettingsDialog(QDialog):
         for p in ai.PROVIDERS:
             self.provider.addItem(p, p)
         self.provider.setCurrentText(ai.get_provider(st))
-        form.addRow(T("Provider | المزوّد"), self.provider)
+        _l = QLabel(); set_textT(_l, "Provider | المزوّد"); form.addRow(_l, self.provider)
         self.base = QLineEdit(ai.get_base_url(st))
-        form.addRow(T("Base URL | الرابط"), self.base)
+        _l = QLabel(); set_textT(_l, "Base URL | الرابط"); form.addRow(_l, self.base)
         mrow = QHBoxLayout()
         self.model = QComboBox()
         self.model.setEditable(True)
         self.model.addItem(ai.get_model(st))
         self.model.setCurrentText(ai.get_model(st))
         mrow.addWidget(self.model, 1)
-        self.fetch_btn = QPushButton(T("Fetch models | جلب الموديلات"))
+        self.fetch_btn = QPushButton()
+        set_textT(self.fetch_btn, "Fetch models | جلب الموديلات")
         self.fetch_btn.clicked.connect(self.fetch_models)
         mrow.addWidget(self.fetch_btn)
-        form.addRow(T("Model | الموديل"), mrow)
+        _l = QLabel(); set_textT(_l, "Model | الموديل"); form.addRow(_l, mrow)
         self.budget = QSpinBox()
         self.budget.setRange(500, 200000)
         self.budget.setSingleStep(500)
@@ -84,25 +86,29 @@ class AISettingsDialog(QDialog):
             "How much conversation to send. Older turns are left out when the "
             "chat grows past this. | مقدار المحادثة الذي يُرسل؛ تُستبعد أقدم الرسائل "
             "عندما تتجاوز المحادثة هذا الحد."))
-        form.addRow(T("Conversation budget (tokens) | حد المحادثة (رمز)"), self.budget)
-        self.attach = QCheckBox(T("Attach the file I am editing | أرفق الملف الذي أحرره"))
+        _l = QLabel(); set_textT(_l, "Conversation budget (tokens) | حد المحادثة (رمز)")
+        form.addRow(_l, self.budget)
+        self.attach = QCheckBox()
+        set_textT(self.attach, "Attach the file I am editing | أرفق الملف الذي أحرره")
         self.attach.setChecked(ai.attach_enabled(st))
         self.attach.setToolTip(T(
             "Off by default. When it is on, every question also sends the file you "
             "are editing to your provider, and the chat says which file and how "
             "much of it. | مغلق افتراضيًا. عند تشغيله يُرسل مع كل سؤال الملف الذي "
             "تعدّله إلى المزوّد، ويذكر الشات اسم الملف وحجمه."))
-        form.addRow(T("File context | سياق الملف"), self.attach)
+        _l = QLabel(); set_textT(_l, "File context | سياق الملف"); form.addRow(_l, self.attach)
         self.key = QLineEdit()
         self.key.setEchoMode(QLineEdit.Password)
         self.key.setPlaceholderText(T(
             "Typed per session, never saved | تُكتب لكل جلسة، ولا تُحفظ"))
         if ai.has_api_key():
             self.key.setText(ai.api_key())
-        form.addRow(T("API key (this session only) | مفتاح الجلسة فقط"), self.key)
+        _l = QLabel(); set_textT(_l, "API key (this session only) | مفتاح الجلسة فقط")
+        form.addRow(_l, self.key)
         lay.addLayout(form)
         trow = QHBoxLayout()
-        self.test_btn = QPushButton(T("Test connection | اختبار الاتصال"))
+        self.test_btn = QPushButton()
+        set_textT(self.test_btn, "Test connection | اختبار الاتصال")
         self.test_btn.clicked.connect(self.test_connection)
         trow.addWidget(self.test_btn)
         self.test_lbl = QLabel("")

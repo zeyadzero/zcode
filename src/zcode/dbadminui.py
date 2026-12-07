@@ -25,6 +25,13 @@ def _fill(table, cols, rows):
             table.setItem(i, j, QTableWidgetItem("" if v is None else str(v)))
 
 
+def _title(dlg, pair):
+    """Window title from an 'EN | AR' pair: shown in the active language now, and the pair is
+    kept on the dialog so apply_language can re-pick it when the language changes."""
+    dlg._i18n_title = pair
+    dlg.setWindowTitle(pick(pair, _cur_lang()))
+
+
 class SessionsDialog(QDialog):
     """Live sessions / process list with a kill button."""
 
@@ -81,7 +88,7 @@ class UsersDialog(QDialog):
     def __init__(self, backend, parent=None):
         super().__init__(parent)
         self.backend = backend
-        self.setWindowTitle("المستخدمون والأدوار | users & roles - %s" % backend.kind)
+        _title(self, "users & roles - %s | المستخدمون والأدوار - %s" % (backend.kind, backend.kind))
         self.resize(900, 500)
         lay = QVBoxLayout(self)
         split = QSplitter(Qt.Horizontal)
@@ -259,7 +266,7 @@ class BackupDialog(QDialog):
     def __init__(self, backend, parent=None):
         super().__init__(parent)
         self.backend = backend
-        self.setWindowTitle("نسخ احتياطي | backup - %s" % backend.kind)
+        _title(self, "backup - %s | نسخ احتياطي - %s" % (backend.kind, backend.kind))
         self.resize(560, 440)
         lay = QVBoxLayout(self)
         kind = backend.kind
@@ -325,7 +332,7 @@ class RestoreDialog(QDialog):
     def __init__(self, backend, parent=None):
         super().__init__(parent)
         self.backend = backend
-        self.setWindowTitle("استعادة | restore - %s" % backend.kind)
+        _title(self, "restore - %s | استعادة - %s" % (backend.kind, backend.kind))
         self.resize(560, 220)
         lay = QVBoxLayout(self)
         warn = QLabel("⚠ الاستعادة تحذف الجداول/المفاتيح الموجودة بنفس الاسم وتضع محتوى الملف بدلًا منها\n"
@@ -437,7 +444,7 @@ class RoutinesDialog(QDialog):
     def __init__(self, backend, parent=None):
         super().__init__(parent)
         self.backend = backend
-        self.setWindowTitle("الإجراءات والدوال | routines - %s" % backend.kind)
+        _title(self, "routines - %s | الإجراءات والدوال - %s" % (backend.kind, backend.kind))
         self.resize(700, 440)
         lay = QVBoxLayout(self)
         self.table = QTableWidget(0, 0)
@@ -588,7 +595,7 @@ class ViewsDialog(QDialog):
     def __init__(self, backend, parent=None):
         super().__init__(parent)
         self.backend = backend
-        self.setWindowTitle("Views | views - %s" % backend.kind)
+        _title(self, "views - %s | العروض - %s" % (backend.kind, backend.kind))
         self.resize(700, 440)
         lay = QVBoxLayout(self)
         self.table = QTableWidget(0, 0)
@@ -672,7 +679,7 @@ class EventsDialog(QDialog):
     def __init__(self, backend, parent=None):
         super().__init__(parent)
         self.backend = backend
-        self.setWindowTitle("الأحداث المجدولة | events - %s" % backend.kind)
+        _title(self, "events - %s | الأحداث المجدولة - %s" % (backend.kind, backend.kind))
         self.resize(800, 440)
         lay = QVBoxLayout(self)
         self.table = QTableWidget(0, 0)
@@ -780,7 +787,7 @@ class SequencesTypesDialog(QDialog):
     def __init__(self, backend, parent=None):
         super().__init__(parent)
         self.backend = backend
-        self.setWindowTitle(T("Sequences والأنواع | sequences & types - PostgreSQL"))
+        _title(self, "sequences & types - PostgreSQL | التسلسلات والأنواع - PostgreSQL")
         self.resize(820, 460)
         lay = QVBoxLayout(self)
         split = QSplitter(Qt.Horizontal)
