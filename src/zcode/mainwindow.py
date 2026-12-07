@@ -325,6 +325,9 @@ class MainWindow(HubHost, QMainWindow):
         from .cmdexplain import CmdExplainPanel
         self.cmdexplain_panel = CmdExplainPanel()
         self.tools_tabs.addTab(self.cmdexplain_panel, T("Explain | اشرح"))
+        from .jwtpanel import JWTPanel
+        self.jwt_panel = JWTPanel()
+        self.tools_tabs.addTab(self.jwt_panel, T("JWT | توكن"))
         from .pdfcode import PdfCodePage
         self.pdfcode_panel = PdfCodePage()
         from .vaultui import VaultPage as NotesVaultPage
