@@ -622,7 +622,7 @@ class MongoPage(QWidget):
         for name, _tpl in _STAGES:
             self.stage_pick.addItem(name)
         addrow.addWidget(self.stage_pick, 1)
-        addb = QPushButton(T("أضف مرحلة | add stage"))
+        addb = QPushButton("add stage | أضف مرحلة")
         addb.clicked.connect(self.add_stage)
         addrow.addWidget(addb)
         left.addLayout(addrow)
@@ -631,8 +631,8 @@ class MongoPage(QWidget):
         left.addWidget(self.stages, 1)
         mv = QHBoxLayout()
         for text, fn in (("▲", lambda: self.move_stage(-1)), ("▼", lambda: self.move_stage(1)),
-                         (T("احذف | remove"), self.remove_stage),
-                         (T("امسح الكل | clear"), self.clear_stages)):
+                         ("remove | احذف", self.remove_stage),
+                         ("clear | امسح الكل", self.clear_stages)):
             b = QPushButton(text)
             b.clicked.connect(fn)
             mv.addWidget(b)
@@ -647,11 +647,11 @@ class MongoPage(QWidget):
         self.pipe.setMaximumHeight(120)
         right.addWidget(self.pipe)
         runrow = QHBoxLayout()
-        runb = QPushButton(T("شغّل | run"))
+        runb = QPushButton("run | شغّل")
         runb.setObjectName("accent")
         runb.clicked.connect(self.run_pipeline)
         runrow.addWidget(runb)
-        expb = QPushButton(T("خطة الخادم | server plan"))
+        expb = QPushButton("server plan | خطة الخادم")
         expb.clicked.connect(self.explain_pipeline)
         runrow.addWidget(expb)
         self.status = QLabel("")
@@ -668,7 +668,7 @@ class MongoPage(QWidget):
         self.result = QTableWidget(0, 0)
         right.addWidget(self.result, 1)
 
-        right.addWidget(QLabel(T("الفهارس | indexes")))
+        right.addWidget(QLabel("indexes | الفهارس"))
         self.idx = QTableWidget(0, 3)
         self.idx.setHorizontalHeaderLabels(["name", "keys", "unique"])
         self.idx.setMinimumHeight(120)      # three rows of indexes must stay visible
@@ -677,12 +677,12 @@ class MongoPage(QWidget):
         self.keys = QLineEdit()
         self.keys.setPlaceholderText('{"field": 1}')
         ixrow.addWidget(self.keys, 2)
-        self.uniq = QCheckBox(T("فريد | unique"))
+        self.uniq = QCheckBox("unique | فريد")
         ixrow.addWidget(self.uniq)
-        mk = QPushButton(T("أنشئ فهرسًا | create index"))
+        mk = QPushButton("create index | أنشئ فهرسًا")
         mk.clicked.connect(self.create_index)
         ixrow.addWidget(mk)
-        rm = QPushButton(T("احذف المحدد | drop selected"))
+        rm = QPushButton("drop selected | احذف المحدد")
         rm.clicked.connect(self.drop_index)
         ixrow.addWidget(rm)
         right.addLayout(ixrow)
