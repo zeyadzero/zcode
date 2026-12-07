@@ -2165,6 +2165,12 @@ class _CompareDialog(QDialog):
         a, b, left = self._snap_left()
         if a is None:
             return
+        from .danger import ask
+        target = self.rb.currentText()
+        if not ask(self, T("تشغيل المزامنة | run sync"),
+                   T("المزامنة هتكتب على قاعدة «%s» اللي على اليمين. شوف «نص المزامنة» الأول؛ واللي تحت «review (not run)» مش هيتنفّذ. | "
+                     "This writes to the right-hand database \"%s\". Read the sync script first; anything under \"review (not run)\" is not executed." % (target, target))):
+            return
         ran, failed = S.apply_sync(b, self._diffs, b.kind, left,
                                    ddl_of=lambda t: S.object_ddl(a, "table", t))
         again = S.diff_snapshots(left, S.schema_snapshot(b))
