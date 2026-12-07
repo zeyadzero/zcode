@@ -178,6 +178,19 @@ def apply_direction(root, lang, app=None):
 def apply_language(root, lang, app=None):
     global _CURRENT
     _CURRENT = lang
+    # A dialog that is already open is not a child of the main window, so the widget walk
+    # below never reaches it and it would keep the old language until it is closed. Anything
+    # that knows how to translate itself gets the new language here.
+    if app is not None:
+        for _top in app.topLevelWidgets():
+            if _top is root:
+                continue
+            _fn = getattr(_top, "set_lang", None)
+            if callable(_fn):
+                try:
+                    _fn(lang)
+                except Exception:
+                    pass
     lp = getattr(root, "link_panel", None)
     if lp is not None and hasattr(lp, "set_lang"):
         lp.set_lang(lang)

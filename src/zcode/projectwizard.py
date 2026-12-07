@@ -445,10 +445,11 @@ class TemplateManagerDialog(QDialog):
         self.setMinimumWidth(480)
         self.resize(520, 480)
         lay = QVBoxLayout(self)
-        self.note = QLabel("Add a folder and it becomes a template: text files may use {name} for the project name.\n"
+        self._note_pair = ("Add a folder and it becomes a template: text files may use {name} for the project name.\n"
                            "Deleting a built-in template only hides it; Restore brings it back. | "
                            "أضف مجلدًا ليصبح قالبًا.\nيمكن للملفات النصية استخدام {name} لاسم المشروع.\n"
                            "حذف قالب مدمج يخفيه فقط، والاستعادة تعيده.")
+        self.note = QLabel(self._note_pair)
         from .i18n import set_textT
         set_textT(self.note, self.note.text())
         self.note.setWordWrap(True)
@@ -471,6 +472,20 @@ class TemplateManagerDialog(QDialog):
             b.clicked.connect(f)
             row.addWidget(b)
         lay.addLayout(row)
+        self.fill()
+
+    def set_lang(self, lang):
+        """Follow a language change while this dialog is open (it is not a child of the
+        main window, so apply_language's widget walk does not reach it)."""
+        from . import i18n
+        i18n._CURRENT = lang
+        self.setWindowTitle(i18n.pick("Project Templates | قوالب المشاريع", lang))
+        self.note.setText(i18n.isolate(i18n.pick(self._note_pair, lang)))
+        for b, pair in ((self.b_add, "Add folder | إضافة مجلد"),
+                        (self.b_del, "Delete | حذف"),
+                        (self.b_res, "Restore built-ins | استعادة المدمجة"),
+                        (self.b_close, "Close | إغلاق")):
+            b.setText(i18n.pick(pair, lang))
         self.fill()
 
     def fill(self):
