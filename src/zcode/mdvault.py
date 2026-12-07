@@ -124,7 +124,15 @@ class Vault:
         return rel
 
     def rename(self, old, new):
-        """Rename a note and repoint every link that named it."""
+        """Rename a note and repoint every link that named it.
+
+        Refuses to overwrite another note: a rename that silently replaced the
+        note already sitting at the new name would destroy it with no way back.
+        """
+        if new == old:
+            return []
+        if os.path.exists(self.path_of(new)):
+            raise FileExistsError(new)
         old_name = self.name_of(old)
         os.makedirs(os.path.dirname(self.path_of(new)) or self.root, exist_ok=True)
         os.replace(self.path_of(old), self.path_of(new))
@@ -139,7 +147,10 @@ class Vault:
         return changed
 
     def delete(self, rel):
-        os.remove(self.path_of(rel))
+        """Move the note into the app trash (the same one the file tree uses) and
+        return the batch folder, so it can be put back. None when the move failed."""
+        from . import ztrash
+        return ztrash.move([self.path_of(rel)])
 
     def resolve(self, name, current=None):
         """Find the note a [[name]] points at. Same folder first, then anywhere."""

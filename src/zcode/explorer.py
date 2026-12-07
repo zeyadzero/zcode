@@ -12,6 +12,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QTreeView,
                              QDialogButtonBox, QMessageBox)
 from .fileicons import ZFileSystemModelMixin
 from .i18n import T
+from .ztrash import TRASH_ROOT
 
 
 class ZFileSystemModel(ZFileSystemModelMixin, QFileSystemModel):
@@ -268,7 +269,7 @@ class FileExplorer(QWidget):
         self.path_renamed.emit(p, dest)
         return dest
 
-    TRASH = os.path.join(os.path.expanduser("~"), ".local", "share", "zcode", "trash")
+    TRASH = TRASH_ROOT   # one trash for the whole app (ztrash); the notes page writes there too
 
     def delete(self, p, confirmed=None):
         """Move to the app's own trash with a manifest, so a delete can be undone."""

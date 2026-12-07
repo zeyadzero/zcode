@@ -16,6 +16,7 @@ from PyQt5.QtWidgets import (QDialog, QFileDialog, QGraphicsEllipseItem,
 
 from .i18n import T, set_textT
 from .mdvault import Vault
+from . import ztrash
 
 
 def _count(n):
@@ -173,6 +174,24 @@ class VaultPage(QWidget):
         self.graph_btn = QPushButton("Graph | الخريطة")
         self.graph_btn.clicked.connect(self.show_graph)
         row.addWidget(self.graph_btn)
+        self.rename_btn = QPushButton("إعادة تسمية | rename")
+        self.rename_btn.setToolTip("غيّر اسم الملاحظة وحدّث كل الروابط اللي بتشير لها | "
+                                   "rename the note and repoint every link that names it")
+        self.rename_btn.clicked.connect(self.rename_note)
+        row.addWidget(self.rename_btn)
+        self.export_btn = QPushButton("تصدير | export")
+        self.export_btn.setToolTip("احفظ الملاحظة في مكان تاني | save the note somewhere else")
+        self.export_btn.clicked.connect(self.export_note)
+        row.addWidget(self.export_btn)
+        self.delete_btn = QPushButton("حذف | delete")
+        self.delete_btn.setToolTip("انقل الملاحظة لسلة المهملات، وينفع ترجّعها | "
+                                   "move the note to the trash; it can be put back")
+        self.delete_btn.clicked.connect(self.delete_note)
+        row.addWidget(self.delete_btn)
+        self.undo_btn = QPushButton("رجّع آخر حذف | undo delete")
+        self.undo_btn.setToolTip("رجّع آخر حذف من السلة لمكانه | put the newest trash batch back")
+        self.undo_btn.clicked.connect(self.undo_delete)
+        row.addWidget(self.undo_btn)
         self.root_lbl = QLabel("")
         self.root_lbl.setObjectName("hint")
         row.addWidget(self.root_lbl, 1)
@@ -238,6 +257,10 @@ class VaultPage(QWidget):
         self.save_btn.setText(T("Save | حفظ"))
         self.follow_btn.setText(T("Follow link | اتبع الرابط"))
         self.graph_btn.setText(T("Graph | الخريطة"))
+        self.rename_btn.setText(T("إعادة تسمية | rename"))
+        self.export_btn.setText(T("تصدير | export"))
+        self.delete_btn.setText(T("حذف | delete"))
+        self.undo_btn.setText(T("رجّع آخر حذف | undo delete"))
         self.search.setPlaceholderText(T("search notes | ابحث في الملاحظات"))
         self.editor.setPlaceholderText(T("pick a note | اختر ملاحظة"))
         for i, pair in enumerate(("Backlinks | الروابط الخلفية", "Tags | الوسوم",
@@ -392,3 +415,115 @@ class VaultPage(QWidget):
             set_textT(self.status, "no note named %s | لا توجد ملاحظة بهذا الاسم" % name)
             return
         self.open_note(rel)
+
+    # -- rename / export / delete with a trash behind it (row 208) ----------
+    def rename_note(self):
+        """Rename the open note; Vault.rename repoints every [[link]] that named it."""
+        if not self.current:
+            set_textT(self.status, "pick a note first | اختر ملاحظة أولًا")
+            return
+        old = self.current
+        base = os.path.basename(old)
+        if base.lower().endswith(".md"):
+            base = base[:-3]
+        name, ok = QInputDialog.getText(self, "Z Code",
+                                        T("new name for %s | الاسم الجديد لـ %s" % (old, old)),
+                                        text=base)
+        if not ok or not name.strip():
+            return
+        new = name.strip()
+        if os.sep in new or (os.altsep and os.altsep in new):
+            set_textT(self.status, "a name, not a path | اسم بس، مش مسار")
+            return
+        if not new.lower().endswith(".md"):
+            new += ".md"
+        folder = os.path.dirname(old)
+        newrel = os.path.join(folder, new) if folder else new
+        if newrel == old:
+            return
+        # the rename moves the file on disk, so anything typed and not saved goes first
+        try:
+            if self.editor.toPlainText() != self.vault.read(old):
+                self.save()
+            changed = self.vault.rename(old, newrel)
+        except FileExistsError:
+            set_textT(self.status, "%s already exists | %s موجودة بالفعل" % (newrel, newrel))
+            return
+        except OSError as e:
+            set_textT(self.status, "could not rename: %s | مش قادر أغيّر الاسم: %s" % (e, e))
+            return
+        self.fill_tree()
+        self.open_note(newrel)
+        set_textT(self.status,
+                  "renamed to %s - links repointed in %d note(s) | اتغيّر الاسم لـ %s — "
+                  "اتعمل تحديث للروابط في %d ملاحظة"
+                  % (newrel, len(changed), newrel, len(changed)))
+
+    def export_note(self):
+        """Write the note to a file the user picks, and end in saved() like every
+        other save in Z Code: the full path on the status line plus open file /
+        open folder."""
+        if not self.current:
+            set_textT(self.status, "pick a note first | اختر ملاحظة أولًا")
+            return
+        rel = self.current
+        start = os.path.join(os.path.expanduser("~"), os.path.basename(rel))
+        dest, _f = QFileDialog.getSaveFileName(
+            self, T("Export note | تصدير ملاحظة"), start,
+            "Markdown (*.md);;Text (*.txt);;All files (*)")
+        if not dest:
+            return
+        try:
+            with open(dest, "w", encoding="utf-8") as fh:
+                fh.write(self.editor.toPlainText())
+        except OSError as e:
+            set_textT(self.status, "could not write %s: %s | مش قادر أكتب %s: %s"
+                      % (dest, e, dest, e))
+            return
+        from .savefeedback import saved
+        saved(self, dest, status=self.status,
+              what=T("exported the note from the editor | الملاحظة اتصدّرت من المحرر"))
+
+    def delete_note(self):
+        """Move the note into the app trash (not os.remove), so it can be put back."""
+        if not self.current:
+            set_textT(self.status, "pick a note first | اختر ملاحظة أولًا")
+            return
+        from .i18n import ask_yes_no
+        rel = self.current
+        p = self.vault.path_of(rel)
+        if not ask_yes_no(self, T("Delete note | حذف الملاحظة"),
+                          T("Move this note to the trash?\n%s\n\nIt can be brought back with "
+                            "«undo delete». | هتتنقل الملاحظة دي لسلة المهملات؟\n%s\n\nينفع "
+                            "ترجّعها بـ «رجّع آخر حذف»." % (p, p))):
+            return
+        bdir = self.vault.delete(rel)
+        if not bdir:
+            set_textT(self.status, "could not move %s to the trash | مش قادر أنقل %s للسلة"
+                      % (rel, rel))
+            return
+        self.current = None
+        self.editor.clear()
+        self.side_refresh()
+        self.fill_tree()
+        set_textT(self.status,
+                  "moved to the trash: %s — bring it back with undo delete | "
+                  "اتنقلت للسلة: %s — رجّعها بـ «رجّع آخر حذف»" % (rel, rel))
+
+    def undo_delete(self):
+        """Put the newest trash batch back. Same trash as the file tree, so a delete
+        from either place can be undone from here."""
+        from .i18n import ask_yes_no
+        bdir, man = ztrash.newest()
+        if not bdir:
+            set_textT(self.status, "the trash is empty | السلة فاضية")
+            return
+        paths = "\n".join(str(i.get("path") or "") for i in man.get("items") or [])
+        if not ask_yes_no(self, T("Undo delete | رجّع الحذف"),
+                          T("These go back where they came from:\n%s\n\nNothing at those "
+                            "paths is overwritten. | دول هيرجعوا لمكانهم:\n%s\n\nأي حاجة "
+                            "موجودة في المسارات دي مش هتتغطى." % (paths, paths))):
+            return
+        n = ztrash.restore(bdir, man)
+        self.fill_tree()
+        set_textT(self.status, "brought back %d file(s) | %d ملف رجع لمكانه" % (n, n))
