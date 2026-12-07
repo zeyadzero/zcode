@@ -6,7 +6,7 @@ without moving focus; Up/Down + Enter pick. Fields are detected automatically (s
 import os
 import re
 
-from PyQt5.QtCore import QEvent, QObject, Qt, QStringListModel, QTimer
+from PyQt5.QtCore import QEvent, QObject, Qt, QStringListModel, QTimer, QPoint
 from PyQt5.QtWidgets import QApplication, QCompleter, QLineEdit
 
 PATH_HINT_RE = re.compile(r"(folder|director|\bdir\b|\bpath\b|file|\.pem|\.pub|\bkey\b|مجلد|مجلد|ملف|مسار|مكان)", re.I)
@@ -101,7 +101,10 @@ class PathCompleter(QObject):
     def _update(self, text):
         self._items = list_entries(text, self.dirs_only)
         self.popup.set_suggestions([_PathSug(e) for e in self._items])
-        if self._items and self.edit.hasFocus() and self.edit.isVisible():
+        if self._items and self.edit.isVisible():
+            # the dropdown follows the field's direction, so an Arabic name in a path is
+            # not reversed inside the suggestion
+            self.popup.setLayoutDirection(self.edit.layoutDirection())
             self.popup.show_at(self.edit.mapToGlobal(QPoint(0, self.edit.height() + 2)))
         else:
             self.popup.hide_popup()
