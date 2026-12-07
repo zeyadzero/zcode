@@ -134,6 +134,14 @@ def list_matviews(b, schema):
         b, "SELECT matviewname FROM pg_matviews WHERE schemaname = '%s' ORDER BY 1" % _esc(schema))]
 
 
+def list_extensions(b):
+    """[(name, version)] - installed extensions in the current database. PostgreSQL only."""
+    if b.kind != "PostgreSQL":
+        return []
+    return [(r[0], r[1]) for r in _rows(
+        b, "SELECT extname, extversion FROM pg_extension ORDER BY 1")]
+
+
 def list_roles(b):
     """[(name, superuser, can_login)] - PostgreSQL roles/users. Cluster-wide, so not per schema."""
     if b.kind != "PostgreSQL":
@@ -607,7 +615,7 @@ class DBTree(QTreeWidget):
             self.open_table.emit(conn, table)
             return
         if kind in ("view", "matview", "routine", "function", "trigger", "event", "sequence", "type",
-                    "role"):
+                    "role", "extension"):
             self.open_object.emit(d.get("conn"), kind, d.get("name"), d.get("table") or "")
 
 
@@ -645,6 +653,8 @@ def load_children(b, d, hide_system=True):
                         "group": True})
             if b.kind == "PostgreSQL":
                 grp("roles", T("Users & Roles | المستخدمون والأدوار"), "roles",
+                    database=db, schema=None)
+                grp("extensions", T("Extensions | الإضافات"), "extensions",
                     database=db, schema=None)
             return out
         if b.kind == "MySQL" and db:
@@ -724,6 +734,12 @@ def load_children(b, d, hide_system=True):
                 out.append({"label": "%s  (matview)" % mv,
                             "data": {"conn": conn, "kind": "matview", "name": mv,
                                      "schema": schema}})
+        elif which == "extensions":
+            for xname, xver in list_extensions(b):
+                out.append({"label": "%s  (%s)" % (xname, xver),
+                            "data": {"conn": conn, "kind": "extension", "name": xname,
+                                     "version": xver},
+                            "tip": "%s %s - double-click lists the objects it installed" % (xname, xver)})
         elif which == "roles":
             for rname, is_super, can_login in list_roles(b):
                 bits = []

@@ -2532,6 +2532,15 @@ class DBPanel(QWidget):
             self.open_views(conn)
         elif kind == "role":
             self.open_users(conn)
+        elif kind == "extension":
+            # what this extension actually put in the database, from pg_depend
+            sql = ("SELECT d.classid::regclass::text AS object_kind, d.objid::regclass::text AS object\n"
+                   "FROM pg_depend d\n"
+                   "WHERE d.refclassid = 'pg_extension'::regclass\n"
+                   "  AND d.refobjid = (SELECT oid FROM pg_extension WHERE extname = '%s')\n"
+                   "  AND d.deptype = 'e'\n"
+                   "ORDER BY 1, 2" % str(name).replace("'", "''"))
+            self.open_query(conn, sql)
         elif kind == "event":
             self.open_events(conn)
         elif kind == "sequence":
