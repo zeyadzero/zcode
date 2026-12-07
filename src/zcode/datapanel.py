@@ -605,6 +605,14 @@ class MongoPage(QWidget):
         self.coll.currentIndexChanged.connect(self.load_indexes)
         pick.addWidget(self.coll, 1)
         lay.addLayout(pick)
+        # empty state: with no MongoDB connection the two pickers and the index
+        # table are empty, so say where a connection comes from instead of
+        # leaving an empty table on screen
+        self.conn_hint = QLabel()
+        self.conn_hint.setObjectName("hint")
+        self.conn_hint.setWordWrap(True)
+        self.conn_hint.setVisible(False)
+        lay.addWidget(self.conn_hint)
 
         body = QHBoxLayout()
         # ---- left: the stages ----
@@ -685,6 +693,14 @@ class MongoPage(QWidget):
     def fill_conns(self):
         cur = self.conn.currentText()
         names = sorted(self._mongo_backends().keys())
+        if hasattr(self, "conn_hint"):
+            if names:
+                self.conn_hint.setVisible(False)
+            else:
+                set_textT(self.conn_hint,
+                          "no MongoDB connection yet - connect one in Data -> Client and it shows up here | "
+                          "لا يوجد اتصال MongoDB بعد - اوصل واحدًا من Data -> Client وهيظهر هنا")
+                self.conn_hint.setVisible(True)
         if [self.conn.itemText(i) for i in range(self.conn.count())] == names:
             return
         self.conn.blockSignals(True)
