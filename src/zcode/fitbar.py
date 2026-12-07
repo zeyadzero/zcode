@@ -33,6 +33,12 @@ class FitTabBar(QTabBar):
             # end; Qt's scroll buttons move by a few pixels and can leave the current tab
             # off screen, so the paging bars use ours.
             self.setUsesScrollButtons(False)
+            # A tab never shrinks below its own label. Qt's default (expanding on, elide on)
+            # squeezes every tab when the strip runs out of room and cuts the label to
+            # "Se... Li... We..."; with both off the tab keeps its natural width, the tabs
+            # that do not fit are hidden by refit() and the arrows carry them.
+            self.setExpanding(False)
+            self.setElideMode(Qt.ElideNone)
         # the strip itself keeps the current tab in view: a tab widget built with this bar
         # directly (the tool and bottom strips) never connected currentChanged to reveal.
         _p = self.parentWidget()
@@ -79,6 +85,8 @@ class FitTabBar(QTabBar):
         sup = super().tabSizeHint
         s = sup(i)
         if self._paging:
+            if s.width() < self._min_width:
+                s.setWidth(self._min_width)   # readable, never a three-letter stub
             return s
         avail = self._available()
         n = self.count()
@@ -97,7 +105,9 @@ class FitTabBar(QTabBar):
         still part of the pool, otherwise the paging window collapses to the one tab that is
         left on screen and the next arrow has nowhere to go."""
         sup = super().tabSizeHint
-        return [(i, sup(i).width()) for i in range(self.count())
+        # The same floor tabSizeHint applies, or the window is measured with widths the
+        # tabs do not actually get and the last tab is clipped under the arrow.
+        return [(i, max(self._min_width, sup(i).width())) for i in range(self.count())
                 if self.isTabVisible(i) or i in self._mine]
 
     def _window(self):
@@ -109,7 +119,7 @@ class FitTabBar(QTabBar):
         total = sum(w for _i, w in pool)
         if total <= avail:
             return 0, len(pool)
-        budget = avail - 46
+        budget = avail - 80        # room for the two arrows, so the last tab is never under them
         start = max(0, min(self._offset, len(pool) - 1))
         used, end = 0, start
         while end < len(pool) and used + pool[end][1] <= budget:
@@ -117,6 +127,12 @@ class FitTabBar(QTabBar):
             end += 1
         if end == start:
             end = start + 1
+        # Fill the room on the left of the offset as well. Without this a strip parked on
+        # its last tab showed that one tab and an empty bar, which reads as a broken strip.
+        if end >= len(pool):
+            while start > 0 and used + pool[start - 1][1] <= budget:
+                start -= 1
+                used += pool[start][1]
         return start, end
 
     def refit(self):
@@ -222,6 +238,11 @@ class FitTabBar(QTabBar):
     def tabInserted(self, i):
         super().tabInserted(i)
         if self._paging:
+            # the full label on hover, so a tab that sits at the edge of the strip still
+            # says what it is. Only when nothing more useful was set already.
+            t = self.tabText(i)
+            if t and not self.tabToolTip(i):
+                self.setTabToolTip(i, t)
             QTimer.singleShot(0, self.refit)
 
     def tabRemoved(self, i):

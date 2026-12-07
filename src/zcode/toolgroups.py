@@ -124,13 +124,18 @@ class ToolGroups(QWidget):
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(0)
         from .fitbar import FitTabBar
-        self.bar = FitTabBar(min_width=84, paging=True, measure="self")   # whole group tabs, arrows for the rest: never a cut tab at the edge
+        self.bar = FitTabBar(min_width=104, paging=True, measure="self")   # whole group tabs, arrows for the rest: never a cut tab at the edge
         self.bar.setObjectName("toolGroups")
         self.bar.setExpanding(False)
         # 3.92.0: scroll buttons off + our own hidden tabs meant every group after
         # Converter (including More, which holds PDF and Notes) was unreachable.
-        self.bar.setUsesScrollButtons(True)
-        self.bar.setElideMode(Qt.ElideRight)
+        # 3.92.x: the bar pages itself now (FitTabBar hides the tabs that do not fit and
+        # keeps whole readable labels). Qt's own scroll buttons left the tabs at natural
+        # width outside the bar, where nothing scrolled them: seven groups were unreachable.
+        self.bar.setUsesScrollButtons(False)
+        # 3.92.x: never cut a group name to 'Se... Li... We...'. A group keeps its whole
+        # label and the strip scrolls (Qt's own arrows here reach every group).
+        self.bar.setElideMode(Qt.ElideNone)
         self.bar.setDrawBase(False)
         self.bar.setStyleSheet("QTabBar#toolGroups::tab { padding: 7px 10px; } QTabBar#toolGroups::tab:selected { padding: 7px 10px; font-weight: normal; }")
         self.bar.setToolTip(T("Drag a tab onto another group to move it in, or drop it on the tool area to make it its own tab | اسحب التاب على جروب تاني"))
