@@ -3483,6 +3483,11 @@ class DBPanel(QWidget):
         tree.expandAll()
         for c in range(4):
             tree.resizeColumnToContents(c)
+        hint = QLabel(T("عمود الوقت بيفضل فاضي إلا لو الاستعلام اتشغّل بـANALYZE، "
+                        "والشجرة دي على PostgreSQL. | the time column stays empty unless the "
+                        "statement runs with ANALYZE, and this tree is PostgreSQL only."))
+        hint.setWordWrap(True)
+        lay.addWidget(hint)
         close = QPushButton(T("إغلاق | close"))
         close.clicked.connect(d.accept)
         row = QHBoxLayout()
