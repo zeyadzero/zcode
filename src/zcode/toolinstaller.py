@@ -312,11 +312,14 @@ class ToolInstallerPanel(QWidget):
             return "user", T("Download | تنزيل"), T("Download from the vendor, no root needed | تنزيل من المصدر بدون الحاجة إلى root")
         if apt and have_apt() and cands and all(cands.get(p) for p in apt):
             return "apt", "apt", T("apt, sudo prompt in the Terminal | apt مع طلب sudo في الطرفية") + "  (apt-get install -y " + " ".join(apt) + ")"
+        # the reason belongs on a row whose Install button is greyed; on a row that is
+        # already installed the method cell has nothing to explain, so it stays "-"
+        quiet = "-" if self.info.get(tid, (False,))[0] else None
         if apt and have_apt() and tid in self.info:
-            return None, "-", T("No apt package found, run apt update first | لا توجد حزمة apt، حدّث apt أولًا")
+            return None, quiet or T("no package | مفيش حزمة"), T("No apt package found, run apt update first | لا توجد حزمة apt، حدّث apt أولًا")
         if not have_apt():
-            return None, "-", T("apt is not available on this system | apt غير متاح على هذا النظام")
-        return None, "-", ""
+            return None, quiet or T("no apt | مفيش apt"), T("apt is not available on this system | apt غير متاح على هذا النظام")
+        return None, quiet or T("no installer | مفيش تثبيت"), T("Z Code has no automatic installer for this tool | مفيش تثبيت تلقائي للأداة دي في Z Code")
 
     def _row(self, tid, inst, ver, path, cands):
         self.info[tid] = (inst, ver, path, cands)

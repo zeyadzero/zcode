@@ -369,9 +369,15 @@ class PluginManagerWidget(QWidget):
             self._msg_text = "sample already exists: hello_plugin.py | العينة موجودة: hello_plugin.py"
         else:
             write_sample()
-            self._msg_text = "sample created: hello_plugin.py - restart Z Code to load it | تم إنشاء العينة: hello_plugin.py - أعد تشغيل Z Code لتحميلها"
+            # load it now, the same live path the bundled install uses: writing the
+            # file alone left the sample dormant until a toggle or a restart
+            ok = self._enable("hello_plugin.py")
+            self._msg_text = ("sample created: hello_plugin.py - loaded | تم إنشاء العينة: hello_plugin.py - اتحملت"
+                              if ok else
+                              "sample created with errors: hello_plugin.py | تم إنشاء العينة مع وجود أخطاء: hello_plugin.py")
             from .savefeedback import saved
-            saved(self, path, note="restart Z Code to load it | أعد تشغيل Z Code لتحميلها")
+            saved(self, path, note="" if ok else
+                  "the plugin loaded with errors - see the line above | الإضافة اتحملت بأخطاء، شوف السطر اللي فوق")
         self.rebuild()
 
     # ----- UI -----
