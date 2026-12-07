@@ -107,6 +107,16 @@ def list_views(b, schema):
     return []
 
 
+def list_types(b, schema):
+    """Custom types in one schema: enums, composites, domains. PostgreSQL only."""
+    if b.kind != "PostgreSQL":
+        return []
+    return [(r[0], r[1]) for r in _rows(
+        b, "SELECT t.typname, t.typtype FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace "
+           "WHERE n.nspname = '%s' AND t.typtype IN ('e','c','d') "
+           "AND t.typname NOT LIKE '\\_%%' ORDER BY 1" % _esc(schema))]
+
+
 def list_sequences(b, schema):
     """Sequence names in one schema. PostgreSQL only - nothing else has them."""
     if b.kind != "PostgreSQL":
@@ -575,7 +585,7 @@ class DBTree(QTreeWidget):
                 table = "%s.%s" % (d["schema"], table)
             self.open_table.emit(conn, table)
             return
-        if kind in ("view", "routine", "function", "trigger", "event", "sequence"):
+        if kind in ("view", "routine", "function", "trigger", "event", "sequence", "type"):
             self.open_object.emit(d.get("conn"), kind, d.get("name"), d.get("table") or "")
 
 
@@ -647,6 +657,7 @@ def load_children(b, d, hide_system=True):
             groups.append(("events", T("Events | الأحداث")))
         if b.kind == "PostgreSQL":
             groups.append(("sequences", T("Sequences | التسلسلات")))
+            groups.append(("types", T("Types | الأنواع")))
         for key, label in groups:
             grp(key, label, key)
         return out
@@ -676,6 +687,12 @@ def load_children(b, d, hide_system=True):
                 out.append({"label": "%s  (%s)" % (name, tbl) if tbl else name,
                             "data": {"conn": conn, "kind": "trigger", "name": name, "table": tbl,
                                      "schema": schema}, "tip": detail})
+        elif which == "types":
+            kind_label = {"e": "enum", "c": "composite", "d": "domain"}
+            for name, typtype in list_types(b, schema):
+                out.append({"label": "%s  (%s)" % (name, kind_label.get(typtype, typtype)),
+                            "data": {"conn": conn, "kind": "type", "name": name,
+                                     "schema": schema}})
         elif which == "sequences":
             for sq in list_sequences(b, schema):
                 out.append({"label": sq, "data": {"conn": conn, "kind": "sequence", "name": sq,

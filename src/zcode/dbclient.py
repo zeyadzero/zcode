@@ -2534,6 +2534,8 @@ class DBPanel(QWidget):
             self.open_events(conn)
         elif kind == "sequence":
             self.open_seqtypes(conn)
+        elif kind == "type":
+            self.open_seqtypes(conn)
 
     def _add(self):
         d = QDialog(self)

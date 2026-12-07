@@ -18,6 +18,13 @@ RULES = [
     ("terraform", re.compile(r'(?i)(password|secret)\s*=\s*"[^"$]'), "HIGH", "سر هاردكود في terraform | hardcoded secret"),
     ("env", re.compile(r".+"), "INFO", "ملف .env — تحقّق من وجوده في .gitignore وأن صلاحياته 600 | keep out of git, chmod 600"),
     ("requirements", re.compile(r"^([a-zA-Z0-9_-]+)$", re.M), "LOW", "حزمة بدون تثبيت نسخة | unpinned dependency"),
+    ("source", re.compile(r"\bos\.system\s*\("), "HIGH", "os.system - shell command built from a string"),
+    ("source", re.compile(r"\bsubprocess\.[a-z_]+\s*\([^)]*shell\s*=\s*True"), "HIGH", "subprocess with shell=True"),
+    ("source", re.compile(r"(?<![\w.])eval\s*\("), "MED", "eval runs text as code"),
+    ("source", re.compile(r"(?<![\w.])exec\s*\("), "MED", "exec runs text as code"),
+    ("source", re.compile(r"\bpickle\.loads?\s*\("), "HIGH", "unpickling can run code"),
+    ("source", re.compile(r"\byaml\.load\s*\((?![^)]*Loader)"), "MED", "yaml.load without SafeLoader"),
+    ("source", re.compile(r"(?i)^\s*[A-Z_]*?(password|passwd|secret|api_key|token)[A-Z_]*\s*=\s*[\"'][^\"']{4,}[\"']", re.M), "HIGH", "secret written in the code"),
 ]
 
 TARGETS = {
@@ -26,6 +33,7 @@ TARGETS = {
     "terraform": [".tf"],
     "env": [".env"],
     "requirements": ["requirements.txt"],
+    "source": [".py", ".js", ".ts"],
 }
 
 
@@ -34,7 +42,7 @@ def scan_dir(root):
     for kind, names in TARGETS.items():
         for dirpath, _dirs, files in os.walk(root):
             for fn in files:
-                if fn not in names and not (names[0].startswith(".") and fn.endswith(names[0])):
+                if not any(fn == n or (n.startswith(".") and fn.endswith(n)) for n in names):
                     continue
                 fp = os.path.join(dirpath, fn)
                 try:
@@ -96,7 +104,15 @@ class SecurityScanPanel(QWidget):
             it.setForeground(0, QColor(colors.get(sev, "#8A94B8")))
             self.tree.addTopLevelItem(it)
         n_high = sum(1 for f in findings if f[0] == "HIGH")
+        checked = sum(1 for _dp, _d, fs in os.walk(root) for f in fs
+                      if any(f == n or (n.startswith(".") and f.endswith(n))
+                             for names in TARGETS.values() for n in names))
+        scope = "Dockerfile / compose / .tf / .env / requirements / .py,.js,.ts source"
         set_textT(self.status,
-                  ("found %d (%d high) - built-in pattern checks only | تم العثور على %d (%d خطيرة) - فحص مدمج بالأنماط فقط"
-                   % (len(findings), n_high, len(findings), n_high))
-                  if findings else "clean ✓ | نظيف ✓")
+                  (T("found %d (%d high) in %d file(s) - checked: %s | "
+                     "تم العثور على %d (%d خطيرة) في %d ملف - المفحوص: %s"
+                     % (len(findings), n_high, checked, scope, len(findings), n_high, checked, scope))
+                   if findings else
+                   T("clean in %d file(s) - checked: %s. anything else in this folder was not looked at | "
+                     "نظيف في %d ملف - المفحوص: %s. أي حاجة تانية في المجلد ده ما اتفحصتش"
+                     % (checked, scope, checked, scope))))
