@@ -131,7 +131,12 @@ def explain(cmdline):
         opts = options(cmd)
         text, src = doc_text(cmd)
         rec = {"cmd": cmd, "source": src, "has_doc": bool(text), "flags": [],
-               "args": [], "not_found": []}
+               "args": [], "not_found": [], "note": ""}
+        if text and not opts:
+            # some tools print only a usage synopsis from --help (ssh does): say that,
+            # rather than letting an empty list read as "this command has no options"
+            rec["note"] = ("this machine has no man page for %s and its --help carries only a usage "
+                           "synopsis, so there are no per-flag descriptions to quote" % cmd)
         for tok in tokens[1:]:
             if tok.startswith("-") and len(tok) > 1:
                 base = tok.split("=", 1)[0]
