@@ -4,11 +4,36 @@ import posixpath
 import threading
 
 from PyQt5.QtCore import Qt, pyqtSignal
+from PyQt5.QtGui import QPalette
 from PyQt5.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
-                             QPushButton, QStackedWidget, QVBoxLayout, QWidget)
+                             QPushButton, QStackedWidget, QStyledItemDelegate, QVBoxLayout, QWidget)
 
 from . import remotefs
 from .i18n import T, set_textT
+
+
+class _MetaDelegate(QStyledItemDelegate):
+    """Size and modified date at the trailing edge of every remote row."""
+
+    def paint(self, p, opt, idx):
+        super().paint(p, opt, idx)
+        size = idx.data(Qt.UserRole + 3) or ""
+        when = idx.data(Qt.UserRole + 4) or ""
+        txt = "  ".join(x for x in (size, when) if x)
+        if not txt:
+            return
+        p.save()
+        p.setPen(opt.palette.color(QPalette.Disabled, QPalette.Text))
+        w = opt.fontMetrics.width(txt) + 10
+        r = opt.rect
+        if opt.direction == Qt.RightToLeft:
+            r.setRight(min(r.right(), r.left() + w))
+            align = Qt.AlignLeft | Qt.AlignVCenter
+        else:
+            r.setLeft(max(r.left(), r.right() - w))
+            align = Qt.AlignRight | Qt.AlignVCenter
+        p.drawText(r, align, txt)
+        p.restore()
 
 
 class WorkspacePanel(QWidget):
@@ -119,6 +144,7 @@ class WorkspacePanel(QWidget):
 
         self.list = QListWidget()
         self.list.setMinimumHeight(150)
+        self.list.setItemDelegate(_MetaDelegate(self.list))
         self.list.itemDoubleClicked.connect(self._open_item)
         self.list.setContextMenuPolicy(Qt.CustomContextMenu)
         self.list.keyPressEvent_orig = self.list.keyPressEvent
@@ -342,7 +368,10 @@ class WorkspacePanel(QWidget):
             self.cwd = path
             self.path.setText(path)
             self.list.clear()
-            for name, is_dir in res:
+            for row in res:
+                name, is_dir = row[0], row[1]
+                size = row[2] if len(row) > 2 else ""
+                when = row[3] if len(row) > 3 else ""
                 it = QListWidgetItem(name + ("/" if is_dir else ""))
                 try:
                     from .fileicons import file_icon
@@ -350,6 +379,8 @@ class WorkspacePanel(QWidget):
                 except Exception:
                     pass
                 it.setData(Qt.UserRole, (name, is_dir))
+                it.setData(Qt.UserRole + 3, size)
+                it.setData(Qt.UserRole + 4, when)
                 self.list.addItem(it)
             if not res:
                 ph = QListWidgetItem(T("(empty folder) | (مجلد فاضي)"))
@@ -465,9 +496,12 @@ class WorkspacePanel(QWidget):
             except RuntimeError:        # the list was refreshed while we were listing
                 return
             at = self.list.row(it) + 1
-            for name, d in res:
+            for row in res:
+                name, d = row[0], row[1]
                 child = QListWidgetItem("    " * (depth + 1) + name + ("/" if d else ""))
                 child.setData(Qt.UserRole, (posixpath.join(rel, name), d))
+                child.setData(Qt.UserRole + 3, row[2] if len(row) > 2 else "")
+                child.setData(Qt.UserRole + 4, row[3] if len(row) > 3 else "")
                 child.setData(Qt.UserRole + 2, depth + 1)
                 try:
                     from .fileicons import file_icon

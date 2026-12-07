@@ -4,6 +4,7 @@ tools the user already has (ssh, docker, podman, kubectl). Host names only are
 stored. Key and ssh-agent auth need nothing extra; a password, when the user
 types one, lives only in a throwaway SSH_ASKPASS file for that run (askpass.py)
 and is never saved."""
+import re
 import shlex
 import subprocess
 
@@ -124,24 +125,58 @@ def home(target):
     return run(target, "cd ~ 2>/dev/null && pwd || pwd").decode().strip() or "/"
 
 
-def listdir(target, path):
-    """[(name, is_dir)] sorted dirs first. Names with newlines are not supported."""
+def _parse_long(out):
+    """[(name, is_dir, size, modified)] from `ls -l` output, or None when the
+    text does not look like long-format output at all (so the caller can fall
+    back to a names-only listing instead of showing wrong columns)."""
+    rows = []
+    for line in out.splitlines():
+        if not line.strip() or line.startswith("total "):
+            continue
+        parts = re.split(r"\s+", line.strip(), 7)
+        if len(parts) < 8 or not re.match(r"^[-dlbcps][-rwxsStT]{9}$", parts[0]):
+            return None
+        if not re.match(r"^\d{4}-\d{2}-\d{2}$", parts[5]):
+            return None                      # ls that ignored --time-style
+        kind, size, name = parts[0][0], parts[4], parts[7]
+        if kind == "l" and " -> " in name:
+            name = name.split(" -> ")[0]
+        is_dir = kind == "d"
+        rows.append((name, is_dir, "" if is_dir else size, "%s %s" % (parts[5], parts[6])))
+    return rows or None
+
+
+def _names_only(target, path):
     q = shlex.quote(path)
     raw = run(target, "ls -1Ap -- %s 2>&1; echo __ZRC=$?" % q).decode("utf-8", "replace")
     body, _, rc = raw.rpartition("__ZRC=")
     if rc.strip() not in ("0", ""):
         raise RemoteError(body.strip() or "ls failed")
-    out = body
     rows = []
-    for line in out.splitlines():
+    for line in body.splitlines():
         if not line:
             continue
         if line.endswith("/"):
-            rows.append((line[:-1], True))
+            rows.append((line[:-1], True, "", ""))
         else:
-            rows.append((line, False))
+            rows.append((line, False, "", ""))
     rows.sort(key=lambda r: (not r[1], r[0].lower()))
     return rows
+
+
+def listdir(target, path):
+    """[(name, is_dir, size, modified)] sorted dirs first. Size and modified are
+    empty strings when the remote ls cannot report them (BusyBox, an old ls).
+    Names with newlines are not supported."""
+    q = shlex.quote(path)
+    cmd = ('ls -1Alh --time-style="+%Y-%m-%d %H:%M" -- ' + q + " 2>&1; echo __ZRC=$?")
+    raw = run(target, cmd).decode("utf-8", "replace")
+    body, _, rc = raw.rpartition("__ZRC=")
+    if rc.strip() in ("0", ""):
+        rows = _parse_long(body)
+        if rows is not None:
+            return rows
+    return _names_only(target, path)
 
 
 def read_file(target, path, limit=5_000_000):
