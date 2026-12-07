@@ -296,6 +296,12 @@ class ReadmePage(QWidget):
         super().__init__()
         lay = QVBoxLayout(self)
         row = QHBoxLayout()
+        _h = QLabel("Pick a project folder first, then Generate writes the draft and "
+                    "Write README.md saves it. | اختر مجلد المشروع الأول، وبعدها Generate "
+                    "بيكتب المسودة وWrite README.md بيحفظها.")
+        _h.setWordWrap(True)
+        _h.setObjectName("hint")
+        lay.addWidget(_h)
         self.folder = QLineEdit()
         self.folder.setPlaceholderText("project folder | مجلد المشروع")
         b = QPushButton("...")

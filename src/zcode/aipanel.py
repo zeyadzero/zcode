@@ -210,6 +210,45 @@ class AIPanel(QWidget):
         top.addWidget(self.status, 1)
         lay.addLayout(top)
 
+        # No key yet? Teach instead of showing an empty box: what is supported,
+        # where the key goes, a field to paste it and a test that reports the truth.
+        self.notready = QWidget()
+        nr = QVBoxLayout(self.notready)
+        nr.setContentsMargins(0, 0, 0, 0)
+        provs = ", ".join(ai.PROVIDERS)
+        self.nr_info = QLabel(
+            "No key yet. Providers: %s - any OpenAI-compatible base URL also works as custom. "
+            "The key is held in memory for this session only; nothing is written to disk. | "
+            "مفيش مفتاح لسه. المزوّدون: %s - وأي base URL متوافق مع OpenAI ينفع كـ custom. "
+            "المفتاح في الذاكرة للجلسة دي بس، ومفيش حاجة بتتكتب على القرص."
+            % (provs, provs))
+        self.nr_info.setWordWrap(True)
+        self.nr_info.setObjectName("hint")
+        nr.addWidget(self.nr_info)
+        krow = QHBoxLayout()
+        self.nr_key = QLineEdit()
+        self.nr_key.setEchoMode(QLineEdit.Password)
+        self.nr_key.setPlaceholderText(T("paste the API key | الصق المفتاح"))
+        krow.addWidget(self.nr_key, 1)
+        self.nr_test = QPushButton("Test | اختبار")
+        self.nr_test.clicked.connect(self._test_inline)
+        krow.addWidget(self.nr_test)
+        nr.addLayout(krow)
+        self.nr_msg = QLabel("")
+        self.nr_msg.setWordWrap(True)
+        self.nr_msg.setObjectName("hint")
+        nr.addWidget(self.nr_msg)
+        self.nr_what = QLabel(
+            "Once a key is set: ask about the open file, send the selection as context, keep the "
+            "conversation across turns, copy a reply or insert it into the editor - and the chat "
+            "says which file it sent. | "
+            "أول ما المفتاح يتظبط: تسأل عن الملف المفتوح، تبعت التحديد كسياق، المحادثة تفضل "
+            "مكمّلة بين الأدوار، تنسخ الرد أو تدرجه في المحرر - والمحادثة بتقول بعتت أنهي ملف.")
+        self.nr_what.setWordWrap(True)
+        self.nr_what.setObjectName("hint")
+        nr.addWidget(self.nr_what)
+        lay.addWidget(self.notready)
+
         self.history = QPlainTextEdit()
         self.history.setReadOnly(True)
         lay.addWidget(self.history, 3)
@@ -277,7 +316,47 @@ class AIPanel(QWidget):
                       % (prov, model, tok, prov, model, tok))
         else:
             set_textT(self.status,
-                      "Set your provider and key first | اضبط المزوّد والمفتاح أولًا")
+                      "Not ready: no key | مش جاهز: مفيش مفتاح")
+        try:
+            self.notready.setVisible(not ready)
+        except Exception:
+            pass
+
+    def _test_inline(self):
+        """Test the pasted key against the saved provider, off the UI thread."""
+        key = self.nr_key.text().strip()
+        if not key:
+            set_textT(self.nr_msg, "paste a key first | الصق مفتاح أولًا")
+            return
+        st = QSettings("Zeyad", "Z Code")
+        prov, base, model = ai.get_provider(st), ai.get_base_url(st), ai.get_model(st)
+        bridge = getattr(self, "_nrb", None)
+        if bridge is None:
+            bridge = _TestBridge()
+            bridge.result.connect(self._on_inline_test)
+            self._nrb = bridge
+        self._nr_pending = key
+        self.nr_test.setEnabled(False)
+        set_textT(self.nr_msg, "Testing… | جارٍ الاختبار…")
+
+        def work():
+            try:
+                reply = ai.test_connection(prov, base, model, key)
+                bridge.result.emit(reply, True)
+            except Exception as e:
+                bridge.result.emit(str(e), False)
+        threading.Thread(target=work, daemon=True).start()
+
+    def _on_inline_test(self, text, ok):
+        self.nr_test.setEnabled(True)
+        if ok:
+            ai.set_api_key(getattr(self, "_nr_pending", ""))
+            set_textT(self.nr_msg,
+                      "Reached the provider. It replied: %s | تم الوصول إلى المزوّد. ردّ بـ: %s"
+                      % (text, text))
+            self._refresh_status()
+        else:
+            set_textT(self.nr_msg, text)
 
     def open_settings(self):
         if AISettingsDialog(self).exec_() == QDialog.Accepted:

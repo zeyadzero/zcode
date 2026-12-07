@@ -3,7 +3,7 @@ import os
 import re
 from PyQt5.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QTreeWidget, QTreeWidgetItem, QLabel
 from PyQt5.QtCore import Qt
-from .i18n import T
+from .i18n import T, set_textT
 
 RX = re.compile(r"\b(TODO|FIXME|HACK|XXX|BUG)\b[:\s]?(.*)")
 SKIP = (".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build")
@@ -56,16 +56,27 @@ class TodoPanel(QWidget):
         self.tree.setColumnWidth(0, 60)
         self.tree.itemDoubleClicked.connect(self._jump)
         lay.addWidget(self.tree, 1)
+        self.scan()   # says "open a project first" instead of an empty table
 
     def scan(self):
         self.tree.clear()
         root = self.get_cwd()
+        if not root or not os.path.isdir(root):
+            # no project open: say so, the way the Git panel does
+            set_textT(self.count, "open a project first - File > Open folder | "
+                                  "افتح مشروع الأول - File > Open folder")
+            return
         hits = scan_todos(root)
         for fp, ln, tag, text in hits:
             it = QTreeWidgetItem([tag, "%s:%d" % (os.path.relpath(fp, root), ln), text[:140]])
             it.setData(0, Qt.UserRole, (fp, ln))
             self.tree.addTopLevelItem(it)
-        self.count.setText(T("%d notes | %d ملاحظة" % (len(hits), len(hits))))
+        if hits:
+            set_textT(self.count, "%d notes | %d ملاحظة" % (len(hits), len(hits)))
+        else:
+            set_textT(self.count,
+                      "0 notes - no TODO/FIXME in %s | 0 ملاحظة - مفيش TODO/FIXME في %s"
+                      % (root, root))
 
     def _jump(self, item, _c=0):
         data = item.data(0, Qt.UserRole)

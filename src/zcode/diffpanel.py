@@ -208,6 +208,12 @@ class DiffPanel(QWidget):
         super().__init__()
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
+        _hint = QLabel(
+            "Nothing compared yet: pick two files in Files, or two folders in Folders, then press "
+            "Diff. | لسه مفيش مقارنة: اختر ملفين في Files أو مجلدين في Folders وبعدها اضغط Diff.")
+        _hint.setWordWrap(True)
+        _hint.setObjectName("hint")
+        lay.addWidget(_hint)
         self.tabs = QTabWidget()
         self.file_page = FileDiffPage()
         self.folder_page = FolderDiffPage()
