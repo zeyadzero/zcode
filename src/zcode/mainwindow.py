@@ -2766,9 +2766,18 @@ class MainWindow(HubHost, QMainWindow):
         if QApplication.instance().styleSheet():
             QApplication.instance().setStyleSheet("")
         set_root_qss(self, qss(theme))
+        from PyQt5.QtWidgets import QWidget as _W0
         for _tl in QApplication.topLevelWidgets():
             if _tl is not self and _tl.isWindow() and _tl.isVisible():
                 restyle_window(_tl)
+                # A popped-out tool keeps its own children, so the repaint loop below (which
+                # walks this window's tree) never reached them: the frame changed colour and
+                # the panel inside kept the old paint. Repaint them here too.
+                for _w2 in _tl.findChildren(_W0):
+                    _w2.update()
+                    _rt2 = getattr(_w2, "refresh_theme", None)
+                    if callable(_rt2):
+                        _rt2()
         # custom-painted panels follow the theme live, no restart
         from PyQt5.QtWidgets import QWidget as _W
         for w in self.findChildren(_W):
