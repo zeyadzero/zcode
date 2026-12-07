@@ -25,6 +25,15 @@ from . import drivers
 from . import userfile as _uf
 from .i18n import T, set_textT
 
+
+def _pair_suffix(pair, suffix):
+    """Turn an 'EN | AR' pair into a pair whose two sides both carry a dynamic suffix,
+    so a dialog title built from live data can still be translated after it was built."""
+    if " | " not in pair:
+        return pair
+    a, b = pair.split(" | ", 1)
+    return a + suffix + " | " + b + suffix
+
 CONNS_FILE = os.path.expanduser("~/.zcode/db_connections.json")
 
 # type -> python module that must be importable (system copy first, bundled copy second)
@@ -2061,7 +2070,7 @@ class DataTab(QWidget):
             shown = json.dumps(json.loads(shown), indent=2, ensure_ascii=False)
         except Exception:
             pass
-        dlg = _SqlTextDialog(T("القيمة | value") + " - %s[%d]" % (self._cols[col], row + 1), shown, self)
+        dlg = _SqlTextDialog(_pair_suffix("القيمة | value", " - %s[%d]" % (self._cols[col], row + 1)), shown, self)
         dlg.exec_()
 
     def goto_ref(self, table, column, row, col):
@@ -2140,7 +2149,8 @@ class _SqlTextDialog(QDialog):
 
     def __init__(self, title, text, parent=None):
         super().__init__(parent)
-        self.setWindowTitle(title)
+        self._i18n_title = title
+        self.setWindowTitle(T(title))
         self.resize(820, 560)
         lay = QVBoxLayout(self)
         self.view = QPlainTextEdit()
@@ -2152,11 +2162,13 @@ class _SqlTextDialog(QDialog):
         self.view.setPlainText(text or "")
         lay.addWidget(self.view, 1)
         row = QHBoxLayout()
-        cp = QPushButton(T("انسخ | copy"))
+        cp = QPushButton()
+        set_textT(cp, "انسخ | copy")
         cp.clicked.connect(self._copy)
         row.addWidget(cp)
         row.addStretch(1)
-        close = QPushButton(T("إغلاق | close"))
+        close = QPushButton()
+        set_textT(close, "إغلاق | close")
         close.clicked.connect(self.accept)
         row.addWidget(close)
         lay.addLayout(row)
@@ -2172,7 +2184,8 @@ class _TableDialog(QDialog):
 
     def __init__(self, title, cols, rows, note="", parent=None):
         super().__init__(parent)
-        self.setWindowTitle(title)
+        self._i18n_title = title
+        self.setWindowTitle(T(title))
         self.resize(860, 520)
         lay = QVBoxLayout(self)
         self.note = QLabel(note or "")
@@ -2202,17 +2215,18 @@ class _CompareDialog(QDialog):
     def __init__(self, backends, parent=None):
         super().__init__(parent)
         self.backends = backends
-        self.setWindowTitle(T("مقارنة قاعدتي بيانات | compare two databases"))
+        self._i18n_title = "مقارنة قاعدتي بيانات | compare two databases"
+        self.setWindowTitle(T(self._i18n_title))
         self.resize(980, 660)
         self._diffs = None
         self._left = None
         lay = QVBoxLayout(self)
         pick = QHBoxLayout()
-        pick.addWidget(QLabel(T("الأول | left")))
+        _l = QLabel(); set_textT(_l, "الأول | left"); pick.addWidget(_l)
         self.lb = QComboBox(); pick.addWidget(self.lb, 1)
-        pick.addWidget(QLabel(T("الثاني | right")))
+        _l = QLabel(); set_textT(_l, "الثاني | right"); pick.addWidget(_l)
         self.rb = QComboBox(); pick.addWidget(self.rb, 1)
-        pick.addWidget(QLabel(T("الجدول | table")))
+        _l = QLabel(); set_textT(_l, "الجدول | table"); pick.addWidget(_l)
         self.tb = QComboBox(); pick.addWidget(self.tb, 1)
         lay.addLayout(pick)
         names = sorted(backends.keys())
@@ -2222,14 +2236,15 @@ class _CompareDialog(QDialog):
         self.lb.currentTextChanged.connect(self.fill_tables)
         self.fill_tables()
         row = QHBoxLayout()
-        for text, fn in ((T("قارن المخطط | compare schema"), self.do_schema),
-                         (T("قارن البيانات | compare data"), self.do_data),
-                         (T("نص المزامنة | sync script"), self.show_sync),
-                         (T("شغّل المزامنة | run sync"), self.run_sync),
-                         (T("احفظ السكربت | save script"), self.save_script),
-                         (T("احفظ لقطة | save snapshot"), self.save_snapshot),
-                         (T("قارن لقطتين | diff snapshots"), self.diff_files)):
-            b = QPushButton(text)
+        for text, fn in (("قارن المخطط | compare schema", self.do_schema),
+                         ("قارن البيانات | compare data", self.do_data),
+                         ("نص المزامنة | sync script", self.show_sync),
+                         ("شغّل المزامنة | run sync", self.run_sync),
+                         ("احفظ السكربت | save script", self.save_script),
+                         ("احفظ لقطة | save snapshot", self.save_snapshot),
+                         ("قارن لقطتين | diff snapshots", self.diff_files)):
+            b = QPushButton()
+            set_textT(b, text)
             b.clicked.connect(fn)
             row.addWidget(b)
         lay.addLayout(row)
@@ -3177,7 +3192,7 @@ class DBPanel(QWidget):
         except Exception as e:
             QMessageBox.warning(self, T("التعريف | definition"), "%s" % e)
             return
-        dlg = _SqlTextDialog(T("التعريف | definition") + " - " + str(name), sql, self)
+        dlg = _SqlTextDialog(_pair_suffix("التعريف | definition", " - " + str(name)), sql, self)
         dlg.exec_()
 
     def show_server_status(self, conn_name):
@@ -3191,7 +3206,7 @@ class DBPanel(QWidget):
         except Exception as e:
             QMessageBox.warning(self, T("حالة الخادم | server status"), "%s" % e)
             return
-        dlg = _TableDialog(T("حالة الخادم | server status") + " - " + str(conn_name),
+        dlg = _TableDialog(_pair_suffix("حالة الخادم | server status", " - " + str(conn_name)),
                            [T("الخاصية | property"), T("القيمة | value")], rows,
                            T("قُرئت من الخادم الآن | read from the server just now"), self)
         dlg.exec_()
@@ -3216,7 +3231,7 @@ class DBPanel(QWidget):
         except Exception as e:
             QMessageBox.warning(self, T("استعلامات بطيئة | slow queries"), "%s" % e)
             return
-        dlg = _TableDialog(T("استعلامات بطيئة | slow queries") + " - " + str(conn_name),
+        dlg = _TableDialog(_pair_suffix("استعلامات بطيئة | slow queries", " - " + str(conn_name)),
                            cols, rows, note, self)
         dlg.exec_()
 
@@ -3232,7 +3247,7 @@ class DBPanel(QWidget):
             QMessageBox.warning(self, T("صيانة الجدول | table maintenance"), "%s" % e)
             return
         set_textT(self.status, T("تم ✓ | done: ") + sql)
-        dlg = _TableDialog(T("صيانة الجدول | table maintenance") + " - " + str(table),
+        dlg = _TableDialog(_pair_suffix("صيانة الجدول | table maintenance", " - " + str(table)),
                            cols or ["result"], rows or [(msg or sql,)], sql, self)
         dlg.exec_()
 
@@ -3515,7 +3530,8 @@ class DBPanel(QWidget):
                         "statement runs with ANALYZE, and this tree is PostgreSQL only."))
         hint.setWordWrap(True)
         lay.addWidget(hint)
-        close = QPushButton(T("إغلاق | close"))
+        close = QPushButton()
+        set_textT(close, "إغلاق | close")
         close.clicked.connect(d.accept)
         row = QHBoxLayout()
         row.addStretch(1)
