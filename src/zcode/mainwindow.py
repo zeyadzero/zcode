@@ -714,8 +714,10 @@ class MainWindow(HubHost, QMainWindow):
         self.act_debug = A("Debug / Continue | تنقيح / متابعة", lambda: self.debug_panel.start_or_continue(), "F5", "debug")
         self.act_dbg_over = A("Step over | تخطٍّ", lambda: self.debug_panel.step("next"), "F10")
         # 3.92.0: this button toggled full screen whenever no session was stopped (it was
-        # wired to the F11 shortcut handler). Step into must step; full screen keeps Ctrl+F11.
-        self.act_dbg_into = A("Step into | دخول", lambda: self.debug_panel.step("stepIn"), "F11")
+        # wired to the F11 shortcut handler). 3.92.4+: F11 is its own rebindable shortcut that
+        # calls _f11 (step in while stopped, otherwise full screen in place), so the button no
+        # longer owns the key; Ctrl+F11 is still plain full screen.
+        self.act_dbg_into = A("Step into · F11 | دخول · F11", lambda: self.debug_panel.step("stepIn"))
         self.act_dbg_out = A("Step out | خروج", lambda: self.debug_panel.step("stepOut"), "Shift+F11")
         self.act_dbg_stop = A("Stop debugging | إيقاف التنقيح", lambda: self.debug_panel.stop_action(), "Shift+F5")
         self.act_dbg_restart = A("Restart debugging | إعادة التنقيح", lambda: self.debug_panel.restart(), "Ctrl+Shift+F5")
