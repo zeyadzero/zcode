@@ -4,7 +4,9 @@ import posixpath
 import threading
 
 from PyQt5.QtCore import Qt, pyqtSignal
+from PyQt5.QtCore import QRect
 from PyQt5.QtGui import QPalette
+from PyQt5.QtWidgets import QApplication, QStyle, QStyleOptionViewItem
 from PyQt5.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
                              QPushButton, QStackedWidget, QStyledItemDelegate, QVBoxLayout, QWidget)
 
@@ -13,26 +15,38 @@ from .i18n import T, set_textT
 
 
 class _MetaDelegate(QStyledItemDelegate):
-    """Size and modified date at the trailing edge of every remote row."""
+    """Size and modified date at the trailing edge of every remote row. The name is
+    elided to the room that is left, so a long name never prints over the columns.
+    QStyledItemDelegate.paint re-reads the item text from the model, which is why this
+    paints the row itself instead of handing a shortened text to the base class."""
 
     def paint(self, p, opt, idx):
-        super().paint(p, opt, idx)
+        o = QStyleOptionViewItem(opt)
+        self.initStyleOption(o, idx)
+        style = (o.widget.style() if o.widget is not None else QApplication.style())
+        style.drawPrimitive(QStyle.PE_PanelItemViewItem, o, p, o.widget)
         size = idx.data(Qt.UserRole + 3) or ""
         when = idx.data(Qt.UserRole + 4) or ""
-        txt = "  ".join(x for x in (size, when) if x)
-        if not txt:
-            return
+        meta = "  ".join(x for x in (size, when) if x)
+        r = QRect(o.rect)
+        x = r.left() + 4
+        icon = idx.data(Qt.DecorationRole)
+        if icon is not None:
+            sz = o.decorationSize
+            if sz.isValid() and sz.width() > 0:
+                icon.paint(p, QRect(x, r.center().y() - sz.height() // 2, sz.width(), sz.height()))
+                x += sz.width() + 6
+        meta_w = (o.fontMetrics.width(meta) + 14) if meta else 0
+        room = max(10, r.right() - x - meta_w - 4)
         p.save()
-        p.setPen(opt.palette.color(QPalette.Disabled, QPalette.Text))
-        w = opt.fontMetrics.width(txt) + 10
-        r = opt.rect
-        if opt.direction == Qt.RightToLeft:
-            r.setRight(min(r.right(), r.left() + w))
-            align = Qt.AlignLeft | Qt.AlignVCenter
-        else:
-            r.setLeft(max(r.left(), r.right() - w))
-            align = Qt.AlignRight | Qt.AlignVCenter
-        p.drawText(r, align, txt)
+        sel = bool(o.state & QStyle.State_Selected)
+        p.setPen(o.palette.color(QPalette.HighlightedText if sel else QPalette.Text))
+        p.drawText(QRect(x, r.top(), room, r.height()), Qt.AlignLeft | Qt.AlignVCenter,
+                   o.fontMetrics.elidedText(o.text, Qt.ElideMiddle, room))
+        if meta:
+            p.setPen(o.palette.color(QPalette.Disabled, QPalette.Text))
+            p.drawText(QRect(r.right() - meta_w, r.top(), meta_w - 6, r.height()),
+                       Qt.AlignRight | Qt.AlignVCenter, meta)
         p.restore()
 
 
@@ -381,6 +395,7 @@ class WorkspacePanel(QWidget):
                 except Exception:
                     pass
                 it.setData(Qt.UserRole, (name, is_dir))
+                it.setToolTip(name)
                 it.setData(Qt.UserRole + 3, size)
                 it.setData(Qt.UserRole + 4, when)
                 self.list.addItem(it)
@@ -502,6 +517,7 @@ class WorkspacePanel(QWidget):
                 name, d = row[0], row[1]
                 child = QListWidgetItem("    " * (depth + 1) + name + ("/" if d else ""))
                 child.setData(Qt.UserRole, (posixpath.join(rel, name), d))
+                child.setToolTip(name)
                 child.setData(Qt.UserRole + 3, row[2] if len(row) > 2 else "")
                 child.setData(Qt.UserRole + 4, row[3] if len(row) > 3 else "")
                 child.setData(Qt.UserRole + 2, depth + 1)
