@@ -77,6 +77,10 @@ def _scrolled(w):
 from .i18n import plural_pair
 from .i18n import apply_language, pick, set_textT, T
 
+# 3.92.6 (row 29): image types the file list previews in the app
+IMG_EXTS = (".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".ico",
+            ".tif", ".tiff", ".pbm", ".pgm", ".ppm")
+
 CURRENT_VERSION = "3.92.5"
 AUTHOR_EMAIL = "zeyadzero250@gmail.com"
 
@@ -1853,10 +1857,69 @@ class MainWindow(HubHost, QMainWindow):
     def _update_pos(self, line, index):
         self.sb_pos.setText(f"Ln {line + 1}, Col {index + 1}")
 
+    def _open_pdf_tool(self, path):
+        """3.92.6 (row 29): show the PDF tool with this file in its read tab,
+        instead of throwing the file at xdg-open."""
+        panel = getattr(self, "pdfcode_panel", None)
+        if panel is None:
+            return False
+        try:
+            for i in range(self.tools_tabs.count()):
+                if self.tools_tabs.tabText(i).startswith("PDF"):
+                    self.tools_tabs.setCurrentIndex(i)
+                    break
+            self.tools_dock.setVisible(True)
+            panel.tabs.setCurrentWidget(panel.read)
+            panel.read.open_file(path)
+            return True
+        except Exception:
+            return False
+
+    def preview_image(self, path):
+        """3.92.6 (row 29): double-clicking an image in the file list shows it
+        here. Before this, every non-PDF file went to the code editor, so an
+        image opened as unreadable bytes."""
+        pm = QPixmap(path)
+        if pm.isNull():
+            return False
+        try:
+            g = QApplication.primaryScreen().availableGeometry()
+            maxw, maxh = int(g.width() * 0.8), int(g.height() * 0.8)
+        except Exception:
+            maxw, maxh = 1200, 800
+        if pm.width() > maxw or pm.height() > maxh:
+            pm = pm.scaled(maxw, maxh, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        d = QDialog(self)
+        d.setObjectName("imagePreview")
+        d.setWindowTitle("%s - %s" % (os.path.basename(path),
+                                      T("image preview | معاينة صورة")))
+        lay = QVBoxLayout(d)
+        lab = QLabel()
+        lab.setPixmap(pm)
+        lab.setAlignment(Qt.AlignCenter)
+        lay.addWidget(lab)
+        try:
+            size = os.path.getsize(path)
+        except OSError:
+            size = 0
+        cap = QLabel("%s  |  %d x %d px  |  %d bytes" % (path, pm.width(), pm.height(), size))
+        cap.setObjectName("imagePreviewCaption")
+        cap.setWordWrap(True)
+        lay.addWidget(cap)
+        d.show()
+        d.raise_()
+        d.activateWindow()
+        self._img_preview = d      # keep it alive
+        return True
+
     def open_path(self, path):
         ext = os.path.splitext(path)[1].lower()
         if ext == ".pdf":
+            if self._open_pdf_tool(path):
+                return
             subprocess.Popen(["xdg-open", path])
+            return
+        if ext in IMG_EXTS and self.preview_image(path):
             return
         if ext == ".zrunbook":
             # runbook bundle: rebuild, open the markdown in the editor, preview the html
