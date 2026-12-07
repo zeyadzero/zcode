@@ -1012,10 +1012,9 @@ class RedisPage(QWidget):
                 self.keys.setItem(i, j, QTableWidgetItem("" if v is None else str(v)))
         self.keys.resizeColumnsToContents()
         # headers are wider than the values ("ttl_s", "bytes" ran together)
-        for c in range(self.keys.columnCount()):
-            need = self.keys.horizontalHeader().sectionSizeHint(c)
-            if self.keys.columnWidth(c) < need:
-                self.keys.setColumnWidth(c, need)
+        for c, least in enumerate((200, 90, 80, 80)):
+            if self.keys.columnWidth(c) < least:
+                self.keys.setColumnWidth(c, least)
         self.status.setText(T("%d مفتاح | %d key(s)" % (len(rows), len(rows))))
 
     def load_value(self):
