@@ -107,6 +107,15 @@ def list_views(b, schema):
     return []
 
 
+def list_sequences(b, schema):
+    """Sequence names in one schema. PostgreSQL only - nothing else has them."""
+    if b.kind != "PostgreSQL":
+        return []
+    return [r[0] for r in _rows(
+        b, "SELECT sequence_name FROM information_schema.sequences "
+           "WHERE sequence_schema = '%s' ORDER BY 1" % _esc(schema))]
+
+
 def list_routines(b, schema):
     """[(name, 'PROCEDURE'|'FUNCTION')] for one schema."""
     k = b.kind
@@ -566,7 +575,7 @@ class DBTree(QTreeWidget):
                 table = "%s.%s" % (d["schema"], table)
             self.open_table.emit(conn, table)
             return
-        if kind in ("view", "routine", "function", "trigger", "event"):
+        if kind in ("view", "routine", "function", "trigger", "event", "sequence"):
             self.open_object.emit(d.get("conn"), kind, d.get("name"), d.get("table") or "")
 
 
@@ -636,6 +645,8 @@ def load_children(b, d, hide_system=True):
                   ("triggers", T("Triggers | المحفزات"))]
         if b.kind == "MySQL":
             groups.append(("events", T("Events | الأحداث")))
+        if b.kind == "PostgreSQL":
+            groups.append(("sequences", T("Sequences | التسلسلات")))
         for key, label in groups:
             grp(key, label, key)
         return out
@@ -665,6 +676,10 @@ def load_children(b, d, hide_system=True):
                 out.append({"label": "%s  (%s)" % (name, tbl) if tbl else name,
                             "data": {"conn": conn, "kind": "trigger", "name": name, "table": tbl,
                                      "schema": schema}, "tip": detail})
+        elif which == "sequences":
+            for sq in list_sequences(b, schema):
+                out.append({"label": sq, "data": {"conn": conn, "kind": "sequence", "name": sq,
+                                                 "schema": schema}})
         elif which == "events":
             for e in list_events(b):
                 out.append({"label": e, "data": {"conn": conn, "kind": "event", "name": e}})
