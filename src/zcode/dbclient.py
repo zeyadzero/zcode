@@ -2069,6 +2069,7 @@ class _CompareDialog(QDialog):
                          (T("قارن البيانات | compare data"), self.do_data),
                          (T("نص المزامنة | sync script"), self.show_sync),
                          (T("شغّل المزامنة | run sync"), self.run_sync),
+                         (T("احفظ السكربت | save script"), self.save_script),
                          (T("احفظ لقطة | save snapshot"), self.save_snapshot),
                          (T("قارن لقطتين | diff snapshots"), self.diff_files)):
             b = QPushButton(text)
@@ -2179,6 +2180,24 @@ class _CompareDialog(QDialog):
         for k, t, d in again:
             lines.append("  %-16s %-24s %s" % (k, t, d))
         self.out.setPlainText("\n".join(lines))
+
+    def save_script(self):
+        """The sync script, saved the way every other save in Z Code ends."""
+        text = self.out.toPlainText().strip()
+        if not text:
+            self.out.setPlainText(T("-- مفيش سكربت تحفظه: اضغط «نص المزامنة» الأول | -- nothing to save yet: press 'sync script' first"))
+            return
+        p, _ = QFileDialog.getSaveFileName(self, T("احفظ السكربت | save script"), "sync.sql", "SQL (*.sql)")
+        if not p:
+            return
+        try:
+            with open(p, "w", encoding="utf-8") as f:
+                f.write(text + "\n")
+        except OSError as e:
+            self.out.setPlainText("-- could not save to %s: %s" % (p, e))
+            return
+        from .savefeedback import saved
+        saved(self, p, what=T("اتحفظ سكربت المزامنة | sync script saved"))
 
     def save_snapshot(self):
         from . import dbstudio as S
