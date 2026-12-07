@@ -321,7 +321,9 @@ class RunbookPanel(QWidget):
         from .savefeedback import saved
         saved(self, (paths[0] if paths else self._out_dir()))
         try:
-            ns = len(zrunbook.clean_steps(zrunbook.load(self._log)))
+            # count the same way the list does, so the status and the entry cannot
+            # disagree about how many steps this session has
+            ns = len(zrunbook.clean_steps(zrunbook.load(self._log), keep_failed=True))
         except Exception:
             ns = 0
         self.state.setText(T("saved: %s  (%d steps) | تم الحفظ: %s  (%d خطوة)" % (os.path.basename(paths[0]), ns, os.path.basename(paths[0]), ns)))
