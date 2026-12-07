@@ -194,9 +194,14 @@ def apply_language(root, lang, app=None):
         except Exception:
             pass
 
-    _flip(root)
     if app is not None:
         for _t in app.topLevelWidgets():
+            # A dialog is a window of its own and mirrors with the language. The main window is
+            # not flipped here: apply_direction below mirrors its tool area only and deliberately
+            # keeps the chrome (menu bar, toolbar, docks, editor tabs, terminal) where a developer
+            # expects it in both languages.
+            if _t is root and hasattr(_t, "tool_groups"):
+                continue
             _flip(_t)
     # A dialog that is already open is not a child of the main window, so the widget walk
     # below never reaches it and it would keep the old language until it is closed. Anything
@@ -289,6 +294,16 @@ def apply_language(root, lang, app=None):
         for i, o in enumerate(origs):
             if i < cb.count():
                 cb.setItemText(i, pick(o, lang))
+    # Some strings do not live in widgets at all (a placeholder row inside a list, a model
+    # cell). A window that owns such text exposes _i18n_retranslate(lang) and gets called here.
+    _hooks = [root] + (list(app.topLevelWidgets()) if app is not None else [])
+    for _w in _hooks:
+        _fn = getattr(_w, "_i18n_retranslate", None)
+        if callable(_fn):
+            try:
+                _fn(lang)
+            except Exception:
+                pass
     for tb in root.findChildren(QTableWidget):
         origs = getattr(tb, "_i18n_headers", None)
         if origs is None:
@@ -334,14 +349,19 @@ def apply_language(root, lang, app=None):
             if c < tw.columnCount():
                 hi.setText(c, pick(o, lang))
     for lw in root.findChildren(QListWidget):
+        # Keyed by row, not by id(item): a QListWidgetItem wrapper is not stable between calls,
+        # so an id-keyed cache silently stopped matching and the row kept its old language.
+        n = lw.count()
         origs = getattr(lw, "_i18n_items", None)
-        if origs is None:
-            origs = {id(lw.item(i)): lw.item(i).text() for i in range(lw.count())}
+        if origs is None or len(origs) != n:
+            origs = [lw.item(i).text() for i in range(n)]
             lw._i18n_items = origs
-        for i in range(lw.count()):
-            o = origs.get(id(lw.item(i)))
-            if o is not None:
-                lw.item(i).setText(pick(o, lang))
+        for i in range(min(n, len(origs))):
+            it = lw.item(i)
+            # an item built from an "EN | AR" pair carries the pair; a plain data row falls back
+            # to the text it had when the list was first walked
+            o = _orig_get(it) or origs[i]
+            it.setText(pick(o, lang))
 
     # 3.92: Arabic mirrors the interface, not only the words (see apply_direction)
     apply_direction(root, lang, app)
@@ -633,7 +653,9 @@ def install_guards():
 
         def _set_text(self, a, b=None):
             if b is None:
-                return _o_set(self, T(a) if isinstance(a, str) else a)
+                if isinstance(a, str):
+                    return _pair_seed(self, a, lambda t: _o_set(self, t))
+                return _o_set(self, a)
             return _o_set(self, a, T(b) if isinstance(b, str) else b)
 
         def _new_init(self, *a, **k):

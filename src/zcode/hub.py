@@ -510,7 +510,7 @@ class HubDialog(QDialog):
         self.resize(640, 480)
         lay = QVBoxLayout(self)
         self.search = QLineEdit()
-        self.search.setPlaceholderText(T("Type to filter... | اكتب للبحث"))
+        self.search.setPlaceholderText("Type to filter... | اكتب للتصفية...")
         self.search.textChanged.connect(self._filter)
         lay.addWidget(self.search)
         self.list = QListWidget()
@@ -556,6 +556,10 @@ class HubDialog(QDialog):
         self.list.currentItemChanged.connect(lambda *_: self._clear_status())
         self._update_count()
         self.search.setFocus()
+        # the dialog is built with raw "EN | AR" strings in places (the filter hint above), so
+        # split them once here instead of waiting for the first language change
+        from .i18n import apply_language as _apply
+        _apply(self, current_lang())
 
     def _clear_status(self):
         self.status.setText("")

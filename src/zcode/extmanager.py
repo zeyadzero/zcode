@@ -3,8 +3,16 @@ could and could not be used. The grammar ceiling and the 'cannot run' list are a
 from PyQt5.QtCore import Qt, QSize
 from PyQt5.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QListWidget, QPushButton, QLabel,
                              QFileDialog, QPlainTextEdit)
-from .i18n import T, set_textT
+from .i18n import T, set_textT, pick
 from . import vsix
+
+# The empty-list row is a QListWidgetItem, not a widget, so the language walk cannot reach it.
+EMPTY_PAIR = "No extensions installed | مفيش امتدادات مثبتة"
+
+
+def _cur():
+    from .i18n import current_lang
+    return current_lang()
 
 
 class ExtManagerDialog(QDialog):
@@ -12,6 +20,7 @@ class ExtManagerDialog(QDialog):
         super().__init__(win)
         self.win = win
         self._i18n_title = "Extensions (.vsix) | الامتدادات (.vsix)"
+        self._empty_item = None
         self.setWindowTitle(T(self._i18n_title))
         self.resize(640, 600)
         lay = QVBoxLayout(self)
@@ -46,19 +55,25 @@ class ExtManagerDialog(QDialog):
             row.addWidget(b)
         lay.addLayout(row)
         self.fill()
+        # built with raw "EN | AR" strings in places (the empty-list row), so split them once
+        from .i18n import apply_language as _apply
+        _apply(self, _cur())
 
     def fill(self):
         self.list.clear()
+        self._empty_item = None
         if not vsix.installed():
             from PyQt5.QtWidgets import QListWidgetItem
             from PyQt5.QtGui import QBrush, QColor
-            it = QListWidgetItem(T("No extensions installed | لا توجد امتدادات مثبتة"))
+            it = QListWidgetItem()
+            it.setText(EMPTY_PAIR)   # setText keeps the pair; the constructor only keeps one side
             it.setTextAlignment(Qt.AlignCenter)
             it.setFlags(Qt.NoItemFlags)
             it.setForeground(QBrush(QColor("#7f8794")))
             it.setData(0x101, "placeholder")
             it.setSizeHint(QSize(100, 110))
             self.list.addItem(it)
+            self._empty_item = it
             return
         for ext_id, meta in vsix.installed():
             m = meta.get("manifest", {})
