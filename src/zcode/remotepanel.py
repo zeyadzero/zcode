@@ -132,7 +132,9 @@ class WorkspacePanel(QWidget):
         self.ren_btn = QPushButton("Rename | تغيير الاسم")
         self.ren_btn.clicked.connect(self.rename_selected)
         self.del_btn = QPushButton("Delete | مسح")
-        self.del_btn.clicked.connect(self.delete_selected)
+        # clicked emits a bool, and delete_selected(confirm=True) would take it as confirm=False -
+        # the Delete button used to delete with no question at all. Bind it explicitly.
+        self.del_btn.clicked.connect(lambda: self.delete_selected())
         self.up_file_btn = QPushButton("Upload | رفع")
         self.up_file_btn.clicked.connect(self.upload)
         self.down_btn = QPushButton("Download | تنزيل")
