@@ -332,6 +332,8 @@ class MainWindow(HubHost, QMainWindow):
         self.pdfcode_panel = PdfCodePage()
         from .vaultui import VaultPage as NotesVaultPage
         self.notes_vault = NotesVaultPage()
+        from .repodigest import RepoDigest
+        self.repo_digest = RepoDigest()
         for w, t in ((self.git_panel, "Git"),
                      (self.docker_panel, "Docker"),
                      (self.compose_panel, "Compose"),
@@ -378,7 +380,8 @@ class MainWindow(HubHost, QMainWindow):
                      (self.ai_panel, "AI | الذكاء الاصطناعي"),
                      (self.ml_panel, "ML | التعلم الآلي"),
                      (self.pdfcode_panel, "PDF | PDF"),
-                     (self.notes_vault, "Notes | الملاحظات")):
+                     (self.notes_vault, "Notes | الملاحظات"),
+                     (self.repo_digest, "Digest | دايجست")):
             self.tools_tabs.addTab(_scrolled(w), t)
         self.tools_tabs.currentChanged.connect(self._flush_tab)
         self.ssh_panel.open_remote.connect(self.open_remote_file)

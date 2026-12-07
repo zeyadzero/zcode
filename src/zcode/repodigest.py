@@ -1,0 +1,295 @@
+"""Repo to one text digest: the directory tree, then every text file's contents,
+with the exclusions a paste-into-an-AI digest needs.
+
+Nothing here uploads anything. A local path is read in place; a public repo URL is
+cloned with git into a temp folder and deleted after the digest is built.
+"""
+import os
+import shutil
+import subprocess
+import tempfile
+
+from PyQt5.QtCore import QThread, pyqtSignal
+from PyQt5.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QLabel, QLineEdit,
+                             QPlainTextEdit, QPushButton, QVBoxLayout, QWidget)
+
+from .i18n import T, set_textT
+
+SKIP_DIRS = {".git", ".hg", ".svn", "node_modules", "__pycache__", ".venv", "venv", "env",
+             ".tox", ".mypy_cache", ".pytest_cache", ".ruff_cache", "dist", "build",
+             "target", ".idea", ".vscode", ".gradle", ".next", ".nuxt", "coverage",
+             ".cache", "vendor", "site-packages", ".eggs"}
+SKIP_FILES = {"package-lock.json", "yarn.lock", "pnpm-lock.yaml", "poetry.lock", "Cargo.lock",
+              "go.sum", "composer.lock", "Gemfile.lock", "Pipfile.lock", "bun.lockb",
+              "npm-shrinkwrap.json", "packages.lock.json"}
+BINARY_EXT = {".png", ".jpg", ".jpeg", ".gif", ".bmp", ".ico", ".webp", ".svgz", ".pdf",
+              ".zip", ".gz", ".bz2", ".xz", ".7z", ".rar", ".tar", ".jar", ".war", ".class",
+              ".pyc", ".pyo", ".so", ".dylib", ".dll", ".exe", ".bin", ".o", ".a", ".lib",
+              ".woff", ".woff2", ".ttf", ".otf", ".eot", ".mp3", ".mp4", ".avi", ".mov",
+              ".mkv", ".wav", ".flac", ".db", ".sqlite", ".sqlite3", ".deb", ".rpm", ".dmg"}
+MAX_FILE = 1_000_000        # one file above this is skipped, and the status says so
+MAX_TOTAL = 8_000_000       # the digest stops growing here, and the status says so
+
+
+def _is_binary(path):
+    try:
+        with open(path, "rb") as fh:
+            head = fh.read(4096)
+    except OSError:
+        return True
+    return b"\0" in head
+
+
+def walk_files(root):
+    """(kept, skipped). kept is [(rel, size)], skipped is [(rel, reason)]."""
+    kept, skipped = [], []
+    for base, dirs, files in os.walk(root):
+        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not d.startswith("."))
+        for name in sorted(files):
+            p = os.path.join(base, name)
+            rel = os.path.relpath(p, root).replace(os.sep, "/")
+            if name in SKIP_FILES:
+                skipped.append((rel, "lock"))
+                continue
+            if os.path.splitext(name)[1].lower() in BINARY_EXT:
+                skipped.append((rel, "binary"))
+                continue
+            try:
+                size = os.path.getsize(p)
+            except OSError:
+                skipped.append((rel, "unreadable"))
+                continue
+            if size > MAX_FILE:
+                skipped.append((rel, "too big"))
+                continue
+            if _is_binary(p):
+                skipped.append((rel, "binary"))
+                continue
+            kept.append((rel, size))
+    return kept, skipped
+
+
+def tree_lines(paths):
+    """The directory tree as box-drawing lines, built from the kept paths only."""
+    root = {}
+    for rel in paths:
+        node = root
+        for part in rel.split("/"):
+            node = node.setdefault(part, {})
+    out = []
+
+    def walk(node, prefix=""):
+        items = sorted(node.items())
+        for i, (name, child) in enumerate(items):
+            last = i == len(items) - 1
+            out.append(prefix + ("└── " if last else "├── ") + name + ("/" if child else ""))
+            if child:
+                walk(child, prefix + ("    " if last else "│   "))
+
+    walk(root)
+    return out
+
+
+def build_digest(root, name=None):
+    """(text, stats). stats: files, skipped, bytes, tokens, reasons, capped."""
+    kept, skipped = walk_files(root)
+    body = []
+    total = 0
+    included = 0
+    capped = 0
+    for rel, size in kept:
+        if total + size > MAX_TOTAL:
+            skipped.append((rel, "size cap"))
+            capped += 1
+            continue
+        try:
+            with open(os.path.join(root, rel), encoding="utf-8", errors="replace") as fh:
+                text = fh.read()
+        except OSError:
+            skipped.append((rel, "unreadable"))
+            continue
+        body.append("### " + rel)
+        body.append(text.rstrip("\n"))
+        body.append("")
+        total += len(text.encode("utf-8"))
+        included += 1
+    name = name or (os.path.basename(os.path.abspath(root.rstrip("/"))) or root)
+    head = ["# " + name, "", "## tree", ""] + tree_lines([r for r, _ in kept]) + ["", "## files", ""]
+    out = "\n".join(head + body)
+    reasons = {}
+    for _rel, why in skipped:
+        reasons[why] = reasons.get(why, 0) + 1
+    return out, {"files": included, "skipped": len(skipped), "bytes": len(out.encode("utf-8")),
+                 "tokens": len(out) // 4, "reasons": reasons, "capped": capped}
+
+
+class _Bg(QThread):
+    done = pyqtSignal(object, object)
+
+    def __init__(self, work, parent=None):
+        super().__init__(parent)
+        self.work = work
+
+    def run(self):
+        try:
+            self.done.emit("ok", self.work())
+        except Exception as e:                     # a clone that fails says why
+            self.done.emit("err", str(e))
+
+
+class RepoDigest(QWidget):
+    """Point it at a folder or a public repo URL and get one text to paste."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._bg = None
+        self._text = ""
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(6, 6, 6, 6)
+        hint = QLabel(
+            "حط مسار مجلد على جهازك، أو رابط ريبو عام: بيطلعلك نص واحد فيه شجرة المجلدات وبعدها "
+            "محتوى كل ملف نصي، من غير الملفات الثنائية، ومن غير lock files و node_modules و .git "
+            "— جاهز للّصق في أي أداة. مفيش أي حاجة بتترفع من الكود بتاعك. | A local folder or a "
+            "public repo URL becomes one text: the directory tree, then every text file's contents, "
+            "without binaries, lock files, node_modules or .git. Nothing of yours is uploaded.")
+        hint.setWordWrap(True)
+        lay.addWidget(hint)
+        row = QHBoxLayout()
+        self.path_e = QLineEdit()
+        self.path_e.setPlaceholderText("مسار مجلد | folder path   ·   https://github.com/user/repo")
+        row.addWidget(self.path_e, 1)
+        self.browse_b = QPushButton("افتح مجلد | browse")
+        self.browse_b.clicked.connect(self.browse)
+        row.addWidget(self.browse_b)
+        self.build_b = QPushButton("اعمل الدايجست | build digest")
+        self.build_b.setObjectName("accent")
+        self.build_b.clicked.connect(self.build)
+        row.addWidget(self.build_b)
+        self.copy_b = QPushButton("انسخ | copy")
+        self.copy_b.clicked.connect(self.copy)
+        row.addWidget(self.copy_b)
+        self.save_b = QPushButton("احفظ | save")
+        self.save_b.clicked.connect(self.save)
+        row.addWidget(self.save_b)
+        lay.addLayout(row)
+        self.out = QPlainTextEdit()
+        self.out.setReadOnly(True)
+        self.out.setPlaceholderText("الدايجست بيظهر هنا | the digest appears here")
+        lay.addWidget(self.out, 1)
+        self.status = QLabel("")
+        self.status.setObjectName("hint")
+        self.status.setWordWrap(True)
+        lay.addWidget(self.status)
+        set_textT(self.status, "لسه مفيش دايجست | no digest yet")
+
+    # -- actions -------------------------------------------------------
+    def browse(self):
+        d = QFileDialog.getExistingDirectory(self, "Z Code", os.path.expanduser("~"))
+        if d:
+            self.path_e.setText(d)
+
+    def _looks_like_url(self, s):
+        return s.startswith(("http://", "https://", "git@")) or s.endswith(".git")
+
+    def build(self):
+        if self._bg is not None:
+            set_textT(self.status, "في عملية شغالة | another job is still running")
+            return
+        target = self.path_e.text().strip()
+        if not target:
+            set_textT(self.status, "حط مسار أو رابط الأول | put a path or a URL first")
+            return
+        if not self._looks_like_url(target) and not os.path.isdir(target):
+            set_textT(self.status, "المسار ده مش مجلد: %s | not a folder: %s" % (target, target))
+            return
+        for b in (self.build_b, self.browse_b):
+            b.setEnabled(False)
+        if self._looks_like_url(target):
+            set_textT(self.status, "بينسخ الريبو… | cloning the repo… %s" % target)
+
+            def work():
+                tmp = tempfile.mkdtemp(prefix="zcode-repo-")
+                try:
+                    r = subprocess.run(["git", "clone", "--depth", "1", "--quiet", target, tmp],
+                                       capture_output=True, text=True, timeout=600)
+                    if r.returncode != 0:
+                        raise RuntimeError((r.stderr or r.stdout or "git clone failed").strip())
+                    # the temp folder name is not the repo name: a digest titled
+                    # zcode-repo-jrgsuszg says nothing about what it is
+                    repo_name = target.rstrip("/").split("/")[-1]
+                    if repo_name.endswith(".git"):
+                        repo_name = repo_name[:-4]
+                    text, stats = build_digest(tmp, name=repo_name)
+                    stats["cloned"] = True
+                    return text, stats
+                finally:
+                    shutil.rmtree(tmp, ignore_errors=True)
+        else:
+            set_textT(self.status, "بيقرا %s … | reading %s …" % (target, target))
+
+            def work():
+                text, stats = build_digest(target)
+                stats["cloned"] = False
+                return text, stats
+
+        w = _Bg(work, self)
+        self._bg = w
+
+        def fin(kind, payload):
+            self._bg = None
+            for b in (self.build_b, self.browse_b):
+                b.setEnabled(True)
+            if kind == "err":
+                set_textT(self.status, "فشل: %s | failed: %s" % (payload, payload))
+                return
+            text, stats = payload
+            self._text = text
+            self.out.setPlainText(text)
+            why = ", ".join("%s %d" % (k, v) for k, v in sorted(stats["reasons"].items()))
+            # a 400-byte digest must not read "0 KB, about 0K tokens": show bytes and the
+            # exact estimate until the number is big enough to round
+            n_bytes = stats["bytes"]
+            size_ar = ("%d بايت" % n_bytes) if n_bytes < 1024 else ("%d كيلوبايت" % round(n_bytes / 1024.0))
+            size_en = ("%d bytes" % n_bytes) if n_bytes < 1024 else ("%d KB" % round(n_bytes / 1024.0))
+            tok = stats["tokens"]
+            tok_ar = ("%d توكن" % tok) if tok < 1000 else ("حوالي %d ألف توكن" % (tok // 1000))
+            tok_en = ("%d tokens" % tok) if tok < 1000 else ("about %dK tokens" % (tok // 1000))
+            cloned = stats.get("cloned")
+            cloned_ar = " · من ريبو منسوخ" if cloned else ""
+            cloned_en = " · from a clone" if cloned else ""
+            set_textT(self.status,
+                      "%d ملف · %d متخطّى (%s) · %s · %s%s | "
+                      "%d files · %d skipped (%s) · %s · %s%s"
+                      % (stats["files"], stats["skipped"], why or "-", size_ar, tok_ar, cloned_ar,
+                         stats["files"], stats["skipped"], why or "-", size_en, tok_en, cloned_en))
+
+        w.done.connect(fin)
+        w.start()
+
+    def copy(self):
+        if not self._text:
+            set_textT(self.status, "مفيش دايجست تنسخه | nothing to copy yet")
+            return
+        QApplication.clipboard().setText(self._text)
+        set_textT(self.status, "الدايجست كله في الكليبورد (%d حرف) | the whole digest is on the clipboard (%d chars)"
+                  % (len(self._text), len(self._text)))
+
+    def save(self):
+        if not self._text:
+            set_textT(self.status, "مفيش دايجست تحفظه | nothing to save yet")
+            return
+        name = os.path.basename(self.path_e.text().strip().rstrip("/")) or "repo"
+        dest, _f = QFileDialog.getSaveFileName(self, T("احفظ الدايجست | save the digest"),
+                                              os.path.join(os.path.expanduser("~"), name + "-digest.md"),
+                                              "Markdown (*.md);;Text (*.txt);;All files (*)")
+        if not dest:
+            return
+        try:
+            with open(dest, "w", encoding="utf-8") as fh:
+                fh.write(self._text)
+        except OSError as e:
+            set_textT(self.status, "مش قادر أكتب %s: %s | could not write %s: %s"
+                      % (dest, e, dest, e))
+            return
+        from .savefeedback import saved
+        saved(self, dest, status=self.status, what=T("الدايجست اتحفظ | digest saved"))
