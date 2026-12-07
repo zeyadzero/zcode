@@ -498,9 +498,9 @@ class CommandPanel(QWidget):
         self.logo.setAlignment(Qt.AlignCenter)
         self.logo.setLayoutDirection(Qt.LeftToRight)
         h.addWidget(self.logo)
-        self.brand = QLabel("DevOps Command")
+        # a functional name, not the brand: the brand lives in About/splash/deb/footer only
+        self.brand = QLabel("DevOps Commands | أوامر DevOps")
         self.brand.setObjectName("dcBrand")
-        self.brand.setLayoutDirection(Qt.LeftToRight)
         h.addWidget(self.brand)
 
         sw = QFrame()

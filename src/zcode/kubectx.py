@@ -89,12 +89,14 @@ class ContextBar(QWidget):
     # ---- state ----
     def refresh(self):
         self.state = read_kube(self._paths)
-        text = describe(self.state)
         if self.state.get("error") and not self.state["contexts"]:
+            # the pair goes ON the widget, so a later language switch re-picks it; a plain
+            # setText(T(...)) would freeze whichever side was current when the timer fired
             text = "⎈ " + T(self.state["error"])
-            set_textT(self.label, "⎈ " + self.state["error"])   # follows a later language switch
+            set_textT(self.label, "⎈ " + self.state["error"])
         else:
-            self.label.setText(text)
+            text = describe(self.state)
+            set_textT(self.label, text)
         self.ctx_btn.setEnabled(bool(self.state["contexts"]))
         self.ns_btn.setEnabled(bool(self.state["current"]))
         self.state_changed.emit(text)
