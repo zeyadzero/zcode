@@ -15,11 +15,13 @@ T = {
     "ar": {"title": "خريطة Docker", "demo": "بيانات تجريبية", "live": "بيانات فعلية",
            "none": "لا توجد containers تعمل. شغّل واحدًا وسيظهر هنا.",
            "missing": "Docker غير مثبّت على الجهاز.", "denied": "لا توجد صلاحية Docker.",
-           "legend": "مربع = حاوية · دائرة = شبكة · نقط = ترافيك · اسحب أي عنصر"},
+           "legend": "مربع = حاوية · دائرة = شبكة · نقط = ترافيك · اسحب أي عنصر",
+           "sample": "بيانات عيّنة — دي مش حاوياتك"},
     "en": {"title": "Docker map", "demo": "Demo data", "live": "Live data",
            "none": "No running containers. Start one and it appears here.",
            "missing": "Docker is not installed.", "denied": "No permission for Docker.",
-           "legend": "Box = container · Circle = network · Dots = traffic · Drag anything"},
+           "legend": "Box = container · Circle = network · Dots = traffic · Drag anything",
+           "sample": "sample data - these are not your containers"},
 }
 
 
@@ -85,6 +87,13 @@ class LinkPanel(QWidget):
         row.addWidget(self.demo_btn)
         row.addWidget(self.lang_btn)
         lay.addLayout(row)
+        # the map can be sample data while Docker is absent: say so on the canvas
+        # itself, not only on the toggle button
+        self.sample_tag = QLabel()
+        self.sample_tag.setObjectName("hint")
+        self.sample_tag.setStyleSheet("font-size:11px;")
+        self.sample_tag.setVisible(False)
+        lay.addWidget(self.sample_tag)
         body = QHBoxLayout()
         self.canvas = GraphCanvas(self)
         body.addWidget(self.canvas, 1)
@@ -120,6 +129,8 @@ class LinkPanel(QWidget):
         self.title.setText("Link — " + self._tr("title"))
         self.demo_btn.setText(self._tr("live") if self.demo else self._tr("demo"))
         self.lang_btn.setText("EN" if self.lang == "ar" else "AR")
+        self.sample_tag.setText(self._tr("sample"))
+        self.sample_tag.setVisible(bool(self.demo))
         self.legend.setText(self._tr("legend"))
 
     def _toggle_demo(self):
