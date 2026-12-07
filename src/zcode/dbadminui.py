@@ -32,6 +32,35 @@ def _title(dlg, pair):
     dlg.setWindowTitle(pick(pair, _cur_lang()))
 
 
+def _load_note(dlg, msg=None, table=None):
+    """Show a failed server read where the rows would be, and keep it on screen.
+
+    Every dialog here reads from a live server. When that read throws, an empty
+    grid on its own reads as "the server has no rows", so the failure has to stay
+    visible instead of flashing a modal and leaving a blank table behind. One
+    helper for all of them, so a new admin dialog inherits the behaviour.
+    """
+    note = getattr(dlg, "_load_note_widget", None)
+    if note is None:
+        note = QLabel(dlg)
+        note.setWordWrap(True)
+        note.setAlignment(Qt.AlignCenter)
+        note.setStyleSheet("padding: 18px;")
+        note.setVisible(False)
+        dlg._load_note_widget = note
+        dlg.layout().insertWidget(0, note, 1)
+    if msg is None:
+        note.setVisible(False)
+        if table is not None:
+            table.setVisible(True)
+        return note
+    note.setText(T(msg))
+    note.setVisible(True)
+    if table is not None:
+        table.setVisible(False)
+    return note
+
+
 class SessionsDialog(QDialog):
     """Live sessions / process list with a kill button."""
 
@@ -62,8 +91,9 @@ class SessionsDialog(QDialog):
         try:
             cols, rows = dbstudio.list_sessions(self.backend)
         except Exception as e:
-            QMessageBox.warning(self, "Sessions | الجلسات", "%s" % e)
+            _load_note(self, str(e), self.table)
             return
+        _load_note(self, None, self.table)
         _fill(self.table, cols, rows)
         # 3.92.6: the worker-type column was elided to "background ..." at the default
         # width, so size the columns to their content and cap only the long ones.
@@ -144,8 +174,9 @@ class UsersDialog(QDialog):
         try:
             cols, rows = dbstudio.list_users(self.backend)
         except Exception as e:
-            QMessageBox.warning(self, "Users | المستخدمون", "%s" % e)
+            _load_note(self, str(e), self.table)
             return
+        _load_note(self, None, self.table)
         self._ucols = cols
         _fill(self.table, cols, rows)
 
@@ -297,8 +328,9 @@ class BackupDialog(QDialog):
             try:
                 for t in backend.list_tables():
                     self.tables.addItem(t)
-            except Exception:
-                pass
+            except Exception as e:
+                # a backup dialog that lists no tables looks like an empty database
+                _load_note(self, str(e), self.tables)
             lay.addWidget(QLabel("اختر جداول (بلا اختيار = الكل) | pick tables (none = all):"))
             lay.addWidget(self.tables, 1)
         form = QHBoxLayout()
@@ -496,8 +528,9 @@ class RoutinesDialog(QDialog):
         try:
             cols, rows = dbstudio.list_routines_full(self.backend)
         except Exception as e:
-            QMessageBox.warning(self, "Routines | الإجراءات", "%s" % e)
+            _load_note(self, str(e), self.table)
             return
+        _load_note(self, None, self.table)
         _fill(self.table, cols, rows)
         # the server's own column names (proname / case / lanname) are not
         # something a user should have to read; name them the way a studio does
@@ -641,8 +674,9 @@ class ViewsDialog(QDialog):
         try:
             cols, rows = dbstudio.list_views(self.backend)
         except Exception as e:
-            QMessageBox.warning(self, "Views", "%s" % e)
+            _load_note(self, str(e), self.table)
             return
+        _load_note(self, None, self.table)
         _fill(self.table, [cols[0]], [(r[0],) for r in rows])
 
     def _sel(self):
@@ -709,19 +743,8 @@ class EventsDialog(QDialog):
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.doubleClicked.connect(lambda *_: self._edit())
         # 3.92.6: on a server with no scheduled events (anything but MariaDB/MySQL)
-        # the dialog used to open as an empty grid with dead buttons. Say so in place.
-        self.note = QLabel("")
-        self.note.setWordWrap(True)
-        self.note.setAlignment(Qt.AlignCenter)
-        self.note.setStyleSheet("color: palette(midlight); padding: 18px;")
-        # a centred empty state instead of a bare line pinned to the top-left corner
-        self._empty = QWidget()
-        _el = QVBoxLayout(self._empty)
-        _el.addStretch(1)
-        _el.addWidget(self.note)   # full width so word wrap cannot clip the line
-        _el.addStretch(1)
-        self._empty.setVisible(False)
-        lay.addWidget(self._empty, 1)
+        # the dialog used to open as an empty grid with dead buttons. The shared
+        # _load_note puts the reason where the rows would be and keeps it there.
         lay.addWidget(self.table, 1)
         row = QHBoxLayout()
         self._act_btns = []
@@ -743,15 +766,12 @@ class EventsDialog(QDialog):
             cols, rows = dbstudio.list_events(self.backend)
         except Exception as e:
             msg = str(e)
+            _load_note(self, msg, self.table)
             if "MariaDB/MySQL" in msg:
-                self.note.setText(T(msg))
-                self._empty.setVisible(True)
-                self.table.setVisible(False)
                 for b in self._act_btns:
                     b.setEnabled(False)
-            else:
-                QMessageBox.warning(self, "Events | الأحداث", "%s" % e)
             return
+        _load_note(self, None, self.table)
         _fill(self.table, cols, rows)
         # the server's column names are long enough to elide in this width;
         # name them the way the dialog talks about events
@@ -877,7 +897,9 @@ class SequencesTypesDialog(QDialog):
             cols, rows = dbstudio.list_types(self.backend)
             _fill(self.types, cols, rows)
         except Exception as e:
-            QMessageBox.warning(self, "Sequences & types", "%s" % e)
+            _load_note(self, str(e), self.seqs)
+            return
+        _load_note(self, None, self.seqs)
 
     def _sel_seq(self):
         r = self.seqs.currentRow()
