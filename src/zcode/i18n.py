@@ -183,12 +183,19 @@ def apply_language(root, lang, app=None):
     # that knows how to translate itself gets the new language here.
     if app is not None:
         for _top in app.topLevelWidgets():
-            if _top is root:
+            if _top is root or root.isAncestorOf(_top):
                 continue
             _fn = getattr(_top, "set_lang", None)
             if callable(_fn):
                 try:
                     _fn(lang)
+                except Exception:
+                    pass
+            else:
+                # no translator of its own: run the same generic walk on the dialog itself,
+                # so every open window follows the change, not only the ones we remembered
+                try:
+                    apply_language(_top, lang, None)
                 except Exception:
                     pass
     lp = getattr(root, "link_panel", None)
