@@ -15,13 +15,13 @@ import os
 import shutil
 import time
 
-from PyQt5.QtCore import Qt, QProcess, QTimer, QProcessEnvironment
+from PyQt5.QtCore import Qt, QProcess, QTimer, QProcessEnvironment, QSize
 from PyQt5.QtNetwork import QTcpSocket
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QFormLayout, QLabel,
                              QPushButton, QComboBox, QLineEdit, QCheckBox, QSpinBox,
                              QListWidget, QListWidgetItem, QTreeWidget, QTreeWidgetItem,
                              QSplitter, QMessageBox, QInputDialog, QFileDialog,
-                             QPlainTextEdit, QHeaderView)
+                             QPlainTextEdit, QHeaderView, QFrame)
 
 from .i18n import T, set_textT
 from .hint import need, say
@@ -186,6 +186,59 @@ def validate(p):
     return errs
 
 
+
+class _DeviceCard(QFrame):
+    """One saved machine as a card: name, host, user, state and its own Connect button.
+
+    Same language as the Hub tiles - a bordered block you act on directly, instead of
+    a list row you have to select and then reach for a button somewhere else.
+    """
+
+    def __init__(self, profile, state, on_connect, parent=None):
+        super().__init__(parent)
+        self.profile = profile
+        self.setFrameShape(QFrame.StyledPanel)
+        self.setObjectName("devcard")
+        self.setMinimumWidth(250)
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(12, 8, 12, 8)
+        col = QVBoxLayout()
+        col.setSpacing(2)
+        self.name = QLabel(profile.get("name") or profile.get("host") or "")
+        f = self.name.font()
+        f.setBold(True)
+        self.name.setFont(f)
+        col.addWidget(self.name)
+        target = "%s · %s:%s" % (str(profile.get("protocol", "")).upper(),
+                                 profile.get("host", ""), profile.get("port", ""))
+        self.target = QLabel(target)
+        self.target.setObjectName("hint")
+        self.target.setWordWrap(True)   # a long host:port was cut to "…:33"
+        col.addWidget(self.target)
+        user = profile.get("user") or "—"
+        self.who = QLabel()
+        set_textT(self.who, "user: %s | المستخدم: %s" % (user, user))
+        self.who.setObjectName("hint")
+        self.who.setWordWrap(True)
+        col.addWidget(self.who)
+        lay.addLayout(col, 1)
+        right = QVBoxLayout()
+        right.setSpacing(4)
+        self.state = QLabel()
+        self.state.setObjectName("hint")
+        self.state.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        right.addWidget(self.state)
+        self.btn = QPushButton()
+        set_textT(self.btn, "Connect | اتصل")
+        self.btn.clicked.connect(on_connect)
+        right.addWidget(self.btn)
+        lay.addLayout(right)
+        self.set_state(state)
+
+    def set_state(self, state):
+        set_textT(self.state, state)
+
+
 class RemotePanel(QWidget):
     def __init__(self, parent=None, cfg_path=None, ask_password=None, which=shutil.which):
         super().__init__(parent)
@@ -213,6 +266,8 @@ class RemotePanel(QWidget):
         ll.addWidget(QLabel("Saved connections | الاتصالات المحفوظة"))
         self.list = QListWidget()
         self.list.currentRowChanged.connect(self._load_form)
+        self.list.setSpacing(4)
+        self.list.setUniformItemSizes(True)
         ll.addWidget(self.list, 1)
         row = QHBoxLayout()
         self.btn_new = QPushButton("New | جديد")
@@ -223,6 +278,7 @@ class RemotePanel(QWidget):
         row.addWidget(self.btn_del)
         ll.addLayout(row)
         split.addWidget(left)
+        split.setSizes([330, 800])   # cards need room for host:port and the button
         right = QWidget()
         rl = QVBoxLayout(right)
         rl.setContentsMargins(0, 0, 0, 0)
@@ -322,6 +378,7 @@ class RemotePanel(QWidget):
         else:
             set_textT(self.status, "No RDP/VNC client found. " + INSTALL_HINT)
         self._fill_clients()
+        self._sync_states()
 
     def _fill_clients(self):
         proto = "rdp" if self.f_proto.currentIndex() == 0 else "vnc"
@@ -391,11 +448,38 @@ class RemotePanel(QWidget):
         self.f_client.setCurrentIndex(max(0, i))
         self._update_preview()
 
+    def _device_state(self, p, running):
+        """What the card says about this machine right now, in words."""
+        if (p.get("name") or p.get("host")) in running:
+            return "running | شغّال"
+        clients = RDP_CLIENTS if p.get("protocol") == "rdp" else VNC_CLIENTS
+        if not any(self.found.get(c) for c in clients):
+            return "no client installed | مفيش برنامج مثبّت"
+        return "ready | جاهز"
+
+    def _sync_states(self):
+        running = {s.get("name") for s in self.sessions}
+        for card, p in getattr(self, "_cards", []):
+            card.set_state(self._device_state(p, running))
+
+    def _connect_row(self, row):
+        self.list.setCurrentRow(row)
+        self.connect_current()
+
     def _reload_list(self, select=None):
         self.list.blockSignals(True)
         self.list.clear()
+        self._cards = []
+        running = {s.get("name") for s in self.sessions}
         for p in self.profiles:
-            self.list.addItem(QListWidgetItem("%s  (%s %s)" % (p["name"] or p["host"], p["protocol"].upper(), p["host"])))
+            it = QListWidgetItem()
+            it.setSizeHint(QSize(0, 96))
+            self.list.addItem(it)
+            row = self.list.count() - 1
+            card = _DeviceCard(p, self._device_state(p, running),
+                               lambda _=False, r=row: self._connect_row(r))
+            self.list.setItemWidget(it, card)
+            self._cards.append((card, p))
         self.list.blockSignals(False)
         if self.profiles:
             self.list.setCurrentRow(select if select is not None else 0)
@@ -541,6 +625,7 @@ class RemotePanel(QWidget):
         self._refresh_sessions()
 
     def _refresh_sessions(self):
+        self._sync_states()
         self.tree.clear()
         for s in self.sessions:
             it = QTreeWidgetItem([s["name"], s["client"], str(int(s["proc"].processId())), s["started"]])
