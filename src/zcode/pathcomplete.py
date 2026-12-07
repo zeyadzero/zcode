@@ -53,25 +53,66 @@ def common_prefix(items):
     return os.path.commonprefix(items) if items else ""
 
 
+class _PathSug:
+    """One path entry, shaped the way CompletionPopup reads a suggestion."""
+    kind = "path"
+
+    def __init__(self, entry):
+        self.text = entry
+        self.label = entry
+        self.is_dir = entry.endswith("/")
+
+
+class _PathHost(QObject):
+    """What CompletionPopup asks of its editor: a style() and accept_suggestion()."""
+
+    def __init__(self, owner):
+        super().__init__(owner.edit)
+        self.owner = owner
+
+    def style(self):
+        return self.owner.edit.style()
+
+    def accept_suggestion(self, s):
+        self.owner._take(s.text)
+
+    def setFocus(self):
+        self.owner.edit.setFocus()
+
+
 class PathCompleter(QObject):
     def __init__(self, edit, dirs_only=False):
         super().__init__(edit)
         self.edit, self.dirs_only = edit, dirs_only
-        self.model = QStringListModel(self)
-        self.comp = QCompleter(self.model, edit)
-        self.comp.setCaseSensitivity(Qt.CaseInsensitive)
-        self.comp.setCompletionMode(QCompleter.PopupCompletion)
-        self.comp.setFilterMode(Qt.MatchStartsWith)
-        self.comp.setMaxVisibleItems(12)
-        edit.setCompleter(self.comp)
+        # 3.92.x: the same dropdown the editor uses, not a bare QCompleter popup. Inside the
+        # panels the suggestions looked and read differently from the editor's, and a popup
+        # with no direction of its own scrambled the Arabic names in a path.
+        from .popup import CompletionPopup
+        self.host = _PathHost(self)
+        self.popup = CompletionPopup(edit)   # parent must be the widget; the popup asks .editor
+        self.popup.editor = self.host
+        self.popup.hide()
+        self._items = []
         edit.textEdited.connect(self._update)
-        self.comp.activated[str].connect(self._activated)
         edit.installEventFilter(self)
         edit.setProperty("_zc_pathcomp", True)
         self._update(edit.text())
 
     def _update(self, text):
-        self.model.setStringList(list_entries(text, self.dirs_only))
+        self._items = list_entries(text, self.dirs_only)
+        self.popup.set_suggestions([_PathSug(e) for e in self._items])
+        if self._items and self.edit.hasFocus() and self.edit.isVisible():
+            self.popup.show_at(self.edit.mapToGlobal(QPoint(0, self.edit.height() + 2)))
+        else:
+            self.popup.hide_popup()
+
+    def _take(self, text):
+        self.edit.setText(text)
+        self.edit.setCursorPosition(len(text))
+        if text.endswith("/"):
+            QTimer.singleShot(0, self._deeper)
+        else:
+            self.popup.hide_popup()
 
     def _activated(self, text):
         self.edit.setText(text)
@@ -81,11 +122,25 @@ class PathCompleter(QObject):
 
     def _deeper(self):
         self._update(self.edit.text())
-        if self.model.stringList():
-            self.comp.setCompletionPrefix(self.edit.text())
-            self.comp.complete()
 
     def eventFilter(self, obj, ev):
+        if obj is self.edit and ev.type() == QEvent.FocusOut:
+            self.popup.hide_popup()
+            return False
+        if obj is self.edit and ev.type() == QEvent.KeyPress and self.popup.isVisible():
+            k = ev.key()
+            if k in (Qt.Key_Escape,):
+                self.popup.hide_popup()
+                return True
+            if k in (Qt.Key_Return, Qt.Key_Enter):
+                self.popup.accept_current()
+                return True
+            if k == Qt.Key_Down:
+                self.popup.move_selection(+1)
+                return True
+            if k == Qt.Key_Up:
+                self.popup.move_selection(-1)
+                return True
         if obj is self.edit and ev.type() == QEvent.KeyPress and ev.key() == Qt.Key_Tab \
                 and not (ev.modifiers() & (Qt.ControlModifier | Qt.AltModifier | Qt.ShiftModifier)):
             items = list_entries(self.edit.text(), self.dirs_only)
@@ -98,11 +153,9 @@ class PathCompleter(QObject):
                     if cp.endswith("/"):
                         QTimer.singleShot(0, self._deeper)
                     elif len(items) > 1:
-                        self.comp.setCompletionPrefix(cp)
-                        self.comp.complete()
+                        self._update(cp)
                 elif len(items) > 1:
-                    self.comp.setCompletionPrefix(cur)
-                    self.comp.complete()
+                    self._update(cur)
                 return True
         return False
 
