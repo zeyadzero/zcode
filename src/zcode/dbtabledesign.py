@@ -10,7 +10,7 @@ from PyQt5.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, QLa
 from PyQt5.QtCore import Qt
 
 from . import dbstudio, dbmigrate
-from .i18n import T
+from .i18n import T, set_textT
 
 COMMON_TYPES = {
     "SQLite": ["INTEGER", "REAL", "TEXT", "BLOB"],
@@ -31,14 +31,16 @@ class NewTableDialog(QDialog):
         super().__init__(parent)
         self.backend = backend
         self.created = None
-        self.setWindowTitle(T("جدول جديد | new table"))
+        self._i18n_title = "جدول جديد | new table"
+        self.setWindowTitle(T(self._i18n_title))
         self.resize(720, 520)
         lay = QVBoxLayout(self)
         form = QFormLayout()
         self.tname = QLineEdit("new_table")
-        form.addRow("اسم الجدول | table name", self.tname)
+        _l = QLabel(); set_textT(_l, "اسم الجدول | table name"); form.addRow(_l, self.tname)
         lay.addLayout(form)
-        lay.addWidget(QLabel("الأعمدة (علّم PK على المفتاح) | columns (tick PK for the primary key):"))
+        _c = QLabel(); set_textT(_c, "الأعمدة (علّم PK على المفتاح) | columns (tick PK for the primary key):")
+        lay.addWidget(_c)
         self.cols = QTableWidget(0, 5)
         self.cols.setHorizontalHeaderLabels(["PK", "name", "type", "NOT NULL", "DEFAULT"])
         self.cols.horizontalHeader().setStretchLastSection(True)
@@ -52,7 +54,8 @@ class NewTableDialog(QDialog):
         row.addWidget(rm)
         row.addStretch(1)
         lay.addLayout(row)
-        lay.addWidget(QLabel("مفاتيح أجنبية | foreign keys: column -> ref table . ref column"))
+        _f = QLabel(); set_textT(_f, "مفاتيح أجنبية | foreign keys: column -> ref table . ref column")
+        lay.addWidget(_f)
         self.fks = QTableWidget(0, 3)
         self.fks.setHorizontalHeaderLabels(["column", "ref table", "ref column"])
         self.fks.setMaximumHeight(110)
@@ -143,7 +146,8 @@ class EditTableDialog(QDialog):
         super().__init__(parent)
         self.backend = backend
         self.table = table
-        self.setWindowTitle("تصميم %s | design %s" % (table, table))
+        self._i18n_title = "تصميم %s | design %s" % (table, table)
+        self.setWindowTitle(T(self._i18n_title))
         self.dropped = False
         self.resize(760, 560)
         lay = QVBoxLayout(self)
@@ -411,7 +415,8 @@ class EditTableDialog(QDialog):
         if not self._apply(st, "تغيير اسم الجدول | rename table"):
             return
         self.table = new.strip()
-        self.setWindowTitle(T("تصميم %s | design %s" % (self.table, self.table)))
+        self._i18n_title = "تصميم %s | design %s" % (self.table, self.table)
+        self.setWindowTitle(T(self._i18n_title))
         self._reload()
 
     def _create_idx(self):
