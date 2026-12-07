@@ -937,6 +937,7 @@ class RedisPage(QWidget):
         body = QHBoxLayout()
         self.keys = QTableWidget(0, 4)
         self.keys.setHorizontalHeaderLabels(["key", "type", "ttl_s", "bytes"])
+        self.keys.setMinimumWidth(480)  # narrow window used to clip the "bytes" header
         self.keys.setEditTriggers(QTableWidget.NoEditTriggers)
         self.keys.setSelectionBehavior(QTableWidget.SelectRows)
         self.keys.itemSelectionChanged.connect(self.load_value)
@@ -1011,10 +1012,13 @@ class RedisPage(QWidget):
             for j, v in enumerate(r):
                 self.keys.setItem(i, j, QTableWidgetItem("" if v is None else str(v)))
         self.keys.resizeColumnsToContents()
-        # headers are wider than the values ("ttl_s", "bytes" ran together)
+        # headers are wider than the values ("ttl_s", "bytes" ran together), and a
+        # column narrower than its own header clips the title ("bytes" read "tes")
+        hdr = self.keys.horizontalHeader()
         for c, least in enumerate((200, 90, 80, 80)):
-            if self.keys.columnWidth(c) < least:
-                self.keys.setColumnWidth(c, least)
+            need = max(least, hdr.sectionSizeHint(c) + 16)
+            if self.keys.columnWidth(c) < need:
+                self.keys.setColumnWidth(c, need)
         self.status.setText(T("%d مفتاح | %d key(s)" % (len(rows), len(rows))))
 
     def load_value(self):
