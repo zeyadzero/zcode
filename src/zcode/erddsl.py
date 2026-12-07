@@ -1,0 +1,207 @@
+"""Text DSL for ER diagrams (dbdiagram.io parity, row 197).
+
+The canvas in erdcanvas.py already draws a real ERD, but its data came only
+from a live SQL connection. This module turns a text description into the same
+model, so a diagram can be written down, kept in a file and drawn with no
+server at all.
+
+Grammar (a working subset of dbdiagram.io / DBML):
+
+    // comment
+    Table users {
+      id integer [pk, increment]
+      email varchar(255) [not null, unique]
+      org_id integer [ref: > orgs.id]
+    }
+
+    Table orgs {
+      id integer [pk]
+      name varchar(120)
+    }
+
+    Ref: users.org_id > orgs.id        // also < and -
+
+Every parse error carries the line and the column it was found at, because a
+diagram that silently drops a table is worse than one that refuses to draw.
+
+Pure Python, no Qt, so it can be tested on its own.
+"""
+import re
+
+REL_MANY_TO_ONE = ">"
+REL_ONE_TO_MANY = "<"
+REL_ONE_TO_ONE = "-"
+
+_TABLE_RE = re.compile(r"^\s*[Tt]able\s+([A-Za-z_][\w$]*)\s*(?:as\s+([A-Za-z_][\w$]*))?\s*\{\s*$")
+_REF_RE = re.compile(r"^\s*[Rr]ef\s*:?\s*([A-Za-z_][\w$]*)\s*\.\s*([A-Za-z_][\w$]*)\s*([<>-])\s*"
+                     r"([A-Za-z_][\w$]*)\s*\.\s*([A-Za-z_][\w$]*)\s*$")
+_COL_RE = re.compile(r"^\s*([A-Za-z_][\w$]*)\s+([A-Za-z_][\w$]*(?:\s*\([^)]*\))?)\s*(\[[^\]]*\])?\s*$")
+_REF_FLAG_RE = re.compile(r"^ref\s*:\s*([<>-])\s*([A-Za-z_][\w$]*)\s*\.\s*([A-Za-z_][\w$]*)$", re.I)
+
+
+class DslError(Exception):
+    """A parse error that knows where it happened (1-based line and column)."""
+
+    def __init__(self, line, col, msg):
+        self.line = line
+        self.col = col
+        self.msg = msg
+        super().__init__("line %d column %d: %s" % (line, col, msg))
+
+
+def _strip_comment(raw):
+    """Remove a // comment, keeping the column numbering of the rest intact."""
+    in_str = None
+    for i, ch in enumerate(raw):
+        if in_str:
+            if ch == in_str:
+                in_str = None
+        elif ch in "'\"":
+            in_str = ch
+        elif ch == "/" and raw[i:i + 2] == "//":
+            return raw[:i]
+    return raw
+
+
+def _split_flags(body):
+    """Split the inside of [...] on commas that are not inside quotes."""
+    out, cur, in_str = [], [], None
+    for ch in body:
+        if in_str:
+            cur.append(ch)
+            if ch == in_str:
+                in_str = None
+        elif ch in "'\"":
+            in_str = ch
+            cur.append(ch)
+        elif ch == ",":
+            out.append("".join(cur).strip())
+            cur = []
+        else:
+            cur.append(ch)
+    if "".join(cur).strip():
+        out.append("".join(cur).strip())
+    return [f for f in out if f]
+
+
+def parse(text):
+    """Parse DBML-ish text.
+
+    Returns dict(tables={name: [ {name, type, flags:[...], pk, ref} ]},
+                 fks=[(table, col, ref_table, ref_col, rel)],
+                 aliases={alias: name}).
+    Raises DslError with .line/.col/.msg on the first problem found.
+    """
+    tables = {}
+    order = []
+    aliases = {}
+    opened = {}               # table -> (line, col) where it was declared
+    fks = []                  # (table, col, ref_table, ref_col, rel, line, col)
+    current = None            # table name being read
+    current_alias = None
+    for lineno, raw in enumerate(text.splitlines(), 1):
+        line = _strip_comment(raw)
+        if not line.strip():
+            continue
+        if current is None:
+            m = _TABLE_RE.match(line)
+            if m:
+                current = m.group(1)
+                current_alias = m.group(2)
+                if current in tables:
+                    raise DslError(lineno, line.index(current) + 1,
+                                   "table %r is defined twice" % current)
+                tables[current] = []
+                opened[current] = (lineno, line.index(m.group(1)) + 1)
+                order.append(current)
+                if current_alias:
+                    aliases[current_alias] = current
+                continue
+            m = _REF_RE.match(line)
+            if m:
+                t, c, rel, rt, rc = m.groups()
+                fks.append((t, c, rt, rc, rel, lineno, line.index(m.group(1)) + 1))
+                continue
+            raise DslError(lineno, len(line) - len(line.lstrip()) + 1,
+                           "expected 'Table <name> {' or 'Ref: a.col > b.col'")
+        # inside a table body
+        if line.strip().startswith("}"):
+            current = None
+            current_alias = None
+            continue
+        m = _COL_RE.match(line)
+        if not m:
+            raise DslError(lineno, len(line) - len(line.lstrip()) + 1,
+                           "expected '<column> <type> [flags]' or '}'")
+        name, ctype, flagbody = m.group(1), m.group(2).replace(" ", ""), m.group(3)
+        col = {"name": name, "type": ctype, "flags": [], "pk": False, "ref": None}
+        if flagbody:
+            inner = flagbody[1:-1]
+            base = line.index("[") + 2
+            for flag in _split_flags(inner):
+                low = " ".join(flag.lower().split())
+                if low in ("pk", "primary key"):
+                    col["pk"] = True
+                    col["flags"].append("pk")
+                elif low in ("not null", "null", "unique", "increment", "index"):
+                    col["flags"].append(low)
+                elif low.startswith("ref"):
+                    # match on the original text: lowercasing would fold table names
+                    rm = _REF_FLAG_RE.match(" ".join(flag.split()))
+                    if not rm:
+                        raise DslError(lineno, line.lower().index("ref") + 1,
+                                       "a ref needs the shape 'ref: > table.column'")
+                    rel, rt, rc = rm.group(1), rm.group(2), rm.group(3)
+                    col["ref"] = (rt, rc, rel, lineno,
+                                  (line.lower().find("ref") if line.lower().find("ref") >= 0 else 0) + 1)
+                elif low.startswith("note"):
+                    col["flags"].append(flag)
+                else:
+                    where = line.lower().find(flag.split()[0].lower())
+                    raise DslError(lineno, (where if where >= 0 else base) + 1,
+                                   "unknown column setting %r" % flag)
+        tables[current].append(col)
+    if current is not None:
+        ln, cl = opened.get(current, (1, 1))
+        raise DslError(ln, cl, "table %r is never closed with '}'" % current)
+    if not tables:
+        raise DslError(1, 1, "no tables found - write 'Table name { ... }'")
+
+    # fold column-level refs into the edge list, resolve aliases
+    for t in order:
+        for col in tables[t]:
+            if col["ref"]:
+                rt, rc, rel, ln, cl = col["ref"]
+                fks.append((t, col["name"], rt, rc, rel, ln, cl))
+    resolved, seen = [], set()
+    for t, c, rt, rc, rel, ln, cl in fks:
+        t2 = aliases.get(t, t)
+        rt2 = aliases.get(rt, rt)
+        if t2 not in tables:
+            raise DslError(ln, cl, "ref points at unknown table %r" % t)
+        if rt2 not in tables:
+            raise DslError(ln, cl, "ref points at unknown table %r" % rt)
+        cols_t = [x["name"] for x in tables[t2]]
+        if c not in cols_t:
+            raise DslError(ln, cl, "ref uses unknown column %s.%s" % (t2, c))
+        if rc not in [x["name"] for x in tables[rt2]]:
+            raise DslError(ln, cl, "ref uses unknown column %s.%s" % (rt2, rc))
+        key = (t2, c, rt2, rc)
+        if key in seen:
+            continue          # the same edge written twice (column flag + Ref line)
+        seen.add(key)
+        resolved.append((t2, c, rt2, rc, rel))
+    return {"tables": tables, "order": order, "fks": resolved, "aliases": aliases}
+
+
+def to_canvas_model(model):
+    """Shape the parse result the way erdcanvas.ErdScene.show_tables expects."""
+    columns = {}
+    fk_cols = {}
+    for name in model["order"]:
+        cols = model["tables"][name]
+        # erdcanvas.TableBox wants (name, type, notnull, pk)
+        columns[name] = [(c["name"], c["type"], "not null" in c["flags"], c["pk"]) for c in cols]
+    for t, c, rt, rc, rel in model["fks"]:
+        fk_cols.setdefault(t, {})[c] = (rt, rc)
+    return model["order"], columns, model["fks"], fk_cols

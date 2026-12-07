@@ -280,8 +280,18 @@ class ErdView(QGraphicsView):
         super().__init__(scene, parent)
         self.setRenderHint(QPainter.Antialiasing)
         self.setBackgroundBrush(_pal()["bg"])
-        self.setDragMode(QGraphicsView.ScrollHandDrag)
+        # RubberBandDrag, not ScrollHandDrag: with hand-drag the view swallowed the
+        # press and a box could never be moved. Empty space now rubber-bands, a box drags.
+        self.setDragMode(QGraphicsView.RubberBandDrag)
         self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
+
+    def mousePressEvent(self, ev):
+        # ScrollHandDrag on the whole view meant the view panned instead of the
+        # box moving, so a "draggable" box could never actually be dragged.
+        # A box under the cursor moves itself; empty space still pans.
+        self.setDragMode(QGraphicsView.NoDrag if self.itemAt(ev.pos()) is not None
+                         else QGraphicsView.ScrollHandDrag)
+        super().mousePressEvent(ev)
 
     def wheelEvent(self, ev):
         f = 1.15 if ev.angleDelta().y() > 0 else 1 / 1.15
