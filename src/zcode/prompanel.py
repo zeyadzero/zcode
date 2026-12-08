@@ -272,7 +272,7 @@ class GrafanaPage(QWidget):
         row.addWidget(QLabel("dashboard title | عنوان الداشبورد:"))
         self.title = QLineEdit("Z Code overview")
         row.addWidget(self.title, 1)
-        row.addWidget(QLabel("datasource uid:"))
+        row.addWidget(QLabel("datasource uid: | معرّف مصدر البيانات:"))
         self.ds = QLineEdit("Prometheus")
         self.ds.setMaximumWidth(130)
         row.addWidget(self.ds)

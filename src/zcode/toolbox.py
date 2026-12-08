@@ -358,7 +358,7 @@ class ValidatePage(QWidget):
         b = QPushButton("Validate JSON vs schema | تحقق")
         b.clicked.connect(self.validate)
         row.addWidget(b)
-        b2 = QPushButton("YAML syntax check")
+        b2 = QPushButton("YAML syntax check | فحص صيغة YAML")
         b2.clicked.connect(self.yaml_check)
         row.addWidget(b2)
         try:
@@ -370,7 +370,7 @@ class ValidatePage(QWidget):
         row.addStretch(1)
         lay.addLayout(row)
         self.doc = QPlainTextEdit()
-        self.doc.setPlaceholderText("document (JSON)")
+        self.doc.setPlaceholderText("document (JSON) | مستند (JSON)")
         self.schema = QPlainTextEdit()
         self.schema.setPlaceholderText('schema (JSON), e.g. '
             '{"type":"object","required":["name"],"properties":{"name":{"type":"string"}}}')
