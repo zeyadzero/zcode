@@ -11,4 +11,4 @@ Develop By Zeyad Hossam
 """
 
 VERSION = "0.9.21"
-BRAND = "Develop By Zeyad Hossam"
+BRAND = "Developed by Eng. Zeyad Hossam"
