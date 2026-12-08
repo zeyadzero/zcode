@@ -156,7 +156,7 @@ def _splash_pixmap(logo):
     p.drawText(0, 214, W, 40, Qt.AlignHCenter | Qt.AlignVCenter, "Z Code")
     f2 = QFont(); f2.setPointSize(8); f2.setLetterSpacing(QFont.AbsoluteSpacing, 2.2)
     p.setFont(f2); p.setPen(QColor("#8A8F98"))
-    p.drawText(0, 262, W, 24, Qt.AlignHCenter | Qt.AlignVCenter, "Develop By Zeyad Hossam")
+    p.drawText(0, 262, W, 24, Qt.AlignHCenter | Qt.AlignVCenter, "Developed by Eng. Zeyad Hossam")
     p.end()
     return pm
 
