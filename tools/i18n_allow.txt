@@ -8,6 +8,15 @@
 # Used by tools/i18n_audit.py: a flagged pair whose Arabic side matches an
 # entry below is excluded from the work count. One entry per line, exact text.
 
+#
+# Reviewed 8 Dec 2026: every entry on this list (67 entries, 88 flagged pairs across
+# devops_command.json and devops_command_ui.json) checked one by one against the rule
+# above. 86 pairs stand as names. Two did not: "Quadlet (systemd)" and "virsh (libvirt)"
+# were excused by the bare names while their Latin side had dropped the parenthetical, so
+# the pairs were given the full label instead of the entry being kept short.
+# test/smoke_3914_allow_lossy.py now fails when an allowlisted pair drops a parenthetical
+# its key carries.
+
 # --- product and project names used as a section header
 NetworkManager
 iptables
@@ -18,7 +27,7 @@ LVM
 NFS
 Docker Compose
 Swarm
-Quadlet
+Quadlet (systemd)
 Minikube
 Argo Rollouts
 Argo Workflows
@@ -36,7 +45,7 @@ PostgreSQL
 GitHub CLI
 GitLab
 Flux CD
-virsh
+virsh (libvirt)
 Vagrant
 
 # --- product names used as a tool name
