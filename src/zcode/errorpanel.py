@@ -3,7 +3,7 @@ import os
 import re
 
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
-                             QTreeWidget, QTreeWidgetItem, QPlainTextEdit, QSplitter)
+                             QTreeWidget, QTreeWidgetItem, QPlainTextEdit, QSplitter, QLineEdit)
 from PyQt5.QtCore import Qt, pyqtSignal
 from . import errors as errmod
 from .i18n import T
@@ -32,6 +32,12 @@ class ErrorPanel(QWidget):
         self.explain.setReadOnly(True)
         self.explain.setMaximumHeight(110)
         lay.addWidget(self.explain)
+        # the explanation says the suggested command is "below", so it is below: selectable
+        # and copyable, for whoever would rather type it than click the button (row 71)
+        self.cmd_line = QLineEdit()
+        self.cmd_line.setReadOnly(True)
+        self.cmd_line.setVisible(False)
+        lay.addWidget(self.cmd_line)
         row = QHBoxLayout()
         self.fix_btn = QPushButton("شرح + إصلاح | Explain + Fix")
         self.fix_btn.setObjectName("accent")
@@ -58,6 +64,8 @@ class ErrorPanel(QWidget):
         self.explain.clear()
         self.fix_btn.setEnabled(False)
         self.install_btn.setVisible(False)
+        self.cmd_line.setVisible(False)
+        self.cmd_line.clear()
         self._missing = ""
         for e in errs:
             it = QTreeWidgetItem([str(e["line"]), e["msg"][:120] or e["lang"],
@@ -85,8 +93,11 @@ class ErrorPanel(QWidget):
             m = re.search(r"No module named '?([\w.]+)'?", e["msg"])
             if m:
                 self._missing = m.group(1).split(".")[0]
-        self.install_btn.setToolTip("pip install " + self._missing if self._missing else "")
+        cmd = ("pip install " + self._missing) if self._missing else ""
+        self.install_btn.setToolTip(cmd)
         self.install_btn.setVisible(bool(self._missing))
+        self.cmd_line.setText(cmd)
+        self.cmd_line.setVisible(bool(self._missing))
 
     def retranslate(self):
         """Re-render the explanation in the active language after a toggle."""

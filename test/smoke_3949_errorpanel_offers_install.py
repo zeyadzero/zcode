@@ -57,10 +57,21 @@ if btn is not None:
         check(opened[0][0] == "pip install requests",
               "the dialog was handed %r, expected 'pip install requests'" % (opened[0][0],))
 
+# the message says the command is "below", so the command has to be below it and copyable
+line = getattr(p, "cmd_line", None)
+check(line is not None, "the panel has no copyable command line under the message")
+if line is not None:
+    check(line.isVisible(), "the missing-package message says 'below' but no command line is shown")
+    check(line.text() == "pip install requests",
+          "the copyable line reads %r, expected 'pip install requests'" % (line.text(),))
+    check(line.isReadOnly(), "the command line is editable; it is meant to be copied")
+
 p.tree.setCurrentItem(p.tree.topLevelItem(1))   # the NameError row
 app.processEvents()
 btn2 = getattr(p, "install_btn", None)
 check(btn2 is None or not btn2.isVisible(), "a name typo still offers an install")
+line2 = getattr(p, "cmd_line", None)
+check(line2 is None or not line2.isVisible(), "a name typo still shows a command line")
 
-print("%d checks, %d failed" % (7, fails))
+print("%d checks, %d failed" % (11, fails))
 sys.exit(1 if fails else 0)
