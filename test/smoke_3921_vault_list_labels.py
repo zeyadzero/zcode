@@ -28,7 +28,7 @@ try:
     for rel in ("daily/2026-12-08.md", "notes/a.md", "other/a.md", "notes/b.md"):
         p = os.path.join(root, rel)
         os.makedirs(os.path.dirname(p), exist_ok=True)
-        open(p, "w", encoding="utf-8").write("# " + os.path.basename(rel) + "\n")
+        open(p, "w", encoding="utf-8").write("# " + os.path.basename(rel)[:-3] + "\n")
     page = VaultPage(root=root)
     page.refresh()
     labels = [page.tree.topLevelItem(i).text(0) for i in range(page.tree.topLevelItemCount())]

@@ -374,11 +374,48 @@ class VaultPage(QWidget):
         # folder beside the name so they stay tellable apart.
         _names = [self.vault.name_of(r) for r in notes]
         _dup = {n for n in set(_names) if _names.count(n) > 1}
-        for rel in notes:
-            it = QTreeWidgetItem([self._list_label(rel, _dup)])
+        # The library draws the page tree, not a flat list (row 40 / R37a): a page
+        # whose frontmatter names a parent is drawn under it. A search result stays
+        # flat, because the point of a search is to see the hits.
+        from . import pages as _pages
+
+        _title_of = {p["rel"]: p["title"] for p in _pages.scan(self.vault.root)} \
+            if self.vault.exists() else {}
+
+        def _item(rel, label=None):
+            it = QTreeWidgetItem([label or self._list_label(rel, _dup, _title_of)])
             it.setToolTip(0, rel)
             it.setData(0, Qt.UserRole, rel)
-            self.tree.addTopLevelItem(it)
+            return it
+
+        def _add(parent_item, nodes):
+            for n in nodes:
+                rel = n["page"]["rel"]
+                if rel not in notes:
+                    continue
+                it = _item(rel, n["page"].get("_label"))
+                if parent_item is None:
+                    self.tree.addTopLevelItem(it)
+                else:
+                    parent_item.addChild(it)
+                _add(it, n["children"])
+
+        if q or not self.vault.exists():
+            for rel in notes:
+                self.tree.addTopLevelItem(_item(rel))
+        else:
+            nodes = _pages.tree(_pages.scan(self.vault.root))
+            # The label is the page's own title, and only a title two pages share
+            # gets its folder beside it, so the tree reads as page names.
+            rows = _pages.flat(nodes)
+            titles = [p["title"] for _d, p in rows]
+            for _d, p in rows:
+                p["_label"] = p["title"]
+                if titles.count(p["title"]) > 1:
+                    folder = os.path.dirname(p["rel"])
+                    if folder:
+                        p["_label"] = "%s (%s)" % (p["title"], folder)
+            _add(None, nodes)
 
     def new_page(self):
         """A new page under the open page, with its parent in the frontmatter (row 40)."""
@@ -428,9 +465,12 @@ class VaultPage(QWidget):
         set_textT(self.status, "made %s from the %s template | عملت %s من قالب %s"
                   % (rel, name, rel, name))
 
-    def _list_label(self, rel, dup=()):
-        """What the note list shows: the name, and the folder only when it is needed."""
-        name = self.vault.name_of(rel)
+    def _list_label(self, rel, dup=(), titles=None):
+        """What the note list shows: the page's own title, else the file name.
+
+        The folder is added only when two notes would otherwise read the same.
+        """
+        name = (titles or {}).get(rel) or self.vault.name_of(rel)
         if name in dup:
             folder = os.path.dirname(rel)
             if folder:
