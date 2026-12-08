@@ -10,7 +10,8 @@ import os
 import shutil
 
 from PyQt5.QtCore import QObject, QProcess, QProcessEnvironment, pyqtSignal
-from PyQt5.QtWidgets import QPlainTextEdit, QLabel
+from PyQt5.QtWidgets import (QPlainTextEdit, QLabel, QWidget, QHBoxLayout,
+                             QPushButton)
 from .i18n import T
 
 
@@ -120,3 +121,26 @@ def tool_missing_label(name):
     l = QLabel("%s is not installed on this machine. | %s غير مثبّت." % (name, name))
     l.setWordWrap(True)
     return l
+
+
+def tool_missing_widget(name, hint=None):
+    """The missing-tool label plus an Install button (row 71).
+
+    The label alone left the user to copy a command out of a sentence. The
+    button opens installdialog.InstallDialog with the panel's own hint, so the
+    exact line is shown, copyable, and runnable when it needs no root.
+    """
+    w = QWidget()
+    lay = QHBoxLayout(w)
+    lay.setContentsMargins(0, 0, 0, 0)
+    lay.addWidget(tool_missing_label(name), 1)
+    btn = QPushButton("Install | ثبّت")
+    btn.setToolTip(hint or name)
+    btn.clicked.connect(lambda: _open_install(w, hint or name))
+    lay.addWidget(btn)
+    return w
+
+
+def _open_install(parent, hint):
+    from .installdialog import InstallDialog
+    InstallDialog(hint, parent).exec_()

@@ -1,0 +1,93 @@
+"""The install dialog (row 71): show the exact command, run it only on a button.
+
+Constructing this dialog runs nothing. It shows the command depinstall.plan_for()
+found, offers Copy for every plan (including apt lines that need root), and
+offers Install only for a plan that needs no root - a pip install into this
+interpreter. When Install is pressed the child's output streams into the log
+and the result line says whether the import works afterwards.
+"""
+from PyQt5.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel,
+                             QLineEdit, QPlainTextEdit, QPushButton, QApplication)
+
+from . import depinstall as D
+from .i18n import T, set_textT
+
+
+class InstallDialog(QDialog):
+    def __init__(self, hint, parent=None):
+        super().__init__(parent)
+        self.plan = D.plan_for(hint)
+        self.setWindowTitle(T("Install a missing dependency | تثبيت اعتمادية ناقصة"))
+        self.resize(600, 340)
+
+        lay = QVBoxLayout(self)
+        self.headline = QLabel(self._headline())
+        self.headline.setWordWrap(True)
+        lay.addWidget(self.headline)
+
+        self.cmd = QLineEdit(self.plan.text if self.plan else (hint or ""))
+        self.cmd.setReadOnly(True)
+        lay.addWidget(self.cmd)
+
+        self.log = QPlainTextEdit()
+        self.log.setReadOnly(True)
+        self.log.setPlaceholderText(T("The installer's output appears here. | مخرجات التثبيت هتظهر هنا."))
+        lay.addWidget(self.log, 1)
+
+        row = QHBoxLayout()
+        self.copy_btn = QPushButton(T("Copy the command | انسخ الأمر"))
+        self.copy_btn.clicked.connect(self._copy)
+        row.addWidget(self.copy_btn)
+        row.addStretch(1)
+        self.run_btn = QPushButton(T("Install now | ثبّت دلوقتي"))
+        self.run_btn.clicked.connect(self._install)
+        self.run_btn.setEnabled(self.can_install())
+        row.addWidget(self.run_btn)
+        self.close_btn = QPushButton(T("Close | اقفل"))
+        self.close_btn.clicked.connect(self.accept)
+        row.addWidget(self.close_btn)
+        lay.addLayout(row)
+
+        self.result_line = QLabel("")
+        self.result_line.setWordWrap(True)
+        lay.addWidget(self.result_line)
+
+    def can_install(self):
+        return self.plan is not None and not self.plan.needs_root
+
+    def _headline(self):
+        if self.plan is None:
+            return T("No install command was found in this message. | مفيش أمر تثبيت في الرسالة دي.")
+        if self.plan.needs_root:
+            return T("This one needs root, so Z Code will not run it. Copy the line and run it yourself. | "
+                     "ده محتاج root، فـ Z Code مش هيشغّله. انسخ السطر وشغّله بنفسك.")
+        return T("Z Code can install this for you, into its own Python. | "
+                 "Z Code يقدر يثبّتها لك في بايثون بتاعه هو.")
+
+    def _copy(self):
+        QApplication.clipboard().setText(self.cmd.text())
+        set_textT(self.result_line, "Copied to the clipboard. | اتنسخ.")
+
+    def _install(self):
+        if not self.can_install():
+            return
+        self.run_btn.setEnabled(False)
+        set_textT(self.result_line, "Installing... | بيتثبّت...")
+        QApplication.processEvents()
+        rc, tail = D.run(self.plan, on_line=self._on_line)
+        if rc == 0:
+            ok = D.verify(self.plan.package)
+            if ok:
+                set_textT(self.result_line, "Installed, and the import works now. | اتثبّتت، والاستيراد شغّال دلوقتي.")
+            else:
+                set_textT(self.result_line,
+                          "The installer finished but the import still fails - read the log. | "
+                          "التثبيت خلص بس الاستيراد لسه بيفشل — شوف السجل.")
+        else:
+            set_textT(self.result_line,
+                      "The install did not finish - read the log. | التثبيت ماخلصش — شوف السجل.")
+        self.run_btn.setEnabled(self.can_install())
+
+    def _on_line(self, line):
+        self.log.appendPlainText(line)
+        QApplication.processEvents()
