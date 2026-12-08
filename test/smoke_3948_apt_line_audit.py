@@ -92,7 +92,7 @@ def load_exempt():
 
 def main():
     exempt = load_exempt()
-    fails, wired, skipped = 0, 0, 0
+    fails, wired, skipped, exempt_lines = 0, 0, 0, 0
     seen = set()
     for name in sorted(os.listdir(os.path.join(ROOT, "src", "zcode"))):
         if not name.endswith(".py"):
@@ -118,7 +118,9 @@ def main():
             elif (rel, pkgs) not in exempt:
                 print("FAIL %s:%d names %r: no button and no exemption" % (rel, i, pkgs))
                 fails += 1
-    used = len([k for k in seen if k in exempt])
+            else:
+                exempt_lines += 1
+    used = exempt_lines   # lines, the same unit as wired: a bilingual pair is two lines
     for key in exempt:
         if key not in seen:
             print("STALE exemption %s %s: no such apt line any more" % key)

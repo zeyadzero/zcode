@@ -72,10 +72,23 @@ if btn is not None:
     check(installcheck.on_screen(dlg, btn),
           "apt button is not on screen inside the panel: %s" % (installcheck.where(dlg, btn),))
 
+# clicking it must open the install dialog with exactly that line, not a copy of it
+from zcode import cliwidgets
+opened = []
+cliwidgets._open_install = lambda parent, hint: opened.append((parent, hint))
+if btn is not None:
+    btn.click()
+    app.processEvents()
+    check(len(opened) == 1, "clicking the apt button opened %d install dialogs, expected 1" % len(opened))
+    if opened:
+        check(opened[0][1] == "sudo apt install clangd",
+              "the dialog was handed %r, expected the exact line" % (opened[0][1],))
+        check(opened[0][0] is dlg, "the dialog's parent is not the LSP panel")
+
 npm_key = next(k for k in dlg.keys if str(R.SERVERS[k].get("hint", "")).startswith("npm "))
 btn2 = pick(npm_key)
 check(btn2 is None or not btn2.isVisible(),
       "%s has an npm hint but an apt button is visible" % npm_key)
 
-print("%d checks, %d failed" % (3 if btn is None else 5, fails))
+print("%d checks, %d failed" % (3 if btn is None else 8, fails))
 sys.exit(1 if fails else 0)
