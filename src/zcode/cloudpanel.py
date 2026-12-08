@@ -7,6 +7,7 @@ terminal so the CLI asks for credentials itself - Z Code never sees or
 stores them.
 """
 import shutil
+import socket
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QComboBox, QPushButton,
     QMessageBox, QTabWidget,
@@ -151,6 +152,110 @@ class GCloudPage(_CloudCliPage):
         "من الطرفية - البيانات تبقى عند gcloud، و Z Code لا يخزّن شيئًا.")
 
 
+def _port_open(port, host="127.0.0.1", timeout=0.25):
+    try:
+        c = socket.create_connection((host, port), timeout)
+        c.close()
+        return True
+    except OSError:
+        return False
+
+
+def server_facts():
+    """What this machine really has, measured once: the three CLIs and 1433."""
+    return {
+        "clis": {c: _have(c) for c in ("aws", "az", "gcloud")},
+        "sql_1433": _port_open(1433),
+    }
+
+
+def server_states():
+    """Row 76 / R41: (name, state, needs) pairs for the server-only parts.
+
+    Measured on this machine at the moment it is called: which CLIs are on the
+    box, whether a SQL Server answers on 1433, and - for sync, collab and
+    publish - the plain truth that no code for them exists in this build, so
+    there is nothing to run offline either way.
+    """
+    facts = server_facts()
+    have = [c for c, ok in facts["clis"].items() if ok]
+    miss = [c for c, ok in facts["clis"].items() if not ok]
+    if have and miss:
+        cloud_state = ("installed: %s - not installed: %s | مثبّت: %s - غير مثبّت: %s"
+                       % (", ".join(have), ", ".join(miss), ", ".join(have), ", ".join(miss)))
+    elif have:
+        cloud_state = ("all three CLIs are installed (%s) | الأدوات الثلاث مثبّتة (%s)"
+                       % (", ".join(have), ", ".join(have)))
+    else:
+        cloud_state = ("none of aws, az, gcloud is installed on this machine | "
+                       "لا توجد أي أداة من aws و az و gcloud مثبّتة على هذا الجهاز")
+    sql = facts["sql_1433"]
+    if sql:
+        sql_state = ("a SQL Server answers on 127.0.0.1:1433 | يوجد SQL Server يستجيب على 127.0.0.1:1433")
+        sql_needs = ("Agent jobs need a login with rights on that server | وظايف SQL Server Agent تحتاج حسابًا له حقوق على ذلك السيرفر")
+    else:
+        sql_state = ("no SQL Server on this machine - 127.0.0.1:1433 is closed | "
+                     "لا يوجد SQL Server على هذا الجهاز - المنفذ 127.0.0.1:1433 مغلق")
+        sql_needs = ("a SQL Server instance to talk to; this machine has none (same reason as row 89) | "
+                     "نسخة SQL Server للاتصال بها؛ لا توجد على هذا الجهاز (نفس سبب صف ٨٩)")
+    not_built = ("not in this build - no code for it, so there is nothing to show offline | "
+                 "غير موجود في هذا البناء - لا يوجد كود له، فلا شيء يُعرض بدون اتصال")
+    return [
+        ("Cloud CLIs | أدوات السحابة", cloud_state,
+         "the provider CLI on this machine, and login done in the terminal - Z Code never stores credentials | "
+         "أداة المزوّد على هذا الجهاز، وتسجيل الدخول من الطرفية - Z Code لا يخزّن بيانات الدخول"),
+        ("Sync between machines | المزامنة بين الأجهزة", not_built,
+         "a Z Code server to sync through, and a sync client in the app | سيرفر Z Code تتم المزامنة من خلاله، وعميل مزامنة في التطبيق"),
+        ("Collab (shared editing) | التحرير المشترك", not_built,
+         "a server that holds the shared document and its users | سيرفر يحتفظ بالمستند المشترك ومستخدميه"),
+        ("Publish a site | نشر موقع", not_built,
+         "a destination to publish to (host or account) and a publisher in the app | مكان للنشر عليه (هوست أو حساب) وناشر في التطبيق"),
+        ("SQL Server Agent jobs | وظايف SQL Server Agent", sql_state, sql_needs),
+    ]
+
+
+class ServerFeaturesPage(QWidget):
+    """The server-only parts, named and marked unavailable instead of missing."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        lay = QVBoxLayout(self)
+        self.head = QLabel()
+        self.head.setWordWrap(True)
+        set_textT(self.head,
+                  "These parts need a server or an account. Each line says what it needs, and none of them "
+                  "pretends to work offline. | هذه الأجزاء تحتاج سيرفرًا أو حسابًا. كل سطر يذكر ما يحتاجه، "
+                  "ولا شيء منها يدّعي أنه يعمل بدون اتصال.")
+        lay.addWidget(self.head)
+        self.rows = []
+        for _ in range(5):
+            box = QWidget()
+            v = QVBoxLayout(box)
+            v.setContentsMargins(0, 6, 0, 6)
+            name, state, needs = QLabel(), QLabel(), QLabel()
+            name.setStyleSheet("font-weight: 600")
+            state.setWordWrap(True)
+            needs.setWordWrap(True)
+            needs.setObjectName("hint")
+            v.addWidget(name)
+            v.addWidget(state)
+            v.addWidget(needs)
+            lay.addWidget(box)
+            self.rows.append((name, state, needs))
+        self.refresh_btn = QPushButton()
+        set_textT(self.refresh_btn, "Re-check | إعادة الفحص")
+        self.refresh_btn.clicked.connect(self.refresh)
+        lay.addWidget(self.refresh_btn)
+        lay.addStretch(1)
+        self.refresh()
+
+    def refresh(self):
+        for (name, state, needs), (n, st, nd) in zip(self.rows, server_states()):
+            set_textT(name, n)
+            set_textT(state, st)
+            set_textT(needs, nd)
+
+
 class CloudTabsPanel(QWidget):
     """The Cloud tool: AWS + Azure + Google Cloud in flat sub-tabs."""
 
@@ -163,6 +268,8 @@ class CloudTabsPanel(QWidget):
         self.aws = AWSPanel(run_in_terminal=run_in_terminal)
         self.azure = AzurePage(run_in_terminal=run_in_terminal)
         self.gcloud = GCloudPage(run_in_terminal=run_in_terminal)
+        self.server = ServerFeaturesPage()
+        self.tabs.addTab(self.server, "Server features | ميزات السيرفر")
         self.tabs.addTab(self.aws, "AWS")
         self.tabs.addTab(self.azure, "Azure")
         self.tabs.addTab(self.gcloud, "Google Cloud")
