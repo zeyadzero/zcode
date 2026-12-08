@@ -13,8 +13,9 @@ import shlex
 import shutil
 import subprocess
 
-_CACHE = {}          # command -> (source_text, kind) where kind is "man" or "--help"
+_CACHE = {}          # command -> [(source_text, "man <cmd>" | "<cmd> --help")]
 _TIMEOUT = 6
+_HELP_TIMEOUT = 3    # --help is small; the page is the one that can be long
 
 # "-r, --recursive" / "--recursive" / "-r" at the start of a definition line, then the text
 _OPT_LINE = re.compile(r"^\s{0,10}((?:-[A-Za-z0-9?],?\s*)*--?[A-Za-z0-9][\w-]*"
@@ -22,10 +23,10 @@ _OPT_LINE = re.compile(r"^\s{0,10}((?:-[A-Za-z0-9?],?\s*)*--?[A-Za-z0-9][\w-]*"
 _FLAG = re.compile(r"--?[A-Za-z0-9][\w-]*")
 
 
-def _run(argv):
+def _run(argv, timeout=_TIMEOUT):
     """stdout, or stderr when the tool writes its help there (ssh, many others do)."""
     try:
-        p = subprocess.run(argv, capture_output=True, timeout=_TIMEOUT,
+        p = subprocess.run(argv, capture_output=True, timeout=timeout,
                            env={"LC_ALL": "C", "LANG": "C", "PATH": "/usr/local/bin:/usr/bin:/bin"})
         out = p.stdout.decode("utf-8", "replace")
         return out if out.strip() else p.stderr.decode("utf-8", "replace")
@@ -64,29 +65,36 @@ def resolve(cmd):
     return shutil.which(cmd) or ""
 
 
-def doc_text(cmd):
-    """(text, source) for a command, from its man page or its own --help.
-    Nothing is read for a name that is not installed and for anything with a slash in it."""
+def doc_texts(cmd):
+    """[(text, source)] for a command: its man page first, then its own --help.
+    Both are kept because neither is complete - a page laid out in Debian's two-line
+    style hides flags that --help lists, and --help often carries no prose where the
+    page does (row 215). The pair is cached per command, so the probes are paid once."""
     if cmd in _CACHE:
         return _CACHE[cmd]
-    text, src = "", ""
+    out = []
     path = resolve(cmd)
     if path and shutil.which("man"):
         text, ok = _run_man(cmd)
         if ok:
-            src = "man %s" % cmd
-    if path and not text.strip():
-        text = _clean(_run([path, "--help"]))
-        src = "%s --help" % cmd
-    if not text.strip():
-        text, src = "", ""
-    _CACHE[cmd] = (text, src)
-    return _CACHE[cmd]
+            out.append((text, "man %s" % cmd))
+    if path:
+        help_text = _clean(_run([path, "--help"], timeout=_HELP_TIMEOUT))
+        if help_text.strip():
+            out.append((help_text, "%s --help" % cmd))
+    _CACHE[cmd] = out
+    return out
 
 
-def options(cmd):
-    """{flag: {"text": description, "line": line number}} parsed from that command's own page."""
-    text, _src = doc_text(cmd)
+def doc_text(cmd):
+    """(text, source) of the first source that answered - the man page when there is one.
+    Nothing is read for a name that is not installed and for anything with a slash in it."""
+    texts = doc_texts(cmd)
+    return texts[0] if texts else ("", "")
+
+
+def _parse(text):
+    """{flag: {"text": description, "line": line number}} parsed from one page's text."""
     out = {}
     if not text:
         return out
@@ -121,6 +129,21 @@ def options(cmd):
             more = " ".join(x.strip() for x in lines[i + 1:j])
             for flag in _FLAG.findall(heads):
                 out[flag]["text"] = (out[flag]["text"] + " " + more).strip()
+    return out
+
+
+def options(cmd):
+    """{flag: {"text", "line", "src"}} from every source, the man page winning: a flag the
+    page explains keeps the page's wording, and --help only fills what the page missed, so
+    the list never shows a flag twice and never mixes the two sources' prose (row 215)."""
+    out = {}
+    for text, src in doc_texts(cmd):
+        for flag, d in _parse(text).items():
+            if flag in out:
+                continue
+            d = dict(d)
+            d["src"] = src
+            out[flag] = d
     return out
 
 
