@@ -43,6 +43,12 @@ class HistoryStore:
             except OSError:
                 pass
         ts = now if now is not None else time.time()
+        if entries and int(entries[-1][0]) == int(ts):
+            # Two saves inside one second read as the same moment in the history
+            # list, and two rows that say the same time are a trap: the person
+            # cannot tell which one they want. The later save replaces the one
+            # from the same second instead of sitting beside it.
+            return entries[-1][1]
         name = os.path.join(d, "%020.6f.snap" % ts)
         _write_private(name, text)
         # prune oldest beyond the cap
