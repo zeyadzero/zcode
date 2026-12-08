@@ -363,6 +363,15 @@ def apply_language(root, lang, app=None):
             o = _orig_get(it) or origs[i]
             it.setText(pick(o, lang))
 
+    # A language switch relayouts every tab strip (and flips its order when the direction
+    # changes). Force a repaint so old pixels are never left beside new ones: a strip grabbed
+    # during the switch used to come out with the old labels still on screen next to the new.
+    from PyQt5.QtWidgets import QTabWidget as _TW
+    for _tw in root.findChildren(_TW):
+        _tw.tabBar().update()
+        _tw.update()
+    root.update()
+
     # 3.92: Arabic mirrors the interface, not only the words (see apply_direction)
     apply_direction(root, lang, app)
 
