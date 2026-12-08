@@ -858,6 +858,9 @@ class DrawPanel(QWidget):
 
         # right: properties + layers + export
         right = QWidget()
+        # wide enough for the three tabs (props / layers / comments) to fit: at 210 the
+        # last one was cut 32 px past the panel edge, which is what the frame showed
+        right.setMinimumWidth(290)
         rl = QVBoxLayout(right)
         rl.setContentsMargins(4, 4, 4, 4)
         rtabs = QTabWidget()
@@ -903,6 +906,8 @@ class DrawPanel(QWidget):
         cl.addWidget(bres)
         rtabs.addTab(cm, "تعليقات | Comments")
         rtabs.currentChanged.connect(lambda _i: self._refresh_comments())
+        # if a future label is longer, scroll instead of silently clipping a tab
+        rtabs.setUsesScrollButtons(True)
         rl.addWidget(rtabs, 1)
         ex = QPushButton("PNG | صورة")
         ex.clicked.connect(self.export_png)
@@ -919,7 +924,7 @@ class DrawPanel(QWidget):
         self.status = QLabel("")
         self.status.setWordWrap(True)
         rl.addWidget(self.status)
-        right.setMaximumWidth(210)
+        right.setMaximumWidth(300)
         lay.addWidget(right)
         # the editing chrome: hidden while presenting so a projector shows the frame
         # and nothing else (row 41), and put back exactly as it was on exit
