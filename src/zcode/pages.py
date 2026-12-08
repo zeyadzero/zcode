@@ -155,3 +155,42 @@ def new_page(vault, title, parent=""):
     head += "---\n\n# %s\n" % title
     vault.create(rel, head)
     return rel
+
+
+def would_loop(pages_list, rel, parent):
+    """True when making `parent` the parent of `rel` would close a loop."""
+    if not parent:
+        return False
+    if parent == rel:
+        return True
+    by_rel = {p["rel"]: p for p in pages_list}
+    cur, seen = parent, set()
+    while cur and cur in by_rel:
+        if cur == rel or cur in seen:
+            return True
+        seen.add(cur)
+        cur = by_rel[cur]["parent"] or ""
+    return False
+
+
+def set_parent(vault, rel, parent):
+    """Write `parent:` into a page's frontmatter and return True when it changed.
+
+    Refuses a move that would make the page its own ancestor: a loop is exactly
+    the state the tree has to defend against, so it must not be writable here.
+    An empty parent takes the page to the top level.
+    """
+    pages_list = scan(vault.root)
+    if would_loop(pages_list, rel, parent):
+        raise ValueError("that would make the page its own ancestor")
+    text = vault.read(rel)
+    head, body = split_frontmatter(text)
+    keep = [l for l in head.splitlines()
+            if l.strip() and not l.strip().startswith("parent:")]
+    if parent:
+        keep.append("parent: %s" % parent)
+    new = ("---\n" + "\n".join(keep) + "\n---\n" + body) if keep else body
+    if new == text:
+        return False
+    vault.write(rel, new)
+    return True

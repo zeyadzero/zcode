@@ -32,6 +32,26 @@ def _count(n):
     return "%d notes in the library | %d ملاحظة في المكتبة" % (n, n)
 
 
+class _PageTree(QTreeWidget):
+    """The library's tree: dropping one page on another re-parents it (row 40).
+
+    Qt's own item move is not used. A page's parent lives in its frontmatter, so
+    the drop is reported, the page writes the parent, and the tree is rebuilt from
+    disk - the tree on screen never claims something the files do not say.
+    """
+
+    page_dropped = pyqtSignal(str, str)
+
+    def dropEvent(self, e):
+        src = self.currentItem()
+        dst = self.itemAt(e.pos())
+        a = src.data(0, Qt.UserRole) if src is not None else None
+        b = dst.data(0, Qt.UserRole) if dst is not None else None
+        e.accept()
+        if a and b and a != b:
+            self.page_dropped.emit(a, b)
+
+
 class _NoteEditor(QPlainTextEdit):
     """A plain editor that asks for a modest height, so the whole page fits the
     dock without a scrollbar the first time it is opened. Ctrl+click on a
@@ -258,7 +278,12 @@ class VaultPage(QWidget):
         self.search.setPlaceholderText("search notes | ابحث في الملاحظات")
         self.search.textChanged.connect(self.fill_tree)
         ll.addWidget(self.search)
-        self.tree = QTreeWidget()
+        self.tree = _PageTree()
+        self.tree.setDragEnabled(True)
+        self.tree.setAcceptDrops(True)
+        self.tree.setDropIndicatorShown(True)
+        self.tree.setDragDropMode(self.tree.DragDrop)
+        self.tree.page_dropped.connect(self._reparent)
         self.tree.setHeaderHidden(True)
         self.tree.setMinimumWidth(150)
         self.tree.itemDoubleClicked.connect(self._open_item)
@@ -416,6 +441,19 @@ class VaultPage(QWidget):
                     if folder:
                         p["_label"] = "%s (%s)" % (p["title"], folder)
             _add(None, nodes)
+
+    def _reparent(self, src, dst):
+        """Move a page under another after a drop, or say why it cannot move."""
+        from . import pages as _pages
+        try:
+            changed = _pages.set_parent(self.vault, src, dst)
+        except ValueError:
+            set_textT(self.status, "a page cannot go under itself | الصفحة ماتقدرش تروح تحت نفسها")
+            return False
+        if changed:
+            self.refresh()
+            set_textT(self.status, "moved %s under %s | نقلت %s تحت %s" % (src, dst, src, dst))
+        return changed
 
     def new_page(self):
         """A new page under the open page, with its parent in the frontmatter (row 40)."""
