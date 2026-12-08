@@ -38,12 +38,18 @@ for row in range(4):
 p.canvas.scale(1.5)
 zoom_before = p.canvas.transform().m11()
 chrome_before = [w.isVisible() for w in p._chrome]
+bars_before = (p.canvas.horizontalScrollBarPolicy(), p.canvas.verticalScrollBarPolicy())
 check("the chrome is on before presenting", all(chrome_before), str(chrome_before))
 
 p.start_present()
 check("presenting hides the toolbar, the shape tabs and the right panels",
       not any(w.isVisible() for w in p._chrome), str([w.isVisible() for w in p._chrome]))
 check("the present bar is the only bar left", p.present_bar.isVisible() is True)
+from PyQt5.QtCore import Qt  # noqa: E402
+check("the scrollbars are gone too",
+      p.canvas.horizontalScrollBarPolicy() == Qt.ScrollBarAlwaysOff
+      and p.canvas.verticalScrollBarPolicy() == Qt.ScrollBarAlwaysOff,
+      "%s / %s" % (p.canvas.horizontalScrollBarPolicy(), p.canvas.verticalScrollBarPolicy()))
 
 check("the counter knows there are 20", "20" in p.present_label.text(), p.present_label.text())
 seen = []
@@ -60,6 +66,10 @@ check("leaving brings the chrome back", [w.isVisible() for w in p._chrome] == ch
       str([w.isVisible() for w in p._chrome]))
 check("and the zoom comes back too", abs(p.canvas.transform().m11() - zoom_before) < 1e-6,
       "%.3f vs %.3f" % (p.canvas.transform().m11(), zoom_before))
+check("the scrollbars come back as they were",
+      p.canvas.horizontalScrollBarPolicy() == bars_before[0]
+      and p.canvas.verticalScrollBarPolicy() == bars_before[1],
+      "%s / %s" % (p.canvas.horizontalScrollBarPolicy(), p.canvas.verticalScrollBarPolicy()))
 check("every item is visible again", len([i for i in p.items() if i.isVisible()]) == 40,
       str(len([i for i in p.items() if i.isVisible()])))
 

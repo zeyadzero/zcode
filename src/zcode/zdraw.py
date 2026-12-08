@@ -828,6 +828,7 @@ class DrawPanel(QWidget):
         act("present | عرض", self.start_present, tip="present the frames one by one | اعرض الفريمات واحدة واحدة")
         tb.addSeparator()
         act("auto | تلقائي", self.auto_build, tip="auto-build from project | ابني من المشروع")
+        act("layout | ترتيب", self.auto_layout, tip="lay the drawing out by its own connectors | رتّب العناصر على الوصلات")
         self.tpl = QComboBox()
         self.tpl.addItem("template... | قالب")
         self.tpl.addItems(sorted(TEMPLATES))
@@ -1376,6 +1377,43 @@ class DrawPanel(QWidget):
         self.canvas.grow_scene()
         self.canvas.centerOn(QPointF(0, 0))
 
+    def auto_layout(self):
+        """Lay the shapes out by their own connectors (row 41): one column per hop from
+        the root, so a diagram that grew by dragging reads as a tree. The root is the
+        selected shape, else the busiest one. Anything with no connector goes in a
+        final column instead of being left where it happened to sit."""
+        nodes = [i for i in self.items() if i.kind != "frame"]
+        if len(nodes) < 2:
+            set_textT(self.status, "محتاج عنصرين على الأقل | need at least two items to lay out")
+            return
+        self._snapshot_push()
+        adj = {id(n): [] for n in nodes}
+        for e in self.edges():
+            if id(e.a) in adj and id(e.b) in adj:
+                adj[id(e.a)].append(e.b)
+                adj[id(e.b)].append(e.a)
+        sel = [n for n in self._selected_shapes() if n.kind != "frame"]
+        root = sel[0] if sel else max(nodes, key=lambda n: len(adj[id(n)]))
+        depth = {id(root): 0}
+        queue = [root]
+        while queue:
+            cur = queue.pop(0)
+            for nxt in adj[id(cur)]:
+                if id(nxt) not in depth:
+                    depth[id(nxt)] = depth[id(cur)] + 1
+                    queue.append(nxt)
+        loose_col = (max(depth.values()) + 1) if depth else 0
+        cols = {}
+        for n in nodes:
+            cols.setdefault(depth.get(id(n), loose_col), []).append(n)
+        x0, dx, dy = -(len(cols) - 1) * 120, 240, 120
+        for d, group in sorted(cols.items()):
+            for k, n in enumerate(group):
+                n.setPos(QPointF(x0 + d * dx, (k - (len(group) - 1) / 2.0) * dy))
+        self.canvas.grow_scene()
+        set_textT(self.status, "ترتيب تلقائي: %d عنصر في %d عمود | auto layout: %d items in %d columns"
+                  % (len(nodes), len(cols), len(nodes), len(cols)))
+
     # ---------- presentation (row 41) ----------
     def _present_frames_list(self):
         frames = [i for i in self.items() if i.kind == "frame"]
@@ -1393,6 +1431,12 @@ class DrawPanel(QWidget):
         self._present_chrome = [(w, w.isVisible()) for w in self._chrome]
         for w in self._chrome:
             w.setVisible(False)
+        # the scrollbars are editing chrome too (row 41): on a projector the frame
+        # and the bar should be the only things on screen
+        self._present_bars = (self.canvas.horizontalScrollBarPolicy(),
+                              self.canvas.verticalScrollBarPolicy())
+        self.canvas.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.canvas.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.present_bar.setVisible(True)
         self._present_show(0)
 
@@ -1428,6 +1472,11 @@ class DrawPanel(QWidget):
         for w, vis in getattr(self, "_present_chrome", []):
             w.setVisible(vis)
         self._present_chrome = []
+        bars = getattr(self, "_present_bars", None)
+        if bars is not None:
+            self.canvas.setHorizontalScrollBarPolicy(bars[0])
+            self.canvas.setVerticalScrollBarPolicy(bars[1])
+        self._present_bars = None
         t = getattr(self, "_present_transform", None)
         if t is not None:
             self.canvas.setTransform(t)
