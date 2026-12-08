@@ -10,6 +10,7 @@ or hang the panel that draws it.
 No Qt here, so the tree and the block list can be tested without a screen.
 """
 import os
+import re
 
 from .mdvault import parse_properties, split_frontmatter
 
@@ -119,3 +120,38 @@ def block_text(trigger):
         if name == trigger:
             return text, (caret if caret is not None else len(text))
     return None, None
+
+
+_BAD = re.compile(r'[\\/:*?"<>|]+')
+
+
+def _slug(title):
+    s = _BAD.sub("-", (title or "").strip()).strip(". ")
+    return s or "page"
+
+
+def new_page(vault, title, parent=""):
+    """Create a page file and return its vault-relative path.
+
+    The file name is the title with the characters a path cannot hold replaced by
+    "-", and a title already in use gets a number: a new page must never land on
+    top of one that is already there. `parent` is written into the frontmatter so
+    the page appears under the page it was created from.
+    """
+    title = (title or "").strip()
+    if not title:
+        raise ValueError("a page needs a title")
+    slug = _slug(title)
+    base, n = slug, 1
+    while True:
+        rel = base + ".md"
+        if not os.path.exists(vault.path_of(rel)):
+            break
+        n += 1
+        base = "%s-%d" % (slug, n)
+    head = "---\ntitle: %s\n" % title
+    if parent:
+        head += "parent: %s\n" % parent
+    head += "---\n\n# %s\n" % title
+    vault.create(rel, head)
+    return rel

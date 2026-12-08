@@ -213,6 +213,11 @@ class VaultPage(QWidget):
                                 "create a note from a file in templates/")
         self.tpl_btn.clicked.connect(self.new_from_template)
         row.addWidget(self.tpl_btn)
+        self.page_btn = QPushButton("New page | صفحة جديدة")
+        self.page_btn.setToolTip("صفحة جديدة تحت الصفحة اللي مفتوحة | "
+                                 "a new page under the page that is open")
+        self.page_btn.clicked.connect(self.new_page)
+        row.addWidget(self.page_btn)
         # the actions that change or take a note away live on their own row, with the
         # status line beside them: in the app's dock the one row of buttons was wider
         # than the panel and pushed the last three off the left edge, and the status at
@@ -306,6 +311,7 @@ class VaultPage(QWidget):
         self.graph_btn.setText(T("Graph | الخريطة"))
         self.daily_btn.setText(T("Daily note | ملاحظة اليوم"))
         self.tpl_btn.setText(T("New from template | من قالب"))
+        self.page_btn.setText(T("New page | صفحة جديدة"))
         self.rename_btn.setText(T("إعادة تسمية | rename"))
         self.export_btn.setText(T("تصدير | export"))
         self.delete_btn.setText(T("حذف | delete"))
@@ -373,6 +379,25 @@ class VaultPage(QWidget):
             it.setToolTip(0, rel)
             it.setData(0, Qt.UserRole, rel)
             self.tree.addTopLevelItem(it)
+
+    def new_page(self):
+        """A new page under the open page, with its parent in the frontmatter (row 40)."""
+        from . import pages as _pages
+        if not self.vault.exists():
+            set_textT(self.status, "open a vault first | افتح خزنة الأول")
+            return
+        title, ok = QInputDialog.getText(self, T("New page | صفحة جديدة"),
+                                         T("Page title | عنوان الصفحة"))
+        if not ok or not (title or "").strip():
+            return
+        parent = self.current or ""
+        rel = _pages.new_page(self.vault, title, parent)
+        self.refresh()
+        self.open_note(rel)
+        if parent:
+            set_textT(self.status, "made %s under %s | عملت %s تحت %s" % (rel, parent, rel, parent))
+        else:
+            set_textT(self.status, "made %s | عملت %s" % (rel, rel))
 
     def new_from_template(self):
         """Create a note from a template in templates/ (row 39 / R35e)."""
