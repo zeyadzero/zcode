@@ -15,12 +15,18 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushBut
                              QInputDialog, QFileDialog, QListWidget, QListWidgetItem,
                              QMessageBox, QComboBox, QColorDialog, QMenu, QTabWidget,
                              QToolBar, QAction, QCheckBox)
-from PyQt5.QtCore import Qt, QRectF, QPointF
+from PyQt5.QtCore import Qt, QRect, QRectF, QPointF
 from .theme import ui
 from .hint import need, say
 from .i18n import T, set_textT
 from PyQt5.QtGui import (QPainter, QPen, QColor, QBrush, QFont, QPainterPath,
                          QPolygonF, QImage, QPdfWriter, QPageSize)
+
+# how much of the shape a label may use, for the kinds that are not rectangles
+LABEL_INSET = {"cloud": (0.62, 0.44), "ellipse": (0.66, 0.58), "router": (0.60, 0.50),
+               "lb": (0.66, 0.48), "diamond": (0.60, 0.50), "user": (0.90, 0.28),
+               "server": (0.80, 0.80)}
+CYLINDER_KINDS = ("database", "cache", "aws_rds", "azure_storage", "gcp_gcs", "aws_s3")
 
 # kind, label, color, category, badge
 PALETTE = [
@@ -99,6 +105,7 @@ class ShapeItem(QGraphicsItem):
         self.edges = []
         self.icon_id = None
         self.comments = []
+        self._label_pt = 9
         self._resizing = False
         self._frame_anchor = QPointF(x, y)
         self._moving_kids = False
@@ -279,8 +286,32 @@ class ShapeItem(QGraphicsItem):
                        Qt.AlignLeft | Qt.AlignTop, self.label)
         else:
             ly = self.h / 2 + 16 if self.kind in ("user", "server") else 0
-            p.drawText(QRectF(-self.w / 2 - 10, -self.h / 2 + ly, self.w + 20, self.h),
-                       Qt.AlignCenter | Qt.TextWordWrap, self.label)
+            # a rounded or pointed shape is not a rectangle, so the label gets the box
+            # that fits inside it and the font shrinks until the words fit (row 41).
+            # Rectangular kinds keep the box and the size they always had.
+            inset = LABEL_INSET.get(self.kind)
+            if inset is None and self.kind in CYLINDER_KINDS:
+                inset = (0.80, 0.50)
+            if inset:
+                bw, bh2 = self.w * inset[0], self.h * inset[1]
+                size = 9
+                while size > 6:
+                    f.setPointSize(size)
+                    p.setFont(f)
+                    br = p.fontMetrics().boundingRect(
+                        QRect(0, 0, int(bw), int(bh2)), Qt.AlignCenter | Qt.TextWordWrap, self.label)
+                    if br.height() <= bh2:
+                        break
+                    size -= 1
+                f.setPointSize(size)
+                p.setFont(f)
+                self._label_pt = size
+                p.drawText(QRectF(-bw / 2, -bh2 / 2 + ly, bw, bh2),
+                           Qt.AlignCenter | Qt.TextWordWrap, self.label)
+            else:
+                self._label_pt = 9
+                p.drawText(QRectF(-self.w / 2 - 10, -self.h / 2 + ly, self.w + 20, self.h),
+                           Qt.AlignCenter | Qt.TextWordWrap, self.label)
         if sel:
             p.setPen(QPen(QColor(ui().get("accent", "#7AA2F7")), 1.4))
             p.setBrush(QBrush(QColor(ui().get("accent", "#7AA2F7"))))
