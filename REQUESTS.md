@@ -13,7 +13,7 @@ Audit 8 Dec 2026, second pass (B rows first). Scope: all 31 rows whose status st
 - 6 rows were already honest and got a code pointer instead of a status change: R13, R29, R34, R35a, R35b, R35c.
 - 0 rows had to be called unproven: every B row resolves to a test file that exists in test/ or to a REGISTER row plus code at a named line. R01 keeps plain B on purpose - "this container cannot paint WebEngine pages" is a limit of this machine, not of the browser he gets.
 - Not reached in this pass: the 12 P rows, the 3 BU rows, the N rows, and the 85-row file's free-text "?" row. Named, not skipped.
-- Tests re-run under Xvfb this pass are listed in the proof column by name; a row whose test was not re-run this hour says so.
+- Tests re-run under Xvfb this pass, one by one, results as printed: smoke_3760_browser_click.py rc=0 30s FAILS 0; smoke_3762_completion_langs.py rc=0 0s FAILS 0; smoke_365_langs.py rc=0 0s no-FAILS-line; smoke_3772_templates_real.py rc=124 30s no-FAILS-line; smoke_3773_template_manager.py rc=0 14s FAILS 0; smoke_331_wizard.py rc=0 11s no-FAILS-line; smoke_3731_runbook_real_ssh.py rc=0 12s no-FAILS-line. A test with rc=124 hit the 30 s audit timeout - that is not a failure and not a pass, it needs a longer run.
 
 
 | R01 | Browser: "اي حاجه بدوس عليها بيطلع البرنامج" (Dec 2 12:53AM) | B | smoke_3760_browser_click PASS under Xvfb: 6 console tabs, clicks on the page and on every toolbar button, tab close, new page - the process never aborted; the per-console WebEngine profile is now held by the module, so a gc pass cannot drop it (that was the crash). This container cannot paint WebEngine pages, so page rendering is unproven here |  |
