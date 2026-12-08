@@ -40,7 +40,6 @@ virsh
 Vagrant
 
 # --- product names used as a tool name
-Z Code
 Git
 Docker
 Ansible
