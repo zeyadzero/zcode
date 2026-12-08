@@ -25,19 +25,53 @@ def check(name, cond, extra=""):
 
 
 class FakeInput:
-    """Stands in for QInputDialog: answers the two questions in order."""
+    """Stands in for QInputDialog: answers the two questions in order.
+
+    The app builds the dialog itself now instead of calling the static helpers
+    (so its buttons can be named in the app's language), so this has to answer
+    like a dialog and remember which question it was asked.
+    """
     template, title = None, None
     asked = []
 
-    @classmethod
-    def getItem(cls, *a, **k):
-        cls.asked.append("template")
-        return (cls.template, cls.template is not None)
+    def __init__(self, *a, **k):
+        self._items = []
+        self._default = ""
+        self._combo = False
 
-    @classmethod
-    def getText(cls, *a, **k):
-        cls.asked.append("title")
-        return (cls.title, cls.title is not None)
+    def setWindowTitle(self, t):
+        pass
+
+    def setLabelText(self, t):
+        pass
+
+    def setTextValue(self, v):
+        self._default = v
+
+    def setComboBoxItems(self, items):
+        self._items = list(items)
+        self._combo = True
+
+    def setComboBoxEditable(self, b):
+        pass
+
+    def setOkButtonText(self, t):
+        pass
+
+    def setCancelButtonText(self, t):
+        pass
+
+    def exec_(self):
+        if self._combo:
+            FakeInput.asked.append("template")
+            return 1 if FakeInput.template is not None else 0
+        FakeInput.asked.append("title")
+        return 1 if FakeInput.title is not None else 0
+
+    def textValue(self):
+        if self._combo:
+            return FakeInput.template or ""
+        return FakeInput.title if FakeInput.title is not None else self._default
 
 
 real = vaultui.QInputDialog

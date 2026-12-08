@@ -25,11 +25,52 @@ def check(name, cond, extra=""):
 
 
 class FakeInput:
-    title = None
+    """Stands in for QInputDialog.
 
-    @classmethod
-    def getText(cls, *a, **k):
-        return (cls.title, cls.title is not None)
+    The app builds the dialog itself now instead of calling the static helper
+    (so the buttons can be named in the app's language), so the stand-in has to
+    behave like a dialog too, not only like the static call.
+    """
+    title = None
+    pick = ""
+
+    def __init__(self, *a, **k):
+        self._default = ""
+        self._items = []
+        self._combo = False
+
+    def setWindowTitle(self, t):
+        pass
+
+    def setLabelText(self, t):
+        pass
+
+    def setTextValue(self, v):
+        # the text the dialog opens with; what the person types wins over it
+        self._default = v
+
+    def setComboBoxItems(self, items):
+        self._items = list(items)
+        self._combo = True
+
+    def setComboBoxEditable(self, b):
+        pass
+
+    def setOkButtonText(self, t):
+        pass
+
+    def setCancelButtonText(self, t):
+        pass
+
+    def exec_(self):
+        return 1 if FakeInput.title is not None else 0
+
+    def textValue(self):
+        # the title dialog returns what was typed (else what it opened with),
+        # the picker returns what was picked
+        if self._combo:
+            return FakeInput.pick
+        return FakeInput.title if FakeInput.title is not None else self._default
 
 
 real = vaultui.QInputDialog
@@ -56,6 +97,23 @@ try:
     page.page_btn.click()
     check("a page under the new page", "parent: Roadmap.md" in page.vault.read("Q1.md"),
           page.vault.read("Q1.md")[:60])
+
+    # a vault with templates asks which one to start from
+    os.makedirs(os.path.join(root, "templates"))
+    open(os.path.join(root, "templates", "Meeting.md"), "w", encoding="utf-8").write(
+        "# {{title}}\n\n## الحضور\n")
+    FakeInput.title = "Standup"
+    FakeInput.pick = "Meeting"
+    page.page_btn.click()
+    text = page.vault.read("Standup.md") if "Standup.md" in page.vault.notes() else ""
+    check("a page can start from a template", "## الحضور" in text, text[:80])
+    check("and keeps its own title in the frontmatter", "title: Standup" in text, text[:60])
+
+    FakeInput.title = "Plain"
+    FakeInput.pick = ""
+    page.page_btn.click()
+    plain = page.vault.read("Plain.md") if "Plain.md" in page.vault.notes() else ""
+    check("a blank page is still blank", plain.rstrip().endswith("# Plain"), plain[-40:])
 finally:
     vaultui.QInputDialog = real
     shutil.rmtree(root, ignore_errors=True)
