@@ -187,6 +187,13 @@ class VaultPage(QWidget):
         self.graph_btn = QPushButton("Graph | الخريطة")
         self.graph_btn.clicked.connect(self.show_graph)
         row.addWidget(self.graph_btn)
+        # row 39 / R35e: the day's note is one press away, and pressing it twice
+        # opens the same note instead of making a second one.
+        self.daily_btn = QPushButton("Daily note | ملاحظة اليوم")
+        self.daily_btn.setToolTip("افتح ملاحظة النهاردة، ولو مش موجودة اعملها | "
+                                  "open today's note, creating it if it is not there yet")
+        self.daily_btn.clicked.connect(self.open_daily)
+        row.addWidget(self.daily_btn)
         # the actions that change or take a note away live on their own row, with the
         # status line beside them: in the app's dock the one row of buttons was wider
         # than the panel and pushed the last three off the left edge, and the status at
@@ -277,6 +284,7 @@ class VaultPage(QWidget):
         self.save_btn.setText(T("Save | حفظ"))
         self.follow_btn.setText(T("Follow link | اتبع الرابط"))
         self.graph_btn.setText(T("Graph | الخريطة"))
+        self.daily_btn.setText(T("Daily note | ملاحظة اليوم"))
         self.rename_btn.setText(T("إعادة تسمية | rename"))
         self.export_btn.setText(T("تصدير | export"))
         self.delete_btn.setText(T("حذف | delete"))
@@ -349,6 +357,22 @@ class VaultPage(QWidget):
         self.editor.setPlainText(self.vault.read(rel))
         self.side_refresh()
         set_textT(self.status, "editing %s | تعديل %s" % (rel, rel))
+
+    def open_daily(self):
+        """Today's note: open it, or create it the first time (row 39 / R35e)."""
+        if not self.vault.exists():
+            set_textT(self.status, "open a vault first | افتح خزنة الأول")
+            return
+        rel, created = self.vault.daily_note()
+        self.refresh()
+        if self.current == rel:
+            # Pressing it again while the note is open must not reload it from disk:
+            # that would throw away whatever was typed since the last save.
+            set_textT(self.status, "today's note is already open | ملاحظة النهاردة مفتوحة خلاص")
+            return
+        self.open_note(rel)
+        if created:
+            set_textT(self.status, "created today's note: %s | عملت ملاحظة النهاردة: %s" % (rel, rel))
 
     def _open_hit(self, item):
         """Jump to the note and the line the search matched."""
