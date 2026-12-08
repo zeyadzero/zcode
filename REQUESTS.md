@@ -5,6 +5,9 @@ Rule: every new request gets a row at once. No release is called done until its 
 
 | id | request (short quote) | status | proof | planned |
 |----|----------------------|--------|-------|---------|
+
+Audit 8 Dec 2026: R34 and R35 (with R35a-R35c) read N although the work had shipped; corrected here against REGISTER rows 27 and 34-36, and R35d-R35h confirmed still not built (row 39). R38 already read P with proof and was not one of the rows that lied.
+
 | R01 | Browser: "اي حاجه بدوس عليها بيطلع البرنامج" (Dec 2 12:53AM) | B | smoke_3760_browser_click PASS under Xvfb: 6 console tabs, clicks on the page and on every toolbar button, tab close, new page - the process never aborted; the per-console WebEngine profile is now held by the module, so a gc pass cannot drop it (that was the crash). This container cannot paint WebEngine pages, so page rendering is unproven here |  |
 | R02 | Completion/suggestions for every language, auto-close tags (html, cpp, "اي لغه") (Dec 2 1:02AM, Dec 3 1:25AM, 1:52AM) | B | smoke_3762_completion_langs PASS: all 55 registered languages answer completion (plain text has no table by design), auto-close brackets/quotes via pairs_for, closing tags for html/vue/xml/php; smoke_365_langs PASS. Not exercised: typing in a live editor window, and quality of each language's word list | |
 | R03 | More file types and colors, many more project templates (react, angular, next...) (Dec 2 1:42PM, 4:20PM) | B | 28 templates + manager: smoke_3772 and smoke_3773 PASS (scaffold writes real files, manager lists/filters/previews); smoke_331_wizard and smoke_365_langs PASS | more types on request |
@@ -38,8 +41,8 @@ Rule: every new request gets a row at once. No release is called done until its 
 | R31 | Shell colors: real values, save works (Dec 3 7:16PM; Dec 4 2:53AM, 2:55AM) | B | the colour row shows the real swatch and an LTR hex label and the value persists (theme override set and reset); smoke_314_persist PASS, smoke_3586_shells PASS; frame cmp_ZL_settings. Which shell-settings panel he meant is still unidentified |  |
 | R32 | GitHub upload of app fails: files too large (Dec 3 8:30PM) | P | 9394 tracked files; largest is src/zcode/data/codelldb/lldb/lib/liblldb.so at 96.9 MiB, then dlv 15.8 MB, shellcheck 14.9 MB, libpython312.so 14.3 MB. GitHub warns above 50 MiB and blocks above 100 MiB, and its browser upload caps at 25 MiB per file (docs.github.com about-large-files-on-github) - so a git push fits, a browser upload cannot; never commit dist/ or .deb | move the 3 big binaries to a release asset |
 | R33 | MLOps, LLMOps, AI-builder: full features (Dec 3 7:21PM; Dec 4 12:45PM) | B | smoke_3739_ai, 3740_ai_ui, 3741_ml and 3742_ml_ui PASS (engine and UI against a local fake provider); no real cloud provider or LLM account exercised |  |
-| R34 | PDF as code with live preview (Dec 3 3:12PM) | N | | see plan |
-| R35 | Obsidian-like tool (Dec 3 3:12PM, 7:19PM; Dec 4 12:57PM) | N | | see plan |
+| R34 | PDF as code with live preview (Dec 3 3:12PM) | B | shipped in 3.92.0 (REGISTER row 27): Markdown in, live preview, A4/Letter, QPrinter export, page numbers, margins measured with pdftotext -bbox. Gaps on that row: no page-break control, no styled headers, no images | |
+| R35 | Obsidian-like tool (Dec 3 3:12PM, 7:19PM; Dec 4 12:57PM) | P | V1 shipped in 3.92.0 (REGISTER row 34): vault, editor, wikilinks, backlinks, unlinked mentions, tags, outline, rename with link repointing, search; search hits and Ctrl+click a link in 3.92.1 (row 35, 9f6eab9); graph view in 3.92.1 (row 36, 738f9b3). R35d-R35h are not built (row 39) | |
 | R36 | Miro-like tool (same messages) | N | | see plan |
 | R37 | Notion-like tool (same messages) | N | | see plan |
 | R38 | DB navigator (Dec 2-3: full GUI like SQL Server/MySQL/Postgres/Mongo tools) | P | SQLite and PostgreSQL proven: 3746_dbstudio_ui, 3748_designer, 3749_erd, 3750_designer_ui, 3751_admin, 3753_objects PASS. MariaDB/MySQL and Mongo/Redis cannot run here (no server), and their tests now skip with a named reason instead of failing. Parity rows R38a-g are not built | engines + parity |
@@ -51,9 +54,9 @@ Scope change Dec 4 1:10PM: Obsidian-, Notion-, Miro-like tools and the DB tool m
 
 | id | request | status | proof | planned |
 |----|---------|--------|-------|---------|
-| R35a | Vault + editor + wikilinks + backlinks | N | | vault V1-V4 |
-| R35b | Tags + properties + search + outline | N | | vault V1-V4 |
-| R35c | Graph view | N | | vault V1-V4 |
+| R35a | Vault + editor + wikilinks + backlinks | B | REGISTER row 34, shipped in 3.92.0 and driven on a real vault in Arabic mode | |
+| R35b | Tags + properties + search + outline | B | REGISTER rows 34 and 35: tags, outline and search in V1; search hits inside notes and Ctrl+click a link in 3.92.1 (9f6eab9, 55e7e7a). Properties have no separate panel | |
+| R35c | Graph view | B | REGISTER row 36: nodes, links, missing links, click to open, folder labels (738f9b3, 27da488), in 3.92.1 | |
 | R35d | Embeds + canvas + bookmarks | N | | vault V1-V4 |
 | R35e | Daily notes + templates + command palette + hotkeys | N | | vault V1-V4 |
 | R35f | Callouts/math/mermaid | N | | vault V1-V4 |
