@@ -3048,7 +3048,7 @@ class MainWindow(HubHost, QMainWindow):
         desc.setAlignment(Qt.AlignCenter); desc.setWordWrap(True)
         lay.addWidget(desc)
         lay.addSpacing(10)
-        brand = QLabel("Develop By Zeyad Hossam"); brand.setAlignment(Qt.AlignCenter)
+        brand = QLabel("Developed by Eng. Zeyad Hossam"); brand.setAlignment(Qt.AlignCenter)
         bf = brand.font(); bf.setPointSizeF(max(7.0, bf.pointSizeF() - 1.5)); bf.setLetterSpacing(QFont.AbsoluteSpacing, 1.8)
         brand.setFont(bf); brand.setStyleSheet("color: palette(mid);")
         lay.addWidget(brand)

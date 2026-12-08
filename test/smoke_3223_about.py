@@ -28,7 +28,7 @@ for lang in ("en", "ar"):
     QTimer.singleShot(400, grab(lang)); w._about()
 en, ar = texts.get("en", ""), texts.get("ar", "")
 if AR_RE.search(en) or "|" in en: fails.append(("en has arabic", en))
-if "DevOps IDE" not in en or "Develop By Zeyad Hossam" not in en: fails.append(("en text", en))
+if "DevOps IDE" not in en or "Developed by Eng. Zeyad Hossam" not in en: fails.append(("en text", en))
 if re.search(r"\b(smart|completion|terminal|tools)\b", ar): fails.append(("ar has english words", ar))
 # runtime dialog guard
 QTimer.singleShot(300, lambda: [b.close() for b in app.topLevelWidgets() if isinstance(b, QMessageBox)])

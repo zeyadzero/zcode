@@ -107,7 +107,7 @@ GENERATORS = [
     {
         "name": 'README.md',
         "filename": 'README.md',
-        "body": '# Project\n\n## Install\n\n## Usage\n\n## Develop By Zeyad Hossam\n',
+        "body": '# Project\n\n## Install\n\n## Usage\n\n## Developed by Eng. Zeyad Hossam\n',
     },
     {
         "name": 'Full-stack compose',

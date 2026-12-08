@@ -39,7 +39,7 @@ input[type=text]{background:#0d1117;color:#e6edf3;border:1px solid #30363d;borde
 <div class="card"><b data-k="umask"></b><div class="row"><input type="text" id="um" maxlength="4" value="022">
 <span><span data-k="files"></span> <code id="uf"></code></span><span><span data-k="dirs"></span> <code id="ud"></code></span></div></div>
 <div class="card"><b data-k="tips"></b><ul id="tl"></ul></div>
-</main><footer>Develop By Zeyad Hossam</footer>
+</main><footer>Developed by Eng. Zeyad Hossam</footer>
 <script>
 const L={en:{title:"Linux Permissions, interactive",intro:"Tick the boxes. Everything updates live: octal, symbolic, chmod command.",r:"Read (4)",w:"Write (2)",x:"Execute (1)",owner:"Owner (u)",group:"Group (g)",other:"Others (o)",octal:"Octal:",sym:"Symbolic:",cmd:"Command:",copy:"Copy",ls:"Looks like in ls -l:",fromoct:"Type an octal mode (e.g. 755):",bad:"Invalid mode",umask:"umask calculator",files:"New files:",dirs:"New directories:",tips:"Quick notes",
 t:["Files: x means run it as a program. Directories: x means enter it (cd) and access its contents; r lists names, w creates or deletes entries.","Owner is checked first. If you are the owner, group and others bits do not help you.","644 is normal for files, 755 for directories and scripts, 600 for private keys (ssh requires it).","setuid runs a file as its owner, setgid as its group (on directories new files inherit the group), sticky on a directory (like /tmp) lets only the owner delete their files.","Avoid 777: anyone can modify the file."],

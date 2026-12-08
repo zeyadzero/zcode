@@ -84,7 +84,7 @@ def render_code_pixmap(editor, text, lang):
     f2 = QFont(ed.font().family(), 8)
     p.setFont(f2)
     p.drawText(QRectF(0, H - FOOT - 4, W - PAD, FOOT), Qt.AlignRight | Qt.AlignVCenter,
-               "Develop By Zeyad Hossam")
+               "Developed by Eng. Zeyad Hossam")
     p.end()
     return pm
 
