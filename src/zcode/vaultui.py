@@ -15,6 +15,7 @@ from PyQt5.QtWidgets import (QDialog, QFileDialog, QGraphicsEllipseItem,
                              QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from .i18n import T, set_textT
+from .localhistory import HistoryStore
 from .mdvault import Vault, split_frontmatter
 from . import ztrash
 
@@ -233,6 +234,7 @@ class VaultPage(QWidget):
     def __init__(self, parent=None, root=None):
         super().__init__(parent)
         self.vault = Vault(root or "")
+        self.hist = HistoryStore()
         self.current = None
         lay = QVBoxLayout(self)
         hint = QLabel(
@@ -287,6 +289,11 @@ class VaultPage(QWidget):
                                      "keep this note as a template, or open a template to edit")
         self.tpl_menu_btn.clicked.connect(self._templates_menu)
         act.addWidget(self.tpl_menu_btn)
+        self.hist_btn = QPushButton("السجل | history")
+        self.hist_btn.setToolTip("شوف نسخ الملاحظة اللي اتخزنت قبل كده وارجع لواحدة | "
+                                 "see the copies of this note saved before, and go back to one")
+        self.hist_btn.clicked.connect(self.note_history)
+        act.addWidget(self.hist_btn)
         self.rename_btn = QPushButton("إعادة تسمية | rename")
         self.rename_btn.setToolTip("غيّر اسم الملاحظة وحدّث كل الروابط اللي بتشير لها | "
                                    "rename the note and repoint every link that names it")
@@ -515,6 +522,19 @@ class VaultPage(QWidget):
         elif chosen is edit:
             self.edit_template()
 
+    def note_history(self):
+        """The saved copies of the open note, with view, diff and restore."""
+        from .historypanel import HistoryDialog
+        if not self.current:
+            set_textT(self.status, "pick a note first | اختر ملاحظة أولًا")
+            return
+        path = self.vault.path_of(self.current)
+        if not self.hist.entries(path):
+            set_textT(self.status, "no earlier copies of %s yet | مفيش نسخ قديمة من %s لسه"
+                      % (self.current, self.current))
+            return
+        HistoryDialog(self.window(), path, self.hist).exec_()
+
     def save_as_template(self):
         """Keep the open note's body as a template, so the next one starts from it.
 
@@ -728,7 +748,16 @@ class VaultPage(QWidget):
         if not self.current:
             set_textT(self.status, "pick a note first | اختر ملاحظة أولًا")
             return False
-        self.vault.write(self.current, self.editor.toPlainText())
+        text = self.editor.toPlainText()
+        try:
+            on_disk = self.vault.read(self.current)
+        except OSError:
+            on_disk = ""
+        if on_disk and on_disk != text:
+            # keep the version that is about to be replaced, so a note has the
+            # same history the code editor has
+            self.hist.snapshot(self.vault.path_of(self.current), on_disk)
+        self.vault.write(self.current, text)
         self.side_refresh()
         set_textT(self.status, "saved %s | تم حفظ %s" % (self.current, self.current))
         return True

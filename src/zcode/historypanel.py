@@ -57,7 +57,7 @@ class DiffDialog(QDialog):
         else:
             view.setHtml(body)
         lay.addWidget(view, 1)
-        close = QPushButton("close | إغلاق")
+        close = QPushButton(T("close | إغلاق"))
         close.clicked.connect(self.accept)
         lay.addWidget(close)
 
@@ -89,10 +89,10 @@ class HistoryDialog(QDialog):
         if self._entries:
             self.list.setCurrentRow(0)
         row = QHBoxLayout()
-        self.b_view = QPushButton("view | عرض")
-        self.b_diff = QPushButton("diff with current | مقارنة بالحالي")
-        self.b_restore = QPushButton("restore | استعادة")
-        b_close = QPushButton("close | إغلاق")
+        self.b_view = QPushButton(T("view | عرض"))
+        self.b_diff = QPushButton(T("diff with current | مقارنة بالحالي"))
+        self.b_restore = QPushButton(T("restore | استعادة"))
+        b_close = QPushButton(T("close | إغلاق"))
         self.b_view.clicked.connect(self._view)
         self.b_diff.clicked.connect(self._diff)
         self.b_restore.clicked.connect(self._restore)
