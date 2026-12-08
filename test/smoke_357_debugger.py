@@ -36,8 +36,16 @@ w = MainWindow(proj); w.show(); app.processEvents(); w.open_path(proj + "/prog.p
 ed = w.current_editor(); dp = w.debug_panel
 # shortcuts
 def key(act): return act.shortcut().toString()
-chk(key(w.act_debug) == "F5" and key(w.act_dbg_over) == "F10" and key(w.act_dbg_into) == "F11"
-    and key(w.act_dbg_out) == "Shift+F11" and key(w.act_dbg_stop) == "Shift+F5", "F5/F10/F11/Shift+F11/Shift+F5 bound")
+# since 3.92.4 F11 is not the Step into button's own key: it is the rebindable
+# "step_into_fs" shortcut (steps in while a session is stopped, full screen otherwise),
+# so the button carries no sequence of its own and the key is checked in the table below.
+chk(key(w.act_debug) == "F5" and key(w.act_dbg_over) == "F10" and key(w.act_dbg_into) == ""
+    and key(w.act_dbg_out) == "Shift+F11" and key(w.act_dbg_stop) == "Shift+F5",
+    "F5/F10/Shift+F11/Shift+F5 on the debug actions, Step into carries none")
+from zcode import settingspanel as _sp
+_f11 = [e for e in _sp.SHORTCUT_TABLE if e[0] == "step_into_fs"]
+chk(bool(_f11) and _f11[0][2] == "F11" and hasattr(w, "_f11"),
+    "F11 is bound through the rebindable step-into shortcut")
 chk(key(w.act_run) == "Ctrl+F5", "run without debugging moved to Ctrl+F5")
 chk(not w.debug_toolbar.isVisible(), "step toolbar hidden before a session")
 chk(w.act_dbg_cond.shortcut().toString() == "Shift+F9", "Shift+F9 opens the breakpoint editor")
