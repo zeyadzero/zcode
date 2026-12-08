@@ -15,7 +15,7 @@ from PyQt5.QtWidgets import (QDialog, QFileDialog, QGraphicsEllipseItem,
                              QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from .i18n import T, set_textT
-from .mdvault import Vault
+from .mdvault import Vault, split_frontmatter
 from . import ztrash
 
 
@@ -282,6 +282,11 @@ class VaultPage(QWidget):
         # than the panel and pushed the last three off the left edge, and the status at
         # the bottom of the page was clipped below the dock
         act = QHBoxLayout()
+        self.tpl_menu_btn = QPushButton("Templates | القوالب")
+        self.tpl_menu_btn.setToolTip("احفظ الملاحظة دي كقالب، أو افتح قالب تعدّله | "
+                                     "keep this note as a template, or open a template to edit")
+        self.tpl_menu_btn.clicked.connect(self._templates_menu)
+        act.addWidget(self.tpl_menu_btn)
         self.rename_btn = QPushButton("إعادة تسمية | rename")
         self.rename_btn.setToolTip("غيّر اسم الملاحظة وحدّث كل الروابط اللي بتشير لها | "
                                    "rename the note and repoint every link that names it")
@@ -494,6 +499,63 @@ class VaultPage(QWidget):
             set_textT(self.status, "moved %s under %s | نقلت %s تحت %s" % (src, dst, src, dst))
         return changed
 
+    def _templates_menu(self):
+        """The two things a person does with a template, in one menu.
+
+        The menu is built when it is opened, not when the panel is built, so it
+        carries the language the app is in at that moment.
+        """
+        menu = QMenu(self)
+        keep = menu.addAction(T("Keep this note as a template | احفظ الملاحظة دي كقالب"))
+        edit = menu.addAction(T("Edit a template | عدّل قالب"))
+        chosen = menu.exec_(self.tpl_menu_btn.mapToGlobal(self.tpl_menu_btn.rect().bottomLeft()))
+        menu.deleteLater()
+        if chosen is keep:
+            self.save_as_template()
+        elif chosen is edit:
+            self.edit_template()
+
+    def save_as_template(self):
+        """Keep the open note's body as a template, so the next one starts from it.
+
+        The body only: a template's own frontmatter is not copied into a note, so
+        keeping it would store a title nobody sees. An existing template is not
+        replaced without a yes.
+        """
+        from . import pages as _pages
+        from .i18n import ask_yes_no
+        if not self.current:
+            set_textT(self.status, "pick a note first | اختر ملاحظة أولًا")
+            return
+        if not self.vault.exists():
+            set_textT(self.status, "open a vault first | افتح خزنة الأول")
+            return
+        _, body = split_frontmatter(self.vault.read(self.current))
+        name, ok = _ask(self, T("Keep as a template | احفظ كقالب"),
+                        T("Template name | اسم القالب"), self.vault.name_of(self.current))
+        name = (name or "").strip()
+        if not ok or not name:
+            return
+        rel = "%s/%s.md" % (self.vault.TEMPLATE_DIR, _pages._slug(name))
+        if os.path.exists(self.vault.path_of(rel)) and not ask_yes_no(
+                self, T("Replace template | استبدال القالب"),
+                T("%s is already there. Replace it? | %s موجود بالفعل. أستبدله؟" % (rel, rel))):
+            return
+        os.makedirs(os.path.dirname(self.vault.path_of(rel)), exist_ok=True)
+        self.vault.write(rel, body)
+        set_textT(self.status, "kept %s as a template | حفظت %s كقالب" % (rel, rel))
+
+    def edit_template(self):
+        """Open a template in the editor, so a template is written where a note is."""
+        names = self.vault.templates()
+        if not names:
+            set_textT(self.status, "no templates in templates/ | مفيش قوالب في مجلد templates")
+            return
+        name, ok = _pick(self, T("Edit a template | عدّل قالب"), T("Template | القالب"), names)
+        if not ok or not name:
+            return
+        self.open_note("%s/%s.md" % (self.vault.TEMPLATE_DIR, name))
+
     def new_page(self):
         """A new page under the open page, with its parent in the frontmatter (row 40)."""
         from . import pages as _pages
@@ -675,7 +737,7 @@ class VaultPage(QWidget):
         if not self.vault.exists():
             set_textT(self.status, "open a library first | افتح مكتبة أولًا")
             return
-        name, ok = QInputDialog.getText(self, "Z Code", T("note name | اسم الملاحظة"))
+        name, ok = _ask(self, T("New note | ملاحظة جديدة"), T("note name | اسم الملاحظة"))
         if not ok or not name.strip():
             return
         rel = name.strip()
