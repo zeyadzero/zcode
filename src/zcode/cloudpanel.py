@@ -272,6 +272,11 @@ class CloudTabsPanel(QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         self.tabs = QTabWidget()
+        # Row 221: when the language switch flips this strip to RTL the bar gets narrower and
+        # moves right, and the region it vacates was never painted - stale labels from the old
+        # direction stayed on screen through update(), repaint(), a remap and a strip rebuild.
+        # A background fill on the strip paints that region, and the tear is gone.
+        self.tabs.setAutoFillBackground(True)
         lay.addWidget(self.tabs)
         self.aws = AWSPanel(run_in_terminal=run_in_terminal)
         self.azure = AzurePage(run_in_terminal=run_in_terminal)
