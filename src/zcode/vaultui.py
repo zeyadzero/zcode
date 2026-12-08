@@ -194,6 +194,11 @@ class VaultPage(QWidget):
                                   "open today's note, creating it if it is not there yet")
         self.daily_btn.clicked.connect(self.open_daily)
         row.addWidget(self.daily_btn)
+        self.tpl_btn = QPushButton("New from template | من قالب")
+        self.tpl_btn.setToolTip("اعمل ملاحظة جديدة من قالب في مجلد templates | "
+                                "create a note from a file in templates/")
+        self.tpl_btn.clicked.connect(self.new_from_template)
+        row.addWidget(self.tpl_btn)
         # the actions that change or take a note away live on their own row, with the
         # status line beside them: in the app's dock the one row of buttons was wider
         # than the panel and pushed the last three off the left edge, and the status at
@@ -285,6 +290,7 @@ class VaultPage(QWidget):
         self.follow_btn.setText(T("Follow link | اتبع الرابط"))
         self.graph_btn.setText(T("Graph | الخريطة"))
         self.daily_btn.setText(T("Daily note | ملاحظة اليوم"))
+        self.tpl_btn.setText(T("New from template | من قالب"))
         self.rename_btn.setText(T("إعادة تسمية | rename"))
         self.export_btn.setText(T("تصدير | export"))
         self.delete_btn.setText(T("حذف | delete"))
@@ -352,6 +358,35 @@ class VaultPage(QWidget):
             it.setToolTip(0, rel)
             it.setData(0, Qt.UserRole, rel)
             self.tree.addTopLevelItem(it)
+
+    def new_from_template(self):
+        """Create a note from a template in templates/ (row 39 / R35e)."""
+        if not self.vault.exists():
+            set_textT(self.status, "open a vault first | افتح خزنة الأول")
+            return
+        names = self.vault.templates()
+        if not names:
+            set_textT(self.status, "no templates in templates/ | مفيش قوالب في مجلد templates")
+            return
+        name, ok = QInputDialog.getItem(self, T("Pick a template | اختر قالب"),
+                                        T("Template | القالب"), names, 0, False)
+        if not ok or not name:
+            return
+        title, ok2 = QInputDialog.getText(self, T("New note | ملاحظة جديدة"),
+                                          T("Note name | اسم الملاحظة"))
+        title = (title or "").strip()
+        if not ok2 or not title:
+            return
+        rel = title if title.lower().endswith(".md") else title + ".md"
+        try:
+            self.vault.new_from_template(name, rel)
+        except FileExistsError:
+            set_textT(self.status, "a note with that name is already there | فيه ملاحظة بالاسم ده")
+            return
+        self.refresh()
+        self.open_note(rel)
+        set_textT(self.status, "made %s from the %s template | عملت %s من قالب %s"
+                  % (rel, name, rel, name))
 
     def _list_label(self, rel, dup=()):
         """What the note list shows: the name, and the folder only when it is needed."""

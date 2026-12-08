@@ -96,7 +96,11 @@ class Vault:
         """Every .md file in the vault, as paths relative to the root."""
         found = []
         for dirpath, dirnames, filenames in os.walk(self.root):
-            dirnames[:] = [d for d in dirnames if not d.startswith(".")]
+            # templates/ is not a folder of notes: a template is a form to copy,
+            # and letting it into the note list puts a hundred blanks in front of
+            # the person looking for their own writing.
+            dirnames[:] = [d for d in dirnames if not d.startswith(".")
+                           and not (dirpath == self.root and d == self.TEMPLATE_DIR)]
             for fn in filenames:
                 if fn.lower().endswith(".md"):
                     full = os.path.join(dirpath, fn)
