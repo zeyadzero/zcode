@@ -917,6 +917,9 @@ class DrawPanel(QWidget):
         rl.addWidget(self.status)
         right.setMaximumWidth(210)
         lay.addWidget(right)
+        # the editing chrome: hidden while presenting so a projector shows the frame
+        # and nothing else (row 41), and put back exactly as it was on exit
+        self._chrome = [tb, self.side_tabs, right]
         self._refresh_layers()
 
     def _build_icons_tab(self):
@@ -1386,6 +1389,10 @@ class DrawPanel(QWidget):
             return
         self._present_frames = frames
         self._present_i = 0
+        self._present_transform = self.canvas.transform()
+        self._present_chrome = [(w, w.isVisible()) for w in self._chrome]
+        for w in self._chrome:
+            w.setVisible(False)
         self.present_bar.setVisible(True)
         self._present_show(0)
 
@@ -1418,7 +1425,14 @@ class DrawPanel(QWidget):
             e.setVisible(True)
         self._present_frames = []
         self.present_bar.setVisible(False)
-        self.canvas.resetTransform()
+        for w, vis in getattr(self, "_present_chrome", []):
+            w.setVisible(vis)
+        self._present_chrome = []
+        t = getattr(self, "_present_transform", None)
+        if t is not None:
+            self.canvas.setTransform(t)
+        else:
+            self.canvas.resetTransform()
         set_textT(self.status, "خرجت من العرض | left the presentation")
 
     def _comment_target(self):
