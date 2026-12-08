@@ -2577,7 +2577,12 @@ class DBPanel(QWidget):
         split.addWidget(right)
         split.setStretchFactor(1, 1)
         self.split = split
-        left.setMaximumWidth(420)
+        # 3.92.7: the tree stopped at 420 px, which is narrower than a full
+        # column line in the object tree, and the row that measured it also
+        # blamed the query toolbar's minimum width - that part is gone since
+        # the export button became one menu, so the cap was the only thing
+        # left stopping a wide window from giving the tree its room.
+        left.setMaximumWidth(560)
         left.setMinimumWidth(230)
         self._reload()
         self._reload_hist()
