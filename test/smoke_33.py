@@ -44,6 +44,14 @@ check("db panel connected tab", panel.tabs.count() == 1)
 tab = panel.tabs.currentWidget()
 tab.sql.setText("select 1 as one, 'x' as two")
 panel.run_query(tab)
+# run_query starts a background worker (tab._bg), so the grid is empty until the
+# event loop runs it; checking straight after the call tested nothing
+import time as _t
+for _ in range(100):
+    app.processEvents()
+    if tab._last is not None and getattr(tab, "_bg", None) is None:
+        break
+    _t.sleep(0.05)
 check("query grid filled", tab._last[0] == ["one", "two"] and str(tab._last[1][0][0]) == "1")
 csv_path = os.path.join(tmp, "out.csv")
 # bypass dialog: call export internals
