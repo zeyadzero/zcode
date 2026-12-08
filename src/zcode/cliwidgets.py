@@ -12,7 +12,7 @@ import shutil
 from PyQt5.QtCore import QObject, QProcess, QProcessEnvironment, pyqtSignal
 from PyQt5.QtWidgets import (QPlainTextEdit, QLabel, QWidget, QHBoxLayout,
                              QPushButton)
-from .i18n import T
+from .i18n import T, set_textT
 
 
 class CliRunner(QObject):
@@ -147,7 +147,10 @@ def install_button(hint, parent=None):
     Panels that used to print "sudo apt install X" inside a sentence use this so the
     line is copyable and, when it needs no root, runnable - without retyping it.
     """
-    b = QPushButton("Install | ثبّت")
+    b = QPushButton()
+    # the label carries its pair, so a panel that switches language after this
+    # button was built still shows one language (row 71 / row 205)
+    set_textT(b, "Install | ثبّت")
     text = (hint or "").strip()
     # the button's whole value is that it runs the exact line the sentence names, so a
     # hint that is not one "sudo apt install ..." line would make it a lie (row 71)
