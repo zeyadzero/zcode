@@ -10,7 +10,7 @@ from PyQt5.QtGui import QBrush, QColor, QPainter, QPen
 from PyQt5.QtWidgets import (QDialog, QFileDialog, QGraphicsEllipseItem,
                              QGraphicsScene, QGraphicsTextItem, QGraphicsView,
                              QHBoxLayout, QInputDialog, QLabel, QLineEdit,
-                             QListWidget, QListWidgetItem, QPlainTextEdit,
+                             QListWidget, QListWidgetItem, QMenu, QPlainTextEdit,
                              QPushButton, QSplitter, QTabWidget, QTreeWidget,
                              QTreeWidgetItem, QVBoxLayout, QWidget)
 
@@ -38,6 +38,20 @@ class _NoteEditor(QPlainTextEdit):
     [[link]] asks the page to open the note it points at."""
 
     link_clicked = pyqtSignal(str)
+    slash_requested = pyqtSignal(int)   # caret position the menu inserts at
+
+    def keyPressEvent(self, e):
+        # "/" at the start of a line opens the block menu (row 40 / R37a). The
+        # markdown for a heading, a to-do or a fence is not something to remember.
+        if e.text() == "/" and self._at_line_start():
+            self.slash_requested.emit(self.textCursor().position())
+            return
+        super().keyPressEvent(e)
+
+    def _at_line_start(self):
+        cur = self.textCursor()
+        before = self.toPlainText()[cur.block().position():cur.position()]
+        return before.strip() == ""
 
     def mouseReleaseEvent(self, e):
         if e.modifiers() & Qt.ControlModifier:
@@ -262,6 +276,7 @@ class VaultPage(QWidget):
         self.editor = _NoteEditor()
         self.editor.setPlaceholderText("pick a note | اختر ملاحظة")
         self.editor.link_clicked.connect(self._open_link_name)
+        self.editor.slash_requested.connect(self._slash_menu)
         rsplit.addWidget(self.editor)
         self.side = _SideTabs()
         self.side.setMinimumHeight(110)
@@ -407,6 +422,34 @@ class VaultPage(QWidget):
         self.editor.setPlainText(self.vault.read(rel))
         self.side_refresh()
         set_textT(self.status, "editing %s | تعديل %s" % (rel, rel))
+
+    def _slash_menu(self, pos):
+        """The block menu: pick a block, insert its markdown at the caret."""
+        from . import pages as _pages
+        menu = QMenu(self)
+        for name, label, _text, _caret in _pages.SLASH:
+            act = menu.addAction(T(label))
+            act.setData(name)
+        chosen = menu.exec_(self.editor.mapToGlobal(self.editor.cursorRect().bottomRight()))
+        menu.deleteLater()
+        if chosen is None:
+            return
+        self.insert_block(chosen.data(), pos)
+
+    def insert_block(self, name, pos=None):
+        """Insert one block's markdown at `pos` and leave the caret where it belongs."""
+        from . import pages as _pages
+        md, caret = _pages.block_text(name)
+        if md is None:
+            return None
+        cur = self.editor.textCursor()
+        at = cur.position() if pos is None else pos
+        cur.setPosition(at)
+        cur.insertText(md)
+        if caret is not None:
+            cur.setPosition(at + caret)
+        self.editor.setTextCursor(cur)
+        return md
 
     def open_daily(self):
         """Today's note: open it, or create it the first time (row 39 / R35e)."""
