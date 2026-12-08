@@ -112,7 +112,14 @@ with open(sqlp, encoding="utf-8") as f:
     qt.sql.setText(f.read())
 check("sql loaded into editor", "SELECT v FROM t" in qt.sql.text())
 panel.run_query(qt)
-check("sql ran from file", qt._last[1][0][0] == "hello")
+# run_query starts a background worker, so _last is None until the event loop runs it
+import time as _t
+for _ in range(100):
+    app.processEvents()
+    if qt._last is not None and getattr(qt, "_bg", None) is None:
+        break
+    _t.sleep(0.05)
+check("sql ran from file", qt._last is not None and qt._last[1][0][0] == "hello")
 outsql = os.path.join(tmp, "out.sql")
 with open(outsql, "w") as f:
     f.write(qt.sql.text())
