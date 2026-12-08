@@ -4299,7 +4299,7 @@ class ShellSettingsDialog(Gtk.Dialog):
             os.makedirs(os.path.dirname(self.ZS_CONF), exist_ok=True)
             order = ["symbol", "theme"] + sorted(k for k in conf if k.startswith("opt_"))
             with open(self.ZS_CONF, "w") as f:
-                f.write("# zeroshell config - Develop By Zeyad Hossam\n")
+                f.write("# zeroshell config - Developed by Eng. Zeyad Hossam\n")
                 for k in order:
                     if k in conf:
                         f.write("%s=%s\n" % (k, conf[k]))
