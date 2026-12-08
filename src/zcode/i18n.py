@@ -371,6 +371,13 @@ def apply_language(root, lang, app=None):
         _tw.tabBar().update()
         _tw.update()
     root.update()
+    # MEASURED 8 Dec (register row 221): the stale labels live in the popped-out window's own
+    # backing store, and the only thing that clears them is a real two-step resize with an
+    # event-loop turn between the two sizes. Tried as an automatic fix and reverted: in this
+    # window manager every resize call on a decorated window adds a pixel of frame, so the
+    # restore does not restore - the tool window went 643 -> 644 and the main window 1405 -> 1406
+    # on one switch. A window that grows on every language switch is worse than the tear, so the
+    # defect stays open until there is a way to reallocate the store without resizing the window.
     # MEASURED 8 Dec (register row 221): rebuilding the strip - clear() then addTab for every page -
     # does NOT clear the torn labels either, and the pages come back intact (4 tabs, one current,
     # same four page objects). That rules the tab bar's layout out as the cause: the stale pixels
