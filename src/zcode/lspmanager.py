@@ -7,6 +7,7 @@ from PyQt5.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QTableWidget, QT
                              QPushButton, QPlainTextEdit, QLabel, QHeaderView, QAbstractItemView)
 from .i18n import T, set_textT
 from . import lspregistry as R
+from .cliwidgets import install_button
 
 FEATURES = (("completionProvider", "completion | إكمال"), ("hoverProvider", "hover | تلميح"),
             ("definitionProvider", "definition | التعريف"), ("referencesProvider", "references | المراجع"),
@@ -62,6 +63,7 @@ class LspManagerDialog(QDialog):
             b.clicked.connect(f)
             row.addWidget(b)
         row.insertStretch(3)
+        self._apt_row = row
         lay.addLayout(row)
         self.log = QPlainTextEdit()
         self.log.setReadOnly(True)
@@ -123,7 +125,41 @@ class LspManagerDialog(QDialog):
         r = self.table.currentRow()
         return self.keys[r] if 0 <= r < len(self.keys) else None
 
+    def _apt_slot(self):
+        """Offer the selected server's apt line as a button while it is missing (row 71).
+
+        The panel's own Install downloads a release, so the apt line a record carries
+        in `hint` was only a tooltip: whoever wanted the distro package retyped it.
+        Only a hint that is a single `sudo apt install ...` line gets a button, and
+        install_button refuses anything else rather than offer a line that would fail.
+        """
+        k = self._key()
+        rec = R.SERVERS.get(k) if k else None
+        hint = (rec or {}).get("hint", "").strip()
+        want = ""
+        if k and hint.startswith("sudo apt install") and self._state_of(k)[0] == "missing":
+            want = hint
+        if want == getattr(self, "_apt_hint", None):
+            if getattr(self, "_apt_btn", None) is not None:
+                self._apt_btn.setVisible(bool(want))
+            return
+        self._apt_hint = want
+        old = getattr(self, "_apt_btn", None)
+        if old is not None:
+            self._apt_row.removeWidget(old)
+            old.setParent(None)
+            old.deleteLater()
+            self._apt_btn = None
+        if want:
+            b = install_button(want, self)
+            # the panel already has an Install button that downloads a release, so this
+            # one has to say which install it is (row 71)
+            set_textT(b, "Install from apt | ثبّت من apt")
+            self._apt_row.insertWidget(0, b)
+            self._apt_btn = b
+
     def _sel(self):
+        self._apt_slot()
         k = self._key()
         if not k:
             for b in (self.btn_start, self.btn_install, self.btn_remove):
