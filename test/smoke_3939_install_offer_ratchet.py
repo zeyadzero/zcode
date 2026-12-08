@@ -3,9 +3,18 @@
 A panel that says "gdb is not installed, run: sudo apt install gdb" leaves the
 person to copy a sentence. The offer is cliwidgets.tool_missing_widget (label
 plus an Install button) and cliwidgets.install_button (the button alone, for a
-panel that already has the sentence). This test counts the places that still
-print a line with no offer, so adopting the widget lowers a number that cannot
-go back up, and names every one of them when it runs.
+panel that already has the sentence).
+
+This counts BARE hint lines: a line naming an install command, in a file that has
+no way to offer the install at all (no reference to the widget, the button, the
+dialog, or a hint handed to a message). A file that can offer it is not counted,
+because printing the line beside a button is the behaviour the row asks for.
+
+The rule is per file, and that is its limit: a file that wires one message and
+still prints a bare line somewhere else would not be counted here. It was
+measured against the truth first: debugpanel.py carries 15 hint lines and every
+one of them already passes hint= to a message that shows the install button, so
+counting literals alone would have called wired code broken.
 """
 import glob
 import os
@@ -22,7 +31,11 @@ app = QApplication.instance() or QApplication([])
 from zcode import cliwidgets  # noqa: E402
 
 # the count measured on 8 Dec, in the command that printed it
-BASELINE = 56
+BASELINE = 29
+
+# a file that can offer the install is not a place that leaves the person copying
+OFFER = re.compile(r"(install_button|tool_missing_widget|InstallDialog|installdialog|"
+                   r"_install_hint|install_btn)")
 
 # code the app WRITES for the person (a Dockerfile, a CI file, a project
 # template, a snippet) is not a hint about this machine, and the installer's own
@@ -47,11 +60,14 @@ for path in sorted(glob.glob(os.path.join(HERE, "src", "zcode", "*.py"))):
     base = os.path.basename(path)
     if base in SKIP:
         continue
-    for i, line in enumerate(open(path, encoding="utf-8").read().splitlines(), 1):
+    text = open(path, encoding="utf-8").read()
+    if OFFER.search(text):
+        continue  # this file can offer the install, so its line is not bare
+    for i, line in enumerate(text.splitlines(), 1):
         if PATTERN.search(line):
             sites.append("%s:%d" % (base, i))
 
-check("the number of places that print an install line did not grow",
+check("the number of bare install lines did not grow",
       len(sites) <= BASELINE, "%d > %d :: %s" % (len(sites), BASELINE, ", ".join(sites)))
 
 # the offer itself has to work, or the ratchet is counting nothing
@@ -67,6 +83,6 @@ b2 = cliwidgets.install_button("just install it somehow\nand restart")
 check("a hint that is not one apt line is refused rather than offered",
       not b2.isEnabled(), b2.toolTip())
 
-print("\n%d checks, %d failed | %d places still print a line (baseline %d)"
+print("\n%d checks, %d failed | %d bare install lines (baseline %d)"
       % (len(ran), len(fails), len(sites), BASELINE))
 sys.exit(1 if fails else 0)
