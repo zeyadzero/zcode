@@ -15,7 +15,7 @@ from PyQt5.QtGui import QFont
 from .panels import CmdRunner, OutputBox, _which
 from .hint import need, say
 from . import jwtlib
-from .i18n import T
+from .i18n import T, set_textT
 
 
 def _mono(placeholder=""):
@@ -610,7 +610,9 @@ class CertInspector(CmdRunner):
             days = ("⚠ EXPIRES IN %d DAYS" % left) if left < 30 else ("✓ %d days left" % left)
         except Exception:
             pass
-        self.summary.setText("Subject: %s\nIssuer: %s\nValid: %s → %s  %s" % (
+        set_textT(self.summary, "Subject: %s\nIssuer: %s\nValid: %s → %s  %s | الموضوع: %s\nالمُصدر: %s\nصالح: %s → %s  %s" % (
+            lines.get("subject", "?"), lines.get("issuer", "?"),
+            lines.get("from", "?"), lines.get("to", "?"), days,
             lines.get("subject", "?"), lines.get("issuer", "?"),
             lines.get("from", "?"), lines.get("to", "?"), days))
 

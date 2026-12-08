@@ -16,7 +16,7 @@ from PyQt5.QtWidgets import (QHeaderView, QWidget, QVBoxLayout, QHBoxLayout, QLa
                              QPushButton, QComboBox, QLineEdit, QTreeWidget,
                              QTreeWidgetItem, QPlainTextEdit, QMessageBox,
                              QInputDialog, QSplitter, QTabWidget, QFileDialog)
-from .i18n import T
+from .i18n import T, set_textT
 
 TEMPLATES = {
     "Ubuntu 22.04 (VirtualBox) | أوبونتو": '''Vagrant.configure("2") do |config|
@@ -658,7 +658,7 @@ class VagrantPanel(QWidget):
                 self.mtree.addTopLevelItem(it)
                 if r[0] == keep:
                     it.setSelected(True)
-            self.status.setText("%d machine(s)." % len(rows) if code == 0 else
+            set_textT(self.status, "%d machine(s). | %d ماكينة." % (len(rows), len(rows)) if code == 0 else
                                 T("vagrant status failed (is there a Vagrantfile here?). | لا يوجد Vagrantfile؟"))
             if code == 0 and rows and self.proc is None:
                 self.snap_list()

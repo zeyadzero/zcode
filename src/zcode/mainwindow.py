@@ -1920,7 +1920,8 @@ class MainWindow(HubHost, QMainWindow):
             size = os.path.getsize(path)
         except OSError:
             size = 0
-        cap = QLabel("%s  |  %d x %d px  |  %d bytes" % (path, pm.width(), pm.height(), size))
+        cap = QLabel("%s  |  %d x %d px  |  %d bytes | %s  |  %d x %d px  |  %d بايت" % (
+            path, pm.width(), pm.height(), size, path, pm.width(), pm.height(), size))
         cap.setObjectName("imagePreviewCaption")
         cap.setWordWrap(True)
         lay.addWidget(cap)

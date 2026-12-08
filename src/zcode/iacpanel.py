@@ -8,7 +8,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushBut
                              QTableWidget, QTableWidgetItem, QComboBox, QHeaderView,
                              QMessageBox, QInputDialog)
 
-from .i18n import T
+from .i18n import T, set_textT
 
 LEVELS = ((("fatal", "failed", "error", "unreachable"), "#E06C75"),
           (("changed", "warning", "warn"), "#E8B33C"),
@@ -208,7 +208,7 @@ class IaCPanel(QWidget):
             except (AttributeError, ValueError):
                 bad += 1
         note = " (%d row(s) skipped)" % bad if bad else ""
-        self.cost_out.setText("~$%.2f / month%s" % (total, note))
+        set_textT(self.cost_out, "~$%.2f / month%s | ~$%.2f / شهر%s" % (total, note, total, note))
 
     def _inventory(self):
         w = QWidget()

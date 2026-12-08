@@ -244,7 +244,7 @@ class PromQueryPage(QWidget):
         expr = self.expr.currentText().strip()
         if not base or not expr:
             return
-        self.status.setText("querying %s ..." % base)
+        set_textT(self.status, "querying %s ... | جارٍ الاستعلام من %s ..." % (base, base))
         _Worker.start_fn(self, "_qw",
                          lambda: prom_query(base, expr), self._done)
 

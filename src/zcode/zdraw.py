@@ -18,7 +18,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushBut
 from PyQt5.QtCore import Qt, QRectF, QPointF
 from .theme import ui
 from .hint import need, say
-from .i18n import T
+from .i18n import T, set_textT
 from PyQt5.QtGui import (QPainter, QPen, QColor, QBrush, QFont, QPainterPath,
                          QPolygonF, QImage, QPdfWriter, QPageSize)
 
@@ -1220,7 +1220,7 @@ class DrawPanel(QWidget):
 
     def _zoom_by(self, f):
         self.canvas.scale(f, f)
-        self.status.setText("zoom %d%%" % round(self.canvas.transform().m11() * 100))
+        set_textT(self.status, "zoom %d%% | تكبير %d%%" % (round(self.canvas.transform().m11() * 100), round(self.canvas.transform().m11() * 100)))
 
     def zoom_fit(self):
         if not self.items():
