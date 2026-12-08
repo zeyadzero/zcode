@@ -40,10 +40,15 @@ class ShellTracePanel(QWidget):
         split.addWidget(self.steps)
         self.detail = QPlainTextEdit()
         self.detail.setReadOnly(True)
+        self.detail.setPlaceholderText(
+            "كل خطوة من التتبع بتظهر هنا لما تختارها من القايمة | "
+            "each trace step shows here when you pick it from the list")
         split.addWidget(self.detail)
         split.setStretchFactor(1, 1)
         lay.addWidget(split, 1)
-        self.status = QLabel("")
+        # an empty panel that says nothing is a dead panel: say what it wants before
+        # the first run, so opening the tab is not a guess (row 77 review)
+        self.status = QLabel("اختر ملف .sh واضغط تتبّع | pick a .sh file, then press trace")
         lay.addWidget(self.status)
         self._lines = []
 
