@@ -17,7 +17,7 @@ from PyQt5.QtGui import (QPainter, QPen, QColor, QBrush, QFont, QPainterPath, QP
                          QIcon, QLinearGradient, QPixmap)
 from .netsim import Topology, Device, CLI, PORT_NAMES
 from .theme import ui
-from .i18n import T
+from .i18n import T, set_textT
 
 DEVICES = [
     ("router", "Router | راوتر", "#D8A03C"),
@@ -521,6 +521,19 @@ class NetLabPanel(QWidget):
         self.status = QLabel("")
         self.status.setObjectName("netBarLbl")
         bl.addWidget(self.status)
+        # row 71: a .pkt import needs pktlib, and until now the status line only printed
+        # the command. This button stays hidden until an import actually fails (an offer
+        # on every error would be noise) and opens the same install dialog the panels use,
+        # so one click installs and then says whether the import works.
+        self.pktlib_btn = QPushButton()
+        self.pktlib_btn.setObjectName("netPktInstall")
+        set_textT(self.pktlib_btn, "Install pktlib | ثبّت pktlib")
+        self.pktlib_btn.setToolTip(
+            "pktlib is a community MIT package; the .pkt format is reverse-engineered | "
+            "pktlib حزمة مجتمعية برخصة MIT، وصيغة .pkt معكوسة هندسيًا")
+        self.pktlib_btn.setVisible(False)
+        self.pktlib_btn.clicked.connect(self._install_pktlib)
+        bl.addWidget(self.pktlib_btn)
         lay.addWidget(bar)
 
     # ---------- traffic ----------
@@ -967,6 +980,28 @@ class NetLabPanel(QWidget):
         self._redraw_all()
         self._refresh_guide()
 
+    def _offer_pktlib(self):
+        """Say the import needs pktlib and offer to install it (row 71).
+
+        Only after a real .pkt import failed: the offer is useless before there is a
+        file to import, and a button that appears on every error is noise.
+        """
+        set_textT(self.status,
+                  "استيراد .pkt تجريبي — ثبّت pktlib أولًا | experimental .pkt import: needs pktlib")
+        self.pktlib_btn.setVisible(True)
+
+    def _install_pktlib(self):
+        """Open the real install dialog for pktlib, then say whether the import works."""
+        from .installdialog import InstallDialog
+        InstallDialog("pip install --user pktlib", self).exec_()
+        try:
+            import pktlib  # noqa: F401
+        except ImportError:
+            set_textT(self.status, "pktlib is still not importable | pktlib لسه مش بيتستورد")
+            return
+        self.pktlib_btn.setVisible(False)
+        set_textT(self.status, "pktlib works now - open the .pkt file again | pktlib شغال — افتح ملف .pkt تاني")
+
     def import_pkt(self):
         """Experimental .pkt import via the community pktlib (MIT). Honest scope:
         the .pkt format is proprietary/reverse-engineered; this is best-effort."""
@@ -976,7 +1011,7 @@ class NetLabPanel(QWidget):
         try:
             import pktlib  # optional, user-installed: pip install --user pktlib
         except ImportError:
-            self.status.setText(T(".pkt تجريبي — ثبّت pktlib أولًا | experimental: pip install --user pktlib"))
+            self._offer_pktlib()
             return
         try:
             topo = pktlib.load(path)
