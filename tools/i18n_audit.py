@@ -295,6 +295,19 @@ def load_allow():
     return out
 
 
+def load_allow_py():
+    """tools/i18n_allow_py.txt: Python UI strings that stay Latin on purpose (row 220)."""
+    p = os.path.join(ROOT, "tools", "i18n_allow_py.txt")
+    out = set()
+    if not os.path.exists(p):
+        return out
+    for line in open(p, encoding="utf-8"):
+        s = line.strip()
+        if s and not s.startswith("#"):
+            out.add(s)
+    return out
+
+
 def main():
     pairs = scan_pairs(os.path.join(DATA, "devops_command.json")) + \
         scan_pairs(os.path.join(DATA, "devops_command_ui.json"))
@@ -302,6 +315,9 @@ def main():
     allowed = [r for r in pairs if r["text"].split("|")[-1].strip() in allow or r["text"] in allow]
     work = [r for r in pairs if r not in allowed]
     py = scan_python()
+    allow_py = load_allow_py()
+    on_allow = [r for r in py if r["text"] in allow_py]
+    py = [r for r in py if r["text"] not in allow_py]
     counts = {b: [r for r in py if r["kind"] == b] for b in BUCKETS}
     prose = [r for r in py if r["kind"] in WORK_BUCKETS]
     token = [r for r in py if r["kind"] == "token"]
@@ -320,6 +336,7 @@ def main():
         "python_work": len(prose),
         "python_work_unique": len({r["text"] for r in prose}),
         "python_by_bucket": {b: len(v) for b, v in counts.items()},
+        "python_allowlisted": len(on_allow),
         "python_tokens": len(token),
         "python_tokens_unique": len({r["text"] for r in token}),
         "work_total": len(prose) + len(work),
@@ -340,6 +357,8 @@ def main():
         print("   %-8s %4d  (%d unique)%s" % (b, len(counts[b]), len({r["text"] for r in counts[b]}),
               "   <- translated" if b in WORK_BUCKETS else "   <- stays Latin"))
     print("   %-8s %4d  (%d unique, out of the work count)" % ("token", len(token), summary["python_tokens_unique"]))
+    print("   on tools/i18n_allow_py.txt: %d  (stays Latin by a recorded decision, not counted as work)"
+          % len(on_allow))
     print("WORK = %d to translate + %d pair gaps = %d"
           % (len(prose), len(work), len(prose) + len(work)))
     print("top files by prose count:")
