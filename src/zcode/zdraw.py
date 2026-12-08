@@ -543,10 +543,12 @@ class DrawCanvas(QGraphicsView):
             pen = QPen(QColor("#E06C75"), 1, Qt.DashLine)
             p.setPen(pen)
             for g in guides:
+                # QPointF, not raw floats: drawLine(int, int, int, int) rejects a float
+                # coordinate and the guide silently never drew (found on the mind-map frame)
                 if g[0] == "v":
-                    p.drawLine(g[1], g[2], g[1], g[3])
+                    p.drawLine(QPointF(g[1], g[2]), QPointF(g[1], g[3]))
                 else:
-                    p.drawLine(g[2], g[1], g[3], g[1])
+                    p.drawLine(QPointF(g[2], g[1]), QPointF(g[3], g[1]))
 
     def _compute_guides(self):
         sel = [i for i in self._scene.selectedItems() if isinstance(i, ShapeItem)]
