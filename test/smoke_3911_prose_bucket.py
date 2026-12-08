@@ -58,10 +58,10 @@ import collections
 c = collections.Counter(A.classify(r["text"]) for r in items)
 print("buckets over the tree:", dict(c))
 check("brand is 17", c["brand"] == 17, c["brand"])
-check("sample is 8", c["sample"] == 8, c["sample"])
-check("format is 24", c["format"] == 24, c["format"])
-check("command and label and prose make up the rest", c["command"] + c["label"] + c["prose"] == 91 - 17 - 8 - 24,
-      (c["command"], c["label"], c["prose"]))
+check("sample is 7", c["sample"] == 7, c["sample"])
+check("format is 23", c["format"] == 23, c["format"])
+check("every bucket adds up to the 182 literals the scan reports", sum(c.values()) == 182, dict(c))
+check("no captured literal is source text", not any(("'" in r["text"] or '"' in r["text"]) and r["text"].rstrip().endswith(")") for r in items))
 
 print("FAILURES: %r" % (fails,) if fails else "ALL CHECKS PASSED")
 sys.exit(1 if fails else 0)

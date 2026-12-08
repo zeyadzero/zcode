@@ -196,6 +196,10 @@ def scan_python():
             ctx = src[max(line_start - 40, 0):pos]
             if WRAPPED.search(ctx):
                 continue
+            if ('"' in t or "'" in t) and ("', " in t or '", ' in t or t.rstrip().endswith(")")):
+                continue        # source text, not a literal: QMessageBox.warning(self, "Cron", p.stderr)
+                                # was counted as the text `Cron", p.stderr)` (row 217). A real literal
+                                # with an apostrophe ("don't ...") has no ", " run and no closing paren.
             out.append({"file": rel, "kind": classify(t), "text": t,
                         "line": src.count("\n", 0, pos) + 1})
     return out
