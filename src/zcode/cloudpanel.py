@@ -10,7 +10,7 @@ import shutil
 import socket
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QComboBox, QPushButton,
-    QMessageBox, QTabWidget,
+    QMessageBox, QTabWidget, QScrollArea,
 )
 from .i18n import T, set_textT
 from .panels import CmdRunner, OutputBox, AWSPanel
@@ -219,7 +219,15 @@ class ServerFeaturesPage(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        lay = QVBoxLayout(self)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        body = QWidget()
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QScrollArea.NoFrame)
+        scroll.setWidget(body)
+        outer.addWidget(scroll)
+        lay = QVBoxLayout(body)
         self.head = QLabel()
         self.head.setWordWrap(True)
         set_textT(self.head,
