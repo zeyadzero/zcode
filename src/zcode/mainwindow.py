@@ -2566,8 +2566,15 @@ class MainWindow(HubHost, QMainWindow):
                          "msg": text.strip().splitlines()[-1][:160], "lang": ""}]
         self.errors_panel.set_errors(errs, cwd)
         if errs:
-            self.errors_panel.set_result(T("%s. Double-click to jump, Explain+Fix to repair | %s. انقر مرتين للانتقال، Explain+Fix للإصلاح"
-                % (plural_pair(len(errs), "error")[0], plural_pair(len(errs), "error")[1])))
+            line = T("%s. Double-click to jump, Explain+Fix to repair | %s. انقر مرتين للانتقال، Explain+Fix للإصلاح"
+                     % (plural_pair(len(errs), "error")[0], plural_pair(len(errs), "error")[1]))
+            # row 71: say an install offer is waiting, but only when one really is - and put it
+            # first, because the buttons at the end of this row elide the tail of a long line
+            pkg = errmod.install_offer(errs)
+            if pkg:
+                line = T("Install offer ready in this panel: pip install %s. | عرض التثبيت جاهز في البانل ده: pip install %s."
+                         % (pkg, pkg)) + "\u00a0" + line
+            self.errors_panel.set_result(line)
             self._error_jump(errs[0]["file"], errs[0]["line"])
         else:
             self.errors_panel.set_result("خلص بدون أخطاء ✓ | finished clean (exit %d)" % code)

@@ -185,6 +185,19 @@ RULES = [
 ]
 
 
+def install_offer(errs):
+    """The package a run's errors say is missing, or "" when no install is on offer.
+
+    Only a real missing-module failure counts. A plain failed run must stay quiet:
+    an announcement on every error is noise in a panel people read all day (row 71).
+    """
+    for e in errs or []:
+        m = re.search(r"No module named '?([\w.]+)'?", (e.get("msg") or ""))
+        if m:
+            return m.group(1).split(".")[0]
+    return ""
+
+
 def explain(msg, lang=None):
     """Return (rule_id, ar, en, fix or None) for the first matching rule, else a generic note."""
     for rid, rx, rlang, ar, en, fix in RULES:
