@@ -119,7 +119,7 @@ class MultiServerPanel(QWidget):
         out = bytes(p.readAllStandardOutput()).decode(errors="replace").strip()
         up = out.startswith("up")
         it = self.table.item(row, 4)
-        it.setText("up ✓" if up else "down ✗")
+        set_textT(it, "up ✓ | شغّال ✓" if up else "down ✗ | واقف ✗")
         from .theme import ui
         it.setForeground(QColor(ui()["string"] if up else ui()["keyword"]))
 

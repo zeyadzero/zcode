@@ -772,14 +772,14 @@ class NetLabPanel(QWidget):
         self.pdu.clear()
         for e in events:
             if e["action"] == "forward":
-                QListWidgetItem(self.pdu).setText("→ %s → %s (ttl %s)" % (e["at"], e["to"], e.get("ttl", "")))
-                self.pdu.addItem("→ %s → %s (ttl %s)" % (e["at"], e["to"], e.get("ttl", "")))
+                QListWidgetItem(self.pdu).setText("→ %s → %s (ttl %s) | → %s → %s (مدة %s)" % (e["at"], e["to"], e.get("ttl", ""), e["at"], e["to"], e.get("ttl", "")))
+                self.pdu.addItem("→ %s → %s (ttl %s) | → %s → %s (مدة %s)" % (e["at"], e["to"], e.get("ttl", ""), e["at"], e["to"], e.get("ttl", "")))
             elif e["action"] == "deliver":
-                self.pdu.addItem("✓ deliver at %s" % e["at"])
+                self.pdu.addItem("✓ deliver at %s | ✓ يوصل عند %s" % (e["at"], e["at"]))
             elif e["action"] == "drop":
-                self.pdu.addItem("✗ drop at %s (%s)" % (e["at"], e.get("why", "")))
+                self.pdu.addItem("✗ drop at %s (%s) | ✗ يسقط عند %s (%s)" % (e["at"], e.get("why", ""), e["at"], e.get("why", "")))
             elif e["action"] == "loop":
-                self.pdu.addItem("✗ loop at %s" % e["at"])
+                self.pdu.addItem("✗ loop at %s | ✗ لفة عند %s" % (e["at"], e["at"]))
 
     def animate_events(self, events):
         path = []

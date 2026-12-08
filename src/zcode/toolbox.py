@@ -235,7 +235,7 @@ class UrlPage(QWidget):
         lay.addLayout(row)
         self.src = QPlainTextEdit()
         self.src.setPlaceholderText(
-            "input: a URL or text, or key=value lines for join")
+            "input: a URL or text, or key=value lines for join | المدخل: رابط أو نص، أو أسطر key=value للدمج")
         self.dst = OutputBox()
         sp = QSplitter(Qt.Vertical)
         sp.addWidget(self.src)

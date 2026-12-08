@@ -326,7 +326,7 @@ class HelmPage(_Base):
         self.ns_box = QComboBox()
         self.ns_box.setEditable(True)
         self.ns_box.addItem("*")
-        self.ns_box.setToolTip("* = all namespaces")
+        self.ns_box.setToolTip("* = all namespaces | * = كل النطاقات")
         row.addWidget(self.ns_box, 1)
         b = QPushButton("Refresh | تحديث")
         b.clicked.connect(self.refresh)

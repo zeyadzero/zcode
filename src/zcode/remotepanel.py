@@ -114,7 +114,7 @@ class WorkspacePanel(QWidget):
         self.list_btn.clicked.connect(self.refresh_targets)
         self.connect_btn = QPushButton("Connect | اتصال")
         self.connect_btn.clicked.connect(self.connect_target)
-        self.root_btn = QPushButton("Root | root")
+        self.root_btn = QPushButton("Root | الجذر")
         self.root_btn.setCheckable(True)
         self.root_btn.setToolTip("Run every command as root (docker -u 0) or through sudo -n on SSH. "
                                  "Dangerous: off on every new connection. | "

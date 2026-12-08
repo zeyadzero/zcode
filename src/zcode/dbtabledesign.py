@@ -229,7 +229,7 @@ class EditTableDialog(QDialog):
         self.idx_unique = QCheckBox("UNIQUE")
         self.idx_expr = QCheckBox("تعبير | expression")
         self.idx_method = QLineEdit()
-        self.idx_method.setPlaceholderText("method (btree/hash/gin)")
+        self.idx_method.setPlaceholderText("method (btree/hash/gin) | الطريقة (btree/hash/gin)")
         self.idx_where = QLineEdit()
         self.idx_where.setPlaceholderText("WHERE (partial index) | WHERE (فهرس جزئي)")
         icreate = QPushButton("إنشاء فهرس | create index")
