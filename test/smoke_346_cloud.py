@@ -30,7 +30,10 @@ sent = []
 cp = CloudTabsPanel(run_in_terminal=lambda c: sent.append(c))
 
 # 1. wiring: three sub-tabs, aws panel kept
-check("three cloud tabs", cp.tabs.count() == 3)
+# the panel now opens with a Server features tab before the three providers, so a
+# hard count of 3 went stale; check the providers by name instead
+_labels = [cp.tabs.tabText(i) for i in range(cp.tabs.count())]
+check("three cloud tabs", all(n in _labels for n in ("AWS", "Azure", "Google Cloud")))
 check("aws inner kept", cp.aws is not None)
 check("azure + gcloud pages", isinstance(cp.azure, AzurePage)
       and isinstance(cp.gcloud, GCloudPage))
