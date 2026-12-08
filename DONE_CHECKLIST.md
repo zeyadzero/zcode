@@ -12,4 +12,5 @@ A tool is not done until all of these are true (test/smoke_3222_icons.py enforce
    tools/i18n_allow.txt. Single-word technical names (bash, utf-8, json) are reported as tokens and
    stay Latin by the owner's rule - they are not prose and are not what this line counts. The scan is
    app-wide, so a tool claims this line when its own strings are at zero and the app-wide WORK number
-   has not gone up because of it.
+   has not gone up because of it. The outstanding work is not asserted here: it is tracked in
+   REGISTER rows 217 (the 91 prose literals) and 218 (the 88 allowlisted data pairs).
