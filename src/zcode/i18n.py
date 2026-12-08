@@ -371,6 +371,13 @@ def apply_language(root, lang, app=None):
         _tw.tabBar().update()
         _tw.update()
     root.update()
+    # MEASURED 8 Dec (register row 221): rebuilding the strip - clear() then addTab for every page -
+    # does NOT clear the torn labels either, and the pages come back intact (4 tabs, one current,
+    # same four page objects). That rules the tab bar's layout out as the cause: the stale pixels
+    # are in the window's own backing store, and only a real resize with an event-loop turn between
+    # the two sizes makes the server reallocate it. Reverted, because rebuilding every strip on
+    # every switch is a behaviour change that buys nothing.
+
     # update() only schedules; repaint() is synchronous. MEASURED 8 Dec: neither clears the
     # torn strip described in register row 221 - after both, the popped-out tool window still
     # shows the previous labels left of the new ones (bar reports 379 px, the paint spans ~645).
