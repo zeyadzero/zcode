@@ -4,13 +4,14 @@ selected language. Arabic switches the app to RTL."""
 import os
 import re
 
-from PyQt5.QtCore import Qt
+from PyQt5.QtCore import QLibraryInfo, Qt, QTranslator
 from PyQt5.QtCore import QTimer
 from PyQt5.QtWidgets import (QApplication, QLabel, QAbstractButton, QTabWidget, QDockWidget, QWidget,
                              QComboBox, QLineEdit, QTableWidget, QGroupBox, QAction)
 
 AR_RE = re.compile(r"[؀-ۿ]")
 _CURRENT = "en"
+_QT_TR = None
 
 
 def current_lang():
@@ -175,9 +176,48 @@ def apply_direction(root, lang, app=None):
                 QTimer.singleShot(0, b.refit)
 
 
+def install_qt_language(app, lang):
+    """Give Qt's own dialogs their buttons in `lang`, and True when it loaded.
+
+    Qt draws the buttons of QMessageBox and QInputDialog itself and takes their
+    words from its own translations, which this app never installed: in an Arabic
+    session every one of them read Yes / No / OK / Cancel. Loading qt_<lang>.qm
+    covers all of them at once, instead of naming the buttons at each of the
+    hundreds of call sites. A missing .qm is not an error - the buttons then stay
+    as Qt draws them, which is exactly what the app had before.
+    """
+    global _QT_TR
+    if app is None:
+        return False
+    if _QT_TR is not None:
+        app.removeTranslator(_QT_TR)
+        _QT_TR = None
+    if lang != "ar":
+        return False
+    names = ["qt_%s.qm" % lang]
+    dirs = [QLibraryInfo.location(QLibraryInfo.TranslationsPath)]
+    try:
+        import PyQt5
+        dirs.append(os.path.join(os.path.dirname(PyQt5.__file__), "Qt5", "translations"))
+    except Exception:
+        pass
+    for d in dirs:
+        for n in names:
+            path = os.path.join(d or "", n)
+            if not os.path.isfile(path):
+                continue
+            tr = QTranslator()
+            if tr.load(path):
+                app.installTranslator(tr)
+                _QT_TR = tr
+                return True
+    return False
+
+
 def apply_language(root, lang, app=None):
     global _CURRENT
     _CURRENT = lang
+    install_qt_language(app, lang)
     # The direction is part of the language, not a build-time choice: a dialog that is open when
     # the language changes has to mirror too, otherwise the words turn Arabic and the layout stays
     # left-to-right. Setting it on every top-level widget covers dialogs the walk never reaches,
