@@ -316,6 +316,35 @@ def path_suggestions(dir_part, prefix, token):
     return (dirs + files)[:60]
 
 
+_SHELL_LANGS = ("bash", "sh", "shell", "zsh", "fish")
+
+
+def shell_flag_suggestions(text_before, limit=30):
+    """Flags of the command being typed, read from that command's own man page or --help
+    (row 212). Only fires when the token being typed is already a flag, so typing a plain
+    word never waits on a man page; manflags caches the page, so the cost is paid once per
+    command rather than once per keystroke."""
+    m = re.search(r"(?:^|[|;&(]\s*)([A-Za-z][\w.+-]*)(?:\s+[^\s|;&]+)*\s+(-{1,2}[\w-]*)$", text_before)
+    if not m:
+        return []
+    cmd, pref = m.group(1), m.group(2)
+    if len(pref) < 2:
+        return []
+    from . import manflags
+    try:
+        opts = manflags.options(cmd)
+    except Exception:
+        return []
+    out = []
+    for flag in sorted(opts):
+        if flag.startswith(pref) and flag != pref:
+            desc = (opts[flag].get("text") or "").strip()
+            out.append(Suggestion("flag", flag + ("  " + desc[:48] if desc else ""), flag[len(pref):]))
+            if len(out) >= limit:
+                break
+    return out
+
+
 def code_suggestions(lang, text_before, doc_words, doc_prefix=""):
     # context-aware engines first: HTML/XML tags+attributes, CSS/SCSS props+values
     if lang in ("html", "vue"):
@@ -326,6 +355,10 @@ def code_suggestions(lang, text_before, doc_words, doc_prefix=""):
         cs = css_suggestions(text_before, doc_prefix)
         if cs:
             return cs
+    if lang in _SHELL_LANGS:
+        fs = shell_flag_suggestions(text_before)
+        if fs:
+            return fs
     word_re = r"[A-Za-z_][A-Za-z0-9_-]*$" if lang in ("vue", "html", "css", "scss", "jsonc") else r"[A-Za-z_][A-Za-z0-9_]*$"
     word_m = re.search(word_re, text_before)
     word = word_m.group(0) if word_m else ""
