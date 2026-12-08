@@ -125,8 +125,8 @@ class AzureDeployPage(CmdRunner):
         lay.addWidget(QLabel(
             "Deploys a .NET project to Azure App Service with the real az cli. App Service can bill, so the confirm "
             "shows the resource, region and estimated cost before anything runs. Login stays with az. | "
-            "ينشر مشروع .NET على Azure App Service بأداة az الحقيقية. قد تترتب على App Service تكلفة، لذلك التأكيد "
-            "يعرض لك المورد والمنطقة والتكلفة التقريبية قبل تنفيذ أي شيء. تسجيل الدخول يبقى عند az."))
+            "ينشر مشروع .NET على Azure App Service بأداة az الحقيقية. النشر قد يكلّف، فالتأكيد يعرض "
+            "المزوّد والمنطقة والتكلفة التقريبية قبل التنفيذ. تسجيل الدخول يبقى عند az."))
         row = QHBoxLayout()
         row.addWidget(QLabel("app name | اسم التطبيق:"))
         self.appname = QLineEdit("myapp")

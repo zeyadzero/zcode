@@ -152,7 +152,7 @@ class IconLib:
         # gets an Arabic header/footer so pick() can tell the two sides apart
         ar = ["التراخيص:"] + list(lines)
         en.append("AWS/Azure/GCP official packs: import only (vendor terms)")
-        ar.append("حزم AWS/Azure/GCP الرسمية: استيراد فقط (شروط المورد نفسه)")
+        ar.append("حزم AWS/Azure/GCP الرسمية: استيراد فقط (شروط المزوّد نفسه)")
         if any(i["license"] == "user-imported" for i in self.icons):
             en.append("user packs: imported by the user; the pack's own license applies")
             ar.append("حزم المستخدم: المستخدم هو من استوردها؛ وتُطبَّق رخصة كل حزمة.")
