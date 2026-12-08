@@ -14,7 +14,18 @@ for lang in ("en","ar"):
     b = D.DBBackend({"type":"SQLite","path":db}).connect()
     t = D.DataTab(p, b, "t"); p.tabs.addTab(t, "t")
     i18n.apply_language(p, lang)   # as a language toggle would
-    t.grid.item(0,1).setText("z"); t.save_edits()
+    # the tab loads its rows on the event loop, so touching the grid before pumping
+    # events hits item(0,1) == None and the test dies with AttributeError
+    import time as _t
+    for _ in range(60):
+        app.processEvents()
+        if t.grid.rowCount() > 0:
+            break
+        _t.sleep(0.05)
+    if t.grid.rowCount() == 0:
+        FAILS.append("DataTab never loaded its row")
+    else:
+        t.grid.item(0,1).setText("z"); t.save_edits()
     v.scan_root.setText(tmp); v.scan_start()
     import time
     for _ in range(50):
