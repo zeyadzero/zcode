@@ -1,10 +1,15 @@
 """Run-output error panel: clickable error list + explain & fix (local rules)."""
 import os
+import re
+
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
                              QTreeWidget, QTreeWidgetItem, QPlainTextEdit, QSplitter)
 from PyQt5.QtCore import Qt, pyqtSignal
 from . import errors as errmod
 from .i18n import T
+
+
+from .i18n import set_textT
 
 
 class ErrorPanel(QWidget):
@@ -33,6 +38,13 @@ class ErrorPanel(QWidget):
         self.fix_btn.setEnabled(False)
         self.fix_btn.clicked.connect(self._fix)
         row.addWidget(self.fix_btn)
+        self.install_btn = QPushButton()
+        set_textT(self.install_btn, "Install the missing package | ثبّت المكتبة الناقصة")
+        self.install_btn.setObjectName("accent")
+        self.install_btn.setVisible(False)
+        self.install_btn.setToolTip("")
+        self.install_btn.clicked.connect(self._install_missing)
+        row.addWidget(self.install_btn)
         self.status = QLabel("")
         row.addWidget(self.status, 1)
         lay.addLayout(row)
@@ -45,6 +57,8 @@ class ErrorPanel(QWidget):
         self._current = None
         self.explain.clear()
         self.fix_btn.setEnabled(False)
+        self.install_btn.setVisible(False)
+        self._missing = ""
         for e in errs:
             it = QTreeWidgetItem([str(e["line"]), e["msg"][:120] or e["lang"],
                                   os.path.basename(e["file"])])
@@ -65,6 +79,14 @@ class ErrorPanel(QWidget):
         self.explain.setPlainText(ar if current_lang() == "ar" else en)
         self._current = (e, fix, match)
         self.fix_btn.setEnabled(True)
+        # row 71: the failure itself offers the install, so nobody has to hunt for the sentence
+        self._missing = ""
+        if rid == "py_module":
+            m = re.search(r"No module named '?([\w.]+)'?", e["msg"])
+            if m:
+                self._missing = m.group(1).split(".")[0]
+        self.install_btn.setToolTip("pip install " + self._missing if self._missing else "")
+        self.install_btn.setVisible(bool(self._missing))
 
     def retranslate(self):
         """Re-render the explanation in the active language after a toggle."""
@@ -76,6 +98,13 @@ class ErrorPanel(QWidget):
         e = item.data(0, Qt.UserRole)
         if e:
             self.jump_requested.emit(e["file"], e["line"])
+
+    def _install_missing(self):
+        """Offer the same dialog the panels use, for the module this failure names (row 71)."""
+        if not getattr(self, "_missing", ""):
+            return
+        from .installdialog import InstallDialog
+        InstallDialog("pip install " + self._missing, self).exec_()
 
     def _fix(self):
         if not self._current:
