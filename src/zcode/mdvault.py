@@ -166,19 +166,23 @@ class Vault:
         day = day or datetime.date.today()
         return "%s/%s.md" % (self.DAILY_DIR, day.isoformat())
 
-    def daily_note(self, day=None, template=""):
+    def daily_note(self, day=None, template=None):
         """Return (rel, created) for the day's note, creating it the first time.
 
         A note that already exists is never rewritten: pressing the button in the
-        afternoon must not erase what was written in the morning. The new file
-        starts with its own date as a heading, so it reads as a page and not as
-        an empty file with a date for a name.
+        afternoon must not erase what was written in the morning. When the vault
+        has a templates/daily.md it is used as the day's page, with {{title}} and
+        {{date}} filled; with no template the note starts with its own date as a
+        heading, so it reads as a page and not as an empty file named after a day.
         """
         day = day or datetime.date.today()
         rel = self.daily_rel(day)
         if os.path.exists(self.path_of(rel)):
             return rel, False
-        _write(self.path_of(rel), "# %s\n\n%s" % (day.isoformat(), template or ""))
+        if template is None and "daily" in self.templates():
+            template = self.fill_template(self.template_text("daily"),
+                                          self.name_of(rel), day)
+        _write(self.path_of(rel), template if template else "# %s\n\n" % day.isoformat())
         return rel, True
 
     def rename(self, old, new):
