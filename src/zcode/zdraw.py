@@ -802,6 +802,7 @@ class DrawPanel(QWidget):
         act("z+", lambda: self._zoom_by(1.2))
         act("z-", lambda: self._zoom_by(1 / 1.2))
         act("fit | ملاءمة", self.zoom_fit)
+        act("present | عرض", self.start_present, tip="present the frames one by one | اعرض الفريمات واحدة واحدة")
         tb.addSeparator()
         act("auto | تلقائي", self.auto_build, tip="auto-build from project | ابني من المشروع")
         self.tpl = QComboBox()
@@ -812,6 +813,20 @@ class DrawPanel(QWidget):
         ml.addWidget(tb)
         self.canvas = DrawCanvas(self)
         ml.addWidget(self.canvas, 1)
+        # presentation bar (row 41): shown only while presenting, so it cannot
+        # change how the canvas behaves for anyone who never presses «عرض»
+        self.present_bar = QWidget()
+        pb = QHBoxLayout(self.present_bar)
+        pb.setContentsMargins(4, 2, 4, 2)
+        self.present_label = QLabel("")
+        pb.addWidget(self.present_label, 1)
+        for txt, fn in (("السابق | prev", self.present_prev), ("التالي | next", self.present_next),
+                        ("إنهاء | exit", self.present_exit)):
+            b = QPushButton(txt)
+            b.clicked.connect(fn)
+            pb.addWidget(b)
+        self.present_bar.setVisible(False)
+        ml.addWidget(self.present_bar)
         lay.addWidget(mid, 1)
 
         # right: properties + layers + export
@@ -1333,6 +1348,54 @@ class DrawPanel(QWidget):
                      e.get("style", "straight"), e.get("color", "")))
         self._refresh_layers()
         self.canvas.centerOn(QPointF(0, 0))
+
+    # ---------- presentation (row 41) ----------
+    def _present_frames_list(self):
+        frames = [i for i in self.items() if i.kind == "frame"]
+        frames.sort(key=lambda f: (round(f.pos().y() / 100), f.pos().x()))
+        return frames
+
+    def start_present(self):
+        frames = self._present_frames_list()
+        if not frames:
+            set_textT(self.status, "مفيش فريم تعرضه - ضيف فريم الأول | nothing to present - add a frame first")
+            return
+        self._present_frames = frames
+        self._present_i = 0
+        self.present_bar.setVisible(True)
+        self._present_show(0)
+
+    def present_next(self):
+        self._present_show(getattr(self, "_present_i", 0) + 1)
+
+    def present_prev(self):
+        self._present_show(getattr(self, "_present_i", 0) - 1)
+
+    def _present_show(self, i):
+        frames = getattr(self, "_present_frames", [])
+        if not frames:
+            return
+        self._present_i = max(0, min(i, len(frames) - 1))
+        f = frames[self._present_i]
+        keep = set(id(x) for x in f.frame_members())
+        keep.add(id(f))
+        for it in self.items():
+            it.setVisible(id(it) in keep)
+        for e in self.edges():
+            e.setVisible(id(e.a) in keep and id(e.b) in keep)
+        self.canvas.fitInView(f.frame_rect().adjusted(-20, -20, 20, 20), Qt.KeepAspectRatio)
+        set_textT(self.present_label, "فريم %d من %d | frame %d of %d"
+                  % (self._present_i + 1, len(frames), self._present_i + 1, len(frames)))
+
+    def present_exit(self):
+        for it in self.items():
+            it.setVisible(True)
+        for e in self.edges():
+            e.setVisible(True)
+        self._present_frames = []
+        self.present_bar.setVisible(False)
+        self.canvas.resetTransform()
+        set_textT(self.status, "خرجت من العرض | left the presentation")
 
     def _comment_target(self):
         sel = self._selected_shapes()
