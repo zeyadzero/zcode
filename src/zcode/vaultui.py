@@ -82,6 +82,7 @@ class _GraphDialog(QDialog):
         self.counts.setObjectName("hint")
         lay.addWidget(self.counts)
         self.view = QGraphicsView()
+        self.view.setBackgroundBrush(self.palette().brush(self.backgroundRole()))
         self.view.setRenderHints(QPainter.Antialiasing)
         self.scene = QGraphicsScene(self)
         self.view.setScene(self.scene)
@@ -125,7 +126,10 @@ class _GraphDialog(QDialog):
             it.setData(0, rel)
             self.scene.addItem(it)
             label = QGraphicsTextItem(rel[:-3] if rel.lower().endswith(".md") else rel)
-            label.setDefaultTextColor(QColor("#e8eef5"))
+            # the label colour has to follow the theme: it was a fixed near-white
+            # (#e8eef5), which on the light canvas measured 1.1:1 - the names were
+            # drawn but unreadable, and no test could see it
+            label.setDefaultTextColor(self.palette().color(self.foregroundRole()))
             label.setPos(x - label.boundingRect().width() / 2, y + r + 2)
             self.scene.addItem(label)
         self.scene.selectionChanged.connect(self._picked)
