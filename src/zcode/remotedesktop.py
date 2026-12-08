@@ -280,7 +280,15 @@ class RemotePanel(QWidget):
         self.status = QLabel()
         self.status.setWordWrap(True)
         self.status.setObjectName("hint")
-        lay.addWidget(self.status)
+        # the install button shares the status row: this panel's split fills the window,
+        # so a row of its own would land under the bottom edge (row 71)
+        status_row = QHBoxLayout()
+        status_row.addWidget(self.status, 1)
+        from .cliwidgets import install_button
+        self.install_btn = install_button("sudo apt install freerdp2-x11", self)
+        self.install_btn.setVisible(False)
+        status_row.addWidget(self.install_btn)
+        lay.addLayout(status_row)
         split = QSplitter(Qt.Horizontal)
         lay.addWidget(split, 1)
         left = QWidget()
@@ -400,6 +408,7 @@ class RemotePanel(QWidget):
                       "البرامج المثبّتة: %s (الشاشة البعيدة تفتح في نافذة البرنامج نفسه)" % (names, names))
         else:
             set_textT(self.status, "No RDP/VNC client found. " + INSTALL_HINT)
+        self.install_btn.setVisible(not have)
         self._fill_clients()
         self._sync_states()
 
