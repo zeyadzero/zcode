@@ -1,0 +1,121 @@
+"""Notion-like pages: the page tree and the blocks a slash menu inserts.
+
+Row 40 / R37a, first slice. A page is a markdown file; the tree comes from the
+frontmatter (`parent:` names another page by its vault-relative path, `order:`
+sorts siblings) and not from folders, because a page can sit under a page that
+lives somewhere else. A page whose parent is missing, or whose parent chain
+loops back on itself, is shown at the top level: a loop must never hide a page
+or hang the panel that draws it.
+
+No Qt here, so the tree and the block list can be tested without a screen.
+"""
+import os
+
+from .mdvault import parse_properties, split_frontmatter
+
+# trigger, the pair the menu shows, the markdown it writes, and where the caret
+# lands inside that markdown (None means "after it").
+SLASH = [
+    ("h1", "Heading 1 | عنوان ١", "# ", None),
+    ("h2", "Heading 2 | عنوان ٢", "## ", None),
+    ("h3", "Heading 3 | عنوان ٣", "### ", None),
+    ("bullet", "Bullet list | قايمة نقط", "- ", None),
+    ("todo", "To-do | مهمة", "- [ ] ", None),
+    ("quote", "Quote | اقتباس", "> ", None),
+    ("code", "Code block | كود", "```\n\n```", 4),
+    ("divider", "Divider | فاصل", "---\n", None),
+    ("page", "Link to a page | لينك لصفحة", "[[", None),
+]
+
+
+def _first_heading(body):
+    for line in body.splitlines():
+        if line.startswith("# "):
+            return line[2:].strip()
+    return ""
+
+
+def scan(root):
+    """Every page under root as dict(rel, title, parent, order)."""
+    out = []
+    if not root or not os.path.isdir(root):
+        return out
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in dirnames if not d.startswith(".")]
+        for fn in sorted(filenames):
+            if not fn.lower().endswith(".md"):
+                continue
+            full = os.path.join(dirpath, fn)
+            rel = os.path.relpath(full, root)
+            try:
+                text = open(full, encoding="utf-8").read()
+            except OSError:
+                continue
+            props = parse_properties(text)
+            _, body = split_frontmatter(text)
+            title = props.get("title") or _first_heading(body) or fn[:-3]
+            order = props.get("order")
+            out.append({"rel": rel,
+                        "title": str(title),
+                        "parent": str(props.get("parent") or ""),
+                        "order": order if isinstance(order, (int, float)) else 0})
+    return out
+
+
+def _in_loop(rel, by_rel):
+    seen = set()
+    cur = rel
+    while cur:
+        if cur in seen:
+            return True
+        seen.add(cur)
+        nxt = (by_rel.get(cur) or {}).get("parent") or ""
+        if nxt not in by_rel:
+            return False
+        cur = nxt
+    return False
+
+
+def tree(pages):
+    """Nest pages by their parent. Missing parents and loops go to the top."""
+    by_rel = {p["rel"]: p for p in pages}
+    kids = {}
+    for p in pages:
+        parent = p["parent"] or None
+        if parent is not None and (parent not in by_rel or _in_loop(p["rel"], by_rel)):
+            parent = None
+        kids.setdefault(parent, []).append(p)
+    # A page that states an order comes first, in that order; a page that states
+    # none comes after them by title, so an unordered page never jumps in front
+    # of one the person put in place on purpose.
+    for lst in kids.values():
+        lst.sort(key=lambda p: ((0, p["order"], p["title"].lower()) if p["order"]
+                                else (1, 0, p["title"].lower())))
+
+    def build(parent):
+        return [{"page": p, "children": build(p["rel"])} for p in kids.get(parent, [])]
+
+    return build(None)
+
+
+def flat(nodes, depth=0):
+    """[(depth, page)] in the order the tree draws them - what a list view wants."""
+    out = []
+    for n in nodes:
+        out.append((depth, n["page"]))
+        out.extend(flat(n["children"], depth + 1))
+    return out
+
+
+def slash_matches(text):
+    """The blocks whose trigger starts with `text` (the text after the slash)."""
+    t = (text or "").strip().lower()
+    return [s for s in SLASH if s[0].startswith(t)]
+
+
+def block_text(trigger):
+    """(markdown, caret offset) for a trigger, or (None, None) if unknown."""
+    for name, _label, text, caret in SLASH:
+        if name == trigger:
+            return text, (caret if caret is not None else len(text))
+    return None, None
