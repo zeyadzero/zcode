@@ -382,6 +382,18 @@ def apply_language(root, lang, app=None):
             _w.repaint()
         except Exception:
             pass
+    # MEASURED 8 Dec (register row 221): update() and repaint() do NOT clear the torn strip in a
+    # popped-out tool window - the tab bar keeps the geometry it had before the direction flip and
+    # paints the new labels into it. A one-pixel resize and back does clear it, because that sends
+    # a real resize event down to the tab bar. Only unmaximised visible windows are nudged, and the
+    # geometry is restored exactly, so nothing moves on screen.
+    # REVERTED 8 Dec (row 221): a one-pixel resize-and-back does clear the torn strip when it is
+    # driven by hand with an event-loop turn between the two resizes, but inside the switch it
+    # either coalesces (nothing happens) or lands late and leaves the window one pixel wider than
+    # it started (measured: 643 -> 644 on the tool window, 1400 -> 1405 on the main window). A
+    # window that grows by a pixel on every language switch is worse than the tear, so this is out
+    # until the tab bar is rebuilt instead of re-labelled.
+
 
     # 3.92: Arabic mirrors the interface, not only the words (see apply_direction)
     apply_direction(root, lang, app)
