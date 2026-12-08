@@ -251,7 +251,7 @@ class PromQueryPage(QWidget):
     def _done(self, res):
         if isinstance(res, Exception):
             self.table.setRowCount(0)
-            self.status.setText("error: %s" % res)
+            set_textT(self.status, "error: %s | خطأ: %s" % (res, res))
             return
         cols, rows = res
         self.table.setRowCount(len(rows))

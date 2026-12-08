@@ -2875,7 +2875,7 @@ class DBPanel(QWidget):
                 dbs = b.list_databases()
             except Exception as e:
                 conn_item.addChild(self._note_item("⚠ cannot list databases | تعذّر عرض قاعدة البيانات: %s" % e, "error"))
-                self.status.setText("schema error: %s" % e)
+                set_textT(self.status, "schema error: %s | خطأ في المخطط: %s" % (e, e))
                 conn_item.setExpanded(True)
                 return
             hint = self._note_item("no database selected: double-click one | لا توجد قاعدة بيانات محددة: انقر مرتين على واحدة")
@@ -2894,7 +2894,7 @@ class DBPanel(QWidget):
         except Exception as e:
             conn_item.addChild(self._note_item("⚠ cannot list tables | تعذّر عرض الجداول: %s" % e, "error"))
             conn_item.addChild(self._note_item("right-click > refresh to retry | انقر بزر الفأرة الأيمن > تحديث لإعادة المحاولة"))
-            self.status.setText("schema error: %s" % e)
+            set_textT(self.status, "schema error: %s | خطأ في المخطط: %s" % (e, e))
             conn_item.setExpanded(True)
             return
         if getattr(b, "_current_db", None):
@@ -2923,7 +2923,7 @@ class DBPanel(QWidget):
             b._current_db = database
             b._pick_db = False
         except Exception as e:
-            self.status.setText("USE failed: %s" % e)
+            set_textT(self.status, "USE failed: %s | فشل USE: %s" % (e, e))
             return
         self._populate_schema(conn_item, name)
 

@@ -11,7 +11,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushBut
                              QHeaderView, QFileDialog)
 from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QFont
-from .i18n import T
+from .i18n import T, set_textT
 
 HIST_FILE = __import__("zcode.userfile", fromlist=["userfile"]).userfile("http_history.json")
 
@@ -232,7 +232,7 @@ class HttpClient(QWidget):
         ct = dict((k.lower(), v) for k, v in rheaders).get("content-type", "")
         self.resp.setPlainText(pretty(rbody, ct))
         self.resp_headers.setPlainText("\n".join("%s: %s" % (k, v) for k, v in rheaders))
-        self.status.setText("HTTP %d — %d bytes" % (status, len(rbody)))
+        set_textT(self.status, "HTTP %d — %d bytes | HTTP %d — %d بايت" % (status, len(rbody), status, len(rbody)))
         self._add_history(method, url)
 
     def _load_history(self):
