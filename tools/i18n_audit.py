@@ -19,10 +19,17 @@ WHAT IT COUNTS
      src/zcode/**.py (data/ excluded: vendored debuggers, not UI), where the
      literal has no Arabic character and is NOT routed through a translation
      helper (T(, L(, I(, tr(, _tr(, self._tr(, set_textT(, plabel(, split_pair().
-     Each counted string is bucketed:
-        prose      a sentence or phrase (has a space, or 2+ words) - Arabic-able
-        token      one word, no space (e.g. "bash", "utf-8", "json") - technical
-                   names stay Latin by the owner's rule; listed, not translated
+     Each counted string is bucketed (row 219: a space does not make a string prose -
+     "+ FK" and "%d x %d px" both have one, and neither is a sentence):
+        brand      the product's own name ("Z Code", "Developed by ...") - Latin by his rule
+        sample     JSON/YAML/hostname examples ("{\"field\": 1}", "example.com ...") - Latin
+        command    SQL keywords and shell commands ("NOT NULL", "wg show", "Ctrl K") - Latin
+        format     a template with placeholders ("%d machine(s).", "schema error: %s") -
+                   the words are translated, the placeholders are not
+        label      a short UI label ("listen port:", "document (JSON)") - translated
+        prose      a sentence or phrase a person reads - translated
+        token      one word, no space ("bash", "utf-8") - technical, stays Latin
+     WORK counts format + label + prose: the strings a translator would actually touch.
 
 REGEXES (exact, so the number can be re-derived)
   call:     \\b(?:<CALLS>)\\(\\s*(['\\"])((?:[^\\\\]|\\\\.)*?)\\1
@@ -118,10 +125,39 @@ def extend(src, end):
         end = m.end()
 
 
-def bucket(s):
-    if HAS_SPACE.search(s.strip()):
-        return "prose"
-    return "token"
+BUCKETS = ("brand", "sample", "command", "format", "label", "prose", "token")
+WORK_BUCKETS = ("format", "label", "prose")   # what a translator would actually touch
+
+_BRAND = re.compile(r"\bZ Code\b|Developed by Eng\. Zeyad")
+_SQL = re.compile(r"^[+-]?\s*(?:FK|NOT NULL|PRIMARY KEY|UNIQUE|DEFAULT|REFERENCES|ON DELETE|ON UPDATE"
+                  r"|VALIDATE|CHECK|SELECT|INSERT|UPDATE|DELETE|ALTER|CREATE|nextval)\b", re.I)
+_SQLCALL = re.compile(r"^[a-z_][\w.]*\(")
+# a command is the WHOLE string ("wg show", "box remove", "renew --dry-run"); "zoom reset 100%"
+# is a label that happens to start with a verb, so the match is anchored at the end (row 219)
+_CMD = re.compile(r"^(?:[a-z][\w.-]*\s+){1,2}(?:--?[\w-]+|show|remove|prune|login|reset|run|up|down"
+                  r"|install|start|stop|status|exec|list|get|set|apply|delete)$")
+_KEY = re.compile(r"^Ctrl\s+\w")
+# a real printf placeholder, not a literal percent: "100%" is a label, "%d machine(s)." is a template
+_PLACEHOLDER = re.compile(r"%[-+ 0-9.#]*[sdifrxXeEgGc%]")
+
+
+def classify(s):
+    """Which bucket a literal belongs to. Order matters: the first rule that matches wins,
+    because "%s - Z Code" is the brand and "+ FK" is SQL, not prose (row 219)."""
+    t = s.strip()
+    if not HAS_SPACE.search(t):
+        return "token"
+    if _BRAND.search(t):
+        return "brand"
+    if t[:1] in "[{" or "{" in t or "example.com" in t:
+        return "sample"
+    if _SQL.match(t) or _SQLCALL.match(t) or _CMD.match(t) or _KEY.match(t):
+        return "command"
+    if _PLACEHOLDER.search(t):
+        return "format"
+    if t.endswith(":") or len(t) <= 32:
+        return "label"
+    return "prose"
 
 
 def scan_python():
@@ -160,7 +196,7 @@ def scan_python():
             ctx = src[max(line_start - 40, 0):pos]
             if WRAPPED.search(ctx):
                 continue
-            out.append({"file": rel, "kind": bucket(t), "text": t,
+            out.append({"file": rel, "kind": classify(t), "text": t,
                         "line": src.count("\n", 0, pos) + 1})
     return out
 
@@ -262,12 +298,13 @@ def main():
     allowed = [r for r in pairs if r["text"].split("|")[-1].strip() in allow or r["text"] in allow]
     work = [r for r in pairs if r not in allowed]
     py = scan_python()
-    prose = [r for r in py if r["kind"] == "prose"]
+    counts = {b: [r for r in py if r["kind"] == b] for b in BUCKETS}
+    prose = [r for r in py if r["kind"] in WORK_BUCKETS]
     token = [r for r in py if r["kind"] == "token"]
     by_file = {}
     for r in py:
         by_file.setdefault(r["file"], [0, 0])
-        by_file[r["file"]][0 if r["kind"] == "prose" else 1] += 1
+        by_file[r["file"]][0 if r["kind"] in WORK_BUCKETS else 1] += 1
     summary = {
         "method": __doc__.split("WHAT IT COUNTS")[1].split("REGEXES")[0].strip(),
         "pair_gaps": len(pairs),
@@ -276,8 +313,9 @@ def main():
         "pair_gaps_work": len(work),
         "pair_gaps_work_unique": len({(r["file"], r["text"]) for r in work}),
         "python_literals_no_arabic": len(py),
-        "python_prose": len(prose),
-        "python_prose_unique": len({r["text"] for r in prose}),
+        "python_work": len(prose),
+        "python_work_unique": len({r["text"] for r in prose}),
+        "python_by_bucket": {b: len(v) for b, v in counts.items()},
         "python_tokens": len(token),
         "python_tokens_unique": len({r["text"] for r in token}),
         "work_total": len(prose) + len(work),
@@ -292,10 +330,14 @@ def main():
     print("data pair gaps: %d (%d unique) | on the allowlist: %d | work left: %d"
           % (len(pairs), summary["pair_gaps_unique"], len(allowed), len(work)))
     print("python literals with no Arabic and no translation call: %d" % len(py))
-    print("   prose (Arabic-able): %d  (%d unique)" % (len(prose), summary["python_prose_unique"]))
-    print("   technical token    : %d  (%d unique, out of the work count)"
-          % (len(token), summary["python_tokens_unique"]))
-    print("WORK = %d prose + %d pair gaps = %d" % (len(prose), len(work), len(prose) + len(work)))
+    for b in BUCKETS:
+        if b == "token":
+            continue
+        print("   %-8s %4d  (%d unique)%s" % (b, len(counts[b]), len({r["text"] for r in counts[b]}),
+              "   <- translated" if b in WORK_BUCKETS else "   <- stays Latin"))
+    print("   %-8s %4d  (%d unique, out of the work count)" % ("token", len(token), summary["python_tokens_unique"]))
+    print("WORK = %d to translate + %d pair gaps = %d"
+          % (len(prose), len(work), len(prose) + len(work)))
     print("top files by prose count:")
     for f, (p, t) in sorted(by_file.items(), key=lambda kv: -kv[1][0])[:25]:
         print("   %-52s prose %4d   token %4d" % (f, p, t))
@@ -303,7 +345,7 @@ def main():
         print("\n--- pair gaps (work)")
         for r in work:
             print("   %s %s :: %s" % (r["file"], r["where"], r["text"]))
-        print("\n--- python prose")
+        print("\n--- python work (format + label + prose)")
         for r in sorted(prose, key=lambda r: (r["file"], r["line"])):
             print("   %s:%d %r" % (r["file"], r["line"], r["text"]))
         print("\n--- python tokens")
