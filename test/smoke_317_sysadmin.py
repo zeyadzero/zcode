@@ -73,7 +73,13 @@ check("preset runs and shows output", bool(done))
 spec = open("build_rpm.sh").read()
 check("rpm script exists with spec", "%description" in spec and "BuildArch" in spec)
 _cur = re.search(r'CURRENT_VERSION = "([^"]+)"', open("src/zcode/mainwindow.py", encoding="utf-8").read()).group(1)
-check("rpm version matches the app version", ("VER=" + _cur) in spec)
+# d66595d made build_rpm.sh read CURRENT_VERSION out of mainwindow.py at build time,
+# so a literal "VER=3.92.6" no longer exists by design. The intent of this check is
+# that the rpm cannot carry a version other than the app's: it must read the source,
+# and it must not hardcode a number that can drift away from it.
+check("rpm version comes from the app source, never a literal",
+      "CURRENT_VERSION" in spec and "mainwindow.py" in spec
+      and not re.search(r"^VER=\d", spec, re.M))
 r = subprocess.run(["bash", "-n", "build_rpm.sh"])
 check("rpm script syntax valid", r.returncode == 0)
 
