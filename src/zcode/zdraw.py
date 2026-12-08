@@ -98,6 +98,7 @@ class ShapeItem(QGraphicsItem):
         self.group_id = None
         self.edges = []
         self.icon_id = None
+        self.comments = []
         self._resizing = False
         self._frame_anchor = QPointF(x, y)
         self._moving_kids = False
@@ -169,6 +170,28 @@ class ShapeItem(QGraphicsItem):
         return p
 
     def paint(self, p, _opt, _w):
+        self._paint_body(p, _opt, _w)
+        self._paint_comment_badge(p)
+
+    def _paint_comment_badge(self, p):
+        """An open comment shows as a small bubble on the item's top-right corner,
+        whatever kind it is (row 41). Resolved comments leave no mark."""
+        open_count = len([c for c in self.comments if not c.get("resolved")])
+        if not open_count:
+            return
+        p.setRenderHint(QPainter.Antialiasing)
+        r = QRectF(self.w / 2 - 18, -self.h / 2 - 10, 26, 20)
+        p.setPen(QPen(QColor("#2B2B2B"), 1.0))
+        p.setBrush(QBrush(QColor(ui().get("accent", "#7AA2F7"))))
+        p.drawRoundedRect(r, 8, 8)
+        p.setPen(QPen(QColor("#101418")))
+        f = QFont()
+        f.setPointSize(8)
+        f.setBold(True)
+        p.setFont(f)
+        p.drawText(r, Qt.AlignCenter, str(open_count))
+
+    def _paint_body(self, p, _opt, _w):
         p.setRenderHint(QPainter.Antialiasing)
         if self.kind == "icon" and self.icon_id:
             from .iconpack import IconLib
@@ -611,6 +634,7 @@ class DrawCanvas(QGraphicsView):
         menu = QMenu(self)
         if isinstance(item, ShapeItem):
             menu.addAction(T("rename | إعادة تسمية"), lambda: self.panel.rename_item(item))
+            menu.addAction(T("comment... | تعليق"), lambda: self.panel.add_comment_to(item))
             menu.addAction(T("color... | لون"), lambda: self.panel.color_item(item))
             menu.addSeparator()
             am = menu.addMenu("align | محاذاة")
@@ -825,6 +849,18 @@ class DrawPanel(QWidget):
         addl.clicked.connect(self._new_layer)
         ll.addWidget(addl)
         rtabs.addTab(layers_w, "طبقات | Layers")
+        cm = QWidget()
+        cl = QVBoxLayout(cm)
+        self.cmt_list = QListWidget()
+        cl.addWidget(self.cmt_list, 1)
+        badd = QPushButton("add comment | إضافة تعليق")
+        badd.clicked.connect(self._add_comment_selected)
+        cl.addWidget(badd)
+        bres = QPushButton("resolve | تم")
+        bres.clicked.connect(self._resolve_comment)
+        cl.addWidget(bres)
+        rtabs.addTab(cm, "تعليقات | Comments")
+        rtabs.currentChanged.connect(lambda _i: self._refresh_comments())
         rl.addWidget(rtabs, 1)
         ex = QPushButton("PNG | صورة")
         ex.clicked.connect(self.export_png)
@@ -1266,7 +1302,8 @@ class DrawPanel(QWidget):
         return {
             "items": [{"kind": s.kind, "label": s.label, "x": s.pos().x(), "y": s.pos().y(),
                        "w": s.w, "h": s.h, "color": s.color, "layer": s.layer,
-                       "group": s.group_id, "icon": s.icon_id} for s in items],
+                       "group": s.group_id, "icon": s.icon_id,
+                       "comments": list(s.comments)} for s in items],
             "edges": [{"a": idx[id(e.a)], "b": idx[id(e.b)], "label": e.label,
                        "style": e.style, "color": e.color}
                       for e in self.edges() if id(e.a) in idx and id(e.b) in idx],
@@ -1287,6 +1324,7 @@ class DrawPanel(QWidget):
             s.layer = it.get("layer", "default")
             s.group_id = it.get("group")
             s.icon_id = it.get("icon")
+            s.comments = list(it.get("comments") or [])
             self.canvas._scene.addItem(s)
             shapes.append(s)
         for e in model["edges"]:
@@ -1295,6 +1333,54 @@ class DrawPanel(QWidget):
                      e.get("style", "straight"), e.get("color", "")))
         self._refresh_layers()
         self.canvas.centerOn(QPointF(0, 0))
+
+    def _comment_target(self):
+        sel = self._selected_shapes()
+        return sel[0] if sel else None
+
+    def add_comment_to(self, item):
+        import time as _t
+        text, ok = QInputDialog.getMultiLineText(
+            self, "تعليق | comment", "comment | تعليق:", "")
+        if not ok or not text.strip():
+            return
+        self._snapshot_push()
+        item.comments.append({"author": os.environ.get("USER", "you"),
+                              "text": text.strip(), "resolved": False,
+                              "ts": _t.strftime("%Y-%m-%d %H:%M")})
+        item.update()
+        self._refresh_comments()
+        self.status.setText(T("تمت إضافة تعليق | comment added"))
+
+    def _add_comment_selected(self):
+        it = self._comment_target()
+        if it is None:
+            self.status.setText(T("اختر عنصر الأول | select an item first"))
+            return
+        self.add_comment_to(it)
+
+    def _resolve_comment(self):
+        it = self._comment_target()
+        row = self.cmt_list.currentRow()
+        if it is None or not (0 <= row < len(it.comments)):
+            self.status.setText(T("اختر تعليق الأول | pick a comment first"))
+            return
+        self._snapshot_push()
+        it.comments[row]["resolved"] = True
+        it.update()
+        self._refresh_comments()
+
+    def _refresh_comments(self):
+        if not hasattr(self, "cmt_list"):
+            return
+        self.cmt_list.clear()
+        it = self._comment_target()
+        if it is None:
+            return
+        for c in it.comments:
+            mark = "✓ " if c.get("resolved") else ""
+            self.cmt_list.addItem("%s%s — %s (%s)" % (
+                mark, c.get("author", ""), c.get("text", ""), c.get("ts", "")))
 
     def _load_template(self, _i):
         name = self.tpl.currentText()
