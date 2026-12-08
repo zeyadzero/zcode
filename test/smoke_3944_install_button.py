@@ -12,6 +12,8 @@ from PyQt5.QtWidgets import QApplication, QWidget  # noqa: E402
 
 app = QApplication.instance() or QApplication([])
 from zcode import certpanel, cliwidgets, installdialog  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import installcheck  # noqa: E402
 
 fails, ran = [], []
 
@@ -44,6 +46,14 @@ try:
     b.click()
     check("and opens the installer with it", seen.get("hint") == "sudo apt install clangd"
           and seen.get("opened") is True, str(seen))
+
+    # a hint that is not one "sudo apt install ..." line is refused rather than lied about
+    for bad in ("sudo apt install a\nsudo apt install b", "apt install clangd", "", "pip install x"):
+        seen.clear()
+        bb = cliwidgets.install_button(bad, w)
+        bb.click()
+        check("a hint %r is refused" % bad,
+              bb.isEnabled() is False and not seen.get("opened"), "%s / %s" % (bb.isEnabled(), seen))
 finally:
     installdialog.InstallDialog = real
 
@@ -59,9 +69,8 @@ if wg is None:
     if has_btn:
         check("with the exact apt line", p.install_btn.toolTip() == "sudo apt install wireguard-tools",
               p.install_btn.toolTip())
-        y = p.install_btn.mapTo(p, p.install_btn.rect().topLeft()).y()
-        check("and on screen inside the panel", y + p.install_btn.height() <= p.height(),
-              "%d > %d" % (y + p.install_btn.height(), p.height()))
+        check("and on screen inside the panel", installcheck.on_screen(p, p.install_btn),
+              installcheck.where(p, p.install_btn))
         check("the sentence is still there too", "wireguard-tools" in p.status.text(), p.status.text())
 else:
     check("wg is installed here, so no install button is offered", not has_btn)

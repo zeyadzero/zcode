@@ -148,8 +148,17 @@ def install_button(hint, parent=None):
     line is copyable and, when it needs no root, runnable - without retyping it.
     """
     b = QPushButton("Install | ثبّت")
-    b.setToolTip(hint)
-    b.clicked.connect(lambda: _open_install(parent or b, hint))
+    text = (hint or "").strip()
+    # the button's whole value is that it runs the exact line the sentence names, so a
+    # hint that is not one "sudo apt install ..." line would make it a lie (row 71)
+    if not text or "\n" in text or not text.startswith("sudo apt install"):
+        b.setEnabled(False)
+        b.setObjectName("install-hint-rejected")
+        b.setToolTip("an install hint must be one line starting with 'sudo apt install' | "
+                     "سطر التثبيت لازم يكون سطر واحد يبدأ بـ sudo apt install")
+        return b
+    b.setToolTip(text)
+    b.clicked.connect(lambda: _open_install(parent or b, text))
     return b
 
 
