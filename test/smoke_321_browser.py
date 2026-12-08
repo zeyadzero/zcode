@@ -8,10 +8,16 @@ import tempfile
 sys.path.insert(0, "src")
 os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp(prefix="zc-319-")
 os.environ["HOME_ORIG"] = os.environ.get("HOME", "")
-# containers can't spawn WebEngine renderer processes: single-process mode
-# with a shared profile (production desktops use per-console profiles)
-os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS",
-                      "--no-sandbox --single-process --disable-gpu")
+# Chromium --single-process refuses a second profile, and QWebEngineView() builds a
+# default page before the panel can attach the shared one - the process aborts with
+# "Single mode supports only single profile". So single-process is opt-in for a
+# container that cannot spawn renderers (ZC_WEBENGINE_SINGLE=1), not the default.
+if os.environ.get("ZC_WEBENGINE_SINGLE") == "1":
+    os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS",
+                          "--no-sandbox --single-process --disable-gpu")
+else:
+    os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS",
+                          "--no-sandbox --disable-gpu")
 os.environ["ZCODE_BROWSER_SINGLE"] = "1"
 # mirror main.py: WebEngine must be imported before QApplication
 from PyQt5.QtCore import QCoreApplication, Qt
