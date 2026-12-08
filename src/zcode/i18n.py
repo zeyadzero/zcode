@@ -371,6 +371,17 @@ def apply_language(root, lang, app=None):
         _tw.tabBar().update()
         _tw.update()
     root.update()
+    # update() only schedules; repaint() is synchronous. MEASURED 8 Dec: neither clears the
+    # torn strip described in register row 221 - after both, the popped-out tool window still
+    # shows the previous labels left of the new ones (bar reports 379 px, the paint spans ~645).
+    # Kept because a language switch should repaint anyway; do not read it as the fix.
+    _tops = [root.window()] + [t for t in (app.topLevelWidgets() if app is not None else [])]
+    for _w in _tops:
+        try:
+            _w.update()
+            _w.repaint()
+        except Exception:
+            pass
 
     # 3.92: Arabic mirrors the interface, not only the words (see apply_direction)
     apply_direction(root, lang, app)
