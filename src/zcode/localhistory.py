@@ -43,13 +43,17 @@ class HistoryStore:
             except OSError:
                 pass
         ts = now if now is not None else time.time()
-        if entries and int(entries[-1][0]) == int(ts):
-            # Two saves inside one second read as the same moment in the history
-            # list, and two rows that say the same time are a trap: the person
-            # cannot tell which one they want. The later save replaces the one
-            # from the same second instead of sitting beside it.
-            return entries[-1][1]
+        # Every saved state is kept, including two inside the same second: the
+        # texts differ, so losing one would lose a version. The dialog tells two
+        # entries from the same second apart instead (entry_labels below).
+        # Two saves can land on the very same instant (a clock held still, or two
+        # writes inside one tick). The name is the time, so the second one would
+        # overwrite the first and a version would vanish. Step forward by a
+        # millionth until the name is free: still the same second in the list.
         name = os.path.join(d, "%020.6f.snap" % ts)
+        while os.path.exists(name):
+            ts += 0.000001
+            name = os.path.join(d, "%020.6f.snap" % ts)
         _write_private(name, text)
         # prune oldest beyond the cap
         entries = self.entries(path)

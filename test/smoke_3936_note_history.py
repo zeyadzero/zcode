@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(
 from PyQt5.QtWidgets import QApplication  # noqa: E402
 
 app = QApplication.instance() or QApplication([])
-from zcode import localhistory, vaultui  # noqa: E402
+from zcode import historypanel, localhistory, vaultui  # noqa: E402
 from zcode.vaultui import VaultPage  # noqa: E402
 
 fails, ran = [], []
@@ -71,19 +71,35 @@ try:
     check("saving with no change adds nothing", len(page.hist.entries(path)) == 2,
           str(len(page.hist.entries(path))))
 
-    # two saves inside one second must not become two rows that read the same
+    # every saved copy is kept, even two inside one second: the texts differ, so
+    # dropping one would drop a version. The list tells them apart instead.
     store = localhistory.HistoryStore(tempfile.mkdtemp(prefix="vault-hist-sec-"))
     p2 = os.path.join(root, "same.md")
     store.snapshot(p2, "a\n", now=1000.2)
     store.snapshot(p2, "b\n", now=1000.8)
-    check("two saves in one second are one moment", len(store.entries(p2)) == 1,
+    check("two saves in one second keep two copies", len(store.entries(p2)) == 2,
           str(len(store.entries(p2))))
+    kept = [open(f, encoding="utf-8").read() for _t, f in store.entries(p2)]
+    check("and each copy holds its own text", kept == ["a\n", "b\n"], str(kept))
+    labels = historypanel.entry_labels(store.entries(p2))
+    check("the two copies from that second get different lines",
+          len(set(labels)) == 2, str(labels))
+    # the very same instant twice: the name is the time, so the second write
+    # must not land on the first and lose a version
+    p3 = os.path.join(root, "instant.md")
+    store.snapshot(p3, "x\n", now=1000.5)
+    store.snapshot(p3, "y\n", now=1000.5)
+    both = [open(f, encoding="utf-8").read() for _t, f in store.entries(p3)]
+    check("two saves at the same instant keep both texts", both == ["x\n", "y\n"], str(both))
+    check("and they still list as the same second",
+          len(historypanel.entry_labels(store.entries(p3))) == 2,
+          str(historypanel.entry_labels(store.entries(p3))))
     store.snapshot(p2, "c\n", now=1002.0)
-    check("a save in the next second is its own moment", len(store.entries(p2)) == 2,
+    check("a save in the next second is its own copy", len(store.entries(p2)) == 3,
           str(len(store.entries(p2))))
-    check("and the first moment keeps the text that was there then",
-          open(store.entries(p2)[0][1], encoding="utf-8").read() == "a\n",
-          open(store.entries(p2)[0][1], encoding="utf-8").read()[:10])
+    labels = historypanel.entry_labels(store.entries(p2))
+    check("a copy alone in its second carries no number", labels[2].count(".") == 0,
+          labels[2])
 
     # the button says what it found instead of opening an empty dialog
     page.current = "note.md"

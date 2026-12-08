@@ -43,6 +43,40 @@ def diff_html(old_text, new_text, old_name, new_name):
     return "\n".join(out)
 
 
+def entry_labels(entries):
+    """One line per saved copy, with two from the same second told apart.
+
+    A second is coarse enough that a person editing quickly saves twice inside
+    it, and two rows reading the same time are a trap: they cannot tell which one
+    they want. Every copy is still listed (the texts differ, so none is dropped);
+    the ones that share a second get a number, oldest first, so the row a person
+    picks is the row they meant.
+    """
+    import os as _os
+    out = []
+    seen = {}
+    for ts, file in entries:
+        second = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(ts))
+        seen[second] = seen.get(second, 0) + 1
+        try:
+            size = _os.path.getsize(file)
+        except OSError:
+            size = 0
+        out.append((ts, second, seen[second], size))
+    total = {}
+    for _ts, second, _n, _size in out:
+        total[second] = total.get(second, 0) + 1
+    labels = []
+    for _ts, second, n, size in out:
+        if total[second] > 1:
+            # "[2/3]" says which of that second's copies this is; a dot would read
+            # as a fraction of a second, which it is not
+            labels.append("%s [%d/%d]  (%d bytes)" % (second, n, total[second], size))
+        else:
+            labels.append("%s  (%d bytes)" % (second, size))
+    return labels
+
+
 class DiffDialog(QDialog):
     def __init__(self, parent, old_text, new_text, old_name, new_name):
         super().__init__(parent)
@@ -77,15 +111,8 @@ class HistoryDialog(QDialog):
         self.list = QListWidget()
         lay.addWidget(self.list, 1)
         self._entries = list(reversed(store.entries(path)))  # newest first
-        import os as _os
-        for ts, file in self._entries:
-            try:
-                size = _os.path.getsize(file)
-            except OSError:
-                size = 0
-            QListWidgetItem("%s  (%d bytes)" % (
-                time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(ts)), size),
-                self.list)
+        for label in entry_labels(self._entries):
+            QListWidgetItem(label, self.list)
         if self._entries:
             self.list.setCurrentRow(0)
         row = QHBoxLayout()
