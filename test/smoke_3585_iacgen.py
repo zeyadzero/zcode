@@ -33,7 +33,10 @@ o = a.out.toPlainText()
 chk(o.startswith("---") and "become: true" in o and "upgrade: dist" in o and "nginx" not in o, "default playbook")
 for k in ("tools", "nginx", "docker", "ufw", "user"): a.cb[k].setChecked(True)
 o = a.out.toPlainText()
-chk(all(x in o for x in ("htop", "nginx", "docker.io", "ufw --force enable", "name: zeyad")), "all options present")
+# the playbook creates whatever user the panel field holds (default "deploy"), so read
+# that field instead of hardcoding a name that can drift away from the generator
+chk(all(x in o for x in ("htop", "nginx", "docker.io", "ufw --force enable",
+                         "name: %s" % a.user.text())), "all options present")
 if yaml:
     d = yaml.safe_load(o); chk(isinstance(d, list) and len(d[0]["tasks"]) >= 8, "valid YAML with tasks")
 else:
