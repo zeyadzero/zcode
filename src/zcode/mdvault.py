@@ -4,6 +4,7 @@ UI needs. No UI here, no network, no database - just the folder of .md files.
 Everything is plain text on disk so a vault stays readable and portable.
 """
 
+import datetime
 import os
 import re
 
@@ -122,6 +123,29 @@ class Vault:
             raise FileExistsError(rel)
         _write(p, text)
         return rel
+
+    # -- daily notes (row 39 / R35e) ------------------------------------
+    DAILY_DIR = "daily"
+
+    def daily_rel(self, day=None):
+        """Today's note as a vault-relative path: daily/YYYY-MM-DD.md."""
+        day = day or datetime.date.today()
+        return "%s/%s.md" % (self.DAILY_DIR, day.isoformat())
+
+    def daily_note(self, day=None, template=""):
+        """Return (rel, created) for the day's note, creating it the first time.
+
+        A note that already exists is never rewritten: pressing the button in the
+        afternoon must not erase what was written in the morning. The new file
+        starts with its own date as a heading, so it reads as a page and not as
+        an empty file with a date for a name.
+        """
+        day = day or datetime.date.today()
+        rel = self.daily_rel(day)
+        if os.path.exists(self.path_of(rel)):
+            return rel, False
+        _write(self.path_of(rel), "# %s\n\n%s" % (day.isoformat(), template or ""))
+        return rel, True
 
     def rename(self, old, new):
         """Rename a note and repoint every link that named it.
