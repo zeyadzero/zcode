@@ -1408,8 +1408,32 @@ class MainWindow(HubHost, QMainWindow):
             ("Autosave on/off | حفظ تلقائي", "", self.toggle_autosave),
             ("Web Preview | معاينة", "Ctrl+Shift+V", lambda: self.show_web_preview()),
             ("Markdown Preview | MD", "", self.md_preview),
-        ]
+        ] + self._notes_commands()
         CommandPalette(self, cmds)
+
+    def _notes_commands(self):
+        """Notes commands for the palette, only while a library is open (row 39).
+
+        An entry that cannot do anything is worse than no entry, so these appear
+        only when the notes library has a folder behind it.
+        """
+        vp = getattr(self, "notes_vault", None)
+        if vp is None or not vp.vault.exists():
+            return []
+        return [
+            ("Notes: open a note | الملاحظات: افتح ملاحظة", "", self._notes_pick),
+            ("Notes: today's note | الملاحظات: ملاحظة اليوم", "", vp.open_daily),
+            ("Notes: new from template | الملاحظات: من قالب", "", vp.new_from_template),
+        ]
+
+    def _notes_pick(self):
+        vp = getattr(self, "notes_vault", None)
+        if vp is None or not vp.vault.exists():
+            return
+        root = vp.vault.root
+        files = [vp.vault.path_of(r) for r in vp.vault.notes()]
+        QuickOpenDialog(self, root, files,
+                        lambda p: vp.open_note(os.path.relpath(p, root)))
 
     def goto_line(self):
         ed = self.current_editor()
