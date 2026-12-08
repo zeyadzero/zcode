@@ -134,5 +134,14 @@ w.json_tool.src.setPlainText("{bad json")
 w.json_tool.convert("pretty")
 check("json invalid flagged", "غلط" in w.json_tool.status.text())
 
+# close the window before leaving: app.exit() alone leaves the terminal and LSP
+# threads running and the interpreter aborts at teardown (exit 134), which reads
+# as a failed test even when every check above passed
+w.close()
+app.processEvents()
+_sp = getattr(w, "search_panel", None)
+_wk = getattr(_sp, "worker", None) if _sp is not None else None
+check("search worker stopped on close",
+      _wk is None or not _wk.isRunning())
 print("FAILS:", fails if fails else "none")
 app.exit(0 if not fails else 1)

@@ -86,6 +86,20 @@ class SearchPanel(QWidget):
         self.tree.itemDoubleClicked.connect(self._jump)
         lay.addWidget(self.tree, 1)
 
+    def shutdown(self, ms=3000):
+        """Stop a running grep worker. Without this the QThread outlives the window and
+        the interpreter aborts at teardown (exit 134) when the app closes mid-search."""
+        w = getattr(self, "worker", None)
+        if w is None:
+            return
+        try:
+            if w.isRunning():
+                w.terminate()
+                w.wait(ms)
+        except RuntimeError:
+            pass
+        self.worker = None
+
     def search(self):
         q = self.query.text()
         root = self.get_root()

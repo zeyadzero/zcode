@@ -3749,4 +3749,7 @@ class MainWindow(HubHost, QMainWindow):
         if dc is not None and hasattr(dc, "shutdown"):
             dc.shutdown()
         self.terminal.shutdown()
+        sp = getattr(self, "search_panel", None)
+        if sp is not None and hasattr(sp, "shutdown"):
+            sp.shutdown()
         super().closeEvent(ev)
