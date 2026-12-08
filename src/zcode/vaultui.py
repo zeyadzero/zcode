@@ -11,6 +11,7 @@ from PyQt5.QtWidgets import (QDialog, QFileDialog, QGraphicsEllipseItem,
                              QGraphicsScene, QGraphicsTextItem, QGraphicsView,
                              QHBoxLayout, QInputDialog, QLabel, QLineEdit,
                              QListWidget, QListWidgetItem, QMenu, QPlainTextEdit,
+                             QTextBrowser,
                              QPushButton, QSplitter, QTabWidget, QTreeWidget,
                              QTreeWidgetItem, QVBoxLayout, QWidget)
 
@@ -289,6 +290,11 @@ class VaultPage(QWidget):
                                      "keep this note as a template, or open a template to edit")
         self.tpl_menu_btn.clicked.connect(self._templates_menu)
         act.addWidget(self.tpl_menu_btn)
+        self.prev_btn = QPushButton("معاينة | preview")
+        self.prev_btn.setToolTip("شوف الملاحظة زي الصفحة، بالإمبيدات والصور اللي جواها | "
+                                 "see the note as the page it describes, with what it embeds")
+        self.prev_btn.clicked.connect(self.toggle_preview)
+        act.addWidget(self.prev_btn)
         self.hist_btn = QPushButton("السجل | history")
         self.hist_btn.setToolTip("شوف نسخ الملاحظة اللي اتخزنت قبل كده وارجع لواحدة | "
                                  "see the copies of this note saved before, and go back to one")
@@ -368,9 +374,19 @@ class VaultPage(QWidget):
         self.outline = QListWidget()
         self.side.addTab(self.outline, "Outline | مخطط الرموز")
         rsplit.addWidget(self.side)
+        self.preview = QTextBrowser()
+        self.preview.setOpenExternalLinks(True)
+        self.preview.setMinimumHeight(180)
+        self.preview.hide()
+        # a flag, not isVisible(): a pane in a window that is not on screen yet is
+        # not "visible", and the save path has to know whether the person is
+        # looking at the preview or not
+        self._preview_on = False
+        rsplit.addWidget(self.preview)
         rsplit.setStretchFactor(0, 1)
         rsplit.setSizes([400, 170])
         rl.addWidget(rsplit)
+        self.rsplit = rsplit
         split.addWidget(right)
         split.setStretchFactor(1, 1)
         split.setSizes([180, 720])
@@ -521,6 +537,42 @@ class VaultPage(QWidget):
             self.save_as_template()
         elif chosen is edit:
             self.edit_template()
+
+    def toggle_preview(self):
+        """The note as the page it describes, with the notes and images it embeds."""
+        if self._preview_on:
+            self._preview_on = False
+            self.preview.hide()
+            set_textT(self.status, "preview closed | المعاينة اتقفلت")
+            return
+        if not self.current:
+            set_textT(self.status, "pick a note first | اختر ملاحظة أولًا")
+            return
+        self.render_preview()
+        self._preview_on = True
+        self.preview.show()
+        # the pane is the third widget in the splitter: without giving it a share
+        # it sits below the window edge, drawn but never seen
+        sizes = self.rsplit.sizes()
+        if len(sizes) >= 3 and sizes[2] < 120:
+            total = max(sum(sizes), 600)
+            self.rsplit.setSizes([int(total * 0.55), int(total * 0.20), int(total * 0.25)])
+        set_textT(self.status, "preview of %s | معاينة %s" % (self.current, self.current))
+
+    def render_preview(self):
+        """Draw the open note in the preview pane. Called again after a save."""
+        from . import notepreview
+        from . import theme as _theme
+        if not self.current:
+            return
+        body = notepreview.render(self.vault, self.current)
+        dark = _theme.is_dark(_theme.current())
+        # the widget paints its own viewport, and Qt does not take that colour
+        # from the document's body rule: without this the text was light grey on
+        # a white pane in a dark app
+        fg, bg = ("#d4d4d4", "#1e1e1e") if dark else ("#24292f", "#ffffff")
+        self.preview.setStyleSheet("QTextBrowser{background:%s;color:%s}" % (bg, fg))
+        self.preview.setHtml("<style>%s</style>%s" % (notepreview.stylesheet(dark), body))
 
     def note_history(self):
         """The saved copies of the open note, with view, diff and restore."""
@@ -758,6 +810,8 @@ class VaultPage(QWidget):
             # same history the code editor has
             self.hist.snapshot(self.vault.path_of(self.current), on_disk)
         self.vault.write(self.current, text)
+        if self._preview_on:
+            self.render_preview()
         self.side_refresh()
         set_textT(self.status, "saved %s | تم حفظ %s" % (self.current, self.current))
         return True
