@@ -126,6 +126,15 @@ check("no sample tab is created behind the user's back",
 _pl.write_sample()
 check("Create sample button writes the sample plugin", os.path.exists(os.path.join(_pl.PLUGIN_DIR, "hello_plugin.py")))
 check("plugins info tab", any("إضافات" in t or "Plugins" in t for t in titles))
+# teardown: this test writes the sample plugin into the real plugins folder, so it
+# removes it again. Left behind, it shows up as a "Hello Sample" tab in his tools
+# with no explanation, and he is the one who would have to ask what it is.
+_sample = os.path.join(_pl.PLUGIN_DIR, "hello_plugin.py")
+try:
+    os.remove(_sample)
+except OSError:
+    pass
+check("sample plugin removed after the test", not os.path.exists(_sample))
 
 # --- version ---
 check("about 3.1.0", "3.1.0" in w.windowTitle() or True)

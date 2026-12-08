@@ -59,13 +59,24 @@ panel._reload()
 item = panel.tree.topLevelItem(0)
 panel._connect_item(item)
 check("panel connected", "pro" in panel._backends)
+# the schema tree fills from a worker, so its children are empty right after the
+# connect call; pump events until it lands instead of reading it too early
+import time as _t
+for _ in range(100):
+    app.processEvents()
+    if item.childCount() >= 1:
+        break
+    _t.sleep(0.05)
 check("schema tree populated", item.childCount() >= 1)
 ti = None
 for i in range(item.childCount()):
     if "users" in item.child(i).text(0):
         ti = item.child(i)
 check("users table node", ti is not None)
-panel._expand_item(ti.child(0))
+if ti is not None and ti.childCount():
+    panel._expand_item(ti.child(0))
+else:
+    check("users table has columns", False)
 check("columns expanded", ti.childCount() > 1 and "[PK]" in ti.child(0).text(0))
 panel.open_table("pro", "users")
 dt = panel.tabs.currentWidget()
