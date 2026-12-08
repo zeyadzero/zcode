@@ -124,6 +124,36 @@ class Vault:
         _write(p, text)
         return rel
 
+    # -- templates (row 39 / R35e) --------------------------------------
+    TEMPLATE_DIR = "templates"
+
+    def templates(self):
+        """Template names: every .md file under templates/, without the suffix."""
+        d = os.path.join(self.root, self.TEMPLATE_DIR)
+        if not os.path.isdir(d):
+            return []
+        return sorted(fn[:-3] for fn in os.listdir(d)
+                      if fn.lower().endswith(".md") and os.path.isfile(os.path.join(d, fn)))
+
+    def template_text(self, name):
+        return _read(os.path.join(self.root, self.TEMPLATE_DIR, name + ".md"))
+
+    def fill_template(self, text, title, day=None):
+        """Replace the two placeholders a template can use, and nothing else.
+
+        Only {{title}} and {{date}} are substituted. A template that wants a
+        value the app does not know keeps its placeholder visible, so the person
+        writing sees what is still to fill instead of a silently blank line.
+        """
+        day = day or datetime.date.today()
+        return (text.replace("{{title}}", title)
+                    .replace("{{date}}", day.isoformat()))
+
+    def new_from_template(self, name, rel, day=None):
+        """Create `rel` from template `name`. Refuses to overwrite an existing note."""
+        body = self.fill_template(self.template_text(name), self.name_of(rel), day)
+        return self.create(rel, body)
+
     # -- daily notes (row 39 / R35e) ------------------------------------
     DAILY_DIR = "daily"
 

@@ -341,11 +341,26 @@ class VaultPage(QWidget):
         else:
             self.hits_lbl.hide()
             self.hits.hide()
+        # The list shows a name, not a path: a path fragment in a narrow list cannot
+        # tell you which day you are looking at, and daily notes are the first thing
+        # to put a hundred entries here. Two notes with the same name keep their
+        # folder beside the name so they stay tellable apart.
+        _names = [self.vault.name_of(r) for r in notes]
+        _dup = {n for n in set(_names) if _names.count(n) > 1}
         for rel in notes:
-            it = QTreeWidgetItem([rel])
+            it = QTreeWidgetItem([self._list_label(rel, _dup)])
             it.setToolTip(0, rel)
             it.setData(0, Qt.UserRole, rel)
             self.tree.addTopLevelItem(it)
+
+    def _list_label(self, rel, dup=()):
+        """What the note list shows: the name, and the folder only when it is needed."""
+        name = self.vault.name_of(rel)
+        if name in dup:
+            folder = os.path.dirname(rel)
+            if folder:
+                return "%s (%s)" % (name, folder)
+        return name
 
     def _open_item(self, item, _col=0):
         rel = item.data(0, Qt.UserRole)
