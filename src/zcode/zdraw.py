@@ -62,6 +62,7 @@ PALETTE = [
     ("cloud", "Cloud / Internet", "#8A94B8", "Network", "NET"),
     ("vpc", "VPC box | حاوية", "#8A94B8", "Containers", ""),
     ("subnet", "Subnet box | شبكة فرعية", "#5C6784", "Containers", ""),
+    ("sticky", "Sticky note | ستيكي", "#E8C547", "Generic", ""),
 ]
 
 SHAPE_DIMS = {"service": (140, 64), "container": (140, 64), "pod": (140, 64),
@@ -70,7 +71,7 @@ SHAPE_DIMS = {"service": (140, 64), "container": (140, 64), "pod": (140, 64),
               "vpc": (340, 240), "subnet": (260, 180), "text": (120, 36),
               "diamond": (120, 80), "ellipse": (130, 70), "rect": (140, 64),
               "router": (110, 70), "switch": (120, 60), "firewall": (120, 70),
-              "lb": (130, 60), "cache": (110, 80)}
+              "lb": (130, 60), "cache": (110, 80), "sticky": (180, 140)}
 KIND_INFO = {k: (lbl, col, cat, badge) for k, lbl, col, cat, badge in PALETTE}
 GRID = 10
 _ICONLIB = None
@@ -178,6 +179,27 @@ class ShapeItem(QGraphicsItem):
             p.setFont(f)
             p.drawText(QRectF(-self.w / 2 - 10, self.h / 2 + 2, self.w + 20, 20),
                        Qt.AlignCenter, self.label)
+            return
+        if self.kind == "sticky":
+            # A sticky is paper, not a node (row 41): a solid sheet with a soft edge
+            # and text that wraps inside it, so it reads as something written on
+            # rather than a box with a badge. Everything else on the canvas is
+            # untouched - this branch returns before the shared node drawing.
+            p.setPen(QPen(QColor(self.color).darker(118), 1.4))
+            p.setBrush(QBrush(QColor(self.color)))
+            p.drawRect(QRectF(-self.w / 2, -self.h / 2, self.w, self.h))
+            p.setPen(QPen(QColor("#2B2B2B")))
+            f = QFont()
+            f.setPointSize(9)
+            p.setFont(f)
+            p.drawText(QRectF(-self.w / 2 + 9, -self.h / 2 + 9, self.w - 18, self.h - 18),
+                       Qt.AlignLeft | Qt.AlignTop | Qt.TextWordWrap, self.label)
+            if self.isSelected():
+                p.setPen(QPen(QColor(ui().get("accent", "#7AA2F7")), 1.6))
+                p.setBrush(Qt.NoBrush)
+                p.drawRect(QRectF(-self.w / 2, -self.h / 2, self.w, self.h))
+                p.setBrush(QBrush(QColor(ui().get("accent", "#7AA2F7"))))
+                p.drawRect(self._handle_rect())
             return
         swim = self.kind in ("vpc", "subnet")
         sel = self.isSelected()
