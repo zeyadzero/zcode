@@ -155,7 +155,7 @@ class LspManagerDialog(QDialog):
             # the panel already has an Install button that downloads a release, so this
             # one has to say which install it is (row 71)
             set_textT(b, "Install from apt | ثبّت من apt")
-            self._apt_row.insertWidget(0, b)
+            self._apt_row.insertWidget(3, b)   # after Remove, before the stretch: with the actions
             self._apt_btn = b
 
     def _sel(self):

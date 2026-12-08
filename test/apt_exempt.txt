@@ -1,0 +1,8 @@
+# Row 71: apt lines that deliberately get no button. One per line, tab separated:
+#   file<TAB>package list<TAB>reason
+# A reason is required, and the ratchet below may only go down.
+# ratchet: not-wired-yet=0
+src/zcode/browserpanel.py	python3-pyqt5.qtwebengine	already a QLineEdit the user copies from; a button would duplicate it
+src/zcode/cronpanel.py	cron	already a QLineEdit the user copies from; a button would duplicate it
+src/zcode/panels.py	awscli	the right command differs by Ubuntu version (apt on 22.04, snap on 24.04), so a single-line button would be wrong for half the users; the sentence explains the difference
+src/zcode/vagrantpanel.py	nginx	part of the generated VM provisioning script, never a sentence on screen
