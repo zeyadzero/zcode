@@ -120,7 +120,7 @@ class AzurePage(_CloudCliPage):
         ("Whoami | مين أنا", ["account", "show", "--output", "table"]),
         ("Subscriptions | الاشتراكات", ["account", "list", "--output", "table"]),
         ("Groups | المجموعات", ["group", "list", "--output", "table"]),
-        ("VMs", ["vm", "list", "-d", "--output", "table"]),
+        ("VMs | الأجهزة الافتراضية", ["vm", "list", "-d", "--output", "table"]),
         ("Regions | المناطق", ["account", "list-locations", "--output", "table"]),
     )
     SET_VERB = ("set subscription | ظبّط الاشتراك",
@@ -140,7 +140,7 @@ class GCloudPage(_CloudCliPage):
     BUTTONS = (
         ("Whoami | مين أنا", ["auth", "list", "--format=table(account,status)"]),
         ("Projects | المشاريع", ["projects", "list"]),
-        ("Instances", ["compute", "instances", "list"]),
+        ("Instances | النسخ", ["compute", "instances", "list"]),
         ("Regions | المناطق", ["compute", "regions", "list"]),
     )
     SET_VERB = ("set project | ظبّط المشروع",

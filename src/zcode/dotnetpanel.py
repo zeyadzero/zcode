@@ -150,7 +150,7 @@ class AzureDeployPage(CmdRunner):
             self.sku.addItem(label)
         self.sku.setSizeAdjustPolicy(QComboBox.AdjustToContents)
         row.addWidget(self.sku)
-        row.addWidget(QLabel("runtime"))
+        row.addWidget(QLabel("runtime | وقت التشغيل"))
         self.runtime = QComboBox()
         self.runtime.addItems(["DOTNETCORE:8.0", "DOTNETCORE:9.0"])
         self.runtime.setSizeAdjustPolicy(QComboBox.AdjustToContents)
