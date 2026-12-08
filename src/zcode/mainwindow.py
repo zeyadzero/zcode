@@ -2567,6 +2567,12 @@ class MainWindow(HubHost, QMainWindow):
             return
         new_text, desc = errmod.apply_fix(ed.text(), line0, payload["fix"], payload.get("match"))
         if new_text is None:
+            # A missing Python package is the one fix this app can carry out itself
+            # (row 71): open the install dialog with the suggestion instead of only
+            # printing "run: pip install X" and leaving the user to copy it out.
+            if (payload.get("fix") or {}).get("kind") == "pip_install":
+                from .installdialog import InstallDialog
+                InstallDialog(desc, self).exec_()
             self.errors_panel.set_result(desc)
             self.errors_panel.explain.appendPlainText("اقتراح | suggestion: " + desc)
             return
