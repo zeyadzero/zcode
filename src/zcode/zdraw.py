@@ -63,6 +63,7 @@ PALETTE = [
     ("vpc", "VPC box | حاوية", "#8A94B8", "Containers", ""),
     ("subnet", "Subnet box | شبكة فرعية", "#5C6784", "Containers", ""),
     ("sticky", "Sticky note | ستيكي", "#E8C547", "Generic", ""),
+    ("frame", "Frame | فريم", "#7AA2F7", "Generic", ""),
 ]
 
 SHAPE_DIMS = {"service": (140, 64), "container": (140, 64), "pod": (140, 64),
@@ -71,7 +72,8 @@ SHAPE_DIMS = {"service": (140, 64), "container": (140, 64), "pod": (140, 64),
               "vpc": (340, 240), "subnet": (260, 180), "text": (120, 36),
               "diamond": (120, 80), "ellipse": (130, 70), "rect": (140, 64),
               "router": (110, 70), "switch": (120, 60), "firewall": (120, 70),
-              "lb": (130, 60), "cache": (110, 80), "sticky": (180, 140)}
+              "lb": (130, 60), "cache": (110, 80), "sticky": (180, 140),
+              "frame": (420, 300)}
 KIND_INFO = {k: (lbl, col, cat, badge) for k, lbl, col, cat, badge in PALETTE}
 GRID = 10
 _ICONLIB = None
@@ -97,6 +99,11 @@ class ShapeItem(QGraphicsItem):
         self.edges = []
         self.icon_id = None
         self._resizing = False
+        self._frame_anchor = QPointF(x, y)
+        self._moving_kids = False
+        if kind == "frame":
+            # a frame sits behind the items it holds
+            self.setZValue(-5)
         self.setPos(x, y)
         self.setFlags(QGraphicsItem.ItemIsMovable | QGraphicsItem.ItemIsSelectable |
                       QGraphicsItem.ItemSendsGeometryChanges)
@@ -201,6 +208,31 @@ class ShapeItem(QGraphicsItem):
                 p.setBrush(QBrush(QColor(ui().get("accent", "#7AA2F7"))))
                 p.drawRect(self._handle_rect())
             return
+        if self.kind == "frame":
+            # A frame is a container, not a node (row 41): a tinted area with a
+            # dashed edge and a title band, drawn behind its contents. Like the
+            # sticky it returns before the shared node drawing, so nothing that
+            # already existed is drawn any differently.
+            c = QColor(self.color)
+            fill = QColor(c)
+            fill.setAlpha(26)
+            p.setPen(QPen(c, 1.6, Qt.DashLine))
+            p.setBrush(QBrush(fill))
+            p.drawRoundedRect(QRectF(-self.w / 2, -self.h / 2, self.w, self.h), 6, 6)
+            p.setPen(QPen(QColor(ui().get("text", "#D8DEE9"))))
+            f = QFont()
+            f.setPointSize(10)
+            f.setBold(True)
+            p.setFont(f)
+            p.drawText(QRectF(-self.w / 2 + 10, -self.h / 2 + 6, self.w - 20, 22),
+                       Qt.AlignLeft | Qt.AlignVCenter, self.label)
+            if self.isSelected():
+                p.setPen(QPen(QColor(ui().get("accent", "#7AA2F7")), 1.6))
+                p.setBrush(Qt.NoBrush)
+                p.drawRect(QRectF(-self.w / 2, -self.h / 2, self.w, self.h))
+                p.setBrush(QBrush(QColor(ui().get("accent", "#7AA2F7"))))
+                p.drawRect(self._handle_rect())
+            return
         swim = self.kind in ("vpc", "subnet")
         sel = self.isSelected()
         pen = QPen(QColor(self.color), 2.5 if sel else 1.8)
@@ -231,6 +263,29 @@ class ShapeItem(QGraphicsItem):
             p.setBrush(QBrush(QColor(ui().get("accent", "#7AA2F7"))))
             p.drawRect(self._handle_rect())
 
+    def frame_rect(self):
+        return QRectF(self.pos().x() - self.w / 2, self.pos().y() - self.h / 2, self.w, self.h)
+
+    def frame_members(self):
+        """The items a frame holds: those whose centre is inside it, minus any that
+        belong to a smaller frame nested inside it, so nothing moves twice."""
+        sc = self.scene()
+        if sc is None:
+            return []
+        frames = [i for i in sc.items() if isinstance(i, ShapeItem) and i.kind == "frame"]
+        out = []
+        for it in sc.items():
+            if not isinstance(it, ShapeItem) or it.kind == "frame" or it is self:
+                continue
+            c = it.pos()
+            if not self.frame_rect().contains(c):
+                continue
+            inside = [f for f in frames if f.frame_rect().contains(c)]
+            if inside and min(inside, key=lambda f: f.w * f.h) is not self:
+                continue
+            out.append(it)
+        return out
+
     def itemChange(self, change, value):
         if change == QGraphicsItem.ItemPositionChange:
             sc = self.scene()
@@ -242,6 +297,16 @@ class ShapeItem(QGraphicsItem):
         elif change == QGraphicsItem.ItemPositionHasChanged:
             for e in self.edges:
                 e.update_line()
+            if self.kind == "frame" and not self._moving_kids:
+                d = self.pos() - self._frame_anchor
+                self._frame_anchor = self.pos()
+                if not d.isNull():
+                    self._moving_kids = True
+                    try:
+                        for it in self.frame_members():
+                            it.setPos(it.pos() + d)
+                    finally:
+                        self._moving_kids = False
         return super().itemChange(change, value)
 
     def mousePressEvent(self, ev):
