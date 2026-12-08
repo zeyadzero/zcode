@@ -97,7 +97,7 @@ class _GraphDialog(QDialog):
             self.counts.setText(T("no notes to draw | لا توجد ملاحظات لرسمها"))
             return
         R = max(150.0, 26.0 * n)
-        pos, edges, missing = {}, 0, 0
+        pos, edges, missing, misses = {}, 0, 0, []
         for i, rel in enumerate(notes):
             a = 2 * math.pi * i / n
             pos[rel] = (R * math.cos(a), R * math.sin(a))
@@ -109,12 +109,7 @@ class _GraphDialog(QDialog):
                     self.scene.addLine(pos[rel][0], pos[rel][1], pos[dst][0], pos[dst][1], pen)
                     edges += 1
                 elif not dst:
-                    x, y = pos[rel]
-                    tip = QGraphicsEllipseItem(x + 18, y + 18, 9, 9)
-                    tip.setPen(QPen(QColor("#d9534f")))
-                    tip.setBrush(QBrush(QColor("#d9534f")))
-                    tip.setToolTip(T("missing note: %s | ملاحظة غير موجودة: %s" % (name, name)))
-                    self.scene.addItem(tip)
+                    misses.append((pos[rel], name))
                     missing += 1
         for rel, (x, y) in pos.items():
             r = 34 if self.vault.backlinks(rel) else 26
@@ -132,6 +127,20 @@ class _GraphDialog(QDialog):
             label.setDefaultTextColor(self.palette().color(self.foregroundRole()))
             label.setPos(x - label.boundingRect().width() / 2, y + r + 2)
             self.scene.addItem(label)
+        # a link that points at nothing is what this view exists to show, so the
+        # marker is drawn after the nodes and outside the circle: at (x+18, y+18)
+        # it sat under a 26-34 px node and was invisible in every frame
+        for (x, y), name in misses:
+            mr = 7
+            tip = QGraphicsEllipseItem(x + 34, y - mr, mr * 2, mr * 2)
+            tip.setPen(QPen(QColor("#d9534f"), 2))
+            tip.setBrush(QBrush(QColor("#d9534f")))
+            tip.setToolTip(T("missing note: %s | ملاحظة غير موجودة: %s" % (name, name)))
+            self.scene.addItem(tip)
+            mlab = QGraphicsTextItem(name)
+            mlab.setDefaultTextColor(QColor("#d9534f"))
+            mlab.setPos(x + 50, y - 12)
+            self.scene.addItem(mlab)
         self.scene.selectionChanged.connect(self._picked)
         self.counts.setText(T("%d notes, %d links, %d missing | %d ملاحظة، %d رابطًا، %d مفقود"
                               % (n, edges, missing, n, edges, missing)))
