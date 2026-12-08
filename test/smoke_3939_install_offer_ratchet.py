@@ -5,16 +5,20 @@ person to copy a sentence. The offer is cliwidgets.tool_missing_widget (label
 plus an Install button) and cliwidgets.install_button (the button alone, for a
 panel that already has the sentence).
 
-This counts BARE hint lines: a line naming an install command, in a file that has
-no way to offer the install at all (no reference to the widget, the button, the
-dialog, or a hint handed to a message). A file that can offer it is not counted,
-because printing the line beside a button is the behaviour the row asks for.
+This counts BARE hint lines: a line naming an install command, in a UI file (one
+that draws something, so one that imports Qt) that has no way to offer the
+install at all (no reference to the widget, the button, the dialog, or a hint
+handed to a message). Two kinds of line are not counted, and both were checked
+against the truth before the rule was written:
 
-The rule is per file, and that is its limit: a file that wires one message and
-still prints a bare line somewhere else would not be counted here. It was
-measured against the truth first: debugpanel.py carries 15 hint lines and every
-one of them already passes hint= to a message that shows the install button, so
-counting literals alone would have called wired code broken.
+- a file that can offer the install, because printing the line beside a button is
+  exactly what the row asks for (debugpanel.py carries 15 lines and every one
+  already passes hint= to a message that shows the button);
+- a file with no Qt in it, because it is not a screen: it hands a hint to whichever
+  panel draws it, and that panel is what gets counted (lspregistry.py carries 7).
+
+The rule is per file, and that is its limit: a UI file that wires one message and
+prints a bare line somewhere else is not counted here.
 """
 import glob
 import os
@@ -31,7 +35,7 @@ app = QApplication.instance() or QApplication([])
 from zcode import cliwidgets  # noqa: E402
 
 # the count measured on 8 Dec, in the command that printed it
-BASELINE = 29
+BASELINE = 9
 
 # a file that can offer the install is not a place that leaves the person copying
 OFFER = re.compile(r"(install_button|tool_missing_widget|InstallDialog|installdialog|"
@@ -61,6 +65,8 @@ for path in sorted(glob.glob(os.path.join(HERE, "src", "zcode", "*.py"))):
     if base in SKIP:
         continue
     text = open(path, encoding="utf-8").read()
+    if "PyQt5" not in text:
+        continue  # not a screen: it hands the hint to a panel, and that panel counts
     if OFFER.search(text):
         continue  # this file can offer the install, so its line is not bare
     for i, line in enumerate(text.splitlines(), 1):
