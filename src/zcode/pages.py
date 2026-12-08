@@ -13,14 +13,14 @@ import datetime
 import os
 import re
 
-from .mdvault import parse_properties, split_frontmatter
+from .mdvault import Vault, parse_properties, split_frontmatter
 
 # trigger, the pair the menu shows, the markdown it writes, and where the caret
 # lands inside that markdown (None means "after it").
 # Templates live in this folder inside the vault. A template is an ordinary
 # page whose body is the shape a new page starts from, so it is edited in the
 # notes editor like anything else.
-TEMPLATES_DIR = "templates"
+TEMPLATES_DIR = Vault.TEMPLATE_DIR
 
 SLASH = [
     ("h1", "Heading 1 | عنوان ١", "# ", None),

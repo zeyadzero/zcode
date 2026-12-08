@@ -101,6 +101,45 @@ class _SideTabs(QTabWidget):
         return s
 
 
+def _dialog_buttons():
+    """The two button labels a dialog shows, in the language the app is in now.
+
+    QInputDialog's own buttons come from Qt's translations, which this app does
+    not install: in an Arabic session they read "OK" and "Cancel". Naming them
+    here keeps one language on the screen.
+    """
+    return T("OK | موافق"), T("Cancel | إلغاء")
+
+
+def _ask(parent, title, label, text=""):
+    """Ask for one line of text, with the buttons in the app's language."""
+    dlg = QInputDialog(parent)
+    dlg.setWindowTitle(title)
+    dlg.setLabelText(label)
+    dlg.setTextValue(text)
+    ok_text, cancel_text = _dialog_buttons()
+    dlg.setOkButtonText(ok_text)
+    dlg.setCancelButtonText(cancel_text)
+    if dlg.exec_() != QDialog.Accepted:
+        return "", False
+    return dlg.textValue(), True
+
+
+def _pick(parent, title, label, items):
+    """Pick one of `items`, with the buttons in the app's language."""
+    dlg = QInputDialog(parent)
+    dlg.setWindowTitle(title)
+    dlg.setLabelText(label)
+    dlg.setComboBoxItems(list(items))
+    dlg.setComboBoxEditable(False)
+    ok_text, cancel_text = _dialog_buttons()
+    dlg.setOkButtonText(ok_text)
+    dlg.setCancelButtonText(cancel_text)
+    if dlg.exec_() != QDialog.Accepted:
+        return "", False
+    return dlg.textValue(), True
+
+
 class _GraphDialog(QDialog):
     """The vault as a map: one circle per note, one line per link between notes,
     and a red stub for a link that points at a note that does not exist.
@@ -461,12 +500,23 @@ class VaultPage(QWidget):
         if not self.vault.exists():
             set_textT(self.status, "open a vault first | افتح خزنة الأول")
             return
-        title, ok = QInputDialog.getText(self, T("New page | صفحة جديدة"),
-                                         T("Page title | عنوان الصفحة"))
+        title, ok = _ask(self, T("New page | صفحة جديدة"),
+                         T("Page title | عنوان الصفحة"))
         if not ok or not (title or "").strip():
             return
+        tpl = ""
+        names = self.vault.templates()
+        if names:
+            # a page and a note copy a template the same way, so the templates
+            # offered here are the vault's own, not a second list that can drift
+            blank = T("Blank page | صفحة فاضية")
+            pick, ok2 = _pick(self, T("New page | صفحة جديدة"),
+                              T("Start from | تبدأ من"), [blank] + names)
+            if not ok2:
+                return
+            tpl = "" if pick == blank else pick
         parent = self.current or ""
-        rel = _pages.new_page(self.vault, title, parent)
+        rel = _pages.new_page(self.vault, title, parent, template=tpl)
         self.refresh()
         self.open_note(rel)
         if parent:
@@ -483,12 +533,12 @@ class VaultPage(QWidget):
         if not names:
             set_textT(self.status, "no templates in templates/ | مفيش قوالب في مجلد templates")
             return
-        name, ok = QInputDialog.getItem(self, T("Pick a template | اختر قالب"),
-                                        T("Template | القالب"), names, 0, False)
+        name, ok = _pick(self, T("Pick a template | اختر قالب"),
+                         T("Template | القالب"), names)
         if not ok or not name:
             return
-        title, ok2 = QInputDialog.getText(self, T("New note | ملاحظة جديدة"),
-                                          T("Note name | اسم الملاحظة"))
+        title, ok2 = _ask(self, T("New note | ملاحظة جديدة"),
+                          T("Note name | اسم الملاحظة"))
         title = (title or "").strip()
         if not ok2 or not title:
             return
