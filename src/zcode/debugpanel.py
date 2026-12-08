@@ -158,7 +158,21 @@ class DebugPanel(QWidget):
         self.note = QLabel()
         self.note.setObjectName("hint")
         self.note.setWordWrap(True)
-        lay.addWidget(self.note)
+        # the button shares the note's row rather than sitting under it: this panel's
+        # minimum height already fills the window, and a row below was pushed out of
+        # sight (row 71). A missing debugger is an install, not a sentence to read.
+        self.install_row = QWidget()
+        ir = QHBoxLayout(self.install_row)
+        ir.setContentsMargins(0, 0, 0, 0)
+        ir.addWidget(self.note, 1)
+        self.install_btn = QPushButton("Install | ثبّت")
+        self.install_btn.clicked.connect(self._open_install_hint)
+        ir.addWidget(self.install_btn)
+        self.install_btn.setVisible(False)
+        # at the top, not under the split: this panel's columns want more height than a
+        # normal window gives, and a row at the bottom was pushed out of sight
+        lay.insertWidget(0, self.install_row)
+        self._install_hint = None
         self.refresh_breakpoints()
         if python_adapter_cmd() is None:
             set_textT(self.note,
@@ -183,9 +197,22 @@ class DebugPanel(QWidget):
         finally:
             self._attach_port = None
 
-    def _say(self, text):
-        """Show a message in the debug output AND the status bar, so a no-op is never silent."""
+    def _open_install_hint(self):
+        if not self._install_hint:
+            return
+        from .installdialog import InstallDialog
+        InstallDialog(self._install_hint, self).exec_()
+
+    def _say(self, text, hint=None):
+        """Show a message in the debug output AND the status bar, so a no-op is never silent.
+
+        With a hint, the message also offers the install button, so the user does not have
+        to copy a command out of a sentence (row 71)."""
         self.out.setPlainText(text)
+        self._install_hint = hint or None
+        if hint:
+            self.install_btn.setToolTip(hint)
+        self.install_btn.setVisible(bool(hint))
         try:
             self.mw.statusBar().showMessage(text.split("\n")[0][:160], 7000)
         except Exception:
@@ -210,21 +237,24 @@ class DebugPanel(QWidget):
             if cmd is None:
                 self._say(T(
                     "gdb is not installed (sudo apt install gdb), so C/C++ cannot be debugged here | "
-                    "gdb غير مثبّت (sudo apt install gdb)، لذلك لا يمكن تنقيح C/C++ هنا"))
+                    "gdb غير مثبّت (sudo apt install gdb)، لذلك لا يمكن تنقيح C/C++ هنا"),
+                    hint="sudo apt install gdb")
                 return
         elif ext in JAVA_EXT:
             cmd = java_adapter_cmd()
             if cmd is None:
                 self._say(T(
                     "Java needs a JDK (sudo apt install default-jdk), so Java cannot be debugged here | "
-                    "تصحيح Java يتطلب JDK (sudo apt install default-jdk)"))
+                    "تصحيح Java يتطلب JDK (sudo apt install default-jdk)"),
+                    hint="sudo apt install default-jdk")
                 return
         elif ext in GO_EXT:
             cmd = go_adapter_cmd()
             if cmd is None:
                 self._say(T(
                     "Go debugging needs the Go toolchain (sudo apt install golang) | "
-                    "تصحيح Go يتطلب Go (sudo apt install golang)"))
+                    "تصحيح Go يتطلب Go (sudo apt install golang)"),
+                    hint="sudo apt install golang")
                 return
         elif ext in RUST_EXT:
             cmd = rust_adapter_cmd()
@@ -281,7 +311,8 @@ class DebugPanel(QWidget):
             if cmd is None:
                 self._say(T(
                     "C# debugging needs the .NET SDK (sudo apt install dotnet-sdk-8.0) and a dotnet project (.csproj) | "
-                    "تصحيح C# يتطلب .NET SDK (sudo apt install dotnet-sdk-8.0) ومشروع dotnet (ملف .csproj)"))
+                    "تصحيح C# يتطلب .NET SDK (sudo apt install dotnet-sdk-8.0) ومشروع dotnet (ملف .csproj)"),
+                    hint="sudo apt install dotnet-sdk-8.0")
                 return
         elif ext in BASH_EXT:
             cmd = bash_adapter_cmd()
