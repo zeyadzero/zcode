@@ -56,7 +56,7 @@ _GLYPHS = {
         "Toolbox": "tools", "Diff": "split", "Metrics": "pulse",
     "Errors": "errorx", "Files": "files", "Plugins": "puzzle",
     "Browser": "compass", "Packages": "box", "Remote": "monitor", "Workspace": "servers", "Web Servers": "servers", "Charts": "tag", "Kustomize": "puzzle", "Releases": "tag", "Repos": "box", "Chart": "doc", "Sec Tools": "shield", "Security": "shield",
-    "Machines": "servers", "Sites": "globe", "Generator": "tools", "Modules": "puzzle", "Boxes": "box", "Vagrantfile": "doc",
+    "Disk check": "pulse", "فحص القرص": "pulse", "Machines": "servers", "Sites": "globe", "Generator": "tools", "Modules": "puzzle", "Boxes": "box", "Vagrantfile": "doc",
 }
 
 

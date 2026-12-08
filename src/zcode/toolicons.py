@@ -67,6 +67,12 @@ TABS = [
     ("JSON graph", "رسم JSON", "graph"),
     ("ERD from text", "رسم ERD من نص", "erd"),
     ("Repo architecture", "رسم معمارية الريبو", "arch"),
+    # labels that had drifted from the ones in the tab strip, and two tools that
+    # never had an entry: without these four the tabs fell back to a letter badge
+    ("Word Count", "عداد الكلمات", "words"),
+    ("Quick", "أوامر سريعة", "bolt"),
+    ("JSON format", "تنسيق JSON", "braces"),
+    ("ID / time", "معرّف ووقت", "clock"),
 ]
 
 _BY_LABEL = {}

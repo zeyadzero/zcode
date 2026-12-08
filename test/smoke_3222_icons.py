@@ -11,8 +11,15 @@ from zcode import hub
 w = MainWindow(None); w.show(); app.processEvents()
 bad = []
 def chk(title, where):
-    if not (hub._match(hub._OFFICIAL, title) or hub._match(hub._GLYPHS, title)):
-        bad.append((where, title))
+    # judge the same order the app resolves an icon in (hub._tool_icon_raw): official
+    # logo, then the per-tab glyph from toolicons, then the two shorthand maps, and a
+    # letter badge only when all four miss. Checking only the shorthand maps flagged
+    # every tab that has a toolicons glyph, which is most of them.
+    from zcode import toolicons, logos
+    if (hub._match(logos.TOOL, title) or toolicons.glyph_for(title)
+            or hub._match(hub._OFFICIAL, title) or hub._match(hub._GLYPHS, title)):
+        return
+    bad.append((where, title))
 for lang in ("en", "ar"):
     try:
         w.apply_language(lang)
