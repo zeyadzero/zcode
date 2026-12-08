@@ -9,6 +9,7 @@ or hang the panel that draws it.
 
 No Qt here, so the tree and the block list can be tested without a screen.
 """
+import datetime
 import os
 import re
 
@@ -16,6 +17,11 @@ from .mdvault import parse_properties, split_frontmatter
 
 # trigger, the pair the menu shows, the markdown it writes, and where the caret
 # lands inside that markdown (None means "after it").
+# Templates live in this folder inside the vault. A template is an ordinary
+# page whose body is the shape a new page starts from, so it is edited in the
+# notes editor like anything else.
+TEMPLATES_DIR = "templates"
+
 SLASH = [
     ("h1", "Heading 1 | عنوان ١", "# ", None),
     ("h2", "Heading 2 | عنوان ٢", "## ", None),
@@ -36,6 +42,49 @@ def _first_heading(body):
     return ""
 
 
+def templates(root):
+    """Every page template as dict(name, title, body), sorted by name.
+
+    Read from disk on each call, so a template edited in the vault is the one
+    used next without a restart. A template's own frontmatter is not part of
+    the body: what a new page inherits is what the author wrote to be copied.
+    """
+    out = []
+    tdir = os.path.join(root or "", TEMPLATES_DIR)
+    if not root or not os.path.isdir(tdir):
+        return out
+    for fn in sorted(os.listdir(tdir)):
+        if not fn.lower().endswith(".md"):
+            continue
+        full = os.path.join(tdir, fn)
+        if not os.path.isfile(full):
+            continue
+        try:
+            text = open(full, encoding="utf-8").read()
+        except OSError:
+            continue
+        props = parse_properties(text)
+        _, body = split_frontmatter(text)
+        out.append({"name": fn[:-3],
+                    "title": str(props.get("title") or _first_heading(body) or fn[:-3]),
+                    "body": body})
+    return out
+
+
+def template_body(root, name, title, date=""):
+    """The named template's body with {{title}} and {{date}} filled in.
+
+    An unknown name is refused rather than falling back to a blank page: a page
+    that silently starts from nothing when the template is missing is the
+    failure the person cannot see.
+    """
+    for t in templates(root):
+        if t["name"] == name:
+            body = t["body"].replace("{{title}}", title or "")
+            return body.replace("{{date}}", date or datetime.date.today().isoformat())
+    raise ValueError("no template named %r" % (name,))
+
+
 def scan(root):
     """Every page under root as dict(rel, title, parent, order)."""
     out = []
@@ -43,6 +92,9 @@ def scan(root):
         return out
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [d for d in dirnames if not d.startswith(".")]
+        if dirpath == root:
+            # templates are the shape a page starts from, not pages themselves
+            dirnames[:] = [d for d in dirnames if d != TEMPLATES_DIR]
         for fn in sorted(filenames):
             if not fn.lower().endswith(".md"):
                 continue
@@ -130,7 +182,7 @@ def _slug(title):
     return s or "page"
 
 
-def new_page(vault, title, parent=""):
+def new_page(vault, title, parent="", template=""):
     """Create a page file and return its vault-relative path.
 
     The file name is the title with the characters a path cannot hold replaced by
@@ -152,8 +204,9 @@ def new_page(vault, title, parent=""):
     head = "---\ntitle: %s\n" % title
     if parent:
         head += "parent: %s\n" % parent
-    head += "---\n\n# %s\n" % title
-    vault.create(rel, head)
+    head += "---\n\n"
+    body = template_body(vault.root, template, title) if template else "# %s\n" % title
+    vault.create(rel, head + body)
     return rel
 
 
