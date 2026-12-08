@@ -141,7 +141,10 @@ Description: Z Code - native DevOps IDE
  permissions tool, and an embedded web preview.
  Developed by Eng. Zeyad Hossam
 CTRL
-dpkg-deb -Zxz --build dist/$PKG
+# 3.92.6: xz level 3, not the default 6. The 289 MB payload takes longer to compress at
+# level 6 than one build window on the build machine allows, and a half-written deb is
+# worse than a slightly larger one. Content is identical; the package is still xz.
+dpkg-deb -Zxz -z3 --build dist/$PKG
 OUTDIR="${ZCODE_OUT:-dist}"; mkdir -p "$OUTDIR"; [ "$OUTDIR/$PKG.deb" -ef "dist/$PKG.deb" ] || mv dist/$PKG.deb "$OUTDIR/$PKG.deb"
 bash "$(dirname "$0")/test/check_maintainer.sh" "$OUTDIR/$PKG.deb" || { echo "BUILD FAILED: maintainer email missing"; exit 1; }
 if dpkg-deb -c "$OUTDIR/$PKG.deb" | grep -E "\.pyc$|__pycache__"; then echo "BUILD FAILED: bytecode in payload"; exit 1; fi
