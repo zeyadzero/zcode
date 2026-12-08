@@ -70,7 +70,7 @@ class NotebooksPage(QWidget):
         self.save_btn.clicked.connect(self.save_nb)
         self.add_code = QPushButton("+ Code | + كود")
         self.add_code.clicked.connect(lambda: self.add_cell("code"))
-        self.add_md = QPushButton("+ Markdown | + Markdown")
+        self.add_md = QPushButton("+ Markdown | + ماركداون")
         self.add_md.clicked.connect(lambda: self.add_cell("markdown"))
         for b in (self.open_btn, self.new_btn, self.save_btn,
                   self.add_code, self.add_md):

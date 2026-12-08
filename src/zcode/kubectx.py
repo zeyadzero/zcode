@@ -143,7 +143,7 @@ class ContextBar(QWidget):
         m = QMenu(self)
         for c in self.state["contexts"]:
             mark = "✓ " if c["name"] == self.state["current"] else "   "
-            a = m.addAction("%s%s   [%s · ns %s]" % (mark, c["name"], c["cluster"], c["namespace"]))
+            a = m.addAction("%s%s   [%s · ns %s] | %s%s   [%s · نطاق %s]" % (mark, c["name"], c["cluster"], c["namespace"], mark, c["name"], c["cluster"], c["namespace"]))
             a.triggered.connect(lambda _=False, n=c["name"]: self._pick_context(n))
         m.exec_(self.ctx_btn.mapToGlobal(self.ctx_btn.rect().bottomLeft()))
 
