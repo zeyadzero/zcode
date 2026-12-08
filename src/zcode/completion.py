@@ -339,7 +339,9 @@ def shell_flag_suggestions(text_before, limit=30):
     for flag in sorted(opts):
         if flag.startswith(pref) and flag != pref:
             desc = (opts[flag].get("text") or "").strip()
-            out.append(Suggestion("flag", flag + ("  " + desc[:48] if desc else ""), flag[len(pref):]))
+            # row 214: the whole description travels in the label; the popup elides it with an
+            # ellipsis at its own edge and shows the full text as a tooltip, so no word is cut in half.
+            out.append(Suggestion("flag", flag + ("  " + desc if desc else ""), flag[len(pref):]))
             if len(out) >= limit:
                 break
     return out

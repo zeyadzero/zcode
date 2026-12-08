@@ -11,6 +11,7 @@ class CompletionPopup(QListWidget):
         self.setWindowFlags(Qt.ToolTip | Qt.FramelessWindowHint)
         self.editor = editor
         self.setUniformItemSizes(True)
+        self.setTextElideMode(Qt.ElideRight)  # row 214: a long flag description ends in … at the edge
         self.setMouseTracking(True)
         self.setMaximumHeight(240)
         self.setMinimumWidth(320)
@@ -36,6 +37,8 @@ class CompletionPopup(QListWidget):
             it = QListWidgetItem(icon, s.label)
             if s.kind == "template":
                 it.setToolTip(T("قالب سطر كامل | whole-line template"))
+            elif s.kind == "flag":
+                it.setToolTip(s.label)  # row 214: the full description, never the elided one
             self.addItem(it)
         if suggestions:
             self.setCurrentRow(0)
