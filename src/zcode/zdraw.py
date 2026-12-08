@@ -320,6 +320,11 @@ class ShapeItem(QGraphicsItem):
         elif change == QGraphicsItem.ItemPositionHasChanged:
             for e in self.edges:
                 e.update_line()
+            sc0 = self.scene()
+            if sc0 is not None and getattr(sc0, "panel", None) is not None:
+                cv = getattr(sc0.panel, "canvas", None)
+                if cv is not None:
+                    cv.grow_scene()
             if self.kind == "frame" and not self._moving_kids:
                 d = self.pos() - self._frame_anchor
                 self._frame_anchor = self.pos()
@@ -348,6 +353,11 @@ class ShapeItem(QGraphicsItem):
             self.h = max(28, self._rz_start[2] + d.y() * 2)
             for e in self.edges:
                 e.update_line()
+            sc1 = self.scene()
+            if sc1 is not None and getattr(sc1, "panel", None) is not None:
+                cv1 = getattr(sc1.panel, "canvas", None)
+                if cv1 is not None:
+                    cv1.grow_scene()
             self.update()
             ev.accept()
             return
@@ -471,6 +481,8 @@ class DrawCanvas(QGraphicsView):
         self.panel = panel
         self._scene = QGraphicsScene(self)
         self._scene.panel = panel
+        # the rect below is the starting size only: grow_scene() stretches it with the
+        # content, so the canvas is not a fixed 4,800x3,600 box (row 41)
         self._scene.setSceneRect(-2400, -1800, 4800, 3600)
         self.setScene(self._scene)
         self.setRenderHint(QPainter.Antialiasing)
@@ -480,6 +492,17 @@ class DrawCanvas(QGraphicsView):
         self._panning = False
         self._pre_drag = None
         self.refresh_theme()
+
+    def grow_scene(self):
+        """Stretch the scene rect to hold the content plus a margin, and never shrink it.
+
+        Without this the canvas is clamped to the 4,800x3,600 rect it starts with, which
+        is what the row measured. There is still a rect, because the scrollbars are driven
+        by one, but it follows the drawing instead of capping it."""
+        r = self._scene.itemsBoundingRect().adjusted(-2400, -1800, 2400, 1800)
+        r = r.united(self._scene.sceneRect())
+        if r != self._scene.sceneRect():
+            self._scene.setSceneRect(r)
 
     def refresh_theme(self):
         from .theme import ui as _ui
@@ -1347,6 +1370,7 @@ class DrawPanel(QWidget):
                 Edge(shapes[e["a"]], shapes[e["b"]], e.get("label", ""),
                      e.get("style", "straight"), e.get("color", "")))
         self._refresh_layers()
+        self.canvas.grow_scene()
         self.canvas.centerOn(QPointF(0, 0))
 
     # ---------- presentation (row 41) ----------
