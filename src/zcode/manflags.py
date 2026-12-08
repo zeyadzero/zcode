@@ -21,6 +21,9 @@ _HELP_TIMEOUT = 3    # --help is small; the page is the one that can be long
 _OPT_LINE = re.compile(r"^\s{0,10}((?:-[A-Za-z0-9?],?\s*)*--?[A-Za-z0-9][\w-]*"
                        r"(?:[= ][A-Za-z0-9_.\[\]<>|-]*)?(?:\s*,\s*--?[A-Za-z0-9][\w-]*)*)\s{1,}(.*)$")
 _FLAG = re.compile(r"--?[A-Za-z0-9][\w-]*")
+# a line that starts a new flag head ("-t, --tabs", "--sparse", "-d DELIMITER"): a description
+# must stop here instead of swallowing the next flag's line (row 216)
+_HEAD_START = re.compile(r"^\s{0,24}(?:-[A-Za-z0-9?],?\s*)?--?[A-Za-z0-9][\w-]*")
 
 
 def _run(argv, timeout=_TIMEOUT):
@@ -107,6 +110,8 @@ def _parse(text):
             body = []
             j = i + 1
             while j < len(lines) and lines[j].strip() and not only_flags.match(lines[j]):
+                if _HEAD_START.match(lines[j]):
+                    break
                 body.append(lines[j].strip())
                 j += 1
             desc = " ".join(body).strip()
@@ -124,6 +129,8 @@ def _parse(text):
             out.setdefault(flag, {"text": desc, "line": i + 1})
         j = i + 1
         while j < len(lines) and lines[j].startswith((" " * 12, "\t")) and lines[j].strip():
+            if _HEAD_START.match(lines[j]):
+                break
             j += 1
         if j > i + 1:
             more = " ".join(x.strip() for x in lines[i + 1:j])

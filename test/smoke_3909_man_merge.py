@@ -35,7 +35,9 @@ def one_source(cmd, which):
         manflags._CACHE.pop(cmd, None)
 
 
-PAIRS = [("csvcut", 6, 40), ("csvlook", 5, 48), ("ttx", 13, 22), ("yt-dlp", 286, 280)]
+# yt-dlp man was 286 before row 216's fix: the 286th was --no-break-per-input, a phantom
+# built from a swallowed line, so 285 is the honest page count.
+PAIRS = [("csvcut", 6, 40), ("csvlook", 5, 48), ("ttx", 13, 22), ("yt-dlp", 285, 280)]
 
 for cmd, man_n, help_n in PAIRS:
     man = one_source(cmd, "man")
