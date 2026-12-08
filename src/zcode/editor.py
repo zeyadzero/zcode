@@ -87,6 +87,10 @@ class CodeEditor(QsciScintilla):
     # ---------------- UI / lexer ----------------
     def _setup_ui(self):
         self.setUtf8(True)
+        # Row 73 (R47): an Arabic run inside a code line should read right-to-left in its own run.
+        # MEASURED 8 Dec: this build cannot do it - QScintilla 2.14.1 has no bidirectional support,
+        # SCI_SETBIDIRECTIONAL (2709) is a no-op and SCI_GETBIDIRECTIONAL (2708) returns 0 whatever
+        # is set. Left as a note so nobody spends another hour looking for the switch.
         self.setFrameShape(QFrame.NoFrame)
         vp = self.viewport()
         vp.setAutoFillBackground(True)
