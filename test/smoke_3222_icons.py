@@ -35,3 +35,6 @@ for e in ("pip", "npm", "cargo", "go"):
     if hub._match(hub._OFFICIAL, e) is None:
         bad.append(("pkg-nolog", e))
 print("FAILS:", bad or "none")
+# a guard that prints its failures and exits 0 is not a guard: this list sat in the
+# sweep as a pass while tabs were wearing letter badges instead of logos or glyphs
+sys.exit(1 if bad else 0)
