@@ -283,6 +283,9 @@ class WireGuardPage(QWidget):
             self.status.setText(
                 "wireguard-tools is not installed (sudo apt install wireguard-tools) | "
                 "wireguard-tools غير مثبّت (sudo apt install wireguard-tools)")
+            from .cliwidgets import install_button
+            self.install_btn = install_button("sudo apt install wireguard-tools", self)
+            row.insertWidget(0, self.install_btn)
         self.priv = ""
         self.pub = ""
 

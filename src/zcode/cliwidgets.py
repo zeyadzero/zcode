@@ -141,6 +141,18 @@ def tool_missing_widget(name, hint=None):
     return w
 
 
+def install_button(hint, parent=None):
+    """A button that opens the install dialog with this exact line (row 71).
+
+    Panels that used to print "sudo apt install X" inside a sentence use this so the
+    line is copyable and, when it needs no root, runnable - without retyping it.
+    """
+    b = QPushButton("Install | ثبّت")
+    b.setToolTip(hint)
+    b.clicked.connect(lambda: _open_install(parent or b, hint))
+    return b
+
+
 def _open_install(parent, hint):
     from .installdialog import InstallDialog
     InstallDialog(hint, parent).exec_()
