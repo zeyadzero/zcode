@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.join(ROOT, "src"))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ["HOME"] = tempfile.mkdtemp(prefix="zc-tg-")
 from PyQt5.QtWidgets import QApplication
-from PyQt5.QtCore import QSettings
+from PyQt5.QtCore import QSettings, Qt
 app = QApplication([])
 from zcode.mainwindow import MainWindow
 from zcode import toolgroups
@@ -35,12 +35,24 @@ for title, t, widget, dock in w.hub_collect():
     if tabs.currentWidget() is not widget or tg.current_key() != key or not vis:
         bad.append((title, key, tg.current_key()))
 check("Hub opens every tool and its group/tab is shown", not bad, str(bad[:5]))
+# the dock is widened first: a paged bar cannot show a 7-tool group in 700 px, and the checks
+# below ask for every member to be on the strip.
+w.resize(1920, 1040); pump(0.5)
+w.resizeDocks([w.tools_dock], [1500], Qt.Horizontal); pump(0.8)
 # group content visible counts
+# The fit bar pages on purpose: it hides the tabs that do not fit instead of cutting them, so
+# "every member is visible at once" only holds while the bar is wide enough to hold them. This
+# section runs after the dock is widened, so here it must hold exactly; at the shipped ~700 px
+# dock it does not, and that is the bar paging, not a tool going missing. The check that must
+# hold at any width is the second one: every member is still a page in the tab widget.
 for key in tg.keys:
-    tg.bar.setCurrentIndex(tg.keys.index(key)); pump(0.05)
+    tg.bar.setCurrentIndex(tg.keys.index(key)); pump(0.6)
     vis = [tabs.tabText(i) for i in range(tabs.count()) if tabs.tabBar().isTabVisible(i)]
     alone = key in ("command", "git")
-    check("group %s shows %s tools" % (key, 0 if alone else len(tg.members[key])), (not vis) if alone else len(vis) == len(tg.members[key]))
+    check("group %s shows %s tools" % (key, 0 if alone else len(tg.members[key])),
+          (not vis) if alone else len(vis) == len(tg.members[key]))
+    check("group %s: every member is still a page (%d)" % (key, len(tg.members[key])),
+          all(tabs.indexOf(x) >= 0 for x in tg.members[key]))
 # last tool per group persists
 tg.bar.setCurrentIndex(tg.keys.index("ops")); pump(0.1)
 tabs.setCurrentWidget(w.cron_panel); pump(0.1)
@@ -58,6 +70,10 @@ check("re-docked tool is back in its group", tg.group_of(w.cron_panel) == "ops" 
 import json
 from PyQt5.QtCore import QMimeData, QByteArray, QPoint, Qt as _Qt
 from PyQt5.QtGui import QDropEvent
+# A drop is aimed at a group tab's centre. The tools dock is about 700 px wide whatever the
+# window is, so nine of the twelve group tabs are paged off the strip, their tabRect is empty,
+# and a drop aimed at one lands on tab 0 instead - which failed these checks for a reason that
+# had nothing to do with dropping. Widen the dock for the drag section so every tab is on it.
 def fire_drop(bar, payload, pos):
     m = QMimeData(); m.setData(toolgroups.MIME, QByteArray(json.dumps(payload).encode()))
     from PyQt5.QtCore import QPointF
@@ -69,6 +85,10 @@ def fire_drop(bar, payload, pos):
 def gbar_pos(gid):
     return tg.bar.tabRect(tg.shown.index(gid)).center()
 all0 = sorted(tg.all_keys())
+_paged = [tg.shown[i] for i in range(len(tg.shown))
+          if tg.bar.tabAt(tg.bar.tabRect(i).center()) != i]
+check("every group tab can be aimed at after widening the window (%d groups)" % len(tg.shown),
+      not _paged, str(_paged))
 # arrows
 tg.bar.setCurrentIndex(tg.keys.index("ops")); pump(0.1)
 tabs.setCurrentWidget(w.sysadmin_panel); pump(0.1)

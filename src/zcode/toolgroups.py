@@ -125,6 +125,7 @@ class ToolGroups(QWidget):
         row.setSpacing(0)
         from .fitbar import FitTabBar
         self.bar = FitTabBar(min_width=104, paging=True, measure="self")   # whole group tabs, arrows for the rest: never a cut tab at the edge
+        self.tabs.tabBar().allow = self._allowed      # row 213: paging must respect the group filter
         self.bar.setObjectName("toolGroups")
         self.bar.setExpanding(False)
         # 3.92.0: scroll buttons off + our own hidden tabs meant every group after
@@ -334,6 +335,18 @@ class ToolGroups(QWidget):
 
     def current_entry(self):
         return self.entry(self.current_key())
+
+    def _allowed(self, i):
+        """Row 213: may tab i be shown at all, in the group that is selected now? The fit bar
+        asks this before it re-shows a tab it hid earlier, so its paging and the group filter
+        cannot fight over the same tab."""
+        e = self.current_entry()
+        if not e:
+            return False
+        if self.is_alone(e):
+            return False
+        show = set(id(self.pages[k]) for k in self.present(e))
+        return id(self.tabs.widget(i)) in show
 
     def _apply_visibility(self):
         e = self.current_entry()

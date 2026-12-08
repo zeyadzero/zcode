@@ -27,6 +27,7 @@ class FitTabBar(QTabBar):
         self._measure = measure
         self._offset = 0
         self._mine = set()        # tabs this bar hid, so it may show them again
+        self.allow = None         # owner's predicate: may this tab be shown at all? (row 213)
         self._fitting = False
         if paging:
             # 3.92.x: our own arrows page exactly one tab per click and stay put at either
@@ -108,7 +109,7 @@ class FitTabBar(QTabBar):
         # The same floor tabSizeHint applies, or the window is measured with widths the
         # tabs do not actually get and the last tab is clipped under the arrow.
         return [(i, max(self._min_width, sup(i).width())) for i in range(self.count())
-                if self.isTabVisible(i) or i in self._mine]
+                if (self.isTabVisible(i) or i in self._mine) and (self.allow is None or self.allow(i))]
 
     def _window(self):
         """(start, end) slice of the visible pool that fits, from the offset."""
@@ -150,7 +151,11 @@ class FitTabBar(QTabBar):
             self._fitting = True
             try:
                 for i in sorted(self._mine):
-                    self.setTabVisible(i, True)
+                    # row 213: only undo our own hiding for tabs the owner still allows.
+                    # Re-showing a tab the group filter has hidden is what left all twelve
+                    # tools on the strip while the group bar said Remote.
+                    if self.allow is None or self.allow(i):
+                        self.setTabVisible(i, True)
                 self._mine.clear()
             finally:
                 self._fitting = False
