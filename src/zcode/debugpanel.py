@@ -324,7 +324,8 @@ class DebugPanel(QWidget):
             if cmd is None:
                 self._say(T(
                     "PHP needs php-cli and the Xdebug extension (sudo apt install php-cli php-xdebug) | "
-                    "PHP تتطلب php-cli وإضافة Xdebug (sudo apt install php-cli php-xdebug)"))
+                    "PHP تتطلب php-cli وإضافة Xdebug (sudo apt install php-cli php-xdebug)"),
+                    hint="sudo apt install php-cli php-xdebug")
                 return
         else:
             cmd = python_adapter_cmd() if ext == ".py" else None
