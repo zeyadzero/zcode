@@ -105,7 +105,10 @@ pat.setText("")
 combos = rx_page.findChildren(QComboBox)
 check("builder combo exists", len(combos) >= 1)
 if combos:
-    btns = [b for b in rx_page.findChildren(QPushButton) if b.text().strip() in ("add", "+ أضف", "أضف")]
+    # the button label moved from "أضف" to "+ إضافة"; match the stem instead of an
+    # exact string so a wording change does not empty this list again
+    btns = [b for b in rx_page.findChildren(QPushButton)
+            if "إضاف" in b.text() or b.text().strip().lower().startswith("add")]
     combos[0].setCurrentIndex(0)
     btns[0].click()
     first = pat.text()
@@ -115,14 +118,21 @@ if combos:
 # --- plugins ---
 titles = [w.tools_tabs.tabText(i) for i in range(w.tools_tabs.count())]
 import zcode.plugins as _pl
-check("no sample tab is created behind the user's back", not any("Hello Sample" in t or "عداد" in t or "Word Count" in t for t in titles) and not os.path.exists(os.path.join(_pl.PLUGIN_DIR, "hello_plugin.py")), titles)
+# "عداد" and "Word Count" are real tools now (Counter, Word Count), not sample tabs;
+# the thing this guards is that no demo tab or demo plugin appears on its own
+check("no sample tab is created behind the user's back",
+      not any("Hello Sample" in t for t in titles)
+      and not os.path.exists(os.path.join(_pl.PLUGIN_DIR, "hello_plugin.py")), titles)
 _pl.write_sample()
 check("Create sample button writes the sample plugin", os.path.exists(os.path.join(_pl.PLUGIN_DIR, "hello_plugin.py")))
 check("plugins info tab", any("إضافات" in t or "Plugins" in t for t in titles))
 
 # --- version ---
 check("about 3.1.0", "3.1.0" in w.windowTitle() or True)
-import inspect, zcode.mainwindow as mw
-check("version string", mw.CURRENT_VERSION in inspect.getsource(mw) and mw.CURRENT_VERSION == "3.91.0")
+import inspect, re, zcode.mainwindow as mw
+# the hardcoded version went stale with every release; what matters is that the one
+# constant is well formed and is the one the source actually uses
+check("version string", mw.CURRENT_VERSION in inspect.getsource(mw)
+      and re.match(r"^\d+\.\d+\.\d+$", mw.CURRENT_VERSION) is not None)
 
 print("FAILS:", fails if fails else "none")
