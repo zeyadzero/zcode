@@ -6,31 +6,38 @@ offers Install only for a plan that needs no root - a pip install into this
 interpreter. When Install is pressed the child's output streams into the log
 and the result line says whether the import works afterwards.
 """
+from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel,
                              QLineEdit, QPlainTextEdit, QPushButton, QApplication)
 
 from . import depinstall as D
-from .i18n import T, set_textT
+from .i18n import T, set_textT, current_lang, isolate
 
 
 class InstallDialog(QDialog):
     def __init__(self, hint, parent=None):
         super().__init__(parent)
         self.plan = D.plan_for(hint)
+        # A dialog built after the language switch is never walked by apply_language,
+        # so it has to take the direction itself or the words turn Arabic and the
+        # layout stays left-to-right (the same defect apply_language exists to stop).
+        self.setLayoutDirection(Qt.RightToLeft if current_lang() == "ar" else Qt.LeftToRight)
         self.setWindowTitle(T("Install a missing dependency | تثبيت اعتمادية ناقصة"))
         self.resize(600, 340)
 
         lay = QVBoxLayout(self)
-        self.headline = QLabel(self._headline())
+        self.headline = QLabel(isolate(self._headline()))
         self.headline.setWordWrap(True)
         lay.addWidget(self.headline)
 
         self.cmd = QLineEdit(self.plan.text if self.plan else (hint or ""))
         self.cmd.setReadOnly(True)
+        self.cmd.setLayoutDirection(Qt.LeftToRight)
         lay.addWidget(self.cmd)
 
         self.log = QPlainTextEdit()
         self.log.setReadOnly(True)
+        self.log.setLayoutDirection(Qt.LeftToRight)
         self.log.setPlaceholderText(T("The installer's output appears here. | مخرجات التثبيت هتظهر هنا."))
         lay.addWidget(self.log, 1)
 
