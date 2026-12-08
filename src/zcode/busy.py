@@ -43,6 +43,29 @@ def busy(widget, text, done_text=None):
 RAW_LOG = []     # raw "failed (exit N): command" lines, newest last; also appended to ~/.config/zcode/command.log
 
 
+def show_pair(bar, pair, ms=10000):
+    """Status-bar text that survives a language switch.
+
+    showMessage takes plain text, so a message written in one language stays in that language
+    until it expires - an English line sitting in an Arabic window for ten seconds. The pair is
+    kept on the bar and i18n.apply_language re-shows it in the new language.
+    """
+    from .i18n import T
+    if bar is None:
+        return
+    try:
+        bar._zc_pair = (pair, ms)
+    except Exception:
+        pass
+    bar.showMessage(T(pair), ms)
+
+
+def _failed_pair(rc, nm):
+    if rc == 128 and nm.split(" ")[0].endswith("git"):
+        return "this folder is not a Git repository | هذا المجلد ليس مستودع Git"
+    return "failed | فشل" + " (exit %s): %s" % (rc, nm)
+
+
 def _failed_text(rc, nm):
     from .i18n import T
     """Status-bar text for a failed command. A git exit 128 is almost always 'not a repository' (a background probe
@@ -109,9 +132,9 @@ def install_subprocess_feedback(window):
         if bar is not None:
             rc = getattr(r, "returncode", 0)
             if rc not in (0, None):
-                bar.showMessage(_failed_text(rc, nm), 10000)
+                show_pair(bar, _failed_pair(rc, nm), 10000)
             elif dt > 1.0:
-                bar.showMessage("تم ✓ | done: %s (%.1fs)" % (nm, dt), 6000)
+                show_pair(bar, "تم ✓ | done: %s (%.1fs)" % (nm, dt), 6000)
         return r
 
     subprocess.run = run
@@ -145,9 +168,9 @@ def install_qprocess_feedback(window):
                 if b is None:
                     return
                 if code != 0:
-                    b.showMessage(_failed_text(code, nm), 10000)
+                    show_pair(b, _failed_pair(code, nm), 10000)
                 elif time.time() - t0 > 1.0:
-                    b.showMessage("تم ✓ | done: %s (%.1fs)" % (nm, time.time() - t0), 6000)
+                    show_pair(b, "تم ✓ | done: %s (%.1fs)" % (nm, time.time() - t0), 6000)
 
             def err(e):
                 b = _bar(window)

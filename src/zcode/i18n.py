@@ -409,6 +409,17 @@ def apply_language(root, lang, app=None):
     # until the tab bar is rebuilt instead of re-labelled.
 
 
+    # A status-bar message written by busy.show_pair keeps its pair on the bar; re-show it so a
+    # ten-second line is not left in the previous language inside a switched window.
+    from PyQt5.QtWidgets import QStatusBar as _SB
+    for _sb in root.findChildren(_SB):
+        _p = getattr(_sb, "_zc_pair", None)
+        if _p:
+            try:
+                _sb.showMessage(pick(_p[0], lang), _p[1])
+            except Exception:
+                pass
+
     # 3.92: Arabic mirrors the interface, not only the words (see apply_direction)
     apply_direction(root, lang, app)
 
