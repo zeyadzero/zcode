@@ -829,6 +829,7 @@ class DrawPanel(QWidget):
         tb.addSeparator()
         act("auto | تلقائي", self.auto_build, tip="auto-build from project | ابني من المشروع")
         act("layout | ترتيب", self.auto_layout, tip="lay the drawing out by its own connectors | رتّب العناصر على الوصلات")
+        act("mind map | خريطة ذهنية", self.mind_map, tip="a radial map around the selected shape | خريطة حوالين العنصر المحدد")
         self.tpl = QComboBox()
         self.tpl.addItem("template... | قالب")
         self.tpl.addItems(sorted(TEMPLATES))
@@ -1413,6 +1414,70 @@ class DrawPanel(QWidget):
         self.canvas.grow_scene()
         set_textT(self.status, "ترتيب تلقائي: %d عنصر في %d عمود | auto layout: %d items in %d columns"
                   % (len(nodes), len(cols), len(nodes), len(cols)))
+
+    def mind_map(self):
+        """A radial map around the selected shape (row 41): its neighbours on the first
+        ring, their neighbours on a wider ring near their parent's angle. The centre
+        stays exactly where it is, so the map grows around the idea rather than moving it."""
+        import math
+        shapes = [i for i in self.items() if i.kind != "frame"]
+        sel = [n for n in self._selected_shapes() if n.kind != "frame"]
+        if not sel:
+            # same rule as auto layout: the selected shape, else the busiest one
+            if not shapes:
+                set_textT(self.status, "مفيش عناصر تعملها خريطة | nothing to map")
+                return
+            deg = {}
+            for e in self.edges():
+                deg[id(e.a)] = deg.get(id(e.a), 0) + 1
+                deg[id(e.b)] = deg.get(id(e.b), 0) + 1
+            # deterministic tie-break so the same drawing always gives the same map:
+            # busiest, then topmost, then leftmost
+            centre = sorted(shapes, key=lambda n: (-deg.get(id(n), 0),
+                                                  round(n.pos().y()), round(n.pos().x())))[0]
+        else:
+            centre = sel[0]
+        nodes = [i for i in shapes if i is not centre]
+        if not nodes:
+            set_textT(self.status, "مفيش عناصر تانية تعملها خريطة | nothing else to place around it")
+            return
+        self._snapshot_push()
+        adj = {id(n): [] for n in nodes}
+        for e in self.edges():
+            if id(e.a) == id(centre) and id(e.b) in adj:
+                adj[id(e.b)].append(centre)
+            elif id(e.b) == id(centre) and id(e.a) in adj:
+                adj[id(e.a)].append(centre)
+            elif id(e.a) in adj and id(e.b) in adj:
+                adj[id(e.a)].append(e.b)
+                adj[id(e.b)].append(e.a)
+        ring1 = [n for n in nodes if centre in adj[id(n)]]
+        placed = {id(centre): 0.0}
+        cx, cy = centre.pos().x(), centre.pos().y()
+        R1, R2 = 260.0, 520.0
+        for k, n in enumerate(ring1):
+            ang = -math.pi / 2 + (2 * math.pi * k / max(1, len(ring1)))
+            placed[id(n)] = ang
+            n.setPos(QPointF(cx + R1 * math.cos(ang), cy + R1 * math.sin(ang)))
+        rest = [n for n in nodes if id(n) not in placed]
+        for n in rest:
+            parent_ang = None
+            for p in adj[id(n)]:
+                if id(p) in placed:
+                    parent_ang = placed[id(p)]
+                    break
+            if parent_ang is None:
+                continue
+            sibs = [m for m in rest if any(id(p) in placed and placed[id(p)] == parent_ang
+                                          for p in adj[id(m)])]
+            i = sibs.index(n)
+            spread = min(0.6, 0.9 / max(1, len(sibs)))
+            ang = parent_ang + (i - (len(sibs) - 1) / 2.0) * spread
+            placed[id(n)] = ang
+            n.setPos(QPointF(cx + R2 * math.cos(ang), cy + R2 * math.sin(ang)))
+        self.canvas.grow_scene()
+        set_textT(self.status, "خريطة ذهنية: %d عنصر حوالين المركز | mind map: %d shapes around the centre"
+                  % (len(placed) - 1, len(placed) - 1))
 
     # ---------- presentation (row 41) ----------
     def _present_frames_list(self):
