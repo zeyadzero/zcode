@@ -1,0 +1,171 @@
+"""Qt-native code editor: QPlainTextEdit + QSyntaxHighlighter.
+
+Why it exists: QScintilla 2.14.1 has no bidirectional support (SCI_SETBIDIRECTIONAL
+is a no-op and SCI_GETBIDIRECTIONAL returns 0 for every value), so an Arabic run
+inside a code line is stored correctly and drawn in the wrong order. Qt's own text
+engine shapes and orders Arabic, so this editor draws what the buffer holds.
+
+It is an alternative, not a replacement: the Scintilla editor stays where it is and
+the choice belongs in the settings, with this one as the default because it is the
+one that draws Arabic correctly.
+
+What it carries today: line numbers, syntax highlighting, undo/redo, find, and
+opening a large file without hanging. What it does not carry yet is written on the
+register row rather than guessed at here.
+"""
+from PyQt5.QtCore import QRect, QSize, Qt
+from PyQt5.QtGui import (QColor, QFont, QFontDatabase, QPainter, QTextCharFormat,
+                         QTextCursor, QTextFormat, QSyntaxHighlighter)
+from PyQt5.QtWidgets import QPlainTextEdit, QTextEdit, QWidget
+
+PY_KEYWORDS = (
+    "and", "as", "assert", "async", "await", "break", "class", "continue", "def",
+    "del", "elif", "else", "except", "finally", "for", "from", "global", "if",
+    "import", "in", "is", "lambda", "None", "nonlocal", "not", "or", "pass",
+    "raise", "return", "True", "False", "try", "while", "with", "yield", "self",
+)
+
+SH_KEYWORDS = (
+    "if", "then", "else", "elif", "fi", "for", "in", "do", "done", "while", "case",
+    "esac", "function", "return", "export", "local", "echo", "cd", "set", "source",
+)
+
+
+class CodeHighlighter(QSyntaxHighlighter):
+    """One pass, cheap rules: comments, strings, numbers, keywords."""
+
+    def __init__(self, document, language="python", dark=True):
+        super().__init__(document)
+        self.language = language
+        kw = PY_KEYWORDS if language == "python" else SH_KEYWORDS
+        self.f_kw = QTextCharFormat()
+        self.f_kw.setForeground(QColor("#c792ea" if dark else "#7b1fa2"))
+        self.f_kw.setFontWeight(QFont.Bold)
+        self.f_str = QTextCharFormat()
+        self.f_str.setForeground(QColor("#c3e88d" if dark else "#2e7d32"))
+        self.f_num = QTextCharFormat()
+        self.f_num.setForeground(QColor("#f78c6c" if dark else "#b25000"))
+        self.f_com = QTextCharFormat()
+        self.f_com.setForeground(QColor("#7f8a9a" if dark else "#607d8b"))
+        self.f_com.setFontItalic(True)
+        self.rules = [(r"\b(%s)\b" % "|".join(kw), self.f_kw),
+                      (r"\b\d+(\.\d+)?\b", self.f_num)]
+
+    def highlightBlock(self, text):
+        for pattern, fmt in self.rules:
+            import re
+            for m in re.finditer(pattern, text):
+                self.setFormat(m.start(), m.end() - m.start(), fmt)
+        # strings: single and double quotes, no nesting
+        import re
+        for m in re.finditer(r"'[^'\n]*'|\"[^\"\n]*\"", text):
+            self.setFormat(m.start(), m.end() - m.start(), self.f_str)
+        # comments last so they win over the rules above
+        i = text.find("#")
+        if i >= 0:
+            self.setFormat(i, len(text) - i, self.f_com)
+
+
+class LineNumberArea(QWidget):
+    def __init__(self, editor):
+        super().__init__(editor)
+        self.editor = editor
+
+    def sizeHint(self):
+        return QSize(self.editor.line_number_area_width(), 0)
+
+    def paintEvent(self, event):
+        self.editor.paint_line_numbers(event)
+
+
+class QtCodeEditor(QPlainTextEdit):
+    """A code editor that draws Arabic the way the buffer holds it."""
+
+    def __init__(self, parent=None, language="python"):
+        super().__init__(parent)
+        self.language = language
+        self._ln = LineNumberArea(self)
+        self.setLineWrapMode(QPlainTextEdit.NoWrap)
+        self.setTabStopDistance(4 * self.fontMetrics().horizontalAdvance(" "))
+        self.blockCountChanged.connect(lambda _n: self._update_ln_width())
+        self.updateRequest.connect(self._on_update_request)
+        self.cursorPositionChanged.connect(self._highlight_current_line)
+        self.highlighter = CodeHighlighter(self.document(), language)
+        self._update_ln_width()
+        self._highlight_current_line()
+
+    # ---- line numbers -------------------------------------------------
+    def line_number_area_width(self):
+        digits = max(2, len(str(max(1, self.blockCount()))))
+        return 8 + self.fontMetrics().horizontalAdvance("9") * digits
+
+    def _update_ln_width(self):
+        self.setViewportMargins(self.line_number_area_width(), 0, 0, 0)
+
+    def _on_update_request(self, rect, dy):
+        if dy:
+            self._ln.scroll(0, dy)
+        else:
+            self._ln.update(0, rect.y(), self._ln.width(), rect.height())
+        if rect.contains(self.viewport().rect()):
+            self._update_ln_width()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        cr = self.contentsRect()
+        self._ln.setGeometry(QRect(cr.left(), cr.top(),
+                                   self.line_number_area_width(), cr.height()))
+
+    def paint_line_numbers(self, event):
+        painter = QPainter(self._ln)
+        painter.fillRect(event.rect(), QColor("#11151b") if self._dark() else QColor("#f2f4f7"))
+        painter.setPen(QColor("#6b7684") if self._dark() else QColor("#7a8593"))
+        block = self.firstVisibleBlock()
+        number = block.blockNumber() + 1
+        top = int(self.blockBoundingGeometry(block).translated(self.contentOffset()).top())
+        bottom = top + int(self.blockBoundingRect(block).height())
+        while block.isValid() and top <= event.rect().bottom():
+            if block.isVisible() and bottom >= event.rect().top():
+                painter.drawText(0, top, self._ln.width() - 5, self.fontMetrics().height(),
+                                 Qt.AlignRight, str(number))
+            block = block.next()
+            top = bottom
+            bottom = top + int(self.blockBoundingRect(block).height())
+            number += 1
+
+    def _dark(self):
+        return self.palette().base().color().lightness() < 128
+
+    def _highlight_current_line(self):
+        sel = QTextEdit.ExtraSelection()
+        sel.format.setBackground(QColor(255, 255, 255, 12) if self._dark()
+                                 else QColor(31, 111, 235, 24))
+        sel.format.setProperty(QTextFormat.FullWidthSelection, True)
+        sel.cursor = self.textCursor()
+        sel.cursor.clearSelection()
+        self.setExtraSelections([sel])
+
+    # ---- small helpers the panels use --------------------------------
+    def current_line_number(self):
+        return self.textCursor().blockNumber() + 1
+
+    def find(self, text, case_insensitive=True):
+        """Select the next occurrence from the cursor; wrap to the top once."""
+        from PyQt5.QtGui import QTextDocument
+        flags = QTextDocument.FindFlags()
+        if not case_insensitive:
+            flags = QTextDocument.FindCaseSensitively
+        ok = self.find_text(text, flags)
+        if not ok:
+            cur = self.textCursor()
+            cur.movePosition(QTextCursor.Start)
+            self.setTextCursor(cur)
+            ok = self.find_text(text, flags)
+        return ok
+
+    def find_text(self, text, flags):
+        return super().find(text, flags)
+
+    def set_language(self, language):
+        self.language = language
+        self.highlighter = CodeHighlighter(self.document(), language)
