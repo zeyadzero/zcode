@@ -17,6 +17,11 @@ EMPTY = tempfile.mkdtemp()
 os.environ["PATH"] = EMPTY      # docker, aws, wg, crontab truly absent for the panels below
 from zcode import panels, cronpanel, certpanel, busy
 def labels(w): return [l for l in w.findChildren(QLabel) if l.text()]
+BIDI = dict.fromkeys(map(ord, "\u200e\u200f\u202a\u202b\u202c\u202d\u202e"), None)
+def flat(s):
+    """Arabic text isolates each Latin run with LRM marks, so "aws cli" is not a contiguous
+    substring there even though the words are right; search the text without the marks."""
+    return s.translate(BIDI)
 for lang in ("en", "ar"):
     from zcode import i18n; i18n._CURRENT = lang
     d = panels.DockerPanel(); d.resize(380, 400); d.show(); app.processEvents()
@@ -24,7 +29,7 @@ for lang in ("en", "ar"):
     wg = certpanel.WireGuardPage(); wg.resize(380, 400); wg.show()
     aws = panels.AWSPanel(); aws.resize(380, 500); aws.show(); app.processEvents()
     for nm, w, key in (("docker", d, "Docker"), ("cron", c, "crontab"), ("wireguard", wg, "wireguard-tools"), ("aws", aws, "aws cli")):
-        ls = [l for l in labels(w) if key in l.text() and ("not installed" in l.text() or "غير مثبّت" in l.text() or " | " in l.text())]
+        ls = [l for l in labels(w) if key in flat(l.text()) and ("not installed" in flat(l.text()) or "غير مثبّت" in flat(l.text()) or " | " in flat(l.text()))]
         chk(ls and ls[0].wordWrap(), "%s/%s: not-installed text present and wraps" % (nm, lang))
         if ls:
             t = ls[0].text()
