@@ -64,12 +64,15 @@ class AISettingsDialog(QDialog):
         for p in ai.PROVIDERS:
             self.provider.addItem(p, p)
         self.provider.setCurrentText(ai.get_provider(st))
+        self.provider.currentIndexChanged.connect(self._fill_free_models)
         _l = QLabel(); set_textT(_l, "Provider | المزوّد"); form.addRow(_l, self.provider)
         self.base = QLineEdit(ai.get_base_url(st))
         _l = QLabel(); set_textT(_l, "Base URL | الرابط"); form.addRow(_l, self.base)
         mrow = QHBoxLayout()
         self.model = QComboBox()
         self.model.setEditable(True)
+        if ai.get_provider(st) == "openrouter" and not ai.get_model(st):
+            self.model.addItems(ai.free_models())
         self.model.addItem(ai.get_model(st))
         self.model.setCurrentText(ai.get_model(st))
         mrow.addWidget(self.model, 1)
@@ -165,6 +168,16 @@ class AISettingsDialog(QDialog):
                       "تم الوصول إلى المزوّد. ردّ بـ: %s" % (text, text))
         else:
             set_textT(self.test_lbl, text)
+
+    def _fill_free_models(self, *_):
+        """OpenRouter's free ids are known, so the picker offers them at once
+        instead of an empty box until the user presses Fetch models."""
+        if self.provider.currentData() != "openrouter":
+            return
+        cur = self.model.currentText().strip()
+        self.model.clear()
+        self.model.addItems(ai.free_models())
+        self.model.setCurrentText(cur or ai.DEFAULTS["openrouter"][1])
 
     def fetch_models(self):
         provider, base, _model, key = self._values()
@@ -505,7 +518,7 @@ class AIPanel(QWidget):
         if self.last_reply.strip():
             self.messages.append({"role": "assistant", "content": self.last_reply})
             self._write(T(" … (cut off by the error) | … (انقطع بسبب الخطأ)"))
-        self.history.appendPlainText(T("Error: | خطأ:") + " " + msg)
+        self.history.appendPlainText(T("Error: | خطأ:") + " " + T(msg))
         self._need_prefix = True
         if getattr(self, "_asked", ""):
             # the question goes back in the box, so one click sends it again

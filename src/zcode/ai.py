@@ -15,13 +15,40 @@ import time
 import urllib.error
 import urllib.request
 
-PROVIDERS = ("openai", "anthropic", "custom")
+PROVIDERS = ("openrouter", "openai", "anthropic", "custom")
 
 DEFAULTS = {
+    # OpenRouter is first because it is the one provider Zeyad's own free key
+    # covers: its /api/v1/chat/completions is OpenAI-compatible, and every id
+    # in FREE_MODELS ends in ":free", so a chat costs $0.
+    "openrouter": ("https://openrouter.ai/api", "nvidia/nemotron-3-ultra-550b-a55b:free"),
     "openai": ("https://api.openai.com", "gpt-4o-mini"),
     "anthropic": ("https://api.anthropic.com", "claude-sonnet-4-5"),
     "custom": ("http://localhost:11434", ""),
 }
+
+# The free tier, as the key itself reports it. Any id ending in ":free" is $0;
+# the first one is the model the key was tested with on 2026-12-09.
+FREE_MODELS = (
+    "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+    "nvidia/nemotron-3.5-lightning:free",
+    "nvidia/nemotron-3.5-super-vl:free",
+    "meta/muse-ember-1.1:free",
+    "google/gemma-4-31b-it:free",
+    "google/gemma-4-26b-a4b-it:free",
+    "liquid/lfm-3-1.7b:free",
+    "particle-ai/particle-1:free",
+    "recursive/flint-v1.1:free",
+    "scaledown/toolcall:free",
+    "openrouter/free",
+)
+
+
+def free_models():
+    """Model ids that cost nothing on this provider (OpenRouter's free tier)."""
+    return list(FREE_MODELS)
+
 
 # session-only API key (never persisted)
 _SESSION_KEY = [""]
@@ -76,8 +103,8 @@ def load_key_from_settings(st):
 
 
 def get_provider(st):
-    p = st.value("ai/provider", "openai")
-    return p if p in PROVIDERS else "openai"
+    p = st.value("ai/provider", "openrouter")
+    return p if p in PROVIDERS else "openrouter"
 
 
 def set_provider(st, p):
@@ -218,6 +245,20 @@ def _post_json(url, payload, headers, timeout=60):
             body = e.read().decode("utf-8", "replace")[:300]
         except Exception:
             body = ""
+        # A bare "HTTP 429" left the user staring at a spinner. Say what the
+        # limit is and what to do, in both languages, so the panel can pick one.
+        if e.code == 429:
+            raise AIError(
+                "The provider is rate limiting this key (HTTP 429): OpenRouter allows "
+                "20 requests a minute and 50 a day on the free tier. Wait a minute and "
+                "send it again. | المزوّد رفض الطلب لأنه فوق الحد (HTTP 429): OpenRouter "
+                "بيسمح بـ٢٠ طلب في الدقيقة و٥٠ في اليوم على الحساب المجاني. استنى دقيقة "
+                "وابعت تاني.")
+        if e.code in (401, 403):
+            raise AIError(
+                "The provider rejected the key (HTTP %s): %s Check the key in AI Settings. "
+                "| المزوّد رفض المفتاح (HTTP %s): %s راجع المفتاح في إعدادات AI."
+                % (e.code, body or e.reason, e.code, body or e.reason))
         raise AIError("HTTP %s from the provider: %s" % (e.code, body or e.reason))
     except urllib.error.URLError as e:
         raise AIError("Could not reach the provider: %s" % e.reason)
@@ -344,6 +385,20 @@ def chat_stream(messages, st, on_delta, cancel=None, timeout=120):
             body = e.read().decode("utf-8", "replace")[:300]
         except Exception:
             body = ""
+        # A bare "HTTP 429" left the user staring at a spinner. Say what the
+        # limit is and what to do, in both languages, so the panel can pick one.
+        if e.code == 429:
+            raise AIError(
+                "The provider is rate limiting this key (HTTP 429): OpenRouter allows "
+                "20 requests a minute and 50 a day on the free tier. Wait a minute and "
+                "send it again. | المزوّد رفض الطلب لأنه فوق الحد (HTTP 429): OpenRouter "
+                "بيسمح بـ٢٠ طلب في الدقيقة و٥٠ في اليوم على الحساب المجاني. استنى دقيقة "
+                "وابعت تاني.")
+        if e.code in (401, 403):
+            raise AIError(
+                "The provider rejected the key (HTTP %s): %s Check the key in AI Settings. "
+                "| المزوّد رفض المفتاح (HTTP %s): %s راجع المفتاح في إعدادات AI."
+                % (e.code, body or e.reason, e.code, body or e.reason))
         raise AIError("HTTP %s from the provider: %s" % (e.code, body or e.reason))
     except urllib.error.URLError as e:
         raise AIError("Could not reach the provider: %s" % e.reason)
