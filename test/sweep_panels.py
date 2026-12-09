@@ -120,10 +120,19 @@ for _pi in _idx:
                 rec_.setdefault("skipped", []).append(label + " [destructive]"); continue
             if "terminal" in label.lower() or (title == "Command" and label == "+") or (kind == "dock" and title == "Terminal"): rec_.setdefault("skipped", []).append(label); continue
             print("  click", title, "/", label, flush=True); shown.clear(); errors.clear(); s0 = sig(pg)
-            try: b.click(); pump(1.2)
+            # a click can act and be done before the state is compared: a command runs, the status
+            # bar says so, and by the time we look it is back to idle. Watch the status line during
+            # the pump instead of only before and after.
+            _seen = set()
+            def _watch(sec):
+                t_end = time.time() + sec
+                while time.time() < t_end:
+                    app.processEvents(); time.sleep(.01)
+                    _seen.add(w.statusBar().currentMessage())
+            try: b.click(); _watch(1.2)
             except BaseException as e: errors.append(repr(e))
             s1 = sig(pg)
-            eff = bool(shown) or s0 != s1
+            eff = bool(shown) or s0 != s1 or len(_seen) > 1
             if errors: rec_["errors"].append("%s: %s" % (label, errors[0].strip().splitlines()[-1][:150]))
             elif not eff: rec_["noeffect"].append(label)
             else: rec_["ok"] += 1
