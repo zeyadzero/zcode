@@ -341,7 +341,7 @@ class JsonGraph(QWidget):
     def find(self):
         needle = self.find_e.text().strip().lower()
         if not needle:
-            set_textT(self.status, "اكتب حاجة تبحث عنها | type something to search for")
+            set_textT(self.status, "اكتب شيئًا للبحث عنه | type something to search for")
             return
         hits = 0
         first = None

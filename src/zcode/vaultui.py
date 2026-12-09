@@ -291,7 +291,7 @@ class VaultPage(QWidget):
         self.tpl_menu_btn.clicked.connect(self._templates_menu)
         act.addWidget(self.tpl_menu_btn)
         self.prev_btn = QPushButton("معاينة | preview")
-        self.prev_btn.setToolTip("شوف الملاحظة زي الصفحة، بالإمبيدات والصور اللي جواها | "
+        self.prev_btn.setToolTip("اعرض الملاحظة كما تُعرض الصفحة، بما فيها الصور والمحتوى المضمَّن | "
                                  "see the note as the page it describes, with what it embeds")
         self.prev_btn.clicked.connect(self.toggle_preview)
         act.addWidget(self.prev_btn)
@@ -868,7 +868,7 @@ class VaultPage(QWidget):
             return
         new = name.strip()
         if os.sep in new or (os.altsep and os.altsep in new):
-            set_textT(self.status, "a name, not a path | اسم بس، مش مسار")
+            set_textT(self.status, "a name, not a path | اسم فقط، وليس مسارًا")
             return
         if not new.lower().endswith(".md"):
             new += ".md"
@@ -954,10 +954,10 @@ class VaultPage(QWidget):
             set_textT(self.status, "the trash is empty | السلة فاضية")
             return
         paths = "\n".join(str(i.get("path") or "") for i in man.get("items") or [])
-        if not ask_yes_no(self, T("Undo delete | رجّع الحذف"),
+        if not ask_yes_no(self, T("Undo delete | تراجع عن الحذف"),
                           T("These go back where they came from:\n%s\n\nNothing at those "
-                            "paths is overwritten. | دول هيرجعوا لمكانهم:\n%s\n\nأي حاجة "
-                            "موجودة في المسارات دي مش هتتغطى." % (paths, paths))):
+                            "paths is overwritten. | هذه العناصر تعود إلى مواضعها:\n%s\n\nولا يُستبدل أي "
+                            "شيء موجود في تلك المسارات." % (paths, paths))):
             return
         n = ztrash.restore(bdir, man)
         self.fill_tree()

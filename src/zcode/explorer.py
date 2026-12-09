@@ -227,9 +227,9 @@ class FileExplorer(QWidget):
         """Say why nothing happened, instead of returning silently."""
         from .i18n import T, isolate
         QMessageBox.information(
-            self, T("name already used | الاسم ده مستعمل"),
+            self, T("name already used | هذا الاسم مستخدم"),
             T("There is already something with this name:\n%s"
-              " | فيه حاجة بالاسم ده أصلاً:\n%s" % (isolate(path), isolate(path))))
+              " | يوجد عنصر بهذا الاسم بالفعل:\n%s" % (isolate(path), isolate(path))))
 
     def new_file(self, folder):
         n = self._ask_name("New file | ملف جديد", "Name | الاسم:")
@@ -327,10 +327,10 @@ class FileExplorer(QWidget):
             if not items:
                 continue
             names = "\n".join(str(i.get("path") or "") for i in items)
-            if not ask_yes_no(self, T("Undo delete | رجّع الحذف"),
+            if not ask_yes_no(self, T("Undo delete | تراجع عن الحذف"),
                               T("These go back where they came from:\n%s\n\nNothing at those "
-                                "paths is overwritten. | دول هيرجعوا لمكانهم:\n%s\n\nأي حاجة موجودة "
-                                "في المسارات دي مش هتتغطى." % (names, names))):
+                                "paths is overwritten. | هذه العناصر تعود إلى مواضعها:\n%s\n\nولا يُستبدل أي شيء "
+                                "موجود في تلك المسارات." % (names, names))):
                 return 0
             back = 0
             for it in items:

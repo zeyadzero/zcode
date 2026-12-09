@@ -115,7 +115,7 @@ class RepoArchPage(QWidget):
         if len(m["unresolved"]) > 60:
             lines.append("… +%d more" % (len(m["unresolved"]) - 60))
         if not lines:
-            lines.append(T("مفيش حاجة مش محلولة | nothing left unresolved"))
+            lines.append(T("لا يوجد شيء غير محلول | nothing left unresolved"))
         self.missed.setPlainText("\n".join(lines))
 
     def fit(self):

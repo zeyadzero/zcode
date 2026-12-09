@@ -308,7 +308,7 @@ class SearchPanel(QWidget):
             except OSError:
                 pass
         saved(self, root or bdir, what=T("تراجع عن الاستبدال | undo the replace"),
-              note=T("%d ملف رجعوا زي ما كانوا%s | %d files are back as they were%s"
+              note=T("%d ملف عادت كما كانت%s | %d files are back as they were%s"
                      % (ok, "" if not failed else T("، و%d فشلوا" % len(failed)),
                         ok, "" if not failed else T(", %d failed" % len(failed)))))
         self.search()

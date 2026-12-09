@@ -38,7 +38,7 @@ class InstallDialog(QDialog):
         self.log = QPlainTextEdit()
         self.log.setReadOnly(True)
         self.log.setLayoutDirection(Qt.LeftToRight)
-        self.log.setPlaceholderText(T("The installer's output appears here. | مخرجات التثبيت هتظهر هنا."))
+        self.log.setPlaceholderText(T("The installer's output appears here. | تظهر مخرجات التثبيت هنا."))
         lay.addWidget(self.log, 1)
 
         row = QHBoxLayout()
@@ -46,11 +46,11 @@ class InstallDialog(QDialog):
         self.copy_btn.clicked.connect(self._copy)
         row.addWidget(self.copy_btn)
         row.addStretch(1)
-        self.run_btn = QPushButton(T("Install now | ثبّت دلوقتي"))
+        self.run_btn = QPushButton(T("Install now | ثبّت الآن"))
         self.run_btn.clicked.connect(self._install)
         self.run_btn.setEnabled(self.can_install())
         row.addWidget(self.run_btn)
-        self.close_btn = QPushButton(T("Close | اقفل"))
+        self.close_btn = QPushButton(T("Close | إغلاق"))
         self.close_btn.clicked.connect(self.accept)
         row.addWidget(self.close_btn)
         lay.addLayout(row)
@@ -64,32 +64,32 @@ class InstallDialog(QDialog):
 
     def _headline(self):
         if self.plan is None:
-            return T("No install command was found in this message. | مفيش أمر تثبيت في الرسالة دي.")
+            return T("No install command was found in this message. | لا يوجد أمر تثبيت في هذه الرسالة.")
         if self.plan.needs_root:
             return T("This one needs root, so Z Code will not run it. Copy the line and run it yourself. | "
-                     "ده محتاج root، فـ Z Code مش هيشغّله. انسخ السطر وشغّله بنفسك.")
+                     "هذا الأمر يحتاج root، فلن يشغّله Z Code. انسخ السطر وشغّله بنفسك.")
         return T("Z Code can install this for you, into its own Python. | "
-                 "Z Code يقدر يثبّتها لك في بايثون بتاعه هو.")
+                 "يستطيع Z Code تثبيتها لك في بايثونه الخاص.")
 
     def _copy(self):
         QApplication.clipboard().setText(self.cmd.text())
-        set_textT(self.result_line, "Copied to the clipboard. | اتنسخ.")
+        set_textT(self.result_line, "Copied to the clipboard. | تم النسخ.")
 
     def _install(self):
         if not self.can_install():
             return
         self.run_btn.setEnabled(False)
-        set_textT(self.result_line, "Installing... | بيتثبّت...")
+        set_textT(self.result_line, "Installing... | جارٍ التثبيت...")
         QApplication.processEvents()
         rc, tail = D.run(self.plan, on_line=self._on_line)
         if rc == 0:
             ok = D.verify(self.plan.package)
             if ok:
-                set_textT(self.result_line, "Installed, and the import works now. | اتثبّتت، والاستيراد شغّال دلوقتي.")
+                set_textT(self.result_line, "Installed, and the import works now. | تم التثبيت، والاستيراد يعمل الآن.")
             else:
                 set_textT(self.result_line,
                           "The installer finished but the import still fails - read the log. | "
-                          "التثبيت خلص بس الاستيراد لسه بيفشل — شوف السجل.")
+                          "انتهى التثبيت لكن الاستيراد لا يزال يفشل — راجع السجل.")
         else:
             set_textT(self.result_line,
                       "The install did not finish - read the log. | التثبيت ماخلصش — شوف السجل.")

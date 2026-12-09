@@ -291,7 +291,7 @@ class RunbookPanel(QWidget):
                 continue                      # an empty session is not a recording: do not list it
             if _empty and not raw:
                 label = (title if title == s else "%s (%s)" % (title, s)) + \
-                        "  -  " + T("nothing was captured | مفيش حاجة اتسجلت")
+                        "  -  " + T("nothing was captured | لم يُسجَّل أي شيء")
             else:
                 label = (title if title == s else "%s (%s)" % (title, s)) + "  -  %d %s" % (nsteps, T("steps | خطوات"))
             it = QListWidgetItem(label)

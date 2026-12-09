@@ -170,5 +170,5 @@ class SecurityScanPanel(QWidget):
                      % (len(findings), n_high, checked, scope, len(findings), n_high, checked, scope))
                    if findings else
                    T("clean in %d file(s) - checked: %s. anything else in this folder was not looked at | "
-                     "نظيف في %d ملف - المفحوص: %s. أي حاجة تانية في المجلد ده ما اتفحصتش"
+                     "نظيف في %d ملف - المفحوص: %s. أي شيء آخر في هذا المجلد لم يُفحص"
                      % (checked, scope, checked, scope))))

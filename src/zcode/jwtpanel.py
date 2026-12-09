@@ -124,7 +124,7 @@ class JWTPanel(QWidget):
         self.status.setWordWrap(True)
         lay.addWidget(self.status)
         self._say("Paste a token and press Decode. Nothing here leaves this machine. | "
-                  "الصق التوكن واضغط فك التشفير. مفيش حاجة بتخرج من الجهاز.")
+                  "الصق التوكن واضغط فك التشفير. لا يخرج أي شيء من هذا الجهاز.")
 
     def _say(self, pair):
         set_textT(self.status, pair)

@@ -3553,7 +3553,7 @@ class MainWindow(HubHost, QMainWindow):
             for _ in sess.get("terminal_dirs", [])[1:]:
                 self.terminal.new_tab()
         self.statusBar().showMessage(
-            "رجعت الجلسة زي ما كانت ✓ | session restored" if sess else "تم فتح المشروع | project opened", 4000)
+            "تمت استعادة الجلسة كما كانت ✓ | session restored" if sess else "تم فتح المشروع | project opened", 4000)
 
     def _save_session(self):
         root = self.explorer.root_path

@@ -47,7 +47,7 @@ class CmdExplainPanel(QWidget):
             self.out.setPlainText("")
             return
         if not recs:
-            self._say("Nothing to explain in that line. | مفيش حاجة تتشرح في السطر ده.")
+            self._say("Nothing to explain in that line. | لا يوجد ما يمكن شرحه في هذا السطر.")
             self.out.setPlainText("")
             return
         lines, missing = [], 0
