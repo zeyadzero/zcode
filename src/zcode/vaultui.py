@@ -341,6 +341,13 @@ class VaultPage(QWidget):
         self.page_lbl = QLabel("")
         self.page_lbl.setObjectName("hint")
         act.addWidget(self.page_lbl)
+        # print the page that is on screen without leaving it: the same document
+        # the pane draws, through the same exporter the export button uses
+        self.page_save_btn = QPushButton("احفظ PDF | save PDF")
+        self.page_save_btn.setToolTip("احفظ الورقة اللي شايفها كـPDF بنفس إعداد الصفحة | "
+                                      "save the page you are looking at as a PDF, same page setup")
+        self.page_save_btn.clicked.connect(self.page_save_pdf)
+        act.addWidget(self.page_save_btn)
         self.keys_btn = QPushButton("الاختصارات | shortcuts")
         self.keys_btn.setToolTip("اعرض كل مفتاح اختصار في اللوحة | show every key this panel answers to")
         self.keys_btn.clicked.connect(self.show_shortcuts)
@@ -663,6 +670,44 @@ class VaultPage(QWidget):
         set_textT(self.status, "page %d of %d | صفحة %d من %d" % (got, n, got, n))
         return got
 
+    def page_save_pdf(self):
+        """Pick where the PDF goes, then print the page the pane is showing."""
+        if not self.current:
+            set_textT(self.status, "pick a note first | اختر ملاحظة أولًا")
+            return ""
+        stem = os.path.splitext(os.path.basename(self.current))[0]
+        start = os.path.join(os.path.expanduser("~"), stem + ".pdf")
+        dest, _f = QFileDialog.getSaveFileName(
+            self, T("save the page as PDF | احفظ الصفحة PDF"), start, "PDF (*.pdf)")
+        if not dest:
+            return ""
+        return self.page_save_pdf_to(dest)
+
+    def page_save_pdf_to(self, dest):
+        """Print the open note to `dest` as PDF and say where it went."""
+        if not self.current:
+            set_textT(self.status, "pick a note first | اختر ملاحظة أولًا")
+            return ""
+        if not dest.lower().endswith(".pdf"):
+            dest += ".pdf"
+        try:
+            info = _write_note_pdf(self.editor.toPlainText(), dest)
+        except OSError as e:
+            set_textT(self.status, "could not write %s: %s | تعذّرت الكتابة إلى %s: %s"
+                      % (dest, e, dest, e))
+            return ""
+        if not os.path.exists(dest) or not info.get("bytes"):
+            set_textT(self.status, "nothing was written to %s | مفيش حاجة اتكتبت في %s"
+                      % (dest, dest))
+            return ""
+        from .savefeedback import saved
+        saved(self, dest, status=self.status,
+              note=T("%s, %d page(s) | %s، %d صفحة"
+                     % (info.get("paper", "A4"), self.pageview.page_count(),
+                        info.get("paper", "A4"), self.pageview.page_count())),
+              what=T("the page as PDF | الصفحة اتحفظت PDF"))
+        return dest
+
     def focus_search(self):
         """Put the cursor in the note search box and select what is there."""
         self.search.setFocus(Qt.ShortcutFocusReason)
@@ -679,6 +724,7 @@ class VaultPage(QWidget):
         self.daily_btn.setText(T("Daily note | ملاحظة اليوم"))
         self.tpl_btn.setText(T("New from template | من قالب"))
         self.page_btn.setText(T("New page | صفحة جديدة"))
+        self.page_save_btn.setText(T("احفظ PDF | save PDF"))
         self.rename_btn.setText(T("إعادة تسمية | rename"))
         self.export_btn.setText(T("تصدير | export"))
         self.delete_btn.setText(T("حذف | delete"))
