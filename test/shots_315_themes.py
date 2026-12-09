@@ -31,7 +31,15 @@ open(md, "w").write(
 from zcode.theme import THEMES as _T
 THEMES = list(_T.keys())
 
-for i, theme in enumerate(THEMES):
+# one window per theme costs ~8 s (a full MainWindow build each time), so a slice can be run
+# per call: ZC_315_THEMES="0:6" renders themes [0:6] and keeps the same file numbering
+_slice = os.environ.get("ZC_315_THEMES")
+_rng = range(len(THEMES))
+if _slice:
+    _a, _, _b = _slice.partition(":")
+    _rng = range(int(_a), int(_b) if _b else len(THEMES))
+for i in _rng:
+    theme = THEMES[i]
     st = QSettings("Zeyad", "Z Code")
     st.setValue("theme_name", theme)
     st.sync()

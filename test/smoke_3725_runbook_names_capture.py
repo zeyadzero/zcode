@@ -10,7 +10,9 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+# pages here include WebEngine; offscreen cannot render those, so use a real display when given
+if not os.environ.get("DISPLAY"):
+    os.environ["QT_QPA_PLATFORM"] = "offscreen"
 os.environ["HOME"] = tempfile.mkdtemp(prefix="zc-rb3725-")
 
 from PyQt5.QtWidgets import QApplication  # noqa: E402
@@ -22,6 +24,10 @@ from zcode import terminal  # noqa: E402
 from zcode.mainwindow import MainWindow  # noqa: E402
 import zcode.runbookpanel as _rp  # noqa: E402
 _rp.QMessageBox.information = lambda *a, **k: None
+# a warning() here is a modal dialog the test never answers: the recording failed to start and
+# the panel says so in a box. Record it so the reason lands as a red line instead of a hang.
+WARNINGS = []
+_rp.QMessageBox.warning = lambda *a, **k: (WARNINGS.append(str(a[2]) if len(a) > 2 else ""), None)[1]
 
 FAIL = []
 
@@ -32,12 +38,19 @@ def check(name, cond):
         FAIL.append(name)
 
 
+class _Tabs:
+    def count(self):
+        return 1     # one idle terminal tab, so the panel does not refuse to record
+
+
 class FakeTerm:
     def __init__(self):
         self.calls = []
+        self.tabs = _Tabs()
 
     def set_runbook_hook(self, rc, env):
         self.calls.append(("hook", env["ZR_LOG"]))
+        return []   # the real terminal returns the tabs it had to skip; none are skipped here
 
     def clear_runbook_hook(self):
         self.calls.append(("clear",))
@@ -186,4 +199,8 @@ print()
 if FAIL:
     print("FAILED:", len(FAIL))
     sys.exit(1)
+check("no start-recording warning was raised", not WARNINGS)
+if WARNINGS:
+    for w in WARNINGS[:3]:
+        print("   warning text:", w.replace("\n", " | ")[:300])
 print("ALL CHECKS PASSED")
