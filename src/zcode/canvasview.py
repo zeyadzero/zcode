@@ -1,0 +1,237 @@
+"""The canvas board: cards you can see, drag, and join with arrows.
+
+The document lives in canvasdoc.py; this is the drawing. A card is a rounded box
+with its text inside, an arrow is a line between two cards that follows them when
+they move, and `to_doc()` reads the positions back so what is on screen is what
+gets saved.
+"""
+from PyQt5.QtCore import QPointF, QRectF, Qt
+from PyQt5.QtGui import QBrush, QColor, QFont, QPainter, QPainterPath, QPen, QPolygonF
+from PyQt5.QtWidgets import (QGraphicsItem, QGraphicsPathItem, QGraphicsRectItem,
+                             QGraphicsScene, QGraphicsTextItem, QGraphicsView)
+
+from . import canvasdoc
+
+
+class NodeItem(QGraphicsRectItem):
+    """One card on the board."""
+
+    def __init__(self, data):
+        QGraphicsRectItem.__init__(self, 0, 0, float(data.get("width") or 250),
+                                   float(data.get("height") or 140))
+        self.data = dict(data)
+        self.node_id = data.get("id")
+        self.setFlag(QGraphicsItem.ItemIsMovable, True)
+        self.setFlag(QGraphicsItem.ItemIsSelectable, True)
+        self.setFlag(QGraphicsItem.ItemSendsGeometryChanges, True)
+        self.setPos(float(data.get("x") or 0), float(data.get("y") or 0))
+        self.label = QGraphicsTextItem(self)
+        self.label.setDefaultTextColor(QColor("#e8edf6"))
+        f = QFont()
+        f.setPointSize(11)
+        self.label.setFont(f)
+        self.label.setPos(12, 10)
+        self.label.setTextWidth(max(self.rect().width() - 24, 40))
+        # the words are drawn, not clicked: a press belongs to the card so a drag
+        # moves the card instead of putting a cursor in the text
+        self.label.setAcceptedMouseButtons(Qt.NoButton)
+        self.set_text(self.text())
+
+    # -- what the card says --------------------------------------------
+    def text(self):
+        kind = self.data.get("type")
+        if kind == "file":
+            return self.data.get("file") or ""
+        if kind == "link":
+            return self.data.get("url") or ""
+        return self.data.get("text") or ""
+
+    def set_text(self, text):
+        self.label.setPlainText(text)
+
+    # -- the drawing ---------------------------------------------------
+    def paint(self, painter, option, widget=None):
+        painter.setRenderHint(painter.Antialiasing, True)
+        r = self.rect()
+        path = QPainterPath()
+        path.addRoundedRect(r.adjusted(1, 1, -1, -1), 10, 10)
+        fill = QColor("#1d2433")
+        border = QColor("#5b7fc7") if self.isSelected() else QColor("#33405a")
+        painter.setBrush(QBrush(fill))
+        painter.setPen(QPen(border, 2 if self.isSelected() else 1))
+        painter.drawPath(path)
+
+    def itemChange(self, change, value):
+        if change == QGraphicsItem.ItemPositionHasChanged:
+            sc = self.scene()
+            if sc is not None and hasattr(sc, "update_edges"):
+                sc.update_edges()
+        return QGraphicsRectItem.itemChange(self, change, value)
+
+
+class EdgeItem(QGraphicsPathItem):
+    """An arrow between two cards, redrawn whenever either one moves."""
+
+    def __init__(self, data, src, dst):
+        QGraphicsPathItem.__init__(self)
+        self.data = dict(data)
+        self.src = src
+        self.dst = dst
+        self.setPen(QPen(QColor("#6f86b8"), 2))
+        self.setZValue(-1)
+        self.update_path()
+
+    def _center(self, item):
+        r = item.sceneBoundingRect()
+        return r.center()
+
+    def update_path(self):
+        a = self._center(self.src)
+        b = self._center(self.dst)
+        path = QPainterPath(a)
+        path.lineTo(b)
+        # a head at the far end, so the direction is readable without a legend
+        dx, dy = b.x() - a.x(), b.y() - a.y()
+        n = (dx * dx + dy * dy) ** 0.5 or 1.0
+        ux, uy = dx / n, dy / n
+        size = 11.0
+        left = QPointF(b.x() - ux * size - uy * size * 0.5,
+                       b.y() - uy * size + ux * size * 0.5)
+        right = QPointF(b.x() - ux * size + uy * size * 0.5,
+                        b.y() - uy * size - ux * size * 0.5)
+        path.addPolygon(QPolygonF([b, left, right, b]))
+        self.setPath(path)
+
+
+class CanvasScene(QGraphicsScene):
+    """Holds the cards and arrows of one board."""
+
+    def __init__(self, parent=None):
+        QGraphicsScene.__init__(self, parent)
+        self.nodes = []
+        self.edges = []
+        self.setBackgroundBrush(QBrush(QColor("#141a26")))
+
+    def update_edges(self):
+        for e in self.edges:
+            e.update_path()
+
+    def node_by_id(self, node_id):
+        for n in self.nodes:
+            if n.node_id == node_id:
+                return n
+        return None
+
+    def add_node(self, data):
+        it = NodeItem(data)
+        self.addItem(it)
+        self.nodes.append(it)
+        return it
+
+    def add_edge(self, data, src, dst):
+        it = EdgeItem(data, src, dst)
+        self.addItem(it)
+        self.edges.append(it)
+        return it
+
+    def load(self, doc):
+        """Draw a whole document."""
+        for it in list(self.nodes) + list(self.edges):
+            self.removeItem(it)
+        self.nodes, self.edges = [], []
+        for n in doc.get("nodes") or []:
+            self.add_node(n)
+        for e in doc.get("edges") or []:
+            src = self.node_by_id(e.get("fromNode"))
+            dst = self.node_by_id(e.get("toNode"))
+            if src is None or dst is None:
+                continue          # a line to nothing is not drawn; problems() says it
+            self.add_edge(e, src, dst)
+        self.update_edges()
+        return len(self.nodes), len(self.edges)
+
+    def to_doc(self, doc=None):
+        """The document as it is on screen now: positions come from the cards."""
+        out = dict(doc) if doc else canvasdoc.blank()
+        nodes = []
+        for it in self.nodes:
+            d = dict(it.data)
+            d["x"], d["y"] = int(it.pos().x()), int(it.pos().y())
+            d["width"], d["height"] = int(it.rect().width()), int(it.rect().height())
+            nodes.append(d)
+        out["nodes"] = nodes
+        out["edges"] = [dict(e.data) for e in self.edges]
+        return out
+
+
+class CanvasView(QGraphicsView):
+    """The board on screen: drag a card to move it, and it is saved where it is."""
+
+    def __init__(self, parent=None):
+        QGraphicsView.__init__(self, parent)
+        self.canvas = CanvasScene(self)
+        self.setScene(self.canvas)
+        self.setRenderHint(QPainter.Antialiasing, True)
+        self.setDragMode(QGraphicsView.RubberBandDrag)
+        self.setObjectName("canvasView")
+        self.doc = canvasdoc.blank()
+        self.path = ""
+
+    # -- the document --------------------------------------------------
+    def open_path(self, path):
+        """Load a board from a file; a missing file is a new empty board."""
+        self.path = path
+        self.doc = canvasdoc.load(path)
+        n, e = self.canvas.load(self.doc)
+        self._fit()
+        return n, e
+
+    def save(self, path=None):
+        """Write what is on screen to the board's file."""
+        target = path or self.path
+        if not target:
+            raise ValueError("no path for this board")
+        self.doc = self.canvas.to_doc(self.doc)
+        canvasdoc.save(target, self.doc, backup=True)
+        self.path = target
+        return target
+
+    # -- editing -------------------------------------------------------
+    def add_card(self, text, x=40, y=40, kind="text"):
+        """A new card in the middle of what is on screen."""
+        node = canvasdoc.add_text(self.doc, text, x, y)
+        if kind == "file":
+            node.update({"type": "file", "file": text})
+            node.pop("text", None)
+        it = self.canvas.add_node(node)
+        self.canvas.update_edges()
+        return it
+
+    def connect(self, from_id, to_id, label=""):
+        """Join two cards with an arrow, refusing one that points at nothing."""
+        src = self.canvas.node_by_id(from_id)
+        dst = self.canvas.node_by_id(to_id)
+        if src is None or dst is None:
+            raise KeyError(from_id if src is None else to_id)
+        edge = canvasdoc.connect(self.doc, from_id, to_id, label)
+        it = self.canvas.add_edge(edge, src, dst)
+        self.canvas.update_edges()
+        return it
+
+    def move_node(self, node_id, x, y):
+        it = self.canvas.node_by_id(node_id)
+        if it is None:
+            raise KeyError(node_id)
+        it.setPos(x, y)
+        self.canvas.update_edges()
+        return it
+
+    def counts(self):
+        return len(self.canvas.nodes), len(self.canvas.edges)
+
+    def _fit(self):
+        """Show the whole board, with a margin, so nothing starts off screen."""
+        r = self.canvas.itemsBoundingRect()
+        if r.isNull():
+            return
+        self.fitInView(r.adjusted(-40, -40, 40, 40), Qt.KeepAspectRatio)
