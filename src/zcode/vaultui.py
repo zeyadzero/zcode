@@ -348,6 +348,11 @@ class VaultPage(QWidget):
                                       "save the page you are looking at as a PDF, same page setup")
         self.page_save_btn.clicked.connect(self.page_save_pdf)
         act.addWidget(self.page_save_btn)
+        self.palette_btn = QPushButton("لوحة الأوامر | commands")
+        self.palette_btn.setToolTip("كل أوامر اللوحة في صندوق واحد تكتب فيه | "
+                                    "every command this panel has, in one box you type into")
+        self.palette_btn.clicked.connect(self.open_palette)
+        act.addWidget(self.palette_btn)
         self.star_btn = QPushButton("★ المرجعية | bookmark")
         self.star_btn.setToolTip("علّم الملاحظة دي، والعلامة بتفضل معاها في الليستة | "
                                  "star this note, and the star stays beside it in the list")
@@ -675,6 +680,43 @@ class VaultPage(QWidget):
         set_textT(self.status, "page %d of %d | صفحة %d من %d" % (got, n, got, n))
         return got
 
+    def palette_commands(self):
+        """Every action the panel offers, with the key that runs it.
+
+        Built from the live buttons so the palette cannot offer something the
+        panel has dropped, and so it speaks the language the panel is in."""
+        rows = [
+            (T("Save | حفظ"), "Ctrl+S", self.save),
+            (T("New note | ملاحظة جديدة"), "Ctrl+N", self.new_note),
+            (T("New page | صفحة جديدة"), "Ctrl+Shift+N", self.new_page),
+            (T("Export | تصدير"), "Ctrl+E", self.export_note),
+            (T("Preview | معاينة"), "Ctrl+Shift+P", self.toggle_preview),
+            (T("Rename | إعادة تسمية"), "Ctrl+Shift+R", self.rename_note),
+            (T("Delete | حذف"), "Ctrl+Shift+Backspace", self.delete_note),
+            (T("Search notes | ابحث في الملاحظات"), "Ctrl+F", self.focus_search),
+            (T("Daily note | ملاحظة اليوم"), "Ctrl+D", self.open_daily),
+            (T("Page view | عرض الصفحة"), "", lambda: self.toggle_page_view()),
+            (T("Zoom in | تكبير الصفحة"), "Ctrl+=", self.page_zoom_in),
+            (T("Zoom out | تصغير الصفحة"), "Ctrl+-", self.page_zoom_out),
+            (T("Go to page | روح لصفحة"), "Ctrl+G", self.page_goto),
+            (T("Save the page as PDF | احفظ الصفحة PDF"), "", self.page_save_pdf),
+            (T("Bookmark | المرجعية"), "", self.toggle_bookmark),
+            (T("Shortcuts | الاختصارات"), "", self.show_shortcuts),
+            (T("Graph | الخريطة"), "", self.show_graph),
+            (T("Import PDF | استورد PDF"), "", self.import_pdf_note),
+        ]
+        return [r for r in rows if callable(r[2])]
+
+    def open_palette(self):
+        """One box for every command; the command runs after the box closes."""
+        from .commandpalette import CommandPalette
+        dlg = CommandPalette(self.palette_commands(), self)
+        dlg.exec_()
+        if dlg.chosen:
+            dlg.chosen[2]()
+            return dlg.chosen[0]
+        return None
+
     def toggle_bookmark(self):
         """Star or unstar the note that is open, and redraw the list so the star
         shows where the note is, not only on a button."""
@@ -744,6 +786,7 @@ class VaultPage(QWidget):
         self.page_btn.setText(T("New page | صفحة جديدة"))
         self.page_save_btn.setText(T("احفظ PDF | save PDF"))
         self.star_btn.setText(T("★ المرجعية | bookmark"))
+        self.palette_btn.setText(T("لوحة الأوامر | commands"))
         self.rename_btn.setText(T("إعادة تسمية | rename"))
         self.export_btn.setText(T("تصدير | export"))
         self.delete_btn.setText(T("حذف | delete"))
