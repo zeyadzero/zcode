@@ -401,6 +401,14 @@ class VaultPage(QWidget):
                                       "the page that will print, beside the source, live as you type")
         self.page_btn_view.clicked.connect(self.toggle_page_view)
         act.addWidget(self.page_btn_view)
+        # row 227: the source drawn line by line is one press away, not only
+        # reachable from code. The button lives on this row beside page view
+        # because both are about looking at the note rather than changing it.
+        self.src_btn = QPushButton("المصدر سطر سطر | source")
+        self.src_btn.setToolTip("افتح المصدر مرسوم سطر سطر، كل سطر باتجاهه، وفيه بحث | "
+                                "the source drawn line by line, each line at its own direction, with a find bar")
+        self.src_btn.clicked.connect(self.open_source_view)
+        act.addWidget(self.src_btn)
         # which page the pane is showing, so scrolling does not leave the reader
         # guessing where they are in the document
         self.page_lbl = QLabel("")
