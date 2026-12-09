@@ -268,7 +268,7 @@ class RepoDigest(QWidget):
 
     def copy(self):
         if not self._text:
-            set_textT(self.status, "مفيش دايجست تنسخه | nothing to copy yet")
+            set_textT(self.status, "لا يوجد دايجست للنسخ | nothing to copy yet")
             return
         QApplication.clipboard().setText(self._text)
         set_textT(self.status, "الدايجست كله في الكليبورد (%d حرف) | the whole digest is on the clipboard (%d chars)"
@@ -276,7 +276,7 @@ class RepoDigest(QWidget):
 
     def save(self):
         if not self._text:
-            set_textT(self.status, "مفيش دايجست تحفظه | nothing to save yet")
+            set_textT(self.status, "لا يوجد دايجست للحفظ | nothing to save yet")
             return
         name = os.path.basename(self.path_e.text().strip().rstrip("/")) or "repo"
         dest, _f = QFileDialog.getSaveFileName(self, T("احفظ الدايجست | save the digest"),

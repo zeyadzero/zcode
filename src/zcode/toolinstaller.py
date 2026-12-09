@@ -316,10 +316,10 @@ class ToolInstallerPanel(QWidget):
         # already installed the method cell has nothing to explain, so it stays "-"
         quiet = "-" if self.info.get(tid, (False,))[0] else None
         if apt and have_apt() and tid in self.info:
-            return None, quiet or T("no package | مفيش حزمة"), T("No apt package found, run apt update first | لا توجد حزمة apt، حدّث apt أولًا")
+            return None, quiet or T("no package | لا توجد حزمة"), T("No apt package found, run apt update first | لا توجد حزمة apt، حدّث apt أولًا")
         if not have_apt():
-            return None, quiet or T("no apt | مفيش apt"), T("apt is not available on this system | apt غير متاح على هذا النظام")
-        return None, quiet or T("no installer | مفيش تثبيت"), T("Z Code has no automatic installer for this tool | مفيش تثبيت تلقائي للأداة دي في Z Code")
+            return None, quiet or T("no apt | لا يوجد apt"), T("apt is not available on this system | apt غير متاح على هذا النظام")
+        return None, quiet or T("no installer | لا يوجد تثبيت"), T("Z Code has no automatic installer for this tool | لا يوجد تثبيت تلقائي للأداة دي في Z Code")
 
     def _row(self, tid, inst, ver, path, cands):
         self.info[tid] = (inst, ver, path, cands)

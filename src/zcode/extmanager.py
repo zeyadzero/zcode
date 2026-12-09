@@ -7,7 +7,7 @@ from .i18n import T, set_textT, pick
 from . import vsix
 
 # The empty-list row is a QListWidgetItem, not a widget, so the language walk cannot reach it.
-EMPTY_PAIR = "No extensions installed | مفيش امتدادات مثبتة"
+EMPTY_PAIR = "No extensions installed | لا توجد امتدادات مثبتة"
 
 
 def _cur():

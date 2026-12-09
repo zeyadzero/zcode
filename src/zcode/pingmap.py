@@ -144,7 +144,7 @@ class PingMapPage(QWidget):
         self.worker = None
         lay = QVBoxLayout(self)
         hint = QLabel("Type a host or IP and press Trace: each dot is one router on the way, the bar above it is the delay (green fast, amber medium, red slow, grey no reply). | "
-                      "اكتب اسم جهاز أو IP ثم انقر زر تتبع: كل نقطة هي راوتر في الطريق، والعمود فوقها هو التأخير (أخضر سريع، أصفر متوسط، أحمر بطيء، رمادي مفيش رد).")
+                      "اكتب اسم جهاز أو IP ثم انقر زر تتبع: كل نقطة هي راوتر في الطريق، والعمود فوقها هو التأخير (أخضر سريع، أصفر متوسط، أحمر بطيء، رمادي: لا يوجد رد).")
         hint.setObjectName("hint"); hint.setWordWrap(True); lay.addWidget(hint)
         row = QHBoxLayout()
         self.host = QLineEdit("8.8.8.8"); self.host.setPlaceholderText("host or IP | اسم الجهاز أو IP")

@@ -70,7 +70,7 @@ class RepoArchPage(QWidget):
     def draw(self):
         target = self.path_e.text().strip()
         if not target:
-            set_textT(self.status, "مفيش مسار ولا رابط | no path and no URL")
+            set_textT(self.status, "لا يوجد مسار ولا رابط | no path and no URL")
             return False
         set_textT(self.status, "بقرا الريبو… | reading the repo…")
         from PyQt5.QtWidgets import QApplication
@@ -153,7 +153,7 @@ class RepoArchPage(QWidget):
 
     def _export(self, kind):
         if not self.scene.boxes:
-            set_textT(self.status, "مفيش رسم يتصدّر | nothing drawn to export")
+            set_textT(self.status, "لا يوجد رسم للتصدير | nothing drawn to export")
             return
         path, _ = QFileDialog.getSaveFileName(self, "Export " + kind.upper(),
                                               "repo-architecture." + kind, "*." + kind)

@@ -315,7 +315,7 @@ class PluginManagerWidget(QWidget):
                    "%s will be deleted from %s and its tab closes now. | "
                    "%s هيتشال من %s والتبويب بتاعه هيتقفل حالًا."
                    % (fn, PLUGIN_DIR, fn, PLUGIN_DIR),
-                   note="مفيش سلة للإضافات: الملف بيتشال نهائي | "
+                   note="لا توجد سلة للإضافات: يُحذف الملف نهائيًا | "
                         "plugins have no trash: the file is gone for good"):
             return
         self._tab_drop(fn)

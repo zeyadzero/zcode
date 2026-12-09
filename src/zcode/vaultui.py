@@ -621,7 +621,7 @@ class VaultPage(QWidget):
         """Open a template in the editor, so a template is written where a note is."""
         names = self.vault.templates()
         if not names:
-            set_textT(self.status, "no templates in templates/ | مفيش قوالب في مجلد templates")
+            set_textT(self.status, "no templates in templates/ | لا توجد قوالب في مجلد templates")
             return
         name, ok = _pick(self, T("Edit a template | عدّل قالب"), T("Template | القالب"), names)
         if not ok or not name:
@@ -665,7 +665,7 @@ class VaultPage(QWidget):
             return
         names = self.vault.templates()
         if not names:
-            set_textT(self.status, "no templates in templates/ | مفيش قوالب في مجلد templates")
+            set_textT(self.status, "no templates in templates/ | لا توجد قوالب في مجلد templates")
             return
         name, ok = _pick(self, T("Pick a template | اختر قالب"),
                          T("Template | القالب"), names)

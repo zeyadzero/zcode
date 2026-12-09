@@ -1463,7 +1463,7 @@ class DrawPanel(QWidget):
         if not sel:
             # same rule as auto layout: the selected shape, else the busiest one
             if not shapes:
-                set_textT(self.status, "مفيش عناصر تعملها خريطة | nothing to map")
+                set_textT(self.status, "لا توجد عناصر لرسم خريطة | nothing to map")
                 return
             deg = {}
             for e in self.edges():
@@ -1477,7 +1477,7 @@ class DrawPanel(QWidget):
             centre = sel[0]
         nodes = [i for i in shapes if i is not centre]
         if not nodes:
-            set_textT(self.status, "مفيش عناصر تانية تعملها خريطة | nothing else to place around it")
+            set_textT(self.status, "لا توجد عناصر أخرى لرسمها حوله | nothing else to place around it")
             return
         self._snapshot_push()
         adj = {id(n): [] for n in nodes}
@@ -1526,7 +1526,7 @@ class DrawPanel(QWidget):
     def start_present(self):
         frames = self._present_frames_list()
         if not frames:
-            set_textT(self.status, "مفيش فريم تعرضه - ضيف فريم الأول | nothing to present - add a frame first")
+            set_textT(self.status, "لا يوجد فريم للعرض - أضف فريمًا أولاً | nothing to present - add a frame first")
             return
         self._present_frames = frames
         self._present_i = 0

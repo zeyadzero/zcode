@@ -486,7 +486,7 @@ class RemotePanel(QWidget):
             return "running | يعمل"
         clients = RDP_CLIENTS if p.get("protocol") == "rdp" else VNC_CLIENTS
         if not any(self.found.get(c) for c in clients):
-            return "no client installed | مفيش برنامج مثبّت"
+            return "no client installed | لا يوجد برنامج مثبّت"
         return "ready | جاهز"
 
     def _sync_states(self):

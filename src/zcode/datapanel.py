@@ -994,7 +994,7 @@ class RedisPage(QWidget):
         self.keys.setRowCount(0)
         if b is None:
             set_textT(self.err, "no Redis connection yet - connect one in Client | "
-                                "مفيش اتصال Redis بعد - اوصله من Client")
+                                "لا يوجد اتصال Redis بعد - وصّله من Client")
             self.err.setVisible(True)
             return
         if getattr(b, "_db", None) is None:

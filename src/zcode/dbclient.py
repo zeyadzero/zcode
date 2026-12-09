@@ -1948,7 +1948,7 @@ class DataTab(QWidget):
         dropped once it is used, and it covers cell edits saved from this tab only."""
         rec = self._undo
         if not rec or not rec.get("rows"):
-            self.msg.setText(T("مفيش تعديل محفوظ يترجع | nothing saved to undo"))
+            self.msg.setText(T("لا يوجد تعديل محفوظ للتراجع عنه | nothing saved to undo"))
             return
         b = self.backend
         table = self.table
@@ -2437,7 +2437,7 @@ class _CompareDialog(QDialog):
         """The sync script, saved the way every other save in Z Code ends."""
         text = self.out.toPlainText().strip()
         if not text:
-            self.out.setPlainText(T("-- مفيش سكربت تحفظه: اضغط «نص المزامنة» الأول | -- nothing to save yet: press 'sync script' first"))
+            self.out.setPlainText(T("-- لا يوجد سكربت للحفظ: اضغط «نص المزامنة» أولاً | -- nothing to save yet: press 'sync script' first"))
             return
         p, _ = QFileDialog.getSaveFileName(self, T("احفظ السكربت | save script"), "sync.sql", "SQL (*.sql)")
         if not p:

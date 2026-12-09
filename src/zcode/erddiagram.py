@@ -91,7 +91,7 @@ class ErdDslPage(QWidget):
         if not raw.strip():
             self.scene.clear()
             self.scene.boxes, self.scene.edges = {}, []
-            set_textT(self.status, "مفيش نص بعد | nothing to draw yet")
+            set_textT(self.status, "لا يوجد نص بعد | nothing to draw yet")
             return False
         try:
             model = parse(raw)
@@ -180,7 +180,7 @@ class ErdDslPage(QWidget):
 
     def _export(self, kind):
         if not self.scene.boxes:
-            set_textT(self.status, "مفيش رسم يتصدّر | nothing drawn to export")
+            set_textT(self.status, "لا يوجد رسم للتصدير | nothing drawn to export")
             return
         path, _ = QFileDialog.getSaveFileName(self, "Export " + kind.upper(), "er-diagram." + kind,
                                               "*." + kind)

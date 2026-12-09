@@ -247,7 +247,7 @@ class SearchPanel(QWidget):
         except OSError:
             ready = []
         if not ready:
-            self.status.setText(T("مفيش استبدال سابق له تراجع | no earlier replace left to undo"))
+            self.status.setText(T("لا يوجد استبدال سابق للتراجع عنه | no earlier replace left to undo"))
             return 0, 0
         return self.undo_replace(os.path.join(base, ready[-1]))
 
@@ -271,7 +271,7 @@ class SearchPanel(QWidget):
                     "الاستبدال ده اتعمل عليه تراجع قبل كده | this replace was already undone"))
             else:
                 QMessageBox.warning(self, "Z Code", T(
-                    "مفيش ملف مانيفست في %s، فمش عارف أرجع الملفات لفين | "
+                    "لا يوجد ملف مانيفست في %s، فلا يمكن إرجاع الملفات إلى مساراتها | "
                     "no manifest in %s, so there is no way back to the original paths" % (bdir, bdir)))
             return 0, 0
         files = data.get("files") or []
