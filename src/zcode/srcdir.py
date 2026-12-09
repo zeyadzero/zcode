@@ -100,6 +100,10 @@ class SourceDirView(QWidget):
             lines.append((raw, lay, d, offset))
             offset += len(raw) + 1
         self._lines = lines
+        # Inside a QScrollArea the widget is kept at the viewport size unless it
+        # asks for more, so a long text has to say how tall it is or it never
+        # scrolls (measured: scrollbar range stayed 0..0 with 60 lines).
+        self.setMinimumHeight(max(60, len(lines) * self.fontMetrics().height() + 2 * MARGIN))
 
     def _line_of(self, pos):
         for i, (raw, lay, d, start) in enumerate(self._lines):
@@ -393,6 +397,18 @@ class SourceDirView(QWidget):
                 y = MARGIN + j * self.fontMetrics().height() + 2
                 self.set_caret(self.point_to_pos(QPointF(pt.x(), y)), keep_anchor=shift)
             return
+        if mods & Qt.ControlModifier and key in (Qt.Key_Home, Qt.Key_End):
+            self.set_caret(0 if key == Qt.Key_Home else len(self._text))
+            return
+        if key in (Qt.Key_PageUp, Qt.Key_PageDown):
+            i = self._line_of(self._caret)
+            rows = max(1, self.height() // self.fontMetrics().height() - 1)
+            j = max(0, min(len(self._lines) - 1,
+                           i + (rows if key == Qt.Key_PageDown else -rows)))
+            pt = self.pos_to_point(self._caret)
+            y = MARGIN + j * self.fontMetrics().height() + 2
+            self.set_caret(self.point_to_pos(QPointF(pt.x(), y)), keep_anchor=shift)
+            return
         if key in (Qt.Key_Home, Qt.Key_End):
             i = self._line_of(self._caret)
             raw, lay, d, start = self._lines[i]
@@ -487,7 +503,7 @@ class SourceViewDialog(QDialog):
         self.view.find_requested.connect(self.open_find)
         self.view.escape_pressed.connect(self._escape)
         self.view.matches_changed.connect(self._show_count)
-        self.view.caret_moved.connect(lambda _p: self._scroll_to_match())
+        self.view.caret_moved.connect(self._follow_caret)
         self.field.textChanged.connect(self._find)
         self.field.returnPressed.connect(lambda: self.view.goto_match(forward=True))
         self.prev_btn.clicked.connect(lambda: self.view.goto_match(forward=False))
@@ -526,6 +542,19 @@ class SourceViewDialog(QDialog):
 
     def _show_count(self, index, total):
         self.count.setText("%d / %d" % (index, total) if total else "0 / 0")
+        self._scroll_to_match()
+
+    def _follow_caret(self, _pos=None):
+        """Keep the caret inside the visible part of the scroll area."""
+        pt = self.view.pos_to_point(self.view.caret())
+        vp = self.scroll.viewport()
+        local = self.view.mapTo(vp, pt.toPoint())
+        fm = self.view.fontMetrics()
+        bar = self.scroll.verticalScrollBar()
+        if local.y() < fm.height():
+            bar.setValue(bar.value() + local.y() - fm.height())
+        elif local.y() > vp.height() - fm.height():
+            bar.setValue(bar.value() + local.y() - vp.height() + fm.height())
         self._scroll_to_match()
 
     def _scroll_to_match(self):
