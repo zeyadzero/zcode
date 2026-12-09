@@ -6,12 +6,12 @@ import os
 from PyQt5.QtCore import QSize, Qt, pyqtSignal
 import math
 
-from PyQt5.QtGui import QBrush, QColor, QPainter, QPen
-from PyQt5.QtWidgets import (QDialog, QFileDialog, QGraphicsEllipseItem,
+from PyQt5.QtGui import QBrush, QColor, QKeySequence, QPainter, QPen
+from PyQt5.QtWidgets import (QDialog, QFileDialog, QGraphicsEllipseItem, QGridLayout,
                              QGraphicsScene, QGraphicsTextItem, QGraphicsView,
                              QHBoxLayout, QInputDialog, QLabel, QLineEdit,
                              QListWidget, QListWidgetItem, QMenu, QPlainTextEdit,
-                             QTextBrowser,
+                             QTextBrowser, QShortcut,
                              QPushButton, QSplitter, QTabWidget, QTreeWidget,
                              QTreeWidgetItem, QVBoxLayout, QWidget)
 
@@ -313,6 +313,10 @@ class VaultPage(QWidget):
         self.tpl_menu_btn.setToolTip("احفظ هذه الملاحظة كقالب، أو افتح قالبًا لتعديله | keep this note as a template, or open a template to edit")
         self.tpl_menu_btn.clicked.connect(self._templates_menu)
         act.addWidget(self.tpl_menu_btn)
+        self.keys_btn = QPushButton("الاختصارات | shortcuts")
+        self.keys_btn.setToolTip("اعرض كل مفتاح اختصار في اللوحة | show every key this panel answers to")
+        self.keys_btn.clicked.connect(self.show_shortcuts)
+        act.addWidget(self.keys_btn)
         self.prev_btn = QPushButton("معاينة | preview")
         self.prev_btn.setToolTip("اعرض الملاحظة كما تُعرض الصفحة، بما فيها الصور والمحتوى المضمَّن | "
                                  "see the note as the page it describes, with what it embeds")
@@ -412,7 +416,83 @@ class VaultPage(QWidget):
         split.setStretchFactor(1, 1)
         split.setSizes([180, 720])
         lay.addWidget(split, 1)
+        self._install_shortcuts()
         self.refresh()
+
+    # every action this panel offers answers to a key too; the key is written on
+    # the button that does the same thing, so it can be found without a manual
+    SHORTCUTS = (
+        ("Ctrl+S", "save", "save_btn"),
+        ("Ctrl+N", "new_note", "new_btn"),
+        ("Ctrl+Shift+N", "new_page", "page_btn"),
+        ("Ctrl+E", "export_note", "export_btn"),
+        ("Ctrl+Shift+P", "toggle_preview", "prev_btn"),
+        ("Ctrl+Shift+R", "rename_note", "rename_btn"),
+        ("Ctrl+Shift+Backspace", "delete_note", "delete_btn"),
+        ("Ctrl+F", "focus_search", "search"),
+        ("Ctrl+D", "open_daily", None),
+    )
+
+    def _install_shortcuts(self):
+        """Attach one QShortcut per action and print the key on the button it
+        duplicates. Without this the panel's actions were mouse-only."""
+        self._shortcuts = []
+        for seq, name, btn_attr in self.SHORTCUTS:
+            sc = QShortcut(QKeySequence(seq), self)
+            sc.setObjectName("vault_shortcut_" + name)
+            # only while the cursor is inside this page: the app has its own
+            # Ctrl+F and Ctrl+S elsewhere, and a page-wide grab would take them
+            sc.setContext(Qt.WidgetWithChildrenShortcut)
+            sc.activated.connect(getattr(self, name))
+            self._shortcuts.append(sc)
+            w = getattr(self, btn_attr, None) if btn_attr else None
+            if w is not None:
+                tip = w.toolTip()
+                if not tip:
+                    w.setToolTip("%s" % seq)
+                elif seq not in tip:
+                    w.setToolTip("%s  ·  %s" % (tip, seq))
+
+    def shortcut_rows(self):
+        """The key list as it is shown to a person: the action in the language on
+        screen, and the key. Both come from the live buttons, so the list cannot
+        drift from what the panel does."""
+        src = {"save": self.save_btn, "new_note": self.new_btn,
+               "new_page": self.page_btn, "export_note": self.export_btn,
+               "toggle_preview": self.prev_btn, "rename_note": self.rename_btn,
+               "delete_note": self.delete_btn, "focus_search": self.search,
+               "open_daily": self.daily_btn}
+        rows = []
+        for seq, name, _btn in self.SHORTCUTS:
+            w = src[name]
+            # a search box has no text of its own; its words live in the placeholder
+            label = w.placeholderText() if isinstance(w, QLineEdit) else w.text()
+            rows.append((label, seq))
+        return rows
+
+    def show_shortcuts(self):
+        """A list of the keys, so they can be found without hovering."""
+        dlg = QDialog(self)
+        dlg.setObjectName("vault_shortcuts_dialog")
+        dlg.setWindowTitle(T("Keyboard shortcuts | اختصارات لوحة المفاتيح"))
+        lay = QVBoxLayout(dlg)
+        grid = QGridLayout()
+        for r, (label, seq) in enumerate(self.shortcut_rows()):
+            name = QLabel(label)
+            key = QLabel(seq)
+            key.setObjectName("hint")
+            grid.addWidget(name, r, 0)
+            grid.addWidget(key, r, 1)
+        lay.addLayout(grid)
+        close = QPushButton(T("Close | إغلاق"))
+        close.clicked.connect(dlg.accept)
+        lay.addWidget(close)
+        dlg.exec_()
+
+    def focus_search(self):
+        """Put the cursor in the note search box and select what is there."""
+        self.search.setFocus(Qt.ShortcutFocusReason)
+        self.search.selectAll()
 
     def retranslate(self):
         """Re-apply this page's own words after a language switch: the folder
