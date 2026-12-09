@@ -85,6 +85,12 @@ for (label, seq), (exp_seq, name, _b) in zip(rows, page.SHORTCUTS):
     ck(seq == exp_seq, "row for %s shows %r, expected %r" % (name, seq, exp_seq))
     ck(label.strip() != "", "row for %s has no action name" % name)
 ck(len(set(seq for _l, seq in rows)) == len(rows), "two rows share the same key")
+# every key in the table is attached to a real action and shows up in the list
+for seq, name, _b in page.SHORTCUTS:
+    ck(hasattr(page, name) and callable(getattr(page, name)),
+       "the key %s points at %r, which the panel does not have" % (seq, name))
+ck(any(seq == "Ctrl+P" for _l, seq in rows), "Ctrl+P is not in the shortcut list")
+ck(any(seq == "Ctrl+B" for _l, seq in rows), "Ctrl+B is not in the shortcut list")
 # one language at a time, even for a button that was rebuilt after the startup
 # language pass and so still carries both sides in its text
 from zcode import i18n
@@ -98,6 +104,20 @@ for lang, want in (("ar", "حفظ"), ("en", "Save")):
     got = [l for l, s2 in rows if s2 == "Ctrl+S"]
     ck(got == [want], "the %s save row read %r, expected %r" % (lang, got, [want]))
 i18n.apply_language(page, "ar")
+
+# 7. the three new keys really act, driven as key presses and not as calls
+page.open_note("t.md")
+app.processEvents()
+QTest.keyClick(page.editor, Qt.Key_B, Qt.ControlModifier)
+app.processEvents()
+ck(page.vault.is_bookmarked("t.md") is True, "Ctrl+B did not bookmark the open note")
+QTest.keyClick(page.editor, Qt.Key_B, Qt.ControlModifier)
+app.processEvents()
+ck(page.vault.is_bookmarked("t.md") is False, "Ctrl+B did not unbookmark it again")
+QTest.keyClick(page.editor, Qt.Key_S, Qt.ControlModifier | Qt.ShiftModifier)
+app.processEvents()
+ck(len(page.vault.snapshots("t.md")) == 1, "Ctrl+Shift+S wrote %d snapshots"
+   % len(page.vault.snapshots("t.md")))
 
 print("checks: %d" % checks)
 if fails:

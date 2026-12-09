@@ -517,6 +517,9 @@ class VaultPage(QWidget):
         ("Ctrl+=", "page_zoom_in", "page_btn_view"),
         ("Ctrl+-", "page_zoom_out", "page_btn_view"),
         ("Ctrl+G", "page_goto", "page_btn_view"),
+        ("Ctrl+P", "open_palette", "palette_btn"),
+        ("Ctrl+B", "toggle_bookmark", "star_btn"),
+        ("Ctrl+Shift+S", "take_snapshot", "snap_btn"),
     )
 
     # the page-view keys have no button of their own, so they are named here
