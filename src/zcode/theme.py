@@ -205,6 +205,13 @@ def qss(theme=DEFAULT_THEME):
     return f"""
 QMainWindow, QDialog {{ background: {c['bg']}; }}
 QWidget {{ color: {c['text']}; font-family: 'Segoe UI','Noto Sans',sans-serif; font-size: 13px; }}
+/* a page inside a dock: it paints its own ground, so the gaps between the
+   buttons are the theme's, not whatever was under the widget */
+QWidget#vaultPage, QWidget#docPage {{ background: {c['bg']}; }}
+QFrame#pageBar {{ background: {c['panel']}; border: none; border-bottom: 1px solid {c['border']}; }}
+QFrame#pageBar QLabel, QFrame#pageBar QWidget {{ background: transparent; }}
+QLabel#hint {{ color: {c['dim']}; background: transparent; }}
+QFrame#pageRule {{ background: {c['border']}; border: none; }}
 QMenuBar {{ background: {c['panel']}; border-bottom: 1px solid {c['border']}; padding: 2px; }}
 QMenuBar::item {{ padding: 5px 12px; border-radius: 6px; }}
 QMenuBar::item:selected {{ background: {c['panel2']}; }}

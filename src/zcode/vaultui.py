@@ -11,7 +11,7 @@ from PyQt5.QtWidgets import (QDialog, QFileDialog, QGraphicsEllipseItem, QGridLa
                              QGraphicsScene, QGraphicsTextItem, QGraphicsView,
                              QHBoxLayout, QInputDialog, QLabel, QLineEdit,
                              QListWidget, QListWidgetItem, QMenu, QPlainTextEdit,
-                             QScrollArea, QTextBrowser, QShortcut,
+                             QFrame, QScrollArea, QTextBrowser, QShortcut,
                              QPushButton, QSplitter, QTabWidget, QTreeWidget,
                              QTreeWidgetItem, QVBoxLayout, QWidget)
 
@@ -269,11 +269,22 @@ class VaultPage(QWidget):
         self.vault = Vault(root or "")
         self.hist = HistoryStore()
         self.current = None
+        # the page paints its own ground (QWidget#vaultPage in the theme sheet);
+        # without WA_StyledBackground a plain QWidget draws nothing there and the
+        # gaps behind the toolbar showed through as unpainted black
+        self.setObjectName("vaultPage")
+        self.setAttribute(Qt.WA_StyledBackground, True)
         lay = QVBoxLayout(self)
         hint = QLabel(
             "Open a folder as a notes library: its .md files are the notes. Double-click a note to edit it, Ctrl+S saves, and the strip under the editor shows what links to it, its tags and its outline. | افتح مجلدًا كمكتبة ملاحظات: كل ملف .md بداخله ملاحظة. انقر نقرًا مزدوجًا على ملاحظة لتعديلها، وCtrl+S يحفظ، والشريط أسفل المحرر يعرض ما يشير إليها ووسومها ومخططها.")
         hint.setWordWrap(True)
-        lay.addWidget(hint)
+        hint.setObjectName("hint")
+        hint_bar = QFrame()
+        hint_bar.setObjectName("pageBar")
+        hb = QVBoxLayout(hint_bar)
+        hb.setContentsMargins(6, 4, 6, 4)
+        hb.addWidget(hint)
+        lay.addWidget(hint_bar)
         row = QHBoxLayout()
         self.open_btn = QPushButton("Open library | افتح مكتبة ملاحظات")
         self.open_btn.clicked.connect(self.pick_root)
@@ -363,8 +374,14 @@ class VaultPage(QWidget):
         self.root_lbl = QLabel("")
         self.root_lbl.setObjectName("hint")
         row.addWidget(self.root_lbl, 1)
-        lay.addLayout(row)
-        lay.addLayout(act)
+        bar1 = QFrame()
+        bar1.setObjectName("pageBar")
+        bar1.setLayout(row)
+        lay.addWidget(bar1)
+        bar2 = QFrame()
+        bar2.setObjectName("pageBar")
+        bar2.setLayout(act)
+        lay.addWidget(bar2)
         split = QSplitter(Qt.Horizontal)
         left = QWidget()
         ll = QVBoxLayout(left)
