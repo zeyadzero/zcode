@@ -250,18 +250,62 @@ def wait_real_child(item, sec=15):
     return False
 
 
-def root_for(name, backend):
-    panel._backends[name] = backend
-    it = QTreeWidgetItem([name]); it.setData(0, Qt.UserRole, {"name": name, "type": backend.kind})
-    panel.tree.addTopLevelItem(it); return it
-emp = DBBackend({"type": "SQLite", "path": tmp + "/empty.db"}, "").connect()
-it = root_for("E", emp); panel._populate_schema(it, "E"); wait_real_child(it)
-check("empty database shows a note, not nothing", it.childCount() == 1 and "no tables" in it.child(0).text(0))
-class Boom(DBBackend):
-    def list_tables(self): raise RuntimeError("permission denied for schema x")
-bm = Boom({"type": "SQLite", "path": tmp + "/empty.db"}, "").connect()
-it = root_for("B", bm); panel._populate_schema(it, "B"); wait_real_child(it)
-check("list failure shows a visible error node", it.childCount() >= 1 and "permission denied" in it.child(0).text(0))
+def real_node(name, cfg):
+    """A connection node built the way the app builds one: add_connection sets node_group,
+    which is what refresh_node needs, and save_conns lets the worker connect."""
+    from zcode import dbclient as _dbc
+    _dbc.save_conns([cfg])
+    it = panel.tree.add_connection(cfg)
+    panel._populate_schema(it, name)
+    return panel.tree.connection_item(name)
+
+
+# an empty database must say so instead of showing nothing
+# an empty database must say so instead of showing nothing. SQLite goes
+# connection -> database -> table groups -> tables, so the levels have to be opened the way a
+# person opens them and the note looked for in the subtree, not in the first child.
+def _subtree(root):
+    out, stack = [], [root]
+    while stack:
+        n = stack.pop()
+        for i in range(n.childCount()):
+            out.append(n.child(i))
+            stack.append(n.child(i))
+    return out
+
+
+def _open_levels(root, rounds=8):
+    for _ in range(rounds):
+        opened = False
+        for n in _subtree(root):
+            if n.childCount() == 1 and n.child(0).text(0).strip() in ("\u2026", "..."):
+                d = n.data(0, Qt.UserRole) or {}
+                if d.get("node_group"):
+                    panel.tree.refresh_node(n)
+                n.setExpanded(True)
+                # wait for THIS node to fill: the root's first child is real from the start,
+                # so waiting on the root returned at once and the note never had time to land
+                wait_real_child(n, 5)
+                opened = True
+        if not opened:
+            break
+        app.processEvents()
+    return [n.text(0) for n in _subtree(root)]
+
+
+it = real_node("E", {"name": "E", "type": "SQLite", "path": tmp + "/empty.db"})
+wait_real_child(it)
+labels = _open_levels(it)
+check("empty database shows a note, not nothing", any("(empty)" in t for t in labels))
+# a level that cannot be read must show an error node, not silence: this path is a directory
+notes = []
+panel.tree.note.connect(lambda s: notes.append(s))
+it = real_node("B", {"name": "B", "type": "SQLite", "path": tmp})
+wait_real_child(it)
+check("list failure shows a visible error node",
+      it is not None and it.childCount() >= 1 and "\u26a0" in it.child(0).text(0))
+check("the failure is also reported as a note, not swallowed",
+      any("could not read this level" in n for n in notes))
 if "MySQL" in engines:
     mm = DBBackend({"type": "MySQL", "host": "127.0.0.1", "port": "3307", "user": "root", "db": ""}, "").connect()
     it = root_for("M", mm); panel._populate_schema(it, "M")

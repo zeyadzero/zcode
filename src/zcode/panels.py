@@ -1517,7 +1517,7 @@ class SSHPanel(CmdRunner):
         user, host, _p, _k = self._target()
         pw, ok = QInputDialog.getText(self, "scp password | كلمة المرور النقل",
                                       T("Password for %s@%s (memory only, never saved) | كلمة مرور %s@%s (في الذاكرة فقط، لا تُخزَّن)")
-                                      % (user, host, user, host), _LE.Password)
+                                      % (user, host), _LE.Password)
         if ok:
             self._scp_password = pw
             set_textT(self.scp_pw_btn, "Password ✓ | كلمة المرور ✓" if pw else "Password… | كلمة المرور…")

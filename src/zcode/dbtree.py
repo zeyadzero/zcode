@@ -554,8 +554,11 @@ class DBTree(QTreeWidget):
         if isinstance(rows, Exception):
             n = self._make("\u26a0 %s" % rows, {"kind": "note"})
             item.addChild(n)
+            # T() resolves the pair to ONE language, so the string it returns has a single
+            # %s; passing two arguments raised "not all arguments converted" and the note
+            # was never emitted (the error node above still appeared, which hid it).
             self.note.emit(T("could not read this level: %s | تعذّر قراءة هذا المستوى: %s")
-                           % (rows, rows))
+                           % rows)
             return
         for r in rows:
             item.addChild(self._make(r["label"], r["data"], r.get("group", False), r.get("tip", "")))

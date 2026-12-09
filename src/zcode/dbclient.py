@@ -1971,7 +1971,7 @@ class DataTab(QWidget):
                     if n == 1:
                         ok_n += 1
                     else:
-                        fail.append(T("صف لم يرجع: %d صف مطابق | row not restored: %d matched") % (n, n))
+                        fail.append(T("صف لم يرجع: %d صف مطابق | row not restored: %d matched") % n)
             return ok_n, fail
 
         def done(kind, data):
