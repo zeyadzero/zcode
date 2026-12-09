@@ -558,7 +558,7 @@ class KustomizePage(_Base):
         self.kubectl = _which_or_local("kubectl", which)
         row = QHBoxLayout()
         self.dir = QLineEdit()
-        self.dir.setPlaceholderText("folder with kustomization.yaml | مجلد فيه kustomization.yaml")
+        self.dir.setPlaceholderText("folder with kustomization.yaml | مجلد يحتوي على kustomization.yaml")
         b = QPushButton("Browse… | استعراض")
         b.clicked.connect(self.pick_dir)
         row.addWidget(self.dir, 1)

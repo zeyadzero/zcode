@@ -338,7 +338,7 @@ class PluginManagerWidget(QWidget):
         self.rebuild()
         if _dest:
             saved(self, _dest, note="" if _ok else
-                  "the plugin loaded with errors - see the line above | الإضافة اتحملت بأخطاء، شوف السطر اللي فوق")
+                  "the plugin loaded with errors - see the line above | حُمّلت الإضافة بأخطاء، راجع السطر أعلاه")
 
     def _install_file(self):
         from PyQt5.QtWidgets import QFileDialog
@@ -361,7 +361,7 @@ class PluginManagerWidget(QWidget):
         self.rebuild()
         if _dest:
             saved(self, _dest, note="" if _ok else
-                  "the plugin loaded with errors - see the line above | الإضافة اتحملت بأخطاء، شوف السطر اللي فوق")
+                  "the plugin loaded with errors - see the line above | حُمّلت الإضافة بأخطاء، راجع السطر أعلاه")
 
     def _sample(self):
         path = os.path.join(PLUGIN_DIR, "hello_plugin.py")
@@ -377,7 +377,7 @@ class PluginManagerWidget(QWidget):
                               "sample created with errors: hello_plugin.py | تم إنشاء العينة مع وجود أخطاء: hello_plugin.py")
             from .savefeedback import saved
             saved(self, path, note="" if ok else
-                  "the plugin loaded with errors - see the line above | الإضافة اتحملت بأخطاء، شوف السطر اللي فوق")
+                  "the plugin loaded with errors - see the line above | حُمّلت الإضافة بأخطاء، راجع السطر أعلاه")
         self.rebuild()
 
     # ----- UI -----
@@ -410,7 +410,7 @@ class PluginManagerWidget(QWidget):
         ib.clicked.connect(self._install_file)
         frow.addWidget(ib)
         sb = QPushButton("Create a sample | اعمل عينة")
-        sb.setToolTip(T("اكتب إضافة صغيرة جاهزة في المجلد ده عشان تشوف الشكل | "
+        sb.setToolTip(T("اكتب إضافة صغيرة جاهزة في هذا المجلد لترى الشكل | "
                         "write a small ready-made plugin into this folder to see the shape"))
         sb.clicked.connect(self._sample)
         frow.addWidget(sb)
@@ -449,7 +449,7 @@ class PluginManagerWidget(QWidget):
         lay.addWidget(gb)
 
         if self.errors:
-            ge = QGroupBox("Plugins with errors | إضافات فيها أخطاء")
+            ge = QGroupBox("Plugins with errors | إضافات بها أخطاء")
             el = QVBoxLayout(ge)
             for fn, err in self.errors:
                 lbl = QLabel(fn + ":\n" + err.strip().splitlines()[-1])
@@ -476,16 +476,7 @@ class PluginManagerWidget(QWidget):
         lay.addWidget(dg)
 
         how = QLabel(T(
-            "Write your own: create a .py file with\n\n"
-            "    def register(api):\n"
-            "        api.add_tab('My tool', MyWidget)\n\n"
-            "api gives you: api.current_editor(), api.open_path(path), api.run_in_terminal(cmd), "
-            "api.get_setting(key, default), api.set_setting(key, value). Then press Install from file. | "
-            "اعمل إضافتك: أنشئ ملف .py فيه\n\n"
-            "    def register(api):\n"
-            "        api.add_tab('أداتي', MyWidget)\n\n"
-            "api يوفّر لك: api.current_editor() و api.open_path('app.py') و api.run_in_terminal('make') "
-            "وكذلك حفظ إعدادات الإضافة واسترجاعها. ثم انقر زر تثبيت من ملف."))
+            "Write your own: create a .py file with\n\n    def register(api):\n        api.add_tab('My tool', MyWidget)\n\napi gives you: api.current_editor(), api.open_path(path), api.run_in_terminal(cmd), api.get_setting(key, default), api.set_setting(key, value). Then press Install from file. | اعمل إضافتك: أنشئ ملف .py يحتوي على\n\n    def register(api):\n        api.add_tab('أداتي', MyWidget)\n\napi يوفّر لك: api.current_editor() و api.open_path('app.py') و api.run_in_terminal('make') وكذلك حفظ إعدادات الإضافة واسترجاعها. ثم انقر زر تثبيت من ملف."))
         how.setWordWrap(True)
         how.setObjectName("hint")
         lay.addWidget(how)

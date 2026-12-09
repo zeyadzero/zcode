@@ -147,11 +147,7 @@ class RepoDigest(QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(6, 6, 6, 6)
         hint = QLabel(
-            "حط مسار مجلد على جهازك، أو رابط ريبو عام: بيطلعلك نص واحد فيه شجرة المجلدات وبعدها "
-            "محتوى كل ملف نصي، من غير الملفات الثنائية، ومن غير lock files و node_modules و .git "
-            "— جاهز للّصق في أي أداة. مفيش أي حاجة بتترفع من الكود بتاعك. | A local folder or a "
-            "public repo URL becomes one text: the directory tree, then every text file's contents, "
-            "without binaries, lock files, node_modules or .git. Nothing of yours is uploaded.")
+            "ضع مسار مجلد على جهازك، أو رابط ريبو عام: يخرج لك نص واحد يحتوي على شجرة المجلدات ثم محتوى كل ملف نصي، دون الملفات الثنائية، ودون lock files و node_modules و .git — جاهز للّصق في أي أداة. لا يُرفع أي شيء من الكود الخاص بك. | A local folder or a public repo URL becomes one text: the directory tree, then every text file's contents, without binaries, lock files, node_modules or .git. Nothing of yours is uploaded.")
         hint.setWordWrap(True)
         lay.addWidget(hint)
         row = QHBoxLayout()
@@ -180,7 +176,7 @@ class RepoDigest(QWidget):
         self.status.setObjectName("hint")
         self.status.setWordWrap(True)
         lay.addWidget(self.status)
-        set_textT(self.status, "لسه مفيش دايجست | no digest yet")
+        set_textT(self.status, "لا يوجد دايجست بعد | no digest yet")
 
     # -- actions -------------------------------------------------------
     def browse(self):
@@ -200,7 +196,7 @@ class RepoDigest(QWidget):
             set_textT(self.status, "حط مسار أو رابط الأول | put a path or a URL first")
             return
         if not self._looks_like_url(target) and not os.path.isdir(target):
-            set_textT(self.status, "المسار ده مش مجلد: %s | not a folder: %s" % (target, target))
+            set_textT(self.status, "هذا المسار ليس مجلدًا: %s | not a folder: %s" % (target, target))
             return
         for b in (self.build_b, self.browse_b):
             b.setEnabled(False)
@@ -288,7 +284,7 @@ class RepoDigest(QWidget):
             with open(dest, "w", encoding="utf-8") as fh:
                 fh.write(self._text)
         except OSError as e:
-            set_textT(self.status, "مش قادر أكتب %s: %s | could not write %s: %s"
+            set_textT(self.status, "تعذّرت الكتابة إلى %s: %s | could not write %s: %s"
                       % (dest, e, dest, e))
             return
         from .savefeedback import saved

@@ -216,10 +216,7 @@ class CronPanel(QWidget):
         """cron is missing. Do not leave an empty panel: read the cron files that
         are on disk, say what this panel will do once cron exists, and hand over
         the install command in a field you can copy."""
-        head = QLabel("crontab is not installed on this machine, so Z Code cannot add, run or "
-                      "toggle jobs. What is already on disk is read below. | "
-                      "crontab غير مثبّت على الجهاز، فـ Z Code لا يقدر يضيف أو يشغّل أو يوقف "
-                      "مهام. اللي موجود بالفعل على القرص مقروء تحت.")
+        head = QLabel("crontab is not installed on this machine, so Z Code cannot add, run or toggle jobs. What is already on disk is read below. | crontab غير مثبّت على الجهاز، فلن يستطيع Z Code إضافة مهام أو تشغيلها أو إيقافها. وما هو موجود بالفعل على القرص معروض أدناه.")
         head.setWordWrap(True)
         head.setContentsMargins(10, 8, 10, 4)
         lay.addWidget(head)
@@ -295,9 +292,9 @@ class CronPanel(QWidget):
         live = [c for c in chunks if c.split("\n", 1)[1].strip() not in
                 ("", "(empty)", "(no files)") and not c.split("\n", 1)[1].startswith("(")]
         self.no_cron_note.setText(
-            T("%d cron file(s) with content on disk | %d ملف كرون فيه محتوى على القرص"
+            T("%d cron file(s) with content on disk | %d ملف كرون يحتوي على محتوى على القرص"
               % (len(live), len(live))) if live else
-            T("no cron files with content on this machine | مفيش ملفات كرون فيها محتوى على الجهاز"))
+            T("no cron files with content on this machine | لا توجد ملفات كرون تحتوي على محتوى على هذا الجهاز"))
 
     def _apply_preset(self, _i):
         expr = self.preset.currentData()

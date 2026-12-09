@@ -230,10 +230,7 @@ class AIPanel(QWidget):
         nr.setContentsMargins(0, 0, 0, 0)
         provs = ", ".join(ai.PROVIDERS)
         self.nr_info = QLabel(
-            "No key yet. Providers: %s - any OpenAI-compatible base URL also works as custom. "
-            "The key is held in memory for this session only; nothing is written to disk. | "
-            "مفيش مفتاح لسه. المزوّدون: %s - وأي base URL متوافق مع OpenAI ينفع كـ custom. "
-            "المفتاح في الذاكرة للجلسة دي بس، ومفيش حاجة بتتكتب على القرص."
+            "No key yet. Providers: %s - any OpenAI-compatible base URL also works as custom. The key is held in memory for this session only; nothing is written to disk. | لا يوجد مفتاح بعد. المزوّدون: %s - وأي base URL متوافق مع OpenAI يصلح كـ custom. المفتاح في الذاكرة لهذه الجلسة فقط، ولا يُكتب أي شيء على القرص."
             % (provs, provs))
         self.nr_info.setWordWrap(True)
         self.nr_info.setObjectName("hint")
@@ -329,7 +326,7 @@ class AIPanel(QWidget):
                       % (prov, model, tok, prov, model, tok))
         else:
             set_textT(self.status,
-                      "Not ready: no key | مش جاهز: مفيش مفتاح")
+                      "Not ready: no key | غير جاهز: لا يوجد مفتاح")
         try:
             self.notready.setVisible(not ready)
         except Exception:
@@ -533,6 +530,6 @@ class AIPanel(QWidget):
             set_textT(self.status, "No reply to insert yet. | لا يوجد رد لإدراجه.")
             return
         if self.insert_cb is None or not self.insert_cb(self.last_reply):
-            set_textT(self.status, "Open a file to insert into. | افتح ملفًا لإدراج الرد فيه.")
+            set_textT(self.status, "Open a file to insert into. | افتح ملفًا لإدراج الرد.")
             return
         set_textT(self.status, "Reply inserted at the cursor. | أُدرج الرد عند المؤشر.")

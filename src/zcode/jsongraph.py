@@ -157,7 +157,7 @@ class JsonGraph(QWidget):
         self.status.setObjectName("hint")
         self.status.setWordWrap(True)
         lay.addWidget(self.status)
-        set_textT(self.status, "لسه مفيش رسم | nothing drawn yet")
+        set_textT(self.status, "لا يوجد رسم بعد | nothing drawn yet")
 
     # -- input ---------------------------------------------------------
     def open_file(self):
@@ -168,11 +168,11 @@ class JsonGraph(QWidget):
         try:
             size = os.path.getsize(p)
         except OSError as e:
-            set_textT(self.status, "مش قادر أقرا %s: %s | could not read %s: %s" % (p, e, p, e))
+            set_textT(self.status, "تعذّرت قراءة %s: %s | could not read %s: %s" % (p, e, p, e))
             return
         if size > MAX_BYTES:
             set_textT(self.status,
-                      "الملف %d ميجا وأكبر من السقف (%d ميجا) فمش هيتحاول يتفتح | the file is %d MB, "
+                      "الملف %d ميجا وأكبر من السقف (%d ميجا) فلن تُحاول فتحه | the file is %d MB, "
                       "above the %d MB cap, so it is not opened"
                       % (size // 1_000_000, MAX_BYTES // 1_000_000, size // 1_000_000,
                          MAX_BYTES // 1_000_000))
@@ -181,7 +181,7 @@ class JsonGraph(QWidget):
             with open(p, encoding="utf-8", errors="replace") as fh:
                 text = fh.read()
         except OSError as e:
-            set_textT(self.status, "مش قادر أقرا %s: %s | could not read %s: %s" % (p, e, p, e))
+            set_textT(self.status, "تعذّرت قراءة %s: %s | could not read %s: %s" % (p, e, p, e))
             return
         self.text.setPlainText(text)
         self.draw()
@@ -217,7 +217,7 @@ class JsonGraph(QWidget):
         drawn = len(self._nodes)
         total = count_nodes(self._data)
         left = max(0, total - drawn)
-        cut_ar = (" · اتقصّ عند %d صندوق، وفيه %d مش مرسومين" % (MAX_NODES, left)) if drawn >= MAX_NODES else ""
+        cut_ar = (" · اقتُطع عند %d صندوق، و%d غير مرسومة" % (MAX_NODES, left)) if drawn >= MAX_NODES else ""
         cut_en = (" · cut off at %d boxes, %d not drawn" % (MAX_NODES, left)) if drawn >= MAX_NODES else ""
         kinds_txt = ", ".join("%s %d" % (k, v) for k, v in sorted(kinds.items()))
         fold_ar = (" · %d فرع مطوي" % len(self._collapsed)) if self._collapsed else ""

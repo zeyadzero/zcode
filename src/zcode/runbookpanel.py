@@ -358,11 +358,7 @@ class RunbookPanel(QWidget):
             self._log = None
             self.start_btn.setEnabled(True)
             self.stop_btn.setEnabled(False)
-            self._set_state(T('<span style="color:#E5484D">✕</span> '
-                                 'مفيش تاب هيتسجّل: كل تابات الطرفية مشغولة ببرنامج أو فيها كتابة ما اتبعتتش. '
-                                 'افتح تاب طرفية فاضي واضغط تسجيل تاني. | '
-                                 'nothing would be recorded: every terminal tab is busy or holds unsent text. '
-                                 'Open an idle terminal tab and press Start again.'))
+            self._set_state(T("<span style=\"color:#E5484D\">✕</span> لن يُسجَّل أي تاب: كل تابات الطرفية مشغولة ببرنامج أو بها كتابة لم تُرسل. افتح تاب طرفية فارغًا واضغط تسجيل مرة أخرى. | nothing would be recorded: every terminal tab is busy or holds unsent text. Open an idle terminal tab and press Start again."))
             return
         msg = ('<span style="color:#E5484D">●</span> '
                + T("recording terminal + editor | يسجّل الطرفية والمحرر…"))

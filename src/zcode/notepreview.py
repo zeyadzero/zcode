@@ -68,11 +68,11 @@ def _embed(vault, name, seen, depth):
             return ('<div class="embed"><img src="file://%s" style="max-width:100%%"></div>'
                     % html.escape(path))
         return ('<div class="embed missing">%s</div>'
-                % html.escape(T("image not found | الصورة مش موجودة") + ": " + target))
+                % html.escape(T("image not found | الصورة غير موجودة") + ": " + target))
     rel = _find_note(vault, target)
     if not rel:
         return ('<div class="embed missing">%s</div>'
-                % html.escape(T("note not found | الملاحظة مش موجودة") + ": " + target))
+                % html.escape(T("note not found | الملاحظة غير موجودة") + ": " + target))
     if rel in seen or depth >= MAX_DEPTH:
         return ('<div class="embed missing">%s</div>'
                 % html.escape(T("already shown above | معروضة فوق") + ": " + target))
@@ -87,7 +87,7 @@ def render(vault, rel, seen=None, depth=0):
         text = vault.read(rel)
     except OSError:
         return '<p class="missing">%s</p>' % html.escape(
-            T("this note cannot be read | الملاحظة دي مش بتتقرأ") + ": " + rel)
+            T("this note cannot be read | هذه الملاحظة غير قابلة للقراءة") + ": " + rel)
     from .mdvault import split_frontmatter
     _, text = split_frontmatter(text)
 
@@ -177,7 +177,7 @@ def render(vault, rel, seen=None, depth=0):
             return '<img src="file://%s" alt="%s" style="max-width:100%%">' % (
                 html.escape(path), html.escape(alt))
         return '<span class="missing">%s</span>' % html.escape(
-            T("image not found | الصورة مش موجودة") + ": " + src)
+            T("image not found | الصورة غير موجودة") + ": " + src)
 
     body = _EMBED.sub(sub_embed, body)
     body = _IMG.sub(sub_img, body)

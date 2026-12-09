@@ -1063,7 +1063,7 @@ class _ParamsDialog(QDialog):
         values = values or {}
         self.setWindowTitle(T("قيم المعاملات | parameter values"))
         lay = QVBoxLayout(self)
-        lay.addWidget(QLabel(T("الاستعلام فيه معاملات. اكتب قيمة كل واحد. اتركه فارغًا لـ NULL | "
+        lay.addWidget(QLabel(T("الاستعلام يحتوي على معاملات. اكتب قيمة كل واحد. اتركه فارغًا لـ NULL | "
                                "the statement has parameters. Fill each one. Empty means NULL")))
         form = QFormLayout()
         self.edits = {}
@@ -1549,7 +1549,7 @@ class QueryTab(QWidget):
             return
         if QMessageBox.question(
                 self, T("حذف مقتطف | delete snippet"),
-                T("هيتحذف المقتطف «%s» نهائيًا. مش هيبقى فيه تراجع. | "
+                T("سيُحذف المقتطف «%s» نهائيًا. لن يكون هناك تراجع. | "
                   "the snippet «%s» is deleted permanently. there is no undo." % (name, name)),
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
             return
@@ -1653,7 +1653,7 @@ class DataTab(QWidget):
         top.addWidget(sv)
         # undo of the last Save (row 207): the old cell values are kept at write time
         self.undo_b = QPushButton("تراجع عن آخر تعديل | undo last edit")
-        self.undo_b.setToolTip("يرجّع قيم الخلايا اللي آخر حفظ كتب فوقها | puts back the values the last save overwrote")
+        self.undo_b.setToolTip("يرجّع قيم الخلايا التي كتب فوقها آخر حفظ | puts back the values the last save overwrote")
         self.undo_b.setEnabled(False)
         self.undo_b.clicked.connect(self.undo_last_edit)
         top.addWidget(self.undo_b)
@@ -2414,8 +2414,7 @@ class _CompareDialog(QDialog):
         from .danger import ask
         target = self.rb.currentText()
         if not ask(self, T("تشغيل المزامنة | run sync"),
-                   T("المزامنة هتكتب على قاعدة «%s» اللي على اليمين. شوف «نص المزامنة» الأول؛ واللي تحت «review (not run)» مش هيتنفّذ. | "
-                     "This writes to the right-hand database \"%s\". Read the sync script first; anything under \"review (not run)\" is not executed." % (target, target))):
+                   T("ستكتب المزامنة على قاعدة «%s» التي على اليمين. راجع «نص المزامنة» أولًا؛ وما يظهر تحت «review (not run)» لن يُنفّذ. | This writes to the right-hand database \"%s\". Read the sync script first; anything under \"review (not run)\" is not executed." % (target, target))):
             return
         ran, failed = S.apply_sync(b, self._diffs, b.kind, left,
                                    ddl_of=lambda t: S.object_ddl(a, "table", t))
@@ -3604,9 +3603,7 @@ class DBPanel(QWidget):
         tree.expandAll()
         for c in range(4):
             tree.resizeColumnToContents(c)
-        hint = QLabel(T("عمود الوقت بيفضل فاضي إلا لو الاستعلام اتشغّل بـANALYZE، "
-                        "والشجرة دي على PostgreSQL. | the time column stays empty unless the "
-                        "statement runs with ANALYZE, and this tree is PostgreSQL only."))
+        hint = QLabel(T("يبقى عمود الوقت فارغًا إلا إذا نُفّذ الاستعلام بـANALYZE، وهذه الشجرة على PostgreSQL. | the time column stays empty unless the statement runs with ANALYZE, and this tree is PostgreSQL only."))
         hint.setWordWrap(True)
         lay.addWidget(hint)
         close = QPushButton()

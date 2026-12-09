@@ -210,7 +210,7 @@ class DiffPanel(QWidget):
         lay.setContentsMargins(0, 0, 0, 0)
         _hint = QLabel(
             "Nothing compared yet: pick two files in Files, or two folders in Folders, then press "
-            "Diff. | لسه مفيش مقارنة: اختر ملفين في «ملفات» أو مجلدين في «مجلدات» وبعدها اضغط «مقارنة».")
+            "Diff. | لا توجد مقارنة بعد: اختر ملفين في «ملفات» أو مجلدين في «مجلدات» وبعدها اضغط «مقارنة».")
         _hint.setWordWrap(True)
         _hint.setObjectName("hint")
         lay.addWidget(_hint)

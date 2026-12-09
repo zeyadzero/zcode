@@ -70,7 +70,7 @@ class SearchPanel(QWidget):
         rep = QPushButton("Replace all | استبدال الكل")
         rep.clicked.connect(self.replace_all)
         self.undo_btn = QPushButton("Undo last replace | تراجع عن آخر استبدال")
-        self.undo_btn.setToolTip(T("رجّع الملفات اللي آخر استبدال غيّرها | "
+        self.undo_btn.setToolTip(T("أعِد الملفات التي غيّرها آخر استبدال | "
                                    "put back the files the last replace changed"))
         self.undo_btn.clicked.connect(self.undo_last)
         row2.addWidget(self.repl, 1)
@@ -268,7 +268,7 @@ class SearchPanel(QWidget):
             done = os.path.join(bdir, "manifest.undone.json")
             if os.path.isfile(done):
                 QMessageBox.information(self, "Z Code", T(
-                    "الاستبدال ده اتعمل عليه تراجع قبل كده | this replace was already undone"))
+                    "تم التراجع عن هذا الاستبدال من قبل | this replace was already undone"))
             else:
                 QMessageBox.warning(self, "Z Code", T(
                     "لا يوجد ملف مانيفست في %s، فلا يمكن إرجاع الملفات إلى مساراتها | "
@@ -284,10 +284,7 @@ class SearchPanel(QWidget):
         if len(files) > len(shown):
             note += "\n" + T("و%s غيرهم | and %d more" % (len(files) - len(shown), len(files) - len(shown)))
         if not ask(self, "undo the replace | تراجع عن الاستبدال",
-                   "%d files under %s go back to how they were before the replace. "
-                   "Anything edited in them since the replace is overwritten. | "
-                   "%d ملف جوه %s هيرجعوا زي ما كانوا قبل الاستبدال. "
-                   "أي تعديل اتعمل فيهم بعد الاستبدال هيتشال."
+                   "%d files under %s go back to how they were before the replace. Anything edited in them since the replace is overwritten. | %d ملف داخل %s ستعود كما كانت قبل الاستبدال. أي تعديل أُجري عليها بعد الاستبدال سيُحذف."
                    % (len(files), root, len(files), root), note=note):
             return 0, 0
         ok, failed = 0, []

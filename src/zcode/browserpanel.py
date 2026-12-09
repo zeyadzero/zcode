@@ -330,10 +330,7 @@ class BrowserPanel(QWidget):
         what the tab does, what is missing, what still works, and the package to
         install with the command ready to copy."""
         head = QLabel(
-            "Qt WebEngine is not in this build, so the built-in browser cannot open a page. "
-            "Everything else in Z Code is unaffected. | "
-            "Qt WebEngine مش موجود في النسخة دي، فالمتصفح المدمج مش هيقدر يفتح صفحة. "
-            "باقي Z Code كله شغال عادي.")
+            "Qt WebEngine is not in this build, so the built-in browser cannot open a page. Everything else in Z Code is unaffected. | Qt WebEngine غير موجود في هذه النسخة، فلن يستطيع المتصفح المدمج فتح صفحة. باقي Z Code يعمل عاديًا.")
         head.setWordWrap(True)
         head.setObjectName("hint")
         head.setContentsMargins(10, 8, 10, 4)
@@ -353,12 +350,7 @@ class BrowserPanel(QWidget):
         lay.addWidget(self.pkg_note)
 
         works = QLabel(
-            "Without it Z Code cannot draw a web page anywhere - the preview window needs it too. "
-            "What still works: the terminal (curl, ssh, git), the Web tool's dev server reached "
-            "from your own browser, and the console links below, copied and pasted into it. | "
-            "من غيرها Z Code مش بيقدر يرسم صفحة ويب في أي مكان - ونافذة المعاينة محتاجاها هي كمان. "
-            "اللي بيفضل شغال: الطرفية (curl وssh وgit)، وdev server بتاع أداة Web توصل له من "
-            "متصفحك، وروابط الكونسولات تحت، تنسخها وتلزقها فيه.")
+            "Without it Z Code cannot draw a web page anywhere - the preview window needs it too. What still works: the terminal (curl, ssh, git), the Web tool's dev server reached from your own browser, and the console links below, copied and pasted into it. | بدونها لا يستطيع Z Code رسم صفحة ويب في أي مكان - ونافذة المعاينة تحتاجها أيضًا. ما يظل يعمل: الطرفية (curl وssh وgit)، وdev server الخاص بأداة Web تصل إليه من متصفحك، وروابط الكونسولات أدناه، تنسخها وتلصقها في المتصفح.")
         works.setWordWrap(True)
         works.setObjectName("hint")
         lay.addWidget(works)
@@ -378,12 +370,7 @@ class BrowserPanel(QWidget):
         lay.addWidget(self.console_note)
 
         once = QLabel(
-            "With WebEngine installed this tab is a real browser: tabs, back/forward/reload, "
-            "zoom, one isolated profile per console so a login survives a restart, a launcher "
-            "grid for 14 consoles, and bookmarks. | "
-            "لما WebEngine يتسطّب، التاب ده متصفح حقيقي: تابات، رجوع/تقدّم/تحميل، تكبير، "
-            "بروفايل منفصل لكل كونسول فالدخول بيفضل بعد إعادة التشغيل، شبكة تشغيل لـ١٤ كونسول، "
-            "وإشارات محفوظة.")
+            "With WebEngine installed this tab is a real browser: tabs, back/forward/reload, zoom, one isolated profile per console so a login survives a restart, a launcher grid for 14 consoles, and bookmarks. | عند تثبيت WebEngine تصبح هذه اللوحة متصفحًا حقيقيًا: تابات، رجوع/تقدّم/تحميل، تكبير، ملف تعريف منفصل لكل كونسول فيبقى الدخول بعد إعادة التشغيل، شبكة تشغيل لـ١٤ كونسول، وإشارات محفوظة.")
         once.setWordWrap(True)
         once.setObjectName("hint")
         lay.addWidget(once)

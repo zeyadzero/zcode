@@ -62,7 +62,7 @@ def decode(token):
     exp = claims.get("exp")
     if exp is None:
         out["verdict"] = "no exp claim, this token does not expire"
-        out["verdict_pair"] = "no exp claim, this token does not expire | مفيش exp، التوكن ده مش بينتهي"
+        out["verdict_pair"] = "no exp claim, this token does not expire | لا يوجد exp، هذا التوكن لا ينتهي"
     elif _when(exp) and float(exp) < now:
         out["verdict"] = "EXPIRED on %s" % _when(exp)
         out["verdict_pair"] = "EXPIRED on %s | منتهي في %s" % (_when(exp), _when(exp))
@@ -155,10 +155,10 @@ class JWTPanel(QWidget):
         if state == "valid":
             self._say(T("signature matches this secret | التوقيع مطابق للسر"))
         elif state == "invalid":
-            self._say(T("signature does NOT match this secret | التوقيع مش مطابق للسر"))
+            self._say(T("signature does NOT match this secret | التوقيع غير مطابق للسر"))
         elif state == "unsupported":
             alg = (decode(self.inp.toPlainText()).get("alg") or "this algorithm")
             self._say(T("%s is not HMAC - verifying it needs the public key, which this panel does not have | "
-                        "%s مش HMAC - التحقق منه محتاج المفتاح العام، والبانل ده مش معاه" % (alg, alg)))
+                        "%s ليس HMAC - التحقق منه يحتاج المفتاح العام، وهذه اللوحة لا تملكه" % (alg, alg)))
         else:
             self._say(T("could not verify: %s | تعذّر التحقق: %s" % (text, text)))

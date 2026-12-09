@@ -51,10 +51,10 @@ class EntryDialog(QDialog):
 
     def _ok(self):
         if not self.name.text().strip():
-            set_textT(self.err, "the entry needs a name | العنصر محتاج اسمًا")
+            set_textT(self.err, "the entry needs a name | العنصر يحتاج اسمًا")
             return
         if not self.value.text():
-            set_textT(self.err, "the entry needs a value | العنصر محتاج قيمة")
+            set_textT(self.err, "the entry needs a value | العنصر يحتاج قيمة")
             return
         self.accept()
 

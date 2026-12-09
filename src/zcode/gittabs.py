@@ -128,7 +128,7 @@ class ConflictsPage(_GitPage):
         self.open_diff = open_diff
         lay = QVBoxLayout(self)
         note = QLabel("Files with unresolved merge conflicts. Open one, fix the markers, then mark it resolved. | "
-                      "ملفات فيها تعارضات دمج لم تُحل بعد. افتحها، عدّل العلامات، ثم علّمها كمحلولة.")
+                      "ملفات بها تعارضات دمج لم تُحل بعد. افتحها، عدّل العلامات، ثم علّمها كمحلولة.")
         note.setWordWrap(True)
         note.setObjectName("hint")
         lay.addWidget(note)
@@ -268,7 +268,7 @@ class HooksPage(_GitPage):
             if not ask(self, "hook exists | خطاف موجود",
                        "A pre-commit hook already exists. A copy of it is kept as pre-commit.bak before "
                        "this one replaces it. | "
-                       "فيه خطاف pre-commit موجود. تُحفظ منه نسخة باسم pre-commit.bak قبل الاستبدال."):
+                       "يوجد خطاف pre-commit موجود. تُحفظ منه نسخة باسم pre-commit.bak قبل الاستبدال."):
                 return
             try:
                 shutil.copy2(p, p + ".bak")

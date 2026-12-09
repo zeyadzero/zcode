@@ -46,7 +46,7 @@ class RepoArchPage(QWidget):
         self.missed = QPlainTextEdit()
         self.missed.setReadOnly(True)
         self.missed.setMinimumWidth(240)
-        self.missed.setPlaceholderText("إيه اللي مقدرش يحلّه | what could not be resolved")
+        self.missed.setPlaceholderText("ما لم يُستطع حلّه | what could not be resolved")
         split = QSplitter(Qt.Horizontal)
         split.addWidget(self.view)
         split.addWidget(self.missed)
@@ -99,11 +99,11 @@ class RepoArchPage(QWidget):
 
     def _status_text(self, m):
         np_txt = ", ".join("%s %d" % (k, v) for k, v in sorted(m["not_parsed"].items()))
-        extra_ar = (" · ملفات مش مقروءة: %s" % np_txt) if np_txt else ""
+        extra_ar = (" · ملفات غير مقروءة: %s" % np_txt) if np_txt else ""
         extra_en = (" · not parsed: %s" % np_txt) if np_txt else ""
         cap_ar = (" · اتقرا %d ملف وسيب %d" % (m["files"], m["skipped"])) if m["skipped"] else ""
         cap_en = (" · %d files read, %d left out" % (m["files"], m["skipped"])) if m["skipped"] else ""
-        return ("%s: %d موديول · %d ملف · %d علاقة بين موديولات · %d استيراد جوّه الموديول · %d مش محلول%s%s | "
+        return ("%s: %d موديول · %d ملف · %d علاقة بين موديولات · %d استيراد جوّه الموديول · %d غير محلول%s%s | "
                 "%s: %d modules · %d files · %d cross-module imports · %d inside a module · %d unresolved%s%s"
                 % (m["source"], len(m["modules"]), m["files"], len(m["edges"]), m["intra"],
                    len(m["unresolved"]), extra_ar, cap_ar,

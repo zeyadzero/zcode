@@ -2591,7 +2591,7 @@ class MainWindow(HubHost, QMainWindow):
             # first, because the buttons at the end of this row elide the tail of a long line
             pkg = errmod.install_offer(errs)
             if pkg:
-                line = T("Install offer ready in this panel: pip install %s. | عرض التثبيت جاهز في البانل ده: pip install %s."
+                line = T("Install offer ready in this panel: pip install %s. | عرض التثبيت جاهز في هذه اللوحة: pip install %s."
                          % (pkg, pkg)) + "\u00a0" + line
             self.errors_panel.set_result(line)
             self._error_jump(errs[0]["file"], errs[0]["line"])

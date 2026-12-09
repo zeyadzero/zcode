@@ -163,7 +163,7 @@ class PdfReadPage(QWidget):
         hint = QLabel(
             "Open a PDF and read it the way the file is written: its objects, its pages, "
             "and the text it draws. Nothing is uploaded and nothing is rendered. | "
-            "افتح ملف PDF واقرأه كما هو مكتوب: كائناته وصفحاته والنص المرسوم فيه. "
+            "افتح ملف PDF واقرأه كما هو مكتوب: كائناته وصفحاته والنص الذي يرسمه. "
             "لا يُرسل الملف إلى أي مكان ولا يُعرض كصفحة.")
         hint.setWordWrap(True)
         lay.addWidget(hint)

@@ -16,7 +16,7 @@ T = {
            "none": "لا توجد containers تعمل. شغّل واحدًا وسيظهر هنا.",
            "missing": "Docker غير مثبّت على الجهاز.", "denied": "لا توجد صلاحية Docker.",
            "legend": "مربع = حاوية · دائرة = شبكة · نقط = ترافيك · اسحب أي عنصر",
-           "sample": "بيانات عيّنة — دي مش حاوياتك"},
+           "sample": "بيانات عيّنة — هذه ليست حاوياتك"},
     "en": {"title": "Docker map", "demo": "Demo data", "live": "Live data",
            "none": "No running containers. Start one and it appears here.",
            "missing": "Docker is not installed.", "denied": "No permission for Docker.",

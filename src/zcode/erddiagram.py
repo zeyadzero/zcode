@@ -159,7 +159,7 @@ class ErdDslPage(QWidget):
             with open(path, encoding="utf-8") as fh:
                 self.text.setPlainText(fh.read())
         except OSError as e:
-            set_textT(self.status, "مش قادر أفتح الملف: %s | cannot open the file: %s" % (e, e))
+            set_textT(self.status, "تعذّر فتح الملف: %s | cannot open the file: %s" % (e, e))
             return
         if self.draw():
             set_textT(self.status, "اتفتح واترسم من: %s | opened and drawn from: %s" % (path, path))
@@ -173,7 +173,7 @@ class ErdDslPage(QWidget):
             with open(path, "w", encoding="utf-8") as fh:
                 fh.write(self.text.toPlainText())
         except OSError as e:
-            set_textT(self.status, "مش قادر أحفظ: %s | cannot save: %s" % (e, e))
+            set_textT(self.status, "تعذّر الحفظ: %s | cannot save: %s" % (e, e))
             return
         from .savefeedback import saved
         saved(self, path, status=self.status)

@@ -997,7 +997,7 @@ class NetLabPanel(QWidget):
         try:
             import pktlib  # noqa: F401
         except ImportError:
-            set_textT(self.status, "pktlib is still not importable | pktlib لسه مش بيتستورد")
+            set_textT(self.status, "pktlib is still not importable | pktlib لا يزال غير قابل للاستيراد")
             return
         self.pktlib_btn.setVisible(False)
         set_textT(self.status, "pktlib works now - open the .pkt file again | pktlib شغال — افتح ملف .pkt تاني")

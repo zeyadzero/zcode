@@ -741,7 +741,7 @@ class MongoPage(QWidget):
         if getattr(b, "_db", None) is None:
             # an unopened backend used to raise "'NoneType' object is not subscriptable",
             # which tells the user nothing about what to do
-            self._show_error(T("الاتصال MongoDB مش مفتوح - اوصله من Data -> Client | "
+            self._show_error(T("اتصال MongoDB غير مفتوح - وصّله من Data -> Client | "
                                "the MongoDB connection is not open - connect it in Data -> Client"))
             return
         try:
@@ -751,7 +751,7 @@ class MongoPage(QWidget):
             msg = str(e)
             if "after close" in msg:
                 # pymongo's wording for a connection that failed and closed itself
-                msg = T("الاتصال MongoDB مش مفتوح - اوصله من Data -> Client | "
+                msg = T("اتصال MongoDB غير مفتوح - وصّله من Data -> Client | "
                         "the MongoDB connection is not open - connect it in Data -> Client")
             self._show_error(msg)
         self.load_indexes()
@@ -911,10 +911,7 @@ class RedisPage(QWidget):
         self._get_backends = get_backends or (lambda: {})
         lay = QVBoxLayout(self)
         lay.addWidget(_hint(
-            "Browse keys by pattern, read each key's TTL and open its value. Read-only: nothing "
-            "on this page writes to the server. | "
-            "اتصفّح المفاتيح بنمط، شوف مدة الصلاحية (TTL) لكل مفتاح وافتح قيمته. "
-            "للقراءة فقط: مفيش حاجة في الصفحة دي بتكتب على السيرفر."))
+            "Browse keys by pattern, read each key's TTL and open its value. Read-only: nothing on this page writes to the server. | تصفّح المفاتيح بنمط، واعرض مدة الصلاحية (TTL) لكل مفتاح وافتح قيمته. للقراءة فقط: لا شيء في هذه الصفحة يكتب على السيرفر."))
         pick = QHBoxLayout()
         pick.addWidget(QLabel("connection | الاتصال"))
         self.conn = QComboBox()
@@ -999,7 +996,7 @@ class RedisPage(QWidget):
             return
         if getattr(b, "_db", None) is None:
             self._show_error("the Redis connection is not open - connect it in Client | "
-                             "الاتصال Redis مش مفتوح - اوصله من Client")
+                             "اتصال Redis غير مفتوح - وصّله من Client")
             return
         try:
             cols, rows = S.redis_scan(b, self.pattern.text().strip() or "*")

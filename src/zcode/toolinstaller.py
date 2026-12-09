@@ -319,7 +319,7 @@ class ToolInstallerPanel(QWidget):
             return None, quiet or T("no package | لا توجد حزمة"), T("No apt package found, run apt update first | لا توجد حزمة apt، حدّث apt أولًا")
         if not have_apt():
             return None, quiet or T("no apt | لا يوجد apt"), T("apt is not available on this system | apt غير متاح على هذا النظام")
-        return None, quiet or T("no installer | لا يوجد تثبيت"), T("Z Code has no automatic installer for this tool | لا يوجد تثبيت تلقائي للأداة دي في Z Code")
+        return None, quiet or T("no installer | لا يوجد تثبيت"), T("Z Code has no automatic installer for this tool | لا يوجد تثبيت تلقائي لهذه الأداة في Z Code")
 
     def _row(self, tid, inst, ver, path, cands):
         self.info[tid] = (inst, ver, path, cands)

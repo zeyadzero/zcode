@@ -182,7 +182,7 @@ def validate(p):
         errs.append("Port must be 1-65535. | يجب أن يكون المنفذ رقمًا بين 1 و 65535.")
     for k in ("user", "domain"):
         if any(c in p.get(k, "") for c in "\n\r\0"):
-            errs.append("%s has invalid characters. | %s فيه رموز غلط." % (k, k))
+            errs.append("%s has invalid characters. | %s يحتوي على رموز غير صحيحة." % (k, k))
     return errs
 
 

@@ -239,12 +239,7 @@ class VaultPage(QWidget):
         self.current = None
         lay = QVBoxLayout(self)
         hint = QLabel(
-            "Open a folder as a notes library: its .md files are the notes. Double-click a "
-            "note to edit it, Ctrl+S saves, and the strip under the editor shows what "
-            "links to it, its tags and its outline. | "
-            "افتح مجلدًا كمكتبة ملاحظات: ملفات .md فيه هي الملاحظات. انقر نقرًا مزدوجًا "
-            "على ملاحظة لتعديلها، وCtrl+S يحفظ، والشريط أسفل المحرر يعرض ما يشير إليها "
-            "ووسومها ومخططها.")
+            "Open a folder as a notes library: its .md files are the notes. Double-click a note to edit it, Ctrl+S saves, and the strip under the editor shows what links to it, its tags and its outline. | افتح مجلدًا كمكتبة ملاحظات: كل ملف .md بداخله ملاحظة. انقر نقرًا مزدوجًا على ملاحظة لتعديلها، وCtrl+S يحفظ، والشريط أسفل المحرر يعرض ما يشير إليها ووسومها ومخططها.")
         hint.setWordWrap(True)
         lay.addWidget(hint)
         row = QHBoxLayout()
@@ -266,8 +261,7 @@ class VaultPage(QWidget):
         # row 39 / R35e: the day's note is one press away, and pressing it twice
         # opens the same note instead of making a second one.
         self.daily_btn = QPushButton("Daily note | ملاحظة اليوم")
-        self.daily_btn.setToolTip("افتح ملاحظة النهاردة، ولو مش موجودة اعملها | "
-                                  "open today's note, creating it if it is not there yet")
+        self.daily_btn.setToolTip("افتح ملاحظة اليوم، وإن لم تكن موجودة فأنشئها | open today's note, creating it if it is not there yet")
         self.daily_btn.clicked.connect(self.open_daily)
         row.addWidget(self.daily_btn)
         self.tpl_btn = QPushButton("New from template | من قالب")
@@ -276,8 +270,7 @@ class VaultPage(QWidget):
         self.tpl_btn.clicked.connect(self.new_from_template)
         row.addWidget(self.tpl_btn)
         self.page_btn = QPushButton("New page | صفحة جديدة")
-        self.page_btn.setToolTip("صفحة جديدة تحت الصفحة اللي مفتوحة | "
-                                 "a new page under the page that is open")
+        self.page_btn.setToolTip("صفحة جديدة تحت الصفحة المفتوحة | a new page under the page that is open")
         self.page_btn.clicked.connect(self.new_page)
         row.addWidget(self.page_btn)
         # the actions that change or take a note away live on their own row, with the
@@ -286,8 +279,7 @@ class VaultPage(QWidget):
         # the bottom of the page was clipped below the dock
         act = QHBoxLayout()
         self.tpl_menu_btn = QPushButton("Templates | القوالب")
-        self.tpl_menu_btn.setToolTip("احفظ الملاحظة دي كقالب، أو افتح قالب تعدّله | "
-                                     "keep this note as a template, or open a template to edit")
+        self.tpl_menu_btn.setToolTip("احفظ هذه الملاحظة كقالب، أو افتح قالبًا لتعديله | keep this note as a template, or open a template to edit")
         self.tpl_menu_btn.clicked.connect(self._templates_menu)
         act.addWidget(self.tpl_menu_btn)
         self.prev_btn = QPushButton("معاينة | preview")
@@ -296,13 +288,11 @@ class VaultPage(QWidget):
         self.prev_btn.clicked.connect(self.toggle_preview)
         act.addWidget(self.prev_btn)
         self.hist_btn = QPushButton("السجل | history")
-        self.hist_btn.setToolTip("شوف نسخ الملاحظة اللي اتخزنت قبل كده وارجع لواحدة | "
-                                 "see the copies of this note saved before, and go back to one")
+        self.hist_btn.setToolTip("اعرض النسخ المحفوظة من هذه الملاحظة سابقًا وارجع إلى إحداها | see the copies of this note saved before, and go back to one")
         self.hist_btn.clicked.connect(self.note_history)
         act.addWidget(self.hist_btn)
         self.rename_btn = QPushButton("إعادة تسمية | rename")
-        self.rename_btn.setToolTip("غيّر اسم الملاحظة وحدّث كل الروابط اللي بتشير لها | "
-                                   "rename the note and repoint every link that names it")
+        self.rename_btn.setToolTip("غيّر اسم الملاحظة وحدّث كل الروابط التي تشير إليها | rename the note and repoint every link that names it")
         self.rename_btn.clicked.connect(self.rename_note)
         act.addWidget(self.rename_btn)
         self.export_btn = QPushButton("تصدير | export")
@@ -529,7 +519,7 @@ class VaultPage(QWidget):
         carries the language the app is in at that moment.
         """
         menu = QMenu(self)
-        keep = menu.addAction(T("Keep this note as a template | احفظ الملاحظة دي كقالب"))
+        keep = menu.addAction(T("Keep this note as a template | احفظ هذه الملاحظة كقالب"))
         edit = menu.addAction(T("Edit a template | عدّل قالب"))
         chosen = menu.exec_(self.tpl_menu_btn.mapToGlobal(self.tpl_menu_btn.rect().bottomLeft()))
         menu.deleteLater()
@@ -582,7 +572,7 @@ class VaultPage(QWidget):
             return
         path = self.vault.path_of(self.current)
         if not self.hist.entries(path):
-            set_textT(self.status, "no earlier copies of %s yet | مفيش نسخ قديمة من %s لسه"
+            set_textT(self.status, "no earlier copies of %s yet | لا توجد نسخ سابقة من %s بعد"
                       % (self.current, self.current))
             return
         HistoryDialog(self.window(), path, self.hist).exec_()
@@ -680,7 +670,7 @@ class VaultPage(QWidget):
         try:
             self.vault.new_from_template(name, rel)
         except FileExistsError:
-            set_textT(self.status, "a note with that name is already there | فيه ملاحظة بالاسم ده")
+            set_textT(self.status, "a note with that name is already there | توجد ملاحظة بهذا الاسم")
             return
         self.refresh()
         self.open_note(rel)
@@ -748,7 +738,7 @@ class VaultPage(QWidget):
         if self.current == rel:
             # Pressing it again while the note is open must not reload it from disk:
             # that would throw away whatever was typed since the last save.
-            set_textT(self.status, "today's note is already open | ملاحظة النهاردة مفتوحة خلاص")
+            set_textT(self.status, "today's note is already open | ملاحظة اليوم مفتوحة بالفعل")
             return
         self.open_note(rel)
         if created:
@@ -885,13 +875,12 @@ class VaultPage(QWidget):
             set_textT(self.status, "%s already exists | %s موجودة بالفعل" % (newrel, newrel))
             return
         except OSError as e:
-            set_textT(self.status, "could not rename: %s | مش قادر أغيّر الاسم: %s" % (e, e))
+            set_textT(self.status, "could not rename: %s | تعذّر تغيير الاسم: %s" % (e, e))
             return
         self.fill_tree()
         self.open_note(newrel)
         set_textT(self.status,
-                  "renamed to %s - links repointed in %d note(s) | اتغيّر الاسم لـ %s — "
-                  "اتعمل تحديث للروابط في %d ملاحظة"
+                  "renamed to %s - links repointed in %d note(s) | تم تغيير الاسم إلى %s — وحُدّثت الروابط في %d ملاحظة"
                   % (newrel, len(changed), newrel, len(changed)))
 
     def export_note(self):
@@ -912,7 +901,7 @@ class VaultPage(QWidget):
             with open(dest, "w", encoding="utf-8") as fh:
                 fh.write(self.editor.toPlainText())
         except OSError as e:
-            set_textT(self.status, "could not write %s: %s | مش قادر أكتب %s: %s"
+            set_textT(self.status, "could not write %s: %s | تعذّرت الكتابة إلى %s: %s"
                       % (dest, e, dest, e))
             return
         from .savefeedback import saved
@@ -928,13 +917,11 @@ class VaultPage(QWidget):
         rel = self.current
         p = self.vault.path_of(rel)
         if not ask_yes_no(self, T("Delete note | حذف الملاحظة"),
-                          T("Move this note to the trash?\n%s\n\nIt can be brought back with "
-                            "«undo delete». | هتتنقل الملاحظة دي لسلة المهملات؟\n%s\n\nينفع "
-                            "ترجّعها بـ «رجّع آخر حذف»." % (p, p))):
+                          T("Move this note to the trash?\n%s\n\nIt can be brought back with «undo delete». | هل تريد نقل هذه الملاحظة إلى سلة المهملات؟\n%s\n\nيمكن استعادتها بـ«تراجع عن الحذف»." % (p, p))):
             return
         bdir = self.vault.delete(rel)
         if not bdir:
-            set_textT(self.status, "could not move %s to the trash | مش قادر أنقل %s للسلة"
+            set_textT(self.status, "could not move %s to the trash | تعذّر نقل %s إلى السلة"
                       % (rel, rel))
             return
         self.current = None

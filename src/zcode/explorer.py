@@ -275,7 +275,7 @@ class FileExplorer(QWidget):
         """Move to the app's own trash with a manifest, so a delete can be undone."""
         from .i18n import ask_yes_no, T
         if confirmed is None:
-            kind = T("folder and everything in it | المجلد وكل ما فيه") if os.path.isdir(p) else T("file | الملف")
+            kind = T("folder and everything in it | المجلد وكل ما يحتويه") if os.path.isdir(p) else T("file | الملف")
             confirmed = ask_yes_no(self, T("Delete | حذف"),
                                    T("Move this %s to the trash?\n%s\n\nYou can put it back from the "
                                      "tree menu: undo last delete. | هيتنقل %s إلى سلة المهملات؟\n%s\n\n"

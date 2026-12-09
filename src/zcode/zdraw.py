@@ -1423,7 +1423,7 @@ class DrawPanel(QWidget):
         final column instead of being left where it happened to sit."""
         nodes = [i for i in self.items() if i.kind != "frame"]
         if len(nodes) < 2:
-            set_textT(self.status, "محتاج عنصرين على الأقل | need at least two items to lay out")
+            set_textT(self.status, "يلزم عنصران على الأقل | need at least two items to lay out")
             return
         self._snapshot_push()
         adj = {id(n): [] for n in nodes}

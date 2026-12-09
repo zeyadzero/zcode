@@ -686,7 +686,7 @@ class ComposePanel(CmdRunner):
             "Runs docker compose in the project folder above (needs a compose.yaml / docker-compose.yml). "
             "Up -d starts the services, ps lists them (empty = nothing running yet), Logs shows output, Down stops. "
             "If your compose file uses ${VARS}, Z Code checks .env first and tells you what is missing. | "
-            "يشغّل Docker في مجلد المشروع بالأعلى (يلزم وجود ملف Compose). زر التشغيل يشغّل الخدمات، وزر العرض يعرضها (فارغ يعني لا شيء يعمل بعد)، وزر المخرجات يعرض السجل، وزر الإيقاف يوقفها. إن كان في الملف متغيرات نفحص ملف البيئة أولًا ونبيّن الناقص."
+            "يشغّل Docker في مجلد المشروع بالأعلى (يلزم وجود ملف Compose). زر التشغيل يشغّل الخدمات، وزر العرض يعرضها (فارغ = لا شيء يعمل بعد)، وزر المخرجات يعرض السجل، وزر الإيقاف يوقفها. إن كان في الملف متغيرات نفحص ملف البيئة أولًا ونبيّن الناقص."
             ))
         info.setWordWrap(True)
         info.setObjectName("hint")
@@ -728,7 +728,7 @@ class ComposePanel(CmdRunner):
             return ""
         lines = []
         if a["required_missing"]:
-            lines.append(T("Required variables with no value: | متغيرات مطلوبة ومفيش ليها قيمة:") + " " + ", ".join(a["required_missing"]))
+            lines.append(T("Required variables with no value: | متغيرات مطلوبة بلا قيمة:") + " " + ", ".join(a["required_missing"]))
         if a["blank_missing"]:
             lines.append(T("Used but not set (will be blank): | مستخدمة وغير مضبوطة (ستكون فارغة):") + " " + ", ".join(a["blank_missing"]))
         if not a["has_env"]:
@@ -738,7 +738,7 @@ class ComposePanel(CmdRunner):
                            "انقر زر \"إنشاء .env من .env.example\" ثم افتح .env واملأ القيم."))
         elif not a["example"]:
             lines.append(T("Create a .env file next to the compose file with NAME=value lines. | "
-                           "اعمل ملف .env جنب ملف compose فيه سطور NAME=value."))
+                           "أنشئ ملف .env بجوار ملف compose يحتوي على سطور NAME=value."))
         return "\n".join(lines)
 
     def check_env(self):
