@@ -13,7 +13,7 @@ undo/redo, scrolling past one screen, and the swap of the note page's editor.
 """
 import re
 
-from PyQt5.QtCore import Qt, QSize, QPointF, QRectF, pyqtSignal
+from PyQt5.QtCore import Qt, QSize, QPointF, QRectF, QEvent, QTimer, pyqtSignal
 from PyQt5.QtGui import QTextLayout, QTextOption, QPainter, QColor, QKeySequence
 from PyQt5.QtWidgets import (QWidget, QApplication, QDialog, QVBoxLayout, QHBoxLayout,
                              QLineEdit, QLabel, QToolButton, QScrollArea, QShortcut)
@@ -102,8 +102,14 @@ class SourceDirView(QWidget):
         self._lines = lines
         # Inside a QScrollArea the widget is kept at the viewport size unless it
         # asks for more, so a long text has to say how tall it is or it never
-        # scrolls (measured: scrollbar range stayed 0..0 with 60 lines).
+        # scrolls (measured: scrollbar range stayed 0..0 with 60 lines). The same
+        # holds sideways: with no minimum width the longest line is drawn past the
+        # edge of the pane and the part beyond it cannot be reached at all.
         self.setMinimumHeight(max(60, len(lines) * self.fontMetrics().height() + 2 * MARGIN))
+        widest = max([lay.lineAt(0).naturalTextWidth() for _raw, lay, _d, _o in lines
+                      if lay.lineCount()] or [0])
+        self._content_w = widest + 2 * MARGIN
+        self.setMinimumWidth(int(self._content_w) + (1 if self._content_w % 1 else 0))
 
     def _line_of(self, pos):
         for i, (raw, lay, d, start) in enumerate(self._lines):
@@ -477,6 +483,7 @@ class SourceViewDialog(QDialog):
         self.scroll = QScrollArea(self)
         self.scroll.setWidget(self.view)
         self.scroll.setWidgetResizable(True)
+        self.scroll.viewport().installEventFilter(self)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(10, 10, 10, 10)
         lay.addWidget(self.scroll, 1)
@@ -514,6 +521,31 @@ class SourceViewDialog(QDialog):
         QShortcut(QKeySequence("Esc"), self, activated=self._escape)
         self.resize(760, 420)
 
+    def showEvent(self, e):
+        """Put the caret in sight as soon as the window is up.
+
+        With a line wider than the pane the caret can start outside the visible
+        part (an Arabic first line is drawn at the content's right edge), so the
+        pane scrolls to it once instead of opening on a window with no caret.
+        """
+        super().showEvent(e)
+        QTimer.singleShot(0, self._follow_caret)
+
+    def eventFilter(self, obj, ev):
+        """Shift+wheel scrolls the source sideways.
+
+        The scroll area only turns a shifted wheel into a sideways scroll on some
+        styles: measured here, a shifted wheel on the viewport left the horizontal
+        bar at 0 and moved nothing, so the pane does it itself.
+        """
+        if obj is self.scroll.viewport() and ev.type() == QEvent.Wheel:
+            if ev.modifiers() & Qt.ShiftModifier:
+                d = ev.angleDelta().y() or ev.angleDelta().x()
+                bar = self.scroll.horizontalScrollBar()
+                bar.setValue(bar.value() - d)
+                return True
+        return super().eventFilter(obj, ev)
+
     # ---- the find bar ------------------------------------------------
     def open_find(self):
         self.bar.show()
@@ -545,16 +577,17 @@ class SourceViewDialog(QDialog):
         self._scroll_to_match()
 
     def _follow_caret(self, _pos=None):
-        """Keep the caret inside the visible part of the scroll area."""
+        """Keep the caret inside the visible part of the scroll area, both ways.
+
+        ensureVisible takes the widget's own coordinates and moves whichever bar
+        is needed, so a long line scrolls sideways instead of the caret walking
+        off the edge of the pane.
+        """
+        if not self.view._lines:
+            self.view._relayout()   # shown before the first paint: lay the text out now
         pt = self.view.pos_to_point(self.view.caret())
-        vp = self.scroll.viewport()
-        local = self.view.mapTo(vp, pt.toPoint())
         fm = self.view.fontMetrics()
-        bar = self.scroll.verticalScrollBar()
-        if local.y() < fm.height():
-            bar.setValue(bar.value() + local.y() - fm.height())
-        elif local.y() > vp.height() - fm.height():
-            bar.setValue(bar.value() + local.y() - vp.height() + fm.height())
+        self.scroll.ensureVisible(int(pt.x()), int(pt.y()), 40, fm.height())
         self._scroll_to_match()
 
     def _scroll_to_match(self):
