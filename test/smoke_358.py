@@ -34,12 +34,46 @@ from PyQt5.QtWidgets import QApplication
 app = QApplication.instance() or QApplication([])
 class P:
     def record_history(self, q): pass
+import time as _t
+
+
+def wait_rows(tab, n=1, sec=15):
+    """The data grid fills from a worker, so reading it right after construction sees an
+    empty table - that was a bare AttributeError on item(0, 1) rather than a real failure."""
+    end = _t.time() + sec
+    while _t.time() < end:
+        app.processEvents()
+        if tab.grid.rowCount() >= n:
+            return True
+        _t.sleep(0.02)
+    return False
+
+
+def wait_until(cond, sec=15):
+    end = _t.time() + sec
+    while _t.time() < end:
+        app.processEvents()
+        if cond():
+            return True
+        _t.sleep(0.02)
+    return False
+
+
 t = D.DataTab(P(), b, "pk")
-t.grid.item(0, 1).setText("edited")
+check("DataTab fills its grid", wait_rows(t))
+# the row to edit is id 9 (the PK edit above moved id 1 to 9, so it is not row 0 - the
+# grid is ordered by id and id 2 comes first), and the save runs on a worker, so the
+# check waits for it instead of reading the message in the same tick.
+row9 = [r for r in range(t.grid.rowCount()) if t.grid.item(r, 0).text() == "9"]
+check("the edited row is on screen", bool(row9))
+t.grid.item(row9[0], 1).setText("edited")
 t.save_edits()
-check("DataTab save persists", b.execute("select name from pk where id=9")[1][0][0] == "edited" and "saved" in t.msg.text())
-t2 = D.DataTab(P(), b, "nopk"); t2.grid.item(0, 1).setText("5"); t2.save_edits()
-check("DataTab no-PK save", b.execute("select count(*) from nopk where b='5'")[1][0][0] == 1)
+check("DataTab save persists",
+      wait_until(lambda: b.execute("select name from pk where id=9")[1][0][0] == "edited")
+      and wait_until(lambda: "saved" in t.msg.text()))
+t2 = D.DataTab(P(), b, "nopk"); check("DataTab fills its grid (no-PK table)", wait_rows(t2))
+t2.grid.item(0, 1).setText("5"); t2.save_edits()
+check("DataTab no-PK save", wait_until(lambda: b.execute("select count(*) from nopk where b='5'")[1][0][0] == 1))
 # vagrant scan
 from zcode import vagrantpanel as V
 root = tempfile.mkdtemp()
