@@ -2951,6 +2951,15 @@ class DBPanel(QWidget):
 
     def _tree_menu(self, pos):
         item = self.tree.itemAt(pos)
+        self._build_tree_menu(item).exec_(self.tree.viewport().mapToGlobal(pos))
+
+    def _build_tree_menu(self, item):
+        """Build the tree's context menu and hand it back without showing it.
+
+        Split out of _tree_menu so a rig can drive the real actions the menu
+        carries (build the menu, find the action, action.trigger()) instead of
+        hanging forever on QMenu.exec_ waiting for a click nobody makes (row 162).
+        """
         menu = QMenu(self)
         data = item.data(0, Qt.UserRole) if item else None
         if isinstance(data, dict) and data.get("kind") == "table":
@@ -3052,7 +3061,7 @@ class DBPanel(QWidget):
                 if cfg.get("type") == "PostgreSQL":
                     menu.addAction(T("Sequences والأنواع | sequences & types"),
                                    lambda: self.open_seqtypes(cfg.get("name")))
-        menu.exec_(self.tree.viewport().mapToGlobal(pos))
+        return menu
 
     # ---------- import / transfer (3.86.0) ----------
     def import_file(self, conn_name, table=None):
