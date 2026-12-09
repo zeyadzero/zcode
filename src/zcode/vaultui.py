@@ -348,6 +348,11 @@ class VaultPage(QWidget):
                                       "save the page you are looking at as a PDF, same page setup")
         self.page_save_btn.clicked.connect(self.page_save_pdf)
         act.addWidget(self.page_save_btn)
+        self.canvas_btn = QPushButton("كانفاس | board")
+        self.canvas_btn.setToolTip("افتح لوحة كانفاس للمكتبة دي — كروت وأسهم بتتحفظ في ملف .canvas | "
+                                   "open a board for this library: cards and arrows in a .canvas file")
+        self.canvas_btn.clicked.connect(self.open_canvas)
+        act.addWidget(self.canvas_btn)
         self.snap_btn = QPushButton("نسخة محفوظة | snapshot")
         self.snap_btn.setToolTip("خد نسخة من نص الملاحظة دلوقتي، أو رجّع نسخة قديمة | "
                                  "keep the note's text as it is now, or put an older one back")
@@ -688,6 +693,19 @@ class VaultPage(QWidget):
         set_textT(self.status, "page %d of %d | صفحة %d من %d" % (got, n, got, n))
         return got
 
+    def open_canvas(self, path=None):
+        """The library's board, in a window of its own."""
+        if not self.vault.exists():
+            set_textT(self.status, "open a library first | افتح مكتبة أولًا")
+            return None
+        from .canvasview import CanvasDialog
+        target = path or os.path.join(self.vault.root, "board.canvas")
+        dlg = CanvasDialog(target, self)
+        dlg.show()
+        self.canvas_dialog = dlg
+        set_textT(self.status, "board: %s | اللوحة: %s" % (target, target))
+        return dlg
+
     def take_snapshot(self):
         """Keep the open note's text as it is now."""
         if not self.current:
@@ -758,6 +776,7 @@ class VaultPage(QWidget):
             (T("Go to page | روح لصفحة"), "Ctrl+G", self.page_goto),
             (T("Save the page as PDF | احفظ الصفحة PDF"), "", self.page_save_pdf),
             (T("Bookmark | المرجعية"), "", self.toggle_bookmark),
+            (T("Open the board | افتح اللوحة"), "", self.open_canvas),
             (T("Take a snapshot | خد نسخة"), "", self.take_snapshot),
             (T("Restore the newest snapshot | رجّع أحدث نسخة"), "", self.restore_snapshot),
             (T("Shortcuts | الاختصارات"), "", self.show_shortcuts),
@@ -847,6 +866,7 @@ class VaultPage(QWidget):
         self.star_btn.setText(T("★ المرجعية | bookmark"))
         self.palette_btn.setText(T("لوحة الأوامر | commands"))
         self.snap_btn.setText(T("نسخة محفوظة | snapshot"))
+        self.canvas_btn.setText(T("كانفاس | board"))
         self.rename_btn.setText(T("إعادة تسمية | rename"))
         self.export_btn.setText(T("تصدير | export"))
         self.delete_btn.setText(T("حذف | delete"))

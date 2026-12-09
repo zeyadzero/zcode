@@ -5,10 +5,11 @@ with its text inside, an arrow is a line between two cards that follows them whe
 they move, and `to_doc()` reads the positions back so what is on screen is what
 gets saved.
 """
-from PyQt5.QtCore import QPointF, QRectF, Qt
+from PyQt5.QtCore import QPointF, QRectF, Qt, pyqtSignal
 from PyQt5.QtGui import QBrush, QColor, QFont, QPainter, QPainterPath, QPen, QPolygonF
-from PyQt5.QtWidgets import (QGraphicsItem, QGraphicsPathItem, QGraphicsRectItem,
-                             QGraphicsScene, QGraphicsTextItem, QGraphicsView)
+from PyQt5.QtWidgets import (QDialog, QGraphicsItem, QGraphicsPathItem, QGraphicsRectItem,
+                             QGraphicsScene, QGraphicsTextItem, QGraphicsView, QHBoxLayout,
+                             QLabel, QLineEdit, QPushButton, QVBoxLayout)
 
 from . import canvasdoc
 
@@ -190,6 +191,10 @@ class CanvasScene(QGraphicsScene):
 class CanvasView(QGraphicsView):
     """The board on screen: drag a card to move it, and it is saved where it is."""
 
+    # the board changed: a card added or moved, an arrow drawn, a file written.
+    # The window around it listens instead of guessing when to refresh its counts.
+    changed = pyqtSignal()
+
     def __init__(self, parent=None):
         QGraphicsView.__init__(self, parent)
         self.canvas = CanvasScene(self)
@@ -233,6 +238,7 @@ class CanvasView(QGraphicsView):
         it = self.canvas.add_node(node)
         self.canvas.update_edges()
         self._fit()
+        self.changed.emit()
         return it
 
     def connect(self, from_id, to_id, label=""):
@@ -244,6 +250,7 @@ class CanvasView(QGraphicsView):
         edge = canvasdoc.connect(self.doc, from_id, to_id, label)
         it = self.canvas.add_edge(edge, src, dst)
         self.canvas.update_edges()
+        self.changed.emit()
         return it
 
     def move_node(self, node_id, x, y):
@@ -252,17 +259,111 @@ class CanvasView(QGraphicsView):
             raise KeyError(node_id)
         it.setPos(x, y)
         self.canvas.update_edges()
+        self.changed.emit()
         return it
 
     def counts(self):
         return len(self.canvas.nodes), len(self.canvas.edges)
+
+    def resizeEvent(self, event):
+        """A window that changed size still shows the whole board: the fit that ran
+        on open would otherwise leave the edge cards half out again."""
+        QGraphicsView.resizeEvent(self, event)
+        # the viewport's new size is not final inside the event, so fit once now
+        # and once when the layout has settled
+        self._fit()
+        from PyQt5.QtCore import QTimer
+        QTimer.singleShot(0, self._fit)
 
     def _fit(self):
         """Show the whole board, with a margin, so no card sits half out of view."""
         r = self.canvas.itemsBoundingRect()
         if r.isNull():
             return
+        # a fit into a viewport that has not been laid out yet picks a wild zoom
+        # (a 30px-wide viewport gives a 10x board), so wait until it has a size
+        vp = self.viewport().size()
+        if vp.width() < 200 or vp.height() < 200:
+            return
         # the margin is in scene units and grows with the board, so a big board
         # still keeps its edge cards off the frame
         pad = max(40.0, min(r.width(), r.height()) * 0.08)
         self.fitInView(r.adjusted(-pad, -pad, pad, pad), Qt.KeepAspectRatio)
+
+
+class CanvasDialog(QDialog):
+    """A board in its own window: the cards, a box for new text, and save.
+
+    It saves what is on screen when it closes, so a board that was moved around is
+    not left only in memory."""
+
+    def __init__(self, path, parent=None):
+        QDialog.__init__(self, parent)
+        from .i18n import T
+        self.setObjectName("canvas_dialog")
+        self.setWindowTitle(T("Board | اللوحة"))
+        self.view = CanvasView(self)
+        lay = QVBoxLayout(self)
+        lay.addWidget(self.view, 1)
+        row = QHBoxLayout()
+        self.box = QLineEdit()
+        self.box.setObjectName("canvas_new_text")
+        self.box.setPlaceholderText(T("a card's text | نص الكارت الجديد"))
+        row.addWidget(self.box, 1)
+        self.add_btn = QPushButton(T("Add a card | ضيف كارت"))
+        self.add_btn.clicked.connect(self.add_from_box)
+        row.addWidget(self.add_btn)
+        self.save_btn = QPushButton(T("Save | حفظ"))
+        self.save_btn.clicked.connect(self.save)
+        row.addWidget(self.save_btn)
+        lay.addLayout(row)
+        self.hint = QLabel("")
+        self.hint.setObjectName("hint")
+        lay.addWidget(self.hint)
+        self.view.open_path(path)
+        self.view.changed.connect(self._say)
+        self.resize(900, 640)
+        try:
+            from .theme import restyle_window
+            restyle_window(self)
+        except Exception:
+            pass
+        self._say()
+
+    def showEvent(self, event):
+        """Fit once the window really has its size, not while it is still being built."""
+        QDialog.showEvent(self, event)
+        from PyQt5.QtCore import QTimer
+        QTimer.singleShot(0, self.view._fit)
+        QTimer.singleShot(80, self.view._fit)
+
+    def _say(self):
+        from .i18n import T
+        n, e = self.view.counts()
+        self.hint.setText(T("%d card(s), %d arrow(s) | %d كارت، %d سهم" % (n, e, n, e)))
+
+    def add_from_box(self):
+        text = self.box.text().strip()
+        if not text:
+            return None
+        it = self.view.add_card(text)
+        self.box.clear()
+        self._say()
+        return it
+
+    def save(self):
+        path = self.view.save()
+        from .i18n import T
+        self.hint.setText(T("saved: %s | اتحفظ: %s" % (path, path)))
+        self.saved_path = path
+        self._say()
+        return path
+
+    def closeEvent(self, event):
+        """Closing keeps the work: the board is written before the window goes."""
+        try:
+            if self.view.counts() != (0, 0) or os.path.exists(self.view.path):
+                self.save()
+        except OSError:
+            pass
+        QDialog.closeEvent(self, event)
