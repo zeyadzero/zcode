@@ -153,8 +153,17 @@ for kind, mk in engines.items():
     qt = panel.tabs.currentWidget()
     panel.run_query(qt)
     be2 = mk()
-    _c, rows, _m = be2.execute("SELECT id FROM g ORDER BY id")
-    ids = [r[0] for r in rows]
+    # run_query goes to a worker, so reading the file in the same tick sees the state
+    # before the script ran; wait for the run to land instead.
+    _end = time.time() + 20
+    ids = []
+    while time.time() < _end:
+        app.processEvents()
+        _c, rows, _m = be2.execute("SELECT id FROM g ORDER BY id")
+        ids = [r[0] for r in rows]
+        if len(ids) > 1:
+            break
+        time.sleep(0.05)
     want = [1, 2, 3] if kind == "SQLite" else [1]   # SQLite runs statement by statement; MariaDB/PG run the script as one transaction
     check(kind + ": failing script: committed/rolled back as documented, visible to a new connection (%s)" % ids, ids == want)
     txt = " ".join(str(x) for x in (qt.__dict__.get("_sets_text", ""),))
@@ -181,8 +190,17 @@ for kind, mk in engines.items():
     t = FakeWin()._db_save_target()
     check(kind + ": Ctrl+S routing finds the data tab from the grid", t is dt)
     t.save_edits()
-    _c, rows, _m = mk().execute("SELECT name FROM g WHERE id=1")
-    check(kind + ": grid edit persisted (fresh connection)", rows[0][0] == "CTRL-S")
+    # the save also runs on a worker
+    _end = time.time() + 20
+    got = None
+    while time.time() < _end:
+        app.processEvents()
+        _c, rows, _m = mk().execute("SELECT name FROM g WHERE id=1")
+        got = rows[0][0]
+        if got == "CTRL-S":
+            break
+        time.sleep(0.05)
+    check(kind + ": grid edit persisted (fresh connection)", got == "CTRL-S")
 # query tab Ctrl+S writes the .sql
 qt = QueryTab(panel, "SQLite"); qt.sql.setText("SELECT 42;")
 QFileDialog.getSaveFileName = staticmethod(lambda *a, **k: (tmp + "/my.sql", ""))
