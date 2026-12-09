@@ -192,7 +192,7 @@ def server_states():
     sql = facts["sql_1433"]
     if sql:
         sql_state = ("a SQL Server answers on 127.0.0.1:1433 | يوجد SQL Server يستجيب على 127.0.0.1:1433")
-        sql_needs = ("Agent jobs need a login with rights on that server | وظايف SQL Server Agent تحتاج حسابًا له حقوق على ذلك السيرفر")
+        sql_needs = ("Agent jobs need a login with rights on that server | وظائف SQL Server Agent تحتاج حسابًا له حقوق على ذلك السيرفر")
     else:
         sql_state = ("no SQL Server on this machine - 127.0.0.1:1433 is closed | "
                      "لا يوجد SQL Server على هذا الجهاز - المنفذ 127.0.0.1:1433 مغلق")
@@ -210,7 +210,7 @@ def server_states():
          "a server that holds the shared document and its users | سيرفر يحتفظ بالمستند المشترك ومستخدميه"),
         ("Publish a site | نشر موقع", not_built,
          "a destination to publish to (host or account) and a publisher in the app | مكان للنشر عليه (هوست أو حساب) وناشر في التطبيق"),
-        ("SQL Server Agent jobs | وظايف SQL Server Agent", sql_state, sql_needs),
+        ("SQL Server Agent jobs | وظائف SQL Server Agent", sql_state, sql_needs),
     ]
 
 
