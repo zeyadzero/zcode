@@ -229,6 +229,37 @@ class _GraphDialog(QDialog):
                 return
 
 
+def _note_document(text):
+    """The note as a laid-out document: Markdown in, Qt's renderer out."""
+    from PyQt5.QtGui import QTextDocument
+    d = QTextDocument()
+    d.setMarkdown(text)
+    d.setIndentWidth(16)
+    return d
+
+
+def _write_note_html(text, dest):
+    html = _note_document(text).toHtml()
+    with open(dest, "w", encoding="utf-8") as fh:
+        fh.write('<!doctype html>\n<html><head><meta charset="utf-8">'
+                 '<title>%s</title></head><body>\n' % os.path.basename(dest))
+        fh.write(html)
+        fh.write("\n</body></html>\n")
+
+
+def _write_note_pdf(text, dest):
+    from PyQt5.QtGui import QPageSize
+    from PyQt5.QtPrintSupport import QPrinter
+    d = _note_document(text)
+    pr = QPrinter(QPrinter.HighResolution)
+    pr.setOutputFormat(QPrinter.PdfFormat)
+    pr.setOutputFileName(dest)
+    pr.setPageSize(QPageSize(QPageSize.A4))
+    pr.setResolution(72)
+    pr.setPageMargins(20, 18, 20, 26, QPrinter.Millimeter)
+    d.print_(pr)
+
+
 class VaultPage(QWidget):
     """Open a folder as a vault and work on its notes."""
 
@@ -894,12 +925,28 @@ class VaultPage(QWidget):
         start = os.path.join(os.path.expanduser("~"), os.path.basename(rel))
         dest, _f = QFileDialog.getSaveFileName(
             self, T("Export note | تصدير ملاحظة"), start,
-            "Markdown (*.md);;Text (*.txt);;All files (*)")
+            "Markdown (*.md);;Text (*.txt);;HTML (*.html);;PDF (*.pdf);;All files (*)")
         if not dest:
             return
+        self.export_note_to(dest)
+
+    def export_note_to(self, dest):
+        """Write the note to `dest`, choosing the format from the extension.
+
+        A .pdf is rendered by Qt's own engine from the note's Markdown (the same
+        QTextDocument that draws the PDF-as-code page), a .html is that same
+        document's HTML with a charset header, and anything else is the editor
+        text exactly as it stands."""
+        text = self.editor.toPlainText()
         try:
-            with open(dest, "w", encoding="utf-8") as fh:
-                fh.write(self.editor.toPlainText())
+            ext = os.path.splitext(dest)[1].lower()
+            if ext == ".pdf":
+                _write_note_pdf(text, dest)
+            elif ext == ".html" or ext == ".htm":
+                _write_note_html(text, dest)
+            else:
+                with open(dest, "w", encoding="utf-8") as fh:
+                    fh.write(text)
         except OSError as e:
             set_textT(self.status, "could not write %s: %s | تعذّرت الكتابة إلى %s: %s"
                       % (dest, e, dest, e))
