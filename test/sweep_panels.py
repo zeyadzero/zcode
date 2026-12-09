@@ -80,6 +80,12 @@ def sig(p):
         elif isinstance(c, QTreeWidget): st.append(c.topLevelItemCount())
         elif isinstance(c, QTableWidget): st.append((c.rowCount(), c.columnCount()))
         st.append(c.isVisible()); st.append(c.isEnabled())
+    # a preview pane is often a web view, and its text never shows up in the widgets above:
+    # without it a button that renders a diagram looks inert
+    for wv in p.findChildren(QWidget):
+        if hasattr(wv, "page") and hasattr(wv.page(), "toPlainText"):
+            try: st.append(wv.page().toPlainText()[:1500])
+            except Exception: pass
     return (tuple(map(str, st)), w.statusBar().currentMessage(), len(w.findChildren(QDialog)))
 panels = []
 for i in range(w.tools_tabs.count()): panels.append(("tool", w.tools_tabs.tabText(i), w.tools_tabs, w.tools_tabs.widget(i)))
