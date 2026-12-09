@@ -60,7 +60,13 @@ with open(p, "w") as f:
 env.path.setText(p)
 env.load()
 check("env loads into table", env.table.rowCount() == 2)
+# save() asks before overwriting an existing .env, and that box is modal: with nobody to
+# answer it the test hung here (rc=124). Answer "continue" for this call only.
+from zcode import danger as _danger
+_real_ask = _danger.ask
+_danger.ask = lambda *a, **k: True
 env.save()
+_danger.ask = _real_ask
 check("env saved 600", oct(os.stat(p).st_mode)[-3:] == "600")
 
 # --- security scan ---

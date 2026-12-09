@@ -97,9 +97,12 @@ chk(w2.recovery.backups() == [], "backups cleared after restore")
 
 # discard path: answering No clears without restoring
 store2.save(dead, "old = 1\nnope\n")
+# the recovery offer is modal and it runs INSIDE MainWindow.__init__ (mainwindow.py:650),
+# so the answer has to be patched before the window is built, not after: patching it
+# afterwards left a modal box open with nobody to answer it and the test hung here.
+QMessageBox.exec_ = lambda self, *a, **k: QMessageBox.No
 w3 = MainWindow(tempfile.mkdtemp())
 w3.recovery = RecoveryStore(root2)
-QMessageBox.exec_ = lambda self, *a, **k: QMessageBox.No
 w3._offer_recovery()
 QMessageBox.exec_ = real_exec
 chk(w3.recovery.backups() == [] and not any("nope" in e.text() for e in w3._all_editors()),
