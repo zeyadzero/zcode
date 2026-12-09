@@ -384,6 +384,9 @@ class WorkspacePanel(QWidget):
             self.cwd = path
             self.path.setText(path)
             self.list.clear()
+            # folders first, then names, like every other file list in the app: the remote
+            # listing came back in the server's own order, so a folder could sit under files
+            res = sorted(res, key=lambda r: (not r[1], str(r[0]).lower()))
             for row in res:
                 name, is_dir = row[0], row[1]
                 size = row[2] if len(row) > 2 else ""

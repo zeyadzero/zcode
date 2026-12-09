@@ -596,14 +596,24 @@ class MainWindow(HubHost, QMainWindow):
         return None
 
     def current_editor(self):
-        if self._active_editor is not None and self._group_of(self._active_editor) is not None:
-            return self._active_editor
+        # The tab the user can see wins. _active_editor follows focus, and focus can sit on a
+        # hidden editor (opening a file from the Remote panel does exactly that), which made
+        # Ctrl+S save - or ask "save as" for - a different buffer than the one on screen.
         w = self.tabs.currentWidget()
+        ae = self._active_editor
+        if isinstance(w, CodeEditor) and (ae is None or ae is w or not ae.isVisible()):
+            return w
+        if ae is not None and self._group_of(ae) is not None:
+            return ae
         return w if isinstance(w, CodeEditor) else None
 
     def _register_editor(self, ed):
         ed.SCN_MODIFIED.connect(lambda *_a, e=ed: self._outline_maybe(e))
         ed.textChanged.connect(lambda e=ed: self._schedule_backup(e))
+        # Ctrl+S must save the buffer the user just typed in. The current tab can move on its
+        # own while a remote file is being edited (opening one from the Remote panel does it),
+        # and saving then asked "save as" for a different, empty buffer.
+        ed.textChanged.connect(lambda e=ed: setattr(self, "_last_typed", e))
         orig_focus = ed.focusInEvent
         def _focus(ev, e=ed, f=orig_focus):
             self._active_editor = e
@@ -2046,6 +2056,10 @@ class MainWindow(HubHost, QMainWindow):
         if not ed:
             return
         remote = getattr(ed, "_remote", None)
+        if not remote and not ed.file_path:
+            alt = getattr(self, "_last_typed", None)
+            if alt is not None and getattr(alt, "_remote", None) and self._group_of(alt) is not None:
+                ed, remote = alt, alt._remote
         if remote:
             self._save_remote(ed, *remote)
             return

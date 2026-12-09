@@ -54,6 +54,10 @@ def run_kind(idx, setup, expect_log):
     ok = wait(lambda: w.current_editor() is not None and w.current_editor().text() == "quoted\n" and getattr(w.current_editor(), "_remote", None))
     chk("%s: file with space + apostrophe in its path opens" % rp.kind.currentData(), ok)
     ed = w.current_editor()
+    # the file must be a visible, selected tab - and the editor that Ctrl+S will save must be
+    # the same one that carries _remote, or the save lands somewhere else entirely
+    chk("%s: the opened file is the current tab and visible" % rp.kind.currentData(),
+        w.tabs.currentWidget() is ed and ed.isVisible() and getattr(ed, "_remote", None))
     ed.setText("changed over remote\n")
     w.save_current()
     app.processEvents()
