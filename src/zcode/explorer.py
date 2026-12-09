@@ -276,11 +276,13 @@ class FileExplorer(QWidget):
         from .i18n import ask_yes_no, T
         if confirmed is None:
             kind = T("folder and everything in it | المجلد وكل ما يحتويه") if os.path.isdir(p) else T("file | الملف")
-            confirmed = ask_yes_no(self, T("Delete | حذف"),
-                                   T("Move this %s to the trash?\n%s\n\nYou can put it back from the "
-                                     "tree menu: undo last delete. | هيتنقل %s إلى سلة المهملات؟\n%s\n\n"
-                                     "يمكن استعادته من قائمة الشجرة: تراجع عن آخر حذف."
-                                     % (kind, p, kind, p)))
+            # Pick the language BEFORE filling the sentence in: an Arabic word
+            # inside the English half makes both halves look Arabic, and then
+            # the split cannot tell them apart and the dialog shows both.
+            tmpl = T("Move this %s to the trash?\n%s\n\nYou can put it back from the "
+                     "tree menu: undo last delete. | هيتنقل %s إلى سلة المهملات؟\n%s\n\n"
+                     "يمكن استعادته من قائمة الشجرة: رجّع آخر حذف.")
+            confirmed = ask_yes_no(self, T("Delete | حذف"), tmpl % (kind, p))
         if not confirmed:
             return False
         when = time.strftime("%Y%m%d-%H%M%S")
