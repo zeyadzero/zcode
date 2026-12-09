@@ -1137,20 +1137,11 @@ class VaultPage(QWidget):
     def open_source_view(self):
         """The note's source drawn line by line, each line at its own direction.
 
-        Row 227, first slice: the editor records a line's direction and paints it
-        left-aligned anyway (measured), so this view is where an Arabic line
-        starts at the right edge. Read-only for now."""
-        from .srcdir import SourceDirView
-        dlg = QDialog(self)
-        dlg.setWindowTitle(T("Source, line by line | المصدر سطر سطر"))
-        lay = QVBoxLayout(dlg)
-        lay.setContentsMargins(10, 10, 10, 10)
-        view = SourceDirView(self.editor.toPlainText())
-        scroll = QScrollArea()
-        scroll.setWidget(view)
-        scroll.setWidgetResizable(True)
-        lay.addWidget(scroll)
-        dlg.resize(760, 420)
+        Row 227: the editor records a line's direction and paints it left-aligned
+        anyway (measured), so this window is where an Arabic line starts at the
+        right edge. Ctrl+F finds inside it."""
+        from .srcdir import SourceViewDialog
+        dlg = SourceViewDialog(self.editor.toPlainText(), self)
         from .theme import qss, set_root_qss
         set_root_qss(dlg, qss())
         dlg.exec_()

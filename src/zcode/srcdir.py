@@ -7,14 +7,16 @@ QTextLayout and its own text direction, so an Arabic line starts at the right
 edge and an English or code line stays at the left.
 
 What is here now: drawing, a caret, click and keyboard movement, selection with
-the mouse and with Shift, Ctrl+A, Ctrl+C. Still missing from the row: search,
-undo/redo, and the swap of the note page's editor.
+the mouse and with Shift, Ctrl+A, Ctrl+C, and a find bar (Ctrl+F, Enter, F3) that
+highlights every match and marks the current one. Still missing from the row:
+undo/redo, scrolling past one screen, and the swap of the note page's editor.
 """
 import re
 
 from PyQt5.QtCore import Qt, QSize, QPointF, QRectF, pyqtSignal
-from PyQt5.QtGui import QTextLayout, QTextOption, QPainter, QColor
-from PyQt5.QtWidgets import QWidget, QApplication
+from PyQt5.QtGui import QTextLayout, QTextOption, QPainter, QColor, QKeySequence
+from PyQt5.QtWidgets import (QWidget, QApplication, QDialog, QVBoxLayout, QHBoxLayout,
+                             QLineEdit, QLabel, QToolButton, QScrollArea, QShortcut)
 
 _AR = re.compile("[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]")
 _LAT = re.compile("[A-Za-z]")
@@ -40,6 +42,9 @@ class SourceDirView(QWidget):
     """Markdown source, one line at a time, each line in its own direction."""
 
     caret_moved = pyqtSignal(int)
+    find_requested = pyqtSignal()
+    matches_changed = pyqtSignal(int, int)   # current index (1-based), count
+    text_changed = pyqtSignal(str)
 
     def __init__(self, text="", parent=None):
         super().__init__(parent)
@@ -47,6 +52,10 @@ class SourceDirView(QWidget):
         self._lines = []
         self._caret = 0
         self._anchor = None
+        self._matches = []
+        self._match_i = -1
+        self._undo = []
+        self._redo = []
         self.setAutoFillBackground(True)
         self.setFocusPolicy(Qt.StrongFocus)
         self.setMouseTracking(True)
@@ -131,6 +140,182 @@ class SourceDirView(QWidget):
         w = max([fm.horizontalAdvance(r) for r in self._text.split("\n")] or [200])
         return QSize(min(900, w + 2 * MARGIN), max(60, len(self._lines) * fm.height() + 2 * MARGIN))
 
+    # ---- editing ------------------------------------------------------
+    def _snapshot(self):
+        self._undo.append((self._text, self._caret, self._anchor))
+        del self._undo[:-200]
+        self._redo.clear()
+
+    def _replaced(self, s0, s1, new):
+        """Swap text[s0:s1] for new, keep the caret after it, and record undo."""
+        self._snapshot()
+        self._text = self._text[:s0] + new + self._text[s1:]
+        self._relayout()
+        self._caret = s0 + len(new)
+        self._anchor = None
+        self._matches = []
+        self._match_i = -1
+        self.update()
+        self.text_changed.emit(self._text)
+        self.caret_moved.emit(self._caret)
+
+    def insert_text(self, new):
+        """Insert at the caret, replacing the selection. Returns the new caret."""
+        if not new:
+            return self._caret
+        sel = self.selection()
+        s0, s1 = sel if sel else (self._caret, self._caret)
+        self._replaced(s0, s1, new)
+        return self._caret
+
+    def paste(self):
+        """Paste the clipboard at the caret, replacing the selection."""
+        return self.insert_text(QApplication.clipboard().text())
+
+    def delete_back(self):
+        sel = self.selection()
+        if sel:
+            self._replaced(sel[0], sel[1], "")
+        elif self._caret > 0:
+            self._replaced(self._caret - 1, self._caret, "")
+        return self._caret
+
+    def delete_forward(self):
+        sel = self.selection()
+        if sel:
+            self._replaced(sel[0], sel[1], "")
+        elif self._caret < len(self._text):
+            self._replaced(self._caret, self._caret + 1, "")
+        return self._caret
+
+    def undo(self):
+        if not self._undo:
+            return False
+        self._redo.append((self._text, self._caret, self._anchor))
+        self._text, self._caret, self._anchor = self._undo.pop()
+        self._relayout(); self._matches = []; self._match_i = -1
+        self.update(); self.text_changed.emit(self._text); self.caret_moved.emit(self._caret)
+        return True
+
+    def redo(self):
+        if not self._redo:
+            return False
+        self._undo.append((self._text, self._caret, self._anchor))
+        self._text, self._caret, self._anchor = self._redo.pop()
+        self._relayout(); self._matches = []; self._match_i = -1
+        self.update(); self.text_changed.emit(self._text); self.caret_moved.emit(self._caret)
+        return True
+
+    # ---- find ---------------------------------------------------------
+    def find_all(self, needle):
+        """Every place the text occurs, ignoring case. Returns how many."""
+        self._matches = []
+        if needle:
+            hay, ndl = self._text.lower(), needle.lower()
+            i = hay.find(ndl)
+            while i >= 0:
+                self._matches.append((i, i + len(needle)))
+                i = hay.find(ndl, i + max(1, len(needle)))
+        self._match_i = 0 if self._matches else -1
+        if self._match_i >= 0:
+            self._caret = self._matches[0][0]
+            self._anchor = None
+        self.update()
+        self.matches_changed.emit(self._match_i + 1, len(self._matches))
+        return len(self._matches)
+
+    def matches(self):
+        return list(self._matches)
+
+    def current_match(self):
+        if 0 <= self._match_i < len(self._matches):
+            return self._matches[self._match_i]
+        return None
+
+    def goto_match(self, forward=True):
+        """Move to the next (or previous) match; wraps at both ends."""
+        if not self._matches:
+            return None
+        step = 1 if forward else -1
+        self._match_i = (self._match_i + step) % len(self._matches)
+        m = self._matches[self._match_i]
+        self._caret, self._anchor = m[0], None
+        self.update()
+        self.matches_changed.emit(self._match_i + 1, len(self._matches))
+        self.caret_moved.emit(self._caret)
+        return m
+
+    def match_boxes(self):
+        """Where the current match is drawn, one box per line it covers."""
+        m = self.current_match()
+        if m is None:
+            return []
+        return self._boxes_for(m[0], m[1])
+
+    def _boxes_for(self, s0, s1):
+        """One box per run of characters that sit next to each other on screen.
+
+        A range that crosses a bidi boundary is not one rectangle on screen: the
+        Arabic part and the Latin part sit in different places. So the box is built
+        character by character and neighbouring boxes are merged, which lands the
+        highlight on the letters instead of on the space between two runs.
+        """
+        fm = self.fontMetrics()
+        out = []
+        for i, (raw, lay, d, start) in enumerate(self._lines):
+            a = max(s0, start) - start
+            b = min(s1, start + len(raw)) - start
+            if b <= a or not lay.lineCount():
+                continue
+            x0, y0 = self._origin(i)
+            ln = lay.lineAt(0)
+            boxes = []
+            for k in range(a, b):
+                xa = x0 + _x_of(ln.cursorToX(k))
+                xb = x0 + _x_of(ln.cursorToX(k + 1))
+                if abs(xb - xa) > 14:
+                    # A space at the seam between the two directions has its two
+                    # caret positions drawn at opposite ends of the line, so this
+                    # character has no honest box of its own. It carries no ink,
+                    # so leaving it unpainted is the truthful picture.
+                    continue
+                boxes.append((min(xa, xb), max(xa, xb)))
+            boxes.sort()
+            merged = []
+            for lo, hi in boxes:
+                if merged and lo <= merged[-1][1] + 0.5:
+                    merged[-1] = (merged[-1][0], max(merged[-1][1], hi))
+                else:
+                    merged.append((lo, hi))
+            for lo, hi in merged:
+                out.append(QRectF(lo, y0, max(1.0, hi - lo), fm.height()))
+        return out
+
+    def _step_visual(self, direction):
+        """The caret one character to the left (-1) or right (+1) on screen.
+
+        Found by walking every position of the line and taking the nearest one
+        whose caret is drawn past the current one in that direction. Guessing from
+        the line's own direction is wrong inside a run of the other direction, and
+        xToCursor jumps across a bidi boundary to a position that is drawn far
+        away, so neither is used here.
+        """
+        i = self._line_of(self._caret)
+        raw, lay, d, start = self._lines[i]
+        if not lay.lineCount():
+            return self._caret
+        cur = self.pos_to_point(self._caret).x()
+        best, best_x = None, None
+        for p in range(start, start + len(raw) + 1):
+            x = self.pos_to_point(p).x()
+            if direction > 0 and x > cur + 0.5:
+                if best_x is None or x < best_x:
+                    best, best_x = p, x
+            elif direction < 0 and x < cur - 0.5:
+                if best_x is None or x > best_x:
+                    best, best_x = p, x
+        return self._caret if best is None else best
+
     def set_caret(self, pos, keep_anchor=False):
         pos = max(0, min(pos, len(self._text)))
         if not keep_anchor:
@@ -144,6 +329,33 @@ class SourceDirView(QWidget):
     def keyPressEvent(self, e):
         key, mods = e.key(), e.modifiers()
         shift = bool(mods & Qt.ShiftModifier)
+        if mods & Qt.ControlModifier and key == Qt.Key_V:
+            self.paste()
+            return
+        if mods & Qt.ControlModifier and key == Qt.Key_Z:
+            self.redo() if shift else self.undo()
+            return
+        if mods & Qt.ControlModifier and key == Qt.Key_Y:
+            self.redo()
+            return
+        if key in (Qt.Key_Backspace, Qt.Key_Delete):
+            self.delete_back() if key == Qt.Key_Backspace else self.delete_forward()
+            return
+        if key in (Qt.Key_Return, Qt.Key_Enter):
+            self.insert_text("\n")
+            return
+        if key == Qt.Key_Tab:
+            self.insert_text("    ")
+            return
+        if e.text() and not mods & (Qt.ControlModifier | Qt.AltModifier):
+            self.insert_text(e.text())
+            return
+        if mods & Qt.ControlModifier and key == Qt.Key_F:
+            self.find_requested.emit()
+            return
+        if key == Qt.Key_F3:
+            self.goto_match(forward=not shift)
+            return
         if mods & Qt.ControlModifier and key == Qt.Key_A:
             self._anchor, self._caret = 0, len(self._text)
             self.update()
@@ -154,13 +366,13 @@ class SourceDirView(QWidget):
                 QApplication.clipboard().setText(txt)
             return
         if key in (Qt.Key_Left, Qt.Key_Right):
-            step = -1 if key == Qt.Key_Left else 1
-            i = self._line_of(self._caret)
-            if self._lines[i][2] == Qt.RightToLeft:
-                # inside a right-to-left line the arrow pointing left moves the
-                # caret to the next character in the text
-                step = -step
-            self.set_caret(self._caret + step, keep_anchor=shift)
+            # the arrow goes where the arrow points on screen. Inside a line that
+            # mixes Arabic and Latin that is not always the next character in the
+            # text: inside the Latin run of a right-to-left line the left arrow
+            # moves back through the Latin word. xToCursor maps the screen back to
+            # the text, so the bidi order comes out right instead of guessed.
+            self.set_caret(self._step_visual(-1 if key == Qt.Key_Left else 1),
+                           keep_anchor=shift)
             return
         if key in (Qt.Key_Up, Qt.Key_Down):
             i = self._line_of(self._caret)
@@ -199,21 +411,113 @@ class SourceDirView(QWidget):
             hi.setAlpha(110)
             qp.setPen(Qt.NoPen)
             qp.setBrush(hi)
-            for i, (raw, lay, d, start) in enumerate(self._lines):
-                a = max(sel[0], start) - start
-                b = min(sel[1], start + len(raw)) - start
-                if b <= a or not lay.lineCount():
-                    continue
-                x0, y0 = self._origin(i)
-                x1 = _x_of(lay.lineAt(0).cursorToX(a))
-                x2 = _x_of(lay.lineAt(0).cursorToX(b))
-                qp.drawRect(QRectF(x0 + min(x1, x2), y0, abs(x2 - x1), fm.height()))
+            for r in self._boxes_for(sel[0], sel[1]):
+                qp.drawRect(r)
             qp.setBrush(Qt.NoBrush)
         qp.setPen(self.palette().color(self.foregroundRole()))
         for i, (raw, lay, d, start) in enumerate(self._lines):
             x0, y0 = self._origin(i)
-            lay.draw(qp, QPointF(x0, y0 + fm.ascent()))
+            # QTextLayout.draw takes the top-left of the layout, not the baseline.
+            # Adding the ascent here drew every line one ascent lower than the
+            # highlight boxes and the caret, measured on screen (ink at y=24 for a
+            # line whose box starts at y=8).
+            lay.draw(qp, QPointF(x0, y0))
+        if self._matches:
+            base = QColor(self.palette().highlight().color())
+            for n, m in enumerate(self._matches):
+                cur = n == self._match_i
+                col = QColor(base)
+                col.setAlpha(170 if cur else 70)
+                qp.setPen(Qt.NoPen)
+                qp.setBrush(col)
+                for r in self._boxes_for(m[0], m[1]):
+                    qp.drawRect(r)
+            qp.setBrush(Qt.NoBrush)
         if self.hasFocus():
             p = self.pos_to_point(self._caret)
             qp.drawLine(QPointF(p.x(), p.y() - fm.ascent()), QPointF(p.x(), p.y() + fm.descent()))
         qp.end()
+
+
+class SourceViewDialog(QDialog):
+    """The note's source in its own window, with a find bar under it."""
+
+    def __init__(self, text, parent=None):
+        super().__init__(parent)
+        from .i18n import T
+        self.setWindowTitle(T("Source, line by line | المصدر سطر سطر"))
+        self.view = SourceDirView(text)
+        self.scroll = QScrollArea(self)
+        self.scroll.setWidget(self.view)
+        self.scroll.setWidgetResizable(True)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(10, 10, 10, 10)
+        lay.addWidget(self.scroll, 1)
+
+        self.bar = QWidget(self)
+        row = QHBoxLayout(self.bar)
+        row.setContentsMargins(0, 0, 0, 0)
+        self.field = QLineEdit(self.bar)
+        self.field.setPlaceholderText(T("find in the source | دوّر في المصدر"))
+        self.field.setClearButtonEnabled(True)
+        self.count = QLabel("", self.bar)
+        self.count.setMinimumWidth(52)
+        self.prev_btn = QToolButton(self.bar); self.prev_btn.setText("\u25b2")
+        self.next_btn = QToolButton(self.bar); self.next_btn.setText("\u25bc")
+        self.close_btn = QToolButton(self.bar); self.close_btn.setText("\u2715")
+        self.prev_btn.setToolTip(T("previous match | اللي قبله"))
+        self.next_btn.setToolTip(T("next match | اللي بعده"))
+        self.close_btn.setToolTip(T("close the search | اقفل البحث"))
+        for w in (self.field, self.count, self.prev_btn, self.next_btn, self.close_btn):
+            row.addWidget(w)
+        self.bar.hide()
+        lay.addWidget(self.bar)
+
+        self.view.find_requested.connect(self.open_find)
+        self.view.matches_changed.connect(self._show_count)
+        self.view.caret_moved.connect(lambda _p: self._scroll_to_match())
+        self.field.textChanged.connect(self._find)
+        self.field.returnPressed.connect(lambda: self.view.goto_match(forward=True))
+        self.prev_btn.clicked.connect(lambda: self.view.goto_match(forward=False))
+        self.next_btn.clicked.connect(lambda: self.view.goto_match(forward=True))
+        self.close_btn.clicked.connect(self.close_find)
+        QShortcut(QKeySequence("Shift+Return"), self.field,
+                  activated=lambda: self.view.goto_match(forward=False))
+        QShortcut(QKeySequence("Esc"), self, activated=self._escape)
+        self.resize(760, 420)
+
+    # ---- the find bar ------------------------------------------------
+    def open_find(self):
+        self.bar.show()
+        self.field.setFocus()
+        self.field.selectAll()
+        if self.field.text():
+            self._find(self.field.text())
+        return self.bar
+
+    def close_find(self):
+        self.bar.hide()
+        self.view.find_all("")
+        self.view.setFocus()
+        return self.bar
+
+    def _escape(self):
+        if self.bar.isVisible():
+            self.close_find()
+        else:
+            self.reject()
+
+    def _find(self, text):
+        n = self.view.find_all(text)
+        self._scroll_to_match()
+        return n
+
+    def _show_count(self, index, total):
+        self.count.setText("%d / %d" % (index, total) if total else "0 / 0")
+        self._scroll_to_match()
+
+    def _scroll_to_match(self):
+        boxes = self.view.match_boxes()
+        if boxes:
+            r = boxes[0]
+            self.scroll.ensureVisible(int(r.center().x()), int(r.center().y()), 30, 30)
