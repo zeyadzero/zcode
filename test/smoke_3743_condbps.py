@@ -30,9 +30,29 @@ def check(name, cond):
 
 
 R = os.environ.get("ZC_R", "/tmp/Rwrap")
-PWSH = os.environ.get("ZC_PWSH", "/tmp/pwsh/pwsh")
+def _pwsh():
+    """pwsh lives at /tmp/pwsh/pwsh when the tarball was extracted into its own
+    directory, and at /tmp/pwsh when it was extracted flat. Either is the same
+    interpreter; without this the PS half burned 140 s of timeouts after every
+    /tmp reset and reported a bare failure with no reason."""
+    env = os.environ.get("ZC_PWSH")
+    if env:
+        return env
+    for c in ("/tmp/pwsh/pwsh", "/tmp/pwsh"):
+        if os.path.isfile(c) and os.access(c, os.X_OK):
+            return c
+    return "/tmp/pwsh/pwsh"
+
+
+PWSH = _pwsh()
 check("R available", os.path.isfile(R))
 check("pwsh available", os.path.isfile(PWSH))
+if not os.path.isfile(PWSH):
+    print("STOP: pwsh is not installed on this box (looked at %s), so the PowerShell"
+          " conditional-breakpoint half cannot run. This is not a product finding." % PWSH)
+    print()
+    print("FAILURES: 1 (PS half did not run: no pwsh)")
+    sys.exit(1)
 os.environ["ZC_R"] = R
 os.environ["ZC_PWSH"] = PWSH
 
