@@ -20,12 +20,27 @@ names = [w.tools_tabs.tabText(i) for i in range(w.tools_tabs.count())]
 check("runbook tab exists", any("Runbook" in n for n in names), str(names))
 rb = w.runbook_panel
 rb.title.setText("جلسة تجربة Arabic session")
+# the recording is refused until a terminal tab shows an idle prompt ("nothing would be
+# recorded: every terminal tab is busy"), and on a cold start the shell needs a few seconds
+# to draw its first prompt - wait for it instead of pressing Start into an empty screen
+_t0 = time.time()
+while time.time() - _t0 < 25:
+    app.processEvents()
+    _tw = w.terminal.current()
+    if _tw is not None and _tw.prompt_tail().strip().endswith(("$", "#", ">")):
+        break
+    time.sleep(0.05)
+print("prompt before start:", repr((_tw.prompt_tail() if _tw is not None else "")[-40:]))
 
 # 2. start recording -> terminal respawned with hook
 rb.start()
 time.sleep(1.0); app.processEvents()
 t = w.terminal.current()
-check("recording state shown", "تسجل" in rb.state.text() or "recording" in rb.state.text(), rb.state.text())
+# the panel writes the red dot and the pair "recording terminal + editor | يسجّل الطرفية
+# والمحرر…"; T() keeps one language, so match the real words in either and require one language
+_st = rb.state.text()
+check("recording state shown", "\u25cf" in _st and " | " not in _st
+      and ("recording" in _st or "\u064a\u0633\u062c\u0651\u0644" in _st), _st)
 check("log path armed", bool(rb._log))
 
 # 3. run commands with secrets + arabic through the terminal
