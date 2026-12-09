@@ -43,6 +43,7 @@ class SourceDirView(QWidget):
 
     caret_moved = pyqtSignal(int)
     find_requested = pyqtSignal()
+    escape_pressed = pyqtSignal()
     matches_changed = pyqtSignal(int, int)   # current index (1-based), count
     text_changed = pyqtSignal(str)
 
@@ -350,6 +351,9 @@ class SourceDirView(QWidget):
         if e.text() and not mods & (Qt.ControlModifier | Qt.AltModifier):
             self.insert_text(e.text())
             return
+        if key == Qt.Key_Escape:
+            self.escape_pressed.emit()
+            return
         if mods & Qt.ControlModifier and key == Qt.Key_F:
             self.find_requested.emit()
             return
@@ -474,6 +478,7 @@ class SourceViewDialog(QDialog):
         lay.addWidget(self.bar)
 
         self.view.find_requested.connect(self.open_find)
+        self.view.escape_pressed.connect(self._escape)
         self.view.matches_changed.connect(self._show_count)
         self.view.caret_moved.connect(lambda _p: self._scroll_to_match())
         self.field.textChanged.connect(self._find)
