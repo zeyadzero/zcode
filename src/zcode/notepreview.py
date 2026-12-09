@@ -175,6 +175,20 @@ def _embed(vault, name, seen, depth):
             % (html.escape(target), render(vault, rel, seen | {rel}, depth + 1)))
 
 
+_AR = re.compile("[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]")
+_LAT = re.compile("[A-Za-z]")
+
+
+def _line_dir(line):
+    """'rtl' when a line's first strong character is Arabic, else 'ltr'."""
+    for ch in line:
+        if _AR.match(ch):
+            return "rtl"
+        if _LAT.match(ch):
+            return "ltr"
+    return "ltr"
+
+
 def render(vault, rel, seen=None, depth=0, text=None, rtl=False):
     """The note as an HTML fragment. `seen` holds the notes already drawn.
 
@@ -199,7 +213,9 @@ def render(vault, rel, seen=None, depth=0, text=None, rtl=False):
 
     def flush_para():
         if para:
-            out.append("<p>%s</p>" % _inline(" ".join(para)))
+            joined = " ".join(para)
+            out.append("<p%s>%s</p>" % (' dir=rtl align=right' if _line_dir(joined) == "rtl" else "",
+                                        _inline(joined)))
             del para[:]
 
     def close_list():
@@ -237,7 +253,9 @@ def render(vault, rel, seen=None, depth=0, text=None, rtl=False):
             flush_para()
             close_list()
             n = len(m.group(1))
-            out.append("<h%d>%s</h%d>" % (n, _inline(m.group(2)), n))
+            d = _line_dir(m.group(2))
+            out.append('<h%d%s>%s</h%d>' % (n, ' dir=rtl align=right' if d == "rtl" else "",
+                                            _inline(m.group(2)), n))
             continue
         if re.match(r"^(-{3,}|\*{3,}|_{3,})$", stripped):
             flush_para()
@@ -251,21 +269,31 @@ def render(vault, rel, seen=None, depth=0, text=None, rtl=False):
                 close_list()
                 out.append("<ul>")
                 list_kind = "ul"
-            out.append("<li>%s</li>" % _inline(m.group(1)))
+            if _line_dir(m.group(1)) == "rtl":
+                close_list()
+                out.append('<p class="li" dir=rtl align=right>\u2022 %s</p>' % _inline(m.group(1)))
+            else:
+                out.append("<li>%s</li>" % _inline(m.group(1)))
             continue
-        m = re.match(r"^\d+[.)]\s+(.*)$", stripped)
+        m = re.match(r"^(\d+[.)])\s+(.*)$", stripped)
         if m:
             flush_para()
             if list_kind != "ol":
                 close_list()
                 out.append("<ol>")
                 list_kind = "ol"
-            out.append("<li>%s</li>" % _inline(m.group(1)))
+            if _line_dir(m.group(2)) == "rtl":
+                close_list()
+                out.append('<p class="li" dir=rtl align=right>%s %s</p>' % (m.group(1), _inline(m.group(2))))
+            else:
+                out.append("<li>%s</li>" % _inline(m.group(2)))
             continue
         if stripped.startswith(">"):
             flush_para()
             close_list()
-            out.append("<blockquote>%s</blockquote>" % _inline(stripped[1:].strip()))
+            q = stripped[1:].strip()
+            out.append('<blockquote%s>%s</blockquote>' % (
+                ' dir=rtl align=right' if _line_dir(q) == "rtl" else "", _inline(q)))
             continue
         para.append(stripped)
     if fence and code:

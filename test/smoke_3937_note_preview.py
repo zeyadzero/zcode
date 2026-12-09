@@ -1,5 +1,5 @@
 """Row 39: a note drawn as a page, with the notes and images it embeds."""
-import os
+import os, re
 import shutil
 import sys
 import tempfile
@@ -34,11 +34,12 @@ try:
     v.write("noimg.md", "# صورة ضايعة\n\n![[lost.png]]\n")
 
     body = notepreview.render(v, "plan.md")
-    check("a heading becomes a heading", "<h1>الخطة</h1>" in body, body[:80])
-    check("a list becomes a list", body.count("<li>") == 2 and "<ul>" in body, body[:200])
+    check("a heading becomes a heading", re.search(r"<h1[^>]*>الخطة</h1>", body) is not None, body[:80])
+    items = body.count("<li>") + len(re.findall(r'<p class="li"', body))
+    check("a list becomes a list", items == 2 and ("<ul>" in body or 'class="li"' in body), body[:200])
     check("bold and inline code survive", "<b>مهم</b>" in body and "<code>كود</code>" in body, body[:300])
     check("a fence becomes a code block", "<pre><code>print(1)</code></pre>" in body, body[:400])
-    check("a quote becomes a quote", "<blockquote>اقتباس</blockquote>" in body, body[-200:])
+    check("a quote becomes a quote", re.search(r"<blockquote[^>]*>اقتباس</blockquote>", body) is not None, body[-200:])
     check("the frontmatter is not drawn", "title: الخطة" not in body, body[:60])
 
     host = notepreview.render(v, "host.md")

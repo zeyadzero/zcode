@@ -27,7 +27,7 @@ ck(len(re.findall(r"<th[ >]", body)) == 2, "the header row has %d cells, expecte
 ck(len(re.findall(r"<td[ >]", body)) == 4, "the body has %d cells, expected 4" % len(re.findall(r"<td[ >]", body)))
 ck('align="center"' in body, "the centred column lost its alignment")
 ck("<b>1</b>" in body, "a bold cell was not drawn bold")
-ck("<p>بعد الجدول.</p>" in body, "the paragraph after the table was lost")
+ck(re.search(r"<p[^>]*>بعد الجدول\.</p>", body), "the paragraph after the table was lost")
 ck(("<table>" in body) and body.index("<table>") < body.index("بعد الجدول"), "the table is not before the paragraph")
 
 # a paragraph with a pipe in it is still a paragraph
