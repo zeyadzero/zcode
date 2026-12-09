@@ -483,6 +483,8 @@ class VaultPage(QWidget):
         ("Ctrl+Shift+Backspace", "delete_note", "delete_btn"),
         ("Ctrl+F", "focus_search", "search"),
         ("Ctrl+D", "open_daily", None),
+        ("Ctrl+=", "page_zoom_in", "page_btn_view"),
+        ("Ctrl+-", "page_zoom_out", "page_btn_view"),
     )
 
     def _install_shortcuts(self):
@@ -581,6 +583,22 @@ class VaultPage(QWidget):
         close.clicked.connect(dlg.accept)
         lay.addWidget(close)
         dlg.exec_()
+
+    def page_zoom_in(self):
+        """Bigger page, for reading it on the screen."""
+        if not self.page_scroll.isVisible():
+            self.toggle_page_view(True)
+        z = self.pageview.zoom_in()
+        set_textT(self.status, "page zoom %d%% | تكبير الصفحة %d٪" % (round(z * 100), round(z * 100)))
+        return z
+
+    def page_zoom_out(self):
+        """Smaller page, for seeing the whole sheet."""
+        if not self.page_scroll.isVisible():
+            self.toggle_page_view(True)
+        z = self.pageview.zoom_out()
+        set_textT(self.status, "page zoom %d%% | تكبير الصفحة %d٪" % (round(z * 100), round(z * 100)))
+        return z
 
     def focus_search(self):
         """Put the cursor in the note search box and select what is there."""

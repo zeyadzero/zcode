@@ -112,9 +112,34 @@ class PagePreview(QWidget):
         self.update()
 
     def set_zoom(self, zoom):
+        """Zoom is about reading the page, so it stops where the page is still a
+        page: a quarter size at the small end, three times at the large one."""
         self._zoom = max(0.25, min(3.0, float(zoom)))
         self._fit_height()
         self.update()
+        return self._zoom
+
+    def zoom(self):
+        return self._zoom
+
+    def zoom_in(self):
+        return self.set_zoom(round(self._zoom + 0.1, 3))
+
+    def zoom_out(self):
+        return self.set_zoom(round(self._zoom - 0.1, 3))
+
+    def wheelEvent(self, ev):
+        """Ctrl and the wheel zooms the page; the wheel alone scrolls, as it
+        should in a viewer."""
+        if ev.modifiers() & Qt.ControlModifier:
+            delta = ev.angleDelta().y()
+            if delta > 0:
+                self.zoom_in()
+            elif delta < 0:
+                self.zoom_out()
+            ev.accept()
+            return
+        super().wheelEvent(ev)
 
     # -- painting ---------------------------------------------------------
     def _scale(self):

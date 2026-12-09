@@ -76,6 +76,28 @@ ck(page.toggle_page_view(False) is False, "toggle_page_view(False) did not close
 ck(page.pageview.isVisible() is False, "the page view is still on screen")
 ck(page.editor.isVisible() is True, "closing the page view took the editor with it")
 
+# 8. zoom: the two keys work, and the page stops where it is still a page
+page.toggle_page_view(True)
+app.processEvents()
+z0 = page.pageview.zoom()
+page.page_zoom_in()
+app.processEvents()
+ck(page.pageview.zoom() > z0, "Ctrl+= did not zoom the page in")
+ck(page.pageview.width() >= 1, "the page view has no width after zooming")
+page.page_zoom_out()
+page.page_zoom_out()
+ck(page.pageview.zoom() < z0, "Ctrl+- did not zoom the page out")
+for _ in range(60):
+    page.pageview.zoom_out()
+ck(page.pageview.zoom() == 0.25, "zooming out ran past the small stop: %r" % page.pageview.zoom())
+for _ in range(60):
+    page.pageview.zoom_in()
+ck(page.pageview.zoom() == 3.0, "zooming in ran past the large stop: %r" % page.pageview.zoom())
+page.pageview.set_zoom(1.0)
+app.processEvents()
+ck(abs(page.pageview._scale() - (page.pageview.width() - 20) / 595.0) < 0.01,
+   "at 100%% the sheet no longer fills the pane: scale %r" % page.pageview._scale())
+
 print("checks: %d" % checks)
 if fails:
     print("FAIL")
