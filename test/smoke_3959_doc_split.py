@@ -98,6 +98,20 @@ app.processEvents()
 ck(abs(page.pageview._scale() - (page.pageview.width() - 20) / 595.0) < 0.01,
    "at 100%% the sheet no longer fills the pane: scale %r" % page.pageview._scale())
 
+# 9. page numbers: a long source, and going to a page by its number
+page.editor.setPlainText(A4 + "".join("\n## Section %d\n\n- a line\n- another\n" % i for i in range(60)))
+QTest.qWait(700)
+n = page.pageview.page_count()
+ck(n >= 3, "the long source made %r page(s), too few to test paging" % n)
+ck(page.pageview.goto_page(1) == 1, "goto_page(1) did not land on 1")
+ck(page.pageview.goto_page(n) == n, "goto_page(%d) did not land on it" % n)
+ck(page.pageview.goto_page(0) == 1, "goto_page(0) did not clamp to 1")
+ck(page.pageview.goto_page(999) == n, "goto_page(999) did not clamp to the last page")
+ck(page.pageview.page_top(1) < page.pageview.page_top(n),
+   "page %d starts above page 1" % n)
+ck(page.pageview.page_top(n) > 0, "the last page starts at the top of the widget")
+app.processEvents()
+
 print("checks: %d" % checks)
 if fails:
     print("FAIL")

@@ -485,6 +485,7 @@ class VaultPage(QWidget):
         ("Ctrl+D", "open_daily", None),
         ("Ctrl+=", "page_zoom_in", "page_btn_view"),
         ("Ctrl+-", "page_zoom_out", "page_btn_view"),
+        ("Ctrl+G", "page_goto", "page_btn_view"),
     )
 
     def _install_shortcuts(self):
@@ -599,6 +600,25 @@ class VaultPage(QWidget):
         z = self.pageview.zoom_out()
         set_textT(self.status, "page zoom %d%% | تكبير الصفحة %d٪" % (round(z * 100), round(z * 100)))
         return z
+
+    def page_goto(self):
+        """Jump to a page by its number, the way a viewer does."""
+        if not self.page_scroll.isVisible():
+            self.toggle_page_view(True)
+        n = self.pageview.page_count()
+        if n < 1:
+            set_textT(self.status, "no page to go to yet | مفيش صفحة نروحها لسه")
+            return 0
+        want, ok = QInputDialog.getInt(
+            self, "Z Code",
+            T("page number (1 to %d) | رقم الصفحة (من ١ إلى %d)" % (n, n)),
+            self.pageview.current_page(), 1, n, 1)
+        if not ok:
+            return self.pageview.current_page()
+        got = self.pageview.goto_page(want)
+        self.page_scroll.verticalScrollBar().setValue(int(self.pageview.page_top(got)))
+        set_textT(self.status, "page %d of %d | صفحة %d من %d" % (got, n, got, n))
+        return got
 
     def focus_search(self):
         """Put the cursor in the note search box and select what is there."""

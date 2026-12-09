@@ -128,6 +128,20 @@ class PagePreview(QWidget):
     def zoom_out(self):
         return self.set_zoom(round(self._zoom - 0.1, 3))
 
+    def page_top(self, number):
+        """Where page `number` (1-based) starts, in widget pixels."""
+        n = max(1, min(int(number), max(self.page_count(), 1)))
+        return self._pad + (n - 1) * (self._page_h * self._scale() + self._gap)
+
+    def goto_page(self, number):
+        """The page number the caller asked for, clamped to the pages there are."""
+        n = max(1, min(int(number), max(self.page_count(), 1)))
+        self._current = n
+        return n
+
+    def current_page(self):
+        return getattr(self, "_current", 1)
+
     def wheelEvent(self, ev):
         """Ctrl and the wheel zooms the page; the wheel alone scrolls, as it
         should in a viewer."""
