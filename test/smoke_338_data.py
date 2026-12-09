@@ -113,7 +113,9 @@ fp.generate()
 check("fake page generates", fp.out.toPlainText().count("INSERT INTO") == 5)
 check("mq hint branch", MQPage().ready in (True, False))
 dtp = DataTabsPanel()
-check("5 sub-tabs", dtp.tabs.count() == 5)
+_want = ["Client", "Query builder", "ER diagram", "Fake data", "Kafka/MQ", "Mongo", "Redis"]
+_titles = [dtp.tabs.tabText(i) for i in range(dtp.tabs.count())]
+check("7 sub-tabs, named: %s" % _titles, _titles == _want)
 
 print("FAILS:", fails or "none")
 print("TOTAL " + ("FAIL" if fails else "PASS"))
