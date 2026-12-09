@@ -7,7 +7,10 @@ Run: xvfb-run -a -s "-screen 0 1366x768x24" python3 test/smoke_3245_alltabs.py
 """
 import os, re, sys, tempfile, time
 
-os.environ["QT_QPA_PLATFORM"] = "offscreen"
+# pages here include WebEngine (Browser, Web preview); offscreen cannot render those,
+# so run on a real display when one is given and only fall back to offscreen
+if not os.environ.get("DISPLAY"):
+    os.environ["QT_QPA_PLATFORM"] = "offscreen"
 os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp()
 sys.path.insert(0, "src")
 from PyQt5.QtWidgets import (QApplication, QLabel, QAbstractButton, QGroupBox,
@@ -132,7 +135,7 @@ def pump(sec=.12):
     while time.time() - t < sec:
         app.processEvents()
 
-from PyQt5.QtCore import QPoint, QRect
+from PyQt5.QtCore import QPoint, QRect, Qt
 # optional slice for slow sandboxes: ZC_3245_THEMES="0:6" runs themes [0:6]
 _slice = os.environ.get("ZC_3245_THEMES")
 THEMES_RUN = list(THEMES)
@@ -162,9 +165,12 @@ for theme_name in THEMES_RUN:
             white = 0
             total = 0
             lum_sum = 0.0
-            # sample every 2nd pixel for speed
-            for y in range(0, img.height(), 2):
-                for x in range(0, img.width(), 2):
+            # sample every 3rd pixel, exactly: a nearest-neighbour 1/3 reduction keeps the
+            # real pixel values and cuts the Python loop 9x (896 grabs x 1M pixels was the hang)
+            img = img.scaled(max(1, img.width() // 3), max(1, img.height() // 3),
+                             Qt.IgnoreAspectRatio, Qt.FastTransformation)
+            for y in range(img.height()):
+                for x in range(img.width()):
                     c = QColor(img.pixel(x, y))
                     total += 1
                     lum = (0.2126 * c.red() + 0.7152 * c.green() + 0.0722 * c.blue()) / 255.0
