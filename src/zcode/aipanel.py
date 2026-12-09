@@ -111,7 +111,7 @@ class AISettingsDialog(QDialog):
         self.key_source = ""
         if ai.has_api_key():
             self.key.setText(ai.api_key())
-        _l = QLabel(); set_textT(_l, "API key (this session only) | مفتاح الجلسة فقط")
+        _l = QLabel(); set_textT(_l, "API key | مفتاح API")
         form.addRow(_l, self.key)
         lay.addLayout(form)
         trow = QHBoxLayout()
@@ -250,7 +250,7 @@ class AIPanel(QWidget):
         nr.setContentsMargins(0, 0, 0, 0)
         provs = ", ".join(ai.PROVIDERS)
         self.nr_info = QLabel(
-            "No key yet. Providers: %s - any OpenAI-compatible base URL also works as custom. The key is held in memory for this session only; nothing is written to disk. | لا يوجد مفتاح بعد. المزوّدون: %s - وأي base URL متوافق مع OpenAI يصلح كـ custom. المفتاح في الذاكرة لهذه الجلسة فقط، ولا يُكتب أي شيء على القرص."
+            "No key yet. Providers: %s - any OpenAI-compatible base URL also works as custom. The key is read from this machine's local settings (ai/api_key) or ZC_AI_KEY; one typed here lasts for this session only. | لا يوجد مفتاح بعد. المزوّدون: %s - وأي base URL متوافق مع OpenAI يصلح كـ custom. المفتاح يُقرأ من إعدادات الجهاز المحلية (ai/api_key) أو من ZC_AI_KEY، وأي مفتاح تكتبه هنا يبقى لهذه الجلسة فقط."
             % (provs, provs))
         self.nr_info.setWordWrap(True)
         self.nr_info.setObjectName("hint")
