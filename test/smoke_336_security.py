@@ -4,6 +4,7 @@ tab wiring. Offscreen-safe."""
 import os
 import sys
 import tempfile
+import time
 
 os.environ["HOME"] = tempfile.mkdtemp()
 os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp()
@@ -146,6 +147,17 @@ for lang in ("en", "ar"):
     _i18n._CURRENT = lang
     sc.dir.setText(cwd)
     sc.scan()
+    # the scan runs in a worker: until it lands the tree is empty and the status reads
+    # "scanning…" / "جارٍ المسح…", so wait for the status to change instead of reading in the
+    # same tick
+    _t0 = time.time()
+    while time.time() - _t0 < 25:
+        app.processEvents()
+        _st = sc.status.text()
+        if "scan" not in _st.lower() and "\u0645\u0633\u062d" not in _st:
+            break
+        time.sleep(0.02)
+    app.processEvents()
     texts = [sc.tree.topLevelItem(i).text(2) for i in range(sc.tree.topLevelItemCount())]
     check("secscan items one language (%s)" % lang,
           bool(texts) and all(" | " not in t for t in texts))

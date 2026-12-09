@@ -77,6 +77,9 @@ k.act("apply"); pump(.5); chk("kubectl apply -k" not in calls(), "declined apply
 k.act("dry-run"); pump(.8); chk("--dry-run=client" in calls(), "dry-run apply runs without confirm")
 # not installed
 os.environ["PATH"] = "/nonexistent"
+# _which_or_local also looks in ~/.local/bin (the Tool Installer's folder), and this box has
+# helm there, so an empty HOME is what makes "not installed" true
+os.environ["HOME"] = tempfile.mkdtemp()
 p2 = H.ChartsPanel(lambda: home, None, which=lambda b: None)
 chk("not installed" in p2.helm.status.text() and not p2.helm._cluster_btns[0].isEnabled(), "helm missing state")
 chk("not installed" in p2.kustomize.status.text(), "kustomize missing state")

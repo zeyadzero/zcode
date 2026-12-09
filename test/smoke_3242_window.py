@@ -58,7 +58,10 @@ from zcode.theme import THEMES, qss
 for th in ("Z Dark", "Nord", "Z Light"):
     q = qss(th) if callable(qss) else ""
     chk("QMainWindow::separator" in q and "QSplitter::handle:hover" in q, "separator/handle styles in " + th)
-w.resize(800, 520); pump(.6); chk(not w.explorer_dock.isVisible(), "Files dock steps aside below 900px")
+# a panel only ever moves because the user moved it (mainwindow.resizeEvent, 3.92.x): the Files
+# dock used to hide itself on a narrow window and reappear when the window grew, and that was
+# removed on purpose, so at 800px the dock is still there
+w.resize(800, 520); pump(.6); chk(w.explorer_dock.isVisible(), "Files dock stays put below 900px (no surprise hide)")
 chk(w.terminal_dock.isVisible() and w.terminal_dock.height() >= 100, "terminal still visible at 800x520 (h=%d)" % w.terminal_dock.height())
 w.resize(1200, 700); pump(.6); chk(w.explorer_dock.isVisible(), "Files dock returns when wide")
 print("FAILS:", fails or "none")

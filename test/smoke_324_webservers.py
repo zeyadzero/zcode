@@ -144,7 +144,16 @@ ws.nginx.log_filter.setText("/x"); chk(all("/x" in l for l in ws.nginx.log_view.
 ws.nginx.log_file.setEditText("/nonexistent.log"); ws.nginx.load_log(); chk("Not found" in ws.nginx.log_view.toPlainText() or "مش موجود" in ws.nginx.log_view.toPlainText(), "missing log")
 # not installed
 ws2 = W.WebServers(None, None, nroot, aroot, which=lambda b, **k: None)
-chk("apt install nginx" in ws2.nginx.status.text() and "apt install apache2" in ws2.apache.status.text(), "not-installed hints")
+# the page stopped offering apt installs on purpose: it says Z Code does not install web
+# servers and points at the system software center (webservers.py:308, both languages)
+def _flat(s):
+    return s.translate(dict.fromkeys(map(ord, "\u200e\u200f\u202a\u202b\u202c\u202d\u202e"), None))
+_ngt = _flat(ws2.nginx.status.text()); _apt = _flat(ws2.apache.status.text())
+chk("nginx" in _ngt and ("not on this machine" in _ngt or "\u063a\u064a\u0631 \u0645\u0648\u062c\u0648\u062f" in _ngt)
+    and ("software center" in _ngt or "\u0645\u0631\u0643\u0632 \u0627\u0644\u0628\u0631\u0627\u0645\u062c" in _ngt),
+    "not-installed hint names nginx and points at the software center: %r" % _ngt[:90])
+chk("Apache" in _apt and ("not on this machine" in _apt or "\u063a\u064a\u0631 \u0645\u0648\u062c\u0648\u062f" in _apt),
+    "not-installed hint names Apache: %r" % _apt[:90])
 ws2.nginx.test_config(); chk("not installed" in ws2.nginx.out.toPlainText() or "مش متسطب" in ws2.nginx.out.toPlainText(), "test says not installed")
 chk(not ws2.nginx.buttons["reload"].isEnabled(), "buttons disabled when missing")
 print("FAILS:", fails or "none")
