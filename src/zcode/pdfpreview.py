@@ -107,6 +107,9 @@ class PagePreview(QWidget):
     def resizeEvent(self, ev):
         super().resizeEvent(ev)
         self._fit_height()
+        # a resize has to redraw the sheet: without this the pane kept the page
+        # it painted at its first width
+        self.update()
 
     def set_zoom(self, zoom):
         self._zoom = max(0.25, min(3.0, float(zoom)))
