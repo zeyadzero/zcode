@@ -119,12 +119,15 @@ sc_ = SSHConfigPage(path=cfgp)
 check("ssh config loads", "Host prod" in sc_.edit.toPlainText()
       and "2 host" in sc_.hosts.text())
 sc_.edit.setPlainText("Host new\n  HostName 5.6.7.8\n")
-_orig_q3 = lp.QMessageBox.question
-lp.QMessageBox.question = staticmethod(lambda *a, **k: lp.QMessageBox.Yes)
+# save() asks through danger.ask (a real QMessageBox.exec_), not QMessageBox.question,
+# so patching question left a modal box open and the test hung here (rc=124).
+import zcode.danger as _danger
+_orig_ask = _danger.ask
+_danger.ask = lambda *a, **k: True
 try:
     sc_.save()
 finally:
-    lp.QMessageBox.question = _orig_q3
+    _danger.ask = _orig_ask
 check("ssh config saves + bak", open(cfgp).read().startswith("Host new")
       and os.path.isfile(cfgp + ".bak"))
 

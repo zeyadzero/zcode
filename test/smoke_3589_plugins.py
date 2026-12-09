@@ -2,6 +2,11 @@ import os, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PyQt5.QtWidgets import QApplication
+# every remove/install in this panel asks through danger.ask (a real modal QMessageBox.exec_).
+# Nobody answers a dialog in a test, so answer "yes" for the whole file: this test is about
+# the panel's bookkeeping, not about the prompt itself.
+import zcode.danger as _danger  # noqa: E402
+_danger.ask = lambda *a, **k: True
 app = QApplication(sys.argv)
 bad = []
 def chk(c, m):

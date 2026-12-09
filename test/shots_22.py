@@ -69,5 +69,11 @@ w.search_panel.search()
 time.sleep(1.2); app.processEvents()
 shot("34-search-in-files")
 
+# close the window properly: closeEvent stops the search worker (searchpanel.shutdown).
+# Without it the QThread outlives the interpreter and the process aborts at teardown
+# (exit 134, "QThread: Destroyed while thread is still running") after the last shot.
+w.close()
+app.processEvents()
+
 # cheat sheet
 # cheat sheet shot separately
