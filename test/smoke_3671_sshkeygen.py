@@ -31,12 +31,19 @@ if os.environ.get("ZC_INNER") != "1":
                 pass
             break
     if status is None:
-        try:
-            _p, status = os.waitpid(pid, os.WNOHANG)
-            if not _p:
-                status = None
-        except ChildProcessError:
-            status = None
+        # EOF from the pty only means the child closed its output; it may still be on its
+        # way out. One WNOHANG call raced with that and reported "FAIL timeout (hang under a
+        # tty)" for a child that had already printed FAILS 0 and exited cleanly.
+        end = time.time() + 10
+        while time.time() < end:
+            try:
+                _p, _st = os.waitpid(pid, os.WNOHANG)
+            except ChildProcessError:
+                _p, _st = 0, None
+            if _p:
+                status = _st
+                break
+            time.sleep(0.05)
     if status is None:
         os.kill(pid, 9); print("FAIL timeout (hang under a tty)")
         sys.stdout.write(buf.decode("utf-8", "replace")[-1500:]); sys.exit(1)
