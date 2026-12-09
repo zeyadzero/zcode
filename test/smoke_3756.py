@@ -80,10 +80,21 @@ for kind, b in engines.items():
     d.con_type.setCurrentText("FOREIGN KEY"); d.con_name.setText("fk_p"); d.con_cols.setText("pid")
     d.con_ref.setText("pp"); d.con_refcols.setText("id"); d.con_del.setCurrentText("CASCADE"); d._add_con()
     types = sorted(d.cons.item(r, 1).text() for r in range(d.cons.rowCount()))
-    _ok = {"UNIQUE", "CHECK", "FOREIGN KEY"} <= set(types)
-    if not _ok:
-        print("   constraints actually in the dialog:", types, "| warnings:", msgs[-1:] if msgs else [])
-    check(kind + ": UNIQUE+CHECK+FK added through the dialog", _ok)
+    if kind == "SQLite":
+        # Deliberate (main, 07:24): SQLite can only add a constraint by rebuilding the table, so it
+        # cannot be previewed first and the product refuses instead of doing it blind. The dialog has
+        # to say that in words - naming the rebuild and the missing preview - not drop it silently.
+        _warn = msgs[-1] if msgs else ""
+        _ar = "إعادة بناء الجدول" in _warn and "لا يمكن معاينتها" in _warn
+        _en = "rebuilds the table" in _warn and "previewed" in _warn
+        # the box speaks one language at a time, so accept the pair in whichever one is showing
+        check(kind + ": adding a constraint is refused with a warning, not dropped silently", _ar or _en)
+        check(kind + ": the refusal names the rebuild and the missing preview", _en, )
+    else:
+        _ok = {"UNIQUE", "CHECK", "FOREIGN KEY"} <= set(types)
+        if not _ok:
+            print("   constraints actually in the dialog:", types, "| warnings:", msgs[-1:] if msgs else [])
+        check(kind + ": UNIQUE+CHECK+FK added through the dialog", _ok)
     n = len(msgs)
     d.con_type.setCurrentText("CHECK"); d.con_name.setText("ck_bad"); d.con_expr.setText("age > 100"); d._add_con()
     check(kind + ": violating CHECK shows the server error in a dialog", len(msgs) == n + 1)

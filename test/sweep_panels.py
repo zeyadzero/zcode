@@ -4,6 +4,20 @@ import os, sys, tempfile, traceback, json
 import os, sys, tempfile, traceback, json
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 home = tempfile.mkdtemp(); os.environ["HOME"] = home
+# This sweep clicks every enabled button, so it must never run against the real tree: git and file
+# actions work on a throwaway repo in /tmp that has a commit and one uncommitted change.
+import subprocess as _sp
+_repo = os.path.join(tempfile.mkdtemp(), "repo")
+os.makedirs(_repo)
+_sp.run(["git", "init", "-q"], cwd=_repo)
+_sp.run(["git", "config", "user.email", "t@example.com"], cwd=_repo)
+_sp.run(["git", "config", "user.name", "t"], cwd=_repo)
+open(os.path.join(_repo, "a.txt"), "w").write("one\n")
+_sp.run(["git", "add", "."], cwd=_repo)
+_sp.run(["git", "commit", "-qm", "init"], cwd=_repo)
+open(os.path.join(_repo, "a.txt"), "w").write("one\ntwo\n")     # an uncommitted change to stash
+open(os.path.join(_repo, "b.txt"), "w").write("new\n")            # an untracked file to clean
+os.chdir(_repo)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 from PyQt5.QtWidgets import (QApplication, QMessageBox, QDialog, QFileDialog, QInputDialog, QMenu,
@@ -89,6 +103,10 @@ for kind, title, tabs, pg in panels:
         rec_["buttons"] = len(btns)
         for b in btns:
             label = (b.text() or b.toolTip() or b.objectName() or "?").replace("&", "")[:40]
+            _DESTRUCTIVE = ("stash", "reset", "clean", "delete", "drop", "prune", "remove", "format", "purge")
+            if any(w in label.lower() for w in _DESTRUCTIVE):
+                # never press these: a sweep is not allowed to change anything for real (main, 07:24)
+                rec_.setdefault("skipped", []).append(label + " [destructive]"); continue
             if "terminal" in label.lower() or (title == "Command" and label == "+") or (kind == "dock" and title == "Terminal"): rec_.setdefault("skipped", []).append(label); continue
             print("  click", title, "/", label, flush=True); shown.clear(); errors.clear(); s0 = sig(pg)
             try: b.click(); pump(1.2)
