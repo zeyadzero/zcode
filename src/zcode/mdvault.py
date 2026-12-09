@@ -185,6 +185,56 @@ class Vault:
         _write(self.path_of(rel), template if template else "# %s\n\n" % day.isoformat())
         return rel, True
 
+    # -- bookmarks (row 39 / R35d) --------------------------------------
+    # A star is a pointer to a note, not a copy of it: it lives in the library's
+    # own hidden folder so it travels with the notes and never edits their text.
+    BOOKMARK_FILE = os.path.join(".zcode", "bookmarks.json")
+
+    def _bookmark_path(self):
+        return os.path.join(self.root, self.BOOKMARK_FILE)
+
+    def bookmarks(self):
+        """The starred notes as relative paths, in the order they were starred.
+
+        A missing file means nothing is starred; a broken one means the same thing
+        rather than an exception in the middle of drawing the list."""
+        import json
+        try:
+            with open(self._bookmark_path(), encoding="utf-8") as fh:
+                data = json.load(fh)
+        except (OSError, ValueError):
+            return []
+        items = data.get("notes") if isinstance(data, dict) else data
+        if not isinstance(items, list):
+            return []
+        return [x for x in items if isinstance(x, str) and x]
+
+    def is_bookmarked(self, rel):
+        return rel in self.bookmarks()
+
+    def bookmark_notes(self):
+        """Starred notes that still exist, so a deleted note leaves no dead star."""
+        here = set(self.notes())
+        return [r for r in self.bookmarks() if r in here]
+
+    def _write_bookmarks(self, items):
+        import json
+        p = self._bookmark_path()
+        os.makedirs(os.path.dirname(p) or self.root, exist_ok=True)
+        tmp = p + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump({"notes": items}, fh, ensure_ascii=False, indent=1)
+        os.replace(tmp, p)
+
+    def toggle_bookmark(self, rel):
+        """Star or unstar a note; True when it is starred afterwards."""
+        items = self.bookmarks()
+        if rel in items:
+            self._write_bookmarks([x for x in items if x != rel])
+            return False
+        self._write_bookmarks(items + [rel])
+        return True
+
     def rename(self, old, new):
         """Rename a note and repoint every link that named it.
 
@@ -198,6 +248,10 @@ class Vault:
         old_name = self.name_of(old)
         os.makedirs(os.path.dirname(self.path_of(new)) or self.root, exist_ok=True)
         os.replace(self.path_of(old), self.path_of(new))
+        # the star follows the note, otherwise renaming quietly unbookmarks it
+        marks = self.bookmarks()
+        if old in marks:
+            self._write_bookmarks([new if x == old else x for x in marks])
         new_name = self.name_of(new)
         changed = []
         for rel in self.notes():
@@ -212,7 +266,12 @@ class Vault:
         """Move the note into the app trash (the same one the file tree uses) and
         return the batch folder, so it can be put back. None when the move failed."""
         from . import ztrash
-        return ztrash.move([self.path_of(rel)])
+        out = ztrash.move([self.path_of(rel)])
+        # a star that points at a note in the trash is a dead end
+        marks = self.bookmarks()
+        if rel in marks:
+            self._write_bookmarks([x for x in marks if x != rel])
+        return out
 
     def resolve(self, name, current=None):
         """Find the note a [[name]] points at. Same folder first, then anywhere."""

@@ -348,6 +348,11 @@ class VaultPage(QWidget):
                                       "save the page you are looking at as a PDF, same page setup")
         self.page_save_btn.clicked.connect(self.page_save_pdf)
         act.addWidget(self.page_save_btn)
+        self.star_btn = QPushButton("★ المرجعية | bookmark")
+        self.star_btn.setToolTip("علّم الملاحظة دي، والعلامة بتفضل معاها في الليستة | "
+                                 "star this note, and the star stays beside it in the list")
+        self.star_btn.clicked.connect(self.toggle_bookmark)
+        act.addWidget(self.star_btn)
         self.keys_btn = QPushButton("الاختصارات | shortcuts")
         self.keys_btn.setToolTip("اعرض كل مفتاح اختصار في اللوحة | show every key this panel answers to")
         self.keys_btn.clicked.connect(self.show_shortcuts)
@@ -670,6 +675,19 @@ class VaultPage(QWidget):
         set_textT(self.status, "page %d of %d | صفحة %d من %d" % (got, n, got, n))
         return got
 
+    def toggle_bookmark(self):
+        """Star or unstar the note that is open, and redraw the list so the star
+        shows where the note is, not only on a button."""
+        if not self.current:
+            set_textT(self.status, "pick a note first | اختر ملاحظة أولًا")
+            return None
+        on = self.vault.toggle_bookmark(self.current)
+        self.fill_tree()
+        set_textT(self.status,
+                  ("starred %s | علّمت %s" % (self.current, self.current)) if on
+                  else ("unstarred %s | شلت علامة %s" % (self.current, self.current)))
+        return on
+
     def page_save_pdf(self):
         """Pick where the PDF goes, then print the page the pane is showing."""
         if not self.current:
@@ -725,6 +743,7 @@ class VaultPage(QWidget):
         self.tpl_btn.setText(T("New from template | من قالب"))
         self.page_btn.setText(T("New page | صفحة جديدة"))
         self.page_save_btn.setText(T("احفظ PDF | save PDF"))
+        self.star_btn.setText(T("★ المرجعية | bookmark"))
         self.rename_btn.setText(T("إعادة تسمية | rename"))
         self.export_btn.setText(T("تصدير | export"))
         self.delete_btn.setText(T("حذف | delete"))
@@ -796,7 +815,12 @@ class VaultPage(QWidget):
             if self.vault.exists() else {}
 
         def _item(rel, label=None):
-            it = QTreeWidgetItem([label or self._list_label(rel, _dup, _title_of)])
+            # the star rides in front of the name, so a bookmarked note is findable
+            # in the list itself and not only on the button
+            text = label or self._list_label(rel, _dup, _title_of)
+            if self.vault.exists() and self.vault.is_bookmarked(rel) and not text.startswith("★ "):
+                text = "★ " + text
+            it = QTreeWidgetItem([text])
             it.setToolTip(0, rel)
             it.setData(0, Qt.UserRole, rel)
             return it
