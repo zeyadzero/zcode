@@ -36,6 +36,81 @@ def _inline(text):
     return out
 
 
+_SEP_CELL = re.compile(r"^:?-{2,}:?$")
+
+
+def _cells(line):
+    """The cells of a table row, with the outer pipes dropped."""
+    s = line.strip()
+    if s.startswith("|"):
+        s = s[1:]
+    if s.endswith("|"):
+        s = s[:-1]
+    return [c.strip() for c in s.split("|")]
+
+
+def _is_sep(line):
+    """The row of dashes under a table's header row."""
+    if "-" not in line:
+        return False
+    cells = _cells(line)
+    if len(cells) < 2 and "|" not in line:
+        return False
+    return bool(cells) and all(_SEP_CELL.match(c) for c in cells)
+
+
+def _table(header, seps, rows):
+    """A markdown table as HTML. The dashes carry the column alignment."""
+    def align(c):
+        c = c.strip()
+        if c.startswith(":") and c.endswith(":"):
+            return "center"
+        if c.endswith(":"):
+            return "right"
+        if c.startswith(":"):
+            return "left"
+        return ""
+
+    aligns = [align(c) for c in seps]
+
+    def row(cells, tag):
+        out = []
+        for i, c in enumerate(cells):
+            a = aligns[i] if i < len(aligns) else ""
+            style = ' style="text-align:%s"' % a if a else ""
+            out.append("<%s%s>%s</%s>" % (tag, style, _inline(c), tag))
+        return "<tr>%s</tr>" % "".join(out)
+
+    return ("<table><thead>%s</thead><tbody>%s</tbody></table>"
+            % (row(header, "th"), "".join(row(r, "td") for r in rows)))
+
+
+def _take_tables(text):
+    """Pull the tables out of the note and leave a placeholder line in place.
+
+    A table is recognised by its dashes row, so a paragraph that happens to
+    contain a pipe is still a paragraph. Doing this before the block loop keeps
+    the loop one line at a time and lets a table sit between two paragraphs.
+    """
+    lines = text.splitlines()
+    tables, out, i = [], [], 0
+    while i < len(lines):
+        line = lines[i]
+        if "|" in line and i + 1 < len(lines) and _is_sep(lines[i + 1]):
+            header, seps = _cells(line), _cells(lines[i + 1])
+            rows, j = [], i + 2
+            while j < len(lines) and "|" in lines[j] and lines[j].strip():
+                rows.append(_cells(lines[j]))
+                j += 1
+            tables.append(_table(header, seps, rows))
+            out.append("\x00T%d\x00" % (len(tables) - 1))
+            i = j
+            continue
+        out.append(line)
+        i += 1
+    return out, tables
+
+
 def _find_note(vault, name):
     """The note an embed names: its path, by file name, by title, or by path."""
     name = (name or "").strip()
@@ -80,16 +155,24 @@ def _embed(vault, name, seen, depth):
             % (html.escape(target), render(vault, rel, seen | {rel}, depth + 1)))
 
 
-def render(vault, rel, seen=None, depth=0):
-    """The note as an HTML fragment. `seen` holds the notes already drawn."""
+def render(vault, rel, seen=None, depth=0, text=None):
+    """The note as an HTML fragment. `seen` holds the notes already drawn.
+
+    `text` is the note's text when the caller has it in hand: the preview follows
+    the editor as it is typed, so it draws what is in the box, not what was last
+    saved.
+    """
     seen = seen or {rel}
     try:
-        text = vault.read(rel)
+        if text is None:
+            text = vault.read(rel)
     except OSError:
         return '<p class="missing">%s</p>' % html.escape(
             T("this note cannot be read | هذه الملاحظة غير قابلة للقراءة") + ": " + rel)
     from .mdvault import split_frontmatter
     _, text = split_frontmatter(text)
+    lines, tables = _take_tables(text)
+    text = "\n".join(lines)
 
     out, para, list_kind, fence = [], [], None, False
     code = []
@@ -122,6 +205,12 @@ def render(vault, rel, seen=None, depth=0):
         if not stripped:
             flush_para()
             close_list()
+            continue
+        mt = re.match(r"^\x00T(\d+)\x00$", stripped)
+        if mt:
+            flush_para()
+            close_list()
+            out.append(tables[int(mt.group(1))])
             continue
         m = re.match(r"^(#{1,6})\s+(.*)$", stripped)
         if m:
@@ -197,5 +286,8 @@ def stylesheet(dark=True):
             ".embed{border:1px solid %s;background:%s;padding:8px;margin:8px 0;border-radius:4px}"
             ".embedtitle{color:#8b949e;font-size:12px;margin-bottom:4px}"
             ".missing{color:#d29922}"
+            "table{border-collapse:collapse;margin:8px 0}"
+            "th,td{border:1px solid %s;padding:4px 8px}"
+            "th{background:%s}"
             "blockquote{border-left:3px solid %s;margin:6px 0;padding-left:8px;color:#8b949e}"
-            % (fg, bg, fg, box, box, edge, edge, box, edge))
+            % (fg, bg, fg, box, box, edge, edge, box, edge, edge, box))

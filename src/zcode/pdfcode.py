@@ -39,9 +39,9 @@ def _pages(n):
     elif n == 2:
         ar = "صفحتان"
     elif 3 <= n <= 10:
-        ar = "%d صفحات" % n
+        ar = "%d صفحات" % n  # arabic-lead-ok: composed as "جاهز، 3 صفحات"
     else:
-        ar = "%d صفحة" % n
+        ar = "%d صفحة" % n  # arabic-lead-ok: composed after a word
     return en, ar
 
 
@@ -53,9 +53,9 @@ def _words(n):
     elif n == 2:
         ar = "كلمتان"
     elif 3 <= n <= 10:
-        ar = "%d كلمات" % n
+        ar = "%d كلمات" % n  # arabic-lead-ok: composed as "جاهز، 3 كلمات"
     else:
-        ar = "%d كلمة" % n
+        ar = "%d كلمة" % n  # arabic-lead-ok: composed after a word
     return en, ar
 
 
@@ -148,7 +148,7 @@ class _PdfWritePage(QWidget):
         painter.end()
         en, ar = _pages(pages)
         from .savefeedback import saved
-        saved(self, path, status=self.status, note=T("%s | %s" % (en, ar)))
+        saved(self, path, status=self.status, note=T("%s | تم الحفظ، %s" % (en, ar)))
         return path
 
 
@@ -211,7 +211,7 @@ class PdfReadPage(QWidget):
         for i, o in enumerate(self.doc.objects):
             self.tree.addItem("object %d 0  (%s)" % (o.num, o.kind))
         self.tree.setCurrentRow(0)
-        set_textT(self.status, "%d pages, %d objects, PDF %s | %d صفحة، %d كائنًا، إصدار %s"
+        set_textT(self.status, "%d pages, %d objects, PDF %s | الصفحات: %d، الكائنات: %d، إصدار PDF %s"
                   % (len(self.doc.pages), len(self.doc.objects), self.doc.version,
                      len(self.doc.pages), len(self.doc.objects), self.doc.version))
 

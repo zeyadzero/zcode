@@ -292,7 +292,7 @@ class CronPanel(QWidget):
         live = [c for c in chunks if c.split("\n", 1)[1].strip() not in
                 ("", "(empty)", "(no files)") and not c.split("\n", 1)[1].startswith("(")]
         self.no_cron_note.setText(
-            T("%d cron file(s) with content on disk | %d ملف كرون يحتوي على محتوى على القرص"
+            T("%d cron file(s) with content on disk | ملف كرون يحتوي على محتوى على القرص: %d"
               % (len(live), len(live))) if live else
             T("no cron files with content on this machine | لا توجد ملفات كرون تحتوي على محتوى على هذا الجهاز"))
 

@@ -658,7 +658,7 @@ class VagrantPanel(QWidget):
                 self.mtree.addTopLevelItem(it)
                 if r[0] == keep:
                     it.setSelected(True)
-            set_textT(self.status, "%d machine(s). | %d ماكينة." % (len(rows), len(rows)) if code == 0 else
+            set_textT(self.status, "%d machine(s). | الماكينات: %d" % (len(rows), len(rows)) if code == 0 else
                                 T("vagrant status failed (is there a Vagrantfile here?). | لا يوجد Vagrantfile؟"))
             if code == 0 and rows and self.proc is None:
                 self.snap_list()

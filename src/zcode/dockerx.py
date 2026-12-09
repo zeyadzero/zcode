@@ -114,7 +114,7 @@ class LayersPage(CmdRunner):
             self.table.setItem(i, 0, QTableWidgetItem(lid))
             self.table.setItem(i, 1, QTableWidgetItem(size))
             self.table.setItem(i, 2, QTableWidgetItem(cmd))
-        self.status.setText(T("%d layers | %d طبقة" % (len(rows), len(rows))) if rows else
+        self.status.setText(T("%d layers | الطبقات: %d" % (len(rows), len(rows))) if rows else
                             T("no layers - is the image pulled? | لا توجد طبقات - هل الصورة مسحوبة؟"))
 
 
@@ -178,7 +178,7 @@ class RegistryPage(QWidget):
             self.table.setItem(i, 1, QTableWidgetItem(str(r["stars"])))
             self.table.setItem(i, 2, QTableWidgetItem(str(r["pulls"])))
             self.table.setItem(i, 3, QTableWidgetItem(r["desc"][:200]))
-        self.status.setText(T("%d results | %d نتيجة" % (len(res), len(res))) if res else
+        self.status.setText(T("%d results | النتائج: %d" % (len(res), len(res))) if res else
                             T("no results | لا توجد نتائج"))
 
     def pull(self):

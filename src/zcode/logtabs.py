@@ -202,7 +202,7 @@ class StatsPage(QWidget):
             self.sources.setItem(i, 0, QTableWidgetItem(s))
             self.sources.setItem(i, 1, QTableWidgetItem(str(c)))
         errs = levels.get("err", 0) + levels.get("crit", 0) + levels.get("alert", 0) + levels.get("emerg", 0)
-        self.summary.setText(T("%d lines - %d errors | %d سطر - %d خطأ" % (len(lines), errs, len(lines), errs)))
+        self.summary.setText(T("%d lines - %d errors | الأسطر: %d - الأخطاء: %d" % (len(lines), errs, len(lines), errs)))
 
 
 class IncidentsPage(QWidget):

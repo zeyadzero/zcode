@@ -252,7 +252,7 @@ class LanScanPage(QWidget):
         for i, ip in enumerate(res):
             self.table.setItem(i, 0, QTableWidgetItem(ip))
             self.table.setItem(i, 1, QTableWidgetItem(T("alive (ping) | حي (ping)")))
-        self.status.setText(T("%d host(s) alive | %d جهاز حي" % (len(res), len(res))))
+        self.status.setText(T("%d host(s) alive | الأجهزة الحية: %d" % (len(res), len(res))))
 
     def _arp(self):
         try:
@@ -264,7 +264,7 @@ class LanScanPage(QWidget):
         for i, (ip, mac, dev) in enumerate(rows):
             self.table.setItem(i, 0, QTableWidgetItem(ip))
             self.table.setItem(i, 1, QTableWidgetItem(mac + " (" + dev + ")"))
-        self.status.setText(T("%d ARP entrie(s) | %d إدخال ARP" % (len(rows), len(rows))))
+        self.status.setText(T("%d ARP entrie(s) | إدخالات ARP: %d" % (len(rows), len(rows))))
 
 
 class DnsSslPage(QWidget):

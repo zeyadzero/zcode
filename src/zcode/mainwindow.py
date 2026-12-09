@@ -1959,7 +1959,7 @@ class MainWindow(HubHost, QMainWindow):
             size = os.path.getsize(path)
         except OSError:
             size = 0
-        cap = QLabel("%s  |  %d x %d px  |  %d bytes | %s  |  %d x %d px  |  %d بايت" % (
+        cap = QLabel("%s  |  %d x %d px  |  %d bytes | %s  |  %d x %d px  |  بايت: %d" % (
             path, pm.width(), pm.height(), size, path, pm.width(), pm.height(), size))
         cap.setObjectName("imagePreviewCaption")
         cap.setWordWrap(True)
@@ -3547,7 +3547,7 @@ class MainWindow(HubHost, QMainWindow):
         # other save ends in names the project folder and offers to open it
         from .savefeedback import saved
         saved(self, root, what=T("project created | تم إنشاء المشروع"),
-              note=T("%d file(s) written | %d ملفًا" % (len(written), len(written))))
+              note=T("%d file(s) written | الملفات المكتوبة: %d" % (len(written), len(written))))
 
     def _pick_project_root(self):
         d = QFileDialog.getExistingDirectory(

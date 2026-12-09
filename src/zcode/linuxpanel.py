@@ -534,7 +534,7 @@ class SSHConfigPage(QWidget):
             text = ""
         self.edit.setPlainText(text)
         hosts = ssh_config_hosts(text)
-        self.hosts.setText(T("%d host block(s) | %d مضيف" % (len(hosts), len(hosts))) +
+        self.hosts.setText(T("%d host block(s) | المضيفون: %d" % (len(hosts), len(hosts))) +
                            (": " + ", ".join(h for h, _ in hosts[:8]) if hosts else ""))
 
     def save(self):

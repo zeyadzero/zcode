@@ -511,7 +511,7 @@ class DBBackend:
             rows = cur.fetchmany(1000)
             return cols, rows, ""
         self._db.commit()
-        return [], [], "%d صف متأثر | rows affected" % (cur.rowcount if cur.rowcount >= 0 else 0)
+        return [], [], "الصفوف المتأثرة: %d | rows affected" % (cur.rowcount if cur.rowcount >= 0 else 0)
 
     def close(self):
         try:
@@ -1609,7 +1609,7 @@ class QueryTab(QWidget):
             total += len(rows)
             if self._last == ([], []) and cols:
                 self._last = (cols, rows)
-        self.count.setText(msg or (T("%d rows | %d صف") % total))
+        self.count.setText(msg or (T("%d rows | الصفوف: %d") % total))
 
     def show_result(self, cols, rows, msg):
         self._last = (cols, rows)
@@ -1778,7 +1778,7 @@ class DataTab(QWidget):
         self.grid.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         _pk_en = ", ".join(self._pk) or "none, matching on all columns"
         _pk_ar = ", ".join(self._pk) or "لا يوجد: تتم المطابقة بكل الأعمدة"
-        self.msg.setText(T("%d rows — PK: %s | %d صف — PK: %s" % (len(rows), _pk_en, len(rows), _pk_ar)))
+        self.msg.setText(T("%d rows — PK: %s | الصفوف: %d — PK: %s" % (len(rows), _pk_en, len(rows), _pk_ar)))
         # the line about the save/undo that caused this reload goes LAST: it used to be
         # written first and then overwritten by the row count, so a save said nothing
         if getattr(self, "_pending_msg", ""):
@@ -2364,7 +2364,7 @@ class _CompareDialog(QDialog):
             return
         self._diffs = S.diff_snapshots(self._left, right)
         lines = ["%s -> %s" % (self.lb.currentText(), self.rb.currentText()),
-                 T("%d اختلافًا | %d difference(s)" % (len(self._diffs), len(self._diffs))), ""]
+                 T("الاختلافات: %d | %d difference(s)" % (len(self._diffs), len(self._diffs))), ""]
         for k, t, d in self._diffs:
             lines.append("  %-16s %-24s %s" % (k, t, d))
         self.out.setPlainText("\n".join(lines))
@@ -2485,7 +2485,7 @@ class _CompareDialog(QDialog):
             self.out.setPlainText("-- %s" % e)
             return
         lines = [os.path.basename(f1) + "  ->  " + os.path.basename(f2),
-                 T("%d اختلافًا | %d difference(s)" % (len(diffs), len(diffs))), ""]
+                 T("اختلافًا: %d | %d difference(s)" % (len(diffs), len(diffs))), ""]
         for k, t, d in diffs:
             lines.append("  %-16s %-24s %s" % (k, t, d))
         self.out.setPlainText("\n".join(lines))
@@ -2913,7 +2913,7 @@ class DBPanel(QWidget):
             conn_item.addChild(self._note_item("… %d more tables not shown (use the query editor) | … جداول أخرى غير ظاهرة: %d (استخدم محرر الاستعلامات)"
                                                % (len(tables) - 300, len(tables) - 300)))
         conn_item.setExpanded(True)
-        self.status.setText(T("%d جدول | %d tables" % (len(tables), len(tables))))
+        self.status.setText(T("الجداول: %d | %d tables" % (len(tables), len(tables))))
 
     def _use_database(self, conn_item, name, database):
         b = self._backends[name]
@@ -3084,7 +3084,7 @@ class DBPanel(QWidget):
         default = table or re.sub(r"\W+", "_", os.path.splitext(os.path.basename(path))[0]) or "imported"
         name, ok = QInputDialog.getText(
             self, "Import | استيراد",
-            "%d صف، %d عمود (%s)\nاسم الجدول %s | table name%s:" % (
+            "الصفوف: %d، الأعمدة: %d (%s)\nاسم الجدول %s | table name%s:" % (
                 len(rows), len(cols), ", ".join("%s %s" % (c, types[c]) for c in cols[:8]),
                 "الجديد" if create else "الموجود",
                 " (new)" if create else " (existing: rows are appended)"),

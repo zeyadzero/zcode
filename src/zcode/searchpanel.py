@@ -284,7 +284,7 @@ class SearchPanel(QWidget):
         if len(files) > len(shown):
             note += "\n" + T("و%s غيرهم | and %d more" % (len(files) - len(shown), len(files) - len(shown)))
         if not ask(self, "undo the replace | تراجع عن الاستبدال",
-                   "%d files under %s go back to how they were before the replace. Anything edited in them since the replace is overwritten. | %d ملف داخل %s ستعود كما كانت قبل الاستبدال. أي تعديل أُجري عليها بعد الاستبدال سيُحذف."
+                   "%d files under %s go back to how they were before the replace. Anything edited in them since the replace is overwritten. | ستعود الملفات (%d) داخل %s كما كانت قبل الاستبدال. أي تعديل أُجري عليها بعد الاستبدال سيُحذف."
                    % (len(files), root, len(files), root), note=note):
             return 0, 0
         ok, failed = 0, []
@@ -305,7 +305,7 @@ class SearchPanel(QWidget):
             except OSError:
                 pass
         saved(self, root or bdir, what=T("تراجع عن الاستبدال | undo the replace"),
-              note=T("%d ملف عادت كما كانت%s | %d files are back as they were%s"
+              note=T("عادت الملفات كما كانت: %d%s | %d files are back as they were%s"
                      % (ok, "" if not failed else T("، و%d فشلوا" % len(failed)),
                         ok, "" if not failed else T(", %d failed" % len(failed)))))
         self.search()

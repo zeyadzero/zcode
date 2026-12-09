@@ -160,9 +160,9 @@ class HarborPage(_RegPage):
     def _fetch(self, base, user, pw):
         if self._project:
             rows = harbor_repos(base, user, pw, self._project)
-            return rows, T("%d repositories in %s | %d مستودع في %s" % (len(rows), self._project, len(rows), self._project))
+            return rows, T("%d repositories in %s | المستودعات: %d في %s" % (len(rows), self._project, len(rows), self._project))
         rows = harbor_projects(base, user, pw)
-        return rows, T("%d projects - select one to list its repositories | %d مشروع - اختر واحدًا لعرض مستودعاته" % (len(rows), len(rows)))
+        return rows, T("%d projects - select one to list its repositories | المشاريع: %d - اختر واحدًا لعرض مستودعاته" % (len(rows), len(rows)))
 
     def _sel(self):
         r = self.table.currentRow()
@@ -191,9 +191,9 @@ class NexusPage(_RegPage):
         if self._repo:
             rows = nexus_components(base, user, pw, self._repo)
             rows = [(n, v, "") for n, v in rows]
-            return rows, T("%d components in %s | %d مكوّن في %s" % (len(rows), self._repo, len(rows), self._repo))
+            return rows, T("%d components in %s | المكوّنات: %d في %s" % (len(rows), self._repo, len(rows), self._repo))
         rows = nexus_repositories(base, user, pw)
-        return rows, T("%d repositories - select one to list its components | %d مستودع - اختر واحدًا لعرض مكوّناته" % (len(rows), len(rows)))
+        return rows, T("%d repositories - select one to list its components | المستودعات: %d - اختر واحدًا لعرض مكوّناته" % (len(rows), len(rows)))
 
     def _sel(self):
         r = self.table.currentRow()

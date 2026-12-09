@@ -3,7 +3,8 @@ that offers them without breaking when one of them is wrong."""
 import os, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 from PyQt5.QtTest import QTest
-from PyQt5.QtWidgets import QApplication
+from PyQt5.QtCore import QPoint
+from PyQt5.QtWidgets import QApplication, QFrame
 app = QApplication(sys.argv)
 
 from zcode import extapi
@@ -101,6 +102,54 @@ bad_row[2]()
 ck("ZeroDivisionError" in page.status.text(),
    "a crashing extension command said %r" % page.status.text())
 ck(page.isVisible(), "the panel went away when an extension crashed")
+
+
+# the status sentence: it starts with a verb, never with the number, and the
+# Latin reason sits on a line of its own
+from zcode import i18n
+page.status.setText("")
+i18n.apply_language(page, "ar")
+cmds, probs = page.load_extensions()
+line = page.status.text()
+ck(line.strip()[:1] not in "0123456789", "the status line starts with a digit: %r" % line)
+ck("نجحت" in line, "the status line does not say what succeeded: %r" % line)
+ck("\n" in line, "the reason is not on a line of its own: %r" % line)
+ck(probs[0][1].split(":")[0] in line, "the reason is missing: %r / %r" % (line, probs[0][1]))
+
+# every button stays inside its bar, at the width in the frame and in a narrower
+# window: the row folds instead of running off the edge
+from PyQt5.QtWidgets import QPushButton
+def clipped():
+    bad = []
+    for bar in page.findChildren(QFrame):
+        if bar.objectName() != "pageBar":
+            continue
+        for b in bar.findChildren(QPushButton):
+            if not b.isVisible():
+                continue
+            r = b.geometry()
+            if r.right() > bar.width() + 1 or r.bottom() > bar.height() + 1 or r.left() < -1:
+                bad.append(("outside", b.text()[:18], r.left(), r.right(), bar.width()))
+            elif r.width() + 1 < b.sizeHint().width():
+                # squeezed below what its own text needs: the label is cut, which is
+                # what a plain row does instead of folding
+                bad.append(("squeezed", b.text()[:18], r.width(), b.sizeHint().width(), bar.width()))
+    return bad
+for width in (1250, 1000, 860):
+    page.resize(width, 760)
+    QTest.qWait(250)
+    page.layout().activate()
+    QTest.qWait(120)
+    bad = clipped()
+    ck(not bad, "at %d px these buttons fall outside their bar: %r" % (width, bad[:4]))
+    # the panel itself has to fit the window: a plain row of fourteen buttons has a
+    # minimum width wider than the window, so it hangs off the edge
+    need = page.minimumSizeHint().width()
+    ck(need <= width, "at %d px the panel needs %d px of width" % (width, need))
+    off = [b.text()[:18] for b in page.findChildren(QPushButton)
+           if b.isVisible() and b.mapTo(page, QPoint(0, 0)).x() + b.width() > width + 1]
+    ck(not off, "at %d px these buttons are past the window edge: %r" % (width, off[:4]))
+ck(page.width() > 0, "the panel has no width")
 
 print("checks: %d, failed: %d" % (checks, len(fails)))
 for f in fails:

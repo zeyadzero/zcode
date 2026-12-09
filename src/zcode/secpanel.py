@@ -197,7 +197,7 @@ class SecretsPage(CmdRunner):
             self.table.setItem(i, 2, QTableWidgetItem(secret))
             self.table.setItem(i, 3, QTableWidgetItem(desc))
         self.status.setText(
-            T("%d findings | %d نتيجة" % (len(rows), len(rows))) if rows else
+            T("%d findings | النتائج: %d" % (len(rows), len(rows))) if rows else
             T("no secrets found | لا توجد أسرار"))
 
 
@@ -322,7 +322,7 @@ class SBOMPage(CmdRunner):
             self.table.setItem(i, 0, QTableWidgetItem(n))
             self.table.setItem(i, 1, QTableWidgetItem(v))
             self.table.setItem(i, 2, QTableWidgetItem(t))
-        self.status.setText(T("%d packages | %d حزمة" % (len(rows), len(rows))) if rows else
+        self.status.setText(T("%d packages | الحزم: %d" % (len(rows), len(rows))) if rows else
                             T("no packages found | لا توجد حزم"))
 
 
@@ -373,7 +373,7 @@ class DepAuditPage(CmdRunner):
         for i, r in enumerate(rows):
             for j, cell in enumerate(r[:4]):
                 self.table.setItem(i, j, QTableWidgetItem(str(cell)))
-        self.status.setText(T("%d advisories | %d ثغرة" % (len(rows), len(rows))) if rows else
+        self.status.setText(T("%d advisories | الثغرات: %d" % (len(rows), len(rows))) if rows else
                             T("no known vulnerabilities | لا توجد ثغرات معروفة"))
 
     def pip_audit(self):
@@ -534,7 +534,7 @@ class HadolintPage(CmdRunner):
             self.table.setItem(i, 1, QTableWidgetItem(code_))
             self.table.setItem(i, 2, QTableWidgetItem(level))
             self.table.setItem(i, 3, QTableWidgetItem(msg))
-        self.status.setText(T("%d notes | %d ملاحظة" % (len(rows), len(rows))) if rows else
+        self.status.setText(T("%d notes | الملاحظات: %d" % (len(rows), len(rows))) if rows else
                             T("Dockerfile is clean | Dockerfile نضيف"))
 
 

@@ -16,7 +16,7 @@ from .vaultstore import VaultStore, have_crypto
 def _count_pair(n):
     """'1 entry' / '2 entries', and the Arabic that goes with the number."""
     en = "%d %s" % (n, "entry" if n == 1 else "entries")
-    ar = "عنصر واحد" if n == 1 else "%d عناصر" % n
+    ar = "عنصر واحد" if n == 1 else "%d عناصر" % n  # arabic-lead-ok: composed as "مفتوحة، 3 عناصر"
     return en, ar
 
 

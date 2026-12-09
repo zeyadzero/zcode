@@ -258,7 +258,7 @@ class PromQueryPage(QWidget):
         for r, row in enumerate(rows):
             for c, val in enumerate(row):
                 self.table.setItem(r, c, QTableWidgetItem(val))
-        self.status.setText(T("%d series | %d سلسلة" % (len(rows), len(rows))))
+        self.status.setText(T("%d series | السلاسل: %d" % (len(rows), len(rows))))
 
 
 class GrafanaPage(QWidget):

@@ -15,10 +15,25 @@ from PyQt5.QtWidgets import (QDialog, QFileDialog, QGraphicsEllipseItem, QGridLa
                              QPushButton, QSplitter, QTabWidget, QTreeWidget,
                              QTreeWidgetItem, QVBoxLayout, QWidget)
 
+from .flowlayout import FlowLayout
 from .i18n import T, set_textT
 from .localhistory import HistoryStore
 from .mdvault import Vault, split_frontmatter
 from . import ztrash
+
+
+def _ar_count(n, one, two, few, many):
+    """An Arabic count that never puts the digit at the front of the sentence:
+    'إضافة واحدة', 'إضافتان', '3 إضافات', '11 إضافة'. A line that starts with a
+    digit is laid out left to right, and the number jumps to the far left."""
+    n = int(n)
+    if n == 1:
+        return one
+    if n == 2:
+        return two
+    if 3 <= n % 100 <= 10 or n == 0:
+        return ("%d %s" % (n, few)).strip()
+    return ("%d %s" % (n, many)).strip()
 
 
 def _count(n):
@@ -30,8 +45,8 @@ def _count(n):
     if n == 2:
         return "2 notes in the library | ملاحظتان في المكتبة"
     if 3 <= n <= 10:
-        return "%d notes in the library | %d ملاحظات في المكتبة" % (n, n)
-    return "%d notes in the library | %d ملاحظة في المكتبة" % (n, n)
+        return "%d notes in the library | المكتبة فيها %d ملاحظات" % (n, n)
+    return "%d notes in the library | المكتبة فيها %d ملاحظة" % (n, n)
 
 
 class _PageTree(QTreeWidget):
@@ -217,7 +232,7 @@ class _GraphDialog(QDialog):
             mlab.setPos(x + 50, y - 12)
             self.scene.addItem(mlab)
         self.scene.selectionChanged.connect(self._picked)
-        self.counts.setText(T("%d notes, %d links, %d missing | %d ملاحظة، %d رابطًا، %d مفقود"
+        self.counts.setText(T("%d notes, %d links, %d missing | الملاحظات: %d، الروابط: %d، المفقود: %d"
                               % (n, edges, missing, n, edges, missing)))
 
     def _picked(self):
@@ -285,7 +300,9 @@ class VaultPage(QWidget):
         hb.setContentsMargins(6, 4, 6, 4)
         hb.addWidget(hint)
         lay.addWidget(hint_bar)
-        row = QHBoxLayout()
+        # a bar of buttons folds onto a second line rather than running off the
+        # window edge: at 1250 px the last button was cut to a sliver
+        row = FlowLayout()
         self.open_btn = QPushButton("Open library | افتح مكتبة ملاحظات")
         self.open_btn.clicked.connect(self.pick_root)
         row.addWidget(self.open_btn)
@@ -325,7 +342,7 @@ class VaultPage(QWidget):
         # status line beside them: in the app's dock the one row of buttons was wider
         # than the panel and pushed the last three off the left edge, and the status at
         # the bottom of the page was clipped below the dock
-        act = QHBoxLayout()
+        act = FlowLayout()
         self.tpl_menu_btn = QPushButton("Templates | القوالب")
         self.tpl_menu_btn.setToolTip("احفظ هذه الملاحظة كقالب، أو افتح قالبًا لتعديله | keep this note as a template, or open a template to edit")
         self.tpl_menu_btn.clicked.connect(self._templates_menu)
@@ -402,10 +419,10 @@ class VaultPage(QWidget):
         self.status.setObjectName("hint")
         self.status.setMinimumHeight(18)
         self.status.setWordWrap(True)
-        act.addWidget(self.status, 1)
+        self.status.setTextFormat(Qt.PlainText)
         self.root_lbl = QLabel("")
         self.root_lbl.setObjectName("hint")
-        row.addWidget(self.root_lbl, 1)
+        row.addWidget(self.root_lbl)
         bar1 = QFrame()
         bar1.setObjectName("pageBar")
         bar1.setLayout(row)
@@ -414,6 +431,14 @@ class VaultPage(QWidget):
         bar2.setObjectName("pageBar")
         bar2.setLayout(act)
         lay.addWidget(bar2)
+        # the status has a line of its own, full width: a long reason and a count
+        # sentence do not fit in the space left over beside fourteen buttons
+        bar3 = QFrame()
+        bar3.setObjectName("pageBar")
+        sb = QVBoxLayout(bar3)
+        sb.setContentsMargins(6, 2, 6, 2)
+        sb.addWidget(self.status)
+        lay.addWidget(bar3)
         split = QSplitter(Qt.Horizontal)
         left = QWidget()
         ll = QVBoxLayout(left)
@@ -491,6 +516,14 @@ class VaultPage(QWidget):
         self.preview.setOpenExternalLinks(True)
         self.preview.setMinimumHeight(180)
         self.preview.hide()
+        # the preview follows the box as it is typed, not only after a save: the
+        # same 250 ms the page view uses, so a fast typist is not re-rendering the
+        # whole note on every key
+        self._prev_timer = QTimer(self)
+        self._prev_timer.setSingleShot(True)
+        self._prev_timer.setInterval(250)
+        self._prev_timer.timeout.connect(self.render_preview)
+        self.editor.textChanged.connect(self._preview_typed)
         # a flag, not isVisible(): a pane in a window that is not on screen yet is
         # not "visible", and the save path has to know whether the person is
         # looking at the preview or not
@@ -703,12 +736,18 @@ class VaultPage(QWidget):
         self.extensions = commands
         self.extension_problems = problems
         if problems:
-            set_textT(self.status, "%d extension(s) loaded, %d did not: %s | "
-                      "%d إضافة تحمّلت، و%d فشلت: %s"
-                      % (len(commands), len(problems), problems[0][1],
-                         len(commands), len(problems), problems[0][1]))
+            # the sentence starts with a verb, never with the number: a line whose
+            # first strong character is a digit is laid out left to right and the
+            # number lands at the far left. The reason is a line of its own so the
+            # Latin error text is not threaded through the Arabic sentence.
+            en = "%d extension(s) loaded, %d did not: %s"
+            ar = "نجحت %s، وفشلت %s" % (
+                _ar_count(len(commands), "إضافة واحدة", "إضافتان", "إضافات", "إضافة"),
+                _ar_count(len(problems), "واحدة", "اثنتان", "", ""))
+            set_textT(self.status, (en + " | " + ar + "\n" + "السبب: %s")
+                      % (len(commands), len(problems), problems[0][1], problems[0][1]))
         else:
-            set_textT(self.status, "%d extension command(s) ready | %d أمر إضافة جاهز"
+            set_textT(self.status, "%d extension command(s) ready | أوامر الإضافات الجاهزة: %d"
                       % (len(commands), len(commands)))
         return commands, problems
 
@@ -949,7 +988,7 @@ class VaultPage(QWidget):
             found = self.vault.search(q) if self.vault.exists() else []
             notes = sorted({h[0] for h in found})
             self.hits_lbl.setText(
-                T("%d hit(s) inside %d note(s) | %d نتيجة داخل %d ملاحظة"
+                T("%d hit(s) inside %d note(s) | النتائج: %d داخل %d ملاحظة"
                   % (len(found), len(notes), len(found), len(notes))))
             self.hits_lbl.show()
             self.hits.show()
@@ -1066,13 +1105,22 @@ class VaultPage(QWidget):
             self.rsplit.setSizes([int(total * 0.55), int(total * 0.20), int(total * 0.25)])
         set_textT(self.status, "preview of %s | معاينة %s" % (self.current, self.current))
 
+    def _preview_typed(self):
+        """A keystroke in the editor re-draws the preview, once the typing stops."""
+        if self._preview_on and self.current:
+            self._prev_timer.start()
+
     def render_preview(self):
-        """Draw the open note in the preview pane. Called again after a save."""
+        """Draw the open note in the preview pane, from the text in the box."""
         from . import notepreview
         from . import theme as _theme
         if not self.current:
             return
-        body = notepreview.render(self.vault, self.current)
+        try:
+            text = self.editor.toPlainText()
+        except Exception:
+            text = None
+        body = notepreview.render(self.vault, self.current, text=text)
         dark = _theme.is_dark(_theme.current())
         # the widget paints its own viewport, and Qt does not take that colour
         # from the document's body rule: without this the text was light grey on
@@ -1513,4 +1561,4 @@ class VaultPage(QWidget):
             return
         n = ztrash.restore(bdir, man)
         self.fill_tree()
-        set_textT(self.status, "brought back %d file(s) | %d ملف رجع لمكانه" % (n, n))
+        set_textT(self.status, "brought back %d file(s) | الملفات اللي رجعت لمكانها: %d" % (n, n))

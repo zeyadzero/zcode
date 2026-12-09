@@ -818,7 +818,7 @@ class MongoPage(QWidget):
             for j, v in enumerate(r):
                 self.result.setItem(i, j, QTableWidgetItem("" if v is None else str(v)))
         self.result.resizeColumnsToContents()
-        self.status.setText(T("%d صفًا من الخادم | %d row(s) from the server"
+        self.status.setText(T("صفًا من الخادم: %d | %d row(s) from the server"
                               % (len(rows), len(rows))))
 
     def explain_pipeline(self):
@@ -1016,7 +1016,7 @@ class RedisPage(QWidget):
             need = max(least, hdr.sectionSizeHint(c) + 16)
             if self.keys.columnWidth(c) < need:
                 self.keys.setColumnWidth(c, need)
-        self.status.setText(T("%d مفتاح | %d key(s)" % (len(rows), len(rows))))
+        self.status.setText(T("المفاتيح: %d | %d key(s)" % (len(rows), len(rows))))
 
     def load_value(self):
         from . import dbstudio as S

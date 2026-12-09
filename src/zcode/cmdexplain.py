@@ -71,6 +71,6 @@ class CmdExplainPanel(QWidget):
             lines.append("")
         self.out.setPlainText("\n".join(lines).rstrip())
         if missing:
-            self._say(T("%d part(s) were not found on this machine's own page and are listed as not found, not explained. | %d جزء غير موجود في صفحة الجهاز وكُتب «غير موجود» بدل شرحه." % (missing, missing)))
+            self._say(T("%d part(s) were not found on this machine's own page and are listed as not found, not explained. | لم يُشرح %d جزء لأنه غير موجود في صفحة الجهاز، وكُتب «غير موجود» بدل شرحه." % (missing, missing)))
         else:
             self._say(T("Every part was found in this machine's own documentation. | كل جزء موجود في توثيق الجهاز نفسه."))

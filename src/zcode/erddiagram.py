@@ -111,7 +111,7 @@ class ErdDslPage(QWidget):
         self.fit()
         n_cols = sum(len(c) for c in cols.values())
         set_textT(self.status,
-                  "%d جدول · %d عمود · %d علاقة | %d tables · %d columns · %d relations"
+                  "الجداول: %d · الأعمدة: %d · العلاقات: %d | %d tables · %d columns · %d relations"
                   % (len(order), n_cols, len(fks), len(order), n_cols, len(fks)))
         return True
 

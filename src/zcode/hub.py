@@ -571,7 +571,7 @@ class HubDialog(QDialog):
     def _update_count(self):
         total = self.list.count()
         shown = sum(0 if self.list.item(i).isHidden() else 1 for i in range(total))
-        _pair = "%d tools in the Hub, %d shown | %d أداة في المركز، ظاهر %d"
+        _pair = "%d tools in the Hub, %d shown | أدوات المركز: %d، الظاهر: %d"
         _en, _ar = _pair.split(" | ", 1)
         set_textT(self.count, (_en % (total, shown)) + " | " + (_ar % (total, shown)))
         if shown == 0:

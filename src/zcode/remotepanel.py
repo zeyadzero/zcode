@@ -288,7 +288,7 @@ class WorkspacePanel(QWidget):
             box = self.pod if k == "k8s" else self.cont
             box.clear()
             box.addItems(res)
-            self._say(T("%d running | %d شغّال" % (len(res), len(res))))
+            self._say(T("%d running | الشغّالة: %d" % (len(res), len(res))))
         self._bg(lambda: remotefs.list_targets(k, self.ns.text().strip()), done)
 
     def _show_mode(self):

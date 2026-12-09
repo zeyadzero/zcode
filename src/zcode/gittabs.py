@@ -164,7 +164,7 @@ class ConflictsPage(_GitPage):
         for p in paths:
             self.list.addItem(p)
         if paths:
-            self.status.setText(T("%d conflicted file(s) | %d ملف متعارض" % (len(paths), len(paths))))
+            self.status.setText(T("%d conflicted file(s) | الملفات المتعارضة: %d" % (len(paths), len(paths))))
         else:
             self.status.setText(T("no conflicts ✓ | لا توجد تعارضات ✓"))
 

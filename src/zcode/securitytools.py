@@ -471,7 +471,7 @@ class SecurityTools(QWidget):
             c = severity_counts(self._rows)
             self.t_summary.setText("  ".join("%s: %d" % (k, c[k]) for k in SEV_ORDER))
             self._fill_trivy()
-            self.status.setText(T("%d finding(s). | %d نتيجة" % (len(self._rows), len(self._rows))))
+            self.status.setText(T("%d finding(s). | النتائج: %d" % (len(self._rows), len(self._rows))))
         elif job == "v-status":
             s = parse_vault_status(buf)
             if s:

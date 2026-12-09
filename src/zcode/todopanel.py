@@ -72,10 +72,10 @@ class TodoPanel(QWidget):
             it.setData(0, Qt.UserRole, (fp, ln))
             self.tree.addTopLevelItem(it)
         if hits:
-            set_textT(self.count, "%d notes | %d ملاحظة" % (len(hits), len(hits)))
+            set_textT(self.count, "%d notes | الملاحظات: %d" % (len(hits), len(hits)))
         else:
             set_textT(self.count,
-                      "0 notes - no TODO/FIXME in %s | 0 ملاحظة - لا يوجد TODO/FIXME في %s"
+                      "0 notes - no TODO/FIXME in %s | لا ملاحظات - لا يوجد TODO/FIXME في %s"
                       % (root, root))
 
     def _jump(self, item, _c=0):

@@ -365,7 +365,7 @@ class ErdPage(QWidget):
         try:
             self.scene.load(b, name)
             self.view.fitInView(self.scene._target_rect(), Qt.KeepAspectRatio)
-            self.info.setText(T("%d جدول، %d علاقة | %d tables, %d relations"
+            self.info.setText(T("الجداول: %d، العلاقات: %d | %d tables, %d relations"
                               % (len(self.scene.boxes), len(self.scene.edges),
                                  len(self.scene.boxes), len(self.scene.edges))))
         except Exception as e:
@@ -375,7 +375,7 @@ class ErdPage(QWidget):
         names = [b.name for b in self.scene.boxes.values() if b.isSelected()]
         if names:
             self.scene.isolate(names)
-        self.info.setText(T("%d جدول ظاهر | %d tables shown" % (len(self.scene.boxes), len(self.scene.boxes))))
+        self.info.setText(T("الجداول الظاهرة: %d | %d tables shown" % (len(self.scene.boxes), len(self.scene.boxes))))
 
     def _export(self, kind):
         if not self.scene.boxes:

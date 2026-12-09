@@ -245,16 +245,16 @@ class RepoDigest(QWidget):
             # a 400-byte digest must not read "0 KB, about 0K tokens": show bytes and the
             # exact estimate until the number is big enough to round
             n_bytes = stats["bytes"]
-            size_ar = ("%d بايت" % n_bytes) if n_bytes < 1024 else ("%d كيلوبايت" % round(n_bytes / 1024.0))
+            size_ar = ("%d بايت" % n_bytes) if n_bytes < 1024 else ("%d كيلوبايت" % round(n_bytes / 1024.0))  # arabic-lead-ok: composed after "الملفات:"
             size_en = ("%d bytes" % n_bytes) if n_bytes < 1024 else ("%d KB" % round(n_bytes / 1024.0))
             tok = stats["tokens"]
-            tok_ar = ("%d توكن" % tok) if tok < 1000 else ("حوالي %d ألف توكن" % (tok // 1000))
+            tok_ar = ("%d توكن" % tok) if tok < 1000 else ("حوالي %d ألف توكن" % (tok // 1000))  # arabic-lead-ok: composed after a word
             tok_en = ("%d tokens" % tok) if tok < 1000 else ("about %dK tokens" % (tok // 1000))
             cloned = stats.get("cloned")
             cloned_ar = " · من ريبو منسوخ" if cloned else ""
             cloned_en = " · from a clone" if cloned else ""
             set_textT(self.status,
-                      "%d ملف · %d متخطّى (%s) · %s · %s%s | "
+                      "الملفات: %d · المتخطّى: %d (%s) · %s · %s%s | "
                       "%d files · %d skipped (%s) · %s · %s%s"
                       % (stats["files"], stats["skipped"], why or "-", size_ar, tok_ar, cloned_ar,
                          stats["files"], stats["skipped"], why or "-", size_en, tok_en, cloned_en))

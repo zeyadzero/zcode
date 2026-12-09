@@ -385,7 +385,7 @@ class PackagesPanel(QWidget):
                 self._outdated = {}
                 self.out.appendPlainText(buf)
             self._fill()
-            self.status.setText(T("%d package(s) with updates | %d بها تحديث"
+            self.status.setText(T("%d package(s) with updates | حزم بها تحديث: %d"
                                 % (len(self._outdated), len(self._outdated))))
         else:
             ok = code == 0
@@ -433,7 +433,7 @@ class PackagesPanel(QWidget):
             self._rows = parse_npm_list(buf)
         else:
             self._rows = parse_go_list(buf)
-        self.status.setText(T("%d package(s) | %d حزمة" % (len(self._rows), len(self._rows))) + ". " + self._env_note(eco, project))
+        self.status.setText(T("%d package(s) | الحزم: %d" % (len(self._rows), len(self._rows))) + ". " + self._env_note(eco, project))
         self._fill()
 
     def _fill(self, *_):
