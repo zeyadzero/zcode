@@ -65,7 +65,7 @@ if panel is not None:
     panel._refresh_status()
     st_text = status_of(panel)
     check("with no key the status says it needs a key",
-          "محتاج مفتاح" in st_text, st_text[:80])
+          "يحتاج مفتاحًا" in st_text, st_text[:80])
     check("the no-key status names both places to put it",
           "ZC_AI_KEY" in st_text and "ai/api_key" in st_text, st_text[:120])
     check("with no key the session really has no key", not ai.has_api_key())

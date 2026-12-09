@@ -337,7 +337,7 @@ class AIPanel(QWidget):
                           % (prov, model, tok, prov, model, tok))
         else:
             set_textT(self.status,
-                      "Needs a key: put it in the ZC_AI_KEY environment variable or the ai/api_key entry in local settings, then press Test connection | محتاج مفتاح: ضعه في متغير البيئة ZC_AI_KEY أو في ai/api_key بالإعدادات المحلية، ثم اضغط اختبار الاتصال")
+                      "Needs a key: put it in the ZC_AI_KEY environment variable or the ai/api_key entry in local settings, then press Test connection | يحتاج مفتاحًا: ضعه في متغير البيئة ZC_AI_KEY أو في ai/api_key بالإعدادات المحلية، ثم اضغط اختبار الاتصال")
         try:
             self.notready.setVisible(not ready)
         except Exception:
