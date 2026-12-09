@@ -139,6 +139,19 @@ class PagePreview(QWidget):
         self._current = n
         return n
 
+    def page_at(self, y):
+        """Which page is at the top of the pane when it is scrolled to `y`."""
+        n = self.page_count()
+        if n < 1:
+            return 1
+        step = self._page_h * self._scale() + self._gap
+        if step <= 0:
+            return 1
+        # 2px of slack: page_top() and the scroll bar round to whole pixels, so
+        # the exact top of page n lands a hair above the boundary and the reader
+        # would be told they are still on page n-1 right after jumping there
+        return max(1, min(int((max(int(y), 0) - self._pad + 2) // step) + 1, n))
+
     def current_page(self):
         return getattr(self, "_current", 1)
 

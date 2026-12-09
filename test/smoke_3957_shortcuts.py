@@ -85,6 +85,19 @@ for (label, seq), (exp_seq, name, _b) in zip(rows, page.SHORTCUTS):
     ck(seq == exp_seq, "row for %s shows %r, expected %r" % (name, seq, exp_seq))
     ck(label.strip() != "", "row for %s has no action name" % name)
 ck(len(set(seq for _l, seq in rows)) == len(rows), "two rows share the same key")
+# one language at a time, even for a button that was rebuilt after the startup
+# language pass and so still carries both sides in its text
+from zcode import i18n
+page.save_btn.setText("Save | حفظ")
+for lang, want in (("ar", "حفظ"), ("en", "Save")):
+    i18n.apply_language(page, lang)
+    page.save_btn.setText("Save | حفظ")  # rebuilt after the pass, as a status label is
+    rows = page.shortcut_rows()
+    both = [l for l, _s in rows if " | " in l]
+    ck(not both, "the %s shortcut list still shows both languages: %r" % (lang, both[:3]))
+    got = [l for l, s2 in rows if s2 == "Ctrl+S"]
+    ck(got == [want], "the %s save row read %r, expected %r" % (lang, got, [want]))
+i18n.apply_language(page, "ar")
 
 print("checks: %d" % checks)
 if fails:

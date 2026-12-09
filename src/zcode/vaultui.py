@@ -336,6 +336,11 @@ class VaultPage(QWidget):
                                       "the page that will print, beside the source, live as you type")
         self.page_btn_view.clicked.connect(self.toggle_page_view)
         act.addWidget(self.page_btn_view)
+        # which page the pane is showing, so scrolling does not leave the reader
+        # guessing where they are in the document
+        self.page_lbl = QLabel("")
+        self.page_lbl.setObjectName("hint")
+        act.addWidget(self.page_lbl)
         self.keys_btn = QPushButton("الاختصارات | shortcuts")
         self.keys_btn.setToolTip("اعرض كل مفتاح اختصار في اللوحة | show every key this panel answers to")
         self.keys_btn.clicked.connect(self.show_shortcuts)
@@ -440,6 +445,10 @@ class VaultPage(QWidget):
         self._page_timer.setSingleShot(True)
         self._page_timer.setInterval(250)
         self._page_timer.timeout.connect(self.refresh_page_view)
+        self._page_scroll_timer = QTimer(self)
+        self._page_scroll_timer.setSingleShot(True)
+        self._page_scroll_timer.setInterval(120)
+        self._page_scroll_timer.timeout.connect(self._page_scrolled)
         self.editor.textChanged.connect(self._page_typed)
         rsplit.addWidget(self.docsplit)
         self.side = _SideTabs()
@@ -488,6 +497,14 @@ class VaultPage(QWidget):
         ("Ctrl+G", "page_goto", "page_btn_view"),
     )
 
+    # the page-view keys have no button of their own, so they are named here
+    # instead of borrowing the pane's own button text three times over
+    SHORTCUT_LABELS = {
+        "page_zoom_in": "zoom in | تكبير الصفحة",
+        "page_zoom_out": "zoom out | تصغير الصفحة",
+        "page_goto": "go to page | روح لصفحة",
+    }
+
     def _install_shortcuts(self):
         """Attach one QShortcut per action and print the key on the button it
         duplicates. Without this the panel's actions were mouse-only."""
@@ -513,6 +530,20 @@ class VaultPage(QWidget):
         if self.page_scroll.isVisible():
             self._page_timer.start()
 
+    def _page_scrolled_soon(self, _v=0):
+        self._page_scroll_timer.start()
+
+    def _page_scrolled(self):
+        """Say which page the reader is looking at, and keep it on the label."""
+        n = self.pageview.page_count()
+        if n < 1:
+            self.page_lbl.setText("")
+            return 1
+        y = self.page_scroll.verticalScrollBar().value()
+        here = self.pageview.page_at(y)
+        self.page_lbl.setText(T("page %d of %d | صفحة %d من %d" % (here, n, here, n)))
+        return here
+
     def page_setup(self):
         """The page setup the open source asks for, read from its frontmatter."""
         from . import pdfdoc
@@ -526,6 +557,7 @@ class VaultPage(QWidget):
         """Draw the page again from what is in the editor right now."""
         setup, body = self.page_setup()
         self.pageview.set_source(body, setup)
+        self._page_scrolled()
         return self.pageview.page_count()
 
     def toggle_page_view(self, on=None):
@@ -537,6 +569,7 @@ class VaultPage(QWidget):
             if self._preview_on:
                 self.toggle_preview()
             self.page_scroll.show()
+            self.page_scroll.verticalScrollBar().valueChanged.connect(self._page_scrolled_soon)
             n = self.refresh_page_view()
             setup, _b = self.page_setup()
             set_textT(self.status,
@@ -545,6 +578,7 @@ class VaultPage(QWidget):
                       % (setup["paper"], n, setup["paper"], n))
         else:
             self.page_scroll.hide()
+            self.page_lbl.setText("")
             set_textT(self.status, "page view closed | عرض الصفحة اتقفل")
         self.page_btn_view.setChecked(self.page_scroll.isVisible())
         return self.page_scroll.isVisible()
@@ -559,11 +593,20 @@ class VaultPage(QWidget):
                "delete_note": self.delete_btn, "focus_search": self.search,
                "open_daily": self.daily_btn}
         rows = []
-        for seq, name, _btn in self.SHORTCUTS:
-            w = src[name]
+        for seq, name, btn_attr in self.SHORTCUTS:
+            if name in self.SHORTCUT_LABELS:
+                rows.append((T(self.SHORTCUT_LABELS[name]), seq))
+                continue
+            w = getattr(self, btn_attr, None) if btn_attr else None
+            if w is None:
+                w = src.get(name)
+            if w is None:
+                continue
             # a search box has no text of its own; its words live in the placeholder
             label = w.placeholderText() if isinstance(w, QLineEdit) else w.text()
-            rows.append((label, seq))
+            # the button carries both languages; the dialog is built after the
+            # startup language pass, so it has to pick a side here or show both
+            rows.append((T(label), seq))
         return rows
 
     def show_shortcuts(self):
