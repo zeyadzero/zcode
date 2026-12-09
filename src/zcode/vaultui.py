@@ -276,7 +276,7 @@ class VaultPage(QWidget):
         self.setAttribute(Qt.WA_StyledBackground, True)
         lay = QVBoxLayout(self)
         hint = QLabel(
-            "Open a folder as a notes library: its .md files are the notes. Double-click a note to edit it, Ctrl+S saves, and the strip under the editor shows what links to it, its tags and its outline. | افتح مجلدًا كمكتبة ملاحظات: كل ملف .md بداخله ملاحظة. انقر نقرًا مزدوجًا على ملاحظة لتعديلها، وCtrl+S يحفظ، والشريط أسفل المحرر يعرض ما يشير إليها ووسومها ومخططها.")
+            "Open a folder as a notes library: its .md files are the notes. Double-click a note to edit it, Ctrl+S saves, and the strip under the editor shows what links to it, its tags and its outline. | افتح مجلدًا كمكتبة ملاحظات: كل ملف .md بداخله ملاحظة. انقر نقرًا مزدوجًا على ملاحظة لتعديلها، و Ctrl+S يحفظ، والشريط أسفل المحرر يعرض ما يشير إليها ووسومها ومخططها.")
         hint.setWordWrap(True)
         hint.setObjectName("hint")
         hint_bar = QFrame()
@@ -693,6 +693,43 @@ class VaultPage(QWidget):
         set_textT(self.status, "page %d of %d | صفحة %d من %d" % (got, n, got, n))
         return got
 
+    def load_extensions(self):
+        """Load the library's extensions and put their commands in the palette."""
+        from . import extapi
+        if not self.vault.exists():
+            set_textT(self.status, "open a library first | افتح مكتبة أولًا")
+            return [], []
+        commands, problems = extapi.load(self.vault, status=self.status)
+        self.extensions = commands
+        self.extension_problems = problems
+        if problems:
+            set_textT(self.status, "%d extension(s) loaded, %d did not: %s | "
+                      "%d إضافة تحمّلت، و%d فشلت: %s"
+                      % (len(commands), len(problems), problems[0][1],
+                         len(commands), len(problems), problems[0][1]))
+        else:
+            set_textT(self.status, "%d extension command(s) ready | %d أمر إضافة جاهز"
+                      % (len(commands), len(commands)))
+        return commands, problems
+
+    def extension_rows(self):
+        """The extension commands as palette rows."""
+        rows = []
+        for c in getattr(self, "extensions", []):
+            rows.append((c["name"], c.get("keys", ""), self._extension_runner(c)))
+        return rows
+
+    def _extension_runner(self, command):
+        from . import extapi
+
+        def run():
+            problem = extapi.run_command(command)
+            if problem:
+                set_textT(self.status, "extension failed: %s | فشلت الإضافة: %s"
+                          % (problem, problem))
+            return problem
+        return run
+
     def open_canvas(self, path=None):
         """The library's board, in a window of its own."""
         if not self.vault.exists():
@@ -777,12 +814,14 @@ class VaultPage(QWidget):
             (T("Save the page as PDF | احفظ الصفحة PDF"), "", self.page_save_pdf),
             (T("Bookmark | المرجعية"), "", self.toggle_bookmark),
             (T("Open the board | افتح اللوحة"), "", self.open_canvas),
+            (T("Reload extensions | حدّث الإضافات"), "", self.load_extensions),
             (T("Take a snapshot | خد نسخة"), "", self.take_snapshot),
             (T("Restore the newest snapshot | رجّع أحدث نسخة"), "", self.restore_snapshot),
             (T("Shortcuts | الاختصارات"), "", self.show_shortcuts),
             (T("Graph | الخريطة"), "", self.show_graph),
             (T("Import PDF | استورد PDF"), "", self.import_pdf_note),
         ]
+        rows += self.extension_rows()
         return [r for r in rows if callable(r[2])]
 
     def open_palette(self):
