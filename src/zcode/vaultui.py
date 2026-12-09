@@ -348,6 +348,11 @@ class VaultPage(QWidget):
                                       "save the page you are looking at as a PDF, same page setup")
         self.page_save_btn.clicked.connect(self.page_save_pdf)
         act.addWidget(self.page_save_btn)
+        self.snap_btn = QPushButton("نسخة محفوظة | snapshot")
+        self.snap_btn.setToolTip("خد نسخة من نص الملاحظة دلوقتي، أو رجّع نسخة قديمة | "
+                                 "keep the note's text as it is now, or put an older one back")
+        self.snap_btn.clicked.connect(self._snapshot_menu)
+        act.addWidget(self.snap_btn)
         self.palette_btn = QPushButton("لوحة الأوامر | commands")
         self.palette_btn.setToolTip("كل أوامر اللوحة في صندوق واحد تكتب فيه | "
                                     "every command this panel has, in one box you type into")
@@ -680,6 +685,55 @@ class VaultPage(QWidget):
         set_textT(self.status, "page %d of %d | صفحة %d من %d" % (got, n, got, n))
         return got
 
+    def take_snapshot(self):
+        """Keep the open note's text as it is now."""
+        if not self.current:
+            set_textT(self.status, "pick a note first | اختر ملاحظة أولًا")
+            return ""
+        # the editor holds the newest text, the file may be a save behind
+        if self.editor.toPlainText() != self.vault.read(self.current):
+            self.vault.write(self.current, self.editor.toPlainText())
+        path = self.vault.snapshot(self.current)
+        set_textT(self.status, "snapshot of %s: %s | نسخة من %s: %s"
+                  % (self.current, os.path.basename(path),
+                     self.current, os.path.basename(path)))
+        return path
+
+    def restore_snapshot(self, path=None):
+        """Put a snapshot back, newest first when no path is given."""
+        if not self.current:
+            set_textT(self.status, "pick a note first | اختر ملاحظة أولًا")
+            return ""
+        if path is None:
+            rows = self.vault.snapshots(self.current)
+            if not rows:
+                set_textT(self.status, "no snapshot for this note yet | مفيش نسخة محفوظة للملاحظة دي")
+                return ""
+            path = rows[0]
+        keep = self.vault.restore_snapshot(self.current, path)
+        self.editor.setPlainText(self.vault.read(self.current))
+        self.side_refresh()
+        set_textT(self.status, "restored %s, the text it replaced is kept as %s | "
+                  "رجّعت %s، والنص اللي اتشال محفوظ في %s"
+                  % (os.path.basename(path), os.path.basename(keep),
+                     os.path.basename(path), os.path.basename(keep)))
+        return path
+
+    def _snapshot_menu(self):
+        """Two things a person does with a snapshot, in one menu."""
+        from PyQt5.QtWidgets import QMenu
+        m = QMenu(self)
+        m.addAction(T("take a snapshot now | خد نسخة دلوقتي"), self.take_snapshot)
+        rows = self.vault.snapshots(self.current) if self.current else []
+        if rows:
+            m.addAction(T("put the newest one back | رجّع أحدث نسخة"),
+                        lambda: self.restore_snapshot(rows[0]))
+            if len(rows) > 1:
+                m.addAction(T("put the one before it back | رجّع اللي قبلها"),
+                            lambda: self.restore_snapshot(rows[1]))
+        m.exec_(self.snap_btn.mapToGlobal(self.snap_btn.rect().bottomLeft()))
+        return m
+
     def palette_commands(self):
         """Every action the panel offers, with the key that runs it.
 
@@ -701,6 +755,8 @@ class VaultPage(QWidget):
             (T("Go to page | روح لصفحة"), "Ctrl+G", self.page_goto),
             (T("Save the page as PDF | احفظ الصفحة PDF"), "", self.page_save_pdf),
             (T("Bookmark | المرجعية"), "", self.toggle_bookmark),
+            (T("Take a snapshot | خد نسخة"), "", self.take_snapshot),
+            (T("Restore the newest snapshot | رجّع أحدث نسخة"), "", self.restore_snapshot),
             (T("Shortcuts | الاختصارات"), "", self.show_shortcuts),
             (T("Graph | الخريطة"), "", self.show_graph),
             (T("Import PDF | استورد PDF"), "", self.import_pdf_note),
@@ -787,6 +843,7 @@ class VaultPage(QWidget):
         self.page_save_btn.setText(T("احفظ PDF | save PDF"))
         self.star_btn.setText(T("★ المرجعية | bookmark"))
         self.palette_btn.setText(T("لوحة الأوامر | commands"))
+        self.snap_btn.setText(T("نسخة محفوظة | snapshot"))
         self.rename_btn.setText(T("إعادة تسمية | rename"))
         self.export_btn.setText(T("تصدير | export"))
         self.delete_btn.setText(T("حذف | delete"))

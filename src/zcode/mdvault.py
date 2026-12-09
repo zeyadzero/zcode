@@ -235,6 +235,56 @@ class Vault:
         self._write_bookmarks(items + [rel])
         return True
 
+    # -- snapshots (row 39 / R35h) --------------------------------------
+    # A snapshot is the note's text at a moment, kept inside the library so it
+    # travels with it. Restoring one takes a snapshot of what is being replaced,
+    # so a restore is never a way to lose the paragraph you meant to keep.
+    SNAPSHOT_DIR = os.path.join(".zcode", "snapshots")
+
+    def _snapshot_dir(self, rel):
+        flat = rel.replace(os.sep, "__").replace("/", "__")
+        return os.path.join(self.root, self.SNAPSHOT_DIR, flat)
+
+    def snapshot(self, rel, stamp=None):
+        """Keep the note's text as it is now; returns the snapshot's path."""
+        import time
+        stamp = stamp or time.strftime("%Y-%m-%d-%H%M%S")
+        d = self._snapshot_dir(rel)
+        os.makedirs(d, exist_ok=True)
+        path = os.path.join(d, "%s.md" % stamp)
+        n = 2
+        while os.path.exists(path):
+            path = os.path.join(d, "%s-%d.md" % (stamp, n))
+            n += 1
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(self.read(rel))
+        return path
+
+    def snapshots(self, rel):
+        """Snapshot paths for a note, newest first."""
+        d = self._snapshot_dir(rel)
+        try:
+            names = [f for f in os.listdir(d) if f.lower().endswith(".md")]
+        except OSError:
+            return []
+        rows = [os.path.join(d, f) for f in names]
+        # newest first by when it was written: two snapshots in the same second get
+        # a -2 suffix, and sorting the names alone would put the newer one second
+        rows.sort(key=lambda p: (os.path.getmtime(p), os.path.basename(p)), reverse=True)
+        return rows
+
+    def restore_snapshot(self, rel, path):
+        """Put a snapshot's text back into the note, keeping the current text first.
+
+        Returns the snapshot path that holds the replaced text."""
+        if not os.path.exists(path):
+            raise FileNotFoundError(path)
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        keep = self.snapshot(rel)
+        self.write(rel, text)
+        return keep
+
     def rename(self, old, new):
         """Rename a note and repoint every link that named it.
 
