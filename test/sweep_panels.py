@@ -87,8 +87,16 @@ for d in w.findChildren(QDockWidget):
     inner = d.widget(); tabs = inner if isinstance(inner, QTabWidget) else (inner.findChild(QTabWidget) if inner else None)
     if tabs is not None and tabs is not w.tools_tabs:
         for i in range(tabs.count()): panels.append(("dock", tabs.tabText(i), tabs, tabs.widget(i)))
+# A full sweep is minutes long, so it can run in slices: SWEEP_PANELS="0:20" takes panels [0:20]
+# and writes panels-0-20.json, which keeps one call inside a sane wall clock.
+_slice = os.environ.get("SWEEP_PANELS")
+_idx = list(range(len(panels)))
+if _slice:
+    _a, _, _b = _slice.partition(":")
+    _idx = list(range(int(_a), int(_b) if _b else len(panels)))
 rows = []
-for kind, title, tabs, pg in panels:
+for _pi in _idx:
+    kind, title, tabs, pg = panels[_pi]
     safe = "".join(ch if ch.isalnum() else "_" for ch in title)[:40] or "x"
     rec_ = {"kind": kind, "title": title, "class": type(pg).__name__, "buttons": 0, "ok": 0, "noeffect": [], "errors": []}
     errors.clear()
@@ -124,7 +132,7 @@ for kind, title, tabs, pg in panels:
         rec_["errors"].append("PANEL: " + repr(e)[:200])
     rows.append(rec_)
     print("%-5s %-28s %-22s btn=%d ok=%d noeffect=%d err=%d" % (kind, title[:28], rec_["class"][:22], rec_["buttons"], rec_["ok"], len(rec_["noeffect"]), len(rec_["errors"])), flush=True)
-json.dump(rows, open(os.path.join(OUT, "panels.json"), "w"), ensure_ascii=False, indent=1)
+json.dump(rows, open(os.path.join(OUT, "panels%s.json" % ("-" + _slice.replace(":", "-") if _slice else "")), "w"), ensure_ascii=False, indent=1)
 for r in rows:
     for e in r["errors"]: print("ERROR", r["title"], "|", e)
     if r["noeffect"]: print("NOEFFECT", r["title"], "|", ", ".join(r["noeffect"]))
