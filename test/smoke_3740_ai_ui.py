@@ -88,7 +88,12 @@ ai.clear_api_key()
 dlg = AISettingsDialog(w)
 dlg.provider.setCurrentText("custom")
 dlg.base.setText(BASE)
-dlg.model.setText("test-model")
+if dlg.model.isEditable():
+    dlg.model.setEditText("test-model")
+else:
+    # a non-editable combo only takes a value it already lists
+    dlg.model.addItem("test-model")
+    dlg.model.setCurrentIndex(dlg.model.count() - 1)
 dlg.key.setText("sekrit-ui")
 dlg.accept()
 st = QSettings("Zeyad", "Z Code")

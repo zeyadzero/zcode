@@ -236,17 +236,31 @@ QTest.keyClick(q.sql, Qt.Key_Escape)
 
 # ---------- (4) tree never empty ----------
 from PyQt5.QtWidgets import QTreeWidgetItem
+
+
+def wait_real_child(item, sec=15):
+    """_populate_schema fills the node from a worker and starts with a '…' placeholder,
+    so the child has to be waited for instead of read in the same tick."""
+    end = time.time() + sec
+    while time.time() < end:
+        app.processEvents()
+        if item.childCount() >= 1 and item.child(0).text(0).strip() not in ("\u2026", "..."):
+            return True
+        time.sleep(0.02)
+    return False
+
+
 def root_for(name, backend):
     panel._backends[name] = backend
     it = QTreeWidgetItem([name]); it.setData(0, Qt.UserRole, {"name": name, "type": backend.kind})
     panel.tree.addTopLevelItem(it); return it
 emp = DBBackend({"type": "SQLite", "path": tmp + "/empty.db"}, "").connect()
-it = root_for("E", emp); panel._populate_schema(it, "E")
+it = root_for("E", emp); panel._populate_schema(it, "E"); wait_real_child(it)
 check("empty database shows a note, not nothing", it.childCount() == 1 and "no tables" in it.child(0).text(0))
 class Boom(DBBackend):
     def list_tables(self): raise RuntimeError("permission denied for schema x")
 bm = Boom({"type": "SQLite", "path": tmp + "/empty.db"}, "").connect()
-it = root_for("B", bm); panel._populate_schema(it, "B")
+it = root_for("B", bm); panel._populate_schema(it, "B"); wait_real_child(it)
 check("list failure shows a visible error node", it.childCount() >= 1 and "permission denied" in it.child(0).text(0))
 if "MySQL" in engines:
     mm = DBBackend({"type": "MySQL", "host": "127.0.0.1", "port": "3307", "user": "root", "db": ""}, "").connect()
