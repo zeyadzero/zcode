@@ -17,7 +17,9 @@ from zcode.srcdir import SourceViewDialog, MARGIN
 from zcode.theme import qss, set_root_qss
 
 fails = []
+ran = [0]
 def check(name, ok, extra=""):
+    ran[0] += 1
     if not ok:
         fails.append("%s %s" % (name, extra))
 
@@ -190,7 +192,7 @@ check("a short text has no sideways scroll range",
       str(short.scroll.horizontalScrollBar().maximum()))
 short.close()
 
-print("hscroll checks done, %d failed" % len(fails))
+print("smoke_3982_srcdir_hscroll: %d checks, %d failed" % (ran[0], len(fails)))
 for f in fails:
     print("FAIL:", f)
 sys.exit(1 if fails else 0)
