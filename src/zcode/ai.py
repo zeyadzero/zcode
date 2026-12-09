@@ -43,6 +43,38 @@ def clear_api_key():
     _SESSION_KEY[0] = ""
 
 
+def key_from_settings(st):
+    """Read a key the user put in local settings. Never writes one.
+
+    Order: the ZC_AI_KEY environment variable, then the ai/api_key entry in
+    the app's own settings file. Reading is all this does - nothing here
+    stores a key the app was given, so the promise at the top of this module
+    ("never written to QSettings, disk, or logs") stays true.
+    """
+    env = (os.environ.get("ZC_AI_KEY") or "").strip()
+    if env:
+        return env, "env"
+    try:
+        v = st.value("ai/api_key", "") or ""
+    except Exception:
+        v = ""
+    v = v.strip() if isinstance(v, str) else ""
+    return v, ("settings" if v else "")
+
+
+def load_key_from_settings(st):
+    """Fill the session key from local settings when the session has none.
+
+    Returns "session", "env", "settings" or "" (nothing found).
+    """
+    if has_api_key():
+        return "session"
+    k, src = key_from_settings(st)
+    if k:
+        set_api_key(k)
+    return src
+
+
 def get_provider(st):
     p = st.value("ai/provider", "openai")
     return p if p in PROVIDERS else "openai"

@@ -101,6 +101,7 @@ class AISettingsDialog(QDialog):
         self.key.setEchoMode(QLineEdit.Password)
         self.key.setPlaceholderText(T(
             "Typed per session, never saved | تُكتب لكل جلسة، ولا تُحفظ"))
+        self.key_source = ""
         if ai.has_api_key():
             self.key.setText(ai.api_key())
         _l = QLabel(); set_textT(_l, "API key (this session only) | مفتاح الجلسة فقط")
@@ -316,17 +317,27 @@ class AIPanel(QWidget):
 
     def _refresh_status(self):
         st = QSettings("Zeyad", "Z Code")
+        if not ai.has_api_key():
+            self.key_source = ai.load_key_from_settings(st)
+            if ai.has_api_key() and hasattr(self, "key") and not self.key.text():
+                self.key.setText(ai.api_key())
         prov = ai.get_provider(st)
         model = ai.get_model(st)
         ready = ai.has_api_key() and model and ai.get_base_url(st)
         if ready:
             tok = ai.estimate_tokens(self.messages)
-            set_textT(self.status,
-                      "Ready: %s / %s · about %d tokens in this chat | جاهز: %s / %s · نحو %d رمز في المحادثة"
-                      % (prov, model, tok, prov, model, tok))
+            src = getattr(self, "key_source", "")
+            if src in ("env", "settings"):
+                set_textT(self.status,
+                          "Ready: %s / %s · about %d tokens in this chat · key from local settings | جاهز: %s / %s · نحو %d رمز في المحادثة · المفتاح من الإعدادات المحلية"
+                          % (prov, model, tok, prov, model, tok))
+            else:
+                set_textT(self.status,
+                          "Ready: %s / %s · about %d tokens in this chat | جاهز: %s / %s · نحو %d رمز في المحادثة"
+                          % (prov, model, tok, prov, model, tok))
         else:
             set_textT(self.status,
-                      "Not ready: no key | غير جاهز: لا يوجد مفتاح")
+                      "Needs a key: put it in the ZC_AI_KEY environment variable or the ai/api_key entry in local settings, then press Test connection | محتاج مفتاح: ضعه في متغير البيئة ZC_AI_KEY أو في ai/api_key بالإعدادات المحلية، ثم اضغط اختبار الاتصال")
         try:
             self.notready.setVisible(not ready)
         except Exception:
