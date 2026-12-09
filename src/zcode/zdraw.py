@@ -32,7 +32,7 @@ CYLINDER_KINDS = ("database", "cache", "aws_rds", "azure_storage", "gcp_gcs", "a
 PALETTE = [
     ("service", "Service | خدمة", "#61AFEF", "Generic", "SVC"),
     ("rect", "Rectangle | مستطيل", "#8A94B8", "Generic", ""),
-    ("ellipse", "Ellipse | شكل بيضاوي", "#8A94B8", "Generic", ""),
+    ("ellipse", "Ellipse | بيضاوي", "#8A94B8", "Generic", ""),
     ("diamond", "Decision | قرار", "#E8B33C", "Generic", ""),
     ("text", "Text | نص", "#5C6784", "Generic", ""),
     ("note", "Note | ملاحظة", "#5C6784", "Generic", "TXT"),
@@ -46,7 +46,7 @@ PALETTE = [
     ("git", "Git repo", "#F05033", "DevOps", "GIT"),
     ("terraform", "Terraform", "#7B42BC", "DevOps", "TF"),
     ("ansible", "Ansible", "#333333", "DevOps", "ANS"),
-    ("monitor", "Monitoring", "#3EB489", "DevOps", "MON"),
+    ("monitor", "Monitoring | مراقبة", "#3EB489", "DevOps", "MON"),
     ("aws_ec2", "AWS EC2", "#FF9900", "AWS", "EC2"),
     ("aws_s3", "AWS S3", "#569A31", "AWS", "S3"),
     ("aws_lambda", "AWS Lambda", "#FF9900", "AWS", "λ"),
@@ -57,19 +57,19 @@ PALETTE = [
     ("gcp_gce", "GCP Compute", "#4285F4", "GCP", "GCE"),
     ("gcp_gcs", "GCP Storage", "#4285F4", "GCP", "GCS"),
     ("gcp_gke", "GCP GKE", "#4285F4", "GCP", "GKE"),
-    ("database", "Database | قاعدة", "#E8B33C", "Data", "DB"),
+    ("database", "Database | قاعدة بيانات", "#E8B33C", "Data", "DB"),
     ("queue", "Queue | طابور", "#E06C75", "Data", "MQ"),
-    ("cache", "Cache | كاش", "#E06C75", "Data", "RDS"),
+    ("cache", "Cache | ذاكرة وسيطة", "#E06C75", "Data", "RDS"),
     ("server", "Server | خادم", "#3EB489", "Network", "SRV"),
-    ("router", "Router | راوتر", "#3EB489", "Network", "RTR"),
-    ("switch", "Switch | تبديل", "#3EB489", "Network", "SW"),
+    ("router", "Router | موجّه", "#3EB489", "Network", "RTR"),
+    ("switch", "Switch | محوّل شبكة", "#3EB489", "Network", "SW"),
     ("firewall", "Firewall | جدار الحماية", "#E06C75", "Network", "FW"),
-    ("lb", "Load balancer", "#3EB489", "Network", "LB"),
-    ("cloud", "Cloud / Internet", "#8A94B8", "Network", "NET"),
-    ("vpc", "VPC box | حاوية", "#8A94B8", "Containers", ""),
-    ("subnet", "Subnet box | شبكة فرعية", "#5C6784", "Containers", ""),
-    ("sticky", "Sticky note | ستيكي", "#E8C547", "Generic", ""),
-    ("frame", "Frame | فريم", "#7AA2F7", "Generic", ""),
+    ("lb", "Load balancer | موازن حمل", "#3EB489", "Network", "LB"),
+    ("cloud", "Cloud / Internet | سحابة / إنترنت", "#8A94B8", "Network", "NET"),
+    ("vpc", "VPC box", "#8A94B8", "Containers", ""),
+    ("subnet", "Subnet box", "#5C6784", "Containers", ""),
+    ("sticky", "Sticky note | ملاحظة لاصقة", "#E8C547", "Generic", ""),
+    ("frame", "Frame | إطار", "#7AA2F7", "Generic", ""),
 ]
 
 SHAPE_DIMS = {"service": (140, 64), "container": (140, 64), "pod": (140, 64),
@@ -80,6 +80,9 @@ SHAPE_DIMS = {"service": (140, 64), "container": (140, 64), "pod": (140, 64),
               "router": (110, 70), "switch": (120, 60), "firewall": (120, 70),
               "lb": (130, 60), "cache": (110, 80), "sticky": (180, 140),
               "frame": (420, 300)}
+# category headers: an ordinary word becomes Arabic alone, a technical name stays Latin alone.
+CATEGORY_PAIRS = {"Generic": "Generic | عام", "Data": "Data | بيانات",
+                  "Network": "Network | شبكة", "Containers": "Containers | حاويات"}
 KIND_INFO = {k: (lbl, col, cat, badge) for k, lbl, col, cat, badge in PALETTE}
 GRID = 10
 _ICONLIB = None
@@ -750,7 +753,7 @@ TEMPLATES = {
             {"kind": "jenkins", "label": "CI build", "x": -200, "y": 0},
             {"kind": "container", "label": "Docker image", "x": 0, "y": 0},
             {"kind": "pod", "label": "K8s deploy", "x": 200, "y": 0},
-            {"kind": "monitor", "label": "Monitoring", "x": 400, "y": 0},
+            {"kind": "monitor", "label": "Monitoring | مراقبة", "x": 400, "y": 0},
         ],
         "edges": [{"a": 0, "b": 1, "label": "push"}, {"a": 1, "b": 2, "label": "build"},
                   {"a": 2, "b": 3, "label": "deploy"}, {"a": 3, "b": 4, "label": "metrics"}],
@@ -797,25 +800,25 @@ class DrawPanel(QWidget):
         shapes_w = QWidget()
         shl = QVBoxLayout(shapes_w)
         shl.setContentsMargins(0, 0, 0, 0)
-        shl.addWidget(QLabel("المكتبة | library"))
+        shl.addWidget(QLabel(T("المكتبة | library")))
         self.pal = QListWidget()
         seen = []
         for kind, label, color, cat, _b in PALETTE:
             if cat not in seen:
                 seen.append(cat)
-                hdr = QListWidgetItem("— " + cat + " —")
+                hdr = QListWidgetItem("— " + T(CATEGORY_PAIRS.get(cat, cat)) + " —")
                 hdr.setFlags(Qt.NoItemFlags)
                 hdr.setForeground(QColor(ui()["dim"]))
                 self.pal.addItem(hdr)
-            it = QListWidgetItem(label)
+            it = QListWidgetItem(T(label))
             it.setData(Qt.UserRole, kind)
             it.setForeground(QColor(color))
             self.pal.addItem(it)
         self.pal.itemDoubleClicked.connect(self._add_shape)
         shl.addWidget(self.pal, 1)
-        shl.addWidget(QLabel("انقر مرتين للإضافة | double-click adds"))
-        self.side_tabs.addTab(shapes_w, "أشكال | Shapes")
-        self.side_tabs.addTab(self._build_icons_tab(), "أيقونات | Icons")
+        shl.addWidget(QLabel(T("انقر مرتين للإضافة | double-click adds")))
+        self.side_tabs.addTab(shapes_w, T("أشكال | Shapes"))
+        self.side_tabs.addTab(self._build_icons_tab(), T("أيقونات | Icons"))
         sl.addWidget(self.side_tabs, 1)
         side.setMaximumWidth(210)
         lay.addWidget(side)
@@ -897,7 +900,7 @@ class DrawPanel(QWidget):
         rtabs = QTabWidget()
         props = QWidget()
         pl = QVBoxLayout(props)
-        pl.addWidget(QLabel("الخصائص | properties"))
+        pl.addWidget(QLabel(T("الخصائص | properties")))
         self.p_label = QLabel("—")
         pl.addWidget(self.p_label)
         rn = QPushButton("rename | إعادة تسمية")
@@ -906,7 +909,7 @@ class DrawPanel(QWidget):
         cc = QPushButton("fill color... | لون التعبئة")
         cc.clicked.connect(lambda: self._for_selected(self.color_item))
         pl.addWidget(cc)
-        pl.addWidget(QLabel("connector style | نمط السهم:"))
+        pl.addWidget(QLabel(T("connector style | نمط السهم:")))
         self.edge_style = QComboBox()
         self.edge_style.addItems(["straight | مستقيم", "ortho | معقوف", "curved | منحني"])
         self.edge_style.currentTextChanged.connect(self._set_selected_edge_style)
@@ -988,7 +991,8 @@ class DrawPanel(QWidget):
                        "نزّل حزمة AWS/Azure/GCP الرسمية من موقعهم واختر المجلد أو ملف zip")
         imp.clicked.connect(self._import_pack)
         l.addWidget(imp)
-        lic = QLabel(_iconlib().licenses_text())
+        lic = QLabel(T(_iconlib().licenses_text()))
+        lic.setObjectName("licenses")  # legal attribution: licence ids stay verbatim
         lic.setWordWrap(True)
         lic.setStyleSheet("color:%s;font-size:9px;" % ui()["dim"])
         l.addWidget(lic)

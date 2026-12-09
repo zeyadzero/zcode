@@ -1133,7 +1133,8 @@ class IconPickerDialog(QDialog):
         self.grid.setResizeMode(QListView.Adjust)
         self.grid.itemDoubleClicked.connect(self._take)
         lay.addWidget(self.grid, 1)
-        lic = QLabel(_iconlib().licenses_text())
+        lic = QLabel(T(_iconlib().licenses_text()))
+        lic.setObjectName("licenses")  # legal attribution: licence ids stay verbatim
         lic.setWordWrap(True)
         lic.setStyleSheet("color:%s;font-size:9px;" % ui()["dim"])
         lay.addWidget(lic)
