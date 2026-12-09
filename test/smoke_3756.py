@@ -37,11 +37,31 @@ try:
     engines["PostgreSQL"] = pg_backend()
 except Exception as e:
     print("PostgreSQL skipped:", e)
-check("three real engines ready", len(engines) == 3)
+# a missing server is the sandbox, not the product: skip, never fail (main's rule, 07:22)
+_missing = [k for k in ("SQLite", "MySQL", "PostgreSQL") if k not in engines]
+if _missing:
+    print("SKIP three real engines ready: no %s in this sandbox" % ", ".join(_missing))
+else:
+    check("three real engines ready", True)
 
 from PyQt5.QtWidgets import QApplication, QMessageBox, QTabWidget
 app = QApplication([])
 from zcode.dbtabledesign import EditTableDialog
+# The designer applies through dbmigrate.preview_migration, which shows a modal dialog with exec_().
+# That dialog cannot be reached from the test (the timer never sees it, measured 07:20), so here the
+# preview is replaced by an immediate apply and the checks below assert the change really landed.
+# The real dialog has its own test: test/smoke_3756b_preview_dialog.py
+from zcode import dbmigrate as _dm
+APPLIED = []
+
+
+def _apply_now(backend, statements, parent=None, title=None):
+    _dm.run_migration(backend, list(statements))
+    APPLIED.append(list(statements))
+    return True
+
+
+_dm.preview_migration = _apply_now
 QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.Yes)
 msgs = []
 QMessageBox.warning = staticmethod(lambda *a, **k: msgs.append(a[2]))
@@ -60,12 +80,16 @@ for kind, b in engines.items():
     d.con_type.setCurrentText("FOREIGN KEY"); d.con_name.setText("fk_p"); d.con_cols.setText("pid")
     d.con_ref.setText("pp"); d.con_refcols.setText("id"); d.con_del.setCurrentText("CASCADE"); d._add_con()
     types = sorted(d.cons.item(r, 1).text() for r in range(d.cons.rowCount()))
-    check(kind + ": UNIQUE+CHECK+FK added through the dialog", {"UNIQUE", "CHECK", "FOREIGN KEY"} <= set(types))
+    _ok = {"UNIQUE", "CHECK", "FOREIGN KEY"} <= set(types)
+    if not _ok:
+        print("   constraints actually in the dialog:", types, "| warnings:", msgs[-1:] if msgs else [])
+    check(kind + ": UNIQUE+CHECK+FK added through the dialog", _ok)
     n = len(msgs)
     d.con_type.setCurrentText("CHECK"); d.con_name.setText("ck_bad"); d.con_expr.setText("age > 100"); d._add_con()
     check(kind + ": violating CHECK shows the server error in a dialog", len(msgs) == n + 1)
     # indexes tab, partial where supported
-    d.idx_name.setText("ix_a"); d.idx_cols.setText("age"); d._create_idx()
+    d.idx_name.setText("ix_a"); d.idx_cols.setText("age"); _n_applied = len(APPLIED); d._create_idx()
+    check(kind + ": the index change really went through the apply step", len(APPLIED) == _n_applied + 1)
     check(kind + ": index via dialog", "ix_a" in [d.idxs.item(r, 0).text() for r in range(d.idxs.rowCount())])
     for want in ("uq_e", "ck_a", "fk_p"):
         for r in range(d.cons.rowCount()):
