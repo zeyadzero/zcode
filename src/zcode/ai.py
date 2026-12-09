@@ -1,8 +1,10 @@
 """AI assistant core (3.83.0). Provider-agnostic, stdlib only.
 
 The user's own provider, their own key. The key is held in memory for the
-session and NEVER written to QSettings, disk, or logs. Provider, base URL
-and model are preferences (not secrets) and may persist.
+session and, when the user presses Save in the AI settings dialog, stored in
+this machine's local settings (ai/api_key) so the next launch finds it. It is
+never written into the code or a log. Provider, base URL and model are
+preferences (not secrets) and persist the same way.
 
 Supported providers:
   - "openai":    OpenAI-compatible POST {base}/v1/chat/completions
@@ -50,7 +52,7 @@ def free_models():
     return list(FREE_MODELS)
 
 
-# session-only API key (never persisted)
+# the key for this session: empty until local settings, ZC_AI_KEY, or the dialog fills it
 _SESSION_KEY = [""]
 
 
@@ -70,13 +72,47 @@ def clear_api_key():
     _SESSION_KEY[0] = ""
 
 
+def saved_api_key(st):
+    """The key stored in local settings, or "" (the environment is not consulted)."""
+    try:
+        v = st.value("ai/api_key", "") or ""
+    except Exception:
+        v = ""
+    return v.strip() if isinstance(v, str) else ""
+
+
+def save_api_key(st, key):
+    """Store the key the user typed and pressed Save on.
+
+    Writes only the ai/api_key entry of the app's own settings file, and only
+    when the user pressed Save in the settings dialog. Nothing else in this
+    module writes a key.
+    """
+    key = (key or "").strip()
+    if not key:
+        return False
+    st.setValue("ai/api_key", key)
+    st.sync()
+    set_api_key(key)
+    return True
+
+
+def forget_api_key(st):
+    """Remove the stored key, after the user cleared the field and confirmed."""
+    try:
+        st.remove("ai/api_key")
+        st.sync()
+    except Exception:
+        pass
+    clear_api_key()
+
+
 def key_from_settings(st):
-    """Read a key the user put in local settings. Never writes one.
+    """Read a key the user put in local settings. Reading only.
 
     Order: the ZC_AI_KEY environment variable, then the ai/api_key entry in
-    the app's own settings file. Reading is all this does - nothing here
-    stores a key the app was given, so the promise at the top of this module
-    ("never written to QSettings, disk, or logs") stays true.
+    the app's own settings file. Nothing here writes: save_api_key() is the
+    single place that stores a key, and only after the user pressed Save.
     """
     env = (os.environ.get("ZC_AI_KEY") or "").strip()
     if env:

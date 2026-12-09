@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """smoke_3739: AI assistant core (3.83.0). Local fake provider server:
 openai-compatible + anthropic request shapes, reply parsing, honest errors,
-and the session key NEVER touching QSettings."""
+and set_api_key() keeping the key in memory only - the settings dialog's
+Save is the one path that stores it, and that path has its own test."""
 import json
 import http.server
 import os

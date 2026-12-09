@@ -1,7 +1,8 @@
 """AI assistant panel: chat with the user's own provider.
 
-The API key lives in memory for the session only (ai.set_api_key) and is
-never saved. Provider, base URL and model persist as ordinary preferences.
+The API key lives in memory for the session and is written to this machine's
+local settings (ai/api_key) only when the user presses Save. Provider, base
+URL and model persist as ordinary preferences.
 All network I/O runs on a worker thread; replies stream back via signals.
 """
 import threading
@@ -49,7 +50,7 @@ class _TestBridge(QObject):
 
 
 class AISettingsDialog(QDialog):
-    """Provider, base URL and model persist; the key is session-only."""
+    """Provider, base URL, model and - when the user presses Save - the key persist."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -107,7 +108,7 @@ class AISettingsDialog(QDialog):
         self.key = QLineEdit()
         self.key.setEchoMode(QLineEdit.Password)
         self.key.setPlaceholderText(T(
-            "Typed per session, never saved | تُكتب لكل جلسة، ولا تُحفظ"))
+            "Saved on this machine when you press Save | تُحفظ على الجهاز لما تضغط «حفظ»"))
         self.key_source = ""
         if ai.has_api_key():
             self.key.setText(ai.api_key())
@@ -128,11 +129,12 @@ class AISettingsDialog(QDialog):
         self.models_lbl.setObjectName("hint")
         lay.addWidget(self.models_lbl)
         note = QLabel(T(
-            "Your own provider and your own key. The key is read from this "
-            "machine's local settings (ai/api_key) or ZC_AI_KEY; it is never written "
-            "into the code or a log. | المزوّد والمفتاح من اختيارك. المفتاح يُقرأ من "
-            "إعدادات الجهاز المحلية (ai/api_key) أو من ZC_AI_KEY، ولا يُكتب في الكود "
-            "ولا في أي سجل."))
+            "Your own provider and your own key. Press Save and the key is stored in "
+            "this machine's local settings (ai/api_key), so the next launch finds it; "
+            "clear the field and press Save to remove it. It is never written into the "
+            "code or a log. | المزوّد والمفتاح من اختيارك. اضغط «حفظ» فيتخزّن المفتاح "
+            "في إعدادات الجهاز المحلية (ai/api_key) وتلاقيه في التشغيل الجاي؛ ولو مسحت "
+            "الخانة وضغطت «حفظ» يتمسح. ولا يُكتب في الكود ولا في أي سجل."))
         note.setWordWrap(True)
         note.setObjectName("hint")
         lay.addWidget(note)
@@ -210,8 +212,20 @@ class AISettingsDialog(QDialog):
         ai.set_model(st, self.model.currentText())
         st.setValue("ai/max_tokens", int(self.budget.value()))
         ai.set_attach(st, self.attach.isChecked())
-        if self.key.text().strip():
-            ai.set_api_key(self.key.text())
+        typed = self.key.text().strip()
+        if typed:
+            ai.save_api_key(st, typed)
+        elif ai.saved_api_key(st):
+            # the field was emptied on purpose: remove the stored key, naming
+            # exactly what goes before anything is deleted
+            if QMessageBox.question(
+                    self, T("Remove the saved key | مسح المفتاح المحفوظ"),
+                    T("The key saved on this machine will be deleted. Every other "
+                      "setting stays as it is. | المفتاح المحفوظ على الجهاز ده "
+                      "هيتمسح. باقي الإعدادات هتفضل زي ما هي."),
+                    QMessageBox.Yes | QMessageBox.No,
+                    QMessageBox.No) == QMessageBox.Yes:
+                ai.forget_api_key(st)
         st.sync()
         super().accept()
 
@@ -250,7 +264,7 @@ class AIPanel(QWidget):
         nr.setContentsMargins(0, 0, 0, 0)
         provs = ", ".join(ai.PROVIDERS)
         self.nr_info = QLabel(
-            "No key yet. Providers: %s - any OpenAI-compatible base URL also works as custom. The key is read from this machine's local settings (ai/api_key) or ZC_AI_KEY; one typed here lasts for this session only. | لا يوجد مفتاح بعد. المزوّدون: %s - وأي base URL متوافق مع OpenAI يصلح كـ custom. المفتاح يُقرأ من إعدادات الجهاز المحلية (ai/api_key) أو من ZC_AI_KEY، وأي مفتاح تكتبه هنا يبقى لهذه الجلسة فقط."
+            "No key yet. Providers: %s - any OpenAI-compatible base URL also works as custom. The key is read from this machine's local settings (ai/api_key) or ZC_AI_KEY; one typed here is used for this session; open Settings and press Save to keep it. | لا يوجد مفتاح بعد. المزوّدون: %s - وأي base URL متوافق مع OpenAI يصلح كـ custom. المفتاح يُقرأ من إعدادات الجهاز المحلية (ai/api_key) أو من ZC_AI_KEY، وأي مفتاح تكتبه هنا بيستخدم للجلسة دي بس؛ لو عايزه يتحفظ افتح الإعدادات واضغط «حفظ»."
             % (provs, provs))
         self.nr_info.setWordWrap(True)
         self.nr_info.setObjectName("hint")

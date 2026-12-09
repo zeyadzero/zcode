@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """smoke_3740: AI assistant UI (3.83.0). Real MainWindow under Xvfb with a
-local fake provider: tab exists, settings dialog persists prefs but never
-the key, ask flow renders the reply, selection actions send context,
-errors are honest, and the panel translates on language toggle."""
+local fake provider: tab exists, the settings dialog persists prefs and saves
+the key only when Save is pressed (and removes it when the field is cleared and
+confirmed), ask flow renders the reply, selection actions send context, errors
+are honest, and the panel translates on language toggle."""
 import json
 import http.server
 import os
@@ -21,8 +22,8 @@ sys.path.insert(0, os.path.join(ROOT, "src"))
 FAIL = []
 
 
-def check(name, cond):
-    print(("ok  " if cond else "FAIL") + " " + name)
+def check(name, cond, detail=""):
+    print(("ok  " if cond else "FAIL") + " " + name + ((" :: " + detail) if (detail and not cond) else ""))
     if not cond:
         FAIL.append(name)
 
@@ -56,7 +57,7 @@ port = srv.server_address[1]
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 BASE = "http://127.0.0.1:%d" % port
 
-from PyQt5.QtWidgets import QApplication, QDialog  # noqa: E402
+from PyQt5.QtWidgets import QApplication, QDialog, QMessageBox  # noqa: E402
 from PyQt5.QtCore import QSettings  # noqa: E402
 
 app = QApplication(sys.argv)
@@ -89,8 +90,11 @@ ai_idx = next(i for i in range(w.tools_tabs.count())
               if _is_ai_tab(w.tools_tabs.widget(i)))
 check("AI tab reachable", ai_idx >= 0)
 
-# 2. settings dialog: prefs persist, key never does
+# 2. settings dialog: prefs persist, and the key is saved only on Save
 ai.clear_api_key()
+st = QSettings("Zeyad", "Z Code")
+st.remove("ai/api_key")
+st.sync()
 dlg = AISettingsDialog(w)
 dlg.provider.setCurrentText("custom")
 dlg.base.setText(BASE)
@@ -101,14 +105,19 @@ else:
     dlg.model.addItem("test-model")
     dlg.model.setCurrentIndex(dlg.model.count() - 1)
 dlg.key.setText("sekrit-ui")
+check("nothing is stored before Save", ai.saved_api_key(st) == "")
 dlg.accept()
-st = QSettings("Zeyad", "Z Code")
 check("prefs persisted", st.value("ai/provider") == "custom" and
       st.value("ai/model") == "test-model")
 check("key in session", ai.has_api_key())
 st.sync()
-check("key never in settings", all("sekrit-ui" not in str(st.value(k, ""))
-                                   for k in st.allKeys()))
+check("Save stores the key on this machine", ai.saved_api_key(st) == "sekrit-ui")
+holders = [k for k in st.allKeys() if "sekrit-ui" in str(st.value(k, ""))]
+check("the key sits in exactly one entry (ai/api_key)", holders == ["ai/api_key"],
+      str(holders))
+ai.clear_api_key()
+check("a fresh launch reads the saved key back",
+      ai.load_key_from_settings(st) == "settings" and ai.api_key() == "sekrit-ui")
 
 # 3. ask flow renders the reply
 w.ai_panel.input.setPlainText("hello panel")
@@ -161,6 +170,29 @@ w.toggle_language()
 pump(0.4)
 check("panel translates", btn_before == "Send" and btn_ar == "إرسال"
       and w.ai_panel.send_btn.text() == "Send")
+
+# 9. clearing the field and pressing Save removes the stored key, after a confirm
+#    that names what goes (the confirm is answered Yes here, not bypassed)
+import zcode.aipanel as _ap
+class _FakeMB(object):
+    Yes = QMessageBox.Yes
+    No = QMessageBox.No
+    asked = []
+    @classmethod
+    def question(cls, *a, **k):
+        cls.asked.append(a[1] if len(a) > 1 else "")
+        return QMessageBox.Yes
+_real_mb = _ap.QMessageBox
+_ap.QMessageBox = _FakeMB
+try:
+    dlg2 = AISettingsDialog(w)
+    dlg2.key.setText("")
+    dlg2.accept()
+finally:
+    _ap.QMessageBox = _real_mb
+check("the removal was confirmed first", len(_FakeMB.asked) == 1, str(_FakeMB.asked))
+check("cleared field + Save removes the saved key", ai.saved_api_key(st) == "")
+check("and the session key is gone with it", not ai.has_api_key())
 
 srv.shutdown()
 print()

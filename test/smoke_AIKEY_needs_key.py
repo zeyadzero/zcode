@@ -1,7 +1,9 @@
 """The AI panel reads a key from local settings, and says "needs a key" when there is none.
 
-Reading only: the app never writes a key it was given, so the panel still keeps
-its "nothing is written to disk" promise. Run: DISPLAY=:99 python3 test/smoke_AIKEY_needs_key.py
+Reading only: nothing on this path saves a key, so the settings file must not
+change when a key is read. (The settings dialog stores one only when the user
+presses Save - that path is covered by smoke_3740_ai_ui.)
+Run: DISPLAY=:99 python3 test/smoke_AIKEY_needs_key.py
 """
 import os
 import sys
