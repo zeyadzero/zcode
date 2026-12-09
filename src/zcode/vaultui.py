@@ -300,7 +300,7 @@ class VaultPage(QWidget):
         self.export_btn.clicked.connect(self.export_note)
         act.addWidget(self.export_btn)
         self.delete_btn = QPushButton("حذف | delete")
-        self.delete_btn.setToolTip("انقل الملاحظة لسلة المهملات، وينفع ترجّعها | "
+        self.delete_btn.setToolTip("انقل الملاحظة إلى سلة المهملات، ويمكن استعادتها | "
                                    "move the note to the trash; it can be put back")
         self.delete_btn.clicked.connect(self.delete_note)
         act.addWidget(self.delete_btn)
@@ -742,7 +742,7 @@ class VaultPage(QWidget):
             return
         self.open_note(rel)
         if created:
-            set_textT(self.status, "created today's note: %s | عملت ملاحظة النهاردة: %s" % (rel, rel))
+            set_textT(self.status, "created today's note: %s | أُنشئت ملاحظة اليوم: %s" % (rel, rel))
 
     def _open_hit(self, item):
         """Jump to the note and the line the search matched."""
@@ -930,7 +930,7 @@ class VaultPage(QWidget):
         self.fill_tree()
         set_textT(self.status,
                   "moved to the trash: %s — bring it back with undo delete | "
-                  "اتنقلت للسلة: %s — رجّعها بـ «رجّع آخر حذف»" % (rel, rel))
+                  "نُقلت إلى السلة: %s — رجّعها بـ «رجّع آخر حذف»" % (rel, rel))
 
     def undo_delete(self):
         """Put the newest trash batch back. Same trash as the file tree, so a delete

@@ -92,7 +92,7 @@ class InstallDialog(QDialog):
                           "انتهى التثبيت لكن الاستيراد لا يزال يفشل — راجع السجل.")
         else:
             set_textT(self.result_line,
-                      "The install did not finish - read the log. | التثبيت ماخلصش — شوف السجل.")
+                      "The install did not finish - read the log. | لم ينتهِ التثبيت — راجع السجل.")
         self.run_btn.setEnabled(self.can_install())
 
     def _on_line(self, line):

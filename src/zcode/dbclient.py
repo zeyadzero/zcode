@@ -2448,7 +2448,7 @@ class _CompareDialog(QDialog):
             self.out.setPlainText("-- could not save to %s: %s" % (p, e))
             return
         from .savefeedback import saved
-        saved(self, p, what=T("اتحفظ سكربت المزامنة | sync script saved"))
+        saved(self, p, what=T("تم حفظ سكربت المزامنة | sync script saved"))
 
     def save_snapshot(self):
         from . import dbstudio as S

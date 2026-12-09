@@ -676,7 +676,7 @@ class VagrantPanel(QWidget):
                     self.snaps.setCurrentIndex(i)
         elif job == "validate":
             self.status.setText(T("Vagrantfile is valid. | الملف سليم") if code == 0
-                                else T("Validation failed, see output. | في خطأ، شوف الأوتبوت"))
+                                else T("Validation failed, see output. | حدث خطأ، راجع المخرجات"))
         else:
             if not quiet:
                 self.out.appendPlainText("[exit %d] %s" % (code, "done | تم" if code == 0 else "failed | فشل"))

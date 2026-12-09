@@ -279,7 +279,7 @@ class FileExplorer(QWidget):
             confirmed = ask_yes_no(self, T("Delete | حذف"),
                                    T("Move this %s to the trash?\n%s\n\nYou can put it back from the "
                                      "tree menu: undo last delete. | هيتنقل %s إلى سلة المهملات؟\n%s\n\n"
-                                     "ينفع ترجّعه من قائمة الشجرة: رجّع آخر حذف."
+                                     "يمكن استعادته من قائمة الشجرة: تراجع عن آخر حذف."
                                      % (kind, p, kind, p)))
         if not confirmed:
             return False

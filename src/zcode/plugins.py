@@ -372,7 +372,7 @@ class PluginManagerWidget(QWidget):
             # load it now, the same live path the bundled install uses: writing the
             # file alone left the sample dormant until a toggle or a restart
             ok = self._enable("hello_plugin.py")
-            self._msg_text = ("sample created: hello_plugin.py - loaded | تم إنشاء العينة: hello_plugin.py - اتحملت"
+            self._msg_text = ("sample created: hello_plugin.py - loaded | تم إنشاء العينة: hello_plugin.py - وحُمّلت"
                               if ok else
                               "sample created with errors: hello_plugin.py | تم إنشاء العينة مع وجود أخطاء: hello_plugin.py")
             from .savefeedback import saved

@@ -192,7 +192,7 @@ class TaskPanel(QWidget):
 
     def _failed_start(self, t):
         if self.proc is not None and self.proc.state() == QProcess.NotRunning and not self._out:
-            self.status.setText(T("could not start | مقدرش يبدأ"))
+            self.status.setText(T("could not start | تعذّر البدء"))
 
     def _done(self, t, code):
         text = "".join(self._out)

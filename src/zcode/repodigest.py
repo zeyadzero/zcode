@@ -288,4 +288,4 @@ class RepoDigest(QWidget):
                       % (dest, e, dest, e))
             return
         from .savefeedback import saved
-        saved(self, dest, status=self.status, what=T("الدايجست اتحفظ | digest saved"))
+        saved(self, dest, status=self.status, what=T("تم حفظ الدايجست | digest saved"))

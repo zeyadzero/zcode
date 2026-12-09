@@ -162,7 +162,7 @@ class ErdDslPage(QWidget):
             set_textT(self.status, "تعذّر فتح الملف: %s | cannot open the file: %s" % (e, e))
             return
         if self.draw():
-            set_textT(self.status, "اتفتح واترسم من: %s | opened and drawn from: %s" % (path, path))
+            set_textT(self.status, "تم فتحه ورسمه من: %s | opened and drawn from: %s" % (path, path))
 
     def save_text(self):
         path, _ = QFileDialog.getSaveFileName(self, "Save schema text", "schema.dbml",

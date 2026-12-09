@@ -161,7 +161,7 @@ CHEATSHEET_AR = [
         ("WHERE col LIKE 'a%'", "بحث يبدأ بحرف"),
         ("GROUP BY col + COUNT(*)", "عدّ الصفوف لكل قيمة"),
         ("JOIN b ON b.id = a.b_id", "ربط جدولين"),
-        ("EXPLAIN QUERY PLAN ...", "شوف الخطة قبل التنفيذ"),
+        ("EXPLAIN QUERY PLAN ...", "راجع الخطة قبل التنفيذ"),
     ]),
 ]
 

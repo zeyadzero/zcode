@@ -586,7 +586,7 @@ class CertInspector(CmdRunner):
 
     def _show_text(self, out, code):
         if code != 0:
-            self.summary.setText(T("openssl could not read it | openssl مقدرش يقراها"))
+            self.summary.setText(T("openssl could not read it | openssl تعذّرت قراءته"))
             self.out.setPlainText(out)
             return
         self.out.setPlainText(out)

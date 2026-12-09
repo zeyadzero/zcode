@@ -776,7 +776,7 @@ class ComposePanel(CmdRunner):
         def done(o, c, args=args):
             miss = humanize(o)
             if miss:
-                self.out.setPlainText(T("Compose could not start: missing variables | Compose مقدرش يشتغل: متغيرات ناقصة")
+                self.out.setPlainText(T("Compose could not start: missing variables | Compose تعذّر تشغيله: متغيرات ناقصة")
                                       + " " + ", ".join(miss) + "\n" + (self._env_report(analyse(cwd)) or ""))
                 return
             if args == ["ps"] and is_empty_ps(o):
