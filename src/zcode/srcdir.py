@@ -274,11 +274,18 @@ class SourceDirView(QWidget):
             for k in range(a, b):
                 xa = x0 + _x_of(ln.cursorToX(k))
                 xb = x0 + _x_of(ln.cursorToX(k + 1))
-                if abs(xb - xa) > 14:
-                    # A space at the seam between the two directions has its two
-                    # caret positions drawn at opposite ends of the line, so this
-                    # character has no honest box of its own. It carries no ink,
-                    # so leaving it unpainted is the truthful picture.
+                adv = fm.horizontalAdvance(raw[k])
+                if abs(xb - xa) > 3 * max(adv, 1.0):
+                    # A character at the seam between the two directions has its
+                    # two caret positions drawn at opposite ends of the line, so
+                    # the distance between them (measured 29.52px for a 4px
+                    # space) is not its cell. Give it its own advance on the side
+                    # of its run instead, so a selected space is still painted
+                    # and no hole is left inside the selected range.
+                    if d == Qt.RightToLeft:
+                        boxes.append((xa - adv, xa))
+                    else:
+                        boxes.append((xa, xa + adv))
                     continue
                 boxes.append((min(xa, xb), max(xa, xb)))
             boxes.sort()
