@@ -78,6 +78,12 @@ check("the first match is now off the pane, so this is not a jump to the top",
       first_after.x() < 0, str(first_after.x()))
 
 # ---- the frame shows the highlight at the current match ----------------
+# A note on the measure, kept here so nobody puts the first version back: it read
+# the background from a coordinate outside the image, got black back, and every
+# pixel then "differed" from it — the box scored 100% while the plain text beside
+# it also scored high. A check that measures everything as perfect is worse than a
+# failing one. The measure is now the box's mean lightness against the text beside
+# it, plus the share of pixels lifted above that text.
 img = vp.grab().toImage()
 r = v.match_boxes()[0]
 tl = in_viewport(r.topLeft().toPoint())
