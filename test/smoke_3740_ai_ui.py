@@ -32,7 +32,13 @@ class H(http.server.BaseHTTPRequestHandler):
         n = int(self.headers.get("Content-Length", 0))
         body = json.loads(self.rfile.read(n) or b"{}")
         q = body["messages"][-1]["content"]
-        ctx = body["messages"][1]["content"] if len(body["messages"]) > 2 else ""
+        # the panel folds the selection into the user message (aipanel.ask: prompt + a
+        # fenced block), so the context arrives inside the last turn, not as its own message
+        _u = body["messages"][-1]["content"]
+        _sel = ""
+        if "```\n" in _u:
+            _sel = _u.split("```\n", 1)[1].split("\n```", 1)[0]
+        ctx = _sel if "line1" in _sel else ""
         out = {"choices": [{"message": {"role": "assistant",
                                         "content": "reply to: %s | ctx:%d chars" % (q[:20], len(ctx))}}]}
         data = json.dumps(out).encode()
