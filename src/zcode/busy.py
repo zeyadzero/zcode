@@ -63,7 +63,10 @@ def show_pair(bar, pair, ms=10000):
 def _failed_pair(rc, nm):
     if rc == 128 and nm.split(" ")[0].endswith("git"):
         return "this folder is not a Git repository | هذا المجلد ليس مستودع Git"
-    return "failed | فشل" + " (exit %s): %s" % (rc, nm)
+    # the exit code and the command sit inside BOTH halves: show_pair hands the pair to T(),
+    # which keeps one language, so a tail written after the pair was dropped (the bar said
+    # just "failed" in English, with no exit code and no command name)
+    return "failed (exit %s): %s | فشل (exit %s): %s" % (rc, nm, rc, nm)
 
 
 def _failed_text(rc, nm):
