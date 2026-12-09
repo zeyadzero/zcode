@@ -34,6 +34,14 @@ DEFAULTS = {
 
 PAPER_NAMES = ("A4", "A5", "Letter", "Legal")
 
+# the paper in points, at 72 to the inch: what the live page view lays the source out on
+PAPER_POINTS = {"A4": (595.0, 842.0), "A5": (420.0, 595.0),
+                "Letter": (612.0, 792.0), "Legal": (612.0, 1008.0)}
+
+
+def paper_points(name):
+    return PAPER_POINTS.get(name, PAPER_POINTS["A4"])
+
 
 def _number(value, fallback, low, high):
     try:
@@ -87,6 +95,17 @@ def document(source, setup=None):
     d.setDefaultFont(f)
     d.setMarkdown(source)
     d.setIndentWidth(16)
+    # ink on paper, whatever colour the app is wearing: the page view draws this
+    # document onto a white sheet and the PDF prints it. A stylesheet is not
+    # enough here - inside the app the document takes its text colour from the
+    # app palette, so the page came out pale grey on white. The colour is set on
+    # the text itself instead.
+    from PyQt5.QtGui import QColor, QTextCharFormat, QTextCursor
+    cur = QTextCursor(d)
+    cur.select(QTextCursor.Document)
+    ink = QTextCharFormat()
+    ink.setForeground(QColor("#111111"))
+    cur.mergeCharFormat(ink)
     if setup["dir"] == "rtl":
         d.setDefaultTextOption(_rtl_option())
     elif setup["dir"] == "ltr":

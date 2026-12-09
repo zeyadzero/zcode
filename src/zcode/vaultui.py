@@ -3,7 +3,7 @@ the links, tags and outline that go with it."""
 
 import os
 
-from PyQt5.QtCore import QSize, Qt, pyqtSignal
+from PyQt5.QtCore import QSize, Qt, QTimer, pyqtSignal
 import math
 
 from PyQt5.QtGui import QBrush, QColor, QKeySequence, QPainter, QPen
@@ -11,7 +11,7 @@ from PyQt5.QtWidgets import (QDialog, QFileDialog, QGraphicsEllipseItem, QGridLa
                              QGraphicsScene, QGraphicsTextItem, QGraphicsView,
                              QHBoxLayout, QInputDialog, QLabel, QLineEdit,
                              QListWidget, QListWidgetItem, QMenu, QPlainTextEdit,
-                             QTextBrowser, QShortcut,
+                             QScrollArea, QTextBrowser, QShortcut,
                              QPushButton, QSplitter, QTabWidget, QTreeWidget,
                              QTreeWidgetItem, QVBoxLayout, QWidget)
 
@@ -319,6 +319,12 @@ class VaultPage(QWidget):
         self.tpl_menu_btn.setToolTip("احفظ هذه الملاحظة كقالب، أو افتح قالبًا لتعديله | keep this note as a template, or open a template to edit")
         self.tpl_menu_btn.clicked.connect(self._templates_menu)
         act.addWidget(self.tpl_menu_btn)
+        self.page_btn_view = QPushButton("عرض الصفحة | page view")
+        self.page_btn_view.setCheckable(True)
+        self.page_btn_view.setToolTip("اعرض الورقة اللي هتتطبع جنب المصدر، وبتتحدّث وأنت بتكتب | "
+                                      "the page that will print, beside the source, live as you type")
+        self.page_btn_view.clicked.connect(self.toggle_page_view)
+        act.addWidget(self.page_btn_view)
         self.keys_btn = QPushButton("الاختصارات | shortcuts")
         self.keys_btn.setToolTip("اعرض كل مفتاح اختصار في اللوحة | show every key this panel answers to")
         self.keys_btn.clicked.connect(self.show_shortcuts)
@@ -395,7 +401,30 @@ class VaultPage(QWidget):
         self.editor.setPlaceholderText("pick a note | اختر ملاحظة")
         self.editor.link_clicked.connect(self._open_link_name)
         self.editor.slash_requested.connect(self._slash_menu)
-        rsplit.addWidget(self.editor)
+        # the source and the page it prints, side by side: the preview on the
+        # right is the sheet of paper, not another reading view
+        self.docsplit = QSplitter(Qt.Horizontal)
+        self.docsplit.addWidget(self.editor)
+        from .pdfpreview import PagePreview
+        self.pageview = PagePreview()
+        self.page_scroll = QScrollArea()
+        self.page_scroll.setWidget(self.pageview)
+        self.page_scroll.setWidgetResizable(True)
+        self.page_scroll.setFrameShape(QScrollArea.NoFrame)
+        # the page is scaled to the width of the pane, so it never needs to
+        # scroll sideways; a horizontal scrollbar here only ever hid the margin
+        self.page_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.page_scroll.hide()
+        self.docsplit.addWidget(self.page_scroll)
+        self.docsplit.setStretchFactor(0, 1)
+        self.docsplit.setStretchFactor(1, 1)
+        self.docsplit.setSizes([520, 460])
+        self._page_timer = QTimer(self)
+        self._page_timer.setSingleShot(True)
+        self._page_timer.setInterval(250)
+        self._page_timer.timeout.connect(self.refresh_page_view)
+        self.editor.textChanged.connect(self._page_typed)
+        rsplit.addWidget(self.docsplit)
         self.side = _SideTabs()
         self.side.setMinimumHeight(110)
         self.backlinks = QListWidget()
@@ -458,6 +487,47 @@ class VaultPage(QWidget):
                     w.setToolTip("%s" % seq)
                 elif seq not in tip:
                     w.setToolTip("%s  ·  %s" % (tip, seq))
+
+    def _page_typed(self):
+        """A keystroke in the source: redraw the page once the typing pauses."""
+        if self.page_scroll.isVisible():
+            self._page_timer.start()
+
+    def page_setup(self):
+        """The page setup the open source asks for, read from its frontmatter."""
+        from . import pdfdoc
+        from .mdvault import parse_properties, split_frontmatter
+        text = self.editor.toPlainText()
+        head, body = split_frontmatter(text)
+        meta = parse_properties(text) if head else {}
+        return pdfdoc.setup_from_frontmatter(meta), body
+
+    def refresh_page_view(self):
+        """Draw the page again from what is in the editor right now."""
+        setup, body = self.page_setup()
+        self.pageview.set_source(body, setup)
+        return self.pageview.page_count()
+
+    def toggle_page_view(self, on=None):
+        """Show the printed page beside the source, or put it away."""
+        on = self.page_scroll.isVisible() if on is None else bool(on)
+        if on:
+            # one preview at a time: the reading view and the page view answer
+            # different questions and two panes of the same note is noise
+            if self._preview_on:
+                self.toggle_preview()
+            self.page_scroll.show()
+            n = self.refresh_page_view()
+            setup, _b = self.page_setup()
+            set_textT(self.status,
+                      "the page as it will print: %s, %d page(s) - it redraws as you type | "
+                      "الورقة زي ما هتتطبع: %s، %d صفحة — وبتتحدّث وأنت بتكتب"
+                      % (setup["paper"], n, setup["paper"], n))
+        else:
+            self.page_scroll.hide()
+            set_textT(self.status, "page view closed | عرض الصفحة اتقفل")
+        self.page_btn_view.setChecked(self.page_scroll.isVisible())
+        return self.page_scroll.isVisible()
 
     def shortcut_rows(self):
         """The key list as it is shown to a person: the action in the language on
