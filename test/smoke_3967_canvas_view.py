@@ -138,6 +138,66 @@ view.grab().save("/downloads/reports/z-new-30-canvas-board.png")
 ck(os.path.getsize("/downloads/reports/z-new-30-canvas-board.png") > 5000,
    "the screenshot is %d bytes" % os.path.getsize("/downloads/reports/z-new-30-canvas-board.png"))
 
+# joining two cards by dragging from one to the other: the handle is the card's
+# right edge, the line follows, and letting go on nothing leaves no arrow
+view2 = CanvasView()
+view2.resize(800, 600)
+view2.show()
+QTest.qWaitForWindowActive(view2, 1500)
+doc2 = canvasdoc.blank()
+p1 = canvasdoc.add_text(doc2, "أ", x=40, y=40)
+p2 = canvasdoc.add_text(doc2, "ب", x=420, y=40)
+view2.load_doc(doc2)
+it1 = view2.canvas.node_by_id(p1["id"])
+it2 = view2.canvas.node_by_id(p2["id"])
+edge = it1.sceneBoundingRect().right()
+ck(view2.handle_at(QPointF(edge - 4, it1.sceneBoundingRect().center().y())) is it1,
+   "the card's right edge is not a handle")
+ck(view2.handle_at(it1.sceneBoundingRect().center()) is None,
+   "the middle of a card is being treated as a handle")
+ck(view2.begin_link(p1["id"]) is it1, "begin_link did not start from the card")
+ck(view2.update_link(it2.sceneBoundingRect().center()) is not None,
+   "the dragged line did not follow the cursor")
+made = view2.finish_link(it2.sceneBoundingRect().center())
+ck(made is not None, "letting go over another card made no arrow")
+ck(view2.counts() == (2, 1), "after the drag the board counts %r" % (view2.counts(),))
+ck(view2.finish_link(it2.sceneBoundingRect().center()) is None,
+   "a second drop without starting a line made another arrow")
+ck(view2.counts() == (2, 1), "the refused second drop still changed the board")
+view2.begin_link(p1["id"])
+ck(view2.finish_link(QPointF(900, 900)) is None, "dropping on empty space made an arrow")
+ck(view2.counts() == (2, 1), "dropping on empty space still changed the board")
+view2.begin_link(p1["id"])
+ck(view2.finish_link(it1.sceneBoundingRect().center()) is None,
+   "a card joined to itself made an arrow")
+ck(view2.begin_link("nope") is None, "begin_link accepted a card that is not there")
+view2.close()
+
+# the board window: the counter line must read right to left in Arabic, so the
+# number sits at the right of the sentence and not at the far left
+from zcode import i18n as _i18n
+from zcode.canvasview import CanvasDialog
+dlg = CanvasDialog(os.path.join(tmp, "dlg.canvas"))
+dlg.resize(800, 560)
+dlg.show()
+QTest.qWaitForWindowActive(dlg, 1500)
+_i18n.apply_language(dlg, "ar")
+dlg.view.add_card("كارت")
+dlg._say()
+hint = dlg.hint.text()
+ck(hint.startswith("\u200f"), "the Arabic counter line does not start with an RLM: %r" % hint)
+ck(dlg.hint.layoutDirection() == Qt.RightToLeft,
+   "the Arabic counter label is laid out %r" % dlg.hint.layoutDirection())
+ck("الكروت" in hint, "the Arabic counter line lost its words: %r" % hint)
+ck("\u200e" in hint, "the counts are not isolated inside the Arabic sentence: %r" % hint)
+_i18n.apply_language(dlg, "en")
+dlg._say()
+ck(not dlg.hint.text().startswith("\u200f"),
+   "the English counter line carries an RLM: %r" % dlg.hint.text())
+ck(dlg.hint.layoutDirection() == Qt.LeftToRight,
+   "the English counter label is laid out %r" % dlg.hint.layoutDirection())
+dlg.close()
+
 print("checks: %d, failed: %d" % (checks, len(fails)))
 for f in fails:
     print("FAIL:", f)

@@ -210,6 +210,13 @@ class CanvasView(QGraphicsView):
         self.path = ""
 
     # -- the document --------------------------------------------------
+    def load_doc(self, doc):
+        """Draw a document that did not come from a file."""
+        self.doc = doc
+        n, e = self.canvas.load(doc)
+        self._fit()
+        return n, e
+
     def open_path(self, path):
         """Load a board from a file; a missing file is a new empty board."""
         self.path = path
@@ -247,6 +254,11 @@ class CanvasView(QGraphicsView):
         dst = self.canvas.node_by_id(to_id)
         if src is None or dst is None:
             raise KeyError(from_id if src is None else to_id)
+        # a board drawn from a document that was handed in may not carry its cards
+        # in self.doc yet; an arrow must not be refused for that
+        for it in (src, dst):
+            if canvasdoc.node(self.doc, it.node_id) is None:
+                self.doc.setdefault("nodes", []).append(dict(it.data))
         edge = canvasdoc.connect(self.doc, from_id, to_id, label)
         it = self.canvas.add_edge(edge, src, dst)
         self.canvas.update_edges()
@@ -264,6 +276,87 @@ class CanvasView(QGraphicsView):
 
     def counts(self):
         return len(self.canvas.nodes), len(self.canvas.edges)
+
+    # -- joining two cards by dragging from one to the other -----------
+    # A press within HANDLE px of a card's right edge starts a line; the line
+    # follows the cursor, and letting go over another card makes the arrow. Letting
+    # go over nothing throws the line away instead of leaving a half arrow.
+    HANDLE = 16
+
+    def handle_at(self, pos):
+        """The card whose right edge is under `pos` (a scene position), or None."""
+        for it in self.canvas.nodes:
+            r = it.sceneBoundingRect()
+            if (r.right() - self.HANDLE <= pos.x() <= r.right() + 2
+                    and r.top() <= pos.y() <= r.bottom()):
+                return it
+        return None
+
+    def begin_link(self, node_id):
+        """Start a line from a card; returns the card it started from or None."""
+        it = self.canvas.node_by_id(node_id) if isinstance(node_id, str) else node_id
+        if it is None:
+            return None
+        self._link_from = it
+        self._link_line = QGraphicsPathItem()
+        self._link_line.setPen(QPen(QColor("#8fa6d8"), 2, Qt.DashLine))
+        self._link_line.setZValue(-1)
+        self.canvas.addItem(self._link_line)
+        self.update_link(it.sceneBoundingRect().center())
+        return it
+
+    def update_link(self, scene_pos):
+        """Stretch the line that is being dragged to `scene_pos`."""
+        if getattr(self, "_link_from", None) is None or self._link_line is None:
+            return None
+        a = self._link_from.sceneBoundingRect().center()
+        path = QPainterPath(a)
+        path.lineTo(scene_pos)
+        self._link_line.setPath(path)
+        return path
+
+    def finish_link(self, scene_pos):
+        """Drop the line: an arrow when it lands on another card, nothing otherwise."""
+        src = getattr(self, "_link_from", None)
+        if src is None:
+            return None
+        if self._link_line is not None:
+            self.canvas.removeItem(self._link_line)
+        self._link_line = None
+        self._link_from = None
+        target = None
+        for it in self.canvas.items(scene_pos):
+            while it is not None and not isinstance(it, NodeItem):
+                it = it.parentItem()
+            if isinstance(it, NodeItem):
+                target = it
+                break
+        if target is None or target is src:
+            return None
+        return self.connect(src.node_id, target.node_id)
+
+    def mousePressEvent(self, event):
+        pos = self.mapToScene(event.pos())
+        hit = self.handle_at(pos)
+        if event.button() == Qt.LeftButton and hit is not None:
+            self.begin_link(hit)
+            event.accept()
+            return
+        QGraphicsView.mousePressEvent(self, event)
+
+    def mouseMoveEvent(self, event):
+        if getattr(self, "_link_from", None) is not None:
+            self.update_link(self.mapToScene(event.pos()))
+            event.accept()
+            return
+        QGraphicsView.mouseMoveEvent(self, event)
+
+    def mouseReleaseEvent(self, event):
+        if getattr(self, "_link_from", None) is not None:
+            self.finish_link(self.mapToScene(event.pos()))
+            event.accept()
+            return
+        QGraphicsView.mouseReleaseEvent(self, event)
 
     def resizeEvent(self, event):
         """A window that changed size still shows the whole board: the fit that ran
@@ -338,9 +431,22 @@ class CanvasDialog(QDialog):
         QTimer.singleShot(80, self.view._fit)
 
     def _say(self):
-        from .i18n import T
+        from .i18n import T, isolate, current_lang
         n, e = self.view.counts()
-        self.hint.setText(T("%d card(s), %d arrow(s) | %d كارت، %d سهم" % (n, e, n, e)))
+        # the Arabic side starts with a word, not a digit: a line that begins with a
+        # number is laid out left to right and the number lands at the far left of
+        # an Arabic sentence (the same fault Zeyad saw in zeroshell)
+        text = T("%d card(s), %d arrow(s) | الكروت: %d · الأسهم: %d" % (n, e, n, e))
+        if current_lang() == "ar":
+            # a line that starts with a digit is laid out left to right, which puts
+            # the number at the far left of an Arabic sentence; an RLM at the start
+            # sets the paragraph's own direction to right to left
+            text = "\u200f" + isolate(text)
+            self.hint.setLayoutDirection(Qt.RightToLeft)
+        else:
+            text = isolate(text)
+            self.hint.setLayoutDirection(Qt.LeftToRight)
+        self.hint.setText(text)
 
     def add_from_box(self):
         text = self.box.text().strip()
