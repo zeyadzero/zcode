@@ -165,6 +165,12 @@ for kind, mk in engines.items():
     panel.open_table(kind, "g")
     dt = panel.tabs.currentWidget()
     check(kind + ": data tab opened", isinstance(dt, DataTab))
+    # the grid fills from a worker, so wait for the row instead of reading it in the same tick
+    _end = time.time() + 15
+    while time.time() < _end and dt.grid.rowCount() < 1:
+        app.processEvents()
+        time.sleep(0.02)
+    check(kind + ": data grid filled", dt.grid.rowCount() >= 1)
     dt.grid.item(0, 1).setText("CTRL-S")
     dt.grid.setFocus()
     from zcode.mainwindow import MainWindow
