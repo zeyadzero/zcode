@@ -61,8 +61,10 @@ def serve(sock):
                 time.sleep(0.3)  # let the client drain before teardown (single-core race)
                 chan.close()
                 t.close()
-            except Exception:
-                pass
+            except Exception as e:
+                # a silent pass here turned a server-side failure into a bare
+                # "Connection reset by peer" on the client side
+                print("server error:", type(e).__name__, e)
         threading.Thread(target=handle, daemon=True).start()
 
 # known_hosts: OpenSSH resolves its user files via getpwuid, NOT $HOME,

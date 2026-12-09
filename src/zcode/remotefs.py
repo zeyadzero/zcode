@@ -108,7 +108,12 @@ def run(target, cmd, data=None, timeout=30):
     try:
         try:
             p = subprocess.run(target.argv(cmd), input=data, stdout=subprocess.PIPE,
-                               stderr=subprocess.PIPE, timeout=timeout, env=env)
+                               stderr=subprocess.PIPE, timeout=timeout, env=env,
+                               # ssh forwards its own stdin to the remote command and waits for
+                               # EOF on it. Inheriting the IDE's stdin (an open pipe or a tty)
+                               # left the session hanging until the far side tore it down, which
+                               # surfaced as "Connection reset by peer".
+                               stdin=None if data is not None else subprocess.DEVNULL)
         except FileNotFoundError:
             raise RemoteError("%s is not installed on this machine" % target.argv(cmd)[0])
         except subprocess.TimeoutExpired:
