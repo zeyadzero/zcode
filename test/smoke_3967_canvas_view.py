@@ -105,6 +105,34 @@ empty.add_card("أول كارت")
 empty.save()
 ck(os.path.exists(os.path.join(tmp, "nothing-here.canvas")), "the new board was not written")
 
+# the three things a person saw in the frame, as guards:
+# a. an arrow starts and ends on the card edges, not at the centres, so its head is
+#    outside the far card instead of hidden under it
+for e in view.canvas.edges:
+    path = e.path()
+    pts = [QPointF(path.elementAt(0).x, path.elementAt(0).y)]
+    for i in range(path.elementCount()):
+        pts.append(QPointF(path.elementAt(i).x, path.elementAt(i).y))
+    head = pts[-1]
+    src_rect = e.src.sceneBoundingRect()
+    dst_rect = e.dst.sceneBoundingRect()
+    ck(not dst_rect.adjusted(1, 1, -1, -1).contains(head),
+       "an arrow's head is inside the card it points at")
+    ck(not src_rect.adjusted(1, 1, -1, -1).contains(pts[0]),
+       "an arrow starts inside the card it comes from")
+
+# b. after adding a card, every card is inside the viewport: nothing half out
+vr = view.viewport().rect()
+for it in view.canvas.nodes:
+    tl = view.mapFromScene(it.sceneBoundingRect().topLeft())
+    br = view.mapFromScene(it.sceneBoundingRect().bottomRight())
+    ck(vr.contains(tl) and vr.contains(br),
+       "a card is outside the viewport after a fit: %r .. %r in %r" % (tl, br, vr))
+
+# c. no scrollbar is drawn over the board
+ck(not view.horizontalScrollBar().isVisible(), "a horizontal scrollbar is drawn over the cards")
+ck(not view.verticalScrollBar().isVisible(), "a vertical scrollbar is drawn over the cards")
+
 # the board takes a real screenshot with the cards and arrows on it
 view.grab().save("/downloads/reports/z-new-30-canvas-board.png")
 ck(os.path.getsize("/downloads/reports/z-new-30-canvas-board.png") > 5000,

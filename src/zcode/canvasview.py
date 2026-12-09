@@ -30,8 +30,10 @@ class NodeItem(QGraphicsRectItem):
         f = QFont()
         f.setPointSize(11)
         self.label.setFont(f)
-        self.label.setPos(12, 10)
-        self.label.setTextWidth(max(self.rect().width() - 24, 40))
+        # 16 in from the edge, not 12: the rounded corner is 10 and the border
+        # sits on it, so text any closer gets its first letter shaved
+        self.label.setPos(16, 14)
+        self.label.setTextWidth(max(self.rect().width() - 32, 40))
         # the words are drawn, not clicked: a press belongs to the card so a drag
         # moves the card instead of putting a cursor in the text
         self.label.setAcceptedMouseButtons(Qt.NoButton)
@@ -48,6 +50,13 @@ class NodeItem(QGraphicsRectItem):
 
     def set_text(self, text):
         self.label.setPlainText(text)
+        # Arabic reads from the right: left-aligned text inside a card puts the
+        # start of the sentence in the wrong place
+        from PyQt5.QtCore import Qt as _Qt
+        opt = self.label.document().defaultTextOption()
+        opt.setAlignment(_Qt.AlignRight if any("\u0600" <= ch <= "\u06ff" for ch in text)
+                         else _Qt.AlignLeft)
+        self.label.document().setDefaultTextOption(opt)
 
     # -- the drawing ---------------------------------------------------
     def paint(self, painter, option, widget=None):
@@ -85,9 +94,23 @@ class EdgeItem(QGraphicsPathItem):
         r = item.sceneBoundingRect()
         return r.center()
 
+    @staticmethod
+    def _border_point(rect, towards):
+        """Where a line from the card's centre towards `towards` leaves the card."""
+        c = rect.center()
+        dx, dy = towards.x() - c.x(), towards.y() - c.y()
+        if dx == 0 and dy == 0:
+            return c
+        sx = (rect.width() / 2.0) / abs(dx) if dx else float("inf")
+        sy = (rect.height() / 2.0) / abs(dy) if dy else float("inf")
+        s = min(sx, sy)
+        return QPointF(c.x() + dx * s, c.y() + dy * s)
+
     def update_path(self):
-        a = self._center(self.src)
-        b = self._center(self.dst)
+        # a line drawn centre to centre runs underneath both cards and its head
+        # disappears behind the far card; it has to start and end on the edges
+        a = self._border_point(self.src.sceneBoundingRect(), self._center(self.dst))
+        b = self._border_point(self.dst.sceneBoundingRect(), self._center(self.src))
         path = QPainterPath(a)
         path.lineTo(b)
         # a head at the far end, so the direction is readable without a legend
@@ -173,6 +196,10 @@ class CanvasView(QGraphicsView):
         self.setScene(self.canvas)
         self.setRenderHint(QPainter.Antialiasing, True)
         self.setDragMode(QGraphicsView.RubberBandDrag)
+        # a scrollbar sits on top of whatever is at the view's edge, which reads as
+        # a strip stuck to the card; the board is panned and fitted instead
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.setObjectName("canvasView")
         self.doc = canvasdoc.blank()
         self.path = ""
@@ -205,6 +232,7 @@ class CanvasView(QGraphicsView):
             node.pop("text", None)
         it = self.canvas.add_node(node)
         self.canvas.update_edges()
+        self._fit()
         return it
 
     def connect(self, from_id, to_id, label=""):
@@ -230,8 +258,11 @@ class CanvasView(QGraphicsView):
         return len(self.canvas.nodes), len(self.canvas.edges)
 
     def _fit(self):
-        """Show the whole board, with a margin, so nothing starts off screen."""
+        """Show the whole board, with a margin, so no card sits half out of view."""
         r = self.canvas.itemsBoundingRect()
         if r.isNull():
             return
-        self.fitInView(r.adjusted(-40, -40, 40, 40), Qt.KeepAspectRatio)
+        # the margin is in scene units and grows with the board, so a big board
+        # still keeps its edge cards off the frame
+        pad = max(40.0, min(r.width(), r.height()) * 0.08)
+        self.fitInView(r.adjusted(-pad, -pad, pad, pad), Qt.KeepAspectRatio)
