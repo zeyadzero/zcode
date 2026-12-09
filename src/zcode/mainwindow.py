@@ -2390,7 +2390,10 @@ class MainWindow(HubHost, QMainWindow):
 
     def toggle_fullscreen(self):
         """Flip the full-screen state in place: only the window state changes, the window is never
-        hidden or re-created, so tabs, scroll positions and the terminal session stay as they are."""
+        hidden or closed, so tabs, scroll positions and the terminal session stay as they are.
+        Honest limit: on X11 Qt can give the native window a new id for a full-screen state
+        change (measured on xcb: winId differs after F11), so "same window" means the same
+        QWidget and no hide/show/close event - not the same native id."""
         self.setWindowState(self.windowState() ^ Qt.WindowFullScreen)
 
     def _leave_fullscreen(self):
@@ -2404,6 +2407,22 @@ class MainWindow(HubHost, QMainWindow):
             if esc is None:
                 esc = self._esc_fs = QShortcut(QKeySequence(Qt.Key_Escape), self, activated=self._leave_fullscreen)
             esc.setEnabled(self.isFullScreen())
+            # the code editor (QsciScintilla) claims Escape as a ShortcutOverride, so a window
+            # shortcut never fires while the editor has focus - which is most of the time, and
+            # Esc then did nothing in full screen. An application filter sees the key first.
+            if not hasattr(self, "_esc_app_filter"):
+                win = self
+
+                class _EscFullScreen(QObject):
+                    def eventFilter(_self, obj, ev):
+                        if (ev.type() == QEvent.KeyPress and ev.key() == Qt.Key_Escape
+                                and win.isFullScreen()):
+                            win._leave_fullscreen()
+                            return True
+                        return False
+
+                self._esc_app_filter = _EscFullScreen(self)
+                QApplication.instance().installEventFilter(self._esc_app_filter)
 
     def _explorer_renamed(self, old, new):
         for w in self._all_editors():
