@@ -25,6 +25,10 @@ def check(name, cond):
 
 
 from PyQt5.QtWidgets import QApplication  # noqa: E402
+# delete_cell asks through danger.ask (a real modal QMessageBox.exec_). Nobody answers a dialog
+# in a test, so answer "yes": this test is about the panel, not about the prompt.
+import zcode.danger as _danger  # noqa: E402
+_danger.ask = lambda *a, **k: True
 
 app = QApplication(sys.argv)
 from zcode.mainwindow import MainWindow  # noqa: E402
