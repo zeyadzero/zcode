@@ -285,6 +285,7 @@ def chat_stream(messages, st, on_delta, cancel=None, timeout=120):
                       "Accept": "text/event-stream"}, **headers),
         method="POST")
     out = []
+    last_data = None
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             for line in _sse_lines(r):
@@ -294,10 +295,18 @@ def chat_stream(messages, st, on_delta, cancel=None, timeout=120):
                     data = json.loads(line)
                 except ValueError:
                     continue
+                last_data = data
                 piece = _delta_text(provider, data)
                 if piece:
                     out.append(piece)
                     on_delta(piece)
+            if not out and last_data is not None:
+                # a server that ignores stream=True answers with the whole reply in one
+                # plain JSON body (no deltas at all): use it instead of returning nothing
+                whole = _message_text(provider, last_data)
+                if whole:
+                    out.append(whole)
+                    on_delta(whole)
     except urllib.error.HTTPError as e:
         try:
             body = e.read().decode("utf-8", "replace")[:300]
@@ -307,6 +316,20 @@ def chat_stream(messages, st, on_delta, cancel=None, timeout=120):
     except urllib.error.URLError as e:
         raise AIError("Could not reach the provider: %s" % e.reason)
     return "".join(out)
+
+
+def _message_text(provider, data):
+    """The whole reply out of a non-streamed answer (a server that ignored stream=True)."""
+    try:
+        if provider == "anthropic":
+            return "".join(c.get("text", "") for c in (data.get("content") or [])
+                           if isinstance(c, dict))
+        choices = data.get("choices") or []
+        if not choices:
+            return ""
+        return (choices[0].get("message") or {}).get("content") or ""
+    except (AttributeError, KeyError, TypeError):
+        return ""
 
 
 def _delta_text(provider, data):
