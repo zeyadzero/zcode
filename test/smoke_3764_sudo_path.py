@@ -5,7 +5,8 @@ Real sudo cannot elevate on this machine (no-new-privileges), so the password
 asker below is a TEST DOUBLE named `sudo` that reads a hidden password from the
 tty with echo off, rejects a wrong one with "Sorry, try again." and accepts the
 right one. What is proved is Z Code's side:
-  - the Root button writes exactly b"sudo -i\\r" into the pty, nothing else
+  - the Root button writes b"sudo -i /usr/bin/bash\\r" into the pty: the chosen shell, because bare
+    sudo -i starts root's own login shell instead (terminal.py:733-737)
   - the password is typed into the pty at the prompt, and the screen never shows it
   - a wrong password gives a re-prompt in the same tab, the right one then enters the shell
   - Ctrl+C at the prompt aborts and the tab is usable again
@@ -60,7 +61,7 @@ btn = [b for b in w.findChildren(QToolButton) if b.text().startswith("Root")][0]
 writes.clear()
 btn.click(); pump(3.0)
 t = w.current()
-chk("the button wrote exactly sudo -i and a return", writes == [b"sudo -i\r"], repr(writes))
+chk("the button wrote sudo -i with the chosen shell and a return", writes == [b"sudo -i /usr/bin/bash\r"], repr(writes))
 chk("the prompt is on screen", "password for zeyad:" in scr(t), repr(scr(t)[-80:]))
 
 def type_line(tab, s):
