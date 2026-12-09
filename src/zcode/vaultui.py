@@ -248,16 +248,17 @@ def _write_note_html(text, dest):
 
 
 def _write_note_pdf(text, dest):
-    from PyQt5.QtGui import QPageSize
-    from PyQt5.QtPrintSupport import QPrinter
-    d = _note_document(text)
-    pr = QPrinter(QPrinter.HighResolution)
-    pr.setOutputFormat(QPrinter.PdfFormat)
-    pr.setOutputFileName(dest)
-    pr.setPageSize(QPageSize(QPageSize.A4))
-    pr.setResolution(72)
-    pr.setPageMargins(20, 18, 20, 26, QPrinter.Millimeter)
-    d.print_(pr)
+    """The note as a PDF: the source carries its own page setup in the
+    frontmatter (paper, margin, font, direction), so the same file that is edited
+    here is the file that prints the page."""
+    from . import pdfdoc
+    from .mdvault import parse_properties, split_frontmatter
+    head, body = split_frontmatter(text)
+    # parse_properties takes the whole note and splits it itself; handing it the
+    # already-split block loses the leading '---' and returns nothing
+    meta = parse_properties(text) if head else {}
+    setup = pdfdoc.setup_from_frontmatter(meta)
+    return pdfdoc.export_pdf(body, dest, setup)
 
 
 class VaultPage(QWidget):
@@ -277,6 +278,11 @@ class VaultPage(QWidget):
         self.open_btn = QPushButton("Open library | افتح مكتبة ملاحظات")
         self.open_btn.clicked.connect(self.pick_root)
         row.addWidget(self.open_btn)
+        self.import_btn = QPushButton("استورد PDF | import PDF")
+        self.import_btn.setToolTip("حوّل ملف PDF لمستند مصدري تقدر تعدّله كود، مرة واحدة | "
+                                   "bring a PDF in as source you can edit as code, once")
+        self.import_btn.clicked.connect(self.import_pdf_note)
+        row.addWidget(self.import_btn)
         self.new_btn = QPushButton("New note | ملاحظة جديدة")
         self.new_btn.clicked.connect(self.new_note)
         row.addWidget(self.new_btn)
@@ -1034,6 +1040,38 @@ class VaultPage(QWidget):
         from .savefeedback import saved
         saved(self, dest, status=self.status,
               what=T("exported the note from the editor | الملاحظة اتصدّرت من المحرر"))
+
+    def import_pdf_note(self):
+        """Bring an existing PDF in as a source file, once. From then on it is a
+        note like any other: edited as code here, printed from here."""
+        if not self.vault.exists():
+            set_textT(self.status, "open a library first | افتح مكتبة أولًا")
+            return
+        path, _f = QFileDialog.getOpenFileName(
+            self, T("Import a PDF | استورد PDF"),
+            os.path.join(os.path.expanduser("~")), "PDF (*.pdf)")
+        if not path:
+            return
+        from . import pdfdoc
+        text, report = pdfdoc.import_pdf(path)
+        if not text:
+            set_textT(self.status, report.get("reason") or
+                      T("nothing was read from that PDF | مفيش حاجة اتقريت من ملف PDF"))
+            return
+        stem = os.path.splitext(os.path.basename(path))[0]
+        rel, n = stem + ".md", 2
+        while os.path.exists(self.vault.path_of(rel)):
+            rel = "%s-%d.md" % (stem, n)
+            n += 1
+        self.vault.create(rel, text)
+        self.fill_tree()
+        self.open_note(rel)
+        set_textT(self.status,
+                  "read %d page(s) and %d characters into %s - the text and the page breaks "
+                  "came across; columns, fonts, images and exact positions did not | "
+                  "اتقرت %d صفحة و%d حرف في %s — النص وفواصل الصفحات اتحفظوا، "
+                  "والأعمدة والخطوط والصور والمواضع مش اتحفظت"
+                  % (report["pages"], report["chars"], rel, report["pages"], report["chars"], rel))
 
     def delete_note(self):
         """Move the note into the app trash (not os.remove), so it can be put back."""
