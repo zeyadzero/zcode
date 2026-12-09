@@ -71,10 +71,14 @@ class AISettingsDialog(QDialog):
         mrow = QHBoxLayout()
         self.model = QComboBox()
         self.model.setEditable(True)
-        if ai.get_provider(st) == "openrouter" and not ai.get_model(st):
-            self.model.addItems(ai.free_models())
-        self.model.addItem(ai.get_model(st))
-        self.model.setCurrentText(ai.get_model(st))
+        # the picker lists the provider's free ids, with whatever is selected
+        # kept even if it is not one of them
+        _ids = ai.free_models() if ai.get_provider(st) == "openrouter" else []
+        _cur = ai.get_model(st)
+        if _cur and _cur not in _ids:
+            _ids.append(_cur)
+        self.model.addItems(_ids)
+        self.model.setCurrentText(_cur)
         mrow.addWidget(self.model, 1)
         self.fetch_btn = QPushButton()
         set_textT(self.fetch_btn, "Fetch models | جلب الموديلات")
@@ -124,9 +128,11 @@ class AISettingsDialog(QDialog):
         self.models_lbl.setObjectName("hint")
         lay.addWidget(self.models_lbl)
         note = QLabel(T(
-            "Your own provider and your own key. The key stays in memory and is "
-            "never written to disk. | المزوّد والمفتاح من اختيارك. المفتاح يبقى في الذاكرة "
-            "ولا يُكتب على القرص إطلاقًا."))
+            "Your own provider and your own key. The key is read from this "
+            "machine's local settings (ai/api_key) or ZC_AI_KEY; it is never written "
+            "into the code or a log. | المزوّد والمفتاح من اختيارك. المفتاح يُقرأ من "
+            "إعدادات الجهاز المحلية (ai/api_key) أو من ZC_AI_KEY، ولا يُكتب في الكود "
+            "ولا في أي سجل."))
         note.setWordWrap(True)
         note.setObjectName("hint")
         lay.addWidget(note)
