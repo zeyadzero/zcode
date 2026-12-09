@@ -59,8 +59,15 @@ def _is_sep(line):
     return bool(cells) and all(_SEP_CELL.match(c) for c in cells)
 
 
-def _table(header, seps, rows):
-    """A markdown table as HTML. The dashes carry the column alignment."""
+def _table(header, seps, rows, rtl=False):
+    """A markdown table as HTML. The dashes carry the column alignment.
+
+    Qt's rich text takes a cell's alignment from the `align` attribute, not from a
+    `text-align` style (measured: style left every cell at the default), and it
+    takes the column order from `dir` on the table, not from `direction` in CSS.
+    So the Arabic table is drawn with dir="rtl" and the first column lands on the
+    right, where an Arabic reader starts.
+    """
     def align(c):
         c = c.strip()
         if c.startswith(":") and c.endswith(":"):
@@ -77,15 +84,16 @@ def _table(header, seps, rows):
         out = []
         for i, c in enumerate(cells):
             a = aligns[i] if i < len(aligns) else ""
-            style = ' style="text-align:%s"' % a if a else ""
-            out.append("<%s%s>%s</%s>" % (tag, style, _inline(c), tag))
+            attr = ' align="%s"' % a if a else ""
+            out.append("<%s%s>%s</%s>" % (tag, attr, _inline(c), tag))
         return "<tr>%s</tr>" % "".join(out)
 
-    return ("<table><thead>%s</thead><tbody>%s</tbody></table>"
-            % (row(header, "th"), "".join(row(r, "td") for r in rows)))
+    return ('<table%s><thead>%s</thead><tbody>%s</tbody></table>'
+            % (' dir="rtl"' if rtl else "", row(header, "th"),
+               "".join(row(r, "td") for r in rows)))
 
 
-def _take_tables(text):
+def _take_tables(text, rtl=False):
     """Pull the tables out of the note and leave a placeholder line in place.
 
     A table is recognised by its dashes row, so a paragraph that happens to
@@ -102,7 +110,7 @@ def _take_tables(text):
             while j < len(lines) and "|" in lines[j] and lines[j].strip():
                 rows.append(_cells(lines[j]))
                 j += 1
-            tables.append(_table(header, seps, rows))
+            tables.append(_table(header, seps, rows, rtl))
             out.append("\x00T%d\x00" % (len(tables) - 1))
             i = j
             continue
@@ -155,7 +163,7 @@ def _embed(vault, name, seen, depth):
             % (html.escape(target), render(vault, rel, seen | {rel}, depth + 1)))
 
 
-def render(vault, rel, seen=None, depth=0, text=None):
+def render(vault, rel, seen=None, depth=0, text=None, rtl=False):
     """The note as an HTML fragment. `seen` holds the notes already drawn.
 
     `text` is the note's text when the caller has it in hand: the preview follows
@@ -171,7 +179,7 @@ def render(vault, rel, seen=None, depth=0, text=None):
             T("this note cannot be read | هذه الملاحظة غير قابلة للقراءة") + ": " + rel)
     from .mdvault import split_frontmatter
     _, text = split_frontmatter(text)
-    lines, tables = _take_tables(text)
+    lines, tables = _take_tables(text, rtl)
     text = "\n".join(lines)
 
     out, para, list_kind, fence = [], [], None, False

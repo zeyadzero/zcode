@@ -1120,7 +1120,11 @@ class VaultPage(QWidget):
             text = self.editor.toPlainText()
         except Exception:
             text = None
-        body = notepreview.render(self.vault, self.current, text=text)
+        # the table's column order follows the language on screen: an Arabic note
+        # reads from the right, so its first column has to be the right one
+        from .i18n import current_lang
+        rtl = current_lang() == "ar"
+        body = notepreview.render(self.vault, self.current, text=text, rtl=rtl)
         dark = _theme.is_dark(_theme.current())
         # the widget paints its own viewport, and Qt does not take that colour
         # from the document's body rule: without this the text was light grey on

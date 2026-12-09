@@ -25,7 +25,7 @@ body = notepreview.render(v, "t.md")
 ck("<table>" in body, "the table was not drawn: %r" % body[:200])
 ck(len(re.findall(r"<th[ >]", body)) == 2, "the header row has %d cells, expected 2" % len(re.findall(r"<th[ >]", body)))
 ck(len(re.findall(r"<td[ >]", body)) == 4, "the body has %d cells, expected 4" % len(re.findall(r"<td[ >]", body)))
-ck('style="text-align:center"' in body, "the centred column lost its alignment")
+ck('align="center"' in body, "the centred column lost its alignment")
 ck("<b>1</b>" in body, "a bold cell was not drawn bold")
 ck("<p>بعد الجدول.</p>" in body, "the paragraph after the table was lost")
 ck(("<table>" in body) and body.index("<table>") < body.index("بعد الجدول"), "the table is not before the paragraph")
@@ -42,6 +42,37 @@ open(os.path.join(root, "x.md"), "w", encoding="utf-8").write(
 body3 = notepreview.render(v, "x.md")
 ck("<script>" not in body3, "a cell's html was passed through: %r" % body3)
 ck("&lt;script&gt;" in body3, "a cell's angle brackets were not escaped")
+
+# -- what Zeyad saw on the frame: order, alignment, and no phantom table ----
+body_ar = notepreview.render(v, "t.md", rtl=True)
+ck('dir="rtl"' in body_ar, "an Arabic table is not laid out right to left: %r" % body_ar[:120])
+ck('align="center"' in body_ar, "the :---: column carries no centre alignment")
+
+body_ltr = notepreview.render(v, "t.md")
+ck('dir="rtl"' not in body_ltr, "an English table was mirrored")
+
+# four columns, one of each kind, so every alignment has to show up
+open(os.path.join(root, "a.md"), "w", encoding="utf-8").write(
+    "| أ | ب | ج | د |\n|:---|:---:|---:|---|\n| 1 | 2 | 3 | 4 |\n")
+body_a = notepreview.render(v, "a.md", rtl=True)
+ck('align="left"' in body_a, "the :--- column carries no left alignment")
+ck(body_a.count('align="center"') == 2, "centre appears %d times, expected 2 (th and td)"
+   % body_a.count('align="center"'))
+ck(body_a.count('align="right"') == 2, "right appears %d times, expected 2 (th and td)"
+   % body_a.count('align="right"'))
+ck(body_a.count('align="left"') == 2, "left appears %d times, expected 2 (th and td)"
+   % body_a.count('align="left"'))
+
+# one table in the text is one table on the page: nothing is drawn twice
+text_two = "| س | ص |\n|---|---|\n| 1 | 2 |\n\nبينهم\n\n| ع | غ |\n|---|---|\n| 3 | 4 |\n"
+body_two = notepreview.render(v, "t.md", text=text_two, rtl=True)
+ck(body_two.count("<table") == 2, "two tables in the text drew %d on the page"
+   % body_two.count("<table"))
+ck(body_two.count("بينهم") == 1, "the paragraph between the tables was drawn %d times"
+   % body_two.count("بينهم"))
+body_one = notepreview.render(v, "t.md", text="| س | ص |\n|---|---|\n| 1 | 2 |\n", rtl=True)
+ck(body_one.count("<table") == 1, "one table in the text drew %d on the page"
+   % body_one.count("<table"))
 
 # the text handed in wins over what is on disk: that is what makes it live
 body4 = notepreview.render(v, "t.md", text="## من الصندوق\n")
