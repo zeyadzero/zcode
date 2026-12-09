@@ -1134,6 +1134,28 @@ class VaultPage(QWidget):
         elif chosen is edit:
             self.edit_template()
 
+    def open_source_view(self):
+        """The note's source drawn line by line, each line at its own direction.
+
+        Row 227, first slice: the editor records a line's direction and paints it
+        left-aligned anyway (measured), so this view is where an Arabic line
+        starts at the right edge. Read-only for now."""
+        from .srcdir import SourceDirView
+        dlg = QDialog(self)
+        dlg.setWindowTitle(T("Source, line by line | المصدر سطر سطر"))
+        lay = QVBoxLayout(dlg)
+        lay.setContentsMargins(10, 10, 10, 10)
+        view = SourceDirView(self.editor.toPlainText())
+        scroll = QScrollArea()
+        scroll.setWidget(view)
+        scroll.setWidgetResizable(True)
+        lay.addWidget(scroll)
+        dlg.resize(760, 420)
+        from .theme import qss, set_root_qss
+        set_root_qss(dlg, qss())
+        dlg.exec_()
+        return dlg
+
     def toggle_preview(self):
         """The note as the page it describes, with the notes and images it embeds."""
         if self._preview_on:
