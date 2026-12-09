@@ -247,3 +247,48 @@ def set_parent(vault, rel, parent):
         return False
     vault.write(rel, new)
     return True
+
+
+def block_bounds(text, pos):
+    """The run of lines around `pos`, bounded by blank lines: (start, end).
+
+    A caret sitting on the blank line between two blocks belongs to the block
+    above it, the way a cursor at the end of a paragraph does."""
+    pos = min(max(pos, 0), len(text))
+    if pos > 0 and text[pos:pos + 1] == "\n" and text[pos - 1:pos] == "\n":
+        pos -= 1
+    start = text.rfind("\n\n", 0, pos)
+    start = 0 if start < 0 else start + 2
+    end = text.find("\n\n", pos)
+    end = len(text) if end < 0 else end
+    return start, end
+
+
+def move_block(text, pos, direction):
+    """Swap the block under `pos` with the block above (-1) or below (+1).
+
+    Returns (new_text, new_pos), the caret still inside the same block so a
+    second press moves the same block again, or None when there is nothing to
+    swap with on that side."""
+    start, end = block_bounds(text, pos)
+    # a caret sitting on the blank line after a block still belongs to it
+    pos = min(max(pos, start), end)
+    if not text[start:end].strip():
+        return None
+    if direction < 0:
+        if start == 0:
+            return None
+        pstart, pend = block_bounds(text, start - 1)
+        above = text[pstart:pend]
+        if pend != start - 2 or not above.strip():
+            return None
+        new = text[:pstart] + text[start:end] + "\n\n" + above + text[end:]
+        return new, pstart + (pos - start)  # MUTANT
+    if end >= len(text):
+        return None
+    nstart, nend = block_bounds(text, end + 2)
+    below = text[nstart:nend]
+    if nstart != end + 2 or not below.strip():
+        return None
+    new = text[:start] + below + "\n\n" + text[start:end] + text[nend:]
+    return new, start + len(below) + 2 + (pos - start)

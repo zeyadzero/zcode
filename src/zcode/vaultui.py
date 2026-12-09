@@ -6,7 +6,7 @@ import os
 from PyQt5.QtCore import QSize, Qt, QTimer, pyqtSignal
 import math
 
-from PyQt5.QtGui import QBrush, QColor, QKeySequence, QPainter, QPen
+from PyQt5.QtGui import QBrush, QColor, QKeySequence, QPainter, QPen, QTextCursor
 from PyQt5.QtWidgets import (QDialog, QFileDialog, QGraphicsEllipseItem, QGridLayout,
                              QGraphicsScene, QGraphicsTextItem, QGraphicsView,
                              QHBoxLayout, QInputDialog, QLabel, QLineEdit,
@@ -76,10 +76,17 @@ class _NoteEditor(QPlainTextEdit):
 
     link_clicked = pyqtSignal(str)
     slash_requested = pyqtSignal(int)   # caret position the menu inserts at
+    block_move_requested = pyqtSignal(int)   # -1 up, +1 down: move the block
 
     def keyPressEvent(self, e):
         # "/" at the start of a line opens the block menu (row 40 / R37a). The
         # markdown for a heading, a to-do or a fence is not something to remember.
+        # Ctrl+Shift+Up/Down moves the block under the caret (row 40 / R37a):
+        # the markdown stays markdown, the block just changes place.
+        if (e.modifiers() & Qt.ControlModifier and e.modifiers() & Qt.ShiftModifier
+                and e.key() in (Qt.Key_Up, Qt.Key_Down)):
+            self.block_move_requested.emit(-1 if e.key() == Qt.Key_Up else 1)
+            return
         if e.text() == "/" and self._at_line_start():
             self.slash_requested.emit(self.textCursor().position())
             return
@@ -475,6 +482,7 @@ class VaultPage(QWidget):
         self.editor.setPlaceholderText("pick a note | اختر ملاحظة")
         self.editor.link_clicked.connect(self._open_link_name)
         self.editor.slash_requested.connect(self._slash_menu)
+        self.editor.block_move_requested.connect(self.move_block)
         # the source and the page it prints, side by side: the preview on the
         # right is the sheet of paper, not another reading view
         self.docsplit = QSplitter(Qt.Horizontal)
@@ -1296,6 +1304,27 @@ class VaultPage(QWidget):
             cur.setPosition(at + caret)
         self.editor.setTextCursor(cur)
         return md
+
+    def move_block(self, direction):
+        """Move the block under the caret one place up or down (row 40 / R37a)."""
+        from . import pages as _pages
+        text = self.editor.toPlainText()
+        cur = self.editor.textCursor()
+        got = _pages.move_block(text, cur.position(), direction)
+        if got is None:
+            set_textT(self.status, "nothing to move past | مفيش بلوك تاني في الاتجاه ده")
+            return False
+        new, newpos = got
+        cur.beginEditBlock()
+        cur.select(QTextCursor.Document)
+        cur.insertText(new)
+        cur.endEditBlock()
+        cur.clearSelection()
+        cur.setPosition(newpos)
+        self.editor.setTextCursor(cur)
+        set_textT(self.status, "block moved up | اتنقل البلوك لفوق" if direction < 0
+                  else "block moved down | اتنقل البلوك لتحت")
+        return True
 
     def open_daily(self):
         """Today's note: open it, or create it the first time (row 39 / R35e)."""
