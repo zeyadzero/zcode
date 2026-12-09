@@ -653,6 +653,11 @@ class MainWindow(HubHost, QMainWindow):
         self.recovery.clear_all()  # a clean quit leaves nothing to restore
 
     def _offer_recovery(self):
+        # Non-interactive runs (tests, smoke_boot, any scripted window build) must never
+        # meet this modal: it blocks until someone answers. ZCODE_RECOVERY=off leaves the
+        # backups untouched and simply does not ask.
+        if (os.environ.get("ZCODE_RECOVERY") or "").strip().lower() in ("off", "0", "no"):
+            return
         backups = self.recovery.backups()
         if not backups:
             return
