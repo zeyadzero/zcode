@@ -8,9 +8,12 @@
 # Usage: sh tools/run_suite.sh [seconds]
 #   seconds - how long to keep going (default 600). The log is appended and already
 #   recorded files are skipped, so the next call resumes where this one stopped.
+#   FILE_LIMIT=n in the environment raises the per-file cap (default 60s): the files
+#   recorded as "hit the 60s limit" are long tests, not failures, and need this pass.
 set -u
 LOG=${SUITE_LOG:-/tmp/suite_offscreen.log}
 BUDGET=${1:-600}
+FILE_LIMIT=${FILE_LIMIT:-60}
 export QT_QPA_PLATFORM=offscreen
 cd "$(dirname "$0")/.." || exit 1
 start=$(date +%s)
@@ -25,19 +28,21 @@ for f in test/*.py; do
         echo "budget reached after $ran file(s); run again to continue"
         exit 0
     fi
-    timeout 60 python3 "$f" > /tmp/suite_one.out 2>&1
+    timeout "$FILE_LIMIT" python3 "$f" > /tmp/suite_one.out 2>&1
     rc=$?
     plat=offscreen
     # The offscreen platform has no OpenGL at all, so a file that opens a real
     # WebEngine view dies with "Failed to create OpenGL context" (rc 134). That is
     # the runner's limit, not the app's: retry that file once on the Xvfb display
-    # and record which platform it needed.
+    # and record which platform it needed. The platform has to be switched too: the
+    # runner exports QT_QPA_PLATFORM=offscreen, so setting DISPLAY alone kept the file
+    # on offscreen and a test that measures the screen size failed for the wrong reason.
     if [ "$rc" -eq 134 ] && grep -q "Failed to create OpenGL context" /tmp/suite_one.out; then
-        DISPLAY=:99 timeout 60 python3 "$f" > /tmp/suite_one.out 2>&1
+        QT_QPA_PLATFORM=xcb DISPLAY=:99 timeout "$FILE_LIMIT" python3 "$f" > /tmp/suite_one.out 2>&1
         rc=$?
         plat="display:99"
     fi
-    line=$(grep -E "checks,|FAILS:|^PASS:|: [0-9]+ +FAIL: [0-9]+| OK$|^OK$" /tmp/suite_one.out | tail -1)
+    line=$(grep -E "checks,|FAILS[: ]|^PASS:|: [0-9]+ +FAIL: [0-9]+| OK$|^OK$" /tmp/suite_one.out | tail -1)
     # A script that only works with command-line arguments is a tool, not a test:
     # record it as "args" so it is counted apart instead of looking like a failure.
     if [ "$rc" -ne 0 ] && grep -q "sys.argv\[1\]" "$f" && grep -q "IndexError: list index out of range" /tmp/suite_one.out; then
@@ -45,7 +50,7 @@ for f in test/*.py; do
         ran=$((ran + 1))
         continue
     fi
-    [ "$rc" -eq 124 ] && line="hit the 60s limit"
+    [ "$rc" -eq 124 ] && line="hit the ${FILE_LIMIT}s limit"
     echo "$name rc=$rc plat=$plat :: $line" >> "$LOG"
     ran=$((ran + 1))
 done
