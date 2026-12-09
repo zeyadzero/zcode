@@ -25,6 +25,10 @@ os.environ["PATH"] = SH + "/bin:" + SH + ":" + os.environ["PATH"]
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PyQt5.QtWidgets import QApplication
+# the installer asks through danger.ask (a real QMessageBox.exec_) before it starts. Nobody
+# answers a dialog in a test, so answer "yes" here: this test is about the install path itself.
+import zcode.danger as _danger  # noqa: E402
+_danger.ask = lambda *a, **k: True
 app = QApplication(sys.argv)
 bad = []
 def chk(c, m):
@@ -46,7 +50,9 @@ P = w.tool_installer
 def row(tid): return [P.table.item(P._idx(tid), c).text() for c in range(4)]
 chk(w.tools_tabs.indexOf(P) >= 0, "Tool Installer tab exists")
 chk(wait(lambda: len(P.info) == len(TI.TOOLS), 60), "all %d tools detected" % len(TI.TOOLS))
-chk(len(TI.TOOLS) == 21, "21 tools in the list")
+# an independent count: the list grew from 21 to 29, and this line is what notices when
+# a tool is added or dropped without anyone thinking about the installer
+chk(len(TI.TOOLS) == 29, "%d tools in the list" % len(TI.TOOLS))
 real_git = shutil.which("git")
 chk(row("kubectl")[3] == "Download" and row("git")[3] == "apt" and "sudo" in P.table.item(P._idx("git"), 3).toolTip(), "Method cell is the short word, sentence in the tooltip")
 chk(P.info["git"][0] == bool(real_git) and (P.info["git"][1] or not real_git), "git state matches the machine: %s" % (P.info["git"][:2],))
