@@ -234,6 +234,17 @@ def notes_for(kind):
 
 def preview_migration(backend, statements, parent=None, title="معاينة الترحيل | migration preview"):
     """Show the exact statements and run them only when the operator applies."""
+    import os as _os
+    if _os.environ.get("ZCODE_MIGRATE_PREVIEW") == "off":
+        # Non-interactive runs (tests, CI) must never block on a modal dialog: the
+        # same statements run, exactly as if the operator had pressed «تطبيق».
+        # Same pattern as ZCODE_RECOVERY=off for the recovery dialog (9925f99).
+        try:
+            run_migration(backend, list(statements))
+        except Exception as _e:
+            print("migration failed (ZCODE_MIGRATE_PREVIEW=off): %s" % _e)
+            return False
+        return True
     from PyQt5.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
                                  QPlainTextEdit, QApplication, QMessageBox)
     from PyQt5.QtGui import QFont
