@@ -77,6 +77,15 @@ class _NoteEditor(QPlainTextEdit):
     link_clicked = pyqtSignal(str)
     slash_requested = pyqtSignal(int)   # caret position the menu inserts at
     block_move_requested = pyqtSignal(int)   # -1 up, +1 down: move the block
+    block_drag_requested = pyqtSignal(int, int)   # drag a block onto another block
+
+    HANDLE_W = 14   # the strip on the left edge where a block is grabbed by hand
+
+    def __init__(self, *a, **kw):
+        super().__init__(*a, **kw)
+        self._handle_block = None
+        self._drag_from = None
+        self.viewport().setMouseTracking(True)   # the handle follows the mouse, not a press
 
     def keyPressEvent(self, e):
         # "/" at the start of a line opens the block menu (row 40 / R37a). The
@@ -92,12 +101,44 @@ class _NoteEditor(QPlainTextEdit):
             return
         super().keyPressEvent(e)
 
+    def paintEvent(self, e):
+        super().paintEvent(e)
+        if self._handle_block is not None and self._handle_block.isValid():
+            g = self.blockBoundingGeometry(self._handle_block).translated(self.contentOffset())
+            qp = QPainter(self.viewport())
+            qp.setPen(QPen(QColor(150, 150, 150, 140)))
+            qp.drawText(2, int(g.top()) + self.fontMetrics().ascent(), "\u28ff")
+            qp.end()
+
     def _at_line_start(self):
         cur = self.textCursor()
         before = self.toPlainText()[cur.block().position():cur.position()]
         return before.strip() == ""
 
+    def _block_at(self, pos):
+        """The block under a viewport point, for the handle and the drop target."""
+        return self.cursorForPosition(pos).block()
+
+    def mouseMoveEvent(self, e):
+        # the handle follows the block under the mouse, so the thing you can grab
+        # is the thing you are pointing at
+        b = self._block_at(e.pos())
+        if b is not self._handle_block:
+            self._handle_block = b
+            self.viewport().update()
+        super().mouseMoveEvent(e)
+
+    def mousePressEvent(self, e):
+        if e.button() == Qt.LeftButton and e.x() < self.HANDLE_W:
+            self._drag_from = self.cursorForPosition(e.pos()).position()
+            return
+        super().mousePressEvent(e)
+
     def mouseReleaseEvent(self, e):
+        if self._drag_from is not None and e.button() == Qt.LeftButton:
+            src, self._drag_from = self._drag_from, None
+            self.block_drag_requested.emit(src, self.cursorForPosition(e.pos()).position())
+            return
         if e.modifiers() & Qt.ControlModifier:
             text = self.toPlainText()
             pos = self.cursorForPosition(e.pos()).position()
@@ -483,6 +524,7 @@ class VaultPage(QWidget):
         self.editor.link_clicked.connect(self._open_link_name)
         self.editor.slash_requested.connect(self._slash_menu)
         self.editor.block_move_requested.connect(self.move_block)
+        self.editor.block_drag_requested.connect(self.drag_block)
         # the source and the page it prints, side by side: the preview on the
         # right is the sheet of paper, not another reading view
         self.docsplit = QSplitter(Qt.Horizontal)
@@ -1324,6 +1366,26 @@ class VaultPage(QWidget):
         self.editor.setTextCursor(cur)
         set_textT(self.status, "block moved up | اتنقل البلوك لفوق" if direction < 0
                   else "block moved down | اتنقل البلوك لتحت")
+        return True
+
+    def drag_block(self, src, target):
+        """A block dragged by hand onto another block (row 40 / R37a)."""
+        from . import pages as _pages
+        text = self.editor.toPlainText()
+        got = _pages.move_block_to(text, src, target)
+        if got is None:
+            set_textT(self.status, "the block did not move | البلوك مامشيش")
+            return False
+        new, newpos = got
+        cur = self.editor.textCursor()
+        cur.beginEditBlock()
+        cur.select(QTextCursor.Document)
+        cur.insertText(new)
+        cur.endEditBlock()
+        cur.clearSelection()
+        cur.setPosition(newpos)
+        self.editor.setTextCursor(cur)
+        set_textT(self.status, "block moved by hand | البلوك اتنقل بالسحب")
         return True
 
     def open_daily(self):

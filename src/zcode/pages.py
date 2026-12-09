@@ -292,3 +292,40 @@ def move_block(text, pos, direction):
         return None
     new = text[:start] + below + "\n\n" + text[start:end] + text[nend:]
     return new, start + len(below) + 2 + (pos - start)
+
+
+def block_ranges(text):
+    """Every block of the note as (start, end): the runs of lines between blank lines."""
+    import re as _re
+    out, start = [], 0
+    for m in _re.finditer(r"\n[ \t]*\n", text):
+        out.append((start, m.start()))
+        start = m.end()
+    out.append((start, len(text)))
+    return [(a, b) for a, b in out if text[a:b].strip()]
+
+
+def move_block_to(text, pos, target):
+    """Drag the block under `pos` onto the block under `target`.
+
+    Returns (new_text, new_pos) with the caret inside the block that moved, or
+    None when both points are in the same block (a drag that goes nowhere)."""
+    rs = block_ranges(text)
+    if not rs:
+        return None
+
+    def idx(p):
+        for i, (a, b) in enumerate(rs):
+            if a <= p <= b:
+                return i
+        return len(rs) - 1
+
+    i, j = idx(pos), idx(target)
+    if i == j:
+        return None
+    blocks = [text[a:b] for a, b in rs]
+    moved = blocks.pop(i)
+    blocks.insert(j, moved)
+    new = "\n\n".join(blocks)
+    start = sum(len(b) + 2 for b in blocks[:j])
+    return new, start + min(pos - rs[i][0], len(moved))
