@@ -55,12 +55,50 @@ check("failed import left data unchanged", p._backends["A"].execute("select coun
 captured = []
 QMenu.exec_ = lambda self, *a, **k: captured.append([x.text() for x in self.actions()])
 ci = items["A"]
-# find a table child
+# find a table node: the schema tree fills level by level from a worker, so open the
+# levels the way a person does and look through the whole subtree, not just the first one.
+def _walk(root):
+    out, stack = [], [root]
+    while stack:
+        n = stack.pop()
+        for i in range(n.childCount()):
+            c = n.child(i)
+            out.append(c)
+            stack.append(c)
+    return out
+
+
+import time
+from PyQt5.QtWidgets import QApplication as _QA
+
+
+def pump(sec=0.3):
+    _t0 = time.time()
+    while time.time() - _t0 < sec:
+        _QA.instance().processEvents()
+        time.sleep(0.02)
+
+
 tbl = None
-for i in range(ci.childCount()):
-    d = ci.child(i).data(0, 0x100)
-    if isinstance(d, dict) and d.get("table") == "pets":
-        tbl = ci.child(i)
+_end = time.time() + 20
+while time.time() < _end and tbl is None:
+    for n in _walk(ci):
+        d = n.data(0, 0x100)
+        if isinstance(d, dict) and d.get("table") == "pets":
+            tbl = n
+            break
+    if tbl is not None:
+        break
+    opened = False
+    for n in _walk(ci):
+        if n.childCount() == 1 and n.child(0).text(0).strip() in ("\u2026", "..."):
+            n.setExpanded(True)
+            p.tree._expand_item(n) if hasattr(p.tree, "_expand_item") else p.tree.refresh_node(n)
+            opened = True
+    if not opened and not ci.isExpanded():
+        ci.setExpanded(True)
+        p._populate_schema(ci, "A")
+    pump(0.3)
 p.tree.visualItemRect = lambda it: p.tree.visualItemRect.__class__  # unused
 p.tree.itemAt = lambda pos, _it=[tbl, ci]: _it.pop(0)
 p._tree_menu(QPoint(1, 1)); p._tree_menu(QPoint(1, 1))
