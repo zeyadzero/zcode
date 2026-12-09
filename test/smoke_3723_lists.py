@@ -56,7 +56,9 @@ p1 = dbclient.DBPanel() if hasattr(dbclient, "DBPanel") else None
 if p1 is not None:
     p1._reload()
     names = [p1.tree.topLevelItem(i).text(0) for i in range(p1.tree.topLevelItemCount())]
-    chk("dbclient tree: 3 distinct", names == ["prod-pg (postgres)", "cache-redis (redis)", "metrics-mysql (mysql)"], str(names))
+    # the tree writes "name  (type)" with two spaces before the parenthesis - that is the
+    # convention in every dbtree/explorer label (8 places), so the test follows it.
+    chk("dbclient tree: 3 distinct", names == ["prod-pg  (postgres)", "cache-redis  (redis)", "metrics-mysql  (mysql)"], str(names))
     p1.setParent(None); p1.deleteLater(); app.processEvents()
     p2 = dbclient.DBPanel()
     p2._reload()
