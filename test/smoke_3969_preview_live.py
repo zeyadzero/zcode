@@ -44,12 +44,50 @@ ck("<script>" not in body3, "a cell's html was passed through: %r" % body3)
 ck("&lt;script&gt;" in body3, "a cell's angle brackets were not escaped")
 
 # -- what Zeyad saw on the frame: order, alignment, and no phantom table ----
-body_ar = notepreview.render(v, "t.md", rtl=True)
-ck('dir="rtl"' in body_ar, "an Arabic table is not laid out right to left: %r" % body_ar[:120])
-ck('align="center"' in body_ar, "the :---: column carries no centre alignment")
+# the order is measured where it lands, not read off the html: the pane draws in a
+# right-to-left widget, and that is what moved a column the last time
+from PyQt5.QtWidgets import QTextBrowser
+from PyQt5.QtGui import QTextTable
+from PyQt5.QtCore import Qt
 
-body_ltr = notepreview.render(v, "t.md")
-ck('dir="rtl"' not in body_ltr, "an English table was mirrored")
+def header_positions(html_body):
+    """(header cell text, physical x of its cell) for the first table on the page."""
+    b = QTextBrowser()
+    b.setLayoutDirection(Qt.RightToLeft)
+    b.resize(760, 420)
+    b.setHtml(html_body)
+    b.show()
+    QTest.qWait(200)
+    doc = b.document()
+    found = []
+    def rec(fr):
+        for ch in fr.childFrames():
+            if isinstance(ch, QTextTable):
+                found.append(ch)
+            rec(ch)
+    rec(doc.rootFrame())
+    out = []
+    if found:
+        t = found[0]
+        for c in range(t.columns()):
+            cur = t.cellAt(0, c).firstCursorPosition()
+            out.append((cur.block().text(), b.cursorRect(cur).x()))
+    b.close()
+    return out
+
+body_order = notepreview.render(v, "t.md", rtl=True)
+pos = header_positions(body_order)
+ck(len(pos) == 2, "the measured table has %d header cells, expected 2" % len(pos))
+if len(pos) == 2:
+    by_text = dict(pos)
+    ck(by_text.get("الاسم", -1) > by_text.get("العدد", -1),
+       "the source's first column is not the rightmost on screen: %r" % (pos,))
+body_ltr_order = notepreview.render(v, "t.md")
+pos_ltr = header_positions(body_ltr_order)
+if len(pos_ltr) == 2:
+    by_text = dict(pos_ltr)
+    ck(by_text.get("الاسم", -1) < by_text.get("العدد", -1),
+       "an English table was mirrored: %r" % (pos_ltr,))
 
 # four columns, one of each kind, so every alignment has to show up
 open(os.path.join(root, "a.md"), "w", encoding="utf-8").write(
@@ -58,10 +96,15 @@ body_a = notepreview.render(v, "a.md", rtl=True)
 ck('align="left"' in body_a, "the :--- column carries no left alignment")
 ck(body_a.count('align="center"') == 2, "centre appears %d times, expected 2 (th and td)"
    % body_a.count('align="center"'))
-ck(body_a.count('align="right"') == 2, "right appears %d times, expected 2 (th and td)"
+ck(body_a.count('align="right"') >= 2, "right appears %d times, expected at least 2"
    % body_a.count('align="right"'))
 ck(body_a.count('align="left"') == 2, "left appears %d times, expected 2 (th and td)"
    % body_a.count('align="left"'))
+# every cell carries an alignment: a cell without one is the one Qt mirrors by itself
+ck(len(re.findall(r"<th ", body_a)) == 4, "a header cell has no alignment: %d of 4"
+   % len(re.findall(r"<th ", body_a)))
+ck(len(re.findall(r"<td ", body_a)) == 4, "a body cell has no alignment: %d of 4"
+   % len(re.findall(r"<td ", body_a)))
 
 # one table in the text is one table on the page: nothing is drawn twice
 text_two = "| س | ص |\n|---|---|\n| 1 | 2 |\n\nبينهم\n\n| ع | غ |\n|---|---|\n| 3 | 4 |\n"

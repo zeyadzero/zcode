@@ -62,11 +62,15 @@ def _is_sep(line):
 def _table(header, seps, rows, rtl=False):
     """A markdown table as HTML. The dashes carry the column alignment.
 
-    Qt's rich text takes a cell's alignment from the `align` attribute, not from a
-    `text-align` style (measured: style left every cell at the default), and it
-    takes the column order from `dir` on the table, not from `direction` in CSS.
-    So the Arabic table is drawn with dir="rtl" and the first column lands on the
-    right, where an Arabic reader starts.
+    Measured on this Qt build: `dir="rtl"` on the table sets its layout direction
+    but leaves the cells in model order, and a cell with no `align` attribute is
+    then mirrored by the pane's own right-to-left direction while a cell that has
+    one is not. The result was one table mirrored and the next one not.
+
+    So nothing is left to Qt's mirroring: for a right-to-left table the cells are
+    written in reverse order (the first column of the source ends up the rightmost
+    cell on screen) and every cell carries an explicit alignment - the dashes when
+    there are any, and the side the reader starts from when there are not.
     """
     def align(c):
         c = c.strip()
@@ -78,18 +82,26 @@ def _table(header, seps, rows, rtl=False):
             return "left"
         return ""
 
-    aligns = [align(c) for c in seps]
+    start = "right" if rtl else "left"
+    aligns = [(align(c) or start) for c in seps]
 
     def row(cells, tag):
+        cells = list(cells)
+        if rtl:
+            cells = cells[::-1]
+            aligns_row = aligns[::-1]
+        else:
+            aligns_row = aligns
         out = []
         for i, c in enumerate(cells):
-            a = aligns[i] if i < len(aligns) else ""
-            attr = ' align="%s"' % a if a else ""
-            out.append("<%s%s>%s</%s>" % (tag, attr, _inline(c), tag))
+            a = aligns_row[i] if i < len(aligns_row) else start
+            out.append('<%s align="%s">%s</%s>' % (tag, a, _inline(c), tag))
         return "<tr>%s</tr>" % "".join(out)
 
+    # dir on the table puts the block itself on the reader's side; the column
+    # order is already reversed above, so nothing is reversed twice
     return ('<table%s><thead>%s</thead><tbody>%s</tbody></table>'
-            % (' dir="rtl"' if rtl else "", row(header, "th"),
+            % (' dir="rtl" align="right"' if rtl else "", row(header, "th"),
                "".join(row(r, "td") for r in rows)))
 
 
