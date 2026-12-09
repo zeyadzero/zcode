@@ -20,9 +20,17 @@ def check(name, ok, extra=""):
         fails.append("%s %s" % (name, extra))
 
 TEXT = "- نقطة first\n- second first\n"
-v = srcdir.SourceDirView(TEXT)
-v.resize(600, 140); v.move(0, 0); v.show()
-QTest.qWaitForWindowActive(v, 1500); v.setFocus(); QTest.qWait(150)
+# Measured inside the real dialog, not a bare widget: the app theme gives the
+# dialog a different font (Segoe UI, 18px row) from a bare widget (Sans Serif 9pt,
+# 17px row), and the cell widths follow the font.
+from zcode.srcdir import SourceViewDialog
+from zcode.theme import qss, set_root_qss
+dlg = SourceViewDialog(TEXT)
+set_root_qss(dlg, qss())
+dlg.resize(760, 420); dlg.show()
+QTest.qWaitForWindowActive(dlg, 1500)
+v = dlg.view
+v.activateWindow(); v.setFocus(); QTest.qWait(200)
 fm = v.fontMetrics()
 raw, lay, d, start = v._lines[0]
 ln = lay.lineAt(0)
