@@ -107,7 +107,10 @@ for _pi in _idx:
         tabs.setCurrentWidget(pg); pump(.3)
         try: w.grab() .save(os.path.join(OUT, "%s_%s.png" % (kind, safe)))
         except Exception: pass
-        btns = [b for b in pg.findChildren(QPushButton) + pg.findChildren(QToolButton) if b.isEnabled() and b.isVisibleTo(pg) and not b.objectName().startswith("qt_")]
+        # isVisibleTo() is true for a widget that is hidden inside a shown parent (the find bar's
+# replace-all button, for instance), and clicking one of those proves nothing: it is not on
+# screen. isVisible() is the question the sweep is asking.
+        btns = [b for b in pg.findChildren(QPushButton) + pg.findChildren(QToolButton) if b.isEnabled() and b.isVisible() and not b.objectName().startswith("qt_")]
         rec_["buttons"] = len(btns)
         for b in btns:
             label = (b.text() or b.toolTip() or b.objectName() or "?").replace("&", "")[:40]
