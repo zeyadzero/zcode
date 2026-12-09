@@ -147,16 +147,96 @@ def sql_drop_index(kind, table, name):
     return ["DROP INDEX %s" % _i(kind, name)]
 
 
+SQLITE_REBUILD_WARNING = (
+    "إعادة بناء جدول على SQLite: الصفوف تُنسخ إلى جدول جديد، والجدول القديم يُمسح، والقيد الجديد "
+    "يتحقق أثناء النسخ. العملية لا تُرجَع بعد ما تبدأ، والقيود الأجنبية تُوقف أثناء البناء وتُرجَع بعده. "
+    "| rebuilding a table on SQLite: the rows are copied into a new table, the old table is dropped, and the "
+    "new constraint is checked while copying. Once it starts it cannot be undone, and foreign keys are "
+    "switched off during the rebuild and switched back on afterwards.")
+
+
+def sqlite_rebuild_statements(backend, table, extra_items):
+    """The exact statements that rebuild one SQLite table with new body items.
+
+    SQLite has no ALTER for constraints, so the table is rebuilt: a new table
+    with the same columns plus the new item, the rows copied into it (the copy
+    validates them), the old table dropped and the new one renamed back, then
+    the indexes and triggers recreated. Returning the text - rather than
+    running it - is what makes the rebuild previewable before it starts.
+    """
+    import re
+    from . import dbstudio
+    head, items, tail = dbstudio._sqlite_parts(backend, table)
+    tmp = table + "__zc_new"
+    head2 = re.sub(r'(?is)^(\s*CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?)("[^"]+"|`[^`]+`|\[[^\]]+\]|\S+)',
+                   lambda m: m.group(1) + dbstudio.qident("SQLite", tmp), head, count=1)
+    create = "%s(%s)%s" % (head2, ", ".join(list(items) + list(extra_items)), tail)
+    extra = [r[0] for r in backend.execute(
+        "SELECT sql FROM sqlite_master WHERE tbl_name='%s' AND type IN ('index','trigger') AND sql IS NOT NULL"
+        % dbstudio._esc(table))[1]]
+
+    def q(n):
+        return dbstudio.qident("SQLite", n)
+
+    out = [create,
+           "INSERT INTO %s SELECT * FROM %s" % (q(tmp), q(table)),
+           "DROP TABLE %s" % q(table),
+           "ALTER TABLE %s RENAME TO %s" % (q(tmp), q(table))]
+    out += extra
+    return out
+
+
+def is_sqlite_rebuild(statements):
+    """True when these statements are a SQLite table rebuild, not plain ALTERs."""
+    for s in statements:
+        u = s.lstrip().upper()
+        if u.startswith("ALTER TABLE") and "__ZC_NEW" in u:
+            return True
+    return False
+
+
+def run_sqlite_rebuild(backend, statements):
+    """Run a rebuild as one unit: foreign keys off, one transaction, and a
+    failure rolls the whole thing back so the old table stays as it was."""
+    db = getattr(backend, "_db", None)
+    if db is None:
+        raise RuntimeError("لا يوجد اتصال | no connection")
+    old_iso = db.isolation_level
+    db.isolation_level = None
+    cur = db.cursor()
+    current = None
+    try:
+        cur.execute("PRAGMA foreign_keys=OFF")
+        cur.execute("BEGIN")
+        for current in statements:
+            cur.execute(current)
+        cur.execute("COMMIT")
+    except Exception as e:
+        try:
+            cur.execute("ROLLBACK")
+        except Exception:
+            pass
+        raise RuntimeError("%s\n\n%s" % (e, current))
+    finally:
+        try:
+            cur.execute("PRAGMA foreign_keys=ON")
+        except Exception:
+            pass
+        db.isolation_level = old_iso
+    return statements
+
+
 def sql_add_constraint(backend, table, ctype, name=None, columns=None, expr=None,
                        ref_table=None, ref_cols=None, on_delete=None, on_update=None):
     from . import dbstudio
     kind = backend.kind
-    if kind == "SQLite":
-        raise RuntimeError(
-            "إضافة قيد على SQLite تعيد بناء الجدول ولا يمكن معاينتها قبل التنفيذ | "
-            "adding a constraint on SQLite rebuilds the table and cannot be previewed first")
     clause = dbstudio._constraint_clause(kind, ctype, name, columns, expr, ref_table,
                                          ref_cols, on_delete, on_update)
+    if kind == "SQLite":
+        if ctype.upper() == "PRIMARY KEY" and any(
+                c[1] == "PRIMARY KEY" for c in dbstudio.list_constraints(backend, table)):
+            raise RuntimeError("الجدول عنده مفتاح أساسي بالفعل | the table already has a primary key")
+        return sqlite_rebuild_statements(backend, table, [clause])
     return ["ALTER TABLE %s ADD %s" % (_t(kind, table), clause)]
 
 
@@ -235,12 +315,14 @@ def notes_for(kind):
 def preview_migration(backend, statements, parent=None, title="معاينة الترحيل | migration preview"):
     """Show the exact statements and run them only when the operator applies."""
     import os as _os
+    danger = is_sqlite_rebuild(statements)
+    runner = run_sqlite_rebuild if danger else run_migration
     if _os.environ.get("ZCODE_MIGRATE_PREVIEW") == "off":
         # Non-interactive runs (tests, CI) must never block on a modal dialog: the
         # same statements run, exactly as if the operator had pressed «تطبيق».
         # Same pattern as ZCODE_RECOVERY=off for the recovery dialog (9925f99).
         try:
-            run_migration(backend, list(statements))
+            runner(backend, list(statements))
         except Exception as _e:
             print("migration failed (ZCODE_MIGRATE_PREVIEW=off): %s" % _e)
             return False
@@ -252,6 +334,12 @@ def preview_migration(backend, statements, parent=None, title="معاينة ال
     d.setWindowTitle(title)
     d.resize(760, 420)
     lay = QVBoxLayout(d)
+    if danger:
+        from .i18n import T as _T
+        warn = QLabel(_T(SQLITE_REBUILD_WARNING))
+        warn.setWordWrap(True)
+        warn.setStyleSheet("color:#a11;font-weight:bold")
+        lay.addWidget(warn)
     lay.addWidget(QLabel("سيُنفَّذ هذا النص بالحرف | this is the exact text that will run:"))
     te = QPlainTextEdit("\n".join(s.rstrip().rstrip(";") + ";" for s in statements))
     te.setReadOnly(True)
@@ -268,7 +356,8 @@ def preview_migration(backend, statements, parent=None, title="معاينة ال
     row = QHBoxLayout()
     cp = QPushButton("نسخ | copy")
     cp.clicked.connect(lambda: QApplication.clipboard().setText(te.toPlainText()))
-    apply_b = QPushButton("تطبيق | apply")
+    apply_b = QPushButton("أعد بناء الجدول الآن | rebuild the table now" if danger
+                         else "تطبيق | apply")
     cancel = QPushButton("إلغاء | cancel")
     row.addWidget(cp)
     row.addStretch(1)
@@ -279,7 +368,7 @@ def preview_migration(backend, statements, parent=None, title="معاينة ال
 
     def _apply():
         try:
-            run_migration(backend, list(statements))
+            runner(backend, list(statements))
         except Exception as e:
             QMessageBox.warning(d, "فشل التنفيذ | migration failed", "%s" % e)
             return
