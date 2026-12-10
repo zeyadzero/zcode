@@ -11,7 +11,8 @@ from PyQt5.QtWidgets import (QDialog, QFileDialog, QGraphicsEllipseItem, QGridLa
                              QGraphicsScene, QGraphicsTextItem, QGraphicsView,
                              QHBoxLayout, QInputDialog, QLabel, QLineEdit,
                              QListWidget, QListWidgetItem, QMenu, QPlainTextEdit,
-                             QFrame, QHeaderView, QScrollArea, QTextBrowser, QShortcut,
+                             QFrame, QHeaderView, QKeySequenceEdit, QScrollArea, QTextBrowser,
+                             QShortcut,
                              QPushButton, QSplitter, QTabWidget, QTableWidget,
                              QTableWidgetItem, QTreeWidget,
                              QTreeWidgetItem, QVBoxLayout, QWidget)
@@ -729,11 +730,16 @@ class VaultPage(QWidget):
         "page_goto": "go to page | روح لصفحة",
     }
 
+    def keys_path(self):
+        return os.path.join(os.path.expanduser("~"), ".config", "zcode", "shortcuts.json")
+
     def _install_shortcuts(self):
         """Attach one QShortcut per action and print the key on the button it
         duplicates. Without this the panel's actions were mouse-only."""
+        from . import keys as _keys
         self._shortcuts = []
-        for seq, name, btn_attr in self.SHORTCUTS:
+        rows, self._key_problems = _keys.merge(self.SHORTCUTS, _keys.load(self.keys_path()))
+        for seq, name, btn_attr in rows:
             sc = QShortcut(QKeySequence(seq), self)
             sc.setObjectName("vault_shortcut_" + name)
             # only while the cursor is inside this page: the app has its own
@@ -807,6 +813,21 @@ class VaultPage(QWidget):
         self.page_btn_view.setChecked(self.page_scroll.isVisible())
         return self.page_scroll.isVisible()
 
+    def shortcut_rows_named(self):
+        """(label, action name, key) — the list the editor edits, with the action
+        name kept so a changed key can be saved against the right action."""
+        out = []
+        for seq, name, btn_attr in self.SHORTCUTS:
+            if name in self.SHORTCUT_LABELS:
+                out.append((T(self.SHORTCUT_LABELS[name]), name, seq))
+                continue
+            w = getattr(self, btn_attr, None) if btn_attr else None
+            if w is None:
+                continue
+            label = w.placeholderText() if isinstance(w, QLineEdit) else w.text()
+            out.append((T(label), name, seq))
+        return out
+
     def shortcut_rows(self):
         """The key list as it is shown to a person: the action in the language on
         screen, and the key. Both come from the live buttons, so the list cannot
@@ -840,16 +861,61 @@ class VaultPage(QWidget):
         dlg.setWindowTitle(T("Keyboard shortcuts | اختصارات لوحة المفاتيح"))
         lay = QVBoxLayout(dlg)
         grid = QGridLayout()
-        for r, (label, seq) in enumerate(self.shortcut_rows()):
-            name = QLabel(label)
-            key = QLabel(seq)
-            key.setObjectName("hint")
-            grid.addWidget(name, r, 0)
-            grid.addWidget(key, r, 1)
+        edits = []
+        for r, (label, action, seq) in enumerate(self.shortcut_rows_named()):
+            grid.addWidget(QLabel(label), r, 0)
+            ed = QKeySequenceEdit(QKeySequence(seq))
+            ed.setObjectName("vault_key_" + action)
+            grid.addWidget(ed, r, 1)
+            edits.append((action, seq, ed))
         lay.addLayout(grid)
+        note = QLabel(T("press the key you want in a box, then Save | دوس المفتاح اللي عايزه في الخانة وبعدين احفظ"))
+        note.setObjectName("hint")
+        note.setWordWrap(True)
+        lay.addWidget(note)
+        rowb = QHBoxLayout()
+        ok = QPushButton(T("Save | حفظ"))
+        rowb.addWidget(ok)
+        back = QPushButton(T("Back to the shipped keys | رجّع الأصلي"))
+        rowb.addWidget(back)
         close = QPushButton(T("Close | إغلاق"))
         close.clicked.connect(dlg.accept)
-        lay.addWidget(close)
+        rowb.addWidget(close)
+        lay.addLayout(rowb)
+
+        def do_save():
+            from . import keys as _keys
+            over = {}
+            for action, was, ed in edits:
+                now = ed.keySequence().toString()
+                if now and now != was:
+                    over[action] = now
+            # a key another action already answers to is not saved at all, so the
+            # next start does not refuse the same change again in silence
+            _rows, _probs = _keys.merge(self.SHORTCUTS, over)
+            for _name, _other, _key in _probs:
+                over.pop(_name, None)
+            _keys.save(self.keys_path(), over)
+            self._install_shortcuts()
+            if self._key_problems:
+                bad = " · ".join("%s=%s" % (n, k) for n, _o, k in self._key_problems)
+                set_textT(self.status, "some keys were kept as they were (already taken): %s | "
+                                       "مفاتيح فضلت زي ما هي لأنها كانت محجوزة: %s" % (bad, bad))
+            else:
+                set_textT(self.status, "keys saved | المفاتيح اتحفظت")
+            dlg.accept()
+
+        def do_reset():
+            from . import keys as _keys
+            _keys.save(self.keys_path(), {})
+            self._install_shortcuts()
+            for action, was, ed in edits:
+                ed.setKeySequence(QKeySequence(was))
+            set_textT(self.status, "keys back to the shipped ones | المفاتيح رجعت زي الأصل")
+
+        ok.clicked.connect(do_save)
+        back.clicked.connect(do_reset)
+        dlg.resize(520, 420)
         dlg.exec_()
 
     def edit_properties(self):
