@@ -1113,8 +1113,12 @@ class CodeEditor(QsciScintilla):
         dlg.setWindowTitle(T("Breakpoint | نقطة توقف"))
         dlg.setMinimumWidth(460)
         v = QVBoxLayout(dlg)
-        v.addWidget(QLabel(T("Line %d" % (line + 1)) + "  ·  " + self.file_path.rsplit("/", 1)[-1]
-                           if getattr(self, "file_path", None) else T("Line %d" % (line + 1))))
+        # Row 205: "Line %d" carried one language, so the breakpoint dialog said "Line 12"
+        # in an Arabic session and could never follow a switch. Both sides of the pair
+        # keep the %d, and the format runs on the side T() picked.
+        _ln = T("Line %d | سطر %d") % (line + 1)
+        v.addWidget(QLabel(_ln + "  ·  " + self.file_path.rsplit("/", 1)[-1]
+                           if getattr(self, "file_path", None) else _ln))
         v.addWidget(QLabel(T("Condition: stop only when it is true (empty = always stop) | "
                              "الشرط: يتوقف فقط عندما يكون صحيحًا (فارغ = يتوقف دائمًا)")))
         cond = QLineEdit(cur.get("condition", ""))
