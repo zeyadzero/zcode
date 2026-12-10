@@ -19,7 +19,7 @@ def ck(ok, what, detail=""):
     print(("PASS " if ok else "FAIL ") + what + ("  " + detail if detail else ""))
     if not ok: bad += 1
 
-T = remotefs.RemoteTarget
+T = remotefs.Target
 ssh = T(kind="ssh", host="example.org", user="root", port="2222", key="~/.ssh/id_ed25519")
 ck(ssh.argv("ls /")[:1] == ["ssh"], "ssh goes through the stock OpenSSH client", str(ssh.argv("ls /")[:3]))
 ck("BatchMode=yes" in ssh.argv("ls /"), "no password means no prompt can hang it")
@@ -42,11 +42,7 @@ ck(ka[:2] == ["kubectl", "exec"] and "-n" in ka and "prod" in ka and "-c" in ka 
 ck(k.shell_argv()[-1] == "sh" and "-it" in k.shell_argv(), "the pod shell is interactive")
 
 # the panel: four kinds, the stack follows, and the root button says Sudo only on ssh
-pn = remotepanel.SSHPanel() if hasattr(remotepanel, "SSHPanel") else None
-if pn is None:
-    import inspect
-    cls = [o for n, o in vars(remotepanel).items() if isinstance(o, type) and issubclass(o, remotepanel.WorkspacePanel) and o is not remotepanel.WorkspacePanel]
-    pn = cls[-1]()
+pn = remotepanel.SSHBrowser()
 kinds = [pn.kind.itemData(i) for i in range(pn.kind.count())]
 print("KINDS", kinds)
 ck(kinds == ["ssh", "docker", "podman", "k8s"], "the panel offers all four kinds", str(kinds))
@@ -60,7 +56,7 @@ ck(pages[1] == pages[2] and pages[0] != pages[1] and pages[3] not in (pages[0], 
 pn.kind.setCurrentIndex(0); app.processEvents()
 ck("Sudo" in pn.root_btn.text() or "سودو" in pn.root_btn.text(), "on ssh the switch is Sudo", pn.root_btn.text())
 pn.kind.setCurrentIndex(1); app.processEvents()
-ck("Root" in pn.root_btn.text() or "الجذر" in pn.root_btn.text(), "on a container the switch is Root", pn.root_btn.text())
+ck("الجذر" in pn.root_btn.text() and " | " not in pn.root_btn.text(), "on a container the switch is Root, in one language", pn.root_btn.text())
 
 print("%d checks, %d failed" % (16, bad))
 sys.exit(1 if bad else 0)

@@ -250,6 +250,10 @@ class WorkspacePanel(QWidget):
         k = self.kind.currentData()
         self.stack.setCurrentIndex(0 if k == "ssh" else (2 if k == "k8s" else 1))
         self.list_btn.setVisible(k != "ssh")
+        # the switch is per connection and its wording depends on the kind:
+        # Sudo on ssh, Root on a container. Reset it here so it is right before
+        # the first connect too, not only after one.
+        self._fresh_connection()
 
     def current_target(self):
         k = self.kind.currentData()
@@ -344,7 +348,7 @@ class WorkspacePanel(QWidget):
 
     def _fresh_connection(self):
         self.root_btn.blockSignals(True); self.root_btn.setChecked(False); self.root_btn.blockSignals(False)
-        set_textT(self.root_btn, "Sudo | سودو" if self.kind.currentData() == "ssh" else "Root | root")
+        set_textT(self.root_btn, "Sudo | سودو" if self.kind.currentData() == "ssh" else "Root | الجذر")
 
     def connect_target(self):
         self._fresh_connection()
