@@ -1036,7 +1036,8 @@ class VaultPage(QWidget):
         if not self.vault.exists():
             set_textT(self.status, "open a library first | افتح مكتبة أولًا")
             return [], []
-        commands, problems = extapi.load(self.vault, status=self.status)
+        commands, problems = extapi.load(self.vault, status=self.status,
+                                         current=lambda: self.current)
         self.extensions = commands
         self.extension_problems = problems
         if problems:
@@ -1059,7 +1060,10 @@ class VaultPage(QWidget):
         """The extension commands as palette rows."""
         rows = []
         for c in getattr(self, "extensions", []):
-            rows.append((c["name"], c.get("keys", ""), self._extension_runner(c)))
+            # an extension names its command however it likes; a name written as a
+            # pair ("ar | en") is shown in the language the panel is in, like every
+            # other label in it, instead of both at once
+            rows.append((T(c["name"]), c.get("keys", ""), self._extension_runner(c)))
         return rows
 
     def _extension_runner(self, command):

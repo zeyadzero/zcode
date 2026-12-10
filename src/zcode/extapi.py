@@ -18,9 +18,10 @@ class Api:
     """What an extension is handed. Small on purpose: everything here is something
     the panel itself does."""
 
-    def __init__(self, vault, status=None):
+    def __init__(self, vault, status=None, current=None):
         self.vault = vault
         self._status = status
+        self._current = current
         self.commands = []
 
     # -- what an extension can do --------------------------------------
@@ -30,6 +31,14 @@ class Api:
             raise ExtensionError("the command %r has nothing to run" % name)
         self.commands.append({"name": name, "run": run, "keys": keys})
         return run
+
+    def current_note(self):
+        """The note open in the panel, or "" when none is. A command that cannot
+        tell which note is open cannot act on the one the person is looking at."""
+        try:
+            return (self._current() or "") if callable(self._current) else ""
+        except Exception:
+            return ""
 
     def list_notes(self):
         return self.vault.notes()
@@ -64,13 +73,13 @@ def discover(vault_root):
     return [os.path.join(d, f) for f in sorted(names)]
 
 
-def load(vault, status=None):
+def load(vault, status=None, current=None):
     """Run every extension in the library and collect what they registered.
 
     Returns (commands, problems). A file that fails to load is reported in
     `problems` and skipped: one broken extension does not stop the others, and it
     never stops the panel."""
-    api = Api(vault, status)
+    api = Api(vault, status, current)
     problems = []
     for path in discover(vault.root):
         name = os.path.basename(path)
