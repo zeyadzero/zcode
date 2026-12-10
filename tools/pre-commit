@@ -10,6 +10,8 @@ python3 tools/install_hint_lint.py || { echo "pre-commit: FAILED install_hint_li
 # Boot smoke: build MainWindow offscreen and open every hub tab and subtab.
 # Imports alone do not execute panel __init__ code; this does.
 timeout 180 python3 test/smoke_boot.py || { echo "pre-commit: FAILED smoke_boot.py"; exit 1; }
+# A bilingual pair glued to a variable reaches the screen whole; never commit one.
+python3 test/no_composed_bilingual_lint.py || { echo "pre-commit: FAILED no_composed_bilingual_lint.py"; exit 1; }
 # Lazy panels: a page built after a language switch must not keep a raw EN | AR pair.
 timeout 200 python3 test/lazy_i18n_lint.py || { echo "pre-commit: FAILED lazy_i18n_lint.py"; exit 1; }
 # Backlog register: every row carries one status from the closed set. Skipped when the
