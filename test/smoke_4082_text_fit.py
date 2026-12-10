@@ -19,7 +19,7 @@ env = dict(os.environ, HOME=home, PYTHONPATH=SITE, QT_QPA_PLATFORM="offscreen")
 CHILD = r'''
 import os, sys, time
 sys.path.insert(0, %r)
-from PyQt5.QtWidgets import (QApplication, QTreeWidget, QTableWidget, QTreeView, QMenu, QAbstractButton)
+from PyQt5.QtWidgets import (QApplication, QTreeWidget, QTableWidget, QTreeView, QMenu, QAbstractButton, QAbstractScrollArea)
 from PyQt5.QtCore import Qt
 app = QApplication([])
 from zcode import i18n, theme
@@ -87,15 +87,54 @@ for lang in ("en", "ar"):
         extra.hide()
     # buttons: a button whose own width is fine can still be cut by the window it sits
     # in -- "Create a sample" in the plugins panel was clipped by the right edge of the
-    # window at the default size, which is the first thing a stranger sees
-    for b in w.findChildren(QAbstractButton):
-        if not b.isVisible() or not b.text():
-            continue
-        checked += 1
-        tl = b.mapTo(w, b.rect().topLeft()); br = b.mapTo(w, b.rect().bottomRight())
-        over = br.x() - w.width()
-        if over > 2:
-            bad.append((lang, "button-cut-by-window", b.text()[:40], br.x(), w.width()))
+    # window at the default size, which is the first thing a stranger sees.
+    # A page is built the first time its tab is shown, so the sweep shows every tab
+    # before measuring: measuring only what happens to be built is how that button
+    # stayed invisible for a whole hour.
+    seen_cut = set()
+
+    def check_buttons(tag):
+        for b in w.findChildren(QAbstractButton):
+            if not b.isVisible() or not b.text():
+                continue
+            global checked
+            checked += 1
+            # a scroll viewport cuts too: a button can sit inside the window and still
+            # be outside the pane that shows it, which is how the plugins row looked
+            pane = None
+            up = b.parentWidget()
+            while up is not None and up is not w:
+                if isinstance(up, QAbstractScrollArea):
+                    pane = up.viewport(); break
+                up = up.parentWidget()
+            if pane is not None:
+                pv = b.mapTo(pane, b.rect().bottomRight()).x()
+                if pv > pane.width() + 2:
+                    key = ("pane", b.text())
+                    if key not in seen_cut:
+                        seen_cut.add(key)
+                        bad.append((lang, "button-beyond-pane" + ("" if tag is None else "@" + tag),
+                                    b.text()[:40], pv, pane.width()))
+            br = b.mapTo(w, b.rect().bottomRight())
+            over = br.x() - w.width()
+            if over > 2:
+                key = ("window", b.text())
+                if key not in seen_cut:
+                    seen_cut.add(key)
+                    bad.append((lang, "button-cut-by-window" + ("" if tag is None else "@" + tag),
+                                b.text()[:40], br.x(), w.width()))
+    # a row that computes its width from its children never asks whether it fits, so a
+    # default-size window is not enough: the same page is measured narrow as well
+    for width in (1400, 1100):
+        w.resize(width, 900); app.processEvents()
+        check_buttons("w" + str(width))
+    w.resize(1400, 900); app.processEvents()
+    tabs = getattr(w, "tabs", None)
+    if tabs is not None:
+        for i in range(tabs.count()):
+            tabs.setCurrentIndex(i); app.processEvents()
+            check_buttons(tabs.tabText(i).split("|")[0].strip()[:18] or ("tab" + str(i)))
+        tabs.setCurrentIndex(0); app.processEvents()
     for m in w.findChildren(QMenu):
         acts = [a.text() for a in m.actions() if a.text()]
         if not acts:
