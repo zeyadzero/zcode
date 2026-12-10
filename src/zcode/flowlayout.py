@@ -59,18 +59,43 @@ class FlowLayout(QLayout):
         m = self.contentsMargins()
         return size + QSize(m.left() + m.right(), m.top() + m.bottom())
 
+    def _lines(self, width):
+        """Split the items into lines that fit `width`: [[(item, w), ...], ...]."""
+        m = self.contentsMargins()
+        avail = width - m.left() - m.right()
+        lines, line, used = [], [], 0
+        for item in self._items:
+            w = item.sizeHint()
+            need = w.width() if not line else w.width() + self.spacing()
+            if line and used + need > avail:
+                lines.append(line)
+                line, used = [(item, w)], w.width()
+            else:
+                line.append((item, w))
+                used += need
+        if line:
+            lines.append(line)
+        return lines, avail
+
     def _do_layout(self, rect, test):
         m = self.contentsMargins()
         area = rect.adjusted(m.left(), m.top(), -m.right(), -m.bottom())
-        x, y, line_height = area.x(), area.y(), 0
-        for item in self._items:
-            w = item.sizeHint()
-            if x + w.width() > area.right() + 1 and line_height > 0:
-                x = area.x()
-                y = y + line_height + self.spacing()
-                line_height = 0
-            if not test:
-                item.setGeometry(QRect(QPoint(x, y), w))
-            x = x + w.width() + self.spacing()
-            line_height = max(line_height, w.height())
-        return y + line_height - rect.y() + m.bottom()
+        lines, avail = self._lines(rect.width())
+        y = area.y()
+        for line in lines:
+            used = sum(w.width() for _i, w in line) + self.spacing() * (len(line) - 1)
+            spare = max(0, avail - used)
+            # a field that asked to expand (the search box) takes the room left on its line,
+            # so the row still fills a wide window and only wraps when it has to
+            growers = [it for it, _w in line
+                       if it.widget() is not None
+                       and it.widget().sizePolicy().horizontalPolicy() == QSizePolicy.Expanding]
+            share = spare // len(growers) if growers else 0
+            x = area.x()
+            for it, w in line:
+                ww = w.width() + (share if it.widget() in growers else 0)
+                if not test:
+                    it.setGeometry(QRect(QPoint(x, y), QSize(ww, w.height())))
+                x = x + ww + self.spacing()
+            y = y + max(w.height() for _i, w in line) + self.spacing()
+        return y - rect.y() - self.spacing() + m.bottom()

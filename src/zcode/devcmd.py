@@ -489,9 +489,14 @@ class CommandPanel(QWidget):
 
         hd = QFrame()
         hd.setObjectName("dcHeader")
-        h = QHBoxLayout(hd)
+        # Row 241: this row was a QHBoxLayout, so its minimum width was the sum of its
+        # children (929 px) and the panel could never be narrower than that -- in a 620 px
+        # pane the terminal button was drawn 288 px outside the window. It now wraps.
+        from .flowlayout import FlowLayout
+        h = FlowLayout(hd, margin=0, spacing=9)
         h.setContentsMargins(12, 7, 12, 7)
-        h.setSpacing(9)
+        hd.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Minimum)
+        hd.sizePolicy().setHeightForWidth(True)
         self.logo = QLabel("Z>_")
         self.logo.setObjectName("dcLogo")
         self.logo.setFixedSize(32, 32)
@@ -518,12 +523,12 @@ class CommandPanel(QWidget):
         self._qt.setInterval(140)
         self._qt.timeout.connect(self.render)
         self.q.textChanged.connect(lambda _t: self._qt.start())
-        sh.addWidget(self.q, 1)
+        sh.addWidget(self.q)
         kbd = QLabel("Ctrl K")
         kbd.setObjectName("dcKbd")
         kbd.setLayoutDirection(Qt.LeftToRight)
         sh.addWidget(kbd)
-        h.addWidget(sw, 1)
+        h.addWidget(sw)
 
         seg = QFrame()
         seg.setObjectName("dcSeg")
