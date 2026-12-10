@@ -267,6 +267,25 @@ def comments_of(doc, node_id):
     return list((n or {}).get("comments") or [])
 
 
+def slides(doc):
+    """The cards as a run of slides, in the order the board reads.
+
+    A presentation follows what the board already says: top to bottom, then left to
+    right. Areas are floors and are not slides. Every slide keeps the card's own
+    words and colour, so a sticky is shown as the note it is."""
+    out = []
+    for n in doc["nodes"]:
+        if n.get("type") == "frame":
+            continue
+        text = n.get("text") or n.get("file") or n.get("url") or ""
+        if not str(text).strip():
+            continue
+        out.append({"text": str(text), "color": n.get("color"),
+                    "x": int(n.get("x") or 0), "y": int(n.get("y") or 0)})
+    out.sort(key=lambda s: (s["y"], s["x"]))
+    return out
+
+
 def tidy(doc, gap=24, per_row=4):
     """Put the cards in a grid, keeping the order the reader already sees.
 

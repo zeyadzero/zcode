@@ -525,6 +525,78 @@ class CanvasView(QGraphicsView):
         self.fitInView(r.adjusted(-pad, -pad, pad, pad), Qt.KeepAspectRatio)
 
 
+class Presenter(QDialog):
+    """The board as a run of slides: one card at a time, big, in reading order.
+
+    It takes the whole screen and keeps nothing: leaving puts the board back exactly
+    as it was, because a presentation is a way of looking, not a change."""
+
+    def __init__(self, slides, parent=None):
+        QDialog.__init__(self, parent)
+        from .i18n import T
+        self.setObjectName("board_presenter")
+        self.slides = list(slides)
+        self.index = 0
+        self.setWindowTitle(T("Presentation | عرض"))
+        self.setWindowState(Qt.WindowFullScreen)
+        lay = QVBoxLayout(self)
+        self.word = QLabel("")
+        self.word.setWordWrap(True)
+        self.word.setAlignment(Qt.AlignCenter)
+        self.word.setObjectName("presenter_text")
+        lay.addWidget(self.word, 1)
+        self.count = QLabel("")
+        self.count.setAlignment(Qt.AlignCenter)
+        self.count.setObjectName("hint")
+        lay.addWidget(self.count)
+        self._show()
+
+    def _show(self):
+        from .i18n import T
+        if not self.slides:
+            self.word.setText(T("nothing to present on this board | مفيش حاجة تتعرض على اللوحة"))
+            self.count.setText("")
+            return
+        s = self.slides[self.index]
+        self.word.setText(s["text"])
+        col = s.get("color")
+        # a sticky keeps its own colour on the big screen too, with dark words on it
+        if col:
+            self.word.setStyleSheet("QLabel#presenter_text{background:%s;color:#2b2b2b;"
+                                    "font-size:34px;padding:40px;border-radius:6px}" % col)
+        else:
+            self.word.setStyleSheet("QLabel#presenter_text{font-size:34px;padding:40px}")
+        self.count.setText(T("%d of %d | %d من %d"
+                             % (self.index + 1, len(self.slides),
+                                self.index + 1, len(self.slides))))
+
+    def next_slide(self):
+        if self.index + 1 < len(self.slides):
+            self.index += 1
+            self._show()
+            return self.index
+        return None
+
+    def prev_slide(self):
+        if self.index > 0:
+            self.index -= 1
+            self._show()
+            return self.index
+        return None
+
+    def keyPressEvent(self, e):
+        if e.key() in (Qt.Key_Right, Qt.Key_Down, Qt.Key_Space, Qt.Key_PageDown):
+            self.next_slide()
+            return
+        if e.key() in (Qt.Key_Left, Qt.Key_Up, Qt.Key_PageUp):
+            self.prev_slide()
+            return
+        if e.key() == Qt.Key_Escape:
+            self.close()
+            return
+        QDialog.keyPressEvent(self, e)
+
+
 class CanvasDialog(QDialog):
     """A board in its own window: the cards, a box for new text, and save.
 
@@ -547,6 +619,11 @@ class CanvasDialog(QDialog):
         self.add_btn = QPushButton(T("Add a card | ضيف كارت"))
         self.add_btn.clicked.connect(self.add_from_box)
         row.addWidget(self.add_btn)
+        self.present_btn = QPushButton(T("Present | عرض"))
+        self.present_btn.setToolTip(T("show the cards one at a time, full screen, in reading order | "
+                                      "اعرض الكروت واحدة واحدة على الشاشة كلها بترتيب القراية"))
+        self.present_btn.clicked.connect(self.present)
+        row.addWidget(self.present_btn)
         self.cmt_btn = QPushButton(T("Comment | تعليق"))
         self.cmt_btn.setToolTip(T("comment on the selected card, and read what is on it | "
                                   "علّق على الكارت المحدَّد واقرا اللي عليه"))
@@ -705,6 +782,18 @@ class CanvasDialog(QDialog):
         close.clicked.connect(dlg.accept)
         lay.addWidget(close)
         dlg.resize(460, 320)
+        dlg.show()
+        return dlg
+
+    def present(self):
+        """The board as slides, from the cards as they are on screen now."""
+        from .i18n import T
+        self.view.doc = self.view.canvas.to_doc(self.view.doc)
+        sl = canvasdoc.slides(self.view.doc)
+        if not sl:
+            self.hint.setText(T("nothing to present on this board | مفيش حاجة تتعرض على اللوحة"))
+            return None
+        dlg = Presenter(sl, self)
         dlg.show()
         return dlg
 
