@@ -581,6 +581,7 @@ class CommandPanel(QWidget):
         self.nav.itemClicked.connect(self._nav_click)
         sp.addWidget(self.nav)
         self.scroll = QScrollArea()
+        self.scroll.viewport().installEventFilter(self)   # row 242: the grid follows this width
         self.scroll.setObjectName("dcScroll")
         self.scroll.setWidgetResizable(True)
         self.scroll.setFrameShape(QFrame.NoFrame)
@@ -694,6 +695,14 @@ class CommandPanel(QWidget):
         sc2.activated.connect(lambda: self._term("toggle"))
 
     def eventFilter(self, obj, ev):
+        # the column count has to follow the width of the pane that actually shows the page,
+        # and that pane resizes without the panel itself being resized -- watching the panel
+        # alone left a wide window showing one column per row
+        if getattr(self, "scroll", None) is not None and obj is self.scroll.viewport() \
+                and ev.type() == ev.Resize:
+            if getattr(self, "_relayout_timer", None) is not None and \
+                    self.grid_cols() != getattr(self, "_built_cols", None):
+                self._relayout_timer.start()
         if obj is self.q and ev.type() == ev.KeyPress and ev.key() == Qt.Key_Escape:
             self.q.clear()
             self.render()
