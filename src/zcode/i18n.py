@@ -329,6 +329,33 @@ def fill_tab_backgrounds(root):
     return n
 
 
+def relabel_dialogs(root):
+    """Row 222: give every open dialog's stock buttons the app language.
+
+    Qt draws OK / Cancel / Yes / No itself and takes their words from its own
+    translations. Loading qt_ar.qm covers that on a machine that has the file, but a
+    machine without it (a minimal install, a bundled build) got English buttons in an
+    Arabic session, and a dialog that was already open kept the words it was drawn with.
+    This walk relabels what is on screen, so the buttons follow the language either way.
+    """
+    from PyQt5.QtWidgets import QDialog, QMessageBox
+    n = 0
+    try:
+        dialogs = [root] if isinstance(root, QDialog) else []
+        dialogs += root.findChildren(QDialog)
+    except Exception:
+        return 0
+    for d in dialogs:
+        try:
+            if isinstance(d, QMessageBox):
+                relabel_std_buttons(d)
+            relabel_dialog_buttons(d)
+            n += 1
+        except Exception:
+            pass
+    return n
+
+
 def apply_language(root, lang, app=None):
     global _CURRENT
     _CURRENT = lang
@@ -600,6 +627,10 @@ def apply_language(root, lang, app=None):
             except Exception:
                 pass
 
+    # Row 222: a dialog that is already open keeps the words it was drawn with - the
+    # stock buttons are relabelled here, so they follow the language on a machine
+    # where qt_ar.qm is missing just as they do where it is installed.
+    relabel_dialogs(root)
     # 3.92: Arabic mirrors the interface, not only the words (see apply_direction)
     apply_direction(root, lang, app)
 
@@ -698,6 +729,20 @@ def install_guards():
         return _orig_qdlg_exec(self)
 
     QDialog.exec_ = _qdlg_exec_bilingual
+
+    # Row 222: exec_ was covered, show() was not - a dialog shown rather than executed
+    # (a modeless dialog, a message box a test puts on screen) kept Qt's English stock
+    # buttons on a machine without qt_ar.qm. Relabel as it appears, in either language.
+    _orig_show_event = QDialog.showEvent
+
+    def _show_event_bilingual(self, ev):
+        try:
+            relabel_dialogs(self)
+        except Exception:
+            pass
+        return _orig_show_event(self, ev)
+
+    QDialog.showEvent = _show_event_bilingual
     if hasattr(QDialog, "exec"):
         QDialog.exec = _qdlg_exec_bilingual
 
@@ -976,27 +1021,37 @@ def relabel_std_buttons(box):
 
 def relabel_dialog_buttons(dlg):
     """Stock buttons in a plain QDialog (Close / OK / Cancel) are drawn by Qt in
-    English too; give them the app language. Safe to call twice: once a button
-    reads Arabic it no longer matches an English stock label."""
+    English too; give them the app language.
+
+    Row 222: the pair is remembered on the button, because matching only the English
+    side meant a button that had already turned Arabic no longer matched anything and
+    kept its words when the language switched back - the "an open dialog keeps what it
+    was drawn with" half of the row.
+    """
     from PyQt5.QtWidgets import QDialogButtonBox, QAbstractButton
+
+    def _relabel(b):
+        pair = getattr(b, "_zc_pair", None)
+        raw = b.text().replace("&", "")
+        if pair is None:
+            for _std, p in _STD_BUTTON_TABLE:
+                en, ar = p.split(" | ")
+                if raw in (en, ar):
+                    pair = p
+                    break
+        if pair is None:
+            return False
+        b._zc_pair = pair
+        QAbstractButton.setText(b, pick(pair, _CURRENT))
+        return True
+
     hit = False
     for bb in dlg.findChildren(QDialogButtonBox):
         for b in bb.buttons():
-            raw = b.text().replace("&", "")
-            for _std, pair in _STD_BUTTON_TABLE:
-                if raw == pair.split(" | ")[0]:
-                    QAbstractButton.setText(b, pick(pair, _CURRENT))
-                    hit = True
-                    break
-    if hit:
-        return True
+            hit = _relabel(b) or hit
     for b in dlg.findChildren(QAbstractButton):
-        raw = b.text().replace("&", "")
-        for _std, pair in _STD_BUTTON_TABLE:
-            if raw == pair.split(" | ")[0]:
-                QAbstractButton.setText(b, pick(pair, _CURRENT))
-                break
-    return False
+        hit = _relabel(b) or hit
+    return hit
 
 
 # ---- counted nouns -------------------------------------------------------
