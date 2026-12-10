@@ -695,7 +695,10 @@ class CanvasDialog(QDialog):
         view = QTextBrowser()
         rows = []
         for c in cm:
-            rows.append("%s - %s" % (c.get("text"), c.get("at")))
+            # the words and the date go on separate lines: on one line the date's
+            # digits and the Arabic sentence were laid out against each other and the
+            # comment read scrambled (measured on the frame, 10 Dec 05:26)
+            rows.append("%s\n%s" % (c.get("text"), "\u202a%s\u202c" % c.get("at")))
         view.setPlainText("\n\n".join(rows) if rows else T("no comments on this card | مفيش تعليقات على الكارت ده"))
         lay.addWidget(view)
         close = QPushButton(T("Close | إغلاق"))

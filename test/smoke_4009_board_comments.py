@@ -136,6 +136,11 @@ if d is not None:
     ck("جرّب على staging" in body and "وبعدين نكتب الملاحظات" in body,
        "the dialog does not show both comments: %r" % (body,))
     ck("خطة النشر" not in body, "the dialog shows the card's own text as a comment")
+    # the date sits on its own line: on one line the Arabic sentence and the date's
+    # digits were laid out against each other and the comment read scrambled
+    lines = [l for l in body.splitlines() if l.strip()]
+    ck(len(lines) == 4, "the comments are not two lines each: %r" % (lines,))
+    ck(not any(" - " in l for l in lines), "a comment still has its date on the same line: %r" % (lines,))
     d.close()
 
 # the comments survive the file
