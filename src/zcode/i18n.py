@@ -18,11 +18,22 @@ def current_lang():
     return _CURRENT
 
 
+# A widget built as QPushButton(T(pair)) holds only the picked side, so a later
+# language switch had nothing to re-split and left the whole toolbar in the old
+# language (measured 10 Dec 05:05 on the note canvas: Arabic screen, English
+# buttons). T() now remembers which pair produced each picked string, and the
+# language walk uses that to recover the original.
+_PAIRS = {}
+
+
 def T(text):
     """Pick the active-language side of an 'EN | AR' string at creation time.
     Use for strings built AFTER apply_language ran (status lines, dynamic
     items, dialogs): they must never show both languages."""
-    return pick(text, _CURRENT)
+    got = pick(text, _CURRENT)
+    if isinstance(text, str) and " | " in text and got != text:
+        _PAIRS.setdefault(got, text)
+    return got
 
 
 _LTR = re.compile(r"/?[A-Za-z0-9][A-Za-z0-9_./:@%?&=+#~\\-]*")
@@ -118,17 +129,24 @@ _HOLD = []    # wrappers we pinned so their C++ pointer is never recycled
 _ORIGS = {}   # C++ pointer -> original "EN | AR" text
 
 
-def _orig_get(obj):
-    o = getattr(obj, "_i18n_orig", None)
+def _orig_get(obj, slot="text"):
+    o = getattr(obj, "_i18n_tip_orig" if slot == "tip" else "_i18n_orig", None)
     if o is not None:
         return o
+    if slot == "tip":
+        # the pointer-keyed fallback below holds the widget's TEXT pair; a tooltip that
+        # used it inherited the button's label (measured: a tip read "رسم")
+        return None
     try:
         return _ORIGS.get(_sip.unwrapinstance(obj))
     except Exception:
         return None
 
 
-def _orig_set(obj, orig):
+def _orig_set(obj, orig, slot="text"):
+    if slot == "tip":
+        obj._i18n_tip_orig = orig
+        return
     obj._i18n_orig = orig
     try:
         key = _sip.unwrapinstance(obj)
@@ -145,11 +163,12 @@ def _orig_set(obj, orig):
         pass
 
 
-def _swap(getter, setter, obj, lang):
-    orig = _orig_get(obj)
+def _swap(getter, setter, obj, lang, slot="text"):
+    orig = _orig_get(obj, slot)
     if orig is None:
-        orig = getter()
-        _orig_set(obj, orig)
+        cur = getter()
+        orig = _PAIRS.get(cur, cur) if isinstance(cur, str) else cur
+        _orig_set(obj, orig, slot)
     setter(isolate(pick(orig, lang)))
 
 
@@ -324,6 +343,13 @@ def apply_language(root, lang, app=None):
     from PyQt5.QtWidgets import QDialog
     for _d in ([root] if isinstance(root, QDialog) else []) + root.findChildren(QDialog):
         _pair = getattr(_d, "_i18n_title", None)
+        if _pair is None:
+            # a title set as setWindowTitle(T(pair)) lost its pair the same way a button
+            # did; recover it from the registry T() keeps (measured: the canvas dialog
+            # kept "Board" on an Arabic screen while its buttons turned Arabic)
+            _pair = _PAIRS.get(_d.windowTitle())
+            if _pair is not None:
+                _d._i18n_title = _pair
         if _pair:
             _d.setWindowTitle(pick(_pair, lang))
     from PyQt5.QtWidgets import QTreeWidget, QListWidget
@@ -395,10 +421,10 @@ def apply_language(root, lang, app=None):
     # menus, toolbar actions and menu-bar titles
     for a in root.findChildren(QAction):
         _swap(a.text, a.setText, a, lang)
-        _swap(a.toolTip, a.setToolTip, a, lang)
+        _swap(a.toolTip, a.setToolTip, a, lang, slot="tip")
     from PyQt5.QtWidgets import QWidget as _W
     for w in root.findChildren(_W):
-        _swap(w.toolTip, w.setToolTip, w, lang)
+        _swap(w.toolTip, w.setToolTip, w, lang, slot="tip")
     # tree and list items (library lists, schema trees)
     for tw in root.findChildren(QTreeWidget):
         origs = getattr(tw, "_i18n_items", None)
