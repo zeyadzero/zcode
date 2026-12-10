@@ -1285,7 +1285,7 @@ class QueryTab(QWidget):
         try:
             size = os.path.getsize(path)
         except OSError as ex:
-            QMessageBox.warning(self, "SQL", "تعذّرت قراءة الملف | cannot read: " + str(ex))
+            QMessageBox.warning(self, "SQL", T("تعذّرت قراءة الملف | cannot read: ") + str(ex))
             return
         if size > self._SQL_OPEN_MAX:
             QMessageBox.warning(
@@ -1298,7 +1298,7 @@ class QueryTab(QWidget):
             with open(path, "rb") as f:
                 raw = f.read()
         except OSError as ex:
-            QMessageBox.warning(self, "SQL", "تعذّرت قراءة الملف | cannot read: " + str(ex))
+            QMessageBox.warning(self, "SQL", T("تعذّرت قراءة الملف | cannot read: ") + str(ex))
             return
         text = None
         for enc in ("utf-8", "utf-8-sig", "cp1256", "latin-1"):
@@ -1328,7 +1328,7 @@ class QueryTab(QWidget):
             with open(path, "w", encoding="utf-8") as f:
                 f.write(self.sql.text())
         except OSError as ex:
-            QMessageBox.warning(self, "SQL", "الحفظ فشل | save failed: " + str(ex))
+            QMessageBox.warning(self, "SQL", T("الحفظ فشل | save failed: ") + str(ex))
             return
         from .savefeedback import saved
         saved(self, path, status=self.count)
@@ -3917,7 +3917,7 @@ class DBPanel(QWidget):
                     for r in rows:
                         w.writerow(["" if v is None else v for v in r])
             except OSError as ex:
-                QMessageBox.warning(self, "CSV", "الحفظ فشل | save failed: " + str(ex))
+                QMessageBox.warning(self, "CSV", T("الحفظ فشل | save failed: ") + str(ex))
                 return
         elif fmt == "json":
             path, _ = QFileDialog.getSaveFileName(self, "JSON", "result.json", "JSON (*.json)")
@@ -3929,7 +3929,7 @@ class DBPanel(QWidget):
                                         [None if v is None else str(v) for v in r])) for r in rows],
                               f, indent=2, ensure_ascii=False, default=str)
             except OSError as ex:
-                QMessageBox.warning(self, "JSON", "الحفظ فشل | save failed: " + str(ex))
+                QMessageBox.warning(self, "JSON", T("الحفظ فشل | save failed: ") + str(ex))
                 return
         elif fmt == "xlsx":
             path, _ = QFileDialog.getSaveFileName(self, "Excel", "result.xlsx", "Excel (*.xlsx)")
@@ -3952,7 +3952,7 @@ class DBPanel(QWidget):
                     f.write(inserts_sql(table.strip(), [str(c) for c in cols], rows,
                                         sqlite_style=self._backends.get(tab._conn, DBBackend({})).kind == "SQLite"))
             except OSError as ex:
-                QMessageBox.warning(self, "SQL", "الحفظ فشل | save failed: " + str(ex))
+                QMessageBox.warning(self, "SQL", T("الحفظ فشل | save failed: ") + str(ex))
                 return
         from .savefeedback import saved
         saved(self, path, status=tab.count)
