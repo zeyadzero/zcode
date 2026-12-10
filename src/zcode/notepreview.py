@@ -9,13 +9,19 @@ an embed that cannot be found is drawn as a visible box saying so, never as a
 blank; and a note that embeds itself, directly or in a circle, stops at the
 second visit instead of recursing until the panel dies.
 """
+import hashlib
 import html
 import os
 import re
+import shutil
+import subprocess
+import tempfile
 
 from .i18n import T
 
 IMAGE_EXT = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".bmp")
+PDF_EXT = (".pdf",)
+AUDIO_EXT = (".mp3", ".wav", ".m4a", ".ogg", ".flac", ".opus", ".aac")
 MAX_DEPTH = 3
 
 _EMBED = re.compile(r"!\[\[([^\]]+)\]\]")
@@ -213,10 +219,65 @@ def _find_note(vault, name):
     return ""
 
 
+def pdf_first_page(path):
+    """A picture of the PDF's first page, or (None, why).
+
+    The render is cached by the file's path and modification time, so a preview
+    redrawn on every keystroke does not re-render the same page. A file that cannot
+    be rendered says why instead of drawing an empty box that looks like a page."""
+    if not os.path.isfile(path):
+        return None, "missing"
+    if shutil.which("pdftoppm") is None:
+        return None, "no renderer"
+    try:
+        stamp = "%s:%d" % (os.path.abspath(path), int(os.path.getmtime(path)))
+    except OSError:
+        return None, "missing"
+    cache = os.path.join(tempfile.gettempdir(), "zcode-embeds")
+    os.makedirs(cache, exist_ok=True)
+    out = os.path.join(cache, hashlib.sha1(stamp.encode("utf-8")).hexdigest() + "-p1")
+    if os.path.isfile(out + ".png"):
+        return out + ".png", ""
+    try:
+        subprocess.run(["pdftoppm", "-png", "-r", "110", "-f", "1", "-l", "1", path, out],
+                       check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
+    except Exception:
+        return None, "render failed"
+    if os.path.isfile(out + ".png"):
+        return out + ".png", ""
+    for cand in sorted(os.listdir(cache)):
+        if cand.startswith(os.path.basename(out)) and cand.endswith(".png"):
+            return os.path.join(cache, cand), ""
+    return None, "render failed"
+
+
 def _embed(vault, name, seen, depth):
     """A note or an image, drawn in place."""
     target = name.strip()
-    if target.lower().endswith(IMAGE_EXT):
+    low = target.lower()
+    if low.endswith(PDF_EXT):
+        path = vault.path_of(target)
+        png, why = pdf_first_page(path)
+        if png:
+            return ('<div class="embed"><div class="embedtitle">%s</div>'
+                    '<img src="file://%s" style="max-width:100%%"></div>'
+                    % (html.escape(T("first page of the PDF | أول صفحة من الملف") + ": " + target),
+                       html.escape(png)))
+        if why == "missing":
+            return ('<div class="embed missing">%s</div>'
+                    % html.escape(T("no PDF with that name | مفيش ملف PDF بالاسم ده") + ": " + target))
+        return ('<div class="embed missing">%s</div>'
+                % html.escape(T("this PDF could not be drawn | الملف ده ماقدرتش أرسَمه كصورة") + ": " + target))
+    if low.endswith(AUDIO_EXT):
+        path = vault.path_of(target)
+        if not os.path.isfile(path):
+            return ('<div class="embed missing">%s</div>'
+                    % html.escape(T("sound file not found | ملف الصوت مش موجود") + ": " + target))
+        return ('<div class="embed"><div class="embedtitle">%s</div><br>'
+                '<a href="file://%s">%s</a></div>'
+                % (html.escape(target), html.escape(path),
+                   html.escape(T("play it in the system player | شغّله في مشغل النظام"))))
+    if low.endswith(IMAGE_EXT):
         rel = _find_note(vault, target) or target
         path = vault.path_of(rel)
         if os.path.exists(path):
