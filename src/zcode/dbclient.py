@@ -1652,8 +1652,9 @@ class DataTab(QWidget):
         sv.clicked.connect(self.save_edits)
         top.addWidget(sv)
         # undo of the last Save (row 207): the old cell values are kept at write time
-        self.undo_b = QPushButton("تراجع عن آخر تعديل | undo last edit")
-        self.undo_b.setToolTip("يرجّع قيم الخلايا التي كتب فوقها آخر حفظ | puts back the values the last save overwrote")
+        self.undo_b = QPushButton("تراجع | undo last change")
+        self.undo_b.setToolTip("يرجّع آخر صف حذفته، أو القيم التي كتب فوقها آخر حفظ | "
+                               "puts back the last row you deleted, or the values the last save overwrote")
         self.undo_b.setEnabled(False)
         self.undo_b.clicked.connect(self.undo_last_edit)
         top.addWidget(self.undo_b)
@@ -1943,10 +1944,33 @@ class DataTab(QWidget):
         new = dict(changes)
         return [(c, new[c] if c in new else v) for c, v in where]
 
+    def _undo_deleted(self, rec):
+        """Insert the row that was deleted back with the values it had."""
+        cols, vals = rec["deleted"]
+        b, table = self.backend, self.table
+
+        def work():
+            with b._lock:
+                return b.insert_row(table, cols, vals)
+
+        def done(kind, data):
+            if kind == "err":
+                self.msg.setText(T("خطأ | error: %s" % data))
+                return
+            self._undo = None
+            self.undo_b.setEnabled(False)
+            self.panel.record_history("-- undo delete %s" % table)
+            self.msg.setText(T("تم الرجوع ✓ الصف رجع | row restored"))
+            self.reload()
+
+        self._bg_run(work, done)
+
     def undo_last_edit(self):
         """Put back the cell values the last Save wrote over. One level: the record is
         dropped once it is used, and it covers cell edits saved from this tab only."""
         rec = self._undo
+        if rec and rec.get("deleted"):
+            return self._undo_deleted(rec)
         if not rec or not rec.get("rows"):
             self.msg.setText(T("لا يوجد تعديل محفوظ للتراجع عنه | nothing saved to undo"))
             return
@@ -2034,6 +2058,10 @@ class DataTab(QWidget):
             if data != 1:
                 self.msg.setText(T("لم يُحذف | not deleted (%d rows matched)" % data))
                 return
+            # the removed row is kept whole -- every column as it was read -- so one
+            # press of undo can insert it back exactly (row 41)
+            self._undo = {"deleted": (list(self._cols), list(orig))}
+            self.undo_b.setEnabled(True)
             self.reload()
 
         self._bg_run(work, done)
