@@ -65,6 +65,11 @@ while time.time() - t0 < 6 and len(out) < 2:
     app.processEvents(); time.sleep(0.05)
 print("OUT", out.get("xclip"), "|", out.get("xsel"))
 print("STATUS", p.status.text())
+_shot = os.environ.get("SHOT")
+if _shot:
+    app.processEvents(); time.sleep(0.3)
+    subprocess.run(["scrot", "-o", _shot], env=dict(os.environ))
+    print("SHOT", _shot)
 ''' % (os.path.join(ROOT, "src"),)
 
 home = tempfile.mkdtemp(prefix="zc-4048-home-")
@@ -86,7 +91,7 @@ for f in ("/tmp/.X98-lock", "/tmp/.X11-unix/X98"):
 xvfb = subprocess.Popen(["Xvfb", disp, "-screen", "0", "1024x768x24"],
                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 time.sleep(1.5)
-env = dict(os.environ, DISPLAY=disp, VAULT_PATH=os.path.join(home, "v.enc"))
+env = dict(os.environ, DISPLAY=disp, VAULT_PATH=os.path.join(home, "v.enc"), SHOT=os.environ.get("SHOT", ""))
 env.pop("QT_QPA_PLATFORM", None)
 wm = None
 if shutil.which("xfwm4"):
