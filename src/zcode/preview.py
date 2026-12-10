@@ -58,7 +58,13 @@ class WebPreview(QWidget):
                 "ويبدو ناقصًا على هذا الجهاز: أعد تثبيت حزمة Z Code.")
             msg.setAlignment(Qt.AlignCenter)
             msg.setWordWrap(True)
-            lay.addWidget(msg, 1)
+            # Row 239: with the stretch on the label itself the dock squeezed it to 28 px and
+            # cut the sentence in half (it needs 54 at this width). The label keeps its full
+            # height and the spare room goes to a stretch below it.
+            from PyQt5.QtWidgets import QSizePolicy as _QSP
+            msg.setSizePolicy(_QSP.Preferred, _QSP.Minimum)
+            lay.addWidget(msg)
+            lay.addStretch(1)
 
     def _ensure_view(self):
         if self.view is None and HAS_WEBENGINE:

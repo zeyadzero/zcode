@@ -19,7 +19,7 @@ env = dict(os.environ, HOME=home, PYTHONPATH=SITE, QT_QPA_PLATFORM="offscreen")
 CHILD = r'''
 import os, sys, time
 sys.path.insert(0, %r)
-from PyQt5.QtWidgets import (QApplication, QTreeWidget, QTableWidget, QTreeView, QMenu, QAbstractButton, QAbstractScrollArea)
+from PyQt5.QtWidgets import (QApplication, QTreeWidget, QTableWidget, QTreeView, QMenu, QAbstractButton, QAbstractScrollArea, QLabel)
 from PyQt5.QtCore import Qt
 app = QApplication([])
 from zcode import i18n, theme
@@ -85,6 +85,17 @@ for lang in ("en", "ar"):
             if need > have:
                 bad.append((lang, "built-page-header", t, need, have))
         extra.hide()
+    # Row 239: a word-wrapped label can be cut by the height its parent gives it, which no
+    # width comparison catches. Measured with the label's own font metrics: the height the
+    # text needs at the width it was given, against the height it got.
+    for lab in w.findChildren(QLabel):
+        if not lab.isVisible() or not lab.wordWrap() or not lab.text().strip():
+            continue
+        checked += 1
+        need = lab.heightForWidth(lab.width())
+        if need > lab.height() + 2:
+            bad.append((lang, "wrapped-label-cut", lab.text()[:40], need, lab.height()))
+
     # Row 242: the tool-card grid was four fixed columns and the hero pills were one row,
     # so in a narrow pane the page itself scrolled sideways and cards were drawn outside
     # the area that shows them. Measured against that area's viewport, at two widths.
@@ -102,6 +113,13 @@ for lang in ("en", "ar"):
             br = c.mapTo(vp, c.rect().bottomRight()).x()
             if br > vp.width() + 2:
                 bad.append((lang, "tool-card-beyond-viewport@w%%d" %% _W, "card", br, vp.width()))
+        for lab in pn.findChildren(QLabel):
+            if not lab.isVisible() or not lab.wordWrap() or not lab.text().strip():
+                continue
+            checked += 1
+            need = lab.heightForWidth(lab.width())
+            if need > lab.height() + 2:
+                bad.append((lang, "card-label-cut@w%%d" %% _W, lab.text()[:40], need, lab.height()))
         if pn.scroll.horizontalScrollBar().isVisible():
             bad.append((lang, "page-scrolls-sideways@w%%d" %% _W, "hscrollbar",
                         pn.scroll.horizontalScrollBar().maximum(), 0))

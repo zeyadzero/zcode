@@ -402,7 +402,12 @@ class ToolCard(QFrame):
         self.setObjectName("dcTcard")
         self.setCursor(Qt.PointingHandCursor)
         self.setMinimumHeight(96)
-        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        # Row 239: a Fixed height with word-wrapped labels cut the description mid-line
+        # ("archives, system info" ending in "archives, system"). The card's height now
+        # follows the text it holds at the width it is given.
+        _sp = QSizePolicy(QSizePolicy.Expanding, QSizePolicy.Minimum)
+        _sp.setHeightForWidth(True)
+        self.setSizePolicy(_sp)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(12, 11, 12, 11)
         lay.setSpacing(2)
@@ -424,6 +429,13 @@ class ToolCard(QFrame):
         cnt.setObjectName("dcTcount")
         lay.addWidget(cnt)
         lay.addStretch(1)
+
+    def hasHeightForWidth(self):
+        return True
+
+    def heightForWidth(self, w):
+        lay = self.layout()
+        return lay.heightForWidth(w) if lay is not None and lay.hasHeightForWidth() else self.sizeHint().height()
 
     def mousePressEvent(self, ev):
         if ev.button() == Qt.LeftButton:
