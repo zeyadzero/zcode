@@ -181,6 +181,70 @@ def stamps(doc):
     return len(doc["nodes"]), len(doc["edges"])
 
 
+# A board that starts as something, not as an empty sheet. Every template is data:
+# nodes in the same shape the file keeps, so what a template puts down is exactly
+# what a hand-made board would hold, and it saves and reopens like one.
+TEMPLATES = (
+    ("مراجعة | retro", (
+        ("sticky", "أخد وقت | went well", "#9ee7a0"),
+        ("sticky", "وقّفنا | blocked", "#ff9e9e"),
+        ("sticky", "هنجرب المرة الجاية | try next", "#ffd966"),
+    )),
+    ("خطة إطلاق | launch plan", (
+        ("frame", "مرحلة النشر | release", None),
+        ("sticky", "جرّب على staging", "#ffd966"),
+        ("sticky", "بعد ما التستات تعدّي", "#9ee7a0"),
+        ("sticky", "رجّع النسخة لو حصلت مشكلة", "#ff9e9e"),
+    )),
+    ("مخطط سير | flow", (
+        ("text", "الفكرة", None),
+        ("text", "التنفيذ", None),
+        ("text", "المراجعة", None),
+    )),
+)
+TEMPLATE_ARROWS = {"مخطط سير | flow": ((0, 1), (1, 2))}
+
+
+def template_names():
+    return [name for name, _nodes in TEMPLATES]
+
+
+def apply_template(doc, name, x=40, y=40, tr=None):
+    """Put a template on the board at a corner, and return what it made.
+
+    The nodes are laid out left to right with a gap, and the frame of a template
+    is made last and pushed behind, so the notes of the template stand on it."""
+    spec = None
+    for nm, nodes in TEMPLATES:
+        if nm == name:
+            spec = nodes
+            break
+    if spec is None:
+        raise KeyError(name)
+    # the template's words are written as an "ar | en" pair, and the board's own
+    # content must hold one language: the pair is resolved here, by the caller's
+    # translator, instead of landing on a note as "أخد وقت | went well" (seen on
+    # the frame, 10 Dec 05:21)
+    _t = tr or (lambda s: s)
+    made, frames = [], []
+    cx = x
+    for kind, text, color in spec:
+        text = _t(text)
+        if kind == "frame":
+            n = add_frame(doc, text, x - 20, y - 40, 700, 300)
+            frames.append(n)
+        elif kind == "sticky":
+            n = add_sticky(doc, text, cx, y, color)
+            cx += 200 + 24
+        else:
+            n = add_text(doc, text, cx, y)
+            cx += 250 + 24
+        made.append(n)
+    for a, b in TEMPLATE_ARROWS.get(name, ()):
+        connect(doc, made[a]["id"], made[b]["id"])
+    return made
+
+
 def default_name():
     """A file name for a new board."""
     return time.strftime("canvas-%Y-%m-%d-%H%M.canvas")

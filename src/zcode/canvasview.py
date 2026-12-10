@@ -533,6 +533,11 @@ class CanvasDialog(QDialog):
         self.add_btn = QPushButton(T("Add a card | ضيف كارت"))
         self.add_btn.clicked.connect(self.add_from_box)
         row.addWidget(self.add_btn)
+        self.tmpl_btn = QPushButton(T("Template | قالب"))
+        self.tmpl_btn.setToolTip(T("start the board from a ready set of cards | "
+                                   "ابدأ اللوحة بمجموعة كروت جاهزة"))
+        self.tmpl_btn.clicked.connect(self.template_menu)
+        row.addWidget(self.tmpl_btn)
         self.frame_btn = QPushButton(T("Area | إطار"))
         self.frame_btn.setToolTip(T("a titled area on the board, drawn under the cards | "
                                     "منطقة بعنوان على اللوحة، بتترسم تحت الكروت"))
@@ -599,6 +604,19 @@ class CanvasDialog(QDialog):
         self._say()
         return it
 
+    def template_menu(self):
+        """The templates by name, and the one picked goes on the board."""
+        from .i18n import T
+        from PyQt5.QtWidgets import QMenu
+        menu = QMenu(self)
+        for name in canvasdoc.template_names():
+            act = menu.addAction(T(name))
+            act.setData(name)
+        chosen = menu.exec_(self.tmpl_btn.mapToGlobal(self.tmpl_btn.rect().bottomLeft()))
+        if chosen is None:
+            return None
+        return self.add_template(chosen.data())
+
     def add_frame_from_box(self):
         """An area titled with what is in the box, or with a plain name."""
         from .i18n import T
@@ -610,6 +628,18 @@ class CanvasDialog(QDialog):
         self.box.clear()
         self._say()
         return it
+
+    def add_template(self, name):
+        """A template on the board, in a corner nothing is standing on."""
+        x, y = self.view._free_spot(60, 60)
+        from .i18n import T
+        made = canvasdoc.apply_template(self.view.doc, name, x, y, tr=T)
+        for n in made:
+            self.view.canvas.add_node(n)
+        self.view.canvas.update_edges()
+        self.view._fit()
+        self._say()
+        return made
 
     def add_sticky_from_box(self):
         """A sticky note from the box, and a line saying so when the box is empty.
