@@ -1008,15 +1008,26 @@ class RedisPage(QWidget):
         for i, r in enumerate(rows):
             for j, v in enumerate(r):
                 self.keys.setItem(i, j, QTableWidgetItem("" if v is None else str(v)))
+        self._fit_columns()
+        self.status.setText(T("المفاتيح: %d | %d key(s)" % (len(rows), len(rows))))
+
+    def _fit_columns(self):
+        """The key column takes the window's width; the rest keep their own size.
+
+        Headers are wider than the values ("ttl_s", "bytes" ran together), and a
+        column narrower than its own header clips the title ("bytes" read "tes"),
+        so the three narrow columns get a floor. The key column is the one that
+        was left short of the window: it stretches now.
+        """
         self.keys.resizeColumnsToContents()
-        # headers are wider than the values ("ttl_s", "bytes" ran together), and a
-        # column narrower than its own header clips the title ("bytes" read "tes")
         hdr = self.keys.horizontalHeader()
         for c, least in enumerate((200, 90, 80, 80)):
+            if c == 0:
+                continue
             need = max(least, hdr.sectionSizeHint(c) + 16)
             if self.keys.columnWidth(c) < need:
                 self.keys.setColumnWidth(c, need)
-        self.status.setText(T("المفاتيح: %d | %d key(s)" % (len(rows), len(rows))))
+        hdr.setSectionResizeMode(0, QHeaderView.Stretch)
 
     def load_value(self):
         from . import dbstudio as S
