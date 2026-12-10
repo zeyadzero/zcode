@@ -329,3 +329,48 @@ def move_block_to(text, pos, target):
     new = "\n\n".join(blocks)
     start = sum(len(b) + 2 for b in blocks[:j])
     return new, start + min(pos - rs[i][0], len(moved))
+
+INDENT = "  "
+
+
+def block_depth(line):
+    """How deep a line sits, in two-space steps (a tab counts as one step)."""
+    n = 0
+    while line.startswith(INDENT) or line.startswith("\t"):
+        n += 1
+        line = line[1:] if line.startswith("\t") else line[len(INDENT):]
+    return n
+
+
+def indent_block(text, pos):
+    """Nest the block under `pos` one level deeper, in markdown (two spaces a level).
+
+    Returns (new_text, new_pos) with the caret still inside the same block, or
+    None when there is nothing to nest. A blank line inside the block stays
+    blank: indenting whitespace would leave a note that looks different and
+    means the same."""
+    start, end = block_bounds(text, pos)
+    body = text[start:end]
+    if not body.strip():
+        return None
+    new_body = "\n".join((INDENT + ln) if ln.strip() else ln for ln in body.split("\n"))
+    return text[:start] + new_body + text[end:], pos + len(INDENT)
+
+
+def outdent_block(text, pos):
+    """Take one nesting level off the block under `pos`. None when it is already flat."""
+    start, end = block_bounds(text, pos)
+    body = text[start:end]
+    if not body.strip():
+        return None
+    out, removed = [], 0
+    for ln in body.split("\n"):
+        if ln.startswith(INDENT):
+            out.append(ln[len(INDENT):]); removed = max(removed, len(INDENT))
+        elif ln[:1] in (" ", "\t"):
+            out.append(ln[1:]); removed = max(removed, 1)
+        else:
+            out.append(ln)
+    if not removed:
+        return None
+    return text[:start] + "\n".join(out) + text[end:], max(start, pos - removed)

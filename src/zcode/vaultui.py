@@ -78,6 +78,7 @@ class _NoteEditor(QPlainTextEdit):
     slash_requested = pyqtSignal(int)   # caret position the menu inserts at
     block_move_requested = pyqtSignal(int)   # -1 up, +1 down: move the block
     block_drag_requested = pyqtSignal(int, int)   # drag a block onto another block
+    block_indent_requested = pyqtSignal(int)      # +1 nest the block, -1 take a level off
 
     HANDLE_W = 14   # the strip on the left edge where a block is grabbed by hand
 
@@ -95,6 +96,11 @@ class _NoteEditor(QPlainTextEdit):
         if (e.modifiers() & Qt.ControlModifier and e.modifiers() & Qt.ShiftModifier
                 and e.key() in (Qt.Key_Up, Qt.Key_Down)):
             self.block_move_requested.emit(-1 if e.key() == Qt.Key_Up else 1)
+            return
+        # Ctrl+] nests the block under the caret, Ctrl+[ takes a level off (row 223 /
+        # R37b): a nested block is two spaces deeper in the markdown, nothing else.
+        if e.modifiers() & Qt.ControlModifier and e.key() in (Qt.Key_BracketRight, Qt.Key_BracketLeft):
+            self.block_indent_requested.emit(1 if e.key() == Qt.Key_BracketRight else -1)
             return
         if e.text() == "/" and self._at_line_start():
             self.slash_requested.emit(self.textCursor().position())
@@ -532,6 +538,7 @@ class VaultPage(QWidget):
         self.editor.link_clicked.connect(self._open_link_name)
         self.editor.slash_requested.connect(self._slash_menu)
         self.editor.block_move_requested.connect(self.move_block)
+        self.editor.block_indent_requested.connect(self.indent_block)
         self.editor.block_drag_requested.connect(self.drag_block)
         # the source and the page it prints, side by side: the preview on the
         # right is the sheet of paper, not another reading view
@@ -1367,6 +1374,27 @@ class VaultPage(QWidget):
             cur.setPosition(at + caret)
         self.editor.setTextCursor(cur)
         return md
+
+    def indent_block(self, direction):
+        """Nest or un-nest the block under the caret (row 223 / R37b)."""
+        from . import pages as _pages
+        text = self.editor.toPlainText()
+        cur = self.editor.textCursor()
+        got = (_pages.indent_block if direction > 0 else _pages.outdent_block)(text, cur.position())
+        if got is None:
+            set_textT(self.status, "nothing to nest here | مفيش حاجة تتعشّق هنا")
+            return False
+        new, newpos = got
+        cur.beginEditBlock()
+        cur.select(QTextCursor.Document)
+        cur.insertText(new)
+        cur.endEditBlock()
+        cur.clearSelection()
+        cur.setPosition(newpos)
+        self.editor.setTextCursor(cur)
+        set_textT(self.status, "block nested one level | البلوك اتعشّق مستوى"
+                  if direction > 0 else "block lifted one level | البلوك طلع مستوى")
+        return True
 
     def move_block(self, direction):
         """Move the block under the caret one place up or down (row 40 / R37a)."""
