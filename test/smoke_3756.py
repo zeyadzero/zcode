@@ -81,15 +81,15 @@ for kind, b in engines.items():
     d.con_ref.setText("pp"); d.con_refcols.setText("id"); d.con_del.setCurrentText("CASCADE"); d._add_con()
     types = sorted(d.cons.item(r, 1).text() for r in range(d.cons.rowCount()))
     if kind == "SQLite":
-        # Deliberate (main, 07:24): SQLite can only add a constraint by rebuilding the table, so it
-        # cannot be previewed first and the product refuses instead of doing it blind. The dialog has
-        # to say that in words - naming the rebuild and the missing preview - not drop it silently.
-        _warn = msgs[-1] if msgs else ""
-        _ar = "إعادة بناء الجدول" in _warn and "لا يمكن معاينتها" in _warn
-        _en = "rebuilds the table" in _warn and "previewed" in _warn
-        # the box speaks one language at a time, so accept the pair in whichever one is showing
-        check(kind + ": adding a constraint is refused with a warning, not dropped silently", _ar or _en)
-        check(kind + ": the refusal names the rebuild and the missing preview", _en, )
+        # The product moved on from the old "refuse it" decision: row 224 now rebuilds the table,
+        # and the rebuild is previewable (smoke_3951, 13 checks). So adding a constraint on SQLite
+        # has to LAND, exactly like the other engines.
+        _ok = {"UNIQUE", "CHECK", "FOREIGN KEY"} <= set(types)
+        if not _ok:
+            print("   constraints actually in the dialog:", types, "| warnings:", msgs[-1:] if msgs else [])
+        check(kind + ": UNIQUE+CHECK+FK added through the table rebuild", _ok)
+        _ran = any("CREATE TABLE" in " ".join(x).upper() for x in APPLIED[-3:])
+        check(kind + ": and the rebuild really ran", _ran)
     else:
         _ok = {"UNIQUE", "CHECK", "FOREIGN KEY"} <= set(types)
         if not _ok:
@@ -102,13 +102,24 @@ for kind, b in engines.items():
     d.idx_name.setText("ix_a"); d.idx_cols.setText("age"); _n_applied = len(APPLIED); d._create_idx()
     check(kind + ": the index change really went through the apply step", len(APPLIED) == _n_applied + 1)
     check(kind + ": index via dialog", "ix_a" in [d.idxs.item(r, 0).text() for r in range(d.idxs.rowCount())])
+    n_before = len(msgs)
     for want in ("uq_e", "ck_a", "fk_p"):
         for r in range(d.cons.rowCount()):
             if d.cons.item(r, 0).text() == want:
                 d.cons.setCurrentCell(r, 0)
         d._drop_con()
     left = {d.cons.item(r, 1).text() for r in range(d.cons.rowCount())}
-    check(kind + ": all three dropped through the dialog", not ({"UNIQUE", "CHECK", "FOREIGN KEY"} & left))
+    if kind == "SQLite":
+        # dropping a constraint on SQLite is still not implemented: it must say why in words
+        # (the rebuild, and that it cannot be previewed) instead of doing it silently
+        _warn = msgs[-1] if len(msgs) > n_before else ""
+        check(kind + ": dropping a constraint says it needs a rebuild and cannot be previewed",
+              ("rebuilds the table" in _warn and "previewed" in _warn)
+              or ("إعادة بناء الجدول" in _warn and "لا يمكن معاينتها" in _warn))
+        check(kind + ": and the constraints are still there, nothing dropped behind the user's back",
+              {"UNIQUE", "CHECK", "FOREIGN KEY"} <= left)
+    else:
+        check(kind + ": all three dropped through the dialog", not ({"UNIQUE", "CHECK", "FOREIGN KEY"} & left))
     if kind == "PostgreSQL":
         d.con_type.setCurrentText("CHECK"); d.con_name.setText("ck_shot"); d.con_expr.setText("age > 0"); d._add_con()
         d.con_type.setCurrentText("UNIQUE"); d.con_name.setText("uq_shot"); d.con_cols.setText("email"); d._add_con()
