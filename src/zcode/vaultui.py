@@ -79,6 +79,7 @@ class _NoteEditor(QPlainTextEdit):
     block_move_requested = pyqtSignal(int)   # -1 up, +1 down: move the block
     block_drag_requested = pyqtSignal(int, int)   # drag a block onto another block
     block_indent_requested = pyqtSignal(int)      # +1 nest the block, -1 take a level off
+    block_convert_requested = pyqtSignal(str)     # the block under the caret changes kind
 
     HANDLE_W = 14   # the strip on the left edge where a block is grabbed by hand
 
@@ -101,6 +102,20 @@ class _NoteEditor(QPlainTextEdit):
         # R37b): a nested block is two spaces deeper in the markdown, nothing else.
         if e.modifiers() & Qt.ControlModifier and e.key() in (Qt.Key_BracketRight, Qt.Key_BracketLeft):
             self.block_indent_requested.emit(1 if e.key() == Qt.Key_BracketRight else -1)
+            return
+        # a block changes kind without being retyped: Ctrl+1/2/3 headings,
+        # Ctrl+Shift+0 back to a paragraph, and three more for quote, to-do, bullet
+        _mods = e.modifiers()
+        if _mods & Qt.ControlModifier and e.key() in (Qt.Key_1, Qt.Key_2, Qt.Key_3) \
+                and not (_mods & Qt.ShiftModifier):
+            self.block_convert_requested.emit({Qt.Key_1: "heading1", Qt.Key_2: "heading2",
+                                               Qt.Key_3: "heading3"}[e.key()])
+            return
+        if _mods & Qt.ControlModifier and _mods & Qt.ShiftModifier:
+            _kind = {Qt.Key_0: "paragraph", Qt.Key_Q: "quote", Qt.Key_T: "todo", Qt.Key_B: "bullet"}.get(e.key())
+            if _kind:
+                self.block_convert_requested.emit(_kind)
+                return
             return
         if e.text() == "/" and self._at_line_start():
             self.slash_requested.emit(self.textCursor().position())
@@ -560,6 +575,7 @@ class VaultPage(QWidget):
         self.editor.slash_requested.connect(self._slash_menu)
         self.editor.block_move_requested.connect(self.move_block)
         self.editor.block_indent_requested.connect(self.indent_block)
+        self.editor.block_convert_requested.connect(self.convert_block)
         self.editor.block_drag_requested.connect(self.drag_block)
         # the source and the page it prints, side by side: the preview on the
         # right is the sheet of paper, not another reading view
@@ -1415,6 +1431,31 @@ class VaultPage(QWidget):
         self.editor.setTextCursor(cur)
         set_textT(self.status, "block nested one level | البلوك اتعشّق مستوى"
                   if direction > 0 else "block lifted one level | البلوك طلع مستوى")
+        return True
+
+    def convert_block(self, kind):
+        """Turn the block under the caret into another kind, words kept."""
+        from . import pages as _pages
+        text = self.editor.toPlainText()
+        cur = self.editor.textCursor()
+        got = _pages.convert_block(text, cur.position(), kind)
+        if got is None:
+            set_textT(self.status, "nothing to convert here | مفيش حاجة تتحول هنا")
+            return False
+        new, newpos = got
+        cur.beginEditBlock()
+        cur.select(QTextCursor.Document)
+        cur.insertText(new)
+        cur.endEditBlock()
+        cur.clearSelection()
+        cur.setPosition(newpos)
+        self.editor.setTextCursor(cur)
+        _en = {"heading1": "heading 1", "heading2": "heading 2", "heading3": "heading 3",
+               "paragraph": "a paragraph", "quote": "a quote", "todo": "a to-do", "bullet": "a bullet"}
+        _ar = {"heading1": "عنوان ١", "heading2": "عنوان ٢", "heading3": "عنوان ٣",
+               "paragraph": "فقرة", "quote": "اقتباس", "todo": "مهمة", "bullet": "نقطة"}
+        set_textT(self.status, "block is now %s | البلوك بقى %s"
+                  % (_en.get(kind, kind), _ar.get(kind, kind)))
         return True
 
     def move_block(self, direction):

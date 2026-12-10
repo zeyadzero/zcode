@@ -333,6 +333,59 @@ def move_block_to(text, pos, target):
 INDENT = "  "
 
 
+_PREFIXES = [
+    ("heading1", re.compile(r"^#{1}\s+")),
+    ("heading2", re.compile(r"^#{2}\s+")),
+    ("heading3", re.compile(r"^#{3}\s+")),
+    ("quote", re.compile(r"^>\s?")),
+    ("todo", re.compile(r"^[-*]\s+\[[ xX]\]\s+")),
+    ("bullet", re.compile(r"^[-*]\s+")),
+    ("number", re.compile(r"^\d+[.)]\s+")),
+]
+_MARKS = {"heading1": "# ", "heading2": "## ", "heading3": "### ",
+          "quote": "> ", "todo": "- [ ] ", "bullet": "- ", "number": "1. ", "paragraph": ""}
+
+
+def block_kind(line):
+    """What kind of block this line is, read off its own prefix."""
+    for name, rx in _PREFIXES:
+        if rx.match(line):
+            return name
+    return "paragraph"
+
+
+def convert_block(text, pos, kind):
+    """Change the kind of the block under `pos` without retyping it.
+
+    The old prefix comes off every line and the new one goes on, so a paragraph
+    becomes a heading with its words intact, a to-do becomes a quote, and a
+    heading goes back to a paragraph. Returns (new_text, new_pos), the caret on
+    the same line, or None when there is nothing to convert."""
+    if kind not in _MARKS:
+        return None
+    start, end = block_bounds(text, pos)
+    body = text[start:end]
+    if not body.strip():
+        return None
+    mark = _MARKS[kind]
+    lines = []
+    for i, ln in enumerate(body.split("\n")):
+        if not ln.strip():
+            lines.append(ln)
+            continue
+        bare = ln
+        for _name, rx in _PREFIXES:
+            m = rx.match(bare)
+            if m:
+                bare = bare[m.end():]
+                break
+        lines.append(mark + bare if (mark or i == 0 or True) else bare)
+    new_body = "\n".join(lines)
+    delta = len(new_body) - len(body)
+    newpos = min(max(pos + (delta if pos >= start else 0), start), start + len(new_body))
+    return text[:start] + new_body + text[end:], newpos
+
+
 def block_depth(line):
     """How deep a line sits, in two-space steps (a tab counts as one step)."""
     n = 0
