@@ -10,7 +10,7 @@ from PyQt5.QtCore import QPointF, QRectF, Qt, pyqtSignal
 from PyQt5.QtGui import QBrush, QColor, QFont, QPainter, QPainterPath, QPen, QPolygonF
 from PyQt5.QtWidgets import (QDialog, QGraphicsItem, QGraphicsPathItem, QGraphicsRectItem, QTextBrowser,
                              QGraphicsScene, QGraphicsTextItem, QGraphicsView, QHBoxLayout,
-                             QLabel, QLineEdit, QPushButton, QVBoxLayout)
+                             QLabel, QLineEdit, QPlainTextEdit, QPushButton, QVBoxLayout)
 
 from . import canvasdoc
 
@@ -619,6 +619,11 @@ class CanvasDialog(QDialog):
         self.add_btn = QPushButton(T("Add a card | ضيف كارت"))
         self.add_btn.clicked.connect(self.add_from_box)
         row.addWidget(self.add_btn)
+        self.map_btn = QPushButton(T("Mind map | خريطة"))
+        self.map_btn.setToolTip(T("a topic in the middle and its branches around it, joined by arrows | "
+                                  "موضوع في النص وفروعه حواليه بسهام"))
+        self.map_btn.clicked.connect(self.mind_map)
+        row.addWidget(self.map_btn)
         self.present_btn = QPushButton(T("Present | عرض"))
         self.present_btn.setToolTip(T("show the cards one at a time, full screen, in reading order | "
                                       "اعرض الكروت واحدة واحدة على الشاشة كلها بترتيب القراية"))
@@ -784,6 +789,51 @@ class CanvasDialog(QDialog):
         dlg.resize(460, 320)
         dlg.show()
         return dlg
+
+    def mind_map(self):
+        """A topic and its branches, from a small box of their own."""
+        from .i18n import T
+        dlg = QDialog(self)
+        dlg.setWindowTitle(T("Mind map | خريطة ذهنية"))
+        lay = QVBoxLayout(dlg)
+        lay.addWidget(QLabel(T("the topic | الموضوع")))
+        topic = QLineEdit()
+        lay.addWidget(topic)
+        lay.addWidget(QLabel(T("the branches, one per line | الفروع، واحد في كل سطر")))
+        branches = QPlainTextEdit()
+        branches.setPlaceholderText(T("branch one\nbranch two | فرع أول\nفرع تاني"))
+        lay.addWidget(branches)
+        rowb = QHBoxLayout()
+        ok = QPushButton(T("Make it | اعملها"))
+        ok.clicked.connect(dlg.accept)
+        rowb.addWidget(ok)
+        no = QPushButton(T("Cancel | إلغاء"))
+        no.clicked.connect(dlg.reject)
+        rowb.addWidget(no)
+        lay.addLayout(rowb)
+        dlg.resize(420, 320)
+        if dlg.exec_() != QDialog.Accepted:
+            return None
+        lines = [l for l in branches.toPlainText().split("\n") if l.strip()]
+        name = topic.text().strip()
+        if not name or not lines:
+            self.hint.setText(T("a map needs a topic and at least one branch | "
+                                "الخريطة محتاجة موضوع وفرع واحد على الأقل"))
+            return None
+        x, y = self.view._free_spot(60, 60)
+        centre, made = canvasdoc.mindmap(self.view.doc, name, lines, x, y)
+        for n in [centre] + made:
+            self.view.canvas.add_node(n)
+        for e in [e for e in self.view.doc["edges"]
+                  if e.get("fromNode") == centre["id"]]:
+            src = self.view.canvas.node_by_id(e["fromNode"])
+            dst = self.view.canvas.node_by_id(e["toNode"])
+            if src is not None and dst is not None:
+                self.view.canvas.add_edge(e, src, dst)
+        self.view.canvas.update_edges()
+        self.view._fit()
+        self._say()
+        return centre, made
 
     def present(self):
         """The board as slides, from the cards as they are on screen now."""

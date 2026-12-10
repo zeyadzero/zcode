@@ -9,6 +9,7 @@ a field this app does not understand yet survives a round trip instead of being
 dropped on save.
 """
 import json
+import math
 import os
 import time
 import uuid
@@ -265,6 +266,33 @@ def add_comment(doc, node_id, text, at=None):
 def comments_of(doc, node_id):
     n = node(doc, node_id)
     return list((n or {}).get("comments") or [])
+
+
+def mindmap(doc, topic, branches, x=40, y=40, radius=360, width=260, height=120):
+    """A topic with its branches around it, joined by arrows.
+
+    The branches sit on a circle, evenly spaced, starting at the top and going
+    round: a map read in one direction is a map someone can follow, where a pile of
+    cards around a centre is not. Positions are integers, so the file does not
+    change shape between one save and the next."""
+    branches = [b.strip() for b in branches if str(b).strip()]
+    # the topic sits one radius in, so no branch can land at a negative position
+    mx, my = x + radius, y + radius
+    centre = add_text(doc, topic, mx, my, width=width, height=height)
+    made = []
+    n = max(1, len(branches))
+    for i, b in enumerate(branches):
+        ang = math.radians(-90 + i * 360.0 / n)
+        cx = int(round(mx + radius * math.cos(ang)))
+        cy = int(round(my + radius * math.sin(ang)))
+        child = add_text(doc, b, cx, cy, width=width, height=height)
+        # the arrow leaves the side facing the branch, so it does not cross the card
+        if cx + width / 2 < mx + width / 2:
+            connect(doc, centre["id"], child["id"], from_side="left", to_side="right")
+        else:
+            connect(doc, centre["id"], child["id"], from_side="right", to_side="left")
+        made.append(child)
+    return centre, made
 
 
 def slides(doc):
