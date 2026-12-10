@@ -32,10 +32,16 @@ from .generators import GENERATORS
 GEN_GROUPS = (("containers", "Containers | حاويات"),
               ("k8s", "Kubernetes | كوبرنيتس"),
               ("ci", "CI/CD | التكامل"),
-              ("cloud", "Cloud & IaC | السحابة"),
-              ("system", "System & scripts | النظام"),
+              ("cloud", "Cloud and IaC | السحابة"),
+              ("system", "System and scripts | النظام"),
               ("languages", "Languages | لغات"),
               ("repo", "Repo files | ملفات الريبو"))
+
+VIEW_GROUPS = (("panels", "Panels | اللوحات"),
+               ("display", "Display | العرض"),
+               ("navigate", "Navigate | التنقل"),
+               ("document", "Document | المستند"),
+               ("window", "Window and settings | النافذة والإعدادات"))
 
 _GEN_KEYWORDS = (
     ("docker", "containers"), ("compose", "containers"), ("dockerignore", "containers"),
@@ -1053,15 +1059,25 @@ class MainWindow(HubHost, QMainWindow):
         self._m_theme = m_theme
         self._menu_titles.append((m_theme, "Theme | السمة"))
         self._rebuild_theme_menu()
-        for a in (self.act_theme, self.act_explorer, self.act_tools, self.act_term,
-                  self.act_split, self.act_unsplit, self.act_wrap, self.act_autosave,
-                  self.act_zin, self.act_zout, self.act_zreset,
-                  self.act_preview, self.act_find, self.act_replace,
-                  self.act_find_files, self.act_lang_menu,
-                  self.act_md, self.act_pdf, self.act_palette, self.act_goto,
-                  self.act_newterm, self.act_max_tools, self.act_reset_layout, self.act_restore_tools, self.act_fullscreen,
-                  self.act_settings, self.act_history, self.act_diffdisk):
-            m_view.addAction(a)
+        # row 226: 29 actions in one flat menu needed 880 px on a 768 px laptop.
+        # Grouped by what they do, every group fits, and Theme stays at the top
+        # where it already was.
+        self._view_groups = {}
+        for gname, gtitle in VIEW_GROUPS:
+            self._view_groups[gname] = m_view.addMenu(gtitle)
+        for group, acts in (("panels", (self.act_explorer, self.act_tools, self.act_term,
+                                        self.act_split, self.act_unsplit,
+                                        self.act_max_tools, self.act_reset_layout,
+                                        self.act_restore_tools)),
+                            ("display", (self.act_wrap, self.act_autosave, self.act_zin,
+                                         self.act_zout, self.act_zreset, self.act_fullscreen)),
+                            ("navigate", (self.act_preview, self.act_find, self.act_replace,
+                                          self.act_find_files, self.act_goto, self.act_palette)),
+                            ("document", (self.act_md, self.act_pdf, self.act_lang_menu,
+                                          self.act_history, self.act_diffdisk)),
+                            ("window", (self.act_newterm, self.act_settings))):
+            for a in acts:
+                self._view_groups[group].addAction(a)
         m_lang = _menu("Language | اللغة")
         for label, fn in (("Format Document | تنسيق المستند", self._lsp_format),
                           ("Rename Symbol | إعادة تسمية الرمز", self._lsp_rename),
