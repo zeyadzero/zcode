@@ -19,7 +19,7 @@ env = dict(os.environ, HOME=home, PYTHONPATH=SITE, QT_QPA_PLATFORM="offscreen")
 CHILD = r'''
 import os, sys, time
 sys.path.insert(0, %r)
-from PyQt5.QtWidgets import (QApplication, QTreeWidget, QTableWidget, QTreeView, QMenu)
+from PyQt5.QtWidgets import (QApplication, QTreeWidget, QTableWidget, QTreeView, QMenu, QAbstractButton)
 from PyQt5.QtCore import Qt
 app = QApplication([])
 from zcode import i18n, theme
@@ -85,6 +85,17 @@ for lang in ("en", "ar"):
             if need > have:
                 bad.append((lang, "built-page-header", t, need, have))
         extra.hide()
+    # buttons: a button whose own width is fine can still be cut by the window it sits
+    # in -- "Create a sample" in the plugins panel was clipped by the right edge of the
+    # window at the default size, which is the first thing a stranger sees
+    for b in w.findChildren(QAbstractButton):
+        if not b.isVisible() or not b.text():
+            continue
+        checked += 1
+        tl = b.mapTo(w, b.rect().topLeft()); br = b.mapTo(w, b.rect().bottomRight())
+        over = br.x() - w.width()
+        if over > 2:
+            bad.append((lang, "button-cut-by-window", b.text()[:40], br.x(), w.width()))
     for m in w.findChildren(QMenu):
         acts = [a.text() for a in m.actions() if a.text()]
         if not acts:
