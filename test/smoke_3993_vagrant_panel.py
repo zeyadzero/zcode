@@ -12,9 +12,10 @@ VAG = os.path.join(REAL_HOME, "bin")        # the vagrant wrapper installed for 
 os.environ["PATH"] = VAG + ":" + os.environ.get("PATH", "")
 from PyQt5.QtWidgets import QApplication
 app = QApplication(sys.argv)
-from zcode.i18n import install_guards; install_guards()
+from zcode.i18n import install_guards, apply_language; install_guards()
 from zcode.vagrantpanel import (VagrantPanel, vagrant_path, detect_providers,
-                               has_placeholder, machine_readable_message, screen_text)
+                               has_placeholder, machine_readable_message, screen_text,
+                               machine_rows)
 
 fails, N = [], [0]
 def chk(name, cond, got=""):
@@ -45,6 +46,15 @@ chk("a normal message passes through untouched",
 chk("a templated message becomes one sentence, no template left",
     "%(" not in screen_text("%(VAGRANT_COMMAND)s") and "provider" in screen_text("%(VAGRANT_COMMAND)s"))
 
+# --- a notice line is not a machine: it used to land in the table as "vagrant"
+notice = ("1796865474,vagrant,ui,info,==> vagrant: A new version is available!\n"
+          "1796865474,web,state,running\n"
+          "1796865474,web,provider-name,virtualbox\n"
+          "1796865474,,error-exit,Vagrant::Errors::NoDefaultProvider,No usable default provider.")
+rows = machine_rows(notice)
+chk("a vagrant notice is not listed as a machine", [r[0] for r in rows] == ["web"], rows)
+chk("and the real machine keeps its state and provider", rows and rows[0] == ("web", "running", "virtualbox"), rows)
+
 chk("vagrant is on PATH in this rig", vagrant_path() is not None, vagrant_path())
 chk("no hypervisor provider is installed here",
     all(not ok for _p, ok in detect_providers()), detect_providers())
@@ -57,7 +67,7 @@ open(os.path.join(bad, "Vagrantfile"), "w").write(
     'Vagrant.configure("2") do |config|\n  config.vm.box = \nend\n')
 
 p = VagrantPanel(get_cwd=lambda: good); p.resize(1000, 620); p.show(); p.raise_(); p.activateWindow()
-QApplication.setActiveWindow(p); app.processEvents(); time.sleep(0.3)
+QApplication.setActiveWindow(p); app.processEvents(); apply_language(p, "en"); app.processEvents(); time.sleep(0.3)
 p.folder.setText(good); p.refresh(); pump(p)
 prov = p.provider_lbl.text()
 chk("the panel lists every provider as missing", "virtualbox: -" in prov and "libvirt: -" in prov, prov)

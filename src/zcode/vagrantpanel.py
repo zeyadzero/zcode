@@ -198,9 +198,14 @@ def machine_rows(text):
         _ts, target, typ, data = f
         if not target:
             continue
+        # only a machine's own entries make a machine: a notice line is tagged
+        # with the vagrant binary's name (`...,vagrant,ui,info,...`) and used to
+        # show up in the table as a machine called "vagrant" in state "?"
+        if typ not in ("state", "state-short", "provider-name"):
+            continue
         if target not in names:
             names.append(target)
-        if typ == "state":
+        if typ in ("state", "state-short"):
             state[target] = data.strip()
         elif typ == "provider-name":
             prov[target] = data.strip()
@@ -743,7 +748,7 @@ class VagrantPanel(QWidget):
                 if r[0] == keep:
                     it.setSelected(True)
             set_textT(self.status, "%d machine(s). | الماكينات: %d" % (len(rows), len(rows)) if code == 0 else
-                                T("vagrant status failed (is there a Vagrantfile here?). | لا يوجد Vagrantfile؟"))
+                                T("vagrant status failed, see the output. | فشل vagrant status، شوف المخرجات."))
             if code == 0 and rows and self.proc is None:
                 self.snap_list()
         elif job == "boxes":
