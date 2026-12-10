@@ -105,6 +105,38 @@ class NoteEdge(QGraphicsItem):
         p.drawLine(a, b)
 
 
+class DrawLayer(QGraphicsItem):
+    """Free strokes drawn on the board. One polyline per stroke, in board units.
+
+    It sits under the cards and the links, so a note is never hidden by ink that
+    was drawn over it, and it carries nothing but what the mouse actually moved:
+    a stroke of one point is not a stroke and is dropped."""
+
+    def __init__(self, strokes=None):
+        super().__init__()
+        self.strokes = strokes if strokes is not None else []
+        self.setZValue(0.5)
+
+    def boundingRect(self):
+        r = QRectF()
+        for st in self.strokes:
+            for x, y in st:
+                r = r.united(QRectF(x, y, 1, 1))
+        return r.adjusted(-6, -6, 6, 6) if not r.isEmpty() else QRectF()
+
+    def paint(self, p, opt, widget=None):
+        if not self.strokes:
+            return
+        p.setRenderHint(QPainter.Antialiasing, True)
+        p.setPen(QPen(QColor("#e0b45a"), 2.0))
+        for st in self.strokes:
+            if len(st) < 2:
+                continue
+            path = [QPointF(x, y) for x, y in st]
+            for a, b in zip(path, path[1:]):
+                p.drawLine(a, b)
+
+
 class NoteCanvasScene(QGraphicsScene):
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -112,6 +144,9 @@ class NoteCanvasScene(QGraphicsScene):
         self.edges = []
         self.unresolved = 0
         self.root = ""
+        self.strokes = []
+        self._cur = None
+        self.draw_item = None
 
     def load(self, root):
         """Build the board from the notes in `root`, then apply saved positions."""
@@ -145,6 +180,9 @@ class NoteCanvasScene(QGraphicsScene):
                 e = NoteEdge(box, self.boxes[dst])
                 self.addItem(e)
                 self.edges.append(e)
+        self.strokes = self._read_strokes(root)
+        self.draw_item = DrawLayer(self.strokes)
+        self.addItem(self.draw_item)
         self.update_edges()
         return len(self.boxes), len(self.edges), self.unresolved
 
@@ -190,6 +228,47 @@ class NoteCanvasScene(QGraphicsScene):
             self.save(self.root)
         return rel
 
+    def begin_stroke(self, scene_pos):
+        """Start a free stroke at this board point."""
+        if self.draw_item is None:
+            self.draw_item = DrawLayer(self.strokes)
+            self.addItem(self.draw_item)
+        self._cur = [(scene_pos.x(), scene_pos.y())]
+        self.draw_item.prepareGeometryChange()
+        self.strokes.append(self._cur)
+        self.draw_item.strokes = self.strokes
+        self.draw_item.update()
+        return self._cur
+
+    def extend_stroke(self, scene_pos):
+        """Add a point to the stroke being drawn. A repeated point is not added."""
+        if self._cur is None:
+            return None
+        pt = (scene_pos.x(), scene_pos.y())
+        if self._cur and abs(self._cur[-1][0] - pt[0]) < 0.5 and abs(self._cur[-1][1] - pt[1]) < 0.5:
+            return self._cur
+        self.draw_item.prepareGeometryChange()
+        self._cur.append(pt)
+        self.draw_item.update()
+        return self._cur
+
+    def end_stroke(self):
+        """Close the stroke. A stroke with fewer than two points is dropped: a dot
+        is not a line, and saving it would put something on the board that was
+        never drawn."""
+        st, self._cur = self._cur, None
+        if st is not None and len(st) >= 2 and self.root:
+            self.save(self.root)      # a stroke is part of the board: it is kept with it
+        if st is not None and len(st) < 2:
+            try:
+                self.strokes.remove(st)
+            except ValueError:
+                pass
+            if self.draw_item is not None:
+                self.draw_item.update()
+            return None
+        return st
+
     def update_edges(self):
         for e in self.edges:
             e.prepareGeometryChange()
@@ -212,13 +291,29 @@ class NoteCanvasScene(QGraphicsScene):
         except Exception:
             return {}
 
+    def _read_strokes(self, root):
+        """The strokes saved with the board. A broken file means no strokes, not a crash."""
+        path = os.path.join(root, CANVAS_FILE)
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+            out = []
+            for st in data.get("strokes", []):
+                pts = [(float(p[0]), float(p[1])) for p in st if isinstance(p, (list, tuple)) and len(p) == 2]
+                if len(pts) >= 2:
+                    out.append(pts)
+            return out
+        except Exception:
+            return []
+
     def save(self, root=None):
         """Write the board into the vault: one line per note with where it sits."""
         root = root or self.root
         path = os.path.join(root, CANVAS_FILE)
         nodes = [{"rel": rel, "x": round(x, 1), "y": round(y, 1)}
                  for rel, (x, y) in sorted(self.positions().items())]
-        data = {"version": 1, "nodes": nodes}
+        data = {"version": 1, "nodes": nodes,
+                "strokes": [[[round(x, 1), round(y, 1)] for x, y in st] for st in self.strokes]}
         with open(path, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=1)
         return path
@@ -240,6 +335,11 @@ class CanvasView(ErdView):
         self._link_src = None
         self.on_link = None
         self.on_new_note = None
+        self.draw_mode = False
+        self._drawing = False
+        # a move with no button held still has to reach a stroke in progress
+        self.setMouseTracking(True)
+        self.on_draw = None
 
     def _box_at(self, viewpos):
         it = self.itemAt(viewpos)
@@ -256,6 +356,11 @@ class CanvasView(ErdView):
         super().mouseDoubleClickEvent(ev)
 
     def mousePressEvent(self, ev):
+        if self.draw_mode and ev.button() == Qt.LeftButton:
+            self._drawing = True
+            self.scene().begin_stroke(self.mapToScene(ev.pos()))
+            ev.accept()
+            return
         if ev.button() == Qt.RightButton:
             b = self._box_at(ev.pos())
             if b is not None:
@@ -264,7 +369,21 @@ class CanvasView(ErdView):
                 return
         super().mousePressEvent(ev)
 
+    def mouseMoveEvent(self, ev):
+        if self.draw_mode and self._drawing:
+            self.scene().extend_stroke(self.mapToScene(ev.pos()))
+            ev.accept()
+            return
+        super().mouseMoveEvent(ev)
+
     def mouseReleaseEvent(self, ev):
+        if self.draw_mode and self._drawing and ev.button() == Qt.LeftButton:
+            self._drawing = False
+            st = self.scene().end_stroke()
+            if self.on_draw:
+                self.on_draw(len(st) if st else 0, len(self.scene().strokes))
+            ev.accept()
+            return
         if ev.button() == Qt.RightButton and self._link_src is not None:
             src, self._link_src = self._link_src, None
             dst = self._box_at(ev.pos())
@@ -292,9 +411,11 @@ class NotesCanvasPage(QWidget):
         self.save_b = QPushButton(T("احفظ اللوحة | save canvas"))
         self.save_b.setObjectName("accent")
         self.fit_b = QPushButton(T("ملاءمة | fit"))
+        self.draw_b = QPushButton(T("رسم | draw"))
+        self.draw_b.setCheckable(True)
         self.info = QLabel("")
         self.name_ask = None   # tests set this; otherwise a dialog asks
-        for w in (self.path_e, self.open_b, self.save_b, self.fit_b):
+        for w in (self.path_e, self.open_b, self.save_b, self.fit_b, self.draw_b):
             bar.addWidget(w)
         bar.addWidget(self.info, 1)
         lay.addLayout(bar)
@@ -302,10 +423,12 @@ class NotesCanvasPage(QWidget):
         self.view = CanvasView(self.scene)
         self.view.on_link = self._linked
         self.view.on_new_note = self._new_note_at
+        self.view.on_draw = self._drew
         lay.addWidget(self.view, 1)
         self.open_b.clicked.connect(self.open_vault)
         self.save_b.clicked.connect(self.save_canvas)
         self.fit_b.clicked.connect(self.fit)
+        self.draw_b.toggled.connect(self.set_draw_mode)
 
     def open_vault(self, path=None):
         root = path or self.path_e.text().strip()
@@ -337,6 +460,16 @@ class NotesCanvasPage(QWidget):
                               + T("%d notes · %d links · %d unresolved"
                                   " | %d ملاحظة · %d رابط · %d غير محلول" % (n, e, u, n, e, u)))
         return rel
+
+    def set_draw_mode(self, on):
+        """Draw mode: a left drag on the board draws instead of moving a card."""
+        self.view.draw_mode = bool(on)
+        self.info.setText(T("draw mode on | وضع الرسم شغال") if on
+                          else T("draw mode off | وضع الرسم مقفول"))
+
+    def _drew(self, pts, strokes):
+        self.info.setText(T("stroke %d points · total %d strokes | خط %d نقطة · الإجمالي %d خطوط"
+                            % (pts, strokes, pts, strokes)))
 
     def _linked(self, src_rel, dst_rel, added):
         """Say what the drop did, in the strip - nothing is claimed that did not happen."""
