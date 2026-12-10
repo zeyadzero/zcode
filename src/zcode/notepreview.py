@@ -105,6 +105,66 @@ def _table(header, seps, rows, rtl=False):
                "".join(row(r, "td") for r in rows)))
 
 
+def _columns_row(cells, rtl):
+    """Blocks side by side. The cells are given an explicit width, because a table
+    with no widths lets the widest cell eat the row and the other column shrinks to
+    a sliver. On a right-to-left note the cells are written in reverse order: this
+    build sets the table's direction but leaves the cells in model order, so the
+    order is ours to get right rather than Qt's to guess."""
+    cells = list(cells)
+    if rtl:
+        cells = cells[::-1]
+    width = int(100 / max(1, len(cells)))
+    tds = "".join('<td width="%d%%" valign="top">%s</td>' % (width, c) for c in cells)
+    return ('<table width="100%%" cellspacing="0" cellpadding="6" class="cols"%s>'
+            '<tbody><tr>%s</tr></tbody></table>' % (' dir="rtl"' if rtl else "", tds))
+
+
+def _take_columns(lines, groups, rtl, vault, rel):
+    """Draw each recorded row of columns in place of its blocks.
+
+    The first line of the row becomes a placeholder the block loop prints, and the
+    rest of the row's lines go away, so the loop still walks one line at a time.
+    A row whose anchor line is gone, or that no longer has its blocks, is left out
+    rather than drawn half - the note is the truth and the row is only a view.
+    """
+    if not groups:
+        return lines, []
+    from . import pages as _pages
+    bl = _pages.blocks(lines)
+    out = list(lines)
+    drawn, used = [], set()
+    for g in groups:
+        at, n = g.get("at"), g.get("n")
+        if n < 2:
+            continue
+        idx = None
+        for k, (s, _e) in enumerate(bl):
+            if s in used:
+                continue
+            if lines[s].strip() == at:
+                idx = k
+                break
+        if idx is None or idx + n > len(bl):
+            continue
+        cells = []
+        for k in range(idx, idx + n):
+            s, e = bl[k]
+            used.add(s)
+            # one block on its own: the same renderer, so a heading inside a column
+            # is a heading and a bullet inside it is a bullet
+            cells.append(render(vault, rel, text="\n".join(lines[s:e]), rtl=rtl))
+        drawn.append(_columns_row(cells, rtl))
+        first = bl[idx][0]
+        out[first] = "\x00C%d\x00" % (len(drawn) - 1)
+        for k in range(idx, idx + n):
+            s, e = bl[k]
+            for j in range(s, e):
+                if j != first:
+                    out[j] = ""
+    return out, drawn
+
+
 def _take_tables(text, rtl=False):
     """Pull the tables out of the note and leave a placeholder line in place.
 
@@ -206,6 +266,14 @@ def render(vault, rel, seen=None, depth=0, text=None, rtl=False):
     from .mdvault import split_frontmatter
     _, text = split_frontmatter(text)
     lines, tables = _take_tables(text, rtl)
+    # row 223, columns: the rows are ours, kept beside the library; the note keeps
+    # its own shape (main's decision, 10 Dec 05:12)
+    try:
+        from . import vaultcols
+        _groups = vaultcols.groups_for(vaultcols.load(getattr(vault, "root", "") or ""), rel)
+    except (OSError, ValueError, AttributeError):
+        _groups = []
+    lines, colrows = _take_columns(lines, _groups, rtl, vault, rel)
     text = "\n".join(lines)
 
     out, para, list_kind, fence = [], [], None, False
@@ -247,6 +315,12 @@ def render(vault, rel, seen=None, depth=0, text=None, rtl=False):
             flush_para()
             close_list()
             out.append(tables[int(mt.group(1))])
+            continue
+        mc = re.match(r"^\x00C(\d+)\x00$", stripped)
+        if mc:
+            flush_para()
+            close_list()
+            out.append(colrows[int(mc.group(1))])
             continue
         m = re.match(r"^(#{1,6})\s+(.*)$", stripped)
         if m:
@@ -335,6 +409,8 @@ def stylesheet(dark=True):
             ".embedtitle{color:#8b949e;font-size:12px;margin-bottom:4px}"
             ".missing{color:#d29922}"
             "table{border-collapse:collapse;margin:8px 0}"
+            "table.cols{border:0}"
+            "table.cols td{border:0;padding:2px 10px 2px 0}"
             "th,td{border:1px solid %s;padding:4px 8px}"
             "th{background:%s}"
             "blockquote{border-left:3px solid %s;margin:6px 0;padding-left:8px;color:#8b949e}"

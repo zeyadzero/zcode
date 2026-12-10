@@ -574,6 +574,52 @@ def toggle_span(lines, index):
     return (index + 1, end)
 
 
+def blocks(lines):
+    """(start, end) of every block in the note, end exclusive.
+
+    A block is a run of non-empty lines: markdown already separates blocks with a
+    blank line, so a column needs no new syntax in the file to say where it ends."""
+    out, i, n = [], 0, len(lines)
+    while i < n:
+        if not lines[i].strip():
+            i += 1
+            continue
+        j = i
+        while j < n and lines[j].strip():
+            j += 1
+        out.append((i, j))
+        i = j
+    return out
+
+
+def block_at(lines, index):
+    """The block that holds `index`, or None when that line is blank."""
+    if index < 0 or index >= len(lines):
+        return None
+    for s, e in blocks(lines):
+        if s <= index < e:
+            return (s, e)
+    return None
+
+
+def column_span(lines, start, n):
+    """(start, end) of the `n` blocks that begin at line `start`, or None.
+
+    None means the note does not have that many blocks left, so a recorded row that
+    no longer fits is dropped from the view instead of drawing half of itself."""
+    if n < 2:
+        return None
+    bl = blocks(lines)
+    idx = None
+    for k, (s, _e) in enumerate(bl):
+        if s == start:
+            idx = k
+            break
+    if idx is None or idx + n > len(bl):
+        return None
+    return (bl[idx][0], bl[idx + n - 1][1])
+
+
 def fold_key(line):
     """What a fold is remembered by: the toggle line's own text, trimmed.
 

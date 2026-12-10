@@ -80,6 +80,7 @@ class _NoteEditor(QPlainTextEdit):
     block_drag_requested = pyqtSignal(int, int)   # drag a block onto another block
     block_indent_requested = pyqtSignal(int)      # +1 nest the block, -1 take a level off
     fold_requested = pyqtSignal()                 # Ctrl+.: fold or unfold the bullet under the caret
+    columns_requested = pyqtSignal()              # Ctrl+Shift+C: the block under the caret and the next ones side by side
     block_convert_requested = pyqtSignal(str)     # the block under the caret changes kind
 
     HANDLE_W = 14   # the strip on the left edge where a block is grabbed by hand
@@ -129,6 +130,13 @@ class _NoteEditor(QPlainTextEdit):
         # the note, only the closed state, which lives in .zcode/ beside the library.
         if e.modifiers() & Qt.ControlModifier and e.key() == Qt.Key_Period:
             self.fold_requested.emit()
+            return
+        # Ctrl+Shift+C puts the block under the caret, and the blocks the selection
+        # covers, side by side (row 223, columns). The markdown is untouched: the row
+        # is kept in .zcode/ beside the library, so the file still reads as blocks.
+        if (e.modifiers() & Qt.ControlModifier and e.modifiers() & Qt.ShiftModifier
+                and e.key() == Qt.Key_C):
+            self.columns_requested.emit()
             return
         # a block changes kind without being retyped: Ctrl+1/2/3 headings,
         # Ctrl+Shift+0 back to a paragraph, and three more for quote, to-do, bullet
@@ -519,6 +527,11 @@ class VaultPage(QWidget):
         self.keys_btn.setToolTip("اعرض كل مفتاح اختصار في اللوحة | show every key this panel answers to")
         self.keys_btn.clicked.connect(self.show_shortcuts)
         act.addWidget(self.keys_btn)
+        self.cols_btn = QPushButton("أعمدة | columns")
+        self.cols_btn.setToolTip("حُط البلوك اللي تحت المؤشر واللي بعده جنب بعض في المعاينة — الملف نفسه مابيتغيّرش | "
+                                 "put the block under the caret and the ones after it side by side in the preview - the file itself is untouched")
+        self.cols_btn.clicked.connect(self.toggle_columns)
+        act.addWidget(self.cols_btn)
         self.prev_btn = QPushButton("معاينة | preview")
         self.prev_btn.setToolTip("اعرض الملاحظة كما تُعرض الصفحة، بما فيها الصور والمحتوى المضمَّن | "
                                  "see the note as the page it describes, with what it embeds")
@@ -613,6 +626,7 @@ class VaultPage(QWidget):
         self.editor.block_move_requested.connect(self.move_block)
         self.editor.block_indent_requested.connect(self.indent_block)
         self.editor.fold_requested.connect(self.toggle_fold)
+        self.editor.columns_requested.connect(self.toggle_columns)
         self.editor.block_convert_requested.connect(self.convert_block)
         self.editor.block_drag_requested.connect(self.drag_block)
         # the source and the page it prints, side by side: the preview on the
@@ -688,6 +702,7 @@ class VaultPage(QWidget):
         ("Ctrl+Shift+N", "new_page", "page_btn"),
         ("Ctrl+E", "export_note", "export_btn"),
         ("Ctrl+Shift+P", "toggle_preview", "prev_btn"),
+        ("Ctrl+Shift+C", "toggle_columns", "cols_btn"),
         ("Ctrl+Shift+R", "rename_note", "rename_btn"),
         ("Ctrl+Shift+Backspace", "delete_note", "delete_btn"),
         ("Ctrl+F", "focus_search", "search"),
@@ -1482,6 +1497,65 @@ class VaultPage(QWidget):
             set_textT(self.status, "folded %d line(s) | اتقفل %d سطر" % (n, n))
         else:
             set_textT(self.status, "opened | اتفك")
+
+    def toggle_columns(self):
+        """Put the blocks under the caret side by side, or take the row off again.
+
+        Same key adds and removes, like a toggle. How many columns: the blocks the
+        selection covers when there is a selection, otherwise this block and the one
+        after it - so one press always does something visible and the count is said
+        on the status line rather than guessed at."""
+        from . import pages as _pages, vaultcols
+        if not self.current:
+            set_textT(self.status, "open a note first | افتح ملاحظة الأول")
+            return
+        text = self.editor.toPlainText()
+        cur = self.editor.textCursor()
+        idx = text[:cur.position()].count("\n")
+        lines = text.split("\n")
+        if idx >= len(lines):
+            return
+        here = _pages.block_at(lines, idx)
+        if here is None:
+            set_textT(self.status, "columns need the caret on a block | الأعمدة بتحتاج المؤشر على بلوك")
+            return
+        start = here[0]
+        anchor = _pages.fold_key(lines[start])
+        data = vaultcols.load(self.vault.root)
+        rows = vaultcols.groups_for(data, self.current)
+        if any(g.get("at") == anchor for g in rows):
+            vaultcols.drop_group(data, self.current, anchor)
+            vaultcols.save(self.vault.root, data)
+            if self._preview_on:
+                self.render_preview()
+            set_textT(self.status, "the columns were taken off | الأعمدة اتشالت")
+            return
+        bl = _pages.blocks(lines)
+        chosen = 0
+        if cur.hasSelection():
+            a = text[:cur.selectionStart()].count("\n")
+            b = text[:cur.selectionEnd()].count("\n")
+            chosen = sum(1 for (s, _e) in bl if a <= s <= b)
+        if chosen < 2:
+            k = [i for i, (s, _e) in enumerate(bl) if s == start]
+            chosen = 2 if k and k[0] + 1 < len(bl) else 0
+        if chosen < 2:
+            set_textT(self.status, "a column needs a block beside it | العمود محتاج بلوك جنبه")
+            return
+        # four is where a row stops being readable on this pane; the rest is a page
+        chosen = min(chosen, 4)
+        if _pages.column_span(lines, start, chosen) is None:
+            set_textT(self.status, "not enough blocks for %d columns | مفيش بلوكات كفاية لـ%d عمود"
+                      % (chosen, chosen))
+            return
+        vaultcols.set_group(data, self.current, anchor, chosen)
+        vaultcols.save(self.vault.root, data)
+        if not self._preview_on:
+            self.toggle_preview()
+        else:
+            self.render_preview()
+        # the number is formatted into both sides before the language is picked
+        set_textT(self.status, "%d columns | %d أعمدة" % (chosen, chosen))
 
     def open_note(self, rel):
         self.current = rel
