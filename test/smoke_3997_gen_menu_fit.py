@@ -49,7 +49,9 @@ bad = [g["name"] for g in GENERATORS if generator_group(g["name"]) not in dict(G
 chk("no generator falls outside the groups", not bad, bad)
 chk("a name that matches nothing still lands somewhere",
     generator_group("something brand new") == "repo", generator_group("something brand new"))
-w.grab().save("/downloads/reports/r226-gen-menu.png")
+# the delivered frame is /tmp/shot226.py's annotated popup shot; a plain window grab
+# here would silently overwrite it (it did once, and the frame showed no menu at all)
+w.grab().save("/tmp/r226-gen-menu-raw.png")
 
 print("\n%d checks, %d failed" % (N[0], len(fails)))
 print("FAILED: " + ", ".join(fails) if fails else "ALL GREEN")
