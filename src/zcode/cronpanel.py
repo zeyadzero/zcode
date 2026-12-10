@@ -14,7 +14,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QFormLayout, QLa
                              QPushButton, QLineEdit, QTableWidget, QTableWidgetItem,
                              QHeaderView, QComboBox, QMessageBox,
                              QPlainTextEdit)
-from .i18n import T, plural_pair
+from .i18n import T, plural_pair, set_textT
 
 PRESETS = [
     ("مخصص | custom", "* * * * *"),
@@ -325,10 +325,10 @@ class CronPanel(QWidget):
     def _update_preview(self):
         expr = self._expr()
         ok = valid_expr(expr)
-        self.expr_label.setText(("✓ " if ok else "✗ ") + expr)
+        self.expr_label.setText(("✓ " if ok else "✗ ") + "\u200e" + expr + "\u200e")
         self.expr_label.setStyleSheet(
             "font-weight: 700; color: %s;" % ("#7ec699" if ok else "#e06c75"))
-        self.meaning_label.setText(humanize(expr) if ok else T("الصيغة غير صحيحة | invalid expression"))
+        set_textT(self.meaning_label, humanize(expr) if ok else "invalid expression | الصيغة غير صحيحة")
 
     # ---------- crontab I/O ----------
     def _read(self):
