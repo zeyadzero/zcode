@@ -51,6 +51,10 @@ class NodeItem(QGraphicsRectItem):
 
     def set_text(self, text):
         self.label.setPlainText(text)
+        if self.data.get("type") == "sticky":
+            # a light note needs dark words: the default light label on a yellow
+            # sticky measured as unreadable contrast on the frame
+            self.label.setDefaultTextColor(QColor("#2b2b2b"))
         # Arabic reads from the right: left-aligned text inside a card puts the
         # start of the sentence in the wrong place
         from PyQt5.QtCore import Qt as _Qt
@@ -64,9 +68,25 @@ class NodeItem(QGraphicsRectItem):
         painter.setRenderHint(painter.Antialiasing, True)
         r = self.rect()
         path = QPainterPath()
-        path.addRoundedRect(r.adjusted(1, 1, -1, -1), 10, 10)
-        fill = QColor("#1d2433")
-        border = QColor("#5b7fc7") if self.isSelected() else QColor("#33405a")
+        if self.data.get("type") == "sticky":
+            # a note has square corners: the rounded corner is what makes a box
+            # read as a card, and the note is deliberately not one
+            path.addRect(r.adjusted(1, 1, -1, -1))
+        else:
+            path.addRoundedRect(r.adjusted(1, 1, -1, -1), 10, 10)
+        sticky = self.data.get("type") == "sticky"
+        if sticky:
+            # a sticky note is a note, not a box: square corners, its own colour,
+            # and a border darker than the fill so it is still a card on a dark board
+            col = QColor(self.data.get("color") or "#ffd966")
+            if not col.isValid():
+                col = QColor("#ffd966")
+            fill = col
+            edge = col.darker(125)
+        else:
+            fill = QColor("#1d2433")
+            edge = QColor("#33405a")
+        border = QColor("#5b7fc7") if self.isSelected() else edge
         painter.setBrush(QBrush(fill))
         painter.setPen(QPen(border, 2 if self.isSelected() else 1))
         painter.drawPath(path)
@@ -244,6 +264,23 @@ class CanvasView(QGraphicsView):
         the language frame, 10 Dec 05:10). Walk right until the corner is free, then
         wrap to the next row.
         """
+        x, y = self._free_spot(x, y)
+        node = canvasdoc.add_text(self.doc, text, x, y)
+        if kind == "file":
+            node.update({"type": "file", "file": text})
+            node.pop("text", None)
+        it = self.canvas.add_node(node)
+        self.canvas.update_edges()
+        self._fit()
+        self.changed.emit()
+        return it
+
+    def _free_spot(self, x=40, y=40):
+        """A corner nothing is standing on, walking right and then wrapping.
+
+        A second card added with the same default corner used to land exactly on the
+        first one: the board showed one card while the counter said two (measured on
+        the language frame, 10 Dec 05:10)."""
         taken = [(n.get("x", 0), n.get("y", 0), n.get("width", 250)) for n in self.doc.get("nodes", [])]
         gap = 24
         guard = 0
@@ -253,10 +290,18 @@ class CanvasView(QGraphicsView):
             if x > 40 + 3 * (250 + gap):
                 x, y = 40, y + 140 + gap
             guard += 1
-        node = canvasdoc.add_text(self.doc, text, x, y)
-        if kind == "file":
-            node.update({"type": "file", "file": text})
-            node.pop("text", None)
+        return x, y
+
+    def add_sticky(self, text, color=None):
+        """A sticky note in a free corner, in the next colour of the palette.
+
+        The colour walks with the count of notes already there, so two notes on one
+        board are two colours instead of one block of yellow."""
+        if color is None:
+            n = len([x for x in self.doc.get("nodes", []) if x.get("type") == "sticky"])
+            color = canvasdoc.STICKY_COLORS[n % len(canvasdoc.STICKY_COLORS)]
+        x, y = self._free_spot(40, 40)
+        node = canvasdoc.add_sticky(self.doc, text, x, y, color)
         it = self.canvas.add_node(node)
         self.canvas.update_edges()
         self._fit()
@@ -421,6 +466,11 @@ class CanvasDialog(QDialog):
         self.add_btn = QPushButton(T("Add a card | ضيف كارت"))
         self.add_btn.clicked.connect(self.add_from_box)
         row.addWidget(self.add_btn)
+        self.sticky_btn = QPushButton(T("Sticky note | ستيكي"))
+        self.sticky_btn.setToolTip(T("a note on the board, in its own colour, beside the cards | "
+                                     "ملاحظة على اللوحة بلونها جنب الكروت"))
+        self.sticky_btn.clicked.connect(self.add_sticky_from_box)
+        row.addWidget(self.sticky_btn)
         self.save_btn = QPushButton(T("Save | حفظ"))
         self.save_btn.clicked.connect(self.save)
         row.addWidget(self.save_btn)
@@ -468,6 +518,21 @@ class CanvasDialog(QDialog):
         if not text:
             return None
         it = self.view.add_card(text)
+        self.box.clear()
+        self._say()
+        return it
+
+    def add_sticky_from_box(self):
+        """A sticky note from the box, and a line saying so when the box is empty.
+
+        The text is not invented: an empty box puts nothing on the board and says
+        what to do, because a blank note is indistinguishable from a bug."""
+        text = self.box.text().strip()
+        if not text:
+            from .i18n import T
+            self.hint.setText(T("type the note's text in the box first | اكتب نص الملاحظة في الخانة الأول"))
+            return None
+        it = self.view.add_sticky(text)
         self.box.clear()
         self._say()
         return it

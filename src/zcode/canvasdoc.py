@@ -13,7 +13,11 @@ import os
 import time
 import uuid
 
-NODE_TYPES = ("text", "file", "link", "group")
+NODE_TYPES = ("text", "file", "link", "group", "sticky")
+
+# sticky notes: a card that reads as a note on the board, not as a box. The colour
+# is the note's own, so a board can be grouped by colour without an extra field.
+STICKY_COLORS = ("#ffd966", "#ff9e9e", "#9ee7a0", "#9ec9ff")
 
 
 def new_id(prefix="n"):
@@ -71,6 +75,18 @@ def add_text(doc, text, x=0, y=0, width=250, height=140):
     """A card of text on the board."""
     n = {"id": new_id(), "type": "text", "text": text, "x": x, "y": y,
          "width": width, "height": height}
+    doc["nodes"].append(n)
+    return n
+
+
+def add_sticky(doc, text, x=0, y=0, color=None, width=200, height=150):
+    """A sticky note: a card that is a note, with its own colour.
+
+    Same JSON shape as every other node, so a board written here still opens
+    anywhere else; the colour is a key the other reader can ignore."""
+    n = {"id": new_id("s"), "type": "sticky", "text": text, "x": x, "y": y,
+         "width": width, "height": height,
+         "color": color or STICKY_COLORS[0]}
     doc["nodes"].append(n)
     return n
 
