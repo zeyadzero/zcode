@@ -245,6 +245,28 @@ def apply_template(doc, name, x=40, y=40, tr=None):
     return made
 
 
+def add_comment(doc, node_id, text, at=None):
+    """A comment on a card: kept on the node, in the same file.
+
+    A board read by someone else still shows the card; the comments ride along as
+    a key they can ignore, which is the same bargain every other node key makes."""
+    n = node(doc, node_id)
+    if n is None:
+        raise KeyError(node_id)
+    text = (text or "").strip()
+    if not text:
+        raise ValueError("an empty comment")
+    cm = n.setdefault("comments", [])
+    entry = {"text": text, "at": at or time.strftime("%Y-%m-%d %H:%M")}
+    cm.append(entry)
+    return entry
+
+
+def comments_of(doc, node_id):
+    n = node(doc, node_id)
+    return list((n or {}).get("comments") or [])
+
+
 def tidy(doc, gap=24, per_row=4):
     """Put the cards in a grid, keeping the order the reader already sees.
 

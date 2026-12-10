@@ -91,6 +91,19 @@ class NodeItem(QGraphicsRectItem):
         painter.setBrush(QBrush(fill))
         painter.setPen(QPen(border, 2 if self.isSelected() else 1))
         painter.drawPath(path)
+        # a card with comments says so on its own corner: a comment nobody can see
+        # is a comment nobody reads
+        cm = self.data.get("comments") or []
+        if cm:
+            painter.setBrush(QBrush(QColor("#5b7fc7")))
+            painter.setPen(QPen(QColor("#2b3a55"), 1))
+            painter.drawEllipse(QPointF(r.width() - 17, 17), 11, 11)
+            painter.setPen(QPen(QColor("#ffffff")))
+            f = QFont()
+            f.setPointSize(8)
+            f.setBold(True)
+            painter.setFont(f)
+            painter.drawText(QRectF(r.width() - 28, 6, 22, 22), Qt.AlignCenter, str(len(cm)))
 
     def itemChange(self, change, value):
         if change == QGraphicsItem.ItemPositionHasChanged:
@@ -534,6 +547,16 @@ class CanvasDialog(QDialog):
         self.add_btn = QPushButton(T("Add a card | ضيف كارت"))
         self.add_btn.clicked.connect(self.add_from_box)
         row.addWidget(self.add_btn)
+        self.cmt_btn = QPushButton(T("Comment | تعليق"))
+        self.cmt_btn.setToolTip(T("comment on the selected card, and read what is on it | "
+                                  "علّق على الكارت المحدَّد واقرا اللي عليه"))
+        self.cmt_btn.clicked.connect(self.comment_selected)
+        row.addWidget(self.cmt_btn)
+        self.cmt_view_btn = QPushButton(T("Comments | التعليقات"))
+        self.cmt_view_btn.setToolTip(T("read the comments on the selected card | "
+                                       "اقرا تعليقات الكارت المحدَّد"))
+        self.cmt_view_btn.clicked.connect(self.show_comments)
+        row.addWidget(self.cmt_view_btn)
         self.tidy_btn = QPushButton(T("Tidy | ترتيب"))
         self.tidy_btn.setToolTip(T("square the cards up in a grid, keeping their order | "
                                    "رتّب الكروت في شبكة بنفس ترتيبها"))
@@ -634,6 +657,53 @@ class CanvasDialog(QDialog):
         self.box.clear()
         self._say()
         return it
+
+    def comment_selected(self):
+        """A comment on the one selected card, from the box."""
+        from .i18n import T
+        sel = [it for it in self.view.canvas.selectedItems()
+               if getattr(it, "node_id", None) and it.data.get("type") != "frame"]
+        if len(sel) != 1:
+            self.hint.setText(T("pick one card first | اختر كارت واحد الأول"))
+            return None
+        text = self.box.text().strip()
+        if not text:
+            self.hint.setText(T("type the comment in the box first | اكتب التعليق في الخانة الأول"))
+            return None
+        it = sel[0]
+        if canvasdoc.node(self.view.doc, it.node_id) is None:
+            self.view.doc.setdefault("nodes", []).append(dict(it.data))
+        entry = canvasdoc.add_comment(self.view.doc, it.node_id, text)
+        it.data["comments"] = canvasdoc.comments_of(self.view.doc, it.node_id)
+        it.update()
+        self.box.clear()
+        self._say()
+        return entry
+
+    def show_comments(self):
+        """What was said on the selected card, and when."""
+        from .i18n import T
+        sel = [it for it in self.view.canvas.selectedItems()
+               if getattr(it, "node_id", None) and it.data.get("type") != "frame"]
+        if len(sel) != 1:
+            self.hint.setText(T("pick one card first | اختر كارت واحد الأول"))
+            return None
+        cm = canvasdoc.comments_of(self.view.doc, sel[0].node_id)
+        dlg = QDialog(self)
+        dlg.setWindowTitle(T("Comments | التعليقات"))
+        lay = QVBoxLayout(dlg)
+        view = QTextBrowser()
+        rows = []
+        for c in cm:
+            rows.append("%s - %s" % (c.get("text"), c.get("at")))
+        view.setPlainText("\n\n".join(rows) if rows else T("no comments on this card | مفيش تعليقات على الكارت ده"))
+        lay.addWidget(view)
+        close = QPushButton(T("Close | إغلاق"))
+        close.clicked.connect(dlg.accept)
+        lay.addWidget(close)
+        dlg.resize(460, 320)
+        dlg.show()
+        return dlg
 
     def tidy_board(self):
         """Square the cards up, and say how many moved.

@@ -3,8 +3,8 @@
 # and no "الـ" before a Latin word.
 cd "$(git rev-parse --show-toplevel)" || exit 1
 python3 test/sweep_lint.py --cached || { echo "pre-commit: FAILED sweep_lint.py"; exit 1; }
-python3 test/bracket_lint.py || { echo "pre-commit: FAILED bracket_lint.py"; exit 1; }
-python3 test/latin_article_lint.py --cached || { echo "pre-commit: FAILED latin_article_lint.py"; exit 1; }
+python3 tools/bracket_lint.py || { echo "pre-commit: FAILED bracket_lint.py"; exit 1; }
+python3 tools/latin_article_lint.py --cached || { echo "pre-commit: FAILED latin_article_lint.py"; exit 1; }
 # Boot smoke: build MainWindow offscreen and open every hub tab and subtab.
 # Imports alone do not execute panel __init__ code; this does.
 timeout 180 python3 test/smoke_boot.py || { echo "pre-commit: FAILED smoke_boot.py"; exit 1; }
