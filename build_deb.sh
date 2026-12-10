@@ -3,7 +3,10 @@ set -e
 cd "$(dirname "$0")"
 python3 tools/bracket_lint.py || { echo "bracket lint failed"; exit 1; }
 if git rev-parse --git-dir >/dev/null 2>&1; then python3 test/sweep_lint.py "$(git rev-list --max-parents=0 HEAD | tail -1)..HEAD" >/dev/null || { echo "polarity lint failed"; exit 1; }; fi
-PKG=z-code_3.92.6_all
+# one source of truth for the version: the number the About box shows. The script used
+# to hardcode it, so a tree at 3.92.8 still produced a package stamped 3.92.6 (main, 10 Dec 08:03)
+VER=$(python3 -c "import re,sys;print(re.search(r'CURRENT_VERSION = \"([0-9.]+)\"', open('src/zcode/mainwindow.py',encoding='utf-8').read()).group(1))")
+PKG=z-code_${VER}_all
 rm -rf dist/$PKG dist/$PKG.deb
 mkdir -p dist/$PKG/DEBIAN dist/$PKG/opt/z-code dist/$PKG/usr/bin \
   dist/$PKG/usr/share/applications \
@@ -127,7 +130,7 @@ PRERM
 chmod 755 dist/$PKG/DEBIAN/postinst dist/$PKG/DEBIAN/prerm
 cat > dist/$PKG/DEBIAN/control <<'CTRL'
 Package: z-code
-Version: 3.92.6
+Version: @VER@
 Section: devel
 Priority: optional
 Architecture: all
@@ -141,6 +144,7 @@ Description: Z Code - native DevOps IDE
  permissions tool, and an embedded web preview.
  Developed by Eng. Zeyad Hossam
 CTRL
+sed -i "s/@VER@/$VER/" dist/$PKG/DEBIAN/control
 # 3.92.6: xz level 3, not the default 6. The 289 MB payload takes longer to compress at
 # level 6 than one build window on the build machine allows, and a half-written deb is
 # worse than a slightly larger one. Content is identical; the package is still xz.
