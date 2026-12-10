@@ -1610,7 +1610,7 @@ class MainWindow(HubHost, QMainWindow):
                     ed.setText(f.read(4_000_000))
                 ed.setModified(False)
             except Exception as ex:
-                QMessageBox.warning(self, "Z Code", f"تعذر فتح الملف | cannot open:\n{ex}")
+                QMessageBox.warning(self, "Z Code", T("تعذر فتح الملف | cannot open:") + "\n" + str(ex))
                 ed.deleteLater()
                 return None
         ed._rainbow_timer.start()
@@ -2096,7 +2096,7 @@ class MainWindow(HubHost, QMainWindow):
                 self.open_path(paths[0])
                 self._show_preview_file(paths[1])
             except Exception as ex:
-                QMessageBox.warning(self, "Z Code", f"تعذر فتح Runbook | cannot open runbook:\n{ex}")
+                QMessageBox.warning(self, "Z Code", T("تعذر فتح Runbook | cannot open runbook:") + "\n" + str(ex))
             return
         for w in self._all_editors():
             if w.file_path == path:
@@ -2204,7 +2204,7 @@ class MainWindow(HubHost, QMainWindow):
                 self.preview.reload()
             self._runbook_tick(force=True)
         except Exception as ex:
-            QMessageBox.warning(self, "Z Code", f"تعذر الحفظ | cannot save:\n{ex}")
+            QMessageBox.warning(self, "Z Code", T("تعذر الحفظ | cannot save:") + "\n" + str(ex))
 
     def _rb_editors(self):
         for i in range(self.tabs.count()):
@@ -2289,7 +2289,7 @@ class MainWindow(HubHost, QMainWindow):
         try:
             remotefs.write_file(target, path, ed.text())
         except remotefs.RemoteError as ex:
-            QMessageBox.warning(self, "Z Code", "remote save failed | فشل الحفظ عن بعد:\n" + str(ex))
+            QMessageBox.warning(self, "Z Code", T("remote save failed | فشل الحفظ عن بعد:") + "\n" + str(ex))
             return
         ed.setModified(False)
         self._update_tab_title(ed)
@@ -2757,7 +2757,7 @@ class MainWindow(HubHost, QMainWindow):
                 from .installdialog import InstallDialog
                 InstallDialog(desc, self).exec_()
             self.errors_panel.set_result(desc)
-            self.errors_panel.explain.appendPlainText("اقتراح | suggestion: " + desc)
+            self.errors_panel.explain.appendPlainText(T("اقتراح | suggestion: ") + desc)
             return
         ed.setText(new_text)
         ed.setModified(True)
@@ -3091,7 +3091,7 @@ class MainWindow(HubHost, QMainWindow):
         for ed in self._all_editors():
             ed.set_whitespace_visible(on)
         self.statusBar().showMessage(
-            "whitespace dots | نقط المسافات: " + ("on | مفعّل" if on else "off | معطّل"), 2000)
+            T("whitespace dots | نقط المسافات: ") + (T("on | مفعّل") if on else T("off | معطّل")), 2000)
 
     def toggle_autosave(self):
         self._autosave_on = not getattr(self, "_autosave_on", False)

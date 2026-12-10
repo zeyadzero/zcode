@@ -1212,7 +1212,7 @@ class SSHPanel(CmdRunner):
                 + self._ssh_base()[1:] + ["echo z-ssh-ok"])
         self.run(args, on_done=self._test_done)
         dialed, warn = explain_host(host)
-        head = "testing… | جارٍ الاختبار…  " + " ".join(args)
+        head = T("testing… | جارٍ الاختبار…  ") + " ".join(args)
         if warn:
             head = "⚠ " + warn + "\n" + head
         self.out.setPlainText(head)
@@ -1651,7 +1651,7 @@ class SSHPanel(CmdRunner):
             self._remove_tunnel(entry, quiet=True)
             txt = "".join(out).strip()
             if txt or code != 0:
-                self.fout.setPlainText("tunnel ended | التانل قفل: " + entry["desc"] + "\n" + txt)
+                self.fout.setPlainText(T("tunnel ended | التانل قفل: ") + entry["desc"] + "\n" + txt)
 
         proc.readyReadStandardOutput.connect(_read)
         proc.finished.connect(_done)
@@ -1688,7 +1688,7 @@ class SSHPanel(CmdRunner):
             entry["row"] = None
         self.tn_empty.setVisible(not self._forwards)
         if not quiet:
-            self.fout.setPlainText("stopped | تم الإيقاف: " + entry["desc"])
+            self.fout.setPlainText(T("stopped | تم الإيقاف: ") + entry["desc"])
 
 
 def _q(p):
@@ -1858,7 +1858,7 @@ class ToolsPanel(QWidget):
                 lines.append(f"{name}: at {field} | عند {field}")
         cmd = " ".join(expr[5:])
         if cmd:
-            lines.append("command | الأمر: " + cmd)
+            lines.append(T("command | الأمر: ") + cmd)
         self.cron_out.setPlainText("\n".join(pick(l, current_lang()) for l in lines))
 
     def _subnet_tab(self):
@@ -1883,11 +1883,11 @@ class ToolsPanel(QWidget):
             net = ipaddress.ip_network(
                 f"{self.ip_in.text().strip()}/{self.cidr_in.value()}", strict=False)
             lines = [
-                f"Network | الشبكة:      {net.network_address}",
+                T("Network | الشبكة:") + "      " + str(net.network_address),
                 f"Broadcast:             {net.broadcast_address}",
                 f"Netmask:               {net.netmask}",
                 f"Wildcard:              {net.hostmask}",
-                f"Hosts usable | الأجهزة: {max(net.num_addresses - 2, 0)}",
+                T("Hosts usable | الأجهزة:") + " " + str(max(net.num_addresses - 2, 0)),
                 f"First host:            {net.network_address + 1 if net.num_addresses > 1 else net.network_address}",
                 f"Last host:             {net.broadcast_address - 1 if net.num_addresses > 2 else net.broadcast_address}",
                 f"Mask binary:           {'.'.join(bin(int(o))[2:].zfill(8) for o in net.netmask.packed)}",
@@ -1910,13 +1910,13 @@ class ToolsPanel(QWidget):
             try:
                 self.js_out.setPlainText(json.dumps(json.loads(self.js_in.toPlainText()), indent=2, ensure_ascii=False))
             except Exception as ex:
-                self.js_out.setPlainText("خطأ | error: " + str(ex))
+                self.js_out.setPlainText(T("خطأ | error: ") + str(ex))
         def do_val():
             try:
                 json.loads(self.js_in.toPlainText())
                 self.js_out.setPlainText(T("صالح | valid JSON ✓"))
             except Exception as ex:
-                self.js_out.setPlainText("غير صالح | invalid: " + str(ex))
+                self.js_out.setPlainText(T("غير صالح | invalid: ") + str(ex))
         def do_mini():
             try:
                 self.js_out.setPlainText(json.dumps(json.loads(self.js_in.toPlainText()), separators=(",", ":"), ensure_ascii=False))

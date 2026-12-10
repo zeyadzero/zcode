@@ -18,6 +18,8 @@ from PyQt5.QtCore import QCoreApplication, Qt
 from PyQt5.QtWidgets import QApplication
 from PyQt5.QtGui import QIcon
 
+from zcode.i18n import T
+
 # QtWebEngine must be initialized before QApplication
 try:
     QCoreApplication.setAttribute(Qt.AA_ShareOpenGLContexts)
@@ -127,11 +129,11 @@ def _surface_error(exc_type, exc, text):
             w = app.activeWindow() or next((x for x in app.topLevelWidgets() if isinstance(x, QMainWindow)), None)
             try:
                 if isinstance(w, QMainWindow):
-                    w.statusBar().showMessage("خطأ | error: " + msg[:200], 12000)
+                    w.statusBar().showMessage(T("خطأ | error: ") + msg[:200], 12000)
             except Exception:
                 pass
             box = QMessageBox(QMessageBox.Warning, "Z Code - error | خطأ",
-                              "حصل خطأ ومكملش الأمر | an operation failed:\n\n" + msg[:600], QMessageBox.Ok, w)
+                              T("حصل خطأ ومكملش الأمر | an operation failed:") + "\n\n" + msg[:600], QMessageBox.Ok, w)
             box.setDetailedText(text[-3000:])
             box.setWindowModality(0)
             box.setAttribute(55, True)  # WA_DeleteOnClose

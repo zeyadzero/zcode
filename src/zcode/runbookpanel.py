@@ -399,7 +399,7 @@ class RunbookPanel(QWidget):
         self.refresh()
         self.open_file(paths[0])
         QMessageBox.information(self, "Runbook",
-                                "runbook created | تم إنشاء runbook:\n" + "\n".join(paths))
+                                T("runbook created | تم إنشاء runbook:") + "\n" + "\n".join(paths))
 
     def rebuild(self):
         it = self.list.currentItem()

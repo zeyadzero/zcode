@@ -243,7 +243,7 @@ class PortForwardPage(QWidget):
         proc.start(args[0], args[1:])
         self._procs.append((proc, label))
         self.list.addItem(label)
-        self.out.setPlainText("started | بدأ: " + " ".join(args))
+        self.out.setPlainText(T("started | بدأ: ") + " ".join(args))
 
     def _ended(self, proc, label):
         self._procs = [(p, l) for p, l in self._procs if p is not proc]
@@ -264,7 +264,7 @@ class PortForwardPage(QWidget):
             if lb == label:
                 proc.kill()
         self._ended(None, label)
-        self.out.setPlainText("stopped | تم الإيقاف: " + label)
+        self.out.setPlainText(T("stopped | تم الإيقاف: ") + label)
 
 
 class SecretsEnvPage(CmdRunner):

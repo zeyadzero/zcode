@@ -1345,7 +1345,7 @@ class DrawPanel(QWidget):
             from . import drawiofmt
             model = drawiofmt.mmd_to_model(text)
         else:
-            raise ValueError("صيغة غير مدعومة | unsupported: " + os.path.splitext(path)[1])
+            raise ValueError(T("صيغة غير مدعومة | unsupported: ") + os.path.splitext(path)[1])
         self._snapshot_push()
         self.load_model(model)
         self._file = path if low.endswith(".zdraw") else None

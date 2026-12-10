@@ -266,4 +266,4 @@ class IaCPanel(QWidget):
                 from .savefeedback import saved
                 saved(self, path, status=self.inv_out)
             except OSError as ex:
-                self.inv_out.setPlainText("خطأ | error: " + str(ex))
+                self.inv_out.setPlainText(T("خطأ | error: ") + str(ex))

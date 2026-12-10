@@ -168,7 +168,7 @@ class QuickTools(QWidget):
             try:
                 rx = re.compile(pat.text(), flags)
             except re.error as ex:
-                out.setPlainText("invalid regex ✗ | regex غلط ✗ " + str(ex))
+                out.setPlainText(T("invalid regex ✗ | regex غلط ✗ ") + str(ex))
                 return
             lines = []
             for i, m in enumerate(rx.finditer(src.toPlainText())):

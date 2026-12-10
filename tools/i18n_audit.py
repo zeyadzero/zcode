@@ -438,7 +438,10 @@ def main():
     print("   %-8s %4d  (%d unique, out of the work count)" % ("token", len(token), summary["python_tokens_unique"]))
     print("   on tools/i18n_allow_py.txt: %d  (stays Latin by a recorded decision, not counted as work)"
           % len(on_allow))
-    _leak = [r for r in composed if " | " in r["text"]]
+    _ar = re.compile(u"[\u0600-\u06ff]")
+    _leak = [r for r in composed if " | " in r["text"]
+             and _ar.search(r["text"]) and not _ar.search(
+                 " | ".join(p for p in r["text"].split(" | ") if not _ar.search(p)))]
     print("composed strings that still carry BOTH halves (these always leak onto the screen): %d"
           % len(_leak))
     for _r in _leak[:12]:

@@ -284,7 +284,7 @@ class UsersDialog(QDialog):
         if not u:
             return
         pw, ok = QInputDialog.getText(self, "كلمة المرور جديد | new password",
-                                      "كلمة المرور %s الجديد | new password for %s:" % (u, u),
+                                      T("كلمة المرور %s الجديد | new password for %s:" % (u, u)),
                                       QLineEdit.Password)
         if not ok or not pw:
             return

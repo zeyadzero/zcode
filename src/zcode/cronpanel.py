@@ -58,7 +58,8 @@ def humanize(expr):
             d = DOW[int(dow) % 7].split("|")
             return f"يوم {d[0].strip()} الساعة {t} | {d[1].strip()} at {t}"
     if m.isdigit() and h.isdigit() and dom.isdigit() and mon == dow == "*":
-        return f"يوم {dom} من كل شهر الساعة {int(h):02d}:{int(m):02d} | day {dom} monthly at {int(h):02d}:{int(m):02d}"
+        hm = "%02d:%02d" % (int(h), int(m))
+        return T("يوم %s من كل شهر الساعة %s | day %s monthly at %s" % (dom, hm, dom, hm))
     return "جدول مخصص | custom schedule"
 
 
@@ -386,7 +387,7 @@ class CronPanel(QWidget):
         sched = self._expr()
         cmd = self.cmd.text().strip()
         if not valid_expr(sched):
-            QMessageBox.warning(self, "Cron", "الجدول غير صحيح | invalid schedule: " + sched)
+            QMessageBox.warning(self, "Cron", T("الجدول غير صحيح | invalid schedule: ") + sched)
             return
         if not cmd:
             QMessageBox.warning(self, "Cron", "اكتب الأمر | enter a command")
