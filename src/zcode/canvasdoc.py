@@ -13,7 +13,7 @@ import os
 import time
 import uuid
 
-NODE_TYPES = ("text", "file", "link", "group", "sticky")
+NODE_TYPES = ("text", "file", "link", "group", "sticky", "frame")
 
 # sticky notes: a card that reads as a note on the board, not as a box. The colour
 # is the note's own, so a board can be grouped by colour without an extra field.
@@ -87,6 +87,17 @@ def add_sticky(doc, text, x=0, y=0, color=None, width=200, height=150):
     n = {"id": new_id("s"), "type": "sticky", "text": text, "x": x, "y": y,
          "width": width, "height": height,
          "color": color or STICKY_COLORS[0]}
+    doc["nodes"].append(n)
+    return n
+
+
+def add_frame(doc, title, x=0, y=0, width=600, height=400):
+    """An area on the board: a titled region the cards stand on.
+
+    It is a node like the rest, so it saves and reloads with the board; a reader
+    that does not know the type still sees a rectangle with a title."""
+    n = {"id": new_id("fr"), "type": "frame", "title": title, "x": x, "y": y,
+         "width": width, "height": height}
     doc["nodes"].append(n)
     return n
 

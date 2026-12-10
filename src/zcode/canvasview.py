@@ -99,6 +99,48 @@ class NodeItem(QGraphicsRectItem):
         return QGraphicsRectItem.itemChange(self, change, value)
 
 
+class FrameItem(QGraphicsRectItem):
+    """An area on the board, drawn behind the cards so it is a floor, not a cover.
+
+    The title sits above the rectangle: inside it would sit under the first card
+    the area was made for, which is exactly the card the title describes."""
+
+    def __init__(self, data):
+        QGraphicsRectItem.__init__(self, 0, 0, float(data.get("width") or 600),
+                                   float(data.get("height") or 400))
+        self.data = dict(data)
+        self.node_id = data.get("id")
+        self.setFlag(QGraphicsItem.ItemIsMovable, True)
+        self.setFlag(QGraphicsItem.ItemIsSelectable, True)
+        self.setFlag(QGraphicsItem.ItemSendsGeometryChanges, True)
+        self.setPos(float(data.get("x") or 0), float(data.get("y") or 0))
+        self.setZValue(-5)
+        self.title = QGraphicsTextItem(self)
+        self.title.setDefaultTextColor(QColor("#9fb4d8"))
+        f = QFont()
+        f.setPointSize(10)
+        f.setBold(True)
+        self.title.setFont(f)
+        self.title.setPos(8, -26)
+        self.title.setPlainText(data.get("title") or "")
+
+    def paint(self, painter, option, widget=None):
+        painter.setRenderHint(painter.Antialiasing, True)
+        r = self.rect()
+        pen = QPen(QColor("#5b7fc7") if self.isSelected() else QColor("#3d5273"), 2)
+        pen.setStyle(Qt.DashLine)
+        painter.setPen(pen)
+        painter.setBrush(QBrush(QColor(120, 150, 210, 26)))
+        painter.drawRect(r.adjusted(1, 1, -1, -1))
+
+    def itemChange(self, change, value):
+        if change == QGraphicsItem.ItemPositionHasChanged:
+            sc = self.scene()
+            if sc is not None and hasattr(sc, "update_edges"):
+                sc.update_edges()
+        return QGraphicsRectItem.itemChange(self, change, value)
+
+
 class EdgeItem(QGraphicsPathItem):
     """An arrow between two cards, redrawn whenever either one moves."""
 
@@ -167,7 +209,7 @@ class CanvasScene(QGraphicsScene):
         return None
 
     def add_node(self, data):
-        it = NodeItem(data)
+        it = FrameItem(data) if data.get("type") == "frame" else NodeItem(data)
         self.addItem(it)
         self.nodes.append(it)
         return it
@@ -305,6 +347,31 @@ class CanvasView(QGraphicsView):
         it = self.canvas.add_node(node)
         self.canvas.update_edges()
         self._fit()
+        self.changed.emit()
+        return it
+
+    def add_frame(self, title):
+        """A titled area: around the selected cards when there are any, else a
+        plain 600x400 corner. An area made for two cards has to hold them both, so
+        the selection decides the rectangle instead of a guessed default."""
+        sel = [it for it in self.canvas.selectedItems()
+               if getattr(it, "node_id", None) and it.data.get("type") != "frame"]
+        if sel:
+            rect = sel[0].sceneBoundingRect()
+            for it in sel[1:]:
+                rect = rect.united(it.sceneBoundingRect())
+            pad = 28
+            x, y = int(rect.x()) - pad, int(rect.y()) - pad - 8
+            w, h = int(rect.width()) + 2 * pad, int(rect.height()) + 2 * pad + 8
+        else:
+            x, y = self._free_spot(40, 40)
+            w, h = 600, 400
+        node = canvasdoc.add_frame(self.doc, title, x, y, w, h)
+        it = self.canvas.add_node(node)
+        # the cards keep their place on top of the new floor
+        for other in self.canvas.nodes:
+            if other is not it and other.data.get("type") != "frame":
+                other.setZValue(0)
         self.changed.emit()
         return it
 
@@ -466,6 +533,11 @@ class CanvasDialog(QDialog):
         self.add_btn = QPushButton(T("Add a card | ضيف كارت"))
         self.add_btn.clicked.connect(self.add_from_box)
         row.addWidget(self.add_btn)
+        self.frame_btn = QPushButton(T("Area | إطار"))
+        self.frame_btn.setToolTip(T("a titled area on the board, drawn under the cards | "
+                                    "منطقة بعنوان على اللوحة، بتترسم تحت الكروت"))
+        self.frame_btn.clicked.connect(self.add_frame_from_box)
+        row.addWidget(self.frame_btn)
         self.sticky_btn = QPushButton(T("Sticky note | ستيكي"))
         self.sticky_btn.setToolTip(T("a note on the board, in its own colour, beside the cards | "
                                      "ملاحظة على اللوحة بلونها جنب الكروت"))
@@ -501,7 +573,12 @@ class CanvasDialog(QDialog):
         # the Arabic side starts with a word, not a digit: a line that begins with a
         # number is laid out left to right and the number lands at the far left of
         # an Arabic sentence (the same fault Zeyad saw in zeroshell)
-        text = T("%d card(s), %d arrow(s) | الكروت: %d · الأسهم: %d" % (n, e, n, e))
+        # an area is not a card: counting it as one made a board of two cards and one
+        # area read "3 cards" on the frame (10 Dec 05:20)
+        areas = len([x for x in self.view.doc.get("nodes", []) if x.get("type") == "frame"])
+        cards = n - areas
+        text = T("%d card(s), %d area(s), %d arrow(s) | الكروت: %d · المناطق: %d · الأسهم: %d"
+                 % (cards, areas, e, cards, areas, e))
         if current_lang() == "ar":
             # a line that starts with a digit is laid out left to right, which puts
             # the number at the far left of an Arabic sentence; an RLM at the start
@@ -518,6 +595,18 @@ class CanvasDialog(QDialog):
         if not text:
             return None
         it = self.view.add_card(text)
+        self.box.clear()
+        self._say()
+        return it
+
+    def add_frame_from_box(self):
+        """An area titled with what is in the box, or with a plain name."""
+        from .i18n import T
+        title = self.box.text().strip()
+        if not title:
+            n = len([x for x in self.view.doc.get("nodes", []) if x.get("type") == "frame"])
+            title = T("Area %d | إطار %d" % (n + 1, n + 1))
+        it = self.view.add_frame(title)
         self.box.clear()
         self._say()
         return it
