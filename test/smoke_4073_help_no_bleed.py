@@ -83,6 +83,15 @@ check("the next flag keeps its own description",
       "tabs" in (p.get("--tabs") or {}).get("text", "").lower(),
       str((p.get("--tabs") or {}).get("text"))[:60])
 
+# the detector itself, so a green sweep is not a vacuous one: it must catch the exact
+# shape the row reported
+check("the bleed detector catches the reported shape",
+      bool(BLEED.search("Delimiting character of the input CSV file. -t, --tabs  Specify "
+                        "that the input CSV file is delimited with tabs.")),
+      "detector matched a known bleed")
+check("and does not fire on clean prose",
+      not BLEED.search("Delimiting character of the input CSV file."), "clean text")
+
 ok = sum(1 for _n, o, _d in checks if o)
 for name, o, detail in checks:
     print(("PASS " if o else "FAIL ") + name + (("  [" + detail + "]") if detail else ""))
