@@ -82,6 +82,18 @@ try:
           (again.boxes["a.md"].pos().x(), again.boxes["a.md"].pos().y()) == (420.0, 260.0),
           repr((again.boxes["a.md"].pos().x(), again.boxes["a.md"].pos().y())))
 
+    # the cards have to actually draw: render the board and count ink, because a
+    # paint() that raises still leaves every geometry check above green.
+    from PyQt5.QtGui import QImage, QPainter
+    img = QImage(700, 400, QImage.Format_ARGB32)
+    img.fill(0)
+    painter = QPainter(img)
+    scene.render(painter)
+    painter.end()
+    ink = sum(1 for y in range(0, 400, 4) for x in range(0, 700, 4) if img.pixelColor(x, y).alpha() > 0
+              and img.pixelColor(x, y).name() != "#000000")
+    check("the board draws ink on the canvas, not just geometry", ink > 200, "ink=%d" % ink)
+
     page = NotesCanvasPage()
     page.resize(900, 600)
     page.open_vault(root)

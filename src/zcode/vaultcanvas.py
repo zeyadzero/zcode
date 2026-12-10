@@ -59,7 +59,7 @@ class NoteBox(QGraphicsItem):
 
     def paint(self, p, opt, widget=None):
         r = self.boundingRect()
-        sel = bool(opt.state & opt.State_Selected) if opt is not None else False
+        sel = self.isSelected()
         p.setRenderHint(QPainter.Antialiasing, True)
         p.setBrush(QBrush(QColor("#1f3b57" if not sel else "#2b5f8a")))
         p.setPen(QPen(QColor("#6fb1e0" if sel else "#3f6f95"), 1.6))
