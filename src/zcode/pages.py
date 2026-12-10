@@ -231,6 +231,60 @@ def frontmatter_value(head, key):
     return ""
 
 
+_MD_LINK = re.compile(r"!?\[[^\]]*\]\(([^)\s]+)\)")
+
+
+def page_assets(vault, rel):
+    """Local files a page points at, as (as_written, vault_relative_path).
+
+    Only a link that resolves inside the vault is a page asset: a path that
+    climbs out with .. or an absolute path is the user's own file elsewhere and
+    is not copied into an export.
+    """
+    text = vault.read(rel) if hasattr(vault, "read") else ""
+    base = os.path.dirname(rel)
+    out = []
+    for m in _MD_LINK.finditer(text or ""):
+        target = m.group(1).strip()
+        if not target or "://" in target or target.startswith(("#", "mailto:", "data:")):
+            continue
+        full = os.path.normpath(os.path.join(base, target))
+        if full.startswith("..") or os.path.isabs(full):
+            continue
+        if not os.path.isfile(vault.path_of(full)):
+            continue
+        out.append((target, full))
+    return out
+
+
+def export_bundle(vault, rel, dest):
+    """Write a page and the files it points at into one zip; returns (dest, members, missing).
+
+    The page goes in under its own name at the top of the zip, every asset keeps
+    its path inside the vault, so unzipping gives a folder that reads the same as
+    the library did. A link to a file that is not there is reported back instead
+    of quietly dropped.
+    """
+    import zipfile
+    text = vault.read(rel)
+    assets = page_assets(vault, rel)
+    missing = []
+    for m in _MD_LINK.finditer(text or ""):
+        target = m.group(1).strip()
+        if not target or "://" in target or target.startswith(("#", "mailto:", "data:")):
+            continue
+        full = os.path.normpath(os.path.join(os.path.dirname(rel), target))
+        if full.startswith("..") or os.path.isabs(full):
+            continue
+        if not os.path.isfile(vault.path_of(full)):
+            missing.append(target)
+    members = [rel] + [a[1] for a in assets]
+    with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as z:
+        for member in members:
+            z.write(vault.path_of(member), member)
+    return dest, members, missing
+
+
 def import_markdown(vault, src, parent=""):
     """Bring a .md file in as a page of this vault; returns its vault-relative path.
 

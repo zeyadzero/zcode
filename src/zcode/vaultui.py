@@ -16,7 +16,7 @@ from PyQt5.QtWidgets import (QDialog, QFileDialog, QGraphicsEllipseItem, QGridLa
                              QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from .flowlayout import FlowLayout
-from .i18n import T, set_textT
+from .i18n import T, set_textT, fill as _fill
 from .localhistory import HistoryStore
 from .mdvault import Vault, split_frontmatter
 from . import ztrash
@@ -1722,15 +1722,14 @@ class VaultPage(QWidget):
         try:
             rel = _pages.import_markdown(self.vault, src, self.current or "")
         except (OSError, ValueError) as e:
-            set_textT(self.status, T("could not import %s: %s | تعذّر استيراد %s: %s")
-                      % (src, e))
+            set_textT(self.status, _fill("could not import %s: %s | تعذّر استيراد %s: %s", src, e))
             return ""
         self.refresh()
         self.open_note(rel)
         # the file name can be Arabic, and pick() reads an Arabic half as the Arabic
         # side: the language is chosen first, then the user's own names go in
-        set_textT(self.status, T("imported %s as %s | استوردت %s كصفحة %s")
-                  % (os.path.basename(src), rel))
+        set_textT(self.status, _fill("imported %s as %s | استوردت %s كصفحة %s",
+                                     os.path.basename(src), rel))
         return rel
 
     def import_pdf_note(self):

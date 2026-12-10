@@ -66,11 +66,50 @@ def pick(text, lang):
     return " ".join(ar) if lang == "ar" else " ".join(en)
 
 
+LRE, PDF = "\u202a", "\u202c"       # left-to-right embedding
+RLE, _PDF = "\u202e", PDF            # right-to-left embedding
+
+
+def q(value):
+    """A dynamic value inside a sentence: a file name, a page name, a path.
+
+    The value is given its own embedding so the words around it cannot reorder
+    it. Measured on this build: FSI/PDI (U+2068/2069) is ignored - the same
+    sentence still swaps in a right-to-left widget - while LRE/PDF holds in
+    both directions, so q() uses the embedding that works.
+    """
+    return LRE + str(value) + PDF
+
+
+def embed_sentence(text, lang=None):
+    """Hold a whole sentence in its own base direction.
+
+    A sentence laid out in the widget's direction is reordered when the widget's
+    direction is the other one: "imported <file> as <page>" showed the page
+    first inside an Arabic window. The sentence carries its own direction here,
+    so the order of its parts no longer depends on where it is shown.
+    """
+    lang = _CURRENT if lang is None else lang
+    t = text or ""
+    if not t or t.startswith((LRE, RLE)):
+        return t
+    return (RLE if lang == "ar" else LRE) + t + PDF
+
+
+def fill(pair, *values):
+    """Pick the language first, then put the values in, each through q().
+
+    Substituting before picking is the other half of the same defect: an Arabic
+    file name made both halves read as Arabic and the line came out bilingual.
+    """
+    return T(pair) % tuple(q(v) for v in values)
+
+
 def set_textT(w, text):
     """Set a fresh 'EN | AR' pair on a widget whose text changes at runtime;
     replaces the i18n seed so later language toggles re-translate it."""
     w._i18n_orig = text
-    w.setText(isolate(pick(text, _CURRENT)))
+    w.setText(embed_sentence(isolate(pick(text, _CURRENT))))
 
 
 from PyQt5 import sip as _sip

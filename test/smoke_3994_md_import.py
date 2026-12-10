@@ -8,8 +8,22 @@ import os, sys, tempfile, time
 HOME = tempfile.mkdtemp(prefix="zc_3994_"); os.environ["HOME"] = HOME
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 from PyQt5.QtWidgets import QApplication
+from PyQt5.QtGui import QFont, QTextLayout, QTextOption
+from PyQt5.QtCore import Qt
 app = QApplication(sys.argv)
-from zcode.i18n import install_guards; install_guards()
+from zcode.i18n import install_guards, fill, q; install_guards()
+
+def visual_x(text, idx, rtl):
+    """Where the character at `idx` really lands on screen, laid out the way the
+    widget would lay it out."""
+    lay = QTextLayout(text, QFont("DejaVu Sans", 12))
+    o = QTextOption()
+    o.setTextDirection(Qt.RightToLeft if rtl else Qt.LeftToRight)
+    o.setWrapMode(QTextOption.NoWrap)
+    lay.setTextOption(o)
+    lay.beginLayout(); ln = lay.createLine(); ln.setLineWidth(4000); lay.endLayout()
+    x = ln.cursorToX(idx)
+    return x[0] if isinstance(x, tuple) else x
 from zcode.vaultui import VaultPage
 from zcode.mdvault import Vault
 from zcode import pages
@@ -88,6 +102,17 @@ chk("and the panel opens it", p.current == rel, p.current)
 chk("the editor shows the imported text", "الجملة اللي جوه الملف." in p.editor.toPlainText(), p.editor.toPlainText()[:80])
 chk("the status line says what was imported",
     ("imported" in p.status.text()) or ("استوردت" in p.status.text()), p.status.text())
+# --- the order of the names, measured, not just the words being there
+st = p.status.text()
+ia, ib = st.index("من-القرص"), st.index("صفحة مستوردة")
+for rtl in (False, True):
+    xa, xb = visual_x(st, ia, rtl), visual_x(st, ib, rtl)
+    chk("the file name really sits before the page name (dir=%s)" % ("RTL" if rtl else "LTR"),
+        xa < xb, "x(file)=%.1f x(page)=%.1f" % (xa, xb))
+chk("a dynamic value is held in its own embedding", q("x")[0] == "\u202a" and q("x")[-1] == "\u202c", repr(q("x")))
+chk("fill picks one language before the values go in",
+    " | " not in fill("imported %s as %s | استوردت %s كصفحة %s", "أ.md", "ب.md"),
+    fill("imported %s as %s | استوردت %s كصفحة %s", "أ.md", "ب.md"))
 chk("the status line is in one language, not both",
     " | " not in p.status.text(), p.status.text())
 chk("the library lists the new page", os.path.exists(os.path.join(root, rel)), rel)
