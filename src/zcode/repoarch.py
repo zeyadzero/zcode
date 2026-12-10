@@ -180,7 +180,7 @@ def scan_target(target):
     target = target.strip()
     if not looks_like_url(target):
         if not os.path.isdir(target):
-            raise ValueError("not a folder: %s" % target)
+            raise ValueError(T("not a folder: %s | مش مجلد: %s" % (target, target)))
         out = scan(target)
         out["source"] = os.path.basename(os.path.abspath(target)) or target
         return out
@@ -189,7 +189,7 @@ def scan_target(target):
         r = subprocess.run(["git", "clone", "--depth", "1", "--quiet", target, tmp],
                            capture_output=True, text=True, timeout=180)
         if r.returncode != 0:
-            raise ValueError((r.stderr or r.stdout or "git clone failed").strip())
+            raise ValueError((r.stderr or r.stdout or T("git clone failed | git clone فشل")).strip())
         out = scan(tmp)
         out["source"] = os.path.basename(target.rstrip("/")).replace(".git", "")
         out["cloned"] = True
