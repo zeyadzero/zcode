@@ -1637,7 +1637,10 @@ class DataTab(QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(4, 4, 4, 4)
         top = QHBoxLayout()
-        top.addWidget(QLabel("table: " + table))
+        # the table name is data; the word in front of it is UI text and has to follow
+        # the chosen language like everything else (i18n audit, 10 Dec 08:03)
+        self.title_lb = QLabel("table: %s | الجدول: %s" % (table, table))
+        top.addWidget(self.title_lb)
         rf = QPushButton("تحديث | refresh")
         rf.clicked.connect(self.reload)
         top.addWidget(rf)
