@@ -92,6 +92,43 @@ try:
     QTest.qWait(60)
     check("lifting a flat block does not eat a character", page.editor.toPlainText() == TEXT,
           repr(page.editor.toPlainText()[:40]))
+    # the nesting has to be visible on the screen, not only in the markdown: a
+    # guide is drawn per level in the left margin. Measured off the painted
+    # pixels of the real editor viewport, not off the model.
+    def guide_columns(widget):
+        """Columns in the left margin holding a run of at least 6 guide-coloured
+        pixels. A run, not a count: anti-aliased glyph edges pass a colour test
+        but never stand in one column for six pixels."""
+        img = widget.viewport().grab().toImage()
+        cols = {}
+        for x in range(0, 40):
+            best = run = 0
+            for y in range(img.height()):
+                c = img.pixelColor(x, y)
+                # the pen is QColor(120,150,180,170); over white that lands on
+                # (165,185,205) and that is what the pixels carry
+                if abs(c.red() - 165) < 12 and abs(c.green() - 185) < 12 and abs(c.blue() - 205) < 12:
+                    run += 1
+                    best = max(best, run)
+                else:
+                    run = 0
+            if best >= 8:
+                cols[x] = best
+        return cols
+
+    cur = page.editor.textCursor()
+    cur.setPosition(page.editor.toPlainText().index("second block") + 3)
+    page.editor.setTextCursor(cur)
+    QTest.keyClick(page.editor, Qt.Key_BracketRight, Qt.ControlModifier)
+    QTest.keyClick(page.editor, Qt.Key_BracketRight, Qt.ControlModifier)
+    QTest.qWait(80)
+    nested = guide_columns(page.editor)
+    check("a nested block draws a guide in the margin for every level",
+          len(nested) >= 2, repr(nested))
+    page.editor.setPlainText("flat block\n\nsecond flat block")
+    QTest.qWait(80)
+    flat = guide_columns(page.editor)
+    check("a flat note draws no guide at all", flat == {}, repr(flat))
 finally:
     shutil.rmtree(root, ignore_errors=True)
 
