@@ -1872,7 +1872,8 @@ class ToolsPanel(QWidget):
         b = QPushButton("Calc | حساب")
         row.addWidget(b)
         lay.addLayout(row)
-        self.sub_out = QPlainTextEdit(); self.sub_out.setReadOnly(True)
+        from .kvgrid import KVGrid
+        self.sub_out = KVGrid()
         lay.addWidget(self.sub_out, 1)
         b.clicked.connect(self._calc_subnet)
         return w
@@ -1882,19 +1883,19 @@ class ToolsPanel(QWidget):
         try:
             net = ipaddress.ip_network(
                 f"{self.ip_in.text().strip()}/{self.cidr_in.value()}", strict=False)
-            lines = [
-                T("Network | الشبكة:") + "      " + str(net.network_address),
-                f"Broadcast:             {net.broadcast_address}",
-                f"Netmask:               {net.netmask}",
-                f"Wildcard:              {net.hostmask}",
-                T("Hosts usable | الأجهزة:") + " " + str(max(net.num_addresses - 2, 0)),
-                f"First host:            {net.network_address + 1 if net.num_addresses > 1 else net.network_address}",
-                f"Last host:             {net.broadcast_address - 1 if net.num_addresses > 2 else net.broadcast_address}",
-                f"Mask binary:           {'.'.join(bin(int(o))[2:].zfill(8) for o in net.netmask.packed)}",
+            rows = [
+                ("Network | الشبكة:", net.network_address),
+                ("Broadcast | البثّ:", net.broadcast_address),
+                ("Netmask | قناع الشبكة:", net.netmask),
+                ("Wildcard | القناع المعاكس:", net.hostmask),
+                ("Hosts usable | الأجهزة القابلة للاستخدام:", max(net.num_addresses - 2, 0)),
+                ("First host | أول جهاز:", net.network_address + 1 if net.num_addresses > 1 else net.network_address),
+                ("Last host | آخر جهاز:", net.broadcast_address - 1 if net.num_addresses > 2 else net.broadcast_address),
+                ("Mask binary | القناع بالنظام الثنائي:", ".".join(bin(int(o))[2:].zfill(8) for o in net.netmask.packed)),
             ]
-            self.sub_out.setPlainText("\n".join(lines))
+            self.sub_out.set_rows(rows)
         except Exception as ex:
-            self.sub_out.setPlainText(str(ex))
+            self.sub_out.set_rows([("error | خطأ", str(ex))])
 
     def _json_tab(self):
         w = QWidget(); lay = QVBoxLayout(w)
