@@ -148,6 +148,25 @@ class NoteCanvasScene(QGraphicsScene):
         self.update_edges()
         return len(self.boxes), len(self.edges), self.unresolved
 
+    def link_notes(self, src_rel, dst_rel):
+        """Right-drag from one card to another: write [[dst]] into the source note.
+
+        The link is written into the note itself, not into the board, so it is
+        the same link the rest of the vault sees. False when the note already
+        points at the target - a second line would mean the same thing twice."""
+        if not self.root or src_rel == dst_rel:
+            return False
+        vault = Vault(self.root)
+        text = vault.read(src_rel) or ""
+        target = _stem(dst_rel)
+        if target in links_in(text):
+            return False
+        head = "" if (not text or text.endswith("\n")) else "\n"
+        vault.write(src_rel, text + head + "\n[[%s]]\n" % target)
+        self.save(self.root)          # keep where the cards sit before the reload
+        self.load(self.root)
+        return True
+
     def update_edges(self):
         for e in self.edges:
             e.prepareGeometryChange()
@@ -186,6 +205,47 @@ class NoteCanvasScene(QGraphicsScene):
         return r if not r.isEmpty() else QRectF(0, 0, BOX_W, BOX_H)
 
 
+class CanvasView(ErdView):
+    """The board's view. Right-drag from one card to another links the two notes.
+
+    Right button, not left: a left drag already moves a card, and a gesture that
+    sometimes moves and sometimes links would be a guess. on_link(src, dst, added)
+    is called after a drop so the page can say what happened."""
+
+    def __init__(self, scene, parent=None):
+        super().__init__(scene, parent)
+        self._link_src = None
+        self.on_link = None
+
+    def _box_at(self, viewpos):
+        it = self.itemAt(viewpos)
+        while it is not None and not isinstance(it, NoteBox):
+            it = it.parentItem()
+        return it
+
+    def mousePressEvent(self, ev):
+        if ev.button() == Qt.RightButton:
+            b = self._box_at(ev.pos())
+            if b is not None:
+                self._link_src = b
+                ev.accept()
+                return
+        super().mousePressEvent(ev)
+
+    def mouseReleaseEvent(self, ev):
+        if ev.button() == Qt.RightButton and self._link_src is not None:
+            src, self._link_src = self._link_src, None
+            dst = self._box_at(ev.pos())
+            added = False
+            if dst is not None and dst is not src:
+                added = self.scene().link_notes(src.rel, dst.rel)
+            if self.on_link:
+                self.on_link(src.rel, getattr(dst, "rel", None), added)
+            ev.accept()
+            return
+        super().mouseReleaseEvent(ev)
+
+
 class NotesCanvasPage(QWidget):
     """The tools tab: a vault path, a board, save and fit."""
 
@@ -206,7 +266,8 @@ class NotesCanvasPage(QWidget):
         bar.addWidget(self.info, 1)
         lay.addLayout(bar)
         self.scene = NoteCanvasScene()
-        self.view = ErdView(self.scene)
+        self.view = CanvasView(self.scene)
+        self.view.on_link = self._linked
         lay.addWidget(self.view, 1)
         self.open_b.clicked.connect(self.open_vault)
         self.save_b.clicked.connect(self.save_canvas)
@@ -223,6 +284,19 @@ class NotesCanvasPage(QWidget):
         self.info.setText(T("%d notes · %d links · %d unresolved | %d ملاحظة · %d رابط · %d غير محلول"
                             % (n, e, u, n, e, u)))
         self.fit()
+
+    def _linked(self, src_rel, dst_rel, added):
+        """Say what the drop did, in the strip - nothing is claimed that did not happen."""
+        if dst_rel is None:
+            self.info.setText(T("link dropped on empty space | الرابط اترمي على الفاضي"))
+            return
+        if added:
+            n, e, u = len(self.scene.boxes), len(self.scene.edges), self.scene.unresolved
+            self.info.setText(T("linked %s -> %s | %s · %d notes · %d links · %d unresolved"
+                                % (_stem(src_rel), _stem(dst_rel), _stem(src_rel), n, e, u)))
+        else:
+            self.info.setText(T("already linked %s -> %s | الرابط موجود أصلًا"
+                                % (_stem(src_rel), _stem(dst_rel))))
 
     def save_canvas(self):
         if not self.scene.root:
