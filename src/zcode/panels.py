@@ -1386,7 +1386,8 @@ class SSHPanel(CmdRunner):
                     added += 1
             if added:
                 self._save_all()
-            self.out.setPlainText(f"imported {added} host(s) | " + plural_pair(added, "server", oblique=True)[1].join(["تمت إضافة ", ""]))
+            en_h, ar_h = plural_pair(added, "server", oblique=True)
+            self.out.setPlainText(pick("imported %s | تمت إضافة %s" % (en_h, ar_h), current_lang()))
         except OSError as ex:
             self.out.setPlainText(str(ex))
 

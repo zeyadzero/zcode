@@ -19,6 +19,7 @@ import urllib.request
 import zipfile
 
 from .drivers import child_env
+from .i18n import T
 
 
 def lsp_home():
@@ -209,7 +210,7 @@ def _put_exe(data, name, log):
     with open(p, "wb") as f:
         f.write(data)
     os.chmod(p, 0o755)
-    log("installed " + p)
+    log(T("installed | اتركب ") + p)
     return p
 
 
@@ -249,7 +250,7 @@ def install(key, log=print):
             if os.path.lexists(link):
                 os.remove(link)
             os.symlink(exe, link)
-            log("installed " + link)
+            log(T("installed | اتركب ") + link)
             rc = 0
         elif kind[0] == "hashicorp":
             idx = json.loads(_download("https://releases.hashicorp.com/%s/index.json" % kind[1], log))
@@ -270,10 +271,10 @@ def install(key, log=print):
             with open(wrapper, "w") as f:
                 f.write('#!/bin/sh\nexec python3 "%s/bin/jdtls" "$@"\n' % base)
             os.chmod(wrapper, 0o755)
-            log("installed " + wrapper)
+            log(T("installed | اتركب ") + wrapper)
             rc = 0
         else:
-            return False, "no installer for " + key
+            return False, T("no installer for | مفيش مثبّت لـ ") + key
     except Exception as e:  # network, missing asset, disk
         return False, "%s: %s" % (type(e).__name__, e)
     if rc != 0:
@@ -291,7 +292,7 @@ def uninstall(key, log=print):
             p = os.path.join(d, r["bin"])
             if os.path.lexists(p):
                 os.remove(p)
-                log("removed " + p)
+                log(T("removed | اتشال ") + p)
         return True, "removed"
     except Exception as e:
         return False, "%s: %s" % (type(e).__name__, e)

@@ -489,6 +489,6 @@ class SecurityTools(QWidget):
             self._vault_data, ver = parse_vault_kv(buf)
             self._fill_vault_data(False)
             self.v_info.setText(T("%d key(s)%s. Values are masked. | القيم مخفية" % (
-                len(self._vault_data), (" (version %s)" % ver) if ver else "")))
+                len(self._vault_data), T(" (version %s) | (إصدار %s)" % (ver, ver)) if ver else "")))
         elif job in ("sonar", "v-put"):
             self.out.appendPlainText("[exit %d] %s" % (code, "done | تم" if code == 0 else "failed | فشل"))

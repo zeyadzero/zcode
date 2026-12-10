@@ -5,7 +5,7 @@ import threading
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QTableWidget, QTableWidgetItem,
                              QPushButton, QPlainTextEdit, QLabel, QHeaderView, QAbstractItemView)
-from .i18n import T, set_textT
+from .i18n import T, set_textT, log_text
 from . import lspregistry as R
 from .cliwidgets import install_button
 
@@ -71,14 +71,14 @@ class LspManagerDialog(QDialog):
         self.keys = list(R.SERVERS)
         br = win._lsp_bridge
         br.state.connect(self._refresh)
-        br.logline.connect(self.log.appendPlainText)
+        br.logline.connect(lambda _l: self.log.appendPlainText(log_text(_l)))
         self.table.itemSelectionChanged.connect(self._sel)
         self._fill()
         self.finished.connect(self._bye)
 
     def _bye(self, _r):
         br = self.win._lsp_bridge
-        for sig, slot in ((br.state, self._refresh), (br.logline, self.log.appendPlainText)):
+        for sig, slot in ((br.state, self._refresh), (br.logline, lambda _l: self.log.appendPlainText(log_text(_l)))):
             try:
                 sig.disconnect(slot)
             except TypeError:

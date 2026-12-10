@@ -107,6 +107,26 @@ def embed_sentence(text, lang=None):
     return (RLE if lang == "ar" else LRE) + t + PDF
 
 
+def log_text(text):
+    """A log line that may mix an Arabic frame with a Latin value (a path, a name).
+
+    Measured on this build in a plain text edit, four variants of one line:
+      raw                 -> "usr/local/bin/pyright-langserver/اتركب"  slash jumped to the end
+      RLE ... PDF         -> "revresgnal-thgiryp/nib/lacol/rsu/"        every Latin run reversed
+      isolate()           -> "/usr/local/bin/... اتركب"                 path fine, Arabic pushed left
+      LRM + isolate()     -> "اتركب /usr/local/bin/pyright-langserver"  correct
+    The line starts with Arabic, so the paragraph takes a right-to-left base
+    direction and the path's leading slash moves to the end. A leading LRM is a
+    strong left-to-right character and settles the base direction; isolate() then
+    keeps the value in one piece. Pure-Latin lines are returned untouched.
+    """
+    t = text or ""
+    if not AR_RE.search(t):
+        return t
+    t = isolate(t)
+    return t if t.startswith("\u200e") else "\u200e" + t
+
+
 def fill(pair, *values):
     """Pick the language first, then put the values in, each through q().
 

@@ -142,7 +142,7 @@ def _put(data, name, log):
     with open(p, "wb") as f:
         f.write(data)
     os.chmod(p, 0o755)
-    log("installed " + p)
+    log(T("installed | اتركب ") + p)
 
 
 def _arch():
@@ -183,7 +183,7 @@ def user_install(kind, log):
             if p.wait() != 0:
                 return False, "rustup exited with code %d" % p.returncode
         else:
-            return False, "no installer for " + kind
+            return False, T("no installer for | مفيش مثبّت لـ ") + kind
     except Exception as e:
         return False, "%s: %s" % (type(e).__name__, e)
     return True, "installed"
@@ -204,7 +204,7 @@ def user_remove(kind, log):
             p = os.path.join(LOCAL_BIN, name)
             if os.path.lexists(p):
                 os.remove(p)
-                log("removed " + p)
+                log(T("removed | اتشال ") + p)
             else:
                 log("%s is not in %s (installed another way: remove it with its own package manager)" % (name, LOCAL_BIN))
         return True, "removed"
@@ -216,7 +216,7 @@ def user_remove(kind, log):
 from PyQt5.QtCore import Qt, QTimer, QObject, pyqtSignal
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QTableWidget, QTableWidgetItem, QLineEdit,
                              QPushButton, QPlainTextEdit, QLabel, QHeaderView, QAbstractItemView)
-from .i18n import T, set_textT
+from .i18n import T, set_textT, log_text
 
 
 class _Sig(QObject):
@@ -363,7 +363,7 @@ class ToolInstallerPanel(QWidget):
 
     # ------------------------------------------------------------- actions
     def _say(self, s):
-        self.sig.log.emit(s)
+        self.sig.log.emit(log_text(s))
 
     def _install(self):
         self._start(self._tid(), "install")
@@ -420,7 +420,7 @@ class ToolInstallerPanel(QWidget):
             cmd = apt_command(action, pkgs, rc)
             term = self.win.terminal if self.win else None
             if term is None:
-                self._say("no terminal available: run this yourself: " + cmd)
+                self._say(T("no terminal available: run this yourself: | مفيش طرفية متاحة، نفّذ الأمر ده بنفسك: ") + cmd)
                 return
             self.win._focus_terminal()
             t = term.new_tab()

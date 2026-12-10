@@ -1,4 +1,5 @@
 """Dashboard start tab | لوحة البداية: recent projects, docker/git status, tip of the day."""
+from .i18n import T
 import os
 import subprocess
 from PyQt5.QtCore import Qt, QThread, pyqtSignal
@@ -100,7 +101,7 @@ class Dashboard(QWidget):
 
         day = __import__("datetime").date.today().timetuple().tm_yday
         en_tip, ar_tip = TIPS[day % len(TIPS)]
-        tip = QLabel("tip: " + en_tip + " | نصيحة اليوم: " + ar_tip)
+        tip = QLabel(T("tip: %s | نصيحة اليوم: %s" % (en_tip, ar_tip)))
         tip.setWordWrap(True)
         tip.setObjectName("welcomeTip")
         root.addWidget(tip)
