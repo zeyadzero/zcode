@@ -50,7 +50,7 @@ class Target:
     def argv(self, cmd, interactive=False):
         """argv that runs `cmd` (a /bin/sh command line) on the target."""
         if self.kind == "ssh":
-            a = ["ssh", "-o", "ConnectTimeout=8"]
+            a = ["ssh", "-o", "ConnectTimeout=8", "-o", "StrictHostKeyChecking=accept-new"]
             if not self.password:
                 a += ["-o", "BatchMode=yes"]  # key/agent only: never hang on a prompt
             if self.port:
@@ -74,7 +74,7 @@ class Target:
     def shell_argv(self):
         """argv for an interactive shell on the target (for a terminal tab)."""
         if self.kind == "ssh":
-            a = ["ssh"]
+            a = ["ssh", "-o", "StrictHostKeyChecking=accept-new"]
             if self.port:
                 a += ["-p", self.port]
             if self.key:
