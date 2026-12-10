@@ -92,6 +92,22 @@ check("the bleed detector catches the reported shape",
 check("and does not fire on clean prose",
       not BLEED.search("Delimiting character of the input CSV file."), "clean text")
 
+
+# row 216: a description line that itself starts with a dash is a description, not a head
+DASH_PAGE = (
+    "options:\n"
+    "  -n COUNT              number of lines\n"
+    "                        -1 means unlimited\n"
+    "  -v                    verbose\n"
+)
+dp = manflags._parse(DASH_PAGE)
+check("a description line starting with a dash is kept",
+      "-1 means unlimited" in (dp.get("-n") or {}).get("text", ""),
+      str((dp.get("-n") or {}).get("text"))[:60])
+check("and the flag after it still parses on its own",
+      (dp.get("-v") or {}).get("text", "") == "verbose",
+      str((dp.get("-v") or {}).get("text"))[:40])
+
 ok = sum(1 for _n, o, _d in checks if o)
 for name, o, detail in checks:
     print(("PASS " if o else "FAIL ") + name + (("  [" + detail + "]") if detail else ""))

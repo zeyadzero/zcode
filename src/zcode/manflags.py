@@ -23,7 +23,10 @@ _OPT_LINE = re.compile(r"^\s{0,10}((?:-[A-Za-z0-9?],?\s*)*--?[A-Za-z0-9][\w-]*"
 _FLAG = re.compile(r"--?[A-Za-z0-9][\w-]*")
 # a line that starts a new flag head ("-t, --tabs", "--sparse", "-d DELIMITER"): a description
 # must stop here instead of swallowing the next flag's line (row 216)
-_HEAD_START = re.compile(r"^\s{0,24}(?:-[A-Za-z0-9?],?\s*)?--?[A-Za-z0-9][\w-]*")
+# Row 216: a description line can start with a dash ("-1 means unlimited") and the old
+# head pattern read it as the next flag, so the line was dropped. A dash followed by a
+# digit is not a flag head here; every real head on this machine starts with a letter.
+_HEAD_START = re.compile(r"^\s{0,24}(?:-[A-Za-z0-9?],?\s*)?--?(?!\d)[A-Za-z0-9][\w-]*")
 
 
 def _run(argv, timeout=_TIMEOUT):
