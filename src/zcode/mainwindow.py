@@ -1485,7 +1485,56 @@ class MainWindow(HubHost, QMainWindow):
             ("Web Preview | معاينة", "Ctrl+Shift+V", lambda: self.show_web_preview()),
             ("Markdown Preview | MD", "", self.md_preview),
         ] + self._notes_commands()
+        cmds = cmds + self._menu_commands(cmds)
         CommandPalette(self, cmds)
+
+    def _menu_commands(self, already=()):
+        """Every command in the menu bar, so the palette is not a hand-typed subset.
+
+        10 Dec: the palette carried 40 hand-written entries while the menu bar held
+        142 actions; 122 commands could not be reached from the palette at all. The
+        entries are read from the menus themselves, so a new menu action shows up in
+        the palette without anyone remembering to add it.
+        """
+        from PyQt5.QtWidgets import QAction
+
+        def key(t):
+            return (t or "").split(" | ")[0].strip().lower()
+
+        have = {key(c[0]) for c in already}
+        out = []
+        seen = set()
+
+        def walk(menu):
+            for act in menu.actions():
+                if act.isSeparator():
+                    continue
+                sub = act.menu()
+                if sub is not None:
+                    walk(sub)
+                    continue
+                title = (act.text() or "").strip()
+                if not title or title in ("-", "(empty)"):
+                    continue
+                k = key(title)
+                if k in have or k in seen:
+                    continue
+                seen.add(k)
+                out.append((title, act.shortcut().toString() if not act.shortcut().isEmpty() else "",
+                            self._trigger_action(act)))
+        mb = self.menuBar()
+        if mb is not None:
+            walk(mb)
+        return out
+
+    def _trigger_action(self, act):
+        def run():
+            try:
+                if act.isEnabled():
+                    act.trigger()
+            except Exception:
+                pass
+        return run
 
     def _notes_commands(self):
         """Notes commands for the palette, only while a library is open (row 39).
