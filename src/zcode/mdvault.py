@@ -42,6 +42,55 @@ def split_frontmatter(text):
     return "", text
 
 
+def _prop_line(key, value):
+    """One frontmatter line for a value, written the way parse_properties reads it."""
+    if isinstance(value, bool):
+        return "%s: %s" % (key, "true" if value else "false")
+    if isinstance(value, (list, tuple)):
+        return "%s: [%s]" % (key, ", ".join(str(v) for v in value))
+    if value is None:
+        return "%s:" % key
+    return "%s: %s" % (key, value)
+
+
+def set_properties(text, props):
+    """Rewrite the frontmatter from a {key: value} map, keeping the note as it is.
+
+    Keys that were already there keep their place, a key that is new goes at the
+    end, and a key mapped to None is removed. A note with no frontmatter gets one
+    with the same keys. Comment lines in the block are left alone, and the body is
+    never touched: a properties box that reorders or reformats the note under the
+    writer is worse than no box."""
+    head, body = split_frontmatter(text or "")
+    order, kept_comments = [], []
+    for line in (head or "").splitlines():
+        raw = line.rstrip()
+        if not raw.strip():
+            continue
+        if raw.lstrip().startswith("#"):
+            kept_comments.append(raw)
+            continue
+        if ":" in raw:
+            k = raw.split(":", 1)[0].strip()
+            if k and k not in order:
+                order.append(k)
+    lines = list(kept_comments)
+    for k in order:
+        if k in props and props[k] is not None:
+            lines.append(_prop_line(k, props[k]))
+    for k, v in props.items():
+        if v is None or k in order:
+            continue
+        lines.append(_prop_line(k, v))
+    if not lines:
+        # nothing left to say: the block goes away whole, because an empty
+        # "---\n---" header is not a header and split_frontmatter stops finding it
+        return body[1:] if body.startswith("\n") else body
+    # the writer has to hand split_frontmatter back the same body: it strips one
+    # newline after the closing dashes, so exactly one is added here
+    return "---\n" + "\n".join(lines) + "\n---" + "\n" + body
+
+
 def parse_properties(text):
     """YAML frontmatter, flat keys only: enough for typed properties."""
     head, _ = split_frontmatter(text)

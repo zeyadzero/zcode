@@ -11,8 +11,9 @@ from PyQt5.QtWidgets import (QDialog, QFileDialog, QGraphicsEllipseItem, QGridLa
                              QGraphicsScene, QGraphicsTextItem, QGraphicsView,
                              QHBoxLayout, QInputDialog, QLabel, QLineEdit,
                              QListWidget, QListWidgetItem, QMenu, QPlainTextEdit,
-                             QFrame, QScrollArea, QTextBrowser, QShortcut,
-                             QPushButton, QSplitter, QTabWidget, QTreeWidget,
+                             QFrame, QHeaderView, QScrollArea, QTextBrowser, QShortcut,
+                             QPushButton, QSplitter, QTabWidget, QTableWidget,
+                             QTableWidgetItem, QTreeWidget,
                              QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from .flowlayout import FlowLayout
@@ -527,6 +528,11 @@ class VaultPage(QWidget):
         self.keys_btn.setToolTip("اعرض كل مفتاح اختصار في اللوحة | show every key this panel answers to")
         self.keys_btn.clicked.connect(self.show_shortcuts)
         act.addWidget(self.keys_btn)
+        self.props_btn = QPushButton("خصائص | properties")
+        self.props_btn.setToolTip("عدّل خصائص الملاحظة (الهيدر) من جدول بدل ما تكتبها بإيدك | "
+                                  "edit the note's properties from a table instead of typing the header")
+        self.props_btn.clicked.connect(self.edit_properties)
+        act.addWidget(self.props_btn)
         self.cols_btn = QPushButton("أعمدة | columns")
         self.cols_btn.setToolTip("حُط البلوك اللي تحت المؤشر واللي بعده جنب بعض في المعاينة — الملف نفسه مابيتغيّرش | "
                                  "put the block under the caret and the ones after it side by side in the preview - the file itself is untouched")
@@ -845,6 +851,83 @@ class VaultPage(QWidget):
         close.clicked.connect(dlg.accept)
         lay.addWidget(close)
         dlg.exec_()
+
+    def edit_properties(self):
+        """The note's frontmatter as a small table: key on one side, value on the other.
+
+        Nothing is written until OK, and the body is left exactly as it was."""
+        from .mdvault import parse_properties, set_properties
+        if not self.current:
+            set_textT(self.status, "pick a note first | اختر ملاحظة الأول")
+            return None
+        text = self.editor.toPlainText()
+        props = parse_properties(text)
+        dlg = QDialog(self)
+        dlg.setObjectName("vault_props_dialog")
+        dlg.setWindowTitle(T("Note properties | خصائص الملاحظة"))
+        lay = QVBoxLayout(dlg)
+        table = QTableWidget(0, 2)
+        table.setHorizontalHeaderLabels([T("key | المفتاح"), T("value | القيمة")])
+        # in Arabic the key column belongs on the right, and the header has to move
+        # with it: a header that says «المفتاح» over the value column is a lie
+        from .i18n import current_lang
+        if current_lang() == "ar":
+            table.setLayoutDirection(Qt.RightToLeft)
+        # the value side takes the rest of the box, so the table is not a narrow
+        # strip with a dead band beside it
+        table.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
+        for k, v in props.items():
+            r = table.rowCount()
+            table.insertRow(r)
+            table.setItem(r, 0, QTableWidgetItem(str(k)))
+            if isinstance(v, list):
+                v = ", ".join(str(x) for x in v)
+            elif isinstance(v, bool):
+                v = "true" if v else "false"
+            table.setItem(r, 1, QTableWidgetItem(str(v)))
+        lay.addWidget(table)
+        rowb = QHBoxLayout()
+        add = QPushButton(T("add a property | ضيف خاصية"))
+        add.clicked.connect(lambda: (table.insertRow(table.rowCount()),
+                                     table.setItem(table.rowCount() - 1, 0, QTableWidgetItem("")),
+                                     table.setItem(table.rowCount() - 1, 1, QTableWidgetItem(""))))
+        rowb.addWidget(add)
+        rm = QPushButton(T("remove | امسح"))
+        rm.clicked.connect(lambda: table.removeRow(table.currentRow()) if table.currentRow() >= 0 else None)
+        rowb.addWidget(rm)
+        lay.addLayout(rowb)
+        okb = QHBoxLayout()
+        ok = QPushButton(T("Save | حفظ"))
+        ok.clicked.connect(dlg.accept)
+        okb.addWidget(ok)
+        no = QPushButton(T("Cancel | إلغاء"))
+        no.clicked.connect(dlg.reject)
+        okb.addWidget(no)
+        lay.addLayout(okb)
+        dlg.resize(520, 340)
+        if dlg.exec_() != QDialog.Accepted:
+            return None
+        new = {}
+        for r in range(table.rowCount()):
+            kk = table.item(r, 0).text().strip() if table.item(r, 0) else ""
+            vv = table.item(r, 1).text() if table.item(r, 1) else ""
+            if not kk:
+                continue
+            was = props.get(kk)
+            if vv == "":
+                new[kk] = None if kk in props else ""
+            elif isinstance(was, list):
+                # the box shows a list as "a, b"; writing it back as text would
+                # quietly turn the note's tags into one string
+                new[kk] = [x.strip() for x in vv.split(",") if x.strip()]
+            elif isinstance(was, bool):
+                new[kk] = vv.strip().lower() == "true"
+            else:
+                new[kk] = vv
+        self.editor.setPlainText(set_properties(text, new))
+        self.save()
+        set_textT(self.status, "properties saved | الخصائص اتحفظت")
+        return new
 
     def page_zoom_in(self):
         """Bigger page, for reading it on the screen."""
