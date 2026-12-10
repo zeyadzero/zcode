@@ -3366,7 +3366,10 @@ class DBPanel(QWidget):
         except Exception as e:
             QMessageBox.warning(self, T("صيانة الجدول | table maintenance"), "%s" % e)
             return
-        set_textT(self.status, T("تم ✓ | done: ") + sql)
+        # decision 10 Dec 21:20: maintenance runs and there is no undo for it anywhere,
+        # so the screen says it in the same line instead of letting the user find out
+        set_textT(self.status, T("تم ✓ | done: ") + sql
+                  + T("  — مفيش رجوع للأمر ده | this command cannot be undone"))
         dlg = _TableDialog(_pair_suffix("صيانة الجدول | table maintenance", " - " + str(table)),
                            cols or ["result"], rows or [(msg or sql,)], sql, self)
         dlg.exec_()
