@@ -532,14 +532,26 @@ class NotesCanvasPage(QWidget):
         lay.setContentsMargins(4, 4, 4, 4)
         bar = QHBoxLayout()
         self.path_e = QLineEdit()
-        self.path_e.setPlaceholderText(T("مجلد الخزنة | vault folder"))
-        self.open_b = QPushButton(T("افتح | open"))
-        self.save_b = QPushButton(T("احفظ اللوحة | save canvas"))
+        # the pair is kept on the widget, not resolved once at construction: a
+        # QPushButton(T(pair)) bakes the language in, and switching the interface to
+        # Arabic left this whole toolbar in English on a screen that was otherwise
+        # Arabic (measured 05:05: after apply_language("ar") the buttons still read
+        # draw / open / fit). set_textT stores the original so apply_language can
+        # re-split it.
+        self.path_e.setPlaceholderText("مجلد الخزنة | vault folder")
+        self.open_b = QPushButton()
+        set_textT(self.open_b, "افتح | open")
+        self.save_b = QPushButton()
+        set_textT(self.save_b, "احفظ اللوحة | save canvas")
         self.save_b.setObjectName("accent")
-        self.fit_b = QPushButton(T("ملاءمة | fit"))
-        self.img_b = QPushButton(T("صورة | image"))
-        self.pdf_b = QPushButton(T("PDF | pdf"))
-        self.draw_b = QPushButton(T("رسم | draw"))
+        self.fit_b = QPushButton()
+        set_textT(self.fit_b, "ملاءمة | fit")
+        self.img_b = QPushButton()
+        set_textT(self.img_b, "صورة | image")
+        self.pdf_b = QPushButton()
+        set_textT(self.pdf_b, "PDF | ملف PDF")
+        self.draw_b = QPushButton()
+        set_textT(self.draw_b, "رسم | draw")
         self.draw_b.setCheckable(True)
         self.info = QLabel("")
         self.name_ask = None   # tests set this; otherwise a dialog asks
