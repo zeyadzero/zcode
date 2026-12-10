@@ -37,8 +37,10 @@ dest, members, missing = pages.export_bundle(v, "صفحة.md", dest)
 chk("the bundle is a real zip", zipfile.is_zipfile(dest), dest)
 with zipfile.ZipFile(dest) as z:
     names = z.namelist()
-    body = z.read("صفحة.md").decode("utf-8")
-    blob = z.read("assets/شكل.png")
+    # a missing member must fail a check, not crash the run: a crash hides
+    # which claim broke and prints no failure line at all
+    body = z.read("صفحة.md").decode("utf-8") if "صفحة.md" in names else ""
+    blob = z.read("assets/شكل.png") if "assets/شكل.png" in names else b""
 chk("the page is in it under its own name", "صفحة.md" in names, names)
 chk("and the picture keeps its path in the library", "assets/شكل.png" in names, names)
 chk("the page text is byte for byte what the library holds", body == v.read("صفحة.md"), body[:60])
