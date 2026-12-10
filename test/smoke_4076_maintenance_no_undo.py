@@ -27,10 +27,13 @@ body = src[start:start + 1400]
 
 ck("cannot be undone" in body, "the English half is on the maintenance path")
 ck("مفيش رجوع للأمر ده" in body, "the Arabic half is there too")
-ck('T("  — مفيش رجوع للأمر ده | this command cannot be undone")' in body,
+ck('T("— مفيش رجوع للأمر ده | — this command cannot be undone")' in body,
    "the two halves are one pair handed to T(), not two strings glued by hand")
 ck("set_textT(self.status" in body.split("cannot be undone")[0][-400:],
    "it rides the same status call that reports the result, so it cannot be shown without the command")
+
+ck('+ " " + T(' in body,
+   "the space before the sentence sits outside T(), because T() strips both ends")
 
 print("checks: %d | green: %d | red: %d" % (len(checks), len(checks) - len(fails), len(fails)))
 sys.exit(1 if fails else 0)
