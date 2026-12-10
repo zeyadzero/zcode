@@ -8,7 +8,7 @@ gets saved.
 import os
 from PyQt5.QtCore import QPointF, QRectF, Qt, pyqtSignal
 from PyQt5.QtGui import QBrush, QColor, QFont, QPainter, QPainterPath, QPen, QPolygonF
-from PyQt5.QtWidgets import (QDialog, QGraphicsItem, QGraphicsPathItem, QGraphicsRectItem,
+from PyQt5.QtWidgets import (QDialog, QGraphicsItem, QGraphicsPathItem, QGraphicsRectItem, QTextBrowser,
                              QGraphicsScene, QGraphicsTextItem, QGraphicsView, QHBoxLayout,
                              QLabel, QLineEdit, QPushButton, QVBoxLayout)
 
