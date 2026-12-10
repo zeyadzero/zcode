@@ -15,8 +15,13 @@ class ScrollTabs(QTabWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        from .fitbar import FitTabBar
-        self.setTabBar(FitTabBar(self, min_width=58, paging=True))
+        from .fitbar import FitLabelsTabBar
+        from .i18n import T
+        # one row, no arrows: full name, then the current language's side, then the
+        # icon alone with the full name in the tooltip
+        _bar = FitLabelsTabBar(self, min_tab=30)
+        _bar.short_provider = lambda i, full: T(full)
+        self.setTabBar(_bar)
         self._pages = {}      # id(scroll) -> page
         self.currentChanged.connect(self._show_page)
 

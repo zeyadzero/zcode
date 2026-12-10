@@ -16,6 +16,7 @@ the bar itself: the bar's own width would feed its size hint back into the
 layout and collapse it.
 """
 from PyQt5.QtCore import QSize, Qt, QTimer
+from PyQt5.QtGui import QFontMetrics
 from PyQt5.QtWidgets import QTabBar, QToolButton
 
 
@@ -265,3 +266,151 @@ def fit_tabs(tw, min_width=64):
     bar.setUsesScrollButtons(False)
     tw.currentChanged.connect(bar.reveal)
     return bar
+
+
+class FitLabelsTabBar(QTabBar):
+    """Every tab on one row: no arrows, and no name cut in the middle.
+
+    A tab's name has three sizes: the full one, a short one from short_provider,
+    and none at all (icon only, with the full name in the tooltip). refit()
+    measures the strip and picks the widest size that still fits every tab, so
+    nothing hides behind a scroll arrow and no label is clipped mid-word. The
+    wheel walks the tabs, which is the scrolling the user asked for.
+    """
+
+    def __init__(self, parent=None, pad=22, min_tab=26):
+        super().__init__(parent)
+        self.setExpanding(False)
+        self.setElideMode(Qt.ElideNone)
+        self.setUsesScrollButtons(False)
+        self.setDrawBase(False)
+        # take the whole row: a bar that shrinks to its tabs measures itself short
+        # and then picks a smaller name size than it has room for
+        from PyQt5.QtWidgets import QSizePolicy
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.setMinimumWidth(160)
+        self.pad, self.min_tab = pad, min_tab
+        self.full_provider = None      # callable(i) -> full label, or None to use the tab's own
+        self.short_provider = None     # callable(i, full) -> short label
+        self._full = {}
+        self._mode = None
+        self._busy = False
+        self._base_font = None         # the strip's own font, restored out of tiny mode
+
+    # -- the full label is kept per tab even while the bar shows a shorter one
+    def tabInserted(self, i):
+        super().tabInserted(i)
+        self._full = {(k + 1 if k >= i else k): v for k, v in self._full.items()}
+        self._full[i] = self.tabText(i)
+        QTimer.singleShot(0, self.refit)
+
+    def tabRemoved(self, i):
+        super().tabRemoved(i)
+        self._full.pop(i, None)
+        self._full = {(k - 1 if k > i else k): v for k, v in self._full.items()}
+        QTimer.singleShot(0, self.refit)
+
+    def setTabText(self, i, text):
+        super().setTabText(i, text)
+        # a label carrying both languages is a full label; the short and icon
+        # states this bar writes never contain the pair separator
+        if not self._busy and " | " in text:
+            self._full[i] = text
+
+    def full_text(self, i):
+        if self.full_provider is not None:
+            return self.full_provider(i)
+        return self._full.get(i) or self.tabText(i)
+
+    def mode(self):
+        return self._mode
+
+    def minimumSizeHint(self):
+        return QSize(80, super().minimumSizeHint().height())
+
+    def sizeHint(self):
+        # A QTabWidget sizes its bar to the bar's own sizeHint, so a bar that only
+        # reports its tabs gets a narrow strip and then picks a smaller name size
+        # than the row has room for. Ask for the row's width instead.
+        p = self.parentWidget()
+        w = p.width() if p is not None else 400
+        return QSize(max(100, w), super().sizeHint().height())
+
+    def refit(self):
+        n = self.count()
+        if n == 0 or self.width() <= 0:
+            return
+        avail = self.width() - 2
+        fm = self.fontMetrics()
+        # only the tabs on the strip take room; the rest belong to other groups
+        idx = [i for i in range(n) if self.isTabVisible(i)]
+        if not idx:
+            return
+        icons = any(not self.tabIcon(i).isNull() for i in idx)
+        ip = 20 if icons else 0
+        def tot(texts, pad):
+            return sum(max(self.min_tab, fm.horizontalAdvance(t.replace("&", "")) + pad + ip)
+                       for t in texts)
+        full = [self.full_text(i) for i in idx]
+        short = [self.short_provider(i, f) if self.short_provider else f for i, f in zip(idx, full)]
+        if self._base_font is None:
+            self._base_font = self.font()
+        # tiny: the short name at two points smaller, which is what lets twelve
+        # groups sit on one row in a narrow dock instead of hiding behind an arrow
+        tiny_font = self.font()
+        tiny_font.setPointSizeF(max(6.0, tiny_font.pointSizeF() - 2))
+        fm_tiny = QFontMetrics(tiny_font)
+        tiny = sum(max(22, fm_tiny.horizontalAdvance(t.replace("&", "")) + 12 + ip) for t in short)
+        mode = "full"
+        if tot(full, self.pad) > avail:
+            if tot(short, 16) <= avail:
+                mode = "short"
+            elif tiny <= avail:
+                mode = "tiny"
+            elif icons:
+                mode = "icon"
+            else:
+                # no icon to fall back on: keep the short name whole and let the
+                # wheel walk the strip. A blank tab is worse than an arrow.
+                mode = "scroll"
+        self._busy = True
+        try:
+            for k, i in enumerate(idx):
+                txt = "" if mode == "icon" else (full[k] if mode == "full" else short[k])
+                if self.tabText(i) != txt:
+                    self.setTabText(i, txt)
+                if self.tabToolTip(i) != full[k]:
+                    self.setTabToolTip(i, full[k])
+        finally:
+            self._busy = False
+        if mode != self._mode:
+            self._mode = mode
+            self.setFont(tiny_font if mode == "tiny" else self._base_font)
+            pad = {"icon": "3px 4px", "tiny": "3px 5px", "short": "7px 8px",
+                   "scroll": "7px 8px"}.get(mode, "7px 10px")
+            name = self.objectName()
+            sel = ("QTabBar#%s::tab { padding: %s; } QTabBar#%s::tab:selected { padding: %s; font-weight: normal; }"
+                   % (name, pad, name, pad)) if name else \
+                  ("QTabBar::tab { padding: %s; } QTabBar::tab:selected { padding: %s; font-weight: normal; }"
+                   % (pad, pad))
+            self.setStyleSheet(sel)
+            self.updateGeometry()
+        self.update()
+
+    def wheelEvent(self, e):
+        d = e.angleDelta().y() or e.angleDelta().x()
+        if d:
+            j = self.currentIndex() + (1 if d < 0 else -1)
+            if 0 <= j < self.count():
+                self.setCurrentIndex(j)
+        e.accept()
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self.refit()
+        # the widget's own width is only the new one once the resize is through
+        QTimer.singleShot(0, self.refit)
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        QTimer.singleShot(0, self.refit)

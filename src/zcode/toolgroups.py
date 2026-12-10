@@ -38,6 +38,23 @@ DEFAULTS = [
     ("lab", "Draw & Lab | الرسم", ["draw_panel", "netlab_panel", "shell_trace"]),
 ]
 MORE_ID, MORE_LABEL = "more", "More | المزيد"
+# The name each group shows when the full one does not fit the strip. Short enough
+# to keep twelve groups on one row, still the same word, and the full label stays
+# in the tab's tooltip.
+SHORT = {
+    "command": "Cmd | أوامر",
+    "git": "Git | Git",
+    "remote": "Remote | بعيد",
+    "containers": "Boxes | حاويات",
+    "servers": "Servers | خوادم",
+    "ops": "Linux | لينكس",
+    "web": "Web | ويب",
+    "data": "Data | بيانات",
+    "code": "Code | كود",
+    "conv": "Convert | تحويل",
+    "lab": "Draw | رسم",
+    "more": "More | المزيد",
+}
 GROUPS = [(g[0], g[1], g[2], len(g[2]) == 1) for g in DEFAULTS]   # kept for tests/back-compat
 
 
@@ -123,8 +140,12 @@ class ToolGroups(QWidget):
         row = QHBoxLayout()
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(0)
-        from .fitbar import FitTabBar
-        self.bar = FitTabBar(min_width=104, paging=True, measure="self")   # whole group tabs, arrows for the rest: never a cut tab at the edge
+        from .fitbar import FitLabelsTabBar
+        # 3.92.x (Zeyad's screen): every group on one row, no arrows. The name has
+        # three sizes and refit() picks the widest that fits (see fitbar.py).
+        self.bar = FitLabelsTabBar()
+        self.bar.full_provider = self._full_label
+        self.bar.short_provider = self._short_label
         self.tabs.tabBar().allow = self._allowed      # row 213: paging must respect the group filter
         self.bar.setObjectName("toolGroups")
         self.bar.setExpanding(False)
@@ -138,7 +159,6 @@ class ToolGroups(QWidget):
         # label and the strip scrolls (Qt's own arrows here reach every group).
         self.bar.setElideMode(Qt.ElideNone)
         self.bar.setDrawBase(False)
-        self.bar.setStyleSheet("QTabBar#toolGroups::tab { padding: 7px 10px; } QTabBar#toolGroups::tab:selected { padding: 7px 10px; font-weight: normal; }")
         self.bar.setToolTip(T("Drag a tab onto another group to move it in, or drop it on the tool area to make it its own tab | اسحب التاب على جروب تاني"))
         self.gprev = self._gbtn("‹", "Previous group | الجروب السابق", -1)
         self.gnext = self._gbtn("›", "Next group | الجروب التالي", +1)
@@ -200,14 +220,19 @@ class ToolGroups(QWidget):
             self.bar.setCurrentIndex(j)
 
     def update_overflow(self):
-        """Show the group arrows only when the group tabs do not all fit, so a cut-off tab reads as scrollable."""
-        need = sum(self.bar.tabSizeHint(i).width() for i in range(self.bar.count()))
-        over = need > self.bar.width() + 2
+        """No arrows on the group strip: every group is on the row (full, short or tiny
+        name), and when even that does not fit the wheel walks the strip. A tab hidden
+        behind a ‹ › was Zeyad's complaint, so the buttons stay hidden for good."""
+        over = False
         self.gprev.setVisible(over)
         self.gnext.setVisible(over)
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
+        try:
+            self.bar.refit()
+        except Exception:
+            pass
         self.update_overflow()
 
     def _attr_map(self):
@@ -278,6 +303,17 @@ class ToolGroups(QWidget):
     def present(self, e):
         return [k for k in e["tools"] if k in self.pages]
 
+    def _full_label(self, i):
+        if not (0 <= i < len(self.shown)):
+            return self.bar.tabText(i)
+        e = next((x for x in self.entries if x["id"] == self.shown[i]), None)
+        return (self.label_of(e) if e else self.bar.tabText(i)).replace("&", "&&")
+
+    def _short_label(self, i, full):
+        gid = self.shown[i] if 0 <= i < len(self.shown) else ""
+        s = SHORT.get(gid)
+        return T(s).replace("&", "&&") if s else full
+
     def label_of(self, e):
         if e.get("label"):
             from .i18n import T
@@ -311,6 +347,7 @@ class ToolGroups(QWidget):
                 self.bar.setCurrentIndex(self.shown.index(keep))
             self._order()
             self._apply_visibility()
+            self.bar.refit()
         finally:
             self._busy = False
         self.update_overflow()
@@ -360,6 +397,9 @@ class ToolGroups(QWidget):
         self.gnext.setEnabled(self.bar.currentIndex() < self.bar.count() - 1)
         self.tabs.setTabPosition(self.tabs.tabPosition())   # forces QTabWidget to lay the bar out again
         bar.updateGeometry()
+        # which tabs are on the strip just changed: pick the name size for the new set
+        if hasattr(bar, "refit"):
+            bar.refit()
         self.btn_prev.setEnabled(not alone)
         self.btn_next.setEnabled(not alone)
 
