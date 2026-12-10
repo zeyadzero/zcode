@@ -72,8 +72,14 @@ class NotebooksPage(QWidget):
         self.add_code.clicked.connect(lambda: self.add_cell("code"))
         self.add_md = QPushButton("+ Markdown | + ماركداون")
         self.add_md.clicked.connect(lambda: self.add_cell("markdown"))
+        # deleting a cell used to be final; the cell that was removed is kept here
+        # until another notebook is opened or another cell is deleted
+        self._deleted = None
+        self.undo_btn = QPushButton("Undo delete | رجّع آخر حذف")
+        self.undo_btn.clicked.connect(self.undo_delete_cell)
+        self.undo_btn.setEnabled(False)
         for b in (self.open_btn, self.new_btn, self.save_btn,
-                  self.add_code, self.add_md):
+                  self.add_code, self.add_md, self.undo_btn):
             bar.addWidget(b)
         lay.addLayout(bar)
         self.status = QLabel("No notebook open | لا يوجد دفتر مفتوح")
@@ -104,6 +110,7 @@ class NotebooksPage(QWidget):
         set_textT(self.status, "%s - %d %s - %s" % (
             name, len(self.nb["cells"]),
             T("cells | خلية"), kstate))
+        self._sync_undo()
 
     def new_nb(self):
         self.nb = mltools.new_notebook()
@@ -162,11 +169,33 @@ class NotebooksPage(QWidget):
             kind = self.nb["cells"][index].get("cell_type", "code")
             from .danger import ask
             if not ask(self, "delete cell | حذف خلية",
-                       "Cell %d (%s) will be deleted from the notebook and there is no undo. | "
-                       "ستُحذف الخلية %d (%s) من الدفتر ولا رجوع بعدها."
+                       "Cell %d (%s) will be deleted from the notebook. «Undo delete» brings it "
+                       "back right after. | "
+                       "ستُحذف الخلية %d (%s) من الدفتر، وزرار «رجّع آخر حذف» بيرجّعها بعدها."
                        % (index + 1, kind, index + 1, kind)):
                 return
+            import copy
+            self._deleted = (index, copy.deepcopy(self.nb["cells"][index]), self.nb.get("path"))
             del self.nb["cells"][index]
+        self._render()
+
+    def _sync_undo(self):
+        """The undo button is live only while there is a removed cell to put back."""
+        self.undo_btn.setEnabled(self._deleted is not None)
+
+    def undo_delete_cell(self):
+        """Put the last removed cell back at the index it had."""
+        if self._deleted is None or self.nb is None:
+            return
+        index, cell, path = self._deleted
+        if path != self.nb.get("path"):
+            self._deleted = None  # another notebook is open: that cell is not ours
+            self._sync_undo()
+            return
+        self.sync_sources()
+        index = max(0, min(index, len(self.nb["cells"])))
+        self.nb["cells"].insert(index, cell)
+        self._deleted = None
         self._render()
 
 
