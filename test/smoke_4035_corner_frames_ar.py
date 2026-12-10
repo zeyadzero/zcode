@@ -68,7 +68,7 @@ i18n._CURRENT = "ar"
 lines = [
     T("[Z Code] failed to start | [Z Code] مقدرش يبدأ ") + "/bin/zsh: [Errno 2] no such file",
     T("== %s %s (no root) == | == %s %s (من غير روت) ==" % ("install", "helm", "install", "helm")),
-    T("apt, sudo prompt in the Terminal | apt مع طلب sudo في الطرفية") + T("  (apt-get install -y %s) |  (تثبيت بـapt-get -y %s)") + "helm kubectl)",
+    T("apt, sudo prompt in the Terminal | apt مع طلب sudo في الطرفية") + T("  (apt-get install -y %s) |  (تثبيت بـapt-get -y %s)" % ("helm kubectl", "helm kubectl")),
     "for  " + T("  (snippet) |  (مقتطف)"),
     T("debug adapter: | محوّل التصحيح: ") + "%s" % "connection refused",
     "حدث خطأ" + T("\n\nLog: | \n\nالسجل: ") + "/home/zeyad/.zcode/log.txt",
@@ -88,6 +88,8 @@ app.processEvents()
 txt = box.toPlainText()
 rows = [l for l in txt.split("\n") if l.replace("\u200e", "").strip()]
 check("every line has Arabic", all(AR.search(l) for l in rows), repr(txt[:70]))
+check("no raw %%s left in any rendered line", "%s" not in txt, repr(txt[:90]))
+check("no double spaces from a broken pair", "  (" not in txt.replace("  (مقتطف)", ""), repr(txt[:90]))
 # the crash dialog label carries its own blank line ("\n\nLog: "), so the box
 # shows 7 rows for 6 messages: that is the pair working, not a lost line
 check("all rows rendered (7: the log label adds a blank line)", len(rows) == 7, str(len(rows)))
