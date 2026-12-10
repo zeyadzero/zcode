@@ -28,12 +28,16 @@ b = QTextBrowser(); b.resize(W, H); b.move(0, 0); b.show()
 b.setHtml("<style>%s</style>%s" % (notepreview.stylesheet(True), html))
 b.setLayoutDirection(Qt.RightToLeft)
 app.processEvents()
-img = QApplication.primaryScreen().grabWindow(0, 0, 0, W, H).toImage()
-ox, oy = b.mapToGlobal(b.rect().topLeft()).x(), b.mapToGlobal(b.rect().topLeft()).y()
+# grab the widget itself, not the screen: a screen grab on a headless root window
+# comes back as one black rectangle, and every row then reads as a single run of
+# ink from edge to edge - which is what made this test fail with x=697 for
+# everything, Arabic and English alike.
+img = b.viewport().grab().toImage()
+ox, oy = 0, 0
 
 def runs(y0, y1):
     out, inside, start = [], False, 0
-    for x in range(2, W - 2):
+    for x in range(2, img.width() - 2):
         ink = any(img.pixelColor(x, y).lightness() < 120 for y in range(y0, y1))
         if ink and not inside:
             inside, start = True, x
@@ -41,7 +45,7 @@ def runs(y0, y1):
             inside = False
             out.append((start, x - 1))
     if inside:
-        out.append((start, W - 3))
+        out.append((start, img.width() - 3))
     return out
 
 layout = b.document().documentLayout()
@@ -57,7 +61,7 @@ while blk.isValid():
     blk = blk.next()
 
 def marker_is_right(rr):
-    return len(rr) >= 2 and (rr[-1][1] - rr[-1][0]) <= 8 and rr[-1][1] > W - 40
+    return len(rr) >= 2 and (rr[-1][1] - rr[-1][0]) <= 8 and rr[-1][1] > img.width() - 40
 
 def marker_is_left(rr):
     return len(rr) >= 2 and (rr[0][1] - rr[0][0]) <= 8 and rr[0][0] < 40
