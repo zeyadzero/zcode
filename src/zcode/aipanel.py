@@ -129,12 +129,15 @@ class AISettingsDialog(QDialog):
         self.models_lbl.setObjectName("hint")
         lay.addWidget(self.models_lbl)
         note = QLabel(T(
-            "Your own provider and your own key. Press Save and the key is stored in "
-            "this machine's local settings (ai/api_key), so the next launch finds it; "
-            "clear the field and press Save to remove it. It is never written into the "
-            "code or a log. | المزوّد والمفتاح من اختيارك. اضغط «حفظ» فيتخزّن المفتاح "
-            "في إعدادات الجهاز المحلية (ai/api_key) وتلاقيه في التشغيل الجاي؛ ولو مسحت "
-            "الخانة وضغطت «حفظ» يتمسح. ولا يُكتب في الكود ولا في أي سجل."))
+            "Your own provider and your own key. Press Save and the key is kept "
+            "encrypted, with its key held by this machine's keyring, so the next launch "
+            "finds it; clear the field and press Save to remove it. On a machine with no "
+            "keyring it is stored in the settings file as it is, and this line says so. "
+            "It is never written into the code or a log. | المزوّد والمفتاح من اختيارك. "
+            "اضغط «حفظ» فيتخزّن المفتاح مشفّرًا، ومفتاح التشفير في keyring الجهاز، "
+            "وتلاقيه في التشغيل الجاي؛ ولو مسحت الخانة وضغطت «حفظ» يتمسح. على جهاز "
+            "مفيهوش keyring بيتخزّن في ملف الإعدادات زي ما هو، والسطر ده بيقول كده. "
+            "ولا يُكتب في الكود ولا في أي سجل."))
         note.setWordWrap(True)
         note.setObjectName("hint")
         lay.addWidget(note)

@@ -72,10 +72,93 @@ def clear_api_key():
     _SESSION_KEY[0] = ""
 
 
-def saved_api_key(st):
-    """The key stored in local settings, or "" (the environment is not consulted)."""
+KEYRING_SERVICE = "zcode-ai"
+KEYRING_USER = "api-key"
+ENC_ENTRY = "ai/api_key_enc"
+PLAIN_ENTRY = "ai/api_key"
+
+
+def _keyring():
+    """The OS keyring, or None when this machine has no working one.
+
+    A keyring that exists but has no backend (keyring.backends.fail) is the same
+    as none: asking it to store a key raises NoKeyringError. Saying "encrypted"
+    while that happens would be a promise the machine cannot keep.
+    """
     try:
-        v = st.value("ai/api_key", "") or ""
+        import keyring
+        from keyring.backends.fail import Keyring as _Fail
+        kr = keyring.get_keyring()
+        if kr is None or isinstance(kr, _Fail):
+            return None
+        return kr
+    except Exception:
+        return None
+
+
+def _fernet_from_keyring():
+    """The Fernet that encrypts the stored key, built from a key held in the keyring.
+
+    The key is created once, on the first Save, and never leaves the keyring: the
+    settings file gets ciphertext only. Returns (fernet, None) or (None, reason).
+    """
+    try:
+        import base64
+        from cryptography.fernet import Fernet
+    except Exception:
+        return None, "cryptography module missing"
+    kr = _keyring()
+    if kr is None:
+        return None, "no keyring backend on this machine"
+    try:
+        secret = kr.get_password(KEYRING_SERVICE, KEYRING_USER)
+        if not secret:
+            secret = Fernet.generate_key().decode("ascii")
+            kr.set_password(KEYRING_SERVICE, KEYRING_USER, secret)
+        return Fernet(secret.encode("ascii") if isinstance(secret, str) else secret), None
+    except Exception as e:
+        return None, "keyring refused: %s" % e
+
+
+def storage_mode(st):
+    """How the key on disk is protected right now: "encrypted", "plaintext" or "none".
+
+    The settings dialog shows this, so a machine without a keyring says so instead
+    of quietly writing the key in the clear.
+    """
+    try:
+        enc = st.value(ENC_ENTRY, "") or ""
+        plain = st.value(PLAIN_ENTRY, "") or ""
+    except Exception:
+        enc = plain = ""
+    if enc:
+        return "encrypted"
+    if plain:
+        return "plaintext"
+    return "none"
+
+
+def saved_api_key(st):
+    """The key stored in local settings, or "" (the environment is not consulted).
+
+    An encrypted entry is decrypted with the keyring; a plaintext one (written before
+    this, or on a machine with no keyring) is read as it is, so nothing that already
+    works stops working.
+    """
+    try:
+        enc = st.value(ENC_ENTRY, "") or ""
+    except Exception:
+        enc = ""
+    if enc:
+        f, _why = _fernet_from_keyring()
+        if f is not None:
+            try:
+                return f.decrypt(enc.encode("utf-8") if isinstance(enc, str) else enc).decode("utf-8").strip()
+            except Exception:
+                return ""
+        return ""
+    try:
+        v = st.value(PLAIN_ENTRY, "") or ""
     except Exception:
         v = ""
     return v.strip() if isinstance(v, str) else ""
@@ -91,7 +174,17 @@ def save_api_key(st, key):
     key = (key or "").strip()
     if not key:
         return False
-    st.setValue("ai/api_key", key)
+    f, _why = _fernet_from_keyring()
+    if f is not None:
+        st.setValue(ENC_ENTRY, f.encrypt(key.encode("utf-8")).decode("ascii"))
+        try:
+            st.remove(PLAIN_ENTRY)
+        except Exception:
+            pass
+    else:
+        # no keyring on this machine: the key is stored as it is, and the dialog says
+        # so out loud. Storing ciphertext whose key sits next to it would be worse.
+        st.setValue(PLAIN_ENTRY, key)
     st.sync()
     set_api_key(key)
     return True
@@ -100,7 +193,8 @@ def save_api_key(st, key):
 def forget_api_key(st):
     """Remove the stored key, after the user cleared the field and confirmed."""
     try:
-        st.remove("ai/api_key")
+        st.remove(ENC_ENTRY)
+        st.remove(PLAIN_ENTRY)
         st.sync()
     except Exception:
         pass
@@ -110,18 +204,15 @@ def forget_api_key(st):
 def key_from_settings(st):
     """Read a key the user put in local settings. Reading only.
 
-    Order: the ZC_AI_KEY environment variable, then the ai/api_key entry in
-    the app's own settings file. Nothing here writes: save_api_key() is the
+    Order: the ZC_AI_KEY environment variable, then the stored key -- encrypted
+    with a key from the system keyring when the machine has one, plaintext in the
+    settings file when it does not. Nothing here writes: save_api_key() is the
     single place that stores a key, and only after the user pressed Save.
     """
     env = (os.environ.get("ZC_AI_KEY") or "").strip()
     if env:
         return env, "env"
-    try:
-        v = st.value("ai/api_key", "") or ""
-    except Exception:
-        v = ""
-    v = v.strip() if isinstance(v, str) else ""
+    v = saved_api_key(st)
     return v, ("settings" if v else "")
 
 
