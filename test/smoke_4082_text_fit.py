@@ -85,6 +85,28 @@ for lang in ("en", "ar"):
             if need > have:
                 bad.append((lang, "built-page-header", t, need, have))
         extra.hide()
+    # Row 242: the tool-card grid was four fixed columns and the hero pills were one row,
+    # so in a narrow pane the page itself scrolled sideways and cards were drawn outside
+    # the area that shows them. Measured against that area's viewport, at two widths.
+    from zcode.devcmd import CommandPanel as _CP, ToolCard as _TC
+    for _W in (620, 900):
+        pn = _CP(lambda cmd, **k: None, term=lambda *a, **k: None)
+        pn.resize(_W, 700); pn.show()
+        i18n.apply_language(pn, lang); app.processEvents()
+        time.sleep(0.25); app.processEvents()
+        vp = pn.scroll.viewport()
+        for c in pn.findChildren(_TC):
+            if not c.isVisible():
+                continue
+            checked += 1
+            br = c.mapTo(vp, c.rect().bottomRight()).x()
+            if br > vp.width() + 2:
+                bad.append((lang, "tool-card-beyond-viewport@w%%d" %% _W, "card", br, vp.width()))
+        if pn.scroll.horizontalScrollBar().isVisible():
+            bad.append((lang, "page-scrolls-sideways@w%%d" %% _W, "hscrollbar",
+                        pn.scroll.horizontalScrollBar().maximum(), 0))
+        pn.hide()
+
     # Row 241: the plugins page is built the first time its tab is shown, so it was
     # never in the sweep at all -- the button it clips stayed invisible for an hour.
     # Build it here and measure it against its own pane, at its real width.

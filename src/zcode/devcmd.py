@@ -961,6 +961,44 @@ class CommandPanel(QWidget):
                 self.nav.item(self.nav.count() - 1).setToolTip(L(t["desc"]))
 
     # ---------- render ----------
+    CARD_MIN = 175   # a tool card's own minimum width, measured on the real card
+    GRID_MARGIN = 40  # page margins either side of the grid
+
+    def grid_cols(self):
+        """How many tool cards fit side by side: never more than four, never fewer than one.
+
+        The count is the number of columns whose own minimum widths actually fit the
+        viewport -- dividing the width by the card width alone still overflowed, because
+        the spacing and the page margins were not in the sum.
+        """
+        try:
+            avail = self.scroll.viewport().width() - self.GRID_MARGIN
+        except Exception:
+            return 4
+        if avail <= 0:
+            return 4
+        for cols in (4, 3, 2):
+            if cols * self.CARD_MIN + (cols - 1) * 10 <= avail:
+                return cols
+        return 1
+
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        # a column count that follows the width only helps if the page is rebuilt when the
+        # width changes; without this the grid keeps the count it was built with
+        if getattr(self, "_relayout_timer", None) is None:
+            self._relayout_timer = QTimer(self)
+            self._relayout_timer.setSingleShot(True)
+            self._relayout_timer.setInterval(120)
+            self._relayout_timer.timeout.connect(self._relayout_cards)
+        if self.grid_cols() != getattr(self, "_built_cols", None):
+            self._relayout_timer.start()
+
+    def _relayout_cards(self):
+        cols = self.grid_cols()
+        if cols != getattr(self, "_built_cols", None):
+            self.render()
+
     def render(self):
         self.render_nav()
         q = self.q.text().strip()
@@ -989,15 +1027,18 @@ class CommandPanel(QWidget):
         return w, lay
 
     def _pill_row(self, stats):
+        # Row 242: three pills in a QHBoxLayout made the hero's minimum 377 px, and the
+        # hero's minimum is the page's minimum -- so in a 366 px viewport the whole page
+        # scrolled sideways. The pills wrap instead.
+        from .flowlayout import FlowLayout
         row = QWidget()
-        h = QHBoxLayout(row)
-        h.setContentsMargins(0, 0, 0, 0)
-        h.setSpacing(8)
+        h = FlowLayout(row, margin=0, spacing=8)
+        row.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Minimum)
+        row.sizePolicy().setHeightForWidth(True)
         for s in stats:
             p = QLabel(s)
             p.setObjectName("dcPill")
             h.addWidget(p)
-        h.addStretch(1)
         return row
 
     def home_view(self):
@@ -1029,13 +1070,18 @@ class CommandPanel(QWidget):
                 lay.addWidget(self._cmd_line(r["text"]))
 
         lay.addWidget(section(I("tools_h")))
+        # Row 242: the grid was four fixed columns, so in a 366 px viewport the third and
+        # fourth cards were drawn at x 283 and 409 -- outside the pane, reachable only by
+        # dragging a horizontal scrollbar. The column count now follows the width.
         grid = QGridLayout()
         grid.setSpacing(10)
+        cols = self.grid_cols()
+        self._built_cols = cols
         i = 0
         for t2 in self.tools:
             if not self.vis_tool(t2):
                 continue
-            grid.addWidget(ToolCard(self, t2), i // 4, i % 4)
+            grid.addWidget(ToolCard(self, t2), i // cols, i % cols)
             i += 1
         lay.addLayout(grid)
         lay.addStretch(1)
