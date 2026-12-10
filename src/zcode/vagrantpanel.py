@@ -10,6 +10,7 @@ credentials.
 import os
 import re
 import shutil
+import time
 
 from PyQt5.QtCore import Qt, QProcess, QProcessEnvironment, QThread, pyqtSignal
 from PyQt5.QtWidgets import (QHeaderView, QWidget, QVBoxLayout, QHBoxLayout, QLabel,
@@ -317,6 +318,57 @@ def box_cmd(action, name="", extra=None):
     return a + list(extra or [])
 
 
+_PLACEHOLDER = re.compile(r"%\([A-Za-z0-9_]+\)[a-zA-Z]|%!\([A-Za-z0-9_]+\)|%![a-zA-Z]\([A-Za-z0-9_]+\)")
+
+NO_PROVIDER = ("No hypervisor provider is installed (VirtualBox / libvirt / VMware / Docker / Hyper-V). "
+               "Install one and `vagrant up` will work. | "
+               "مفيش provider مركّب (VirtualBox / libvirt / VMware / Docker / Hyper-V). ركّب واحد وبعدها `vagrant up` هيشتغل.")
+
+
+def has_placeholder(text):
+    """True when vagrant printed its own message template without filling it."""
+    return bool(_PLACEHOLDER.search(text or ""))
+
+
+def machine_readable_message(text):
+    """Pull the human message out of `vagrant ... --machine-readable` output.
+
+    A machine-readable line is `ts,,type,data` or `ts,,type,data1,data2`. The
+    full text of an error is on the `error-exit` line; `ui,error` is the short
+    form. Nothing here is meant to be read by a person, so the panel prints the
+    message itself rather than the machine's row."""
+    best = ""
+    for line in (text or "").splitlines():
+        parts = line.split(",", 4)
+        if len(parts) < 5 or parts[1] != "":
+            continue
+        if parts[2] == "error-exit":
+            best = parts[4]
+        elif parts[2] == "ui" and parts[3] == "error" and not best:
+            best = parts[4]
+    return best.replace("\\n", "\n").strip()
+
+
+def screen_text(text):
+    """What the user is shown. When vagrant prints an unfilled template
+    (%(VAGRANT_COMMAND)s, %!(VAGRANT_COMMA) and friends) that becomes one
+    sentence the user can act on; the raw text goes to the log only."""
+    return T(NO_PROVIDER) if has_placeholder(text) else text
+
+
+def raw_log(project, text):
+    """Append the raw vagrant text to <project>/.zcode/vagrant-raw.log."""
+    try:
+        d = os.path.join(project or os.getcwd(), ".zcode")
+        os.makedirs(d, exist_ok=True)
+        p = os.path.join(d, "vagrant-raw.log")
+        with open(p, "a", encoding="utf-8") as f:
+            f.write("# %s\n%s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), (text or "").rstrip("\n")))
+        return p
+    except OSError:
+        return ""
+
+
 class VagrantPanel(QWidget):
     def __init__(self, get_cwd=lambda: os.getcwd(), run_in_terminal=None,
                  open_file=None, parent=None):
@@ -605,6 +657,7 @@ class VagrantPanel(QWidget):
             return False
         cwd = self.project()
         self._job, self._buf, self._quiet = job, "", quiet
+        self._placeholder_seen = False
         self.proc = QProcess(self)
         self.proc.setWorkingDirectory(cwd if os.path.isdir(cwd) else os.getcwd())
         env = QProcessEnvironment.systemEnvironment()
@@ -621,16 +674,43 @@ class VagrantPanel(QWidget):
         self.proc.start(vagrant_path(), args)
         return True
 
+    def _emit(self, text):
+        """Print vagrant's text, except an unfilled template: that is logged
+        raw and shown as one sentence, once."""
+        if not text or not text.strip():
+            return
+        if has_placeholder(text):
+            raw_log(self.project(), text)
+            if self._placeholder_seen:
+                return
+            self._placeholder_seen = True
+            text = screen_text(text)
+        self.out.appendPlainText(text.rstrip("\n"))
+
+    def _emit_failure(self, buf):
+        """A quiet machine-readable job failed: show the error message it
+        carried, not the machine's row, and keep the raw text in the log."""
+        msg = machine_readable_message(buf)
+        if not msg:
+            self._emit(buf)
+            return
+        if has_placeholder(msg):
+            raw_log(self.project(), buf)
+            if not self._placeholder_seen:
+                self._placeholder_seen = True
+                self.out.appendPlainText(screen_text(msg))
+            return
+        self.out.appendPlainText(msg)
+
     def _on_out(self):
         d = bytes(self.proc.readAllStandardOutput()).decode("utf-8", "replace")
         self._buf += d
-        if not self._quiet and d.strip():
-            self.out.appendPlainText(d.rstrip("\n"))
+        if not self._quiet:
+            self._emit(d)
 
     def _on_err(self):
         d = bytes(self.proc.readAllStandardError()).decode("utf-8", "replace")
-        if d.strip():
-            self.out.appendPlainText(d.rstrip("\n"))
+        self._emit(d)
 
     def _on_error(self, err):
         if err == QProcess.FailedToStart:
@@ -652,7 +732,7 @@ class VagrantPanel(QWidget):
         # a failed command has to say why: vagrant's own message is the only
         # explanation there is, and a silent refresh used to throw it away
         if code != 0 and buf.strip() and quiet:
-            self.out.appendPlainText(buf.rstrip("\n"))
+            self._emit_failure(buf)
         if job == "status":
             rows = machine_rows(buf)
             keep = self._target()
