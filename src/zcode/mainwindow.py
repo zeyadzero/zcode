@@ -3214,7 +3214,7 @@ class MainWindow(HubHost, QMainWindow):
         self.open_path(path)
         from .savefeedback import saved
         saved(self, path)
-        self.statusBar().showMessage("generated: " + path, 4000)
+        self.statusBar().showMessage(T("تم التوليد:  | generated: ") + path, 4000)
 
     # ---------- help ----------
     def _about(self):

@@ -2279,7 +2279,7 @@ class _SqlTextDialog(QDialog):
     def _copy(self):
         from PyQt5.QtWidgets import QApplication as _A
         _A.clipboard().setText(self.view.toPlainText())
-        self.setWindowTitle(self.windowTitle().split("  [")[0] + "  [copied ✓]")
+        self.setWindowTitle(self.windowTitle().split("  [")[0] + T("  [اتنسخ ✓] |   [copied ✓]"))
 
 
 class _TableDialog(QDialog):

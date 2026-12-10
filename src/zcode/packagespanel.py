@@ -422,7 +422,7 @@ class PackagesPanel(QWidget):
             self._fill()
             return
         prog, args = list_cmd(eco, project)
-        self.status.setText(("Loading… " + note).strip())
+        self.status.setText((T("جارٍ التحميل…  | Loading… ") + note).strip())
         self._start("list", prog, args, project)
 
     def _set_rows(self, eco, buf, code):
@@ -477,7 +477,7 @@ class PackagesPanel(QWidget):
             return
         prog, args = upgrade_cmd(eco, project, names[0])
         if len(names) > 1:
-            self.out.appendPlainText("Upgrading one at a time; starting with " + names[0])
+            self.out.appendPlainText(T("ترقية واحدة واحدة، ونبدأ بـ  | Upgrading one at a time; starting with ") + names[0])
         self._start("upgrade", prog, args, project)
 
     def uninstall(self):

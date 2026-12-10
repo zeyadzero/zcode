@@ -144,7 +144,7 @@ class IaCPanel(QWidget):
             with open(full, "w", encoding="utf-8") as f:
                 f.write(content)
             written.append(rel)
-        self.ansible.out.setPlainText("wrote role %s:\n" % name + "\n".join(written))
+        self.ansible.out.setPlainText(T("اتكتب role | wrote role") + " %s:\n" % name + "\n".join(written))
         from .savefeedback import saved
         saved(self, root)
 
