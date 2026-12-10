@@ -1960,7 +1960,9 @@ class DataTab(QWidget):
             self._undo = None
             self.undo_b.setEnabled(False)
             self.panel.record_history("-- undo delete %s" % table)
-            self.msg.setText(T("تم الرجوع ✓ الصف رجع | row restored"))
+            # the status line belongs to what the user just pressed, not to the row
+            # counter: _fill puts this back once the reload has finished
+            self._pending_msg = T("تم الرجوع ✓ الصف رجع | row restored")
             self.reload()
 
         self._bg_run(work, done)

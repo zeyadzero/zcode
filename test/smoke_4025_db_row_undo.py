@@ -68,6 +68,7 @@ back = rows()
 ck(len(back) == 2, "undo put the row back")
 ck((2, "beta", 20) in back, "the row came back with every value it had")
 ck(tab.undo_b.isEnabled() is False, "after the undo there is nothing left to undo")
+ck("row restored" in tab.msg.text(), "the status line says the row came back, not just a row count")
 ck(any("undo delete" in h for h in panel.history), "the undo is written into the SQL history")
 
 tab.undo_last_edit()
