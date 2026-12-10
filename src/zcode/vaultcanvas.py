@@ -10,6 +10,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 
 from PyQt5.QtCore import QPointF, QRectF, Qt
 from PyQt5.QtGui import QBrush, QColor, QFont, QPainter, QPen, QPixmap
@@ -340,6 +341,58 @@ class NoteCanvasScene(QGraphicsScene):
         self.save(self.root)
         return rel
 
+    def add_pdf_at(self, scene_pos, src_path):
+        """Put the first page of a PDF on the board, as a picture.
+
+        The page is rendered first, from the file where it already is; only a PDF
+        that actually renders gets copied into the vault. A file that is not a PDF
+        therefore leaves nothing behind. When there is no renderer the answer is
+        None and why - a card with nothing on it would claim a page it never drew."""
+        if not self.root or not src_path or not os.path.isfile(src_path):
+            return None, "missing"
+        if shutil.which("pdftoppm") is None:
+            return None, "no renderer"
+        assets = os.path.join(self.root, "assets")
+        os.makedirs(assets, exist_ok=True)
+        base = os.path.basename(src_path)
+        stem, ext = os.path.splitext(base)
+        rel = "assets/" + base
+        n = 2
+        while os.path.exists(os.path.join(self.root, rel)):
+            rel = "assets/%s-%d%s" % (stem, n, ext)
+            n += 1
+        out_stem = os.path.join(assets, os.path.splitext(os.path.basename(rel))[0] + "-page1")
+        try:
+            subprocess.run(["pdftoppm", "-png", "-r", "110", "-f", "1", "-l", "1",
+                            src_path, out_stem],
+                           check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
+        except Exception:
+            for cand in sorted(os.listdir(assets)):
+                if cand.startswith(os.path.basename(out_stem)):
+                    try:
+                        os.remove(os.path.join(assets, cand))
+                    except OSError:
+                        pass
+            return None, "render failed"
+        png = None
+        for cand in sorted(os.listdir(assets)):
+            if cand.startswith(os.path.basename(out_stem)) and cand.endswith(".png"):
+                png = "assets/" + cand
+                break
+        if png is None:
+            return None, "render failed"
+        pm = QPixmap(os.path.join(self.root, png))
+        if pm.isNull():
+            return None, "render failed"
+        shutil.copyfile(src_path, os.path.join(self.root, rel))
+        card = ImageCard(png, pm)
+        card.pdf_rel = rel
+        card.setPos(scene_pos)
+        self.addItem(card)
+        self.images[png] = card
+        self.save(self.root)
+        return png, "ok"
+
     def _read_images(self, root):
         """The pictures saved with the board; a missing file is skipped, not fatal."""
         path = os.path.join(root, CANVAS_FILE)
@@ -485,12 +538,14 @@ class NotesCanvasPage(QWidget):
         self.save_b.setObjectName("accent")
         self.fit_b = QPushButton(T("ملاءمة | fit"))
         self.img_b = QPushButton(T("صورة | image"))
+        self.pdf_b = QPushButton(T("PDF | pdf"))
         self.draw_b = QPushButton(T("رسم | draw"))
         self.draw_b.setCheckable(True)
         self.info = QLabel("")
         self.name_ask = None   # tests set this; otherwise a dialog asks
         self.image_ask = None   # same for the picture picker
-        for w in (self.path_e, self.open_b, self.save_b, self.fit_b, self.img_b, self.draw_b):
+        self.pdf_ask = None     # and for the PDF picker
+        for w in (self.path_e, self.open_b, self.save_b, self.fit_b, self.img_b, self.pdf_b, self.draw_b):
             bar.addWidget(w)
         bar.addWidget(self.info, 1)
         lay.addLayout(bar)
@@ -505,6 +560,7 @@ class NotesCanvasPage(QWidget):
         self.fit_b.clicked.connect(self.fit)
         self.draw_b.toggled.connect(self.set_draw_mode)
         self.img_b.clicked.connect(self.add_image)
+        self.pdf_b.clicked.connect(self.add_pdf)
 
     def open_vault(self, path=None):
         root = path or self.path_e.text().strip()
@@ -552,6 +608,24 @@ class NotesCanvasPage(QWidget):
                               + T("%d pictures | %d صورة" % (len(self.scene.images), len(self.scene.images))))
         else:
             self.info.setText(T("not an image, nothing added | مش صورة، مفيش حاجة اتضافت"))
+        return rel
+
+    def add_pdf(self):
+        """Put the first page of a PDF on the board."""
+        if not self.scene.root:
+            return None
+        src = self.pdf_ask() if self.pdf_ask is not None else QFileDialog.getOpenFileName(
+            self, T("اختار ملف PDF | pick a PDF"), "", "PDF (*.pdf)")[0]
+        if not src:
+            return None
+        centre = self.view.mapToScene(self.view.viewport().rect().center())
+        rel, why = self.scene.add_pdf_at(centre, src)
+        if rel:
+            self.info.setText(T("pdf page on the board | صفحة PDF على اللوحة") + " " + rel)
+        elif why == "no renderer":
+            self.info.setText(T("no PDF renderer on this machine, nothing added | مفيش عارض PDF على الجهاز، مفيش حاجة اتضافت"))
+        else:
+            self.info.setText(T("could not read that PDF, nothing added | الملف مش مقروء، مفيش حاجة اتضافت"))
         return rel
 
     def set_draw_mode(self, on):
