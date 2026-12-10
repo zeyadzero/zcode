@@ -1,6 +1,8 @@
 """Stage F audit: trigger every menu action and toolbar button of the real MainWindow, with dialogs stubbed so they can be inspected
 (size vs minimum size hint, empty body, test paths / placeholders in visible text). Writes /tmp/audit_f.json and prints findings."""
 import os, sys, json, tempfile, traceback, re, faulthandler
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import audit_core as AC
 faulthandler.dump_traceback_later(110, exit=True)
 HOME = tempfile.mkdtemp(prefix="zc_audit_home_"); os.environ["HOME"] = HOME
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
@@ -13,7 +15,7 @@ from zcode.mainwindow import MainWindow
 LANG = sys.argv[1] if len(sys.argv) > 1 else "en"
 findings = []; seen = {}
 cur = {"a": None}
-BAD = re.compile(r"(/tmp/(?!zc_audit)|/downloads|sandbox|lorem|TODO|FIXME|placeholder|xxx|\?\?\?|\bNone\b|\{name\}|%s|%d)", re.I)
+BAD = AC.BAD  # the judgement rules live in test/audit_core.py so they can be tested
 def F(kind, what, detail=""):
     findings.append({"kind": kind, "action": cur["a"], "what": what, "detail": detail}); print("FINDING", kind, "|", cur["a"], "|", what, "|", str(detail)[:140]); sys.stdout.flush()
 def texts(w):
@@ -27,18 +29,35 @@ def texts(w):
                     if isinstance(t, str) and t.strip(): out.append((c.__class__.__name__, t))
                 except Exception: pass
     return out
+def _content(c):
+    for g in ("text", "toPlainText", "placeholderText"):
+        f = getattr(c, g, None)
+        if callable(f):
+            try:
+                t = f()
+                if isinstance(t, str) and t.strip(): return t
+            except Exception: pass
+    return ""
 def inspect(d, how):
+    # a dialog read before Qt lays it out is 100x30 for every one of them: the
+    # clipped rule then fires on whichever dialog the event loop had not reached,
+    # so the same run said "clipped" about C# console, then nginx, then nothing.
+    # Settle the layout first, then measure.
     d.show(); app.processEvents()
+    d.ensurePolished()
+    if d.layout() is not None: d.layout().activate()
+    app.processEvents()
     key = (d.__class__.__name__, d.windowTitle())
     msz = d.minimumSizeHint(); sz = d.size()
-    if sz.width() < msz.width() - 2 or sz.height() < msz.height() - 2:
-        F("clipped-at-default-size", "%s %r size %dx%d < minimum hint %dx%d" % (key[0], key[1], sz.width(), sz.height(), msz.width(), msz.height()))
     d.resize(max(1, d.minimumWidth()) if d.minimumWidth() > 0 else msz.width(), msz.height()); app.processEvents()
-    vis = [t for t in d.findChildren(QWidget) if t.isVisible()]
-    if len(vis) < 3: F("empty-body", "%s %r has %d visible widgets" % (key[0], key[1], len(vis)))
+    vis = [c for c in d.findChildren(QWidget) if c.isVisible()]
+    wtxt = [(c.__class__.__name__, _content(c)) for c in vis]
+    _resized = d.testAttribute(__import__("PyQt5.QtCore", fromlist=["Qt"]).Qt.WA_Resized)
+    for kind, what in AC.judge_dialog(key[0], key[1], (sz.width(), sz.height()), (msz.width(), msz.height()), wtxt, LANG, _resized):
+        F(kind, what)
     for cls, t in texts(d):
-        if BAD.search(t): F("placeholder/test-text", "%s %r: %r" % (key[0], key[1], t[:100]))
-        if LANG == "ar" and re.search(r" \| ", t): F("both-languages", "%s %r: %r" % (key[0], key[1], t[:100]))
+        for kind, what in AC.judge_text(t, LANG):
+            F(kind, "%s %r: %s" % (key[0], key[1], what))
     seen[str(key)] = (sz.width(), sz.height(), msz.width(), msz.height())
 def fake_exec(self, *a, **k):
     inspect(self, "exec"); self.hide(); return 1 if isinstance(self, QInputDialog) else 0
@@ -103,14 +122,18 @@ for name, a in acts:
         return (sum(1 for x in w.findChildren(QWidget) if x.isVisible()), w.statusBar().currentMessage(), w.tabs.count(),
                 hash(ed.text()) if ed else 0, len(seen), len(findings), w.windowTitle(), ed.lexer().__class__.__name__ if ed and ed.lexer() else "",
                 ed.getCursorPosition() if ed else 0, getattr(w, "mode", ""), w.lang, ed.isReadOnly() if ed else 0,
-                ed.marginWidth(0) if ed else 0, ed.wrapMode() if ed else 0, ed.font().pointSize() if ed else 0, ed.SendScintilla(ed.SCI_GETZOOM) if ed else 0, w.bottom_tabs.count(), w.bottom_tabs.currentIndex(), tuple(d.isVisible() for d in w.findChildren(__import__('PyQt5.QtWidgets', fromlist=['QDockWidget']).QDockWidget)), len(os.listdir(HOME + '/projects/demo')))
+                ed.marginWidth(0) if ed else 0, ed.wrapMode() if ed else 0, ed.font().pointSize() if ed else 0, ed.SendScintilla(ed.SCI_GETZOOM) if ed else 0, w.bottom_tabs.count(), w.bottom_tabs.currentIndex(), w.terminal.tabs.count(), w.terminal.tabs.currentIndex(), tuple(d.isVisible() for d in w.findChildren(__import__('PyQt5.QtWidgets', fromlist=['QDockWidget']).QDockWidget)), len(os.listdir(HOME + '/projects/demo')))
     # a theme action tested while the app is already on that theme changes nothing:
     # switch to the other one first, or the finding is about the starting state
     # the same trap as the theme: Home switches to the Start tab, and the window starts
     # on it, so pressing Home changes nothing and reads as dead
-    if name.strip().endswith("Home") and w.tabs.count() > 1:
+    if AC.needs_zoom_precondition(name):
+        # resetting a zoom that is already zero moves nothing: start from 150%
+        _e = w.current_editor()
+        if _e: _e.SendScintilla(_e.SCI_SETZOOM, 10); app.processEvents()
+    if AC.needs_home_switch(name, w.tabs.count()):
         w.tabs.setCurrentIndex(1); app.processEvents()
-    if name.strip().endswith(("Z Dark", "Z Light")):
+    if AC.needs_theme_switch(name):
         for oname, oact in acts:
             if oact is not a and oname.strip().endswith(("Z Dark", "Z Light")):
                 oact.trigger(); app.processEvents()
@@ -126,8 +149,9 @@ for name, a in acts:
     opened = stub_calls[stub0:]
     if opened:
         print("INFO opened-dialog |", name, "|", opened[0], "| the stub answered cancel", flush=True)
-    elif snap() == s0 and len(errs) == n0:
-        F("no-visible-effect", "triggered with a file open: no dialog, tab, status text, widget, text, theme, language or editor setting changed")
+    else:
+        for kind, what in AC.judge_action(s0, snap(), opened, len(errs) - n0):
+            F(kind, what)
     # close stray top-levels / tabs the action opened
     for t in QApplication.topLevelWidgets():
         if t is not w and t.isVisible() and isinstance(t, (QDialog,)): t.hide()
