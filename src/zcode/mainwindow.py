@@ -340,6 +340,8 @@ class MainWindow(HubHost, QMainWindow):
         self.erd_dsl = ErdDslPage()
         from .repoarchui import RepoArchPage
         self.repo_arch = RepoArchPage()
+        from .vaultcanvas import NotesCanvasPage
+        self.notes_canvas = NotesCanvasPage()
         for w, t in ((self.git_panel, "Git"),
                      (self.docker_panel, "Docker"),
                      (self.compose_panel, "Compose"),
@@ -390,6 +392,7 @@ class MainWindow(HubHost, QMainWindow):
                      (self.repo_digest, "Digest | دايجست"),
                      (self.json_graph, "JSON graph | رسم JSON"),
                      (self.erd_dsl, "ERD from text | رسم ERD من نص"),
+                     (self.notes_canvas, "Canvas | كانفاس"),
                      (self.repo_arch, "Repo architecture | رسم معمارية الريبو")):
             self.tools_tabs.addTab(_scrolled(w), t)
         self.tools_tabs.currentChanged.connect(self._flush_tab)
