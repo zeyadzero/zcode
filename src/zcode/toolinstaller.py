@@ -204,7 +204,8 @@ def user_remove(kind, log):
             p = os.path.join(LOCAL_BIN, name)
             if os.path.lexists(p):
                 os.remove(p)
-                log(T("removed | اتشال ") + p)
+                # the English side had no trailing space, so the log read "removed/tmp/..."
+                log(T("removed | اتشال") + " " + p)
             else:
                 log("%s is not in %s (installed another way: remove it with its own package manager)" % (name, LOCAL_BIN))
         return True, "removed"
