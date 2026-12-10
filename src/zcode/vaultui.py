@@ -109,6 +109,27 @@ class _NoteEditor(QPlainTextEdit):
 
     def paintEvent(self, e):
         super().paintEvent(e)
+        # a nested block has to be seen, not only stored: one vertical guide per
+        # nesting level, drawn in the left margin of every indented block. Without
+        # this the markdown carries the nesting and the screen shows nothing.
+        from . import pages as _pages
+        qp = QPainter(self.viewport())
+        step = self.fontMetrics().horizontalAdvance("  ")
+        block = self.firstVisibleBlock()
+        off = self.contentOffset()
+        while block.isValid():
+            g = self.blockBoundingGeometry(block).translated(off)
+            if g.top() > self.viewport().height():
+                break
+            depth = _pages.block_depth(block.text())
+            if depth:
+                qp.setPen(QPen(QColor(120, 150, 180, 170), 1))
+                h = max(2.0, g.height() - 2.0)
+                for lvl in range(depth):
+                    x = 4 + lvl * step
+                    qp.drawLine(int(x), int(g.top()) + 2, int(x), int(g.top() + h))
+            block = block.next()
+        qp.end()
         if self._handle_block is not None and self._handle_block.isValid():
             g = self.blockBoundingGeometry(self._handle_block).translated(self.contentOffset())
             qp = QPainter(self.viewport())
