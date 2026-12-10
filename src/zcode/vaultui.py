@@ -401,6 +401,11 @@ class VaultPage(QWidget):
                                    "bring a PDF in as source you can edit as code, once")
         self.import_btn.clicked.connect(self.import_pdf_note)
         row.addWidget(self.import_btn)
+        self.md_import_btn = QPushButton("استورد Markdown | import .md")
+        self.md_import_btn.setToolTip("حوّل ملف Markdown لصفحة في المكتبة، مرة واحدة | "
+                                      "bring a Markdown file in as a page of this library, once")
+        self.md_import_btn.clicked.connect(self.import_markdown_note)
+        row.addWidget(self.md_import_btn)
         self.new_btn = QPushButton("New note | ملاحظة جديدة")
         self.new_btn.clicked.connect(self.new_note)
         row.addWidget(self.new_btn)
@@ -1694,6 +1699,39 @@ class VaultPage(QWidget):
         from .savefeedback import saved
         saved(self, dest, status=self.status,
               what=T("exported the note from the editor | الملاحظة اتصدّرت من المحرر"))
+
+    def import_markdown_note(self):
+        """Row 223 (R37g): a .md file from anywhere becomes a page of this library.
+
+        The title comes from the file itself, the body is kept as it stands, and
+        the page opens straight away so the user sees what landed."""
+        from . import pages as _pages
+        if not self.vault.exists():
+            set_textT(self.status, "open a library first | افتح مكتبة الأول")
+            return
+        src, _f = QFileDialog.getOpenFileName(
+            self, T("Import Markdown | استورد Markdown"),
+            os.path.expanduser("~"), "Markdown (*.md *.markdown);;All files (*)")
+        if not src:
+            return
+        self.import_markdown_file(src)
+
+    def import_markdown_file(self, src):
+        """The import without the dialog, so it can be driven and tested."""
+        from . import pages as _pages
+        try:
+            rel = _pages.import_markdown(self.vault, src, self.current or "")
+        except (OSError, ValueError) as e:
+            set_textT(self.status, T("could not import %s: %s | تعذّر استيراد %s: %s")
+                      % (src, e))
+            return ""
+        self.refresh()
+        self.open_note(rel)
+        # the file name can be Arabic, and pick() reads an Arabic half as the Arabic
+        # side: the language is chosen first, then the user's own names go in
+        set_textT(self.status, T("imported %s as %s | استوردت %s كصفحة %s")
+                  % (os.path.basename(src), rel))
+        return rel
 
     def import_pdf_note(self):
         """Bring an existing PDF in as a source file, once. From then on it is a

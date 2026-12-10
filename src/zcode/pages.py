@@ -210,6 +210,57 @@ def new_page(vault, title, parent="", template=""):
     return rel
 
 
+def split_frontmatter(text):
+    """(frontmatter text, body). A page file starts with --- on its own line."""
+    t = (text or "").replace("\r\n", "\n")
+    if t.startswith("---\n"):
+        end = t.find("\n---", 4)
+        if end != -1:
+            head = t[4:end]
+            body = t[end + 4:]
+            if body.startswith("\n"):
+                body = body[1:]
+            return head, body
+    return "", t
+
+
+def frontmatter_value(head, key):
+    for line in (head or "").splitlines():
+        if ":" in line and line.split(":", 1)[0].strip() == key:
+            return line.split(":", 1)[1].strip()
+    return ""
+
+
+def import_markdown(vault, src, parent=""):
+    """Bring a .md file in as a page of this vault; returns its vault-relative path.
+
+    The title comes from the file's own frontmatter, else its first `# heading`,
+    else its file name. A heading used as the title is dropped from the body so
+    the page does not say its name twice. A title already in use gets a number
+    (new_page's rule), so an import never lands on top of an existing page.
+    """
+    with open(src, "r", encoding="utf-8", errors="replace") as fh:
+        raw = fh.read()
+    head, body = split_frontmatter(raw)
+    title = frontmatter_value(head, "title")
+    body = body.strip("\n")
+    if not title:
+        lines = body.splitlines()
+        first = lines[0].strip() if lines else ""
+        if first.startswith("# "):
+            title = first[2:].strip()
+            body = "\n".join(lines[1:]).strip("\n")
+    if not title:
+        title = os.path.splitext(os.path.basename(src))[0].strip() or "imported"
+    rel = new_page(vault, title, parent)
+    if body:
+        made = vault.read(rel)
+        cut = made.find("\n---", 4)
+        front = made[:cut + 4] if cut != -1 else ""
+        vault.write(rel, front + "\n\n" + body + "\n")
+    return rel
+
+
 def would_loop(pages_list, rel, parent):
     """True when making `parent` the parent of `rel` would close a loop."""
     if not parent:
