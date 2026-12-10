@@ -18,6 +18,7 @@ import threading
 import time
 
 from .jsadapter import DAPIO
+from .i18n import T
 
 JAVA_EXT = (".java",)
 
@@ -398,7 +399,7 @@ class JavaSession:
             try:
                 self._composite(Buf(body))
             except Exception as exc:
-                self.io.event("output", {"category": "stderr", "output": "debug adapter: %s\n" % exc})
+                self.io.event("output", {"category": "stderr", "output": T("debug adapter: | محوّل التصحيح: ") + "%s\n" % exc})
 
     def _finish(self):
         self.exited = True

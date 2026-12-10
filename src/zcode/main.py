@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from .i18n import T
 """Z Code — native DevOps IDE. Develop By Zeyad Hossam."""
 import os
 import sys
@@ -48,7 +49,7 @@ def _report(app, title, text):
     sys.stderr.write(text + "\n")
     try:
         from PyQt5.QtWidgets import QMessageBox
-        box = QMessageBox(QMessageBox.Critical, title, text[:1800] + "\n\nLog: " + LOG)
+        box = QMessageBox(QMessageBox.Critical, title, text[:1800] + T("\n\nLog: | \n\nالسجل: ") + LOG)
         box.exec_()
     except Exception:
         pass

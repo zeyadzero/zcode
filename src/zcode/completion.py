@@ -389,7 +389,7 @@ def code_suggestions(lang, text_before, doc_words, doc_prefix=""):
         for trig, body in SNIPPETS.get(lang, {}).items():
             if trig.startswith(word) and trig != word:
                 # popup-only entry: accepting inserts the body minus typed prefix
-                out.append(Suggestion("snippet", trig + "  (snippet)", body))
+                out.append(Suggestion("snippet", trig + T("  (snippet) |  (مقتطف)"), body))
         for kw in KEYWORDS.get(lang, ()):
             if kw.lower().startswith(word.lower()) and kw.lower() != word.lower():
                 out.append(Suggestion("word", kw, kw[len(word):]))

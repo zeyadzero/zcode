@@ -18,6 +18,7 @@ from PyQt5.QtWidgets import (QWidget, QPlainTextEdit, QVBoxLayout, QHBoxLayout,
                              QInputDialog, QTabBar)
 
 from .theme import THEMES, DEFAULT_THEME
+from .i18n import T
 from .i18n import pick
 from .emulator import EmulatorView, mono_font
 from . import zrunbook as _zrunbook
@@ -220,7 +221,7 @@ class PtyTerminal(QWidget):
         except Exception as ex:
             os.close(master)
             os.close(slave)
-            self.feed(f"\n[Z Code] failed to start {self.shell}: {ex}\n")
+            self.feed("\n" + T("[Z Code] failed to start | [Z Code] مقدرش يبدأ ") + f"{self.shell}: {ex}\n")
             return
         os.close(slave)
         self.master_fd = master

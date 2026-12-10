@@ -311,7 +311,7 @@ class ToolInstallerPanel(QWidget):
         if user:
             return "user", T("Download | تنزيل"), T("Download from the vendor, no root needed | تنزيل من المصدر بدون الحاجة إلى root")
         if apt and have_apt() and cands and all(cands.get(p) for p in apt):
-            return "apt", "apt", T("apt, sudo prompt in the Terminal | apt مع طلب sudo في الطرفية") + "  (apt-get install -y " + " ".join(apt) + ")"
+            return "apt", "apt", T("apt, sudo prompt in the Terminal | apt مع طلب sudo في الطرفية") + T("  (apt-get install -y %s) |  (تثبيت بـapt-get -y %s)" % (" ".join(apt), " ".join(apt)))
         # the reason belongs on a row whose Install button is greyed; on a row that is
         # already installed the method cell has nothing to explain, so it stays "-"
         quiet = "-" if self.info.get(tid, (False,))[0] else None
@@ -400,7 +400,7 @@ class ToolInstallerPanel(QWidget):
                 return
             self.jobs[tid] = dict(kind="user", action=action)
             self._paint(tid)
-            self._say("== %s %s (no root) ==" % (action, label))
+            self._say(T("== %s %s (no root) == | == %s %s (من غير روت) ==" % (action, label, action, label)))
 
             def run():
                 fn = user_install if action == "install" else user_remove
