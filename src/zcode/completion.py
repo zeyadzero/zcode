@@ -324,7 +324,10 @@ def shell_flag_suggestions(text_before, limit=30):
     (row 212). Only fires when the token being typed is already a flag, so typing a plain
     word never waits on a man page; manflags caches the page, so the cost is paid once per
     command rather than once per keystroke."""
-    m = re.search(r"(?:^|[|;&(]\s*)([A-Za-z][\w.+-]*)(?:\s+[^\s|;&]+)*\s+(-{1,2}[\w-]*)$", text_before)
+    # only the command on the line being typed counts: a separator (a new line, a pipe, ; & ( )
+    # starts a new command, and the arguments after it never cross into the previous line
+    tail = re.split(r"[\n|;&(]", text_before)[-1]
+    m = re.match(r"\s*([A-Za-z][\w.+-]*)(?:[ \t]+[^\s|;&]+)*[ \t]+(-{1,2}[\w-]*)$", tail)
     if not m:
         return []
     cmd, pref = m.group(1), m.group(2)
