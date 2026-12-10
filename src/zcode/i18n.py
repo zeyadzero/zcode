@@ -529,6 +529,10 @@ def apply_language(root, lang, app=None):
     apply_direction(root, lang, app)
 
 
+# test switch: False makes a dialog keep its raw pair, so a test can prove the split
+_SHOW_GUARD = True
+
+
 def install_guards():
     """Dialogs, status lines and window titles are built at runtime from
     'EN | AR' pairs: show only the active language side, never both."""
@@ -621,6 +625,18 @@ def install_guards():
     QDialog.exec_ = _qdlg_exec_bilingual
     if hasattr(QDialog, "exec"):
         QDialog.exec = _qdlg_exec_bilingual
+
+    # A dialog shown with show() never reaches exec_, so its title and labels
+    # kept the raw "EN | AR" pair on screen. Split it on the way in as well, and
+    # keep a switch so a test can prove the split is what does the work.
+    _orig_qdlg_show = QDialog.showEvent
+
+    def _qdlg_show_bilingual(self, ev):
+        if _SHOW_GUARD:
+            apply_language(self, _CURRENT)
+        return _orig_qdlg_show(self, ev)
+
+    QDialog.showEvent = _qdlg_show_bilingual
 
     # 3.93: QInputDialog's own buttons (OK / Cancel) are drawn by Qt in English
     # even in Arabic mode, and its C++ statics run their own loop, so the exec_
