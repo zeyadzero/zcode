@@ -86,7 +86,7 @@ def _failed_text(rc, nm):
         pass
     if rc == 128 and nm.split(" ")[0].endswith("git"):
         return T("this folder is not a Git repository | هذا المجلد ليس مستودع Git")
-    return T("failed | فشل") + " (exit %s): %s" % (rc, nm)
+    return T("failed | فشل") + T(" (exit %s): %s |  (كود %s): %s" % (rc, nm, rc, nm))
 
 
 def install_subprocess_feedback(window):

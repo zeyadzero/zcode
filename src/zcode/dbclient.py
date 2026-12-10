@@ -2455,9 +2455,9 @@ class _CompareDialog(QDialog):
         lines = [T("نُفّذت %d عبارة، فشلت %d | %d statement(s) ran, %d failed"
                    % (len(ran), len(failed), len(ran), len(failed)))]
         for st in ran:
-            lines.append("  ok  " + st.splitlines()[0][:90])
+            lines.append(T("  ok  |  تمام  ") + st.splitlines()[0][:90])
         for st, err in failed:
-            lines.append("  ERR %s -> %s" % (st.splitlines()[0][:60], err))
+            lines.append(T("  ERR %s -> %s |  خطأ %s -> %s") % (st.splitlines()[0][:60], err))
         lines.append("")
         lines.append(T("بعد المزامنة: %d اختلافًا | after sync: %d difference(s)"
                        % (len(again), len(again))))

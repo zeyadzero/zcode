@@ -3560,7 +3560,7 @@ class MainWindow(HubHost, QMainWindow):
             return
         ed = self.new_tab(title="diff: " + os.path.basename(path))
         if ed:
-            ed._title = "diff: " + os.path.basename(path)
+            ed._title = T("diff: | فرق: ") + os.path.basename(path)
             ed.lang = "diff"
             ed.set_lexer_for_lang()
             ed.setText(text)

@@ -1,4 +1,5 @@
 """Zeyad Link inside Z Code: visual Docker map (native port of zeyad-link 1.0.0)."""
+from .i18n import T
 import json
 import math
 import random
@@ -185,12 +186,14 @@ class LinkPanel(QWidget):
             return
         if node["kind"] == "ct":
             c = node["data"]
-            txt = (f"<b>{c['name']}</b><br>image: {c['image']}<br>status: {c['status']}"
-                   f"<br>ports: {', '.join(c['ports']) or '-'}<br>"
-                   f"nets: " + ", ".join(f"{a} ({b})" for a, b in c["ips"].items()) +
-                   f"<br>cpu: {c.get('cpu','-')} · mem: {c.get('mem','-')}")
+            txt = (f"<b>{c['name']}</b><br>" + T("image: | الصورة: ") + f"{c['image']}<br>"
+                   + T("status: | الحالة: ") + f"{c['status']}"
+                   + "<br>" + T("ports: | المنافذ: ") + (", ".join(c['ports']) or "-") + "<br>"
+                   + T("nets: | الشبكات: ") + ", ".join(f"{a} ({b})" for a, b in c["ips"].items())
+                   + "<br>" + T("cpu: | المعالج: ") + f"{c.get('cpu','-')}"
+                   + " · " + T("mem: | الذاكرة: ") + f"{c.get('mem','-')}")
         else:
-            txt = f"<b>{node['name']}</b><br>driver: {node.get('driver','-')}"
+            txt = f"<b>{node['name']}</b><br>" + T("driver: | السواقة: ") + f"{node.get('driver','-')}"
         self.details_text.setText(txt)
         self.details.show()
 

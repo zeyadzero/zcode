@@ -571,7 +571,7 @@ class DebugPanel(QWidget):
         elif name in ("terminated", "exited"):
             code = body.get("exitCode") if isinstance(body, dict) else None
             self.out.appendPlainText("\n" + T("debug session ended | انتهت جلسة التصحيح")
-                                     + ("  (exit %s)" % code if code is not None else ""))
+                                     + (T("  (exit %s) |  (كود الخروج %s)" % (code, code)) if code is not None else ""))
             set_textT(self.status, "Session ended. Press start to debug again. | انتهت الجلسة. انقر زر بدء للتنقيح من جديد.")
             self._set_session_ui(False)
             self._stopped = False
