@@ -26,6 +26,41 @@ from .cronpanel import CronPanel
 from .runbookpanel import RunbookPanel
 from .linuxpanel import LinuxTabsPanel
 from .generators import GENERATORS
+
+# row 226: the Generate menu is grouped by what each generator makes, so no menu
+# in the bar is taller than a laptop screen. The order here is the order shown.
+GEN_GROUPS = (("containers", "Containers | حاويات"),
+              ("k8s", "Kubernetes | كوبرنيتس"),
+              ("ci", "CI/CD | التكامل"),
+              ("cloud", "Cloud & IaC | السحابة"),
+              ("system", "System & scripts | النظام"),
+              ("languages", "Languages | لغات"),
+              ("repo", "Repo files | ملفات الريبو"))
+
+_GEN_KEYWORDS = (
+    ("docker", "containers"), ("compose", "containers"), ("dockerignore", "containers"),
+    ("k8s", "k8s"), ("kubernetes", "k8s"), ("helm", "k8s"),
+    ("github actions", "ci"), ("gitlab", "ci"), ("jenkins", "ci"),
+    ("terraform", "cloud"), ("ansible", "cloud"),
+    ("systemd", "system"), ("bash", "system"), ("cron", "system"), ("makefile", "system"),
+    ("python", "languages"), ("rust", "languages"), ("c++", "languages"),
+    ("c#", "languages"), ("go main", "languages"), ("node", "languages"),
+    ("javascript", "languages"), ("html", "languages"), ("css", "languages"),
+    ("nginx", "repo"), ("gitignore", "repo"), ("readme", "repo"), ("package.json", "repo"),
+    ("full-stack", "repo"),
+)
+
+
+def generator_group(name):
+    """Which group a generator belongs to, from its own name.
+
+    A name that matches nothing lands in the repo group rather than disappearing:
+    a new generator must never be unreachable from the menu."""
+    low = (name or "").lower()
+    for word, group in _GEN_KEYWORDS:
+        if word in low:
+            return group
+    return "repo"
 from .preview import WebPreview, HAS_WEBENGINE
 from .permspanel import PermsPanel
 from .searchpanel import SearchPanel
@@ -1039,10 +1074,17 @@ class MainWindow(HubHost, QMainWindow):
             a.triggered.connect(lambda _=False, f=fn: f())
             m_lang.addAction(a)
         m_gen = _menu("Generate | توليد")
+        # row 226: 34 generators in one flat menu needed 880 px on a 768 px laptop,
+        # so the last ones came up clipped. Grouped by what they make, each group
+        # fits, and every generator is still one click away.
+        self._gen_groups = {}
+        for gname, gtitle in GEN_GROUPS:
+            sub = m_gen.addMenu(gtitle)
+            self._gen_groups[gname] = sub
         for g in GENERATORS:
             a = QAction(g["name"], self)
             a.triggered.connect(lambda _=False, gg=g: self.run_generator(gg))
-            m_gen.addAction(a)
+            self._gen_groups[generator_group(g["name"])].addAction(a)
         m_guide = _menu("Guide | دليل")
         m_guide.addAction(self.act_guide_ar)
         m_guide.addAction(self.act_guide_en)
