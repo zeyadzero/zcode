@@ -74,7 +74,7 @@ def install(path):
         def read(rel):
             rel = os.path.normpath(rel.lstrip("./")).replace("\\", "/")
             if rel.startswith(".."):
-                raise ValueError("path escapes the package: " + rel)
+                raise ValueError(T("path escapes the package: | المسار بيخرج بره الحزمة: ") + rel)
             return z.read(root + rel)
 
         def keep(rel):
@@ -82,7 +82,7 @@ def install(path):
             rel_n = os.path.normpath(rel.lstrip("./"))
             tgt = os.path.join(dest, rel_n)
             if not os.path.abspath(tgt).startswith(os.path.abspath(dest) + os.sep):
-                raise ValueError("path escapes the package: " + rel)
+                raise ValueError(T("path escapes the package: | المسار بيخرج بره الحزمة: ") + rel)
             os.makedirs(os.path.dirname(tgt), exist_ok=True)
             open(tgt, "wb").write(data)
             return tgt

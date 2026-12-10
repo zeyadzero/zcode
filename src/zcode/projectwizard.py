@@ -244,7 +244,7 @@ def add_user_template(folder, label=None, desc=None):
     """Copy a folder into the template store. Text files may use {name} / {modname}. Returns the template id."""
     folder = os.path.abspath(folder)
     if not os.path.isdir(folder):
-        raise ValueError("not a folder: " + folder)
+        raise ValueError(T("not a folder: | مش فولدر: ") + folder)
     key = os.path.basename(folder.rstrip("/")) or "template"
     key = "".join(c if c.isalnum() or c in "-_." else "-" for c in key)
     dest = os.path.join(store_dir(), key)

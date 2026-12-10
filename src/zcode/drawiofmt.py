@@ -1,4 +1,5 @@
 """Diagram file formats for Z Draw: native .zdraw (JSON), draw.io .drawio/.xml
+from .i18n import T
 (mxGraph XML, both plain and deflate+base64 compressed variants), and Mermaid
 .mmd flowchart import. Pure functions over the Z Draw model dict:
 {"items": [{kind,label,x,y,w,h,color,layer,group,icon}], "edges": [{a,b,label,style,color}]}
@@ -101,7 +102,7 @@ def drawio_to_model(text):
     elif root.tag == "mxGraphModel":
         model_el = root
     else:
-        raise ValueError("unsupported xml root: " + root.tag)
+        raise ValueError(T("unsupported xml root: | جذر XML مش مدعوم: ") + root.tag)
     cells = model_el.findall("./root/mxCell")
     verts = {}
     for c in cells:

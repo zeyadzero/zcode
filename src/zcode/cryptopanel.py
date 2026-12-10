@@ -38,7 +38,7 @@ class _GenKeyThread(QThread):
             priv, pub = jwtlib.gen_keypair(self.alg)
             self.done.emit(self.alg, priv, pub)
         except Exception as e:
-            self.done.emit(self.alg, "", "ERROR: " + str(e))
+            self.done.emit(self.alg, "", T("ERROR: | خطأ: ") + str(e))
 
 
 class JwtStudio(QWidget):
