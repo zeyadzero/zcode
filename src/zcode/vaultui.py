@@ -509,6 +509,11 @@ class VaultPage(QWidget):
         self.export_btn.setToolTip("احفظ الملاحظة في مكان تاني | save the note somewhere else")
         self.export_btn.clicked.connect(self.export_note)
         act.addWidget(self.export_btn)
+        self.bundle_btn = QPushButton("حزمة | bundle")
+        self.bundle_btn.setToolTip("صدّر الصفحة والملفات اللي بتشير ليها في ملف zip واحد | "
+                                   "export the page and the files it points at as one zip")
+        self.bundle_btn.clicked.connect(self.export_bundle)
+        act.addWidget(self.bundle_btn)
         self.delete_btn = QPushButton("حذف | delete")
         self.delete_btn.setToolTip("انقل الملاحظة إلى سلة المهملات، ويمكن استعادتها | "
                                    "move the note to the trash; it can be put back")
@@ -1699,6 +1704,32 @@ class VaultPage(QWidget):
         from .savefeedback import saved
         saved(self, dest, status=self.status,
               what=T("exported the note from the editor | الملاحظة اتصدّرت من المحرر"))
+
+    def export_bundle(self):
+        """Row 223 (R37g): the page and its files as one zip, so it opens the same elsewhere."""
+        if not self.current:
+            set_textT(self.status, "pick a note first | اختر ملاحظة أولًا")
+            return
+        start = os.path.join(os.path.expanduser("~"),
+                             os.path.splitext(os.path.basename(self.current))[0] + ".zip")
+        dest, _f = QFileDialog.getSaveFileName(
+            self, T("Export bundle | تصدير حزمة"), start, "Zip (*.zip)")
+        if dest:
+            self.export_bundle_to(dest)
+
+    def export_bundle_to(self, dest):
+        """The export without the dialog, so it can be driven and tested."""
+        from . import pages as _pages
+        try:
+            dest, members, missing = _pages.export_bundle(self.vault, self.current, dest)
+        except (OSError, ValueError) as e:
+            set_textT(self.status, _fill("could not write %s: %s | تعذّرت الكتابة إلى %s: %s", dest, e))
+            return ""
+        from .savefeedback import saved
+        note = "" if not missing else _fill(" (%s link(s) point at nothing) | (%s رابط بيشير لحاجة مش موجودة)", len(missing))
+        saved(self, dest, status=self.status,
+              what=T("exported the page and its files | الصفحة والملفات اللي بتشير ليها اتصدّروا") + note)
+        return dest
 
     def import_markdown_note(self):
         """Row 223 (R37g): a .md file from anywhere becomes a page of this library.
