@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 cd "$(dirname "$0")"
-python3 test/bracket_lint.py || { echo "bracket lint failed"; exit 1; }
+python3 tools/bracket_lint.py || { echo "bracket lint failed"; exit 1; }
 if git rev-parse --git-dir >/dev/null 2>&1; then python3 test/sweep_lint.py "$(git rev-list --max-parents=0 HEAD | tail -1)..HEAD" >/dev/null || { echo "polarity lint failed"; exit 1; }; fi
 PKG=z-code_3.92.6_all
 rm -rf dist/$PKG dist/$PKG.deb

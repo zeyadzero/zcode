@@ -1,6 +1,6 @@
 """Every Arabic half of an 'EN | AR' string must have balanced () and []. AST-based, so multi-line
 (implicitly concatenated) strings and f-strings are checked as one string.
-Usage: python3 test/bracket_lint.py [files...]   (default: all of src/zcode)"""
+Usage: python3 tools/bracket_lint.py [files...]   (default: all of src/zcode)"""
 import ast, re, sys, glob
 AR = re.compile("[\u0600-\u06ff]"); PAIRS = {")": "(", "]": "["}
 def balanced(s):

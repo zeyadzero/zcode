@@ -23,7 +23,7 @@ def on_diags(uri, diags):
     ev.set()
 
 
-client = LSPClient([sys.executable, "test/fake_lsp.py"], root,
+client = LSPClient([sys.executable, "tools/fake_lsp.py"], root,
                    on_diagnostics=on_diags)
 try:
     caps = client.start()

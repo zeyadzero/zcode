@@ -1,6 +1,6 @@
 """3.17.0: Problems dock showing a live LSP diagnostic.
 
-The dev env has no pylsp, so the shot wires test/fake_lsp.py in as the
+The dev env has no pylsp, so the shot wires tools/fake_lsp.py in as the
 python server - the ENTIRE real pipeline runs (background client start,
 didOpen, publishDiagnostics over JSON-RPC, merge into Problems); only the
 server binary is a fixture. Said honestly in the report."""
@@ -17,7 +17,7 @@ app = QApplication([])
 import zcode.lspclient as lc  # noqa: E402
 from zcode.mainwindow import MainWindow  # noqa: E402
 
-lc.SERVERS["python"] = ([sys.executable, os.path.abspath("test/fake_lsp.py")],
+lc.SERVERS["python"] = ([sys.executable, os.path.abspath("tools/fake_lsp.py")],
                         "test fixture")
 
 tmp = tempfile.mkdtemp(prefix="zc-shot317-")

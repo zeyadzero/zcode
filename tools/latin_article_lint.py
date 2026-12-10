@@ -1,6 +1,6 @@
 """Arabic guard: the definite article "الـ" must never sit right before a Latin word.
 The preposition forms "بالـ" and "للـ" are allowed (they carry a preposition, not just the article).
-Usage: python3 test/latin_article_lint.py [git-range]   (default HEAD~1..HEAD; --cached = staged diff)"""
+Usage: python3 tools/latin_article_lint.py [git-range]   (default HEAD~1..HEAD; --cached = staged diff)"""
 import re, subprocess, sys
 
 rng = sys.argv[1] if len(sys.argv) > 1 else "HEAD~1..HEAD"
