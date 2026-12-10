@@ -18,7 +18,7 @@ from PyQt5.QtWidgets import (QSizePolicy, QWidget, QVBoxLayout, QHBoxLayout, QLa
                              QLineEdit, QInputDialog, QSplitter, QHeaderView, QFormLayout,
                              QDialog, QDialogButtonBox, QAbstractItemView, QToolButton,
                              QScrollArea, QFrame)
-from PyQt5.QtCore import Qt, QThread, pyqtSignal
+from PyQt5.QtCore import Qt, QThread, QEvent, pyqtSignal
 from PyQt5.QtWidgets import QMessageBox, QMenu
 from PyQt5.QtGui import QFont
 from . import drivers
@@ -2524,6 +2524,35 @@ class _CompareDialog(QDialog):
         self.out.setPlainText("\n".join(lines))
 
 
+class _ConnLabel(QLabel):
+    """The «connections» label above the tree search box (10 Dec, row 237).
+
+    Measured on the real window: the label's ink started 13 px further from the
+    panel edge than the search box's ink, so two rows one under the other did not
+    share a leading edge. The label carries Arabic too, so in an Arabic session
+    the text runs right to left and the inset has to follow the direction.
+    """
+
+    INSET = 13
+
+    def __init__(self, text):
+        super().__init__(text)
+        self.setAlignment(Qt.AlignLeading | Qt.AlignVCenter)
+        self._conn_inset()
+
+    def _conn_inset(self):
+        m = self.contentsMargins()
+        if self.layoutDirection() == Qt.RightToLeft:
+            self.setContentsMargins(0, m.top(), self.INSET, m.bottom())
+        else:
+            self.setContentsMargins(self.INSET, m.top(), 0, m.bottom())
+
+    def changeEvent(self, ev):
+        super().changeEvent(ev)
+        if ev.type() == QEvent.LayoutDirectionChange:
+            self._conn_inset()
+
+
 class DBPanel(QWidget):
     def __init__(self, parent=None):
         super().__init__()
@@ -2543,7 +2572,8 @@ class DBPanel(QWidget):
         sl.setContentsMargins(0, 0, 0, 0)
         head = QHBoxLayout()
         head.setSpacing(4)
-        head.addWidget(QLabel("الاتصالات | connections"), 1)
+        self.conn_label = _ConnLabel("الاتصالات | connections")
+        head.addWidget(self.conn_label, 1)
         self.hide_sys = QCheckBox("بدون النظام | hide system")
         self.hide_sys.setChecked(True)
         self.hide_sys.setToolTip("اخفِ information_schema و pg_catalog و mysql و sys | "
