@@ -2401,8 +2401,9 @@ def compare_data(backend_a, backend_b, table, key_cols=None, limit=20000):
         except Exception:
             key = []
     if not key:
-        return (["note"], [["no primary key on %s - a row compare needs a key" % table]],
-                "no primary key")
+        return (["note"], [[T("no primary key on %s - a row compare needs a key | "
+                             "مفيش مفتاح أساسي على %s — المقارنة محتاجة مفتاح" % (table, table))]],
+                T("no primary key | مفيش مفتاح أساسي"))
     sel = ", ".join(qident(kind_a, c) for c in cols)
     qa = "SELECT %s FROM %s ORDER BY %s LIMIT %d" % (sel, qtable(kind_a, table),
                                                      ", ".join(qident(kind_a, k) for k in key), int(limit))
@@ -2426,7 +2427,7 @@ def compare_data(backend_a, backend_b, table, key_cols=None, limit=20000):
         elif da[k] != db_[k]:
             diff_cols = [cols[i] for i in range(len(cols)) if da[k][i] != db_[k][i]]
             rows.append([", ".join(k), "differs", ", ".join(diff_cols)])
-    note = "%d row(s) on the left, %d on the right, %d difference(s)" % (len(ra), len(rb), len(rows))
+    note = T("%d row(s) on the left, %d on the right, %d difference(s) | %d صف على الشمال، %d على اليمين، %d اختلاف" % (len(ra), len(rb), len(rows), len(ra), len(rb), len(rows)))
     return (["key", "state", "columns"], rows, note)
 
 
