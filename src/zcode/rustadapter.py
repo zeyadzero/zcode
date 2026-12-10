@@ -129,7 +129,7 @@ def build_c(source):
         return binp
     p = subprocess.run([cc, "-g", "-O0", source, "-o", binp], capture_output=True, text=True, timeout=300)
     if p.returncode != 0:
-        raise RuntimeError("compiler: " + (p.stderr or p.stdout).strip()[-400:])
+        raise RuntimeError(T("compiler: | المترجم: ") + (p.stderr or p.stdout).strip()[-400:])
     return binp
 
 

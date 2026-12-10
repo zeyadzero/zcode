@@ -693,7 +693,7 @@ class DebugPanel(QWidget):
                 if m.get("condition"):
                     label = "if " + m["condition"]
                 elif m.get("logMessage"):
-                    label = "log: " + m["logMessage"]
+                    label = T("log: | سجل: ") + m["logMessage"]
                 else:
                     label = ""
                 it = QTreeWidgetItem(["%s:%d" % (fp.rsplit("/", 1)[-1], line + 1), label])

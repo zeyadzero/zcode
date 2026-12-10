@@ -376,7 +376,7 @@ class PhpSession:
             return "error: %s" % exc
         err = _find(r, "error")
         if err is not None:
-            return "error: " + ("".join(m.text or "" for m in err.iter() if _tag(m) == "message") or "eval failed")
+            return T("error: | خطأ: ") + ("".join(m.text or "" for m in err.iter() if _tag(m) == "message") or "eval failed")
         for el in r:
             if _tag(el) == "property":
                 return self._prop_value(el)
