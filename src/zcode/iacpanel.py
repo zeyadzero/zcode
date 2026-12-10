@@ -114,7 +114,7 @@ class IaCPanel(QWidget):
         tabs.addTab(self.ans_gen, "Ansible generate | توليد Ansible")
         from .galaxykube import GalaxyPage
         self.galaxy = GalaxyPage(run_in_terminal=run_in_terminal, get_cwd=lambda: self.ansible.dir.text() or None)
-        tabs.addTab(self.galaxy, "Galaxy | Galaxy")
+        tabs.addTab(self.galaxy, "Galaxy | جالاكسي")
         tabs.addTab(self._inventory(), "Inventory | الجرد")
         tabs.addTab(self._cost(), "Cost | التكلفة")
 

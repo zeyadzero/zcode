@@ -107,6 +107,17 @@ def audit(root, mode):
             if t and t in EN_SIDES:
                 n += 1
                 ck(False, "ar: untranslated dialog title: %r" % t)
+        # a raw pair on screen is a bug in any language: "Galaxy | Galaxy" and
+        # "Secrets⇄.env | Secret" had no Arabic side, so pick() handed back the whole
+        # pair and the tab read both sides at once
+        for w in root.findChildren(QWidget):
+            if isinstance(w, QLineEdit):
+                continue          # a sample command legitimately contains a pipe
+            for t in ([w.text()] if hasattr(w, "text") else []) + [w.toolTip()]:
+                t = (t or "").strip()
+                if " | " in t:
+                    n += 1
+                    ck(False, "ar: raw pair on screen: %r" % t)
         # no widget may still show an English side from the source
         for w in root.findChildren(QWidget):
             texts = []

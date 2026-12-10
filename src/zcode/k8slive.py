@@ -390,7 +390,7 @@ class K8sLivePanel(QWidget):
         self.tabs.addTab(self.resources, "Resources | الموارد")
         self.tabs.addTab(self.live, "Live | مباشر")
         self.tabs.addTab(self.pf, "Port-forward | إعادة توجيه المنافذ")
-        self.tabs.addTab(self.secrets, "Secrets⇄.env | Secret")
+        self.tabs.addTab(self.secrets, "Secrets⇄.env | أسرار⇄.env")
         from .galaxykube import KubeadmPage
         self.kubeadm = KubeadmPage(run_in_terminal=run_in_terminal, get_cwd=get_cwd)
         self.tabs.addTab(self.kubeadm, "kubeadm | kubeadm")
