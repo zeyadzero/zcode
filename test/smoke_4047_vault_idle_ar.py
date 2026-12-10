@@ -63,13 +63,21 @@ ck(panel.store.locked(), "vault locked itself when the timer fired")
 ck(panel.timer.isActive() is False, "timer stops once locked")
 ck(bool(AR.search(panel.status.text())), "status after idle lock is Arabic (%r)" % panel.status.text())
 ck("5" in panel.status.text(), "status says how many minutes (%r)" % panel.status.text())
+ck("دقائق" in panel.status.text(), "the count takes the plural of five, not the singular (%r)" % panel.status.text())
 ck(panel.body.isVisible() is False, "entries hidden after the idle lock")
+ck(" | " not in panel.pw.placeholderText() and bool(AR.search(panel.pw.placeholderText())),
+   "the unlock field asks in one language (%r)" % panel.pw.placeholderText())
+ck(" | " not in panel.unlock_btn.text() and bool(AR.search(panel.unlock_btn.text())),
+   "the unlock button says one language (%r)" % panel.unlock_btn.text())
 
 # a locked vault does not arm the timer again
 panel._touch()
 ck(not panel.timer.isActive(), "no timer while locked")
 
 print("status at idle lock: %r" % panel.status.text())
+if os.environ.get("SHOT"):
+    app.processEvents(); time.sleep(0.3)
+    import subprocess; subprocess.run(["scrot", "-o", os.environ["SHOT"]])
 i18n._CURRENT = "en"
 print("%d checks, %d failed" % (len(checks), len(fails)))
 sys.exit(1 if fails else 0)
