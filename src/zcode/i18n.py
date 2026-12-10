@@ -104,6 +104,13 @@ def embed_sentence(text, lang=None):
     t = text or ""
     if not t or t.startswith((LRE, RLE)):
         return t
+    if lang == "ar" and _LTR.search(t):
+        # RLE..PDF reverses every Latin run on this build (measured in log_text
+        # below: a path came out as "revresgnal-thgiryp/nib/lacol/rsu/"), so an
+        # Arabic sentence that carries a name, a path or a version uses the
+        # combination that measured correct instead: a leading LRM settles the
+        # base direction and isolate() keeps each Latin run in its own order.
+        return LRE + isolate(t)
     return (RLE if lang == "ar" else LRE) + t + PDF
 
 
