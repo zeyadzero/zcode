@@ -85,6 +85,22 @@ for lang in ("en", "ar"):
             if need > have:
                 bad.append((lang, "built-page-header", t, need, have))
         extra.hide()
+    # Row 241: the plugins page is built the first time its tab is shown, so it was
+    # never in the sweep at all -- the button it clips stayed invisible for an hour.
+    # Build it here and measure it against its own pane, at its real width.
+    from zcode.plugins import PluginManagerWidget
+    pm = PluginManagerWidget(w._plugin_api, w._plugin_errors)
+    pm.resize(533, 600); pm.show()
+    i18n.apply_language(pm, lang); app.processEvents()
+    for b in pm.findChildren(QAbstractButton):
+        if not b.isVisible() or not b.text():
+            continue
+        checked += 1
+        br = b.mapTo(pm, b.rect().bottomRight()).x()
+        if br > pm.width() + 2:
+            bad.append((lang, "plugins-button-beyond-panel", b.text()[:40], br, pm.width()))
+    pm.hide()
+
     # buttons: a button whose own width is fine can still be cut by the window it sits
     # in -- "Create a sample" in the plugins panel was clipped by the right edge of the
     # window at the default size, which is the first thing a stranger sees.

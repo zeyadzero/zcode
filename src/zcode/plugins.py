@@ -14,7 +14,7 @@ import traceback
 from PyQt5.QtCore import Qt, QUrl
 from PyQt5.QtGui import QDesktopServices
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
-                             QPushButton, QCheckBox, QGroupBox, QScrollArea)
+                             QPushButton, QCheckBox, QGroupBox, QScrollArea, QSizePolicy)
 
 PLUGIN_DIR = os.path.expanduser("~/.zcode/plugins")
 DISABLED_FILE = os.path.join(PLUGIN_DIR, "_disabled.json")
@@ -397,12 +397,21 @@ class PluginManagerWidget(QWidget):
         head.setWordWrap(True)
         lay.addWidget(head)
 
+        # Row 241: this row was a QHBoxLayout, so it was always as wide as its children
+        # and the last button was drawn past the edge of the pane (measured: right edge
+        # 668 in a 533 px panel). The buttons now wrap onto a second line instead.
+        from .flowlayout import FlowLayout
+        top = QVBoxLayout()
         frow = QHBoxLayout()
         frow.addWidget(QLabel("Folder | المجلد:"))
         path_lbl = QLabel(PLUGIN_DIR)
         path_lbl.setTextInteractionFlags(Qt.TextSelectableByMouse)
         path_lbl.setObjectName("hint")
+        path_lbl.setMinimumWidth(60)
+        path_lbl.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         frow.addWidget(path_lbl, 1)
+        top.addLayout(frow)
+        frow = FlowLayout()
         ob = QPushButton("Open folder | افتح المجلد")
         ob.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(PLUGIN_DIR)))
         frow.addWidget(ob)
@@ -414,7 +423,8 @@ class PluginManagerWidget(QWidget):
                         "write a small ready-made plugin into this folder to see the shape"))
         sb.clicked.connect(self._sample)
         frow.addWidget(sb)
-        lay.addLayout(frow)
+        top.addLayout(frow)
+        lay.addLayout(top)
 
         self._msg = QLabel(T(self._msg_text) if self._msg_text else "")
         self._msg.setObjectName("hint")
