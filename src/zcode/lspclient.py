@@ -11,6 +11,7 @@ import subprocess
 import sys
 import threading
 from .drivers import child_env
+from .i18n import T
 
 # language -> (server argv, human install hint)
 SERVERS = {
@@ -217,7 +218,7 @@ class LSPClient:
         if not ev["event"].wait(timeout):
             with self._lock:
                 self._pending.pop(self._id, None)
-            raise TimeoutError("lsp request timed out: " + method)
+            raise TimeoutError(T("lsp request timed out: | طلب lsp عدّى وقته: ") + method)
         return ev["result"]
 
     def notify(self, method, params):

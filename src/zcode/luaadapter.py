@@ -25,6 +25,7 @@ import sys
 import threading
 
 from .jsadapter import DAPIO
+from .i18n import T
 
 LUA_EXT = (".lua",)
 ZDB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "lua", "zdb.lua")
@@ -109,7 +110,7 @@ class LuaSession:
         threading.Thread(target=self._output_pump, daemon=True).start()
         first = self._readline()
         if first[0] != "ready":
-            raise RuntimeError("zdb handshake failed: " + " ".join(first))
+            raise RuntimeError(T("zdb handshake failed: | مصافحة zdb فشلت: ") + " ".join(first))
         for f, bps in self.pending_bp.items():
             self._apply_bps(f, bps)
         self.pending_bp = {}

@@ -1,4 +1,5 @@
 """Rust debugger adapter (3.70.0). CodeLLDB + liblldb (bundled in the package
+from .i18n import T
 under data/codelldb/ mirroring the official vsix layout, CodeLLDB is MIT) is started on a local
 port; this tiny stdio relay makes it look like every other Z Code adapter and
 rewrites the generic launch request: the .rs file is first built with rustc -g
@@ -152,7 +153,7 @@ def build(source, log):
             return binp
         p = subprocess.run([cargo_path(), "build"], cwd=root, capture_output=True, text=True, timeout=300)
         if p.returncode != 0 or not os.path.isfile(binp):
-            raise RuntimeError("cargo build: " + (p.stderr or p.stdout).strip()[-400:])
+            raise RuntimeError(T("cargo build: | بناء cargo: ") + (p.stderr or p.stdout).strip()[-400:])
         return binp
     if not rustc_path():
         raise RuntimeError("rustc not found (install the Rust toolchain)")

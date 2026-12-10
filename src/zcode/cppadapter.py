@@ -15,6 +15,7 @@ import threading
 import time
 
 from .jsadapter import DAPIO
+from .i18n import T
 
 C_EXT = (".c", ".cpp", ".cc", ".cxx")
 
@@ -141,7 +142,7 @@ class GdbSession:
             while tok not in self.pending:
                 left = end - time.time()
                 if left <= 0:
-                    raise RuntimeError("gdb did not answer: " + cmd)
+                    raise RuntimeError(T("gdb did not answer: | gdb ما ردّش: ") + cmd)
                 self.cv.wait(left)
             klass, res = self.pending.pop(tok)
         if klass == "error":
@@ -227,7 +228,7 @@ class GdbSession:
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=180)
             if r.returncode != 0:
                 self.io.event("output", {"category": "stderr", "output": r.stdout.decode("utf-8", "replace")})
-                raise RuntimeError("compile failed: " + r.stdout.decode("utf-8", "replace")[:400])
+                raise RuntimeError(T("compile failed: | البناء فشل: ") + r.stdout.decode("utf-8", "replace")[:400])
         else:
             self.binary = prog
         gdb = os.environ.get("ZC_GDB") or shutil.which("gdb")
@@ -332,7 +333,7 @@ class GdbSession:
         try:
             r = self.mi('-data-evaluate-expression "%s"' % expr.replace("\\", "\\\\").replace('"', '\\"'))
         except RuntimeError as exc:
-            return "error: " + str(exc)
+            return T("error: | خطأ: ") + str(exc)
         return str(r.get("value", ""))
 
     def close(self):

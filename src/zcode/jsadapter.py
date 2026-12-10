@@ -1,4 +1,5 @@
 """Debug Adapter Protocol for Node.js, pure stdlib.
+from .i18n import T
 
 Z Code talks DAP to this module (run as `python3 -m zcode.jsadapter`), and it
 talks the Chrome DevTools Protocol to `node --inspect-brk` over a small
@@ -202,7 +203,7 @@ def compile_ts(path):
                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
     js = os.path.join(out, os.path.splitext(os.path.basename(path))[0] + ".js")
     if not os.path.exists(js):
-        raise RuntimeError("tsc produced no output for " + path)
+        raise RuntimeError(T("tsc produced no output for | tsc مطلعش أي ناتج لـ ") + path)
     return js, SourceMap(js + ".map", path)
 
 

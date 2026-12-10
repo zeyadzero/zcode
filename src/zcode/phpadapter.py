@@ -18,6 +18,7 @@ import xml.etree.ElementTree as ET
 from urllib.parse import quote, unquote
 
 from .jsadapter import DAPIO
+from .i18n import T
 
 PHP_EXT = (".php",)
 
@@ -115,7 +116,7 @@ class PhpSession:
             while tid not in self.replies:
                 left = end - time.time()
                 if left <= 0 or self.exited:
-                    raise RuntimeError("xdebug did not answer " + cmd)
+                    raise RuntimeError(T("xdebug did not answer | xdebug ما ردّش ") + cmd)
                 self.cv.wait(left)
             return self.replies.pop(tid)
 

@@ -1,4 +1,5 @@
 """Kotlin debugger adapter (3.75.0). fwcd/kotlin-debug-adapter 0.4.4 (bundled
+from .i18n import T
 in the package under data/kotlin-debug-adapter/, MIT license - see
 data/kotlin-debug-adapter/LICENSE.txt) speaks DAP natively over stdio; this
 thin stdio relay makes it look like every other Z Code adapter and rewrites
@@ -121,7 +122,7 @@ def build(root):
         p = subprocess.run([mvn, "-q", "-DskipTests", "compile"],
                            cwd=root, capture_output=True, text=True, timeout=900)
         if p.returncode != 0:
-            raise RuntimeError("mvn compile: " + (p.stdout + p.stderr).strip()[-400:])
+            raise RuntimeError(T("mvn compile: | ترجمة mvn: ") + (p.stdout + p.stderr).strip()[-400:])
         return
     gradlew = os.path.join(root, "gradlew")
     if os.path.isfile(gradlew) and os.access(gradlew, os.X_OK):
@@ -140,7 +141,7 @@ def build(root):
         p = subprocess.run(cmd + ["build", "-x", "test"],
                            cwd=root, capture_output=True, text=True, timeout=900)
         if p.returncode != 0:
-            raise RuntimeError("gradle build: " + (p.stdout + p.stderr).strip()[-400:])
+            raise RuntimeError(T("gradle build: | بناء gradle: ") + (p.stdout + p.stderr).strip()[-400:])
 
 
 def _read_msg(f):

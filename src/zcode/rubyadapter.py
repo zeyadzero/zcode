@@ -1,4 +1,5 @@
 """Ruby debugger adapter (3.74.0). Drives ruby/debug (rdbg, BSD-2-Clause) the
+from .i18n import T
 way the official vscode-rdbg extension does: rdbg is spawned with the target
 on its command line (--command --open --stop-at-load --host --port), the
 client connects over TCP, and the client's launch request becomes an attach.
@@ -109,7 +110,7 @@ def spawn_rdbg(target):
             proc.terminate()
         except Exception:
             pass
-        raise RuntimeError("rdbg failed to start: " + (err_tail.decode("utf-8", "replace").strip() or "no output"))
+        raise RuntimeError(T("rdbg failed to start: | rdbg مقدرش يبدأ: ") + (err_tail.decode("utf-8", "replace").strip() or "no output"))
     sock = socket.create_connection(host_port, timeout=10)
     sock.settimeout(None)
     return proc, sock

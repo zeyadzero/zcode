@@ -1,4 +1,5 @@
 """C# debugger adapter (3.73.0). Samsung netcoredbg (bundled in the package
+from .i18n import T
 under data/netcoredbg/, MIT license - see data/netcoredbg/LICENSE.txt) speaks
 DAP natively over stdio; this thin stdio relay makes it look like every other
 Z Code adapter and rewrites the generic launch request: the .cs file's dotnet
@@ -146,7 +147,7 @@ def build(source):
     p = subprocess.run([dotnet_path(), "build", "--configuration", "Debug"],
                        cwd=root, capture_output=True, text=True, timeout=600)
     if p.returncode != 0 or not os.path.isfile(dll):
-        raise RuntimeError("dotnet build: " + (p.stdout + p.stderr).strip()[-400:])
+        raise RuntimeError(T("dotnet build: | بناء dotnet: ") + (p.stdout + p.stderr).strip()[-400:])
     return dll, root
 
 
