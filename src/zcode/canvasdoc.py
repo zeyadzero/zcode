@@ -245,6 +245,28 @@ def apply_template(doc, name, x=40, y=40, tr=None):
     return made
 
 
+def tidy(doc, gap=24, per_row=4):
+    """Put the cards in a grid, keeping the order the reader already sees.
+
+    The order is by the card's own place on the board (top to bottom, then left to
+    right), so tidying a board that was arranged by hand does not shuffle it: it
+    only squares it up. Areas are floors, not cards, and they are left where they
+    are - moving a floor would carry nothing with it."""
+    cards = [n for n in doc["nodes"] if n.get("type") != "frame"]
+    if not cards:
+        return 0
+    cards.sort(key=lambda n: (int(n.get("y") or 0), int(n.get("x") or 0)))
+    x0 = min(int(n.get("x") or 0) for n in cards)
+    y0 = min(int(n.get("y") or 0) for n in cards)
+    col_w = max(int(n.get("width") or 250) for n in cards)
+    row_h = max(int(n.get("height") or 140) for n in cards)
+    for i, n in enumerate(cards):
+        r, c = divmod(i, max(1, int(per_row)))
+        n["x"] = x0 + c * (col_w + gap)
+        n["y"] = y0 + r * (row_h + gap)
+    return len(cards)
+
+
 def default_name():
     """A file name for a new board."""
     return time.strftime("canvas-%Y-%m-%d-%H%M.canvas")

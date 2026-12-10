@@ -5,6 +5,7 @@ with its text inside, an arrow is a line between two cards that follows them whe
 they move, and `to_doc()` reads the positions back so what is on screen is what
 gets saved.
 """
+import os
 from PyQt5.QtCore import QPointF, QRectF, Qt, pyqtSignal
 from PyQt5.QtGui import QBrush, QColor, QFont, QPainter, QPainterPath, QPen, QPolygonF
 from PyQt5.QtWidgets import (QDialog, QGraphicsItem, QGraphicsPathItem, QGraphicsRectItem,
@@ -533,6 +534,11 @@ class CanvasDialog(QDialog):
         self.add_btn = QPushButton(T("Add a card | ضيف كارت"))
         self.add_btn.clicked.connect(self.add_from_box)
         row.addWidget(self.add_btn)
+        self.tidy_btn = QPushButton(T("Tidy | ترتيب"))
+        self.tidy_btn.setToolTip(T("square the cards up in a grid, keeping their order | "
+                                   "رتّب الكروت في شبكة بنفس ترتيبها"))
+        self.tidy_btn.clicked.connect(self.tidy_board)
+        row.addWidget(self.tidy_btn)
         self.tmpl_btn = QPushButton(T("Template | قالب"))
         self.tmpl_btn.setToolTip(T("start the board from a ready set of cards | "
                                    "ابدأ اللوحة بمجموعة كروت جاهزة"))
@@ -628,6 +634,28 @@ class CanvasDialog(QDialog):
         self.box.clear()
         self._say()
         return it
+
+    def tidy_board(self):
+        """Square the cards up, and say how many moved.
+
+        The document is read back from the widgets first: a card that was dragged
+        lives in the widget until the board is saved, so tidying the document alone
+        would order the cards by where they used to be."""
+        from .i18n import T
+        self.view.doc = self.view.canvas.to_doc(self.view.doc)
+        n = canvasdoc.tidy(self.view.doc)
+        for it in self.view.canvas.nodes:
+            if it.data.get("type") == "frame":
+                continue
+            d = canvasdoc.node(self.view.doc, it.node_id)
+            if d is not None:
+                it.setPos(int(d.get("x") or 0), int(d.get("y") or 0))
+                it.data["x"], it.data["y"] = d.get("x"), d.get("y")
+        self.view.canvas.update_edges()
+        self.view._fit()
+        self.view.changed.emit()
+        self._say()
+        return n
 
     def add_template(self, name):
         """A template on the board, in a corner nothing is standing on."""
