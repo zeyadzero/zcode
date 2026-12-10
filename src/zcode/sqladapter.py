@@ -316,9 +316,9 @@ class SqlSession:
                     lines.append(" | ".join(_fmt_value(v) for v in row))
                 return "\n".join(lines)
             self.db.commit()
-            return "ok (%d rows affected)" % cur.rowcount
+            return T("ok (%d rows affected) | تمام (%d صف متأثر)" % (cur.rowcount, cur.rowcount))
         except sqlite3.Error as e:
-            return "Error: %s" % e
+            return T("Error: %s | خطأ: %s" % (e, e))
 
     def close(self):
         try:
