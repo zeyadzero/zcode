@@ -2188,6 +2188,10 @@ class MainWindow(HubHost, QMainWindow):
                     old_text = f.read(1_000_000)
             except OSError:
                 pass  # new file: the whole save is an addition
+            # the bytes on disk are kept as <name>.bak before they are replaced:
+            # there is no undo for overwriting a file, so the old copy must survive
+            from .filebackup import backup_before_overwrite
+            self._last_backup = backup_before_overwrite(ed.file_path)
             with open(ed.file_path, "w", encoding="utf-8") as f:
                 f.write(ed.text())
             ed.setModified(False)
