@@ -398,6 +398,24 @@ def apply_language(root, lang, app=None):
                     pass
                 continue
             _flip(_t)
+    # Row 239 (Zeyad, 01:11): a tab that shows "..." reads as a half-done tab, and a cut
+    # Arabic label reads as a typo. No tab bar elides: tabs are sized to their text and the
+    # bar scrolls when they do not fit. Done on the language pass so a dialog opened later
+    # gets the same rule, not only the windows that existed at start-up.
+    try:
+        from PyQt5.QtWidgets import QTabBar
+        _bars = list(root.findChildren(QTabBar))
+        if isinstance(root, QTabBar):
+            _bars.append(root)
+        if app is not None:
+            for _t in app.topLevelWidgets():
+                _bars.extend(_t.findChildren(QTabBar))
+        for _tb in _bars:
+            _tb.setElideMode(Qt.ElideNone)
+            _tb.setUsesScrollButtons(True)
+            _tb.setExpanding(False)
+    except Exception:
+        pass
     # A dialog that is already open is not a child of the main window, so the widget walk
     # below never reaches it and it would keep the old language until it is closed. Anything
     # that knows how to translate itself gets the new language here.

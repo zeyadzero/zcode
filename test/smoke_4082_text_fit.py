@@ -19,7 +19,7 @@ env = dict(os.environ, HOME=home, PYTHONPATH=SITE, QT_QPA_PLATFORM="offscreen")
 CHILD = r'''
 import os, sys, time
 sys.path.insert(0, %r)
-from PyQt5.QtWidgets import (QApplication, QTreeWidget, QTableWidget, QTreeView, QMenu, QAbstractButton, QAbstractScrollArea, QLabel)
+from PyQt5.QtWidgets import (QApplication, QTreeWidget, QTableWidget, QTreeView, QMenu, QAbstractButton, QAbstractScrollArea, QLabel, QTabBar)
 from PyQt5.QtCore import Qt
 app = QApplication([])
 from zcode import i18n, theme
@@ -85,6 +85,26 @@ for lang in ("en", "ar"):
             if need > have:
                 bad.append((lang, "built-page-header", t, need, have))
         extra.hide()
+    # Row 239 (decision by Zeyad, 01:11): elision counts as a cut. "..." on a tab reads as a
+    # half-done tab, and a truncated Arabic label reads as a typo. So a tab bar that elides at
+    # all is a finding, and a tab whose text is wider than its rect is a finding.
+    for tb in w.findChildren(QTabBar):
+        if not tb.isVisible() or tb.count() == 0:
+            continue
+        if tb.elideMode() != Qt.ElideNone:
+            bad.append((lang, "tabbar-elides", tb.objectName() or tb.__class__.__name__, int(tb.elideMode()), 0))
+        for i in range(tb.count()):
+            t = tb.tabText(i)
+            if not t:
+                continue
+            checked += 1
+            need = tb.fontMetrics().boundingRect(t).width()
+            have = tb.tabRect(i).width()
+            if have == 0:
+                continue          # a tab the bar has not laid out yet is not a cut
+            if need > have:
+                bad.append((lang, "tab-label-cut", t[:40], need, have))
+
     # Row 239: a word-wrapped label can be cut by the height its parent gives it, which no
     # width comparison catches. Measured with the label's own font metrics: the height the
     # text needs at the width it was given, against the height it got.
