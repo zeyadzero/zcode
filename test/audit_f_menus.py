@@ -7,13 +7,14 @@ faulthandler.dump_traceback_later(110, exit=True)
 HOME = tempfile.mkdtemp(prefix="zc_audit_home_"); os.environ["HOME"] = HOME
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 from PyQt5.QtWidgets import (QApplication, QDialog, QMessageBox, QFileDialog, QInputDialog, QMenu, QAction, QLabel, QPushButton,
-                             QToolButton, QMainWindow, QWidget, QColorDialog, QFontDialog, QLineEdit, QPlainTextEdit, QTextEdit, QListWidget, QTableWidget, QTreeWidget)
+                             QToolButton, QMainWindow, QWidget, QColorDialog, QAbstractScrollArea, QFontDialog, QLineEdit, QPlainTextEdit, QTextEdit, QListWidget, QTableWidget, QTreeWidget)
 from PyQt5.QtCore import QTimer, Qt
 app = QApplication(sys.argv)
 from zcode.i18n import install_guards; install_guards()
 from zcode.mainwindow import MainWindow
 LANG = sys.argv[1] if len(sys.argv) > 1 else "en"
 findings = []; seen = {}
+shaped = {"measured": 0, "skipped": 0, "titles": []}
 cur = {"a": None}
 BAD = AC.BAD  # the judgement rules live in test/audit_core.py so they can be tested
 def F(kind, what, detail=""):
@@ -49,10 +50,41 @@ def inspect(d, how):
     app.processEvents()
     key = (d.__class__.__name__, d.windowTitle())
     msz = d.minimumSizeHint(); sz = d.size()
+    # Row 239 (Zeyad, 01:11): a dialog that draws its own buttons or labels outside its own
+    # frame is the same defect as a clipped label. Measured at the size the dialog chose,
+    # before anything here resizes it.
+    def _in_scroll_area(wdg):
+        """Content inside a scroll area is reachable by scrolling; it is not outside the frame."""
+        up = wdg.parentWidget()
+        while up is not None and up is not d:
+            if isinstance(up, QAbstractScrollArea):
+                return True
+            up = up.parentWidget()
+        return False
+    # a dialog Qt has not laid out yet reports 100x30 and every child at height 0: measuring
+    # that is how the same run blamed Terraform, then About, then nothing. Only a dialog with
+    # real geometry is measured, and only children that have been drawn.
+    _laid = d.isVisible() and d.width() > 50 and d.height() > 50
+    shaped["measured" if _laid else "skipped"] += 1
+    if _laid:
+        shaped["titles"].append("%s %r" % (d.__class__.__name__, d.windowTitle()))
+    for wdg in ([c for c in d.findChildren(QWidget) if c.isVisible() and not _in_scroll_area(c)]
+                if _laid else []):
+        br = wdg.mapTo(d, wdg.rect().bottomRight())
+        if br.x() > d.width() + 2 or br.y() > d.height() + 2:
+            F("child-beyond-dialog", "%s %r: %s at (%d,%d) in a %dx%d dialog"
+              % (key[0], key[1], wdg.__class__.__name__, br.x(), br.y(), d.width(), d.height()))
+        if isinstance(wdg, QLabel) and wdg.wordWrap() and wdg.text().strip() and wdg.height() > 0:
+            need = wdg.heightForWidth(wdg.width())
+            if need > wdg.height() + 2:
+                F("wrapped-label-cut", "%s %r: %r needs %d px, got %d"
+                  % (key[0], key[1], wdg.text()[:60], need, wdg.height()))
     d.resize(max(1, d.minimumWidth()) if d.minimumWidth() > 0 else msz.width(), msz.height()); app.processEvents()
     vis = [c for c in d.findChildren(QWidget) if c.isVisible()]
     wtxt = [(c.__class__.__name__, _content(c)) for c in vis]
-    _resized = d.testAttribute(__import__("PyQt5.QtCore", fromlist=["Qt"]).Qt.WA_Resized)
+    # and a dialog Qt has not laid out is 100x30 for every one of them, so an explicit size
+    # only counts as clipping once the dialog has real geometry
+    _resized = _laid and d.testAttribute(__import__("PyQt5.QtCore", fromlist=["Qt"]).Qt.WA_Resized)
     for kind, what in AC.judge_dialog(key[0], key[1], (sz.width(), sz.height()), (msz.width(), msz.height()), wtxt, LANG, _resized):
         F(kind, what)
     for cls, t in texts(d):
@@ -161,4 +193,7 @@ for name, a in acts:
     while w.tabs.count() > tabs0: w.tabs.removeTab(w.tabs.count() - 1)
     w.recovery.clear_all()
 json.dump({"findings": findings, "dialogs": seen, "actions": len(acts)}, open("/tmp/audit_f_%s.json" % LANG, "w"), ensure_ascii=False, indent=1)
+print("DIALOGS measured", shaped["measured"], "skipped-not-laid-out", shaped["skipped"])
+for _t in shaped["titles"][:40]:
+    print("REACHED", _t)
 print("ACTIONS", len(acts), "FINDINGS", len(findings)); sys.stdout.flush(); os._exit(0)
