@@ -647,6 +647,23 @@ def install_guards():
     if getattr(QMessageBox, "_zc_guard", False):
         return
 
+    # Row 235: the guards wrapped setText but not the constructor, so a message box built
+    # directly with a pair ("Z Code - error | خطأ", main.py:136 - the box shown when the
+    # app fails to start) kept the raw pair in its window title, both languages on screen.
+    # Split it here and remember the pair on the dialog, so the title follows a switch too.
+    _orig_msgbox_init = QMessageBox.__init__
+
+    def _msgbox_init_bilingual(self, *a, **k):
+        a = list(a)
+        for i in (1, 2):                      # (icon, title, text, buttons, parent)
+            if i < len(a) and isinstance(a[i], str):
+                if i == 1 and " | " in a[i]:
+                    self._i18n_title = a[i]
+                a[i] = T(a[i])
+        return _orig_msgbox_init(self, *a, **k)
+
+    QMessageBox.__init__ = _msgbox_init_bilingual
+
     def wrap_static(cls, name, idx):
         orig = getattr(cls, name)
         def f(*a, **k):
