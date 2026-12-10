@@ -87,7 +87,27 @@ class _NoteEditor(QPlainTextEdit):
         super().__init__(*a, **kw)
         self._handle_block = None
         self._drag_from = None
+        self.set_ltr_source()
         self.viewport().setMouseTracking(True)   # the handle follows the mouse, not a press
+
+    def set_ltr_source(self):
+        """The editor shows source, always left to right - Zeyad's decision, 10 Dec 03:29.
+
+        "The editor is LTR always, and no per-line direction detection. The editor
+        shows source: Markdown, code, commands. `![shape](assets/shape.png)` has to
+        appear in the order it was written, because whoever writes code wants to see
+        the brackets and the paths where they are. Every code editor does this. If a
+        line flipped according to its content, one Arabic word would flip the whole
+        path and that is worse than the original problem. RTL belongs in the preview
+        and the interface, not the editor."
+
+        The base direction comes from the document's own text option, not from the
+        widget's layout direction, because that is what the text layout reads.
+        """
+        self.setLayoutDirection(Qt.LeftToRight)
+        opt = self.document().defaultTextOption()
+        opt.setTextDirection(Qt.LeftToRight)
+        self.document().setDefaultTextOption(opt)
 
     def keyPressEvent(self, e):
         # "/" at the start of a line opens the block menu (row 40 / R37a). The
