@@ -3558,7 +3558,7 @@ class MainWindow(HubHost, QMainWindow):
         if not text.strip():
             self.statusBar().showMessage("لا توجد فروقات | no diff", 3000)
             return
-        ed = self.new_tab(title="diff: " + os.path.basename(path))
+        ed = self.new_tab(title=T("diff: | فرق: ") + os.path.basename(path))
         if ed:
             ed._title = T("diff: | فرق: ") + os.path.basename(path)
             ed.lang = "diff"

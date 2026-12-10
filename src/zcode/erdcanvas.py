@@ -382,7 +382,7 @@ class ErdPage(QWidget):
             self.info.setText(T("لا يوجد رسم بعد | nothing to export"))
             return
         self.scene.save_layout()
-        path, _ = QFileDialog.getSaveFileName(self, "Export " + kind.upper(), "erd." + kind,
+        path, _ = QFileDialog.getSaveFileName(self, T("Export | تصدير ") + kind.upper(), "erd." + kind,
                                               "*." + kind)
         if not path:
             return

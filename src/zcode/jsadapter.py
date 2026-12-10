@@ -476,7 +476,7 @@ class NodeSession:
             "expression": expr, "returnByValue": True})
         result = (res or {}).get("result", {})
         if "exceptionDetails" in result:
-            return "error: " + str(result["exceptionDetails"].get("text", ""))
+            return T("error: | خطأ: ") + str(result["exceptionDetails"].get("text", ""))
         val = result.get("result", {})
         return str(val.get("description", val.get("value", "")))
 

@@ -225,7 +225,7 @@ class JavaSession:
         if r.returncode != 0:
             msg = r.stdout.decode("utf-8", "replace")
             self.io.event("output", {"category": "stderr", "output": msg})
-            raise RuntimeError("compile failed: " + msg[:400])
+            raise RuntimeError(T("compile failed: | البناء فشل: ") + msg[:400])
         self.main_class = self._class_name_for(prog)
         self.stop_entry = bool(args.get("stopOnEntry"))
         s = socket.socket()

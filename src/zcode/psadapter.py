@@ -25,6 +25,7 @@ import sys
 import threading
 
 from .jsadapter import DAPIO
+from .i18n import T
 
 PS_EXT = (".ps1",)
 ZDB_PS1 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "powershell", "zdb.ps1")
@@ -196,7 +197,7 @@ class PSSession:
             if len(parts) > 2 and parts[1] == "ok":
                 return parts[2]
             if len(parts) > 2:
-                return "Error: " + parts[2]
+                return T("Error: | خطأ: ") + parts[2]
         return ""
 
     def close(self):
