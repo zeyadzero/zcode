@@ -649,6 +649,10 @@ class VagrantPanel(QWidget):
     def _on_done(self, code, _st):
         job, buf, quiet = self._job, self._buf, self._quiet
         self._end()
+        # a failed command has to say why: vagrant's own message is the only
+        # explanation there is, and a silent refresh used to throw it away
+        if code != 0 and buf.strip() and quiet:
+            self.out.appendPlainText(buf.rstrip("\n"))
         if job == "status":
             rows = machine_rows(buf)
             keep = self._target()
