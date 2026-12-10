@@ -55,19 +55,19 @@ class CmdExplainPanel(QWidget):
             head = "%d) %s" % (i, r["cmd"])
             lines.append(head)
             if r["source"]:
-                lines.append("    source: %s" % r["source"])
+                lines.append("    %s %s" % (T("المصدر | source:"), r["source"]))
             for f in r["flags"]:
                 extra = ("  [%s]" % f["cluster"]) if f.get("cluster") else ""
                 lines.append("    %s%s  %s  (line %d)" % (f["flag"], extra, f["text"], f["line"]))
             for a in r["args"]:
-                lines.append("    arg: %s" % a)
+                lines.append("    %s %s" % (T("وسيط | arg:"), a))
             if r.get("missing_cmd"):
                 missing += 1          # the note already says the name is not a command here
             elif r["not_found"]:
                 missing += len(r["not_found"])
-                lines.append("    not found on this machine's page: %s" % ", ".join(r["not_found"]))
+                lines.append("    %s %s" % (T("مش موجود في صفحة المان على الجهاز ده | not found on this machine's page:"), ", ".join(r["not_found"])))
             if r.get("note"):
-                lines.append("    note: %s" % r["note"])
+                lines.append("    %s %s" % (T("ملاحظة | note:"), r["note"]))
             lines.append("")
         self.out.setPlainText("\n".join(lines).rstrip())
         if missing:

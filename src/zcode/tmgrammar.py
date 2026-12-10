@@ -9,6 +9,7 @@ the rest of the grammar still works). Highlighting quality therefore matches the
 VS Code grammar."""
 import json
 import re
+from .i18n import T
 
 # Oniguruma -> Python re, the common differences only
 def _conv(rx):
@@ -44,7 +45,7 @@ class Grammar:
         try:
             return re.compile(_conv(src), flags | re.MULTILINE)
         except re.error:
-            self.skipped.append("regex: " + src[:40])
+            self.skipped.append(T("regex غير مدعوم | regex: ") + src[:40])
             return None
 
     def _compile_list(self, pats, depth):
@@ -66,8 +67,8 @@ class Grammar:
                         self._cache[key] = got
                         out.extend(got)
                 else:
-                    if "embedded language: " + inc not in self.skipped:
-                        self.skipped.append("embedded language: " + inc)
+                    if T("اللغة المدمجة | embedded language: ") + inc not in self.skipped:
+                        self.skipped.append(T("اللغة المدمجة | embedded language: ") + inc)
                 continue
             if "while" in p:
                 self.skipped.append("while rule")

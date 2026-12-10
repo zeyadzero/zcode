@@ -14,6 +14,7 @@ import shutil
 import zipfile
 
 from . import themeimport as TI
+from .i18n import T
 
 
 def ext_dir():
@@ -90,15 +91,15 @@ def install(path):
                 data = TI.parse_jsonc(read(th["path"]).decode("utf-8"))
                 nm_t = TI.import_data(data, th.get("label", "Imported"), th.get("label"), th.get("uiTheme"))
                 out["imported_themes"].append(nm_t)
-                out["report"].append("theme imported: " + nm_t)
+                out["report"].append(T("مستورد من | theme imported:") + " " + nm_t)
             except Exception as e:
-                out["report"].append("theme %s skipped: %s" % (th.get("label", "?"), e))
+                out["report"].append(T("سبب الرفض %s: %s | theme %s skipped: %s") % (th.get("label", "?"), e))
         for sn in c.get("snippets") or []:
             try:
                 out["snippets"].append((sn.get("language", ""), keep(sn["path"])))
                 out["report"].append("snippets installed for %s (prefix + Tab in the completion list)" % sn.get("language", "?"))
             except Exception as e:
-                out["report"].append("snippet file skipped: %s" % e)
+                out["report"].append(T("ملف المقتطف اترفض: %s | snippet file skipped: %s") % e)
         for g in c.get("grammars") or []:
             try:
                 out["grammars"].append((g.get("language", ""), g.get("scopeName", ""), keep(g["path"])))
@@ -116,7 +117,7 @@ def install(path):
         else:
             out["report"].append("grammar %s has no file extension to bind to, not used" % scope)
     for line in no:
-        out["report"].append("NOT SUPPORTED: " + line)
+        out["report"].append(T("غير مدعوم | NOT SUPPORTED:") + " " + line)
     out["report"].append("grammar ceiling: TextMate-lite handles simple match and begin/end rules, captures and "
                          "includes; injections, embedded languages and 'while' rules are not supported")
     json.dump(dict(manifest={k: manifest.get(k) for k in ("name", "publisher", "displayName", "version")},

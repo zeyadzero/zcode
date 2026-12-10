@@ -98,13 +98,13 @@ def rdap_summary(data):
     """RDAP json -> readable lines."""
     lines = []
     if data.get("ldhName"):
-        lines.append("name: " + data["ldhName"])
+        lines.append(T("الاسم | name:") + " " + data["ldhName"])
     if data.get("name"):
-        lines.append("name: " + str(data["name"]))
+        lines.append(T("الاسم | name:") + " " + str(data["name"]))
     for ev in data.get("events", []):
         lines.append("%s: %s" % (ev.get("eventAction", "?"), ev.get("eventDate", "?")[:10]))
     for st in data.get("status", [])[:5]:
-        lines.append("status: " + st)
+        lines.append(T("الحالة | status:") + " " + st)
     for ent in data.get("entities", [])[:3]:
         roles = ",".join(ent.get("roles", []))
         fn = ""
