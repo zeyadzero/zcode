@@ -237,7 +237,22 @@ class CanvasView(QGraphicsView):
 
     # -- editing -------------------------------------------------------
     def add_card(self, text, x=40, y=40, kind="text"):
-        """A new card in the middle of what is on screen."""
+        """A new card in the middle of what is on screen.
+
+        A second card added with the same default corner used to land exactly on the
+        first one: the board showed one card while the counter said two (measured on
+        the language frame, 10 Dec 05:10). Walk right until the corner is free, then
+        wrap to the next row.
+        """
+        taken = [(n.get("x", 0), n.get("y", 0), n.get("width", 250)) for n in self.doc.get("nodes", [])]
+        gap = 24
+        guard = 0
+        while any(abs(x - tx) < 8 and abs(y - ty) < 8 for tx, ty, _w in taken) and guard < 200:
+            right = [tx + w for tx, ty, w in taken if abs(y - ty) < 8]
+            x = (max(right) + gap) if right else x + 250 + gap
+            if x > 40 + 3 * (250 + gap):
+                x, y = 40, y + 140 + gap
+            guard += 1
         node = canvasdoc.add_text(self.doc, text, x, y)
         if kind == "file":
             node.update({"type": "file", "file": text})

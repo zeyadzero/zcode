@@ -393,7 +393,7 @@ class K8sLivePanel(QWidget):
         self.tabs.addTab(self.secrets, "Secrets⇄.env | أسرار⇄.env")
         from .galaxykube import KubeadmPage
         self.kubeadm = KubeadmPage(run_in_terminal=run_in_terminal, get_cwd=get_cwd)
-        self.tabs.addTab(self.kubeadm, "kubeadm | kubeadm")
+        self.tabs.addTab(self.kubeadm, "kubeadm")
 
 
 def _ctx_switched(self):
