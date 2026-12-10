@@ -579,6 +579,9 @@ class MainWindow(HubHost, QMainWindow):
 
         # docks behave like VS Code panels: move, stack, float, close
         for d in (self.explorer_dock, self.tools_dock, self.preview_dock, self.terminal_dock):
+            # opening or closing a panel is a change worth writing down now,
+            # not only when the window closes cleanly
+            d.visibilityChanged.connect(self._layout_changed)
             d.setAllowedAreas(Qt.AllDockWidgetAreas)
             d.setFeatures(QDockWidget.DockWidgetMovable |
                           QDockWidget.DockWidgetClosable |
@@ -1368,7 +1371,9 @@ class MainWindow(HubHost, QMainWindow):
         """Settings > Editor: change one typography/extras option, persist it, apply to every open editor now."""
         from . import editor as _ed
         _ed.PREFS[key] = value
-        QSettings("Zeyad", "Z Code").setValue("editor/" + key, value)
+        st = QSettings("Zeyad", "Z Code")
+        st.setValue("editor/" + key, value)
+        st.sync()
         for ed in self._all_editors():
             ed.apply_prefs()
 
@@ -2416,8 +2421,35 @@ class MainWindow(HubHost, QMainWindow):
         else:
             self.crumbs.setText("untitled")
 
+    def _save_layout_now(self):
+        """Window size/place and which panels are open, written when they change.
+
+        They used to be written only in closeEvent, so a hard kill (or a crash)
+        lost them: the next start came back at the default size with the panels
+        as they were before. A short timer keeps a drag from writing on every pixel.
+        """
+        st = QSettings("Zeyad", "Z Code")
+        st.setValue("layout_ver", "2")
+        st.setValue("geometry", self.saveGeometry())
+        st.setValue("state", self.saveState())
+        st.sync()
+
+    def _layout_changed(self, *_a):
+        t = getattr(self, "_layout_timer", None)
+        if t is None:
+            from PyQt5.QtCore import QTimer as _QT
+            t = _QT(self); t.setSingleShot(True); t.setInterval(700)
+            t.timeout.connect(self._save_layout_now)
+            self._layout_timer = t
+        t.start()
+
+    def moveEvent(self, ev):
+        super().moveEvent(ev)
+        self._layout_changed()
+
     def resizeEvent(self, ev):
         super().resizeEvent(ev)
+        self._layout_changed()
         # 3.92.x: a panel only ever moves because the user moved it. This used to hide the
         # Files dock on a narrow window and show it again when the window grew, so a panel
         # vanished (or came back) with no click behind it. Nothing here touches the docks now.
@@ -3890,6 +3922,15 @@ class MainWindow(HubHost, QMainWindow):
                 pass
         try:
             self.fit_to_screen()
+        except Exception:
+            pass
+        # 3.92.x: load_editor_prefs() existed but nothing ever called it, so the font
+        # size and line height a user picked were written to disk and never read back:
+        # every start came up at the default. Load them here, before the editors apply.
+        try:
+            self.load_editor_prefs()
+            for _ed_w in self._all_editors():
+                _ed_w.apply_prefs()
         except Exception:
             pass
         self.editor_zoom = int(st.value("editor_zoom", 0) or 0)
