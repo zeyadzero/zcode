@@ -300,6 +300,29 @@ def install_qt_language(app, lang):
     return False
 
 
+def fill_tab_backgrounds(root):
+    """Row 221, generalised: a tab strip must paint the region it vacates.
+
+    When the language flips a strip to RTL the bar gets narrower and moves to the far
+    side, and the space it leaves behind is never painted by a plain update(): the old
+    labels stay on screen next to the new ones. Measured on the Cloud strip (commit
+    b757c89) after update(), repaint(), layout().activate(), a one-pixel nudge, a
+    hide/show remap and a full strip rebuild all failed - the only thing that cleared it
+    was a background fill on the tab widget. The same fill is set on every tab widget
+    here, so no strip in the app depends on its parent repainting that gap.
+    """
+    from PyQt5.QtWidgets import QTabWidget
+    n = 0
+    try:
+        for tw in root.findChildren(QTabWidget):
+            if not tw.autoFillBackground():
+                tw.setAutoFillBackground(True)
+            n += 1
+    except Exception:
+        pass
+    return n
+
+
 def apply_language(root, lang, app=None):
     global _CURRENT
     _CURRENT = lang
@@ -349,6 +372,11 @@ def apply_language(root, lang, app=None):
                     apply_language(_top, lang, None)
                 except Exception:
                     pass
+    fill_tab_backgrounds(root)
+    if app is not None:
+        for _t in app.topLevelWidgets():
+            if _t is not root:
+                fill_tab_backgrounds(_t)
     lp = getattr(root, "link_panel", None)
     if lp is not None and hasattr(lp, "set_lang"):
         lp.set_lang(lang)

@@ -267,6 +267,13 @@ def pop_out_page(host, page, win_title=None, maximize=True):
     tw.removeTab(idx)
     win = PageWindow(host, target, tw, idx, title, win_title, maximize, owner=page)
     reg[id(page)] = win
+    # Row 221: the popped window owns its strips from the first paint, so it fills their
+    # background the same way apply_language does for the strips inside the main window.
+    try:
+        from .i18n import fill_tab_backgrounds as _fillbg
+        _fillbg(win)
+    except Exception:
+        pass
     win.show()
     if maximize:
         win.showMaximized()

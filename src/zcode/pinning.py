@@ -306,6 +306,13 @@ class PinManager:
         self.tabs.removeTab(i)
         w = ToolWindow(self, key, title, page, i, icon)
         self.windows[key] = w
+        # Row 221: this window owns its strips from the first paint, so they fill their own
+        # background here too - an RTL flip must never leave old labels beside the new ones.
+        try:
+            from .i18n import fill_tab_backgrounds as _fillbg
+            _fillbg(w)
+        except Exception:
+            pass
         w.show(); self.refresh()
         return w
 
