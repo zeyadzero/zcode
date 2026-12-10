@@ -205,6 +205,80 @@ def scan_python():
     return out
 
 
+
+LATIN_WORD = re.compile(r"[A-Za-z]{2,}")
+_SQLISH = re.compile(r"\b(?:SELECT|INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|FROM|WHERE|JOIN|GROUP BY"
+                     r"|ORDER BY|PRAGMA|LIMIT|VALUES|BEGIN|COMMIT|ROLLBACK)\b", re.I)
+
+
+def _str_const(node):
+    """The text of a literal node, or '' when it is not a plain string."""
+    if isinstance(node, ast.Str):                     # py<3.8 style, still in this tree
+        return node.s
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    return ""
+
+
+def scan_composed():
+    """English UI text GLUED to a variable: "table: " + name, f"... {x}", "%s ..." % y,
+    "{} ...".format(z). The literal scan above cannot see these -- the literal is a
+    fragment, not a sentence -- and they are exactly what lands on the screen. Main,
+    10 Dec 07:13: the tool said WORK = 0 while a data tab was showing "table: orders"."""
+    out = []
+    for path in sorted(py_files()):
+        rel = os.path.relpath(path, ROOT)
+        # vendored third-party code is not our UI and is never translated
+        _rel = rel.replace(os.sep, "/")
+        if "/vendor/" in _rel or "/_vendor/" in _rel:
+            continue
+        try:
+            tree = ast.parse(open(path, encoding="utf-8").read())
+        except (SyntaxError, OSError, UnicodeDecodeError):
+            continue
+        # a fragment that is already handed to a translator is not a gap
+        translated = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call):
+                name = getattr(node.func, "id", None) or getattr(node.func, "attr", None)
+                if name in ("T", "pick", "_", "tr", "set_textT"):
+                    for a in list(node.args) + [k.value for k in node.keywords]:
+                        translated.add(id(a))
+        for node in ast.walk(tree):
+            if id(node) in translated:
+                continue
+            shape, text = None, ""
+            if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+                for side in (node.left, node.right):
+                    v = _str_const(side)
+                    if v and LATIN_WORD.search(v) and (
+                            v != v.strip() or v.rstrip().endswith((":", "=", "-", "|", "/"))):
+                        shape, text = "+", v
+                        break
+            elif isinstance(node, ast.JoinedStr):
+                const = "".join(_str_const(p) for p in node.values)
+                if LATIN_WORD.search(const) and len(const.strip()) > 1:
+                    shape, text = "f-string", const.strip()
+            elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mod):
+                v = _str_const(node.left)
+                if v and "%s" in v and LATIN_WORD.search(v):
+                    shape, text = "%", v
+            elif (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                  and node.func.attr == "format"):
+                v = _str_const(node.func.value)
+                if v and "{" in v and LATIN_WORD.search(v):
+                    shape, text = ".format", v
+            if shape:
+                # a candidate is only worth counting when it can reach a screen: a SQL
+                # statement, a log line or a URL glued to a variable is not UI text
+                t = text.strip()
+                if len(t) > 48 or _SQLISH.search(t) or t.startswith(("http", "--", "import ", "def ")):
+                    continue
+                if not (text != text.strip() or t.endswith((":", "=", "-", "|", "/"))):
+                    continue
+                out.append({"file": rel, "line": node.lineno, "shape": shape, "text": text[:90]})
+    return out
+
 def _pair_gap(out, rel, where, en, ar):
     """One EN/AR pair: a gap when the AR side carries no Arabic."""
     if not AR.search(ar or "") and WORD.search(en or ""):
@@ -318,6 +392,7 @@ def main():
     allow_py = load_allow_py()
     on_allow = [r for r in py if r["text"] in allow_py]
     py = [r for r in py if r["text"] not in allow_py]
+    composed = scan_composed()
     counts = {b: [r for r in py if r["kind"] == b] for b in BUCKETS}
     prose = [r for r in py if r["kind"] in WORK_BUCKETS]
     token = [r for r in py if r["kind"] == "token"]
@@ -339,7 +414,11 @@ def main():
         "python_allowlisted": len(on_allow),
         "python_tokens": len(token),
         "python_tokens_unique": len({r["text"] for r in token}),
-        "work_total": len(prose) + len(work),
+        "composed": len(composed),
+        "composed_unique": len({(r["file"], r["text"]) for r in composed}),
+        "composed_by_shape": {sh: len([r for r in composed if r["shape"] == sh])
+                              for sh in ("+", "f-string", "%", ".format")},
+        "work_total": len(prose) + len(work) + len(composed),
         "files_scanned": len(list(py_files())),
     }
     if "--json" in sys.argv:
@@ -359,8 +438,17 @@ def main():
     print("   %-8s %4d  (%d unique, out of the work count)" % ("token", len(token), summary["python_tokens_unique"]))
     print("   on tools/i18n_allow_py.txt: %d  (stays Latin by a recorded decision, not counted as work)"
           % len(on_allow))
-    print("WORK = %d to translate + %d pair gaps = %d"
-          % (len(prose), len(work), len(prose) + len(work)))
+    print("composed English glued to a variable: %d  (%d unique)  %s"
+          % (len(composed), summary["composed_unique"],
+             " ".join("%s=%d" % (k, v) for k, v in summary["composed_by_shape"].items())))
+    print("WORK = %d to translate + %d pair gaps + %d composed = %d"
+          % (len(prose), len(work), len(composed), len(prose) + len(work) + len(composed)))
+    by_cfile = {}
+    for r in composed:
+        by_cfile[r["file"]] = by_cfile.get(r["file"], 0) + 1
+    print("top files by composed count:")
+    for f, n in sorted(by_cfile.items(), key=lambda kv: -kv[1])[:15]:
+        print("   %-52s composed %4d" % (f, n))
     print("top files by prose count:")
     for f, (p, t) in sorted(by_file.items(), key=lambda kv: -kv[1][0])[:25]:
         print("   %-52s prose %4d   token %4d" % (f, p, t))
@@ -371,6 +459,9 @@ def main():
         print("\n--- python work (format + label + prose)")
         for r in sorted(prose, key=lambda r: (r["file"], r["line"])):
             print("   %s:%d %r" % (r["file"], r["line"], r["text"]))
+        print("\n--- composed (English glued to a variable)")
+        for r in sorted(composed, key=lambda r: (r["file"], r["line"])):
+            print("   %s:%d %-9s %r" % (r["file"], r["line"], r["shape"], r["text"]))
         print("\n--- python tokens")
         for r in sorted(token, key=lambda r: (r["file"], r["line"])):
             print("   %s:%d %r" % (r["file"], r["line"], r["text"]))
