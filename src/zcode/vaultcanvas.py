@@ -9,10 +9,11 @@ and shown as unresolved, never drawn as if it existed.
 import json
 import os
 import re
+import shutil
 
 from PyQt5.QtCore import QPointF, QRectF, Qt
-from PyQt5.QtGui import QBrush, QColor, QFont, QPainter, QPen
-from PyQt5.QtWidgets import (QFileDialog, QGraphicsItem, QGraphicsScene, QHBoxLayout, QInputDialog,
+from PyQt5.QtGui import QBrush, QColor, QFont, QPainter, QPen, QPixmap
+from PyQt5.QtWidgets import (QFileDialog, QGraphicsItem, QGraphicsPixmapItem, QGraphicsScene, QHBoxLayout, QInputDialog,
                              QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget)
 
 from .erdcanvas import ErdView
@@ -105,6 +106,19 @@ class NoteEdge(QGraphicsItem):
         p.drawLine(a, b)
 
 
+class ImageCard(QGraphicsPixmapItem):
+    """A picture on the board. The file is copied into the vault, so the board is
+    not tied to wherever the picture happened to live on this machine."""
+
+    def __init__(self, rel, pixmap):
+        super().__init__(pixmap)
+        self.rel = rel
+        self.setFlag(QGraphicsItem.ItemIsMovable, True)
+        self.setFlag(QGraphicsItem.ItemIsSelectable, True)
+        self.setFlag(QGraphicsItem.ItemSendsGeometryChanges, True)
+        self.setZValue(1.5)
+
+
 class DrawLayer(QGraphicsItem):
     """Free strokes drawn on the board. One polyline per stroke, in board units.
 
@@ -147,6 +161,7 @@ class NoteCanvasScene(QGraphicsScene):
         self.strokes = []
         self._cur = None
         self.draw_item = None
+        self.images = {}
 
     def load(self, root):
         """Build the board from the notes in `root`, then apply saved positions."""
@@ -183,6 +198,12 @@ class NoteCanvasScene(QGraphicsScene):
         self.strokes = self._read_strokes(root)
         self.draw_item = DrawLayer(self.strokes)
         self.addItem(self.draw_item)
+        self.images = {}
+        for rel, pm, x, y in self._read_images(root):
+            card = ImageCard(rel, pm)
+            card.setPos(x, y)
+            self.addItem(card)
+            self.images[rel] = card
         self.update_edges()
         return len(self.boxes), len(self.edges), self.unresolved
 
@@ -291,6 +312,56 @@ class NoteCanvasScene(QGraphicsScene):
         except Exception:
             return {}
 
+    def add_image_at(self, scene_pos, src_path):
+        """Copy a picture into the vault and put it on the board at this point.
+
+        Only files Qt can actually read are accepted: a .txt renamed to .png would
+        otherwise put an empty card on the board and say nothing. Returns the
+        vault-relative path, or None when nothing was added."""
+        if not self.root or not src_path or not os.path.isfile(src_path):
+            return None
+        pm = QPixmap(src_path)
+        if pm.isNull():
+            return None
+        assets = os.path.join(self.root, "assets")
+        os.makedirs(assets, exist_ok=True)
+        base = os.path.basename(src_path)
+        stem, ext = os.path.splitext(base)
+        rel = "assets/" + base
+        n = 2
+        while os.path.exists(os.path.join(self.root, rel)):
+            rel = "assets/%s-%d%s" % (stem, n, ext)
+            n += 1
+        shutil.copyfile(src_path, os.path.join(self.root, rel))
+        card = ImageCard(rel, pm)
+        card.setPos(scene_pos)
+        self.addItem(card)
+        self.images[rel] = card
+        self.save(self.root)
+        return rel
+
+    def _read_images(self, root):
+        """The pictures saved with the board; a missing file is skipped, not fatal."""
+        path = os.path.join(root, CANVAS_FILE)
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+            out = []
+            for it in data.get("images", []):
+                rel = it.get("rel")
+                if not isinstance(rel, str) or "x" not in it or "y" not in it:
+                    continue
+                full = os.path.join(root, rel)
+                if not os.path.isfile(full):
+                    continue
+                pm = QPixmap(full)
+                if pm.isNull():
+                    continue
+                out.append((rel, pm, float(it["x"]), float(it["y"])))
+            return out
+        except Exception:
+            return []
+
     def _read_strokes(self, root):
         """The strokes saved with the board. A broken file means no strokes, not a crash."""
         path = os.path.join(root, CANVAS_FILE)
@@ -313,7 +384,9 @@ class NoteCanvasScene(QGraphicsScene):
         nodes = [{"rel": rel, "x": round(x, 1), "y": round(y, 1)}
                  for rel, (x, y) in sorted(self.positions().items())]
         data = {"version": 1, "nodes": nodes,
-                "strokes": [[[round(x, 1), round(y, 1)] for x, y in st] for st in self.strokes]}
+                "strokes": [[[round(x, 1), round(y, 1)] for x, y in st] for st in self.strokes],
+                "images": [{"rel": rel, "x": round(c.pos().x(), 1), "y": round(c.pos().y(), 1)}
+                           for rel, c in sorted(self.images.items())]}
         with open(path, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=1)
         return path
@@ -411,11 +484,13 @@ class NotesCanvasPage(QWidget):
         self.save_b = QPushButton(T("احفظ اللوحة | save canvas"))
         self.save_b.setObjectName("accent")
         self.fit_b = QPushButton(T("ملاءمة | fit"))
+        self.img_b = QPushButton(T("صورة | image"))
         self.draw_b = QPushButton(T("رسم | draw"))
         self.draw_b.setCheckable(True)
         self.info = QLabel("")
         self.name_ask = None   # tests set this; otherwise a dialog asks
-        for w in (self.path_e, self.open_b, self.save_b, self.fit_b, self.draw_b):
+        self.image_ask = None   # same for the picture picker
+        for w in (self.path_e, self.open_b, self.save_b, self.fit_b, self.img_b, self.draw_b):
             bar.addWidget(w)
         bar.addWidget(self.info, 1)
         lay.addLayout(bar)
@@ -429,6 +504,7 @@ class NotesCanvasPage(QWidget):
         self.save_b.clicked.connect(self.save_canvas)
         self.fit_b.clicked.connect(self.fit)
         self.draw_b.toggled.connect(self.set_draw_mode)
+        self.img_b.clicked.connect(self.add_image)
 
     def open_vault(self, path=None):
         root = path or self.path_e.text().strip()
@@ -459,6 +535,23 @@ class NotesCanvasPage(QWidget):
             self.info.setText(T("new note | نوتة جديدة") + " " + _stem(rel) + " · "
                               + T("%d notes · %d links · %d unresolved"
                                   " | %d ملاحظة · %d رابط · %d غير محلول" % (n, e, u, n, e, u)))
+        return rel
+
+    def add_image(self):
+        """Put a picture on the board, in the middle of what the view shows."""
+        if not self.scene.root:
+            return None
+        src = self.image_ask() if self.image_ask is not None else QFileDialog.getOpenFileName(
+            self, T("اختار صورة | pick an image"), "", T("صور | images (*.png *.jpg *.jpeg *.bmp *.gif)"))[0]
+        if not src:
+            return None
+        centre = self.view.mapToScene(self.view.viewport().rect().center())
+        rel = self.scene.add_image_at(centre, src)
+        if rel:
+            self.info.setText(T("image | صورة") + " " + rel + " · "
+                              + T("%d pictures | %d صورة" % (len(self.scene.images), len(self.scene.images))))
+        else:
+            self.info.setText(T("not an image, nothing added | مش صورة، مفيش حاجة اتضافت"))
         return rel
 
     def set_draw_mode(self, on):
