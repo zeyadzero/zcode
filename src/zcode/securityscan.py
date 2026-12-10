@@ -42,7 +42,7 @@ SKIP_DIRS = ("_vendor", "vendor", "node_modules", "third_party", "site-packages"
              "data", ".git", "__pycache__")
 
 
-def scan_dir(root, progress=None, skip_vendored=True):
+def scan_dir(root, progress=None, skip_vendored=True, stats=None):
     """Pattern scan of one folder. Vendored and bundled code is skipped by default:
     flagging the standard library that ships inside a debugger is noise, not a finding."""
     findings = []  # (severity, file, line_no, message)
@@ -76,6 +76,12 @@ def scan_dir(root, progress=None, skip_vendored=True):
     if progress is not None:
         progress(walked)
     scan_dir.last_skipped = skipped
+    if stats is not None:
+        # the panel reads the count from here: walking the tree a second time on the
+        # GUI thread just to count files is the same freeze the worker was added to
+        # remove, and on a big folder it is the longer of the two walks
+        stats["checked"] = walked
+        stats["skipped"] = skipped
     order = {"HIGH": 0, "MED": 1, "LOW": 2, "INFO": 3}
     findings.sort(key=lambda x: (order.get(x[0], 9), x[1]))
     return findings
@@ -127,7 +133,7 @@ class SecurityScanPanel(QWidget):
         def work():
             try:
                 holder["findings"] = scan_dir(
-                    root, progress=lambda n: holder.__setitem__("walked", n))
+                    root, progress=lambda n: holder.__setitem__("walked", n), stats=holder)
             except Exception as e:
                 holder["err"] = "%s" % e
 
@@ -143,11 +149,12 @@ class SecurityScanPanel(QWidget):
             if holder.get("err"):
                 set_textT(self.status, T("خطأ | error: %s" % holder["err"]))
                 return
-            self._show(root, holder.get("findings") or [])
+            self._show(root, holder.get("findings") or [],
+                       holder.get("checked", 0), holder.get("skipped", 0))
 
         QTimer.singleShot(150, poll)
 
-    def _show(self, root, findings):
+    def _show(self, root, findings, checked=0, skipped=0):
         from .i18n import set_textT
         colors = {"HIGH": "#E06C75", "MED": "#E8B33C", "LOW": "#61AFEF", "INFO": "#8A94B8"}
         for sev, fp, ln, msg in findings:
@@ -155,12 +162,6 @@ class SecurityScanPanel(QWidget):
             it.setForeground(0, QColor(colors.get(sev, "#8A94B8")))
             self.tree.addTopLevelItem(it)
         n_high = sum(1 for f in findings if f[0] == "HIGH")
-        checked = sum(1 for _dp, _d, fs in os.walk(root)
-                      if not any(part in SKIP_DIRS for part in _dp.replace(root, "").split(os.sep))
-                      for f in fs
-                      if any(f == n or (n.startswith(".") and f.endswith(n))
-                             for names in TARGETS.values() for n in names))
-        skipped = getattr(scan_dir, "last_skipped", 0)
         scope = ("Dockerfile / compose / .tf / .env / requirements / .py,.js,.ts source - "
                  "pattern-based, not dataflow: a secret assembled at runtime is not flagged - "
                  "vendored/bundled folders skipped (%d file(s))" % skipped)
