@@ -245,7 +245,7 @@ def list_keys(b, schema, table):
     out = []
     for cname, ctype, nn, pk, dflt in list_columns(b, schema, table):
         if pk:
-            out.append(("pk", "PK: " + cname, ctype))
+            out.append(("pk", T("PK: %s | مفتاح: %s" % (cname, cname)), ctype))
     k = b.kind
     try:
         if k == "PostgreSQL":
@@ -767,7 +767,7 @@ def load_children(b, d, hide_system=True):
                 bits.append("NOT NULL" if nn else "NULL")
                 tip = " ".join(str(x) for x in bits)
                 if dflt not in (None, ""):
-                    tip += "  default: %s" % dflt
+                    tip += T("  default: %s |   الافتراضي: %s" % (dflt, dflt))
                 out.append({"label": "  ".join(str(x) for x in bits),
                             "data": {"conn": conn, "kind": "column", "name": cname,
                                      "ctype": ctype, "pk": pk, "notnull": nn, "default": dflt},
