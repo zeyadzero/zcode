@@ -134,6 +134,44 @@ def single_language_constructor_strings():
 left = single_language_constructor_strings()
 check("no widget constructor is built from a single-language string", not left, str(left[:3]))
 
+# and a label whose whole text is one Arabic sentence with no pair: in an English session
+# it would print Arabic (found at dbclient.py:3536, "المعاملات: ", while measuring row 62).
+AR = re.compile(r"[\u0600-\u06FF]")
+
+
+def arabic_only_labels():
+    out = []
+    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "zcode")
+    for f in sorted(glob.glob(os.path.join(root, "*.py"))):
+        src = open(f, encoding="utf-8").read()
+        for m in re.finditer(r"\bT\(", src):
+            i, depth, j = m.end(), 1, m.end()
+            while j < len(src) and depth:
+                c = src[j]
+                if c == "(":
+                    depth += 1
+                elif c == ")":
+                    depth -= 1
+                elif c in "\"'":
+                    q = c
+                    j += 1
+                    while j < len(src) and src[j] != q:
+                        if src[j] == "\\":
+                            j += 1
+                        j += 1
+                j += 1
+            text = "".join(re.findall(r'"((?:[^"\\]|\\.)*)"', src[i:j - 1]))
+            if "|" in text or not AR.search(text) or re.search(r"[A-Za-z]", text):
+                continue
+            head = src[src.rfind("\n", 0, m.start()) + 1:m.start()]
+            if any(k in head for k in ("setText(", "setPlaceholderText(", "setWindowTitle(", "addTab(")):
+                out.append("%s:%d %r" % (os.path.basename(f), src.count("\n", 0, m.start()) + 1, text[:40]))
+    return out
+
+
+ar_only = arabic_only_labels()
+check("no label is one Arabic sentence with no English side", not ar_only, str(ar_only[:3]))
+
 ok = sum(1 for _n, o, _d in checks if o)
 for name, o, detail in checks:
     print(("PASS " if o else "FAIL ") + name + (("  [" + detail + "]") if detail else ""))

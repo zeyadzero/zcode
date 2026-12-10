@@ -3533,7 +3533,7 @@ class DBPanel(QWidget):
             tab._param_values = known
             vals = known
             stmts = [bind_params(st, vals, b.kind) for st in stmts]
-            tab.count.setText(T("المعاملات: ") + ", ".join(":%s" % n for n in names))
+            tab.count.setText(T("Parameters: | المعاملات: ") + ", ".join(":%s" % n for n in names))
         b._cancelled = False
 
         def work():
