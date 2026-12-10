@@ -48,15 +48,25 @@ QMessageBox.warning = staticmethod(lambda *a, **k: (F("messagebox", "warning sho
 QMessageBox.information = staticmethod(lambda *a, **k: (F("messagebox-info", "%r %r" % (a[1] if len(a) > 1 else "", (a[2] if len(a) > 2 else "")[:80])), 0)[1])
 QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.No)
 QMessageBox.critical = staticmethod(lambda *a, **k: (F("messagebox-critical", "%r %r" % (a[1] if len(a) > 1 else "", (a[2] if len(a) > 2 else "")[:80])), 0)[1])
-QFileDialog.getOpenFileName = staticmethod(lambda *a, **k: ("", ""))
-QFileDialog.getOpenFileNames = staticmethod(lambda *a, **k: ([], ""))
-QFileDialog.getSaveFileName = staticmethod(lambda *a, **k: ("", ""))
-QFileDialog.getExistingDirectory = staticmethod(lambda *a, **k: "")
-QInputDialog.getText = staticmethod(lambda *a, **k: (k.get("text", ""), bool(k.get("text", ""))))
-QInputDialog.getItem = staticmethod(lambda *a, **k: ("", False))
-QInputDialog.getInt = staticmethod(lambda *a, **k: (0, False))
-QMenu.exec_ = lambda self, *a, **k: None
-QMenu.popup = lambda self, *a, **k: None
+# A stub that returns "cancelled" without saying so makes every action that opens a
+# dialog look dead: File > Open, Save As, Go to Line, Set update repo and Open PDF
+# externally all read as "no visible effect" only because the dialog never appeared.
+# The stubs record the call, so an opened dialog counts as the visible effect it is.
+stub_calls = []
+def _stub(name, value):
+    def call(*a, **k):
+        stub_calls.append(name)
+        return value
+    return staticmethod(call)
+QFileDialog.getOpenFileName = _stub("QFileDialog.getOpenFileName", ("", ""))
+QFileDialog.getOpenFileNames = _stub("QFileDialog.getOpenFileNames", ([], ""))
+QFileDialog.getSaveFileName = _stub("QFileDialog.getSaveFileName", ("", ""))
+QFileDialog.getExistingDirectory = _stub("QFileDialog.getExistingDirectory", "")
+QInputDialog.getText = _stub("QInputDialog.getText", ("", False))
+QInputDialog.getItem = _stub("QInputDialog.getItem", ("", False))
+QInputDialog.getInt = _stub("QInputDialog.getInt", (0, False))
+QMenu.exec_ = lambda self, *a, **k: stub_calls.append("QMenu.exec_")
+QMenu.popup = lambda self, *a, **k: stub_calls.append("QMenu.popup")
 errs = []
 def hook(t, v, tb):
     errs.append("".join(traceback.format_exception(t, v, tb))[-500:])
@@ -95,13 +105,17 @@ for name, a in acts:
                 ed.getCursorPosition() if ed else 0, getattr(w, "mode", ""), w.lang, ed.isReadOnly() if ed else 0,
                 ed.marginWidth(0) if ed else 0, ed.wrapMode() if ed else 0, ed.font().pointSize() if ed else 0, ed.SendScintilla(ed.SCI_GETZOOM) if ed else 0, w.bottom_tabs.count(), w.bottom_tabs.currentIndex(), tuple(d.isVisible() for d in w.findChildren(__import__('PyQt5.QtWidgets', fromlist=['QDockWidget']).QDockWidget)), len(os.listdir(HOME + '/projects/demo')))
     w.statusBar().clearMessage(); app.processEvents()
+    stub0 = len(stub_calls)
     s0 = snap()
     try:
         a.trigger(); app.processEvents(); app.processEvents()
     except Exception as e:
         F("exception", repr(e))
     if len(errs) > n0: F("exception", errs[-1][-300:])
-    if snap() == s0 and len(errs) == n0:
+    opened = stub_calls[stub0:]
+    if opened:
+        print("INFO opened-dialog |", name, "|", opened[0], "| the stub answered cancel", flush=True)
+    elif snap() == s0 and len(errs) == n0:
         F("no-visible-effect", "triggered with a file open: no dialog, tab, status text, widget, text, theme, language or editor setting changed")
     # close stray top-levels / tabs the action opened
     for t in QApplication.topLevelWidgets():
