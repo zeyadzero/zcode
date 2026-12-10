@@ -858,14 +858,14 @@ class SequencesTypesDialog(QDialog):
         lay = QVBoxLayout(self)
         split = QSplitter(Qt.Horizontal)
         left = QWidget(); ll = QVBoxLayout(left); ll.setContentsMargins(0, 0, 4, 0)
-        ll.addWidget(QLabel("sequences:"))
+        ll.addWidget(QLabel("sequences: | التسلسلات:"))
         self.seqs = QTableWidget(0, 0)
         self.seqs.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.seqs.setSelectionBehavior(QAbstractItemView.SelectRows)
         ll.addWidget(self.seqs, 1)
         sr = QHBoxLayout()
         for label, fn in (("+ جديد | new", self._new_seq),
-                          ("restart…", self._restart),
+                          ("restart… | إعادة البداية…", self._restart),
                           ("nextval", self._nextval),
                           ("حذف | drop", self._drop_seq)):
             b = QPushButton(label); b.clicked.connect(fn); sr.addWidget(b)
