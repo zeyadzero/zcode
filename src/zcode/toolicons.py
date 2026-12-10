@@ -73,6 +73,16 @@ TABS = [
     ("Quick", "أوامر سريعة", "bolt"),
     ("JSON format", "تنسيق JSON", "braces"),
     ("ID / time", "معرّف ووقت", "clock"),
+    # the eight core panels, which fell back to a letter badge: they are not
+    # "tools" in the pack's sense, so each gets one of the drawn motifs instead
+    ("Canvas", "اللوحة", "pen"),
+    ("Terminal", "الطرفية", "terminal"),
+    ("Search", "بحث", "search"),
+    ("Problems", "المشاكل", "warn"),
+    ("Errors", "الأخطاء", "errorx"),
+    ("Debug", "التنقيح", "debug"),
+    ("Tasks", "المهام", "checklist"),
+    ("Files", "الملفات", "files"),
 ]
 
 _BY_LABEL = {}
