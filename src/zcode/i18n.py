@@ -242,7 +242,13 @@ def apply_direction(root, lang, app=None):
         if w is not None and all(w is not h for h in hosts):
             hosts.append(w)
     if not hosts:
-        hosts = [root]        # a single page re-translated on its own
+        # A single page re-translated on its own - unless it is a window that must stay
+        # left-to-right (a code editor, a terminal, anything flagged _i18n_ltr): the walk
+        # reaches such a window as its own root, and mirroring it here is what flipped it
+        # even after the top-level loop learned to skip it (row 234).
+        if _keeps_ltr(root):
+            return
+        hosts = [root]
     for h in hosts:
         if h is None:
             continue
@@ -350,6 +356,19 @@ def apply_language(root, lang, app=None):
             # keeps the chrome (menu bar, toolbar, docks, editor tabs, terminal) where a developer
             # expects it in both languages.
             if _t is root and hasattr(_t, "tool_groups"):
+                continue
+            # A window that must keep left-to-right (a code editor, a terminal, anything
+            # flagged _i18n_ltr) is not mirrored: Arabic words in a mirrored code view
+            # move the code around, and the editor decision is LTR always. The flag was
+            # read by apply_direction but this loop never asked, so such a window was
+            # flipped anyway (row 234).
+            if _keeps_ltr(_t):
+                # explicit, not inherited: a parentless window takes the direction from the
+                # application, and an inherited one can be flipped by anything above it.
+                try:
+                    _t.setLayoutDirection(Qt.LeftToRight)
+                except Exception:
+                    pass
                 continue
             _flip(_t)
     # A dialog that is already open is not a child of the main window, so the widget walk
