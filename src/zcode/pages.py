@@ -532,3 +532,52 @@ def outdent_block(text, pos):
     if not removed:
         return None
     return text[:start] + "\n".join(out) + text[end:], max(start, pos - removed)
+
+# ---- toggles (row 223) -------------------------------------------------------
+# A toggle is a bullet that owns the lines indented under it. Nothing about that
+# needs new syntax: markdown already says a deeper line belongs to the bullet above
+# it, and Obsidian reads it the same way. Only the open/closed state is ours, and it
+# lives in .zcode/ inside the library - the .md file is never touched (main's
+# decision, 10 Dec 05:12).
+
+def indent_of(line):
+    return len(line) - len(line.lstrip(" \t"))
+
+
+def is_bullet(line):
+    t = line.lstrip(" \t")
+    return t.startswith("- ") or t.startswith("* ") or t.startswith("+ ")
+
+
+def toggle_span(lines, index):
+    """(start, end) of the lines a toggle at `index` owns, end exclusive.
+
+    Empty lines do not end a toggle: a list with a blank line inside is still one
+    list in markdown. The span ends at the first non-empty line that is not indented
+    deeper than the toggle itself."""
+    if index < 0 or index >= len(lines):
+        return None
+    base = indent_of(lines[index])
+    end = index + 1
+    while end < len(lines):
+        ln = lines[end]
+        if not ln.strip():
+            end += 1
+            continue
+        if indent_of(ln) <= base:
+            break
+        end += 1
+    # trailing blank lines are not children: a bullet followed only by an empty line
+    # has nothing to fold, and hiding that line would look like a fold that did nothing
+    while end > index + 1 and not lines[end - 1].strip():
+        end -= 1
+    return (index + 1, end)
+
+
+def fold_key(line):
+    """What a fold is remembered by: the toggle line's own text, trimmed.
+
+    Not the line number - the file is edited by hand and by other editors, so a
+    number would point at the wrong block after one insert. Editing the toggle line
+    itself resets its state to open, which is the safe way to be wrong."""
+    return line.strip()

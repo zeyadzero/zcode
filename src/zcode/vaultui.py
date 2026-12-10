@@ -79,6 +79,7 @@ class _NoteEditor(QPlainTextEdit):
     block_move_requested = pyqtSignal(int)   # -1 up, +1 down: move the block
     block_drag_requested = pyqtSignal(int, int)   # drag a block onto another block
     block_indent_requested = pyqtSignal(int)      # +1 nest the block, -1 take a level off
+    fold_requested = pyqtSignal()                 # Ctrl+.: fold or unfold the bullet under the caret
     block_convert_requested = pyqtSignal(str)     # the block under the caret changes kind
 
     HANDLE_W = 14   # the strip on the left edge where a block is grabbed by hand
@@ -122,6 +123,12 @@ class _NoteEditor(QPlainTextEdit):
         # R37b): a nested block is two spaces deeper in the markdown, nothing else.
         if e.modifiers() & Qt.ControlModifier and e.key() in (Qt.Key_BracketRight, Qt.Key_BracketLeft):
             self.block_indent_requested.emit(1 if e.key() == Qt.Key_BracketRight else -1)
+            return
+        # Ctrl+. folds or unfolds the bullet under the caret (row 223, toggles). A
+        # toggle is a bullet that owns the lines indented under it - no new syntax in
+        # the note, only the closed state, which lives in .zcode/ beside the library.
+        if e.modifiers() & Qt.ControlModifier and e.key() == Qt.Key_Period:
+            self.fold_requested.emit()
             return
         # a block changes kind without being retyped: Ctrl+1/2/3 headings,
         # Ctrl+Shift+0 back to a paragraph, and three more for quote, to-do, bullet
@@ -605,6 +612,7 @@ class VaultPage(QWidget):
         self.editor.slash_requested.connect(self._slash_menu)
         self.editor.block_move_requested.connect(self.move_block)
         self.editor.block_indent_requested.connect(self.indent_block)
+        self.editor.fold_requested.connect(self.toggle_fold)
         self.editor.block_convert_requested.connect(self.convert_block)
         self.editor.block_drag_requested.connect(self.drag_block)
         # the source and the page it prints, side by side: the preview on the
@@ -1408,9 +1416,77 @@ class VaultPage(QWidget):
         if rel:
             self.open_note(rel)
 
+
+    # ---- toggles (row 223) -------------------------------------------------
+    def _fold_lines(self):
+        return self.editor.toPlainText().split("\n")
+
+    def _apply_folds(self):
+        """Hide the lines under every closed toggle, and show everything else.
+
+        Measured on this editor: QTextBlock.setVisible(False) really takes the line
+        out of the layout (ink rows dropped 54 -> 43 when one line of four was
+        hidden), so folding is a view fact and not a repaint trick."""
+        from . import pages as _pages, vaultfolds
+        if not self.current:
+            return
+        closed = vaultfolds.closed_for(vaultfolds.load(self.vault.root), self.current)
+        lines = self._fold_lines()
+        doc = self.editor.document()
+        n = doc.blockCount()
+        hidden = 0
+        for i in range(min(len(lines), n)):
+            blk = doc.findBlockByNumber(i)
+            if not _pages.is_bullet(lines[i]):
+                continue
+            span = _pages.toggle_span(lines, i)
+            if span is None:
+                continue
+            shut = _pages.fold_key(lines[i]) in closed
+            for j in range(span[0], min(span[1], n)):
+                b = doc.findBlockByNumber(j)
+                if b is not None:
+                    b.setVisible(not shut)
+                    if shut:
+                        hidden += 1
+        self.editor.viewport().update()
+        return hidden
+
+    def toggle_fold(self):
+        from . import pages as _pages, vaultfolds
+        if not self.current:
+            set_textT(self.status, "open a note first | افتح ملاحظة الأول")
+            return
+        text = self.editor.toPlainText()
+        idx = text[:self.editor.textCursor().position()].count("\n")
+        lines = text.split("\n")
+        if idx >= len(lines):
+            return
+        line = lines[idx]
+        if not _pages.is_bullet(line):
+            set_textT(self.status, "fold needs the caret on a bullet | الطي بيحتاج المؤشر على بند")
+            return
+        span = _pages.toggle_span(lines, idx)
+        if span is None or span[1] <= span[0]:
+            set_textT(self.status, "this bullet has nothing under it | البند ده مفيهوش حاجة تحته")
+            return
+        key = _pages.fold_key(line)
+        data = vaultfolds.load(self.vault.root)
+        shut = key in vaultfolds.closed_for(data, self.current)
+        vaultfolds.set_closed(data, self.current, key, not shut)
+        vaultfolds.save(self.vault.root, data)
+        n = self._apply_folds()
+        if not shut:
+            # a number is formatted into both sides before the language is picked: fill()
+            # wraps its values in LRE/PDF, which %d cannot take
+            set_textT(self.status, "folded %d line(s) | اتقفل %d سطر" % (n, n))
+        else:
+            set_textT(self.status, "opened | اتفك")
+
     def open_note(self, rel):
         self.current = rel
         self.editor.setPlainText(self.vault.read(rel))
+        self._apply_folds()
         self.side_refresh()
         set_textT(self.status, "editing %s | تعديل %s" % (rel, rel))
 
