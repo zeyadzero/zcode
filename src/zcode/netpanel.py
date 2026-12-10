@@ -19,7 +19,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushBut
                              QTabWidget, QLineEdit, QTableWidget, QTableWidgetItem,
                              QSpinBox, QPlainTextEdit, QCheckBox)
 
-from .i18n import T
+from .i18n import T, plural_pair
 from .portspanel import PortsPanel
 
 
@@ -360,7 +360,8 @@ class UptimePage(QWidget):
         go.setObjectName("accent")
         go.clicked.connect(self._check_all)
         row.addWidget(go)
-        self.auto = QCheckBox("every 5 min | كل 5 دقائق")
+        _en5, _ar5 = plural_pair(5, "minute")
+        self.auto = QCheckBox("every %s | كل %s" % (_en5, _ar5))
         self.auto.toggled.connect(self._toggle_timer)
         row.addWidget(self.auto)
         lay.addLayout(row)

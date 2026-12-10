@@ -14,7 +14,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QFormLayout, QLa
                              QPushButton, QLineEdit, QTableWidget, QTableWidgetItem,
                              QHeaderView, QComboBox, QMessageBox,
                              QPlainTextEdit)
-from .i18n import T
+from .i18n import T, plural_pair
 
 PRESETS = [
     ("مخصص | custom", "* * * * *"),
@@ -45,7 +45,11 @@ def humanize(expr):
     if expr == "* * * * *":
         return "كل دقيقة | every minute"
     if m.startswith("*/") and h == dom == mon == dow == "*":
-        return f"كل {m[2:]} دقيقة | every {m[2:]} minutes"
+        n = int(m[2:])
+        if n == 1:
+            return "every minute | كل دقيقة"
+        en_m, ar_m = plural_pair(n, "minute", oblique=True)
+        return "every %s | كل %s" % (en_m, ar_m)
     if m.isdigit() and h == dom == mon == dow == "*":
         return f"كل ساعة عند الدقيقة {m} | hourly at minute {m}"
     if m.isdigit() and h.isdigit() and dom == mon == "*":

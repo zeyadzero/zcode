@@ -10,7 +10,7 @@ from PyQt5.QtWidgets import (QApplication, QDialog, QDialogButtonBox,
                              QLineEdit, QMessageBox, QPushButton, QTableWidget,
                              QTableWidgetItem, QVBoxLayout, QWidget)
 
-from .i18n import T, set_textT
+from .i18n import T, set_textT, plural_pair
 from .vaultstore import VaultStore, have_crypto
 
 def _count_pair(n):
@@ -254,9 +254,10 @@ class VaultPage(QWidget):
         self._revealed.clear()
         self._refresh()
         if idle:
+            en_m, ar_m = plural_pair(IDLE_MINUTES, "minute")
             set_textT(self.status,
-                      "locked after %d minutes without use | قُفلت بعد %d دقيقة بدون استخدام"
-                      % (IDLE_MINUTES, IDLE_MINUTES))
+                      "locked after %s without use | قُفلت بعد %s بدون استخدام"
+                      % (en_m, ar_m))
 
     # -- entries -------------------------------------------------------
     def _selected(self):
