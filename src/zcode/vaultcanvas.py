@@ -12,11 +12,11 @@ import re
 
 from PyQt5.QtCore import QPointF, QRectF, Qt
 from PyQt5.QtGui import QBrush, QColor, QFont, QPainter, QPen
-from PyQt5.QtWidgets import (QFileDialog, QGraphicsItem, QGraphicsScene, QHBoxLayout,
+from PyQt5.QtWidgets import (QFileDialog, QGraphicsItem, QGraphicsScene, QHBoxLayout, QInputDialog,
                              QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget)
 
 from .erdcanvas import ErdView
-from .i18n import T
+from .i18n import T, set_textT
 from .mdvault import Vault, strip_code
 
 CANVAS_FILE = ".zcode-canvas.json"
@@ -167,6 +167,29 @@ class NoteCanvasScene(QGraphicsScene):
         self.load(self.root)
         return True
 
+    def create_note_at(self, scene_pos, name):
+        """Make a note in the vault and put its card where the double-click was.
+
+        The name is the user's; a name already taken gets -2, -3, ... rather than
+        overwriting a note that is already there. Returns the note's path."""
+        name = (name or "").strip()
+        if not self.root or not name:
+            return None
+        vault = Vault(self.root)
+        rel = name.replace(" ", "-") + ".md"
+        stem, n = rel[:-3], 2
+        while rel in list(vault.notes()):
+            rel = "%s-%d.md" % (stem, n)
+            n += 1
+        vault.write(rel, "# %s\n\n" % _stem(rel))
+        self.save(self.root)          # keep the cards where they are before the reload
+        self.load(self.root)
+        box = self.boxes.get(rel)
+        if box is not None:
+            box.setPos(scene_pos)
+            self.save(self.root)
+        return rel
+
     def update_edges(self):
         for e in self.edges:
             e.prepareGeometryChange()
@@ -216,12 +239,21 @@ class CanvasView(ErdView):
         super().__init__(scene, parent)
         self._link_src = None
         self.on_link = None
+        self.on_new_note = None
 
     def _box_at(self, viewpos):
         it = self.itemAt(viewpos)
         while it is not None and not isinstance(it, NoteBox):
             it = it.parentItem()
         return it
+
+    def mouseDoubleClickEvent(self, ev):
+        if ev.button() == Qt.LeftButton and self._box_at(ev.pos()) is None:
+            if self.on_new_note:
+                self.on_new_note(self.mapToScene(ev.pos()))
+            ev.accept()
+            return
+        super().mouseDoubleClickEvent(ev)
 
     def mousePressEvent(self, ev):
         if ev.button() == Qt.RightButton:
@@ -261,6 +293,7 @@ class NotesCanvasPage(QWidget):
         self.save_b.setObjectName("accent")
         self.fit_b = QPushButton(T("ملاءمة | fit"))
         self.info = QLabel("")
+        self.name_ask = None   # tests set this; otherwise a dialog asks
         for w in (self.path_e, self.open_b, self.save_b, self.fit_b):
             bar.addWidget(w)
         bar.addWidget(self.info, 1)
@@ -268,6 +301,7 @@ class NotesCanvasPage(QWidget):
         self.scene = NoteCanvasScene()
         self.view = CanvasView(self.scene)
         self.view.on_link = self._linked
+        self.view.on_new_note = self._new_note_at
         lay.addWidget(self.view, 1)
         self.open_b.clicked.connect(self.open_vault)
         self.save_b.clicked.connect(self.save_canvas)
@@ -281,28 +315,48 @@ class NotesCanvasPage(QWidget):
             return
         self.path_e.setText(root)
         n, e, u = self.scene.load(root)
-        self.info.setText(T("%d notes · %d links · %d unresolved | %d ملاحظة · %d رابط · %d غير محلول"
+        set_textT(self.info, ("%d notes · %d links · %d unresolved | %d ملاحظة · %d رابط · %d غير محلول"
                             % (n, e, u, n, e, u)))
         self.fit()
+
+    def _new_note_at(self, scene_pos):
+        """A double-click on empty board space makes a note there."""
+        if not self.scene.root:
+            return None
+        if self.name_ask is not None:
+            name = self.name_ask()
+        else:
+            name, ok = QInputDialog.getText(self, T("اسم الملاحظة الجديدة | new note name"),
+                                            T("الاسم | name"))
+            if not ok:
+                name = ""
+        rel = self.scene.create_note_at(scene_pos, name)
+        if rel:
+            n, e, u = len(self.scene.boxes), len(self.scene.edges), self.scene.unresolved
+            self.info.setText(T("new note | نوتة جديدة") + " " + _stem(rel) + " · "
+                              + T("%d notes · %d links · %d unresolved"
+                                  " | %d ملاحظة · %d رابط · %d غير محلول" % (n, e, u, n, e, u)))
+        return rel
 
     def _linked(self, src_rel, dst_rel, added):
         """Say what the drop did, in the strip - nothing is claimed that did not happen."""
         if dst_rel is None:
-            self.info.setText(T("link dropped on empty space | الرابط اترمي على الفاضي"))
+            set_textT(self.info, ("link dropped on empty space | الرابط اترمي على الفاضي"))
             return
         if added:
             n, e, u = len(self.scene.boxes), len(self.scene.edges), self.scene.unresolved
-            self.info.setText(T("linked %s -> %s | %s · %d notes · %d links · %d unresolved"
-                                % (_stem(src_rel), _stem(dst_rel), _stem(src_rel), n, e, u)))
+            self.info.setText(T("linked | اتربط") + " " + _stem(src_rel) + " -> " + _stem(dst_rel) + " · "
+                              + T("%d notes · %d links · %d unresolved"
+                                  " | %d ملاحظة · %d رابط · %d غير محلول" % (n, e, u, n, e, u)))
         else:
-            self.info.setText(T("already linked %s -> %s | الرابط موجود أصلًا"
-                                % (_stem(src_rel), _stem(dst_rel))))
+            self.info.setText(T("already linked | الرابط موجود أصلًا") + " "
+                              + _stem(src_rel) + " -> " + _stem(dst_rel))
 
     def save_canvas(self):
         if not self.scene.root:
             return None
         p = self.scene.save()
-        self.info.setText(T("saved | اتحفظت: %s" % p))
+        self.info.setText(T("saved | اتحفظت:") + " " + p)
         return p
 
     def fit(self):
