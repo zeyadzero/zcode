@@ -106,6 +106,10 @@ for name, a in acts:
                 ed.marginWidth(0) if ed else 0, ed.wrapMode() if ed else 0, ed.font().pointSize() if ed else 0, ed.SendScintilla(ed.SCI_GETZOOM) if ed else 0, w.bottom_tabs.count(), w.bottom_tabs.currentIndex(), tuple(d.isVisible() for d in w.findChildren(__import__('PyQt5.QtWidgets', fromlist=['QDockWidget']).QDockWidget)), len(os.listdir(HOME + '/projects/demo')))
     # a theme action tested while the app is already on that theme changes nothing:
     # switch to the other one first, or the finding is about the starting state
+    # the same trap as the theme: Home switches to the Start tab, and the window starts
+    # on it, so pressing Home changes nothing and reads as dead
+    if name.strip().endswith("Home") and w.tabs.count() > 1:
+        w.tabs.setCurrentIndex(1); app.processEvents()
     if name.strip().endswith(("Z Dark", "Z Light")):
         for oname, oact in acts:
             if oact is not a and oname.strip().endswith(("Z Dark", "Z Light")):
