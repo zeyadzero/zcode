@@ -252,7 +252,20 @@ class MainWindow(HubHost, QMainWindow):
         self.reload_tool_b.setToolTip("أعد تحميل الأداة الحالية | reload the current tool page")
         self.reload_tool_b.setAutoRaise(True)
         self.reload_tool_b.clicked.connect(self.reload_current_tool)
-        self.tools_tabs.setCornerWidget(self.reload_tool_b, Qt.TopRightCorner)
+        # 3.92.x (row 65): pinning was only reachable from the tab's right-click menu.
+        # A star in the corner does the same thing with one click, and Ctrl+Alt+P
+        # does it from the keyboard (Ctrl+Shift+P is already the command palette);
+        # the tooltip says which way it will go.
+        self.pin_tool_b = QToolButton(self.tools_tabs)
+        self.pin_tool_b.setObjectName("pinTool")
+        self.pin_tool_b.setAutoRaise(True)
+        self.pin_tool_b.clicked.connect(self.toggle_pin_current_tool)
+        self.tools_tabs.currentChanged.connect(lambda *_: self._sync_pin_button())
+        _corner = QWidget(self.tools_tabs)
+        _cl = QHBoxLayout(_corner)
+        _cl.setContentsMargins(0, 0, 0, 0); _cl.setSpacing(0)
+        _cl.addWidget(self.pin_tool_b); _cl.addWidget(self.reload_tool_b)
+        self.tools_tabs.setCornerWidget(_corner, Qt.TopRightCorner)
         self.git_panel = GitTabsPanel(lambda: self.explorer.root_path, self._pick_project_root)
         self.git_panel.open_diff = self.open_diff
         self.git_panel.open_path = self.open_path
@@ -464,6 +477,10 @@ class MainWindow(HubHost, QMainWindow):
         self.addDockWidget(Qt.RightDockWidgetArea, self.tools_dock)
         from .pinning import PinManager
         self.pin_mgr = PinManager(self, self.tools_tabs)
+        from PyQt5.QtWidgets import QShortcut
+        from PyQt5.QtGui import QKeySequence
+        QShortcut(QKeySequence("Ctrl+Alt+P"), self, activated=self.toggle_pin_current_tool)
+        self._sync_pin_button()
 
         # embedded web preview (HTML/CSS/JS), tabbed next to the tools dock
         self.preview = WebPreview("Web preview | معاينة الويب")
@@ -3014,6 +3031,38 @@ class MainWindow(HubHost, QMainWindow):
             rt = getattr(x, "refresh_theme", None)
             if callable(rt):
                 rt()
+
+    def _pin_target(self):
+        """The tool page showing in the tools dock, or None when there is none."""
+        try:
+            w = self.tools_tabs.currentWidget()
+        except Exception:
+            return None
+        return w if w is not None else None
+
+    def _sync_pin_button(self):
+        if getattr(self, "pin_mgr", None) is None:
+            return
+        w = self._pin_target()
+        key = self.pin_mgr.key_of(w) if w is not None else None
+        on = bool(key) and self.pin_mgr.is_pinned(key)
+        self.pin_tool_b.setText("\u2605" if on else "\u2606")
+        self.pin_tool_b.setToolTip(
+            T("Unpin from the sidebar | شيل التثبيت من القايمة") if on
+            else T("Pin to the sidebar | ثبّت في القايمة"))
+
+    def toggle_pin_current_tool(self):
+        if getattr(self, "pin_mgr", None) is None:
+            return
+        w = self._pin_target()
+        if w is None:
+            return
+        key = self.pin_mgr.key_of(w)
+        if self.pin_mgr.is_pinned(key):
+            self.pin_mgr.unpin(key)
+        else:
+            self.pin_mgr.pin(key, self.tools_tabs.tabText(self.tools_tabs.currentIndex()))
+        self._sync_pin_button()
 
     def reload_current_tool(self):
         """Reload the tool page that is showing: the refresh control on the tool strip."""
