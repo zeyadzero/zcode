@@ -882,6 +882,13 @@ class MainWindow(HubHost, QMainWindow):
         self.act_lang.setToolTip(T("Language | اللغة"))
         self.act_lang.triggered.connect(self.toggle_language)
         self.act_bar.addAction(self.act_lang)
+        self.act_side = QAction(self)
+        self._icon_actions.append((self.act_side, "split"))
+        self.act_side.setToolTip(T("Collapse the sidebar | اقفل القائمة الجانبية (Ctrl+B)"))
+        self.act_side.setShortcut("Ctrl+B")
+        self.act_side.triggered.connect(self.toggle_sidebar)
+        self.act_bar.addAction(self.act_side)
+        self._side_hidden = []
         self.addToolBar(Qt.LeftToolBarArea, self.act_bar)
 
     def _apply_lang_extras(self):
@@ -932,6 +939,27 @@ class MainWindow(HubHost, QMainWindow):
         if tg is not None:
             tg._restructure()          # group tab labels follow the language too
         self._apply_tool_tab_icons()
+
+    def toggle_sidebar(self):
+        """One click hides the whole left area, a second click brings it back.
+
+        Qt only gives the width back when the dock area is empty, and the pinned
+        panel shares the area with the explorer, so hiding the explorer alone
+        leaves its 200 px standing. This hides every dock in the area and
+        remembers which ones were open, so the editor gets the whole width.
+        """
+        area = Qt.LeftDockWidgetArea
+        docks = [d for d in self.findChildren(QDockWidget) if self.dockWidgetArea(d) == area]
+        if not docks:
+            return
+        if any(d.isVisible() for d in docks):
+            self._side_hidden = [d for d in docks if d.isVisible()]
+            for d in self._side_hidden:
+                d.hide()
+        else:
+            for d in (self._side_hidden or docks):
+                d.show()
+            self._side_hidden = []
 
     def toggle_language(self):
         self.lang = "en" if self.lang == "ar" else "ar"
