@@ -177,7 +177,7 @@ def import_pdf(pdf_path, title=None, layout=True):
               "kept": list(KEPT), "dropped": list(DROPPED), "source": pdf_path}
     if not report["available"]:
         report["reason"] = T("the PDF reader (pdftotext) is not installed on this machine | "
-                             "قارئ PDF (pdftotext) مش متثبت على الجهاز ده")
+                             "قارئ PDF (pdftotext) غير مثبّت على هذا الجهاز")
         return "", report
     cmd = [PDFTOTEXT, "-enc", "UTF-8"]
     if layout:

@@ -327,7 +327,7 @@ _PLACEHOLDER = re.compile(r"%\([A-Za-z0-9_]+\)[a-zA-Z]|%!\([A-Za-z0-9_]+\)|%![a-
 
 NO_PROVIDER = ("No hypervisor provider is installed (VirtualBox / libvirt / VMware / Docker / Hyper-V). "
                "Install one and `vagrant up` will work. | "
-               "مفيش provider مركّب (VirtualBox / libvirt / VMware / Docker / Hyper-V). ركّب واحد وبعدها `vagrant up` هيشتغل.")
+               "لا يوجد provider مثبّت (VirtualBox / libvirt / VMware / Docker / Hyper-V). ثبّت واحدًا ثم سيعمل `vagrant up`.")
 
 
 def has_placeholder(text):
@@ -748,7 +748,7 @@ class VagrantPanel(QWidget):
                 if r[0] == keep:
                     it.setSelected(True)
             set_textT(self.status, "%d machine(s). | الماكينات: %d" % (len(rows), len(rows)) if code == 0 else
-                                T("vagrant status failed, see the output. | فشل vagrant status، شوف المخرجات."))
+                                T("vagrant status failed, see the output. | فشل vagrant status، راجع المخرجات."))
             if code == 0 and rows and self.proc is None:
                 self.snap_list()
         elif job == "boxes":

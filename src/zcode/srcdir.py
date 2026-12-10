@@ -499,8 +499,8 @@ class SourceViewDialog(QDialog):
         self.prev_btn = QToolButton(self.bar); self.prev_btn.setText("\u25b2")
         self.next_btn = QToolButton(self.bar); self.next_btn.setText("\u25bc")
         self.close_btn = QToolButton(self.bar); self.close_btn.setText("\u2715")
-        self.prev_btn.setToolTip(T("previous match | اللي قبله"))
-        self.next_btn.setToolTip(T("next match | اللي بعده"))
+        self.prev_btn.setToolTip(T("previous match | السابق"))
+        self.next_btn.setToolTip(T("next match | التالي"))
         self.close_btn.setToolTip(T("close the search | اقفل البحث"))
         for w in (self.field, self.count, self.prev_btn, self.next_btn, self.close_btn):
             row.addWidget(w)

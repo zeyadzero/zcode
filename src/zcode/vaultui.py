@@ -45,8 +45,8 @@ def _count(n):
     if n == 2:
         return "2 notes in the library | ملاحظتان في المكتبة"
     if 3 <= n <= 10:
-        return "%d notes in the library | المكتبة فيها %d ملاحظات" % (n, n)
-    return "%d notes in the library | المكتبة فيها %d ملاحظة" % (n, n)
+        return "%d notes in the library | عدد الملاحظات في المكتبة: %d" % (n, n)
+    return "%d notes in the library | عدد الملاحظات في المكتبة: %d" % (n, n)
 
 
 class _PageTree(QTreeWidget):
@@ -464,7 +464,7 @@ class VaultPage(QWidget):
         act.addWidget(self.tpl_menu_btn)
         self.page_btn_view = QPushButton("عرض الصفحة | page view")
         self.page_btn_view.setCheckable(True)
-        self.page_btn_view.setToolTip("اعرض الورقة اللي هتتطبع جنب المصدر، وبتتحدّث وأنت بتكتب | "
+        self.page_btn_view.setToolTip("اعرض الورقة التي ستُطبع بجانب المصدر، وهي تتحدّث أثناء الكتابة | "
                                       "the page that will print, beside the source, live as you type")
         self.page_btn_view.clicked.connect(self.toggle_page_view)
         act.addWidget(self.page_btn_view)
@@ -472,7 +472,7 @@ class VaultPage(QWidget):
         # reachable from code. The button lives on this row beside page view
         # because both are about looking at the note rather than changing it.
         self.src_btn = QPushButton("المصدر سطر سطر | source")
-        self.src_btn.setToolTip("افتح المصدر مرسوم سطر سطر، كل سطر باتجاهه، وفيه بحث | "
+        self.src_btn.setToolTip("افتح المصدر مرسومًا سطرًا سطرًا، كل سطر باتجاهه، مع شريط بحث | "
                                 "the source drawn line by line, each line at its own direction, with a find bar")
         self.src_btn.clicked.connect(self.open_source_view)
         act.addWidget(self.src_btn)
@@ -484,27 +484,27 @@ class VaultPage(QWidget):
         # print the page that is on screen without leaving it: the same document
         # the pane draws, through the same exporter the export button uses
         self.page_save_btn = QPushButton("احفظ PDF | save PDF")
-        self.page_save_btn.setToolTip("احفظ الورقة اللي شايفها كـPDF بنفس إعداد الصفحة | "
+        self.page_save_btn.setToolTip("احفظ الورقة المعروضة كـPDF بنفس إعداد الصفحة | "
                                       "save the page you are looking at as a PDF, same page setup")
         self.page_save_btn.clicked.connect(self.page_save_pdf)
         act.addWidget(self.page_save_btn)
         self.canvas_btn = QPushButton("كانفاس | board")
-        self.canvas_btn.setToolTip("افتح لوحة كانفاس للمكتبة دي — كروت وأسهم بتتحفظ في ملف .canvas | "
+        self.canvas_btn.setToolTip("افتح لوحة كانفاس لهذه المكتبة — كروت وأسهم تُحفظ في ملف .canvas | "
                                    "open a board for this library: cards and arrows in a .canvas file")
         self.canvas_btn.clicked.connect(self.open_canvas)
         act.addWidget(self.canvas_btn)
         self.snap_btn = QPushButton("نسخة محفوظة | snapshot")
-        self.snap_btn.setToolTip("خد نسخة من نص الملاحظة دلوقتي، أو رجّع نسخة قديمة | "
+        self.snap_btn.setToolTip("خُذ نسخة من نص الملاحظة الآن، أو استرجع نسخة قديمة | "
                                  "keep the note's text as it is now, or put an older one back")
         self.snap_btn.clicked.connect(self._snapshot_menu)
         act.addWidget(self.snap_btn)
         self.palette_btn = QPushButton("لوحة الأوامر | commands")
-        self.palette_btn.setToolTip("كل أوامر اللوحة في صندوق واحد تكتب فيه | "
+        self.palette_btn.setToolTip("كل أوامر اللوحة في صندوق واحد للكتابة | "
                                     "every command this panel has, in one box you type into")
         self.palette_btn.clicked.connect(self.open_palette)
         act.addWidget(self.palette_btn)
         self.star_btn = QPushButton("★ المرجعية | bookmark")
-        self.star_btn.setToolTip("علّم الملاحظة دي، والعلامة بتفضل معاها في الليستة | "
+        self.star_btn.setToolTip("علّم هذه الملاحظة، وتبقى العلامة معها في القائمة | "
                                  "star this note, and the star stays beside it in the list")
         self.star_btn.clicked.connect(self.toggle_bookmark)
         act.addWidget(self.star_btn)
@@ -530,7 +530,7 @@ class VaultPage(QWidget):
         self.export_btn.clicked.connect(self.export_note)
         act.addWidget(self.export_btn)
         self.bundle_btn = QPushButton("حزمة | bundle")
-        self.bundle_btn.setToolTip("صدّر الصفحة والملفات اللي بتشير ليها في ملف zip واحد | "
+        self.bundle_btn.setToolTip("صدّر الصفحة والملفات التي تشير إليها في ملف zip واحد | "
                                    "export the page and the files it points at as one zip")
         self.bundle_btn.clicked.connect(self.export_bundle)
         act.addWidget(self.bundle_btn)
@@ -774,7 +774,7 @@ class VaultPage(QWidget):
         else:
             self.page_scroll.hide()
             self.page_lbl.setText("")
-            set_textT(self.status, "page view closed | عرض الصفحة اتقفل")
+            set_textT(self.status, "page view closed | أُغلق عرض الصفحة")
         self.page_btn_view.setChecked(self.page_scroll.isVisible())
         return self.page_scroll.isVisible()
 
@@ -845,7 +845,7 @@ class VaultPage(QWidget):
             self.toggle_page_view(True)
         n = self.pageview.page_count()
         if n < 1:
-            set_textT(self.status, "no page to go to yet | مفيش صفحة نروحها لسه")
+            set_textT(self.status, "no page to go to yet | لا توجد صفحة للانتقال إليها بعد")
             return 0
         want, ok = QInputDialog.getInt(
             self, "Z Code",
@@ -936,14 +936,14 @@ class VaultPage(QWidget):
         if path is None:
             rows = self.vault.snapshots(self.current)
             if not rows:
-                set_textT(self.status, "no snapshot for this note yet | مفيش نسخة محفوظة للملاحظة دي")
+                set_textT(self.status, "no snapshot for this note yet | لا توجد نسخة محفوظة لهذه الملاحظة بعد")
                 return ""
             path = rows[0]
         keep = self.vault.restore_snapshot(self.current, path)
         self.editor.setPlainText(self.vault.read(self.current))
         self.side_refresh()
         set_textT(self.status, "restored %s, the text it replaced is kept as %s | "
-                  "رجّعت %s، والنص اللي اتشال محفوظ في %s"
+                  "استُرجعت %s، والنص الذي أُزيل محفوظ في %s"
                   % (os.path.basename(path), os.path.basename(keep),
                      os.path.basename(path), os.path.basename(keep)))
         return path
@@ -952,13 +952,13 @@ class VaultPage(QWidget):
         """Two things a person does with a snapshot, in one menu."""
         from PyQt5.QtWidgets import QMenu
         m = QMenu(self)
-        m.addAction(T("take a snapshot now | خد نسخة دلوقتي"), self.take_snapshot)
+        m.addAction(T("take a snapshot now | خُذ نسخة الآن"), self.take_snapshot)
         rows = self.vault.snapshots(self.current) if self.current else []
         if rows:
             m.addAction(T("put the newest one back | رجّع أحدث نسخة"),
                         lambda: self.restore_snapshot(rows[0]))
             if len(rows) > 1:
-                m.addAction(T("put the one before it back | رجّع اللي قبلها"),
+                m.addAction(T("put the one before it back | استرجع السابقة"),
                             lambda: self.restore_snapshot(rows[1]))
         m.exec_(self.snap_btn.mapToGlobal(self.snap_btn.rect().bottomLeft()))
         return m
@@ -1045,7 +1045,7 @@ class VaultPage(QWidget):
                       % (dest, e, dest, e))
             return ""
         if not os.path.exists(dest) or not info.get("bytes"):
-            set_textT(self.status, "nothing was written to %s | مفيش حاجة اتكتبت في %s"
+            set_textT(self.status, "nothing was written to %s | لم يُكتب شيء في %s"
                       % (dest, dest))
             return ""
         from .savefeedback import saved
@@ -1449,7 +1449,7 @@ class VaultPage(QWidget):
         cur = self.editor.textCursor()
         got = (_pages.indent_block if direction > 0 else _pages.outdent_block)(text, cur.position())
         if got is None:
-            set_textT(self.status, "nothing to nest here | مفيش حاجة تتعشّق هنا")
+            set_textT(self.status, "nothing to nest here | لا يوجد شيء للتعشيق هنا")
             return False
         new, newpos = got
         cur.beginEditBlock()
@@ -1470,7 +1470,7 @@ class VaultPage(QWidget):
         cur = self.editor.textCursor()
         got = _pages.convert_block(text, cur.position(), kind)
         if got is None:
-            set_textT(self.status, "nothing to convert here | مفيش حاجة تتحول هنا")
+            set_textT(self.status, "nothing to convert here | لا يوجد شيء للتحويل هنا")
             return False
         new, newpos = got
         cur.beginEditBlock()
@@ -1484,7 +1484,7 @@ class VaultPage(QWidget):
                "paragraph": "a paragraph", "quote": "a quote", "todo": "a to-do", "bullet": "a bullet"}
         _ar = {"heading1": "عنوان ١", "heading2": "عنوان ٢", "heading3": "عنوان ٣",
                "paragraph": "فقرة", "quote": "اقتباس", "todo": "مهمة", "bullet": "نقطة"}
-        set_textT(self.status, "block is now %s | البلوك بقى %s"
+        set_textT(self.status, "block is now %s | أصبح البلوك %s"
                   % (_en.get(kind, kind), _ar.get(kind, kind)))
         return True
 
@@ -1495,7 +1495,7 @@ class VaultPage(QWidget):
         cur = self.editor.textCursor()
         got = _pages.move_block(text, cur.position(), direction)
         if got is None:
-            set_textT(self.status, "nothing to move past | مفيش بلوك تاني في الاتجاه ده")
+            set_textT(self.status, "nothing to move past | لا يوجد بلوك آخر في هذا الاتجاه")
             return False
         new, newpos = got
         cur.beginEditBlock()
@@ -1505,8 +1505,8 @@ class VaultPage(QWidget):
         cur.clearSelection()
         cur.setPosition(newpos)
         self.editor.setTextCursor(cur)
-        set_textT(self.status, "block moved up | اتنقل البلوك لفوق" if direction < 0
-                  else "block moved down | اتنقل البلوك لتحت")
+        set_textT(self.status, "block moved up | انتقل البلوك للأعلى" if direction < 0
+                  else "block moved down | انتقل البلوك للأسفل")
         return True
 
     def drag_block(self, src, target):
@@ -1526,7 +1526,7 @@ class VaultPage(QWidget):
         cur.clearSelection()
         cur.setPosition(newpos)
         self.editor.setTextCursor(cur)
-        set_textT(self.status, "block moved by hand | البلوك اتنقل بالسحب")
+        set_textT(self.status, "block moved by hand | انتقل البلوك بالسحب")
         return True
 
     def open_daily(self):
@@ -1746,9 +1746,9 @@ class VaultPage(QWidget):
             set_textT(self.status, _fill("could not write %s: %s | تعذّرت الكتابة إلى %s: %s", dest, e))
             return ""
         from .savefeedback import saved
-        note = "" if not missing else _fill(" (%s link(s) point at nothing) | (%s رابط بيشير لحاجة مش موجودة)", len(missing))
+        note = "" if not missing else _fill(" (%s link(s) point at nothing) | (%s رابط يشير إلى شيء غير موجود)", len(missing))
         saved(self, dest, status=self.status,
-              what=T("exported the page and its files | الصفحة والملفات اللي بتشير ليها اتصدّروا") + note)
+              what=T("exported the page and its files | صُدّرت الصفحة والملفات التي تشير إليها") + note)
         return dest
 
     def import_markdown_note(self):
@@ -1798,7 +1798,7 @@ class VaultPage(QWidget):
         text, report = pdfdoc.import_pdf(path)
         if not text:
             set_textT(self.status, report.get("reason") or
-                      T("nothing was read from that PDF | مفيش حاجة اتقريت من ملف PDF"))
+                      T("nothing was read from that PDF | لم يُقرأ شيء من ملف PDF"))
             return
         stem = os.path.splitext(os.path.basename(path))[0]
         rel, n = stem + ".md", 2
@@ -1811,8 +1811,8 @@ class VaultPage(QWidget):
         set_textT(self.status,
                   "read %d page(s) and %d characters into %s - the text and the page breaks "
                   "came across; columns, fonts, images and exact positions did not | "
-                  "اتقرت %d صفحة و%d حرف في %s — النص وفواصل الصفحات اتحفظوا، "
-                  "والأعمدة والخطوط والصور والمواضع مش اتحفظت"
+                  "قُرئت %d صفحة و%d حرف في %s — النص وفواصل الصفحات حُفظت، "
+                  "والأعمدة والخطوط والصور والمواضع لم تُحفظ"
                   % (report["pages"], report["chars"], rel, report["pages"], report["chars"], rel))
 
     def delete_note(self):
@@ -1855,4 +1855,4 @@ class VaultPage(QWidget):
             return
         n = ztrash.restore(bdir, man)
         self.fill_tree()
-        set_textT(self.status, "brought back %d file(s) | الملفات اللي رجعت لمكانها: %d" % (n, n))
+        set_textT(self.status, "brought back %d file(s) | الملفات التي أُعيدت إلى مكانها: %d" % (n, n))

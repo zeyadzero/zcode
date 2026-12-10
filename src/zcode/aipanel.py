@@ -221,8 +221,8 @@ class AISettingsDialog(QDialog):
             if QMessageBox.question(
                     self, T("Remove the saved key | مسح المفتاح المحفوظ"),
                     T("The key saved on this machine will be deleted. Every other "
-                      "setting stays as it is. | المفتاح المحفوظ على الجهاز ده "
-                      "هيتمسح. باقي الإعدادات هتفضل زي ما هي."),
+                      "setting stays as it is. | المفتاح المحفوظ على هذا الجهاز "
+                      "سيُحذف. بقية الإعدادات ستبقى كما هي."),
                     QMessageBox.Yes | QMessageBox.No,
                     QMessageBox.No) == QMessageBox.Yes:
                 ai.forget_api_key(st)
@@ -264,7 +264,7 @@ class AIPanel(QWidget):
         nr.setContentsMargins(0, 0, 0, 0)
         provs = ", ".join(ai.PROVIDERS)
         self.nr_info = QLabel(
-            "No key yet. Providers: %s - any OpenAI-compatible base URL also works as custom. The key is read from this machine's local settings (ai/api_key) or ZC_AI_KEY; one typed here is used for this session; open Settings and press Save to keep it. | لا يوجد مفتاح بعد. المزوّدون: %s - وأي base URL متوافق مع OpenAI يصلح كـ custom. المفتاح يُقرأ من إعدادات الجهاز المحلية (ai/api_key) أو من ZC_AI_KEY، وأي مفتاح تكتبه هنا بيستخدم للجلسة دي بس؛ لو عايزه يتحفظ افتح الإعدادات واضغط «حفظ»."
+            "No key yet. Providers: %s - any OpenAI-compatible base URL also works as custom. The key is read from this machine's local settings (ai/api_key) or ZC_AI_KEY; one typed here is used for this session; open Settings and press Save to keep it. | لا يوجد مفتاح بعد. المزوّدون: %s - وأي base URL متوافق مع OpenAI يصلح كـ custom. المفتاح يُقرأ من إعدادات الجهاز المحلية (ai/api_key) أو من ZC_AI_KEY، وأي مفتاح تكتبه هنا يُستخدم لهذه الجلسة فقط؛ لحفظه افتح الإعدادات واضغط «حفظ»."
             % (provs, provs))
         self.nr_info.setWordWrap(True)
         self.nr_info.setObjectName("hint")

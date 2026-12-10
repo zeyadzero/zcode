@@ -75,7 +75,7 @@ class NoteBox(QGraphicsItem):
         p.setFont(f)
         p.setPen(QPen(QColor("#9fc3dd")))
         p.drawText(QRectF(10, 30, BOX_W - 20, 18), Qt.AlignRight | Qt.AlignVCenter,
-                   T("%d links | %d روابط" % (self.n_links, self.n_links)))
+                   T("links: %d | روابط: %d" % (self.n_links, self.n_links)))
 
     def itemChange(self, change, value):
         if change == QGraphicsItem.ItemPositionHasChanged:
@@ -570,7 +570,7 @@ class NotesCanvasPage(QWidget):
             return
         self.path_e.setText(root)
         n, e, u = self.scene.load(root)
-        set_textT(self.info, ("%d notes · %d links · %d unresolved | %d ملاحظة · %d رابط · %d غير محلول"
+        set_textT(self.info, ("notes: %d · links: %d · unresolved: %d | ملاحظات: %d · روابط: %d · غير محلول: %d"
                             % (n, e, u, n, e, u)))
         self.fit()
 
@@ -589,8 +589,8 @@ class NotesCanvasPage(QWidget):
         if rel:
             n, e, u = len(self.scene.boxes), len(self.scene.edges), self.scene.unresolved
             self.info.setText(T("new note | نوتة جديدة") + " " + _stem(rel) + " · "
-                              + T("%d notes · %d links · %d unresolved"
-                                  " | %d ملاحظة · %d رابط · %d غير محلول" % (n, e, u, n, e, u)))
+                              + T("notes: %d · links: %d · unresolved: %d"
+                                  " | ملاحظات: %d · روابط: %d · غير محلول: %d" % (n, e, u, n, e, u)))
         return rel
 
     def add_image(self):
@@ -605,9 +605,9 @@ class NotesCanvasPage(QWidget):
         rel = self.scene.add_image_at(centre, src)
         if rel:
             self.info.setText(T("image | صورة") + " " + rel + " · "
-                              + T("%d pictures | %d صورة" % (len(self.scene.images), len(self.scene.images))))
+                              + T("pictures: %d | صور: %d" % (len(self.scene.images), len(self.scene.images))))
         else:
-            self.info.setText(T("not an image, nothing added | مش صورة، مفيش حاجة اتضافت"))
+            self.info.setText(T("not an image, nothing added | ليس صورة، لم يُضف شيء"))
         return rel
 
     def add_pdf(self):
@@ -623,9 +623,9 @@ class NotesCanvasPage(QWidget):
         if rel:
             self.info.setText(T("pdf page on the board | صفحة PDF على اللوحة") + " " + rel)
         elif why == "no renderer":
-            self.info.setText(T("no PDF renderer on this machine, nothing added | مفيش عارض PDF على الجهاز، مفيش حاجة اتضافت"))
+            self.info.setText(T("no PDF renderer on this machine, nothing added | لا يوجد عارض PDF على هذا الجهاز، لم يُضف شيء"))
         else:
-            self.info.setText(T("could not read that PDF, nothing added | الملف مش مقروء، مفيش حاجة اتضافت"))
+            self.info.setText(T("could not read that PDF, nothing added | تعذّرت قراءة الملف، لم يُضف شيء"))
         return rel
 
     def set_draw_mode(self, on):
@@ -646,8 +646,8 @@ class NotesCanvasPage(QWidget):
         if added:
             n, e, u = len(self.scene.boxes), len(self.scene.edges), self.scene.unresolved
             self.info.setText(T("linked | اتربط") + " " + _stem(src_rel) + " -> " + _stem(dst_rel) + " · "
-                              + T("%d notes · %d links · %d unresolved"
-                                  " | %d ملاحظة · %d رابط · %d غير محلول" % (n, e, u, n, e, u)))
+                              + T("notes: %d · links: %d · unresolved: %d"
+                                  " | ملاحظات: %d · روابط: %d · غير محلول: %d" % (n, e, u, n, e, u)))
         else:
             self.info.setText(T("already linked | الرابط موجود أصلًا") + " "
                               + _stem(src_rel) + " -> " + _stem(dst_rel))

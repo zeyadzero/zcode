@@ -21,7 +21,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "src", "zcode")
 
 # the words main named, plus the ones the 04:27 inventory found
-WORDS = ["مفيش", "مش", "فيه", "فيها", "اللي", "ده", "دي", "دول", "حاجة", "لسه", "لسة",
+# narrow 10 Dec 04:11, main's decision: "فيه" and "فيها" are correct MSA
+# ("المكتبة فيها 3 ملاحظات" = "the library has 3 notes"), so they came off the list;
+# a real colloquial sentence of that shape still fires on "حاجة"/"مش"/"مفيش".
+WORDS = ["مفيش", "مش", "اللي", "ده", "دي", "دول", "حاجة", "لسه", "لسة",
          "دلوقتي", "كده", "بتاع", "اتعمل", "بقى", "بقت", "عايز", "عايزة", "علشان", "عشان",
          "كمان", "هيحصل", "بيحصل", "خلاص", "إيه", "ايه", "محتاج", "برضه", "شوية", "يعني",
          # added after the first sweep: Egyptian-only words the first list missed, found by

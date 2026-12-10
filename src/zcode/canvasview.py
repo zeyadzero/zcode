@@ -460,7 +460,7 @@ class CanvasDialog(QDialog):
     def save(self):
         path = self.view.save()
         from .i18n import T
-        self.hint.setText(T("saved: %s | اتحفظ: %s" % (path, path)))
+        self.hint.setText(T("saved: %s | حُفظ: %s" % (path, path)))
         self.saved_path = path
         self._say()
         return path
