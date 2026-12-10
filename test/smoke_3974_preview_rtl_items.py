@@ -12,8 +12,9 @@ app = QApplication(sys.argv)
 from zcode import notepreview
 from zcode.mdvault import Vault
 
-fails = []
+fails, ran = [], [0]
 def check(name, ok, extra=""):
+    ran[0] += 1
     if not ok:
         fails.append("%s %s" % (name, extra))
 
@@ -60,6 +61,17 @@ while blk.isValid():
             seen[name] = runs(y0, y1)
     blk = blk.next()
 
+# the pixels alone do not pin the decision: the Arabic bullet keeps its marker on
+# the right even when the paragraph loses dir=rtl (measured), so the rendered
+# markup is checked too - that is the thing the pixels are supposed to follow.
+_ar_line = [l for l in html.splitlines() if "نقطة أولى" in l]
+_en_line = [l for l in html.splitlines() if "item one" in l]
+check("the Arabic bullet is rendered right to left",
+      bool(_ar_line) and "dir=rtl" in _ar_line[0], (_ar_line[0][:80] if _ar_line else "missing"))
+check("the English bullet is not",
+      bool(_en_line) and "dir=rtl" not in _en_line[0], (_en_line[0][:80] if _en_line else "missing"))
+
+
 def marker_is_right(rr):
     return len(rr) >= 2 and (rr[-1][1] - rr[-1][0]) <= 8 and rr[-1][1] > img.width() - 40
 
@@ -78,7 +90,7 @@ for name in ("item one", "item two"):
         check("English marker stays at the left: " + name, marker_is_left(seen[name]), str(seen[name][:6]))
 
 # the Arabic heading is right-aligned, the English one is not drawn here
-print("smoke_3974_preview_rtl_items: 10 checks, %d failed" % len(fails))
+print("smoke_3974_preview_rtl_items: %d checks, %d failed" % (ran[0], len(fails)))
 for f in fails:
     print("  FAIL", f)
 sys.exit(1 if fails else 0)
