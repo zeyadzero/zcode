@@ -95,22 +95,60 @@ def main():
         base = len(ERRS)
         acts = 0
         if os.environ.get("WALK_MENUS", "1") != "1":
-            groups.append((lang + " menu actions", 0, 0)); continue
-        for mb in [w.menuBar()]:
-            for a in mb.actions():
-                m = a.menu()
-                if m is None:
-                    continue
-                m.popup(w.mapToGlobal(w.rect().center()))
-                app.processEvents()
+            groups.append((lang + " menu actions", 0, 0))
+        else:
+            # every action at every depth: the first walk only reached the top-level menus,
+            # and a submenu is a different path (it is built when it opens)
+            def walk_menu(m, depth=0):
+                nonlocal acts
+                if depth > 4:
+                    return
                 for sub in m.actions():
-                    if sub.isEnabled() and not sub.isSeparator():
+                    if sub.isSeparator():
+                        continue
+                    if sub.menu() is not None:
+                        walk_menu(sub.menu(), depth + 1)
+                        continue
+                    if sub.isEnabled():
                         sub.trigger()
                         app.processEvents()
                         acts += 1
-                m.close()
-                app.processEvents()
+            for a in w.menuBar().actions():
+                m = a.menu()
+                if m is not None:
+                    m.popup(w.mapToGlobal(w.rect().center()))
+                    app.processEvents()
+                    walk_menu(m)
+                    m.close()
+                    app.processEvents()
         groups.append((lang + " menu actions", acts, len(ERRS) - base))
+
+    base = len(ERRS)
+    import audit_g_dialogs as AG
+    from PyQt5.QtWidgets import QMessageBox as _MB
+    from PyQt5.QtTest import QTest as _QT
+    from PyQt5.QtCore import Qt as _Qt
+    boxes = closers = 0
+    for x in [y for y in AG.sites()]:
+        text = x.get("text")
+        if not text:
+            continue
+        for how in ("ok", "x", "esc"):
+            b = _MB()
+            b.setText(text[:400])
+            b.setStandardButtons(_MB.Ok | _MB.Cancel)
+            b.show()
+            app.processEvents()
+            closers += 1
+            if how == "ok":
+                b.accept()
+            elif how == "x":
+                b.close()
+            else:
+                _QT.keyClick(b, _Qt.Key_Escape)
+            app.processEvents()
+            boxes += 1
+    groups.append(("dialogs x3 closes", closers, len(ERRS) - base))
 
     for name, n, e in groups:
         print("WALK %-22s %4d walked  EXCEPTIONS %d" % (name, n, e), flush=True)
