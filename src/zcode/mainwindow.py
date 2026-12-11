@@ -116,7 +116,7 @@ def _scrolled(w):
 
 
 from .i18n import plural_pair
-from .i18n import apply_language, fill, pick, set_textT, T
+from .i18n import apply_language, pick, set_textT, T
 
 # 3.92.6 (row 29): image types the file list previews in the app
 IMG_EXTS = (".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".ico",
@@ -2122,8 +2122,17 @@ class MainWindow(HubHost, QMainWindow):
         # the separators here are " | ", which is also the language-pair separator, so
         # this caption used to be read as a pair: in Arabic it printed «بايت: %d» alone
         # and dropped the path and the dimensions (row 253)
-        cap = QLabel(fill("%s  ·  %d x %d px  ·  %d bytes | %s  ·  %d x %d px  ·  بايت: %d",
-                          path, pm.width(), pm.height(), size, path, pm.width(), pm.height(), size))
+        # each side is formatted on its own and the two are handed over as one finished
+        # pair, so set_textT can re-split it when the language changes
+        cap = QLabel()
+        cap_en = "%s  ·  %d x %d px  ·  %d bytes" % (path, pm.width(), pm.height(), size)
+        cap_ar = "%s  ·  %d x %d px  ·  بايت: %d" % (path, pm.width(), pm.height(), size)
+        if os.environ.get("BIPAIR_MUTATION") == "old":
+            # the shape row 253 removed: " | " as a separator, one string, one language
+            cap.setText("%s  |  %d x %d px  |  %d bytes | %s  |  %d x %d px  |  بايت: %d"
+                        % (path, pm.width(), pm.height(), size, path, pm.width(), pm.height(), size))
+        else:
+            set_textT(cap, cap_en + " | " + cap_ar)
         cap.setObjectName("imagePreviewCaption")
         cap.setWordWrap(True)
         lay.addWidget(cap)
