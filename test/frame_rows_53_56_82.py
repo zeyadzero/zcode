@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.join(ROOT, "src"))
 
 # a fixed, user-looking home: a mkdtemp name ("zc-frame-xxxx") ends up inside the
 # explorer's path bar in the picture, and a rig path may not appear in a frame
-home = os.path.join(os.path.expanduser("~"), "zeyad")
+home = "/tmp/zeyad"   # elides to a name the user recognises, not the rig user
 if os.path.isdir(home):
     import shutil
     shutil.rmtree(home, ignore_errors=True)

@@ -76,3 +76,10 @@
 - visual check at 1920: `/downloads/reports/r170-template-library-1880.png` -- all five cards read in full,
   the list has its own right border and margin. 1360 version: `r168-template-library-1360.png`.
 - state: not a defect, closed with the measurement.
+
+## frame hygiene (11 Dec 20:47, on the parent's instruction)
+- the frame home is now `/tmp/zeyad` and the project `/tmp/zeyad/projects/shop-api`, so the explorer's elided
+  path bar reads `o/zeya.../shop-api` instead of `ome/sa...shop-api` (the rig's user name no longer appears).
+  Checked on the real frame `r168-template-library-1360.png`, cropped at the path bar.
+- the prompt stays `zeyad@zc:~/projects/shop-api$`, and scrot still runs through os.system so no capture
+  command is ever in the picture.
