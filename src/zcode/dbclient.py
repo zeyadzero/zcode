@@ -2644,6 +2644,12 @@ class DBPanel(QWidget):
         self.tabs.setTabsClosable(True)
         self.tabs.tabCloseRequested.connect(self.tabs.removeTab)
         rl.addWidget(self.tabs, 1)
+        # 11 Dec, row 252: with no query tab open the whole right pane was blank,
+        # which reads as a panel that failed to draw rather than a panel waiting.
+        self.empty_state = self._build_empty_state()
+        rl.addWidget(self.empty_state)
+        self.tabs.currentChanged.connect(lambda *_: self._sync_empty_state())
+        self._sync_empty_state()
         self.status = QLabel("انقر مرتين على اتصال | double-click a connection")
         self.status.setWordWrap(True)
         rl.addWidget(self.status)
@@ -2660,6 +2666,26 @@ class DBPanel(QWidget):
         self._reload()
         self._reload_hist()
         self._reload_saved()
+
+    def _build_empty_state(self):
+        """What the right pane says when no query tab is open (row 252)."""
+        lab = QLabel("مفيش تاب استعلام مفتوح | no query tab is open\n"
+                     "افتح تاب من الشجرة: دوس مرتين على اتصال، أو على جدول، أو افتح ملف .db | "
+                     "open one from the tree: double-click a connection or a table, or open a .db file")
+        lab.setAlignment(Qt.AlignCenter)
+        lab.setWordWrap(True)
+        lab.setObjectName("query_empty_state")
+        lab.setStyleSheet("QLabel#query_empty_state { color: #6b6b6b; padding: 18px; }")
+        if os.environ.get("QPANEL_MUTATION") == "old":
+            lab.setText("")
+        return lab
+
+    def _sync_empty_state(self):
+        """The empty state shows exactly while the tab strip is empty (row 252)."""
+        lab = getattr(self, "empty_state", None)
+        if lab is None:
+            return
+        lab.setVisible(self.tabs.count() == 0 and bool(lab.text().strip()))
 
     def widen_tree(self, width=380):
         """In a wide window the object tree gets room for a full column line."""
