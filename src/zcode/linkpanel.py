@@ -1,5 +1,5 @@
 """Zeyad Link inside Z Code: visual Docker map (native port of zeyad-link 1.0.0)."""
-from .i18n import T
+from .i18n import T, current_lang
 import json
 import math
 import random
@@ -37,6 +37,17 @@ def _size(s):
 
 def _run(cmd, t=15):
     return subprocess.run(cmd, capture_output=True, text=True, timeout=t)
+
+
+def _t(pair):
+    """Pick one half of an "ar | en" pair.
+
+    T in this module is the translation dict, not the app's T() function, so calling
+    T("...") here raised TypeError inside show_details and PyQt printed it and carried on:
+    clicking a container opened the details pane with nothing in it.
+    """
+    ar, _, en = pair.partition(" | ")
+    return ar if current_lang() == "ar" else (en or ar)
 
 
 class _DockerWorker(QThread):
@@ -197,14 +208,14 @@ class LinkPanel(QWidget):
             return
         if node["kind"] == "ct":
             c = node["data"]
-            txt = (f"<b>{c['name']}</b><br>" + T("image: | الصورة: ") + f"{c['image']}<br>"
-                   + T("status: | الحالة: ") + f"{c['status']}"
-                   + "<br>" + T("ports: | المنافذ: ") + (", ".join(c['ports']) or "-") + "<br>"
-                   + T("nets: | الشبكات: ") + ", ".join(f"{a} ({b})" for a, b in c["ips"].items())
-                   + "<br>" + T("cpu: | المعالج: ") + f"{c.get('cpu','-')}"
-                   + " · " + T("mem: | الذاكرة: ") + f"{c.get('mem','-')}")
+            txt = (f"<b>{c['name']}</b><br>" + _t("image: | الصورة: ") + f"{c['image']}<br>"
+                   + _t("status: | الحالة: ") + f"{c['status']}"
+                   + "<br>" + _t("ports: | المنافذ: ") + (", ".join(c['ports']) or "-") + "<br>"
+                   + _t("nets: | الشبكات: ") + ", ".join(f"{a} ({b})" for a, b in c["ips"].items())
+                   + "<br>" + _t("cpu: | المعالج: ") + f"{c.get('cpu','-')}"
+                   + " · " + _t("mem: | الذاكرة: ") + f"{c.get('mem','-')}")
         else:
-            txt = f"<b>{node['name']}</b><br>" + T("driver: | السواقة: ") + f"{node.get('driver','-')}"
+            txt = f"<b>{node['name']}</b><br>" + _t("driver: | السواقة: ") + f"{node.get('driver','-')}"
         self.details_text.setText(txt)
         self.details.show()
 

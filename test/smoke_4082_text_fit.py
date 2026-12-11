@@ -19,8 +19,27 @@ env = dict(os.environ, HOME=home, PYTHONPATH=SITE, QT_QPA_PLATFORM="offscreen")
 CHILD = r'''
 import os, sys, time
 sys.path.insert(0, %r)
-from PyQt5.QtWidgets import (QComboBox, QStyle, QApplication, QTreeWidget, QTableWidget, QTreeView, QMenu, QAbstractButton, QAbstractScrollArea, QLabel, QTabBar)
+from PyQt5.QtWidgets import (QWidget, QComboBox, QStyle, QApplication, QTreeWidget, QTableWidget, QTreeView, QMenu, QAbstractButton, QAbstractScrollArea, QLabel, QTabBar)
 from PyQt5.QtCore import Qt
+# Row 245: an exception raised inside a Qt event handler does not crash the app and does not
+# turn a test red -- PyQt prints the traceback and carries on, so the feature it guarded is
+# silently dead. This catches every one of those and makes the run fail on it.
+import traceback as _tb
+_QT_ERRORS = []
+def _handler(mode, ctx, msg):
+    if "Traceback" in msg or "Error" in msg or "error" in msg:
+        _QT_ERRORS.append(msg.strip().splitlines()[-1][:160])
+from PyQt5.QtCore import qInstallMessageHandler
+qInstallMessageHandler(_handler)
+def _hook(t, v, tb):
+    where = ""
+    try:
+        fr = _tb.extract_tb(tb)[-1]
+        where = " at " + fr.filename.split("/zcode/")[-1] + ":" + str(fr.lineno)
+    except Exception:
+        pass
+    _QT_ERRORS.append("".join(_tb.format_exception_only(t, v)).strip()[:120] + where)
+sys.excepthook = _hook
 app = QApplication([])
 from zcode import i18n, theme
 theme.set_current("Z Light"); app.setStyleSheet(theme.qss("Z Light"))
@@ -227,6 +246,33 @@ for lang in ("en", "ar"):
         bad.append((lang, "link-click-wrong-node", _key, 0 if _cv.selected is None else 1, 0))
     _lq.hide()
 
+    # Row 244 (2): a tooltip grows to its text, so it does not clip the way a label does. The
+    # only thing it cannot outgrow is the screen: a tooltip wider than the display is cut by
+    # the display, and that is the case worth measuring.
+    from PyQt5.QtWidgets import QToolTip as _QTT
+    _tfm = _QTT.font()
+    from PyQt5.QtGui import QFontMetrics as _QFM
+    _m = _QFM(_tfm)
+    # the offscreen platform reports an 800px screen, so measuring against it would invent
+    # failures that a real 1366 laptop never shows. The narrowest screen we support is a
+    # constant, and the run prints it in the same line as the count.
+    SCREEN_MIN = 1366
+    _scr = SCREEN_MIN - 40
+    _tmut = bool(os.environ.get("TOOLTIP_MUTATION"))
+    for _wd in w.findChildren(QWidget):
+        if not _wd.isVisible():
+            continue
+        _tt = _wd.toolTip()
+        if _tmut:
+            _tt = "tooltip " * 120
+            _tmut = False
+        if not _tt.strip():
+            continue
+        checked += 1
+        _need = _m.boundingRect(_tt.replace("\n", " ")).width()
+        if _need > _scr:
+            bad.append((lang, "tooltip-wider-than-screen", _tt[:40], _need, _scr))
+
     # Row 239: a combo box is a text widget too. It does not elide and it does not wrap: the
     # current value is drawn from the left and simply stops at the arrow, and the drop-down
     # list is as wide as the box. Measured at the arrow's real width, not a guess.
@@ -313,7 +359,10 @@ for lang in ("en", "ar"):
         if need > have:
             bad.append((lang, "menu", widest, need, have))
 
-print("CHECKED %%d" %% checked, flush=True)
+print("EXCEPTIONS %%d" %% len(_QT_ERRORS), flush=True)
+for _e in _QT_ERRORS[:10]:
+    print("QT-EXC %%s" %% _e, flush=True)
+print("CHECKED %%d  (screen assumed %%d px, printed so the number carries its set)" %% (checked, 1366), flush=True)
 print("BAD %%d" %% len(bad), flush=True)
 for b in bad[:12]:
     print("CASE %%s %%s %%r need=%%d have=%%d" %% b, flush=True)
@@ -335,6 +384,8 @@ ch = next((l for l in out.splitlines() if l.startswith("CHECKED")), "")
 bd = next((l for l in out.splitlines() if l.startswith("BAD")), "")
 cases = [l for l in out.splitlines() if l.startswith("CASE")]
 ck(ch and int(ch.split()[1]) > 20, "the window was walked and the headers were measured", ch)
+ck(len(_QT_ERRORS) == 0, "no exception was raised and swallowed inside an event handler",
+   str(len(_QT_ERRORS)) + " swallowed")
 ck(bd == "BAD 0", "no header or menu entry is wider than the space it is given", "; ".join(cases[:4]))
 print("%d checks, %d failed" % (2, bad))
 sys.exit(1 if bad else 0)

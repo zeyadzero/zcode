@@ -13,7 +13,7 @@ import re
 
 from PyQt5.QtCore import Qt, QSettings, QTimer, QEvent
 from PyQt5.QtGui import QColor, QFont, QFontMetrics, QKeySequence
-from PyQt5.QtWidgets import (QCompleter, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QLineEdit,
+from PyQt5.QtWidgets import (QAbstractScrollArea, QCompleter, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QLineEdit,
                              QComboBox, QListWidget, QListWidgetItem, QScrollArea, QFrame,
                              QSplitter, QCheckBox, QPlainTextEdit, QGridLayout, QFileDialog,
                              QMessageBox, QApplication, QSizePolicy, QShortcut, QTabWidget, QTabBar,
@@ -710,7 +710,12 @@ class CommandPanel(QWidget):
         # the column count has to follow the width of the pane that actually shows the page,
         # and that pane resizes without the panel itself being resized -- watching the panel
         # alone left a wide window showing one column per row
-        if getattr(self, "scroll", None) is not None and obj is self.scroll.viewport() \
+        # getattr with a default does not help here: QWidget has a method called scroll, so a
+        # panel that has not built its scroll area yet answers with the method and the call
+        # below raises -- inside an event filter, where PyQt prints it and carries on, so the
+        # reflow was silently dead. Ask what the attribute is, not whether it exists.
+        _sc = getattr(self, "scroll", None)
+        if isinstance(_sc, QAbstractScrollArea) and obj is _sc.viewport() \
                 and ev.type() == ev.Resize:
             if getattr(self, "_relayout_timer", None) is not None and \
                     self.grid_cols() != getattr(self, "_built_cols", None):
