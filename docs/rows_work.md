@@ -135,3 +135,10 @@
   (max 0.307, mean 0.297), against the 2-3 s freeze the row was opened on.
 - boundary written in the row: measured on Xvfb on this box, not on his screen; his machine's number is not measured
   and the row does not claim one.
+
+## row 131 -- Redis checked against a live server -- CLOSED 11 Dec 21:23
+- test: `test/test_rows_131_redis.py` -- 14 checks / 0 failed. Starts the real `redis-server 6.0.16` binary
+  (extracted from the distro package) on port 6399, writes a string key with a TTL, a list and a hash, connects a
+  `DBBackend` of kind "Redis" the way the app does, and reads them through the Studio's own key browser:
+  correct types, TTL in seconds for the expiring key, an em dash (not -1) for the key that never expires, `user:*`
+  narrows the list, and `redis_value` returns the readable value. redis-py is 8.1.0 (the row's stated gap).
