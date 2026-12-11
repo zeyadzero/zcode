@@ -249,3 +249,11 @@
 - Green: 24 ticks in 1.2 s for each of the four calls; 5 checks / 0 failures.
 - Red by injection (no defect to revert): dialog `exec_` replaced by `time.sleep(1.2)` → 0 ticks, the same check fails.
 - First run failed for a real reason worth keeping: with no backend in `_backends` the four functions return before opening anything (0.0 s, 0 ticks) — a harness that "measured" nothing.
+
+## 23:25 — row 66: long file and wide line measured, one real defect found and fixed
+- `test/test_rows_66_longfile.py`: 1200 lines -> card 488x32,563 px, 1201 of 1201 lines, png 3,856,602 bytes.
+- Wide line: pre-fix the 5000-char line was CUT — 3 rows only, tail off the card. Cause: `SCI_SETWRAPMODE` was set before `resize` (read back as 0) and word wrap cannot break one long token.
+- Fix in `codeshot.py`: resize first, then set wrap; character wrap (mode 2) when the widest token does not fit the card. After: 22 rows for 3 lines, 2468x730, `THE_END_MARKER'` visible on the card.
+- `LAST_INFO.shown` now counts display rows, not document lines.
+- Red on pre-fix code: 3 failures. Green after: 7 checks / 0 failures.
+- Still open on the row: the from-line/to-line picker in the UI.

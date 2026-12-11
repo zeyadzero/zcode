@@ -31,8 +31,16 @@ def render_code_pixmap(editor, text, lang):
     longest = max((len(l) for l in text.splitlines()), default=10)
     w = min(max(fm.horizontalAdvance("x" * (longest + 8)), 420), MAX_W)
     ed.SendScintilla(ed.SCI_SETENDATLASTLINE, 0)
-    ed.SendScintilla(ed.SCI_SETWRAPMODE, 1)       # a line wider than the card wraps, never clips
+    widest_token = max((max((len(tok) for tok in l.split()), default=0)
+                        for l in text.splitlines()), default=0)
+    fits = fm.horizontalAdvance("x" * widest_token) <= (w - 8)
     ed.resize(w, PAGE_H)
+    # The wrap mode has to be set AFTER the resize: set before it, the view keeps the old width
+    # and the mode is not recomputed (measured 11 Dec -- mode read back as 2, but the 5000-char
+    # line still counted as one row). Word wrap cannot break one long token anyway, so a line
+    # whose widest token does not fit the card breaks at characters instead of running off it.
+    ed.SendScintilla(ed.SCI_SETWRAPMODE, 1 if fits else 2)   # 1 = word, 2 = character
+    QApplication.processEvents()
     lh = max(1, int(ed.SendScintilla(ed.SCI_TEXTHEIGHT, 0)))
     total_lines = int(ed.SendScintilla(ed.SCI_GETLINECOUNT))
     vis_total = int(ed.SendScintilla(ed.SCI_VISIBLEFROMDOCLINE, total_lines))   # rows after wrapping
@@ -58,7 +66,7 @@ def render_code_pixmap(editor, text, lang):
         y += take * lh
         first += max(1, take)
     ip.end()
-    LAST_INFO.update(lines=total_lines, shown=min(total_lines, rows), width=w, height=full_h)
+    LAST_INFO.update(lines=total_lines, shown=min(vis_total, rows), rows=vis_total, width=w, height=full_h)
     ed.deleteLater()
 
     W, H = inner.width() + PAD * 2, inner.height() + TOP + FOOT + PAD
