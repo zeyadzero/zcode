@@ -21,14 +21,20 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, "src"))
 
-home = tempfile.mkdtemp(prefix="zc-frame-")
+# a fixed, user-looking home: a mkdtemp name ("zc-frame-xxxx") ends up inside the
+# explorer's path bar in the picture, and a rig path may not appear in a frame
+home = os.path.join(os.path.expanduser("~"), "zeyad")
+if os.path.isdir(home):
+    import shutil
+    shutil.rmtree(home, ignore_errors=True)
+os.makedirs(os.path.join(home, "projects"), exist_ok=True)
 os.environ["XDG_CONFIG_HOME"] = os.path.join(home, "cfg")
 os.environ["HOME"] = home
 os.environ["PS1"] = "zeyad@zc:~$ "   # the terminal must not show the build machine's user@host
 # interactive bash ignores an exported PS1 and reads its rc file, so the throwaway HOME
 # gets one: the prompt inside the frame is the user's, not the rig's
 with open(os.path.join(home, ".bashrc"), "w") as _f:
-    _f.write("export PS1='zeyad@zc:~$ '\ncd ~\n")
+    _f.write("export PS1='zeyad@zc:~/projects/shop-api$ '\ncd ~/projects/shop-api\n")
 os.makedirs(os.environ["XDG_CONFIG_HOME"], exist_ok=True)
 
 from PyQt5.QtWidgets import QApplication, QMessageBox  # noqa: E402
@@ -59,7 +65,9 @@ try:
     w._recent_roots = lambda: []
 except Exception as e:
     print("recents:", e)
-w.resize(1360, 840)
+W = int(os.environ.get("ZC_W", "1360"))
+H = int(os.environ.get("ZC_H", "840"))
+w.resize(W, H)
 w.show()
 
 
@@ -88,7 +96,7 @@ def shot(path, title):
 
 
 # row 51: the window right after startup, before anything was clicked
-shot("/downloads/reports/r51-startup-ar.png", "row 51 startup")
+shot(os.environ.get("ZC_OUT", "/downloads/reports/r51-startup-ar.png"), "row 51 startup")
 
 # row 82: the Command Center tab
 try:
@@ -109,7 +117,7 @@ except Exception as e:
 try:
     w.devcmd_panel.subtabs.setCurrentIndex(1)
     pump()
-    shot("/downloads/reports/r164-template-library-ar-scrot.png", "rows 53/56 template library")
+    shot(os.environ.get("ZC_LIB", "/downloads/reports/r164-template-library-ar-scrot.png"), "rows 53/56 template library")
 except Exception as e:
     print("library tab:", e)
 

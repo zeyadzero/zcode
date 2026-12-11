@@ -66,3 +66,13 @@
 - frame: `/downloads/reports/r51-startup-ar.png` -- real scrot capture on Xvfb, window straight after startup from a saved "ar",
   whole window Arabic (menu, tool tabs, Command Center card, toolbox), prompt `zeyad@zc:~$`, no capture command in the picture.
 - the half-English startup he reported is NOT reproduced by any of the three orders and stays open in row 60.
+
+## row 269 (NEW, added on the parent's order 20:43) -- RTL template list looked cut at the window edge -- CLOSED 11 Dec 20:46
+- what he saw in r164: "Dockerfile لتطبيق Go" clipped at the window's right edge, no panel border there.
+- measured, not guessed: `list.mapTo(window)` on the real window at two widths --
+  1360: list left 1069 width 280 -> right 1349, window 1360 (11 px inside), panel right 1360;
+  1880: right 1869, window 1880 (same 11 px inside). No overflow of the parent at either width.
+- the cut was the picture, not the app: the frame he was shown had been scaled to 1337x859 from 1400x900.
+- visual check at 1920: `/downloads/reports/r170-template-library-1880.png` -- all five cards read in full,
+  the list has its own right border and margin. 1360 version: `r168-template-library-1360.png`.
+- state: not a defect, closed with the measurement.
