@@ -83,3 +83,13 @@
   Checked on the real frame `r168-template-library-1360.png`, cropped at the path bar.
 - the prompt stays `zeyad@zc:~/projects/shop-api$`, and scrot still runs through os.system so no capture
   command is ever in the picture.
+
+## row 32 -- Runbook session header counted one row short (+ no way to delete a recording) -- CLOSED 11 Dec 21:09
+- test: `test/test_rows_32.py` -- measured through `RunbookPanel.refresh()`, not the helper: a crafted session with
+  5 events (a navigation command, a failed build, the retried build, an edit, a run) reads "5 خطوات" in the list and
+  puts 5 rows in the timeline under it. The old count is measured too: `clean_steps(rows)` without keep_failed = 4,
+  which is the defect the row was opened on.
+- second half: `delete_session()` added to the panel (a «حذف الجلسة» button): asks, names the two files, deletes
+  `<stamp>.jsonl` and `<stamp>.meta.json`, refreshes; a refused question keeps the file. 12 checks green.
+- frame: `/downloads/reports/r173-runbook-delete-ar.png` (real scrot capture on Xvfb, 1400x1000 screen so the timeline
+  has room; the list header reads «5 خطوات» and the five steps are on screen, and the new button is in the row).

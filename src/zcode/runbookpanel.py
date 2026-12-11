@@ -76,11 +76,15 @@ class RunbookPanel(QWidget):
         pv.clicked.connect(self.preview_selected)
         ex = QPushButton("External | متصفح خارجي")
         ex.clicked.connect(self.open_external)
+        dl = QPushButton("Delete session | حذف الجلسة")
+        dl.setObjectName("rbDelete")
+        dl.clicked.connect(self.delete_session)
         row2.addWidget(ob)
         row2.addWidget(pv)
         row2.addWidget(ex)
         row2.addWidget(rb)
         row2.addWidget(rf)
+        row2.addWidget(dl)
         lay.addLayout(row2)
         split = QSplitter(Qt.Vertical)
         self.list = QListWidget()
@@ -263,6 +267,36 @@ class RunbookPanel(QWidget):
                 json.dump(d, f, ensure_ascii=False)
         except Exception:
             pass
+
+    def delete_session(self):
+        """Remove the selected recording from the list and from disk.
+
+        Row 32: the panel could record a session and never drop one, so a wrong or empty
+        recording stayed in the list for good. The question names the session and says the
+        two files it deletes; nothing else in the folder is touched.
+        """
+        it = self.list.currentItem()
+        if it is None:
+            return
+        stamp = self._stamp_of(it)
+        title = it.text()
+        if not confirm.ask(self, "Delete session | حذف الجلسة",
+                           "Delete this recording? | تحذف التسجيل ده؟\n%s\n%s.jsonl · %s.meta.json"
+                           % (title, stamp, stamp)):
+            return
+        gone = 0
+        for ext in (".jsonl", ".meta.json"):
+            f = os.path.join(zrunbook.SESSIONS, stamp + ext)
+            try:
+                if os.path.exists(f):
+                    os.remove(f)
+                    gone += 1
+            except OSError as e:
+                self._set_state("could not delete | مش قادر يحذف: %s" % e)
+                return
+        self._log = None
+        self.refresh()
+        self._set_state("deleted | اتحذفت: %s  (%d)" % (stamp, gone))
 
     def refresh(self):
         self.list.clear()
