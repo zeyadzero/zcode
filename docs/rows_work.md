@@ -214,3 +214,9 @@
 - test: `test/test_rows_184.py` -- 25 checks / 0 failed on the real panel over a settings file with three saved
   machines: one bordered card per machine (3 cards), each with the name in bold, protocol + host:port on one line
   (elided for display, full text kept), the user, a state in plain words, and its own Connect button inside the card.
+
+## rows 67 and 68 -- F11 toggles in place; a popped-out tool follows the theme -- CLOSED 11 Dec 23:04
+- test: `test/test_rows_67_68.py` -- 10 checks / 0 failed on the real window. 67: F11 enters and leaves full screen and
+  an event filter on the window counts **zero** hide/show/close events across both toggles, with the same object still
+  holding its 57 tool tabs and the same current tab. 68: `detach_tool(title)` opens a second top-level window and its
+  stylesheet changes when the theme changes to Monokai (and is not empty).
