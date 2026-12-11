@@ -1380,7 +1380,7 @@
 "v": "help"
 },
 "-i {sec=1}": {
-"ar": "الثانية بين كل حزمة.",
+"ar": "عدد الثواني بين كل حزمة.",
 "src": "-i <interval> seconds between sending each packet",
 "v": "help"
 },
@@ -1441,17 +1441,20 @@
 "+short": {
 "ar": "بيطبع النتيجة بس.",
 "src": "+[no]short (Display nothing except short",
-"v": "help"
+"v": "help",
+"doc": "+[no]short"
 },
 "@{server=8.8.8.8}": {
 "ar": "بيسأل سيرفر `DNS` معيّن.",
 "src": "Usage: dig [@global-server] [domain] [q-type] [q-class] {q-opt}",
-"v": "help"
+"v": "help",
+"doc": "@global-server"
 },
 "+noall +answer": {
 "ar": "بيطبع قسم الإجابة بس.",
 "src": "+[no]answer (Control display of answer section)",
-"v": "help"
+"v": "help",
+"doc": "+[no]answer"
 },
 "+dnssec": {
 "ar": "بيطلب سجلات `DNSSEC`.",
