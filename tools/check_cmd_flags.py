@@ -17,6 +17,9 @@ import re
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+from zcode import devcmd_engine as E  # noqa: E402
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
 DATA = os.path.join(os.path.dirname(HERE), "src", "zcode", "data", "devops_command_ar.json")
@@ -63,11 +66,25 @@ def docs(cmd):
     return "\n".join(out)
 
 
-TOOLCMD = {"dnf": "dnf"}
+SKIP = {"sudo", "{", "echo", "printf", "for", "if", "while", "true", "export", "set", "|",
+        "cd", "type", "umask", "time", "history", "alias", "read", "ulimit", "jobs", "fg", "bg", "wait"}
+_TPL = {}
 
 
 def cmd_for(cid):
-    return CMDS.get(cid) or TOOLCMD.get(cid.split(":")[0], "")
+    """The program a command runs: CMDS first, else the first word of its template."""
+    if cid in CMDS:
+        return CMDS[cid]
+    if not _TPL:
+        for t in E.load_tools():
+            for c in t["cmds"]:
+                tpl = str(c["tpl"]).replace("{*}", " ")
+                for tok in tpl.split():
+                    if tok in SKIP or tok.startswith("{") or tok.startswith("-") or "}" in tok or "=" in tok:
+                        continue
+                    _TPL[c["id"]] = tok.strip("'\"")
+                    break
+    return _TPL.get(cid, "")
 
 
 def main(argv):

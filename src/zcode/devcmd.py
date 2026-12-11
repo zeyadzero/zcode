@@ -1595,6 +1595,10 @@ class CommandCard(QFrame):
                     a.setTextFormat(Qt.RichText)
                     a.setWordWrap(True)
                     iv.addWidget(a)
+                    if fd.get("at"):
+                        lv = QLabel("خيار عام" if fd["at"] == "global" else "بيتكتب بعد الأمر الفرعي")
+                        lv.setObjectName("dcFsrc")
+                        iv.addWidget(lv)
                     sl = QLabel(fd.get("src", ""))
                     sl.setObjectName("dcFsrc")
                     sl.setLayoutDirection(Qt.LeftToRight)

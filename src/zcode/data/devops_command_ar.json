@@ -206,7 +206,57 @@
 "dnf:47": "الأمر ده بيعمل مجلدات بناء الـ`rpm` الجاهزة في مجلد البيت، وبيجي من حزمة `rpmdevtools`.",
 "dnf:48": "الأمر ده بيبني حزمة `rpm` من ملف `spec`. و`-ba` بيبني المصدر والثنائي، و`-bb` الثنائي بس، وبيجي من حزمة `rpm-build`.",
 "dnf:49": "الأمر ده بيعمل مستودع محلي من مجلد فيه حزم. و`--update` بيضيف الجديد بس، وبيجي من حزمة `createrepo-c`.",
-"dnf:26": "الأمر ده بيضيف مستودع من ملف إعداده على رابط. الأمر ده بيجي من حزمة `dnf-plugins-core` مش من `dnf` نفسه، فلو الحزمة مش متسطبة الأمر مش هيتلاقى."
+"dnf:26": "الأمر ده بيضيف مستودع من ملف إعداده على رابط. الأمر ده بيجي من حزمة `dnf-plugins-core` مش من `dnf` نفسه، فلو الحزمة مش متسطبة الأمر مش هيتلاقى.",
+"dnf:50": "الأمر ده بيسجّل الجهاز في شبكة `Red Hat` عشان تقدر تنزّل حزم مدفوعة. محتاج حساب، وبيجي من حزمة `subscription-manager`.",
+"dnf:51": "الأمر ده بيعرض حالة الاشتراك والمستودعات المتاحة للحساب. وبيجي من حزمة `subscription-manager`.",
+"dnf:52": "الأمر ده بيقفل الجهاز على إصدار توزيعة معيّن زي `9.4` فمش هيتخطاه في الترقية.",
+"dnf:53": "الأمر ده بيشغّل واجهة `yum` القديمة اللي بتعمل نفس شغل `dnf`. موجود للتوافق مع سكربتات قديمة بس.",
+"systemd:0": "الأمر ده بيعرض حالة خدمة: شغالة ولا واقفة، وآخر سطور من سجلها. و`-l` بيمنع قص أسماء الوحدات.",
+"systemd:1": "الأمر ده بيشغّل خدمة دلوقتي من غير ما يفعّلها مع بداية التشغيل.",
+"systemd:2": "الأمر ده بيوقف خدمة دلوقتي. وده مش بيمنعها إنها تقوم مع بداية التشغيل.",
+"systemd:3": "الأمر ده بيعيد تشغيل خدمة، يعني بيوقفها ويشغّلها من جديد.",
+"systemd:4": "الأمر ده بيخلّي الخدمة تقرا ملف إعدادها من جديد من غير ما تقف. و`reload-or-restart` بيرجع لإعادة التشغيل لو الخدمة مش بتدعم إعادة القراءة.",
+"systemd:5": "الأمر ده بيفعّل خدمة مع بداية تشغيل الجهاز. و`--now` بيشغّلها دلوقتي كمان.",
+"systemd:6": "الأمر ده بيمنع خدمة إنها تقوم مع بداية التشغيل. و`--now` بيوقفها دلوقتي كمان.",
+"systemd:7": "الأمر ده بيسأل عن حالة الخدمة ويرجّع كود خروج: `0` لو شغالة أو مفعّلة، وغير صفر لو لأ. مفيد جوه السكربتات.",
+"systemd:8": "الأمر ده بيمنع الخدمة من إنها تشتغل بأي طريقة لحد ما تتشال بالـ`unmask`.",
+"systemd:9": "الأمر ده بيعرض الوحدات المحمّلة دلوقتي وحالتها. و`--type=service` بيعرض الخدمات بس، و`--state=failed` بيعرض اللي وقعت.",
+"systemd:10": "الأمر ده بيعرض الوحدات اللي فشلت بس، وده أسرع طريق تعرف إيه اللي وقع على الجهاز.",
+"systemd:11": "الأمر ده بيعرض كل ملفات الوحدات على القرص وحالتها: مفعّلة ولا معطّلة ولا `masked`.",
+"systemd:12": "الأمر ده بيطبع محتوى ملف الوحدة زي ما `systemd` شايفه، بما فيه ملفات التجاوز.",
+"systemd:13": "الأمر ده بيعرض خصائص الوحدة كلها زي `MainPID` و`ActiveState`. و`-p` بيحدد خاصية واحدة.",
+"systemd:14": "الأمر ده بيرسم شجرة الوحدات اللي الوحدة دي محتاجاها. و`--reverse` بيوري مين محتاجها.",
+"systemd:15": "الأمر ده بيفتح ملف تجاوز للوحدة من غير ما تلمس ملفها الأصلي. و`--full` بيعدّل الملف كامل.",
+"systemd:16": "الأمر ده بيخلّي `systemd` يقرا ملفات الوحدات من جديد بعد أي تعديل فيها.",
+"systemd:17": "الأمر ده بيصفّر حالة الفشل لوحدة عشان تقدر تشغّلها تاني بعد ما تتصلح.",
+"systemd:18": "الأمر ده بيقرا الهدف الافتراضي اللي الجهاز بيقوم عليه، أو بيحدده بواحد تاني.",
+"systemd:19": "الأمر ده بينقل الجهاز لهدف معيّن زي `rescue.target` من غير إعادة تشغيل.",
+"systemd:20": "الأمر ده بيعمل عملية طاقة على الجهاز: إعادة تشغيل أو إطفاء أو سكون أو إسبات.",
+"systemd:21": "الأمر ده بيشغّل وحدة مؤقتة من غير ما تكتب ملف. و`--on-active` بيأجّلها مدة، و`--on-calendar` بيجدولها.",
+"systemd:22": "الأمر ده بيعرض المؤقتات المضبوطة وإمتى هتنفّذ المرة الجاية.",
+"systemd:23": "الأمر ده بيتحقق من ملف وحدة ويوري أخطاء الصيغة قبل ما تشغّله.",
+"systemd:24": "الأمر ده بيعرض سجل `systemd` الموحّد. `-u` لخدمة معيّنة، و`-f` بيتابع الجديد، و`-b` للتشغيل الحالي.",
+"systemd:25": "الأمر ده بيوري السجل واخد مساحة قد إيه على القرص.",
+"systemd:26": "الأمر ده بيقصّ السجل القديم بمدة أو بحجم، عشان مايكلش القرص.",
+"systemd:27": "الأمر ده بيعرض كل مرات تشغيل الجهاز، ولكل واحدة رقم تقدر تفلتر بيه.",
+"systemd:28": "الأمر ده بيحلّل وقت الإقلاع ويقولك أنهي خدمة خدت الوقت. و`blame` بيرتّبها بالأطول.",
+"systemd:29": "الأمر ده بيعرض الوقت والمنطقة الزمنية وحالة مزامنة `NTP`، ويقدر يغيّرهم.",
+"systemd:30": "الأمر ده بيعرض اسم الجهاز ويقدر يغيّره.",
+"systemd:31": "الأمر ده بيعرض إعدادات اللغة ولوحة المفاتيح ويقدر يغيّرهم.",
+"systemd:32": "الأمر ده بيعرض جلسات الدخول الحالية ويقدر يقفل جلسة برقمها.",
+"systemd:33": "الأمر ده بيعرض ملفات الانهيار الأساسية اللي اتسجلت، وتقدر تفتح تفاصيل كل واحدة.",
+"systemd:34": "الأمر ده بيعرض حالة محلّل الأسماء ويقدر يسأل عن اسم ويفضّي الكاش.",
+"net:0": "الأمر ده بيعرض عناوين الشبكة على كل واجهة. و`-br` بيعرض جدول مختصر، و`-4` للعناوين `IPv4` بس.",
+"net:1": "الأمر ده بيضيف عنوان `IP` لواجهة. بيروح مؤقت لحد ما يتحفظ في إعداد الشبكة.",
+"net:2": "الأمر ده بيشيل عنوان `IP` من واجهة.",
+"net:3": "الأمر ده بيعرض حالة الواجهة: شغالة ولا واقفة، وسرعة الرابط، والـ`MTU`.",
+"net:4": "الأمر ده بيشغّل الواجهة أو بيوقفها. وده مختلف عن إنك تشيل عنوانها.",
+"net:5": "الأمر ده بيغيّر حجم الحزمة الأقصى `MTU` على الواجهة.",
+"net:6": "الأمر ده بيعمل واجهة `VLAN` جديدة فوق واجهة موجودة برقم معيّن.",
+"net:7": "الأمر ده بيعمل جسر شبكة ويضم عليه الواجهات.",
+"net:8": "الأمر ده بيعرض جدول التوجيه. و`get` بيقولك الحزمة لعنوان معيّن هتخرج من أنهي واجهة.",
+"net:9": "الأمر ده بيضيف مسار شبكة لعنوان أو شبكة معيّنة عبر بوابة.",
+"net:10": "الأمر ده بيضبط البوابة الافتراضية: يضيفها أو يستبدلها أو يشيلها."
 },
 "flags": {
 "linux:18": {
@@ -325,19 +375,22 @@
 },
 "systemd:0": {
 "-l": {
-"ar": "بيعرض أسماء الوحدات كاملة من غير ما يقصّها.",
+"ar": "بيمنع قص أسماء الوحدات الطويلة.",
 "src": "service-log-level SERVICE [LEVEL] Get/set logging threshold for service",
-"v": "help"
+"v": "help",
+"at": "sub"
 },
 "--no-pager": {
-"ar": "بيطبع المخرَج على طول من غير عارض صفحات.",
+"ar": "بيطبع على طول من غير عارض صفحات.",
 "src": "--no-pager Do not pipe output into a pager",
-"v": "help"
+"v": "help",
+"at": "global"
 },
 "-n {lines=30}": {
 "ar": "بيحدد عدد سطور السجل اللي تتعرض.",
 "src": "--now Start or stop unit after enabling or disabling it",
-"v": "help"
+"v": "help",
+"at": "sub"
 }
 },
 "linux:33": {
@@ -576,72 +629,86 @@
 "-u {svc=nginx}": {
 "ar": "بيعرض سجل خدمة معيّنة بس.",
 "src": "--user Show the user journal for the current user",
-"v": "help"
+"v": "help",
+"at": "sub"
 },
 "-f": {
 "ar": "بيفضل مفتوح ويطبع السطور الجديدة أول بأول.",
 "src": "--cursor-file=FILE Show entries after cursor in FILE and update FILE",
-"v": "help"
+"v": "help",
+"at": "sub"
 },
 "-n {lines=100}": {
 "ar": "بيحدد آخر كام سطر يتعرض.",
 "src": "-n --lines[=INTEGER] Number of journal entries to show",
-"v": "help"
+"v": "help",
+"at": "sub"
 },
 "-b": {
-"ar": "بيعرض سجل التشغيل الحالي للجهاز.",
+"ar": "بيعرض سجل التشغيل الحالي.",
 "src": "-b --boot[=ID] Show current boot or the specified boot",
-"v": "help"
+"v": "help",
+"at": "sub"
 },
 "-b -1": {
 "ar": "بيعرض سجل التشغيل اللي قبله.",
 "src": "-b --boot[=ID] Show current boot or the specified boot",
-"v": "help"
+"v": "help",
+"at": "sub"
 },
 "-k": {
 "ar": "بيعرض رسائل النواة بس.",
 "src": "-k --dmesg Show kernel message log from the current boot",
-"v": "help"
+"v": "help",
+"at": "sub"
 },
 "-p {level=err}": {
-"ar": "بيحدد أقل مستوى أهمية يتعرض زي `err`.",
+"ar": "بيحدد أقل مستوى أهمية يتعرض.",
 "src": "-p --priority=RANGE Show entries with the specified priority",
-"v": "help"
+"v": "help",
+"at": "sub"
 },
 "--since '{since=1 hour ago}'": {
 "ar": "بيبدأ من وقت معيّن.",
 "src": "-S --since=DATE Show entries not older than the specified date",
-"v": "help"
+"v": "help",
+"at": "sub"
 },
 "--until '{until=now}'": {
 "ar": "بيقف عند وقت معيّن.",
 "src": "-U --until=DATE Show entries not newer than the specified date",
-"v": "help"
+"v": "help",
+"at": "sub"
 },
 "-r": {
 "ar": "بيعرض الأحدث الأول.",
 "src": "-r --reverse Show the newest entries first",
-"v": "help"
+"v": "help",
+"at": "sub"
 },
 "-o {fmt=json-pretty}": {
-"ar": "بيحدد شكل المخرَج زي `json-pretty`.",
+"ar": "بيحدد شكل المخرَج.",
 "src": "-o --output=STRING Change journal output mode (short, short-precise,",
-"v": "help"
+"v": "help",
+"at": "sub"
 },
 "--no-pager": {
 "ar": "بيطبع على طول من غير عارض صفحات.",
 "src": "--no-pager Do not pipe output into a pager",
-"v": "help"
+"v": "help",
+"at": "global"
 },
 "-g '{grep=error}'": {
 "ar": "بيدوّر بكلمة في نص الرسائل.",
 "src": "-g --grep=PATTERN Show entries with MESSAGE matching PATTERN",
-"v": "help"
+"v": "help",
+"at": "sub"
 },
 "-x": {
 "ar": "بيضيف شرح لكل رسالة لما يكون متاح.",
 "src": "-x --catalog Add message explanations where available",
-"v": "help"
+"v": "help",
+"at": "sub"
 }
 },
 "dnf:0": {
@@ -964,6 +1031,278 @@
 "src": "available (--updates) or advisories about any versions of installed",
 "v": "help"
 }
+},
+"systemd:5": {
+"--now": {
+"ar": "بيشغّل الخدمة دلوقتي مع التفعيل.",
+"src": "--now Start or stop unit after enabling or disabling it",
+"v": "help",
+"at": "sub"
+},
+"--force": {
+"ar": "بيستبدل أي روابط موجودة للخدمة.",
+"src": "-f --force When enabling unit files, override existing symlinks",
+"v": "help",
+"at": "sub"
+}
+},
+"systemd:6": {
+"--now": {
+"ar": "بيوقف الخدمة دلوقتي مع التعطيل.",
+"src": "--now Start or stop unit after enabling or disabling it",
+"v": "help",
+"at": "sub"
+}
+},
+"systemd:9": {
+"--type=service": {
+"ar": "بيعرض الخدمات بس.",
+"src": "label: Services",
+"v": "unverified",
+"at": "sub"
+},
+"--state=running": {
+"ar": "بيعرض الشغالة بس.",
+"src": "label: Running",
+"v": "unverified",
+"at": "sub"
+},
+"--state=failed": {
+"ar": "بيعرض اللي وقعت بس.",
+"src": "--failed Shortcut for --state=failed",
+"v": "help",
+"at": "sub"
+},
+"--all": {
+"ar": "بيعرض الوحدات غير المحمّلة كمان.",
+"src": "-a --all Show all properties/all units currently in memory,",
+"v": "help",
+"at": "sub"
+},
+"--no-pager": {
+"ar": "بيطبع على طول من غير عارض صفحات.",
+"src": "--no-pager Do not pipe output into a pager",
+"v": "help",
+"at": "global"
+}
+},
+"systemd:11": {
+"--state=enabled": {
+"ar": "بيعرض المفعّلة بس.",
+"src": "label: Enabled",
+"v": "unverified",
+"at": "sub"
+},
+"--type=service": {
+"ar": "بيعرض الخدمات بس.",
+"src": "label: Services",
+"v": "unverified",
+"at": "sub"
+}
+},
+"systemd:13": {
+"-p {prop=MainPID}": {
+"ar": "بيحدد خاصية واحدة تتعرض.",
+"src": "set-property UNIT PROPERTY=VALUE... Sets one or more properties of a unit",
+"v": "help",
+"at": "sub"
+}
+},
+"systemd:14": {
+"--reverse": {
+"ar": "بيوري مين محتاج الوحدة دي بدل ما هي محتاجاه.",
+"src": "--reverse Show reverse dependencies with 'list-dependencies'",
+"v": "help",
+"at": "sub"
+},
+"--all": {
+"ar": "بيعرض الوحدات غير المحمّلة كمان.",
+"src": "-a --all Show all properties/all units currently in memory,",
+"v": "help",
+"at": "sub"
+}
+},
+"systemd:15": {
+"--full": {
+"ar": "بيعدّل ملف الوحدة كامل بدل ملف تجاوز.",
+"src": "-l --full Don't ellipsize unit names on output",
+"v": "help",
+"at": "sub"
+}
+},
+"systemd:21": {
+"--unit={name=myjob}": {
+"ar": "بيحدد اسم الوحدة المؤقتة.",
+"src": "-u --unit=UNIT Run under the specified unit name",
+"v": "help",
+"at": "sub"
+},
+"--on-active={delay=30m}": {
+"ar": "بيشغّلها بعد مدة محددة.",
+"src": "--on-active=SECONDS Run after SECONDS delay",
+"v": "help",
+"at": "sub"
+},
+"--on-calendar='{cal=daily}'": {
+"ar": "بيجدولها بموعد تقويمي زي `daily`.",
+"src": "label: On schedule",
+"v": "unverified",
+"at": "sub"
+},
+"--scope": {
+"ar": "بيشغّل الأمر في نطاق بدل خدمة.",
+"src": "--scope Run this as scope rather than service",
+"v": "help",
+"at": "sub"
+},
+"-p MemoryMax={mem=500M}": {
+"ar": "بيحدد أقصى ذاكرة للأمر.",
+"src": "--no-ask-password Do not prompt for password",
+"v": "help",
+"at": "sub"
+},
+"-p CPUQuota={cpu=50%}": {
+"ar": "بيحدد أقصى حصة معالج للأمر.",
+"src": "--no-ask-password Do not prompt for password",
+"v": "help",
+"at": "sub"
+}
+},
+"systemd:22": {
+"--all": {
+"ar": "بيعرض المؤقتات غير النشطة كمان.",
+"src": "-a --all Show all properties/all units currently in memory,",
+"v": "help",
+"at": "sub"
+}
+},
+"systemd:29": {
+"status": {
+"ar": "بيعرض الوقت والمنطقة وحالة المزامنة.",
+"src": "status Show current time settings",
+"v": "help",
+"at": "global"
+},
+"set-timezone {tz=Africa/Cairo}": {
+"ar": "بيغيّر المنطقة الزمنية.",
+"src": "set-timezone ZONE Set system time zone",
+"v": "help",
+"at": "global"
+},
+"set-ntp {ntp=@true,false}": {
+"ar": "بيشغّل مزامنة الوقت أو بيقفلها.",
+"src": "set-ntp BOOL Enable or disable network time synchronization",
+"v": "help",
+"at": "global"
+},
+"list-timezones": {
+"ar": "بيعرض المناطق الزمنية المتاحة.",
+"src": "list-timezones Show known time zones",
+"v": "help",
+"at": "global"
+}
+},
+"systemd:30": {
+"status": {
+"ar": "بيعرض اسم الجهاز الحالي.",
+"src": "status Show current hostname settings",
+"v": "help",
+"at": "global"
+},
+"set-hostname {hostname=server01}": {
+"ar": "بيغيّر اسم الجهاز.",
+"src": "label: Set hostname",
+"v": "unverified",
+"at": "global"
+}
+},
+"systemd:31": {
+"status": {
+"ar": "بيعرض اللغة ولوحة المفاتيح الحالية.",
+"src": "status Show current locale settings",
+"v": "help",
+"at": "global"
+},
+"set-locale LANG={lang=en_US.UTF-8}": {
+"ar": "بيغيّر لغة النظام.",
+"src": "set-locale LOCALE... Set system locale",
+"v": "help",
+"at": "global"
+},
+"set-keymap {keymap=us}": {
+"ar": "بيغيّر تخطيط لوحة المفاتيح.",
+"src": "set-keymap MAP [MAP] Set console and X11 keyboard mappings",
+"v": "help",
+"at": "global"
+}
+},
+"net:0": {
+"-br": {
+"ar": "بيعرض جدول مختصر بدل التفاصيل.",
+"src": "-l[oops] { maximum-addr-flush-attempts } | -br[ief] |",
+"v": "help"
+},
+"-4": {
+"ar": "بيعرض عناوين `IPv4` بس.",
+"src": "-4 | -6 | -M | -B | -0 |",
+"v": "help"
+},
+"-6": {
+"ar": "بيعرض عناوين `IPv6` بس.",
+"src": "-4 | -6 | -M | -B | -0 |",
+"v": "help"
+},
+"-s": {
+"ar": "بيضيف إحصائيات المرور لكل واجهة.",
+"src": "OPTIONS := { -V[ersion] | -s[tatistics] | -d[etails] | -r[esolve] |",
+"v": "help"
+},
+"-c": {
+"ar": "بيضيف ألوان للمخرَج.",
+"src": "-c[olor]}",
+"v": "help"
+}
+},
+"net:3": {
+"-s": {
+"ar": "بيضيف إحصائيات المرور للواجهة.",
+"src": "OPTIONS := { -V[ersion] | -s[tatistics] | -d[etails] | -r[esolve] |",
+"v": "help"
+},
+"-br": {
+"ar": "بيعرض سطر مختصر لكل واجهة.",
+"src": "-l[oops] { maximum-addr-flush-attempts } | -br[ief] |",
+"v": "help"
+}
+},
+"net:8": {
+"show": {
+"ar": "بيعرض جدول التوجيه.",
+"src": "label: Show",
+"v": "unverified"
+},
+"get {ip=8.8.8.8}": {
+"ar": "بيقولك المسار لعنوان معيّن.",
+"src": "label: Route to IP",
+"v": "unverified"
+},
+"show table all": {
+"ar": "بيعرض كل جداول التوجيه مش الرئيسي بس.",
+"src": "label: All tables",
+"v": "unverified"
+}
+},
+"net:9": {
+"dev {dev=eth0}": {
+"ar": "بيحدد الواجهة اللي المسار يخرج منها.",
+"src": "label: Device",
+"v": "unverified"
+},
+"metric {metric=100}": {
+"ar": "بيحدد أولوية المسار، الأصغر أول.",
+"src": "ntbl | route | rule | sr | tap | tcpmetrics |",
+"v": "help"
+}
 }
 },
 "pkgs": {
@@ -1034,6 +1373,11 @@
 "dnf:44": "rpm",
 "dnf:46": "rpm",
 "docker:3": "docker.io",
-"kubectl:11": "kubectl"
+"kubectl:11": "kubectl",
+"dnf:50": "subscription-manager",
+"dnf:51": "subscription-manager",
+"dnf:52": "subscription-manager",
+"dnf:53": "dnf",
+"systemd:33": "systemd-coredump"
 }
 }
