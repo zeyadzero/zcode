@@ -336,6 +336,7 @@ QLabel#dcHint { color: @mu; font-size: 12px; }
 QLabel#dcArd { color: @tx; font-size: 12px; }
 QLabel#dcFard { color: @tx; font-size: 12px; }
 QLabel#dcFsrc { color: @mu; font-size: 10px; }
+QLabel#dcPkg { color: @mu; font-size: 11px; }
 """
 
 
@@ -1456,6 +1457,12 @@ class CommandCard(QFrame):
             self.ardl.setWordWrap(True)
             self.ardl.setTextInteractionFlags(Qt.TextSelectableByMouse)
             self.lay.addWidget(self.ardl)
+            if cmd.get("pkg"):
+                pk = QLabel(ard_html("بيجي من حزمة `%s`." % cmd["pkg"]))
+                pk.setObjectName("dcPkg")
+                pk.setTextFormat(Qt.RichText)
+                pk.setWordWrap(True)
+                self.lay.addWidget(pk)
 
         self.pre = ClickLabel(on_click=lambda: panel.copy(self.plain))
         self.pre.setObjectName("dcCode")

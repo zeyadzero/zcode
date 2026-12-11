@@ -31,18 +31,20 @@ _DATA = None
 
 _AR_DESC = None
 _FLAGS = None
+_PKGS = {}
 
 
 def ar_descs():
-    global _AR_DESC, _FLAGS
+    global _AR_DESC, _FLAGS, _PKGS
     if _AR_DESC is None:
         try:
             with open(AR_DESC_PATH, "r", encoding="utf-8") as f:
                 d = json.load(f)
             _AR_DESC = d.get("cmds", {})
             _FLAGS = d.get("flags", {})
+            _PKGS = d.get("pkgs", {})
         except (OSError, ValueError):
-            _AR_DESC, _FLAGS = {}, {}
+            _AR_DESC, _FLAGS, _PKGS = {}, {}, {}
     return _AR_DESC
 
 
@@ -50,6 +52,15 @@ def flag_descs(cid):
     """Per-flag Arabic: {flag: {"ar": ..., "src": ...}} for one command id."""
     return (json.load(open(AR_DESC_PATH, encoding="utf-8")).get("flags", {}).get(cid, {})
             if os.path.exists(AR_DESC_PATH) else {})
+
+
+def cmd_pkgs():
+    """{command id: package that provides the command} for commands the base package does not ship."""
+    try:
+        with open(AR_DESC_PATH, encoding="utf-8") as f:
+            return json.load(f).get("pkgs", {})
+    except (OSError, ValueError):
+        return {}
 
 
 def ar_desc(cid):
@@ -206,6 +217,7 @@ def parse_tool(meta, text, mac, opts_map):
         c["id"] = "%s:%d" % (tid, len(tool["cmds"]))
         c["ard"] = ar_desc(c["id"])
         c["fard"] = _FLAGS.get(c["id"], {})
+        c["pkg"] = _PKGS.get(c["id"], "")
         c["tool"] = tid
         tool["cmds"].append(c)
         if sec is None:
