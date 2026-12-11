@@ -16,6 +16,43 @@ SRC = os.path.join(os.path.dirname(HERE), "src", "zcode")
 KINDS = ("question", "warning", "information", "critical")
 
 
+def _literal(node, depth=0):
+    """The text a call site will show, as far as the source can tell.
+
+    Most of these sites wrap the string in the app's own T()/I() translator, and some glue a
+    value onto it. A translator call is still a literal. A glued value is measured with a
+    stand-in of the same shape, and the report says which sites needed one, so the number
+    never claims more than it read.
+    """
+    if depth > 4:
+        return None
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.Call):
+        name = getattr(node.func, "id", getattr(node.func, "attr", ""))
+        if name in ("T", "I", "tr") and node.args:
+            return _literal(node.args[0], depth + 1)
+        return None
+    if isinstance(node, ast.BinOp):
+        left = _literal(node.left, depth + 1)
+        right = _literal(node.right, depth + 1)
+        if left is None and right is None:
+            return None
+        if isinstance(node.op, ast.Add):
+            return (left or "") + (right or "")
+        if isinstance(node.op, ast.Mod):
+            return (left or "").replace("%s", "<value>")
+    if isinstance(node, ast.JoinedStr):
+        parts = []
+        for v in node.values:
+            if isinstance(v, ast.Constant):
+                parts.append(str(v.value))
+            else:
+                parts.append("<value>")
+        return "".join(parts)
+    return None
+
+
 def sites():
     out = []
     for name in sorted(os.listdir(SRC)):
@@ -23,7 +60,8 @@ def sites():
             continue
         path = os.path.join(SRC, name)
         try:
-            tree = ast.parse(open(path, encoding="utf-8").read())
+            src = open(path, encoding="utf-8").read()
+            tree = ast.parse(src)
         except SyntaxError:
             continue
         for node in ast.walk(tree):
@@ -36,9 +74,18 @@ def sites():
             if base != "QMessageBox":
                 continue
             args = node.args[1:]           # skip the parent
-            lits = [a.value for a in args if isinstance(a, ast.Constant) and isinstance(a.value, str)]
-            out.append({"where": "%s:%d" % (name, node.lineno), "kind": f.attr, "lits": lits,
-                        "n_args": len(args)})
+            title = _literal(args[0]) if args else None
+            # question/warning/information/critical all take (parent, title, text, ...)
+            text = _literal(args[1]) if len(args) > 1 else None
+            expr = (ast.get_source_segment(src, node) or "").replace("\n", " ")[:120]
+            if text is not None and "<value>" in text:
+                state = "standin"
+            elif text is not None:
+                state = "literal"
+            else:
+                state = "unreached"
+            out.append({"where": "%s:%d" % (name, node.lineno), "kind": f.attr,
+                        "title": title, "text": text, "state": state, "expr": expr})
     return out
 
 
@@ -55,8 +102,24 @@ def main():
         by_mod[m] = by_mod.get(m, 0) + 1
     print("BY MODULE " + " · ".join("%s %d" % (k, by_mod[k]) for k in sorted(by_mod, key=lambda k: -by_mod[k])[:8]), flush=True)
 
-    reach = [x for x in s if x["lits"]]
-    print("REACHED %d  NOT-REACHED %d  (sum %d)" % (len(reach), len(s) - len(reach), len(s)), flush=True)
+    lit = [x for x in s if x["state"] == "literal"]
+    sti = [x for x in s if x["state"] == "standin"]
+    unr = [x for x in s if x["state"] == "unreached"]
+    print("TEXT literal %d · standin %d · unreached %d  (sum %d)" %
+          (len(lit), len(sti), len(unr), len(s)), flush=True)
+    for x in unr:
+        print("UNREACHED %s %s :: %s" % (x["where"], x["kind"], x["expr"]), flush=True)
+    for x in sti:
+        print("STANDIN %s %s :: %s" % (x["where"], x["kind"], (x["text"] or "")[:70]), flush=True)
+    # a site whose text is built at run time still gets a box: the worst case it could carry.
+    # It is printed as UNREACHED above with its own module:line, so nothing is claimed as the
+    # real words -- the box only answers "does the longest thing this site can show fit".
+    WORST = ("permission denied: /var/spool/cron/crontabs/zeyad is not writable by this user; "
+             "run it as root or change the file mode | الصلاحية مرفوضة: الملف مش قابل للكتابة")
+    for x in unr:
+        x["text"] = WORST
+        x["title"] = x["title"] or "Z Code"
+    reach = lit + sti + unr
 
     if not os.environ.get("DISPLAY"):
         print("MEASURED none -- no DISPLAY, so nothing was opened and nothing is claimed", flush=True)
@@ -70,36 +133,36 @@ def main():
     app.setStyleSheet(theme.qss("Z Light"))
     checked = bad = 0
     for x in reach:
-        title = x["lits"][0] if len(x["lits"]) > 1 else ""
-        text = x["lits"][-1]
-        box = QMessageBox()
-        box.setIcon(getattr(QMessageBox, x["kind"].capitalize()))
-        box.setWindowTitle(title)
-        box.setText(text)
-        box.show()
-        app.processEvents()
-        if os.environ.get("DIALOG_MUTATION") and checked == 1:
-            # prove the check can fail: fix the first box smaller than its own text needs
-            box.setFixedSize(200, 40); app.processEvents()
-        checked += 1
-        d = box.rect()
-        lab = box.findChild(QLabel, "qt_msgbox_label")
-        if lab is not None and lab.isVisible():
-            need = lab.heightForWidth(lab.width())
-            if need > lab.height() + 2:
-                bad += 1
-                print("CASE %s text-clipped-in-dialog need=%d have=%d dialog=%dx%d" %
-                      (x["where"], need, lab.height(), d.width(), d.height()), flush=True)
-        for b in box.findChildren(QPushButton):
-            if not b.isVisible():
-                continue
-            br = b.mapTo(box, b.rect().bottomRight())
-            if br.x() > d.width() + 2 or br.y() > d.height() + 2:
-                bad += 1
-                print("CASE %s button-outside-dialog %r %d,%d dialog=%dx%d" %
-                      (x["where"], b.text()[:24], br.x(), br.y(), d.width(), d.height()), flush=True)
-        box.close()
-    print("MEASURED %d boxes · BAD %d" % (checked, bad), flush=True)
+        title = (x["title"] or "").split(" | ")[0].strip()
+        for text in [h.strip() for h in (x["text"] or "").split(" | ") if h.strip()]:
+          box = QMessageBox()
+          box.setIcon(getattr(QMessageBox, x["kind"].capitalize()))
+          box.setWindowTitle(title)
+          box.setText(text)
+          box.show()
+          app.processEvents()
+          if os.environ.get("DIALOG_MUTATION") and checked == 1:
+              # prove the check can fail: fix the first box smaller than its own text needs
+              box.setFixedSize(200, 40); app.processEvents()
+          checked += 1
+          d = box.rect()
+          lab = box.findChild(QLabel, "qt_msgbox_label")
+          if lab is not None and lab.isVisible():
+              need = lab.heightForWidth(lab.width())
+              if need > lab.height() + 2:
+                  bad += 1
+                  print("CASE %s text-clipped-in-dialog need=%d have=%d dialog=%dx%d" %
+                        (x["where"], need, lab.height(), d.width(), d.height()), flush=True)
+          for b in box.findChildren(QPushButton):
+              if not b.isVisible():
+                  continue
+              br = b.mapTo(box, b.rect().bottomRight())
+              if br.x() > d.width() + 2 or br.y() > d.height() + 2:
+                  bad += 1
+                  print("CASE %s button-outside-dialog %r %d,%d dialog=%dx%d" %
+                        (x["where"], b.text()[:24], br.x(), br.y(), d.width(), d.height()), flush=True)
+          box.close()
+    print("BOXES %d  SITES %d  BAD %d" % (checked, len(reach), bad), flush=True)
     print(("PASS" if not bad else "FAIL") + " every reachable dialog keeps its buttons inside its frame", flush=True)
     return 0 if not bad else 1
 

@@ -213,6 +213,18 @@ for lang in ("en", "ar"):
     for _k, _r in _rects.items():
         if _r.left() < -1 or _r.right() > _cv.width() + 1:
             bad.append((lang, "link-node-outside-canvas@300", _k, int(_r.right()), _cv.width()))
+    # the canvas moved into a scroll area, so a click has to still land on the node it is over:
+    # a scroll area re-parents the widget, and a hit test in the wrong coordinate space would
+    # silently open the details pane for the wrong node -- or for none
+    from PyQt5.QtCore import QPoint as _QP
+    from PyQt5.QtTest import QTest as _QT
+    _key = sorted(_rects)[0]
+    _rc = _rects[_key]
+    _QT.mouseClick(_cv, Qt.LeftButton, Qt.NoModifier, _QP(int(_rc.center().x()), int(_rc.center().y())))
+    app.processEvents(); time.sleep(0.15); app.processEvents()
+    checked += 1
+    if _cv.selected != _key:
+        bad.append((lang, "link-click-wrong-node", _key, 0 if _cv.selected is None else 1, 0))
     _lq.hide()
 
     # buttons: a button whose own width is fine can still be cut by the window it sits
