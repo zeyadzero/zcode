@@ -487,3 +487,26 @@ def restyle_window(widget):
     """Give a top-level window (popped-out panel, parentless dialog) the active sheet."""
     if widget is not None and _ROOT_QSS and widget.styleSheet() != _ROOT_QSS:
         widget.setStyleSheet(_ROOT_QSS)
+
+def dark_titlebar(widget):
+    """Ask the window manager to draw a dark title bar for this window.
+
+    The frame belongs to the window manager, so the app cannot colour it directly; the
+    convention every GTK/xfwm4 session understands is the _GTK_THEME_VARIANT property. Set
+    after the window is created, and re-set when it is shown again (a re-created X window
+    loses its properties).
+    """
+    if widget is None:
+        return False
+    try:
+        wid = int(widget.winId())
+    except Exception:
+        return False
+    try:
+        import subprocess
+        r = subprocess.run(["xprop", "-id", str(wid), "-f", "_GTK_THEME_VARIANT", "8u",
+                            "-set", "_GTK_THEME_VARIANT", "dark"],
+                           capture_output=True, timeout=3)
+        return r.returncode == 0
+    except Exception:
+        return False

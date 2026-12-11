@@ -29,8 +29,9 @@ def _skin(dlg):
     person sees when the app fails to start.
     """
     try:
-        from .theme import restyle_window
+        from .theme import restyle_window, dark_titlebar
         restyle_window(dlg)
+        dark_titlebar(dlg)
     except Exception:
         pass
     return dlg
@@ -110,6 +111,11 @@ class AskDialog(QDialog):
     def showEvent(self, ev):
         QDialog.showEvent(self, ev)
         self._ensure_primary_side()
+        try:
+            from .theme import dark_titlebar
+            dark_titlebar(self)
+        except Exception:
+            pass
 
     def exec_(self):
         ans = _test_answer()
@@ -168,6 +174,14 @@ class NoticeDialog(QDialog):
         lay.addLayout(row)
         self.setSizeGripEnabled(False)
         _skin(self)
+
+    def showEvent(self, ev):
+        QDialog.showEvent(self, ev)
+        try:
+            from .theme import dark_titlebar
+            dark_titlebar(self)
+        except Exception:
+            pass
 
     def exec_(self):
         if _test_answer():
