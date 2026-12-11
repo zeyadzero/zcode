@@ -182,3 +182,8 @@
 - built and proven on a real server: `test/test_rows_131_redis.py` 14 checks (string/list/hash, TTL in seconds, an em
   dash for a key that never expires, pattern narrowing) and `test/test_rows_23_redis_write.py` 27 checks for writing;
   frame `r175-redis-write-mode-ar.png`.
+
+## row 126 -- Theme, language and zoom survive a hard kill -- CLOSED 11 Dec 21:36
+- test: `test/test_rows_126.py` -- two processes on one settings file. The first sets Nord / ar / editor zoom 4 and
+  dies with `os._exit(0)` (no close, no clean shutdown); the second starts afterwards and reads back theme=Nord,
+  lang=ar, editor_zoom=4, and its editor opens at Scintilla zoom 4. 4 checks, 0 failed.
