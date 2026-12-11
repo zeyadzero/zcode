@@ -13,6 +13,7 @@ from PyQt5.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushBut
 from PyQt5.QtCore import Qt
 
 from .i18n import T, set_textT
+from . import confirm
 
 PRIMARY = "yes | نعم"
 SECONDARY = "no | لأ"
@@ -25,9 +26,15 @@ class AskDialog(QDialog):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(18, 16, 18, 14)
         lay.setSpacing(12)
-        self.body = QLabel(T(body) if " | " in body else body)
+        self.body_text_raw = T(body) if " | " in body else body
+        self.body = QLabel(self.body_text_raw)
         self.body.setWordWrap(True)
-        self.body.setTextFormat(Qt.RichText)
+        # markup only when the body actually carries it (ltr() does); plain text must
+        # never be parsed as HTML, and AutoText guessed wrong on an Arabic body with a
+        # <span> in the middle of it
+        self.body.setTextFormat(Qt.RichText if ("<div" in str(self.body_text_raw)
+                                                or "<span" in str(self.body_text_raw)
+                                                or "<b>" in str(self.body_text_raw)) else Qt.PlainText)
         self.body.setMinimumWidth(360)
         lay.addWidget(self.body, 1)
         row = QHBoxLayout()
@@ -96,3 +103,62 @@ def ask(parent, title, body, primary=PRIMARY, secondary=SECONDARY):
     """True when the operator confirms. Same call shape as QMessageBox.question."""
     d = AskDialog(parent, title, body, primary, secondary)
     return d.exec_() == QDialog.Accepted
+
+OK_WORD = "OK | تمام"
+
+
+class NoticeDialog(QDialog):
+    """A message with one way out, drawn by the app instead of the platform.
+
+    QMessageBox.warning/information/critical draw the same foreign chrome as the question
+    box did: grey, an icon, and a button that belongs to no other window here. This is the
+    same layout as the question, with one button. It never returns anything a caller acts
+    on - every call site in the tree ignores the answer - so the return is the dialog.
+    """
+
+    def __init__(self, parent, title, body, ok=OK_WORD):
+        QDialog.__init__(self, parent)
+        self.setWindowTitle(T(title) if " | " in title else title)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(18, 16, 18, 14)
+        lay.setSpacing(12)
+        self.body_text_raw = T(body) if " | " in body else body
+        self.body = QLabel(self.body_text_raw)
+        self.body.setWordWrap(True)
+        # markup only when the body actually carries it (ltr() does); plain text must
+        # never be parsed as HTML, and AutoText guessed wrong on an Arabic body with a
+        # <span> in the middle of it
+        self.body.setTextFormat(Qt.RichText if ("<div" in str(self.body_text_raw)
+                                                or "<span" in str(self.body_text_raw)
+                                                or "<b>" in str(self.body_text_raw)) else Qt.PlainText)
+        self.body.setMinimumWidth(360)
+        lay.addWidget(self.body, 1)
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        self.ok_btn = QPushButton()
+        set_textT(self.ok_btn, ok)
+        self.ok_btn.setDefault(True)
+        self.ok_btn.clicked.connect(self.accept)
+        row.addStretch(1)
+        row.addWidget(self.ok_btn)
+        lay.addLayout(row)
+        self.setSizeGripEnabled(False)
+
+
+def notice(parent, title, body, ok=OK_WORD):
+    """Show a message in the app's own dialog and wait for it to be read."""
+    dlg = NoticeDialog(parent, title, body, ok)
+    dlg.exec_()
+    return dlg
+
+def ltr(text):
+    """A Latin value shown inside an Arabic paragraph, kept in reading order.
+
+    Arabic runs right to left, so a path like /home/zeyad/out/report.pdf is laid out with
+    its leading "/" jumping to the end. An explicit left-to-right span keeps it readable;
+    the characters are invisible and a copy out of the dialog is still the plain value.
+    """
+    import html as _html
+    # a block element, not a span: Qt's rich text honours dir= on a block and ignores it on
+    # a span, and the path then had its leading "/" thrown to the end of the line (measured)
+    return ('<div dir="ltr" style="unicode-bidi:embed">%s</div>' % _html.escape(str(text)))

@@ -15,6 +15,7 @@ from PyQt5.QtCore import Qt
 from .panels import CmdRunner
 from .i18n import T
 from .logpanel import LogPanel
+from . import confirm
 
 LEVELS = ("emerg", "alert", "crit", "err", "warning", "notice", "info", "debug")
 _PRI = {"emerg": 0, "alert": 1, "crit": 2, "err": 3, "warning": 4, "notice": 5, "info": 6, "debug": 7}
@@ -304,7 +305,7 @@ class IncidentsPage(QWidget):
             with open(f, "w", encoding="utf-8") as fh:
                 fh.write(text + "\n")
         except OSError as e:
-            QMessageBox.warning(self, T("could not write the file | تعذّر كتابة الملف"), str(e))
+            confirm.notice(self, T("could not write the file | تعذّر كتابة الملف"), str(e))
             return
         from .savefeedback import saved
         saved(self, f, status=self.out, note=T("Markdown: opens in the editor, GitHub and any wiki"

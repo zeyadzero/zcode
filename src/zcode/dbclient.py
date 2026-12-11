@@ -1286,10 +1286,10 @@ class QueryTab(QWidget):
         try:
             size = os.path.getsize(path)
         except OSError as ex:
-            QMessageBox.warning(self, "SQL", T("تعذّرت قراءة الملف | cannot read: ") + str(ex))
+            confirm.notice(self, "SQL", T("تعذّرت قراءة الملف | cannot read: ") + str(ex))
             return
         if size > self._SQL_OPEN_MAX:
-            QMessageBox.warning(
+            confirm.notice(
                 self, "SQL",
                 "الملف كبير جدًا (%.1f MB) لمحرر الاستعلامات. افتحه في المحرر العادي | "
                 "file too large for the query editor (%.1f MB); open it in the code editor"
@@ -1299,7 +1299,7 @@ class QueryTab(QWidget):
             with open(path, "rb") as f:
                 raw = f.read()
         except OSError as ex:
-            QMessageBox.warning(self, "SQL", T("تعذّرت قراءة الملف | cannot read: ") + str(ex))
+            confirm.notice(self, "SQL", T("تعذّرت قراءة الملف | cannot read: ") + str(ex))
             return
         text = None
         for enc in ("utf-8", "utf-8-sig", "cp1256", "latin-1"):
@@ -1329,7 +1329,7 @@ class QueryTab(QWidget):
             with open(path, "w", encoding="utf-8") as f:
                 f.write(self.sql.text())
         except OSError as ex:
-            QMessageBox.warning(self, "SQL", T("الحفظ فشل | save failed: ") + str(ex))
+            confirm.notice(self, "SQL", T("الحفظ فشل | save failed: ") + str(ex))
             return
         from .savefeedback import saved
         saved(self, path, status=self.count)
@@ -2884,7 +2884,7 @@ class DBPanel(QWidget):
             try:
                 save_conns(rows)
             except Exception as ex:
-                QMessageBox.warning(self, "Save failed | فشل الحفظ", "%s" % ex)
+                confirm.notice(self, "Save failed | فشل الحفظ", "%s" % ex)
                 return
             self._reload()
             # select the new connection so Connect works right away
@@ -3191,7 +3191,7 @@ class DBPanel(QWidget):
         try:
             cols, rows = dbstudio.read_source(path)
         except Exception as e:
-            QMessageBox.warning(self, "Import | استيراد", "%s" % e)
+            confirm.notice(self, "Import | استيراد", "%s" % e)
             return
         types = dbstudio.infer_types(cols, rows)
         create = table is None
@@ -3208,7 +3208,7 @@ class DBPanel(QWidget):
         try:
             n = dbstudio.import_rows(b, name.strip(), cols, rows, create=create, types=types)
         except Exception as e:
-            QMessageBox.warning(self, "Import failed | فشل الاستيراد",
+            confirm.notice(self, "Import failed | فشل الاستيراد",
                                 "%s\n(rolled back, nothing changed) | (تم التراجع عن الكل ولم يتغير شيء)" % e)
             return
         try:
@@ -3227,7 +3227,7 @@ class DBPanel(QWidget):
         src = self._backends.get(conn_name)
         others = [n for n, bk in self._backends.items() if n != conn_name and bk.is_sql]
         if not src or not others:
-            QMessageBox.information(self, "Transfer | نقل",
+            confirm.notice(self, "Transfer | نقل",
                                     "اتصل بقاعدة SQL ثانية أولًا | connect to a second SQL connection first")
             return
         dst_name, ok = QInputDialog.getItem(self, "Transfer | نقل", "إلى اتصال | to connection:",
@@ -3242,7 +3242,7 @@ class DBPanel(QWidget):
         try:
             n = dbstudio.transfer_table(src, self._backends[dst_name], table, dst_table=new_name.strip())
         except Exception as e:
-            QMessageBox.warning(self, "Transfer failed | فشل النقل",
+            confirm.notice(self, "Transfer failed | فشل النقل",
                                 "%s\n(rolled back) | (تم التراجع عن الكل)" % e)
             return
         self.status.setText(T("✓ transferred %d rows to %s.%s | ✓ تم النقل إلى %s.%s (الصفوف: %d)" % (n, dst_name, new_name, dst_name, new_name, n)))
@@ -3258,7 +3258,7 @@ class DBPanel(QWidget):
         try:
             d = cls(b, self)
         except Exception as e:
-            QMessageBox.warning(self, "Admin | إدارة", "%s" % e)
+            confirm.notice(self, "Admin | إدارة", "%s" % e)
             return
         d.exec_()
 
@@ -3295,7 +3295,7 @@ class DBPanel(QWidget):
         try:
             definition = dbstudio.trigger_full_definition(b, trigger, table)
         except Exception as e:
-            QMessageBox.warning(self, "Trigger | المشغّل", "%s" % e)
+            confirm.notice(self, "Trigger | المشغّل", "%s" % e)
             return
         d = dbadminui.SqlObjectEditDialog(
             b, "trigger %s | %s" % (trigger, b.kind), trigger, definition,
@@ -3391,7 +3391,7 @@ class DBPanel(QWidget):
             sql = dbstudio.object_ddl(b, kind, name, table=ctx.get("table") or None,
                                       schema=ctx.get("schema") or "")
         except Exception as e:
-            QMessageBox.warning(self, T("التعريف | definition"), "%s" % e)
+            confirm.notice(self, T("التعريف | definition"), "%s" % e)
             return
         dlg = _SqlTextDialog(_pair_suffix("التعريف | definition", " - " + str(name)), sql, self)
         dlg.exec_()
@@ -3405,7 +3405,7 @@ class DBPanel(QWidget):
         try:
             rows = dbstudio.server_status(b)
         except Exception as e:
-            QMessageBox.warning(self, T("حالة الخادم | server status"), "%s" % e)
+            confirm.notice(self, T("حالة الخادم | server status"), "%s" % e)
             return
         dlg = _TableDialog(_pair_suffix("حالة الخادم | server status", " - " + str(conn_name)),
                            [T("الخاصية | property"), T("القيمة | value")], rows,
@@ -3415,7 +3415,7 @@ class DBPanel(QWidget):
     def open_compare(self):
         """Compare two databases that are both connected right now."""
         if len(self._backends) < 2:
-            QMessageBox.information(self, T("مقارنة قاعدتي بيانات | compare databases"),
+            confirm.notice(self, T("مقارنة قاعدتي بيانات | compare databases"),
                                     T("اتصل بقاعدتين أولًا، ثم افتح المقارنة | "
                                       "connect two databases first, then open the compare"))
             return
@@ -3430,7 +3430,7 @@ class DBPanel(QWidget):
         try:
             cols, rows, note = dbstudio.slow_queries(b)
         except Exception as e:
-            QMessageBox.warning(self, T("استعلامات بطيئة | slow queries"), "%s" % e)
+            confirm.notice(self, T("استعلامات بطيئة | slow queries"), "%s" % e)
             return
         dlg = _TableDialog(_pair_suffix("استعلامات بطيئة | slow queries", " - " + str(conn_name)),
                            cols, rows, note, self)
@@ -3445,7 +3445,7 @@ class DBPanel(QWidget):
         try:
             sql, cols, rows, msg = dbstudio.run_maintenance(b, table, op)
         except Exception as e:
-            QMessageBox.warning(self, T("صيانة الجدول | table maintenance"), "%s" % e)
+            confirm.notice(self, T("صيانة الجدول | table maintenance"), "%s" % e)
             return
         # decision 10 Dec 21:20: maintenance runs and there is no undo for it anywhere,
         # so the screen says it in the same line instead of letting the user find out
@@ -3465,7 +3465,7 @@ class DBPanel(QWidget):
         try:
             rows = dbstudio.dependencies(b, table, schema)
         except Exception as e:
-            QMessageBox.warning(self, T("التبعيات | dependencies"), "%s" % e)
+            confirm.notice(self, T("التبعيات | dependencies"), "%s" % e)
             return
         label = {"out": T("يشير إلى | points to"), "in": T("يشير إليه | pointed at by"),
                  "view": T("عرض | view"), "trigger": T("المشغّل | trigger"),
@@ -3853,10 +3853,10 @@ class DBPanel(QWidget):
             with open(path, "rb") as f:
                 head = f.read(16)
         except OSError as e:
-            QMessageBox.warning(self, "open database | افتح قاعدة", "%s" % e)
+            confirm.notice(self, "open database | افتح قاعدة", "%s" % e)
             return
         if head and head != b"SQLite format 3\x00":
-            QMessageBox.warning(self, "open database | افتح قاعدة",
+            confirm.notice(self, "open database | افتح قاعدة",
                                 "هذا الملف ليس قاعدة SQLite | this file is not an SQLite database: " + os.path.basename(path))
             return
         # the identity of a file database is its PATH: two files named app.db in
@@ -3939,7 +3939,7 @@ class DBPanel(QWidget):
         f.addRow(bb)
         if d.exec_():
             if not tname.text().strip():
-                QMessageBox.warning(self, "new table | جدول جديد", "اكتب اسم الجدول | type the table name first")
+                confirm.notice(self, "new table | جدول جديد", "اكتب اسم الجدول | type the table name first")
                 return
             cols = []
             for r in range(grid.rowCount()):
@@ -3953,7 +3953,7 @@ class DBPanel(QWidget):
                              bool(pk and pk.checkState() == Qt.Checked),
                              bool(nn and nn.checkState() == Qt.Checked)))
             if not cols:
-                QMessageBox.warning(self, "new table | جدول جديد", "اكتب عمود واحد على الأقل | add at least one column")
+                confirm.notice(self, "new table | جدول جديد", "اكتب عمود واحد على الأقل | add at least one column")
                 return
             sql = create_table_sql(tname.text().strip(), cols, sqlite_style=(b.kind == "SQLite"))
             try:
@@ -3967,7 +3967,7 @@ class DBPanel(QWidget):
                         self._populate_schema(it, name)
             except Exception as e:
                 self.status.setText(T("خطأ | error: %s" % e))
-                QMessageBox.warning(self, "new table | جدول جديد", "%s" % e)
+                confirm.notice(self, "new table | جدول جديد", "%s" % e)
 
     def _alter_add_column(self, conn, table):
         b = self._backends.get(conn)
@@ -4001,7 +4001,7 @@ class DBPanel(QWidget):
                     for r in rows:
                         w.writerow(["" if v is None else v for v in r])
             except OSError as ex:
-                QMessageBox.warning(self, "CSV", T("الحفظ فشل | save failed: ") + str(ex))
+                confirm.notice(self, "CSV", T("الحفظ فشل | save failed: ") + str(ex))
                 return
         elif fmt == "json":
             path, _ = QFileDialog.getSaveFileName(self, "JSON", "result.json", "JSON (*.json)")
@@ -4013,7 +4013,7 @@ class DBPanel(QWidget):
                                         [None if v is None else str(v) for v in r])) for r in rows],
                               f, indent=2, ensure_ascii=False, default=str)
             except OSError as ex:
-                QMessageBox.warning(self, "JSON", T("الحفظ فشل | save failed: ") + str(ex))
+                confirm.notice(self, "JSON", T("الحفظ فشل | save failed: ") + str(ex))
                 return
         elif fmt == "xlsx":
             path, _ = QFileDialog.getSaveFileName(self, "Excel", "result.xlsx", "Excel (*.xlsx)")
@@ -4022,7 +4022,7 @@ class DBPanel(QWidget):
             try:
                 write_xlsx(path, [str(c) for c in cols], rows)
             except Exception as ex:
-                QMessageBox.warning(self, "Excel", T("الحفظ فشل | save failed: ") + str(ex))
+                confirm.notice(self, "Excel", T("الحفظ فشل | save failed: ") + str(ex))
                 return
         else:
             table, ok = QInputDialog.getText(self, "SQL inserts", "table name | اسم الجدول:")
@@ -4036,7 +4036,7 @@ class DBPanel(QWidget):
                     f.write(inserts_sql(table.strip(), [str(c) for c in cols], rows,
                                         sqlite_style=self._backends.get(tab._conn, DBBackend({})).kind == "SQLite"))
             except OSError as ex:
-                QMessageBox.warning(self, "SQL", T("الحفظ فشل | save failed: ") + str(ex))
+                confirm.notice(self, "SQL", T("الحفظ فشل | save failed: ") + str(ex))
                 return
         from .savefeedback import saved
         saved(self, path, status=tab.count)

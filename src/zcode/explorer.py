@@ -13,6 +13,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QTreeView,
 from .fileicons import ZFileSystemModelMixin
 from .i18n import T
 from .ztrash import TRASH_ROOT
+from . import confirm
 
 
 class ZFileSystemModel(ZFileSystemModelMixin, QFileSystemModel):
@@ -226,7 +227,7 @@ class FileExplorer(QWidget):
     def _name_taken(self, path):
         """Say why nothing happened, instead of returning silently."""
         from .i18n import T, isolate
-        QMessageBox.information(
+        confirm.notice(
             self, T("name already used | هذا الاسم مستخدم"),
             T("There is already something with this name:\n%s"
               " | يوجد عنصر بهذا الاسم بالفعل:\n%s" % (isolate(path), isolate(path))))

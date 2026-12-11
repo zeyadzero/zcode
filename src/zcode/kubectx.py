@@ -11,6 +11,7 @@ from PyQt5.QtWidgets import (QWidget, QHBoxLayout, QLabel, QPushButton, QMenu,
                              QInputDialog, QMessageBox)
 
 from .i18n import T, set_textT
+from . import confirm
 
 
 def kubeconfig_paths(env=None):
@@ -153,7 +154,7 @@ class ContextBar(QWidget):
         try:
             self.use_context(name)
         except Exception as ex:
-            QMessageBox.warning(self, "Switch failed | فشل التبديل", str(ex))
+            confirm.notice(self, "Switch failed | فشل التبديل", str(ex))
 
     def show_namespaces(self):
         try:
@@ -180,4 +181,4 @@ class ContextBar(QWidget):
         try:
             self.set_namespace(ns)
         except Exception as ex:
-            QMessageBox.warning(self, "Switch failed | فشل التبديل", str(ex))
+            confirm.notice(self, "Switch failed | فشل التبديل", str(ex))

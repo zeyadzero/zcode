@@ -126,7 +126,7 @@ class SessionsDialog(QDialog):
         try:
             dbstudio.kill_session(self.backend, sid)
         except Exception as e:
-            QMessageBox.warning(self, "Kill | إنهاء", "%s" % e)
+            confirm.notice(self, "Kill | إنهاء", "%s" % e)
             return
         self.reload()
 
@@ -230,7 +230,7 @@ class UsersDialog(QDialog):
                                  host=host.text().strip() or None,
                                  roles=[r.strip() for r in roles.text().split(",") if r.strip()] or None)
         except Exception as e:
-            QMessageBox.warning(self, "Create user | إنشاء مستخدم", "%s" % e)
+            confirm.notice(self, "Create user | إنشاء مستخدم", "%s" % e)
             return
         self.reload()
 
@@ -269,7 +269,7 @@ class UsersDialog(QDialog):
             fn = dbstudio.grant_privs if grant else dbstudio.revoke_privs
             fn(self.backend, u, privs.text().strip(), db.text().strip() or "*", table.text().strip() or "*")
         except Exception as e:
-            QMessageBox.warning(self, "Grant/Revoke", "%s" % e)
+            confirm.notice(self, "Grant/Revoke", "%s" % e)
             return
         self._grants()
 
@@ -291,9 +291,9 @@ class UsersDialog(QDialog):
         try:
             dbstudio.set_password(self.backend, u, pw)
         except Exception as e:
-            QMessageBox.warning(self, "Password | كلمة المرور", "%s" % e)
+            confirm.notice(self, "Password | كلمة المرور", "%s" % e)
             return
-        QMessageBox.information(self, "Password | كلمة المرور", "✓ تم التغيير | changed")
+        confirm.notice(self, "Password | كلمة المرور", "✓ تم التغيير | changed")
 
     def _drop(self):
         u = self._sel_user()
@@ -305,7 +305,7 @@ class UsersDialog(QDialog):
         try:
             dbstudio.drop_user(self.backend, u)
         except Exception as e:
-            QMessageBox.warning(self, "Drop | حذف", "%s" % e)
+            confirm.notice(self, "Drop | حذف", "%s" % e)
             return
         self.reload()
 
@@ -369,7 +369,7 @@ class BackupDialog(QDialog):
                 self.backend, p, tables=tables,
                 progress=lambda t: self.status.setText("… %s" % t))
         except Exception as e:
-            QMessageBox.warning(self, "Backup | نسخ احتياطي", "%s" % e)
+            confirm.notice(self, "Backup | نسخ احتياطي", "%s" % e)
             return
         self.status.setText(T("✓ تم نسخ %d عنصر، %d صف/مفتاح | backed up %d objects, %d rows/keys → %s"
                             % (objs, rows, objs, rows, p)))
@@ -428,7 +428,7 @@ class RestoreDialog(QDialog):
             n = dbstudio.restore_database(self.backend, p,
                                           progress=lambda t: self.status.setText("… %s" % t))
         except Exception as e:
-            QMessageBox.warning(self, "Restore | استعادة", "%s" % e)
+            confirm.notice(self, "Restore | استعادة", "%s" % e)
             return
         self.status.setText(T("✓ تم تنفيذ %d عنصر/أمر | restored %d statements/objects" % (n, n)))
 
@@ -474,7 +474,7 @@ class RoutineEditDialog(QDialog):
             dbstudio.routine_apply(self.backend, self.name, self.rtype,
                                    self.sql.toPlainText(), old_sql=self.old_sql)
         except Exception as e:
-            QMessageBox.warning(self, "Apply | تطبيق",
+            confirm.notice(self, "Apply | تطبيق",
                                 "%s\n(the old definition was restored) | (تمت استعادة التعريف القديم)" % e)
             return
         set_textT(self.status, "✓ saved on the server | ✓ تم الحفظ على الخادم")
@@ -487,7 +487,7 @@ class RoutineEditDialog(QDialog):
         try:
             dbstudio.routine_drop(self.backend, self.name, self.rtype)
         except Exception as e:
-            QMessageBox.warning(self, "Drop | حذف", "%s" % e)
+            confirm.notice(self, "Drop | حذف", "%s" % e)
             return
         self.accept()
 
@@ -554,7 +554,7 @@ class RoutinesDialog(QDialog):
         try:
             definition = dbstudio.routine_definition(self.backend, name, rtype)
         except Exception as e:
-            QMessageBox.warning(self, "Routines | الإجراءات", "%s" % e)
+            confirm.notice(self, "Routines | الإجراءات", "%s" % e)
             return
         d = RoutineEditDialog(self.backend, name, rtype, definition, self)
         d.exec_()
@@ -626,7 +626,7 @@ class SqlObjectEditDialog(QDialog):
         try:
             self._apply_fn(self.sql.toPlainText(), old_sql=self.old_sql)
         except Exception as e:
-            QMessageBox.warning(self, "Apply | تطبيق",
+            confirm.notice(self, "Apply | تطبيق",
                                 "%s\n(the old definition was restored) | (تمت استعادة التعريف القديم)" % e)
             return
         set_textT(self.status, "✓ saved on the server | ✓ تم الحفظ على الخادم")
@@ -639,7 +639,7 @@ class SqlObjectEditDialog(QDialog):
         try:
             self._drop_fn()
         except Exception as e:
-            QMessageBox.warning(self, "Drop | حذف", "%s" % e)
+            confirm.notice(self, "Drop | حذف", "%s" % e)
             return
         self.accept()
 
@@ -690,7 +690,7 @@ class ViewsDialog(QDialog):
         try:
             definition = dbstudio.view_definition(self.backend, name)
         except Exception as e:
-            QMessageBox.warning(self, "Views", "%s" % e)
+            confirm.notice(self, "Views", "%s" % e)
             return
         b = self.backend
         d = SqlObjectEditDialog(
@@ -724,7 +724,7 @@ class ViewsDialog(QDialog):
         try:
             dbstudio.view_drop(self.backend, name)
         except Exception as e:
-            QMessageBox.warning(self, "Views", "%s" % e)
+            confirm.notice(self, "Views", "%s" % e)
             return
         self.reload()
 
@@ -796,7 +796,7 @@ class EventsDialog(QDialog):
         try:
             definition = dbstudio.event_definition(self.backend, name)
         except Exception as e:
-            QMessageBox.warning(self, "Events", "%s" % e)
+            confirm.notice(self, "Events", "%s" % e)
             return
         b = self.backend
         d = SqlObjectEditDialog(
@@ -813,7 +813,7 @@ class EventsDialog(QDialog):
         try:
             dbstudio.event_set_status(self.backend, name, enable=(st != "ENABLED"))
         except Exception as e:
-            QMessageBox.warning(self, "Events", "%s" % e)
+            confirm.notice(self, "Events", "%s" % e)
             return
         self.reload()
 
@@ -842,7 +842,7 @@ class EventsDialog(QDialog):
         try:
             dbstudio.event_drop(self.backend, name)
         except Exception as e:
-            QMessageBox.warning(self, "Events", "%s" % e)
+            confirm.notice(self, "Events", "%s" % e)
             return
         self.reload()
 
@@ -922,7 +922,7 @@ class SequencesTypesDialog(QDialog):
         try:
             dbstudio.create_sequence(self.backend, name.strip(), start, inc)
         except Exception as e:
-            QMessageBox.warning(self, "Sequences", "%s" % e)
+            confirm.notice(self, "Sequences", "%s" % e)
             return
         self.reload()
 
@@ -936,7 +936,7 @@ class SequencesTypesDialog(QDialog):
         try:
             dbstudio.sequence_restart(self.backend, name, v)
         except Exception as e:
-            QMessageBox.warning(self, "Sequences", "%s" % e)
+            confirm.notice(self, "Sequences", "%s" % e)
             return
         self.reload()
 
@@ -947,9 +947,9 @@ class SequencesTypesDialog(QDialog):
         try:
             v = dbstudio.sequence_value(self.backend, name)
         except Exception as e:
-            QMessageBox.warning(self, "Sequences", "%s" % e)
+            confirm.notice(self, "Sequences", "%s" % e)
             return
-        QMessageBox.information(self, "nextval", "nextval('%s') = %s" % (name, v))
+        confirm.notice(self, "nextval", "nextval('%s') = %s" % (name, v))
 
     def _drop_seq(self):
         name = self._sel_seq()
@@ -960,7 +960,7 @@ class SequencesTypesDialog(QDialog):
         try:
             dbstudio.drop_sequence(self.backend, name)
         except Exception as e:
-            QMessageBox.warning(self, "Sequences", "%s" % e)
+            confirm.notice(self, "Sequences", "%s" % e)
             return
         self.reload()
 
@@ -976,7 +976,7 @@ class SequencesTypesDialog(QDialog):
             dbstudio.create_enum_type(self.backend, name.strip(),
                                       [l.strip() for l in labels.split(",") if l.strip()])
         except Exception as e:
-            QMessageBox.warning(self, "Types", "%s" % e)
+            confirm.notice(self, "Types", "%s" % e)
             return
         self.reload()
 
@@ -990,6 +990,6 @@ class SequencesTypesDialog(QDialog):
         try:
             dbstudio.drop_type(self.backend, name)
         except Exception as e:
-            QMessageBox.warning(self, "Types", "%s" % e)
+            confirm.notice(self, "Types", "%s" % e)
             return
         self.reload()

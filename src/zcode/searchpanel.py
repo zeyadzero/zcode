@@ -3,6 +3,7 @@ import os
 import subprocess
 from .hint import need, say
 from .i18n import T
+from . import confirm
 from PyQt5.QtCore import QThread, pyqtSignal, Qt
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLineEdit,
                              QPushButton, QTreeWidget, QTreeWidgetItem, QLabel,
@@ -226,7 +227,7 @@ class SearchPanel(QWidget):
             msg += T(" - فشل %d | - %d failed" % (len(failed), len(failed)))
         self.status.setText(msg)
         if failed:
-            QMessageBox.warning(self, "Z Code", "\n".join(failed[:20]))
+            confirm.notice(self, "Z Code", "\n".join(failed[:20]))
         # the search that follows rewrites the status line, so the backup folder is
         # also told to the user in the shared box (full path, open folder)
         from .savefeedback import saved
@@ -267,17 +268,17 @@ class SearchPanel(QWidget):
         except (OSError, ValueError) as ex:
             done = os.path.join(bdir, "manifest.undone.json")
             if os.path.isfile(done):
-                QMessageBox.information(self, "Z Code", T(
+                confirm.notice(self, "Z Code", T(
                     "تم التراجع عن هذا الاستبدال من قبل | this replace was already undone"))
             else:
-                QMessageBox.warning(self, "Z Code", T(
+                confirm.notice(self, "Z Code", T(
                     "لا يوجد ملف مانيفست في %s، فلا يمكن إرجاع الملفات إلى مساراتها | "
                     "no manifest in %s, so there is no way back to the original paths" % (bdir, bdir)))
             return 0, 0
         files = data.get("files") or []
         root = data.get("root") or ""
         if not files:
-            QMessageBox.warning(self, "Z Code", T("المانيفست فاضي | the manifest is empty"))
+            confirm.notice(self, "Z Code", T("المانيفست فاضي | the manifest is empty"))
             return 0, 0
         shown = [e.get("path", "?") for e in files[:8]]
         note = "\n".join(shown)
@@ -295,7 +296,7 @@ class SearchPanel(QWidget):
             except (OSError, KeyError) as ex:
                 failed.append("%s: %s" % (e.get("path", "?"), ex))
         if failed:
-            QMessageBox.warning(self, "Z Code", "\n".join(failed[:20]))
+            confirm.notice(self, "Z Code", "\n".join(failed[:20]))
         if ok:
             # this backup is spent: mark it so the panel's undo button moves on to the
             # next one instead of putting the same files back twice

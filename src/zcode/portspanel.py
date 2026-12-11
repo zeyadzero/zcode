@@ -160,6 +160,6 @@ class PortsPanel(QWidget):
                 os.kill(int(pid.text()), signal.SIGTERM)
                 say(self, "Sent stop signal to PID %s. | أُرسلت إشارة إيقاف إلى PID %s." % (pid.text(), pid.text()))
             except OSError as ex:
-                QMessageBox.warning(self, "Z Code", str(ex))
+                confirm.notice(self, "Z Code", str(ex))
         self.refresh_ports()
         self.refresh_procs()

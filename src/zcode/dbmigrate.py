@@ -6,6 +6,7 @@ until run_migration() is called from the preview's apply button.
 Logic only, no Qt except the preview dialog at the bottom.
 """
 from .dbclient import qident, qtable
+from . import confirm
 
 _UNSET = object()
 
@@ -370,7 +371,7 @@ def preview_migration(backend, statements, parent=None, title="معاينة ال
         try:
             runner(backend, list(statements))
         except Exception as e:
-            QMessageBox.warning(d, "فشل التنفيذ | migration failed", "%s" % e)
+            confirm.notice(d, "فشل التنفيذ | migration failed", "%s" % e)
             return
         out["ok"] = True
         d.accept()

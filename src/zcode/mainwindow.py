@@ -1661,7 +1661,7 @@ class MainWindow(HubHost, QMainWindow):
                     ed.setText(f.read(4_000_000))
                 ed.setModified(False)
             except Exception as ex:
-                QMessageBox.warning(self, "Z Code", T("تعذر فتح الملف | cannot open:") + "\n" + str(ex))
+                confirm.notice(self, "Z Code", T("تعذر فتح الملف | cannot open:") + "\n" + str(ex))
                 ed.deleteLater()
                 return None
         ed._rainbow_timer.start()
@@ -2159,7 +2159,7 @@ class MainWindow(HubHost, QMainWindow):
                 self.open_path(paths[0])
                 self._show_preview_file(paths[1])
             except Exception as ex:
-                QMessageBox.warning(self, "Z Code", T("تعذر فتح Runbook | cannot open runbook:") + "\n" + str(ex))
+                confirm.notice(self, "Z Code", T("تعذر فتح Runbook | cannot open runbook:") + "\n" + str(ex))
             return
         for w in self._all_editors():
             if w.file_path == path:
@@ -2267,7 +2267,7 @@ class MainWindow(HubHost, QMainWindow):
                 self.preview.reload()
             self._runbook_tick(force=True)
         except Exception as ex:
-            QMessageBox.warning(self, "Z Code", T("تعذر الحفظ | cannot save:") + "\n" + str(ex))
+            confirm.notice(self, "Z Code", T("تعذر الحفظ | cannot save:") + "\n" + str(ex))
 
     def _rb_editors(self):
         for i in range(self.tabs.count()):
@@ -2352,7 +2352,7 @@ class MainWindow(HubHost, QMainWindow):
         try:
             remotefs.write_file(target, path, ed.text())
         except remotefs.RemoteError as ex:
-            QMessageBox.warning(self, "Z Code", T("remote save failed | فشل الحفظ عن بعد:") + "\n" + str(ex))
+            confirm.notice(self, "Z Code", T("remote save failed | فشل الحفظ عن بعد:") + "\n" + str(ex))
             return
         ed.setModified(False)
         self._update_tab_title(ed)
@@ -3399,13 +3399,13 @@ class MainWindow(HubHost, QMainWindow):
         repo = updater.get_repo(st)
         if not repo:
             if manual:
-                QMessageBox.information(self, T("Updates | التحديثات"), T(
+                confirm.notice(self, T("Updates | التحديثات"), T(
                     "No update repo is set yet. Open Help > Set update repo and enter owner/name. | "
                     "لم يُضبط مستودع التحديثات بعد. افتح مساعدة > ضبط مستودع التحديث وأدخل المالك/الاسم."))
             return
         if not updater.updates_enabled(st):
             if manual:
-                QMessageBox.information(self, T("Updates | التحديثات"), T(
+                confirm.notice(self, T("Updates | التحديثات"), T(
                     "Update checks are turned off. | فحص التحديثات معطّل."))
             return
         self._update_manual = manual
@@ -3442,12 +3442,12 @@ class MainWindow(HubHost, QMainWindow):
             return                      # the user pressed Later on this release
         if info.get("latest"):
             if manual:
-                QMessageBox.information(self, T("Updates | التحديثات"), T(
+                confirm.notice(self, T("Updates | التحديثات"), T(
                     "Z Code is up to date. | Z Code محدّث لآخر إصدار."))
             return
         if not info.get("deb_asset") or not info.get("sha_asset"):
             if manual:
-                QMessageBox.information(self, T("Updates | التحديثات"), T(
+                confirm.notice(self, T("Updates | التحديثات"), T(
                     "A newer release exists but it has no verified .deb package yet. | "
                     "يوجد إصدار أحدث لكن لا تتوفر له حزمة deb موثّقة بعد."))
             return
@@ -3521,7 +3521,7 @@ class MainWindow(HubHost, QMainWindow):
             proc = updater.install_deb(path)
         except Exception as e:
             self._update_restore_banner()
-            QMessageBox.warning(self, T("Updates | التحديثات"),
+            confirm.notice(self, T("Updates | التحديثات"),
                                 T("Install failed: %s | فشل التثبيت: %s" % (pick(str(e), "en"), pick(str(e), "ar"))))
             return
         # the admin prompt belongs to pkexec/terminal; keep the window out of
@@ -3545,12 +3545,12 @@ class MainWindow(HubHost, QMainWindow):
         self.statusBar().clearMessage()
         if code == 0:
             self.update_banner.hide()
-            QMessageBox.information(self, T("Updates | التحديثات"), T(
+            confirm.notice(self, T("Updates | التحديثات"), T(
                 "The new version is installed. Close Z Code and open it again to use it. | "
                 "تم تثبيت الإصدار الجديد. أغلق Z Code وافتحه من جديد لاستخدامه."))
         else:
             self._update_restore_banner()
-            QMessageBox.warning(self, T("Updates | التحديثات"), T(
+            confirm.notice(self, T("Updates | التحديثات"), T(
                 "Nothing was installed: the admin prompt was cancelled or refused, so this machine is unchanged. "
                 "Press Update to try again. | "
                 "لم يُثبَّت شيء: أُلغي طلب صلاحية المدير أو رُفض، والجهاز كما هو. "
@@ -3563,11 +3563,11 @@ class MainWindow(HubHost, QMainWindow):
         if getattr(self, "_update_busy", False):
             # a download or checksum failure the user asked for: never silent
             self._update_restore_banner()
-            QMessageBox.warning(self, T("Updates | التحديثات"), T(
+            confirm.notice(self, T("Updates | التحديثات"), T(
                 "The update was not installed: %s | لم يتم تثبيت التحديث: %s" % (en, ar)))
             return
         if getattr(self, "_update_manual", False):
-            QMessageBox.warning(self, T("Updates | التحديثات"),
+            confirm.notice(self, T("Updates | التحديثات"),
                                 T("Update check failed: %s | فشل فحص التحديث: %s" % (en, ar)))
         else:
             self.statusBar().showMessage(T("Update check failed | فشل فحص التحديث"), 5000)
@@ -3769,7 +3769,7 @@ class MainWindow(HubHost, QMainWindow):
         try:
             main_file, written = projectwizard.scaffold(tpl_id, name, root, git_init)
         except Exception as e:
-            QMessageBox.warning(self, T("New Project | مشروع جديد"),
+            confirm.notice(self, T("New Project | مشروع جديد"),
                                 T("failed to create the project: %s | فشل إنشاء المشروع: %s" % (e, e)))
             return
         self.open_folder(root)

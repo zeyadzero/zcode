@@ -24,6 +24,7 @@ from PyQt5.QtGui import QDesktopServices
 from PyQt5.QtWidgets import QApplication, QLabel, QLineEdit, QMessageBox, QPushButton
 
 from .i18n import T
+from . import confirm
 
 _OPEN = []          # keep each box alive until it is closed
 _FILE_MANAGERS = ("xdg-open", "gio", "nautilus", "dolphin", "thunar", "nemo", "pcmanfm", "caja")
@@ -49,10 +50,12 @@ def has_file_manager():
 
 
 def _no_fm(parent, path):
-    QMessageBox.information(
-        parent, T("no file manager | لا يوجد مدير ملفات"),
-        T("This system has no file manager to open a folder with. The path is:\n%s"
-          " | لا يوجد على هذا النظام مدير ملفات لفتح المجلد. المسار:\n%s" % (path, path)))
+    # the pair is picked first and the path goes in after: formatting a pair with a value
+    # that itself contains Arabic makes both sides look Arabic, and T() then hands back the
+    # whole bilingual string (seen on a frame with an Arabic file name)
+    _msg = T("This system has no file manager to open a folder with. The path is:\n%s"
+             " | لا يوجد على هذا النظام مدير ملفات لفتح المجلد. المسار:\n%s")
+    confirm.notice(parent, T("no file manager | لا يوجد مدير ملفات"), _msg % confirm.ltr(path))
 
 
 def _reveal(parent, path):

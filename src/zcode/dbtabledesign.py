@@ -124,7 +124,7 @@ class UndoLogDialog(QDialog):
             recs = self.records()
             rec = recs[0] if recs else None
         if rec is None:
-            QMessageBox.information(self, T("undo | رجّع"),
+            confirm.notice(self, T("undo | رجّع"),
                                     T("pick a row first | اختار صف الأول"))
             return False
         note_pair = rec.get("note", "") or ""
@@ -140,7 +140,7 @@ class UndoLogDialog(QDialog):
         try:
             dbmigrate.run_migration(self.backend, rec.get("undo") or [])
         except Exception as e:
-            QMessageBox.warning(self, T("undo | رجّع"), "%s" % e)
+            confirm.notice(self, T("undo | رجّع"), "%s" % e)
             return False
         ddlundo.mark_undone(rec)
         self._fill()
@@ -250,13 +250,13 @@ class NewTableDialog(QDialog):
     def _create(self):
         name, columns, pk, fks = self.spec()
         if not name or not columns:
-            QMessageBox.warning(self, "new table | جدول جديد",
+            confirm.notice(self, "new table | جدول جديد",
                                 "يلزم اسم وعمود واحد على الأقل | a name and at least one column")
             return
         try:
             sql = dbstudio.create_table_design(self.backend, name, columns, pk=pk, fks=fks)
         except Exception as e:
-            QMessageBox.warning(self, "failed | فشل", "%s" % e)
+            confirm.notice(self, "failed | فشل", "%s" % e)
             return
         self.created = (name, sql)
         self.accept()
@@ -460,7 +460,7 @@ class EditTableDialog(QDialog):
         """Run the newest record's undo statements, and say what it will restore first."""
         recs = ddlundo.pending(self._conn_name())
         if not recs:
-            QMessageBox.information(self, T("undo | رجّع"),
+            confirm.notice(self, T("undo | رجّع"),
                                     T("no destructive change is waiting for an undo | "
                                       "مفيش أمر هدّام مستني رجوع"))
             return
@@ -480,7 +480,7 @@ class EditTableDialog(QDialog):
         try:
             dbmigrate.run_migration(self.backend, rec.get("undo") or [])
         except Exception as e:
-            QMessageBox.warning(self, T("undo | رجّع"), "%s" % e)
+            confirm.notice(self, T("undo | رجّع"), "%s" % e)
             return
         ddlundo.mark_undone(rec)
         self._reload()
@@ -490,7 +490,7 @@ class EditTableDialog(QDialog):
         """Make the last undone change again — destructive, so it says what goes first."""
         recs = [] if os.environ.get("DDLUNDO_MUTATION") == "no-redo" else ddlundo.redoable(self._conn_name())
         if not recs:
-            QMessageBox.information(self, T("redo | كرّر"),
+            confirm.notice(self, T("redo | كرّر"),
                                     T("nothing has been undone, so there is nothing to make again | "
                                       "مفيش أمر اترجع، فمفيش حاجة تتكرر"))
             return
@@ -509,7 +509,7 @@ class EditTableDialog(QDialog):
         try:
             dbmigrate.run_migration(self.backend, rec.get("statements") or [])
         except Exception as e:
-            QMessageBox.warning(self, T("redo | كرّر"), "%s" % e)
+            confirm.notice(self, T("redo | كرّر"), "%s" % e)
             return
         ddlundo.mark_redone(rec)
         self._reload()
@@ -567,7 +567,7 @@ class EditTableDialog(QDialog):
                 ddlundo.record(self._conn_name(), self.table, what, statements,
                                undo, restores or "structure", note)
             except Exception as e:
-                QMessageBox.warning(self, "سجل التراجع | undo record",
+                confirm.notice(self, "سجل التراجع | undo record",
                                     "مقدرتش أكتب سجل التراجع فمش هعدّي الأمر: %s | "
                                     "could not write the undo record, so the change is stopped: %s" % (e, e))
                 return False
@@ -576,7 +576,7 @@ class EditTableDialog(QDialog):
                                                title="معاينة %s | preview %s" % (what, what)):
                 return False
         except Exception as e:
-            QMessageBox.warning(self, "فشل | failed", "%s" % e)
+            confirm.notice(self, "فشل | failed", "%s" % e)
             return False
         self._reload()
         try:
@@ -595,7 +595,7 @@ class EditTableDialog(QDialog):
                                           self.new_nn.isChecked(),
                                           self.new_default.text().strip() or None)
         except Exception as e:
-            QMessageBox.warning(self, "add column | إضافة عمود", "%s" % e)
+            confirm.notice(self, "add column | إضافة عمود", "%s" % e)
             return
         if self._apply(st, "إضافة عمود | add column"):
             self.new_name.clear()
@@ -603,7 +603,7 @@ class EditTableDialog(QDialog):
     def _alter_col(self, which):
         r = self.cols.currentRow()
         if r < 0:
-            QMessageBox.information(self, "العمود | column",
+            confirm.notice(self, "العمود | column",
                                     "اختر عمودًا من القائمة أولًا | select a column first")
             return
         name = self.cols.item(r, 0).text()
@@ -629,13 +629,13 @@ class EditTableDialog(QDialog):
                                                 not_null=not meta["not_null"])
                 self._apply(st, "تغيير NOT NULL | change NOT NULL")
         except Exception as e:
-            QMessageBox.warning(self, "فشل | failed", "%s" % e)
+            confirm.notice(self, "فشل | failed", "%s" % e)
 
     def _truncate(self):
         try:
             st = dbmigrate.sql_truncate(self.backend.kind, self.table)
         except Exception as e:
-            QMessageBox.warning(self, "truncate | تفريغ", "%s" % e)
+            confirm.notice(self, "truncate | تفريغ", "%s" % e)
             return
         try:
             undo, restores, note = ddlundo.capture_truncate(self.backend, self.table)
@@ -657,14 +657,14 @@ class EditTableDialog(QDialog):
         if not confirm.ask(self, "truncate | تفريغ", body):
             return
         if self._apply(st, "تفريغ الجدول | truncate table", undo=undo, restores=restores, note=note):
-            QMessageBox.information(self, "تم | done",
+            confirm.notice(self, "تم | done",
                                     "تم تفريغ %s | %s is empty now" % (self.table, self.table))
 
     def _drop_table(self):
         try:
             st = dbmigrate.sql_drop_table(self.backend.kind, self.table)
         except Exception as e:
-            QMessageBox.warning(self, "drop table | حذف الجدول", "%s" % e)
+            confirm.notice(self, "drop table | حذف الجدول", "%s" % e)
             return
         extra_note = ""
         try:
@@ -710,7 +710,7 @@ class EditTableDialog(QDialog):
         try:
             st = dbmigrate.sql_drop_column(self.backend.kind, self.table, name)
         except Exception as e:
-            QMessageBox.warning(self, "drop column | مسح عمود", "%s" % e)
+            confirm.notice(self, "drop column | مسح عمود", "%s" % e)
             return
         try:
             undo, restores, note = ddlundo.capture_drop_column(self.backend, self.table, name)
@@ -743,7 +743,7 @@ class EditTableDialog(QDialog):
         try:
             st = dbmigrate.sql_rename_table(self.backend.kind, self.table, new.strip())
         except Exception as e:
-            QMessageBox.warning(self, "rename | إعادة تسمية", "%s" % e)
+            confirm.notice(self, "rename | إعادة تسمية", "%s" % e)
             return
         if not self._apply(st, "إعادة تسمية الجدول | rename table"):
             return
@@ -764,7 +764,7 @@ class EditTableDialog(QDialog):
                                             where=self.idx_where.text().strip() or None,
                                             raw=self.idx_expr.isChecked())
         except Exception as e:
-            QMessageBox.warning(self, "create index | إنشاء فهرس", "%s" % e)
+            confirm.notice(self, "create index | إنشاء فهرس", "%s" % e)
             return
         if self._apply(st, "إنشاء فهرس | create index"):
             self.idx_name.clear()
@@ -778,7 +778,7 @@ class EditTableDialog(QDialog):
         try:
             st = dbmigrate.sql_drop_index(self.backend.kind, self.table, name)
         except Exception as e:
-            QMessageBox.warning(self, "drop index | حذف الفهرس", "%s" % e)
+            confirm.notice(self, "drop index | حذف الفهرس", "%s" % e)
             return
         try:
             undo, restores, note = ddlundo.capture_drop_index(self.backend, self.table, name)
@@ -808,7 +808,7 @@ class EditTableDialog(QDialog):
                                               expr=self.con_expr.text(), ref_table=self.con_ref.text().strip() or None,
                                               ref_cols=refc, on_delete=self.con_del.currentText() or None)
         except Exception as e:
-            QMessageBox.warning(self, "add constraint | إضافة قيد", "%s" % e)
+            confirm.notice(self, "add constraint | إضافة قيد", "%s" % e)
             return
         if self._apply(st, "إضافة قيد | add constraint"):
             for w in (self.con_name, self.con_cols, self.con_expr, self.con_ref, self.con_refcols):
@@ -822,7 +822,7 @@ class EditTableDialog(QDialog):
         try:
             st = dbmigrate.sql_drop_constraint(self.backend.kind, self.table, name, typ)
         except Exception as e:
-            QMessageBox.warning(self, "drop constraint | مسح قيد", "%s" % e)
+            confirm.notice(self, "drop constraint | مسح قيد", "%s" % e)
             return
         try:
             undo, restores, note = ddlundo.capture_drop_constraint(self.backend, self.table, name, typ)
@@ -842,6 +842,6 @@ class EditTableDialog(QDialog):
         try:
             dbstudio.validate_constraint(self.backend, self.table, self.cons.item(r, 0).text())
         except Exception as e:
-            QMessageBox.warning(self, "validate | تحقق", "%s" % e)
+            confirm.notice(self, "validate | تحقق", "%s" % e)
             return
-        QMessageBox.information(self, "validate | تحقق", "OK")
+        confirm.notice(self, "validate | تحقق", "OK")

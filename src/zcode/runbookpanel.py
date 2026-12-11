@@ -12,6 +12,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QScrollA
 from . import zrunbook
 from .hint import need, say
 from .i18n import T
+from . import confirm
 
 
 class RunbookPanel(QWidget):
@@ -322,7 +323,7 @@ class RunbookPanel(QWidget):
             self.start_btn.setEnabled(True)
             self.stop_btn.setEnabled(False)
             self._set_state(T('<span style="color:#E5484D">فشل بدء التسجيل | could not start recording: %s</span>' % e))
-            QMessageBox.warning(self, "Runbook", "فشل بدء التسجيل | could not start recording:\n%s" % e)
+            confirm.notice(self, "Runbook", "فشل بدء التسجيل | could not start recording:\n%s" % e)
 
     def _start_impl(self):
         zrunbook._private_dir(zrunbook.DATA)
@@ -398,7 +399,7 @@ class RunbookPanel(QWidget):
         self._set_state(T("saved: %s  (%d steps) | تم الحفظ: %s  (%d خطوة)" % (os.path.basename(paths[0]), ns, os.path.basename(paths[0]), ns)))
         self.refresh()
         self.open_file(paths[0])
-        QMessageBox.information(self, "Runbook",
+        confirm.notice(self, "Runbook",
                                 T("runbook created | تم إنشاء runbook:") + "\n" + "\n".join(paths))
 
     def rebuild(self):

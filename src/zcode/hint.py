@@ -8,6 +8,7 @@ Every string passed here is an "EN | AR" pair, translated at call time with
 T(), so the message follows the live language switch.
 """
 from .i18n import T, set_textT
+from . import confirm
 
 
 _ARMED = "_hint_armed"
@@ -89,7 +90,7 @@ def say(panel, text):
                 pass
     # 4. last resort: a dialog
     from PyQt5.QtWidgets import QMessageBox
-    QMessageBox.information(panel, "Z Code", msg)
+    confirm.notice(panel, "Z Code", msg)
     return msg
 
 

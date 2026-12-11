@@ -488,7 +488,7 @@ class PackagesPanel(QWidget):
             self.status.setText(T("Select a package first. | اختر حزمةً"))
             return
         if eco == "go":
-            QMessageBox.information(self, "go",
+            confirm.notice(self, "go",
                 "Go has no uninstall. Remove the import from your code, then Z Code runs 'go mod tidy'. | "
                 "امسح الـ import من الكود وبعدين بنشغل go mod tidy.")
         else:

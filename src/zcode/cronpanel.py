@@ -361,7 +361,7 @@ class CronPanel(QWidget):
         p = subprocess.run(["crontab", "-"], input="\n".join(out) + "\n",
                            capture_output=True, text=True)
         if p.returncode != 0:
-            QMessageBox.warning(self, "Cron", p.stderr)
+            confirm.notice(self, "Cron", p.stderr)
 
     def refresh(self):
         self._lines = self._read()
@@ -392,10 +392,10 @@ class CronPanel(QWidget):
         sched = self._expr()
         cmd = self.cmd.text().strip()
         if not valid_expr(sched):
-            QMessageBox.warning(self, "Cron", T("الجدول غير صحيح | invalid schedule: ") + sched)
+            confirm.notice(self, "Cron", T("الجدول غير صحيح | invalid schedule: ") + sched)
             return
         if not cmd:
-            QMessageBox.warning(self, "Cron", "اكتب الأمر | enter a command")
+            confirm.notice(self, "Cron", "اكتب الأمر | enter a command")
             return
         lines = self._read()
         lines.append({"on": True, "sched": sched, "cmd": cmd})
@@ -411,7 +411,7 @@ class CronPanel(QWidget):
         """Run the selected entry's command right now and record what it did."""
         r = self._sel()
         if r is None:
-            QMessageBox.information(self, "Cron", T("اختر سطرًا أولًا | pick an entry first"))
+            confirm.notice(self, "Cron", T("اختر سطرًا أولًا | pick an entry first"))
             return
         if getattr(self, "_runner", None) is not None:
             return
@@ -429,7 +429,7 @@ class CronPanel(QWidget):
         save_last_run(_run_key(line["sched"], line["cmd"]), rec)
         self._runner = None
         self.refresh()
-        QMessageBox.information(
+        confirm.notice(
             self, T("نتيجة التشغيل | run result"),
             T("خرج بكود %s بعد %s ثانية\n\n%s\n%s"
               % (rec.get("exit"), rec.get("secs"), (rec.get("out") or "")[-800:],

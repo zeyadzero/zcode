@@ -18,6 +18,7 @@ import zipfile
 from PyQt5.QtWidgets import QMessageBox
 
 from .i18n import T
+from . import confirm
 
 SETTING = "debug/adapters_url"
 USER_AGENT = "Z-Code-updater"
@@ -167,13 +168,13 @@ def ensure(name, parent=None):
     try:
         resolved = resolve(name)
     except Exception as e:
-        QMessageBox.critical(
+        confirm.notice(
             parent, "Z Code",
             T("could not ask %s for its download: %s | تعذّر سؤال %s عن رابط التنزيل: %s"
               % (label, e, label, e)))
         return None
     if not resolved or not resolved[0]:
-        QMessageBox.warning(
+        confirm.notice(
             parent, "Z Code",
             T("the %s debug adapter is not installed and no source is set for it. "
               "Set one in Settings (%s). | "
@@ -205,7 +206,7 @@ def ensure(name, parent=None):
         _make_executable(dest, (SOURCES.get(name) or {}).get("exe", name))
         return dest
     except Exception as e:                       # reported, never swallowed
-        QMessageBox.critical(
+        confirm.notice(
             parent, "Z Code",
             T("could not download the %s debug adapter: %s | تعذّر تنزيل مهايئ %s: %s"
               % (label, e, label, e)))
