@@ -57,7 +57,7 @@ try:
     v.restore_snapshot("n.md", os.path.join(root, "nope.md"))
     ck(False, "restoring a snapshot that is not there did not raise")
 except FileNotFoundError:
-    ck(True, "")
+    ck(True, "restoring a snapshot that is not there raises instead of pretending it worked")
 
 # -- the panel ---------------------------------------------------------
 page = VaultPage(root=root)

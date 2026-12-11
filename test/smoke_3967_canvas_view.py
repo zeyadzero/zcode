@@ -93,7 +93,7 @@ try:
     view.connect(new.node_id, "nope")
     ck(False, "an arrow to a card that is not on the board was drawn")
 except KeyError:
-    ck(True, "")
+    ck(True, "an arrow to a card that is not on the board is refused")
 ck(view.counts() == (4, 3), "the refused arrow still changed the counts")
 
 # a missing file opens as an empty board rather than failing

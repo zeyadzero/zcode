@@ -41,7 +41,7 @@ try:
     C.connect(doc, a["id"], "nope")
     ck(False, "an arrow to a node that is not there was accepted")
 except KeyError:
-    ck(True, "")
+    ck(True, "an arrow to a node that is not there is refused")
 
 # a field this app does not know survives the round trip
 a["color"] = "3"
@@ -68,7 +68,7 @@ try:
     C.load(bad)
     ck(False, "a broken canvas file loaded as if it were empty")
 except ValueError:
-    ck(True, "")
+    ck(True, "a broken canvas file raises instead of loading as an empty board")
 
 # a board that is a list, not an object, is refused too
 bad2 = os.path.join(tmp, "bad2.canvas")
@@ -77,7 +77,7 @@ try:
     C.load(bad2)
     ck(False, "a canvas that is a list loaded as a board")
 except ValueError:
-    ck(True, "")
+    ck(True, "a canvas that is a list is refused as a board")
 
 # moving a node, and the problems the board can name
 C.move(back, b["id"], 900, 120)
@@ -86,7 +86,7 @@ try:
     C.move(back, "nope", 0, 0)
     ck(False, "moving a node that is not there did not raise")
 except KeyError:
-    ck(True, "")
+    ck(True, "moving a node that is not there raises")
 
 ck(C.problems(back) == [], "a good board reported problems: %r" % C.problems(back))
 back["nodes"].append({"id": "x", "type": "text", "x": 0, "y": 0})

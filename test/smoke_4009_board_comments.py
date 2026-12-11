@@ -51,12 +51,12 @@ try:
     canvasdoc.add_comment(doc, n["id"], "   ")
     ck(False, "an empty comment was accepted")
 except ValueError:
-    ck(True, "")
+    ck(True, "an empty comment is refused")
 try:
     canvasdoc.add_comment(doc, "no-such-node", "x")
     ck(False, "a comment on a missing node was accepted")
 except KeyError:
-    ck(True, "")
+    ck(True, "a comment on a missing node is refused")
 
 # on a real board: the badge appears, and it carries the count
 root = tempfile.mkdtemp(prefix="cmt-")

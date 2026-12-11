@@ -113,7 +113,7 @@ try:
     canvasdoc.apply_template(canvasdoc.blank(), "no such template")
     ck(False, "an unknown template was accepted")
 except KeyError:
-    ck(True, "")
+    ck(True, "an unknown template is refused, not half drawn")
 
 dlg.close()
 print("checks: %d, failed: %d" % (checks, len(fails)))
