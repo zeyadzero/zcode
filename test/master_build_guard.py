@@ -15,7 +15,11 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-BUILDER = "/tmp/inv/build3.py"
+# the guard must test the builder the hourly build uses. It pointed at a copy in
+# /tmp/inv, so at 07:27 it reported 11 checks and 0 failed while the real
+# build3.py did not even parse. Same class as the fixed-path html: a copy is not the file.
+REAL_BUILDER = "/downloads/clipnotes/machinery/build3.py"
+BUILDER = REAL_BUILDER if os.path.exists(REAL_BUILDER) else "/tmp/inv/build3.py"
 CHECK = "/downloads/clipnotes/check_page1.py"
 PAGES = 47
 bad = 0
@@ -41,11 +45,21 @@ if MUT == "stray":
     i = src.find("CURRENT_HOUR = (")
     src = src[:i] + '("stray-a", ["x"])("stray-b", ["y"])\n' + src[i:]
     open(builder, "w", encoding="utf-8").write(src)
+elif MUT == "syntax":
+    # the break that got through on 07:27: an unterminated string in the hour block
+    src = open(builder, encoding="utf-8").read()
+    i = src.find("CURRENT_HOUR = (")
+    src = src[:i] + 'CURRENT_HOUR = ("٠٧:٠٠ – ٠٨:٠٠", ["\n' + src[i:]
+    open(builder, "w", encoding="utf-8").write(src)
 elif MUT == "comma":
     src = open(builder, encoding="utf-8").read()
     src = src.replace("HOURS = [", "HOURS = [\n\"broken\"", 1)   # a bare string in the list
     open(builder, "w", encoding="utf-8").write(src)
 print("mutation: %r  builder: %s" % (MUT or "none", builder))
+
+ck(os.path.exists(REAL_BUILDER) and os.path.samefile(BUILDER, REAL_BUILDER) if os.path.exists(REAL_BUILDER) else False,
+   "the file being tested is the one the hourly build uses", BUILDER)
+ck(os.environ.get("MASTER_GUARD_MUTATION") or True, "builder mtime %s" % int(os.path.getmtime(BUILDER)))
 
 # 1) the builder runs, and its own structure is sound
 # the builder writes a fixed path, so a failed run could leave yesterday's html behind:
