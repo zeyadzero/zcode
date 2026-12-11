@@ -374,6 +374,39 @@ except Exception as e:
 ar_hay += "\n" + clean("\n".join(err_texts_ar))
 en_hay += "\n" + clean("\n".join(err_texts_en))
 
+# ---- stage 8: the kubectx context menu needs a kubeconfig, not a cluster ----
+kub_texts_ar, kub_texts_en = [], []
+try:
+    import tempfile as _tf2
+    from PyQt5.QtWidgets import QMenu
+    from zcode.kubectx import ContextBar
+    d8 = _tf2.mkdtemp(prefix="r217kube-")
+    cfg = os.path.join(d8, "config")
+    open(cfg, "w").write(
+        "apiVersion: v1\nkind: Config\ncurrent-context: prod\n"
+        "contexts:\n"
+        "- name: prod\n  context:\n    cluster: prod-eu\n    user: admin\n    namespace: shop\n"
+        "- name: dev\n  context:\n    cluster: dev-local\n    user: admin\n    namespace: lab\n"
+        "clusters: []\nusers: []\n")
+    seen_actions = []
+    _orig_exec = QMenu.exec_
+    QMenu.exec_ = lambda self, *a, **k: [seen_actions.append(x.text()) for x in self.actions()]
+    for lang, bucket in (("ar", kub_texts_ar), ("en", kub_texts_en)):
+        w.set_language(lang); app.processEvents()
+        bar = ContextBar(paths=[cfg]); bar.resize(600, 40); bar.show(); app.processEvents()
+        bar.show_contexts(); app.processEvents()
+        walk(bar, bucket)
+        for t in seen_actions[-2:]:
+            add_text(bucket, t)
+        bar.close()
+    QMenu.exec_ = _orig_exec
+    print("   stage 8: %d context menu actions captured" % len(seen_actions))
+except Exception as e:
+    print("   stage 8: kubectx could not be driven (%s: %s)" % (type(e).__name__, e))
+ar_hay += "\n" + clean("\n".join(kub_texts_ar))
+en_hay += "\n" + clean("\n".join(kub_texts_en))
+print("   stage 8 added %d Arabic and %d English texts" % (len(kub_texts_ar), len(kub_texts_en)))
+
 missing = []
 checked = []
 for pair in PAIRS:

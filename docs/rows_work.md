@@ -302,3 +302,7 @@
 - `_use_database(None, "refusing", "shop")` with a backend that raises "access denied": status reads «فشل USE: access denied» / «USE failed: access denied».
 - HTTP client against a closed port: «خطأ<urlopen error [Errno 111] Connection refused>» / «error: <urlopen …>».
 - The matcher compared raw text, but Qt wraps Latin in bidi marks inside Arabic, so both of those looked absent. Stripping U+200E/U+200F/U+202A–202E before comparing took the count 15 -> 17. Second checker bug of the hour, same lesson.
+
+## 00:45 — row 217: 18 of 29 (kubectx on a real kubeconfig)
+- `ContextBar(paths=[cfg])` with a two-context kubeconfig (prod/shop, dev/lab), `QMenu.exec_` stubbed to read the actions: 4 menu lines captured, the Arabic ones carry «· نطاق shop».
+- kubectx needs no cluster at all — it parses kubeconfig YAML itself, so the row's "needs a cluster" note was wrong for this pair.
