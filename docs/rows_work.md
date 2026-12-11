@@ -121,3 +121,11 @@
 - lifted each offending colour toward the theme's text colour until it reached 1.30 (border) / 1.35 (selection);
   Rider Darcula needed a value outside the [bg, panel2] band (#575A5B) because lifting it made it vanish into panel2.
 - guard: `test/theme_contrast.py` -- 16 themes, 80 pairs, 0 under 1.24.
+
+## row 47 -- Auto-update: Later remembers the release, checks record their time, manual check still shows it -- CLOSED 11 Dec 21:17
+- test: `test/test_rows_47.py` -- 15 checks on the real MainWindow (offscreen, shown so isVisible is real):
+  Later stores the tag and it survives a reload; the automatic check after Later shows nothing (banner hidden,
+  no dialog); a manual check brings the banner back and the label reads "Z Code v3.93.0 متاح"; the check time is
+  recorded and auto_due counts the 24 hours correctly; is_newer tells the same tag from a newer one.
+- boundary written in the row: downloading and installing for real needs a GitHub release and root dpkg, which this
+  box does not have -- that stays row 90's subject.
