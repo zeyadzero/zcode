@@ -46,7 +46,8 @@ p.go("tool", "linux")
 app.processEvents()
 labels = [w for w in p.scroll.widget().findChildren(QLabel) if w.objectName() == "dcArd"]
 chk(len(labels) > 0, "Arabic mode builds dcArd labels (%d on the linux page)" % len(labels))
-chk(any(lin.get("ard", "") in w.text() for w in labels), "the linux:0 card carries its own explanation text")
+head = lin.get("ard", "")[:24]
+chk(any(head in w.text() for w in labels), "the linux:0 card carries its own explanation text")
 chk(all(AR(w.text()) for w in labels), "every dcArd label holds Arabic")
 
 p.set_lang("en")

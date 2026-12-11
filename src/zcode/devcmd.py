@@ -445,6 +445,17 @@ class ToolCard(QFrame):
         super().mousePressEvent(ev)
 
 
+def ard_html(s):
+    """Arabic explanation with every `backticked` run set as code."""
+    out = []
+    for i, part in enumerate(str(s).split("`")):
+        if i % 2:
+            out.append('<span style="font-family:monospace;font-size:11px;background:#2b3140">%s</span>' % esc(part))
+        else:
+            out.append(esc(part))
+    return "".join(out)
+
+
 def section(text):
     """Section header with the trailing hairline."""
     w = QWidget()
@@ -1435,7 +1446,10 @@ class CommandCard(QFrame):
         # tells a beginner what the command does.
         self.ardl = None
         if cmd.get("ard") and current_lang() == "ar":
-            self.ardl = QLabel(cmd["ard"])
+            # a command or a flag inside the sentence is set in a monospace span, so the
+            # Latin part reads as code and the Arabic sentence keeps its flow
+            self.ardl = QLabel(ard_html(cmd["ard"]))
+            self.ardl.setTextFormat(Qt.RichText)
             self.ardl.setObjectName("dcArd")
             self.ardl.setWordWrap(True)
             self.ardl.setTextInteractionFlags(Qt.TextSelectableByMouse)
