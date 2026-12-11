@@ -262,3 +262,8 @@
 - `codeshot.RangeDialog` + `pick_range()`: from-line/to-line dialog before saving, defaulting to the selection when there is one.
 - `test/test_rows_66_range.py`: 10 checks / 0 failures on the real export path (1200-line total, defaults 1..1200, range 100..200 -> 101-line card, cancel writes nothing, selection 5..8 becomes the default range). Red on pre-fix code: 8 failures.
 - With the earlier long/wide test (7 checks, 3 red pre-fix) row 66 has nothing left open.
+
+## 23:27 — next block plan: row 217 (the other 29 pairs on screen)
+- Gap: the frame proves 2 of the 31 pairs; the rest rest on the lints and the boot smoke.
+- Plan: pull the 31 pairs from the five commits (8c5e62f, a36929e, 5762663, 1e4ebd6, 16a74cb) with `git show --stat`/diff per commit, list each pair's file + English side, then write `test/test_rows_217_pairs_on_screen.py` that for every pair opens the owning panel in Arabic, finds the widget that carries the string, and reads its text back (Arabic half present) and then switches to English and back. Frames for the panels that can be shown (a handful per frame, 3-4 frames), each opened and described before sending.
+- Row 66 is closed (commit 74af3f4); row 217 is the only row the parent named for this thread.
