@@ -138,13 +138,13 @@ print("   widgets' texts collected: %d in Arabic, %d in English" % (len(ar_texts
 
 
 def prefix(side):
-    """The part before the first format placeholder -- what must be on screen verbatim."""
-    cut = len(side)
-    for mark in ("%", "\\n"):
-        k = side.find(mark)
-        if k >= 0:
-            cut = min(cut, k)
-    return side[:cut].strip()
+    """The longest run of literal text between placeholders -- what must be on screen verbatim.
+
+    A pair like "+%d / -%d / %d unchanged lines" has no useful text before its first placeholder,
+    so the matcher takes the longest literal chunk instead of the head of the string.
+    """
+    chunks = [c.strip() for c in re.split(r"%[-+ #0-9.]*[a-zA-Z]|\\n", side)]
+    return [c for c in chunks if len(c) >= 3]
 
 
 # ---- stage 2: the pairs whose page the tab walk does not build (they need a click, a live
@@ -196,15 +196,40 @@ ar_hay += "\n" + "\n".join(direct_texts)
 en_hay += "\n" + "\n".join(en_direct)
 print("   stage 2 added %d texts" % len(direct_texts))
 
+# ---- stage 3: the pairs that only appear once the panel has real data ----
+data_texts_ar, data_texts_en = [], []
+try:
+    import tempfile
+    from zcode.diffpanel import FileDiffPage
+    d = tempfile.mkdtemp(prefix="r217-")
+    a = os.path.join(d, "a.txt"); b = os.path.join(d, "b.txt")
+    open(a, "w").write("one\ntwo\nthree\n")
+    open(b, "w").write("one\nTWO\nthree\n")
+    for lang, bucket in (("ar", data_texts_ar), ("en", data_texts_en)):
+        w.set_language(lang); app.processEvents()
+        pg = FileDiffPage(); pg.resize(900, 600); pg.show(); app.processEvents()
+        pg.left.setText(a); pg.right.setText(b)
+        pg.diff(); app.processEvents()
+        walk(pg, bucket)
+        pg.close()
+    print("   stage 3: diffpanel compared two real files in both languages")
+except Exception as e:
+    print("   stage 3: diffpanel could not be driven (%s: %s)" % (type(e).__name__, e))
+ar_hay += "\n" + "\n".join(data_texts_ar)
+en_hay += "\n" + "\n".join(data_texts_en)
+print("   stage 3 added %d Arabic and %d English texts" % (len(data_texts_ar), len(data_texts_en)))
+
 missing = []
+checked = []
 for pair in PAIRS:
     en_side, ar_side = pair.split(" | ", 1)
-    ar_need, en_need = prefix(ar_side), prefix(en_side)
-    if len(ar_need) < 3 or len(en_need) < 3:
-        print("   skipped (too short to be evidence): %r" % pair[:60])
+    ar_parts, en_parts = prefix(ar_side), prefix(en_side)
+    if not ar_parts or not en_parts:
+        print("   skipped (nothing literal to look for): %r" % pair[:60])
         continue
-    on_ar = ar_need in ar_hay
-    on_en = en_need in en_hay
+    checked.append(pair)
+    on_ar = any(p in ar_hay for p in ar_parts)
+    on_en = any(p in en_hay for p in en_parts)
     if not (on_ar and on_en):
         missing.append((pair, on_ar, on_en))
     print("   %-58s AR:%s EN:%s" % (pair[:58], "yes" if on_ar else "NO ", "yes" if on_en else "NO "))
@@ -213,7 +238,9 @@ check("217 every pair's Arabic half is on screen in Arabic mode",
       [p for p, a, e in missing if not a], [])
 check("217 every pair's English half is on screen in English mode",
       [p for p, a, e in missing if not e], [])
-check("217 the whole set was found, not just the two the frame showed", len(PAIRS) - len(missing), len(PAIRS))
+print("   pairs with something literal to look for: %d of %d (the rest carry only placeholders)"
+      % (len(checked), len(PAIRS)))
+check("217 every pair that can be looked for was found on screen", len(checked) - len(missing), len(checked))
 
 print("\n%s  (%d failures)" % ("ALL GREEN" if not fails else "FAILED: " + ", ".join(fails), len(fails)))
 sys.exit(0 if not fails else 1)

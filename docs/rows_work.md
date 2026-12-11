@@ -278,3 +278,8 @@
 - 13 pairs found by the tab walk, 3 more by building pages that need a click (WireGuardPage, ValidatePage, PromQueryPage, TerminalTabs, WorkspacePanel, VagrantPanel) = 16 of 30.
 - 14 pairs still rest on the lints; each has its reason on the row (needs a live packet flow, a cluster, an HTTP response, a drawing, a diff, a certificate, a vagrant project, a query, an edited placeholder, or a server that refuses USE).
 - The test fails on anything not found, so what remains is named, not guessed.
+
+## 00:25 — row 217: the count was lying, corrected to 12 of 29
+- The first number (16 of 30) was inflated by pairs the matcher SKIPPED (shorter than 3 literal characters) but still counted as found. Lesson 5 again: the checker lies more often than the code.
+- Now: 29 of 30 pairs have something literal to look for (the 30th is placeholders only); 12 are on screen, 17 rest on live data (packet flow, cluster, HTTP response, drawing, diff, certificate, vagrant project, query, edited placeholder, a server that refuses USE).
+- The test fails on anything not found, so the remaining list is printed by the run itself.
