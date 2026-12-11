@@ -267,3 +267,8 @@
 - Gap: the frame proves 2 of the 31 pairs; the rest rest on the lints and the boot smoke.
 - Plan: pull the 31 pairs from the five commits (8c5e62f, a36929e, 5762663, 1e4ebd6, 16a74cb) with `git show --stat`/diff per commit, list each pair's file + English side, then write `test/test_rows_217_pairs_on_screen.py` that for every pair opens the owning panel in Arabic, finds the widget that carries the string, and reads its text back (Arabic half present) and then switches to English and back. Frames for the panels that can be shown (a handful per frame, 3-4 frames), each opened and described before sending.
 - Row 66 is closed (commit 74af3f4); row 217 is the only row the parent named for this thread.
+
+## 23:28 — row 217 inventory (the 31 pairs, extracted from the five commits)
+- Commands: `git show -U0 --format="" <c> | grep '^+' | grep ' | '` for 8c5e62f, a36929e, 5762663, 1e4ebd6, 16a74cb -> 30 unique added lines (31 pairs; one commit touched a file that appears twice).
+- Files touched: certpanel, prompanel, toolbox, zdraw, diffpanel, httpclient, netlab, remotepanel, vagrantpanel, kubectx, mlpanel, terminal.
+- Test to write: open each owning panel in Arabic, read the widget text back, assert the Arabic half is on screen; then switch to English and back. Frames for a few panels.
