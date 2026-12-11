@@ -313,3 +313,8 @@
 - Long name: `dbtree.py:460` sets the full label as the tooltip on every item; measured on an item the tree itself builds, 62-char name, tooltip carries all 62.
 - Frames `/downloads/reports/r152-wide-before.png` and `-after.png`, both 1920x1200, opened and described before sending.
 - Register: 270 = 178 closed + 75 working + 11 not built + 6 blocked.
+
+## 01:20 — row 229 measured: the "counters next to the name" do not exist
+- `test/test_rows_229_counters.py` (3 checks, 0 failures) on a real DBPanel with a SQLite DB of 2 tables and 7 rows: the tree's connection node reads "shop.db  (SQLite)" and carries no number in brackets.
+- 18 count-bearing labels DO exist in dbclient/dbstudio/dbtabledesign, and they are messages and status lines ("ok (%d rows affected)", "HTTP %d") — the ones the row already reviewed.
+- So the part the row asked to review one by one is a thing that is not in the product; the remaining work on the row is the 18 message labels, which are named with their line numbers by the test.
