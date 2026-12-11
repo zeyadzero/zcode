@@ -13,6 +13,7 @@ import shutil
 import time
 
 from PyQt5.QtCore import Qt, QProcess, QProcessEnvironment, QThread, pyqtSignal
+from . import confirm
 from PyQt5.QtWidgets import (QHeaderView, QWidget, QVBoxLayout, QHBoxLayout, QLabel,
                              QPushButton, QComboBox, QLineEdit, QTreeWidget,
                              QTreeWidgetItem, QPlainTextEdit, QMessageBox,
@@ -876,7 +877,7 @@ class VagrantPanel(QWidget):
         n = self.snaps.currentText().strip()
         if not valid_name(n):
             return
-        if QMessageBox.question(self, "Delete", "Delete snapshot %s? | تمسح اللقطة؟" % n) == QMessageBox.Yes:
+        if confirm.ask(self, "Delete", "Delete snapshot %s? | تمسح اللقطة؟" % n):
             self._run("snap-delete", machine_cmd("snap-delete", self._target(), [n]))
 
     # boxes
@@ -904,13 +905,13 @@ class VagrantPanel(QWidget):
         self._run("box-update", box_cmd("update", self._box()))
 
     def box_prune(self):
-        if QMessageBox.question(self, "box prune", "Remove old unused box versions? | تمسح النسخ القديمة؟") == QMessageBox.Yes:
+        if confirm.ask(self, "box prune", "Remove old unused box versions? | تمسح النسخ القديمة؟"):
             self._run("box-prune", box_cmd("prune"))
 
     # Vagrantfile
     def insert_template(self):
         if self.editor.toPlainText().strip():
-            if QMessageBox.question(self, "Template", "Replace the editor text? | تستبدل النص؟") != QMessageBox.Yes:
+            if not confirm.ask(self, "Template", "Replace the editor text? | تستبدل النص؟"):
                 return
         self.editor.setPlainText(TEMPLATES[self.tpl.currentText()])
 

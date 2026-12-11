@@ -8,7 +8,7 @@ from PyQt5.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, QLa
                              QPlainTextEdit, QListWidget, QSplitter, QWidget, QComboBox)
 from PyQt5.QtCore import Qt
 
-from . import dbstudio
+from . import dbstudio, confirm
 from .i18n import set_textT, pick
 from .i18n import current_lang as _cur_lang
 from .i18n import T
@@ -120,8 +120,8 @@ class SessionsDialog(QDialog):
         if r < 0:
             return
         sid = self.table.item(r, 0).text()
-        if QMessageBox.question(self, "Kill | إنهاء",
-                                "إنهاء الجلسة %s؟ | kill session %s?" % (sid, sid)) != QMessageBox.Yes:
+        if not confirm.ask(self, "Kill | إنهاء",
+                                "إنهاء الجلسة %s؟ | kill session %s?" % (sid, sid)):
             return
         try:
             dbstudio.kill_session(self.backend, sid)
@@ -299,8 +299,8 @@ class UsersDialog(QDialog):
         u = self._sel_user()
         if not u:
             return
-        if QMessageBox.question(self, "Drop | حذف",
-                                "حذف المستخدم %s؟ | drop user %s?" % (u, u)) != QMessageBox.Yes:
+        if not confirm.ask(self, "Drop | حذف",
+                                "حذف المستخدم %s؟ | drop user %s?" % (u, u)):
             return
         try:
             dbstudio.drop_user(self.backend, u)
@@ -421,8 +421,8 @@ class RestoreDialog(QDialog):
         p = self.path.text().strip()
         if not p:
             return
-        if QMessageBox.question(self, "Restore | استعادة",
-                                "هل أنت متأكد؟ سيُستبدل المحتوى الحالي | sure? current contents will be replaced") != QMessageBox.Yes:
+        if not confirm.ask(self, "Restore | استعادة",
+                                "هل أنت متأكد؟ سيُستبدل المحتوى الحالي | sure? current contents will be replaced"):
             return
         try:
             n = dbstudio.restore_database(self.backend, p,
@@ -481,8 +481,8 @@ class RoutineEditDialog(QDialog):
         self.old_sql = self.sql.toPlainText()
 
     def _drop(self):
-        if QMessageBox.question(self, "Drop | حذف",
-                                "حذف %s؟ | drop %s?" % (self.name, self.name)) != QMessageBox.Yes:
+        if not confirm.ask(self, "Drop | حذف",
+                                "حذف %s؟ | drop %s?" % (self.name, self.name)):
             return
         try:
             dbstudio.routine_drop(self.backend, self.name, self.rtype)
@@ -633,8 +633,8 @@ class SqlObjectEditDialog(QDialog):
         self.old_sql = self.sql.toPlainText()
 
     def _drop(self):
-        if QMessageBox.question(self, "Drop | حذف",
-                                "حذف %s؟ | drop %s?" % (self.name, self.name)) != QMessageBox.Yes:
+        if not confirm.ask(self, "Drop | حذف",
+                                "حذف %s؟ | drop %s?" % (self.name, self.name)):
             return
         try:
             self._drop_fn()
@@ -718,8 +718,8 @@ class ViewsDialog(QDialog):
         name = self._sel()
         if not name:
             return
-        if QMessageBox.question(self, "Drop | حذف",
-                                "حذف الـ view %s؟ | drop view %s?" % (name, name)) != QMessageBox.Yes:
+        if not confirm.ask(self, "Drop | حذف",
+                                "حذف العرض %s؟ | drop view %s?" % (name, name)):
             return
         try:
             dbstudio.view_drop(self.backend, name)
@@ -836,8 +836,8 @@ class EventsDialog(QDialog):
         name, _st = self._sel()
         if not name:
             return
-        if QMessageBox.question(self, "Drop | حذف",
-                                "حذف الحدث %s؟ | drop event %s?" % (name, name)) != QMessageBox.Yes:
+        if not confirm.ask(self, "Drop | حذف",
+                                "حذف الحدث %s؟ | drop event %s?" % (name, name)):
             return
         try:
             dbstudio.event_drop(self.backend, name)
@@ -955,7 +955,7 @@ class SequencesTypesDialog(QDialog):
         name = self._sel_seq()
         if not name:
             return
-        if QMessageBox.question(self, "Drop | حذف", "حذف %s؟ | drop %s?" % (name, name)) != QMessageBox.Yes:
+        if not confirm.ask(self, "Drop | حذف", "حذف %s؟ | drop %s?" % (name, name)):
             return
         try:
             dbstudio.drop_sequence(self.backend, name)
@@ -984,8 +984,8 @@ class SequencesTypesDialog(QDialog):
         name = self._sel_type()
         if not name:
             return
-        if QMessageBox.question(self, "Drop | حذف",
-                                "حذف النوع %s؟ (إن وُجدت جداول تستخدمه سيرفض الخادم ذلك) | drop type %s?" % (name, name)) != QMessageBox.Yes:
+        if not confirm.ask(self, "Drop | حذف",
+                                "حذف النوع %s؟ (إن وُجدت جداول تستخدمه سيرفض الخادم ذلك) | drop type %s?" % (name, name)):
             return
         try:
             dbstudio.drop_type(self.backend, name)

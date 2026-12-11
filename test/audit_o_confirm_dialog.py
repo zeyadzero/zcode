@@ -9,6 +9,7 @@ open carries the app's own widgets, Arabic buttons and no icon.
     (red: run it against the commit before this change)
 """
 import io
+import re
 import os
 import sys
 
@@ -63,6 +64,13 @@ ck(not d.findChildren(QMessageBox), "no stock message box inside it")
 labels = [l.text() for l in d.findChildren(QLabel)]
 ck(any("note" in t for t in labels), "the message is the one that was passed in", str(labels)[:120])
 ck(d.primary_btn.isDefault(), "the primary button takes Enter")
+d.resize(520, 200); d.layout().activate()
+ck(d.primary_btn.x() > d.secondary_btn.x(),
+   "in Arabic the affirmative is the rightmost button, so the eye meets it first",
+   "primary x=%d, secondary x=%d" % (d.primary_btn.x(), d.secondary_btn.x()))
+_gap = max(0, max(d.primary_btn.x(), d.secondary_btn.x()) -
+           min(d.primary_btn.x() + d.primary_btn.width(), d.secondary_btn.x() + d.secondary_btn.width()))
+ck(_gap <= 24, "and the two sit together, not at opposite ends", "gap=%dpx" % _gap)
 ck(not d.isSizeGripEnabled(), "no size grip: it is a question, not a window to resize")
 
 # answering: the primary accepts, the secondary refuses
@@ -72,6 +80,32 @@ ck(d2.result() == d2.Accepted, "the primary button accepts")
 d3 = confirm.AskDialog(None, "t | ت", "b | ب")
 d3.secondary_btn.click()
 ck(d3.result() == d3.Rejected, "the secondary button refuses")
+
+# --- the conversions themselves: a question whose answer is compared to the stock
+# box's constants is read as "no" whatever the user pressed, and a destructive
+# command then runs anyway. That is what this scan is for.
+import glob, os as _os
+_src = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "src", "zcode")
+_bad, _sites, _importers = [], 0, []
+for _f in sorted(glob.glob(_os.path.join(_src, "*.py"))):
+    _t = io.open(_f, encoding="utf-8").read()
+    for _ln in _t.splitlines():
+        if "confirm.ask" in _ln:
+            _sites += 1
+            if "QMessageBox.Yes" in _ln or "QMessageBox.No" in _ln:
+                _bad.append(_os.path.basename(_f) + ": " + _ln.strip()[:70])
+    if "confirm.ask" in _t:
+        _importers.append(_os.path.basename(_f))
+ck(not _bad, "no converted question compares its answer to QMessageBox.Yes/No",
+   "; ".join(_bad[:3]))
+ck(_sites >= 19, "the converted sites are all still there", "%d call sites in %d files" % (_sites, len(_importers)))
+for _name in ("dbadminui.py", "vagrantpanel.py", "dbtabledesign.py"):
+    _t = io.open(_os.path.join(_src, _name), encoding="utf-8").read()
+    ck("confirm.ask" in _t and re.search(r"^from \. import .*\bconfirm\b", _t, re.M),
+       "%s asks through the app's dialog and imports it" % _name)
+ck("confirm.ask" in io.open(_os.path.join(_src, "vagrantpanel.py"), encoding="utf-8").read()
+   and "not confirm.ask" in io.open(_os.path.join(_src, "vagrantpanel.py"), encoding="utf-8").read(),
+   "the snapshot delete reads the answer as a plain yes/no")
 
 print("%d checks, %d failed" % (n, bad))
 sys.exit(1 if bad else 0)

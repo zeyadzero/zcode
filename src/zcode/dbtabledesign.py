@@ -499,9 +499,9 @@ class EditTableDialog(QDialog):
         # the sentence: pasting the pair in gave one line with both languages in it
         what_ar, what_en = pick(rec.get("what", ""), "ar"), pick(rec.get("what", ""), "en")
         table = rec.get("table", "")
-        msg_en = ("make it again? this runs the same statement a second time and it cannot be "
-                  "cancelled once it runs: %s on %s" % (what_en, table))
-        msg_ar = ("تكرّره؟ ده بينفّذ نفس الأمر تاني ومفيش رجوع بعد التنفيذ: %s على %s"
+        msg_en = ("make it again? this runs the same statement a second time, and after it the "
+                  "way back is offered again: %s on %s" % (what_en, table))
+        msg_ar = ("تكرّره؟ ده بينفّذ نفس الأمر تاني، وبعدها تقدر ترجّعه تاني بالتراجع: %s على %s"
                   % (what_ar, table))
         msg = T(msg_en + " | " + msg_ar)
         if not confirm.ask(self, "redo | كرّر", msg):

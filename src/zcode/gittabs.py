@@ -6,6 +6,7 @@ import os
 import re
 import shutil
 
+from . import confirm
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
                              QTabWidget, QLineEdit, QTableWidget, QTableWidgetItem,
                              QComboBox, QMessageBox, QCheckBox, QListWidget, QListWidgetItem,

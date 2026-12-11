@@ -11,6 +11,7 @@ import re
 import shutil
 
 from PyQt5.QtCore import Qt
+from . import confirm
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
                              QTabWidget, QLineEdit, QTableWidget, QTableWidgetItem,
                              QSpinBox, QPlainTextEdit, QMessageBox, QFileDialog,

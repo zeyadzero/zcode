@@ -7,6 +7,7 @@ from PyQt5.QtCore import Qt, QProcess, pyqtSignal
 from .gitgraph import CommitGraphView, parse_log
 from .hint import need, say
 from .i18n import set_textT, pick, current_lang, T, plural_pair
+from . import confirm
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel,
                              QPushButton, QLineEdit, QPlainTextEdit, QComboBox,
                              QListWidget, QListWidgetItem, QTabWidget,

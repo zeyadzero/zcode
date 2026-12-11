@@ -303,6 +303,10 @@ def mark_redone(rec):
             (rec.get("conn"), rec.get("at"), rec.get("what")))
         if same:
             r["redone_at"] = datetime.datetime.now().astimezone().isoformat(timespec="milliseconds")
+            # the change is in place again, so the way back is available again too. Leaving
+            # undone_at set would have told the screen the change was undone while it was
+            # not, which is the one thing this file exists to prevent.
+            r.pop("undone_at", None)
     save(records)
 
 

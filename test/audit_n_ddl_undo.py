@@ -406,15 +406,23 @@ redo_body = " ".join(seen.values())
 print("redo question:", redo_body[:200])
 ck("|" not in redo_body and not ("cannot be cancelled" in redo_body and "مفيش رجوع" in redo_body),
    "the redo question is in one language, not both", redo_body[:90])
-ck("مفيش رجوع" in redo_body or "cannot be cancelled" in redo_body,
+ck("تقدر ترجّعه" in redo_body or "way back is offered again" in redo_body,
    "the redo question says it cannot be cancelled once it runs", redo_body[:120])
 ck("note" not in [r[0] for r in b.list_columns("undo_redo")],
    "and redo really ran: the column is gone again")
 _after = [r for r in ddlundo.redoable("undo_probe") if r.get("table") == "undo_redo"]
 ck(not _after, "the same change is not offered for redo twice", "%d" % len(_after))
-ck(ddlundo.pending("undo_probe") == [r for r in ddlundo.pending("undo_probe")
-                                    if r.get("table") != "undo_redo"],
-   "no pending record was left behind by the redo")
+# after a redo the change is in place again, so the way back must be offered again
+_pend = [r for r in ddlundo.pending("undo_probe") if r.get("table") == "undo_redo"]
+ck(len(_pend) == 1, "after the redo the same change is waiting for an undo again",
+   "%d pending" % len(_pend))
+ck(dred.undo_btn.isEnabled(), "and the undo button is enabled, not a dead end")
+dred._undo_last()
+pump = time.time()
+while time.time() - pump < 0.3:
+    app.processEvents(); time.sleep(0.01)
+ck("note" in [r[0] for r in b.list_columns("undo_redo")],
+   "undo after redo puts the column back a second time")
 b.execute("DROP TABLE IF EXISTS undo_redo")
 
 print("%d checks, %d failed" % (n, bad))

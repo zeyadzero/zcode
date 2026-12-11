@@ -9,7 +9,7 @@ This is one dialog with the app's own widgets: the same font and palette, the me
 two buttons that say what they do. No icon. Enter takes the primary, Esc the secondary.
 """
 from PyQt5.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
-                             QWidget)
+                             QBoxLayout)
 from PyQt5.QtCore import Qt
 
 from .i18n import T, set_textT
@@ -36,15 +36,31 @@ class AskDialog(QDialog):
         set_textT(self.primary_btn, primary)
         self.primary_btn.setDefault(True)
         self.primary_btn.clicked.connect(self.accept)
-        row.addWidget(self.primary_btn)
         self.secondary_btn = QPushButton()
         set_textT(self.secondary_btn, secondary)
         self.secondary_btn.clicked.connect(self.reject)
+        # measured: Qt puts the first widget added at the left in both directions, so the
+        # affirmative is added last and ends up rightmost in Arabic (where the eye starts)
         row.addWidget(self.secondary_btn)
+        row.addWidget(self.primary_btn)
         row.addStretch(1)          # the two sit together, not at opposite ends
         lay.addLayout(row)
+        self._row = row
+        # the affirmative is the first button the eye meets in the language's own
+        # direction: rightmost in Arabic. Mirroring the row alone did not do it, because
+        # the dialog is built before the language is applied (measured on a frame).
+        self._i18n_retranslate(_current_lang())
         # the buttons are the only way out of a destructive question: Esc means no
         self.setSizeGripEnabled(False)
+
+    def _i18n_retranslate(self, lang):
+        """Primary on the reading side: rightmost in Arabic, leftmost in English."""
+        self._row.setDirection(QBoxLayout.RightToLeft if lang == "ar" else QBoxLayout.LeftToRight)
+
+
+def _current_lang():
+    from .i18n import _CURRENT
+    return _CURRENT
 
 
 def ask(parent, title, body, primary=PRIMARY, secondary=SECONDARY):

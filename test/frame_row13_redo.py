@@ -15,6 +15,8 @@ QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.Yes)
 QMessageBox.information = staticmethod(lambda *a, **k: QMessageBox.Ok)
 QMessageBox.warning = staticmethod(lambda *a, **k: QMessageBox.Ok)
 dbmigrate.preview_migration = lambda backend, st, parent=None, **k: dbmigrate.run_migration(backend, st)
+from zcode import confirm
+confirm.ask = lambda *a, **k: True   # the in-app confirm dialog replaced QMessageBox.question
 
 b = DBBackend({"name": "undo_probe", "type": "PostgreSQL", "host": "127.0.0.1",
                "port": 5511, "user": "sandbox", "database": "zprobe"}).connect()
@@ -40,6 +42,17 @@ def grab():
     print("frame /downloads/reports/r146-ddlundo-redo-ar.png")
     os._exit(0)
 
-QMessageBox.question = _real_question    # the redo question is the one to photograph
-QTimer.singleShot(1500, grab)
-d._redo_last()          # blocks in the modal question; the timer grabs it
+def _shoot_ask(parent, title, body, primary=None, secondary=None):
+    """The redo question is the one to photograph: it is the app's own dialog now."""
+    from zcode.confirm import AskDialog, PRIMARY, SECONDARY
+    dlg = AskDialog(parent, title, body, primary or PRIMARY, secondary or SECONDARY)
+    dlg.show()
+    for _ in range(30):
+        app.processEvents(); time.sleep(0.02)
+    subprocess.run(["scrot", "-o", "/downloads/reports/r146-ddlundo-redo-ar.png"])
+    print("frame /downloads/reports/r146-ddlundo-redo-ar.png")
+    print("question text: " + dlg.body.text())
+    os._exit(0)
+
+confirm.ask = _shoot_ask
+d._redo_last()          # reaches the confirmation, which the hook photographs
