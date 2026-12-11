@@ -414,6 +414,10 @@ class EditTableDialog(QDialog):
         set_textT(self.log_btn, "destructive-command log | سجل الأوامر الهدّامة")
         self.log_btn.clicked.connect(self._open_log)
         row.addWidget(self.log_btn, 1)
+        self.redo_btn = QPushButton()
+        set_textT(self.redo_btn, "make the undone change again | كرّر الأمر اللي اترجع")
+        self.redo_btn.clicked.connect(self._redo_last)
+        row.addWidget(self.redo_btn, 1)
         close = QPushButton("إغلاق | close")
         close.clicked.connect(self.accept)
         row.addWidget(close)
@@ -431,6 +435,15 @@ class EditTableDialog(QDialog):
         if btn is None:
             return
         btn.setEnabled(bool(recs))
+        rb = getattr(self, "redo_btn", None)
+        if rb is not None:
+            try:
+                undone = ddlundo.redoable(self._conn_name())
+            except Exception:
+                undone = []
+            rb.setEnabled(bool(undone))
+            if undone:
+                rb.setToolTip("%s · %s" % (undone[0].get("what", ""), undone[0].get("at", "")))
         if recs:
             r = recs[0]
             what = r.get("what") or ""
@@ -470,6 +483,35 @@ class EditTableDialog(QDialog):
             QMessageBox.warning(self, T("undo | رجّع"), "%s" % e)
             return
         ddlundo.mark_undone(rec)
+        self._reload()
+        self._refresh_undo_btn()
+
+    def _redo_last(self):
+        """Make the last undone change again — destructive, so it says what goes first."""
+        recs = [] if os.environ.get("DDLUNDO_MUTATION") == "no-redo" else ddlundo.redoable(self._conn_name())
+        if not recs:
+            QMessageBox.information(self, T("redo | كرّر"),
+                                    T("nothing has been undone, so there is nothing to make again | "
+                                      "مفيش أمر اترجع، فمفيش حاجة تتكرر"))
+            return
+        rec = recs[0]
+        # `what` is itself an EN | AR pair, so each side is resolved before it goes into
+        # the sentence: pasting the pair in gave one line with both languages in it
+        what_ar, what_en = pick(rec.get("what", ""), "ar"), pick(rec.get("what", ""), "en")
+        table = rec.get("table", "")
+        msg_en = ("make it again? this runs the same statement a second time and it cannot be "
+                  "cancelled once it runs: %s on %s" % (what_en, table))
+        msg_ar = ("تكرّره؟ ده بينفّذ نفس الأمر تاني ومفيش رجوع بعد التنفيذ: %s على %s"
+                  % (what_ar, table))
+        msg = T(msg_en + " | " + msg_ar)
+        if QMessageBox.question(self, T("redo | كرّر"), msg) != QMessageBox.Yes:
+            return
+        try:
+            dbmigrate.run_migration(self.backend, rec.get("statements") or [])
+        except Exception as e:
+            QMessageBox.warning(self, T("redo | كرّر"), "%s" % e)
+            return
+        ddlundo.mark_redone(rec)
         self._reload()
         self._refresh_undo_btn()
 

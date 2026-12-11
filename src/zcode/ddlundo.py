@@ -292,3 +292,28 @@ def capture_table_extras(backend, table, skip=()):
         return [], "المحرّك مش بيرجّع تعريفات الفهارس والقيود | this engine does not hand back index and constraint definitions"
     return stmts, "%d فهرس و%d قيد هيرجعوا | %d index(es) and %d constraint(s) come back" % (
         idx_n, con_n, idx_n, con_n)
+
+def mark_redone(rec):
+    """The record's change was made again on purpose, so it is not redo-able twice."""
+    records = load()
+    uid = rec.get("uid")
+    for r in records:
+        same = (r.get("uid") == uid) if uid else (
+            (r.get("conn"), r.get("at"), r.get("what")) ==
+            (rec.get("conn"), rec.get("at"), rec.get("what")))
+        if same:
+            r["redone_at"] = datetime.datetime.now().astimezone().isoformat(timespec="milliseconds")
+    save(records)
+
+
+def redoable(conn=None):
+    """Records that were undone and whose change can be made again, newest first.
+
+    Redo re-runs the statements the record captured, so it is a destructive change in its
+    own right: the screen that offers it says what goes, exactly like the first time.
+    """
+    out = [r for r in load() if r.get("undone_at") and not r.get("redone_at")]
+    if conn is not None:
+        out = [r for r in out if r.get("conn") == conn]
+    return list(reversed(out))
+
