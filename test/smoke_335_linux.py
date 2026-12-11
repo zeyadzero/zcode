@@ -1,9 +1,16 @@
 """3.35.0 Linux tab: pure parsers, pages with injected fakes, backup command
 building, SSH config roundtrip, wiring, i18n sweep. Offscreen-safe."""
+import faulthandler
 import os
 import re
 import sys
 import tempfile
+
+# a smoke that hangs is an unknown, not a red: print the stacks and fail loudly
+faulthandler.dump_traceback_later(int(os.environ.get("SMOKE_TIMEOUT", "120")), exit=True)
+# and no confirmation may block a test: the app's dialogs answer "yes" here, except where a
+# check stubs the answer itself to prove it is read
+os.environ.setdefault("ZCODE_DIALOG_ANSWER", "yes")
 
 os.environ["HOME"] = tempfile.mkdtemp()
 os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp()
@@ -72,12 +79,12 @@ pp.filter.setText("sshd")
 check("procs filter", pp.table.rowCount() == 1)
 pp.table.setCurrentCell(0, 0)
 import zcode.linuxpanel as lp
-_orig_q = lp.QMessageBox.question
-lp.QMessageBox.question = staticmethod(lambda *a, **k: lp.QMessageBox.Yes)
+_orig_ask = lp.confirm.ask          # the kill question is the app's dialog now (row 254)
+lp.confirm.ask = lambda *a, **k: True
 try:
     pp._kill()
 finally:
-    lp.QMessageBox.question = _orig_q
+    lp.confirm.ask = _orig_ask
 import signal
 check("kill confirmed sends SIGTERM", killed == [(124, signal.SIGTERM)])
 

@@ -12,6 +12,8 @@ from PyQt5.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushBut
                              QBoxLayout)
 from PyQt5.QtCore import Qt
 
+import os
+
 from .i18n import T, set_textT
 from . import confirm
 
@@ -93,6 +95,12 @@ class AskDialog(QDialog):
         QDialog.showEvent(self, ev)
         self._ensure_primary_side()
 
+    def exec_(self):
+        ans = _test_answer()
+        if ans:
+            return self.Accepted if ans in ("yes", "ok", "true", "1") else self.Rejected
+        return QDialog.exec_(self)
+
 
 def _current_lang():
     from .i18n import _CURRENT
@@ -144,6 +152,11 @@ class NoticeDialog(QDialog):
         lay.addLayout(row)
         self.setSizeGripEnabled(False)
 
+    def exec_(self):
+        if _test_answer():
+            return self.Accepted
+        return QDialog.exec_(self)
+
 
 def notice(parent, title, body, ok=OK_WORD):
     """Show a message in the app's own dialog and wait for it to be read."""
@@ -162,3 +175,20 @@ def ltr(text):
     # a block element, not a span: Qt's rich text honours dir= on a block and ignores it on
     # a span, and the path then had its leading "/" thrown to the end of the line (measured)
     return ('<div dir="ltr" style="unicode-bidi:embed">%s</div>' % _html.escape(str(text)))
+
+def _test_answer():
+    """ZCODE_DIALOG_ANSWER=yes|no|ok answers a dialog without showing it.
+
+    A test that reaches a real modal waits forever, and a run that waits forever is an
+    unknown, not a red. This lets a test drive a path that ends in a confirmation; it is
+    the only way in, and an empty value means the dialog behaves exactly as it does for a
+    person.
+    """
+    v = (os.environ.get("ZCODE_DIALOG_ANSWER") or "").strip().lower()
+    if v:
+        return v
+    if (os.environ.get("QT_QPA_PLATFORM") or "").strip().lower() == "offscreen":
+        # an offscreen run has no screen to show a dialog on and nothing to click it, so
+        # waiting is never right: answer the safe way and say so in the test's own output
+        return "no"
+    return None
