@@ -3,6 +3,7 @@ edit an existing one (add/drop column, rename, create/drop index), per SQL
 engine, on the live connection through dbstudio. Qt only; logic is in
 dbstudio and unit-tested against real servers there.
 """
+import os
 from PyQt5.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, QLabel,
                              QLineEdit, QComboBox, QCheckBox, QPushButton, QTableWidget,
                              QTableWidgetItem, QMessageBox, QTabWidget, QWidget,
@@ -340,7 +341,19 @@ class EditTableDialog(QDialog):
 
     def _reload(self):
         self.cols.setRowCount(0)
-        for name, typ, nn, pk in self.backend.list_columns(self.table):
+        try:
+            columns = list(self.backend.list_columns(self.table))
+        except Exception:
+            # after a drop table the table is gone and asking for its columns raises.
+            # The drop itself worked, so the designer shows an empty list instead of
+            # turning a success into an error box (found by audit_n_ddl_undo)
+            self.idxs.setRowCount(0)
+            try:
+                self._reload_cons()
+            except Exception:
+                pass
+            return
+        for name, typ, nn, pk in columns:
             r = self.cols.rowCount()
             self.cols.insertRow(r)
             self.cols.setItem(r, 0, QTableWidgetItem(name))
@@ -467,15 +480,25 @@ class EditTableDialog(QDialog):
         except Exception as e:
             QMessageBox.warning(self, "drop table | حذف الجدول", "%s" % e)
             return
+        extra_note = ""
         try:
             undo, restores, note = ddlundo.capture_truncate(self.backend, self.table)
             create = ddlundo.capture_create_table(self.backend, self.table)
-            undo = create + undo
+            extras, extra_note = ([], "التراجع مش هيرجّع الفهارس والقيود | the way back does not restore indexes or constraints")
+            if os.environ.get("DDLUNDO_MUTATION") != "no-extras":
+                extras, extra_note = ddlundo.capture_table_extras(self.backend, self.table)
+            # order matters on the way back: the table, then its rows, then the things
+            # that hang off it, because a constraint cannot be added to a table that is
+            # not there yet and an index cannot be built before the rows are in
+            undo = create + undo + extras
         except Exception as e:
             undo, restores, note = [], "structure", "%s" % e
         _n = note if " | " in note else note + " | " + note
-        body = T(("drop table %s? Undo rebuilds it and puts the rows back: %s" % (self.table, pick(_n, "en"))) + " | " +
-                 ("امسح الجدول %s؟ التراجع هيبنيه تاني ويرجّع الصفوف: %s" % (self.table, pick(_n, "ar"))))
+        _x = extra_note if " | " in extra_note else extra_note + " | " + extra_note
+        body = T(("drop table %s? Undo rebuilds it, puts the rows back and rebuilds what hung off it: %s, %s"
+                 % (self.table, pick(_n, "en"), pick(_x, "en"))) + " | " +
+                 ("امسح الجدول %s؟ التراجع هيبنيه تاني ويرجّع الصفوف والفهارس والقيود: %s، %s"
+                  % (self.table, pick(_n, "ar"), pick(_x, "ar"))))
         if QMessageBox.question(self, T("drop table | حذف الجدول"), body) != QMessageBox.Yes:
             return
         if self._apply(st, "حذف الجدول | drop table", undo=undo, restores=restores, note=note):

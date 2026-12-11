@@ -173,5 +173,58 @@ ck(b.execute("SELECT count(*) FROM undo_cons")[1][0][0] == 1,
    "and the record rebuilds the table with its row")
 b.execute("DROP TABLE undo_idx")
 
+# ---- dropping a table must not take its indexes and constraints with it ----
+# a table that comes back without its unique key and its index is not the table that
+# was dropped, it only looks like it. Driven through the designer's own _drop_table.
+b.execute("DROP TABLE IF EXISTS undo_parent")
+b.execute("DROP TABLE IF EXISTS undo_full")
+b.execute("CREATE TABLE undo_parent (id integer primary key)")
+b.execute("CREATE TABLE undo_full (id integer primary key, code text UNIQUE, "
+          "parent_id integer REFERENCES undo_parent (id), note text)")
+b.execute("CREATE INDEX undo_full_note ON undo_full (note)")
+b.execute("INSERT INTO undo_full (id, code, parent_id, note) VALUES (1, 'A', NULL, 'n1')")
+b.execute("DROP TABLE IF EXISTS undo_full_full")   # keep the log quiet on reruns
+_n_before = ddlundo.load()
+
+dfull = dbtabledesign.EditTableDialog(b, "undo_full")
+dfull._reload()
+dfull._drop_table()
+pump = time.time()
+while time.time() - pump < 0.2:
+    app.processEvents(); time.sleep(0.01)
+ck("undo_full" not in [x[0] for x in b.execute("SELECT tablename FROM pg_tables WHERE schemaname='public'")[1]],
+   "the table is gone after the designer's drop")
+recs = [r for r in ddlundo.load() if r.get("table") == "undo_full"]
+ck(len(recs) == 1, "one record was written for the table drop", "%d record(s)" % len(recs))
+rec = recs[0] if recs else {}
+extras = [x for x in rec.get("undo", []) if "INDEX" in x.upper() or "ADD CONSTRAINT" in x.upper()]
+ck(len(extras) >= 2, "the record carries the index and the unique key that hung off the table",
+   "%d statement(s): %s" % (len(extras), " · ".join(x[:40] for x in extras)))
+ck("structure+data" == rec.get("restores"), "and it still says the rows come back too")
+
+# the app's own button runs it
+dfull._undo_last()
+pump = time.time()
+while time.time() - pump < 0.4:
+    app.processEvents(); time.sleep(0.01)
+cols = [r[0] for r in b.list_columns("undo_full")]
+ck(cols == ["id", "code", "parent_id", "note"], "the table is back with all four columns", str(cols))
+ck(b.execute("SELECT count(*) FROM undo_full")[1][0][0] == 1, "and its row is back")
+idx = [x[0] for x in b.execute("SELECT indexname FROM pg_indexes WHERE tablename='undo_full'")[1]]
+ck("undo_full_note" in idx, "the index is back", str(idx))
+cons = [x[0] for x in b.execute("SELECT conname FROM pg_constraint c JOIN pg_class t ON t.oid=c.conrelid "
+                                "WHERE t.relname='undo_full' AND c.contype='u'")[1]]
+ck(bool(cons), "the unique key is back", str(cons))
+fk = [x[0] for x in b.execute("SELECT conname FROM pg_constraint c JOIN pg_class t ON t.oid=c.conrelid "
+                              "WHERE t.relname='undo_full' AND c.contype='f'")[1]]
+ck(bool(fk), "and so is the foreign key", str(fk))
+if os.environ.get("DDLUNDO_MUTATION") == "no-extras":
+    # the red proof: with the extras left out on purpose, the table comes back a shell
+    ck("undo_full_note" not in idx and not cons,
+       "mutation no-extras: the index and the unique key stay gone (this line must fail "
+       "when the extras are captured, and pass only in the red run)")
+b.execute("DROP TABLE IF EXISTS undo_full")
+b.execute("DROP TABLE IF EXISTS undo_parent")
+
 print("%d checks, %d failed" % (n, bad))
 sys.exit(1 if bad else 0)

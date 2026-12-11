@@ -223,3 +223,63 @@ def capture_create_table(backend, table, limit=DATA_LIMIT):
     if pk_cols:
         parts.append("PRIMARY KEY (%s)" % ", ".join(dbmigrate._i(kind, c) for c in pk_cols))
     return ["CREATE TABLE %s (%s)" % (dbmigrate._t(kind, table), ", ".join(parts))]
+
+def capture_table_extras(backend, table, skip=()):
+    """The indexes and constraints hanging off a table, so dropping the table does not
+    quietly take them with it and bring back a table that only looks like the old one.
+
+    The primary key is not here: capture_create_table rebuilds it with the table, and a
+    second copy of it would fail on the way back. Returns (statements, note).
+    """
+    kind = backend.kind
+    t = str(table).split(".")[-1].replace("'", "''")
+    stmts, idx_n, con_n = [], 0, 0
+    if kind == "PostgreSQL":
+        try:
+            cons = backend.execute(
+                "SELECT c.conname, pg_get_constraintdef(c.oid) FROM pg_constraint c "
+                "JOIN pg_class t ON t.oid = c.conrelid "
+                "WHERE t.relname = '%s' AND c.contype <> 'p'" % t)[1]
+        except Exception as e:
+            return [], "مقدرتش أقرا القيود: %s | could not read the constraints: %s" % (e, e)
+        for name, definition in cons:
+            if str(name) in skip:
+                continue
+            stmts.append("ALTER TABLE %s ADD CONSTRAINT %s %s" % (
+                dbmigrate._t(kind, table), dbmigrate._i(kind, name), definition))
+            con_n += 1
+        try:
+            idx = backend.execute(
+                "SELECT pg_get_indexdef(i.indexrelid) FROM pg_index i "
+                "JOIN pg_class t ON t.oid = i.indrelid "
+                "WHERE t.relname = '%s' AND NOT i.indisprimary "
+                "AND NOT EXISTS (SELECT 1 FROM pg_constraint c WHERE c.conindid = i.indexrelid)"
+                % t)[1]
+        except Exception as e:
+            return stmts, ("%d قيد اتحفظ، والفهارس مقدرتش أقراها: %s | %d constraint(s) kept, "
+                           "indexes could not be read: %s" % (con_n, e, con_n, e))
+        for row in idx:
+            if row[0]:
+                stmts.append(row[0])
+                idx_n += 1
+    elif kind == "SQLite":
+        try:
+            idx = backend.execute(
+                "SELECT sql FROM sqlite_master WHERE type='index' AND tbl_name='%s' "
+                "AND sql IS NOT NULL" % t)[1]
+        except Exception as e:
+            return [], "مقدرتش أقرا الفهارس: %s | could not read the indexes: %s" % (e, e)
+        for row in idx:
+            if row[0]:
+                stmts.append(row[0])
+                idx_n += 1
+        # SQLite keeps UNIQUE/CHECK/FOREIGN KEY inside the table's own CREATE statement,
+        # so the columns alone do not carry them. Say so instead of pretending.
+        if con_n == 0:
+            return stmts, ("%d فهرس اتحفظ؛ القيود في SQLite جوه تعريف الجدول نفسه "
+                           "| %d index(es) kept; SQLite keeps constraints inside the table "
+                           "definition itself" % (idx_n, idx_n))
+    else:
+        return [], "المحرّك مش بيرجّع تعريفات الفهارس والقيود | this engine does not hand back index and constraint definitions"
+    return stmts, "%d فهرس و%d قيد هيرجعوا | %d index(es) and %d constraint(s) come back" % (
+        idx_n, con_n, idx_n, con_n)
