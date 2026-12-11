@@ -16,6 +16,7 @@ from PyQt5.QtWidgets import (
 from .i18n import T
 from .panels import CmdRunner, OutputBox
 from . import icons
+from . import confirm
 
 
 class CertbotPage(CmdRunner):
@@ -71,11 +72,11 @@ class CertbotPage(CmdRunner):
             self.out.setPlainText(T("%s not installed | %s غير مثبّت" % (args[0], args[0])))
             return
         if confirm:
-            r = QMessageBox.question(
+            r = confirm.ask(
                 self, T("confirm | تأكيد"),
                 T("Run for real (no dry-run)? | تشغيل حقيقي (من غير dry-run)؟")
                 + "\n\n$ " + " ".join(args))
-            if r != QMessageBox.Yes:
+            if not r:
                 return
         self.run(args, on_done=lambda out, code: self.out.setPlainText(
             "$ " + " ".join(args) + "\n" + out))

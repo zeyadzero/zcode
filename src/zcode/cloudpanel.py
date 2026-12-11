@@ -14,6 +14,7 @@ from PyQt5.QtWidgets import (
 )
 from .i18n import T, set_textT
 from .panels import CmdRunner, OutputBox, AWSPanel
+from . import confirm
 
 
 def _have(tool):
@@ -90,11 +91,11 @@ class _CloudCliPage(CmdRunner):
             self.out.setPlainText(T("enter a value first | اكتب قيمة أولًا"))
             return
         args = [self.TOOL] + [a.replace("{val}", val) for a in tmpl]
-        r = QMessageBox.question(
+        r = confirm.ask(
             self, T("confirm | تأكيد"),
             T("Change the active value? | تغيير القيمة الحالية؟")
             + "\n\n$ " + " ".join(args))
-        if r != QMessageBox.Yes:
+        if not r:
             return
         self.run(args, on_done=lambda o, c: self.out.setPlainText(
             "$ " + " ".join(args) + "\n" + o))

@@ -13,6 +13,7 @@ from PyQt5.QtWidgets import (
 )
 from .i18n import T
 from .panels import CmdRunner, OutputBox
+from . import confirm
 
 
 def _have(tool):
@@ -21,10 +22,10 @@ def _have(tool):
 
 def _confirm(parent, args):
     """Confirm a real apply, showing the exact command. Yes=True."""
-    r = QMessageBox.question(
+    r = confirm.ask(
         parent, T("confirm | تأكيد"),
         T("Run this for real? | تشغيل حقيقي؟") + "\n\n$ " + " ".join(args))
-    return r == QMessageBox.Yes
+    return r
 
 
 class _FwPage(CmdRunner):

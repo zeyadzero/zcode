@@ -13,6 +13,7 @@ from PyQt5.QtWidgets import (
 )
 from .i18n import T, set_textT
 from .panels import CmdRunner, OutputBox
+from . import confirm
 
 
 def _have(tool):
@@ -201,7 +202,7 @@ class AzureDeployPage(CmdRunner):
             return
         args = self.deploy_args()
         sku_label, _, cost = SKUS[self.sku.currentIndex()]
-        r = QMessageBox.question(
+        r = confirm.ask(
             self, T("confirm deploy | تأكيد النشر"),
             T("Create/update this App Service (can bill)? | إنشاء/تحديث هذا التطبيق (قد تترتب عليه تكلفة)؟")
             + "\n\n" + T("resource | المورد") + ": %s (%s)" % (self.appname.text().strip(), sku_label)
@@ -209,7 +210,7 @@ class AzureDeployPage(CmdRunner):
             + "\n" + T("estimated cost | التكلفة التقريبية") + ": " + T(cost)
             + "\n" + T("check the Azure portal for current pricing | تحقّق من الأسعار الحالية في بوابة Azure")
             + "\n\n$ " + " ".join(args))
-        if r != QMessageBox.Yes:
+        if not r:
             return
         if self._term:
             self.out.setPlainText(T(

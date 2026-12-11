@@ -24,6 +24,7 @@ from PyQt5.QtGui import QFont
 from . import drivers
 from . import userfile as _uf
 from .i18n import T, set_textT
+from . import confirm
 
 
 def _pair_suffix(pair, suffix):
@@ -1547,11 +1548,10 @@ class QueryTab(QWidget):
             return
         if not any(str(r.get("name")) == name for r in rows):
             return
-        if QMessageBox.question(
+        if confirm.ask(
                 self, T("حذف مقتطف | delete snippet"),
                 T("سيُحذف المقتطف «%s» نهائيًا. لن يكون هناك تراجع. | "
-                  "the snippet «%s» is deleted permanently. there is no undo." % (name, name)),
-                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+                  "the snippet «%s» is deleted permanently. there is no undo." % (name, name))):
             return
         rows = [r for r in rows if str(r.get("name")) != name]
         _save_json(SNIP_FILE, rows)

@@ -31,6 +31,27 @@ for name, want in FILES.items():
        "%d sites" % seen[name])
 ck(not left, "no stock question box is left in the git and Linux panels", ",".join(left))
 
+# --- second batch: the panels that asked with the stock box's button constants as extra
+# arguments. Those arguments are gone, so a call that kept them would be a signature error
+# at the worst moment: when a destructive action is confirmed.
+BATCH2 = "certpanel cloudpanel cronpanel cryptopanel datapanel dbclient devcmd dotnetpanel firewallpanel aipanel".split()
+import ast
+left2, sites2 = [], 0
+for name in BATCH2:
+    t = io.open(os.path.join(SRC, "zcode", name + ".py"), encoding="utf-8").read()
+    if "QMessageBox.question" in t:
+        left2.append(name)
+    tree = ast.parse(t)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and getattr(node.func, "attr", None) == "ask" \
+                and getattr(getattr(node.func, "value", None), "id", None) == "confirm":
+            sites2 += 1
+            ck(len(node.args) == 3 and not node.keywords,
+               "%s line %d: confirm.ask takes parent, title, body and nothing else" % (name, node.lineno),
+               "%d args" % len(node.args))
+ck(not left2, "no stock question box is left in the second batch", ",".join(left2))
+ck(sites2 >= 11, "the second batch's converted sites are all still there", "%d sites" % sites2)
+
 from PyQt5.QtWidgets import QApplication
 app = QApplication.instance() or QApplication([])
 from zcode import panels, confirm
@@ -77,6 +98,20 @@ panels.GitPanel.git_del_branch(f)
 ck(questions and "feature" in questions[0], "the question names the branch it will delete",
    questions[0] if questions else "no question asked")
 ck(len(f.calls) == 1, "and the dialog is the only gate: one answer, one action")
+
+# the module-level confirmation in the firewall panel: a real caller, answer false then true
+from zcode import firewallpanel
+confirm.ask = lambda *a, **k: False
+ck(firewallpanel._confirm(None, ["ufw", "allow", "22"]) is False,
+   "the firewall panel's confirmation returns no when the user says no")
+confirm.ask = lambda *a, **k: True
+ck(firewallpanel._confirm(None, ["ufw", "allow", "22"]) is True,
+   "and yes when the user says yes")
+asked = []
+confirm.ask = lambda parent, title, body, **k: (asked.append(body), True)[1]
+firewallpanel._confirm(None, ["ufw", "allow", "22"])
+ck(asked and "ufw allow 22" in asked[0], "the question shows the exact command it will run",
+   asked[0][-40:] if asked else "nothing asked")
 
 print("%d checks, %d failed" % (n, bad))
 sys.exit(1 if bad else 0)

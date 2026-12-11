@@ -26,6 +26,7 @@ from PyQt5.QtWidgets import (QMessageBox, QCheckBox,
 from . import ai
 from .hint import need
 from .i18n import T, set_textT
+from . import confirm
 
 
 def _model_count(n):
@@ -221,13 +222,11 @@ class AISettingsDialog(QDialog):
         elif ai.saved_api_key(st):
             # the field was emptied on purpose: remove the stored key, naming
             # exactly what goes before anything is deleted
-            if QMessageBox.question(
+            if confirm.ask(
                     self, T("Remove the saved key | مسح المفتاح المحفوظ"),
                     T("The key saved on this machine will be deleted. Every other "
                       "setting stays as it is. | المفتاح المحفوظ على هذا الجهاز "
-                      "سيُحذف. بقية الإعدادات ستبقى كما هي."),
-                    QMessageBox.Yes | QMessageBox.No,
-                    QMessageBox.No) == QMessageBox.Yes:
+                      "سيُحذف. بقية الإعدادات ستبقى كما هي.")):
                 ai.forget_api_key(st)
         st.sync()
         super().accept()

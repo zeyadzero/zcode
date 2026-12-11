@@ -16,6 +16,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushBut
 
 from .i18n import T, set_textT
 from .dbclient import DBPanel, DBBackend, load_conns, driver_missing
+from . import confirm
 
 
 # ---------- pure SQL builders (unit-tested) ----------
@@ -886,9 +887,7 @@ class MongoPage(QWidget):
                 "Index %s will be dropped from collection %s on %s. "
                 "This cannot be undone. Continue?"
                 % (name, coll, self.conn.currentText(), name, coll, self.conn.currentText()))
-        if QMessageBox.question(self, T("حذف الفهرس | drop index"), ask,
-                                QMessageBox.Yes | QMessageBox.No,
-                                QMessageBox.No) != QMessageBox.Yes:
+        if confirm.ask(self, T("حذف الفهرس | drop index"), ask):
             return
         try:
             S.mongo_drop_index(b, coll, name)

@@ -22,6 +22,7 @@ from PyQt5.QtWidgets import (QAbstractScrollArea, QCompleter, QWidget, QVBoxLayo
 from . import devcmd_engine as E
 from .hint import need, say
 from .i18n import current_lang
+from . import confirm
 
 _UI = None
 
@@ -1759,9 +1760,8 @@ class GenView(QWidget):
         if not os.path.exists(path):
             return True
         from PyQt5.QtWidgets import QMessageBox
-        r = QMessageBox.question(self, I("tplTitle"), I("tplOver") + os.path.basename(path),
-                                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
-        return r == QMessageBox.Yes
+        r = confirm.ask(self, I("tplTitle"), I("tplOver") + os.path.basename(path))
+        return r
 
     def save_dir(self):
         d = QFileDialog.getExistingDirectory(self, "", os.path.expanduser("~"))

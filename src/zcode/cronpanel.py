@@ -15,6 +15,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QFormLayout, QLa
                              QHeaderView, QComboBox, QMessageBox,
                              QPlainTextEdit)
 from .i18n import T, plural_pair, set_textT
+from . import confirm
 
 PRESETS = [
     ("مخصص | custom", "* * * * *"),
@@ -416,10 +417,9 @@ class CronPanel(QWidget):
             return
         line = self._lines[r]
         cmd = line["cmd"]
-        if QMessageBox.question(
+        if confirm.ask(
                 self, T("تشغيل الآن | run now"),
-                T("سيُشغَّل هذا الأمر الآن بالحرف:\n%s\n\nCommand to run now:\n%s" % (cmd, cmd)),
-                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+                T("سيُشغَّل هذا الأمر الآن بالحرف:\n%s\n\nCommand to run now:\n%s" % (cmd, cmd))):
             return
         self._runner = _CronRunner(cmd)
         self._runner.done.connect(lambda rec: self._ran(line, rec))

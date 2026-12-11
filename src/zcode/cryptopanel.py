@@ -16,6 +16,7 @@ from .panels import CmdRunner, OutputBox, _which
 from .hint import need, say
 from . import jwtlib
 from .i18n import T, set_textT
+from . import confirm
 
 
 def _mono(placeholder=""):
@@ -418,10 +419,10 @@ class SshKeysTab(CmdRunner):
         path = self._sel()
         if not path:
             return
-        r = QMessageBox.question(
+        r = confirm.ask(
             self, "Delete key | امسح المفتاح",
             "This runs: rm %s %s.pub - there is no undo | سينفّذ حذفًا نهائيًا: %s" % (path, path, path))
-        if r == QMessageBox.Yes:
+        if r:
             for p in (path, path + ".pub"):
                 if os.path.isfile(p):
                     os.unlink(p)
@@ -443,11 +444,11 @@ class SshKeysTab(CmdRunner):
         os.makedirs(self.ssh_dir, mode=0o700, exist_ok=True)
         path = os.path.join(self.ssh_dir, name)
         if os.path.exists(path):
-            r = QMessageBox.question(
+            r = confirm.ask(
                 self, "Overwrite? | استبدال؟",
                 "%s exists - this runs ssh-keygen with OVERWRITE, old key is lost | "
                 "الملف موجود وسيُستبدل نهائيًا: %s" % (path, path))
-            if r != QMessageBox.Yes:
+            if not r:
                 return
         p1, p2 = self.k_pass.text(), self.k_pass2.text()
         if p1 != p2:
