@@ -23,6 +23,12 @@ app = QApplication([])
 from zcode.mainwindow import MainWindow  # noqa: E402
 
 AR = re.compile(r"[\u0600-\u06FF]")
+BIDI = re.compile("[\u200e\u200f\u202a-\u202e\u2066-\u2069]")
+
+
+def clean(t):
+    """Qt inserts bidi marks around Latin inside Arabic; they are not part of the text a person sees."""
+    return BIDI.sub("", t)
 
 # The 30 distinct pair literals added by the five batches the row names.
 PAIRS = [
@@ -132,8 +138,8 @@ app.processEvents()
 
 ar_texts = snapshot("ar")
 en_texts = snapshot("en")
-ar_hay = "\n".join(ar_texts)
-en_hay = "\n".join(en_texts)
+ar_hay = clean("\n".join(ar_texts))
+en_hay = clean("\n".join(en_texts))
 print("   widgets' texts collected: %d in Arabic, %d in English" % (len(ar_texts), len(en_texts)))
 
 
@@ -192,8 +198,8 @@ for mod_name, cls_name, kwargs in OWNERS:
         print("   stage 2: built %s.%s in both languages" % (mod_name.split(".")[-1], cls_name))
     except Exception as e:
         print("   stage 2: could not build %s.%s (%s: %s)" % (mod_name, cls_name, type(e).__name__, e))
-ar_hay += "\n" + "\n".join(direct_texts)
-en_hay += "\n" + "\n".join(en_direct)
+ar_hay += "\n" + clean("\n".join(direct_texts))
+en_hay += "\n" + clean("\n".join(en_direct))
 print("   stage 2 added %d texts" % len(direct_texts))
 
 # ---- stage 3: the pairs that only appear once the panel has real data ----
@@ -215,8 +221,8 @@ try:
     print("   stage 3: diffpanel compared two real files in both languages")
 except Exception as e:
     print("   stage 3: diffpanel could not be driven (%s: %s)" % (type(e).__name__, e))
-ar_hay += "\n" + "\n".join(data_texts_ar)
-en_hay += "\n" + "\n".join(data_texts_en)
+ar_hay += "\n" + clean("\n".join(data_texts_ar))
+en_hay += "\n" + clean("\n".join(data_texts_en))
 print("   stage 3 added %d Arabic and %d English texts" % (len(data_texts_ar), len(data_texts_en)))
 
 # ---- stage 4: the certificate summary needs a real certificate ----
@@ -247,8 +253,8 @@ try:
         pg.close()
 except Exception as e:
     print("   stage 4: certificate page could not be driven (%s: %s)" % (type(e).__name__, e))
-ar_hay += "\n" + "\n".join(cert_texts_ar)
-en_hay += "\n" + "\n".join(cert_texts_en)
+ar_hay += "\n" + clean("\n".join(cert_texts_ar))
+en_hay += "\n" + clean("\n".join(cert_texts_en))
 print("   stage 4 added %d Arabic and %d English texts" % (len(cert_texts_ar), len(cert_texts_en)))
 
 # ---- stage 5: the HTTP client needs a real response ----
@@ -286,8 +292,8 @@ try:
     srv.shutdown()
 except Exception as e:
     print("   stage 5: http client could not be driven (%s: %s)" % (type(e).__name__, e))
-ar_hay += "\n" + "\n".join(http_texts_ar)
-en_hay += "\n" + "\n".join(http_texts_en)
+ar_hay += "\n" + clean("\n".join(http_texts_ar))
+en_hay += "\n" + clean("\n".join(http_texts_en))
 print("   stage 5 added %d Arabic and %d English texts" % (len(http_texts_ar), len(http_texts_en)))
 
 # ---- stage 6: netlab's packet-flow lines need a real ping over the demo topology ----
@@ -308,8 +314,8 @@ try:
         pg.close()
 except Exception as e:
     print("   stage 6: netlab could not be driven (%s: %s)" % (type(e).__name__, e))
-ar_hay += "\n" + "\n".join(net_texts_ar)
-en_hay += "\n" + "\n".join(net_texts_en)
+ar_hay += "\n" + clean("\n".join(net_texts_ar))
+en_hay += "\n" + clean("\n".join(net_texts_en))
 print("   stage 6 added %d Arabic and %d English texts" % (len(net_texts_ar), len(net_texts_en)))
 
 # ---- stage 7: the error branches (a dead port for the HTTP client, a backend that refuses USE) ----
@@ -334,8 +340,8 @@ try:
         pg.close()
 except Exception as e:
     print("   stage 7: error branches could not be driven (%s: %s)" % (type(e).__name__, e))
-ar_hay += "\n" + "\n".join(err_texts_ar)
-en_hay += "\n" + "\n".join(err_texts_en)
+ar_hay += "\n" + clean("\n".join(err_texts_ar))
+en_hay += "\n" + clean("\n".join(err_texts_en))
 print("   stage 7 added %d Arabic and %d English texts" % (len(err_texts_ar), len(err_texts_en)))
 
 # a database backend that refuses everything: the panel's own USE-failed line
@@ -353,15 +359,20 @@ try:
         w.set_language(lang); app.processEvents()
         panel = _dc.DBPanel(None); panel.resize(900, 600); panel.show(); app.processEvents()
         panel._backends["refusing"] = Refusing()
-        panel._use_database(None, "refusing")
+        panel._use_database(None, "refusing", "shop")
         app.processEvents()
         print("   stage 7: %s USE failed -> %r" % (lang, panel.status.text()[:70]))
+        try:
+            panel._populate_schema_old(None, "refusing")
+        except Exception as _e:
+            print("   stage 7: schema error path raised %s" % type(_e).__name__)
+        app.processEvents()
         walk(panel, bucket)
         panel.close()
 except Exception as e:
     print("   stage 7: USE-failed line could not be driven (%s: %s)" % (type(e).__name__, e))
-ar_hay += "\n" + "\n".join(err_texts_ar)
-en_hay += "\n" + "\n".join(err_texts_en)
+ar_hay += "\n" + clean("\n".join(err_texts_ar))
+en_hay += "\n" + clean("\n".join(err_texts_en))
 
 missing = []
 checked = []
@@ -372,8 +383,8 @@ for pair in PAIRS:
         print("   skipped (nothing literal to look for): %r" % pair[:60])
         continue
     checked.append(pair)
-    on_ar = any(p in ar_hay for p in ar_parts)
-    on_en = any(p in en_hay for p in en_parts)
+    on_ar = any(clean(p) in ar_hay for p in ar_parts)
+    on_en = any(clean(p) in en_hay for p in en_parts)
     if not (on_ar and on_en):
         missing.append((pair, on_ar, on_en))
     print("   %-58s AR:%s EN:%s" % (pair[:58], "yes" if on_ar else "NO ", "yes" if on_en else "NO "))

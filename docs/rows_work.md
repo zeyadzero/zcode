@@ -297,3 +297,8 @@
 ## 00:37 — row 217 stage 7: the error branches (count unchanged at 15)
 - HTTP client against a closed port: status reads «خطأ<urlopen error [Errno 111] Connection refused>» in Arabic and «error: <urlopen …>» in English — so the error branch renders, but the row's `error: %s | خطأ: %s` literal is a different string than the one this code path builds, which is why the pair still counts as not found.
 - `DBPanel._use_database` needs a `database` argument (my call was wrong): TypeError, nothing driven. Left for the next block with the right signature.
+
+## 00:40 — row 217: 17 of 29 (the bidi-mark matcher bug hid two pairs)
+- `_use_database(None, "refusing", "shop")` with a backend that raises "access denied": status reads «فشل USE: access denied» / «USE failed: access denied».
+- HTTP client against a closed port: «خطأ<urlopen error [Errno 111] Connection refused>» / «error: <urlopen …>».
+- The matcher compared raw text, but Qt wraps Latin in bidi marks inside Arabic, so both of those looked absent. Stripping U+200E/U+200F/U+202A–202E before comparing took the count 15 -> 17. Second checker bug of the hour, same lesson.
