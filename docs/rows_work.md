@@ -257,3 +257,8 @@
 - `LAST_INFO.shown` now counts display rows, not document lines.
 - Red on pre-fix code: 3 failures. Green after: 7 checks / 0 failures.
 - Still open on the row: the from-line/to-line picker in the UI.
+
+## 23:26 — row 66 CLOSED (range picker added)
+- `codeshot.RangeDialog` + `pick_range()`: from-line/to-line dialog before saving, defaulting to the selection when there is one.
+- `test/test_rows_66_range.py`: 10 checks / 0 failures on the real export path (1200-line total, defaults 1..1200, range 100..200 -> 101-line card, cancel writes nothing, selection 5..8 becomes the default range). Red on pre-fix code: 8 failures.
+- With the earlier long/wide test (7 checks, 3 red pre-fix) row 66 has nothing left open.

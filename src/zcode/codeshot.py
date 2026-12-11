@@ -2,7 +2,8 @@
 from PyQt5.QtCore import Qt, QRectF
 from PyQt5.QtGui import (QPixmap, QPainter, QColor, QLinearGradient,
                          QFont, QFontMetrics, QBrush, QPen)
-from PyQt5.QtWidgets import QFileDialog, QApplication
+from PyQt5.QtWidgets import (QFileDialog, QApplication, QDialog, QVBoxLayout, QHBoxLayout,
+                             QLabel, QSpinBox, QDialogButtonBox)
 
 PAD = 34
 TOP = 52      # window chrome strip
@@ -97,8 +98,62 @@ def render_code_pixmap(editor, text, lang):
     return pm
 
 
+class RangeDialog(QDialog):
+    """Which lines go into the picture (row 66: there was no from-line/to-line choice at all)."""
+
+    def __init__(self, parent, total, first, last):
+        QDialog.__init__(self, parent)
+        from .i18n import T
+        self.setWindowTitle(T("مدى الأسطر | lines to include"))
+        lay = QVBoxLayout(self)
+        lay.addWidget(QLabel(T("الملف %d سطر — اختار من سطر لكام | the file has %d lines — pick a range"
+                               % (total, total))))
+        row = QHBoxLayout()
+        row.addWidget(QLabel(T("من السطر | from line")))
+        self.a = QSpinBox(); self.a.setRange(1, total); self.a.setValue(max(1, min(first, total)))
+        row.addWidget(self.a)
+        row.addWidget(QLabel(T("إلى السطر | to line")))
+        self.b = QSpinBox(); self.b.setRange(1, total); self.b.setValue(max(1, min(last, total)))
+        row.addWidget(self.b)
+        lay.addLayout(row)
+        bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        bb.button(QDialogButtonBox.Ok).setText(T("تمام | OK"))
+        bb.button(QDialogButtonBox.Cancel).setText(T("إلغاء | cancel"))
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        lay.addWidget(bb)
+
+
+def pick_range(parent, editor, total):
+    """(first, last) as 1-based line numbers, defaulting to the selection when there is one."""
+    first, last = 1, total
+    try:
+        sel = editor.selectedText()
+    except Exception:
+        sel = ""
+    if sel and sel.strip():
+        try:
+            start = editor.SendScintilla(editor.SCI_GETSELECTIONSTART)
+            end = editor.SendScintilla(editor.SCI_GETSELECTIONEND)
+            first = editor.SendScintilla(editor.SCI_LINEFROMPOSITION, start) + 1
+            last = editor.SendScintilla(editor.SCI_LINEFROMPOSITION, end) + 1
+        except Exception:
+            first, last = 1, total
+    dlg = RangeDialog(parent, total, first, last)
+    if dlg.exec_() != QDialog.Accepted:
+        return None
+    a, b = dlg.a.value(), dlg.b.value()
+    return (min(a, b), max(a, b))
+
+
 def export_code_shot(parent, editor):
-    text = editor.selectedText() or editor.text()
+    all_lines = editor.text().splitlines()
+    if not all_lines:
+        return None
+    rng = pick_range(parent, editor, len(all_lines))
+    if rng is None:
+        return None
+    text = "\n".join(all_lines[rng[0] - 1:rng[1]])
     if not text.strip():
         return None
     pm = render_code_pixmap(editor, text, editor.lang)
