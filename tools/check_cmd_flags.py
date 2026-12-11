@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""Does every flag we describe exist in the command's own documentation?
+
+For each flag in devops_command_ar.json the base token (`-r` out of `-R {depth=2}`)
+is looked for in `command --help`, then in `man command`. Three outcomes:
+
+  verified     found in --help or man  -> the meaning can be written from that line
+  label-only   documented nowhere here -> the meaning comes from the product's own
+                                          English label, and `src` says `label: ...`
+  LIE          `src` claims a help line but the flag is not in the docs -> a defect
+
+  python3 tools/check_cmd_flags.py [--strict]
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
+DATA = os.path.join(os.path.dirname(HERE), "src", "zcode", "data", "devops_command_ar.json")
+CMDS = {"linux:18": "find", "linux:47": "tar", "systemd:0": "systemctl", "linux:33": "awk",
+        "linux:32": "sed", "linux:39": "chmod", "users:16": "ssh", "net:28": "curl",
+        "linux:56": "ps", "systemd:24": "journalctl"}
+FLAG = re.compile(r"(?<![\w-])(--[A-Za-z0-9][A-Za-z0-9-]*|-[A-Za-z0-9])(?=[\s,=\]]|$)")
+
+
+def docs(cmd):
+    out = []
+    for args in ([cmd, "--help"], [cmd, "-h"]):
+        try:
+            r = subprocess.run(args, capture_output=True, text=True, timeout=15,
+                               env={"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "LANG": "C", "MANWIDTH": "100"})
+            out.append((r.stdout or "") + (r.stderr or ""))
+        except (OSError, subprocess.SubprocessError):
+            pass
+    try:
+        r = subprocess.run(["man", cmd], capture_output=True, text=True, timeout=20,
+                           env={"PATH": "/usr/bin:/bin", "LANG": "C", "MANWIDTH": "110",
+                                "MANPAGER": "cat", "PAGER": "cat"})
+        out.append((r.stdout or "") + (r.stderr or ""))
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return "\n".join(out)
+
+
+def main(argv):
+    d = json.load(open(DATA, encoding="utf-8"))
+    flags = d.get("flags", {})
+    tot = ver = lab = lie = 0
+    bad = []
+    for cid, fl in flags.items():
+        cmd = CMDS.get(cid, "")
+        text = docs(cmd) if cmd else ""
+        found = set(m.group(1) for m in FLAG.finditer(text))
+        for key, val in fl.items():
+            tot += 1
+            base = re.split(r"[ {]", key)[0]
+            src = (val.get("src") or "")
+            if base in found:
+                ver += 1
+            elif src.startswith("label:"):
+                lab += 1
+            else:
+                lie += 1
+                bad.append((cid, key, src[:60]))
+    print("cmd_flags: total=%d verified=%d label_only=%d lie=%d" % (tot, ver, lab, lie))
+    for b in bad[:20]:
+        print("  LIE %-12s %-26s src=%s" % b)
+    if "--strict" in argv and lie:
+        print("BUILD STOPPED: %d flag(s) claim a help line that does not contain them" % lie)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

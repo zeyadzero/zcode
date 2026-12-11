@@ -30,17 +30,26 @@ _DATA = None
 
 
 _AR_DESC = None
+_FLAGS = None
 
 
 def ar_descs():
-    global _AR_DESC
+    global _AR_DESC, _FLAGS
     if _AR_DESC is None:
         try:
             with open(AR_DESC_PATH, "r", encoding="utf-8") as f:
-                _AR_DESC = json.load(f).get("cmds", {})
+                d = json.load(f)
+            _AR_DESC = d.get("cmds", {})
+            _FLAGS = d.get("flags", {})
         except (OSError, ValueError):
-            _AR_DESC = {}
+            _AR_DESC, _FLAGS = {}, {}
     return _AR_DESC
+
+
+def flag_descs(cid):
+    """Per-flag Arabic: {flag: {"ar": ..., "src": ...}} for one command id."""
+    return (json.load(open(AR_DESC_PATH, encoding="utf-8")).get("flags", {}).get(cid, {})
+            if os.path.exists(AR_DESC_PATH) else {})
 
 
 def ar_desc(cid):
@@ -196,6 +205,7 @@ def parse_tool(meta, text, mac, opts_map):
             continue
         c["id"] = "%s:%d" % (tid, len(tool["cmds"]))
         c["ard"] = ar_desc(c["id"])
+        c["fard"] = _FLAGS.get(c["id"], {})
         c["tool"] = tid
         tool["cmds"].append(c)
         if sec is None:

@@ -334,6 +334,8 @@ QLabel#dcToast { background: @ac2; color: @on_ac; border-radius: 10px; padding: 
 QLabel#dcEmpty { color: @mu; font-size: 13px; }
 QLabel#dcHint { color: @mu; font-size: 12px; }
 QLabel#dcArd { color: @tx; font-size: 12px; }
+QLabel#dcFard { color: @tx; font-size: 12px; }
+QLabel#dcFsrc { color: @mu; font-size: 10px; }
 """
 
 
@@ -1562,11 +1564,32 @@ class CommandCard(QFrame):
                 cb.setChecked(on0)
                 cb.toggled.connect(lambda on, idx=i, fr=rowf: self._flag_row(idx, on, fr))
                 row.addWidget(cb)
-                chip = QLabel("".join(tk["v"] if tk["t"] == "text" else "<" + tk["key"] + ">" for tk in f["tokens"]))
+                # the chip carries the flag itself, never the placeholder syntax around it
+                _ct = "".join(tk["v"] if tk["t"] == "text" else "\u2026" for tk in f["tokens"])
+                _ct = re.sub(r"\s*'?\{[^}]*\}'?", "", _ct).strip()
+                chip = QLabel(_ct)
                 chip.setObjectName("dcChip")
                 chip.setLayoutDirection(Qt.LeftToRight)
                 row.addWidget(chip)
-                row.addWidget(QLabel(L([f["en"], f["ar"]])), 1)
+                info = QWidget()
+                iv = QVBoxLayout(info)
+                iv.setContentsMargins(0, 0, 0, 0)
+                iv.setSpacing(0)
+                fd = (c.get("fard") or {}).get(f["text"]) or {}
+                if fd.get("ar") and current_lang() == "ar":
+                    a = QLabel(ard_html(fd["ar"]))
+                    a.setObjectName("dcFard")
+                    a.setTextFormat(Qt.RichText)
+                    a.setWordWrap(True)
+                    iv.addWidget(a)
+                    sl = QLabel(fd.get("src", ""))
+                    sl.setObjectName("dcFsrc")
+                    sl.setLayoutDirection(Qt.LeftToRight)
+                    sl.setWordWrap(True)
+                    iv.addWidget(sl)
+                else:
+                    iv.addWidget(QLabel(L([f["en"], f["ar"]])))
+                row.addWidget(info, 1)
                 lay.addWidget(rowf)
                 for k in dict.fromkeys(tk["key"] for tk in f["tokens"] if tk["t"] == "param"):
                     if k not in self.tpl_keys:
