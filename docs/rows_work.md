@@ -209,3 +209,8 @@
 - swept the register, the work log and every docs/*.md for a waw glued to a Latin letter or a digit: 126 cases
   (125 in the register, 1 in the work log), all fixed by one space after the waw; the sweep then reports 0 in 3 files.
 - guard: `test/test_rows_196.py` fails on any glued case and prints the file, line and text.
+
+## row 184 -- Remote tab: one card per machine -- CLOSED 11 Dec 22:12
+- test: `test/test_rows_184.py` -- 25 checks / 0 failed on the real panel over a settings file with three saved
+  machines: one bordered card per machine (3 cards), each with the name in bold, protocol + host:port on one line
+  (elided for display, full text kept), the user, a state in plain words, and its own Connect button inside the card.
