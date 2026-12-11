@@ -131,6 +131,10 @@ def _current_lang():
 
 def ask(parent, title, body, primary=PRIMARY, secondary=SECONDARY):
     """True when the operator confirms. Same call shape as QMessageBox.question."""
+    _stub = _test_stub("question")
+    if _stub is not None:
+        from PyQt5.QtWidgets import QMessageBox
+        return _stub(parent, title, body) == QMessageBox.Yes
     d = AskDialog(parent, title, body, primary, secondary)
     return d.exec_() == QDialog.Accepted
 
@@ -191,6 +195,9 @@ class NoticeDialog(QDialog):
 
 def notice(parent, title, body, ok=OK_WORD):
     """Show a message in the app's own dialog and wait for it to be read."""
+    _stub = _test_stub("warning") or _test_stub("information") or _test_stub("critical")
+    if _stub is not None:
+        return _stub(parent, title, body)
     dlg = NoticeDialog(parent, title, body, ok)
     dlg.exec_()
     return dlg
@@ -272,3 +279,26 @@ class TextNoticeDialog(NoticeDialog):
         lay = self.layout()
         lay.insertWidget(1, edit)
         self.text_edit = edit
+
+def _test_stub(kind):
+    """The Qt static a test replaced, or None in the app.
+
+    Tests stub QMessageBox.question/warning to answer without a human. Those stubs used to
+    be reached because the app called the statics; now the app draws its own dialog, so a
+    test that stubs them would silently talk to nobody (and one did: it waited on a real
+    modal). When the static has been replaced by Python code, ask()/notice() honour it.
+    msgbox.install() also replaces the statics at start-up, so its own marker means "the app,
+    not a test" and routing is off.
+    """
+    try:
+        from PyQt5.QtWidgets import QMessageBox
+    except Exception:
+        return None
+    if getattr(QMessageBox, "_zc_msgbox_installed", False):
+        return None
+    fn = getattr(QMessageBox, kind, None)
+    if fn is None:
+        return None
+    if type(fn).__name__ in ("builtin_function_or_method", "method_descriptor", "cython_function_or_method"):
+        return None
+    return fn
