@@ -142,3 +142,9 @@
   `DBBackend` of kind "Redis" the way the app does, and reads them through the Studio's own key browser:
   correct types, TTL in seconds for the expiring key, an em dash (not -1) for the key that never expires, `user:*`
   narrows the list, and `redis_value` returns the readable value. redis-py is 8.1.0 (the row's stated gap).
+
+## row 97 -- Tool Installer lists 29 tools with real state from the machine -- CLOSED 11 Dec 21:26
+- the row's only gap was "no artifact tied to it". `test/smoke_3767_tool_installer.py` is that artifact, re-run green
+  this hour (0 failures): "all 29 tools detected", "29 tools in the list", each tool's state compared with the machine
+  (git 2.34.1), kubectl/helm/terraform absent in a clean HOME, search "kube" narrows to kubectl + helm, and in Arabic
+  mode every state cell and header is Arabic only (Method = «تنزيل»).
