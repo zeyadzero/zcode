@@ -451,6 +451,7 @@ class MainWindow(HubHost, QMainWindow):
                      (self.repo_arch, "Repo architecture | رسم معمارية الريبو")):
             self.tools_tabs.addTab(_scrolled(w), t)
         self.tools_tabs.currentChanged.connect(self._flush_tab)
+        self.tools_tabs.currentChanged.connect(self._lang_new_tab)
         self.ssh_panel.open_remote.connect(self.open_remote_file)
         self.ssh_panel.open_remote_target.connect(self.open_remote_target)
         self.remote_ws.open_remote.connect(self.open_remote_target)
@@ -3901,6 +3902,23 @@ class MainWindow(HubHost, QMainWindow):
                 tree.setCurrentItem(it)
                 tree.scrollToItem(it)
                 self.db_panel._connect_item(it)
+        except Exception:
+            pass
+
+    def _lang_new_tab(self, i):
+        """Row 60 (measured 11 Dec): a tool panel is built once at start-up and its texts are
+        English from then on, because nothing translates it when it is opened. Opening the six
+        tool tabs left the English-only count flat at 1484 - the pass never ran for them. This
+        translates the panel the moment it is shown, which is the only point where the cost is
+        paid only for what the user actually looks at."""
+        try:
+            wdg = self.tools_tabs.widget(i)
+        except Exception:
+            return
+        if wdg is None:
+            return
+        try:
+            apply_language(wdg, self.lang, None)
         except Exception:
             pass
 

@@ -6,6 +6,8 @@ Preset buttons are read-only inspections; anything that changes the system
 is typed explicitly in the custom command box."""
 import shlex
 import shutil
+from .i18n import T
+
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
                              QPushButton, QLineEdit, QTabWidget, QScrollArea,
                              QGridLayout)
@@ -23,7 +25,7 @@ SECTIONS = [
       ("File owner… | مالك ملف", ("prompt", "pkg_files_owner", "full path | المسار:")),
       ("dpkg audit", ["dpkg", "--audit"])]),
     ("Users | المستخدمون", "RHCSA RH124: users, groups, sudo | المستخدمون والمجموعات و sudo",
-     [("whoami + id", ["id"]),
+     [("whoami + id | المستخدم والمجموعات", ["id"]),
       ("Logged in | المتصلون", ["who", "-a"]),
       ("Last logins | الدخول", ["last", "-n", "10"]),
       ("Accounts | الحسابات", ["getent", "passwd"]),
@@ -36,9 +38,9 @@ SECTIONS = [
                              "--state=running", "--no-pager"]),
       ("Enabled | المفعلة", ["systemctl", "list-unit-files", "--state=enabled",
                              "--no-pager"]),
-      ("ssh status", ["systemctl", "status", "ssh", "--no-pager"]),
+      ("ssh status | حالة ssh", ["systemctl", "status", "ssh", "--no-pager"]),
       ("Timers | المؤقتات", ["systemctl", "list-timers", "--all", "--no-pager"]),
-      ("Default target", ["systemctl", "get-default"]),
+      ("Default target | الهدف الافتراضي", ["systemctl", "get-default"]),
       ("Boot time | زمن الإقلاع", ["systemd-analyze"])]),
     ("Storage | التخزين", "RHCSA RH134: partitions, LVM, fstab, mounting | الأقسام ووحدات التخزين المنطقية والتركيب",
      [("lsblk", ["lsblk", "-f"]),
@@ -54,19 +56,19 @@ SECTIONS = [
       ("Routes | المسارات", ["ip", "route", "show"]),
       ("Links | الواجهات", ["ip", "-brief", "link"]),
       ("DNS | الدي إن إس", ["resolvectl", "status"]),
-      ("Hostname", ["hostnamectl"]),
+      ("Hostname | اسم الجهاز", ["hostnamectl"]),
       ("Net config | إعداد الشبكة", ("task", "net_config", ())),
       ("Listening ports | المنافذ", ["ss", "-tulpn"])]),
     ("Firewall | جدار الحماية", "RHCSA RH134: firewall rules (ufw/firewalld/nftables) | قواعد الجدار الناري",
      [("Status | الحالة", ("task", "fw_status", ())),
-      ("nftables rules", ["nft", "list", "ruleset"]),
-      ("ufw numbered", ["ufw", "status", "numbered"]),
-      ("Open sockets", ["ss", "-tulpn"])]),
+      ("nftables rules | قواعد nftables", ["nft", "list", "ruleset"]),
+      ("ufw numbered | قواعد ufw بالأرقام", ["ufw", "status", "numbered"]),
+      ("Open sockets | المقابس المفتوحة", ["ss", "-tulpn"])]),
     ("Security | الأمان", "RHCSA RH124/RH134: permissions, special bits, AppArmor/SELinux | الصلاحيات والبتات الخاصة و AppArmor/SELinux",
      [("Module status | الوحدة", ("task", "secmod_status", ())),
-      ("AppArmor profiles", ["aa-status", "--verbose"]),
-      ("SUID files (/)", ["find", "/", "-xdev", "-perm", "-4000", "-type", "f"]),
-      ("World-writable dirs", ["find", "/", "-xdev", "-perm", "-0002", "-type", "d"]),
+      ("AppArmor profiles | ملفات AppArmor", ["aa-status", "--verbose"]),
+      ("SUID files (/) | ملفات SUID (/)", ["find", "/", "-xdev", "-perm", "-4000", "-type", "f"]),
+      ("World-writable dirs | مجلدات مفتوحة للكتابة للكل", ["find", "/", "-xdev", "-perm", "-0002", "-type", "d"]),
       ("Failed logins | الدخول الفاشل", ["lastb", "-n", "10"])]),
     ("Logs | السجلات", "RHCSA RH134: journald, syslog, boot logs | سجلات journald والإقلاع",
      [("Errors this boot | أخطاء", ["journalctl", "-b", "-p", "err", "--no-pager"]),
@@ -75,7 +77,7 @@ SECTIONS = [
       ("Kernel | النواة", ["dmesg", "--level=err,warn"]),
       ("Log disk usage | حجم السجلات", ["journalctl", "--disk-usage"])]),
     ("Schedule | الجدولة", "RHCSA RH124/RH134: cron, at, systemd timers | جدولة المهام والمؤقتات",
-     [("My crontab", ["crontab", "-l"]),
+     [("My crontab | الكرون تاب بتاعي", ["crontab", "-l"]),
       ("All crontabs | كل الجداول", ["sh", "-c",
        "for u in $(cut -d: -f1 /etc/passwd); do crontab -u $u -l 2>/dev/null | "
        "sed \"s/^/$u: /\"; done"]),
@@ -84,16 +86,16 @@ SECTIONS = [
       ("at queue | طابور المهام", ["atq"]),
       ("Timers | المؤقتات", ["systemctl", "list-timers", "--all", "--no-pager"])]),
     ("SSH | شل آمن", "RHCSA RH124: key-based access, sshd config | الدخول بالمفاتيح وإعداد خادم الشل الآمن",
-     [("sshd status", ["systemctl", "status", "ssh", "--no-pager"]),
+     [("sshd status | حالة sshd", ["systemctl", "status", "ssh", "--no-pager"]),
       ("Effective config | الإعداد", ["sshd", "-T"]),
       ("My keys | مفاتيحي", ["sh", "-c", "ls -la ~/.ssh 2>/dev/null"]),
       ("Listen check | الاستماع", ["ss", "-tlnp"])]),
     ("Shares | المشاركة", "RHCSA RH134: NFS server/client, Samba | مشاركة الملفات NFS و Samba",
-     [("NFS exports", ["cat", "/etc/exports"]),
+     [("NFS exports | مشاركات NFS", ["cat", "/etc/exports"]),
       ("showmount | العرض", ["showmount", "-e", "localhost"]),
       ("NFS mounts | التركيب", ["findmnt", "-t", "nfs,nfs4"]),
-      ("Samba status", ["smbstatus"]),
-      ("Samba testparm", ["testparm", "-s"])]),
+      ("Samba status | حالة Samba", ["smbstatus"]),
+      ("Samba testparm | فحص إعداد Samba", ["testparm", "-s"])]),
 ]
 
 
@@ -107,7 +109,7 @@ class SectionPage(CmdRunner):
         grid = QGridLayout()
         lay.addLayout(grid)
         for i, (label, spec) in enumerate(presets):
-            b = QPushButton(label)
+            b = QPushButton(T(label))
             b.clicked.connect(lambda _c=False, s=spec, l=label: self._run_preset(s, l, family))
             grid.addWidget(b, i // 2, i % 2)
         row = QHBoxLayout()

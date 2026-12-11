@@ -264,7 +264,7 @@ class GitPanel(CmdRunner):
         grid.setSpacing(6)
         acts = (("Refresh | تحديث", self.refresh),
                 ("Fetch | جلب", lambda: self._git_then_refresh(["fetch"])),
-                ("Stash", self.git_stash),
+                ("Stash | خزّن", self.git_stash),
                 ("Stash pop | استرجاع", self.git_stash_pop),
                 ("Del branch | حذف الفرع", self.git_del_branch),
                 ("Checkout… | انتقل", self.git_checkout_ask),

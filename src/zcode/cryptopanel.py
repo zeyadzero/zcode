@@ -95,11 +95,11 @@ class JwtStudio(QWidget):
         self.claims.setPlainText('{"sub": "123"}')
         lay.addWidget(self.claims, 2)
         crow = QHBoxLayout()
-        for label, fn in (("exp +15m", lambda: self._set_claim("exp", 900)),
-                          ("exp +1h", lambda: self._set_claim("exp", 3600)),
-                          ("iat now", lambda: self._set_claim("iat", 0)),
-                          ("nbf now", lambda: self._set_claim("nbf", 0))):
-            b = QPushButton(label)
+        for label, fn in (("exp +15m | exp +١٥ د", lambda: self._set_claim("exp", 900)),
+                          ("exp +1h | exp +ساعة", lambda: self._set_claim("exp", 3600)),
+                          ("iat now | iat الآن", lambda: self._set_claim("iat", 0)),
+                          ("nbf now | nbf الآن", lambda: self._set_claim("nbf", 0))):
+            b = QPushButton(T(label))
             b.clicked.connect(fn)
             crow.addWidget(b)
         crow.addStretch(1)

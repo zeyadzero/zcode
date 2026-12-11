@@ -308,9 +308,9 @@ class GrafanaPage(QWidget):
             "Import the JSON in Grafana: Dashboards > New > Import. Service control runs in the terminal. | "
             "استورد JSON في Grafana: Dashboards > New > Import. التحكم في الخدمة يتم في الطرفية."))
         row = QHBoxLayout()
-        for label, svc in (("prometheus status", "prometheus"),
-                           ("grafana status", "grafana-server")):
-            b = QPushButton(label)
+        for label, svc in (("prometheus status | حالة Prometheus", "prometheus"),
+                           ("grafana status | حالة Grafana", "grafana-server")):
+            b = QPushButton(T(label))
             b.clicked.connect(lambda _c=False, s=svc: self._svc("status", s))
             row.addWidget(b)
         row.addStretch(1)
