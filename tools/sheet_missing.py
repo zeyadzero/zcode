@@ -31,44 +31,60 @@ def history_of(text):
     return " ".join(p.strip() for p in parts if any(h in p for h in HIST))[:300]
 
 
-def state_of(r):
+def state_code(r):
+    """(code, label). The code is what the rest of the file keys on, so changing the
+    wording of a label can never switch a rule off again."""
     miss = r["missing"] or ""
-    e = env_of(miss)
-    if any(k.lower() in miss.lower() for k in ("GitHub", "حسابه", "قرارك", "قرار من زيزو")):
-        return "محتاج قرارك"
-    if e:
-        return "محجوز: %s" % e
-    if "1341" in miss or "devops" in (r["title"] or "").lower():
-        return "بيتعمل دلوقتي (دفعة ١٣٤١)"
     low = miss.lower()
+    if any(k.lower() in low for k in ("GitHub", "حسابه", "قرارك", "قرار من زيزو")):
+        return "DECIDE", "محتاج قرارك"
+    e = env_of(miss)
+    if e:
+        return "ENV", "محجوز: %s" % e
+    if "1341" in miss or "devops" in (r["title"] or "").lower():
+        return "ACTIVE", "بيتعمل دلوقتي (دفعة ١٣٤١)"
     if any(k in low for k in ("تست", "دليل", "فريم", "إثبات", "اثبات")):
-        return "مستني جولة على الشاشة"
+        return "PROOF", "مستني جولة على الشاشة"
     if any(k in low for k in ("مش موجود", "مفيش كود", "لسه متعمل", "مش متعمل")):
-        return "ناقصه كود"
-    return "محتاج مراجعة نص الصف"
+        return "CODE", "ناقصه كود"
+    return "REVIEW", "محتاج مراجعة نص الصف"
+
+
+def state_of(r):
+    return state_code(r)[1]
 
 
 AR = re.compile(r"[\u0600-\u06ff]")
 
 
 def cell_for(r):
-    """The missing column never says «مفيش ناقص» for a row that is in the list: what is
-    missing there is the proof, and the cell says so."""
+    """The missing column says what is missing, in the row's own words when they are Arabic.
+    A row whose text is English only gets the sentence that matches its internal state."""
     miss = missing_only(r["missing"])
-    state = state_of(r)
-    if not AR.search(miss or ""):
-        miss = "غير متحقق — محتاج إثبات على بيئة حقيقية"
-    miss = miss.replace("UNPROVEN:", "غير متحقق:").replace("BLOCKED", "محجوز")
-    # a table in Arabic carries no English paragraphs: a run of three or more English
-    # words is replaced by a short Arabic statement instead of a half-translated cell
-    if re.search(r"\b[A-Za-z]{2,}\b(\W+\b[A-Za-z]{2,}\b){2,}", miss):
-        miss = ("محجوز — التفاصيل في السجل" if state.startswith("محجوز")
-                else "غير متحقق — محتاج إثبات على بيئة حقيقية")
-    if state.startswith("ناقصه إثبات"):
-        return "ناقصه دليل إثبات: تست أو فريم"
-    if state == "محتاج مراجعة نص الصف":
-        return miss if miss and miss != "مفيش ناقص" else "نص الصف محتاج مراجعة"
-    return miss or "نص الصف محتاج مراجعة"
+    code, state = state_code(r)
+    if "مفيش ناقص" in (miss or ""):
+        miss = ""
+    if not (miss or "").strip():
+        # nothing survived the history filter: use the row's own first Arabic sentence
+        # rather than a generic line, so two rows never read the same by accident
+        parts = [x.strip() for x in re.split(r"(?<=[.!؟])\s+|\n+", r["missing"] or "") if x.strip()]
+        for x in parts:
+            if AR.search(x) and "مفيش ناقص" not in x and not any(h in x for h in HIST):
+                miss = x[:150]
+                break
+    if AR.search(miss or ""):
+        # Arabic present: leave the cell alone, English command names inside it are fine
+        return (miss.replace("UNPROVEN:", "غير متحقق:").replace("BLOCKED", "محجوز")
+                    .replace("**", "").strip())
+    by_code = {
+        "PROOF": "ناقصه دليل إثبات: تست أو فريم",
+        "REVIEW": "نص الصف محتاج مراجعة",
+        "CODE": "ناقصه كود",
+        "ACTIVE": "بيتعمل في دفعة الأوامر",
+        "DECIDE": "محتاج قرارك",
+        "ENV": "محجوز: %s" % (state.split(":", 1)[1].strip() if ":" in state else "بيئة مش متاحة"),
+    }
+    return by_code.get(code, "نص الصف محتاج مراجعة")
 
 
 def esc(s):
