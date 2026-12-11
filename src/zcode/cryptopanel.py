@@ -480,10 +480,16 @@ class SshKeysTab(CmdRunner):
                 except OSError:
                     pub = ""
                 fp = subprocess.run(["ssh-keygen", "-lf", path + ".pub"], capture_output=True, text=True).stdout.strip()
+                # one pair for the header and one for the footer; the field lines between
+                # them are file contents, not UI text (row 253)
                 self.out.setPlainText(
-                    "key generated ✓ permissions 600 ✓ | تم إنشاء المفتاح ✓ الصلاحيات 600 ✓\n\n"
-                    "Private: %s\nPublic: %s.pub\nFingerprint: %s\n\nPublic key (paste into the server's authorized_keys "
-                    "or use the Copy to server button) | المفتاح العام:\n%s" % (path, path, fp, pub))
+                    T("key generated ✓ permissions 600 ✓ | تم إنشاء المفتاح ✓ الصلاحيات 600 ✓")
+                    + "\n\n"
+                    + "Private: %s\nPublic: %s.pub\nFingerprint: %s\n\n" % (path, path, fp)
+                    + T("Public key (paste into the server's authorized_keys or use the "
+                        "Copy to server button) | المفتاح العام (الصقه في authorized_keys على السيرفر "
+                        "أو استخدم زر النسخ للسيرفر):")
+                    + "\n%s" % pub)
                 from .savefeedback import saved
                 saved(self, path, what=T("key created | تم إنشاء المفتاح"))
             else:

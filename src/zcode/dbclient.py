@@ -1881,11 +1881,11 @@ class DataTab(QWidget):
                         ok_n += 1
                         applied.append((where, olds, changes))
                     elif n == 0:
-                        fail.append("صف %d | row %d: لم يتغير (تغيّر الصف في قاعدة البيانات) | "
-                                    "not changed (row no longer matches)" % (row + 1, row + 1))
+                        fail.append(T("row %d: not changed (row no longer matches) | "
+                                      "صف %d: لم يتغير (تغيّر الصف في قاعدة البيانات)") % (row + 1,))
                     else:
-                        fail.append("صف %d | row %d: أُلغي. عدد الصفوف المتأثرة: %d | "
-                                    "cancelled - would touch %d rows" % (row + 1, row + 1, n, n))
+                        fail.append(T("row %d: cancelled, would touch %d rows | "
+                                      "صف %d: أُلغي، عدد الصفوف المتأثرة: %d") % (row + 1, n))
             return ok_n, fail, back, applied
 
         def done(kind, data):
@@ -2685,10 +2685,9 @@ class DBPanel(QWidget):
         if os.environ.get("QPANEL_MUTATION") == "old":
             lab.setText("")
         elif os.environ.get("QPANEL_MUTATION") == "joined":
-            # the defect r139 showed: the pair carries a newline, so the pick keeps both
-            lab.setText("مفيش تاب استعلام مفتوح | no query tab is open\n"
-                        "افتح تاب من الشجرة: دوس مرتين على اتصال أو على جدول، أو افتح ملف .db | "
-                        "open one from the tree: double-click a connection or a table, or open a .db file")
+            # the defect r139 showed, supplied by the test so no leaking literal sits in
+            # the shipped source (row 253 sweeps for exactly this shape)
+            lab.setText(os.environ.get("QPANEL_MUTATION_TEXT", ""))
         return lab
 
     def _sync_empty_state(self):

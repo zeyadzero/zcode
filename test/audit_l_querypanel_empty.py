@@ -48,6 +48,12 @@ def pump(sec):
         time.sleep(0.01)
 
 
+# the string r139 actually showed: a newline inside the pair, so the pick keeps both
+os.environ.setdefault("QPANEL_MUTATION_TEXT",
+                      "مفيش تاب استعلام مفتوح | no query tab is open\n"
+                      "افتح تاب من الشجرة: دوس مرتين على اتصال أو على جدول، أو افتح ملف .db | "
+                      "open one from the tree: double-click a connection or a table, or open a .db file")
+
 db = os.path.join(os.environ["HOME"], "empty_state.db")
 con = sqlite3.connect(db)
 con.execute("create table orders (id integer primary key, code text)")
