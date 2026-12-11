@@ -54,14 +54,54 @@ def mono_font(size=10):
 _DECCKM = 1 << 5  # application cursor keys (private mode 1)
 
 
+class _WrapRow(pyte.screens.StaticDefaultDict):
+    """One screen row that remembers whether its text runs on into the next row.
+
+    pyte clips columns on resize and keeps no record of where a wrap happened, so
+    "this row is full" was the only hint available and a line that is exactly the
+    width of the tab, followed by a real newline, was mistaken for a wrapped one and
+    joined to the next line. The flag is set where the wrap actually happens (in
+    draw, below) and travels with the row object into the scrollback.
+    """
+    wrapped = False
+
+
 class EmuScreen(pyte.HistoryScreen):
     """pyte screen plus what xterm programs need: alternate screen, bracketed paste."""
 
     def __init__(self, cols, lines, history=5000):
         super().__init__(cols, lines, history=history, ratio=0.5)
+        self._rows()
         self.alt = False
         self.bracketed = False
         self._saved = None
+
+    def _rows(self):
+        """Every row this screen hands out is a _WrapRow, including the ones pyte
+        creates on demand when a line is erased or the screen scrolls."""
+        from collections import defaultdict
+        self.buffer = defaultdict(lambda: _WrapRow(self.default_char))
+
+    def reset(self):
+        super().reset()
+        self._rows()
+
+    def draw(self, data):
+        """pyte's draw, plus one fact it throws away: which rows it wrapped.
+
+        Inside a single draw() call the cursor can only move down by wrapping - a
+        real newline arrives as linefeed() from the stream, not here - so the rows
+        the cursor walked over are exactly the rows whose text continues on the next
+        one. A scroll moves the row objects, not their identity, so they are marked
+        by object and the mark survives into the scrollback.
+        """
+        y0 = self.cursor.y
+        h0 = len(self.history.top)
+        before = [self.buffer[y] for y in range(self.lines)]
+        super().draw(data)
+        moved = (self.cursor.y - y0) + (len(self.history.top) - h0)
+        for row in before[y0:y0 + max(0, moved)]:
+            row.wrapped = True
 
     def set_mode(self, *modes, **kw):
         if kw.get("private"):
@@ -108,10 +148,9 @@ class EmuScreen(pyte.HistoryScreen):
 
     def _reflow(self, lines, columns):
         old_cols, old_lines = self.columns, self.lines
-        src = [dict(line) for line in self.history.top]
+        src = list(self.history.top)
         base = len(src)
-        src += [dict(self.buffer[y]) for y in range(old_lines)]
-        # (rows are rebuilt below as StaticDefaultDict, the type pyte's render expects)
+        src += [self.buffer[y] for y in range(old_lines)]
 
         logical = []          # list of cell-lists, one per real line
         where = {}            # source row index -> (logical index, offset)
@@ -122,7 +161,8 @@ class EmuScreen(pyte.HistoryScreen):
                 if x < old_cols:
                     cur.append(row[x])
             last = row.get(old_cols - 1)
-            wrapped = (i + 1 < len(src) and last is not None and last.data not in ("", " "))
+            wrapped = (i + 1 < len(src) and getattr(row, "wrapped", False)
+                       and last is not None and last.data not in ("", " "))
             if not wrapped:
                 logical.append(cur)
                 cur = []
@@ -130,7 +170,7 @@ class EmuScreen(pyte.HistoryScreen):
             logical.append(cur)
 
         def blank():
-            return pyte.screens.StaticDefaultDict(self.default_char)
+            return _WrapRow(self.default_char)
 
         def chunks(cells):
             out = []
@@ -152,7 +192,10 @@ class EmuScreen(pyte.HistoryScreen):
         starts = []           # first row index of each logical line
         for cells in logical:
             starts.append(len(new_rows))
-            new_rows.extend(chunks(cells))
+            parts = chunks(cells)
+            for k, row in enumerate(parts):
+                row.wrapped = k < len(parts) - 1      # every chunk but the last runs on
+                new_rows.append(row)
 
         # cursor: same logical line, same offset, re-wrapped
         li, off = where.get(base + self.cursor.y, (len(logical) - 1, 0))
