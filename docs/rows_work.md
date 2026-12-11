@@ -93,3 +93,13 @@
   `<stamp>.jsonl` and `<stamp>.meta.json`, refreshes; a refused question keeps the file. 12 checks green.
 - frame: `/downloads/reports/r173-runbook-delete-ar.png` (real scrot capture on Xvfb, 1400x1000 screen so the timeline
   has room; the list header reads «5 خطوات» and the five steps are on screen, and the new button is in the row).
+
+## row 52 -- Runbook session header counted one row short (duplicate of 32) -- CLOSED 11 Dec 21:12
+- same defect, same fix, same evidence: `test/test_rows_32.py` (12 checks) and frame `r173-runbook-delete-ar.png`.
+  The row was recorded twice in the register; closing it names row 32 so the duplicate is visible.
+
+## row 270 (NEW, on the parent's order 21:10) -- runbook timeline looked cut with no way to reach the rest -- CLOSED 11 Dec 21:11
+- measured on the real window at 900 and 1000: timeline height 301, viewport 254, 8 rows x 29 px,
+  verticalScrollBar().maximum() = 20 (it scrolls, 8 rows visible); the panel itself (694 px) sits in a QScrollArea
+  of viewport 555 with scroll_max = 139. Nothing is unreachable, so the cut in the frame is a scrolling page.
+- state: not a defect. Noted inside the same row: the scrollbar's own look is thin/hidden until touched.
