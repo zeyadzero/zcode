@@ -244,6 +244,12 @@ for lang in ("en", "ar"):
     checked += 1
     if _cv.selected != _key:
         bad.append((lang, "link-click-wrong-node", _key, 0 if _cv.selected is None else 1, 0))
+    # selecting is not the same as showing: show_details raised inside the click handler and
+    # PyQt printed it and carried on, so the pane stayed empty and the selection looked fine
+    checked += 1
+    _name = _cv.nodes[_key]["name"]
+    if not _lq.details.isVisible() or _name not in _lq.details_text.text():
+        bad.append((lang, "link-details-empty", _name, 0 if _lq.details.isVisible() else 1, 0))
     _lq.hide()
 
     # Row 244 (2): a tooltip grows to its text, so it does not clip the way a label does. The
