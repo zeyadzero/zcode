@@ -407,6 +407,37 @@ ar_hay += "\n" + clean("\n".join(kub_texts_ar))
 en_hay += "\n" + clean("\n".join(kub_texts_en))
 print("   stage 8 added %d Arabic and %d English texts" % (len(kub_texts_ar), len(kub_texts_en)))
 
+# ---- stage 9: menu actions, tooltips and list rows that only exist once a panel has data ----
+more_ar, more_en = [], []
+# zdraw is driven separately: DrawPanel() hangs under this harness (no window shown yet)
+try:
+    from PyQt5.QtWidgets import QComboBox as _QCB
+    from zcode.multiserver import MultiServerPanel
+    for lang, bucket in (("ar", more_ar), ("en", more_en)):
+        w.set_language(lang); app.processEvents()
+        pg = MultiServerPanel(); pg.resize(1000, 700); pg.show(); app.processEvents()
+        for attr in ("set_servers", "add_server", "load_servers"):
+            fn = getattr(pg, attr, None)
+            if callable(fn):
+                try:
+                    fn([{"name": "web-1", "host": "10.0.0.5", "up": True},
+                        {"name": "db-1", "host": "10.0.0.6", "up": False}])
+                except Exception:
+                    try:
+                        fn("web-1", "10.0.0.5", True)
+                    except Exception as e:
+                        print("   stage 9: multiserver %s failed (%s)" % (attr, type(e).__name__))
+                break
+        app.processEvents()
+        walk(pg, bucket)
+        pg.close()
+except Exception as e:
+    print("   stage 9: multiserver could not be driven (%s: %s)" % (type(e).__name__, e))
+
+ar_hay += "\n" + clean("\n".join(more_ar))
+en_hay += "\n" + clean("\n".join(more_en))
+print("   stage 9 added %d Arabic and %d English texts" % (len(more_ar), len(more_en)))
+
 missing = []
 checked = []
 for pair in PAIRS:
