@@ -323,3 +323,9 @@
 - `test/test_rows_205_tabs_follow_language.py`: 215 tab labels in each language; 8 stay Arabic in English mode: بصمة · تحويل · تحقق · أشكال · أيقونات · الروابط الخلفية · الوسوم · مخطط الرموز.
 - `hub.py:69` already holds the Arabic→English map for them ("مخطط الرموز" -> "Outline"), so the translation exists and the tab is not renamed on switch. "Google Cloud" is a product name, not a defect.
 - Next block: fix the hub's rename path for those 8 and prove it with the same test.
+
+## 01:25 — next block plan: row 205's 8 stuck labels
+- The 8 are tab labels inside vaultui (`Backlinks | الروابط الخلفية`, `Tags | الوسوم`, …) plus cryptopanel/quicktools pairs. They are raw pairs at creation, so `apply_language` should re-split them; in English mode they read Arabic, so the split happened once at build and never again.
+- Fix shape: keep the pair on the tab (a Qt property or a dict on the panel) and re-split in `apply_language`/`scrolltabs.retranslate_tree`, instead of `setTabText(T(pair))` which throws the other half away.
+- Prove with `test/test_rows_205_tabs_follow_language.py` (215 labels per language; it currently fails on exactly those 8).
+- Then back to row 217's 11 remaining pairs, and to the register's 75 working rows for closed rows above zero.
