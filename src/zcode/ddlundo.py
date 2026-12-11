@@ -144,3 +144,82 @@ def capture_drop_column(backend, table, column, limit=DATA_LIMIT):
     note = "%d صف هيرجع بقيمه | %d row(s) come back with their values" % (len(rows), len(rows))
     note = note.replace("%d" % len(rows), "%d" % len(rows))
     return undo, "structure+data", note
+
+
+def capture_drop_index(backend, table, name):
+    """The index's own definition, so undo can create it again exactly."""
+    kind = backend.kind
+    try:
+        if kind == "PostgreSQL":
+            rows = backend.execute("SELECT pg_get_indexdef('%s'::regclass)"
+                                   % str(name).replace("'", "''"))[1]
+            if rows and rows[0][0]:
+                return [rows[0][0]], "structure+data", "تعريف الفهرس اتحفظ | the index definition is kept"
+        elif kind == "SQLite":
+            rows = backend.execute("SELECT sql FROM sqlite_master WHERE type='index' AND name='%s'"
+                                   % str(name).replace("'", "''"))[1]
+            if rows and rows[0][0]:
+                return [rows[0][0]], "structure+data", "تعريف الفهرس اتحفظ | the index definition is kept"
+    except Exception as e:
+        return [], "structure", "مقدرتش أقرا تعريف الفهرس: %s | could not read the index definition: %s" % (e, e)
+    return [], "structure", "المحرّك مش بيرجّع تعريف الفهرس | this engine does not hand back the index definition"
+
+
+def capture_drop_constraint(backend, table, name, ctype=""):
+    """The constraint's definition, rebuilt as an ADD CONSTRAINT for undo."""
+    kind = backend.kind
+    if kind == "PostgreSQL":
+        try:
+            rows = backend.execute(
+                "SELECT pg_get_constraintdef(c.oid) FROM pg_constraint c "
+                "JOIN pg_class t ON t.oid = c.conrelid "
+                "WHERE t.relname = '%s' AND c.conname = '%s'"
+                % (str(table).replace("'", "''").split(".")[-1], str(name).replace("'", "''")))[1]
+            if rows and rows[0][0]:
+                stmt = "ALTER TABLE %s ADD CONSTRAINT %s %s" % (
+                    dbmigrate._t(kind, table), dbmigrate._i(kind, name), rows[0][0])
+                return [stmt], "structure+data", "تعريف القيد اتحفظ | the constraint definition is kept"
+        except Exception as e:
+            return [], "structure", "مقدرتش أقرا تعريف القيد: %s | could not read the constraint definition: %s" % (e, e)
+    return [], "structure", "المحرّك مش بيرجّع تعريف القيد | this engine does not hand back the constraint definition"
+
+
+def capture_truncate(backend, table, limit=DATA_LIMIT):
+    """Every row as an INSERT, so a truncated table can come back."""
+    kind = backend.kind
+    try:
+        cols = [r[0] for r in backend.list_columns(table)]
+    except Exception as e:
+        return [], "structure", "مقدرتش أقرا الأعمدة: %s | could not read the columns: %s" % (e, e)
+    sel = "SELECT %s FROM %s" % (", ".join(dbmigrate._i(kind, c) for c in cols), dbmigrate._t(kind, table))
+    try:
+        rows = backend.execute(sel)[1]
+    except Exception as e:
+        return [], "structure", "مقدرتش أقرا الصفوف: %s | could not read the rows: %s" % (e, e)
+    if len(rows) > limit:
+        return [], "structure", ("الصفوف أكتر من %d فمش هتترجع — الشكل بس | "
+                                 "more than %d rows, so they do not come back" % (limit, limit))
+    undo = []
+    for row in rows:
+        vals = ", ".join(_literal(v) for v in row)
+        undo.append("INSERT INTO %s (%s) VALUES (%s)" % (
+            dbmigrate._t(kind, table), ", ".join(dbmigrate._i(kind, c) for c in cols), vals))
+    note = "%d صف هيرجع | %d row(s) come back" % (len(rows), len(rows))
+    return undo, "structure+data", note
+
+
+def capture_create_table(backend, table, limit=DATA_LIMIT):
+    """A CREATE TABLE built from the server's own column list, so a dropped table can
+    be rebuilt before its rows go back in."""
+    kind = backend.kind
+    cols = backend.list_columns(table)
+    parts = []
+    for name, typ, not_null, pk in cols:
+        piece = "%s %s" % (dbmigrate._i(kind, name), typ)
+        if not_null:
+            piece += " NOT NULL"
+        parts.append(piece)
+    pk_cols = [c[0] for c in cols if c[3]]
+    if pk_cols:
+        parts.append("PRIMARY KEY (%s)" % ", ".join(dbmigrate._i(kind, c) for c in pk_cols))
+    return ["CREATE TABLE %s (%s)" % (dbmigrate._t(kind, table), ", ".join(parts))]

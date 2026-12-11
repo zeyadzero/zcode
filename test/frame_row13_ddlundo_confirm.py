@@ -10,7 +10,7 @@ from zcode import i18n, dbmigrate
 from zcode.dbclient import DBBackend
 from zcode import dbtabledesign
 
-b = DBBackend({"name": "undo_probe", "dbtype": "PostgreSQL", "host": "127.0.0.1",
+b = DBBackend({"name": "undo_probe", "type": "PostgreSQL", "host": "127.0.0.1",
                "port": 5511, "user": "sandbox", "database": "zprobe"}).connect()
 b.execute("DROP TABLE IF EXISTS undo_frame")
 b.execute("CREATE TABLE undo_frame (id integer primary key, code text, note text)")

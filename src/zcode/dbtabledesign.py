@@ -448,20 +448,37 @@ class EditTableDialog(QDialog):
         except Exception as e:
             QMessageBox.warning(self, "truncate | تفريغ", "%s" % e)
             return
-        if self._apply(st, "تفريغ الجدول | truncate table"):
+        try:
+            undo, restores, note = ddlundo.capture_truncate(self.backend, self.table)
+        except Exception as e:
+            undo, restores, note = [], "structure", "%s" % e
+        _n = note if " | " in note else note + " | " + note
+        body = T(("empty %s? Undo puts the rows back: %s" % (self.table, pick(_n, "en"))) + " | " +
+                 ("تفريغ %s؟ التراجع هيرجّع الصفوف: %s" % (self.table, pick(_n, "ar"))))
+        if QMessageBox.question(self, T("truncate | تفريغ"), body) != QMessageBox.Yes:
+            return
+        if self._apply(st, "تفريغ الجدول | truncate table", undo=undo, restores=restores, note=note):
             QMessageBox.information(self, "تم | done",
                                     "تم تفريغ %s | %s is empty now" % (self.table, self.table))
 
     def _drop_table(self):
-        if QMessageBox.question(self, "drop table | حذف الجدول",
-                                "امسح الجدول %s نهائي؟ | drop table %s for good?" % (self.table, self.table)) != QMessageBox.Yes:
-            return
         try:
             st = dbmigrate.sql_drop_table(self.backend.kind, self.table)
         except Exception as e:
             QMessageBox.warning(self, "drop table | حذف الجدول", "%s" % e)
             return
-        if self._apply(st, "حذف الجدول | drop table"):
+        try:
+            undo, restores, note = ddlundo.capture_truncate(self.backend, self.table)
+            create = ddlundo.capture_create_table(self.backend, self.table)
+            undo = create + undo
+        except Exception as e:
+            undo, restores, note = [], "structure", "%s" % e
+        _n = note if " | " in note else note + " | " + note
+        body = T(("drop table %s? Undo rebuilds it and puts the rows back: %s" % (self.table, pick(_n, "en"))) + " | " +
+                 ("امسح الجدول %s؟ التراجع هيبنيه تاني ويرجّع الصفوف: %s" % (self.table, pick(_n, "ar"))))
+        if QMessageBox.question(self, T("drop table | حذف الجدول"), body) != QMessageBox.Yes:
+            return
+        if self._apply(st, "حذف الجدول | drop table", undo=undo, restores=restores, note=note):
             self.dropped = True
             self.accept()
 
@@ -543,7 +560,11 @@ class EditTableDialog(QDialog):
         except Exception as e:
             QMessageBox.warning(self, "drop index | حذف الفهرس", "%s" % e)
             return
-        self._apply(st, "حذف الفهرس | drop index")
+        try:
+            undo, restores, note = ddlundo.capture_drop_index(self.backend, self.table, name)
+        except Exception as e:
+            undo, restores, note = [], "structure", "%s" % e
+        self._apply(st, "حذف الفهرس | drop index", undo=undo, restores=restores, note=note)
 
     def _reload_cons(self):
         self.cons.setRowCount(0)
@@ -578,15 +599,21 @@ class EditTableDialog(QDialog):
         if r < 0:
             return
         name, typ = self.cons.item(r, 0).text(), self.cons.item(r, 1).text()
-        if QMessageBox.question(self, "drop constraint | مسح قيد",
-                                "امسح القيد %s؟ | drop constraint %s?" % (name, name)) != QMessageBox.Yes:
-            return
         try:
             st = dbmigrate.sql_drop_constraint(self.backend.kind, self.table, name, typ)
         except Exception as e:
             QMessageBox.warning(self, "drop constraint | مسح قيد", "%s" % e)
             return
-        self._apply(st, "مسح قيد | drop constraint")
+        try:
+            undo, restores, note = ddlundo.capture_drop_constraint(self.backend, self.table, name, typ)
+        except Exception as e:
+            undo, restores, note = [], "structure", "%s" % e
+        _n = note if " | " in note else note + " | " + note
+        body = T(("drop constraint %s? Undo puts the definition back: %s" % (name, pick(_n, "en"))) + " | " +
+                 ("امسح القيد %s؟ التراجع هيرجّع تعريفه: %s" % (name, pick(_n, "ar"))))
+        if QMessageBox.question(self, T("drop constraint | مسح قيد"), body) != QMessageBox.Yes:
+            return
+        self._apply(st, "مسح قيد | drop constraint", undo=undo, restores=restores, note=note)
 
     def _validate_con(self):
         r = self.cons.currentRow()

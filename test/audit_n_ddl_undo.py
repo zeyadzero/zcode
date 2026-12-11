@@ -40,14 +40,17 @@ def ck(ok, what, detail=""):
         bad += 1
 
 
-cfg = {"name": "undo_probe", "dbtype": "PostgreSQL", "host": "127.0.0.1", "port": 5511,
+cfg = {"name": "undo_probe", "type": "PostgreSQL", "host": "127.0.0.1", "port": 5511,
        "user": "sandbox", "database": "zprobe"}
 b = DBBackend(cfg).connect()
-if b is None:
-    print("no PostgreSQL on 5511; start it first")
+if b is None or getattr(b, "kind", "") != "PostgreSQL":
+    # a silent fallback to SQLite would pass every check on the wrong engine
+    print("not a real PostgreSQL on 5511 (kind=%r); start it first" % (getattr(b, "kind", None),))
     sys.exit(2)
 
 b.execute("DROP TABLE IF EXISTS undo_probe")
+b.execute("DROP TABLE IF EXISTS undo_idx")
+b.execute("DROP TABLE IF EXISTS undo_cons")
 b.execute("CREATE TABLE undo_probe (id integer primary key, code text, note text)")
 for i in (1, 2, 3):
     b.execute("INSERT INTO undo_probe (id, code, note) VALUES (%d, 'C%d', 'n%d')" % (i, i, i))
@@ -73,6 +76,7 @@ def _answer_yes(*a, **k):
 QMessageBox.question = staticmethod(_answer_yes)
 # a warning box is modal; in a headless run it would wait forever
 QMessageBox.warning = staticmethod(lambda *a, **k: QMessageBox.Ok)
+QMessageBox.information = staticmethod(lambda *a, **k: QMessageBox.Ok)
 # the preview is a modal dialog; in a headless run it would wait forever, and the
 # question of whether the operator applies is answered above
 def _preview_runs(backend, statements, parent=None, **k):
@@ -115,5 +119,57 @@ print("after:", after)
 ck("note" in cols, "the column is back")
 ck(after == before, "and it came back with its values, not empty", str(after))
 b.execute("DROP TABLE IF EXISTS undo_probe")
+b.execute("DROP TABLE IF EXISTS undo_idx")
+b.execute("DROP TABLE IF EXISTS undo_cons")
+
+# ---- the other destructive actions: index, constraint, truncate, drop table ----
+b.execute("CREATE TABLE undo_idx (id integer primary key, code text)")
+b.execute("CREATE INDEX undo_idx_code ON undo_idx (code)")
+u, r, note = ddlundo.capture_drop_index(b, "undo_idx", "undo_idx_code")
+ck(r == "structure+data" and any("INDEX" in x.upper() for x in u),
+   "an index's definition is recorded before it goes", "%d statement(s)" % len(u))
+b.execute("DROP INDEX undo_idx_code")
+ck("undo_idx_code" not in [x[0] for x in b.execute("SELECT indexname FROM pg_indexes WHERE tablename='undo_idx'")[1]],
+   "the index is gone")
+for st_ in u:
+    b.execute(st_)
+ck("undo_idx_code" in [x[0] for x in b.execute("SELECT indexname FROM pg_indexes WHERE tablename='undo_idx'")[1]],
+   "and the record puts it back")
+
+b.execute("CREATE TABLE undo_cons (id integer primary key, code text, UNIQUE (code))")
+b.execute("INSERT INTO undo_cons VALUES (1,'A')")
+u, r, note = ddlundo.capture_drop_constraint(b, "undo_cons", "undo_cons_code_key")
+ck(r == "structure+data" and u and "ADD CONSTRAINT" in u[0].upper(),
+   "a constraint's definition is recorded before it goes", u[0][:60] if u else "")
+b.execute("ALTER TABLE undo_cons DROP CONSTRAINT undo_cons_code_key")
+ck(not b.execute("SELECT conname FROM pg_constraint c JOIN pg_class t ON t.oid=c.conrelid "
+                 "WHERE t.relname='undo_cons' AND c.conname='undo_cons_code_key'")[1],
+   "the constraint is gone")
+for st_ in u:
+    b.execute(st_)
+ck(bool(b.execute("SELECT conname FROM pg_constraint c JOIN pg_class t ON t.oid=c.conrelid "
+                  "WHERE t.relname='undo_cons' AND c.conname='undo_cons_code_key'")[1]),
+   "and the record puts it back")
+
+u, r, note = ddlundo.capture_truncate(b, "undo_cons")
+ck(r == "structure+data" and len(u) == 1, "a truncate records every row as an INSERT", "%d row(s)" % len(u))
+b.execute("DELETE FROM undo_cons")
+for st_ in u:
+    b.execute(st_)
+ck(b.execute("SELECT count(*) FROM undo_cons")[1][0][0] == 1, "and the rows come back")
+
+create = ddlundo.capture_create_table(b, "undo_cons")
+u, r, note = ddlundo.capture_truncate(b, "undo_cons")
+ck(create and create[0].upper().startswith("CREATE TABLE"), "a dropped table can be rebuilt from its columns",
+   create[0][:60] if create else "")
+b.execute("DROP TABLE undo_cons")
+ck("undo_cons" not in [x[0] for x in b.execute("SELECT tablename FROM pg_tables WHERE schemaname='public'")[1]],
+   "the table is gone")
+for st_ in create + u:
+    b.execute(st_)
+ck(b.execute("SELECT count(*) FROM undo_cons")[1][0][0] == 1,
+   "and the record rebuilds the table with its row")
+b.execute("DROP TABLE undo_idx")
+
 print("%d checks, %d failed" % (n, bad))
 sys.exit(1 if bad else 0)
