@@ -457,9 +457,9 @@ class GitPanel(CmdRunner):
         if not name or name == cur:
             self.out.setPlainText(T("Pick another branch to merge | اختر فرعًا آخر للدمج"))
             return
-        r = QMessageBox.question(self, "Merge | دمج",
+        r = confirm.ask(self, "Merge | دمج",
                                  "This runs: git merge %s | سينفّذ: git merge %s" % (name, name))
-        if r == QMessageBox.Yes:
+        if r:
             self._git(["merge", name], lambda o, c: (self.out.setPlainText(o), self.refresh()))
 
     def git_tag(self):
@@ -472,19 +472,19 @@ class GitPanel(CmdRunner):
         self._git(["pull", "--rebase"], lambda o, c: (self.out.setPlainText(o), self.refresh()))
 
     def git_reset_soft(self):
-        r = QMessageBox.question(
+        r = confirm.ask(
             self, "Undo commit | تراجع عن Commit",
             "This runs: git reset --soft HEAD~1 (last commit undone, changes stay staged) | "
             "سينفّذ: git reset --soft HEAD~1 (يُلغى آخر Commit وتبقى التعديلات في منطقة التجهيز)")
-        if r == QMessageBox.Yes:
+        if r:
             self._git(["reset", "--soft", "HEAD~1"], lambda o, c: (self.out.setPlainText(o), self.refresh()))
 
     def git_clean(self):
-        r = QMessageBox.question(
+        r = confirm.ask(
             self, "Clean | تنظيف",
             "This runs: git clean -fd - untracked files are DELETED forever | "
             "سينفّذ: git clean -fd. ستُحذف الملفات غير المتتبَّعة نهائيًا")
-        if r == QMessageBox.Yes:
+        if r:
             self._git(["clean", "-fd"], lambda o, c: (self.out.setPlainText(o), self.refresh()))
 
     def git_stash(self):
@@ -501,9 +501,9 @@ class GitPanel(CmdRunner):
         if name == cur:
             self.out.setPlainText(T("cannot delete the current branch | لا يمكن حذف الفرع الحالي"))
             return
-        r = QMessageBox.question(self, "Del branch | حذف الفرع",
+        r = confirm.ask(self, "Del branch | حذف الفرع",
                                  "Delete branch %s? | تمسح الفرع؟" % name)
-        if r == QMessageBox.Yes:
+        if r:
             self._git(["branch", "-d", name], lambda o, c: (self.out.setPlainText(o), self.refresh()))
 
 
@@ -1127,11 +1127,11 @@ class SSHPanel(CmdRunner):
             return
         path, ktype, bits, comment, passphrase = dlg.result
         if os.path.exists(path):
-            r = QMessageBox.question(
+            r = confirm.ask(
                 self, T("Overwrite? | استبدال؟"),
                 T("%s exists - this runs ssh-keygen with OVERWRITE, old key is lost | "
                   "الملف %s موجود وسيُستبدل نهائيًا" % (path, path)))
-            if r != QMessageBox.Yes:
+            if not r:
                 return
             os.unlink(path)
             if os.path.exists(path + ".pub"):

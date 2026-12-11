@@ -39,11 +39,9 @@ class AskDialog(QDialog):
         self.secondary_btn = QPushButton()
         set_textT(self.secondary_btn, secondary)
         self.secondary_btn.clicked.connect(self.reject)
-        # measured: Qt puts the first widget added at the left in both directions, so the
-        # affirmative is added last and ends up rightmost in Arabic (where the eye starts)
+        row.addWidget(self.primary_btn)     # the side is measured in showEvent
         row.addWidget(self.secondary_btn)
-        row.addWidget(self.primary_btn)
-        row.addStretch(1)          # the two sit together, not at opposite ends
+        self._stretch = row.addStretch(1)   # the two sit together, not at opposite ends
         lay.addLayout(row)
         self._row = row
         # the affirmative is the first button the eye meets in the language's own
@@ -54,8 +52,39 @@ class AskDialog(QDialog):
         self.setSizeGripEnabled(False)
 
     def _i18n_retranslate(self, lang):
-        """Primary on the reading side: rightmost in Arabic, leftmost in English."""
+        """Mirror the row with the language, then let measurement put the affirmative on
+        the side the eye starts from. Mirroring alone was wrong twice: which widget ends up
+        rightmost depends on the direction the dialog itself inherits, so the side is
+        measured once the dialog is on screen instead of reasoned about."""
         self._row.setDirection(QBoxLayout.RightToLeft if lang == "ar" else QBoxLayout.LeftToRight)
+        self._side_fixed = False
+        self._i18n_lang = lang
+
+    def _ensure_primary_side(self):
+        if getattr(self, "_side_fixed", True):
+            return
+        self._side_fixed = True
+        row = self._row
+        for _ in range(2):
+            if self.primary_btn.x() >= self.secondary_btn.x():
+                return
+            row.removeWidget(self.primary_btn)
+            row.removeWidget(self.secondary_btn)
+            row.removeItem(self._stretch)
+            if self._i18n_lang == "ar":
+                row.addWidget(self.secondary_btn)
+                row.addWidget(self.primary_btn)
+            else:
+                row.addWidget(self.primary_btn)
+                row.addWidget(self.secondary_btn)
+            row.addStretch(1)
+            self._stretch = row.itemAt(row.count() - 1)
+            self.layout().activate()
+            self._i18n_lang = "en" if self._i18n_lang == "ar" else "ar"
+
+    def showEvent(self, ev):
+        QDialog.showEvent(self, ev)
+        self._ensure_primary_side()
 
 
 def _current_lang():

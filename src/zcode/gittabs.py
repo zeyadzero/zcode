@@ -181,10 +181,10 @@ class ConflictsPage(_GitPage):
         self.git(["add", "--", p], lambda o, c: self.refresh())
 
     def _abort(self):
-        r = QMessageBox.question(self, "Z Code",
+        r = confirm.ask(self, "Z Code",
                                  "git merge --abort\n\n" + "Abort the merge and lose conflict state? "
                                  "| إلغاء الدمج وضياع حالة التعارض؟")
-        if r == QMessageBox.Yes:
+        if r:
             self.git(["merge", "--abort"], lambda o, c: self.refresh())
 
 
@@ -468,10 +468,10 @@ class StashPage(_GitPage):
             return
         ref = it.text().split(":", 1)[0]
         if confirm:
-            r = QMessageBox.question(self, "Z Code",
+            r = confirm.ask(self, "Z Code",
                                      "git stash %s %s\n\n" % (action, ref) +
                                      "Drop this stash? | حذف Stash هذا؟")
-            if r != QMessageBox.Yes:
+            if not r:
                 return
         self.git(["stash", action, ref], lambda o, c: self.refresh())
 
@@ -535,10 +535,10 @@ class WorktreesPage(_GitPage):
         if r < 0:
             return
         path = self.table.item(r, 0).text()
-        rr = QMessageBox.question(self, "Z Code",
+        rr = confirm.ask(self, "Z Code",
                                   "git worktree remove %s\n\n" % path +
                                   "Remove this worktree? | حذف Worktree هذا؟")
-        if rr != QMessageBox.Yes:
+        if not rr:
             return
         self.git(["worktree", "remove", path], self._done)
 

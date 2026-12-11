@@ -281,10 +281,10 @@ class SystemdPage(CmdRunner):
             return
         args = ["systemctl", action, unit]
         if action != "status":
-            r = QMessageBox.question(
+            r = confirm.ask(
                 self, T("Confirm | تأكيد"),
                 T("run exactly: | سيُنفَّذ بالضبط:") + "\n" + " ".join(args))
-            if r != QMessageBox.Yes:
+            if not r:
                 return
         self.run(args, on_done=lambda o, c: self.out.setPlainText(o))
 
@@ -348,10 +348,10 @@ class ProcessPage(QWidget):
             return
         pid = int(it.text())
         name = self.table.item(r, 3).text()
-        ans = QMessageBox.question(
+        ans = confirm.ask(
             self, T("Confirm kill | تأكيد الإنهاء"),
             T("send SIGTERM to | إرسال SIGTERM لـ") + " %s (PID %d)?" % (name, pid))
-        if ans != QMessageBox.Yes:
+        if not ans:
             return
         try:
             import signal
@@ -492,10 +492,10 @@ class BackupPage(QWidget):
             self.preview.setPlainText(T("type the repository path first | اكتب مسار المستودع أولًا"))
             return
         cmdline = " ".join(args)
-        r = QMessageBox.question(
+        r = confirm.ask(
             self, T("Run in terminal | تشغيل في الطرفية"),
             T("run exactly (the tool asks for the password itself): | سيُنفَّذ بالضبط (الأداة تسأل عن كلمة المرور):") + "\n" + cmdline)
-        if r != QMessageBox.Yes:
+        if not r:
             return
         self.preview.setPlainText("$ " + cmdline)
         if self._run_in_terminal:

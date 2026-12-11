@@ -64,7 +64,7 @@ ck(not d.findChildren(QMessageBox), "no stock message box inside it")
 labels = [l.text() for l in d.findChildren(QLabel)]
 ck(any("note" in t for t in labels), "the message is the one that was passed in", str(labels)[:120])
 ck(d.primary_btn.isDefault(), "the primary button takes Enter")
-d.resize(520, 200); d.layout().activate()
+d.resize(520, 200); d.show(); d.layout().activate(); d._ensure_primary_side()
 ck(d.primary_btn.x() > d.secondary_btn.x(),
    "in Arabic the affirmative is the rightmost button, so the eye meets it first",
    "primary x=%d, secondary x=%d" % (d.primary_btn.x(), d.secondary_btn.x()))
