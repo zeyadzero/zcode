@@ -18,3 +18,27 @@
 ## 83 — مقفول
 - `REQUESTS.md` سطور 9–20 فيها مراجعة 8 ديسمبر: R34/R35 اتصلحوا، والـ14 P والـ3 BU اتراجعوا، والصف 72 و212 اتقفلوا.
 - الدليل: `grep -n "Audit 8 Dec 2026" REQUESTS.md` → 3 مراجعات مكتوبة بأرقام الصفوف.
+
+## row 53 -- Command Center: six shortened template names had lost their Arabic -- CLOSED 11 Dec 20:36
+- test: `test/test_rows_53_56_82.py` -- the list is built by the widget itself (`TemplateLibrary.fill_list`), ar mode:
+  names with no Arabic = 0 of 89. Red proof: one English-only name injected in memory (`/downloads/reports/r53-56-82-red.log`)
+  -> "mutated names with no Arabic: 1". The six shortened names are the 34-char ellipsis case: the ellipsis is applied to
+  the picked side, so the Arabic side is what gets shortened, never replaced by English.
+- frame: `/downloads/reports/r162-template-library-ar.png` (89/89, Arabic names on the cards).
+- green log: `/downloads/reports/r53-56-82-test.log`.
+
+## row 56 -- 9 section headers, 89 template names, 7 form labels in Arabic; split_pair honours "/" -- CLOSED 11 Dec 20:36
+- test, measured through the widgets:
+  - 89/89 template rows, header reads "89 / 89".
+  - `devcmd.section()` call sites counted with AST = 8; every `I("key")` inside them resolves to Arabic in ar mode
+    (tools_h -> الأدوات, results -> نتيجة, favT -> الأوامر المفضلة, genT -> مولد الملفات, recent -> آخر ما شغلتuه, install -> التثبيت والتجهيز).
+    The row's "9" counted the install section plus the per-category header inside the tools loop; the static headers are 8.
+  - form labels: every QLabel the form builds for all 89 templates = 25 distinct, 0 without Arabic.
+  - split_pair: the four real names that contain "/" all carry "|" as the separator and split correctly
+    (e.g. "PersistentVolume (hostPath / NFS)|وحدة تخزين دائمة (hostPath أو NFS)"); a name with no Arabic side returns None
+    ("Dockerfile — Python (Flask/FastAPI)", "Nginx/nginx.conf"); "Docker / دوكر" splits only because the right side is Arabic.
+- frame: `/downloads/reports/r162-template-library-ar.png`.
+
+## row 82 -- Single-language rule in the Command Center -- CLOSED 11 Dec 20:36
+- test: title, both tab labels, the search placeholder and all three buttons are Arabic in ar mode; 0 not Arabic.
+- frame: `/downloads/reports/r159-command-center-ar.png` (whole panel Arabic, no English label on screen).
