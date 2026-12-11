@@ -293,3 +293,7 @@
 ## 00:33 — row 217: netlab demo topology driven (15 of 29)
 - Stage 6: `NetLabPanel.load_demo()` + `ping_from("PC1")` with `QInputDialog` answered 172.16.0.10 -> 7 PDU rows in both languages; the `→ … → … (ttl)` and `✓ deliver at` pairs are on screen.
 - 15 of 29 pairs now proven on the real widget tree; 14 remain, each needing a live state (cluster, drawing, vagrant project, a server that refuses USE, an edited placeholder).
+
+## 00:37 — row 217 stage 7: the error branches (count unchanged at 15)
+- HTTP client against a closed port: status reads «خطأ<urlopen error [Errno 111] Connection refused>» in Arabic and «error: <urlopen …>» in English — so the error branch renders, but the row's `error: %s | خطأ: %s` literal is a different string than the one this code path builds, which is why the pair still counts as not found.
+- `DBPanel._use_database` needs a `database` argument (my call was wrong): TypeError, nothing driven. Left for the next block with the right signature.

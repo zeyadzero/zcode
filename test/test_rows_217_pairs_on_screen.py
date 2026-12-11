@@ -312,6 +312,57 @@ ar_hay += "\n" + "\n".join(net_texts_ar)
 en_hay += "\n" + "\n".join(net_texts_en)
 print("   stage 6 added %d Arabic and %d English texts" % (len(net_texts_ar), len(net_texts_en)))
 
+# ---- stage 7: the error branches (a dead port for the HTTP client, a backend that refuses USE) ----
+err_texts_ar, err_texts_en = [], []
+try:
+    import socket as _sk, time as _t3
+    from zcode.httpclient import HttpClient as _HC
+    dead = _sk.socket(); dead.bind(("127.0.0.1", 0)); dead_port = dead.getsockname()[1]; dead.close()
+    for lang, bucket in (("ar", err_texts_ar), ("en", err_texts_en)):
+        w.set_language(lang); app.processEvents()
+        pg = _HC(); pg.resize(900, 600); pg.show(); app.processEvents()
+        pg.url.setText("http://127.0.0.1:%d/none" % dead_port)
+        pg.send()
+        deadline = _t3.time() + 25
+        while _t3.time() < deadline:
+            app.processEvents(); _t3.sleep(0.05)
+            if pg.status.text().strip():
+                break
+        app.processEvents()
+        print("   stage 7: %s http error -> %r" % (lang, pg.status.text()[:70]))
+        walk(pg, bucket)
+        pg.close()
+except Exception as e:
+    print("   stage 7: error branches could not be driven (%s: %s)" % (type(e).__name__, e))
+ar_hay += "\n" + "\n".join(err_texts_ar)
+en_hay += "\n" + "\n".join(err_texts_en)
+print("   stage 7 added %d Arabic and %d English texts" % (len(err_texts_ar), len(err_texts_en)))
+
+# a database backend that refuses everything: the panel's own USE-failed line
+try:
+    from zcode import dbclient as _dc
+    class Refusing(object):
+        kind = "MySQL"
+        _current_db = None
+        _pick_db = False
+        def execute(self, q, *a, **k):
+            raise RuntimeError("access denied")
+        def list_tables(self):
+            raise RuntimeError("access denied")
+    for lang, bucket in (("ar", err_texts_ar), ("en", err_texts_en)):
+        w.set_language(lang); app.processEvents()
+        panel = _dc.DBPanel(None); panel.resize(900, 600); panel.show(); app.processEvents()
+        panel._backends["refusing"] = Refusing()
+        panel._use_database(None, "refusing")
+        app.processEvents()
+        print("   stage 7: %s USE failed -> %r" % (lang, panel.status.text()[:70]))
+        walk(panel, bucket)
+        panel.close()
+except Exception as e:
+    print("   stage 7: USE-failed line could not be driven (%s: %s)" % (type(e).__name__, e))
+ar_hay += "\n" + "\n".join(err_texts_ar)
+en_hay += "\n" + "\n".join(err_texts_en)
+
 missing = []
 checked = []
 for pair in PAIRS:
