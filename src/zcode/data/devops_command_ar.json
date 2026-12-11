@@ -1437,6 +1437,26 @@
 "ar": "بيسأل بالعكس عن اسم العنوان.",
 "src": "-x dot-notation (shortcut for reverse lookups)",
 "v": "help"
+},
+"+short": {
+"ar": "بيطبع النتيجة بس.",
+"src": "+[no]short (Display nothing except short",
+"v": "help"
+},
+"@{server=8.8.8.8}": {
+"ar": "بيسأل سيرفر `DNS` معيّن.",
+"src": "Usage: dig [@global-server] [domain] [q-type] [q-class] {q-opt}",
+"v": "help"
+},
+"+noall +answer": {
+"ar": "بيطبع قسم الإجابة بس.",
+"src": "+[no]answer (Control display of answer section)",
+"v": "help"
+},
+"+dnssec": {
+"ar": "بيطلب سجلات `DNSSEC`.",
+"src": "+[no]dnssec (Request DNSSEC records)",
+"v": "help"
 }
 },
 "net:22": {
