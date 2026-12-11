@@ -56,3 +56,13 @@
 - test: recount made independently of the audit script from the two data files: 88 gaps, 69 unique (file, text),
   88 allowlisted, 0 left as work; the script's own line "data pair gaps: 88 (69 unique) | on the allowlist: 88 | work left: 0"
   is compared against the recount so a script that stopped reading a file cannot print zero and pass.
+
+## row 51 -- Startup: window language equals the saved language before any panel is built -- CLOSED 11 Dec 20:39
+- test: `test/test_rows_51.py` -- three startup orders, each in its own process with its own settings file:
+  1) saved "ar", fresh config -> first read of current_lang during MainWindow construction = ar, 2069 reads all ar, w.lang=ar;
+  2) saved "ar" while i18n._CURRENT still holds "en" (a second window in a process) -> ar;
+  3) saved "en" while i18n._CURRENT holds "ar" -> en (the negative: the window follows the saved value, nothing is hardcoded).
+  Red: `ROW51_MUTATION=no-read` removes the settings read -> first read = en, the assertion fails (`/tmp/mutate51.py`).
+- frame: `/downloads/reports/r51-startup-ar.png` -- real scrot capture on Xvfb, window straight after startup from a saved "ar",
+  whole window Arabic (menu, tool tabs, Command Center card, toolbox), prompt `zeyad@zc:~$`, no capture command in the picture.
+- the half-English startup he reported is NOT reproduced by any of the three orders and stays open in row 60.
