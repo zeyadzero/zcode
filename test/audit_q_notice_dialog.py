@@ -138,5 +138,31 @@ for _f in sorted(_g.glob(os.path.join(SRC, "zcode", "*.py"))):
                     inverted.append("%s:%d" % (os.path.basename(_f), _node.lineno))
 ck(not inverted, "no confirmation skips its work when the answer is yes", ",".join(inverted[:4]))
 
+# --- the three helpers that hand the answer back to their caller. Their own bodies are
+# right; the risk moved to the caller, so every call site must be inside a condition. A bare
+# `self._keep(path)` on its own line would throw the answer away and do the work anyway.
+_ANSWERY = {"firewallpanel.py": "_confirm", "tpllib.py": "_overwrite", "devcmd.py": "_keep"}
+bare, sites_seen = [], 0
+for _fname, _fn in _ANSWERY.items():
+    _tree = ast.parse(io.open(os.path.join(SRC, "zcode", _fname), encoding="utf-8").read())
+    _parent = {}
+    for _node in ast.walk(_tree):
+        for _ch in ast.iter_child_nodes(_node):
+            _parent[_ch] = _node
+    for _node in ast.walk(_tree):
+        if isinstance(_node, ast.Call):
+            _f = _node.func
+            _name = getattr(_f, "attr", None) or getattr(_f, "id", None)
+            if _name != _fn:
+                continue
+            _up = _parent.get(_node)
+            sites_seen += 1
+            # a call whose answer is thrown away: its parent is an Expr (a bare statement)
+            if isinstance(_up, ast.Expr):
+                bare.append("%s:%d" % (_fname, _node.lineno))
+ck(not bare, "every caller of an answer-returning confirmation reads the answer",
+   ",".join(bare))
+ck(sites_seen >= 5, "and those call sites are still there to check", "%d sites" % sites_seen)
+
 print("%d checks, %d failed" % (n, bad))
 sys.exit(1 if bad else 0)
