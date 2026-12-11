@@ -109,12 +109,19 @@ for lang in ("en", "ar"):
     # width comparison catches. Measured with the label's own font metrics: the height the
     # text needs at the width it was given, against the height it got.
     for lab in w.findChildren(QLabel):
-        if not lab.isVisible() or not lab.wordWrap() or not lab.text().strip():
+        if not lab.isVisible() or not lab.text().strip():
             continue
         checked += 1
-        need = lab.heightForWidth(lab.width())
-        if need > lab.height() + 2:
-            bad.append((lang, "wrapped-label-cut", lab.text()[:40], need, lab.height()))
+        if lab.wordWrap():
+            need = lab.heightForWidth(lab.width())
+            if need > lab.height() + 2:
+                bad.append((lang, "wrapped-label-cut", lab.text()[:40], need, lab.height()))
+        else:
+            # a single-line label wider than its widget is cut just as surely, and it does not
+            # elide: the legend line under the graph was the one that made this case exist
+            need = lab.fontMetrics().boundingRect(lab.text()).width()
+            if need > lab.width() + 2:
+                bad.append((lang, "label-cut", lab.text()[:40], need, lab.width()))
 
     # Row 242: the tool-card grid was four fixed columns and the hero pills were one row,
     # so in a narrow pane the page itself scrolled sideways and cards were drawn outside
@@ -160,6 +167,30 @@ for lang in ("en", "ar"):
         if br > pm.width() + 2:
             bad.append((lang, "plugins-button-beyond-panel", b.text()[:40], br, pm.width()))
     pm.hide()
+
+    # Row 239: the DevOps link panel lives in a dock that is hidden at start-up, so the
+    # sweep never saw its legend line. It is a single-line label: it does not wrap and it
+    # does not elide, it just ends at the edge of the widget. Built here at a narrow dock
+    # width and measured, the same way the plugins page is.
+    from zcode.linkpanel import LinkPanel
+    lp = LinkPanel()
+    i18n.apply_language(lp, lang); app.processEvents()
+    for _LW in (380, 300):
+      lp.resize(_LW, 420); lp.show()
+      app.processEvents(); time.sleep(0.2); app.processEvents()
+      for lab in lp.findChildren(QLabel):
+          if not lab.isVisible() or not lab.text().strip():
+              continue
+          checked += 1
+          if lab.wordWrap():
+              need = lab.heightForWidth(lab.width())
+              if need > lab.height() + 2:
+                  bad.append((lang, "linkpanel-label-cut", lab.text()[:40], need, lab.height()))
+          else:
+              need = lab.fontMetrics().boundingRect(lab.text()).width()
+              if need > lab.width() + 2:
+                  bad.append((lang, "linkpanel-label-cut", lab.text()[:40], need, lab.width()))
+    lp.hide()
 
     # buttons: a button whose own width is fine can still be cut by the window it sits
     # in -- "Create a sample" in the plugins panel was clipped by the right edge of the

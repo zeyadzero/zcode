@@ -112,6 +112,9 @@ class LinkPanel(QWidget):
         self.legend = QLabel()
         self.legend.setObjectName("hint")
         self.legend.setStyleSheet("font-size:11px;")
+        # a single-line label does not wrap and does not elide: at a 300px dock the
+        # English line needed 334 and got 330, so it just stopped mid-word
+        self.legend.setWordWrap(True)
         lay.addWidget(self.legend)
         self.timer = QTimer(self, interval=4000)
         self.timer.timeout.connect(self.poll)
