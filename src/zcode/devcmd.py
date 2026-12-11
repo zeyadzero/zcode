@@ -1575,6 +1575,11 @@ class CommandCard(QFrame):
                 # the chip carries the flag itself, never the placeholder syntax around it
                 _ct = "".join(tk["v"] if tk["t"] == "text" else "\u2026" for tk in f["tokens"])
                 _ct = re.sub(r"\s*'?\{[^}]*\}'?", "", _ct).strip()
+                # a filter whose real text differs from its template chip carries the
+                # text the user can actually type
+                _chip = ((c.get("fard") or {}).get(f["text"]) or {}).get("chip")
+                if _chip:
+                    _ct = _chip
                 chip = QLabel(_ct)
                 chip.setWordWrap(False)
                 chip.setMaximumWidth(260)
