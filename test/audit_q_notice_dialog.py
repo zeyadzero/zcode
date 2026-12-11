@@ -69,5 +69,33 @@ savefeedback._no_fm(root, "/home/zeyad/out/report.pdf")
 ck(seen and "/home/zeyad/out/report.pdf" in seen[0][1],
    "a real message names the path it is about", seen[0][1][:60] if seen else "nothing shown")
 
+# --- the two question boxes that were built as instances, not statics: the dangerous-action
+# confirmation and the plain yes/no. They are the ones a person actually meets.
+import zcode.danger as danger
+import zcode.i18n as i18n_mod
+for f, what in ((os.path.join(SRC, "zcode", "danger.py"), "danger"),
+                (os.path.join(SRC, "zcode", "i18n.py"), "i18n")):
+    t = io.open(f, encoding="utf-8").read()
+    ck("QMessageBox" not in t or what == "i18n",
+       "%s no longer builds a stock box for its question" % what)
+
+opened = []
+def fake_exec(self):
+    opened.append(self)
+    return self.Rejected
+_real_exec = confirm.AskDialog.exec_
+confirm.AskDialog.exec_ = fake_exec
+ck(danger.ask(None, "Delete | حذف", "Remove it? | تحذفه؟") is False,
+   "the dangerous-action confirmation says no when it is refused")
+ck(opened and opened[-1].secondary_btn.isDefault() and not opened[-1].primary_btn.isDefault(),
+   "and Enter is the stopping answer, not the dangerous one",
+   "primary default=%s secondary default=%s" % (opened[-1].primary_btn.isDefault(),
+                                                opened[-1].secondary_btn.isDefault()) if opened else "")
+ck(opened and opened[-1].primary_btn.text() in ("متابعة", "continue"),
+   "its buttons say متابعة and إلغاء, not Yes and No", opened[-1].primary_btn.text() if opened else "")
+ck(i18n_mod.ask_yes_no(None, "Z Code", "Proceed? | نكمل؟") is False,
+   "the plain yes/no answers no when refused")
+confirm.AskDialog.exec_ = _real_exec
+
 print("%d checks, %d failed" % (n, bad))
 sys.exit(1 if bad else 0)

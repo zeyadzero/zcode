@@ -10,22 +10,22 @@ own, أنكمل and إلغاء, with إلغاء as the default and Escape doing 
     if not ask(self, "delete | حذف", "It cannot be undone. Continue? | لا رجوع. أنكمل؟"):
         return
 """
-from PyQt5.QtWidgets import QMessageBox
-
 from .i18n import T, isolate   # isolate is re-exported: call sites import it from here
 
 
 def ask(parent, title, text, note=""):
-    """True only when the user pressed أنكمل. Anything else - إلغاء, Escape, closing - is no."""
-    box = QMessageBox(parent)
-    box.setIcon(QMessageBox.Warning)
-    box.setWindowTitle(T(title))
-    box.setText(isolate(T(text)))
+    """True only when the user pressed أنكمل. Anything else - إلغاء, Escape, closing - is no.
+
+    Drawn by the app's own dialog (row 254): the stock box was the one screen in the program
+    that belonged to another program. The default button is still the one that stops.
+    """
+    from . import confirm
+    body = isolate(T(text))
     if note:
-        box.setInformativeText(T(note))
-    go = box.addButton(T("continue | متابعة"), QMessageBox.AcceptRole)
-    stop = box.addButton(T("cancel | إلغاء"), QMessageBox.RejectRole)
-    box.setDefaultButton(stop)
-    box.setEscapeButton(stop)
-    box.exec_()
-    return box.clickedButton() is go
+        body = body + "<br><br>" + isolate(T(note))
+    dlg = confirm.AskDialog(parent, T(title), body,
+                            primary="continue | متابعة", secondary="cancel | إلغاء")
+    dlg.primary_btn.setDefault(False)
+    dlg.secondary_btn.setDefault(True)      # Enter must not be the dangerous answer
+    dlg.exec_()
+    return dlg.result() == dlg.Accepted

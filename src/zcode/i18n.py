@@ -1028,18 +1028,15 @@ def install_guards():
 
 
 def ask_yes_no(parent, title, text):
-    """Yes/No question whose buttons follow the app language (Qt's stock
-    buttons stay English otherwise, breaking the one-language rule)."""
-    from PyQt5.QtWidgets import QMessageBox
-    # NOTE: the constructor's text arg is not split by the language guards;
-    # setText is. Build empty, then set.
-    box = QMessageBox(QMessageBox.Question, title, "",
-                      QMessageBox.Yes | QMessageBox.No, parent)
-    box.setText(text)
-    box.button(QMessageBox.Yes).setText(T("Yes | نعم"))
-    box.button(QMessageBox.No).setText(T("No | لا"))
-    box.setDefaultButton(QMessageBox.No)
-    return box.exec_() == QMessageBox.Yes
+    """Yes/No question in the app's own dialog, in one language (row 254).
+
+    The stock box's buttons come from Qt's translations and stay English inside an Arabic
+    session, which is what this replaced; the dialog draws its own words instead.
+    """
+    from . import confirm
+    dlg = confirm.AskDialog(parent, title, text)
+    dlg.exec_()
+    return dlg.result() == dlg.Accepted
 
 
 _STD_BUTTON_TABLE = []  # filled by install_guards: [(QMessageBox.Yes, "Yes | نعم"), ...]
