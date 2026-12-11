@@ -108,43 +108,24 @@ def saved(parent, path, status=None, note="", what="", on_undo=None, undo_label=
         except Exception:
             pass
 
-    box = QMessageBox(parent)
-    box.setWindowTitle(what or T("saved | تم الحفظ"))
-    box.setText(text)
-    extra = [note] if note else []
-    if not has_file_manager():
-        extra.append(T("no file manager on this system - the path above is what you have"
-                       " | لا يوجد مدير ملفات على هذا النظام، والمسار أعلاه هو المتاح"))
-    if extra:
-        box.setInformativeText("\n".join(extra))
-    box.setIcon(QMessageBox.Information)
-
-    folder = None
+    # the ending is the app's own dialog now (row 254), and Enter closes it: the other
+    # buttons open a file manager or put files back, and a key press must never do that
+    actions = []
     if has_file_manager():
-        folder = QPushButton(T("افتح المجلد | open folder"))
-        box.addButton(folder, QMessageBox.ActionRole)
-    undo = None
+        actions.append((T("افتح المجلد | open folder"), lambda: _reveal(parent, p)))
     if on_undo is not None:
-        undo = QPushButton(T(undo_label or "تراجع | undo"))
-        box.addButton(undo, QMessageBox.ActionRole)
-
-    fileb = None
+        actions.append((T(undo_label or "تراجع | undo"), on_undo))
     if os.path.isfile(p):
         # a folder has no file to open - "open folder" already takes you there
-        fileb = QPushButton(T("افتح ملف | open file"))
-        box.addButton(fileb, QMessageBox.ActionRole)
-    close = QPushButton(T("إغلاق | close"))
-    box.addButton(close, QMessageBox.RejectRole)
-    box.setDefaultButton(folder if folder is not None else close)
-    if folder is not None:
-        folder.clicked.connect(lambda _c=False: _reveal(parent, p))
-    if fileb is not None:
-        fileb.clicked.connect(lambda _c=False: _open(parent, p))
-    if undo is not None:
-        def _run_undo(_c=False):
-            box.accept()          # close the box first, the undo asks its own question
-            on_undo()
-        undo.clicked.connect(_run_undo)
+        actions.append((T("افتح ملف | open file"), lambda: _open(parent, p)))
+    if note:
+        body = "%s<br><br>%s" % (text, T(note))
+    else:
+        body = text
+    if not has_file_manager():
+        body = "%s<br><br>%s" % (body, T("no file manager on this system - the path above is what you have"
+                                         " | لا يوجد مدير ملفات على هذا النظام، والمسار أعلاه هو المتاح"))
+    box = confirm.ActionNoticeDialog(parent, what or T("saved | تم الحفظ"), body, actions)
 
     def _drop(_r=0, b=box):
         try:

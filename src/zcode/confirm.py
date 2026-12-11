@@ -34,9 +34,9 @@ class AskDialog(QDialog):
         # markup only when the body actually carries it (ltr() does); plain text must
         # never be parsed as HTML, and AutoText guessed wrong on an Arabic body with a
         # <span> in the middle of it
-        self.body.setTextFormat(Qt.RichText if ("<div" in str(self.body_text_raw)
-                                                or "<span" in str(self.body_text_raw)
-                                                or "<b>" in str(self.body_text_raw)) else Qt.PlainText)
+        _raw = str(self.body_text_raw)
+        self.body.setTextFormat(Qt.RichText if any(t in _raw for t in ("<div", "<span", "<b>", "<br"))
+                                else Qt.PlainText)
         self.body.setMinimumWidth(360)
         lay.addWidget(self.body, 1)
         row = QHBoxLayout()
@@ -136,9 +136,9 @@ class NoticeDialog(QDialog):
         # markup only when the body actually carries it (ltr() does); plain text must
         # never be parsed as HTML, and AutoText guessed wrong on an Arabic body with a
         # <span> in the middle of it
-        self.body.setTextFormat(Qt.RichText if ("<div" in str(self.body_text_raw)
-                                                or "<span" in str(self.body_text_raw)
-                                                or "<b>" in str(self.body_text_raw)) else Qt.PlainText)
+        _raw = str(self.body_text_raw)
+        self.body.setTextFormat(Qt.RichText if any(t in _raw for t in ("<div", "<span", "<b>", "<br"))
+                                else Qt.PlainText)
         self.body.setMinimumWidth(360)
         lay.addWidget(self.body, 1)
         row = QHBoxLayout()
@@ -192,3 +192,27 @@ def _test_answer():
         # waiting is never right: answer the safe way and say so in the test's own output
         return "no"
     return None
+
+class ActionNoticeDialog(NoticeDialog):
+    """A message that offers actions, and a way out that is the default.
+
+    Used where a save has just happened: open the folder, open the file, undo - and close.
+    Enter closes: the other buttons open a file manager or put files back, and a key press
+    must never be the thing that does that. Esc closes too, and the dialog is opened
+    non-modally so a save never freezes the window it came from.
+    """
+
+    def __init__(self, parent, title, body, actions, close=OK_WORD):
+        NoticeDialog.__init__(self, parent, title, body, close)
+        lay = self.layout()
+        row = lay.itemAt(lay.count() - 1).layout()
+        self.action_buttons = []
+        for pair, call in actions:
+            b = QPushButton()
+            set_textT(b, pair)
+            b.clicked.connect(lambda _c=False, fn=call: (self.accept(), fn()))
+            self.action_buttons.append(b)
+            row.insertWidget(row.count() - 2, b)   # to the left of the close button
+        self.close_btn = self.ok_btn
+        self.close_btn.setDefault(True)
+        self.setSizeGripEnabled(False)

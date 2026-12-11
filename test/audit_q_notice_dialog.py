@@ -97,5 +97,29 @@ ck(i18n_mod.ask_yes_no(None, "Z Code", "Proceed? | نكمل؟") is False,
    "the plain yes/no answers no when refused")
 confirm.AskDialog.exec_ = _real_exec
 
+# --- the save-ended dialog: two actions and a way out, and Enter must not be an action
+from zcode import savefeedback
+import tempfile as _tf
+tmpd = _tf.mkdtemp(prefix="zc_saved_")
+f = os.path.join(tmpd, "report.pdf")
+io.open(f, "w", encoding="utf-8").write("x")
+done = []
+box = savefeedback.saved(root, f, note="6 pages", on_undo=lambda: done.append("undo"))
+ck(type(box).__name__ == "ActionNoticeDialog", "a save ends in the app's action dialog",
+   type(box).__name__)
+labels = [b.text() for b in box.action_buttons]
+ck("افتح المجلد" in labels and "افتح ملف" in labels, "it offers the folder and the file", str(labels))
+ck(box.close_btn.isDefault(), "Enter takes the close button, not an action that opens a shell")
+ck(box.close_btn.text() == "تمام", "the way out says تمام", box.close_btn.text())
+ck(all(not b.isDefault() for b in box.action_buttons), "no action button is the default")
+box.action_buttons[0].click()
+ck(done == [] and box.result() == box.Accepted, "an action closes the box after running it")
+box2 = savefeedback.saved(root, tmpd)
+ck("افتح ملف" not in [b.text() for b in box2.action_buttons],
+   "a folder has no file to open, so that button is not offered",
+   str([b.text() for b in box2.action_buttons]))
+ck(savefeedback.open_count() >= 1, "the save returns while its box is still on screen, so it never blocks",
+   "%d open" % savefeedback.open_count())
+
 print("%d checks, %d failed" % (n, bad))
 sys.exit(1 if bad else 0)
