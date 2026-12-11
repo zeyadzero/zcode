@@ -10,7 +10,7 @@ from PyQt5.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, QLa
                              QAbstractItemView, QInputDialog)
 from PyQt5.QtCore import Qt
 
-from . import dbstudio, dbmigrate, ddlundo
+from . import dbstudio, dbmigrate, ddlundo, confirm
 from .i18n import T, pick, set_textT
 
 COMMON_TYPES = {
@@ -135,7 +135,7 @@ class UndoLogDialog(QDialog):
         else:
             msg = T("this puts back the shape only, and the rows stay gone (%s) | "
                     "ده هيرجّع الشكل بس، والصفوف مش هترجع (%s)" % (n_en, n_ar))
-        if QMessageBox.question(self, T("undo | رجّع"), msg) != QMessageBox.Yes:
+        if not confirm.ask(self, "undo | رجّع", msg):
             return False
         try:
             dbmigrate.run_migration(self.backend, rec.get("undo") or [])
@@ -475,7 +475,7 @@ class EditTableDialog(QDialog):
             msg_en = "this puts back the shape only, and the column comes back empty (%s)" % (n_en,)
             msg_ar = "ده هيرجّع الشكل بس، والعمود هيرجع فاضي (%s)" % (n_ar,)
         msg = T(msg_en + " | " + msg_ar)
-        if QMessageBox.question(self, T("undo | رجّع"), msg) != QMessageBox.Yes:
+        if not confirm.ask(self, "undo | رجّع", msg):
             return
         try:
             dbmigrate.run_migration(self.backend, rec.get("undo") or [])
@@ -504,7 +504,7 @@ class EditTableDialog(QDialog):
         msg_ar = ("تكرّره؟ ده بينفّذ نفس الأمر تاني ومفيش رجوع بعد التنفيذ: %s على %s"
                   % (what_ar, table))
         msg = T(msg_en + " | " + msg_ar)
-        if QMessageBox.question(self, T("redo | كرّر"), msg) != QMessageBox.Yes:
+        if not confirm.ask(self, "redo | كرّر", msg):
             return
         try:
             dbmigrate.run_migration(self.backend, rec.get("statements") or [])
@@ -654,7 +654,7 @@ class EditTableDialog(QDialog):
             body_ar = ("تفريغ %s؟ التراجع مش هيرجّع الصفوف، لأن الجدول فيه أكتر من %d صف."
                        % (self.table, ddlundo.DATA_LIMIT))
         body = T(body_en + " | " + body_ar)
-        if QMessageBox.question(self, T("truncate | تفريغ"), body) != QMessageBox.Yes:
+        if not confirm.ask(self, "truncate | تفريغ", body):
             return
         if self._apply(st, "تفريغ الجدول | truncate table", undo=undo, restores=restores, note=note):
             QMessageBox.information(self, "تم | done",
@@ -696,7 +696,7 @@ class EditTableDialog(QDialog):
                        "لأن الجدول فيه أكتر من %d صف. %s"
                        % (self.table, ddlundo.DATA_LIMIT, x_ar))
         body = T(body_en + " | " + body_ar)
-        if QMessageBox.question(self, T("drop table | حذف الجدول"), body) != QMessageBox.Yes:
+        if not confirm.ask(self, "drop table | حذف الجدول", body):
             return
         if self._apply(st, "حذف الجدول | drop table", undo=undo, restores=restores, note=note):
             self.dropped = True
@@ -731,7 +731,7 @@ class EditTableDialog(QDialog):
             body_ar = ("العمود %s هيتشال. التراجع هيرجّع الشكل بس — العمود هيرجع فاضي، "
                        "والبيانات مش هترجع: %s" % (name, n_ar))
         body = T(body_en + " | " + body_ar)
-        if QMessageBox.question(self, T("drop column | مسح عمود"), body) != QMessageBox.Yes:
+        if not confirm.ask(self, "drop column | مسح عمود", body):
             return
         self._apply(st, "مسح عمود | drop column", undo=undo, restores=restores, note=note)
 
@@ -831,7 +831,7 @@ class EditTableDialog(QDialog):
         _n = note if " | " in note else note + " | " + note
         body = T(("drop constraint %s? Undo puts the definition back: %s" % (name, pick(_n, "en"))) + " | " +
                  ("امسح القيد %s؟ التراجع هيرجّع تعريفه: %s" % (name, pick(_n, "ar"))))
-        if QMessageBox.question(self, T("drop constraint | مسح قيد"), body) != QMessageBox.Yes:
+        if not confirm.ask(self, "drop constraint | مسح قيد", body):
             return
         self._apply(st, "مسح قيد | drop constraint", undo=undo, restores=restores, note=note)
 

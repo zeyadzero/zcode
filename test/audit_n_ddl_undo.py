@@ -72,10 +72,12 @@ ck(all("UPDATE" in s.upper() for s in undo[1:]), "the record can put the values 
 
 
 def _answer_yes(*a, **k):
-    return QMessageBox.Yes
+    return True
 
 
-QMessageBox.question = staticmethod(_answer_yes)
+# the confirmations are the app's own dialog now (row 254), not QMessageBox: the test
+# answers the dialog the product actually opens
+dbtabledesign.confirm.ask = _answer_yes
 # a warning box is modal; in a headless run it would wait forever
 QMessageBox.warning = staticmethod(lambda *a, **k: QMessageBox.Ok)
 QMessageBox.information = staticmethod(lambda *a, **k: QMessageBox.Ok)
@@ -238,12 +240,12 @@ seen = {}
 
 
 def _record_and_refuse(*a, **k):
-    # QMessageBox.question(parent, title, body) -- keep the body, answer no
+    # ask(parent, title, body) -- keep the body, answer no
     seen[a[1]] = a[2]
-    return QMessageBox.No
+    return False
 
 
-QMessageBox.question = staticmethod(_record_and_refuse)
+dbtabledesign.confirm.ask = _record_and_refuse
 dbig = dbtabledesign.EditTableDialog(b, "undo_big")
 from zcode import i18n                                    # noqa: E402
 i18n.apply_language(dbig, "ar", QApplication.instance())   # the app does this; the question must read Arabic
@@ -293,7 +295,7 @@ ck("يرجّع الصفوف" in small_body and "مش هيرجّع" not in small_
    "under the limit the question still promises the rows, because it delivers them",
    small_body[:160])
 b.execute("DROP TABLE IF EXISTS undo_big")
-QMessageBox.question = staticmethod(_answer_yes)
+dbtabledesign.confirm.ask = _answer_yes   # the app's own dialog (row 254)
 
 # ---- the log screen: what is waiting, and which one goes back ----
 # "the program can undo" is not "he can see what he can undo": the log was a JSON file
@@ -390,12 +392,12 @@ while time.time() - pump < 0.3:
 ck("note" in [r[0] for r in b.list_columns("undo_redo")], "undo put the column back")
 ck(dred.redo_btn.isEnabled(), "and now redo is offered")
 seen.clear()
-QMessageBox.question = staticmethod(_record_and_refuse.__wrapped__ if hasattr(_record_and_refuse, "__wrapped__") else _record_and_refuse)
+dbtabledesign.confirm.ask = _record_and_refuse
 _yes = _record_and_refuse
 def _record_and_yes(*a, **k):
     seen[a[1]] = a[2]
-    return QMessageBox.Yes
-QMessageBox.question = staticmethod(_record_and_yes)
+    return True
+dbtabledesign.confirm.ask = _record_and_yes
 dred._redo_last()
 pump = time.time()
 while time.time() - pump < 0.3:
