@@ -9,8 +9,8 @@ from PyQt5.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, QLa
                              QAbstractItemView, QInputDialog)
 from PyQt5.QtCore import Qt
 
-from . import dbstudio, dbmigrate
-from .i18n import T, set_textT
+from . import dbstudio, dbmigrate, ddlundo
+from .i18n import T, pick, set_textT
 
 COMMON_TYPES = {
     "SQLite": ["INTEGER", "REAL", "TEXT", "BLOB"],
@@ -306,8 +306,30 @@ class EditTableDialog(QDialog):
         except Exception:
             pass
 
-    def _apply(self, statements, what="تغيير | change"):
-        """Show the statements, then run them only if the operator applies."""
+    def _conn_name(self):
+        """The connection this designer is working on, for the undo record's key."""
+        cfg = getattr(self.backend, "cfg", None) or getattr(self.backend, "conn_cfg", None) or {}
+        try:
+            return cfg.get("name") or getattr(self.backend, "name", "") or ""
+        except Exception:
+            return ""
+
+    def _apply(self, statements, what="تغيير | change", undo=None, restores=None, note=""):
+        """Show the statements, then run them only if the operator applies.
+
+        A destructive change arrives with its way back (`undo`) and the record is
+        written BEFORE the statements run, so a crash after the change still leaves
+        the way back on disk (row 13).
+        """
+        if undo is not None:
+            try:
+                ddlundo.record(self._conn_name(), self.table, what, statements,
+                               undo, restores or "structure", note)
+            except Exception as e:
+                QMessageBox.warning(self, "سجل التراجع | undo record",
+                                    "مقدرتش أكتب سجل التراجع فمش هعدّي الأمر: %s | "
+                                    "could not write the undo record, so the change is stopped: %s" % (e, e))
+                return False
         try:
             if not dbmigrate.preview_migration(self.backend, statements, self,
                                                title="معاينة %s | preview %s" % (what, what)):
@@ -392,15 +414,33 @@ class EditTableDialog(QDialog):
         if r < 0:
             return
         name = self.cols.item(r, 0).text()
-        if QMessageBox.question(self, "drop column | مسح عمود",
-                                "امسح العمود %s نهائي؟ | drop column %s for good?" % (name, name)) != QMessageBox.Yes:
-            return
         try:
             st = dbmigrate.sql_drop_column(self.backend.kind, self.table, name)
         except Exception as e:
             QMessageBox.warning(self, "drop column | مسح عمود", "%s" % e)
             return
-        self._apply(st, "مسح عمود | drop column")
+        try:
+            undo, restores, note = ddlundo.capture_drop_column(self.backend, self.table, name)
+        except Exception as e:
+            undo, restores, note = [], "structure", "%s" % e
+        # say plainly what the way back is worth before anything is dropped. Each side
+        # is formatted on its own and handed over as one finished pair, so the question
+        # reads in one language only (the rule row 253 produced)
+        note_pair = note if " | " in note else note + " | " + note
+        n_ar, n_en = pick(note_pair, "ar"), pick(note_pair, "en")
+        if restores == "structure+data":
+            body_en = ("column %s will be dropped. Undo brings back its type and its values: %s"
+                       % (name, n_en))
+            body_ar = ("العمود %s هيتشال، والتراجع هيرجّعه بنوعه وقيمه: %s" % (name, n_ar))
+        else:
+            body_en = ("column %s will be dropped. Undo restores the shape only: the column comes "
+                       "back empty and its data does not come back: %s" % (name, n_en))
+            body_ar = ("العمود %s هيتشال. التراجع هيرجّع الشكل بس — العمود هيرجع فاضي، "
+                       "والبيانات مش هترجع: %s" % (name, n_ar))
+        body = T(body_en + " | " + body_ar)
+        if QMessageBox.question(self, T("drop column | مسح عمود"), body) != QMessageBox.Yes:
+            return
+        self._apply(st, "مسح عمود | drop column", undo=undo, restores=restores, note=note)
 
     def _rename(self):
         new, ok = QInputDialog.getText(self, "rename table | إعادة تسمية الجدول",
