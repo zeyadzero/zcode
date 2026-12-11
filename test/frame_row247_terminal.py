@@ -47,7 +47,8 @@ mw._offer_recovery = lambda: None
 mw.recovery.clear_all()
 mw.resize(1400, 900)
 mw.show()
-pump(1.5)
+mw.terminal_dock.setMinimumHeight(470)         # a taller dock, the way a user drags it up,
+pump(1.5)                                      # before the tab exists so the pty is born this size
 
 p = mw.remote_ws
 p.kind.setCurrentIndex(0)
