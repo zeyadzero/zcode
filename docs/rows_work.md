@@ -230,3 +230,16 @@
 - test: `test/test_rows_93.py` -- 9 checks / 0 failed on real files: the button's helper creates `.env` from
   `.env.example` with the exact content and mode 0600, a second press refuses and leaves the user's file untouched, and
   a folder without an example returns a written reason and creates nothing.
+
+## 23:09 — row 81 closed (i18n audit wired to pre-commit)
+- `tools/pre-commit` now runs `timeout 240 python3 tools/i18n_audit.py --check` after `lazy_i18n_lint`.
+- `tools/i18n_audit.py`: added `check_only()` + `BASELINE = 206`; the total is parsed from the last field of the `WORK =` line (not field 2, which is the prose count and read 0 — that was the first bug and it made the guard pass on any number).
+- Green: 1531 files, 0 prose + 0 pair gaps (88 allowlisted) + 206 composed = 206, exit 0.
+- Red: baseline lowered to 200 → exit 1, "work left is 206, baseline is 200"; restored 206 → exit 0.
+
+## 23:14 — rows 67 / 68 / 69 re-proved with real scrot frames
+- `test/frame_rows_67_68.py` (new): Xvfb + xfwm4 + scrot. Home `/downloads/zeyad`, cfg wiped each run so no detached window is restored from an earlier run (the first two attempts captured a stale popped window and a `/tmp` path in the hint line).
+- 67: off frame 1360x840 with a WM title bar (y=35 pixel 217,214,211), on frame 1400x900 with no title bar (same pixel 59,66,82), 57 tabs and current tab 0 before and after, 541,455 pixels differ.
+- 68: popped «الأوامر» window, before mean 65.0,71.9,84.7 → after Dracula 54.0,55.1,67.4, 1,038,086 pixels differ.
+- 69: `test/test_rows_69.py` re-run 23:10, ALL GREEN, 3 identical rounds, 57 tabs before and after, 0 extra windows left.
+- Old `/tmp/zt/*.png` references in rows 67/68/69 replaced with the durable frames under `/downloads/reports/`.
