@@ -1825,6 +1825,26 @@
 "net:48": "network-manager",
 "net:49": "network-manager",
 "net:50": "netplan.io",
-"net:51": "netplan.io"
+"net:51": "netplan.io",
+"ufw:0": "ufw",
+"ufw:1": "ufw",
+"ufw:2": "ufw",
+"ufw:3": "ufw",
+"ufw:4": "ufw",
+"ufw:5": "ufw",
+"ufw:6": "ufw",
+"ufw:7": "ufw",
+"ufw:8": "ufw",
+"ufw:9": "ufw",
+"ufw:10": "ufw",
+"ufw:11": "ufw",
+"ufw:12": "ufw",
+"ufw:13": "ufw",
+"ufw:14": "ufw",
+"ufw:15": "ufw",
+"ufw:16": "ufw",
+"ufw:17": "ufw",
+"ufw:18": "ufw",
+"ufw:19": "ufw"
 }
 }
