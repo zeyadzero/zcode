@@ -10,7 +10,7 @@ import time
 from PyQt5.QtCore import Qt, QTimer, QPointF, QRectF, QThread, pyqtSignal
 from PyQt5.QtGui import QPainter, QColor, QPen, QBrush, QFont, QPainterPath
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
-                             QPushButton, QFrame)
+                             QPushButton, QFrame, QScrollArea)
 
 T = {
     "ar": {"title": "خريطة Docker", "demo": "بيانات تجريبية", "live": "بيانات فعلية",
@@ -97,7 +97,15 @@ class LinkPanel(QWidget):
         lay.addWidget(self.sample_tag)
         body = QHBoxLayout()
         self.canvas = GraphCanvas(self)
-        body.addWidget(self.canvas, 1)
+        # the physics keeps nodes 110px apart and a container box is 92 wide, so a canvas
+        # narrower than that draws the boxes on top of each other: at 300px the sweep
+        # measured 29 overlaps. The canvas keeps the size it needs and the pane scrolls.
+        self.canvas.setMinimumSize(420, 300)
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setFrameShape(QFrame.NoFrame)
+        self.scroll.setWidget(self.canvas)
+        body.addWidget(self.scroll, 1)
         self.details = QFrame()
         self.details.setFixedWidth(230)
         dl = QVBoxLayout(self.details)
@@ -300,36 +308,42 @@ class GraphCanvas(QWidget):
         if self.selected and self.selected not in self.nodes:
             self.selected = None
             self.panel.show_details(None)
+        if sorted(self.nodes) != sorted(getattr(self, "_placed", ())):
+            self._placed = sorted(self.nodes)
+            self._place()
+
+    def _place(self):
+        """Put every node on a grid that fits the canvas.
+
+        The physics used to place them by random seeds and a 110px minimum distance, which is
+        narrower than the boxes it draws (92 wide, 140 with a network's label), so a narrow
+        canvas stacked them on top of each other. A grid is measured, not hoped for: the sweep
+        reads node_rects() and every pair has to be disjoint.
+        """
+        ks = sorted(self.nodes)
+        self._placed = ks
+        n = len(ks)
+        if not n:
+            return
+        W = max(self.width(), self.minimumWidth())
+        H = max(self.height(), self.minimumHeight())
+        cols = max(1, int(round(math.sqrt(n * W / max(1.0, H)))))
+        cols = min(cols, n)
+        rows = int(math.ceil(n / float(cols)))
+        cw, ch = W / float(cols), H / float(rows)
+        for i, k in enumerate(ks):
+            c, r = i % cols, i // cols
+            node = self.nodes[k]
+            node["x"] = cw * (c + 0.5)
+            node["y"] = ch * (r + 0.5)
 
     def _tick(self):
-        # gentle physics: links attract, nodes repel, center pulls
-        ks = list(self.nodes.values())
-        for l in self.links:
-            a, b = self.nodes.get(l["a"]), self.nodes.get(l["b"])
-            if not a or not b:
-                continue
-            dx, dy = b["x"]-a["x"], b["y"]-a["y"]
-            dist = max(30.0, math.hypot(dx, dy))
-            f = (dist - 150.0) * 0.002
-            a["x"] += dx*f; a["y"] += dy*f
-            b["x"] -= dx*f; b["y"] -= dy*f
-        for i in range(len(ks)):
-            for j in range(i+1, len(ks)):
-                a, b = ks[i], ks[j]
-                dx, dy = b["x"]-a["x"], b["y"]-a["y"]
-                dist = max(20.0, math.hypot(dx, dy))
-                if dist < 110:
-                    f = (110 - dist) * 0.004
-                    ux, uy = dx/dist, dy/dist
-                    a["x"] -= ux*f*10; a["y"] -= uy*f*10
-                    b["x"] += ux*f*10; b["y"] += uy*f*10
-        W, H = self.width(), self.height()
-        for n in ks:
-            n["x"] += (W/2 - n["x"]) * 0.0005
-            n["y"] += (H/2 - n["y"]) * 0.0005
-            n["x"] = min(max(60, n["x"]), W-60)
-            n["y"] = min(max(40, n["y"]), H-40)
-        # traffic particles
+        """Animate traffic only.
+
+        The nodes used to drift under a force model seeded at random; a drifting layout cannot
+        be measured and it stacked the boxes at a narrow width. They sit where _place() puts
+        them now, and the timer carries the packets along the links.
+        """
         for l in self.links:
             a = self.nodes.get(l["a"])
             if a and a.get("rate", 0) > 0 and random.random() < min(0.5, a["rate"]/2000 + 0.03):
@@ -338,6 +352,10 @@ class GraphCanvas(QWidget):
             p["t"] += 0.03
         self.parts = [p for p in self.parts if p["t"] <= 1.0]
         self.update()
+
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        self._place()
 
     def paintEvent(self, _ev):
         qp = QPainter(self)
@@ -399,6 +417,20 @@ class GraphCanvas(QWidget):
             qp.setFont(f)
             qp.drawText(self.rect(), Qt.AlignCenter, self.message)
         qp.end()
+
+    def node_rects(self):
+        """The boxes this canvas actually draws, as rectangles in canvas coordinates.
+
+        A claim about overlap or clipping has to be measured against what is drawn, so the
+        geometry lives here and the sweep reads it instead of guessing from the picture.
+        """
+        out = {}
+        for k, n in self.nodes.items():
+            if n["kind"] == "net":
+                out[k] = QRectF(n["x"]-70, n["y"]-26, 140, 68)
+            else:
+                out[k] = QRectF(n["x"]-46, n["y"]-20, 92, 40)
+        return out
 
     def _node_at(self, pos):
         for n in self.nodes.values():

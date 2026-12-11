@@ -192,6 +192,29 @@ for lang in ("en", "ar"):
                   bad.append((lang, "linkpanel-label-cut", lab.text()[:40], need, lab.width()))
     lp.hide()
 
+    # Row 243: the Link canvas packs its nodes by physics with a 110px minimum distance,
+    # but a container box is 92 wide and a network label 140, so in a narrow dock the boxes
+    # are drawn on top of each other and the text under them disappears. Measured from the
+    # canvas's own node_rects(), not from the picture.
+    from zcode.linkpanel import LinkPanel as _LP2
+    _lq = _LP2()
+    _lq.resize(300, 420); _lq.show()
+    i18n.apply_language(_lq, lang); app.processEvents()
+    time.sleep(0.3); app.processEvents()
+    _cv = _lq.canvas
+    _rects = _cv.node_rects()
+    checked += 1
+    _keys = sorted(_rects)
+    for _i in range(len(_keys)):
+        for _j in range(_i+1, len(_keys)):
+            if _rects[_keys[_i]].intersects(_rects[_keys[_j]]):
+                bad.append((lang, "link-nodes-overlap@300", _keys[_i] + "/" + _keys[_j],
+                            int(_rects[_keys[_i]].intersected(_rects[_keys[_j]]).width()), 0))
+    for _k, _r in _rects.items():
+        if _r.left() < -1 or _r.right() > _cv.width() + 1:
+            bad.append((lang, "link-node-outside-canvas@300", _k, int(_r.right()), _cv.width()))
+    _lq.hide()
+
     # buttons: a button whose own width is fine can still be cut by the window it sits
     # in -- "Create a sample" in the plugins panel was clipped by the right edge of the
     # window at the default size, which is the first thing a stranger sees.
