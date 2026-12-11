@@ -19,7 +19,7 @@ env = dict(os.environ, HOME=home, PYTHONPATH=SITE, QT_QPA_PLATFORM="offscreen")
 CHILD = r'''
 import os, sys, time
 sys.path.insert(0, %r)
-from PyQt5.QtWidgets import (QApplication, QTreeWidget, QTableWidget, QTreeView, QMenu, QAbstractButton, QAbstractScrollArea, QLabel, QTabBar)
+from PyQt5.QtWidgets import (QComboBox, QStyle, QApplication, QTreeWidget, QTableWidget, QTreeView, QMenu, QAbstractButton, QAbstractScrollArea, QLabel, QTabBar)
 from PyQt5.QtCore import Qt
 app = QApplication([])
 from zcode import i18n, theme
@@ -226,6 +226,30 @@ for lang in ("en", "ar"):
     if _cv.selected != _key:
         bad.append((lang, "link-click-wrong-node", _key, 0 if _cv.selected is None else 1, 0))
     _lq.hide()
+
+    # Row 239: a combo box is a text widget too. It does not elide and it does not wrap: the
+    # current value is drawn from the left and simply stops at the arrow, and the drop-down
+    # list is as wide as the box. Measured at the arrow's real width, not a guess.
+    _mutc = bool(os.environ.get("COMBO_MUTATION"))
+    for cb in w.findChildren(QComboBox):
+        if not cb.isVisible():
+            continue
+        if _mutc and cb.currentText():
+            cb.setFixedWidth(40); _mutc = False   # prove the combo rule can fail
+        checked += 1
+        fm = cb.fontMetrics()
+        arrow = cb.style().pixelMetric(QStyle.PM_ScrollBarExtent) + 12
+        need = fm.boundingRect(cb.currentText()).width()
+        if need > cb.width() - arrow:
+            bad.append((lang, "combo-cut", cb.currentText()[:40], need, cb.width() - arrow))
+        for i in range(cb.count()):
+            t = cb.itemText(i)
+            if not t:
+                continue
+            checked += 1
+            n2 = fm.boundingRect(t).width()
+            if n2 > cb.view().width() and cb.view().width() > 0:
+                bad.append((lang, "combo-item-cut", t[:40], n2, cb.view().width()))
 
     # buttons: a button whose own width is fine can still be cut by the window it sits
     # in -- "Create a sample" in the plugins panel was clipped by the right edge of the
