@@ -333,6 +333,7 @@ QLabel#dcTermLbl { color: #cbd5e1; font-size: 12px; }
 QLabel#dcToast { background: @ac2; color: @on_ac; border-radius: 10px; padding: 3px 12px; }
 QLabel#dcEmpty { color: @mu; font-size: 13px; }
 QLabel#dcHint { color: @mu; font-size: 12px; }
+QLabel#dcArd { color: @tx; font-size: 12px; }
 """
 
 
@@ -1428,6 +1429,17 @@ class CommandCard(QFrame):
         self.run_btn.clicked.connect(self.go)
         head.addWidget(self.run_btn)
         self.lay.addLayout(head)
+
+        # Row 1341: the Arabic explanation of the command, shown only in Arabic mode.
+        # The command name and its syntax stay Latin above it; this is the line that
+        # tells a beginner what the command does.
+        self.ardl = None
+        if cmd.get("ard") and current_lang() == "ar":
+            self.ardl = QLabel(cmd["ard"])
+            self.ardl.setObjectName("dcArd")
+            self.ardl.setWordWrap(True)
+            self.ardl.setTextInteractionFlags(Qt.TextSelectableByMouse)
+            self.lay.addWidget(self.ardl)
 
         self.pre = ClickLabel(on_click=lambda: panel.copy(self.plain))
         self.pre.setObjectName("dcCode")

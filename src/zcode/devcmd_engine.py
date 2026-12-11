@@ -11,6 +11,10 @@ import os
 import re
 
 DATA_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "devops_command.json")
+# The Arabic explanation of each command lives in its own file, keyed by the same
+# command id (tool:index) the engine already hands out, so a translation can be
+# added without touching the command data or the code that reads it.
+AR_DESC_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "devops_command_ar.json")
 
 KEYRE = re.compile(r"^\{([A-Za-z_]\w*)(?:(=)|(\?)|(\}))")
 
@@ -23,6 +27,25 @@ DANGER = re.compile(
     r"\bautoremove\b|\bdrop\s+(table|database)|DROP\s|--rmi|\bterminate-instances|\brb\s)", re.I)
 
 _DATA = None
+
+
+_AR_DESC = None
+
+
+def ar_descs():
+    global _AR_DESC
+    if _AR_DESC is None:
+        try:
+            with open(AR_DESC_PATH, "r", encoding="utf-8") as f:
+                _AR_DESC = json.load(f).get("cmds", {})
+        except (OSError, ValueError):
+            _AR_DESC = {}
+    return _AR_DESC
+
+
+def ar_desc(cid):
+    """Arabic explanation for one command id (tool:index); '' while it is not written yet."""
+    return ar_descs().get(cid, "")
 
 
 def data():
@@ -172,6 +195,7 @@ def parse_tool(meta, text, mac, opts_map):
         if not c:
             continue
         c["id"] = "%s:%d" % (tid, len(tool["cmds"]))
+        c["ard"] = ar_desc(c["id"])
         c["tool"] = tid
         tool["cmds"].append(c)
         if sec is None:
