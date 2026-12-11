@@ -225,3 +225,8 @@
 - test: `test/test_rows_69.py` -- 21 checks / 0 failed over three full rounds: each round the tab leaves the strip
   (57 -> 56), exactly one window holds it, it is registered in `_detached`; after redock the tab is back (56 -> 57), the
   extra window is gone, it is no longer detached, and the tab title is unchanged.
+
+## row 93 -- Compose "Create .env from .env.example" -- CLOSED 11 Dec 23:07
+- test: `test/test_rows_93.py` -- 9 checks / 0 failed on real files: the button's helper creates `.env` from
+  `.env.example` with the exact content and mode 0600, a second press refuses and leaves the user's file untouched, and
+  a folder without an example returns a written reason and creates nothing.
