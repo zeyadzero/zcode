@@ -164,3 +164,11 @@
 - frame: `r175-redis-write-mode-ar.png` (scrot on Xvfb): the page in Arabic, switch on, red warning, the three write
   buttons, four live keys with their TTL/bytes, and the selected value in the box.
 - still outside (written in the row, not hidden): cluster and ACL pages.
+
+## row 100 -- Link -> Docker map drew a full container map with Docker absent, unlabelled -- CLOSED 11 Dec 21:32
+- test: `test/test_rows_100.py` -- 13 checks / 0 failed, with docker genuinely absent: the panel starts in sample mode,
+  the canvas label says «بيانات عيّنة — هذه ليست حاوياتك» and switches to the English line in English mode, the sample
+  graph carries six containers (nginx, odoo, postgres, redis, prometheus, grafana) and three networks, and the label
+  follows the sample/live button.
+- frame: `r176-link-sample-ar.png` (scrot on Xvfb) -- the map with the six containers and three networks and the label on
+  the canvas.
