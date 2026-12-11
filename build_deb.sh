@@ -102,6 +102,16 @@ case "$1" in
     # dpkg normalises mtimes, so an old __pycache__ whose source has the same size stays "valid" and
     # Python would keep running (and reporting) the previous version. Always start clean.
     find /usr/lib/zcode/vendor /opt/z-code -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null || true
+    # 3.92.12: every package built before this one carried its payload as uid 1000, so on a
+    # machine that installed one the files belong to that user. dpkg sets ownership only on
+    # files it unpacks and leaves directories that already exist alone, so repair them here.
+    # Only this package's own paths are touched, never a shared directory.
+    for _p in /opt/z-code /usr/lib/zcode /usr/bin/z-code /usr/share/applications/z-code.desktop; do
+      [ -e "$_p" ] && chown -R root:root "$_p" 2>/dev/null || true
+    done
+    for _i in /usr/share/icons/hicolor/*/apps/z-code.png; do
+      [ -e "$_i" ] && chown root:root "$_i" 2>/dev/null || true
+    done
     # 3.92.0: a desktop that caches icons showed the app with no icon after install.
     # Refresh the hicolor cache and the desktop database so the launcher picks it up.
     if command -v gtk-update-icon-cache >/dev/null 2>&1; then
@@ -148,10 +158,20 @@ sed -i "s/@VER@/$VER/" dist/$PKG/DEBIAN/control
 # 3.92.6: xz level 3, not the default 6. The 289 MB payload takes longer to compress at
 # level 6 than one build window on the build machine allows, and a half-written deb is
 # worse than a slightly larger one. Content is identical; the package is still xz.
-dpkg-deb -Zxz -z3 --build dist/$PKG
+# 3.92.12: without --root-owner-group every entry in the archive belongs to the build
+# user (uid 1000), so an installed copy is owned by a normal account (row 265).
+dpkg-deb -Zxz -z3 --root-owner-group --build dist/$PKG
 OUTDIR="${ZCODE_OUT:-dist}"; mkdir -p "$OUTDIR"; [ "$OUTDIR/$PKG.deb" -ef "dist/$PKG.deb" ] || mv dist/$PKG.deb "$OUTDIR/$PKG.deb"
 bash "$(dirname "$0")/test/check_maintainer.sh" "$OUTDIR/$PKG.deb" || { echo "BUILD FAILED: maintainer email missing"; exit 1; }
 if dpkg-deb -c "$OUTDIR/$PKG.deb" | grep -E "\.pyc$|__pycache__"; then echo "BUILD FAILED: bytecode in payload"; exit 1; fi
+_ent=$(dpkg-deb -c "$OUTDIR/$PKG.deb" | wc -l)
+_bad=$(dpkg-deb -c "$OUTDIR/$PKG.deb" | grep -vc 'root/root' || true)
+echo "payload ownership: $_bad of $_ent entries are not root/root"
+if [ "$_bad" -ne 0 ]; then
+  rm -f "$OUTDIR/$PKG.deb"
+  echo "BUILD FAILED: $_bad of $_ent entries are not root/root - the deb was deleted, not shipped"
+  exit 1
+fi
 dpkg-deb -e "$OUTDIR/$PKG.deb" /tmp/_ctl_$$ && grep -q "__pycache__" /tmp/_ctl_$$/postinst || { echo "BUILD FAILED: postinst does not clean __pycache__"; exit 1; }
 grep -q "python3 -B" dist/$PKG/usr/lib/zcode/vendor/bin/zterminal || { echo "BUILD FAILED: vendored launcher not python3 -B"; exit 1; }
 echo BUILT: $(ls -la "$OUTDIR/$PKG.deb")

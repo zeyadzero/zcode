@@ -82,7 +82,7 @@ fm = edit.fontMetrics()
 need = fm.horizontalAdvance(shown)
 inner = edit.contentsRect().width()
 fits = need <= inner
-elided = shown.startswith("…") or shown.startswith("...")
+elided = ("…" in shown) or ("..." in shown)
 ck(fits or elided,
    "the path box shows the head of the path, or marks the cut",
    "text %r needs %dpx in a %dpx box, fits=%s elided=%s" % (shown, need, inner, fits, elided))
@@ -92,7 +92,19 @@ if elided:
     ck(shown.endswith(os.path.basename(long_root)),
        "the elided path keeps its last segment", shown)
 else:
-    ck(shown == long_root, "an un-elided box still holds the whole path", shown)
+    ck(fits and shown == long_root, "an un-elided box holds the whole path and it fits", shown)
+
+# the elided display must never become the path the box navigates to: an Enter pressed
+# while the box shows "…/shop-api" has to go to the real folder, not to that string
+os.makedirs(long_root, exist_ok=True)
+ex.path_edit.clearFocus()
+app.processEvents()
+shown2 = ex.path_edit.text()
+ex.path_edit.setText(shown2)          # a naive fix would feed the elided text back in
+ex._goto_edit()
+ck(os.path.abspath(ex.root_path) == os.path.abspath(long_root),
+   "the box navigates to the real path, not to the elided text",
+   "shown %r -> root %r" % (shown2, ex.root_path))
 
 ex.close()
 print("\n%d checks, %d failed" % (n, bad))

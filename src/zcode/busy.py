@@ -115,7 +115,9 @@ def install_subprocess_feedback(window):
         t0 = time.time()
         # 3.92.0: internal probes (git rev-parse and friends) flashed "running: ..." in the
         # status bar on the first Run click. Only announce work the user asked for.
-        probe = ("rev-parse" in nm) or ("--show-toplevel" in nm)
+        # row 264: the title-bar probe (xprop) runs while a dialog is being shown, so it
+        # announced itself over the bottom of the picture. It is not work the user asked for.
+        probe = ("rev-parse" in nm) or ("--show-toplevel" in nm) or nm.startswith("xprop")
         if bar is not None and not probe:
             bar.showMessage("تشغيل | running: %s ..." % nm)
         QApplication.setOverrideCursor(Qt.WaitCursor)

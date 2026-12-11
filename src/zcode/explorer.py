@@ -16,6 +16,49 @@ from .ztrash import TRASH_ROOT
 from . import confirm
 
 
+class _PathEdit(QLineEdit):
+    """The path box: the head of a long path is never cut without a mark (row 263).
+
+    A plain QLineEdit holding a path wider than itself scrolls to the end and clips the
+    head, so ~/projects/shop-api was drawn as "ojects/shop-api" and read as a typo. While
+    the box is not being edited it shows the path elided in the middle, so the tail (the
+    project name) stays readable and the cut is marked with an ellipsis. Clicking into it
+    swaps in the whole path, so typing and Enter work on what the user can see."""
+
+    def __init__(self, text="", parent=None):
+        super().__init__("", parent)
+        self._full = text or ""
+        self.setText(self._full)
+
+    def full_path(self):
+        return self._full
+
+    def setText(self, text):
+        self._full = text or ""
+        if self.hasFocus():
+            super().setText(self._full)
+        else:
+            self._apply()
+
+    def _apply(self):
+        fm = self.fontMetrics()
+        super().setText(fm.elidedText(self._full, Qt.ElideMiddle, max(40, self.width())))
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        if not self.hasFocus():
+            self._apply()
+
+    def focusInEvent(self, e):
+        super().focusInEvent(e)
+        super().setText(self._full)
+        self.setCursorPosition(len(self._full))
+
+    def focusOutEvent(self, e):
+        super().focusOutEvent(e)
+        self._apply()
+
+
 class ZFileSystemModel(ZFileSystemModelMixin, QFileSystemModel):
     pass
 
@@ -34,7 +77,7 @@ class FileExplorer(QWidget):
         lay.setContentsMargins(6, 6, 6, 6)
         lay.setSpacing(6)
         top = QHBoxLayout()
-        self.path_edit = QLineEdit(self.root_path)
+        self.path_edit = _PathEdit(self.root_path)
         self.path_edit.returnPressed.connect(self._goto_edit)
         up = QToolButton(text="↑")
         up.clicked.connect(self._go_up)
@@ -117,7 +160,7 @@ class FileExplorer(QWidget):
             self.file_open.emit(p)
 
     def _goto_edit(self):
-        p = os.path.abspath(os.path.expanduser(self.path_edit.text().strip()))
+        p = os.path.abspath(os.path.expanduser(self.path_edit.full_path().strip()))
         if os.path.isdir(p):
             self.set_root(p)
         elif os.path.isfile(p):
