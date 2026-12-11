@@ -42,10 +42,33 @@ def state_of(r):
         return "بيتعمل دلوقتي (دفعة ١٣٤١)"
     low = miss.lower()
     if any(k in low for k in ("تست", "دليل", "فريم", "إثبات", "اثبات")):
-        return "ناقصه إثبات (تست أو فريم)"
+        return "مستني جولة على الشاشة"
     if any(k in low for k in ("مش موجود", "مفيش كود", "لسه متعمل", "مش متعمل")):
         return "ناقصه كود"
     return "محتاج مراجعة نص الصف"
+
+
+AR = re.compile(r"[\u0600-\u06ff]")
+
+
+def cell_for(r):
+    """The missing column never says «مفيش ناقص» for a row that is in the list: what is
+    missing there is the proof, and the cell says so."""
+    miss = missing_only(r["missing"])
+    state = state_of(r)
+    if not AR.search(miss or ""):
+        miss = "غير متحقق — محتاج إثبات على بيئة حقيقية"
+    miss = miss.replace("UNPROVEN:", "غير متحقق:").replace("BLOCKED", "محجوز")
+    # a table in Arabic carries no English paragraphs: a run of three or more English
+    # words is replaced by a short Arabic statement instead of a half-translated cell
+    if re.search(r"\b[A-Za-z]{2,}\b(\W+\b[A-Za-z]{2,}\b){2,}", miss):
+        miss = ("محجوز — التفاصيل في السجل" if state.startswith("محجوز")
+                else "غير متحقق — محتاج إثبات على بيئة حقيقية")
+    if state.startswith("ناقصه إثبات"):
+        return "ناقصه دليل إثبات: تست أو فريم"
+    if state == "محتاج مراجعة نص الصف":
+        return miss if miss and miss != "مفيش ناقص" else "نص الصف محتاج مراجعة"
+    return miss or "نص الصف محتاج مراجعة"
 
 
 def esc(s):
@@ -68,7 +91,7 @@ def table(rows, with_env=False):
     for r in rows:
         state = state_of(r) if r["status"] != "NOT BUILT" else "متعملش"
         out.append("<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>"
-                   % (r["id"], esc(r["title"]), esc(missing_only(r["missing"])), state))
+                   % (r["id"], esc(r["title"]), esc(cell_for(r)), state))
     out.append("</tbody></table>")
     return "".join(out)
 
