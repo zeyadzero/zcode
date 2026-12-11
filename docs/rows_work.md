@@ -42,3 +42,17 @@
 ## row 82 -- Single-language rule in the Command Center -- CLOSED 11 Dec 20:36
 - test: title, both tab labels, the search placeholder and all three buttons are Arabic in ar mode; 0 not Arabic.
 - frame: `/downloads/reports/r159-command-center-ar.png` (whole panel Arabic, no English label on screen).
+
+## row 79 -- Command Center data files (devops_command.json, devops_command_ui.json) -- CLOSED 11 Dec 20:38
+- test: `test/test_rows_79_80_218.py` -- both files parse as JSON, and every untranslated EN/AR pair in them
+  (88 gaps, 69 unique per file) is on `tools/i18n_allow.txt`, so nothing in the data is left untranslated by accident.
+- red: removing one allowlist entry in memory -> "gaps left as work = 1" (`/tmp/mutate7980218.py`, output in the row log).
+
+## row 80 -- tools/i18n_allow.txt -- CLOSED 11 Dec 20:38
+- test: 68 entries, 0 dead -- every entry still matches text in the two data files.
+- red: adding a bogus entry in memory -> "dead entries = 1".
+
+## row 218 -- 88 data pair gaps on tools/i18n_allow.txt (69 unique) -- CLOSED 11 Dec 20:38
+- test: recount made independently of the audit script from the two data files: 88 gaps, 69 unique (file, text),
+  88 allowlisted, 0 left as work; the script's own line "data pair gaps: 88 (69 unique) | on the allowlist: 88 | work left: 0"
+  is compared against the recount so a script that stopped reading a file cannot print zero and pass.
