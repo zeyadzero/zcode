@@ -187,3 +187,10 @@
 - test: `test/test_rows_126.py` -- two processes on one settings file. The first sets Nord / ar / editor zoom 4 and
   dies with `os._exit(0)` (no close, no clean shutdown); the second starts afterwards and reads back theme=Nord,
   lang=ar, editor_zoom=4, and its editor opens at Scintilla zoom 4. 4 checks, 0 failed.
+
+## خط الأساس لاختبار الترقية لـ1.0 (أمر الوالد ٢١:٤٨) -- 11 Dec 21:49
+- `/downloads/baseline-1.0/` فيه نسخة قديمة واحدة لكل منتج بالـsha256 (z-code 3.74.0 + 3.92.7 + 3.92.15،
+  zterminal 0.9.287، zeroshell 1.21.234) و`SHA256SUMS.txt` متحقق بـ`sha256sum -c` (٥/٥ OK).
+- وعيّنة إعدادات حقيقية كتبتها نسخة **3.92.7** نفسها (الـdeb مستخرج وشغّل بـHOME نضيف):
+  `settings-3.92.7.conf` = `editor_zoom=3 · lang=ar · theme_name=Nord`، sha256 `9cb7e635…`.
+- **الملفات دي متتمسحش** في أي تنضيف جاي — هي أساس اختبار الترقية النهائي.
