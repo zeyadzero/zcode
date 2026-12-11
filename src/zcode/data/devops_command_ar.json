@@ -1344,6 +1344,16 @@
 "ar": "بيجمع إحصائيات بدل ما يسرد الاتصالات.",
 "src": "-s, --summary show socket usage summary",
 "v": "help"
+},
+"state established": {
+"ar": "بيعرض الاتصالات اللي في الحالة دي بس.",
+"src": "FILTER := [ state STATE-FILTER ] [ EXPRESSION ]",
+"v": "help"
+},
+"'( sport = :{port=80} )'": {
+"ar": "بيفلتر على بورت المصدر.",
+"src": "FILTER := [ state STATE-FILTER ] [ EXPRESSION ]",
+"v": "help"
 }
 },
 "net:16": {
