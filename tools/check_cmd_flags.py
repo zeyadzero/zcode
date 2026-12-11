@@ -98,10 +98,10 @@ def main(argv):
         found = set(m.group(1) for m in FLAG.finditer(text))
         for key, val in fl.items():
             tot += 1
-            base = re.split(r"[ {]", key)[0]
+            base = re.split(r"[ {=]", key)[0]
             src = (val.get("src") or "")
             claims = val.get("v", "unverified")
-            if base in found or base in text:
+            if re.search(r"(?<![\w-])" + re.escape(base) + r"(?![\w-])", text):
                 ver += 1
                 if claims != "help":
                     lie += 1

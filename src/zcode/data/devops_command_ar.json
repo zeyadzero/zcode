@@ -317,7 +317,7 @@
 },
 "-exec {cmd=ls -l} {} +": {
 "ar": "بيشغّل الأمر ده على كل نتيجة، و`{}` بيتحوّل لاسم الملف.",
-"src": "-readable -writable -executable",
+"src": "-exec COMMAND ; -exec COMMAND {} + -ok COMMAND ;",
 "v": "help"
 },
 "-delete": {
@@ -329,12 +329,12 @@
 "linux:47": {
 "-c": {
 "ar": "بيعمل أرشيف جديد.",
-"src": "tar -cf archive.tar foo bar # Create archive.tar from files foo and bar.",
+"src": "-c, --create create a new archive",
 "v": "help"
 },
 "-z": {
 "ar": "بيضغط الأرشيف بـ`gzip`.",
-"src": "--no-ignore-command-error treat non-zero exit codes of children as",
+"src": "-z, --gzip, --gunzip, --ungzip filter the archive through gzip",
 "v": "help"
 },
 "-j": {
@@ -349,22 +349,22 @@
 },
 "-v": {
 "ar": "بيطبع كل ملف وهو بيضيفه للأرشيف.",
-"src": "--sparse-version=MAJOR[.MINOR]",
+"src": "-v, --verbose verbosely list files processed",
 "v": "help"
 },
 "-f": {
 "ar": "بيحدد ملف الأرشيف، والاسم بييجي بعده على طول.",
-"src": "-g, --listed-incremental=FILE handle new GNU-format incremental backup",
+"src": "-f, --file=ARCHIVE use archive file or device ARCHIVE",
 "v": "help"
 },
 "--exclude='{pattern=*.log}'": {
 "ar": "بيستثني الملفات اللي تطابق النمط من الأرشيف.",
-"src": "label: Exclude",
-"v": "unverified"
+"src": "--exclude=PATTERN exclude files, given as a PATTERN",
+"v": "help"
 },
 "-p": {
 "ar": "بيحافظ على صلاحيات الملفات زي ما هي.",
-"src": "--atime-preserve[=METHOD] preserve access times on dumped files, either",
+"src": "-p, --preserve-permissions, --same-permissions",
 "v": "help"
 },
 "--xattrs": {
@@ -376,7 +376,7 @@
 "systemd:0": {
 "-l": {
 "ar": "بيمنع قص أسماء الوحدات الطويلة.",
-"src": "service-log-level SERVICE [LEVEL] Get/set logging threshold for service",
+"src": "-l --full Don't ellipsize unit names on output",
 "v": "help",
 "at": "sub"
 },
@@ -388,7 +388,7 @@
 },
 "-n {lines=30}": {
 "ar": "بيحدد عدد سطور السجل اللي تتعرض.",
-"src": "--now Start or stop unit after enabling or disabling it",
+"src": "-n --lines=INTEGER Number of journal entries to show",
 "v": "help",
 "at": "sub"
 }
@@ -403,23 +403,18 @@
 "linux:32": {
 "-i": {
 "ar": "بيعدّل الملف نفسه بدل ما يطبع النتيجة على الشاشة.",
-"src": "Usage: sed [OPTION]... {script-only-if-no-other-script} [input-file]...",
+"src": "-i[SUFFIX], --in-place[=SUFFIX]",
 "v": "help"
 },
 "-n": {
 "ar": "بيمنع الطباعة التلقائية، فمش بيطلع غير اللي تكتبه بـ`p`.",
-"src": "Usage: sed [OPTION]... {script-only-if-no-other-script} [input-file]...",
+"src": "-n, --quiet, --silent",
 "v": "help"
 },
 "-E": {
 "ar": "بيشغّل التعبيرات النمطية الموسّعة زي `+` و`?`.",
 "src": "-E, -r, --regexp-extended",
 "v": "help"
-},
-"-i.bak": {
-"ar": "بيعدّل الملف ويسيب نسخة احتياطية بالامتداد `.bak`.",
-"src": "label: In place with backup",
-"v": "unverified"
 }
 },
 "linux:39": {
@@ -450,21 +445,6 @@
 "src": "[-i identity_file] [-J [user@]host[:port]] [-L address]",
 "v": "help"
 },
-"-v": {
-"ar": "بيطبع تفاصيل الاتصال خطوة بخطوة.",
-"src": "label: Verbose",
-"v": "unverified"
-},
-"-X": {
-"ar": "بيمرّر برامج الرسوميات من الخادم لجهازك.",
-"src": "label: X11 forwarding",
-"v": "unverified"
-},
-"-A": {
-"ar": "بيفعّل تمرير الوكيل، فتقدر تنط لخادم تاني بمفتاحك.",
-"src": "label: Agent forwarding",
-"v": "unverified"
-},
 "-J {jump=jump@bastion}": {
 "ar": "بينط عبر خادم وسيط قبل الخادم الهدف.",
 "src": "[-i identity_file] [-J [user@]host[:port]] [-L address]",
@@ -479,21 +459,6 @@
 "ar": "بيبعت نبضة كل عدد الثواني عشان الاتصال ما يقطعش لو ساكت فترة.",
 "src": "[-l login_name] [-m mac_spec] [-O ctl_cmd] [-o option] [-p port]",
 "v": "help"
-},
-"-t": {
-"ar": "بيجبر تخصيص طرفية على الخادم، مفيد مع `sudo`.",
-"src": "label: Force TTY",
-"v": "unverified"
-},
-"-C": {
-"ar": "بيضغط البيانات وهي بتنتقل.",
-"src": "label: Compression",
-"v": "unverified"
-},
-"{cmd?}": {
-"ar": "الأمر اللي هيتنفّذ على الخادم بدل فتح شل.",
-"src": "unknown option -- -",
-"v": "help"
 }
 },
 "net:28": {
@@ -504,18 +469,18 @@
 },
 "-S": {
 "ar": "بيوري رسالة الخطأ حتى لو `-s` مفعّل.",
-"src": "label: Show errors",
-"v": "unverified"
+"src": "-S, --show-error",
+"v": "help"
 },
 "-L": {
 "ar": "بيتبع التحويل لما الخادم يرد بكود `3xx`.",
-"src": "label: Follow redirects",
-"v": "unverified"
+"src": "all the options -O, -L and -v at once as -OLv.",
+"v": "help"
 },
 "-I": {
 "ar": "بيجيب الهيدرز بس من غير جسم الرد.",
-"src": "label: Headers only",
-"v": "unverified"
+"src": "option overrides -F, --form and -I, --head and -T, --upload-",
+"v": "help"
 },
 "-v": {
 "ar": "بيطبع تفاصيل الطلب والرد.",
@@ -524,8 +489,8 @@
 },
 "-k": {
 "ar": "بيتجاهل التحقق من شهادة `TLS`، فخد بالك على الشبكات العامة.",
-"src": "label: Insecure TLS",
-"v": "unverified"
+"src": "See also --capath and -k, --insecure.",
+"v": "help"
 },
 "-o {file=out.html}": {
 "ar": "بيحفظ الرد في ملف بدل الشاشة.",
@@ -539,13 +504,13 @@
 },
 "-X {method=POST}": {
 "ar": "بيحدد نوع الطلب زي `POST` أو `PUT`.",
-"src": "label: Method",
-"v": "unverified"
+"src": "See also -d, --data and -X, --request.",
+"v": "help"
 },
 "-H '{header=Content-Type: application/json}'": {
 "ar": "بيضيف هيدر للطلب، وتقدر تكرره أكتر من مرة.",
-"src": "label: Header",
-"v": "unverified"
+"src": "See also --resolve and -H, --header. Added in 7.49.0.",
+"v": "help"
 },
 "-d '{data=key=value}'": {
 "ar": "بيبعت بيانات في جسم الطلب.",
@@ -554,7 +519,7 @@
 },
 "-u {user:pass=user:pass}": {
 "ar": "بيبعتها كمصادقة أساسية باسم مستخدم وكلمة مرور.",
-"src": "-T, --upload-file <file> Transfer local FILE to destination",
+"src": "-u, --user <user:password> Server user and password",
 "v": "help"
 },
 "-A '{agent=Mozilla/5.0}'": {
@@ -564,77 +529,40 @@
 },
 "--max-time {secs=10}": {
 "ar": "بيقطع الطلب لو عدّى عدد الثواني المحدد.",
-"src": "label: Max time",
-"v": "unverified"
+"src": "See also -m, --max-time.",
+"v": "help"
 },
 "--retry {n=3}": {
 "ar": "بيعيد المحاولة عدد مرات لو الطلب فشل.",
-"src": "label: Retries",
-"v": "unverified"
+"src": "Retry on any error. This option is used together with --retry.",
+"v": "help"
 },
 "-x {proxy=http://proxy:3128}": {
 "ar": "بيمرر الطلب عبر بروكسي.",
-"src": "label: Proxy",
-"v": "unverified"
+"src": "See also -x, --proxy. Added in 7.60.0.",
+"v": "help"
 },
 "--resolve {host=example.com}:443:{ip=1.2.3.4}": {
 "ar": "بيثبت عنوان `IP` لاسم الخادم من غير ما يسأل `DNS`.",
-"src": "label: Force IP",
-"v": "unverified"
+"src": "See also --resolve and --connect-to. Added in 7.64.1.",
+"v": "help"
 },
 "-w '%{http_code}\\n'": {
 "ar": "بيطبع كود الحالة بعد الرد زي `200`.",
-"src": "label: HTTP code",
-"v": "unverified"
-}
-},
-"linux:56": {
-"aux": {
-"ar": "بيعرض كل عمليات كل المستخدمين مع المعالج والذاكرة.",
-"src": "label: All users, detailed",
-"v": "unverified"
-},
-"-ef": {
-"ar": "بيعرض كل العمليات بصيغة كاملة فيها رقم العملية الأب.",
-"src": "label: Full format",
-"v": "unverified"
-},
-"--sort=-%mem": {
-"ar": "بيرتّب النتائج بالأكتر استهلاكًا للذاكرة الأول.",
-"src": "label: Sort by memory",
-"v": "unverified"
-},
-"--sort=-%cpu": {
-"ar": "بيرتّب النتائج بالأكتر استهلاكًا للمعالج الأول.",
-"src": "label: Sort by CPU",
-"v": "unverified"
-},
-"-u {user}": {
-"ar": "بيعرض عمليات مستخدم معيّن بس.",
-"src": "label: By user",
-"v": "unverified"
-},
-"-C {name=nginx}": {
-"ar": "بيعرض العمليات اللي اسم الأمر بتاعها كده.",
-"src": "label: By command name",
-"v": "unverified"
-},
-"--forest": {
-"ar": "بيرسم العمليات على شكل شجرة أب وابن.",
-"src": "label: Tree",
-"v": "unverified"
+"src": "-w, --write-out <format>",
+"v": "help"
 }
 },
 "systemd:24": {
 "-u {svc=nginx}": {
 "ar": "بيعرض سجل خدمة معيّنة بس.",
-"src": "--user Show the user journal for the current user",
+"src": "-u --unit=UNIT Show logs from the specified unit",
 "v": "help",
 "at": "sub"
 },
 "-f": {
 "ar": "بيفضل مفتوح ويطبع السطور الجديدة أول بأول.",
-"src": "--cursor-file=FILE Show entries after cursor in FILE and update FILE",
+"src": "-f --follow Follow the journal",
 "v": "help",
 "at": "sub"
 },
@@ -757,18 +685,6 @@
 "v": "help"
 }
 },
-"dnf:5": {
-"-r": {
-"ar": "بيقولك هل الجهاز محتاج إعادة تشغيل.",
-"src": "Disable specific repositories by an id or a glob. This option is mutually exclusive with --repo\\&.",
-"v": "help"
-},
-"-s": {
-"ar": "بيعرض الخدمات اللي محتاجة إعادة تشغيل.",
-"src": "\\%distro-sync",
-"v": "help"
-}
-},
 "dnf:6": {
 "-y": {
 "ar": "بيجاوب بنعم على كل سؤال من غير ما يسألك.",
@@ -807,7 +723,7 @@
 },
 "--setopt=install_weak_deps=False": {
 "ar": "بيمنع تثبيت الاعتماديات الضعيفة اللي مش أساسية.",
-"src": ".B dnf -y install tito --setopt=install_weak_deps=False",
+"src": "--setopt=reposdir=<reposdir> for reposdir) then this path is always",
 "v": "help"
 },
 "--downloadonly": {
@@ -878,7 +794,7 @@
 "dnf:14": {
 "--all": {
 "ar": "بيدوّر في أوصاف الحزم كمان مش الأسماء بس.",
-"src": ".B --allowerasing",
+"src": ".B dnf [options] list [--all] [<package-file-spec>...]",
 "v": "help"
 }
 },
@@ -941,7 +857,7 @@
 "dnf:25": {
 "--all": {
 "ar": "بيعرض المستودعات المعطّلة كمان.",
-"src": ".B --allowerasing",
+"src": ".B dnf [options] list [--all] [<package-file-spec>...]",
 "v": "help"
 },
 "--enabled": {
@@ -1004,7 +920,7 @@
 },
 "--force": {
 "ar": "بيجبر التثبيت حتى لو فيه تعارض.",
-"src": ".B --forcearch=<arch>",
+"src": "\\f[R]\\f[I]OLDPATH\\f[R]] [\\f[B]--excludedocs\\f[R]] [\\f[B]--force\\f[R]]",
 "v": "help"
 },
 "--test": {
@@ -1022,13 +938,6 @@
 "--test": {
 "ar": "بيجرّب العملية من غير ما يغيّر حاجة.",
 "src": "[\\f[B]--notriggers\\f[R]] [\\f[B]--test\\f[R]] \\f[I]PACKAGE_NAME ...\\f[R]",
-"v": "help"
-}
-},
-"dnf:49": {
-"--update": {
-"ar": "بيضيف الحزم الجديدة بس بدل ما يعيد بناء الفهرس كله.",
-"src": "available (--updates) or advisories about any versions of installed",
 "v": "help"
 }
 },
@@ -1057,19 +966,19 @@
 "systemd:9": {
 "--type=service": {
 "ar": "بيعرض الخدمات بس.",
-"src": "label: Services",
-"v": "unverified",
+"src": "-t --type=TYPE List units of a particular type",
+"v": "help",
 "at": "sub"
 },
 "--state=running": {
 "ar": "بيعرض الشغالة بس.",
-"src": "label: Running",
-"v": "unverified",
+"src": "--state=STATE List units with particular LOAD or SUB or ACTIVE state",
+"v": "help",
 "at": "sub"
 },
 "--state=failed": {
 "ar": "بيعرض اللي وقعت بس.",
-"src": "--failed Shortcut for --state=failed",
+"src": "--state=STATE List units with particular LOAD or SUB or ACTIVE state",
 "v": "help",
 "at": "sub"
 },
@@ -1089,21 +998,21 @@
 "systemd:11": {
 "--state=enabled": {
 "ar": "بيعرض المفعّلة بس.",
-"src": "label: Enabled",
-"v": "unverified",
+"src": "--state=STATE List units with particular LOAD or SUB or ACTIVE state",
+"v": "help",
 "at": "sub"
 },
 "--type=service": {
 "ar": "بيعرض الخدمات بس.",
-"src": "label: Services",
-"v": "unverified",
+"src": "-t --type=TYPE List units of a particular type",
+"v": "help",
 "at": "sub"
 }
 },
 "systemd:13": {
 "-p {prop=MainPID}": {
 "ar": "بيحدد خاصية واحدة تتعرض.",
-"src": "set-property UNIT PROPERTY=VALUE... Sets one or more properties of a unit",
+"src": "-p --property=NAME Show only properties by this name",
 "v": "help",
 "at": "sub"
 }
@@ -1145,8 +1054,8 @@
 },
 "--on-calendar='{cal=daily}'": {
 "ar": "بيجدولها بموعد تقويمي زي `daily`.",
-"src": "label: On schedule",
-"v": "unverified",
+"src": "--on-calendar=SPEC Realtime timer",
+"v": "help",
 "at": "sub"
 },
 "--scope": {
@@ -1157,13 +1066,13 @@
 },
 "-p MemoryMax={mem=500M}": {
 "ar": "بيحدد أقصى ذاكرة للأمر.",
-"src": "--no-ask-password Do not prompt for password",
+"src": "-p --property=NAME=VALUE Set service or scope unit property",
 "v": "help",
 "at": "sub"
 },
 "-p CPUQuota={cpu=50%}": {
 "ar": "بيحدد أقصى حصة معالج للأمر.",
-"src": "--no-ask-password Do not prompt for password",
+"src": "-p --property=NAME=VALUE Set service or scope unit property",
 "v": "help",
 "at": "sub"
 }
@@ -1207,12 +1116,6 @@
 "ar": "بيعرض اسم الجهاز الحالي.",
 "src": "status Show current hostname settings",
 "v": "help",
-"at": "global"
-},
-"set-hostname {hostname=server01}": {
-"ar": "بيغيّر اسم الجهاز.",
-"src": "label: Set hostname",
-"v": "unverified",
 "at": "global"
 }
 },
@@ -1272,35 +1175,6 @@
 "-br": {
 "ar": "بيعرض سطر مختصر لكل واجهة.",
 "src": "-l[oops] { maximum-addr-flush-attempts } | -br[ief] |",
-"v": "help"
-}
-},
-"net:8": {
-"show": {
-"ar": "بيعرض جدول التوجيه.",
-"src": "label: Show",
-"v": "unverified"
-},
-"get {ip=8.8.8.8}": {
-"ar": "بيقولك المسار لعنوان معيّن.",
-"src": "label: Route to IP",
-"v": "unverified"
-},
-"show table all": {
-"ar": "بيعرض كل جداول التوجيه مش الرئيسي بس.",
-"src": "label: All tables",
-"v": "unverified"
-}
-},
-"net:9": {
-"dev {dev=eth0}": {
-"ar": "بيحدد الواجهة اللي المسار يخرج منها.",
-"src": "label: Device",
-"v": "unverified"
-},
-"metric {metric=100}": {
-"ar": "بيحدد أولوية المسار، الأصغر أول.",
-"src": "ntbl | route | rule | sr | tap | tcpmetrics |",
 "v": "help"
 }
 }
