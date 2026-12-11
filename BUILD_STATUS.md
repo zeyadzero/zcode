@@ -30,9 +30,9 @@ Nothing goes to 1.0 without him installing a build and saying so.
 - **Notes library** (Obsidian-like, V1): open a folder, recursive .md list,
   search (text/regex/tag/folder/name), editor with Ctrl+S, new note, follow
   [[wikilink]] and [[link|alias]], backlinks, unlinked mentions, tags and tag
-  index, outline, rename with link repointing, Arabic mode. Gaps: no graph, no
-  canvas, no daily notes, no templates, no export, no preview pane, no YAML
-  property editor.
+  index, outline, rename with link repointing, Arabic mode, and a link graph
+  drawn by linkpanel.GraphCanvas. Gaps: no canvas, no daily notes, no templates,
+  no export, no preview pane, no YAML property editor.
 - **AI assistant**: multi-turn chat with streaming replies, Stop mid-answer, Clear,
   Copy reply, Insert into the editor at the cursor, Settings (provider, base URL,
   model, session-only key), Test connection, Fetch models, honest error lines
