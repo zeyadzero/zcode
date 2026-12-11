@@ -252,6 +252,53 @@ for lang in ("en", "ar"):
         bad.append((lang, "link-details-empty", _name, 0 if _lq.details.isVisible() else 1, 0))
     _lq.hide()
 
+    # Row 244 (3): a tree or list cell cuts with an ellipsis on purpose -- that is the widget
+    # working, not a defect. The defect is a view set to ElideNone whose cell text is wider
+    # than the cell: nothing tells the user there is more.
+    from PyQt5.QtWidgets import QTreeWidget as _TW, QListWidget as _LW, QTableWidget as _TB
+    _emut = bool(os.environ.get("CELL_MUTATION"))
+    for _v in w.findChildren((_TW, _LW, _TB)) if False else list(w.findChildren(_TW)) + list(w.findChildren(_LW)) + list(w.findChildren(_TB)):
+        if not _v.isVisible():
+            continue
+        if _emut:
+            # inject the text, not just the mode: the case measures cell text against its
+            # column, so the mutation has to change the text. And say what was injected --
+            # a mutation that prints nothing is how a check stays green and useless.
+            _v.setTextElideMode(Qt.ElideNone)
+            _long = "zzzz-very-long-package-name-that-cannot-fit"
+            if isinstance(_v, _TW):
+                if _v.topLevelItemCount() == 0:
+                    _v.addTopLevelItem(QTreeWidgetItem(["seed"]))
+                _v.topLevelItem(0).setText(0, _long)
+                print("MUT tree rows=%%d col0=%%d text=%%d" %% (_v.topLevelItemCount(), _v.columnWidth(0), len(_long)), flush=True)
+            elif isinstance(_v, _LW):
+                _v.addItem(_long)
+                print("MUT list rows=%%d viewport=%%d text=%%d" %% (_v.count(), _v.viewport().width(), len(_long)), flush=True)
+            _emut = False
+        _none = _v.textElideMode() == Qt.ElideNone
+        fm = _v.fontMetrics()
+        if isinstance(_v, _TW):
+            for i in range(_v.topLevelItemCount()):
+                it = _v.topLevelItem(i)
+                for c in range(_v.columnCount()):
+                    t = it.text(c)
+                    if not t:
+                        continue
+                    checked += 1
+                    need = fm.boundingRect(t).width()
+                    have = _v.columnWidth(c) - 6
+                    if _none and have > 0 and need > have:
+                        bad.append((lang, "cell-cut-no-ellipsis", t[:40], need, have))
+        elif isinstance(_v, _LW):
+            for i in range(_v.count()):
+                t = _v.item(i).text()
+                if not t:
+                    continue
+                checked += 1
+                need = fm.boundingRect(t).width()
+                if _none and need > _v.viewport().width() - 6:
+                    bad.append((lang, "cell-cut-no-ellipsis", t[:40], need, _v.viewport().width() - 6))
+
     # Row 244 (2): a tooltip grows to its text, so it does not clip the way a label does. The
     # only thing it cannot outgrow is the screen: a tooltip wider than the display is cut by
     # the display, and that is the case worth measuring.
