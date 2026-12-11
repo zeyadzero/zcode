@@ -220,3 +220,8 @@
   an event filter on the window counts **zero** hide/show/close events across both toggles, with the same object still
   holding its 57 tool tabs and the same current tab. 68: `detach_tool(title)` opens a second top-level window and its
   stylesheet changes when the theme changes to Monokai (and is not empty).
+
+## row 69 -- pop-out and dock back are deterministic -- CLOSED 11 Dec 23:05
+- test: `test/test_rows_69.py` -- 21 checks / 0 failed over three full rounds: each round the tab leaves the strip
+  (57 -> 56), exactly one window holds it, it is registered in `_detached`; after redock the tab is back (56 -> 57), the
+  extra window is gone, it is no longer detached, and the tab title is unchanged.
