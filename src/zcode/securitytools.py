@@ -456,7 +456,7 @@ class SecurityTools(QWidget):
         if not re.fullmatch(r"[A-Za-z0-9_.-]+", k):
             self.v_info.setText(T("Invalid key name. | اسم مفتاح غير صالح"))
             return
-        if confirm.ask(self, "Vault", "Write key '%s' to %s? This changes the secret. | تكتب؟" % (k, p)):
+        if not confirm.ask(self, "Vault", "Write key '%s' to %s? This changes the secret. | تكتب؟" % (k, p)):
             return
         # value goes through stdin as JSON, never on the command line
         self.runner.run("v-put", "vault", ["kv", "patch", p, "-"] if self._vault_data else ["kv", "put", p, "-"],

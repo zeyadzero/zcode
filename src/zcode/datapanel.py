@@ -887,7 +887,7 @@ class MongoPage(QWidget):
                 "Index %s will be dropped from collection %s on %s. "
                 "This cannot be undone. Continue?"
                 % (name, coll, self.conn.currentText(), name, coll, self.conn.currentText()))
-        if confirm.ask(self, T("حذف الفهرس | drop index"), ask):
+        if not confirm.ask(self, T("حذف الفهرس | drop index"), ask):
             return
         try:
             S.mongo_drop_index(b, coll, name)

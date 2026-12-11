@@ -1548,7 +1548,7 @@ class QueryTab(QWidget):
             return
         if not any(str(r.get("name")) == name for r in rows):
             return
-        if confirm.ask(
+        if not confirm.ask(
                 self, T("حذف مقتطف | delete snippet"),
                 T("سيُحذف المقتطف «%s» نهائيًا. لن يكون هناك تراجع. | "
                   "the snippet «%s» is deleted permanently. there is no undo." % (name, name))):

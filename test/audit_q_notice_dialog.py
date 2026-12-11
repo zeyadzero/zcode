@@ -6,6 +6,7 @@ This checks the dialog's shape, that nothing in the tree calls the stock statics
 and that a real call site reaches the new dialog with its text intact.
 """
 import io, os, sys, glob
+import ast
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(os.path.dirname(HERE), "src")
 sys.path.insert(0, SRC)
@@ -120,6 +121,22 @@ ck("افتح ملف" not in [b.text() for b in box2.action_buttons],
    str([b.text() for b in box2.action_buttons]))
 ck(savefeedback.open_count() >= 1, "the save returns while its box is still on screen, so it never blocks",
    "%d open" % savefeedback.open_count())
+
+# --- a question whose answer is inverted: `if confirm.ask(...): return` skips the work when
+# the user said yes. Five sites were written that way by the mechanical conversion (the old
+# `!= QMessageBox.Yes` lost its `not`), and one of them - the vault write - was the only reason
+# a smoke caught it. This scan makes the shape fail everywhere, not one place at a time.
+import glob as _g
+inverted = []
+for _f in sorted(_g.glob(os.path.join(SRC, "zcode", "*.py"))):
+    _t = io.open(_f, encoding="utf-8").read()
+    for _node in ast.walk(ast.parse(_t)):
+        if isinstance(_node, ast.If) and isinstance(_node.test, ast.Call):
+            _fn = _node.test.func
+            if getattr(_fn, "attr", None) == "ask" and getattr(getattr(_fn, "value", None), "id", None) == "confirm":
+                if len(_node.body) == 1 and isinstance(_node.body[0], ast.Return):
+                    inverted.append("%s:%d" % (os.path.basename(_f), _node.lineno))
+ck(not inverted, "no confirmation skips its work when the answer is yes", ",".join(inverted[:4]))
 
 print("%d checks, %d failed" % (n, bad))
 sys.exit(1 if bad else 0)

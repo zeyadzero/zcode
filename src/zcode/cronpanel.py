@@ -417,7 +417,7 @@ class CronPanel(QWidget):
             return
         line = self._lines[r]
         cmd = line["cmd"]
-        if confirm.ask(
+        if not confirm.ask(
                 self, T("تشغيل الآن | run now"),
                 T("سيُشغَّل هذا الأمر الآن بالحرف:\n%s\n\nCommand to run now:\n%s" % (cmd, cmd))):
             return
