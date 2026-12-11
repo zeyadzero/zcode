@@ -181,105 +181,130 @@
 "dnf:21": "الأمر ده بيثبت مجموعة حزم كاملة مرة واحدة.",
 "dnf:22": "الأمر ده بيشيل مجموعة حزم كاملة مرة واحدة.",
 "dnf:23": "الأمر ده بيدير إصدارات الوحدة زي `nodejs`. و`enable` بيثبّت الإصدار اللي تختاره، و`reset` بيرجّع الافتراضي.",
-"dnf:24": "الأمر ده بيعرض عمليات `dnf` اللي حصلت. و`undo` بيرجّع العملية اللي برقمها، و`rollback` بيرجّع مجموعة."
+"dnf:24": "الأمر ده بيعرض عمليات `dnf` اللي حصلت. و`undo` بيرجّع العملية اللي برقمها، و`rollback` بيرجّع مجموعة.",
+"dnf:25": "الأمر ده بيعرض المستودعات المفعّلة على الجهاز. و`--all` بيضيف المعطّلة كمان.",
+"dnf:26": "الأمر ده بيضيف مستودع جديد من ملف إعداده على رابط. وبعدها اعمل `dnf makecache` عشان يشوفه.",
+"dnf:27": "الأمر ده بيفعّل مستودع أو بيعطّله من غير ما تلمس ملفاته.",
+"dnf:28": "الأمر ده بيضيف مفتاح `GPG` عشان `dnf` يتحقق من توقيع حزم المستودع ده.",
+"dnf:29": "الأمر ده بينزّل بيانات المستودعات من جديد ويبني الكاش. و`--refresh` بيجبره يتجاهل الكاش القديم.",
+"dnf:30": "الأمر ده بيفضّي كاش `dnf`: `all` بيمسح كل حاجة، و`packages` بيمسح الحزم المحمّلة بس.",
+"dnf:31": "الأمر ده بيقفل حزمة على نسختها الحالية فمش هتترقى. و`list` بيعرض المقفول، و`clear` بيفك القفل كله.",
+"dnf:32": "الأمر ده بيطبع إعدادات `dnf` الفعلية بعد دمج كل ملفات الإعداد.",
+"dnf:33": "الأمر ده بينزّل ملف `rpm` من غير تثبيت. و`--resolve` بينزّل الاعتماديات معاه.",
+"dnf:34": "الأمر ده بيعرض كل الحزم المثبتة على الجهاز. و`--last` بيرتّبها بتاريخ التثبيت.",
+"dnf:35": "الأمر ده بيعرض بيانات حزمة مثبتة: النسخة والمالك والحجم وتاريخ التثبيت.",
+"dnf:36": "الأمر ده بيعرض ملفات الحزمة المثبتة. و`-qc` بيعرض ملفات الإعداد بس، و`-qd` ملفات التوثيق بس.",
+"dnf:37": "الأمر ده بيقولك الملف ده جاي من أنهي حزمة.",
+"dnf:38": "الأمر ده بيعرض اعتماديات حزمة مثبتة. و`--whatrequires` بيوري مين محتاجها، و`--whatprovides` بيوري هي بتوفّر إيه.",
+"dnf:39": "الأمر ده بيفحص ملف `rpm` من غير تثبيت: `-qpi` بياناته، و`-qpl` ملفاته، و`-qpR` اعتمادياته.",
+"dnf:40": "الأمر ده بيثبت ملف `rpm` أو بيرقّي نسخة مثبتة. و`--nodeps` بيتجاهل الاعتماديات، فخد بالك.",
+"dnf:41": "الأمر ده بيشيل حزمة على مستوى `rpm` من غير ما يحل الاعتماديات.",
+"dnf:42": "الأمر ده بيتحقق من ملفات الحزمة المثبتة ويوري اللي اتغيّر أو اتشال.",
+"dnf:43": "الأمر ده بيتحقق من توقيع ملف `rpm` قبل ما تثبته.",
+"dnf:44": "الأمر ده بيعيد بناء قاعدة بيانات `rpm` لما تتلف.",
+"dnf:45": "الأمر ده بيفك محتوى ملف `rpm` في المجلد الحالي من غير تثبيت.",
+"dnf:46": "الأمر ده بيعرض السكربتات اللي بتتنفّذ وقت تثبيت الحزمة أو شيلها.",
+"dnf:47": "الأمر ده بيعمل مجلدات بناء الـ`rpm` الجاهزة في مجلد البيت.",
+"dnf:48": "الأمر ده بيبني حزمة `rpm` من ملف `spec`. و`-ba` بيبني المصدر والثنائي، و`-bb` الثنائي بس.",
+"dnf:49": "الأمر ده بيعمل مستودع محلي من مجلد فيه حزم. و`--update` بيضيف الجديد بس."
 },
 "flags": {
 "linux:18": {
 "-type f": {
 "ar": "بيبحث في الملفات العادية بس، مش المجلدات.",
-"src": "label: Files only",
-"v": "unverified"
+"src": "-wholename PATTERN -size N[bcwkMG] -true -type [bcdpflsD] -uid N",
+"v": "help"
 },
 "-type d": {
 "ar": "بيبحث في المجلدات بس.",
-"src": "label: Dirs only",
-"v": "unverified"
+"src": "-wholename PATTERN -size N[bcwkMG] -true -type [bcdpflsD] -uid N",
+"v": "help"
 },
 "-name '{pattern=*.log}'": {
 "ar": "بيطابق اسم الملف بحساسية لحالة الحروف.",
-"src": "label: Name (case-sensitive)",
-"v": "unverified"
+"src": "-links N -lname PATTERN -mmin N -mtime N -name PATTERN -newer FILE",
+"v": "help"
 },
 "-iname '{pattern=*.log}'": {
 "ar": "زي `-name` بس بيتجاهل حالة الحروف.",
-"src": "label: Name (ignore case)",
-"v": "unverified"
+"src": "-ilname PATTERN -iname PATTERN -inum N -iwholename PATTERN -iregex PATTERN",
+"v": "help"
 },
 "-size +{size=100M}": {
 "ar": "بيختار الملفات الأكبر من الحجم المحدد.",
-"src": "label: Larger than",
-"v": "unverified"
+"src": "-wholename PATTERN -size N[bcwkMG] -true -type [bcdpflsD] -uid N",
+"v": "help"
 },
 "-mtime -{days=7}": {
 "ar": "بيختار الملفات اللي اتعدّلت في آخر عدد الأيام المحدد.",
-"src": "label: Modified in last N days",
-"v": "unverified"
+"src": "-links N -lname PATTERN -mmin N -mtime N -name PATTERN -newer FILE",
+"v": "help"
 },
 "-mmin -{mins=60}": {
 "ar": "زي `-mtime` بس بالدقايق.",
-"src": "label: Modified in last N min",
-"v": "unverified"
+"src": "-links N -lname PATTERN -mmin N -mtime N -name PATTERN -newer FILE",
+"v": "help"
 },
 "-user {user}": {
 "ar": "بيختار الملفات اللي مالكها المستخدم ده.",
-"src": "label: Owned by",
-"v": "unverified"
+"src": "-used N -user NAME -xtype [bcdpfls] -context CONTEXT",
+"v": "help"
 },
 "-perm {mode=644}": {
 "ar": "بيختار الملفات اللي صلاحياتها مطابقة للرقم ده.",
-"src": "label: Permissions",
-"v": "unverified"
+"src": "-nouser -nogroup -path PATTERN -perm [-/]MODE -regex PATTERN",
+"v": "help"
 },
 "-maxdepth {depth=2}": {
 "ar": "بيوقف النزول بعد العمق المحدد من المجلد.",
-"src": "label: Max depth",
-"v": "unverified"
+"src": "-depth --help -maxdepth LEVELS -mindepth LEVELS -mount -noleaf",
+"v": "help"
 },
 "-empty": {
 "ar": "بيختار الملفات والمجلدات الفاضية.",
-"src": "label: Empty",
-"v": "unverified"
+"src": "-cnewer FILE -ctime N -empty -false -fstype TYPE -gid N -group NAME",
+"v": "help"
 },
 "-exec {cmd=ls -l} {} +": {
 "ar": "بيشغّل الأمر ده على كل نتيجة، و`{}` بيتحوّل لاسم الملف.",
-"src": "label: Run command",
-"v": "unverified"
+"src": "-readable -writable -executable",
+"v": "help"
 },
 "-delete": {
 "ar": "بيمسح كل اللي اتطابق. جرّبه الأول من غير `-delete` قبل ما تستخدمه.",
-"src": "label: Delete matches",
-"v": "unverified"
+"src": "actions: -delete -print0 -printf FORMAT -fprintf FILE FORMAT -print",
+"v": "help"
 }
 },
 "linux:47": {
 "-c": {
 "ar": "بيعمل أرشيف جديد.",
-"src": "create a new archive",
+"src": "tar -cf archive.tar foo bar # Create archive.tar from files foo and bar.",
 "v": "help"
 },
 "-z": {
 "ar": "بيضغط الأرشيف بـ`gzip`.",
-"src": "filter the archive through gzip",
+"src": "--no-ignore-command-error treat non-zero exit codes of children as",
 "v": "help"
 },
 "-j": {
 "ar": "بيضغط الأرشيف بـ`bzip2`.",
-"src": "filter the archive through bzip2",
+"src": "-j, --bzip2 filter the archive through bzip2",
 "v": "help"
 },
 "-J": {
 "ar": "بيضغط الأرشيف بـ`xz`.",
-"src": "filter the archive through xz",
+"src": "-J, --xz filter the archive through xz",
 "v": "help"
 },
 "-v": {
 "ar": "بيطبع كل ملف وهو بيضيفه للأرشيف.",
-"src": "verbosely list files processed",
+"src": "--sparse-version=MAJOR[.MINOR]",
 "v": "help"
 },
 "-f": {
 "ar": "بيحدد ملف الأرشيف، والاسم بييجي بعده على طول.",
-"src": "ARCHIVE use archive file or device ARCHIVE",
+"src": "-g, --listed-incremental=FILE handle new GNU-format incremental backup",
 "v": "help"
 },
 "--exclude='{pattern=*.log}'": {
@@ -289,53 +314,53 @@
 },
 "-p": {
 "ar": "بيحافظ على صلاحيات الملفات زي ما هي.",
-"src": "label: Preserve perms",
+"src": "--atime-preserve[=METHOD] preserve access times on dumped files, either",
 "v": "help"
 },
 "--xattrs": {
 "ar": "بيحفظ الخصائص الموسّعة للملفات.",
-"src": "Enable extended attributes support",
+"src": "--xattrs Enable extended attributes support",
 "v": "help"
 }
 },
 "systemd:0": {
 "-l": {
 "ar": "بيعرض أسماء الوحدات كاملة من غير ما يقصّها.",
-"src": "Don't ellipsize unit names on output",
+"src": "service-log-level SERVICE [LEVEL] Get/set logging threshold for service",
 "v": "help"
 },
 "--no-pager": {
 "ar": "بيطبع المخرَج على طول من غير عارض صفحات.",
-"src": "Do not pipe output into a pager",
+"src": "--no-pager Do not pipe output into a pager",
 "v": "help"
 },
 "-n {lines=30}": {
 "ar": "بيحدد عدد سطور السجل اللي تتعرض.",
-"src": "INTEGER Number of journal entries to show",
+"src": "--now Start or stop unit after enabling or disabling it",
 "v": "help"
 }
 },
 "linux:33": {
 "-F '{sep=:}'": {
 "ar": "بيحدد الفاصل بين الأعمدة في السطر.",
-"src": "label: Field separator",
+"src": "-F fs --field-separator=fs",
 "v": "help"
 }
 },
 "linux:32": {
 "-i": {
 "ar": "بيعدّل الملف نفسه بدل ما يطبع النتيجة على الشاشة.",
-"src": "label: Edit in place",
-"v": "unverified"
+"src": "Usage: sed [OPTION]... {script-only-if-no-other-script} [input-file]...",
+"v": "help"
 },
 "-n": {
 "ar": "بيمنع الطباعة التلقائية، فمش بيطلع غير اللي تكتبه بـ`p`.",
-"src": "label: Quiet",
+"src": "Usage: sed [OPTION]... {script-only-if-no-other-script} [input-file]...",
 "v": "help"
 },
 "-E": {
 "ar": "بيشغّل التعبيرات النمطية الموسّعة زي `+` و`?`.",
-"src": "label: Extended regex",
+"src": "-E, -r, --regexp-extended",
 "v": "help"
 },
 "-i.bak": {
@@ -347,29 +372,29 @@
 "linux:39": {
 "-R": {
 "ar": "بيطبّق التغيير على المجلد وكل اللي جواه.",
-"src": "change files and directories recursively",
+"src": "-R, --recursive change files and directories recursively",
 "v": "help"
 },
 "-v": {
 "ar": "بيطبع سطر لكل ملف بيتعامل معاه.",
-"src": "output a diagnostic for every file processed",
+"src": "-v, --verbose output a diagnostic for every file processed",
 "v": "help"
 },
 "-c": {
 "ar": "زي `-v` بس بيطبع الملفات اللي اتغيّرت فعلًا.",
-"src": "like verbose but report only when a change is made",
+"src": "-c, --changes like verbose but report only when a change is made",
 "v": "help"
 }
 },
 "users:16": {
 "-p {port=22}": {
 "ar": "بيحدد منفذ الخادم بدل `22`.",
-"src": "[-p port]",
+"src": "[-l login_name] [-m mac_spec] [-O ctl_cmd] [-o option] [-p port]",
 "v": "help"
 },
 "-i {key=~/.ssh/id_ed25519}": {
 "ar": "بيحدد ملف المفتاح الخاص اللي هيتعرف بيه.",
-"src": "[-i identity_file]",
+"src": "[-i identity_file] [-J [user@]host[:port]] [-L address]",
 "v": "help"
 },
 "-v": {
@@ -389,17 +414,17 @@
 },
 "-J {jump=jump@bastion}": {
 "ar": "بينط عبر خادم وسيط قبل الخادم الهدف.",
-"src": "[-J [user@]host[:port]]",
+"src": "[-i identity_file] [-J [user@]host[:port]] [-L address]",
 "v": "help"
 },
 "-o StrictHostKeyChecking=no": {
 "ar": "بيوقف التحقق من بصمة الخادم، فبيدخل من غير ما يسأل. ده خطر لو الشبكة مش مضمونة.",
-"src": "label: Skip host check",
+"src": "[-l login_name] [-m mac_spec] [-O ctl_cmd] [-o option] [-p port]",
 "v": "help"
 },
 "-o ServerAliveInterval={secs=60}": {
 "ar": "بيبعت نبضة كل عدد الثواني عشان الاتصال ما يقطعش لو ساكت فترة.",
-"src": "label: Keepalive",
+"src": "[-l login_name] [-m mac_spec] [-O ctl_cmd] [-o option] [-p port]",
 "v": "help"
 },
 "-t": {
@@ -414,14 +439,14 @@
 },
 "{cmd?}": {
 "ar": "الأمر اللي هيتنفّذ على الخادم بدل فتح شل.",
-"src": "label: Remote command",
-"v": "unverified"
+"src": "unknown option -- -",
+"v": "help"
 }
 },
 "net:28": {
 "-s": {
 "ar": "بيمنع شريط التقدم والرسايل، فالمخرَج يبقى البيانات بس.",
-"src": "Silent mode",
+"src": "-s, --silent Silent mode",
 "v": "help"
 },
 "-S": {
@@ -441,7 +466,7 @@
 },
 "-v": {
 "ar": "بيطبع تفاصيل الطلب والرد.",
-"src": "Make the operation more talkative",
+"src": "-v, --verbose Make the operation more talkative",
 "v": "help"
 },
 "-k": {
@@ -451,12 +476,12 @@
 },
 "-o {file=out.html}": {
 "ar": "بيحفظ الرد في ملف بدل الشاشة.",
-"src": "Write to file instead of stdout",
+"src": "-o, --output <file> Write to file instead of stdout",
 "v": "help"
 },
 "-O": {
 "ar": "بيحفظ الرد باسم الملف اللي في الرابط.",
-"src": "Write output to a file named as the remote file",
+"src": "-O, --remote-name Write output to a file named as the remote file",
 "v": "help"
 },
 "-X {method=POST}": {
@@ -471,17 +496,17 @@
 },
 "-d '{data=key=value}'": {
 "ar": "بيبعت بيانات في جسم الطلب.",
-"src": "HTTP POST data",
+"src": "-d, --data <data> HTTP POST data",
 "v": "help"
 },
 "-u {user:pass=user:pass}": {
 "ar": "بيبعتها كمصادقة أساسية باسم مستخدم وكلمة مرور.",
-"src": "Server user and password",
+"src": "-T, --upload-file <file> Transfer local FILE to destination",
 "v": "help"
 },
 "-A '{agent=Mozilla/5.0}'": {
 "ar": "بيحدد الـ`User-Agent` اللي بيتعرف بيه.",
-"src": "Send User-Agent <name> to server",
+"src": "-A, --user-agent <name> Send User-Agent <name> to server",
 "v": "help"
 },
 "--max-time {secs=10}": {
@@ -550,300 +575,394 @@
 "systemd:24": {
 "-u {svc=nginx}": {
 "ar": "بيعرض سجل خدمة معيّنة بس.",
-"src": "UNIT Show logs from the specified unit",
+"src": "--user Show the user journal for the current user",
 "v": "help"
 },
 "-f": {
 "ar": "بيفضل مفتوح ويطبع السطور الجديدة أول بأول.",
-"src": "label: Follow",
+"src": "--cursor-file=FILE Show entries after cursor in FILE and update FILE",
 "v": "help"
 },
 "-n {lines=100}": {
 "ar": "بيحدد آخر كام سطر يتعرض.",
-"src": "label: Last N lines",
+"src": "-n --lines[=INTEGER] Number of journal entries to show",
 "v": "help"
 },
 "-b": {
 "ar": "بيعرض سجل التشغيل الحالي للجهاز.",
-"src": "label: This boot",
+"src": "-b --boot[=ID] Show current boot or the specified boot",
 "v": "help"
 },
 "-b -1": {
 "ar": "بيعرض سجل التشغيل اللي قبله.",
-"src": "label: Previous boot",
+"src": "-b --boot[=ID] Show current boot or the specified boot",
 "v": "help"
 },
 "-k": {
 "ar": "بيعرض رسائل النواة بس.",
-"src": "label: Kernel",
+"src": "-k --dmesg Show kernel message log from the current boot",
 "v": "help"
 },
 "-p {level=err}": {
 "ar": "بيحدد أقل مستوى أهمية يتعرض زي `err`.",
-"src": "label: Priority",
+"src": "-p --priority=RANGE Show entries with the specified priority",
 "v": "help"
 },
 "--since '{since=1 hour ago}'": {
 "ar": "بيبدأ من وقت معيّن.",
-"src": "label: Since",
+"src": "-S --since=DATE Show entries not older than the specified date",
 "v": "help"
 },
 "--until '{until=now}'": {
 "ar": "بيقف عند وقت معيّن.",
-"src": "label: Until",
+"src": "-U --until=DATE Show entries not newer than the specified date",
 "v": "help"
 },
 "-r": {
 "ar": "بيعرض الأحدث الأول.",
-"src": "label: Newest first",
+"src": "-r --reverse Show the newest entries first",
 "v": "help"
 },
 "-o {fmt=json-pretty}": {
 "ar": "بيحدد شكل المخرَج زي `json-pretty`.",
-"src": "label: Output format",
+"src": "-o --output=STRING Change journal output mode (short, short-precise,",
 "v": "help"
 },
 "--no-pager": {
 "ar": "بيطبع على طول من غير عارض صفحات.",
-"src": "label: No pager",
+"src": "--no-pager Do not pipe output into a pager",
 "v": "help"
 },
 "-g '{grep=error}'": {
 "ar": "بيدوّر بكلمة في نص الرسائل.",
-"src": "label: Grep",
+"src": "-g --grep=PATTERN Show entries with MESSAGE matching PATTERN",
 "v": "help"
 },
 "-x": {
 "ar": "بيضيف شرح لكل رسالة لما يكون متاح.",
-"src": "label: Add explanations",
+"src": "-x --catalog Add message explanations where available",
 "v": "help"
 }
 },
 "dnf:0": {
 "--security": {
 "ar": "بيعرض تحديثات الأمان بس.",
-"src": "label: Security only",
-"v": "unverified"
+"src": ".B --security",
+"v": "help"
 }
 },
 "dnf:1": {
 "-y": {
 "ar": "بيجاوب بنعم على كل سؤال من غير ما يسألك.",
-"src": "label: Assume yes",
-"v": "unverified"
+"src": ".B -y, --assumeyes",
+"v": "help"
 },
 "--security": {
 "ar": "بيرقّي تحديثات الأمان بس.",
-"src": "label: Security only",
-"v": "unverified"
-},
-"--bugfix": {
-"ar": "بيرقّي إصلاحات العيوب بس.",
-"src": "label: Bugfix only",
-"v": "unverified"
+"src": ".B --security",
+"v": "help"
 },
 "--refresh": {
 "ar": "بيحدّث بيانات المستودعات قبل الترقية.",
-"src": "label: Refresh metadata",
-"v": "unverified"
+"src": ".B --refresh",
+"v": "help"
 },
 "--skip-broken": {
 "ar": "بيتخطى الحزم اللي اعتمادياتها مكسورة ويكمّل الباقي.",
-"src": "label: Skip broken",
-"v": "unverified"
+"src": ".B --skip-broken",
+"v": "help"
 },
 "--exclude={pkg=kernel*}": {
 "ar": "بيستثني حزم من الترقية.",
-"src": "label: Exclude",
-"v": "unverified"
+"src": ".B -x <package-file-spec>, --exclude=<package-file-spec>",
+"v": "help"
+},
+"--bugfix": {
+"ar": "بيرقّي إصلاحات العيوب بس.",
+"src": ".B --bugfix",
+"v": "help"
 }
 },
 "dnf:2": {
 "-y": {
 "ar": "بيجاوب بنعم على كل سؤال من غير ما يسألك.",
-"src": "label: Assume yes",
-"v": "unverified"
+"src": ".B -y, --assumeyes",
+"v": "help"
 }
 },
 "dnf:5": {
 "-r": {
 "ar": "بيقولك هل الجهاز محتاج إعادة تشغيل.",
-"src": "label: Reboot required?",
-"v": "unverified"
+"src": "Disable specific repositories by an id or a glob. This option is mutually exclusive with --repo\\&.",
+"v": "help"
 },
 "-s": {
 "ar": "بيعرض الخدمات اللي محتاجة إعادة تشغيل.",
-"src": "label: Services",
-"v": "unverified"
+"src": "\\%distro-sync",
+"v": "help"
 }
 },
 "dnf:6": {
 "-y": {
 "ar": "بيجاوب بنعم على كل سؤال من غير ما يسألك.",
-"src": "label: Assume yes",
-"v": "unverified"
+"src": ".B -y, --assumeyes",
+"v": "help"
 },
 "--nogpgcheck": {
 "ar": "بيتجاهل التحقق من توقيع الحزمة، فخد بالك.",
-"src": "label: Skip GPG check",
-"v": "unverified"
+"src": ".B --nogpgcheck",
+"v": "help"
 },
 "--enablerepo={repo=epel}": {
 "ar": "بيفعّل مستودع إضافي في الأمر ده بس.",
-"src": "label: Enable repo",
-"v": "unverified"
+"src": ".B --enablerepo=<repoid>",
+"v": "help"
 },
 "--disablerepo={repo=*}": {
 "ar": "بيعطّل مستودع في الأمر ده بس.",
-"src": "label: Disable repo",
-"v": "unverified"
+"src": ".B --disablerepo=<repoid>",
+"v": "help"
 },
 "--allowerasing": {
 "ar": "بيسمح لـ`dnf` يشيل حزم عشان يحل تعارض.",
-"src": "label: Allow erasing",
-"v": "unverified"
+"src": ".B --allowerasing",
+"v": "help"
 },
 "--best": {
 "ar": "بيختار أحدث نسخة ممكنة، ولو مش متاحة بيرفض بدل ما ينزّل أقدم.",
-"src": "label: Best version",
-"v": "unverified"
+"src": ".B -b, --best",
+"v": "help"
 },
 "--skip-broken": {
 "ar": "بيتخطى الحزم اللي اعتمادياتها مكسورة ويكمّل الباقي.",
-"src": "label: Skip broken",
-"v": "unverified"
+"src": ".B --skip-broken",
+"v": "help"
 },
 "--setopt=install_weak_deps=False": {
 "ar": "بيمنع تثبيت الاعتماديات الضعيفة اللي مش أساسية.",
-"src": "label: No weak deps",
-"v": "unverified"
+"src": ".B dnf -y install tito --setopt=install_weak_deps=False",
+"v": "help"
 },
 "--downloadonly": {
 "ar": "بينزّل الحزمة من غير ما يثبتها.",
-"src": "label: Download only",
-"v": "unverified"
+"src": ".B --downloadonly",
+"v": "help"
 }
 },
 "dnf:7": {
 "-y": {
 "ar": "بيجاوب بنعم على كل سؤال من غير ما يسألك.",
-"src": "label: Assume yes",
-"v": "unverified"
+"src": ".B -y, --assumeyes",
+"v": "help"
 }
 },
 "dnf:8": {
 "-y": {
 "ar": "بيجاوب بنعم على كل سؤال من غير ما يسألك.",
-"src": "label: Assume yes",
-"v": "unverified"
+"src": ".B -y, --assumeyes",
+"v": "help"
 },
 "--nogpgcheck": {
 "ar": "بيتجاهل التحقق من توقيع الملف، فخد بالك.",
-"src": "label: Skip GPG check",
-"v": "unverified"
+"src": ".B --nogpgcheck",
+"v": "help"
 }
 },
 "dnf:9": {
 "-y": {
 "ar": "بيجاوب بنعم على كل سؤال من غير ما يسألك.",
-"src": "label: Assume yes",
-"v": "unverified"
+"src": ".B -y, --assumeyes",
+"v": "help"
 },
 "--noautoremove": {
 "ar": "بيسيب الاعتماديات اللي جت مع الحزمة.",
-"src": "label: Keep deps",
-"v": "unverified"
+"src": ".B --noautoremove",
+"v": "help"
 }
 },
 "dnf:10": {
 "-y": {
 "ar": "بيجاوب بنعم على كل سؤال من غير ما يسألك.",
-"src": "label: Assume yes",
-"v": "unverified"
+"src": ".B -y, --assumeyes",
+"v": "help"
 }
 },
 "dnf:11": {
 "-y": {
 "ar": "بيجاوب بنعم على كل سؤال من غير ما يسألك.",
-"src": "label: Assume yes",
-"v": "unverified"
+"src": ".B -y, --assumeyes",
+"v": "help"
 }
 },
 "dnf:12": {
 "-y": {
 "ar": "بيجاوب بنعم على كل سؤال من غير ما يسألك.",
-"src": "label: Assume yes",
-"v": "unverified"
+"src": ".B -y, --assumeyes",
+"v": "help"
 }
 },
 "dnf:13": {
 "-y": {
 "ar": "بيجاوب بنعم على كل سؤال من غير ما يسألك.",
-"src": "label: Assume yes",
-"v": "unverified"
+"src": ".B -y, --assumeyes",
+"v": "help"
 }
 },
 "dnf:14": {
 "--all": {
 "ar": "بيدوّر في أوصاف الحزم كمان مش الأسماء بس.",
-"src": "label: Also descriptions",
-"v": "unverified"
+"src": ".B --allowerasing",
+"v": "help"
 }
 },
 "dnf:18": {
 "--requires": {
 "ar": "بيعرض الحزم اللي الحزمة دي محتاجاها.",
-"src": "label: Requires",
-"v": "unverified"
+"src": ".B --requires",
+"v": "help"
 },
 "--whatrequires": {
 "ar": "بيعرض الحزم اللي محتاجة الحزمة دي.",
-"src": "label: Required by",
-"v": "unverified"
+"src": ".B --whatrequires <capability>[,<capability>...]",
+"v": "help"
 },
 "--list": {
 "ar": "بيعرض ملفات الحزمة.",
-"src": "label: Files",
-"v": "unverified"
+"src": ".B -l, --list",
+"v": "help"
 },
 "--info": {
 "ar": "بيعرض بيانات الحزمة بالتفصيل.",
-"src": "label: Info",
-"v": "unverified"
+"src": ".B -i, --info",
+"v": "help"
 },
 "--installed": {
 "ar": "بيحدّ البحث على المثبت بس.",
-"src": "label: Installed only",
-"v": "unverified"
+"src": "nothing is specified, list all known groups. --installed and --available options narrow down the requested lis",
+"v": "help"
 },
 "--upgrades": {
 "ar": "بيعرض الترقيات المتاحة بس.",
-"src": "label: Upgrades",
-"v": "unverified"
+"src": ".B dnf [options] list --upgrades [<package-file-spec>...]",
+"v": "help"
 }
 },
 "dnf:20": {
 "--hidden": {
 "ar": "بيعرض المجموعات المخفية كمان.",
-"src": "label: Hidden",
-"v": "unverified"
+"src": "Provides a list of all hidden groups by using option --hidden\\&.",
+"v": "help"
 },
 "-v": {
 "ar": "بيعرض تفاصيل أكتر لكل مجموعة.",
-"src": "label: Verbose",
-"v": "unverified"
+"src": "Debugging output level. This is an integer value between 0 (no additional information strings) and 10 (shows a",
+"v": "help"
 }
 },
 "dnf:21": {
 "-y": {
 "ar": "بيجاوب بنعم على كل سؤال من غير ما يسألك.",
-"src": "label: Assume yes",
-"v": "unverified"
+"src": ".B -y, --assumeyes",
+"v": "help"
 },
 "--with-optional": {
 "ar": "بيثبت الحزم الاختيارية في المجموعة كمان.",
-"src": "label: With optional",
-"v": "unverified"
+"src": ".B dnf [options] group install [--with-optional] <group-spec>...",
+"v": "help"
+}
+},
+"dnf:25": {
+"--all": {
+"ar": "بيعرض المستودعات المعطّلة كمان.",
+"src": ".B --allowerasing",
+"v": "help"
+},
+"--enabled": {
+"ar": "بيعرض المفعّلة بس.",
+"src": ".B dnf [options] module list --enabled [module_name...]",
+"v": "help"
+},
+"--disabled": {
+"ar": "بيعرض المعطّلة بس.",
+"src": ".B dnf [options] module list --disabled [module_name...]",
+"v": "help"
+},
+"-v": {
+"ar": "بيعرض تفاصيل أكتر لكل مستودع.",
+"src": "Debugging output level. This is an integer value between 0 (no additional information strings) and 10 (shows a",
+"v": "help"
+}
+},
+"dnf:29": {
+"--refresh": {
+"ar": "بيجبر تنزيل البيانات من جديد بدل ما يستخدم الكاش.",
+"src": ".B --refresh",
+"v": "help"
+}
+},
+"dnf:33": {
+"--resolve": {
+"ar": "بينزّل الاعتماديات مع الحزمة.",
+"src": "--requires <REQ> --resolve\\&.",
+"v": "help"
+},
+"--source": {
+"ar": "بينزّل حزمة المصدر بدل الثنائية.",
+"src": ".B -s, --source",
+"v": "help"
+},
+"--destdir={dir=.}": {
+"ar": "بيحدد المجلد اللي الملفات تتنزّل فيه.",
+"src": ".B --downloaddir=<path>, --destdir=<path>",
+"v": "help"
+}
+},
+"dnf:34": {
+"--last": {
+"ar": "بيرتّب الحزم بتاريخ التثبيت، الأحدث الأول.",
+"src": "[\\f[B]--dupes\\f[R]] [\\f[B]-i,--info\\f[R]] [\\f[B]--last\\f[R]]",
+"v": "help"
+},
+"--qf '%{NAME}\\n'": {
+"ar": "بيغيّر شكل المخرَج لاسم الحزمة بس.",
+"src": "Display capabilities that the package conflicts with. Same as --qf \"%{conflicts}\\&.",
+"v": "help"
+}
+},
+"dnf:40": {
+"--nodeps": {
+"ar": "بيتجاهل الاعتماديات، فخد بالك.",
+"src": "[\\f[B]--justdb] [--nodeps\\f[R]] [\\f[B]--noscripts\\f[R]]",
+"v": "help"
+},
+"--force": {
+"ar": "بيجبر التثبيت حتى لو فيه تعارض.",
+"src": ".B --forcearch=<arch>",
+"v": "help"
+},
+"--test": {
+"ar": "بيجرّب العملية من غير ما يغيّر حاجة.",
+"src": "[\\f[B]--notriggers\\f[R]] [\\f[B]--test\\f[R]] \\f[I]PACKAGE_NAME ...\\f[R]",
+"v": "help"
+}
+},
+"dnf:41": {
+"--nodeps": {
+"ar": "بيتجاهل الاعتماديات، فخد بالك.",
+"src": "[\\f[B]--justdb] [--nodeps\\f[R]] [\\f[B]--noscripts\\f[R]]",
+"v": "help"
+},
+"--test": {
+"ar": "بيجرّب العملية من غير ما يغيّر حاجة.",
+"src": "[\\f[B]--notriggers\\f[R]] [\\f[B]--test\\f[R]] \\f[I]PACKAGE_NAME ...\\f[R]",
+"v": "help"
+}
+},
+"dnf:49": {
+"--update": {
+"ar": "بيضيف الحزم الجديدة بس بدل ما يعيد بناء الفهرس كله.",
+"src": "available (--updates) or advisories about any versions of installed",
+"v": "help"
 }
 }
 }

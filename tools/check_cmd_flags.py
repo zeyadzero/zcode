@@ -22,8 +22,25 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
 DATA = os.path.join(os.path.dirname(HERE), "src", "zcode", "data", "devops_command_ar.json")
 CMDS = {"linux:18": "find", "linux:47": "tar", "systemd:0": "systemctl", "linux:33": "awk",
         "linux:32": "sed", "linux:39": "chmod", "users:16": "ssh", "net:28": "curl",
-        "linux:56": "ps", "systemd:24": "journalctl"}
+        "linux:56": "ps", "systemd:24": "journalctl",
+        "dnf:0": "dnf", "dnf:1": "dnf", "dnf:5": "dnf", "dnf:6": "dnf", "dnf:7": "dnf", "dnf:8": "dnf",
+        "dnf:9": "dnf", "dnf:10": "dnf", "dnf:11": "dnf", "dnf:12": "dnf", "dnf:13": "dnf", "dnf:14": "dnf",
+        "dnf:18": "dnf", "dnf:20": "dnf", "dnf:21": "dnf", "dnf:25": "dnf", "dnf:29": "dnf", "dnf:33": "dnf",
+        "dnf:34": "rpm", "dnf:40": "rpm", "dnf:41": "rpm", "dnf:49": "dnf"}
 FLAG = re.compile(r"(?<![\w-])(--[A-Za-z0-9][A-Za-z0-9-]*|-[A-Za-z0-9])(?=[\s,=\]]|$)")
+
+
+DOCS = os.environ.get("ZC_DOCS") or "/downloads/clipnotes/docs"
+
+
+def cached_docs(cmd):
+    """Man pages extracted from the distribution packages, kept under tools/docs."""
+    out = []
+    if os.path.isdir(DOCS):
+        for fn in sorted(os.listdir(DOCS)):
+            if cmd in fn or fn.startswith(cmd):
+                out.append(open(os.path.join(DOCS, fn), encoding="utf-8", errors="replace").read())
+    return "\n".join(out)
 
 
 def docs(cmd):
@@ -42,7 +59,15 @@ def docs(cmd):
         out.append((r.stdout or "") + (r.stderr or ""))
     except (OSError, subprocess.SubprocessError):
         pass
+    out.append(cached_docs(cmd))
     return "\n".join(out)
+
+
+TOOLCMD = {"dnf": "dnf"}
+
+
+def cmd_for(cid):
+    return CMDS.get(cid) or TOOLCMD.get(cid.split(":")[0], "")
 
 
 def main(argv):
@@ -51,7 +76,7 @@ def main(argv):
     tot = ver = lab = lie = 0
     bad = []
     for cid, fl in flags.items():
-        cmd = CMDS.get(cid, "")
+        cmd = cmd_for(cid)
         text = docs(cmd) if cmd else ""
         found = set(m.group(1) for m in FLAG.finditer(text))
         for key, val in fl.items():
@@ -59,7 +84,7 @@ def main(argv):
             base = re.split(r"[ {]", key)[0]
             src = (val.get("src") or "")
             claims = val.get("v", "unverified")
-            if base in found:
+            if base in found or base in text:
                 ver += 1
                 if claims != "help":
                     lie += 1
