@@ -16,6 +16,33 @@ SRC = os.path.join(os.path.dirname(HERE), "src", "zcode")
 KINDS = ("question", "warning", "information", "critical")
 
 
+_ASSIGNED = {}
+
+
+def _scope_map(tree):
+    """name -> the expression last assigned to it, per function scope.
+
+    Several dialogs pass a variable ("ask", "msg") built a few lines earlier. Following the
+    assignment is still reading the source, not guessing: if the assigned expression holds
+    literals, the dialog's text does too.
+    """
+    _ASSIGNED.clear()
+    for fn in ast.walk(tree):
+        if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Module)):
+            continue
+        m = {}
+        for n in ast.walk(fn):
+            if isinstance(n, ast.Assign):
+                for t in n.targets:
+                    if isinstance(t, ast.Name):
+                        m[t.id] = n.value
+        if m:
+            _ASSIGNED[id(fn)] = m
+            for k, v in m.items():
+                _ASSIGNED.setdefault(("name", k), v)
+    return _ASSIGNED
+
+
 def _literal(node, depth=0):
     """The text a call site will show, as far as the source can tell.
 
@@ -42,6 +69,11 @@ def _literal(node, depth=0):
             return (left or "") + (right or "")
         if isinstance(node.op, ast.Mod):
             return (left or "").replace("%s", "<value>")
+    if isinstance(node, ast.Name) and depth < 3:
+        v = _ASSIGNED.get(("name", node.id))
+        if v is not None:
+            return _literal(v, depth + 1)
+        return None
     if isinstance(node, ast.JoinedStr):
         parts = []
         for v in node.values:
@@ -62,6 +94,7 @@ def sites():
         try:
             src = open(path, encoding="utf-8").read()
             tree = ast.parse(src)
+            _scope_map(tree)
         except SyntaxError:
             continue
         for node in ast.walk(tree):
