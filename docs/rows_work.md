@@ -129,3 +129,9 @@
   recorded and auto_due counts the 24 hours correctly; is_newer tells the same tag from a newer one.
 - boundary written in the row: downloading and installing for real needs a GitHub release and root dpkg, which this
   box does not have -- that stays row 90's subject.
+
+## row 63 -- Theme switch freezes 2-3 s before applying (R49) -- CLOSED 11 Dec 21:18
+- measured this hour on a window with 57 tool tabs open: four theme switches = 0.285 / 0.307 / 0.296 / 0.298 s
+  (max 0.307, mean 0.297), against the 2-3 s freeze the row was opened on.
+- boundary written in the row: measured on Xvfb on this box, not on his screen; his machine's number is not measured
+  and the row does not claim one.
