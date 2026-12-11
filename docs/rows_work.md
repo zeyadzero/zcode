@@ -272,3 +272,9 @@
 - Commands: `git show -U0 --format="" <c> | grep '^+' | grep ' | '` for 8c5e62f, a36929e, 5762663, 1e4ebd6, 16a74cb -> 30 unique added lines (31 pairs; one commit touched a file that appears twice).
 - Files touched: certpanel, prompanel, toolbox, zdraw, diffpanel, httpclient, netlab, remotepanel, vagrantpanel, kubectx, mlpanel, terminal.
 - Test to write: open each owning panel in Arabic, read the widget text back, assert the Arabic half is on screen; then switch to English and back. Frames for a few panels.
+
+## 00:20 (12 Dec) — row 217 measured: 16 of 30 pairs on the real widget tree
+- `test/test_rows_217_pairs_on_screen.py`: walks every tool tab and inner tab in AR and EN, collects what widgets hold, then checks each pair's Arabic half in AR mode and English half in EN mode.
+- 13 pairs found by the tab walk, 3 more by building pages that need a click (WireGuardPage, ValidatePage, PromQueryPage, TerminalTabs, WorkspacePanel, VagrantPanel) = 16 of 30.
+- 14 pairs still rest on the lints; each has its reason on the row (needs a live packet flow, a cluster, an HTTP response, a drawing, a diff, a certificate, a vagrant project, a query, an edited placeholder, or a server that refuses USE).
+- The test fails on anything not found, so what remains is named, not guessed.
