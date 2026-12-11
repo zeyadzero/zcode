@@ -148,3 +148,8 @@
   this hour (0 failures): "all 29 tools detected", "29 tools in the list", each tool's state compared with the machine
   (git 2.34.1), kubectl/helm/terraform absent in a clean HOME, search "kube" narrows to kubectl + helm, and in Arabic
   mode every state cell and header is Arabic only (Method = «تنزيل»).
+
+## row 96 -- A panel blocked on a missing tool shows an honest line + vendor link + login via terminal -- CLOSED 11 Dec 21:27
+- test: `test/test_rows_96.py` -- 14 checks / 0 failed on the real panels, with `az` and `gcloud` genuinely absent:
+  the note is the honest missing-tool line and carries the vendor's download URL, no command button is enabled, the
+  login-via-terminal button is present and enabled, and in Arabic mode the note is Arabic.
