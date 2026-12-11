@@ -13,7 +13,7 @@ os.environ["HOME"] = tempfile.mkdtemp(prefix="zc_ssh_term_home_")
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
 sys.path.insert(0, HERE)
 
-from ssh_fixture import USER, start            # noqa: E402
+from ssh_fixture import PW, USER, start        # noqa: E402
 from framekit import _app, shoot               # noqa: E402
 
 APP = _app()
@@ -73,18 +73,27 @@ while time.time() < end:
     if "ZC_REMOTE_SHELL_READY" in seen:
         break
     time.sleep(0.05)
-mw.terminal.run_command("cat ~/marker.txt")    # reads a file that exists only on the server
+mw.terminal.run_command("sleep 300 &")         # job control, the way a tab is used
+pump(0.8)
+mw.terminal.run_command("jobs")
+pump(1.2)
+mw.terminal.run_command("sudo -S id")          # a password prompt answered from this tab
+pump(1.0)
+mw.terminal.run_command(PW)
+pump(1.5)
+mw.terminal.run_command("tty")                 # last, so it is on the visible screen
 end = time.time() + 20
 while time.time() < end:
     APP.processEvents()
     seen = screen_text(tab)
-    if TOKEN in seen:
+    if "SUDO_READ:" + PW in seen:
         break
     time.sleep(0.05)
-print("token on the tab: %s" % (TOKEN in seen))
+print("sudo read the password in the tab: %s" % ("SUDO_READ:" + PW in seen))
+print("tty said: %r" % [l.strip() for l in seen.splitlines() if "/dev/pts" in l][-1:])
 print("list rows: %r" % ([p.list.item(i).text() for i in range(p.list.count())],))
 
 info = shoot(lambda: mw, "ar", "/downloads/reports/r134-ssh-terminal-ar.png",
              size=(1400, 900), title="Z Code - remote shell in the terminal")
 print("frame %s %s" % (info["capture"], info["path"]))
-sys.exit(0 if TOKEN in seen and info["capture"] == "scrot" else 1)
+sys.exit(0 if ("SUDO_READ:" + PW in seen) and info["capture"] == "scrot" else 1)

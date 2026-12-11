@@ -10,8 +10,12 @@ root here would be a real privilege change on this machine:
   sudo="ok"        a sudo that runs what it is given, and leaves $HOME/.sudo_used
   sudo="password"  a sudo that refuses the way a password-protected one does
 """
+import fcntl
 import os
+import pty
 import socket
+import struct
+import termios
 import subprocess
 import tempfile
 import threading
@@ -31,7 +35,11 @@ if not os.path.exists(CLIENT_KEY):
 AUTH_KEY = open(CLIENT_KEY + ".pub").read().split()[1]
 
 _BINS = {}
-for _name, _body in (("ok", '#!/bin/sh\n[ "$1" = "-n" ] && shift\ntouch "$HOME/.sudo_used"\nexec "$@"\n'),
+SUDO_OK = ('#!/bin/sh\n'
+           'if [ "$1" = "-n" ]; then shift; touch "$HOME/.sudo_used"; exec "$@"; fi\n'
+           'if [ "$1" = "-S" ]; then shift; read -r P; echo "SUDO_READ:$P"; exit 0; fi\n'
+           'touch "$HOME/.sudo_used"\nexec "$@"\n')
+for _name, _body in (("ok", SUDO_OK),
                      ("password", "#!/bin/sh\necho 'sudo: a password is required' >&2\nexit 1\n")):
     _d = os.path.join(_KEYS, "bin_" + _name)
     os.makedirs(_d, exist_ok=True)
@@ -64,6 +72,7 @@ class _Srv(paramiko.ServerInterface):
         return paramiko.OPEN_FAILED_ADMINISTRATIVELY_PROHIBITED
 
     def check_channel_pty_request(self, channel, term, width, height, px, py, modes):
+        self.winsize = (height or 24, width or 80)
         return True
 
     def check_channel_shell_request(self, channel):
@@ -79,17 +88,32 @@ class _Srv(paramiko.ServerInterface):
         return e
 
     def _shell(self, channel):
+        """A real pty, the way sshd gives one: without it the shell has no controlling
+        terminal, and then `tty` says "not a tty", sudo cannot read a password, and
+        Ctrl-C / Ctrl-Z never reach the running command."""
         channel.send(b"ZC_REMOTE_SHELL_READY\r\n")   # the far side is up: what the tab can wait for
-        sh = subprocess.Popen(["/bin/sh", "-i"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                              stderr=subprocess.STDOUT, cwd=self.root, env=self._env())
+        master, slave = pty.openpty()
+        rows, cols = getattr(self, "winsize", (24, 80))
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+
+        def become_session():
+            os.setsid()
+            fcntl.ioctl(0, termios.TIOCSCTTY, 0)   # the pty becomes the controlling terminal
+
+        sh = subprocess.Popen(["/bin/sh", "-i"], stdin=slave, stdout=slave, stderr=slave,
+                              cwd=self.root, env=self._env(), preexec_fn=become_session)
+        os.close(slave)
 
         def pump():
             while True:
-                b = sh.stdout.read(1)
-                if not b:
+                try:
+                    data = os.read(master, 4096)
+                except OSError:
+                    return
+                if not data:
                     return
                 try:
-                    channel.send(b)
+                    channel.sendall(data)
                 except Exception:
                     return
 
@@ -98,20 +122,18 @@ class _Srv(paramiko.ServerInterface):
             data = channel.recv(4096)
             if not data:
                 break
-            # a real sshd gives the shell a pty: Enter arrives as CR and the pty turns it
-            # into NL, and the tty echoes what was typed. This is a pipe, so do both here.
-            data = data.replace(b"\r", b"\n")
             try:
-                channel.send(data)
-                sh.stdin.write(data)
-                sh.stdin.flush()
-            except Exception:
+                os.write(master, data)
+            except OSError:
                 break
         try:
-            sh.stdin.close()
+            os.close(master)
+        except OSError:
+            pass
+        try:
             sh.wait(timeout=5)
         except Exception:
-            pass
+            sh.kill()
         channel.close()
 
     def check_channel_exec_request(self, channel, command):
