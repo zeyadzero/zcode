@@ -116,6 +116,17 @@ chk(store2.backups() == [], "clean exit clears all backups")
 
 # crash log: the excepthook writes to the crash log file
 import importlib
+# row 254/257: the app's dialogs replaced the Qt statics, so route the new calls through
+# the stubs this file installs. The lambda reads the static at call time, so a later re-stub
+# still applies; without this a check that says "it asks first" passes without anything asked.
+try:
+    from zcode import confirm as _zc_confirm
+    _zc_confirm.ask = lambda *a, **k: QMessageBox.question(*a) == QMessageBox.Yes
+    _zc_confirm.notice = lambda *a, **k: (QMessageBox.warning(*a) if hasattr(QMessageBox, "warning")
+                                          else QMessageBox.information(*a))
+except Exception:
+    pass
+
 main_mod = importlib.import_module("zcode.main")
 crash_dir = tempfile.mkdtemp()
 main_mod.CRASH_LOG = os.path.join(crash_dir, "crash.log")

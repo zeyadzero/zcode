@@ -97,6 +97,17 @@ check("aws_panel alias", w.aws_panel is w.cloud_panel.aws)
 
 # 8. hub icon resolves for the renamed tab (generic cloud glyph, brand-safe)
 from zcode.hub import _tool_icon, AR_EN
+# row 254/257: the app's dialogs replaced the Qt statics, so route the new calls through
+# the stubs this file installs. The lambda reads the static at call time, so a later re-stub
+# still applies; without this a check that says "it asks first" passes without anything asked.
+try:
+    from zcode import confirm as _zc_confirm
+    _zc_confirm.ask = lambda *a, **k: QMessageBox.question(*a) == QMessageBox.Yes
+    _zc_confirm.notice = lambda *a, **k: (QMessageBox.warning(*a) if hasattr(QMessageBox, "warning")
+                                          else QMessageBox.information(*a))
+except Exception:
+    pass
+
 check("AR_EN maps cloud", AR_EN.get("سحابة") == "Cloud")
 check("cloud icon", _tool_icon("Cloud", "#E8B33C") is not None)
 check("aws icon still resolves", _tool_icon("AWS", "#E8B33C") is not None)

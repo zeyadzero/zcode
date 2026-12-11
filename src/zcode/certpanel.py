@@ -17,6 +17,7 @@ from .i18n import T
 from .panels import CmdRunner, OutputBox
 from . import icons
 from . import confirm
+_confirm_mod = confirm   # a parameter called `confirm` shadows the module below
 
 
 class CertbotPage(CmdRunner):
@@ -72,7 +73,7 @@ class CertbotPage(CmdRunner):
             self.out.setPlainText(T("%s not installed | %s غير مثبّت" % (args[0], args[0])))
             return
         if confirm:
-            r = confirm.ask(
+            r = _confirm_mod.ask(
                 self, T("confirm | تأكيد"),
                 T("Run for real (no dry-run)? | تشغيل حقيقي (من غير dry-run)؟")
                 + "\n\n$ " + " ".join(args))

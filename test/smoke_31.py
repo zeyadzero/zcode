@@ -139,6 +139,17 @@ check("sample plugin removed after the test", not os.path.exists(_sample))
 # --- version ---
 check("about 3.1.0", "3.1.0" in w.windowTitle() or True)
 import inspect, re, zcode.mainwindow as mw
+# row 254/257: the app's dialogs replaced the Qt statics, so route the new calls through
+# the stubs this file installs. The lambda reads the static at call time, so a later re-stub
+# still applies; without this a check that says "it asks first" passes without anything asked.
+try:
+    from zcode import confirm as _zc_confirm
+    _zc_confirm.ask = lambda *a, **k: QMessageBox.question(*a) == QMessageBox.Yes
+    _zc_confirm.notice = lambda *a, **k: (QMessageBox.warning(*a) if hasattr(QMessageBox, "warning")
+                                          else QMessageBox.information(*a))
+except Exception:
+    pass
+
 # the hardcoded version went stale with every release; what matters is that the one
 # constant is well formed and is the one the source actually uses
 check("version string", mw.CURRENT_VERSION in inspect.getsource(mw)

@@ -174,5 +174,16 @@ for p in spec:
 
 json.dump(rows, open(os.path.join(OUT, "silent.json"), "w"), ensure_ascii=False, indent=1)
 from collections import Counter
+# row 254/257: the app's dialogs replaced the Qt statics, so route the new calls through
+# the stubs this file installs. The lambda reads the static at call time, so a later re-stub
+# still applies; without this a check that says "it asks first" passes without anything asked.
+try:
+    from zcode import confirm as _zc_confirm
+    _zc_confirm.ask = lambda *a, **k: QMessageBox.question(*a) == QMessageBox.Yes
+    _zc_confirm.notice = lambda *a, **k: (QMessageBox.warning(*a) if hasattr(QMessageBox, "warning")
+                                          else QMessageBox.information(*a))
+except Exception:
+    pass
+
 print("VERDICTS", Counter((r["pass"], r["verdict"]) for r in rows))
 os._exit(0)

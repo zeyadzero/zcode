@@ -7,6 +7,7 @@ import re
 import shutil
 
 from . import confirm
+_confirm_mod = confirm   # a parameter called `confirm` shadows the module below
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
                              QTabWidget, QLineEdit, QTableWidget, QTableWidgetItem,
                              QComboBox, QMessageBox, QCheckBox, QListWidget, QListWidgetItem,
@@ -468,7 +469,7 @@ class StashPage(_GitPage):
             return
         ref = it.text().split(":", 1)[0]
         if confirm:
-            r = confirm.ask(self, "Z Code",
+            r = _confirm_mod.ask(self, "Z Code",
                                      "git stash %s %s\n\n" % (action, ref) +
                                      "Drop this stash? | حذف Stash هذا؟")
             if not r:

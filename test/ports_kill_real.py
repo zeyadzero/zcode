@@ -6,6 +6,17 @@ from PyQt5.QtWidgets import QApplication, QPushButton, QMessageBox
 QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.Yes)
 app = QApplication(sys.argv)
 from zcode.portspanel import PortsPanel
+# row 254/257: the app's dialogs replaced the Qt statics, so route the new calls through
+# the stubs this file installs. The lambda reads the static at call time, so a later re-stub
+# still applies; without this a check that says "it asks first" passes without anything asked.
+try:
+    from zcode import confirm as _zc_confirm
+    _zc_confirm.ask = lambda *a, **k: QMessageBox.question(*a) == QMessageBox.Yes
+    _zc_confirm.notice = lambda *a, **k: (QMessageBox.warning(*a) if hasattr(QMessageBox, "warning")
+                                          else QMessageBox.information(*a))
+except Exception:
+    pass
+
 srv = subprocess.Popen([sys.executable, "-m", "http.server", "8765", "--bind", "127.0.0.1"],
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 time.sleep(1.5)

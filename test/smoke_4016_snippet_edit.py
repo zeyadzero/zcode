@@ -14,6 +14,17 @@ from PyQt5.QtWidgets import QApplication, QInputDialog, QMessageBox
 app = QApplication([])
 from zcode import dbclient
 from zcode.dbclient import DBPanel, QueryTab
+# row 254/257: the app's dialogs replaced the Qt statics, so route the new calls through
+# the stubs this file installs. The lambda reads the static at call time, so a later re-stub
+# still applies; without this a check that says "it asks first" passes without anything asked.
+try:
+    from zcode import confirm as _zc_confirm
+    _zc_confirm.ask = lambda *a, **k: QMessageBox.question(*a) == QMessageBox.Yes
+    _zc_confirm.notice = lambda *a, **k: (QMessageBox.warning(*a) if hasattr(QMessageBox, "warning")
+                                          else QMessageBox.information(*a))
+except Exception:
+    pass
+
 
 snip = os.path.join(home, "snip.json")
 dbclient.SNIP_FILE = snip

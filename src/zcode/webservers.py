@@ -367,8 +367,8 @@ class ServerPage(QWidget):
         if cmd is None:
             self.runner.log("Invalid name. | الاسم غلط.")
             return False
-        if confirm.ask(self, "Z Code", T("Run this in the terminal (you type the sudo password there)?\n\n%s | "
-                                                  "تشغيل هذا الأمر في الطرفية (ستكتب كلمة مرور sudo هناك)؟\n\n%s") % cmd):
+        if not confirm.ask(self, "Z Code", T("Run this in the terminal (you type the sudo password there)?\n\n%s | "
+                                                      "تشغيل هذا الأمر في الطرفية (ستكتب كلمة مرور sudo هناك)؟\n\n%s") % cmd):
             return False
         self.run_in_terminal(cmd)
         return True

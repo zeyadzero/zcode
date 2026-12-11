@@ -13,6 +13,7 @@ from PyQt5.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QLineEdit, QListWid
 from . import remotefs
 from .i18n import T, set_textT
 from . import confirm
+_confirm_mod = confirm   # a parameter called `confirm` shadows the module below
 
 
 class _MetaDelegate(QStyledItemDelegate):
@@ -615,7 +616,7 @@ class WorkspacePanel(QWidget):
         if confirm:
             from PyQt5.QtWidgets import QMessageBox
             nm = posixpath.basename(sel[0])
-            r = confirm.ask(self, "Z Code", T("Delete %s from %s? This cannot be undone. | "
+            r = _confirm_mod.ask(self, "Z Code", T("Delete %s from %s? This cannot be undone. | "
                                                        "حذف %s من %s؟ لا يمكن التراجع." % (nm, self.target.label(),
                                                                                     nm, self.target.label())))
             if not r:

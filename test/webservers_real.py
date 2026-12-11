@@ -14,6 +14,17 @@ open(os.path.join(root, "sites-available", "static.test"), "w").write(
     "server {\n listen 80;\n server_name static.test;\n root /var/www/static;\n}\n")
 os.symlink(os.path.join(root, "sites-available", "app.test"), os.path.join(root, "sites-enabled", "app.test"))
 from zcode.webservers import WebServers
+# row 254/257: the app's dialogs replaced the Qt statics, so route the new calls through
+# the stubs this file installs. The lambda reads the static at call time, so a later re-stub
+# still applies; without this a check that says "it asks first" passes without anything asked.
+try:
+    from zcode import confirm as _zc_confirm
+    _zc_confirm.ask = lambda *a, **k: QMessageBox.question(*a) == QMessageBox.Yes
+    _zc_confirm.notice = lambda *a, **k: (QMessageBox.warning(*a) if hasattr(QMessageBox, "warning")
+                                          else QMessageBox.information(*a))
+except Exception:
+    pass
+
 cmds, opened = [], []
 w = WebServers(open_file=opened.append, run_in_terminal=cmds.append, root_nginx=root); w.resize(1000, 650); w.show()
 pg = w.nginx

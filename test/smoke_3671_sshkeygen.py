@@ -91,6 +91,17 @@ for typ, name, pw in (("ed25519", "id_a", ""), ("rsa", "id_b", ""), ("ed25519", 
         check("  key really is passphrase protected", r.returncode != 0 and r2.returncode == 0)
 # overwrite refused -> must not stay on 'generating'
 from PyQt5.QtWidgets import QMessageBox
+# row 254/257: the app's dialogs replaced the Qt statics, so route the new calls through
+# the stubs this file installs. The lambda reads the static at call time, so a later re-stub
+# still applies; without this a check that says "it asks first" passes without anything asked.
+try:
+    from zcode import confirm as _zc_confirm
+    _zc_confirm.ask = lambda *a, **k: QMessageBox.question(*a) == QMessageBox.Yes
+    _zc_confirm.notice = lambda *a, **k: (QMessageBox.warning(*a) if hasattr(QMessageBox, "warning")
+                                          else QMessageBox.information(*a))
+except Exception:
+    pass
+
 QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.No)
 t.k_name.setText("id_a"); t.k_pass.clear(); t.k_pass2.clear()
 t.generate()

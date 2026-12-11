@@ -124,6 +124,17 @@ def hook(t, v, tb):
 sys.excepthook = hook
 w = MainWindow(); w._offer_recovery = lambda: None; w.recovery.clear_all(); w.show(); w.set_language(LANG); app.processEvents()
 from zcode import i18n; print("LANGSTATE", w.lang, i18n._CURRENT, LANG)
+# row 254/257: the app's dialogs replaced the Qt statics, so route the new calls through
+# the stubs this file installs. The lambda reads the static at call time, so a later re-stub
+# still applies; without this a check that says "it asks first" passes without anything asked.
+try:
+    from zcode import confirm as _zc_confirm
+    _zc_confirm.ask = lambda *a, **k: QMessageBox.question(*a) == QMessageBox.Yes
+    _zc_confirm.notice = lambda *a, **k: (QMessageBox.warning(*a) if hasattr(QMessageBox, "warning")
+                                          else QMessageBox.information(*a))
+except Exception:
+    pass
+
 os.makedirs(HOME + "/projects/demo", exist_ok=True); open(HOME + "/projects/demo/a.py", "w").write("print('x')\n")
 w.open_path(HOME + "/projects/demo/a.py"); app.processEvents()
 SKIP = re.compile(r"(quit|exit|close window|restart|خروج|إنهاء|logout|sudo|install|تثبيت|check for update|update now|full ?screen|تحديث)", re.I)
