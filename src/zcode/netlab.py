@@ -25,7 +25,7 @@ DEVICES = [
     ("pc", "PC", "#7AB648"),
     ("server", "Server | خادم", "#9B59B6"),
     ("cloud", "Cloud | سحابة", "#8A94B8"),
-    ("ap", "Access Point", "#3EB489"),
+    ("ap", T("Access Point | نقطة الوصول"), "#3EB489"),
     ("firewall", "Firewall | جدار الحماية", "#D84C4C"),
 ]
 KIND_COLOR = dict((k, c) for k, _l, c in DEVICES)
@@ -395,8 +395,8 @@ class NetLabPanel(QWidget):
         act("save | حفظ", self.save_topo)
         act("load | فتح", self.load_topo)
         tb.addSeparator()
-        act("YAML ↓", self.export_yaml, tip="containerlab-style topology YAML | تصدير")
-        act("YAML ↑", self.import_yaml, tip="import topology YAML | استورد")
+        act(T("YAML ↓ | نزّل YAML"), self.export_yaml, tip="containerlab-style topology YAML | تصدير")
+        act(T("YAML ↑ | ارفع YAML"), self.import_yaml, tip="import topology YAML | استورد")
         act(".pkt", self.import_pkt, tip="experimental Packet Tracer import (needs pktlib) | تجريبي")
         # traffic generators: in-sim + real host tools
         from PyQt5.QtWidgets import QToolButton, QMenu

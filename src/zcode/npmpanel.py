@@ -66,8 +66,8 @@ class NpmPanel(QWidget):
         lay.addWidget(self.scripts, 1)
         row2 = QHBoxLayout()
         for label, fn in (("npm install", lambda: self._term("npm install")),
-                          ("dev + preview", self._dev),
-                          ("build", lambda: self._run_named("build"))):
+                          (T("dev + preview | تطوير ومعاينة"), self._dev),
+                          (T("build | بناء"), lambda: self._run_named("build"))):
             b = QPushButton(label)
             b.clicked.connect(fn)
             row2.addWidget(b)

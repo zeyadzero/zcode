@@ -226,8 +226,8 @@ class UrlPage(QWidget):
         super().__init__()
         lay = QVBoxLayout(self)
         row = QHBoxLayout()
-        for label, fn in (("encode", self.do_enc), ("decode", self.do_dec),
-                          ("split", self.do_split), ("join", self.do_join)):
+        for label, fn in ((T("encode | ترميز"), self.do_enc), (T("decode | فك الترميز"), self.do_dec),
+                          (T("split | تقسيم"), self.do_split), (T("join | دمج"), self.do_join)):
             b = QPushButton(label)
             b.clicked.connect(fn)
             row.addWidget(b)
@@ -277,7 +277,7 @@ class ConvertPage(QWidget):
         super().__init__()
         lay = QVBoxLayout(self)
         row = QHBoxLayout()
-        row.addWidget(QLabel("from:"))
+        row.addWidget(QLabel(T("from: | من:")))
         self.frm = QComboBox()
         self.frm.addItems(["auto", "JSON", "YAML", "TOML"])
         row.addWidget(self.frm)

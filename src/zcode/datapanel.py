@@ -237,7 +237,7 @@ class QueryBuilderPage(QWidget):
         self.order_col.setPlaceholderText("column | العمود")
         row2.addWidget(self.order_col)
         row2.addWidget(self.order)
-        row2.addWidget(QLabel("limit"))
+        row2.addWidget(QLabel(T("limit | الحد")))
         self.limit = QSpinBox()
         self.limit.setRange(0, 100000)
         self.limit.setValue(100)

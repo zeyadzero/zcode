@@ -20,10 +20,10 @@ class JsonYamlTool(QWidget):
         lay.setSpacing(6)
 
         btns = QHBoxLayout()
-        to_yaml = QPushButton("JSON → YAML")
+        to_yaml = QPushButton(T("JSON → YAML | JSON إلى YAML"))
         to_yaml.setObjectName("accent")
         to_yaml.clicked.connect(lambda: self.convert("yaml"))
-        to_json = QPushButton("YAML → JSON")
+        to_json = QPushButton(T("YAML → JSON | YAML إلى JSON"))
         to_json.clicked.connect(lambda: self.convert("json"))
         pretty = QPushButton("Pretty JSON | تجميل")
         pretty.clicked.connect(lambda: self.convert("pretty"))

@@ -103,9 +103,9 @@ class IaCPanel(QWidget):
         self.ansible = ans
 
         tf = _Runner("مجلد Terraform | terraform directory")
-        tf.add_action("init", lambda: ["terraform", "init"])
-        tf.add_action("plan", lambda: ["terraform", "plan", "-no-color"])
-        tf.add_action("apply", lambda: ["terraform", "apply", "-no-color", "-auto-approve"])
+        tf.add_action(T("init | تهيئة"), lambda: ["terraform", "init"])
+        tf.add_action(T("plan | خطة"), lambda: ["terraform", "plan", "-no-color"])
+        tf.add_action(T("apply | تطبيق"), lambda: ["terraform", "apply", "-no-color", "-auto-approve"])
         tabs.addTab(tf, "Terraform")
 
         from .iacgen import TerraformGen, AnsibleGen

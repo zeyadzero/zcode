@@ -98,7 +98,7 @@ class QuickTools(QWidget):
         lay.addWidget(tabs)
         tabs.addTab(self._jwt(), "JWT")
         tabs.addTab(self._base64(), "Base64")
-        tabs.addTab(self._hash(), "Hash")
+        tabs.addTab(self._hash(), T("Hash | بصمة"))
         tabs.addTab(self._regex(), "Regex")
         tabs.addTab(self._envjson(), "env⇄json")
         tabs.addTab(self._secrets(), "Secrets | الأسرار")
@@ -144,7 +144,7 @@ class QuickTools(QWidget):
             out.setPlainText("\n".join(
                 f"{n:8} {hashlib.new(n, d).hexdigest()}"
                 for n in ("md5", "sha1", "sha256", "sha512")))
-        btn = QPushButton("Hash"); btn.setObjectName("accent"); btn.clicked.connect(go)
+        btn = QPushButton(T("Hash | بصمة")); btn.setObjectName("accent"); btn.clicked.connect(go)
         lay.addWidget(src, 1); lay.addWidget(btn); lay.addWidget(out, 1)
         return w
 
@@ -231,8 +231,8 @@ class QuickTools(QWidget):
             except Exception as ex:
                 out.setPlainText("✗ " + str(ex)[:120])
         row = QHBoxLayout()
-        b1 = QPushButton("env → json"); b1.clicked.connect(to_json)
-        b2 = QPushButton("json → env"); b2.clicked.connect(to_env)
+        b1 = QPushButton(T("env → json | env إلى json")); b1.clicked.connect(to_json)
+        b2 = QPushButton(T("json → env | json إلى env")); b2.clicked.connect(to_env)
         row.addWidget(b1); row.addWidget(b2); row.addStretch(1)
         lay.addWidget(src, 1); lay.addLayout(row); lay.addWidget(out, 1)
         return w
