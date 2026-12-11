@@ -16,7 +16,7 @@
 - الدليل: مخرَج الأمر فوق (files scanned: 1531 · data pair gaps work left: 0 · prose 0).
 
 ## 83 — مقفول
-- `REQUESTS.md` سطور 9–20 فيها مراجعة 8 ديسمبر: R34/R35 اتصلحوا، والـ14 P والـ3 BU اتراجعوا، والصف 72 و212 اتقفلوا.
+- `REQUESTS.md` سطور 9–20 فيها مراجعة 8 ديسمبر: R34/R35 اتصلحوا، والـ14 P والـ3 BU اتراجعوا، والصف 72 و 212 اتقفلوا.
 - الدليل: `grep -n "Audit 8 Dec 2026" REQUESTS.md` → 3 مراجعات مكتوبة بأرقام الصفوف.
 
 ## row 53 -- Command Center: six shortened template names had lost their Arabic -- CLOSED 11 Dec 20:36
@@ -204,3 +204,8 @@
 - test: `test/test_rows_148.py` -- 8 checks / 0 failed, measured on the built panel: the label wraps, a long real Arabic
   sentence needs two lines and the label is tall enough for them, and the geometry puts the status at y=46 (h=41) above
   the grid at y=93, fully inside the panel.
+
+## row 196 -- the «و» glyph sweep across the documents -- CLOSED 11 Dec 21:53
+- swept the register, the work log and every docs/*.md for a waw glued to a Latin letter or a digit: 126 cases
+  (125 in the register, 1 in the work log), all fixed by one space after the waw; the sweep then reports 0 in 3 files.
+- guard: `test/test_rows_196.py` fails on any glued case and prints the file, line and text.
