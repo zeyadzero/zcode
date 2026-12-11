@@ -2647,7 +2647,7 @@ class DBPanel(QWidget):
         # 11 Dec, row 252: with no query tab open the whole right pane was blank,
         # which reads as a panel that failed to draw rather than a panel waiting.
         self.empty_state = self._build_empty_state()
-        rl.addWidget(self.empty_state)
+        rl.addWidget(self.empty_state, 1)
         self.tabs.currentChanged.connect(lambda *_: self._sync_empty_state())
         self._sync_empty_state()
         self.status = QLabel("انقر مرتين على اتصال | double-click a connection")
@@ -2685,7 +2685,11 @@ class DBPanel(QWidget):
         lab = getattr(self, "empty_state", None)
         if lab is None:
             return
-        lab.setVisible(self.tabs.count() == 0 and bool(lab.text().strip()))
+        empty = self.tabs.count() == 0 and bool(lab.text().strip())
+        # the strip hides while it is empty so the message owns the whole pane and
+        # centres in it, instead of sitting as a footer under a blank area
+        self.tabs.setVisible(not empty)
+        lab.setVisible(empty)
 
     def widen_tree(self, width=380):
         """In a wide window the object tree gets room for a full column line."""
