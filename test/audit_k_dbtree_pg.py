@@ -17,12 +17,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 os.environ["HOME"] = tempfile.mkdtemp(prefix="zc_pg_k_")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
+sys.path.insert(0, HERE)
 
 from PyQt5.QtWidgets import QApplication      # noqa: E402
 
 app = QApplication([])
 from zcode import dbtree                       # noqa: E402
 from zcode.dbclient import DBPanel, save_conns, load_conns   # noqa: E402
+from backendguard import require                              # noqa: E402
 
 bad = 0
 n = 0
@@ -56,6 +58,9 @@ save_conns([CFG])
 panel = DBPanel()
 panel._passwords["zprobe"] = ""
 panel.tree.set_connections(load_conns())
+# the claim in this file's name is asserted before any check runs
+_b = panel._fresh_backend("zprobe")
+require(_b, "PostgreSQL")
 conn = panel.tree.connection_item("zprobe")
 ck(conn is not None, "the saved connection is in the tree", str(conn))
 conn.setExpanded(True)

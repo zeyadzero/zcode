@@ -20,6 +20,7 @@ HOME = tempfile.mkdtemp(prefix="zc_ddlundo_")
 os.environ["HOME"] = HOME
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
+sys.path.insert(0, HERE)
 
 from PyQt5.QtWidgets import QApplication, QMessageBox      # noqa: E402
 
@@ -43,10 +44,11 @@ def ck(ok, what, detail=""):
 cfg = {"name": "undo_probe", "type": "PostgreSQL", "host": "127.0.0.1", "port": 5511,
        "user": "sandbox", "database": "zprobe"}
 b = DBBackend(cfg).connect()
-if b is None or getattr(b, "kind", "") != "PostgreSQL":
-    # a silent fallback to SQLite would pass every check on the wrong engine
-    print("not a real PostgreSQL on 5511 (kind=%r); start it first" % (getattr(b, "kind", None),))
+from backendguard import require                       # noqa: E402
+if b is None:
+    print("no server on 5511; start it first")
     sys.exit(2)
+require(b, "PostgreSQL")   # a silent fallback to SQLite must never pass this test
 
 b.execute("DROP TABLE IF EXISTS undo_probe")
 b.execute("DROP TABLE IF EXISTS undo_idx")
