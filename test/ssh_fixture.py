@@ -79,6 +79,7 @@ class _Srv(paramiko.ServerInterface):
         return e
 
     def _shell(self, channel):
+        channel.send(b"ZC_REMOTE_SHELL_READY\r\n")   # the far side is up: what the tab can wait for
         sh = subprocess.Popen(["/bin/sh", "-i"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                               stderr=subprocess.STDOUT, cwd=self.root, env=self._env())
 
@@ -97,7 +98,11 @@ class _Srv(paramiko.ServerInterface):
             data = channel.recv(4096)
             if not data:
                 break
+            # a real sshd gives the shell a pty: Enter arrives as CR and the pty turns it
+            # into NL, and the tty echoes what was typed. This is a pipe, so do both here.
+            data = data.replace(b"\r", b"\n")
             try:
+                channel.send(data)
                 sh.stdin.write(data)
                 sh.stdin.flush()
             except Exception:
