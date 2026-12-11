@@ -501,8 +501,10 @@ class GitPanel(CmdRunner):
         if name == cur:
             self.out.setPlainText(T("cannot delete the current branch | لا يمكن حذف الفرع الحالي"))
             return
+        # each side is formatted on its own and then paired: a pair formatted as one string
+        # is split by T() and the Arabic side lost the branch name (measured on the frame)
         r = confirm.ask(self, "Del branch | حذف الفرع",
-                                 "Delete branch %s? | تمسح الفرع؟" % name)
+                        pick("Delete branch %s? | تمسح الفرع %s؟" % (name, name), current_lang()))
         if r:
             self._git(["branch", "-d", name], lambda o, c: (self.out.setPlainText(o), self.refresh()))
 

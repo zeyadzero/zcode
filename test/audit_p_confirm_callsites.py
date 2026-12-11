@@ -95,8 +95,9 @@ questions = []
 confirm.ask = lambda parent, title, body, **k: (questions.append(body), True)[1]
 f = Fake()
 panels.GitPanel.git_del_branch(f)
-ck(questions and "feature" in questions[0], "the question names the branch it will delete",
-   questions[0] if questions else "no question asked")
+from zcode import i18n
+shown = i18n.T(questions[0]) if questions else ""
+ck("feature" in shown, "the question names the branch in the language on screen", shown)
 ck(len(f.calls) == 1, "and the dialog is the only gate: one answer, one action")
 
 # the module-level confirmation in the firewall panel: a real caller, answer false then true
