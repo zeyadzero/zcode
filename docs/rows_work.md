@@ -24,7 +24,7 @@
   names with no Arabic = 0 of 89. Red proof: one English-only name injected in memory (`/downloads/reports/r53-56-82-red.log`)
   -> "mutated names with no Arabic: 1". The six shortened names are the 34-char ellipsis case: the ellipsis is applied to
   the picked side, so the Arabic side is what gets shortened, never replaced by English.
-- frame: `/downloads/reports/r162-template-library-ar.png` (89/89, Arabic names on the cards).
+- frame: `/downloads/reports/r164-template-library-ar-scrot.png` (real scrot capture on Xvfb; 89/89, Arabic names on the cards). The earlier r162 was a `w.grab()` pixmap, not a frame, so it does not count.
 - green log: `/downloads/reports/r53-56-82-test.log`.
 
 ## row 56 -- 9 section headers, 89 template names, 7 form labels in Arabic; split_pair honours "/" -- CLOSED 11 Dec 20:36
@@ -37,11 +37,11 @@
   - split_pair: the four real names that contain "/" all carry "|" as the separator and split correctly
     (e.g. "PersistentVolume (hostPath / NFS)|وحدة تخزين دائمة (hostPath أو NFS)"); a name with no Arabic side returns None
     ("Dockerfile — Python (Flask/FastAPI)", "Nginx/nginx.conf"); "Docker / دوكر" splits only because the right side is Arabic.
-- frame: `/downloads/reports/r162-template-library-ar.png`.
+- frame: `/downloads/reports/r164-template-library-ar-scrot.png` (real scrot capture).
 
 ## row 82 -- Single-language rule in the Command Center -- CLOSED 11 Dec 20:36
 - test: title, both tab labels, the search placeholder and all three buttons are Arabic in ar mode; 0 not Arabic.
-- frame: `/downloads/reports/r159-command-center-ar.png` (whole panel Arabic, no English label on screen).
+- frame: `/downloads/reports/r163-command-center-ar-scrot.png` (real scrot capture; whole panel Arabic, no English label on screen).
 
 ## row 79 -- Command Center data files (devops_command.json, devops_command_ui.json) -- CLOSED 11 Dec 20:38
 - test: `test/test_rows_79_80_218.py` -- both files parse as JSON, and every untranslated EN/AR pair in them
