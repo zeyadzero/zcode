@@ -256,7 +256,22 @@
 "net:7": "الأمر ده بيعمل جسر شبكة ويضم عليه الواجهات.",
 "net:8": "الأمر ده بيعرض جدول التوجيه. و`get` بيقولك الحزمة لعنوان معيّن هتخرج من أنهي واجهة.",
 "net:9": "الأمر ده بيضيف مسار شبكة لعنوان أو شبكة معيّنة عبر بوابة.",
-"net:10": "الأمر ده بيضبط البوابة الافتراضية: يضيفها أو يستبدلها أو يشيلها."
+"net:10": "الأمر ده بيضبط البوابة الافتراضية: يضيفها أو يستبدلها أو يشيلها.",
+"net:11": "الأمر ده بيعرض جدول الجيران على الشبكة، يعني لكل عنوان `IP` الجهاز عارف له عنوان `MAC` إيه. و`flush all` بيمسح الجدول كله لو محتاج تعيد التعلّم من الأول.",
+"net:12": "الأمر ده بيعرض قواعد التوجيه، يعني على أي أساس الجهاز بيختار مسار لكل حزمة. و`add` بيضيف قاعدة، و`del` بيشيلها.",
+"net:13": "الأمر ده بيشغّل تمرير الحزم بين الواجهات، وده اللي بيخلّي الجهاز يشتغل دور الراوتر. الإعداد ده بيرجع زي ما كان بعد إعادة التشغيل، فبيتكتب في `/etc/sysctl.conf`.",
+"net:14": "الأمر ده بيعرض البورتات اللي بتسمع والاتصالات المفتوحة. `-t` لـ`TCP`، و`-u` لـ`UDP`، و`-l` للمستمع بس، و`-p` بيجيب اسم البرنامج.",
+"net:15": "الأمر ده بيجمع الاتصالات ويحسب كل حالة كام مرة، فتعرف مثلًا كام اتصال في حالة `ESTAB`.",
+"net:16": "الأمر ده بيعرض الاتصالات زي `ss` بالضبط، بس بالصيغة القديمة. و`-tulnp` معناها `TCP` و`UDP` ومستمع وأرقام واسم البرنامج.",
+"net:17": "الأمر ده بيبعت حزم صغيرة وبيقيس زمن الرجوع، فتعرف الطرف التاني رد ولا لأ. و`-c` بيحدد عدد الحزم.",
+"net:18": "الأمر ده بيعرض كل راوتر بيمر عليه الطريق لحد الهدف، فتعرف فين الطريق بيبطأ. و`-n` بيمنع ترجمة العناوين لأسماء.",
+"net:19": "الأمر ده بيجمع بين `ping` و`traceroute` في شاشة واحدة بتتحدث، فتعرف نسبة الخسارة على كل خطوة.",
+"net:20": "الأمر ده بيسأل سيرفر `DNS` عن اسم ويعرض الرد بالتفصيل. و`+short` بيطبع النتيجة بس من غير شرح.",
+"net:21": "الأمر ده بيسأل `DNS` بطريقة أبسط من `dig`، ومناسب للسؤال السريع عن اسم أو نوع سجل.",
+"net:22": "الأمر ده بيدور على اسم ويطبع عناوينه، أو بيعمل العكس لو أديت له عنوان `IP`.",
+"net:23": "الأمر ده بيسأل عن الاسم اللي وراء عنوان `IP`، وده اللي بتستخدمه السيرفرات في السجلات.",
+"net:24": "الأمر ده بيسأل سجلات النطاقات عن صاحب الدومين وتاريخ التسجيل والانتهاء.",
+"net:25": "الأمر ده بيجرّب بورت ويقولك مفتوح ولا مقفول من غير ما يفتح جلسة. و`-z` بيمنع إرسال أي بيانات."
 },
 "flags": {
 "linux:18": {
@@ -1226,11 +1241,41 @@
 "-u {user}": {
 "src": "-u userlist",
 "v": "help"
+},
+"-e": {
+"ar": "بيعرض كل العمليات على الجهاز.",
+"src": "-e Select all processes. Identical to -A.",
+"v": "help"
+},
+"-f": {
+"ar": "بيعرض تفاصيل كاملة: المستخدم و`PID` والأب والوقت.",
+"src": "-f Do full-format listing. This option can be combined with",
+"v": "help"
+},
+"-C {name=nginx}": {
+"ar": "بيختار العمليات باسم البرنامج.",
+"src": "-C cmdlist",
+"v": "help"
+},
+"--sort spec": {
+"ar": "بيرتّب المخرَج بـ spec، وحط `-` قبله للعكس زي `-%mem`.",
+"src": "k spec Specify sorting order. Sorting syntax is",
+"v": "help"
 }
 },
 "net:8": {
 "show": {
 "src": "ip route { show | flush } SELECTOR",
+"v": "help"
+},
+"get {ip=8.8.8.8}": {
+"ar": "بيسأل الكيرنل عن مسار عنوان واحد.",
+"src": "ip route get ROUTE_GET_FLAGS ADDRESS [ from ADDRESS iif STRING ]",
+"v": "help"
+},
+"show table all": {
+"ar": "بيعرض مسارات كل الجداول مش الرئيسي بس.",
+"src": "table TABLEID",
 "v": "help"
 }
 },
@@ -1251,6 +1296,170 @@
 },
 "-s": {
 "src": "-s, --services",
+"v": "help"
+}
+},
+"net:14": {
+"-t": {
+"ar": "بيعرض اتصالات `TCP` بس.",
+"src": "-t, --tcp display only TCP sockets",
+"v": "help"
+},
+"-u": {
+"ar": "بيعرض اتصالات `UDP` بس.",
+"src": "-u, --udp display only UDP sockets",
+"v": "help"
+},
+"-l": {
+"ar": "بيعرض المستمع بس، مش المتصل.",
+"src": "-l, --listening display listening sockets",
+"v": "help"
+},
+"-n": {
+"ar": "بيعرض الأرقام بدل الأسماء.",
+"src": "-n, --numeric don't resolve service names",
+"v": "help"
+},
+"-p": {
+"ar": "بيجيب اسم البرنامج اللي فاتح البورت.",
+"src": "-p, --processes show process using socket",
+"v": "help"
+},
+"-a": {
+"ar": "بيعرض المستمع والمتصل كله.",
+"src": "-a, --all display all sockets",
+"v": "help"
+},
+"-4": {
+"ar": "بيعرض `IPv4` بس.",
+"src": "-4, --ipv4 display only IP version 4 sockets",
+"v": "help"
+},
+"-6": {
+"ar": "بيعرض `IPv6` بس.",
+"src": "-6, --ipv6 display only IP version 6 sockets",
+"v": "help"
+},
+"-s": {
+"ar": "بيجمع إحصائيات بدل ما يسرد الاتصالات.",
+"src": "-s, --summary show socket usage summary",
+"v": "help"
+}
+},
+"net:16": {
+"-r": {
+"ar": "بيعرض جدول التوجيه.",
+"src": "-r, --route display routing table",
+"v": "help"
+},
+"-i": {
+"ar": "بيعرض إحصائيات الواجهات.",
+"src": "-i, --interfaces display interface table",
+"v": "help"
+},
+"-s": {
+"ar": "بيجمع إحصائيات لكل بروتوكول.",
+"src": "-s, --statistics display networking statistics (like SNMP)",
+"v": "help"
+}
+},
+"net:17": {
+"-c {count=4}": {
+"ar": "عدد الحزم اللي تتبعت.",
+"src": "-c <count> stop after <count> replies",
+"v": "help"
+},
+"-i {sec=1}": {
+"ar": "الثانية بين كل حزمة.",
+"src": "-i <interval> seconds between sending each packet",
+"v": "help"
+},
+"-s {size=56}": {
+"ar": "حجم الحزمة بالبايت.",
+"src": "-s <size> use <size> as number of data bytes to be sent",
+"v": "help"
+},
+"-W {sec=2}": {
+"ar": "أقصى انتظار للرد بالثواني.",
+"src": "-W <timeout> time to wait for response",
+"v": "help"
+},
+"-4": {
+"ar": "بيستخدم `IPv4` بس.",
+"src": "-4 use IPv4",
+"v": "help"
+},
+"-6": {
+"ar": "بيستخدم `IPv6` بس.",
+"src": "-6 use IPv6",
+"v": "help"
+},
+"-D": {
+"ar": "بيطبع الوقت قبل كل حزمة.",
+"src": "-D print timestamps",
+"v": "help"
+}
+},
+"net:18": {
+"-n": {
+"ar": "بيمنع ترجمة العناوين لأسماء.",
+"src": "-n Do not try to map IP addresses to host names when",
+"v": "help"
+},
+"-I": {
+"ar": "بيستخدم `ICMP` زي `ping`.",
+"src": "-I, --icmp",
+"v": "help"
+},
+"-T -p {port=443}": {
+"ar": "بيجرّب `TCP` على بورت معيّن.",
+"src": "-T, --tcp",
+"v": "help"
+},
+"-m {hops=30}": {
+"ar": "أقصى عدد خطوات.",
+"src": "-m max_ttl, --max-hops=max_ttl",
+"v": "help"
+}
+},
+"net:20": {
+"-x {ip=8.8.8.8}": {
+"ar": "بيسأل بالعكس عن اسم العنوان.",
+"src": "-x dot-notation (shortcut for reverse lookups)",
+"v": "help"
+}
+},
+"net:22": {
+"-t {type=MX}": {
+"ar": "بيحدد نوع السجل المطلوب.",
+"src": "-t specifies the query type",
+"v": "help"
+},
+"-a": {
+"ar": "بيعرض كل السجلات.",
+"src": "-a is equivalent to -v -t ANY",
+"v": "help"
+}
+},
+"net:25": {
+"-z": {
+"ar": "بيجرّب البورت من غير ما يبعت بيانات.",
+"src": "-z Zero-I/O mode [used for scanning]",
+"v": "help"
+},
+"-v": {
+"ar": "بيطبع تفاصيل المحاولة.",
+"src": "-v Verbose",
+"v": "help"
+},
+"-w {sec=3}": {
+"ar": "أقصى انتظار بالثواني.",
+"src": "-w timeout Timeout for connects and final net reads",
+"v": "help"
+},
+"-u": {
+"ar": "بيستخدم `UDP` بدل `TCP`.",
+"src": "-u UDP mode",
 "v": "help"
 }
 }
