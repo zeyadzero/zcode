@@ -226,5 +226,74 @@ if os.environ.get("DDLUNDO_MUTATION") == "no-extras":
 b.execute("DROP TABLE IF EXISTS undo_full")
 b.execute("DROP TABLE IF EXISTS undo_parent")
 
+# ---- past the capture limit the question must say the rows do not come back ----
+# a dialog that promises the rows and then does not deliver them is worse than one
+# that never offered, so the wording is read here as text, not looked at in a picture
+b.execute("DROP TABLE IF EXISTS undo_big")
+b.execute("CREATE TABLE undo_big (id integer primary key, note text)")
+b.execute("INSERT INTO undo_big (id, note) SELECT g, 'n' || g FROM generate_series(1, %d) g"
+          % (ddlundo.DATA_LIMIT + 1))
+b.execute("CREATE INDEX undo_big_note ON undo_big (note)")
+seen = {}
+
+
+def _record_and_refuse(*a, **k):
+    # QMessageBox.question(parent, title, body) -- keep the body, answer no
+    seen[a[1]] = a[2]
+    return QMessageBox.No
+
+
+QMessageBox.question = staticmethod(_record_and_refuse)
+dbig = dbtabledesign.EditTableDialog(b, "undo_big")
+from zcode import i18n                                    # noqa: E402
+i18n.apply_language(dbig, "ar", QApplication.instance())   # the app does this; the question must read Arabic
+dbig._reload()
+dbig._drop_table()
+pump = time.time()
+while time.time() - pump < 0.2:
+    app.processEvents(); time.sleep(0.01)
+drop_body = " ".join(seen.values())
+print("drop question:", drop_body[:220])
+ck("أكتر من %d" % ddlundo.DATA_LIMIT in drop_body,
+   "over the capture limit the drop-table question names the row limit",
+   drop_body[:160])
+ck("مش هيرجّع الصفوف" in drop_body,
+   "and says in plain words that the rows do not come back")
+ck("يرجّع الصفوف" not in drop_body.replace("مش هيرجّع الصفوف", ""),
+   "and never promises the rows back in the same breath")
+
+seen.clear()
+dbig._truncate()
+pump = time.time()
+while time.time() - pump < 0.2:
+    app.processEvents(); time.sleep(0.01)
+tr_body = " ".join(seen.values())
+print("truncate question:", tr_body[:220])
+ck("مش هيرجّع الصفوف" in tr_body and "أكتر من %d" % ddlundo.DATA_LIMIT in tr_body,
+   "the truncate question says the same thing for the same reason")
+ck("يرجّع الصفوف" not in tr_body.replace("مش هيرجّع الصفوف", ""),
+   "and it does not promise them either")
+ck(b.execute("SELECT count(*) FROM undo_big")[1][0][0] == ddlundo.DATA_LIMIT + 1,
+   "nothing was dropped or emptied: both questions were answered no")
+
+# and under the limit the good news is still said in full
+b.execute("DROP TABLE undo_big")
+b.execute("CREATE TABLE undo_big (id integer primary key, note text)")
+b.execute("INSERT INTO undo_big (id, note) VALUES (1, 'n1')")
+dbig2 = dbtabledesign.EditTableDialog(b, "undo_big")
+i18n.apply_language(dbig2, "ar", QApplication.instance())
+dbig2._reload()
+seen.clear()
+dbig2._drop_table()
+pump = time.time()
+while time.time() - pump < 0.2:
+    app.processEvents(); time.sleep(0.01)
+small_body = " ".join(seen.values())
+ck("يرجّع الصفوف" in small_body and "مش هيرجّع" not in small_body,
+   "under the limit the question still promises the rows, because it delivers them",
+   small_body[:160])
+b.execute("DROP TABLE IF EXISTS undo_big")
+QMessageBox.question = staticmethod(_answer_yes)
+
 print("%d checks, %d failed" % (n, bad))
 sys.exit(1 if bad else 0)

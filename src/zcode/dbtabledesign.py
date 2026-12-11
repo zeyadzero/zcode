@@ -466,8 +466,18 @@ class EditTableDialog(QDialog):
         except Exception as e:
             undo, restores, note = [], "structure", "%s" % e
         _n = note if " | " in note else note + " | " + note
-        body = T(("empty %s? Undo puts the rows back: %s" % (self.table, pick(_n, "en"))) + " | " +
-                 ("تفريغ %s؟ التراجع هيرجّع الصفوف: %s" % (self.table, pick(_n, "ar"))))
+        n_ar, n_en = pick(_n, "ar"), pick(_n, "en")
+        if restores == "structure+data":
+            body_en = "empty %s? Undo puts the rows back: %s" % (self.table, n_en)
+            body_ar = "تفريغ %s؟ التراجع هيرجّع الصفوف: %s" % (self.table, n_ar)
+        else:
+            # promising the rows back and then not delivering them is worse than never
+            # offering: past the capture limit the question says so in the same words
+            body_en = ("empty %s? Undo will NOT bring the rows back, because the table holds more "
+                       "than %d rows." % (self.table, ddlundo.DATA_LIMIT))
+            body_ar = ("تفريغ %s؟ التراجع مش هيرجّع الصفوف، لأن الجدول فيه أكتر من %d صف."
+                       % (self.table, ddlundo.DATA_LIMIT))
+        body = T(body_en + " | " + body_ar)
         if QMessageBox.question(self, T("truncate | تفريغ"), body) != QMessageBox.Yes:
             return
         if self._apply(st, "تفريغ الجدول | truncate table", undo=undo, restores=restores, note=note):
@@ -495,10 +505,21 @@ class EditTableDialog(QDialog):
             undo, restores, note = [], "structure", "%s" % e
         _n = note if " | " in note else note + " | " + note
         _x = extra_note if " | " in extra_note else extra_note + " | " + extra_note
-        body = T(("drop table %s? Undo rebuilds it, puts the rows back and rebuilds what hung off it: %s, %s"
-                 % (self.table, pick(_n, "en"), pick(_x, "en"))) + " | " +
-                 ("امسح الجدول %s؟ التراجع هيبنيه تاني ويرجّع الصفوف والفهارس والقيود: %s، %s"
-                  % (self.table, pick(_n, "ar"), pick(_x, "ar"))))
+        n_ar, n_en = pick(_n, "ar"), pick(_n, "en")
+        x_ar, x_en = pick(_x, "ar"), pick(_x, "en")
+        if restores == "structure+data":
+            body_en = ("drop table %s? Undo rebuilds it, puts the rows back and rebuilds what hung "
+                       "off it: %s, %s" % (self.table, n_en, x_en))
+            body_ar = ("امسح الجدول %s؟ التراجع هيبنيه تاني ويرجّع الصفوف والفهارس والقيود: %s، %s"
+                       % (self.table, n_ar, x_ar))
+        else:
+            body_en = ("drop table %s? Undo rebuilds the table, its indexes and its constraints, but "
+                       "NOT its rows, because the table holds more than %d rows. %s"
+                       % (self.table, ddlundo.DATA_LIMIT, x_en))
+            body_ar = ("امسح الجدول %s؟ التراجع هيبني الجدول وفهارسه وقيوده بس، ومش هيرجّع الصفوف "
+                       "لأن الجدول فيه أكتر من %d صف. %s"
+                       % (self.table, ddlundo.DATA_LIMIT, x_ar))
+        body = T(body_en + " | " + body_ar)
         if QMessageBox.question(self, T("drop table | حذف الجدول"), body) != QMessageBox.Yes:
             return
         if self._apply(st, "حذف الجدول | drop table", undo=undo, restores=restores, note=note):
