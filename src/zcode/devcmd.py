@@ -1605,7 +1605,9 @@ class CommandCard(QFrame):
                         lv = QLabel("خيار عام" if fd["at"] == "global" else "بيتكتب بعد الأمر الفرعي")
                         lv.setObjectName("dcFsrc")
                         iv.addWidget(lv)
-                    sl = QLabel(fd.get("src", ""))
+                    # a line the man page cut in the middle is replaced by a short summary,
+                    # and it says so instead of pretending to be a quote
+                    sl = QLabel(("ملخص: " + fd["src"]) if fd.get("sum") else fd.get("src", ""))
                     sl.setObjectName("dcFsrc")
                     sl.setLayoutDirection(Qt.LeftToRight)
                     sl.setWordWrap(True)

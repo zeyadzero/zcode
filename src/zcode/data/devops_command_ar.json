@@ -1537,8 +1537,9 @@
 },
 "-X": {
 "ar": "بيطبع الحزمة هيكس.",
-"src": "-X[X] options are used.",
-"v": "help"
+"src": "Print each packet in hex and ASCII.",
+"v": "help",
+"sum": true
 },
 "-v": {
 "ar": "بيطبع تفاصيل أكتر.",
@@ -1547,28 +1548,39 @@
 },
 "port {port=80}": {
 "ar": "بيفلتر على بورت.",
-"src": "port login on csam. The S indicates that the SYN flag was set.",
-"v": "help"
+"src": "Keep only packets whose port matches.",
+"v": "help",
+"sum": true
 },
 "tcp": {
-"ar": "بيصوّر `TCP` بس.",
-"src": "tcpdump -n 'tcp[tcpflags] & (tcp-syn|tcp-fin) != 0'",
-"v": "help"
+"ar": "بيصور `TCP` بس.",
+"src": "Keep TCP packets only.",
+"v": "help",
+"sum": true
 },
 "-c {count=100}": {
 "ar": "بيقف بعد العدد ده من الحزم.",
-"src": "-c count — Exit after receiving or reading count packets. If the",
-"v": "help"
+"src": "Stop after receiving or reading count packets.",
+"v": "help",
+"sum": true
 },
 "-w {file=capture.pcap}": {
 "ar": "بيحفظ الحزم في ملف.",
-"src": "-w file — Write the raw packets to file rather than parsing and",
-"v": "help"
+"src": "Write the raw packets to file instead of printing them.",
+"v": "help",
+"sum": true
 },
 "-r {file=capture.pcap}": {
 "ar": "بيقرا من ملف محفوظ.",
-"src": "-r file — Read packets from file (which was created with the -w",
-"v": "help"
+"src": "Read packets from a file made earlier with -w.",
+"v": "help",
+"sum": true
+},
+"udp": {
+"ar": "بيصور `UDP` بس.",
+"src": "Keep UDP packets only.",
+"v": "help",
+"sum": true
 }
 },
 "net:33": {
@@ -1646,13 +1658,15 @@
 },
 "--script {script=vuln}": {
 "ar": "بيشغّل سكربتات فحص الثغرات.",
-"src": "--script=<Lua scripts>: <Lua scripts> is a comma separated list of",
-"v": "help"
+"src": "Run the named Lua scripts against the target.",
+"v": "help",
+"sum": true
 },
 "-oN {file=scan.txt}": {
 "ar": "بيحفظ النتيجة في ملف نصي.",
-"src": "-oN/-oX/-oS/-oG <file>: Output scan in normal, XML, s|<rIpt kIddi3,",
-"v": "help"
+"src": "Write the result to a file in normal output.",
+"v": "help",
+"sum": true
 }
 },
 "net:38": {
@@ -1671,10 +1685,11 @@
 "src": "-k --show-features --show-offload",
 "v": "help"
 },
-"-s {iface} speed {speed=1000} duplex full autoneg off": {
+"-s": {
 "ar": "بيضبط السرعة والاتجاه.",
 "src": "-s --change",
-"v": "help"
+"v": "help",
+"chip": "-s"
 }
 }
 },
