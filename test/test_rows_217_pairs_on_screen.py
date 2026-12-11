@@ -219,6 +219,77 @@ ar_hay += "\n" + "\n".join(data_texts_ar)
 en_hay += "\n" + "\n".join(data_texts_en)
 print("   stage 3 added %d Arabic and %d English texts" % (len(data_texts_ar), len(data_texts_en)))
 
+# ---- stage 4: the certificate summary needs a real certificate ----
+cert_texts_ar, cert_texts_en = [], []
+try:
+    import subprocess, tempfile as _tf, time as _time
+    d4 = _tf.mkdtemp(prefix="r217cert-")
+    key = os.path.join(d4, "k.pem"); crt = os.path.join(d4, "c.pem")
+    subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "400",
+                    "-subj", "/CN=zcode.test/O=Z Code", "-keyout", key, "-out", crt],
+                   capture_output=True, timeout=60)
+    from PyQt5.QtWidgets import QFileDialog as _QFD
+    from zcode.cryptopanel import CryptoPanel
+    for lang, bucket in (("ar", cert_texts_ar), ("en", cert_texts_en)):
+        w.set_language(lang); app.processEvents()
+        pg = CryptoPanel(); pg.resize(1000, 700); pg.show(); app.processEvents()
+        pg.tabs.setCurrentWidget(pg.certs); app.processEvents()
+        _QFD.getOpenFileName = staticmethod(lambda *a, **k: (crt, ""))
+        pg.certs.open_file()
+        deadline = _time.time() + 15
+        while _time.time() < deadline:
+            app.processEvents(); _time.sleep(0.05)
+            if "Subject" in pg.certs.summary.text() or "الموضوع" in pg.certs.summary.text():
+                break
+        app.processEvents()
+        print("   stage 4: certificate summary in %s -> %r" % (lang, pg.certs.summary.text()[:70]))
+        walk(pg, bucket)
+        pg.close()
+except Exception as e:
+    print("   stage 4: certificate page could not be driven (%s: %s)" % (type(e).__name__, e))
+ar_hay += "\n" + "\n".join(cert_texts_ar)
+en_hay += "\n" + "\n".join(cert_texts_en)
+print("   stage 4 added %d Arabic and %d English texts" % (len(cert_texts_ar), len(cert_texts_en)))
+
+# ---- stage 5: the HTTP client needs a real response ----
+http_texts_ar, http_texts_en = [], []
+try:
+    import http.server, threading, socket, functools, time as _t2
+    from zcode.httpclient import HttpClient
+    body = b'{"ok": true, "note": "zcode"}'
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        def log_message(self, *a):
+            pass
+    srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+    port = srv.server_address[1]
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    for lang, bucket in (("ar", http_texts_ar), ("en", http_texts_en)):
+        w.set_language(lang); app.processEvents()
+        pg = HttpClient(); pg.resize(1000, 700); pg.show(); app.processEvents()
+        pg.url.setText("http://127.0.0.1:%d/x" % port)
+        pg.send()
+        deadline = _t2.time() + 20
+        while _t2.time() < deadline:
+            app.processEvents(); _t2.sleep(0.05)
+            if "HTTP " in pg.status.text() and ("bytes" in pg.status.text() or "بايت" in pg.status.text()):
+                break
+        app.processEvents()
+        print("   stage 5: status in %s -> %r" % (lang, pg.status.text()[:70]))
+        walk(pg, bucket)
+        pg.close()
+    srv.shutdown()
+except Exception as e:
+    print("   stage 5: http client could not be driven (%s: %s)" % (type(e).__name__, e))
+ar_hay += "\n" + "\n".join(http_texts_ar)
+en_hay += "\n" + "\n".join(http_texts_en)
+print("   stage 5 added %d Arabic and %d English texts" % (len(http_texts_ar), len(http_texts_en)))
+
 missing = []
 checked = []
 for pair in PAIRS:
@@ -238,8 +309,10 @@ check("217 every pair's Arabic half is on screen in Arabic mode",
       [p for p, a, e in missing if not a], [])
 check("217 every pair's English half is on screen in English mode",
       [p for p, a, e in missing if not e], [])
-print("   pairs with something literal to look for: %d of %d (the rest carry only placeholders)"
-      % (len(checked), len(PAIRS)))
+found = len(checked) - len(missing)
+print("   ON SCREEN: %d of %d pairs that have something literal (of %d pairs in the five batches)"
+      % (found, len(checked), len(PAIRS)))
+print("   still on the lints: %s" % (", ".join(p.split(" | ")[0][:28] for p, a, e in missing) or "none"))
 check("217 every pair that can be looked for was found on screen", len(checked) - len(missing), len(checked))
 
 print("\n%s  (%d failures)" % ("ALL GREEN" if not fails else "FAILED: " + ", ".join(fails), len(fails)))

@@ -283,3 +283,9 @@
 - The first number (16 of 30) was inflated by pairs the matcher SKIPPED (shorter than 3 literal characters) but still counted as found. Lesson 5 again: the checker lies more often than the code.
 - Now: 29 of 30 pairs have something literal to look for (the 30th is placeholders only); 12 are on screen, 17 rest on live data (packet flow, cluster, HTTP response, drawing, diff, certificate, vagrant project, query, edited placeholder, a server that refuses USE).
 - The test fails on anything not found, so the remaining list is printed by the run itself.
+
+## 00:30 — row 217: 13 of 29, now with a real certificate and a real HTTP response
+- Stage 4: `openssl req -x509` self-signed cert -> CertInspector via `open_file()`; summary reads «الموضوع: CN = zcode.test» in Arabic and «Subject: CN = zcode.test» in English.
+- Stage 5: local `http.server` + real `HttpClient.send()` -> «HTTP 200 — 29 بايت» / «HTTP 200 — 29 bytes».
+- Stage 3: `FileDiffPage` on two real files (the unchanged-lines pair still needs a bigger diff).
+- Committed test prints "ON SCREEN: 13 of 29" and names the 16 still on the lints.
