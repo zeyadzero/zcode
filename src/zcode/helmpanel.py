@@ -18,6 +18,7 @@ from PyQt5.QtWidgets import (QHeaderView, QWidget, QVBoxLayout, QHBoxLayout, QLa
 
 from .cliwidgets import CliRunner, make_output
 from .i18n import T, set_textT
+from . import confirm
 
 
 def _which_or_local(name, which=shutil.which):
@@ -218,10 +219,10 @@ class _Base(QWidget):
 
     def confirm_cluster(self, cmdline):
         ctx = self.ctx or T("unknown | غير معروف")
-        return QMessageBox.question(
+        return confirm.ask(
             self, "Z Code",
             T("This changes the cluster.\n\nContext: %s\nCommand: %s\n\nRun it? | سيغيّر العنقود (cluster).\n\n"
-              "السياق: %s\nالأمر: %s\n\nتنفذه؟") % (ctx, cmdline)) == QMessageBox.Yes
+              "السياق: %s\nالأمر: %s\n\nتنفذه؟") % (ctx, cmdline))
 
     def run_cli(self, job, prog, args, quiet=False):
         path = _which_or_local(prog, self._which)
@@ -461,7 +462,7 @@ class HelmPage(_Base):
     def repo_remove(self):
         it = self.repos.currentItem()
         a = helm_cmd("repo-remove", name=it.text(0)) if it else None
-        if a and QMessageBox.question(self, "Z Code", T("Remove repo %s? | تشيل الريبو %s؟" % (it.text(0), it.text(0)))) == QMessageBox.Yes:
+        if a and confirm.ask(self, "Z Code", T("Remove repo %s? | تشيل الريبو %s؟" % (it.text(0), it.text(0)))):
             self.run_cli("repo-remove", "helm", a)
             self.refresh()
 

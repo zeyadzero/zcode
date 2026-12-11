@@ -17,6 +17,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushBut
 from . import devcmd_engine as E
 from .devcmd import theme, I, L, bidi, split_pair
 from .i18n import current_lang
+from . import confirm
 
 CSS = """
 #tlRoot { background: @bg; }
@@ -376,9 +377,8 @@ class TemplateLibrary(QWidget):
         self._done(path)
 
     def _overwrite(self, what):
-        r = QMessageBox.question(self, I("tplTitle"), I("tplOver") + str(what),
-                                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
-        return r == QMessageBox.Yes
+        r = confirm.ask(self, I("tplTitle"), I("tplOver") + str(what))
+        return r
 
     def _done(self, path):
         from .savefeedback import saved

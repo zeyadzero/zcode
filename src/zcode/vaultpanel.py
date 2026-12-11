@@ -12,6 +12,7 @@ from PyQt5.QtWidgets import (QApplication, QDialog, QDialogButtonBox,
 
 from .i18n import T, set_textT, plural_pair
 from .vaultstore import VaultStore, have_crypto
+from . import confirm
 
 def _count_pair(n):
     """'1 entry' / '2 entries', and the Arabic that goes with the number."""
@@ -310,11 +311,10 @@ class VaultPage(QWidget):
         if not name:
             return
         self._touch()
-        r = QMessageBox.question(
+        r = confirm.ask(
             self, "Z Code",
-            T("Delete '%s' from the vault? | أحذف '%s' من الخزنة؟" % (name, name)),
-            QMessageBox.Yes | QMessageBox.No)
-        if r != QMessageBox.Yes:
+            T("Delete '%s' from the vault? | أحذف '%s' من الخزنة؟" % (name, name)))
+        if not r:
             return
         if self.store.remove(name):
             self._revealed.discard(name)

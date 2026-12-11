@@ -113,5 +113,32 @@ firewallpanel._confirm(None, ["ufw", "allow", "22"])
 ck(asked and "ufw allow 22" in asked[0], "the question shows the exact command it will run",
    asked[0][-40:] if asked else "nothing asked")
 
+# --- the whole tree, not one batch: a file that asks through the app's dialog must not
+# compare the answer to the stock box's constants anywhere. Two files did exactly that after
+# their call was converted - helmpanel's cluster confirmation and webservers' privileged
+# command - and both then read every answer as "no", so the action never ran at all.
+import glob as _glob
+mixing = []
+asking = 0
+for f in sorted(_glob.glob(os.path.join(SRC, "zcode", "*.py"))):
+    t = io.open(f, encoding="utf-8").read()
+    if "confirm.ask(" not in t:
+        continue
+    asking += 1
+    if "QMessageBox.Yes" in t or "QMessageBox.No" in t:
+        mixing.append(os.path.basename(f))
+ck(not mixing, "no file asks through the app's dialog and still compares to QMessageBox.Yes/No",
+   ",".join(mixing))
+ck(asking >= 24, "every panel that asks goes through the app's dialog", "%d files" % asking)
+ck("QMessageBox.question(" not in "".join(
+    io.open(f, encoding="utf-8").read() for f in _glob.glob(os.path.join(SRC, "zcode", "*.py"))
+    if not f.endswith("msgbox.py")),
+   "no stock question box is called anywhere in the tree except the legacy helper")
+# and the two that read every answer as "no" before this slice: named, so a revert shows up
+for _f in ("helmpanel.py", "webservers.py"):
+    _t = io.open(os.path.join(SRC, "zcode", _f), encoding="utf-8").read()
+    ck("confirm.ask(" in _t and "QMessageBox.Yes" not in _t,
+       "%s reads the answer as a plain yes/no" % _f)
+
 print("%d checks, %d failed" % (n, bad))
 sys.exit(1 if bad else 0)

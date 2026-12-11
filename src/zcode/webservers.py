@@ -29,6 +29,7 @@ NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_\-\.]{0,80}$")
 
 
 from .i18n import pick, current_lang
+from . import confirm
 
 
 def valid_domain(s):
@@ -366,9 +367,8 @@ class ServerPage(QWidget):
         if cmd is None:
             self.runner.log("Invalid name. | الاسم غلط.")
             return False
-        if QMessageBox.question(self, "Z Code", T("Run this in the terminal (you type the sudo password there)?\n\n%s | "
-                                                  "تشغيل هذا الأمر في الطرفية (ستكتب كلمة مرور sudo هناك)؟\n\n%s") % cmd) \
-                != QMessageBox.Yes:
+        if confirm.ask(self, "Z Code", T("Run this in the terminal (you type the sudo password there)?\n\n%s | "
+                                                  "تشغيل هذا الأمر في الطرفية (ستكتب كلمة مرور sudo هناك)؟\n\n%s") % cmd):
             return False
         self.run_in_terminal(cmd)
         return True

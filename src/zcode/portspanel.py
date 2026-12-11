@@ -63,6 +63,7 @@ def _processes():
 
 
 from .hint import need, say
+from . import confirm
 
 
 class PortsPanel(QWidget):
@@ -152,10 +153,9 @@ class PortsPanel(QWidget):
                     "This row has no process id to stop (it may belong to another user). | "
                     "هذا السطر لا يحتوي على رقم عملية يمكن إنهاؤها (قد يكون لمستخدم آخر)."):
             return
-        r = QMessageBox.question(self, "Z Code",
-                                 f"أُنهي العملية PID {pid.text()}؟ | kill it?",
-                                 QMessageBox.Yes | QMessageBox.No)
-        if r == QMessageBox.Yes:
+        r = confirm.ask(self, "Z Code",
+                                 f"أُنهي العملية PID {pid.text()}؟ | kill it?")
+        if r:
             try:
                 os.kill(int(pid.text()), signal.SIGTERM)
                 say(self, "Sent stop signal to PID %s. | أُرسلت إشارة إيقاف إلى PID %s." % (pid.text(), pid.text()))

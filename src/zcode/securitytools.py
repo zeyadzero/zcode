@@ -19,6 +19,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
 
 from .cliwidgets import CliRunner, make_output
 from .i18n import T
+from . import confirm
 import shutil
 
 SEV_ORDER = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3, "UNKNOWN": 4}
@@ -439,8 +440,8 @@ class SecurityTools(QWidget):
     def vault_reveal(self):
         if not self._vault_data:
             return
-        r = QMessageBox.question(self, "Vault", "Show secret values on screen? | تظهر القيم؟")
-        if r == QMessageBox.Yes:
+        r = confirm.ask(self, "Vault", "Show secret values on screen? | تظهر القيم؟")
+        if r:
             self._fill_vault_data(True)
 
     def vault_put(self):
@@ -455,7 +456,7 @@ class SecurityTools(QWidget):
         if not re.fullmatch(r"[A-Za-z0-9_.-]+", k):
             self.v_info.setText(T("Invalid key name. | اسم مفتاح غير صالح"))
             return
-        if QMessageBox.question(self, "Vault", "Write key '%s' to %s? This changes the secret. | تكتب؟" % (k, p)) != QMessageBox.Yes:
+        if confirm.ask(self, "Vault", "Write key '%s' to %s? This changes the secret. | تكتب؟" % (k, p)):
             return
         # value goes through stdin as JSON, never on the command line
         self.runner.run("v-put", "vault", ["kv", "patch", p, "-"] if self._vault_data else ["kv", "put", p, "-"],

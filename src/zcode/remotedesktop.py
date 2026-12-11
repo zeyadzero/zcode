@@ -25,6 +25,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QFormLayout, QLa
 
 from .i18n import T, set_textT
 from .hint import need, say
+from . import confirm
 
 RDP_CLIENTS = ("xfreerdp3", "xfreerdp", "rdesktop", "remmina")
 VNC_CLIENTS = ("vncviewer", "xtigervncviewer", "remmina", "krdc")
@@ -556,7 +557,7 @@ class RemotePanel(QWidget):
         if not need(self, 0 <= row < len(self.profiles),
                     "Pick a saved connection to delete. | اختر اتصالًا محفوظًا لحذفه."):
             return
-        if QMessageBox.question(self, "Z Code", "Delete this saved connection? | حذف هذا الاتصال؟") != QMessageBox.Yes:
+        if confirm.ask(self, "Z Code", "Delete this saved connection? | حذف هذا الاتصال؟"):
             return
         del self.profiles[row]
         save_profiles(self.profiles, self._cfg)

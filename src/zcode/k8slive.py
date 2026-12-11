@@ -14,6 +14,7 @@ from PyQt5.QtCore import Qt, QTimer, QProcess, pyqtSignal
 from .i18n import T
 from PyQt5.QtGui import QFont
 from .panels import CmdRunner, OutputBox, K8sPanel, _which
+from . import confirm
 
 
 def parse_pods(out):
@@ -168,10 +169,10 @@ class LivePage(CmdRunner):
         n = self._sel()
         if not n:
             return
-        r = QMessageBox.question(
+        r = confirm.ask(
             self, "Delete pod | حذف البود",
             "This runs: kubectl delete pod %s -n %s | سينفّذ: الأمر أعلاه. سيُحذف Pod" % (n, self._ns()))
-        if r == QMessageBox.Yes:
+        if r:
             self.run(["kubectl", "delete", "pod", n, "-n", self._ns()],
                      on_done=lambda o, c: (self.out.setPlainText(o), self.refresh()))
 

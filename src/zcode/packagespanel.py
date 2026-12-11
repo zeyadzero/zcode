@@ -14,6 +14,7 @@ import sys
 
 from PyQt5.QtCore import Qt, QProcess, QProcessEnvironment
 from .i18n import T
+from . import confirm
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
                              QPushButton, QComboBox, QLineEdit, QTreeWidget,
                              QTreeWidgetItem, QPlainTextEdit, QMessageBox,
@@ -491,9 +492,9 @@ class PackagesPanel(QWidget):
                 "Go has no uninstall. Remove the import from your code, then Z Code runs 'go mod tidy'. | "
                 "امسح الـ import من الكود وبعدين بنشغل go mod tidy.")
         else:
-            r = QMessageBox.question(self, "Uninstall | حذف",
+            r = confirm.ask(self, "Uninstall | حذف",
                                      "Uninstall %s? | تحذف %s؟" % (names[0], names[0]))
-            if r != QMessageBox.Yes:
+            if not r:
                 return
         prog, args = uninstall_cmd(eco, project, names[0])
         self._start("uninstall", prog, args, project)

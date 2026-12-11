@@ -78,6 +78,7 @@ from .netpanel import NetworkTabsPanel
 from .monitor import MonitorTabsPanel
 from .snippetpanel import SnippetTabsPanel
 from .toolbox import ToolboxPanel
+from . import confirm
 from .prompanel import MetricsPanel
 from .diffpanel import DiffPanel
 from .envmanager import EnvManager
@@ -2389,10 +2390,9 @@ class MainWindow(HubHost, QMainWindow):
             return
         w = g.widget(i)
         if isinstance(w, CodeEditor) and w.isModified():
-            r = QMessageBox.question(self, "Z Code",
-                                     "الملف معدّل وغير محفوظ. هل تريد إغلاقه دون حفظ؟ | Close without saving?",
-                                     QMessageBox.Yes | QMessageBox.No)
-            if r != QMessageBox.Yes:
+            r = confirm.ask(self, "Z Code",
+                                     "الملف معدّل وغير محفوظ. هل تريد إغلاقه دون حفظ؟ | Close without saving?")
+            if not r:
                 return
             if w.file_path:
                 self.recovery.clear(w.file_path)  # discarded on purpose: nothing to recover

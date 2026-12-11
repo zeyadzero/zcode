@@ -12,6 +12,7 @@ from PyQt5.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QLineEdit, QListWid
 
 from . import remotefs
 from .i18n import T, set_textT
+from . import confirm
 
 
 class _MetaDelegate(QStyledItemDelegate):
@@ -614,10 +615,10 @@ class WorkspacePanel(QWidget):
         if confirm:
             from PyQt5.QtWidgets import QMessageBox
             nm = posixpath.basename(sel[0])
-            r = QMessageBox.question(self, "Z Code", T("Delete %s from %s? This cannot be undone. | "
+            r = confirm.ask(self, "Z Code", T("Delete %s from %s? This cannot be undone. | "
                                                        "حذف %s من %s؟ لا يمكن التراجع." % (nm, self.target.label(),
                                                                                     nm, self.target.label())))
-            if r != QMessageBox.Yes:
+            if not r:
                 return
         t, p = self.target, posixpath.join(self.cwd, sel[0])
         if p.rstrip("/") in ("", "/"):

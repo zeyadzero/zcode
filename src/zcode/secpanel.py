@@ -21,6 +21,7 @@ from .vaultpanel import VaultPage as LocalVaultPage
 from .panels import CmdRunner, OutputBox
 from .securityscan import SecurityScanPanel
 from .securitytools import SecurityTools, trivy_cmd, parse_trivy, severity_counts
+from . import confirm
 
 
 # ---------- pure parsers (unit-tested) ----------
@@ -267,11 +268,10 @@ class VaultPage(QWidget):
             self.status.setText(T("pick an existing file first | اختر ملفًا موجودًا أولًا"))
             return
         cmd = " ".join(args)
-        r = QMessageBox.question(
+        r = confirm.ask(
             self, "Z Code",
-            T("Run this in the terminal? | تشغيل هذا الأمر في الطرفية؟") + "\n\n" + cmd,
-            QMessageBox.Yes | QMessageBox.No)
-        if r == QMessageBox.Yes:
+            T("Run this in the terminal? | تشغيل هذا الأمر في الطرفية؟") + "\n\n" + cmd)
+        if r:
             self._term(args)
 
 

@@ -804,9 +804,9 @@ class VagrantPanel(QWidget):
 
     def destroy(self):
         t = self._target() or "all machines in this project | كل الأجهزة"
-        r = QMessageBox.question(self, "Destroy | حذف الجهاز الافتراضي",
+        r = confirm.ask(self, "Destroy | حذف الجهاز الافتراضي",
                                  "Destroy %s? This deletes the VM and its disk. | سيُحذف %s وقرصه. هل تريد المتابعة؟" % (t, t))
-        if r == QMessageBox.Yes:
+        if r:
             self._run("destroy", machine_cmd("destroy", self._target()))
 
     def ssh(self):
@@ -898,7 +898,7 @@ class VagrantPanel(QWidget):
 
     def box_remove(self):
         n = self._box()
-        if n and QMessageBox.question(self, "box remove", "Remove box %s? | تمسح الصندوق؟" % n) == QMessageBox.Yes:
+        if n and confirm.ask(self, "box remove", "Remove box %s? | تمسح الصندوق؟" % n):
             self._run("box-remove", box_cmd("remove", n))
 
     def box_update(self):
