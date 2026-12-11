@@ -177,6 +177,11 @@ if tab is not None:
     ck("SUDO_READ:" + PW in seen,
        "sudo that asks for a password read it from the tab itself",
        repr([l for l in seen.splitlines() if "SUDO_READ" in l][-2:]))
+    # real sudo turns the tty's echo off while it reads. If the password is on the
+    # screen, echo-off did not travel through our pty - that is a real defect.
+    leaked = [l for l in seen.splitlines() if PW in l and "SUDO_READ" not in l]
+    ck(not leaked, "the password sudo read never appeared on the tab (echo was off)",
+       repr(leaked[:2]))
 
 mw.close()
 print("%d checks, %d failed" % (n, bad))

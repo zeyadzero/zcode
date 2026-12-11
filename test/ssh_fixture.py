@@ -35,10 +35,28 @@ if not os.path.exists(CLIENT_KEY):
 AUTH_KEY = open(CLIENT_KEY + ".pub").read().split()[1]
 
 _BINS = {}
-SUDO_OK = ('#!/bin/sh\n'
-           'if [ "$1" = "-n" ]; then shift; touch "$HOME/.sudo_used"; exec "$@"; fi\n'
-           'if [ "$1" = "-S" ]; then shift; read -r P; echo "SUDO_READ:$P"; exit 0; fi\n'
-           'touch "$HOME/.sudo_used"\nexec "$@"\n')
+# The -S branch turns the tty's echo off while it reads, the way real sudo does,
+# so the picture can answer one question: does echo-off travel through our pty?
+SUDO_OK = """#!/usr/bin/env python3
+import os, sys, termios
+a = sys.argv[1:]
+if a and a[0] == "-n":
+    open(os.path.join(os.environ["HOME"], ".sudo_used"), "a").close()
+    os.execvp(a[1], a[1:])
+if a and a[0] == "-S":
+    fd = sys.stdin.fileno()
+    old = termios.tcgetattr(fd)
+    new = termios.tcgetattr(fd)
+    new[3] &= ~termios.ECHO
+    try:
+        termios.tcsetattr(fd, termios.TCSANOW, new)
+        line = sys.stdin.readline().strip()
+    finally:
+        termios.tcsetattr(fd, termios.TCSANOW, old)
+    print("SUDO_READ:" + line)
+    sys.exit(0)
+os.execvp(a[0], a)
+"""
 for _name, _body in (("ok", SUDO_OK),
                      ("password", "#!/bin/sh\necho 'sudo: a password is required' >&2\nexit 1\n")):
     _d = os.path.join(_KEYS, "bin_" + _name)
