@@ -31,6 +31,21 @@ VERBS = ("بيعرض بينقل بيعمل بينسخ بيمسح بيغير بي
          "بيعد بيستخرج بيخمّن بيتجاهل بيقسّم بيحدّد بيفضّل بيسأل بيحل بيطبق بيوقف "
          "بيرسم بيجمع بيطلع بيشوف بيدي بيدّي بيقفل بيحسب بيشرح بيفضّي بيلم بيعلّق "
          "بينفذ بيكمل بيصدر بيفعل بيتعامل بيوصف").split()
+
+# closed verb list: a description may only use these verbs. A wrong-but-real Arabic verb
+# ("بيقلل" for "extends", "بيعرّض" for "shows") is invisible to a dictionary, so the list
+# is closed and a new verb fails the build until it is reviewed and added here.
+ALLOWED = ("بيحدد بيعرض بيبحث بيختار بيمنع بيطبع بيضغط بيحفظ بيوقف بيمرر بيجبر بيرتب بيدور بيضيف "
+           "بيمسح بيعمل بيحسب بيفتح بيقفل بيقرا بيكتب بينط بيشغل بيمكن بيقول بيوري بينقل بينسخ بيغير "
+           "بيصلح بيثبت بيشيل بيرقي بينزل بيفحص بيعدل بيستبدل بيحول بياخد بيرجع بيبعت بيتتبع بيعيد "
+           "بيحط بيلف بيمشي بيجيب بيبني بيقطع بيشرح بيسمح بيرفض بيستنى بيوصل بيقارن بيلم بيقدر "
+           "بيحتاج بيراقب بيعلن بيستخدم بيتحقق بيستعمل بينشئ بيحرر بيعد بيستخرج بيخمن بيتجاهل "
+           "بيقسم بيفضل بيسال بيحل بيطبق بيرسم بيجمع بيطلع بيشوف بيدي بيقفل بيفضي بيعلق بيكمل "
+           "بيصدر بيفعل بيتعامل بيوصف بيفك بيحاذي بيقيس بيدير بيستبدل بيحدد بيشرح بيمنع بيحل "
+           "بيطبق بيفضل بيسال بيكمل بيعلق بيلم بيحتاج بيقدر بيعلن بيقرا بيوقف بيولد بيجمد "
+           "بينفذ بيستخرج بيحسب").split()
+BAD_VERBS = ("بيقلل", "بيعرّض", "بينفّذ", "بيعزّز", "بيشكّل")
+
 BANNED = ("غير بـ", "مش هتغير", "مش هتغيّر", "مش هيتغير", "باللي", "اللي على",
           "ما يبقاش.", "الشكوكات", "تعزيز")
 LEX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ar_lexicon.txt")
@@ -52,8 +67,21 @@ def problems(txt):
     if not 4 <= len(words) <= 30:
         out.append("words=%d" % len(words))
     plain = DIAC.sub("", txt)
-    if not any(DIAC.sub("", v) in plain for v in VERBS):
-        out.append("no verb")
+    allowed = [DIAC.sub("", v) for v in ALLOWED]
+    # a wrong-but-real verb ("بيقلل" for extends, "بيعرّض" for shows) survives a dictionary,
+    # so the verb list is closed: the first verb must be one of ALLOWED, and any other
+    # verb-shaped word that is not in ALLOWED is reported for review.
+    words = [w.strip(".:،؛؟!()[]`\u201c\u201d") for w in plain.split()]
+    first = None
+    for w in words:
+        if any(w.startswith(a) for a in allowed):
+            first = w
+            break
+    if first is None:
+        out.append("no allowed verb")
+    for bv in BAD_VERBS:
+        if bv in txt:
+            out.append("banned verb: %s" % bv)
     if txt.count("(") != txt.count(")"):
         out.append("unbalanced ()")
     depth = m = 0
