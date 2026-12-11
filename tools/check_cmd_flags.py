@@ -98,7 +98,8 @@ def main(argv):
         found = set(m.group(1) for m in FLAG.finditer(text))
         for key, val in fl.items():
             tot += 1
-            base = re.split(r"[ {=]", key)[0]
+            m0 = re.match(r"(--?[A-Za-z][\w-]*)", key)
+            base = m0.group(1) if m0 else re.split(r"[ {=]", key)[0]
             src = (val.get("src") or "")
             claims = val.get("v", "unverified")
             if re.search(r"(?<![\w-])" + re.escape(base) + r"(?![\w-])", text):

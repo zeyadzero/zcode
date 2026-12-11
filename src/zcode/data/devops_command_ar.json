@@ -207,7 +207,7 @@
 "dnf:48": "الأمر ده بيبني حزمة `rpm` من ملف `spec`. و`-ba` بيبني المصدر والثنائي، و`-bb` الثنائي بس، وبيجي من حزمة `rpm-build`.",
 "dnf:49": "الأمر ده بيعمل مستودع محلي من مجلد فيه حزم. و`--update` بيضيف الجديد بس، وبيجي من حزمة `createrepo-c`.",
 "dnf:26": "الأمر ده بيضيف مستودع من ملف إعداده على رابط. الأمر ده بيجي من حزمة `dnf-plugins-core` مش من `dnf` نفسه، فلو الحزمة مش متسطبة الأمر مش هيتلاقى.",
-"dnf:50": "الأمر ده بيسجّل الجهاز في شبكة `Red Hat` عشان تقدر تنزّل حزم مدفوعة. محتاج حساب، وبيجي من حزمة `subscription-manager`.",
+"dnf:50": "الأمر ده بيسجّل الجهاز في شبكة `Red Hat` عشان تنزّل حزم مدفوعة، وبيجي من حزمة `subscription-manager`. كلمة السر بتتكتب في الأمر وبتفضل في تاريخ الشل، فاستخدم `--activationkey` لو عندك.",
 "dnf:51": "الأمر ده بيعرض حالة الاشتراك والمستودعات المتاحة للحساب. وبيجي من حزمة `subscription-manager`.",
 "dnf:52": "الأمر ده بيقفل الجهاز على إصدار توزيعة معيّن زي `9.4` فمش هيتخطاه في الترقية.",
 "dnf:53": "الأمر ده بيشغّل واجهة `yum` القديمة اللي بتعمل نفس شغل `dnf`. موجود للتوافق مع سكربتات قديمة بس.",
@@ -415,6 +415,10 @@
 "ar": "بيشغّل التعبيرات النمطية الموسّعة زي `+` و`?`.",
 "src": "-E, -r, --regexp-extended",
 "v": "help"
+},
+"-i.bak": {
+"src": "-i[SUFFIX], --in-place[=SUFFIX]",
+"v": "help"
 }
 },
 "linux:39": {
@@ -458,6 +462,26 @@
 "-o ServerAliveInterval={secs=60}": {
 "ar": "بيبعت نبضة كل عدد الثواني عشان الاتصال ما يقطعش لو ساكت فترة.",
 "src": "[-l login_name] [-m mac_spec] [-O ctl_cmd] [-o option] [-p port]",
+"v": "help"
+},
+"-v": {
+"src": "-v Verbose mode. Causes ssh to print debugging messages",
+"v": "help"
+},
+"-X": {
+"src": "-X Enables X11 forwarding. This can also be specified on a",
+"v": "help"
+},
+"-A": {
+"src": "-A Enables forwarding of connections from an authentication",
+"v": "help"
+},
+"-t": {
+"src": "-t Force pseudo-terminal allocation. This can be used to",
+"v": "help"
+},
+"-C": {
+"src": "-C Requests compression of all data (including stdin, stdout,",
 "v": "help"
 }
 },
@@ -1142,39 +1166,91 @@
 "net:0": {
 "-br": {
 "ar": "بيعرض جدول مختصر بدل التفاصيل.",
-"src": "-l[oops] { maximum-addr-flush-attempts } | -br[ief] |",
+"src": "-br, -brief",
 "v": "help"
 },
 "-4": {
 "ar": "بيعرض عناوين `IPv4` بس.",
-"src": "-4 | -6 | -M | -B | -0 |",
+"src": "-4 shortcut for -family inet.",
 "v": "help"
 },
 "-6": {
 "ar": "بيعرض عناوين `IPv6` بس.",
-"src": "-4 | -6 | -M | -B | -0 |",
+"src": "-6 shortcut for -family inet6.",
 "v": "help"
 },
 "-s": {
 "ar": "بيضيف إحصائيات المرور لكل واجهة.",
-"src": "OPTIONS := { -V[ersion] | -s[tatistics] | -d[etails] | -r[esolve] |",
+"src": "-s, -stats, -statistics",
 "v": "help"
 },
 "-c": {
 "ar": "بيضيف ألوان للمخرَج.",
-"src": "-c[olor]}",
+"src": "-c[color][={always|auto|never}",
 "v": "help"
 }
 },
 "net:3": {
 "-s": {
 "ar": "بيضيف إحصائيات المرور للواجهة.",
-"src": "OPTIONS := { -V[ersion] | -s[tatistics] | -d[etails] | -r[esolve] |",
+"src": "-s, -stats, -statistics",
 "v": "help"
 },
 "-br": {
 "ar": "بيعرض سطر مختصر لكل واجهة.",
-"src": "-l[oops] { maximum-addr-flush-attempts } | -br[ief] |",
+"src": "-br, -brief",
+"v": "help"
+},
+"-4": {
+"src": "-4 shortcut for -family inet.",
+"v": "help"
+},
+"-6": {
+"src": "-6 shortcut for -family inet6.",
+"v": "help"
+},
+"-c": {
+"src": "-c[color][={always|auto|never}",
+"v": "help"
+}
+},
+"linux:56": {
+"aux": {
+"src": "Commands options such as ps -aux are not recommended as it is a",
+"v": "help"
+},
+"--forest": {
+"src": "ASCII art process tree.",
+"v": "help"
+},
+"-u {user}": {
+"src": "-u userlist",
+"v": "help"
+}
+},
+"net:8": {
+"show": {
+"src": "ip route { show | flush } SELECTOR",
+"v": "help"
+}
+},
+"net:9": {
+"dev {dev=eth0}": {
+"src": "dev NAME - is the output device.",
+"v": "help"
+},
+"metric {metric=100}": {
+"src": "metric NUMBER",
+"v": "help"
+}
+},
+"dnf:5": {
+"-r": {
+"src": "-r, --reboothint",
+"v": "help"
+},
+"-s": {
+"src": "-s, --services",
 "v": "help"
 }
 }
