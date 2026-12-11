@@ -20,3 +20,7 @@ timeout 200 python3 test/lazy_i18n_lint.py || { echo "pre-commit: FAILED lazy_i1
 if [ -f /downloads/clipnotes/normalize_register.py ]; then
   python3 /downloads/clipnotes/normalize_register.py --check || { echo "pre-commit: FAILED normalize_register"; exit 1; }
 fi
+# The i18n figure itself (row 81): the audit is the one place that re-derives "how much
+# translation work is left", so it runs on every commit and fails when the number moves
+# without a fix. It prints the same line the master quotes.
+timeout 240 python3 tools/i18n_audit.py --check || { echo "pre-commit: FAILED i18n_audit.py (translation work went up)"; exit 1; }

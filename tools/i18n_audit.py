@@ -382,6 +382,32 @@ def load_allow_py():
     return out
 
 
+BASELINE = 206      # work left when row 81 was closed (0 prose + 0 pair gaps + 206 composed)
+
+
+def check_only(argv):
+    """--check: recompute and fail when the work left is above the recorded baseline.
+
+    Used by tools/pre-commit so the number is measured on every commit, not only when
+    someone remembers to run the audit (row 81).
+    """
+    import io as _io
+    from contextlib import redirect_stdout
+    buf = _io.StringIO()
+    with redirect_stdout(buf):
+        main()
+    line = [l for l in buf.getvalue().splitlines() if l.startswith("WORK =")]
+    print(buf.getvalue().splitlines()[1] if len(buf.getvalue().splitlines()) > 1 else "")
+    print(line[0] if line else "WORK = ?")
+    if not line:
+        return 2
+    left = int(line[0].rsplit("=", 1)[1].strip())
+    if left > BASELINE:
+        print("i18n_audit --check: work left is %d, baseline is %d" % (left, BASELINE))
+        return 1
+    return 0
+
+
 def main():
     pairs = scan_pairs(os.path.join(DATA, "devops_command.json")) + \
         scan_pairs(os.path.join(DATA, "devops_command_ui.json"))
@@ -473,6 +499,10 @@ def main():
         print("\n--- python tokens")
         for r in sorted(token, key=lambda r: (r["file"], r["line"])):
             print("   %s:%d %r" % (r["file"], r["line"], r["text"]))
+
+
+if __name__ == "__main__" and "--check" in sys.argv:
+    sys.exit(check_only(sys.argv))
 
 
 if __name__ == "__main__":
