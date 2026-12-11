@@ -1794,6 +1794,17 @@
 "net:37": "nethogs",
 "net:38": "ethtool",
 "net:39": "network-manager",
-"net:40": "network-manager"
+"net:40": "network-manager",
+"net:41": "network-manager",
+"net:42": "network-manager",
+"net:43": "network-manager",
+"net:44": "network-manager",
+"net:45": "network-manager",
+"net:46": "network-manager",
+"net:47": "network-manager",
+"net:48": "network-manager",
+"net:49": "network-manager",
+"net:50": "netplan.io",
+"net:51": "netplan.io"
 }
 }
