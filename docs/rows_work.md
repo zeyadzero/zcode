@@ -318,3 +318,8 @@
 - `test/test_rows_229_counters.py` (3 checks, 0 failures) on a real DBPanel with a SQLite DB of 2 tables and 7 rows: the tree's connection node reads "shop.db  (SQLite)" and carries no number in brackets.
 - 18 count-bearing labels DO exist in dbclient/dbstudio/dbtabledesign, and they are messages and status lines ("ok (%d rows affected)", "HTTP %d") — the ones the row already reviewed.
 - So the part the row asked to review one by one is a thing that is not in the product; the remaining work on the row is the 18 message labels, which are named with their line numbers by the test.
+
+## 01:22 — row 205: the stuck labels are named (8 of them)
+- `test/test_rows_205_tabs_follow_language.py`: 215 tab labels in each language; 8 stay Arabic in English mode: بصمة · تحويل · تحقق · أشكال · أيقونات · الروابط الخلفية · الوسوم · مخطط الرموز.
+- `hub.py:69` already holds the Arabic→English map for them ("مخطط الرموز" -> "Outline"), so the translation exists and the tab is not renamed on switch. "Google Cloud" is a product name, not a defect.
+- Next block: fix the hub's rename path for those 8 and prove it with the same test.
