@@ -58,14 +58,18 @@ def main(argv):
             tot += 1
             base = re.split(r"[ {]", key)[0]
             src = (val.get("src") or "")
+            claims = val.get("v", "unverified")
             if base in found:
                 ver += 1
-            elif src.startswith("label:"):
-                lab += 1
-            else:
+                if claims != "help":
+                    lie += 1
+                    bad.append((cid, key, "found in docs but marked %s" % claims))
+            elif claims == "help":
                 lie += 1
-                bad.append((cid, key, src[:60]))
-    print("cmd_flags: total=%d verified=%d label_only=%d lie=%d" % (tot, ver, lab, lie))
+                bad.append((cid, key, "marked help but not in the docs: " + src[:50]))
+            else:
+                lab += 1
+    print("cmd_flags: total=%d verified=%d unverified=%d lie=%d" % (tot, ver, lab, lie))
     for b in bad[:20]:
         print("  LIE %-12s %-26s src=%s" % b)
     if "--strict" in argv and lie:

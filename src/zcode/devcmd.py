@@ -1568,6 +1568,12 @@ class CommandCard(QFrame):
                 _ct = "".join(tk["v"] if tk["t"] == "text" else "\u2026" for tk in f["tokens"])
                 _ct = re.sub(r"\s*'?\{[^}]*\}'?", "", _ct).strip()
                 chip = QLabel(_ct)
+                chip.setWordWrap(False)
+                chip.setMaximumWidth(260)
+                if len(_ct) > 18:
+                    _f = chip.font()
+                    _f.setPointSizeF(max(7.5, _f.pointSizeF() - 2.0))
+                    chip.setFont(_f)
                 chip.setObjectName("dcChip")
                 chip.setLayoutDirection(Qt.LeftToRight)
                 row.addWidget(chip)

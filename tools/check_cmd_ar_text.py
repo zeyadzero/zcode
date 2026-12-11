@@ -31,9 +31,17 @@ VERBS = ("بيعرض بينقل بيعمل بينسخ بيمسح بيغير بي
          "بيعد بيستخرج بيخمّن بيتجاهل بيقسّم بيحدّد بيفضّل بيسأل بيحل بيطبق بيوقف "
          "بيرسم بيجمع بيطلع بيشوف بيدي بيدّي بيقفل بيحسب بيشرح بيفضّي بيلم بيعلّق "
          "بينفذ بيكمل بيصدر بيفعل بيتعامل بيوصف").split()
-BANNED = ("غير بـ", "مش هتغير", "مش هتغيّر", "مش هيتغير")
+BANNED = ("غير بـ", "مش هتغير", "مش هتغيّر", "مش هيتغير", "باللي", "اللي على",
+          "ما يبقاش.", "الشكوكات", "تعزيز")
+LEX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ar_lexicon.txt")
+ARW = re.compile("[\u0621-\u064a\u064b-\u0652]+")
 DIAC = re.compile("[\u064b-\u0652\u0670\u0640]")
 LATIN = re.compile(r"[A-Za-z][A-Za-z0-9_.:/=+@-]*")
+
+
+LEXICON = set()
+if os.path.exists(LEX):
+    LEXICON = set(x.strip() for x in open(LEX, encoding="utf-8") if x.strip())
 
 
 def problems(txt):
@@ -69,6 +77,10 @@ def problems(txt):
         out.append("no closing punctuation")
     if "  " in txt:
         out.append("double space")
+    if LEXICON:
+        for w in ARW.findall(txt):
+            if w not in LEXICON:
+                out.append("word not in lexicon: %s" % w)
     return out
 
 
@@ -84,7 +96,10 @@ def main(argv):
             p = problems(ar)
             if p:
                 bad.append((c["id"], p, ar[:70]))
-    print("cmd_ar_text: checked=%d problems=%d" % (done, len(bad)))
+    fl_total = fl_bad = 0
+    for cid, fl in E.data().get("_flags_ar", {}).items() if False else []:
+        pass
+    print("cmd_ar_text: checked=%d problems=%d lexicon=%d" % (done, len(bad), len(LEXICON)))
     for cid, p, txt in bad[:40]:
         print("  %-12s %s | %s" % (cid, ", ".join(p), txt))
     if "--strict" in argv and bad:

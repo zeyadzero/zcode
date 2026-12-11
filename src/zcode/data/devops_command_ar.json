@@ -162,353 +162,436 @@
 "linux:18": {
 "-type f": {
 "ar": "بيبحث في الملفات العادية بس، مش المجلدات.",
-"src": "label: Files only"
+"src": "label: Files only",
+"v": "unverified"
 },
 "-type d": {
 "ar": "بيبحث في المجلدات بس.",
-"src": "label: Dirs only"
+"src": "label: Dirs only",
+"v": "unverified"
 },
 "-name '{pattern=*.log}'": {
 "ar": "بيطابق اسم الملف بحساسية لحالة الحروف.",
-"src": "label: Name (case-sensitive)"
+"src": "label: Name (case-sensitive)",
+"v": "unverified"
 },
 "-iname '{pattern=*.log}'": {
 "ar": "زي `-name` بس بيتجاهل حالة الحروف.",
-"src": "label: Name (ignore case)"
+"src": "label: Name (ignore case)",
+"v": "unverified"
 },
 "-size +{size=100M}": {
 "ar": "بيختار الملفات الأكبر من الحجم المحدد.",
-"src": "label: Larger than"
+"src": "label: Larger than",
+"v": "unverified"
 },
 "-mtime -{days=7}": {
 "ar": "بيختار الملفات اللي اتعدّلت في آخر عدد الأيام المحدد.",
-"src": "label: Modified in last N days"
+"src": "label: Modified in last N days",
+"v": "unverified"
 },
 "-mmin -{mins=60}": {
 "ar": "زي `-mtime` بس بالدقايق.",
-"src": "label: Modified in last N min"
+"src": "label: Modified in last N min",
+"v": "unverified"
 },
 "-user {user}": {
 "ar": "بيختار الملفات اللي مالكها المستخدم ده.",
-"src": "label: Owned by"
+"src": "label: Owned by",
+"v": "unverified"
 },
 "-perm {mode=644}": {
 "ar": "بيختار الملفات اللي صلاحياتها مطابقة للرقم ده.",
-"src": "label: Permissions"
+"src": "label: Permissions",
+"v": "unverified"
 },
 "-maxdepth {depth=2}": {
 "ar": "بيوقف النزول بعد العمق المحدد من المجلد.",
-"src": "label: Max depth"
+"src": "label: Max depth",
+"v": "unverified"
 },
 "-empty": {
 "ar": "بيختار الملفات والمجلدات الفاضية.",
-"src": "label: Empty"
+"src": "label: Empty",
+"v": "unverified"
 },
 "-exec {cmd=ls -l} {} +": {
 "ar": "بينفّذ الأمر ده على كل نتيجة، و`{}` بيتحوّل لاسم الملف.",
-"src": "label: Run command"
+"src": "label: Run command",
+"v": "unverified"
 },
 "-delete": {
 "ar": "بيمسح كل اللي اتطابق، فجرّب من غيره الأول.",
-"src": "label: Delete matches"
+"src": "label: Delete matches",
+"v": "unverified"
 }
 },
 "linux:47": {
 "-c": {
 "ar": "بيعمل أرشيف جديد.",
-"src": "create a new archive"
+"src": "create a new archive",
+"v": "help"
 },
 "-z": {
 "ar": "بيضغط الأرشيف بـ`gzip`.",
-"src": "filter the archive through gzip"
+"src": "filter the archive through gzip",
+"v": "help"
 },
 "-j": {
 "ar": "بيضغط الأرشيف بـ`bzip2`.",
-"src": "filter the archive through bzip2"
+"src": "filter the archive through bzip2",
+"v": "help"
 },
 "-J": {
 "ar": "بيضغط الأرشيف بـ`xz`.",
-"src": "filter the archive through xz"
+"src": "filter the archive through xz",
+"v": "help"
 },
 "-v": {
 "ar": "بيطبع كل ملف وهو بيضيفه للأرشيف.",
-"src": "verbosely list files processed"
+"src": "verbosely list files processed",
+"v": "help"
 },
 "-f": {
 "ar": "بيحدد ملف الأرشيف، والاسم بييجي بعده على طول.",
-"src": "ARCHIVE use archive file or device ARCHIVE"
+"src": "ARCHIVE use archive file or device ARCHIVE",
+"v": "help"
 },
 "--exclude='{pattern=*.log}'": {
 "ar": "بيستثني الملفات اللي تطابق النمط من الأرشيف.",
-"src": "label: Exclude"
+"src": "label: Exclude",
+"v": "unverified"
 },
 "-p": {
 "ar": "بيحافظ على صلاحيات الملفات زي ما هي.",
-"src": "label: Preserve perms"
+"src": "label: Preserve perms",
+"v": "help"
 },
 "--xattrs": {
 "ar": "بيحفظ الخصائص الموسّعة للملفات.",
-"src": "Enable extended attributes support"
+"src": "Enable extended attributes support",
+"v": "help"
 }
 },
 "systemd:0": {
 "-l": {
 "ar": "بيعرض أسماء الوحدات كاملة من غير ما يقصّها.",
-"src": "Don't ellipsize unit names on output"
+"src": "Don't ellipsize unit names on output",
+"v": "help"
 },
 "--no-pager": {
 "ar": "بيطبع المخرَج على طول من غير عارض صفحات.",
-"src": "Do not pipe output into a pager"
+"src": "Do not pipe output into a pager",
+"v": "help"
 },
 "-n {lines=30}": {
 "ar": "بيحدد عدد سطور السجل اللي تتعرض.",
-"src": "INTEGER Number of journal entries to show"
+"src": "INTEGER Number of journal entries to show",
+"v": "help"
 }
 },
 "linux:33": {
 "-F '{sep=:}'": {
 "ar": "بيحدد الفاصل بين الأعمدة في السطر.",
-"src": "label: Field separator"
+"src": "label: Field separator",
+"v": "help"
 }
 },
 "linux:32": {
 "-i": {
 "ar": "بيعدّل الملف نفسه بدل ما يطبع النتيجة على الشاشة.",
-"src": "label: Edit in place"
+"src": "label: Edit in place",
+"v": "unverified"
 },
 "-n": {
 "ar": "بيمنع الطباعة التلقائية، فمش بيطلع غير اللي تكتبه بـ`p`.",
-"src": "label: Quiet"
+"src": "label: Quiet",
+"v": "help"
 },
 "-E": {
 "ar": "بيفعّل التعبيرات النمطية الموسّعة زي `+` و`?`.",
-"src": "label: Extended regex"
+"src": "label: Extended regex",
+"v": "help"
 },
 "-i.bak": {
 "ar": "بيعدّل الملف ويسيب نسخة احتياطية بالامتداد `.bak`.",
-"src": "label: In place with backup"
+"src": "label: In place with backup",
+"v": "unverified"
 }
 },
 "linux:39": {
 "-R": {
 "ar": "بيطبّق التغيير على المجلد وكل اللي جواه.",
-"src": "change files and directories recursively"
+"src": "change files and directories recursively",
+"v": "help"
 },
 "-v": {
 "ar": "بيطبع سطر لكل ملف بيتعامل معاه.",
-"src": "output a diagnostic for every file processed"
+"src": "output a diagnostic for every file processed",
+"v": "help"
 },
 "-c": {
 "ar": "زي `-v` بس بيطبع الملفات اللي اتغيّرت فعلًا.",
-"src": "like verbose but report only when a change is made"
+"src": "like verbose but report only when a change is made",
+"v": "help"
 }
 },
 "users:16": {
 "-p {port=22}": {
 "ar": "بيحدد منفذ الخادم بدل `22`.",
-"src": "[-p port]"
+"src": "[-p port]",
+"v": "help"
 },
 "-i {key=~/.ssh/id_ed25519}": {
 "ar": "بيحدد ملف المفتاح الخاص اللي هيتعرف بيه.",
-"src": "[-i identity_file]"
+"src": "[-i identity_file]",
+"v": "help"
 },
 "-v": {
 "ar": "بيطبع تفاصيل الاتصال خطوة بخطوة.",
-"src": "label: Verbose"
+"src": "label: Verbose",
+"v": "unverified"
 },
 "-X": {
-"ar": "بيفعّل تمرير برامج الرسوميات من الخادم لجهازك.",
-"src": "label: X11 forwarding"
+"ar": "بيمرّر برامج الرسوميات من الخادم لجهازك.",
+"src": "label: X11 forwarding",
+"v": "unverified"
 },
 "-A": {
 "ar": "بيفعّل تمرير الوكيل، فتقدر تنط لخادم تاني بمفتاحك.",
-"src": "label: Agent forwarding"
+"src": "label: Agent forwarding",
+"v": "unverified"
 },
 "-J {jump=jump@bastion}": {
 "ar": "بينط عبر خادم وسيط قبل الخادم الهدف.",
-"src": "[-J [user@]host[:port]]"
+"src": "[-J [user@]host[:port]]",
+"v": "help"
 },
 "-o StrictHostKeyChecking=no": {
-"ar": "بيوقف التحقق من بصمة الخادم، فخد بالك على الشبكات العامة.",
-"src": "label: Skip host check"
+"ar": "بيوقف التحقق من بصمة الخادم، فبيدخل من غير ما يسأل. ده خطر لو الشبكة مش مضمونة.",
+"src": "label: Skip host check",
+"v": "help"
 },
 "-o ServerAliveInterval={secs=60}": {
-"ar": "بيبعت نبضة كل عدد الثواني عشان الاتصال ما يقعش.",
-"src": "label: Keepalive"
+"ar": "بيبعت نبضة كل عدد الثواني عشان الاتصال ما يقطعش لو ساكت فترة.",
+"src": "label: Keepalive",
+"v": "help"
 },
 "-t": {
 "ar": "بيجبر تخصيص طرفية على الخادم، مفيد مع `sudo`.",
-"src": "label: Force TTY"
+"src": "label: Force TTY",
+"v": "unverified"
 },
 "-C": {
 "ar": "بيضغط البيانات وهي بتنتقل.",
-"src": "label: Compression"
+"src": "label: Compression",
+"v": "unverified"
 },
 "{cmd?}": {
 "ar": "الأمر اللي هيتنفّذ على الخادم بدل فتح شل.",
-"src": "label: Remote command"
+"src": "label: Remote command",
+"v": "unverified"
 }
 },
 "net:28": {
 "-s": {
 "ar": "بيمنع شريط التقدم والرسايل، فالمخرَج يبقى البيانات بس.",
-"src": "Silent mode"
+"src": "Silent mode",
+"v": "help"
 },
 "-S": {
 "ar": "بيوري رسالة الخطأ حتى لو `-s` مفعّل.",
-"src": "label: Show errors"
+"src": "label: Show errors",
+"v": "unverified"
 },
 "-L": {
 "ar": "بيتبع التحويل لما الخادم يرد بكود `3xx`.",
-"src": "label: Follow redirects"
+"src": "label: Follow redirects",
+"v": "unverified"
 },
 "-I": {
 "ar": "بيجيب الهيدرز بس من غير جسم الرد.",
-"src": "label: Headers only"
+"src": "label: Headers only",
+"v": "unverified"
 },
 "-v": {
 "ar": "بيطبع تفاصيل الطلب والرد.",
-"src": "Make the operation more talkative"
+"src": "Make the operation more talkative",
+"v": "help"
 },
 "-k": {
 "ar": "بيتجاهل التحقق من شهادة `TLS`، فخد بالك على الشبكات العامة.",
-"src": "label: Insecure TLS"
+"src": "label: Insecure TLS",
+"v": "unverified"
 },
 "-o {file=out.html}": {
 "ar": "بيحفظ الرد في ملف بدل الشاشة.",
-"src": "Write to file instead of stdout"
+"src": "Write to file instead of stdout",
+"v": "help"
 },
 "-O": {
 "ar": "بيحفظ الرد باسم الملف اللي في الرابط.",
-"src": "Write output to a file named as the remote file"
+"src": "Write output to a file named as the remote file",
+"v": "help"
 },
 "-X {method=POST}": {
 "ar": "بيحدد نوع الطلب زي `POST` أو `PUT`.",
-"src": "label: Method"
+"src": "label: Method",
+"v": "unverified"
 },
 "-H '{header=Content-Type: application/json}'": {
 "ar": "بيضيف هيدر للطلب، وتقدر تكرره أكتر من مرة.",
-"src": "label: Header"
+"src": "label: Header",
+"v": "unverified"
 },
 "-d '{data=key=value}'": {
 "ar": "بيبعت بيانات في جسم الطلب.",
-"src": "HTTP POST data"
+"src": "HTTP POST data",
+"v": "help"
 },
 "-u {user:pass=user:pass}": {
 "ar": "بيبعتها كمصادقة أساسية باسم مستخدم وكلمة مرور.",
-"src": "Server user and password"
+"src": "Server user and password",
+"v": "help"
 },
 "-A '{agent=Mozilla/5.0}'": {
 "ar": "بيحدد الـ`User-Agent` اللي بيتعرف بيه.",
-"src": "Send User-Agent <name> to server"
+"src": "Send User-Agent <name> to server",
+"v": "help"
 },
 "--max-time {secs=10}": {
 "ar": "بيقطع الطلب لو عدّى عدد الثواني المحدد.",
-"src": "label: Max time"
+"src": "label: Max time",
+"v": "unverified"
 },
 "--retry {n=3}": {
 "ar": "بيعيد المحاولة عدد مرات لو الطلب فشل.",
-"src": "label: Retries"
+"src": "label: Retries",
+"v": "unverified"
 },
 "-x {proxy=http://proxy:3128}": {
 "ar": "بيمرر الطلب عبر بروكسي.",
-"src": "label: Proxy"
+"src": "label: Proxy",
+"v": "unverified"
 },
 "--resolve {host=example.com}:443:{ip=1.2.3.4}": {
 "ar": "بيثبت عنوان `IP` لاسم الخادم من غير ما يسأل `DNS`.",
-"src": "label: Force IP"
+"src": "label: Force IP",
+"v": "unverified"
 },
 "-w '%{http_code}\\n'": {
 "ar": "بيطبع كود الحالة بعد الرد زي `200`.",
-"src": "label: HTTP code"
+"src": "label: HTTP code",
+"v": "unverified"
 }
 },
 "linux:56": {
 "aux": {
 "ar": "بيعرض كل عمليات كل المستخدمين مع المعالج والذاكرة.",
-"src": "label: All users, detailed"
+"src": "label: All users, detailed",
+"v": "unverified"
 },
 "-ef": {
 "ar": "بيعرض كل العمليات بصيغة كاملة فيها رقم العملية الأب.",
-"src": "label: Full format"
+"src": "label: Full format",
+"v": "unverified"
 },
 "--sort=-%mem": {
 "ar": "بيرتّب النتائج بالأكتر استهلاكًا للذاكرة الأول.",
-"src": "label: Sort by memory"
+"src": "label: Sort by memory",
+"v": "unverified"
 },
 "--sort=-%cpu": {
 "ar": "بيرتّب النتائج بالأكتر استهلاكًا للمعالج الأول.",
-"src": "label: Sort by CPU"
+"src": "label: Sort by CPU",
+"v": "unverified"
 },
 "-u {user}": {
 "ar": "بيعرض عمليات مستخدم معيّن بس.",
-"src": "label: By user"
+"src": "label: By user",
+"v": "unverified"
 },
 "-C {name=nginx}": {
 "ar": "بيعرض العمليات اللي اسم الأمر بتاعها كده.",
-"src": "label: By command name"
+"src": "label: By command name",
+"v": "unverified"
 },
 "--forest": {
 "ar": "بيرسم العمليات على شكل شجرة أب وابن.",
-"src": "label: Tree"
+"src": "label: Tree",
+"v": "unverified"
 }
 },
 "systemd:24": {
 "-u {svc=nginx}": {
 "ar": "بيعرض سجل خدمة معيّنة بس.",
-"src": "UNIT Show logs from the specified unit"
+"src": "UNIT Show logs from the specified unit",
+"v": "help"
 },
 "-f": {
 "ar": "بيفضل مفتوح ويطبع السطور الجديدة أول بأول.",
-"src": "label: Follow"
+"src": "label: Follow",
+"v": "help"
 },
 "-n {lines=100}": {
 "ar": "بيحدد آخر كام سطر يتعرض.",
-"src": "label: Last N lines"
+"src": "label: Last N lines",
+"v": "help"
 },
 "-b": {
 "ar": "بيعرض سجل التشغيل الحالي للجهاز.",
-"src": "label: This boot"
+"src": "label: This boot",
+"v": "help"
 },
 "-b -1": {
 "ar": "بيعرض سجل التشغيل اللي قبله.",
-"src": "label: Previous boot"
+"src": "label: Previous boot",
+"v": "help"
 },
 "-k": {
 "ar": "بيعرض رسائل النواة بس.",
-"src": "label: Kernel"
+"src": "label: Kernel",
+"v": "help"
 },
 "-p {level=err}": {
 "ar": "بيحدد أقل مستوى أهمية يتعرض زي `err`.",
-"src": "label: Priority"
+"src": "label: Priority",
+"v": "help"
 },
 "--since '{since=1 hour ago}'": {
 "ar": "بيبدأ من وقت معيّن.",
-"src": "label: Since"
+"src": "label: Since",
+"v": "help"
 },
 "--until '{until=now}'": {
 "ar": "بيقف عند وقت معيّن.",
-"src": "label: Until"
+"src": "label: Until",
+"v": "help"
 },
 "-r": {
 "ar": "بيعرض الأحدث الأول.",
-"src": "label: Newest first"
+"src": "label: Newest first",
+"v": "help"
 },
 "-o {fmt=json-pretty}": {
 "ar": "بيحدد شكل المخرَج زي `json-pretty`.",
-"src": "label: Output format"
+"src": "label: Output format",
+"v": "help"
 },
 "--no-pager": {
 "ar": "بيطبع على طول من غير عارض صفحات.",
-"src": "label: No pager"
+"src": "label: No pager",
+"v": "help"
 },
 "-g '{grep=error}'": {
 "ar": "بيدوّر بكلمة في نص الرسائل.",
-"src": "label: Grep"
+"src": "label: Grep",
+"v": "help"
 },
 "-x": {
 "ar": "بيضيف شرح لكل رسالة لما يكون متاح.",
-"src": "label: Add explanations"
+"src": "label: Add explanations",
+"v": "help"
 }
 }
 }
