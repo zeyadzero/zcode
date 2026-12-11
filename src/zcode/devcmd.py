@@ -1457,7 +1457,8 @@ class CommandCard(QFrame):
             self.ardl.setWordWrap(True)
             self.ardl.setTextInteractionFlags(Qt.TextSelectableByMouse)
             self.lay.addWidget(self.ardl)
-            if cmd.get("pkg"):
+            # a sentence that already names the package does not need the line below it
+            if cmd.get("pkg") and cmd["pkg"] not in cmd["ard"]:
                 pk = QLabel(ard_html("بيجي من حزمة `%s`." % cmd["pkg"]))
                 pk.setObjectName("dcPkg")
                 pk.setTextFormat(Qt.RichText)
