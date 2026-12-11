@@ -281,10 +281,62 @@ class EditTableDialog(QDialog):
             krow2.addWidget(w)
         kl.addLayout(krow2)
         tabs.addTab(kw, "القيود | constraints")
+        row = QHBoxLayout()
+        self.undo_btn = QPushButton()
+        set_textT(self.undo_btn, "رجّع آخر أمر هدّام | undo the last destructive change")
+        self.undo_btn.clicked.connect(self._undo_last)
+        row.addWidget(self.undo_btn, 1)
         close = QPushButton("إغلاق | close")
         close.clicked.connect(self.accept)
-        lay.addWidget(close)
+        row.addWidget(close)
+        lay.addLayout(row)
         self._reload()
+        self._refresh_undo_btn()
+
+    def _refresh_undo_btn(self):
+        """The button exists only when there is a record to run (row 13)."""
+        try:
+            recs = ddlundo.pending(self._conn_name())
+        except Exception:
+            recs = []
+        btn = getattr(self, "undo_btn", None)
+        if btn is None:
+            return
+        btn.setEnabled(bool(recs))
+        if recs:
+            r = recs[0]
+            what = r.get("what") or ""
+            btn.setToolTip("%s · %s · %s" % (what, r.get("at", ""), r.get("restores", "")))
+
+    def _undo_last(self):
+        """Run the newest record's undo statements, and say what it will restore first."""
+        recs = ddlundo.pending(self._conn_name())
+        if not recs:
+            QMessageBox.information(self, T("undo | رجّع"),
+                                    T("no destructive change is waiting for an undo | "
+                                      "مفيش أمر هدّام مستني رجوع"))
+            return
+        rec = recs[0]
+        note_pair = rec.get("note", "") or ""
+        n_ar, n_en = pick(note_pair, "ar"), pick(note_pair, "en")
+        table = rec.get("table", "")
+        if rec.get("restores") == "structure+data":
+            msg_en = "this puts %s back with its values (%s)" % (table, n_en)
+            msg_ar = "ده هيرجّع %s بقيمه (%s)" % (table, n_ar)
+        else:
+            msg_en = "this puts back the shape only, and the column comes back empty (%s)" % (n_en,)
+            msg_ar = "ده هيرجّع الشكل بس، والعمود هيرجع فاضي (%s)" % (n_ar,)
+        msg = T(msg_en + " | " + msg_ar)
+        if QMessageBox.question(self, T("undo | رجّع"), msg) != QMessageBox.Yes:
+            return
+        try:
+            dbmigrate.run_migration(self.backend, rec.get("undo") or [])
+        except Exception as e:
+            QMessageBox.warning(self, T("undo | رجّع"), "%s" % e)
+            return
+        ddlundo.mark_undone(rec)
+        self._reload()
+        self._refresh_undo_btn()
 
     def _reload(self):
         self.cols.setRowCount(0)
@@ -338,6 +390,10 @@ class EditTableDialog(QDialog):
             QMessageBox.warning(self, "فشل | failed", "%s" % e)
             return False
         self._reload()
+        try:
+            self._refresh_undo_btn()
+        except Exception:
+            pass
         return True
 
     def _add_col(self):

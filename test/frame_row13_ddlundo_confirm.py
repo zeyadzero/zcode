@@ -18,7 +18,7 @@ for i in (1, 2, 3):
     b.execute("INSERT INTO undo_frame (id, code, note) VALUES (%d,'C%d','n%d')" % (i, i, i))
 
 d = dbtabledesign.EditTableDialog(b, "undo_frame")
-i18n.apply_language(d, "ar")
+i18n.apply_language(d, "ar", QApplication.instance())   # the app does this, and it is what translates the buttons
 d.show()
 for _ in range(30):
     app.processEvents(); time.sleep(0.02)

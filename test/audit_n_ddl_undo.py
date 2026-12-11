@@ -102,9 +102,12 @@ if recs:
     ck(rec["conn"] == "undo_probe", "the record is keyed by the connection", repr(rec["conn"]))
     ck(rec["statements"] == list(st), "the record holds the statements that ran")
 
-# run the recorded undo, as the app would
-for s in (recs[0]["undo"] if recs else []):
-    b.execute(s)
+# the app's own button runs it, not a loop in the test
+ck(d.undo_btn.isEnabled(), "the designer offers the undo button once a record exists")
+d._undo_last()
+pump = time.time()
+while time.time() - pump < 0.2:
+    app.processEvents(); time.sleep(0.01)
 cols = [r[0] for r in b.list_columns("undo_probe")]
 after = b.execute("SELECT id, code, note FROM undo_probe ORDER BY id")[1]
 print("columns after undo:", cols)
