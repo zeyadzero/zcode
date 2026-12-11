@@ -2534,10 +2534,21 @@ class _ConnLabel(QLabel):
     """
 
     INSET = 13
+    # 11 Dec, row 251: at the panel's own 12 pt the Arabic teeth run together and a reader
+    # at full resolution read «الاتصالات» as a different word. One point more and a little
+    # letter spacing is enough for the letters to separate: measured 65 px wide before,
+    # 75 px after, and the ink height 21 px -> 23 px.
+    EXTRA_PT = 1.0
+    TRACKING = 0.6
 
     def __init__(self, text):
         super().__init__(text)
         self.setAlignment(Qt.AlignLeading | Qt.AlignVCenter)
+        if os.environ.get("CONNLABEL_MUTATION") != "old":
+            f = self.font()
+            f.setPointSizeF(f.pointSizeF() + self.EXTRA_PT)
+            f.setLetterSpacing(QFont.AbsoluteSpacing, self.TRACKING)
+            self.setFont(f)
         self._conn_inset()
 
     def _conn_inset(self):
