@@ -320,10 +320,15 @@ ck(len({r.get("uid") for r in pend}) == 2,
    str(sorted({(r.get("at", ""), r.get("what", "")) for r in pend})))
 dlg = dbtabledesign.UndoLogDialog(b, "undo_probe")
 ck(dlg.tbl.rowCount() == 2, "the log screen lists them both", "%d row(s)" % dlg.tbl.rowCount())
-cols_shown = [dlg.tbl.item(0, c).text() if dlg.tbl.item(0, c) else "" for c in range(5)]
+cols_shown = [dlg.tbl.item(0, c).text() if dlg.tbl.item(0, c) else "" for c in range(4)]
 print("first row on screen:", cols_shown)
 ck(cols_shown[1] in ("undo_logb", "undo_loga") and cols_shown[0],
    "each row carries the time and the table, so it can be recognised", str(cols_shown[:2]))
+ck(cols_shown[0] != dlg.tbl.item(1, 0).text(),
+   "and the two rows are told apart on screen even in the same second",
+   "%s vs %s" % (cols_shown[0], dlg.tbl.item(1, 0).text()))
+ck(dlg.tbl.columnCount() == 4, "the state column is gone: it repeated what the undo column said",
+   "%d column(s)" % dlg.tbl.columnCount())
 # the list is newest first, so the older record is the second row, and it is the one
 # picked on purpose: restoring the newest is not the same as restoring what went wrong
 target = 1 if cols_shown[1] == "undo_logb" else 0

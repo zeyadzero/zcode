@@ -63,7 +63,7 @@ def record(conn, table, what, statements, undo, restores, note=""):
         "conn": conn,
         "table": table,
         "what": what,
-        "at": datetime.datetime.now().astimezone().replace(microsecond=0).isoformat(),
+        "at": datetime.datetime.now().astimezone().isoformat(timespec="milliseconds"),
         "statements": list(statements or []),
         "undo": list(undo or []),
         "restores": restores,          # "structure+data" or "structure"

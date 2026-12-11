@@ -44,13 +44,15 @@ class UndoLogDialog(QDialog):
         set_textT(head, "every destructive change that still has a way back, newest first | "
                         "كل أمر هدّام لسه له طريق رجوع، الأحدث الأول")
         lay.addWidget(head)
-        self.tbl = QTableWidget(0, 5)
+        self.tbl = QTableWidget(0, 4)
         # the header labels are handed over as EN | AR pairs, not resolved here: T()
         # would freeze whichever language was current when the dialog was built, and the
         # language pass can only re-pick a pair it can still see (found in a frame)
-        self.tbl.setHorizontalHeaderLabels(["time | الوقت", "table | الجدول",
-                                            "what | الأمر", "undo brings back | التراجع بيرجّع",
-                                            "state | الحالة"])
+        self.tbl.setHorizontalHeaderLabels(["time · record | الوقت · رقم القيد", "table | الجدول",
+                                            "what | الأمر", "undo brings back | التراجع بيرجّع"])
+        # the last column takes the spare width instead of leaving a dead strip beside a
+        # table crowded on one side (read off the frame)
+        self.tbl.horizontalHeader().setStretchLastSection(True)
         self.tbl.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.tbl.setSelectionMode(QAbstractItemView.SingleSelection)
         self.tbl.setEditTriggers(QAbstractItemView.NoEditTriggers)
@@ -59,7 +61,8 @@ class UndoLogDialog(QDialog):
         self.restore_btn = QPushButton()
         set_textT(self.restore_btn, "bring the selected one back | رجّع المختار")
         self.restore_btn.clicked.connect(self._restore_selected)
-        row.addWidget(self.restore_btn, 1)
+        row.addWidget(self.restore_btn)          # a button, not a banner
+        row.addStretch(1)
         close = QPushButton()
         set_textT(close, "close | اقفل")
         close.clicked.connect(self.accept)
@@ -86,10 +89,10 @@ class UndoLogDialog(QDialog):
         for r in recs:
             i = self.tbl.rowCount()
             self.tbl.insertRow(i)
-            cells = [r.get("at", ""), r.get("table", ""),
-                     T(r.get("what") or ""),
-                     (T("values come back | البيانات بترجع") if r.get("restores") == "structure+data"
-                      else T("shape only | الشكل بس")),
+            # the time alone cannot tell two drops in the same second apart, and the
+            # order on screen is the whole point, so the record's own id rides along
+            stamp = "%s · #%s" % (str(r.get("at", ""))[11:23], str(r.get("uid", ""))[:4])
+            cells = [stamp, r.get("table", ""), T(r.get("what") or ""),
                      T(r.get("note", ""))[:80]]
             for c, val in enumerate(cells):
                 self.tbl.setItem(i, c, QTableWidgetItem(str(val)))
@@ -98,7 +101,7 @@ class UndoLogDialog(QDialog):
             self.tbl.insertRow(0)
             self.tbl.setItem(0, 0, QTableWidgetItem(T("nothing is waiting for a way back | "
                                                       "مفيش أمر مستني رجوع")))
-            self.tbl.setSpan(0, 0, 1, 5)
+            self.tbl.setSpan(0, 0, 1, 4)
 
     def selected_record(self):
         i = self.tbl.currentRow()
