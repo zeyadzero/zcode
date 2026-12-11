@@ -89,6 +89,91 @@ class EmuScreen(pyte.HistoryScreen):
         self.cursor.x = self.cursor.y = 0
         self.erase_in_display(2)
 
+    # ----- resize with reflow (3.92.9, row 249) -----
+    # pyte's own resize clips columns at the right: narrow the window and the tail
+    # of every long line is gone for good. Real terminals (xterm has this off by
+    # default, GNOME Terminal and Windows Terminal have it on) re-wrap the text
+    # instead. A row is treated as continuing onto the next one when its last
+    # cell is occupied - that is what a wrap leaves behind - so a wrapped line
+    # is rejoined and cut again at the new width.
+    def resize(self, lines=None, columns=None):
+        lines = lines or self.lines
+        columns = columns or self.columns
+        if lines == self.lines and columns == self.columns:
+            return
+        if self.alt or columns == self.columns:
+            super().resize(lines, columns)
+            return
+        self._reflow(lines, columns)
+
+    def _reflow(self, lines, columns):
+        old_cols, old_lines = self.columns, self.lines
+        src = [dict(line) for line in self.history.top]
+        base = len(src)
+        src += [dict(self.buffer[y]) for y in range(old_lines)]
+        # (rows are rebuilt below as StaticDefaultDict, the type pyte's render expects)
+
+        logical = []          # list of cell-lists, one per real line
+        where = {}            # source row index -> (logical index, offset)
+        cur = []
+        for i, row in enumerate(src):
+            where[i] = (len(logical), len(cur))
+            for x in sorted(row):
+                if x < old_cols:
+                    cur.append(row[x])
+            last = row.get(old_cols - 1)
+            wrapped = (i + 1 < len(src) and last is not None and last.data not in ("", " "))
+            if not wrapped:
+                logical.append(cur)
+                cur = []
+        if cur:
+            logical.append(cur)
+
+        def blank():
+            return pyte.screens.StaticDefaultDict(self.default_char)
+
+        def chunks(cells):
+            out = []
+            n = len(cells)
+            start = 0
+            while start < n:
+                end = min(start + columns, n)
+                # never split a wide character from its stub
+                if end < n and cells[end].data == "" and end - start > 1:
+                    end -= 1
+                row = blank()
+                for x in range(end - start):
+                    row[x] = cells[start + x]
+                out.append(row)
+                start = end
+            return out or [blank()]
+
+        new_rows = []
+        starts = []           # first row index of each logical line
+        for cells in logical:
+            starts.append(len(new_rows))
+            new_rows.extend(chunks(cells))
+
+        # cursor: same logical line, same offset, re-wrapped
+        li, off = where.get(base + self.cursor.y, (len(logical) - 1, 0))
+        li = min(li, max(0, len(logical) - 1))
+        pos = off + max(0, min(self.cursor.x, old_cols))
+        cy = starts[li] + pos // columns if starts else 0
+        cx = pos % columns
+
+        self.buffer.clear()
+        self.history.top.clear()
+        keep = new_rows[-lines:] if len(new_rows) > lines else new_rows
+        for r in new_rows[:-lines] if len(new_rows) > lines else []:
+            self.history.top.append(r)
+        for y, r in enumerate(keep):
+            self.buffer[y] = r
+        self.lines, self.columns = lines, columns
+        self.set_margins()
+        self.cursor.y = max(0, min(cy - (len(new_rows) - len(keep)), lines - 1))
+        self.cursor.x = max(0, min(cx, columns))
+        self.dirty.update(range(lines))
+
     def _leave_alt(self):
         if not self.alt:
             return
