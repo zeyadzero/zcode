@@ -319,6 +319,9 @@ ck(len({r.get("uid") for r in pend}) == 2,
    "and each record has its own id, even when both happened in the same second",
    str(sorted({(r.get("at", ""), r.get("what", "")) for r in pend})))
 dlg = dbtabledesign.UndoLogDialog(b, "undo_probe")
+i18n.apply_language(dlg, "ar", QApplication.instance())   # the screen is read in Arabic
+dlg.resize(760, 340)
+dlg.layout().activate()
 ck(dlg.tbl.rowCount() == 2, "the log screen lists them both", "%d row(s)" % dlg.tbl.rowCount())
 cols_shown = [dlg.tbl.item(0, c).text() if dlg.tbl.item(0, c) else "" for c in range(4)]
 print("first row on screen:", cols_shown)
@@ -349,6 +352,15 @@ still = [r for r in ddlundo.pending("undo_probe") if r.get("table") in ("undo_lo
 ck(len(still) == 1 and still[0].get("table") != first,
    "the other one is still waiting, because only the picked one ran",
    "%d waiting, %s" % (len(still), still[0].get("table") if still else "-"))
+# the two buttons sit side by side; a stretch between them leaves a dead gap
+# distance between the nearest edges of the two buttons, whichever side the language
+# puts them on (an RTL layout puts close to the LEFT of restore)
+_a, _b = dlg.restore_btn, dlg.close_btn
+_gap = max(0, max(_a.x(), _b.x()) - min(_a.x() + _a.width(), _b.x() + _b.width()))
+ck(_gap <= 24, "«رجّع المختار» و«اقفل» جنب بعض، مش على طرفين متقابلين", "gap=%dpx" % _gap)
+_hdr = dlg.tbl.horizontalHeaderItem(3)
+ck(int(_hdr.textAlignment()) & 0x0002, "عنوان العمود الأخير محاذي لقيمه (يمين)",
+   "alignment=%s" % _hdr.textAlignment())
 ck(dlg.tbl.rowCount() == 1, "and the screen lost the row that was restored",
    "%d row(s)" % dlg.tbl.rowCount())
 for t in ("undo_loga", "undo_logb"):

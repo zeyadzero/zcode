@@ -61,12 +61,14 @@ class UndoLogDialog(QDialog):
         self.restore_btn = QPushButton()
         set_textT(self.restore_btn, "bring the selected one back | رجّع المختار")
         self.restore_btn.clicked.connect(self._restore_selected)
-        row.addWidget(self.restore_btn)          # a button, not a banner
+        # side by side, the primary on the right and close straight to its left, like
+        # every other window in the app: the stretch comes last, not between them
+        row.addWidget(self.restore_btn)
+        self.close_btn = QPushButton()
+        set_textT(self.close_btn, "close | اقفل")
+        self.close_btn.clicked.connect(self.accept)
+        row.addWidget(self.close_btn)
         row.addStretch(1)
-        close = QPushButton()
-        set_textT(close, "close | اقفل")
-        close.clicked.connect(self.accept)
-        row.addWidget(close)
         lay.addLayout(row)
         self.resize(760, 340)
         self._fill()
@@ -96,6 +98,11 @@ class UndoLogDialog(QDialog):
                      T(r.get("note", ""))[:80]]
             for c, val in enumerate(cells):
                 self.tbl.setItem(i, c, QTableWidgetItem(str(val)))
+        side = Qt.AlignRight if self.tbl.layoutDirection() == Qt.RightToLeft else Qt.AlignLeft
+        for c in range(self.tbl.columnCount()):
+            it = self.tbl.horizontalHeaderItem(c)
+            if it is not None:
+                it.setTextAlignment(int(side | Qt.AlignVCenter))
         self.restore_btn.setEnabled(bool(recs))
         if not recs:
             self.tbl.insertRow(0)
