@@ -289,3 +289,7 @@
 - Stage 5: local `http.server` + real `HttpClient.send()` -> «HTTP 200 — 29 بايت» / «HTTP 200 — 29 bytes».
 - Stage 3: `FileDiffPage` on two real files (the unchanged-lines pair still needs a bigger diff).
 - Committed test prints "ON SCREEN: 13 of 29" and names the 16 still on the lints.
+
+## 00:33 — row 217: netlab demo topology driven (15 of 29)
+- Stage 6: `NetLabPanel.load_demo()` + `ping_from("PC1")` with `QInputDialog` answered 172.16.0.10 -> 7 PDU rows in both languages; the `→ … → … (ttl)` and `✓ deliver at` pairs are on screen.
+- 15 of 29 pairs now proven on the real widget tree; 14 remain, each needing a live state (cluster, drawing, vagrant project, a server that refuses USE, an edited placeholder).

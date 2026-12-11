@@ -290,6 +290,28 @@ ar_hay += "\n" + "\n".join(http_texts_ar)
 en_hay += "\n" + "\n".join(http_texts_en)
 print("   stage 5 added %d Arabic and %d English texts" % (len(http_texts_ar), len(http_texts_en)))
 
+# ---- stage 6: netlab's packet-flow lines need a real ping over the demo topology ----
+net_texts_ar, net_texts_en = [], []
+try:
+    from PyQt5.QtWidgets import QInputDialog as _QID
+    from zcode.netlab import NetLabPanel
+    for lang, bucket in (("ar", net_texts_ar), ("en", net_texts_en)):
+        w.set_language(lang); app.processEvents()
+        pg = NetLabPanel(); pg.resize(1200, 800); pg.show(); app.processEvents()
+        pg.load_demo(); app.processEvents()
+        _QID.getText = staticmethod(lambda *a, **k: ("172.16.0.10", True))
+        pg.ping_from("PC1"); app.processEvents()
+        print("   stage 6: %s pdu rows -> %d" % (lang, pg.pdu.count()))
+        walk(pg, bucket)
+        for i in range(pg.pdu.count()):
+            add_text(bucket, pg.pdu.item(i).text())
+        pg.close()
+except Exception as e:
+    print("   stage 6: netlab could not be driven (%s: %s)" % (type(e).__name__, e))
+ar_hay += "\n" + "\n".join(net_texts_ar)
+en_hay += "\n" + "\n".join(net_texts_en)
+print("   stage 6 added %d Arabic and %d English texts" % (len(net_texts_ar), len(net_texts_en)))
+
 missing = []
 checked = []
 for pair in PAIRS:
