@@ -276,7 +276,17 @@
 "net:27": "الأمر ده بيفحص بورت من غير أي أداة زيادة، فبيقولك مفتوح ولا مقفول في سطر واحد.",
 "net:28": "الأمر ده بيطلب صفحة أو `API` ويطبع الرد. و`-I` بيجيب الهيدرز بس، و`-X` بيحدد نوع الطلب.",
 "net:29": "الأمر ده بيقسّم زمن الطلب لأجزاء: الـ`DNS` والاتصال و`TLS` وأول بايت والإجمالي، فتعرف البطء فين.",
-"net:30": "الأمر ده بينزّل ملف من رابط. و`-c` بيكمّل تنزيل ناقص، و`-O` بيحدد اسم الملف."
+"net:30": "الأمر ده بينزّل ملف من رابط. و`-c` بيكمّل تنزيل ناقص، و`-O` بيحدد اسم الملف.",
+"net:31": "الأمر ده بيقرا شهادة `TLS` من السيرفر ويطبع تاريخ البداية والنهاية والجهة اللي أصدرتها.",
+"net:32": "الأمر ده بيصور الحزم اللي عدّت على الواجهة، فتقدر تحللها بعدين. و`-w` بيحفظها في ملف تقرا منه بـ`-r`.",
+"net:33": "الأمر ده نسخة `wireshark` في الترمينال، بيقرا الحزم ويطبعها من غير واجهة رسومية. و`-Y` بيفلتر على الحزم المعروضة.",
+"net:34": "الأمر ده بيفحص عناوين ويقول البورتات المفتوحة والخدمات اللي عليها. استخدمه على شبكتك بس، مش على شبكة مش بتاعتك.",
+"net:35": "الأمر ده بيقيس سرعة الشبكة بين جهازين، واحد بيشتغل سيرفر والتاني عميل. و`-R` بيقيس في الاتجاه المعاكس.",
+"net:36": "الأمر ده بيعرض الحركة على الواجهة لكل جهاز على حدة في شاشة بتتحدث، فتعرف مين بيسحب الباندويث.",
+"net:37": "الأمر ده بيجمع الحركة لكل عملية، فتعرف أي برنامج على الجهاز هو اللي بياكل الشبكة.",
+"net:38": "الأمر ده بيعرض تفاصيل كارت الشبكة وسرعته وحالته. و`-S` بيجيب عدادات الأخطاء، و`-i` بيجيب معلومات محرّك الكارت.",
+"net:39": "الأمر ده بيعرض اتصالات `NetworkManager` المحفوظة على الجهاز. و`--active` بيعرض الشغال منها بس.",
+"net:40": "الأمر ده بيعرض حالة كل كارت شبكة: متصل ولا مفصول، وعلى أي اتصال."
 },
 "flags": {
 "linux:18": {
@@ -1513,6 +1523,159 @@
 "src": "Verbose",
 "v": "help"
 }
+},
+"net:32": {
+"-i {iface=any}": {
+"ar": "بيحدد الواجهة اللي يتصوّر عليها.",
+"src": "-i interface",
+"v": "help"
+},
+"-A": {
+"ar": "بيطبع الحزمة نص.",
+"src": "-A Print each packet (minus its link level header) in ASCII.",
+"v": "help"
+},
+"-X": {
+"ar": "بيطبع الحزمة هيكس.",
+"src": "-X[X] options are used.",
+"v": "help"
+},
+"-v": {
+"ar": "بيطبع تفاصيل أكتر.",
+"src": "-v When parsing and printing, produce (slightly more) verbose",
+"v": "help"
+},
+"port {port=80}": {
+"ar": "بيفلتر على بورت.",
+"src": "port login on csam. The S indicates that the SYN flag was set.",
+"v": "help"
+},
+"tcp": {
+"ar": "بيصوّر `TCP` بس.",
+"src": "tcpdump -n 'tcp[tcpflags] & (tcp-syn|tcp-fin) != 0'",
+"v": "help"
+},
+"-c {count=100}": {
+"ar": "بيقف بعد العدد ده من الحزم.",
+"src": "-c count — Exit after receiving or reading count packets. If the",
+"v": "help"
+},
+"-w {file=capture.pcap}": {
+"ar": "بيحفظ الحزم في ملف.",
+"src": "-w file — Write the raw packets to file rather than parsing and",
+"v": "help"
+},
+"-r {file=capture.pcap}": {
+"ar": "بيقرا من ملف محفوظ.",
+"src": "-r file — Read packets from file (which was created with the -w",
+"v": "help"
+}
+},
+"net:33": {
+"-i {iface=eth0}": {
+"ar": "بيحدد الواجهة.",
+"src": "-i|--interface <capture interface> | -",
+"v": "help"
+},
+"-f '{capfilter=tcp port 443}'": {
+"ar": "بيفلتر وقت التصوير نفسه.",
+"src": "-f <capture filter>",
+"v": "help"
+},
+"-Y '{display=http.request}'": {
+"ar": "بيفلتر على الحزم المعروضة.",
+"src": "-Y option, respectively, in which case the entire filter",
+"v": "help"
+},
+"-c {count=100}": {
+"ar": "بيقف بعد العدد ده من الحزم.",
+"src": "-c <capture packet count>",
+"v": "help"
+},
+"-w {file=out.pcapng}": {
+"ar": "بيحفظ في ملف.",
+"src": "-w option, the number of the file and on the creation date and",
+"v": "help"
+},
+"-r {file=out.pcapng}": {
+"ar": "بيقرا من ملف محفوظ.",
+"src": "-r|--read-file <infile>",
+"v": "help"
+}
+},
+"net:34": {
+"-sn": {
+"ar": "بيفحص مين على الشبكة من غير ما يجرّب بورت.",
+"src": "-sn: Ping Scan - disable port scan",
+"v": "help"
+},
+"-sV": {
+"ar": "بيجيب إصدار الخدمة على كل بورت.",
+"src": "-sV: Probe open ports to determine service/version info",
+"v": "help"
+},
+"-sS": {
+"ar": "بورت سكان نص فتحة من غير ما يكمّل الاتصال.",
+"src": "-sS/sT/sA/sW/sM: TCP SYN/Connect()/ACK/Window/Maimon scans",
+"v": "help"
+},
+"-sU": {
+"ar": "بيفحص بورتات `UDP`.",
+"src": "-sU: UDP Scan",
+"v": "help"
+},
+"-p {ports=1-1024}": {
+"ar": "بيحدد البورتات.",
+"src": "-p <port ranges>: Only scan specified ports",
+"v": "help"
+},
+"-A": {
+"ar": "بيفحص الخدمة والنظام مع بعض.",
+"src": "-A: Enable OS detection, version detection, script scanning, and traceroute",
+"v": "help"
+},
+"-O": {
+"ar": "بيحاول يعرف نظام التشغيل.",
+"src": "-O: Enable OS detection",
+"v": "help"
+},
+"-Pn": {
+"ar": "بيفترض إن الجهاز شغال ويبعد عن فحص الـ`ping`.",
+"src": "-Pn: Treat all hosts as online -- skip host discovery",
+"v": "help"
+},
+"--script {script=vuln}": {
+"ar": "بيشغّل سكربتات فحص الثغرات.",
+"src": "--script=<Lua scripts>: <Lua scripts> is a comma separated list of",
+"v": "help"
+},
+"-oN {file=scan.txt}": {
+"ar": "بيحفظ النتيجة في ملف نصي.",
+"src": "-oN/-oX/-oS/-oG <file>: Output scan in normal, XML, s|<rIpt kIddi3,",
+"v": "help"
+}
+},
+"net:38": {
+"-S": {
+"ar": "بيجيب عدادات الأخطاء.",
+"src": "-S --statistics",
+"v": "help"
+},
+"-i": {
+"ar": "بيجيب معلومات محرّك الكارت.",
+"src": "-i --driver",
+"v": "help"
+},
+"-k": {
+"ar": "بيجيب إعدادات التحسين.",
+"src": "-k --show-features --show-offload",
+"v": "help"
+},
+"-s {iface} speed {speed=1000} duplex full autoneg off": {
+"ar": "بيضبط السرعة والاتجاه.",
+"src": "-s --change",
+"v": "help"
+}
 }
 },
 "pkgs": {
@@ -1591,6 +1754,15 @@
 "systemd:33": "systemd-coredump",
 "net:18": "traceroute",
 "net:19": "mtr",
-"net:24": "whois"
+"net:24": "whois",
+"net:32": "tcpdump",
+"net:33": "tshark",
+"net:34": "nmap",
+"net:35": "iperf3",
+"net:36": "iftop",
+"net:37": "nethogs",
+"net:38": "ethtool",
+"net:39": "network-manager",
+"net:40": "network-manager"
 }
 }

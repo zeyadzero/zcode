@@ -1,12 +1,13 @@
-# flags kept off the cards: no definition line in the program's --help, its man page, or its own docs
-# checked: --help, man, and the man pages saved in /downloads/clipnotes/docs
-# command | flag | what it means | why it is out
-users:16     {cmd?}                                                                       no definition line found
-linux:56     -ef                            BSD syntax, every process with full listing   no definition line found
-linux:56     --sort=-%mem                   sort by memory use, biggest first             no definition line found
-linux:56     --sort=-%cpu                   sort by CPU use, biggest first                no definition line found
-linux:56     -C {name=nginx}                                                              no definition line found
-dnf:49       --update                       update an existing repo instead of rebuilding it no definition line found
-systemd:30   set-hostname {hostname=server01} old spelling of hostnamectl hostname NAME     no definition line found
-net:8        get {ip=8.8.8.8}               ask the kernel for the route to one IP        no definition line found
-net:8        show table all                 show routes of every routing table, not only main no definition line found
+# flags kept off the cards: no definition line in --help, the man page, or the tool's own docs
+# command | flag | why it is out
+users:16     {cmd?}                           no definition line found in the docs on hand
+linux:56     -ef                              no definition line found in the docs on hand
+linux:56     --sort=-%mem                     no definition line found in the docs on hand
+linux:56     --sort=-%cpu                     no definition line found in the docs on hand
+dnf:49       --update                         no definition line found in the docs on hand
+systemd:30   set-hostname {hostname=server01} no definition line found in the docs on hand
+net:32       -nn                              no definition line found in the docs on hand
+net:32       host {host=1.2.3.4}              no definition line found in the docs on hand
+net:32       udp                              no definition line found in the docs on hand
+net:34       -p-                              no definition line found in the docs on hand
+net:34       -T4                              no definition line found in the docs on hand
