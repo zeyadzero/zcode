@@ -199,3 +199,8 @@
 - test: `test/test_rows_186.py` -- 9 checks / 0 failed. First run returns two rows (grid 2, status says 2); the next run
   raises, and the grid goes to 0 rows and 0 columns, the status no longer claims two rows, and the error line is shown.
   A good run afterwards fills the grid again and hides the error line.
+
+## row 148 -- Security scan: status line above the grid and wrapping -- CLOSED 11 Dec 21:52
+- test: `test/test_rows_148.py` -- 8 checks / 0 failed, measured on the built panel: the label wraps, a long real Arabic
+  sentence needs two lines and the label is tall enough for them, and the geometry puts the status at y=46 (h=41) above
+  the grid at y=93, fully inside the panel.
