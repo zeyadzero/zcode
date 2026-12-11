@@ -19,6 +19,7 @@ Two decisions, both written here because they decide what the record is worth:
 import datetime
 import json
 import os
+import uuid
 
 from . import dbmigrate
 
@@ -55,6 +56,10 @@ def record(conn, table, what, statements, undo, restores, note=""):
     """Store what ran and what puts it back. Called BEFORE the statements run, so a
     crash after the change still leaves the way back on disk."""
     rec = {
+        # two drops in the same second share (conn, at, what), and mark_undone matched on
+        # that triple: restoring one record marked the other undone too, so it vanished
+        # from the screen while its change was still in place. A uid per record ends it.
+        "uid": uuid.uuid4().hex,
         "conn": conn,
         "table": table,
         "what": what,
@@ -80,8 +85,12 @@ def pending(conn=None):
 
 def mark_undone(rec):
     records = load()
+    uid = rec.get("uid")
     for r in records:
-        if (r.get("conn"), r.get("at"), r.get("what")) == (rec.get("conn"), rec.get("at"), rec.get("what")):
+        same = (r.get("uid") == uid) if uid else (
+            (r.get("conn"), r.get("at"), r.get("what")) ==
+            (rec.get("conn"), rec.get("at"), rec.get("what")))
+        if same:
             r["undone_at"] = datetime.datetime.now().astimezone().replace(microsecond=0).isoformat()
     save(records)
 

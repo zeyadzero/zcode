@@ -315,6 +315,9 @@ for t in ("undo_loga", "undo_logb"):
 
 pend = [r for r in ddlundo.pending("undo_probe") if r.get("table") in ("undo_loga", "undo_logb")]
 ck(len(pend) == 2, "two destructive changes are waiting", "%d record(s)" % len(pend))
+ck(len({r.get("uid") for r in pend}) == 2,
+   "and each record has its own id, even when both happened in the same second",
+   str(sorted({(r.get("at", ""), r.get("what", "")) for r in pend})))
 dlg = dbtabledesign.UndoLogDialog(b, "undo_probe")
 ck(dlg.tbl.rowCount() == 2, "the log screen lists them both", "%d row(s)" % dlg.tbl.rowCount())
 cols_shown = [dlg.tbl.item(0, c).text() if dlg.tbl.item(0, c) else "" for c in range(5)]
