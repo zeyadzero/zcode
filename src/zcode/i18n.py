@@ -153,6 +153,17 @@ def set_textT(w, text):
 
 from PyQt5 import sip as _sip
 
+
+def _alive(w):
+    """A top-level widget can outlive its C++ object: main.py closes a QSplashScreen before
+    MainWindow is built, Qt keeps the Python wrapper in topLevelWidgets(), and calling into it
+    raises RuntimeError and took the whole start-up down (measured 11 Dec: 2 of 6 launches).
+    Every walk over that list checks this first."""
+    try:
+        return w is not None and not _sip.isdeleted(w)
+    except Exception:
+        return False
+
 _HOLD = []    # wrappers we pinned so their C++ pointer is never recycled
 _ORIGS = {}   # C++ pointer -> original "EN | AR" text
 
@@ -356,7 +367,12 @@ def relabel_dialogs(root):
     return n
 
 
-def apply_language(root, lang, app=None):
+def apply_language(root, lang, app=None, walk_tops=True):
+    """Translate root and, when walk_tops, every other open top-level window.
+
+    At construction time the only other top-level is the splash screen main.py is closing, so
+    MainWindow calls with walk_tops=False and the race cannot happen at all. Later calls (a
+    language switch) still walk, and every step of the walk is guarded."""
     global _CURRENT
     _CURRENT = lang
     install_qt_language(app, lang)
@@ -376,8 +392,10 @@ def apply_language(root, lang, app=None):
         except Exception:
             pass
 
-    if app is not None:
-        for _t in app.topLevelWidgets():
+    if app is not None and walk_tops:
+        for _t in list(app.topLevelWidgets()):
+            if not _alive(_t):
+                continue
             # A dialog is a window of its own and mirrors with the language. The main window is
             # not flipped here: apply_direction below mirrors its tool area only and deliberately
             # keeps the chrome (menu bar, toolbar, docks, editor tabs, terminal) where a developer
@@ -408,8 +426,9 @@ def apply_language(root, lang, app=None):
         if isinstance(root, QTabBar):
             _bars.append(root)
         if app is not None:
-            for _t in app.topLevelWidgets():
-                _bars.extend(_t.findChildren(QTabBar))
+            for _t in list(app.topLevelWidgets()):
+                if _alive(_t):
+                    _bars.extend(_t.findChildren(QTabBar))
         for _tb in _bars:
             _tb.setElideMode(Qt.ElideNone)
             _tb.setUsesScrollButtons(True)
@@ -419,9 +438,14 @@ def apply_language(root, lang, app=None):
     # A dialog that is already open is not a child of the main window, so the widget walk
     # below never reaches it and it would keep the old language until it is closed. Anything
     # that knows how to translate itself gets the new language here.
-    if app is not None:
-        for _top in app.topLevelWidgets():
-            if _top is root or root.isAncestorOf(_top):
+    if app is not None and walk_tops:
+        for _top in list(app.topLevelWidgets()):
+            if not _alive(_top):
+                continue
+            try:
+                if _top is root or root.isAncestorOf(_top):
+                    continue
+            except RuntimeError:
                 continue
             _fn = getattr(_top, "set_lang", None)
             if callable(_fn):
@@ -438,8 +462,8 @@ def apply_language(root, lang, app=None):
                     pass
     fill_tab_backgrounds(root)
     if app is not None:
-        for _t in app.topLevelWidgets():
-            if _t is not root:
+        for _t in (list(app.topLevelWidgets()) if walk_tops else []):
+            if _t is not root and _alive(_t):
                 fill_tab_backgrounds(_t)
     lp = getattr(root, "link_panel", None)
     if lp is not None and hasattr(lp, "set_lang"):
@@ -521,7 +545,8 @@ def apply_language(root, lang, app=None):
                 cb.setItemText(i, pick(o, lang))
     # Some strings do not live in widgets at all (a placeholder row inside a list, a model
     # cell). A window that owns such text exposes _i18n_retranslate(lang) and gets called here.
-    _hooks = [root] + (list(app.topLevelWidgets()) if app is not None else [])
+    _hooks = [root] + [t for t in (list(app.topLevelWidgets()) if app is not None and walk_tops else [])
+                       if _alive(t)]
     for _w in _hooks:
         _fn = getattr(_w, "_i18n_retranslate", None)
         if callable(_fn):

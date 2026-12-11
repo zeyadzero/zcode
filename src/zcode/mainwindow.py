@@ -620,7 +620,7 @@ class MainWindow(HubHost, QMainWindow):
         self.apply_theme(self.mode)
         QTimer.singleShot(0, self.restore_detached)
         from PyQt5.QtWidgets import QApplication as _QA
-        apply_language(self, self.lang, _QA.instance())
+        apply_language(self, self.lang, _QA.instance(), walk_tops=False)
         self.link_panel.set_lang(self.lang)
         self._apply_lang_extras()
         self._latin_digits()
