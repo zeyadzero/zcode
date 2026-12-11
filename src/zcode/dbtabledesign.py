@@ -24,6 +24,119 @@ COMMON_TYPES = {
 }
 
 
+class UndoLogDialog(QDialog):
+    """The destructive-command log as a screen, not a JSON file on disk (row 13).
+
+    Until now the way back existed but could only be found by reading
+    ~/.zcode/db_ddl_undo.json. A record an operator cannot see is a record he will not
+    trust, and picking the newest one blindly is not the same as choosing the one that
+    went wrong, so every pending record is listed and the chosen one is the one that runs.
+    """
+
+    def __init__(self, backend, conn, parent=None):
+        QDialog.__init__(self, parent)
+        self.backend = backend
+        self.conn = conn
+        self._i18n_title = "destructive-command log | سجل الأوامر الهدّامة"
+        self.setWindowTitle(T(self._i18n_title))
+        lay = QVBoxLayout(self)
+        head = QLabel()
+        set_textT(head, "every destructive change that still has a way back, newest first | "
+                        "كل أمر هدّام لسه له طريق رجوع، الأحدث الأول")
+        lay.addWidget(head)
+        self.tbl = QTableWidget(0, 5)
+        # the header labels are handed over as EN | AR pairs, not resolved here: T()
+        # would freeze whichever language was current when the dialog was built, and the
+        # language pass can only re-pick a pair it can still see (found in a frame)
+        self.tbl.setHorizontalHeaderLabels(["time | الوقت", "table | الجدول",
+                                            "what | الأمر", "undo brings back | التراجع بيرجّع",
+                                            "state | الحالة"])
+        self.tbl.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.tbl.setSelectionMode(QAbstractItemView.SingleSelection)
+        self.tbl.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        lay.addWidget(self.tbl, 1)
+        row = QHBoxLayout()
+        self.restore_btn = QPushButton()
+        set_textT(self.restore_btn, "bring the selected one back | رجّع المختار")
+        self.restore_btn.clicked.connect(self._restore_selected)
+        row.addWidget(self.restore_btn, 1)
+        close = QPushButton()
+        set_textT(close, "close | اقفل")
+        close.clicked.connect(self.accept)
+        row.addWidget(close)
+        lay.addLayout(row)
+        self.resize(760, 340)
+        self._fill()
+
+    def _i18n_retranslate(self, lang):
+        """Cells are not widgets: the language pass cannot reach them, so the table is
+        refilled when the language changes (a frame caught it showing English cells
+        under Arabic headers)."""
+        self._fill()
+
+    def records(self):
+        try:
+            return ddlundo.pending(self.conn)
+        except Exception:
+            return []
+
+    def _fill(self):
+        recs = self.records()
+        self.tbl.setRowCount(0)
+        for r in recs:
+            i = self.tbl.rowCount()
+            self.tbl.insertRow(i)
+            cells = [r.get("at", ""), r.get("table", ""),
+                     T(r.get("what") or ""),
+                     (T("values come back | البيانات بترجع") if r.get("restores") == "structure+data"
+                      else T("shape only | الشكل بس")),
+                     T(r.get("note", ""))[:80]]
+            for c, val in enumerate(cells):
+                self.tbl.setItem(i, c, QTableWidgetItem(str(val)))
+        self.restore_btn.setEnabled(bool(recs))
+        if not recs:
+            self.tbl.insertRow(0)
+            self.tbl.setItem(0, 0, QTableWidgetItem(T("nothing is waiting for a way back | "
+                                                      "مفيش أمر مستني رجوع")))
+            self.tbl.setSpan(0, 0, 1, 5)
+
+    def selected_record(self):
+        i = self.tbl.currentRow()
+        recs = self.records()
+        if i < 0 or i >= len(recs):
+            return None
+        return recs[i]
+
+    def _restore_selected(self):
+        rec = self.selected_record()
+        if os.environ.get("DDLUNDO_MUTATION") == "log-newest":
+            # the red run: restore whatever is newest instead of what was picked
+            recs = self.records()
+            rec = recs[0] if recs else None
+        if rec is None:
+            QMessageBox.information(self, T("undo | رجّع"),
+                                    T("pick a row first | اختار صف الأول"))
+            return False
+        note_pair = rec.get("note", "") or ""
+        n_ar, n_en = pick(note_pair, "ar"), pick(note_pair, "en")
+        if rec.get("restores") == "structure+data":
+            msg = T("this puts %s back with its values (%s) | ده هيرجّع %s بقيمه (%s)"
+                    % (rec.get("table", ""), n_en, rec.get("table", ""), n_ar))
+        else:
+            msg = T("this puts back the shape only, and the rows stay gone (%s) | "
+                    "ده هيرجّع الشكل بس، والصفوف مش هترجع (%s)" % (n_en, n_ar))
+        if QMessageBox.question(self, T("undo | رجّع"), msg) != QMessageBox.Yes:
+            return False
+        try:
+            dbmigrate.run_migration(self.backend, rec.get("undo") or [])
+        except Exception as e:
+            QMessageBox.warning(self, T("undo | رجّع"), "%s" % e)
+            return False
+        ddlundo.mark_undone(rec)
+        self._fill()
+        return True
+
+
 class NewTableDialog(QDialog):
     """Design a brand-new table: name, columns (name/type/not-null/default),
     a primary key set and foreign keys."""
@@ -287,6 +400,10 @@ class EditTableDialog(QDialog):
         set_textT(self.undo_btn, "رجّع آخر أمر هدّام | undo the last destructive change")
         self.undo_btn.clicked.connect(self._undo_last)
         row.addWidget(self.undo_btn, 1)
+        self.log_btn = QPushButton()
+        set_textT(self.log_btn, "destructive-command log | سجل الأوامر الهدّامة")
+        self.log_btn.clicked.connect(self._open_log)
+        row.addWidget(self.log_btn, 1)
         close = QPushButton("إغلاق | close")
         close.clicked.connect(self.accept)
         row.addWidget(close)
@@ -308,6 +425,13 @@ class EditTableDialog(QDialog):
             r = recs[0]
             what = r.get("what") or ""
             btn.setToolTip("%s · %s · %s" % (what, r.get("at", ""), r.get("restores", "")))
+
+    def _open_log(self):
+        """The log as a screen: see what is waiting, then pick which one goes back."""
+        d = UndoLogDialog(self.backend, self._conn_name(), self)
+        d.exec_()
+        self._reload()
+        self._refresh_undo_btn()
 
     def _undo_last(self):
         """Run the newest record's undo statements, and say what it will restore first."""

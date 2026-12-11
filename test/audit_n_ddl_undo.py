@@ -295,5 +295,56 @@ ck("يرجّع الصفوف" in small_body and "مش هيرجّع" not in small_
 b.execute("DROP TABLE IF EXISTS undo_big")
 QMessageBox.question = staticmethod(_answer_yes)
 
+# ---- the log screen: what is waiting, and which one goes back ----
+# "the program can undo" is not "he can see what he can undo": the log was a JSON file
+# on disk. Here the dialog is opened and an OLDER record is picked on purpose, because
+# restoring the newest one is not the same thing as restoring the one that went wrong.
+for t in ("undo_loga", "undo_logb"):
+    b.execute("DROP TABLE IF EXISTS %s" % t)
+    b.execute("CREATE TABLE %s (id integer primary key, note text)" % t)
+    b.execute("INSERT INTO %s (id, note) VALUES (1, 'keep')" % t)
+    dd = dbtabledesign.EditTableDialog(b, t)
+    dd._reload()
+    for r in range(dd.cols.rowCount()):
+        if dd.cols.item(r, 0).text() == "note":
+            dd.cols.setCurrentCell(r, 0)
+    dd._drop_col()
+    pump = time.time()
+    while time.time() - pump < 0.2:
+        app.processEvents(); time.sleep(0.01)
+
+pend = [r for r in ddlundo.pending("undo_probe") if r.get("table") in ("undo_loga", "undo_logb")]
+ck(len(pend) == 2, "two destructive changes are waiting", "%d record(s)" % len(pend))
+dlg = dbtabledesign.UndoLogDialog(b, "undo_probe")
+ck(dlg.tbl.rowCount() == 2, "the log screen lists them both", "%d row(s)" % dlg.tbl.rowCount())
+cols_shown = [dlg.tbl.item(0, c).text() if dlg.tbl.item(0, c) else "" for c in range(5)]
+print("first row on screen:", cols_shown)
+ck(cols_shown[1] in ("undo_logb", "undo_loga") and cols_shown[0],
+   "each row carries the time and the table, so it can be recognised", str(cols_shown[:2]))
+# the list is newest first, so the older record is the second row, and it is the one
+# picked on purpose: restoring the newest is not the same as restoring what went wrong
+target = 1 if cols_shown[1] == "undo_logb" else 0
+expected = "undo_loga" if cols_shown[1] == "undo_logb" else "undo_logb"
+dlg.tbl.setCurrentCell(target, 0)
+picked = dlg.selected_record()
+ck(picked is not None and picked.get("table") == expected,
+   "the row that is picked is the record that will run", str(picked and picked.get("table")))
+ok = dlg._restore_selected()
+pump = time.time()
+while time.time() - pump < 0.3:
+    app.processEvents(); time.sleep(0.01)
+ck(ok is True, "the chosen record runs from the screen")
+first = picked.get("table")
+cols_first = [r[0] for r in b.list_columns(first)]
+ck("note" in cols_first, "and the table it belonged to got its column back", str(cols_first))
+still = [r for r in ddlundo.pending("undo_probe") if r.get("table") in ("undo_loga", "undo_logb")]
+ck(len(still) == 1 and still[0].get("table") != first,
+   "the other one is still waiting, because only the picked one ran",
+   "%d waiting, %s" % (len(still), still[0].get("table") if still else "-"))
+ck(dlg.tbl.rowCount() == 1, "and the screen lost the row that was restored",
+   "%d row(s)" % dlg.tbl.rowCount())
+for t in ("undo_loga", "undo_logb"):
+    b.execute("DROP TABLE IF EXISTS %s" % t)
+
 print("%d checks, %d failed" % (n, bad))
 sys.exit(1 if bad else 0)
