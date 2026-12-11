@@ -609,8 +609,9 @@
 },
 "--resolve {host=example.com}:443:{ip=1.2.3.4}": {
 "ar": "بيثبت عنوان `IP` لاسم الخادم من غير ما يسأل `DNS`.",
-"src": "See also --resolve and --connect-to. Added in 7.64.1.",
-"v": "help"
+"src": "Send this host:port to a fixed address instead of asking DNS.",
+"v": "help",
+"sum": true
 },
 "-w '%{http_code}\\n'": {
 "ar": "بيطبع كود الحالة بعد الرد زي `200`.",
@@ -1554,8 +1555,9 @@
 },
 "-v": {
 "ar": "بيطبع تفاصيل أكتر.",
-"src": "-v When parsing and printing, produce (slightly more) verbose",
-"v": "help"
+"src": "Print more verbose details.",
+"v": "help",
+"sum": true
 },
 "port {port=80}": {
 "ar": "بيفلتر على بورت.",
@@ -1597,8 +1599,9 @@
 "net:33": {
 "-i {iface=eth0}": {
 "ar": "بيحدد الواجهة.",
-"src": "-i|--interface <capture interface> | -",
-"v": "help"
+"src": "Capture on the named interface.",
+"v": "help",
+"sum": true
 },
 "-f '{capfilter=tcp port 443}'": {
 "ar": "بيفلتر وقت التصوير نفسه.",
@@ -1607,8 +1610,9 @@
 },
 "-Y '{display=http.request}'": {
 "ar": "بيفلتر على الحزم المعروضة.",
-"src": "-Y option, respectively, in which case the entire filter",
-"v": "help"
+"src": "Display filter used to choose which packets are shown.",
+"v": "help",
+"sum": true
 },
 "-c {count=100}": {
 "ar": "بيقف بعد العدد ده من الحزم.",
@@ -1617,8 +1621,9 @@
 },
 "-w {file=out.pcapng}": {
 "ar": "بيحفظ في ملف.",
-"src": "-w option, the number of the file and on the creation date and",
-"v": "help"
+"src": "Write the captured packets to a file.",
+"v": "help",
+"sum": true
 },
 "-r {file=out.pcapng}": {
 "ar": "بيقرا من ملف محفوظ.",
