@@ -306,3 +306,10 @@
 ## 00:45 — row 217: 18 of 29 (kubectx on a real kubeconfig)
 - `ContextBar(paths=[cfg])` with a two-context kubeconfig (prod/shop, dev/lab), `QMenu.exec_` stubbed to read the actions: 4 menu lines captured, the Arabic ones carry «· نطاق shop».
 - kubectx needs no cluster at all — it parses kubeconfig YAML itself, so the row's "needs a cluster" note was wrong for this pair.
+
+## 01:18 — row 152 CLOSED (560 px reached with a real drag on a 1920 screen)
+- `test/frame_rows_152_wide.py`: window 1880x1000 on a 1920x1200 Xvfb + xfwm4 screen; the splitter handle is dragged with real QMouseEvent press/move/release sent through `QApplication.sendEvent` (QTest.mouseMove alone does not drag a QSplitter).
+- Dock measured 384 px before the drag and 560 px after (the cap), other side 402 -> 226: the cap is what stops it now, not the splitter's own width.
+- Long name: `dbtree.py:460` sets the full label as the tooltip on every item; measured on an item the tree itself builds, 62-char name, tooltip carries all 62.
+- Frames `/downloads/reports/r152-wide-before.png` and `-after.png`, both 1920x1200, opened and described before sending.
+- Register: 270 = 178 closed + 75 working + 11 not built + 6 blocked.
