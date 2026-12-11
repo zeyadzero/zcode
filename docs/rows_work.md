@@ -194,3 +194,8 @@
 - وعيّنة إعدادات حقيقية كتبتها نسخة **3.92.7** نفسها (الـdeb مستخرج وشغّل بـHOME نضيف):
   `settings-3.92.7.conf` = `editor_zoom=3 · lang=ar · theme_name=Nord`، sha256 `9cb7e635…`.
 - **الملفات دي متتمسحش** في أي تنضيف جاي — هي أساس اختبار الترقية النهائي.
+
+## row 186 -- Mongo page: a failed run must not leave the previous rows -- CLOSED 11 Dec 21:51
+- test: `test/test_rows_186.py` -- 9 checks / 0 failed. First run returns two rows (grid 2, status says 2); the next run
+  raises, and the grid goes to 0 rows and 0 columns, the status no longer claims two rows, and the error line is shown.
+  A good run afterwards fills the grid again and hides the error line.
