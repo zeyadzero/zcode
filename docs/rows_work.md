@@ -153,3 +153,14 @@
 - test: `test/test_rows_96.py` -- 14 checks / 0 failed on the real panels, with `az` and `gcloud` genuinely absent:
   the note is the honest missing-tool line and carries the vendor's download URL, no command button is enabled, the
   login-via-terminal button is present and enabled, and in Arabic mode the note is Arabic.
+
+## row 23 -- Redis parity in the DB tool (writing) -- CLOSED 11 Dec 21:30
+- built on the parent's order: read-only stays the default, a «تمكين الكتابة» switch (off) turns writing on and shows
+  one red line «الكتابة على Redis مباشرة — الحذف مش بيرجع»; delete asks and names the key and the DB number; delete by
+  pattern counts with SCAN first and the question carries the count; editing is for a string only (hash/list stay a
+  read-only preview); every write appends a timed line to `~/.zcode/redis_writes.log`.
+- test: `test/test_rows_23_redis_write.py` -- 27 checks / 0 failed against a real redis-server, including that nothing
+  is enabled with the switch off and that the three writes appear in the log.
+- frame: `r175-redis-write-mode-ar.png` (scrot on Xvfb): the page in Arabic, switch on, red warning, the three write
+  buttons, four live keys with their TTL/bytes, and the selected value in the box.
+- still outside (written in the row, not hidden): cluster and ACL pages.

@@ -5,8 +5,10 @@ and a fake-data generator.
 Drivers stay optional: kafka-python / pika are used only if importable, with an
 honest hint otherwise. SQL text builders and fake-data generation are pure and
 unit-tested; the ER diagram reuses the Mermaid renderer, nothing new to install."""
+import os
 import random
 import re
+import time
 
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
@@ -910,7 +912,7 @@ class RedisPage(QWidget):
         self._get_backends = get_backends or (lambda: {})
         lay = QVBoxLayout(self)
         lay.addWidget(_hint(
-            "Browse keys by pattern, read each key's TTL and open its value. Read-only: nothing on this page writes to the server. | تصفّح المفاتيح بنمط، واعرض مدة الصلاحية (TTL) لكل مفتاح وافتح قيمته. للقراءة فقط: لا شيء في هذه الصفحة يكتب على السيرفر."))
+            "Browse keys by pattern, read each key's TTL and open its value. Reading only until you turn on «enable writing»: then a delete asks first and names the key, and only a string value can be edited. | تصفّح المفاتيح بنمط، واعرض مدة الصلاحية (TTL) لكل مفتاح وافتح قيمته. القراءة بس لحد ما تشغّل «تمكين الكتابة»: ساعتها الحذف بيسأل وبيسمّي المفتاح، والتعديل للـstring بس."))
         pick = QHBoxLayout()
         pick.addWidget(QLabel("connection | الاتصال"))
         self.conn = QComboBox()
@@ -925,6 +927,36 @@ class RedisPage(QWidget):
         gob.clicked.connect(self.scan)
         pick.addWidget(gob)
         lay.addLayout(pick)
+        # writing is off by default: a key browser that can delete is one mis-click from
+        # losing data. The switch has to be turned on, and it says what that means.
+        wrow = QHBoxLayout()
+        self.write_on = QCheckBox()
+        set_textT(self.write_on, "تمكين الكتابة | enable writing")
+        self.write_on.toggled.connect(self._write_toggled)
+        wrow.addWidget(self.write_on)
+        self.warn = QLabel()
+        set_textT(self.warn, "الكتابة على Redis مباشرة — الحذف مش بيرجع. | "
+                             "Writes go straight to Redis - a delete does not come back.")
+        self.warn.setObjectName("hint")
+        self.warn.setStyleSheet("color:#b3261e;font-weight:700")
+        self.warn.setVisible(False)
+        wrow.addWidget(self.warn, 1)
+        self.del_btn = QPushButton()
+        set_textT(self.del_btn, "حذف المفتاح | delete key")
+        self.del_btn.clicked.connect(self.delete_key)
+        self.del_btn.setEnabled(False)
+        wrow.addWidget(self.del_btn)
+        self.del_pat_btn = QPushButton()
+        set_textT(self.del_pat_btn, "حذف المطابق | delete matching")
+        self.del_pat_btn.clicked.connect(self.delete_matching)
+        self.del_pat_btn.setEnabled(False)
+        wrow.addWidget(self.del_pat_btn)
+        self.save_btn = QPushButton()
+        set_textT(self.save_btn, "حفظ القيمة | save value")
+        self.save_btn.clicked.connect(self.save_value)
+        self.save_btn.setEnabled(False)
+        wrow.addWidget(self.save_btn)
+        lay.addLayout(wrow)
         self.err = QLabel()
         self.err.setObjectName("hint")
         self.err.setWordWrap(True)
@@ -937,6 +969,7 @@ class RedisPage(QWidget):
         self.keys.setEditTriggers(QTableWidget.NoEditTriggers)
         self.keys.setSelectionBehavior(QTableWidget.SelectRows)
         self.keys.itemSelectionChanged.connect(self.load_value)
+        self.keys.itemSelectionChanged.connect(lambda: self._sync_write_buttons())
         body.addWidget(self.keys, 3)
         right = QVBoxLayout()
         self.type_lbl = QLabel("")
@@ -1010,6 +1043,119 @@ class RedisPage(QWidget):
         self._fit_columns()
         self.status.setText(T("المفاتيح: %d | %d key(s)" % (len(rows), len(rows))))
 
+    # ---------- writing: off until the switch says otherwise ----------
+    WRITE_LOG = os.path.join(os.path.expanduser("~"), ".zcode", "redis_writes.log")
+
+    def _write_toggled(self, on):
+        self.warn.setVisible(bool(on))
+        self._sync_write_buttons()
+
+    def _sync_write_buttons(self):
+        on = self.write_on.isChecked()
+        row = self.keys.currentRow()
+        self.del_btn.setEnabled(on and row >= 0)
+        self.del_pat_btn.setEnabled(on and bool(self.pattern.text().strip()))
+        self.save_btn.setEnabled(on and row >= 0 and getattr(self, "_cur_type", "") == "string")
+
+    def _log_write(self, line):
+        """Every write goes to one line in the write log, so nothing changes silently."""
+        try:
+            d = os.path.dirname(self.WRITE_LOG)
+            if d and not os.path.isdir(d):
+                os.makedirs(d, exist_ok=True)
+            with open(self.WRITE_LOG, "a", encoding="utf-8") as f:
+                f.write("%s  %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), line))
+        except OSError:
+            pass
+
+    def _db_index(self, b):
+        try:
+            return int(b.cfg.get("db") or 0)
+        except (TypeError, ValueError):
+            return 0
+
+    def delete_key(self):
+        from . import dbstudio as S  # noqa: F401  (kept for symmetry with scan/load_value)
+        b = self._backend()
+        row = self.keys.currentRow()
+        if b is None or row < 0:
+            return
+        item = self.keys.item(row, 0)
+        if item is None:
+            return
+        key = item.text()
+        dbn = self._db_index(b)
+        if not confirm.ask(self, T("delete key | حذف المفتاح"),
+                           T("Delete the key «%s» from DB %d? This does not come back. | "
+                             "تحذف المفتاح «%s» من قاعدة رقم %d؟ الحذف مش بيرجع." % (key, dbn, key, dbn))):
+            return
+        try:
+            gone = b._db.delete(key)
+        except Exception as e:
+            self._show_error(e)
+            return
+        self._log_write("DEL %s (db %d) -> %s" % (key, dbn, gone))
+        self.scan()
+        self.status.setText(T("اتحذف: %s | deleted: %s" % (key, key)))
+
+    def delete_matching(self):
+        b = self._backend()
+        pat = self.pattern.text().strip()
+        if b is None or not pat:
+            return
+        try:
+            n = sum(1 for _ in b._db.scan_iter(match=pat, count=500))
+        except Exception as e:
+            self._show_error(e)
+            return
+        dbn = self._db_index(b)
+        if n == 0:
+            self.status.setText(T("مفيش مفاتيح مطابقة | nothing matches %s" % pat))
+            return
+        if not confirm.ask(self, T("delete matching | حذف المطابق"),
+                           T("Delete %d key(s) matching «%s» from DB %d? This does not come back. | "
+                             "تحذف %d مفتاح مطابق «%s» من قاعدة رقم %d؟ الحذف مش بيرجع."
+                             % (n, pat, dbn, n, pat, dbn))):
+            return
+        try:
+            gone = 0
+            for k in b._db.scan_iter(match=pat, count=500):
+                gone += b._db.delete(k)
+        except Exception as e:
+            self._show_error(e)
+            return
+        self._log_write("DELMATCH %s (db %d) -> %d of %d" % (pat, dbn, gone, n))
+        self.scan()
+        self.status.setText(T("اتحذف %d مفتاح | deleted %d key(s)" % (gone, gone)))
+
+    def save_value(self):
+        b = self._backend()
+        row = self.keys.currentRow()
+        if b is None or row < 0:
+            return
+        item = self.keys.item(row, 0)
+        if item is None:
+            return
+        key = item.text()
+        if getattr(self, "_cur_type", "") != "string":
+            self.status.setText(T("التعديل للـstring بس — النوع ده معاينة للقراءة | "
+                                  "editing is for strings only - this type is read-only"))
+            return
+        val = self.value.toPlainText()
+        dbn = self._db_index(b)
+        if not confirm.ask(self, T("save value | حفظ القيمة"),
+                           T("Overwrite «%s» in DB %d with the text in the box? | "
+                             "تستبدل «%s» في قاعدة رقم %d بالنص اللي في الصندوق؟" % (key, dbn, key, dbn))):
+            return
+        try:
+            b._db.set(key, val)
+        except Exception as e:
+            self._show_error(e)
+            return
+        self._log_write("SET %s (db %d) <- %d bytes" % (key, dbn, len(val.encode("utf-8"))))
+        self.scan()
+        self.status.setText(T("اتحفظ: %s | saved: %s" % (key, key)))
+
     def _fit_columns(self):
         """The key column takes the window's width; the rest keep their own size.
 
@@ -1045,7 +1191,11 @@ class RedisPage(QWidget):
             return
         self.err.setVisible(False)
         self.type_lbl.setText("%s · %s" % (key, t))
+        self._cur_type = t
         self.value.setPlainText(text)
+        # only a string is editable; the other types stay a read-only preview
+        self.value.setReadOnly(not (self.write_on.isChecked() and t == "string"))
+        self._sync_write_buttons()
 
 
 class MQPage(QWidget):
