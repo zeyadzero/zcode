@@ -107,3 +107,17 @@
   the dark theme. `theme.py` now draws a `panel2` track with an `accent_dim` handle (accent on hover), 10 px wide,
   min 34 px, both directions. `test/test_rows_270_scrollbar.py` 5 checks green, and on a real widget the bar measures
   10 px. Frame `r174-runbook-scrollbar-900.png` at 900 px: the golden bar is visible beside the timeline and the page.
+
+## row 30 -- Runbook recording (all tabs, shell and SSH, explained commands) -- CLOSED 11 Dec 21:15
+- its stated gap was the missing delete (now built and tested), and the recording itself re-verified this hour:
+  `test/smoke_3731_runbook_real_ssh.py` 9 checks / 0 failed on a real sshd (remote command recorded, wrapped long
+  command recorded whole, editor discovered via /proc fds, the saved diff flushed at Stop).
+- with `test/test_rows_32.py` (12 checks) and frame `r173-runbook-delete-ar.png`.
+
+## theme contrast (on the parent's order 21:14: hunt the "present but invisible" case)
+- measured WCAG contrast for the pairs that draw a line or a highlight in all 16 themes: 10 themes had a border
+  under 1.24 against panel2 or bg (worst: Rider Darcula border on bg = 1.08), and two had a selection colour under
+  1.24 against bg (Solarized Light 1.24, VS Blue 1.16).
+- lifted each offending colour toward the theme's text colour until it reached 1.30 (border) / 1.35 (selection);
+  Rider Darcula needed a value outside the [bg, panel2] band (#575A5B) because lifting it made it vanish into panel2.
+- guard: `test/theme_contrast.py` -- 16 themes, 80 pairs, 0 under 1.24.

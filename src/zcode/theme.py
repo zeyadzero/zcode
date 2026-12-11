@@ -8,7 +8,7 @@ ACCENT_DIM = "#9A7420"
 #       term_bg term_fg
 THEMES = {
     "Z Dark": dict(
-        bg="#0B1020", panel="#111A2E", panel2="#16213A", border="#23304F",
+        bg="#0B1020", panel="#111A2E", panel2="#16213A", border="#2D3957",
         text="#E6EAF2", dim="#8B97B4", sel="#2A3A5F", editor_bg="#0D1426",
         gutter="#0A0F1E", caret="#E8B33C", accent="#E8B33C", accent_dim="#9A7420",
         keyword="#E8B33C", string="#7EC699", comment="#73809C", number="#D08CE0",
@@ -26,7 +26,7 @@ THEMES = {
         term_bg="#1E1F29", term_fg="#F8F8F2", ghost="#6272A4",
     ),
     "Monokai": dict(
-        bg="#272822", panel="#1E1F1C", panel2="#2D2E27", border="#3E3D32",
+        bg="#272822", panel="#1E1F1C", panel2="#2D2E27", border="#47463C",
         text="#F8F8F2", dim="#909080", sel="#49483E", editor_bg="#272822",
         gutter="#1E1F1C", caret="#F8F8F0", accent="#A6E22E", accent_dim="#6E9020",
         keyword="#FA4F8D", string="#E6DB74", comment="#939081", number="#AE81FF",
@@ -35,8 +35,8 @@ THEMES = {
         term_bg="#1E1F1C", term_fg="#F8F8F2", ghost="#75715E",
     ),
     "Z Light": dict(
-        bg="#F5F0E4", panel="#FBF7EC", panel2="#EFE7D2", border="#D8CCAC",
-        text="#1A2340", dim="#626875", sel="#E4D6A8", editor_bg="#FFFDF6",
+        bg="#F5F0E4", panel="#FBF7EC", panel2="#EFE7D2", border="#CEC4A7",
+        text="#1A2340", dim="#626875", sel="#DACDA3", editor_bg="#FFFDF6",
         gutter="#EFE9D6", caret="#1A2340", accent="#8A6414", accent_dim="#B08D3C",
         keyword="#8A6414", string="#2E7D46", comment="#6D7483", number="#8B44AC",
         operator="#2B6EA6", cls="#0E7C74", func="#3A5FCD",
@@ -62,7 +62,7 @@ THEMES = {
         term_bg="#21252B", term_fg="#ABB2BF", ghost="#6B7180",
     ),
     "Nord": dict(
-        bg="#2E3440", panel="#3B4252", panel2="#434C5E", border="#4C566A",
+        bg="#2E3440", panel="#3B4252", panel2="#434C5E", border="#535D70",
         text="#D8DEE9", dim="#A7AEBE", sel="#434C5E", editor_bg="#2E3440",
         gutter="#3B4252", caret="#D8DEE9", accent="#88C0D0", accent_dim="#5E8B97",
         keyword="#81A1C1", string="#A3BE8C", comment="#939FB4", number="#B793B1",
@@ -71,7 +71,7 @@ THEMES = {
         term_bg="#2E3440", term_fg="#D8DEE9", ghost="#7B8798",
     ),
     "Solarized Dark": dict(
-        bg="#002B36", panel="#073642", panel2="#0A4351", border="#184B5A",
+        bg="#002B36", panel="#073642", panel2="#0A4351", border="#265562",
         text="#A1ADAD", dim="#8E9E9F", sel="#164450", editor_bg="#002B36",
         gutter="#073642", caret="#FDF6E3", accent="#BD961C", accent_dim="#7A5E10",
         keyword="#859900", string="#2AA198", comment="#7C9499", number="#DE66A0",
@@ -80,8 +80,8 @@ THEMES = {
         term_bg="#002B36", term_fg="#93A1A1", ghost="#657B83",
     ),
     "Solarized Light": dict(
-        bg="#FDF6E3", panel="#EEE8D5", panel2="#E3DCC3", border="#D3CDB4",
-        text="#4F6268", dim="#566970", sel="#E8DFC0", editor_bg="#FDF6E3",
+        bg="#FDF6E3", panel="#EEE8D5", panel2="#E3DCC3", border="#C6C2AC",
+        text="#4F6268", dim="#566970", sel="#D9D2B7", editor_bg="#FDF6E3",
         gutter="#EEE8D5", caret="#073642", accent="#816200", accent_dim="#8A6A12",
         keyword="#677600", string="#207B74", comment="#637175", number="#C7337A",
         operator="#677600", cls="#8C6A00", func="#2074AF",
@@ -98,7 +98,7 @@ THEMES = {
         term_bg="#0D1117", term_fg="#C9D1D9", ghost="#6E7681",
     ),
     "GitHub Light": dict(
-        bg="#FFFFFF", panel="#F6F8FA", panel2="#EAEEF2", border="#D0D7DE",
+        bg="#FFFFFF", panel="#F6F8FA", panel2="#EAEEF2", border="#C7CED5",
         text="#1F2328", dim="#59636E", sel="#B6E3FF", editor_bg="#FFFFFF",
         gutter="#F6F8FA", caret="#1F2328", accent="#0969DA", accent_dim="#4D7FC0",
         keyword="#CF222E", string="#0A3069", comment="#59636E", number="#0550AE",
@@ -118,7 +118,7 @@ THEMES = {
 #  (see note), no published editor scheme.
 THEMES.update({
     "Rider Darcula": dict(
-        bg="#2B2D30", panel="#3C3F41", panel2="#45494A", border="#323232",
+        bg="#2B2D30", panel="#3C3F41", panel2="#45494A", border="#575A5B",
         text="#BBBBBB", dim="#A9A9A9", sel="#214283", editor_bg="#2B2B2B",
         gutter="#313335", caret="#BBBBBB", accent="#82ADD8", accent_dim="#3A6C9E",
         keyword="#D6803A", string="#7C9B69", comment="#929292", number="#6897BB",
@@ -151,7 +151,7 @@ THEMES.update({
                 "#666666", "#F14C4C", "#23D18B", "#F5F543", "#3B8EEA", "#D670D6", "#29B8DB", "#E5E5E5"],
     ),
     "VS Light": dict(
-        bg="#F3F3F3", panel="#F3F3F3", panel2="#E7E7E7", border="#CCCEDB",
+        bg="#F3F3F3", panel="#F3F3F3", panel2="#E7E7E7", border="#C3C5D2",
         text="#1E1E1E", dim="#616161", sel="#ADD6FF", editor_bg="#FFFFFF",
         gutter="#FFFFFF", caret="#000000", accent="#0071BE", accent_dim="#3399DD",
         keyword="#0000FF", string="#A31515", comment="#007A00", number="#098658",
@@ -163,7 +163,7 @@ THEMES.update({
     ),
     "VS Blue": dict(
         bg="#CFD6E5", panel="#DDE3F0", panel2="#C4CDE0", border="#8F9DBE",
-        text="#1E1E1E", dim="#4A5776", sel="#B0C8F0", editor_bg="#FFFFFF",
+        text="#1E1E1E", dim="#4A5776", sel="#A1B7DB", editor_bg="#FFFFFF",
         gutter="#EEF1F8", caret="#000000", accent="#3A5A9B", accent_dim="#6F87BC",
         keyword="#0000FF", string="#A31515", comment="#007A00", number="#098658",
         operator="#000000", cls="#267F99", func="#795E26",
