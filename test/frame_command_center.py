@@ -15,6 +15,15 @@ sys.path.insert(0, SRC)
 if not os.environ.get("DISPLAY"):
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+# a frame may not carry the build machine's identity (his 14:01 rule): the terminal gets a
+# neutral prompt from a throwaway HOME's .bashrc, before any window exists
+import os as _os, tempfile as _tmp
+_fh = _tmp.mkdtemp(prefix="zc-home-")
+with open(_os.path.join(_fh, ".bashrc"), "w") as _f:
+    _f.write("export PS1='zeyad@zc:~$ '\ncd ~\n")
+_os.environ["HOME"] = _fh
+_os.environ["PS1"] = "zeyad@zc:~$ "
+
 from PyQt5.QtWidgets import QApplication, QMessageBox
 from PyQt5.QtCore import Qt
 app = QApplication.instance() or QApplication([])
@@ -26,7 +35,12 @@ QMessageBox.warning = staticmethod(lambda *a, **k: QMessageBox.Ok)
 # the dashboard lists the rig's own /tmp folders; a frame that goes to him may not show a rig
 # path (his 12:15 rule), so the recent list is emptied before the window is shown
 from zcode.mainwindow import MainWindow
-w = MainWindow()
+# a real-looking project, so the explorer shows a path a user would have, not the rig's
+_proj = _os.path.join(_fh, "projects", "shop-api")
+_os.makedirs(_proj, exist_ok=True)
+for _n, _c in (("deploy.sh", "#!/bin/sh\necho hi\n"), ("app.yaml", "name: demo\n")):
+    open(_os.path.join(_proj, _n), "w").write(_c)
+w = MainWindow(_proj)
 try:
     w.recents = []
     w._recent_roots = lambda: []
@@ -68,4 +82,15 @@ def shot(path):
 
 
 shot("/downloads/reports/r159-command-center-ar.png")
+
+# the template library sub-tab: this is where the section headers and the template names
+# themselves are drawn, which is what rows 53, 56 and 79 are about
+try:
+    w.devcmd_panel.subtabs.setCurrentIndex(1)
+    for _ in range(30):
+        app.processEvents(); time.sleep(0.02)
+    shot("/downloads/reports/r162-template-library-ar.png")
+    print("frame /downloads/reports/r162-template-library-ar.png")
+except Exception as e:
+    print("library tab:", e)
 print("frame /downloads/reports/r159-command-center-ar.png")
