@@ -114,8 +114,14 @@ def run(target, cmd, data=None, timeout=30):
                                # left the session hanging until the far side tore it down, which
                                # surfaced as "Connection reset by peer".
                                stdin=None if data is not None else subprocess.DEVNULL)
-        except FileNotFoundError:
-            raise RemoteError("%s is not installed on this machine" % target.argv(cmd)[0])
+        except OSError as ex:
+            # FileNotFoundError when the client is absent; PermissionError when a PATH
+            # directory this user cannot search makes exec give up. Both mean the same
+            # thing to the panel, so both get the plain sentence instead of a traceback.
+            if isinstance(ex, FileNotFoundError):
+                raise RemoteError("%s is not installed on this machine" % target.argv(cmd)[0])
+            raise RemoteError("%s is not installed on this machine, or this user cannot run it"
+                              % target.argv(cmd)[0])
         except subprocess.TimeoutExpired:
             raise RemoteError("timed out after %ds" % timeout)
     finally:
@@ -216,8 +222,10 @@ def list_targets(kind, namespace=""):
         return []
     try:
         p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=15)
-    except FileNotFoundError:
-        raise RemoteError("%s is not installed on this machine" % cmd[0])
+    except OSError as ex:
+        if isinstance(ex, FileNotFoundError):
+            raise RemoteError("%s is not installed on this machine" % cmd[0])
+        raise RemoteError("%s is not installed on this machine, or this user cannot run it" % cmd[0])
     except subprocess.TimeoutExpired:
         raise RemoteError("timed out")
     if p.returncode != 0:
