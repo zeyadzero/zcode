@@ -16,6 +16,7 @@ if not os.environ.get("DISPLAY"):
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PyQt5.QtWidgets import QApplication, QMessageBox
+from PyQt5.QtCore import Qt
 app = QApplication.instance() or QApplication([])
 from zcode import dbmigrate
 dbmigrate.preview_migration = lambda *a, **k: []
@@ -56,14 +57,14 @@ for _ in range(30):
 
 
 def shot(path):
+    """The app's own pixels, not the desktop: w.grab() draws the window without the window
+    manager's frame, so no title bar, no capture command and no rig path can appear in a
+    frame (his 14:04 rule)."""
     for _ in range(20):
         app.processEvents(); time.sleep(0.01)
     w.statusBar().clearMessage()
     app.processEvents()
-    th = threading.Thread(target=lambda: subprocess.run(["scrot", "-o", path]))
-    th.start(); th.join()
-    for _ in range(10):
-        app.processEvents(); time.sleep(0.02)
+    w.grab().save(path)
 
 
 shot("/downloads/reports/r159-command-center-ar.png")

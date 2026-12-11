@@ -9,6 +9,12 @@
 # entry below is excluded from the work count. One entry per line, exact text.
 
 #
+# Rule, written down 11 Dec 2026 by his decision: this audit judges the app's FIXED UI
+# strings, not the data shown at run time. A user name, a path, a file name, a command's
+# own output and anything else that comes from the machine are values, not labels, and are
+# never a language violation. Without that split every English file name would be flagged
+# and the check would be useless.
+#
 # Reviewed 8 Dec 2026: every entry on this list (67 entries, 88 flagged pairs across
 # devops_command.json and devops_command_ui.json) checked one by one against the rule
 # above. 86 pairs stand as names. Two did not: "Quadlet (systemd)" and "virsh (libvirt)"
@@ -91,3 +97,4 @@ DNS
 Debian / Ubuntu
 RedHat / Rocky / Alma / Fedora
 out.txt
+IDE

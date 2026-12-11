@@ -78,7 +78,12 @@ cp assets/z-code-48.png dist/$PKG/usr/share/icons/hicolor/48x48/apps/z-code.png
 for S in 16 32 64 128 512; do mkdir -p dist/$PKG/usr/share/icons/hicolor/${S}x${S}/apps; cp assets/logo/z-code-$S-dark.png dist/$PKG/usr/share/icons/hicolor/${S}x${S}/apps/z-code.png; done
 cat > dist/$PKG/usr/bin/z-code <<'LAUNCH'
 #!/bin/bash
-exec python3 /opt/z-code/zcode/main.py "$@"
+# 3.92.13: running main.py as a file made every relative import in it fail
+# ("attempted relative import with no known parent package"), so the launcher could never
+# start the app. It is started as a module, with the package root on PYTHONPATH and the
+# caller's own working directory left alone.
+export PYTHONPATH="/opt/z-code${PYTHONPATH:+:$PYTHONPATH}"
+exec python3 -m zcode.main "$@"
 LAUNCH
 chmod +x dist/$PKG/usr/bin/z-code
 cat > dist/$PKG/usr/share/applications/z-code.desktop <<'DESK'
