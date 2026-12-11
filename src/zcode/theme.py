@@ -282,12 +282,12 @@ QPushButton#accent:hover {{ background: {accent_dim}; color: {on_accent}; }}
 QComboBox {{ background: {c['panel2']}; border: 1px solid {c['border']}; border-radius: 7px; padding: 5px 10px; }}
 QComboBox QAbstractItemView {{ background: {c['panel']}; border: 1px solid {c['border']}; selection-background-color: {c['sel']}; }}
 QStatusBar {{ background: {c['panel']}; border-top: 1px solid {c['border']}; color: {c['dim']}; }}
-QScrollBar:vertical {{ background: transparent; width: 10px; margin: 2px; }}
-QScrollBar::handle:vertical {{ background: {c['border']}; border-radius: 5px; min-height: 30px; }}
-QScrollBar::handle:vertical:hover {{ background: {accent_dim}; }}
-QScrollBar:horizontal {{ background: transparent; height: 10px; margin: 2px; }}
-QScrollBar::handle:horizontal {{ background: {c['border']}; border-radius: 5px; min-width: 30px; }}
-QScrollBar::handle:horizontal:hover {{ background: {accent_dim}; }}
+QScrollBar:vertical {{ background: {c['panel2']}; width: 10px; margin: 0px; border: none; }}
+QScrollBar::handle:vertical {{ background: {accent_dim}; border-radius: 5px; min-height: 34px; }}
+QScrollBar::handle:vertical:hover {{ background: {accent}; }}
+QScrollBar:horizontal {{ background: {c['panel2']}; height: 10px; margin: 0px; border: none; }}
+QScrollBar::handle:horizontal {{ background: {accent_dim}; border-radius: 5px; min-width: 34px; }}
+QScrollBar::handle:horizontal:hover {{ background: {accent}; }}
 QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; width: 0; }}
 QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
 QToolTip {{ background: {c['panel2']}; color: {c['text']}; border: 1px solid {c['border']}; padding: 5px 8px; }}

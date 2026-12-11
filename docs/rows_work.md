@@ -103,3 +103,7 @@
   verticalScrollBar().maximum() = 20 (it scrolls, 8 rows visible); the panel itself (694 px) sits in a QScrollArea
   of viewport 555 with scroll_max = 139. Nothing is unreachable, so the cut in the frame is a scrolling page.
 - state: not a defect. Noted inside the same row: the scrollbar's own look is thin/hidden until touched.
+- **scrollbar fix 21:13 (on the parent's order):** the handle was drawn in the border colour, nearly the panel colour in
+  the dark theme. `theme.py` now draws a `panel2` track with an `accent_dim` handle (accent on hover), 10 px wide,
+  min 34 px, both directions. `test/test_rows_270_scrollbar.py` 5 checks green, and on a real widget the bar measures
+  10 px. Frame `r174-runbook-scrollbar-900.png` at 900 px: the golden bar is visible beside the timeline and the page.
