@@ -21,6 +21,21 @@ PRIMARY = "yes | نعم"
 SECONDARY = "no | لأ"
 
 
+def _skin(dlg):
+    """Give a dialog the app's own sheet.
+
+    The theme is applied per top-level window, so a dialog built here came out in the
+    platform's light colours - grey chrome on a dark program, which is the first thing a
+    person sees when the app fails to start.
+    """
+    try:
+        from .theme import restyle_window
+        restyle_window(dlg)
+    except Exception:
+        pass
+    return dlg
+
+
 class AskDialog(QDialog):
     def __init__(self, parent, title, body, primary=PRIMARY, secondary=SECONDARY):
         QDialog.__init__(self, parent)
@@ -59,6 +74,7 @@ class AskDialog(QDialog):
         self._i18n_retranslate(_current_lang())
         # the buttons are the only way out of a destructive question: Esc means no
         self.setSizeGripEnabled(False)
+        _skin(self)
 
     def _i18n_retranslate(self, lang):
         """Mirror the row with the language, then let measurement put the affirmative on
@@ -151,6 +167,7 @@ class NoticeDialog(QDialog):
         row.addWidget(self.ok_btn)
         lay.addLayout(row)
         self.setSizeGripEnabled(False)
+        _skin(self)
 
     def exec_(self):
         if _test_answer():
