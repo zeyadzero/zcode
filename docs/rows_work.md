@@ -172,3 +172,13 @@
   follows the sample/live button.
 - frame: `r176-link-sample-ar.png` (scrot on Xvfb) -- the map with the six containers and three networks and the label on
   the canvas.
+
+## row 125 -- Theme switching speed, measured across all 16 themes -- CLOSED 11 Dec 21:33
+- measured this hour on a window with 57 tool tabs and a 300-line file open: every one of the 16 themes applied in a
+  row, max 0.327 s (VS Blue), mean 0.310 s -- all under a third of a second against the 2-3 s freeze the row was
+  opened on.
+
+## row 188 -- Redis parity: the key browser / TTL viewer that was missing -- CLOSED 11 Dec 21:33
+- built and proven on a real server: `test/test_rows_131_redis.py` 14 checks (string/list/hash, TTL in seconds, an em
+  dash for a key that never expires, pattern narrowing) and `test/test_rows_23_redis_write.py` 27 checks for writing;
+  frame `r175-redis-write-mode-ar.png`.
