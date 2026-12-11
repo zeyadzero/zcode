@@ -243,3 +243,9 @@
 - 68: popped «الأوامر» window, before mean 65.0,71.9,84.7 → after Dracula 54.0,55.1,67.4, 1,038,086 pixels differ.
 - 69: `test/test_rows_69.py` re-run 23:10, ALL GREEN, 3 identical rounds, 57 tabs before and after, 0 extra windows left.
 - Old `/tmp/zt/*.png` references in rows 67/68/69 replaced with the durable frames under `/downloads/reports/`.
+
+## 23:16 — row 164 closed (modals wait, the loop keeps running)
+- `test/test_rows_164_modal_no_freeze.py`: real DBPanel, two real SQLite backends, the four menu calls the row names, a 50 ms QTimer counting loop turns while each modal is up, a second timer closing it after 1.2 s.
+- Green: 24 ticks in 1.2 s for each of the four calls; 5 checks / 0 failures.
+- Red by injection (no defect to revert): dialog `exec_` replaced by `time.sleep(1.2)` → 0 ticks, the same check fails.
+- First run failed for a real reason worth keeping: with no backend in `_backends` the four functions return before opening anything (0.0 s, 0 ticks) — a harness that "measured" nothing.
