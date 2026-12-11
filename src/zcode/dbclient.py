@@ -2669,15 +2669,26 @@ class DBPanel(QWidget):
 
     def _build_empty_state(self):
         """What the right pane says when no query tab is open (row 252)."""
-        lab = QLabel("مفيش تاب استعلام مفتوح | no query tab is open\n"
-                     "افتح تاب من الشجرة: دوس مرتين على اتصال، أو على جدول، أو افتح ملف .db | "
-                     "open one from the tree: double-click a connection or a table, or open a .db file")
+        # one pair per widget, each side holding its own two lines: a newline inside a
+        # joined string splits it into three parts and both languages survive the pick
+        # (measured on r139, which read Arabic and English in the same sentence)
+        pair = ("مفيش تاب استعلام مفتوح\n"
+                "افتح تاب من الشجرة: دوس مرتين على اتصال أو على جدول، أو افتح ملف .db"
+                " | "
+                "no query tab is open\n"
+                "open one from the tree: double-click a connection or a table, or open a .db file")
+        lab = QLabel(pair)
         lab.setAlignment(Qt.AlignCenter)
         lab.setWordWrap(True)
         lab.setObjectName("query_empty_state")
         lab.setStyleSheet("QLabel#query_empty_state { color: #6b6b6b; padding: 18px; }")
         if os.environ.get("QPANEL_MUTATION") == "old":
             lab.setText("")
+        elif os.environ.get("QPANEL_MUTATION") == "joined":
+            # the defect r139 showed: the pair carries a newline, so the pick keeps both
+            lab.setText("مفيش تاب استعلام مفتوح | no query tab is open\n"
+                        "افتح تاب من الشجرة: دوس مرتين على اتصال أو على جدول، أو افتح ملف .db | "
+                        "open one from the tree: double-click a connection or a table, or open a .db file")
         return lab
 
     def _sync_empty_state(self):

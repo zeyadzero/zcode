@@ -71,9 +71,19 @@ ck(p.tabs.count() == 0, "no query tab is open at the start", "tabs=%d" % p.tabs.
 ck(lab.isVisible(), "the pane shows its empty state while nothing is open")
 ck(len(plain(lab.text()).strip()) > 20, "the empty state says something, not a blank label",
    "%d chars" % len(plain(lab.text()).strip()))
-ck("مفيش تاب" in lab.text() and "no query tab" in plain(lab.text()),
-   "it says it in both languages, the way the rest of the panel does")
-ck("الشجرة" in plain(lab.text()) and ".db" in plain(lab.text()),
+ck("مفيش تاب" in lab.text() and "no query tab" not in plain(lab.text()),
+   "in Arabic it reads Arabic only, the way the tabs above it do",
+   plain(lab.text()).split("\n")[0][:40])
+i18n.apply_language(p, "en")
+pump(0.4)
+en_text = plain(p.empty_state.text())
+print("english mode: %r" % en_text[:60])
+ck("no query tab is open" in en_text and "مفيش" not in en_text,
+   "in English it reads English only")
+i18n.apply_language(p, "ar")
+pump(0.4)
+lab = p.empty_state
+ck("الشجرة" in lab.text() and ".db" in plain(lab.text()),
    "it names where to go: the tree, or a .db file")
 
 # the real path: the panel opens a query tab on the connection it loaded from the list

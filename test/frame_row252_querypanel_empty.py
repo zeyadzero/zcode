@@ -35,12 +35,18 @@ while time.time() < end:
     time.sleep(0.02)
 
 geo = p.frameGeometry()
-info = shoot(lambda: p, "ar", "/downloads/reports/r139-querypanel-empty-ar.png",
-             size=(780, 720),
-             title="Z Code - Database Studio: the query pane with no tab open")
-from PIL import Image                          # noqa: E402
-im = Image.open(info["path"])
-im.crop((max(0, geo.x()), max(0, geo.y()),
-         min(im.width, geo.x() + geo.width()), min(im.height, geo.y() + geo.height()))).save(info["path"])
-print("empty state visible:", p.empty_state.isVisible(), "tabs:", p.tabs.count())
-print("frame %s %s" % (info["capture"], info["path"]))
+for lang, out, title in (("ar", "/downloads/reports/r139-querypanel-empty-ar.png",
+                          "Z Code - Database Studio: the query pane with no tab open"),
+                         ("en", "/downloads/reports/r140-querypanel-empty-en.png",
+                          "Z Code - Database Studio: the query pane with no tab open (English)")):
+    i18n.apply_language(p, lang)
+    for _ in range(20):
+        app.processEvents()
+        time.sleep(0.02)
+    info = shoot(lambda: p, lang, out, size=(780, 720), title=title)
+    print("%s: %r" % (lang, p.empty_state.text()[:50]))
+    from PIL import Image as _P                  # noqa: E402
+    im = _P.open(info["path"])
+    im.crop((max(0, geo.x()), max(0, geo.y()),
+             min(im.width, geo.x() + geo.width()), min(im.height, geo.y() + geo.height()))).save(info["path"])
+    print("frame %s %s" % (info["capture"], info["path"]))
