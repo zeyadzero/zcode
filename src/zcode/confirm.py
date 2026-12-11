@@ -189,7 +189,11 @@ def _test_answer():
         return v
     if (os.environ.get("QT_QPA_PLATFORM") or "").strip().lower() == "offscreen":
         # an offscreen run has no screen to show a dialog on and nothing to click it, so
-        # waiting is never right: answer the safe way and say so in the test's own output
+        # waiting is never right: answer the safe way - and say it out loud, because a test
+        # that expected its own stub to be asked must not read this as a pass
+        import sys as _sys
+        _sys.stderr.write("confirm: dialog auto-answered 'no' (offscreen run, "
+                          "set ZCODE_DIALOG_ANSWER to choose)\n")
         return "no"
     return None
 
@@ -216,3 +220,24 @@ class ActionNoticeDialog(NoticeDialog):
         self.close_btn = self.ok_btn
         self.close_btn.setDefault(True)
         self.setSizeGripEnabled(False)
+
+class TextNoticeDialog(NoticeDialog):
+    """A message with a block of text that can be read and scrolled - an error, a log tail.
+
+    The crash box used to hand the same text to the stock box, where it was cut at 1800
+    characters with no way to see the rest and no way to select it. Here the text sits in a
+    read-only, selectable, scrollable field, and the one button closes.
+    """
+
+    def __init__(self, parent, title, text, footer="", ok=OK_WORD):
+        NoticeDialog.__init__(self, parent, title, footer or " ", ok)
+        from PyQt5.QtWidgets import QPlainTextEdit
+        from PyQt5.QtGui import QFontDatabase
+        edit = QPlainTextEdit()
+        edit.setReadOnly(True)
+        edit.setPlainText(text)
+        edit.setFont(QFontDatabase.systemFont(QFontDatabase.FixedFont))
+        edit.setMinimumSize(640, 320)
+        lay = self.layout()
+        lay.insertWidget(1, edit)
+        self.text_edit = edit

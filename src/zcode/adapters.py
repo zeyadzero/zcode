@@ -183,14 +183,11 @@ def ensure(name, parent=None):
         return None
     url, size, tag = resolved
     mb = "%.1f MB" % (size / (1024.0 * 1024.0)) if size else "unknown size"
-    box = QMessageBox(QMessageBox.Question, "Z Code",
-                      T("the %s debug adapter is not installed.\n\n"
-                        "Source: %s\nRelease: %s\nSize: %s\n\nDownload it now? | "
-                        "مهايئ التصحيح %s غير مثبت.\n\nالمصدر: %s\nالإصدار: %s\nالحجم: %s\n\nأنزّله الآن؟"
-                        % (label, url, tag, mb, label, url, tag, mb)),
-                      QMessageBox.Yes | QMessageBox.No, parent)
-    box.setDefaultButton(QMessageBox.Yes)
-    if box.exec_() != QMessageBox.Yes:
+    _body = T("the %s debug adapter is not installed.\n\n"
+              "Source: %s\nRelease: %s\nSize: %s\n\nDownload it now? | "
+              "مهايئ التصحيح %s غير مثبت.\n\nالمصدر: %s\nالإصدار: %s\nالحجم: %s\n\nأنزّله الآن؟"
+              % (label, url, tag, mb, label, url, tag, mb))
+    if not confirm.ask(parent, "Z Code", _body):
         return None
     tmp = os.path.join(user_root(), name + ".download")
     os.makedirs(user_root(), exist_ok=True)

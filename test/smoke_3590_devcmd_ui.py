@@ -25,7 +25,11 @@ p.go("gen"); app.processEvents(); g = p.scroll.widget()
 d = tempfile.mkdtemp(); tgt = os.path.join(d, "sub"); os.makedirs(tgt, exist_ok=True)
 QFileDialog.getExistingDirectory = staticmethod(lambda *a, **k: tgt)
 asked = []
-QMessageBox.question = staticmethod(lambda *a, **k: (asked.append(1), QMessageBox.No)[1])
+# the overwrite question is the app's own dialog now (row 254): stub the call the generator
+# actually makes, not the stock static it no longer uses
+import zcode.devcmd as _dc
+_orig_ask = _dc.confirm.ask
+_dc.confirm.ask = lambda *a, **k: (asked.append(1), False)[1]
 g.tpl = lambda: {"c": "x", "n": "x", "f": "app.yaml", "k": [], "body": "a: 1"}
 g.fname.setText("app.yaml")
 g.out.setPlainText("a: 1")

@@ -48,9 +48,9 @@ def _report(app, title, text):
         pass
     sys.stderr.write(text + "\n")
     try:
-        from PyQt5.QtWidgets import QMessageBox
-        box = QMessageBox(QMessageBox.Critical, title, text[:1800] + T("\n\nLog: | \n\nالسجل: ") + LOG)
-        box.exec_()
+        from . import confirm
+        confirm.TextNoticeDialog(None, title, text,
+                                 footer=T("Log: | السجل: ") + confirm.ltr(LOG)).exec_()
     except Exception:
         pass
 
@@ -133,9 +133,9 @@ def _surface_error(exc_type, exc, text):
                     w.statusBar().showMessage(T("خطأ | error: ") + msg[:200], 12000)
             except Exception:
                 pass
-            box = QMessageBox(QMessageBox.Warning, "Z Code - error | خطأ",
-                              T("حصل خطأ ومكملش الأمر | an operation failed:") + "\n\n" + msg[:600], QMessageBox.Ok, w)
-            box.setDetailedText(text[-3000:])
+            from . import confirm
+            box = confirm.TextNoticeDialog(w, "Z Code - error | خطأ",
+                                           msg[:600] + "\n\n" + text[-3000:])
             box.setWindowModality(0)
             box.setAttribute(55, True)  # WA_DeleteOnClose
             box.show()

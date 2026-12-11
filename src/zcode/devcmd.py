@@ -1324,14 +1324,12 @@ class CommandPanel(QWidget):
     def confirm_danger(self, text):
         if self.confirm is not None:
             return self.confirm(text)
-        m = QMessageBox(self)
-        m.setIcon(QMessageBox.Warning)
-        m.setWindowTitle(I("confirmT"))
-        m.setText(I("confirmM") + "\n\n" + text)
-        yes = m.addButton(I("runAnyway"), QMessageBox.AcceptRole)
-        m.addButton(I("cancel"), QMessageBox.RejectRole)
-        m.exec_()
-        return m.clickedButton() is yes
+        dlg = confirm.AskDialog(self, I("confirmT"), I("confirmM") + "\n\n" + text,
+                                primary=I("runAnyway"), secondary=I("cancel"))
+        dlg.primary_btn.setDefault(False)
+        dlg.secondary_btn.setDefault(True)      # Enter must not run the dangerous command
+        dlg.exec_()
+        return dlg.result() == dlg.Accepted
 
     def execute_plain(self, text):
         if E.is_dangerous(text) and not self.confirm_danger(text):
