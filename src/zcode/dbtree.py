@@ -672,6 +672,10 @@ def load_children(b, d, hide_system=True):
                   ("triggers", T("Triggers | المشغّلات"))]
         if b.kind == "MySQL":
             groups.append(("events", T("Events | الأحداث")))
+        # row 140: users and roles had dialogs but no node, so they were the only objects
+        # unreachable from the tree. The group is cluster-wide, so it sits next to the object
+        # groups of whichever database is open.
+        groups.append(("users", T("Users & Roles | المستخدمون والأدوار")))
         for key, label in groups:
             grp(key, label, key, database=db, schema=None)
         return out
@@ -737,6 +741,20 @@ def load_children(b, d, hide_system=True):
                 out.append({"label": "%s  (matview)" % mv,
                             "data": {"conn": conn, "kind": "matview", "name": mv,
                                      "schema": schema}})
+        elif which == "users":
+            # row 140: the same dialog the tree could not reach before, now one double-click away
+            from . import dbstudio as _ds
+            try:
+                cols, rows = _ds.list_users(b)
+            except Exception as e:
+                out.append({"label": T("⚠ cannot list users: %s | تعذّر عرض المستخدمين: %s"
+                                       % (e, e)), "data": {"leaf": True}})
+                rows = []
+            for r in rows:
+                nm = str(r[0])
+                bits = [str(x) for x in list(r[1:]) if x not in (None, "")]
+                out.append({"label": nm, "data": {"conn": conn, "kind": "role", "name": nm},
+                            "tip": ", ".join(bits) if bits else nm})
         elif which == "extensions":
             for xname, xver in list_extensions(b):
                 out.append({"label": "%s  (%s)" % (xname, xver),
