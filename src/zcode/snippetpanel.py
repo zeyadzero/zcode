@@ -306,7 +306,7 @@ class ReadmePage(QWidget):
         self.folder.setPlaceholderText("project folder | مجلد المشروع")
         b = QPushButton("...")
         b.clicked.connect(self._pick)
-        go = QPushButton("Generate | إنشاء")
+        go = QPushButton("Generate | توليد")
         go.clicked.connect(self.generate)
         row.addWidget(self.folder, 1)
         row.addWidget(b)

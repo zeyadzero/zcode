@@ -481,7 +481,7 @@ class GitPanel(CmdRunner):
 
     def git_clean(self):
         r = confirm.ask(
-            self, "Clean | تنظيف",
+            self, "Clean | التنظيف",
             "This runs: git clean -fd - untracked files are DELETED forever | "
             "سينفّذ: git clean -fd. ستُحذف الملفات غير المتتبَّعة نهائيًا")
         if r:

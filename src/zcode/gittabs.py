@@ -302,7 +302,7 @@ class ChangelogPage(_GitPage):
         note.setObjectName("hint")
         lay.addWidget(note)
         row = QHBoxLayout()
-        gen = QPushButton("Generate | إنشاء")
+        gen = QPushButton("Generate | توليد")
         gen.setObjectName("accent")
         gen.clicked.connect(self.generate)
         row.addWidget(gen)
