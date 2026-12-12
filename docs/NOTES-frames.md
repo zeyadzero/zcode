@@ -27,3 +27,14 @@ frame files hold the same bytes, and it runs in `tools/pre-commit` next to the r
 side panel. Row 275's guard is now a matrix: three window widths x both languages x every
 panel, plus the side panel at two widths, failing on a cut header **or** a horizontal
 scrollbar.
+
+## When a test fails, prove the test before touching the code (12 Dec 17:28)
+
+Three failures in one day were the instrument, not the program: `pdftotext` prints `fi` as the
+single glyph `ﬁ` so a substring check missed it; `ast.dump()` writes `attr='append'`, so a
+scanner looking for `UNDO_LOG.append` reported 11 of 22; `time.sleep()` without
+`processEvents()` photographed a stale window. Each looked like a defect in the thing being
+measured.
+
+So the first move on a red test is to print what the tool actually produced — the extracted
+text, the dump, the pixels — and check the check. Only then look at the code.
