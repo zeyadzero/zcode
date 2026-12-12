@@ -38,3 +38,13 @@ measured.
 
 So the first move on a red test is to print what the tool actually produced — the extracted
 text, the dump, the pixels — and check the check. Only then look at the code.
+
+## Anything wider than the page is dropped in silence (12 Dec 17:30)
+
+`QTextDocument` does not honour `width="100%"` on an image, and it does not scale an image that
+is wider than the page — it leaves it off the page. A 2000px picture simply was not in the PDF,
+with no error anywhere.
+
+So every element that can overflow is measured before it is trusted: images get an explicit
+pixel width taken from the page being printed to, and the exported file is read back
+(`pdfimages -list`, `pdftotext`) rather than assumed.
