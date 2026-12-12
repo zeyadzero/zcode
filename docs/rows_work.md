@@ -394,3 +394,13 @@
 - `test/test_rows_62_t_singles.py` reads every `T(...)` call whole (balanced brackets, skips strings containing `|`) and judges only calls whose argument is a string literal, because `T(variable)` carries the pair in the value, not the source.
 - Today: 1715 calls (1536 at the old recount - the tree grew), 19 single-sided, exactly one in `addTab` (`T("JSON")`, the approved product name) and zero in widget constructors.
 - What is left on the row is the composed messages built by cronpanel/datapanel/searchpanel, which the row itself assigns to another row.
+
+## 03:17 — queue for the next block
+- Row 74: the theme matrix at /downloads/theme-matrix.md is a snapshot at fa4abda and has no generator in the tree; writing one (16 themes x 8 token colours with contrast, 16 x 55 languages) is the artifact that closes it.
+- Row 217: 18 of 29 pairs on screen; the 11 left need live state (zdraw drawing, vagrant project, prometheus query, netlab link states, diffpanel bigger diff, dbtabledesign placeholder, helm tooltip, schema error tree).
+- Row 14/16: no undo after a destructive DB admin op — the biggest remaining feature in the working list.
+
+## 03:51 — row 74 CLOSED: the theme matrix is generated
+- `tools/theme_matrix.py`: reads `theme.THEMES` and `langregistry.LANGS`, computes WCAG contrast of 8 token colours against each theme's own editor_bg, rewrites `/downloads/theme-matrix.md`. `--check` fails on a missing key or a colour under 3.0.
+- Today: 16 themes x 55 languages, 0 missing keys, 0 colours below 3.0. Red proved by deleting `keyword` from the first theme: `missing keys: 1`, rc=1.
+- `test/test_rows_74_theme_matrix.py`: 6 checks / 0 failures.
