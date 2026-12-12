@@ -1661,6 +1661,31 @@ def cell_text(v):
     return str(v)
 
 
+
+# ---- row 207: the undo history belongs to the connection and the table ----------------
+# It used to live only in the tab widget, so closing the tab threw away a change the user
+# could still have undone. It is kept here, in memory only, keyed by what identifies the
+# table: never on disk, and never with the password, because the records carry row values.
+_HISTORY = {}
+
+
+def _hist_key(backend, table):
+    cfg = getattr(backend, "cfg", {}) or {}
+    return (getattr(backend, "kind", ""), str(cfg.get("host", "")), str(cfg.get("path", "")),
+            str(cfg.get("database", cfg.get("db", ""))), str(table or ""))
+
+
+def _hist_get(key):
+    h = _HISTORY.get(key) or {}
+    return list(h.get("undo", [])), list(h.get("redo", []))
+
+
+def _hist_put(key, undo, redo):
+    if not key:
+        return
+    _HISTORY[key] = {"undo": list(undo), "redo": list(redo)}
+
+
 class DataTab(QWidget):
     """Editable table data grid: double-click cell, edit, Save writes UPDATEs by PK."""
     def __init__(self, panel, backend, table):
@@ -1700,8 +1725,11 @@ class DataTab(QWidget):
         self.redo_b.setEnabled(False)
         self.redo_b.clicked.connect(self.redo_last_undo)
         top.addWidget(self.redo_b)
-        self._undo_hist = []   # row 207: one entry per save/insert/delete, newest last
-        self._redo_hist = []   # what the last undos put back, newest last
+        # row 207: loaded from the connection's history, so reopening the tab keeps it
+        self._hist_key = _hist_key(backend, table)
+        self._undo_hist, self._redo_hist = _hist_get(self._hist_key)
+        self.undo_b.setEnabled(self._undo is not None)
+        self.redo_b.setEnabled(self._redo is not None)
         self.reload_b, self.add_b, self.del_b, self.save_b = rf, add, dele, sv
         self.msg = QLabel("")
         top.addWidget(self.msg, 1)
@@ -2052,6 +2080,7 @@ class DataTab(QWidget):
         else:
             self._undo_hist.append(rec)
             self._redo_hist.clear()     # a new edit makes the old redo chain wrong
+        _hist_put(getattr(self, "_hist_key", None), self._undo_hist, self._redo_hist)
 
     @property
     def _redo(self):
@@ -2064,6 +2093,7 @@ class DataTab(QWidget):
                 self._redo_hist.pop()
         else:
             self._redo_hist.append(rec)
+        _hist_put(getattr(self, "_hist_key", None), self._undo_hist, self._redo_hist)
 
     def undo_last_edit(self):
         """Put back the cell values the last Save wrote over. One level: the record is
