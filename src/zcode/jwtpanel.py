@@ -101,6 +101,9 @@ class JWTPanel(QWidget):
         self.inp.setPlaceholderText("الصق توكن JWT هنا | paste a JWT here")
         self.inp.setMaximumHeight(90)
         lay.addWidget(self.inp)
+        # row 200: pasting a token used to leave the page empty until Decode was pressed.
+        # A complete token (three dot-separated parts) decodes as soon as it lands.
+        self.inp.textChanged.connect(self._auto_decode)
         row = QHBoxLayout()
         self.btn = QPushButton("Decode | فك الترميز")
         self.btn.clicked.connect(lambda: self.run())
@@ -109,6 +112,10 @@ class JWTPanel(QWidget):
         self.secret.setEchoMode(QLineEdit.Password)
         self.secret.setPlaceholderText("HMAC secret (optional) | السر (اختياري)")
         row.addWidget(self.secret, 1)
+        self.pubkey = QPlainTextEdit()
+        self.pubkey.setMaximumHeight(64)
+        self.pubkey.setPlaceholderText("المفتاح العام (RS/ES) — PEM | public key for RS/ES, PEM")
+        lay.addWidget(self.pubkey)
         self.vbtn = QPushButton("Verify | تحقّق")
         self.vbtn.clicked.connect(lambda: self.verify())
         row.addWidget(self.vbtn)
@@ -125,6 +132,15 @@ class JWTPanel(QWidget):
         lay.addWidget(self.status)
         self._say("Paste a token and press Decode. Nothing here leaves this machine. | "
                   "الصق التوكن واضغط فك التشفير. لا يخرج أي شيء من هذا الجهاز.")
+
+    def _auto_decode(self):
+        """Decode on paste: a token that is whole is decoded without a second click."""
+        text = self.inp.toPlainText().strip()
+        if text.count(".") != 2 or any(ch.isspace() for ch in text):
+            return
+        if len(text) < 20:
+            return
+        self.run()
 
     def _say(self, pair):
         set_textT(self.status, pair)
@@ -148,8 +164,18 @@ class JWTPanel(QWidget):
 
     def verify(self):
         secret = self.secret.text()
+        pem = self.pubkey.toPlainText().strip()
+        if not secret and pem:
+            state, detail = verify_public(self.inp.toPlainText(), pem)
+            if state == "valid":
+                self._say(T("signature matches this public key | التوقيع مطابق للمفتاح العام"))
+            elif state == "invalid":
+                self._say(T("signature does NOT match this public key | التوقيع غير مطابق للمفتاح العام"))
+            else:
+                self._say(T("could not verify: %s | تعذّر التحقق: %s" % (detail, detail)))
+            return
         if not secret:
-            self._say(T("type the HMAC secret first | اكتب السر الأول"))
+            self._say(T("type the HMAC secret or paste a public key | اكتب السر أو الصق مفتاحًا عامًا"))
             return
         state, text = verify_hs(self.inp.toPlainText(), secret)
         if state == "valid":
@@ -162,3 +188,57 @@ class JWTPanel(QWidget):
                         "%s ليس HMAC - التحقق منه يحتاج المفتاح العام، وهذه اللوحة لا تملكه" % (alg, alg)))
         else:
             self._say(T("could not verify: %s | تعذّر التحقق: %s" % (text, text)))
+
+def verify_public(token, pem_text):
+    """("valid"|"invalid"|"unsupported", detail) for RS*/PS*/ES* with a PEM public key.
+
+    HMAC is symmetric: the same secret signs and checks. RS/PS/ES are not, so the panel needed a
+    public key before it could say anything about those tokens (row 200). ES signatures in a JWT
+    are raw r||s, while cryptography wants DER, so they are re-wrapped before checking.
+    """
+    try:
+        from cryptography.exceptions import InvalidSignature
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import ec, padding, utils
+    except Exception as e:
+        return "unsupported", "cryptography is not available: %s" % e
+    parts = token.strip().split(".")
+    if len(parts) != 3:
+        return "unsupported", "not a JWT"
+    try:
+        head = json.loads(base64.urlsafe_b64decode(parts[0] + "=" * (-len(parts[0]) % 4)))
+    except Exception as e:
+        return "unsupported", "header is not JSON: %s" % e
+    alg = str(head.get("alg") or "").upper()
+    try:
+        key = serialization.load_pem_public_key(pem_text.encode())
+    except Exception as e:
+        return "unsupported", "the key did not parse: %s" % e
+    signing_input = ("%s.%s" % (parts[0], parts[1])).encode()
+    sig = base64.urlsafe_b64decode(parts[2] + "=" * (-len(parts[2]) % 4))
+    h = {"256": hashes.SHA256(), "384": hashes.SHA384(), "512": hashes.SHA512()}
+    try:
+        if alg.startswith("RS") or alg.startswith("PS"):
+            bits = alg[2:]
+            if bits not in h:
+                return "unsupported", "%s is not supported here" % alg
+            pad = padding.PSS(mgf=padding.MGF1(h[bits]), salt_length=padding.PSS.AUTO) \
+                if alg.startswith("PS") else padding.PKCS1v15()
+            key.verify(sig, signing_input, pad, h[bits])
+            return "valid", ""
+        if alg.startswith("ES"):
+            bits = alg[2:]
+            if bits not in h:
+                return "unsupported", "%s is not supported here" % alg
+            size = {"256": 32, "384": 48, "512": 66}[bits]
+            if len(sig) != 2 * size:
+                return "invalid", "signature length is %d, expected %d" % (len(sig), 2 * size)
+            der = utils.encode_dss_signature(int.from_bytes(sig[:size], "big"),
+                                             int.from_bytes(sig[size:], "big"))
+            key.verify(der, signing_input, ec.ECDSA(h[bits]))
+            return "valid", ""
+    except InvalidSignature:
+        return "invalid", ""
+    except Exception as e:
+        return "unsupported", "%s: %s" % (type(e).__name__, e)
+    return "unsupported", "%s is not an asymmetric algorithm" % (alg or "?")
