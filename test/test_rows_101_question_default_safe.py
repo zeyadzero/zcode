@@ -75,5 +75,26 @@ check("the app's own question dialog does not default to the affirmative",
       not dlg.primary_btn.isDefault() and dlg.secondary_btn.isDefault(),
       "primary default=%s secondary default=%s" % (dlg.primary_btn.isDefault(), dlg.secondary_btn.isDefault()))
 
+# Escape must be the same answer as the safe button, in both paths
+from PyQt5.QtCore import Qt
+from PyQt5.QtWidgets import QDialog
+from PyQt5.QtTest import QTest
+
+d_esc = confirm.AskDialog(None, "delete | حذف", "delete? | تحذف؟")
+d_esc.show()
+app.processEvents()
+QTest.keyClick(d_esc, Qt.Key_Escape)
+app.processEvents()
+check("Escape is not the destructive answer in the app's dialog",
+      d_esc.result() != QDialog.Accepted, "result=%r" % (d_esc.result(),))
+
+box_esc = msgbox.build(None, QMessageBox.Question, "t", "حذف؟", QMessageBox.Yes | QMessageBox.No, None)
+box_esc.show()
+app.processEvents()
+QTest.keyClick(box_esc, Qt.Key_Escape)
+app.processEvents()
+check("Escape is not the destructive answer in the rebuilt message box",
+      box_esc.result() != QMessageBox.Yes, "result=%r" % (box_esc.result(),))
+
 print("FAILS: %s" % (", ".join(fails) if fails else "none"))
 sys.exit(1 if fails else 0)

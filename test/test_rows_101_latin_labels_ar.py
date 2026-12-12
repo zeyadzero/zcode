@@ -197,8 +197,13 @@ for page in pages:
 walk_mixed(w, "MainWindow")
 print()
 print("MIXED %d labels: Arabic text with Latin words that have no written exception" % len(mixed))
-for (where, text), (_, bad) in sorted(mixed.items())[:25]:
-    print("     %-24s %-52r %s" % (where, text[:50], bad[:4]))
+word_count = {}
+for (where, text), (_, bad) in mixed.items():
+    for w in bad:
+        word_count[w] = word_count.get(w, 0) + 1
+print("  distinct Latin words inside Arabic text: %d" % len(word_count))
+for w, n in sorted(word_count.items(), key=lambda kv: (-kv[1], kv[0]))[:40]:
+    print("     %-28s x%d" % (w, n))
 
 print()
 print("RESULT %d distinct / %d occurrences" % (len(found), total))
