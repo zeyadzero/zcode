@@ -15,6 +15,34 @@ from .i18n import T
 from . import confirm
 
 
+def count_steps(records):
+    """(steps, recorded_commands) for one session log (row 109).
+
+    The list and the status counted steps, but a session log holds more rows than that: a
+    full-screen program is logged twice (a tui row by the program and a shell row by the
+    shell) and the two coalesce into one step. So "(1 steps)" over two logged commands is
+    correct arithmetic that reads like a bug. Return both numbers, and let the status say
+    both whenever they differ.
+    """
+    recs = list(records or [])
+    try:
+        steps = len(zrunbook.clean_steps(recs, keep_failed=True))
+    except Exception:
+        steps = 0
+    cmds = 0
+    for r in recs:
+        if isinstance(r, dict) and r.get("type") in ("cmd", "command", "tui", "edit"):
+            cmds += 1
+    return steps, cmds
+
+
+def steps_status(steps, cmds):
+    """The tail of the saved line: the step count, plus the command count when they differ."""
+    if cmds and cmds != steps:
+        return " · %d أمر مسجّل | %d recorded commands" % (cmds, cmds)
+    return ""
+
+
 class RunbookPanel(QWidget):
     def __init__(self, get_terminal, open_file, focus_terminal=None, show_preview=None, parent=None):
         super().__init__(parent)
@@ -424,13 +452,15 @@ class RunbookPanel(QWidget):
         paths = zrunbook.build(self._log, out_dir=self._out_dir())
         from .savefeedback import saved
         saved(self, (paths[0] if paths else self._out_dir()))
+        # count the same way the list does, so the status and the entry cannot disagree
+        # about how many steps this session has -- and say the command count too when the
+        # two differ, so "(1 steps)" over two logged commands stops reading like a bug
         try:
-            # count the same way the list does, so the status and the entry cannot
-            # disagree about how many steps this session has
-            ns = len(zrunbook.clean_steps(zrunbook.load(self._log), keep_failed=True))
+            ns, nc = count_steps(zrunbook.load(self._log))
         except Exception:
-            ns = 0
-        self._set_state(T("saved: %s  (%d steps) | تم الحفظ: %s  (%d خطوة)" % (os.path.basename(paths[0]), ns, os.path.basename(paths[0]), ns)))
+            ns, nc = 0, 0
+        tail = steps_status(ns, nc)
+        self._set_state(T("saved: %s  (%d steps) | تم الحفظ: %s  (%d خطوة)" % (os.path.basename(paths[0]), ns, os.path.basename(paths[0]), ns)) + tail)
         self.refresh()
         self.open_file(paths[0])
         confirm.notice(self, "Runbook",
