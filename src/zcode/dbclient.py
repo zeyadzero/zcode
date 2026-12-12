@@ -1455,6 +1455,7 @@ class QueryTab(QWidget):
                 self._apis.add(w)
             self._apis.prepare()
         except RuntimeError:
+            from PyQt5.Qsci import QsciAPIs   # only needed on this fallback path, and it was never imported
             self._apis = QsciAPIs(self._lex)
             for w in words:
                 self._apis.add(w)

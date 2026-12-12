@@ -2,6 +2,7 @@
 import json
 import os
 from .hint import need, say
+from .i18n import set_textT   # the ping status line is a pair; set_textT was used with no import
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
                              QLineEdit, QTableWidget, QTableWidgetItem, QHeaderView,
                              QAbstractItemView)

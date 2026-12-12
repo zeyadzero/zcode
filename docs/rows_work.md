@@ -361,3 +361,9 @@
 - Found while fixing row 17: `dbstudio.compare_data` called `T(...)` with no import at all, so the "no primary key" branch and the row-count note raised NameError for anyone opening a data compare.
 - An AST scan of all 127 modules that call T() found 8 with the same hole: dbstudio, completion, csharpadapter, drawiofmt, jsadapter, kotlinadapter, rubyadapter, rustadapter (the last six had the line inside their docstring, not a real import).
 - `test/test_t_import_guard.py`: AST guard over every module + runtime calls on the two that were actually broken. Green; red when completion's import is removed (the scan names completion.py).
+
+## 02:22 — row 271 extended: two more undefined names from a pyflakes pass
+- `pip install pyflakes` in the sandbox, then `python3 -m pyflakes src/zcode/*.py`: 2 undefined names.
+- `multiserver.py:122` used `set_textT` with no import — the ping status line («شغّال ✓ / واقف ✗») raised NameError whenever a ping finished. Imported.
+- `dbclient.py:1458` used `QsciAPIs` on the RuntimeError fallback with no import. Imported on that path.
+- After both: 0 undefined names across src. The guard now calls the ping status line and reads the cell.

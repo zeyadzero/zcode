@@ -92,5 +92,23 @@ except NameError as e:
     print("   compare_data raised NameError: %s" % e)
 check("271 compare_data no longer raises NameError on its T() line", ok2, True)
 
+# the two undefined names a pyflakes pass found on top of the T() ones
+try:
+    from zcode.multiserver import MultiServerPanel
+    from PyQt5.QtWidgets import QTableWidgetItem
+    panel = MultiServerPanel(); panel.resize(900, 500); panel.show(); app.processEvents()
+    panel.table.setRowCount(1)
+    panel.table.setItem(0, 4, QTableWidgetItem(""))
+    class P(object):
+        def readAllStandardOutput(self):
+            return b"up\n"
+    panel._ping_done(P(), 0)
+    cell = panel.table.item(0, 4).text()
+    print("   multiserver ping cell -> %r" % cell)
+    check("271 the ping status line renders instead of raising NameError", bool(cell.strip()), True)
+    panel.close()
+except Exception as e:
+    check("271 the ping status line renders instead of raising NameError", "%s: %s" % (type(e).__name__, e), True)
+
 print("\n%s  (%d failures)" % ("ALL GREEN" if not fails else "FAILED: " + ", ".join(fails), len(fails)))
 sys.exit(0 if not fails else 1)
