@@ -91,6 +91,22 @@ for _en, _ar, _g in TABS:
     _BY_LABEL[_ar.strip().lower()] = _g
 
 
+MOTIFS = sorted({_g for _en, _ar, _g in TABS})
+
+
+def glyph_named(name):
+    """The motif a plugin asked for by name, or '' when it is not one of ours.
+
+    A plugin cannot reach into TABS, so it names a motif ("docker", "server")
+    and gets the same drawing the built-in tab of that tool carries. An unknown
+    name returns '' rather than a wrong picture, so the caller falls back to the
+    label instead of lying about the tool.
+    """
+    if not name:
+        return ""
+    return name.strip().lower() if name.strip().lower() in MOTIFS else ""
+
+
 def glyph_for(label):
     """The motif for a tab label, whether it is still an "EN | AR" pair or already
     one language. '' when the label is not one of ours."""

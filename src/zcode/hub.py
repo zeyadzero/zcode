@@ -100,11 +100,15 @@ def _match(mapping, title):
     return None
 
 
-def _tool_icon_raw(title, color):
+def _tool_icon_raw(title, color, icon=None):
     """Official logo where one exists and may ship; otherwise an original
     themed glyph; a neutral letter badge only as a last resort."""
     from .fileicons import _render_svg
     from . import logos as _logos
+    from . import toolicons as _tg
+    _named = _tg.glyph_named(icon)
+    if _named:
+        return icons.icon(_named, color)
     _lg = _match(_logos.TOOL, title)
     if _lg:
         _pm = _logos.render(_lg, "#FFFFFF", 32)
@@ -464,13 +468,13 @@ def _lum(c):
     return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]
 
 
-def _tool_icon(title, color):
+def _tool_icon(title, color, icon=None):
     """The icon, guaranteed visible on the current theme: a logo whose pixels
     blend into the panel (white tile on a light theme, dark logo on a dark one)
     is set on a small tile of the opposite tone."""
     from PyQt5.QtGui import QPixmap, QPainter, QColor
     from . import theme as _t
-    ic = _tool_icon_raw(title, color)
+    ic = _tool_icon_raw(title, color, icon)
     pm = ic.pixmap(32, 32)
     img = pm.toImage()
     n, tot = 0, 0.0

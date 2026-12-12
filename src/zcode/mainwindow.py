@@ -2992,12 +2992,17 @@ class MainWindow(HubHost, QMainWindow):
         from .hub import _tool_icon
         from .theme import THEMES as _T, DEFAULT_THEME as _DT
         color = _T.get(getattr(self, "mode", _DT), _T[_DT])["accent"]
+        _want = {}
+        _api = getattr(self, "_plugin_api", None)
+        for _t, _ic in getattr(_api, "tab_icons", {}).items():
+            _want[T(_t)] = _ic                      # the strip shows the translated title
         for tabs in (getattr(self, "tools_tabs", None),
                      getattr(self, "bottom_tabs", None)):
             if tabs is None:
                 continue
             for i in range(tabs.count()):
-                tabs.setTabIcon(i, _tool_icon(tabs.tabText(i), color))
+                tabs.setTabIcon(i, _tool_icon(tabs.tabText(i), color,
+                                              _want.get(tabs.tabText(i))))
 
     def _refresh_file_icons(self, theme=None):
         from .fileicons import file_icon

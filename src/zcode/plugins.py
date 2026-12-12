@@ -54,6 +54,7 @@ class PluginAPI:
 
     def __init__(self, plugin_file=""):
         self.tabs = []          # (title, widget)
+        self.tab_icons = {}     # title -> motif name the plugin asked for (row 75)
         self.plugin_file = plugin_file
         self._editor_getter = None
         self._opener = None
@@ -64,8 +65,16 @@ class PluginAPI:
         c._editor_getter, c._opener, c._terminal = self._editor_getter, self._opener, self._terminal
         return c
 
-    def add_tab(self, title, widget):
+    def add_tab(self, title, widget, icon=None):
+        """Add a tab; `icon` is an optional motif name (see toolicons.MOTIFS).
+
+        Without it a plugin tab with a title nobody knows gets a neutral letter
+        badge, which is the one thing row 75 forbids; with it the tab carries the
+        same drawing the built-in tool of that name carries.
+        """
         self.tabs.append((title, widget))
+        if icon:
+            self.tab_icons[title] = icon
 
     def current_editor(self):
         return self._editor_getter() if self._editor_getter else None
