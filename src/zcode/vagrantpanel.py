@@ -41,7 +41,7 @@ end
   end
 end
 ''',
-    "Docker provider | دوكر": '''Vagrant.configure("2") do |config|
+    "Docker provider | مزوّد Docker": '''Vagrant.configure("2") do |config|
   config.vm.provider "docker" do |d|
     d.image = "ubuntu:22.04"
     d.cmd = ["sleep", "infinity"]
@@ -277,7 +277,7 @@ def machine_console(project, machine, provider, state, which=None):
     prov = (provider or "").strip().lower()
     state = (state or "").strip().lower()
     if prov == "docker":
-        return None, False, "docker machines have no display - use SSH | دوكر مالوش شاشة - استخدم SSH"
+        return None, False, "docker machines have no display - use SSH | أجهزة Docker ليس لها شاشة - استخدم SSH"
     idf = os.path.join(project, ".vagrant", "machines", machine, prov, "id")
     uid = ""
     try:
