@@ -875,7 +875,12 @@ class DrawPanel(QWidget):
         act("mind map | خريطة ذهنية", self.mind_map, tip="a radial map around the selected shape | خريطة حوالين العنصر المحدد")
         self.tpl = QComboBox()
         self.tpl.addItem("template... | قالب")
-        self.tpl.addItems(sorted(TEMPLATES))
+        # the template key indexes TEMPLATES, so it stays English in the data and
+        # the item shows both languages: an Arabic window listed "3-tier web app"
+        # and "VPC network" as bare English
+        _TPL_AR = {"3-tier web app": "تطبيق ويب ٣ طبقات", "VPC network": "شبكة VPC"}
+        for _k in sorted(TEMPLATES):
+            self.tpl.addItem("%s | %s" % (_k, _TPL_AR.get(_k, _k)), _k)
         self.tpl.activated.connect(self._load_template)
         tb.addWidget(self.tpl)
         ml.addWidget(tb)
@@ -1647,7 +1652,7 @@ class DrawPanel(QWidget):
                 mark, c.get("author", ""), c.get("text", ""), c.get("ts", "")))
 
     def _load_template(self, _i):
-        name = self.tpl.currentText()
+        name = self.tpl.currentData() or self.tpl.currentText()
         if name not in TEMPLATES:
             return
         self._snapshot_push()

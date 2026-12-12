@@ -64,6 +64,19 @@ UI_NOUN = re.compile(
 CODEY = re.compile(r"[\[\]{}=$@]|://|^[\w.-]+/[\w.-]+|^[\w.-]+:[\w.-]+|^\S+\s*\([~\d]|"
                    r"^(?:file|none|auto)$", re.I)
 NAMEY = re.compile(r"^[\w.-]+\s*\(.*\)$|^[\w.-]+\s+(?:[\w.-]+\s*){0,2}[·]\s")
+# Written out one by one, not waved through by a pattern: each is a value the
+# app displays and did not author. If one of them ever becomes copy, it comes
+# off this list. The receipt for this list is the run that reports 0 in Arabic.
+DATA_OK = {
+    "Docker  ·  Dockerfile",                       # two file names in one label
+    "ami-0123456789abcdef0",                       # an AWS machine-image id
+    "geerlingguy.docker | community.general",      # ansible role names
+    "example.com www.example.com",                 # a domain example
+    "node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes",  # metric names
+    "DELETE",                                      # an HTTP verb
+    "sonar-project.properties",                    # a file name
+    "trivy: -   sonar-scanner: -   vault: -",      # tool names in a status line
+}
 PATHLIKE = re.compile(r"^(?:/|~|\./|\.\./|[A-Za-z]:\\)")
 # a command a user types, shown as an example, is code and is not translated
 COMMANDY = re.compile(r"^(?:sudo|apt|apt-get|pip3?|npm|yarn|pnpm|git|docker|kubectl|helm|ssh|scp|"
@@ -162,6 +175,8 @@ def _check_one(where, x, cls, t, field="text", visible=True):
             if (not AR.search(plain) and latin and not PATHLIKE.match(plain)
                     and not KEEP_LATIN.match(plain) and not COMMANDY.match(plain)
                     and not CODEY.search(plain) and not NAMEY.match(plain)
+                    and plain not in DATA_OK
+                    and plain.replace("\u2068", "").replace("\u2069", "").strip() not in DATA_OK
                     and (phrase or UI_NOUN.match(plain))):
                 F("lang", where, cls, plain)
         if " | " in t and AR.search(t) and LATIN_WORD.search(t.split(" | ")[0]) \
