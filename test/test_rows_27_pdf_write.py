@@ -32,7 +32,7 @@ tmp = tempfile.mkdtemp(prefix="pdf27-")
 # a tiny PNG next to the document, so the markdown can point at it by name
 img = os.path.join(tmp, "dot.png")
 from PyQt5.QtGui import QImage, QColor  # noqa: E402
-_i = QImage(16, 16, QImage.Format_RGB32)
+_i = QImage(2000, 120, QImage.Format_RGB32)   # far wider than the page: it must be scaled
 _i.fill(QColor(200, 30, 30))
 _i.save(img)
 
@@ -61,6 +61,29 @@ if n_img >= 1:
 else:
     print("  GAP  an image in the markdown does not reach the PDF: setMarkdown drops ![](...) "
           "(measured: no <img> in the document HTML) — needs a markdown-to-<img> pass first")
+
+# self-contained: the picture lives inside the PDF, so removing the original must change nothing
+os.remove(img)
+imgs2 = subprocess.run(["pdfimages", "-list", out], capture_output=True, text=True).stdout
+n2 = max(0, len(imgs2.strip().splitlines()) - 2)
+check("the PDF still holds the image after the original file is gone", n2 >= 1,
+      "%d image object(s)" % n2)
+
+# and it is not wider than the page: a picture at its own pixel width is cut at the margin
+page_w = 0
+info = subprocess.run(["pdfinfo", out], capture_output=True, text=True).stdout
+for line in info.splitlines():
+    if line.startswith("Page size:"):
+        page_w = float(line.split()[2])
+rows = [l.split() for l in imgs2.strip().splitlines()[2:]]
+if rows and page_w:
+    # pdfimages reports the stored image in pixels and the resolution it is placed at; the
+    # width on the page is pixels x 72 / ppi. Reading the pixel count alone says nothing about
+    # the page (2000px at 300ppi is 480pt, which fits).
+    px, ppi = float(rows[0][3]), float(rows[0][12])
+    placed = px * 72.0 / ppi if ppi else 0.0
+    check("the image fits inside the page width", 0 < placed <= page_w,
+          "placed %.0fpt vs page %.0fpt (%gpx at %gppi)" % (placed, page_w, px, ppi))
 
 print("FAILS: %s" % (len(fails) if fails else "none"))
 sys.exit(1 if fails else 0)

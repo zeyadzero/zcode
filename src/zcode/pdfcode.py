@@ -116,26 +116,46 @@ class _PdfWritePage(QWidget):
         docs = []
         for chunk in chunks:
             d = QTextDocument()
-            d.setMarkdown(chunk)
             d.setDefaultFont(self.font())
             # a tight marker column: the default leaves the bullet far from its text
             d.setIndentWidth(16)
             # images in the markdown are file paths relative to the document's folder
             base = os.path.dirname(os.path.abspath(self._base or ".")) + "/"
             d.setBaseUrl(QUrl.fromLocalFile(base))
-            # QTextDocument will not read a local image by itself when the text came from
-            # markdown: the resource has to be handed to it, or the picture is silently dropped
-            for rel in re.findall(r"!\[[^\]]*\]\(([^)\s]+)", chunk):
-                path = rel if os.path.isabs(rel) else os.path.join(base, rel)
-                if os.path.isfile(path):
-                    _im = QImage(path)
-                    # the document asks for the URL it resolved against its base, so the
-                    # resource is registered under that key as well as the bare name
-                    for key in (QUrl(rel), QUrl.fromLocalFile(os.path.abspath(path)),
-                                QUrl.fromLocalFile(path)):
-                        d.addResource(QTextDocument.ImageResource, key, _im)
+            # setMarkdown drops ![](...) entirely (measured: no <img> in the document's HTML), so
+            # each image is inlined as a data URI before parsing. Inlining, not a path, is what
+            # makes the PDF self-contained: delete the picture afterwards and it still shows.
+            chunk = self._inline_images(chunk, base)
+            d.setMarkdown(chunk)
             docs.append(d)
         return docs or [QTextDocument()]
+
+    _img_width = 480
+
+    def _inline_images(self, chunk, base):
+        """Turn every ![](file) into an <img> with a data URI and a relative width.
+
+        A picture at its own pixel width overflows the page and is cut off at the margin, so
+        the tag carries width:100% and the document scales it to the text column.
+        """
+        def one(m):
+            rel = m.group(1).strip()
+            path = rel if os.path.isabs(rel) else os.path.join(base, rel)
+            if not os.path.isfile(path):
+                return m.group(0)
+            ext = os.path.splitext(path)[1].lower()
+            mime = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+                    ".gif": "image/gif", ".bmp": "image/bmp", ".svg": "image/svg+xml"}.get(ext, "image/png")
+            try:
+                import base64
+                data = base64.b64encode(open(path, "rb").read()).decode("ascii")
+            except Exception:
+                return m.group(0)
+            # an explicit pixel width, from the page the caller is about to print to: a
+            # percentage is not honoured by the document's image layout, and an image wider
+            # than the page is dropped from the page instead of being scaled
+            return '<img src="data:%s;base64,%s" width="%d" />' % (mime, data, self._img_width)
+        return re.sub(r"!\[[^\]]*\]\(([^)\s]+)\)", one, chunk)
 
     def _doc(self):
         return self._docs()[0]
@@ -162,8 +182,10 @@ class _PdfWritePage(QWidget):
         pr.setResolution(72)
         # equal margins on every page, with room under the text for the number
         pr.setPageMargins(20, 18, 20, 26, QPrinter.Millimeter)
-        docs = self._docs()
         rect = pr.pageRect()
+        # the image is sized to the text column of the page actually being printed
+        self._img_width = int(rect.width()) - 4
+        docs = self._docs()
         footer = 18.0
         head = 16.0 if self.header_edit.text().strip() else 0.0
         body = rect.height() - footer - head
