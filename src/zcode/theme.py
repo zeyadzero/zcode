@@ -202,6 +202,8 @@ def qss(theme=DEFAULT_THEME):
     accent = c["accent"]
     accent_dim = c["accent_dim"]
     on_accent = "#10131C" if is_dark(theme) or theme == "High Contrast" else "#FFFDF6"
+    # the one colour that says "this button destroys": same rule as editor_colors()
+    error = "#E58289" if is_dark(theme) else "#C0392B"
     return f"""
 QMainWindow, QDialog {{ background: {c['bg']}; }}
 QWidget {{ color: {c['text']}; font-family: 'Segoe UI','Noto Sans',sans-serif; font-size: 13px; }}
@@ -279,6 +281,9 @@ QPushButton:hover {{ border-color: {accent}; color: {accent}; }}
 QPushButton:pressed {{ background: {c['sel']}; }}
 QPushButton#accent {{ background: {accent}; color: {on_accent}; border: none; }}
 QPushButton#accent:hover {{ background: {accent_dim}; color: {on_accent}; }}
+QPushButton#danger {{ background: {c['panel2']}; color: {error}; border: 1px solid {error}; }}
+QPushButton#danger:hover {{ background: {error}; color: {on_accent}; border-color: {error}; }}
+QPushButton#danger:focus {{ border: 2px solid {error}; }}
 QComboBox {{ background: {c['panel2']}; border: 1px solid {c['border']}; border-radius: 7px; padding: 5px 10px; }}
 QComboBox QAbstractItemView {{ background: {c['panel']}; border: 1px solid {c['border']}; selection-background-color: {c['sel']}; }}
 QStatusBar {{ background: {c['panel']}; border-top: 1px solid {c['border']}; color: {c['dim']}; }}

@@ -24,7 +24,8 @@ def ask(parent, title, text, note=""):
     if note:
         body = body + "<br><br>" + isolate(T(note))
     dlg = confirm.AskDialog(parent, T(title), body,
-                            primary="continue | متابعة", secondary="cancel | إلغاء")
+                            primary="continue | متابعة", secondary="cancel | إلغاء",
+                            danger=True)
     dlg.primary_btn.setDefault(False)
     dlg.secondary_btn.setDefault(True)      # Enter must not be the dangerous answer
     dlg.exec_()

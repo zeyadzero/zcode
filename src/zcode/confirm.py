@@ -38,7 +38,7 @@ def _skin(dlg):
 
 
 class AskDialog(QDialog):
-    def __init__(self, parent, title, body, primary=PRIMARY, secondary=SECONDARY):
+    def __init__(self, parent, title, body, primary=PRIMARY, secondary=SECONDARY, danger=False):
         QDialog.__init__(self, parent)
         self.setWindowTitle(T(title) if " | " in title else title)
         lay = QVBoxLayout(self)
@@ -63,6 +63,10 @@ class AskDialog(QDialog):
         # danger.ask() re-states this, but the 59 call sites that come through ask() here
         # never did, so a held Enter confirmed the delete nobody read.
         self.primary_btn.setDefault(False)
+        if danger:
+            # a question that destroys something must not offer a button that looks like
+            # the safe one: the theme has a #danger style for exactly this
+            self.primary_btn.setObjectName("danger")
         self.primary_btn.clicked.connect(self.accept)
         self.secondary_btn = QPushButton()
         set_textT(self.secondary_btn, secondary)
