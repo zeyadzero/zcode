@@ -7,8 +7,8 @@ writes the PDF file. Nothing external is needed and nothing is installed.
 from PyQt5.QtCore import QRectF, QSizeF, Qt
 from PyQt5.QtGui import QPageSize, QPainter, QTextDocument
 from PyQt5.QtPrintSupport import QPrinter
-from PyQt5.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QLabel,
-                             QPlainTextEdit, QPushButton, QSplitter, QListWidget,
+from PyQt5.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit,
+                             QPlainTextEdit, QPushButton, QSpinBox, QSplitter, QListWidget,
                              QTabWidget, QTextBrowser, QVBoxLayout, QWidget)
 
 from .i18n import T, set_textT
@@ -175,6 +175,26 @@ class PdfReadPage(QWidget):
         self.copy_btn = QPushButton("Copy | نسخ")
         self.copy_btn.clicked.connect(self.copy_text)
         row.addWidget(self.copy_btn)
+        # Row 28: the reader could open and copy and nothing else. Saving the text out, jumping to
+        # a page by number and searching across the pages are the three things a reader is for.
+        self.save_btn = QPushButton("Save text | احفظ النص")
+        self.save_btn.clicked.connect(self.save_text)
+        row.addWidget(self.save_btn)
+        self.goto = QSpinBox()
+        self.goto.setMinimum(1)
+        self.goto.setMaximum(9999)
+        self.goto.setToolTip(T("انتقل لصفحة | go to page"))
+        row.addWidget(self.goto)
+        self.goto_btn = QPushButton("Go | اذهب")
+        self.goto_btn.clicked.connect(self.goto_page)
+        row.addWidget(self.goto_btn)
+        self.find = QLineEdit()
+        self.find.setPlaceholderText(T("ابحث في ملف PDF | search the PDF"))
+        self.find.returnPressed.connect(self.find_text)
+        row.addWidget(self.find, 1)
+        self.find_btn = QPushButton("Find | ابحث")
+        self.find_btn.clicked.connect(self.find_text)
+        row.addWidget(self.find_btn)
         self.status = QLabel("")
         self.status.setObjectName("hint")
         row.addWidget(self.status, 1)
@@ -232,6 +252,66 @@ class PdfReadPage(QWidget):
     def copy_text(self):
         from PyQt5.QtWidgets import QApplication
         QApplication.clipboard().setText(self.code.toPlainText())
+
+    def save_text(self):
+        """Write the text of every page to a file (row 28)."""
+        if self.doc is None:
+            set_textT(self.status, "افتح ملفًا أولًا | open a file first")
+            return None
+        path, _ = QFileDialog.getSaveFileName(self, T("حفظ النص | save text"), "pdf-text.txt",
+                                              "Text (*.txt);;All files (*)")
+        if not path:
+            return None
+        parts = []
+        for i in range(len(self.doc.pages)):
+            text = self.doc.page_text(i).replace("\t", " ")
+            while "  " in text:
+                text = text.replace("  ", " ")
+            parts.append("--- page %d ---\n%s" % (i + 1, text.strip()))
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("\n\n".join(parts) + "\n")
+        except Exception as e:
+            set_textT(self.status, "فشل الحفظ: %s | save failed: %s" % (e, e))
+            return None
+        from .savefeedback import saved
+        saved(self, path, note=T("نص %d صفحة | the text of %d pages"
+                                 % (len(parts), len(parts))))
+        return path
+
+    def goto_page(self):
+        """Select page N in the tree (row 28)."""
+        if self.doc is None:
+            set_textT(self.status, "افتح ملفًا أولًا | open a file first")
+            return None
+        n = int(self.goto.value())
+        pages = len(self.doc.pages)
+        if not 1 <= n <= pages:
+            set_textT(self.status, "الصفحة خارج المدى (1-%d) | page out of range (1-%d)" % (pages, pages))
+            return None
+        self.tree.setCurrentRow(n - 1)
+        return n - 1
+
+    def find_text(self):
+        """Search every page's drawn text and jump to the first hit (row 28)."""
+        if self.doc is None:
+            set_textT(self.status, "افتح ملفًا أولًا | open a file first")
+            return []
+        needle = self.find.text().strip()
+        if not needle:
+            return []
+        hits = []
+        for i in range(len(self.doc.pages)):
+            text = self.doc.page_text(i).replace("\t", " ")
+            if needle.lower() in text.lower():
+                hits.append(i + 1)
+        if not hits:
+            set_textT(self.status, "مش موجود في أي صفحة | not found on any page")
+            return []
+        set_textT(self.status, "موجود في صفحة: %s | found on page(s): %s"
+                  % (", ".join(str(h) for h in hits), ", ".join(str(h) for h in hits)))
+        self.tree.setCurrentRow(hits[0] - 1)
+        return hits
 
 
 class PdfCodePage(QWidget):

@@ -378,3 +378,9 @@
 - `popup.py`: setWordWrap(True), ElideNone, setUniformItemSizes(False) — a wrapped row is taller than a one-line row, so uniform sizes had to go.
 - `test/test_rows_214_popup_wrap.py` (6 checks): long row 48 px vs short 27 px, every word of the description present. Red on the old code: 4 failures.
 - Frame `/downloads/reports/r214-popup-wrap-ar.png`: real 1400x900 window under Xvfb + xfwm4, three flag rows, the first two wrapped over two lines with the end of the description visible.
+
+## 03:12 — row 28 CLOSED: PDF reader gets save-text, go-to-page and find
+- `pdfcode.PdfReadPage`: a Save-text button (writes every page with a "--- page N ---" marker through the shared save box), a page spin box + Go, and a search box + Find that scans every page's text, jumps to the first hit and lists all pages in the status line.
+- `test/test_rows_28_pdf_reader.py` on a 5-page PDF the app itself wrote: go to page 2 lands on row 1, page 99 is refused, "alpha" returns [1, 5] and jumps to the first, a missing word returns [], save writes 5 page sections with the words intact.
+- Red on the old code: the three controls do not exist (the page had Open PDF and Copy only).
+- Written limit: the search is literal (no regex) and works on each page's whole text, not line by line.
