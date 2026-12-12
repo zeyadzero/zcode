@@ -26,3 +26,10 @@ fi
 # translation work is left", so it runs on every commit and fails when the number moves
 # without a fix. It prints the same line the master quotes.
 timeout 240 python3 tools/i18n_audit.py --check || { echo "pre-commit: FAILED i18n_audit.py (translation work went up)"; exit 1; }
+
+# Evidence is measured too (row 275, 12 Dec 17:25): a frame that is byte-for-byte another frame
+# proves the older state, not the one being claimed, and it reads as a fresh screenshot. The
+# check fails the commit instead of warning, because a warning inside a pre-commit is silence.
+if [ -f /downloads/clipnotes/tools/frames_unique.py ]; then
+  python3 /downloads/clipnotes/tools/frames_unique.py || { echo "pre-commit: FAILED frames_unique.py (duplicate frame)"; exit 1; }
+fi
