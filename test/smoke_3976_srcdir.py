@@ -1,6 +1,13 @@
 """Row 227, first slice: the source drawn line by line puts an Arabic line at the
 right edge and an English line at the left. Measured in pixels off the screen."""
 import os, sys
+# This one measures pixels off a real screen: `grabWindow` returns nothing under the
+# offscreen platform, which reads as "only 1 line drawn" (a harness lie, proved 12 Dec
+# 21:47 by running the same file under xvfb-run - 10 checks, 0 failed).
+if os.environ.get("QT_QPA_PLATFORM") == "offscreen":
+    print("smoke_3976_srcdir: run me under `xvfb-run -a python3 %s` - the offscreen "
+          "platform does not composite grabWindow, so every pixel check would lie" % __file__)
+    sys.exit(2)
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 from PyQt5.QtWidgets import QApplication
 from PyQt5.QtCore import Qt
