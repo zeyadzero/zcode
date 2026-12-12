@@ -1218,6 +1218,8 @@ def normalize_headers(root):
     # against the header text in the language now on, and only ever widened.
     from PyQt5.QtWidgets import QHeaderView as _HV
     for hv in root.findChildren(_HV):
+        fit_header(hv)
+
         try:
             if hv.orientation() != 1:      # Qt.Horizontal == 1
                 continue
@@ -1279,3 +1281,30 @@ def _tip_one(w, i):
             it.setToolTip(why)
     elif not it.toolTip(i):
         it.setToolTip(i, why)
+
+
+def fit_header(hv):
+    """Widen a header view's sections so no header text is cut.
+
+    A panel that sets its labels after the language pass (the undo tab does) calls this itself:
+    setHeaderLabels resets the section sizes, so fitting once at language time is not enough.
+    """
+    try:
+        if hv.orientation() != 1:          # Qt.Horizontal
+            return
+        model = hv.model()
+        if model is None:
+            return
+        fm = hv.fontMetrics()
+        for i in range(hv.count()):
+            text = str(model.headerData(i, 1) or "")
+            if not text.strip():
+                continue
+            need = fm.horizontalAdvance(text) + 12
+            if hv.sectionSize(i) < need:
+                hv.resizeSection(i, need)
+            cap = min(need, 96)
+            if hv.minimumSectionSize() < cap:
+                hv.setMinimumSectionSize(cap)
+    except Exception:
+        return

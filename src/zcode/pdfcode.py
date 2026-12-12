@@ -4,8 +4,11 @@ Rendering is Qt's own engine: QTextDocument renders the Markdown and QPrinter
 writes the PDF file. Nothing external is needed and nothing is installed.
 """
 
-from PyQt5.QtCore import QRectF, QSizeF, Qt
-from PyQt5.QtGui import QPageSize, QPainter, QTextDocument
+import os
+import re
+
+from PyQt5.QtCore import QRectF, QSizeF, Qt, QUrl
+from PyQt5.QtGui import QColor, QPageSize, QPainter, QTextDocument
 from PyQt5.QtPrintSupport import QPrinter
 from PyQt5.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit,
                              QPlainTextEdit, QPushButton, QSpinBox, QSplitter, QListWidget,
@@ -78,6 +81,10 @@ class _PdfWritePage(QWidget):
         self.size.addItem("A4", QPageSize.A4)
         self.size.addItem("Letter", QPageSize.Letter)
         row.addWidget(self.size)
+        row.addWidget(QLabel("Header | الهيدر"))
+        self.header_edit = QLineEdit()
+        self.header_edit.setPlaceholderText("running header, empty for none | هيدر بيتكرر، سيبه فاضي لمفيش")
+        row.addWidget(self.header_edit, 1)
         self.render_btn = QPushButton("Render | اعرض")
         self.render_btn.clicked.connect(self.render)
         row.addWidget(self.render_btn)
@@ -100,13 +107,28 @@ class _PdfWritePage(QWidget):
         lay.addWidget(self.status)
         self.render()
 
+    BREAK = re.compile(r"(?m)^\s*(?:\\pagebreak|<!--\s*pagebreak\s*-->)\s*$")
+
+    def _docs(self):
+        """One document per chunk. A line that is only \\pagebreak or <!-- pagebreak -->
+        starts a new page, so the writer decides where the page ends instead of the engine."""
+        chunks = [c for c in self.BREAK.split(self.src.toPlainText())]
+        docs = []
+        for chunk in chunks:
+            d = QTextDocument()
+            d.setMarkdown(chunk)
+            d.setDefaultFont(self.font())
+            # a tight marker column: the default leaves the bullet far from its text
+            d.setIndentWidth(16)
+            # images in the markdown are file paths relative to the document's folder
+            d.setBaseUrl(QUrl.fromLocalFile(os.path.dirname(os.path.abspath(self._base or ".")) + "/"))
+            docs.append(d)
+        return docs or [QTextDocument()]
+
     def _doc(self):
-        d = QTextDocument()
-        d.setMarkdown(self.src.toPlainText())
-        d.setDefaultFont(self.font())
-        # a tight marker column: the default leaves the bullet far from its text
-        d.setIndentWidth(16)
-        return d
+        return self._docs()[0]
+
+    _base = None
 
     def render(self):
         self.view.setHtml(self._doc().toHtml())
@@ -128,24 +150,44 @@ class _PdfWritePage(QWidget):
         pr.setResolution(72)
         # equal margins on every page, with room under the text for the number
         pr.setPageMargins(20, 18, 20, 26, QPrinter.Millimeter)
-        doc = self._doc()
+        docs = self._docs()
         rect = pr.pageRect()
         footer = 18.0
-        doc.setPageSize(QSizeF(rect.width(), rect.height() - footer))
-        pages = doc.pageCount()
+        head = 16.0 if self.header_edit.text().strip() else 0.0
+        body = rect.height() - footer - head
+        pages_total = 0
+        for d in docs:
+            d.setPageSize(QSizeF(rect.width(), body))
+            pages_total += d.pageCount()
         painter = QPainter()
         painter.begin(pr)
-        for i in range(pages):
-            if i:
-                pr.newPage()
-            painter.save()
-            painter.translate(0, -i * (rect.height() - footer))
-            doc.drawContents(painter, QRectF(0, i * (rect.height() - footer),
-                                             rect.width(), rect.height() - footer))
-            painter.restore()
-            painter.drawText(QRectF(0, rect.height() - footer + 4, rect.width(), footer - 4),
-                             Qt.AlignHCenter | Qt.AlignTop, "%d" % (i + 1))
+        page_no = 0
+        for d in docs:
+            n = d.pageCount()
+            for i in range(n):
+                if page_no:
+                    pr.newPage()
+                painter.save()
+                painter.translate(0, head - i * body)
+                d.drawContents(painter, QRectF(0, i * body, rect.width(), body))
+                painter.restore()
+                # a running header and a page number, both in the document's own font but
+                # smaller and grey, so they read as furniture and not as text
+                small = painter.font()
+                small.setPointSizeF(max(7.0, small.pointSizeF() - 3))
+                painter.save()
+                painter.setFont(small)
+                painter.setPen(QColor(110, 110, 110))
+                head_text = self.header_edit.text().strip()
+                if head_text:
+                    painter.drawText(QRectF(0, 0, rect.width(), head - 2),
+                                     Qt.AlignLeft | Qt.AlignVCenter, head_text)
+                painter.drawText(QRectF(0, rect.height() - footer + 4, rect.width(), footer - 4),
+                                 Qt.AlignHCenter | Qt.AlignTop, "%d" % (page_no + 1))
+                painter.restore()
+                page_no += 1
         painter.end()
+        pages = pages_total
         en, ar = _pages(pages)
         from .savefeedback import saved
         saved(self, path, status=self.status, note=T("%s | تم الحفظ، %s" % (en, ar)))

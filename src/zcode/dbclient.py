@@ -4077,6 +4077,10 @@ class DBPanel(QWidget):
         self.undo_list.setHeaderLabels([T("What was dropped | اللي اتحذف"),
                                         T("Back with | يترجع بـ"),
                                         T("State | الحالة")])
+        # setHeaderLabels resets the section sizes, so the fit has to run again here or the
+        # headers come back cut in the one panel that fills after the language pass
+        from zcode.i18n import fit_header
+        fit_header(self.undo_list.header())
         # the object name is short and the statement is long: give the first column room to
         # read a whole name and let the statement take the rest, instead of cutting both
         try:
