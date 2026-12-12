@@ -523,8 +523,8 @@ class DockerPanel(CmdRunner):
                 "Docker is not installed on this machine. Install it from the Tool Installer tab "
                 "in the tools dock (or Ctrl+Shift+P and type Tool Installer), then this panel "
                 "manages containers and images here. | "
-                "Docker غير مثبّت على هذا الجهاز. ثبّته من تبويب مثبّت الأدوات في دوك الأدوات "
-                "(أو Ctrl+Shift+P واكتب Tool Installer)، وبعدها تدير هذه اللوحة الحاويات والصور من هنا.")
+                "Docker غير مثبّت على هذا الجهاز. ثبّته من تبويب «مثبّت الأدوات» داخل لوحة الأدوات "
+                "(أو اضغط Ctrl+Shift+P واكتب Tool Installer)، وبعدها تدير من هنا الحاويات والصور.")
             set_textT(_l, _l.text())
             _l.setWordWrap(True)
             _l.setContentsMargins(10, 8, 10, 8)
@@ -551,7 +551,7 @@ class DockerPanel(CmdRunner):
         cl.addWidget(self.table, 1)
         prow = QHBoxLayout()
         self.pull_edit = QLineEdit()
-        self.pull_edit.setPlaceholderText("image:tag — e.g. nginx:alpine | مثال nginx:alpine")
+        self.pull_edit.setPlaceholderText("image:tag — e.g. nginx:alpine | مثال: nginx:alpine")
         pb = QPushButton("Pull")
         pb.clicked.connect(self.pull)
         prow.addWidget(self.pull_edit, 1)
@@ -629,7 +629,7 @@ class DockerPanel(CmdRunner):
             return
         if not self._confirm("حذف حاوية | delete container",
                              "docker rm -f %s removes the container and there is no undo. | "
-                             "docker rm -f %s يحذف الحاوية ولا رجوع بعدها." % (n, n)):
+                             "الأمر docker rm -f %s يحذف الحاوية، ولا رجوع بعدها." % (n, n)):
             return
         self.run(["docker", "rm", "-f", n], on_done=lambda o, c: self.refresh())
 
@@ -662,7 +662,7 @@ class DockerPanel(CmdRunner):
         img = self.img_table.item(r, 0).text() + ":" + self.img_table.item(r, 1).text()
         if not self._confirm("حذف صورة | delete image",
                              "docker rmi %s removes the image and there is no undo. | "
-                             "docker rmi %s يحذف الصورة ولا رجوع بعدها." % (img, img)):
+                             "الأمر docker rmi %s يحذف الصورة، ولا رجوع بعدها." % (img, img)):
             return
         self.run(["docker", "rmi", img], on_done=lambda o, c: self.img_refresh())
 
@@ -671,8 +671,8 @@ class DockerPanel(CmdRunner):
         if not self._confirm("تنظيف الصور | prune",
                              "docker system prune -af removes every image no running container uses "
                              "(%d listed here) and there is no undo. | "
-                             "docker system prune -af يحذف كل صورة لا تستخدمها حاوية عاملة "
-                             "(%d في القائمة) ولا رجوع بعدها." % (n, n)):
+                             "الأمر docker system prune -af يحذف كل صورة لا تستخدمها حاوية عاملة "
+                             "(%d صورة في القائمة)، ولا رجوع بعدها." % (n, n)):
             return
         self.run(["docker", "system", "prune", "-af"],
                  on_done=lambda o, c: (self.out.setPlainText(o), self.img_refresh()))

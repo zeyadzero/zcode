@@ -127,7 +127,7 @@ class RegistryPage(QWidget):
         lay = QVBoxLayout(self)
         row = QHBoxLayout()
         self.q = QLineEdit()
-        self.q.setPlaceholderText("search Docker Hub - e.g. nginx | ابحث في Docker Hub")
+        self.q.setPlaceholderText("search Docker Hub - e.g. nginx | ابحث في Docker Hub — مثال: nginx")
         self.q.returnPressed.connect(self.search)
         row.addWidget(self.q, 1)
         go = QPushButton("Search | بحث")
