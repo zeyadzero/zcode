@@ -132,11 +132,52 @@ class Edge(QGraphicsItem):
         a, b = self._ends()
         return QRectF(a, b).normalized().adjusted(-60, -30, 60, 30)
 
+    def fk_is_unique(self):
+        """True when the FK column is also the primary key: that relationship is one-to-one."""
+        cols = getattr(self.src, "columns", None) or []
+        for c in cols:
+            name = c[0] if isinstance(c, (tuple, list)) else c
+            if name == self.col:
+                pk = c[3] if isinstance(c, (tuple, list)) and len(c) > 3 else False
+                return bool(pk)
+        return False
+
+    def _unit(self, a, b):
+        d = b - a
+        n = (d.x() ** 2 + d.y() ** 2) ** 0.5 or 1.0
+        return d.x() / n, d.y() / n
+
+    def crow_points(self, end, ux, uy, many=True, size=12.0):
+        """The marker at one end of the relationship (row 197).
+
+        A crow's foot is three prongs for the "many" side, one bar for the "one" side, so a
+        one-to-many relationship reads as one at a glance instead of every line looking the same.
+        Returned as points so a test can count them without reading pixels.
+        """
+        base = QPointF(end.x() - size * ux, end.y() - size * uy)
+        px, py = -uy, ux
+        if not many:
+            half = size * 0.5
+            return [QPointF(base.x() - half * px, base.y() - half * py),
+                    QPointF(base.x() + half * px, base.y() + half * py)]
+        return [QPointF(end.x(), end.y()),
+                QPointF(base.x() - size * 0.6 * px, base.y() - size * 0.6 * py),
+                QPointF(base.x() + size * 0.6 * px, base.y() + size * 0.6 * py)]
+
     def paint(self, p, opt, widget=None):
         pal = _pal()
         a, b = self._ends()
         p.setPen(QPen(pal["hi"], 1.4))
         p.drawLine(a, b)
+        # row 197: the "many" end gets a crow's foot, the "one" end a bar
+        ux, uy = self._unit(a, b)
+        p.setBrush(Qt.NoBrush)
+        one_to_one = self.fk_is_unique()
+        many = self.crow_points(a, ux, uy, many=not one_to_one)
+        p.drawLine(many[1], many[0])
+        p.drawLine(many[2], many[0])
+        one = self.crow_points(b, ux, uy, many=False)
+        p.drawLine(one[0], one[1])
         # arrow at the referenced end
         d = b - a
         n = (d.x() ** 2 + d.y() ** 2) ** 0.5 or 1.0
