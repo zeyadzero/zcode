@@ -98,7 +98,11 @@ def walk(widget, where, force=False):
         note(where, widget.text())
     elif isinstance(widget, QAbstractButton):
         note(where, widget.text())
+    for child in widget.findChildren((QLabel, QAbstractButton)):
+        note(where, child.text())
     for act in widget.actions() or []:
+        note(where, act.text())
+    for act in widget.findChildren(QAction):
         note(where, act.text())
     for h in widget.findChildren(QHeaderView):
         for i in range(h.count()):
@@ -123,7 +127,7 @@ walk(w, "MainWindow")
 
 total = sum(found.values())
 print("   distinct Latin labels in the Arabic interface: %d (%d occurrences)" % (len(found), total))
-for (where, text), n in sorted(found.items())[:40]:
+for (where, text), n in sorted(found.items())[:200]:
     print("     %-24s %-40r x%d" % (where, text, n))
 
 print()
