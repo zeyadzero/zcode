@@ -29,6 +29,10 @@ _FLAG = re.compile(r"--?[A-Za-z0-9][\w-]*")
 # head pattern read it as the next flag, so the line was dropped. A dash followed by a
 # digit is not a flag head here; every real head on this machine starts with a letter.
 _HEAD_START = re.compile(r"^\s{0,24}(?:-[A-Za-z0-9?],?\s*)?--?(?!\d)[A-Za-z0-9][\w-]*")
+# a section title inside a help page ("Short options:\t\tGNU long options: (extensions)") is
+# not the description of the flag above it: gawk's --assign carried that line as its text
+# (row 212, measured 12 Dec 10:08)
+_SECTION_HEAD = re.compile(r"^\s*[A-Z][\w ]{0,40}:")
 
 
 def _run(argv, timeout=_TIMEOUT):
@@ -138,7 +142,7 @@ def _parse(text):
     if not text:
         return out
     lines = text.splitlines()
-    only_flags = re.compile(r"^\s{2,12}((?:--?[A-Za-z0-9][\w-]*(?:[= ]\S+)?(?:,\s*)?)+)\s*$")
+    only_flags = re.compile(r"^\s{1,12}((?:--?[A-Za-z0-9][\w-]*(?:[= ]\S+)?(?:,\s*)?\s*)+)\s*$")
     for i, line in enumerate(lines):
         m = only_flags.match(line)
         if m and _FLAG.search(m.group(1)):
@@ -146,14 +150,17 @@ def _parse(text):
             body = []
             j = i + 1
             while j < len(lines) and lines[j].strip() and not only_flags.match(lines[j]):
-                if _HEAD_START.match(lines[j]):
+                if _HEAD_START.match(lines[j]) or _SECTION_HEAD.match(lines[j]):
                     break
                 body.append(lines[j].strip())
                 j += 1
             desc = " ".join(body).strip()
-            if desc:
-                for flag in _FLAG.findall(heads):
-                    out.setdefault(flag, {"text": desc, "line": i + 1})
+            # row 212: a page whose flags carry no prose still lists flags. gawk prints two
+            # columns of them ("-f progfile   --file=progfile") and nothing after, and the old
+            # `if desc:` threw every one of those away - 2 flags of about 30. A flag with no
+            # description is still a flag the user can type, so it is kept with an empty text.
+            for flag in _FLAG.findall(heads):
+                out.setdefault(flag, {"text": desc, "line": i + 1})
             continue
         m = _OPT_LINE.match(line)
         if not m:
