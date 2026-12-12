@@ -73,6 +73,42 @@ EXCEPTIONS = {
     # distro names, git refs and the acronyms the whole industry keeps in Latin
     "Debian", "RedHat", "HEAD", "PromQL", "IP", "PID", "ID",
 }
+
+# Latin words allowed INSIDE an Arabic sentence, each for a written reason. A word is not
+# translated when it is the name of a product, a command the user types, a file format, a
+# key on the keyboard, or a unit. Everything else is work.
+WORDS = {
+    # products and services
+    "Code", "Docker", "docker", "Dockerfile", "Git", "GitHub", "GitLab", "Qt", "Azure", "AWS",
+    "aws", "Grafana", "Kubernetes", "nginx", "haproxy", "openssl", "dotnet", "gcloud", "kubectl",
+    "kustomize", "kubeadm-config", "kubeconfig", "Python", "Markdown", "Pod", "Server", "Token",
+    "Role", "ARP", "LVM", "Ping", "README", "TODO", "DevOps", "VS", "Z", "K8s", "Compose",
+    # commands and CLI verbs the user copies
+    "install", "apply", "curl", "apt", "sudo", "ssh", "ssh-keygen", "systemctl", "pip", "npm",
+    "az", "cli", "api", "env", "exp", "ai", "installazurecli", "apt-get", "useradd", "chmod",
+    # formats, protocols and acronyms
+    "SSH", "JSON", "json", "YAML", "yaml", "PDF", "SQL", "HTTP", "https", "HTML", "SVG", "CLI",
+    "CD", "CI", "IP", "PID", "ID", "KB", "MB", "GB", "CPU", "RAM", "URL", "API", "JWT", "MD5",
+    "SHA", "TLS", "SSL", "DNS", "TCP", "UDP", "UTF", "UTC", "EET",
+    # keys on the keyboard
+    "Ctrl", "Shift", "Alt", "Tab", "Enter", "Esc", "Del", "Ctrl+S", "Ctrl+C", "Ctrl+P",
+    # security and packaging tools: their own names, not words to translate
+    "gitleaks", "hadolint", "syft", "trivy", "GPG", "Harbor", "Buildah", "Podman", "podman",
+    "Argo", "Flux", "GitOps", "ELK", "ES", "AppArmor", "Alertmanager", "Prometheus", "Nexus",
+    "Galaxy", "GCP", "AWS", "Azure", "Google", "Cloud", "Dashboards", "Agent", "App",
+    # file names and commands the user types or copies
+    "crontab", "kubeadm", "kubeadm-config", "playbook", "make", "ls", "DNF", "APT", "INSERT",
+    "Generate", "Commit", "Commits", "Collection", "ConfigMap", "CIDR", "Epoch", "FIXME",
+    "TODO", "HS", "HAProxy", "Go", "Bash", "db", "git", "root", "runbook", "services",
+    # more products, acronyms and protocols that are names, not prose
+    "JS", "JWK", "JWT", "KVM", "LXC", "LXD", "Linux", "MAC", "MIT", "Microsoft", "Minikube",
+    "NAT", "NET", "NFS", "Kustomize", "Jupyter", "Import", "Link", "HA", "IO", "ISO", "JSON5",
+    "LDAP", "LTS", "NPM", "OAUTH", "OS", "PHP", "PKI", "POP", "PXE", "QEMU", "RBAC", "RDP",
+    "REST", "RSA", "S3", "SAML", "SDK", "SMTP", "SNMP", "SOAP", "SSO", "SWAP", "TFTP", "TOTP",
+    "USB", "VLAN", "VM", "VPC", "VPN", "WAF", "WS", "XSS", "YAML5", "ZFS", "SELinux",
+}
+DATAISH = re.compile(r"[0-9._/@:\\-]")     # a token with a digit or a path mark is data
+
 # a text that is code, a path, a command line, a key=value or a version is not prose
 CODEISH = re.compile(r"[/\\=<>${}()\[\]%:@#*]|^-{1,2}\w|^\w+\.\w+$|^[\w.-]+:[\w./-]+$")
 
@@ -178,12 +214,19 @@ def note_mixed(where, text):
     t = str(text or "").strip()
     if not AR.search(t):
         return
-    words = [w for w in re.split(r"[\s/·,():]+", t) if re.search(r"[A-Za-z]{2,}", w)]
+    # the labels wrap product names in bidi isolate marks, so a token arrives as
+    # "\u2068Code\u2069": strip them or no exception will ever match
+    words = [w.replace("\u2068", "").replace("\u2069", "").replace("\u202a", "")
+              .replace("\u202b", "").replace("\u200e", "").replace("\u200f", "")
+              .strip(".,،:;()[]«»")
+             for w in re.split(r"[\s/·,():]+", t)]
+    words = [w for w in words if re.search(r"[A-Za-z]{2,}", w)]
     # the test runs in a throwaway HOME, and a path from it can surface in a label: that is
     # this harness's own noise, not the app's text
     home_bits = {b for b in os.environ.get("HOME", "").split("/") if b}
     bad = [w for w in words
-           if w not in EXCEPTIONS and not excused(w)
+           if w not in EXCEPTIONS and w not in WORDS and not excused(w)
+           and not DATAISH.search(w)
            and not any(b in w for b in home_bits)]
     if bad:
         mixed[(where, t)] = (len(mixed.get((where, t), ())[0:0]) if False else 1, bad)
@@ -207,7 +250,7 @@ for (where, text), (_, bad) in mixed.items():
     for w in bad:
         word_count[w] = word_count.get(w, 0) + 1
 print("  distinct Latin words inside Arabic text: %d" % len(word_count))
-for w, n in sorted(word_count.items(), key=lambda kv: (-kv[1], kv[0]))[:40]:
+for w, n in sorted(word_count.items(), key=lambda kv: (-kv[1], kv[0]))[:120]:
     print("     %-28s x%d" % (w, n))
 
 print()

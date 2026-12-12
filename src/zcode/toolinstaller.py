@@ -249,8 +249,9 @@ class ToolInstallerPanel(QWidget):
         top.addWidget(self.btn_refresh)
         lay.addLayout(top)
         self.table = QTableWidget(len(TOOLS), 4)
-        self.table.setHorizontalHeaderLabels(["Tool | الأداة", "State | الحالة", "Version | الإصدار",
-                                              "Method | الطريقة"])
+        self._header_pairs = ["Tool | الأداة", "State | الحالة", "Version | الإصدار",
+                              "Method | الطريقة"]
+        self.table.setHorizontalHeaderLabels([T(p) for p in self._header_pairs])
         self.table.verticalHeader().hide()
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SingleSelection)
@@ -281,10 +282,20 @@ class ToolInstallerPanel(QWidget):
         self.timer.timeout.connect(self._poll)
         self._sel()
 
+
+    def _i18n_retranslate(self, lang):
+        """A table header is an item, not a widget, so the language walk cannot swap it."""
+        from .i18n import T as _T
+        try:
+            self.table.setHorizontalHeaderLabels([_T(p) for p in self._header_pairs])
+        except Exception:
+            pass
+
     def retranslate(self):
         self.search.setPlaceholderText(T("Search tools | ابحث عن أداة"))
-        self.table.setHorizontalHeaderLabels(["Tool | الأداة", "State | الحالة", "Version | الإصدار",
-                                              "Method | الطريقة"])
+        self._header_pairs = ["Tool | الأداة", "State | الحالة", "Version | الإصدار",
+                              "Method | الطريقة"]
+        self.table.setHorizontalHeaderLabels([T(p) for p in self._header_pairs])
         for t in TOOLS:
             self._paint(t[0])
 
