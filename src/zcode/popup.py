@@ -10,8 +10,12 @@ class CompletionPopup(QListWidget):
         super().__init__(editor)
         self.setWindowFlags(Qt.ToolTip | Qt.FramelessWindowHint)
         self.editor = editor
-        self.setUniformItemSizes(True)
-        self.setTextElideMode(Qt.ElideRight)  # row 214: a long flag description ends in … at the edge
+        # Row 214: a long flag description is now WRAPPED instead of cut, so the whole text is on
+        # screen for a keyboard user too -- a tooltip is only reachable with a mouse. Uniform item
+        # sizes had to go: a wrapped row is taller than a one-line row.
+        self.setUniformItemSizes(False)
+        self.setWordWrap(True)
+        self.setTextElideMode(Qt.ElideNone)
         self.setMouseTracking(True)
         self.setMaximumHeight(240)
         self.setMinimumWidth(320)

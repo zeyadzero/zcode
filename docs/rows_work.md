@@ -373,3 +373,8 @@
 - `test/test_rows_224_sqlite_alter.py`: a table with `qty TEXT NOT NULL DEFAULT '0'`, a named CHECK, an index and 3 rows; after the change to INTEGER the DDL reads `qty INTEGER NOT NULL DEFAULT '0'`, the CHECK and index are back, the 3 rows are intact (5, 7, 9). Dropping the named CHECK works with the rows intact.
 - Red on the old code: `RuntimeError: altering a column type is not supported on SQLite`.
 - Written limit: the statements run in order through `_apply`, so a failure between DROP TABLE and RENAME loses the table; there is no transaction around them on this path.
+
+## 03:08 — row 214 CLOSED: the completion popup wraps instead of eliding
+- `popup.py`: setWordWrap(True), ElideNone, setUniformItemSizes(False) — a wrapped row is taller than a one-line row, so uniform sizes had to go.
+- `test/test_rows_214_popup_wrap.py` (6 checks): long row 48 px vs short 27 px, every word of the description present. Red on the old code: 4 failures.
+- Frame `/downloads/reports/r214-popup-wrap-ar.png`: real 1400x900 window under Xvfb + xfwm4, three flag rows, the first two wrapped over two lines with the end of the description visible.
