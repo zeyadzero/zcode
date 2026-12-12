@@ -356,6 +356,24 @@ class CLIDock(QWidget):
 
 
 class NetLabPanel(QWidget):
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        # the empty-state hint is laid out over the canvas; showing the tab is
+        # the first moment its real width is known
+        if getattr(self, "_place_guide", None):
+            self._place_guide()
+
+    def _i18n_retranslate(self, lang):
+        # the app-wide language walk reaches here. The hint used to carry both
+        # languages at once, which is twice the text: on a short canvas its last
+        # line was cut. It now shows the language the app is in, and is laid out
+        # again because the font changed too.
+        h = getattr(self, "_hint", None)
+        if h and lang in h and hasattr(self, "guide"):
+            self.guide.setText(h[lang])
+        if getattr(self, "_place_guide", None):
+            self._place_guide()
+
     def __init__(self, parent=None, run_in_terminal=None):
         super().__init__(parent)
         self.run_in_terminal = run_in_terminal
@@ -451,15 +469,29 @@ class NetLabPanel(QWidget):
         split = QSplitter(Qt.Vertical)
         self.canvas = NetCanvas(self)
         split.addWidget(self.canvas)
-        self.guide = QLabel(
-            "Net Lab is empty. To generate traffic:  1) pick a device below (PC, router…) and click the canvas to place it  "
-            "2) press 'cable' and click two devices to connect them  3) double-click a device and give its port an IP: "
-            "en → conf t → interface eth0 → ip address 10.0.0.1 255.255.255.0 → no shutdown  4) use the Traffic menu above: "
-            "Ping / Traceroute / Ping all run inside the lab; the host tools send real traffic from this machine. | "
-            "المختبر فارغ. لتوليد حركة مرور: 1) اختر جهازًا من الأسفل (PC أو راوتر…) وانقر لوحة الرسم لوضعه. 2) انقر زر كابل ثم انقر جهازين لتوصيلهما. 3) انقر مرتين على الجهاز واضبط عنوان IP للمنفذ: en ← conf t ← interface eth0 ← ip address 10.0.0.1 255.255.255.0 ← no shutdown. 4) من قائمة Traffic بالأعلى: يعمل Ping و Traceroute و Ping all داخل المختبر، وأدوات الجهاز ترسل حركة مرور حقيقية من جهازك."
-            )
+        _hint_en = ("Net Lab is empty. To generate traffic:  1) pick a device below (PC, router…) and click the canvas to place it  "
+                    "2) press 'cable' and click two devices to connect them  3) double-click a device and give its port an IP: "
+                    "en → conf t → interface eth0 → ip address 10.0.0.1 255.255.255.0 → no shutdown  4) use the Traffic menu above: "
+                    "Ping / Traceroute / Ping all run inside the lab; the host tools send real traffic from this machine.")
+        _hint_ar = ("المختبر فارغ: اختر جهازًا من الأسفل وانقر اللوحة لوضعه، ثم «كابل» وانقر جهازين لتوصيلهما. "
+                    "مزدوج على الجهاز لضبط IP.")
+        # the whole recipe does not fit over the canvas (it is ~130 px of text in
+        # a ~104 px strip), so the strip carries the three steps that get a lab
+        # going and the tooltip carries the rest
+        _hint_ar_full = ("المختبر فارغ. لتوليد حركة مرور: 1) اختر جهازًا من الأسفل (PC أو راوتر…) وانقر لوحة الرسم لوضعه. "
+                         "2) انقر زر كابل ثم انقر جهازين لتوصيلهما. 3) انقر مرتين على الجهاز واضبط عنوان IP للمنفذ: "
+                         "en ← conf t ← interface eth0 ← ip address 10.0.0.1 255.255.255.0 ← no shutdown. "
+                         "4) من قائمة Traffic بالأعلى: يعمل Ping و Traceroute و Ping all داخل المختبر، وأدوات الجهاز ترسل حركة مرور حقيقية من جهازك.")
+        try:
+            from .i18n import current_lang as _cl
+        except Exception:
+            def _cl():
+                return "ar"
+        self.guide = QLabel(_hint_ar if _cl() == "ar" else _hint_en)
+        self._hint = {"ar": _hint_ar, "en": _hint_en}
         self.guide.setWordWrap(True)
         self.guide.setObjectName("hint")
+        self.guide.setToolTip(_hint_ar_full)
         self.guide.setAttribute(Qt.WA_TransparentForMouseEvents)
         self.guide.setMaximumWidth(520)
         self.guide.setMargin(10)
@@ -468,7 +500,9 @@ class NetLabPanel(QWidget):
             try:
                 self.guide.adjustSize()
                 gw = min(self.guide.width(), max(120, _cv.viewport().width() - 24))
-                gh = min(self.guide.height(), max(60, _cv.viewport().height() - 24))
+                # the height the wrapped text actually needs at this width,
+                # not whatever height adjustSize() happened to leave behind
+                gh = min(self.guide.heightForWidth(gw), max(60, _cv.viewport().height() - 24))
                 self.guide.setGeometry(12, 12, gw, gh)
             except Exception:
                 pass
@@ -477,6 +511,10 @@ class NetLabPanel(QWidget):
             _old_resize(ev)
             _place_guide()
         _cv.resizeEvent = _resize
+        # keep it so the hint can be re-laid-out when the tab is shown or the
+        # language changes: its height depends on the text and the font, and a
+        # height measured once at build time clips the last line afterwards
+        self._place_guide = _place_guide
         from PyQt5.QtCore import QTimer as _QT
         _QT.singleShot(0, _place_guide)
         self.guide.setParent(self.canvas)

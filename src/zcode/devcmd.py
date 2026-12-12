@@ -652,7 +652,7 @@ class CommandPanel(QWidget):
         th.addWidget(self.tab_lbl)
         self.new_btn = QPushButton("+")
         self.new_btn.setObjectName("dcTermBtn")
-        self.new_btn.setFixedWidth(26)
+        self.new_btn.setFixedWidth(34)
         self.new_btn.setToolTip(I("newTab"))
         self.new_btn.clicked.connect(lambda: self.new_etab())
         th.addWidget(self.new_btn)
@@ -672,7 +672,7 @@ class CommandPanel(QWidget):
             th.addWidget(b)
         b = QPushButton(G_X)
         b.setObjectName("dcTermBtn")
-        b.setFixedWidth(28)
+        b.setFixedWidth(34)
         b.clicked.connect(lambda: self._term("hide"))
         th.addWidget(b)
         self.tb = tb

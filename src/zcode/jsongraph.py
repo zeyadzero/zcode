@@ -22,6 +22,52 @@ from .i18n import T, set_textT
 MAX_NODES = 1200          # drawn boxes; past this the status says how many were left out
 MAX_BYTES = 12_000_000    # a bigger file is refused before it is parsed
 
+def _th():
+    """The live theme, or None - the graph is drawn on a surface that has to
+    belong to the window it sits in, not to a colour baked in at import."""
+    try:
+        from . import theme
+        return theme
+    except Exception:
+        return None
+
+
+def _dark():
+    t = _th()
+    if not t:
+        return False
+    # theme.is_dark takes the theme name; calling it with none raised, the
+    # except below swallowed that, and every surface came out cream on a dark
+    # theme because the failure looked like "not dark"
+    try:
+        return bool(t.is_dark(t.current()))
+    except Exception:
+        try:
+            return bool(t.current() in t.DARK_THEMES)
+        except Exception:
+            return False
+
+
+def _paper():
+    t = _th()
+    try:
+        return QColor(t.ui()["bg"]) if _dark() else QColor("#fbf8f0")
+    except Exception:
+        return QColor("#fbf8f0")
+
+
+def _edge():
+    t = _th()
+    try:
+        return QColor(t.ui()["border"]) if _dark() else QColor("#b9b0a0")
+    except Exception:
+        return QColor("#b9b0a0")
+
+
+def _ink(c):
+    return c.lighter(170) if _dark() else c.darker(170)
+
+
 COL = {"object": QColor("#3d6ea8"), "array": QColor("#7a5aa8"), "string": QColor("#2f7d4f"),
        "number": QColor("#a8703d"), "bool": QColor("#a8443d"), "null": QColor("#777777")}
 HILITE = QColor("#ffe27a")
@@ -89,7 +135,16 @@ class _View(QGraphicsView):
         self.setRenderHint(QPainter.Antialiasing, True)
         self.setDragMode(QGraphicsView.ScrollHandDrag)
         self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
-        self.setBackgroundBrush(QBrush(QColor("#fbf8f0")))
+        self.setBackgroundBrush(QBrush(_paper()))
+
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        # the brush above is set at construction, which happens before the app
+        # applies its theme, so on a dark theme the page opened as a white slab
+        # inside a dark window and stayed that way. Re-read the theme when the
+        # page is actually shown, and again whenever the theme changes.
+        self.setBackgroundBrush(QBrush(_paper()))
+        self.viewport().update()
 
     def wheelEvent(self, ev):
         f = 1.15 if ev.angleDelta().y() > 0 else 1 / 1.15
@@ -352,14 +407,14 @@ class JsonGraph(QWidget):
         f = QFont()
         f.setPointSizeF(8.6)
         txt.setFont(f)
-        txt.setBrush(QBrush(base.darker(170)))
+        txt.setBrush(QBrush(_ink(base)))
         txt.setAcceptedMouseButtons(Qt.NoButton)
         br = txt.boundingRect()
         txt.setPos(node.rect.left() + 9, node.rect.center().y() - br.height() / 2.0)
         self._items[node.path] = (rect, txt)
 
     def _edge(self, a, b):
-        item = self.scene.addPath(QPainterPath(), QPen(QColor("#b9b0a0"), 1.4))
+        item = self.scene.addPath(QPainterPath(), QPen(_edge(), 1.4))
         item.setZValue(-1)
         self._edges.append({"item": item, "a": a.path, "b": b.path})
         self._edge_path(self._edges[-1])

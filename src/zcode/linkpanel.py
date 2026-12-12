@@ -92,7 +92,7 @@ class LinkPanel(QWidget):
         self.demo_btn = QPushButton()
         self.demo_btn.clicked.connect(self._toggle_demo)
         self.lang_btn = QPushButton("EN")
-        self.lang_btn.setFixedWidth(48)
+        self.lang_btn.setFixedWidth(56)
         self.lang_btn.clicked.connect(self._toggle_lang)
         row.addWidget(self.title)
         row.addWidget(self.status, 1)
@@ -144,7 +144,11 @@ class LinkPanel(QWidget):
 
     def set_lang(self, lang):
         """Follow the app-wide language (called from MainWindow)."""
-        if lang in ("ar", "en") and lang != self.lang:
+        if lang in ("ar", "en"):
+            # unconditional: the labels are built before the app applies its
+            # language, so self.lang can already match while the text is still
+            # the other language's. Skipping the redraw then leaves the tab in
+            # the wrong language until someone toggles it by hand.
             self.lang = lang
             self._ui()
 
@@ -198,8 +202,7 @@ class LinkPanel(QWidget):
 
     def showEvent(self, ev):
         super().showEvent(ev)
-        if self.lang != current_lang():      # built before the language was applied
-            self.set_lang(current_lang())
+        self.set_lang(current_lang())        # cheap, and repairs a missed walk
         self.timer.start()
         self.canvas.anim.start()
         self.poll()

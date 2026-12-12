@@ -1254,7 +1254,7 @@ class DataTabsPanel(QWidget):
         # window (own title, resizable, maximised) and back again on close.
         self.pop_btn = QPushButton("\u29c9")
         self.pop_btn.setObjectName("accent")
-        self.pop_btn.setFixedWidth(34)
+        self.pop_btn.setFixedWidth(42)
         self.pop_btn.setToolTip("افتح الاستوديو في نافذة كبيرة | "
                                 "open the studio in its own wide window")
         self.pop_btn.clicked.connect(self.pop_out)
