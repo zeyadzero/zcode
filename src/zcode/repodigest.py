@@ -16,6 +16,44 @@ from PyQt5.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QLabel, QLi
 
 from .i18n import T, set_textT
 
+# Row 202: the token count used to be len(text)//4, which is not a count, it is a guess. A real
+# tokenizer is used when it is installed, and when it is not the status line says so instead of
+# passing the guess off as a count. The encoder is built once: loading it per digest costs a
+# second on a big file.
+_ENC = None
+_TOKENIZER = None
+
+
+def tokenizer_name():
+    """Which counter the numbers in this digest come from, for the status line."""
+    _encoder()
+    return _TOKENIZER or "estimate"
+
+
+def _encoder():
+    global _ENC, _TOKENIZER
+    if _TOKENIZER is not None:
+        return _ENC
+    try:
+        import tiktoken
+        _ENC = tiktoken.get_encoding("cl100k_base")
+        _TOKENIZER = "tiktoken/cl100k_base"
+    except Exception:
+        _ENC = None
+        _TOKENIZER = "estimate"
+    return _ENC
+
+
+def count_tokens(text):
+    """Tokens in `text`: a real count when a tokenizer is available, else chars/4."""
+    enc = _encoder()
+    if enc is None:
+        return len(text) // 4
+    try:
+        return len(enc.encode(text, disallowed_special=()))
+    except Exception:
+        return len(text) // 4
+
 SKIP_DIRS = {".git", ".hg", ".svn", "node_modules", "__pycache__", ".venv", "venv", "env",
              ".tox", ".mypy_cache", ".pytest_cache", ".ruff_cache", "dist", "build",
              "target", ".idea", ".vscode", ".gradle", ".next", ".nuxt", "coverage",
@@ -146,7 +184,8 @@ def build_digest(root, name=None, exclude=None, max_file=None, max_total=None):
     for _rel, why in skipped:
         reasons[why] = reasons.get(why, 0) + 1
     return out, {"files": included, "skipped": len(skipped), "bytes": len(out.encode("utf-8")),
-                 "tokens": len(out) // 4, "reasons": reasons, "capped": capped,
+                 "tokens": count_tokens(out), "tokenizer": tokenizer_name(),
+                 "reasons": reasons, "capped": capped,
                  # the count alone did not say WHICH file went missing (row 202)
                  "skipped_names": [rel for rel, _why in skipped[:12]]}
 
@@ -305,8 +344,10 @@ class RepoDigest(QWidget):
             size_ar = ("%d بايت" % n_bytes) if n_bytes < 1024 else ("%d كيلوبايت" % round(n_bytes / 1024.0))  # arabic-lead-ok: composed after "الملفات:"
             size_en = ("%d bytes" % n_bytes) if n_bytes < 1024 else ("%d KB" % round(n_bytes / 1024.0))
             tok = stats["tokens"]
-            tok_ar = ("%d توكن" % tok) if tok < 1000 else ("حوالي %d ألف توكن" % (tok // 1000))  # arabic-lead-ok: composed after a word
-            tok_en = ("%d tokens" % tok) if tok < 1000 else ("about %dK tokens" % (tok // 1000))
+            # row 202: an estimate is labelled as one - a guess may not read as a count
+            est = stats.get("tokenizer") == "estimate"
+            tok_ar = ("حوالي %d توكن (تقدير)" % tok) if est else (("%d توكن" % tok) if tok < 1000 else ("حوالي %d ألف توكن" % (tok // 1000)))  # arabic-lead-ok: composed after a word
+            tok_en = ("about %d tokens (estimate)" % tok) if est else (("%d tokens" % tok) if tok < 1000 else ("about %dK tokens" % (tok // 1000)))
             cloned = stats.get("cloned")
             cloned_ar = " · من ريبو منسوخ" if cloned else ""
             cloned_en = " · from a clone" if cloned else ""
