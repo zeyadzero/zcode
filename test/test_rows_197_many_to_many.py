@@ -42,6 +42,13 @@ Table follows {
   a int [pk, ref: > users.id]
   b int [pk, ref: > users.id]
 }
+Table enrollments {
+  student_id int [pk, ref: > users.id]
+  course_id int [pk, ref: > roles.id]
+  grade varchar
+  term varchar
+  note varchar
+}
 Table memberships {
   id int [pk]
   user_id int [ref: > users.id]
@@ -61,6 +68,9 @@ check("two foreign keys into the SAME table are not a junction",
       not any(j == "follows" for _l, j, _r in found), names)
 check("a real table holding two references is not flattened into a junction",
       not any(j == "memberships" for _l, j, _r in found), names)
+# its key IS the two foreign keys, so only the payload rule keeps it a real table
+check("a key of two foreign keys plus real columns stays a table",
+      not any(j == "enrollments" for _l, j, _r in found), names)
 check("exactly one junction was found", len(found) == 1, found)
 
 # the left/right order is stable, so the canvas can draw the same edge twice without flipping
