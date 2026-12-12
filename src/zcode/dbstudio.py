@@ -15,6 +15,7 @@ import json
 import os
 
 from .dbclient import qident, qtable
+from . import dbundo
 from .i18n import T   # compare_data builds its note with T(); it was used without an import and raised NameError
 
 PLACEHOLDER = {"SQLite": "?", "MySQL": "%s", "PostgreSQL": "%s", "SQL Server": "%s"}
@@ -385,11 +386,11 @@ def alter_drop_column(backend, table, name):
             col += " NULL" if str(nullable).upper() in ("YES", "TRUE", "T") else " NOT NULL"
             if dflt is not None:
                 col += " DEFAULT %s" % dflt
-            UNDO_LOG.append({"what": "column %s.%s | عمود %s.%s" % (table, name, table, name),
+            _journal({"what": "column %s.%s | عمود %s.%s" % (table, name, table, name),
                              "inverse": ["ALTER TABLE %s ADD COLUMN %s" % (qtable(kind, table), col)]})
     except Exception:
         pass
-    backend.execute(sql)
+    dbundo.run(backend, sql)
     return sql
 
 
@@ -465,7 +466,7 @@ def drop_index(backend, table, name):
             ddl = str(rows[0][1]) if rows and len(rows[0]) > 1 else ""
             for line in ddl.splitlines():
                 if ("KEY `%s`" % name) in line or ("KEY %s " % name) in line:
-                    UNDO_LOG.append({"what": "index %s on %s | فهرس %s على %s" % (name, table, name, table),
+                    _journal({"what": "index %s on %s | فهرس %s على %s" % (name, table, name, table),
                                      "inverse": ["ALTER TABLE %s ADD %s"
                                                  % (qtable(kind, table), line.strip().rstrip(","))]})
                     break
@@ -473,10 +474,10 @@ def drop_index(backend, table, name):
             _c, rows, _m = backend.execute(
                 "SELECT indexdef FROM pg_indexes WHERE indexname = '%s'" % _esc(name))
             if rows and rows[0][0]:
-                UNDO_LOG.append({"what": "index %s" % name, "inverse": [str(rows[0][0])]})
+                _journal({"what": "index %s" % name, "inverse": [str(rows[0][0])]})
     except Exception:
         pass
-    backend.execute(sql)
+    dbundo.run(backend, sql)
     return sql
 
 
@@ -613,7 +614,7 @@ def kill_session(backend, sid):
                          "the work in a killed session is gone; a session cannot be restarted "
                            "| الشغل اللي في الجلسة بيروح معاها، والجلسة مبتترجعش")
     if kind == "MySQL":
-        backend.execute("KILL %d" % int(sid))
+        dbundo.run(backend, "KILL %d" % int(sid))
         return
     if kind == "PostgreSQL":
         _, rows, _ = backend.execute("SELECT pg_terminate_backend(%d)" % int(sid))
@@ -621,7 +622,7 @@ def kill_session(backend, sid):
             raise RuntimeError("الخادم رفض ينهي الجلسة | server refused to terminate pid %s" % sid)
         return
     if kind == "SQL Server":
-        backend.execute("KILL %d" % int(sid))
+        dbundo.run(backend, "KILL %d" % int(sid))
         return
     if kind == "MongoDB":
         opid = sid
@@ -751,14 +752,14 @@ def drop_user(backend, user, host=None):
                 if g.upper().startswith("GRANT USAGE"):
                     continue        # USAGE is what CREATE USER already gives
                 inv.append(g)
-            UNDO_LOG.append({"what": "user %s | مستخدم %s" % (u, u), "inverse": inv})
+            _journal({"what": "user %s | مستخدم %s" % (u, u), "inverse": inv})
         except Exception:
             pass
-        backend.execute("DROP USER '%s'@'%s'" % (_esc(u), _esc(h)))
+        dbundo.run(backend, "DROP USER '%s'@'%s'" % (_esc(u), _esc(h)))
         return
     if kind == "PostgreSQL":
         try:
-            backend.execute("DROP ROLE %s" % qident(kind, user))
+            dbundo.run(backend, "DROP ROLE %s" % qident(kind, user))
         except Exception:
             # the role still holds privileges: strip the public-schema ones,
             # then retry; if it OWNS objects the error surfaces honestly
@@ -769,10 +770,10 @@ def drop_user(backend, user, host=None):
                     backend.execute(stmt % qident(kind, user))
                 except Exception:
                     pass
-            backend.execute("DROP ROLE %s" % qident(kind, user))
+            dbundo.run(backend, "DROP ROLE %s" % qident(kind, user))
         return
     if kind == "SQL Server":
-        backend.execute("DROP LOGIN %s" % qident(kind, user))
+        dbundo.run(backend, "DROP LOGIN %s" % qident(kind, user))
         return
     if kind == "MongoDB":
         db = backend._db[backend.cfg.get("db") or "test"]
@@ -1207,7 +1208,7 @@ def routine_apply(backend, name, rtype, sql, old_sql=None):
         raise RuntimeError("يجب أن يبدأ النص بـ CREATE | the text must be a CREATE statement")
     if kind == "MySQL":
         rt = (rtype or "PROCEDURE").upper()
-        backend.execute("DROP %s IF EXISTS %s" % (rt, qident(kind, name)))
+        dbundo.run(backend, "DROP %s IF EXISTS %s" % (rt, qident(kind, name)))
         try:
             backend.execute(sql)
         except Exception:
@@ -1228,10 +1229,10 @@ def routine_drop(backend, name, rtype):
         if kind == "MySQL":
             _record_drop(backend, "%s %s | %s %s" % (rt.lower(), name, rt.lower(), name),
                          "SHOW CREATE %s %s" % (rt, qident(kind, name)))
-        backend.execute("DROP %s IF EXISTS %s" % (rt, qident(kind, name)))
+        dbundo.run(backend, "DROP %s IF EXISTS %s" % (rt, qident(kind, name)))
         return
     if kind == "SQL Server":
-        backend.execute("DROP %s %s" % (rt, qtable(kind, name)))
+        dbundo.run(backend, "DROP %s %s" % (rt, qtable(kind, name)))
         return
     raise RuntimeError("الحذف غير متاح في %s | drop not available for %s" % (kind, kind))
 
@@ -1336,7 +1337,7 @@ def view_apply(backend, name, sql, old_sql=None):
     try:
         _c, _r, _m = backend.execute("SHOW CREATE VIEW %s" % qtable(kind, name))
         if _r and len(_r[0]) > 1 and _r[0][1]:
-            UNDO_LOG.append({"what": "view %s | عرض %s" % (name, name),
+            _journal({"what": "view %s | عرض %s" % (name, name),
                              "inverse": [str(_r[0][1])]})
     except Exception:
         pass
@@ -1355,7 +1356,7 @@ def view_apply(backend, name, sql, old_sql=None):
                 raise
             # PostgreSQL: OR REPLACE cannot drop or retype columns - fall
             # back to DROP + CREATE, restoring the old view on failure
-            backend.execute("DROP VIEW IF EXISTS %s" % qtable(kind, name))
+            dbundo.run(backend, "DROP VIEW IF EXISTS %s" % qtable(kind, name))
             try:
                 backend.execute(sql.replace("CREATE OR REPLACE VIEW", "CREATE VIEW", 1))
             except Exception:
@@ -1367,7 +1368,7 @@ def view_apply(backend, name, sql, old_sql=None):
                         pass
                 raise
             return
-    backend.execute("DROP VIEW IF EXISTS %s" % qtable(kind, name))
+    dbundo.run(backend, "DROP VIEW IF EXISTS %s" % qtable(kind, name))
     try:
         backend.execute(sql)
     except Exception:
@@ -1387,6 +1388,17 @@ def view_apply(backend, name, sql, old_sql=None):
 UNDO_LOG = []
 
 
+def _journal(entry):
+    """Append to the journal and mark the line as waiting for the statement it describes.
+
+    dbundo.run() consumes that mark: a destructive statement cannot run unless a line was
+    recorded for it just now, so a call site that forgets to record fails instead of passing.
+    """
+    entry["pending"] = True
+    UNDO_LOG.append(entry)
+    return entry
+
+
 def _record_drop(backend, what, create_sql):
     """Append the object's CREATE statement to UNDO_LOG. True when it was recorded."""
     try:
@@ -1403,14 +1415,14 @@ def _record_drop(backend, what, create_sql):
             break
     if not ddl:
         return False
-    UNDO_LOG.append({"what": what, "inverse": [ddl]})
+    _journal({"what": what, "inverse": [ddl]})
     return True
 
 
 def _record_irreversible(what, reason):
     """A destructive action with no way back. It is still journaled: the tab must show it and
     say why it cannot be restored, or the user reads an empty journal as 'nothing happened'."""
-    UNDO_LOG.append({"what": what, "inverse": [], "irreversible": reason})
+    _journal({"what": what, "inverse": [], "irreversible": reason})
     return True
 
 
@@ -1430,7 +1442,7 @@ def view_drop(backend, name):
     kind = backend.kind
     if kind in ("SQLite", "MySQL", "PostgreSQL", "SQL Server"):
         _record_drop(backend, "view %s | عرض %s" % (name, name), "SHOW CREATE VIEW %s" % qtable(kind, name))
-        backend.execute("DROP VIEW IF EXISTS %s" % qtable(kind, name))
+        dbundo.run(backend, "DROP VIEW IF EXISTS %s" % qtable(kind, name))
         return
     raise RuntimeError("views غير متاحة في %s | views not available for %s" % (kind, kind))
 
@@ -1480,22 +1492,22 @@ def trigger_apply(backend, name, sql, old_sql=None, table=None):
                     "SELECT pg_get_triggerdef(t.oid) FROM pg_trigger t WHERE t.tgname = '%s' "
                     "AND NOT t.tgisinternal LIMIT 1" % _esc(name))
                 if _r and _r[0][0]:
-                    UNDO_LOG.append({"what": "trigger %s | مشغّل %s" % (name, name),
+                    _journal({"what": "trigger %s | مشغّل %s" % (name, name),
                                      "inverse": [str(_r[0][0])]})
             except Exception:
                 pass
-            backend.execute("DROP TRIGGER IF EXISTS %s ON %s" % (
+            dbundo.run(backend, "DROP TRIGGER IF EXISTS %s ON %s" % (
                 qident(kind, name), qtable(kind, table)))
     else:
         try:
             _c, _r, _m = backend.execute("SHOW CREATE TRIGGER %s" % qident(kind, name))
             ddl = str(_r[0][2]) if _r and len(_r[0]) > 2 else ""
             if ddl:
-                UNDO_LOG.append({"what": "trigger %s | مشغّل %s" % (name, name),
+                _journal({"what": "trigger %s | مشغّل %s" % (name, name),
                                  "inverse": [ddl]})
         except Exception:
             pass
-        backend.execute("DROP TRIGGER IF EXISTS %s" % qident(kind, name))
+        dbundo.run(backend, "DROP TRIGGER IF EXISTS %s" % qident(kind, name))
     try:
         backend.execute(sql)
     except Exception:
@@ -1535,11 +1547,11 @@ def event_apply(backend, name, sql, old_sql=None):
     try:
         _c, _r, _m = backend.execute("SHOW CREATE EVENT %s" % qident("MySQL", name))
         if _r and len(_r[0]) > 2 and _r[0][2]:
-            UNDO_LOG.append({"what": "event %s | حدث %s" % (name, name),
+            _journal({"what": "event %s | حدث %s" % (name, name),
                              "inverse": [str(_r[0][2])]})
     except Exception:
         pass
-    backend.execute("DROP EVENT IF EXISTS %s" % qident("MySQL", name))
+    dbundo.run(backend, "DROP EVENT IF EXISTS %s" % qident("MySQL", name))
     try:
         backend.execute(sql)
     except Exception:
@@ -1561,7 +1573,7 @@ def event_drop(backend, name):
     if backend.kind != "MySQL":
         raise RuntimeError("الأحداث متاحة في MariaDB/MySQL فقط | events exist only on MariaDB/MySQL")
     _record_drop(backend, "event %s | حدث %s" % (name, name), "SHOW CREATE EVENT %s" % qident("MySQL", name))
-    backend.execute("DROP EVENT IF EXISTS %s" % qident("MySQL", name))
+    dbundo.run(backend, "DROP EVENT IF EXISTS %s" % qident("MySQL", name))
 
 
 # ---------------- PostgreSQL sequences ----------------
@@ -1605,13 +1617,13 @@ def drop_sequence(backend, name):
             "FROM information_schema.sequences WHERE sequence_name = '%s'" % _esc(name))
         if rows:
             r = rows[0]
-            UNDO_LOG.append({"what": "sequence %s | تسلسل %s" % (name, name), "inverse": [
+            _journal({"what": "sequence %s | تسلسل %s" % (name, name), "inverse": [
                 "CREATE SEQUENCE %s AS %s START WITH %s INCREMENT BY %s MINVALUE %s MAXVALUE %s %s"
                 % (qident("PostgreSQL", name), r[0], r[1], r[2], r[3], r[4],
                    "CYCLE" if str(r[5]).upper() in ("YES", "TRUE", "T") else "NO CYCLE")]})
     except Exception:
         pass
-    backend.execute("DROP SEQUENCE IF EXISTS %s" % qident("PostgreSQL", name))
+    dbundo.run(backend, "DROP SEQUENCE IF EXISTS %s" % qident("PostgreSQL", name))
 
 
 # ---------------- PostgreSQL custom types ----------------
@@ -1647,12 +1659,12 @@ def drop_type(backend, name):
             "SELECT enumlabel FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid "
             "WHERE t.typname = '%s' ORDER BY e.enumsortorder" % _esc(name))
         if rows:
-            UNDO_LOG.append({"what": "type %s | نوع %s" % (name, name), "inverse": [
+            _journal({"what": "type %s | نوع %s" % (name, name), "inverse": [
                 "CREATE TYPE %s AS ENUM (%s)" % (qident("PostgreSQL", name),
                                                  ", ".join("'%s'" % _esc(r[0]) for r in rows))]})
     except Exception:
         pass
-    backend.execute("DROP TYPE IF EXISTS %s" % qident("PostgreSQL", name))
+    dbundo.run(backend, "DROP TYPE IF EXISTS %s" % qident("PostgreSQL", name))
 
 
 # ---------------- constraints (3.90.0) ----------------
@@ -1818,7 +1830,7 @@ def _sqlite_rebuild(backend, table, new_items):
         cur.execute("BEGIN")
         cur.execute(new_sql)
         cur.execute("INSERT INTO %s SELECT * FROM %s" % (qident("SQLite", tmp), qident("SQLite", table)))
-        cur.execute("DROP TABLE %s" % qident("SQLite", table))
+        dbundo.run(cur, "DROP TABLE %s" % qident("SQLite", table))
         cur.execute("ALTER TABLE %s RENAME TO %s" % (qident("SQLite", tmp), qident("SQLite", table)))
         for x in extra:
             cur.execute(x)
@@ -1914,14 +1926,14 @@ def drop_constraint(backend, table, name, ctype=None):
             if _def and _def[0][0]:
                 _inv = "ALTER TABLE %s ADD CONSTRAINT %s %s" % (t, qident(kind, name), _def[0][0])
         if _inv:
-            UNDO_LOG.append({"what": "constraint %s | قيد %s" % (name, name), "inverse": [_inv]})
+            _journal({"what": "constraint %s | قيد %s" % (name, name), "inverse": [_inv]})
         else:
             _record_irreversible("constraint %s | قيد %s" % (name, name),
                                  "the server gave no definition to rebuild this constraint "
                                  "| السيرفر مدّاش تعريف يتعاد بيه القيد")
     except Exception:
         pass
-    backend.execute(sql)
+    dbundo.run(backend, sql)
     return sql
 
 

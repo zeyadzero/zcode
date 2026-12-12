@@ -74,7 +74,7 @@ for name in sorted(os.listdir(SRC)):
         journal_lines = [n.lineno for n in ast.walk(fn) if isinstance(n, ast.Call) and
                          ((getattr(n.func, "id", "") or getattr(n.func, "attr", "")) in
                           ("_record_drop", "_record_irreversible", "capture", "run_destructive",
-                           "record_then_run", "Journal"))]
+                           "record_then_run", "Journal", "_journal"))]
         for n in ast.walk(fn):
             if (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
                     and getattr(n.func.value, "id", "") == "UNDO_LOG"):
@@ -84,22 +84,36 @@ for name in sorted(os.listdir(SRC)):
             if not isinstance(n, ast.Call):
                 continue
             fname = getattr(n.func, "attr", None) or getattr(n.func, "id", None)
-            if fname not in ("execute", "executemany"):
+            if fname not in ("execute", "executemany", "run"):
                 continue
-            txt = sql_of(n.args[0], assigns) if n.args else ""
+            # dbundo.run(backend, sql) carries the statement in its second argument
+            idx = 1 if (fname == "run" and len(n.args) > 1) else 0
+            txt = sql_of(n.args[idx], assigns) if len(n.args) > idx else ""
             if txt and DESTRUCTIVE.search(txt):
                 hits.append(n.lineno)
         if not hits:
             continue
+        # the choke point: a destructive statement runs through dbundo.run(), or through a
+        # cursor the function claimed first (a row delete needs the cursor's own rowcount)
+        claimed = [n.lineno for n in ast.walk(fn) if isinstance(n, ast.Call) and
+                   (getattr(n.func, "attr", "") == "claim" or getattr(n.func, "id", "") == "claim")]
+        through_door = []
+        for n in ast.walk(fn):
+            if isinstance(n, ast.Call):
+                f = getattr(n.func, "attr", "") or getattr(n.func, "id", "")
+                if f in ("run", "claim"):
+                    through_door.append(n.lineno)
         exempt = (name, fn.name) in EXEMPT
         for line in hits:
             total += 1
             if exempt:
                 exempted.append((name, line, fn.name))
-            elif any(j < line for j in journal_lines):
+            elif any(j < line for j in journal_lines) and any(d <= line for d in through_door):
                 covered += 1
             else:
-                missing.append((name, line, fn.name))
+                why = ("no journal line before it" if not any(j < line for j in journal_lines)
+                       else "runs on the raw executor, not through dbundo.run/claim")
+                missing.append((name, line, fn.name, why))
 
 print("destructive execute() sites in the tree: %d" % total)
 print("  journal first: %d" % covered)
@@ -107,8 +121,8 @@ print("  exempt, with a written reason: %d" % len(exempted))
 for name, fn in sorted({(n, f) for n, _l, f in exempted}):
     first = min(l for n, l, f in exempted if (n, f) == (name, fn))
     print("    exempt %s()  %s:%d — %s" % (fn, name, first, EXEMPT[(name, fn)]))
-for name, line, fn in missing:
-    print("  NOT JOURNALED  %s:%d  in %s()" % (name, line, fn))
+for name, line, fn, why in missing:
+    print("  NOT THROUGH THE DOOR  %s:%d  in %s() — %s" % (name, line, fn, why))
 print("RESULT: %d journal + %d exempt = %d of %d"
       % (covered, len(exempted), covered + len(exempted), total))
 sys.exit(1 if missing else 0)

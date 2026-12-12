@@ -165,3 +165,38 @@ def record_then_run(backend, sql, what, inverse=None, irreversible=None):
         raise RuntimeError(
             "destructive statement with no way back and no reason | أمر هدّام بلا رجوع وبلا سبب: %s" % sql)
     return backend.execute(sql)
+
+
+def claim(sql):
+    """Check that a journal line was recorded for this statement just now, and consume it.
+
+    For a caller that must run the statement on its own cursor (a row delete needs the
+    cursor's rowcount): claim() is the check, the cursor is the execution.
+    """
+    from . import dbstudio
+    if DESTRUCTIVE_SQL.search(sql or ""):
+        pending = [e for e in dbstudio.UNDO_LOG if e.get("pending")]
+        if not pending:
+            raise RuntimeError(
+                "destructive statement with no journal line recorded for it | أمر هدّام من غير "
+                "سطر جورنال مسجّل: %s" % str(sql)[:120])
+        pending[-1]["pending"] = False
+    return True
+
+
+def run(backend, sql):
+    """The only way a destructive statement reaches the server.
+
+    It refuses unless the journal already holds a line recorded for it just now (the line
+    carries pending=True, written by the recorder). A call site that forgets to record gets a
+    RuntimeError naming the statement instead of a silent one-way door.
+    """
+    from . import dbstudio
+    if DESTRUCTIVE_SQL.search(sql or ""):
+        pending = [e for e in dbstudio.UNDO_LOG if e.get("pending")]
+        if not pending:
+            raise RuntimeError(
+                "destructive statement with no journal line recorded for it | أمر هدّام من غير "
+                "سطر جورنال مسجّل: %s" % str(sql)[:120])
+        pending[-1]["pending"] = False
+    return backend.execute(sql)

@@ -804,15 +804,16 @@ class DBBackend:
                                for c, v in zip(pk_cols, pk_vals))
             entry = dbundo.capture(self, "DELETE FROM %s WHERE %s" % (qtable(self.kind, table), lit))
             if entry and entry.get("inverse"):
-                dbstudio.UNDO_LOG.append({"what": T("row in %s | صف في %s" % (table, table)),
-                                          "inverse": list(entry["inverse"])})
+                dbstudio._journal({"what": "row in %s | صف في %s" % (table, table),
+                                   "inverse": list(entry["inverse"])})
             elif entry is not None:
-                dbstudio.UNDO_LOG.append({"what": T("row in %s | صف في %s" % (table, table)),
-                                          "inverse": [],
-                                          "irreversible": T("the row was gone before it could be read "
-                                                            "| الصف كان راح قبل ما يتقرا")})
+                dbstudio._journal({"what": "row in %s | صف في %s" % (table, table),
+                                   "inverse": [],
+                                   "irreversible": "the row was gone before it could be read "
+                                                   "| الصف كان راح قبل ما يتقرا"})
         except Exception:
             pass
+        dbundo.claim(sql)          # the line recorded above is what allows this statement
         cur = self._db.cursor()
         cur.execute(sql, wp)
         n = cur.rowcount
