@@ -8,6 +8,7 @@ as not found instead of being guessed.
 
 Used by the Command explainer tool; kept separate so it can be driven without a UI.
 """
+import os
 import re
 import shlex
 import shutil
@@ -51,8 +52,14 @@ def _run_man(cmd):
     man's own "No manual entry" goes to stderr, and man will happily show a FILE as if it
     were a manual page, so the exit code and stderr are checked before stdout is trusted."""
     try:
+        # MANPATH is passed through: a page that lives outside the default tree is still the
+        # machine's own page, and dropping the variable made those pages invisible (row 199)
+        env = {"LC_ALL": "C", "LANG": "C", "PATH": "/usr/local/bin:/usr/bin:/bin"}
+        for var in ("MANPATH", "MANWIDTH", "MANOPT"):
+            if os.environ.get(var):
+                env[var] = os.environ[var]
         p = subprocess.run(["man", "-P", "cat", cmd], capture_output=True, timeout=_TIMEOUT,
-                           env={"LC_ALL": "C", "LANG": "C", "PATH": "/usr/local/bin:/usr/bin:/bin"})
+                           env=env)
     except Exception:
         return "", False
     err = p.stderr.decode("utf-8", "replace")
