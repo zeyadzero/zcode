@@ -545,6 +545,10 @@ class WorkspacePanel(QWidget):
         return it.data(Qt.UserRole) if it else None
 
     def _menu(self, pos):
+        self._build_menu().exec_(self.list.mapToGlobal(pos))
+
+    def _build_menu(self):
+        """Row 162: built here, shown by _menu, so a rig can press the real actions."""
         from PyQt5.QtWidgets import QMenu
         m = QMenu(self)
         for label, fn in (("Open | فتح", lambda: self._open_item(self.list.currentItem())),
@@ -555,7 +559,7 @@ class WorkspacePanel(QWidget):
                           ("Download | تنزيل", self.download),
                           ("Copy path | نسخ المسار", self.copy_path)):
             m.addAction(label).triggered.connect(lambda _=False, f=fn: f())
-        m.exec_(self.list.mapToGlobal(pos))
+        return m
 
     def copy_path(self):
         sel = self._selected()

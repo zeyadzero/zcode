@@ -717,16 +717,21 @@ class CanvasDialog(QDialog):
 
     def template_menu(self):
         """The templates by name, and the one picked goes on the board."""
+        chosen = self._build_template_menu().exec_(
+            self.tmpl_btn.mapToGlobal(self.tmpl_btn.rect().bottomLeft()))
+        if chosen is None:
+            return None
+        return self.add_template(chosen.data())
+
+    def _build_template_menu(self):
+        """Row 162: built here, shown by template_menu, so a rig can press a template by name."""
         from .i18n import T
         from PyQt5.QtWidgets import QMenu
         menu = QMenu(self)
         for name in canvasdoc.template_names():
             act = menu.addAction(T(name))
             act.setData(name)
-        chosen = menu.exec_(self.tmpl_btn.mapToGlobal(self.tmpl_btn.rect().bottomLeft()))
-        if chosen is None:
-            return None
-        return self.add_template(chosen.data())
+        return menu
 
     def add_frame_from_box(self):
         """An area titled with what is in the box, or with a plain name."""
