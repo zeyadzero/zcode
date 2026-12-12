@@ -225,9 +225,19 @@ class PinManager:
     # ---- keys / persistence ----
     @staticmethod
     def key_of(page):
+        """The key a page is pinned under: the name of the widget inside the scroll wrapper.
+
+        The unwrap used to follow `_page` and `_zc_inner` whatever they were, and on the
+        Command panel `_page` is a bound METHOD (the panel's own page builder), so the key came
+        out as "method" - a pin under that key pointed at nothing (measured 12 Dec 10:05:
+        `_find_index("CommandPanel") == -1`, and the strip's first key read "method").
+        """
         inner = page
         for _ in range(3):
-            inner = getattr(inner, "_page", None) or getattr(inner, "_zc_inner", None) or inner
+            nxt = getattr(inner, "_page", None) or getattr(inner, "_zc_inner", None)
+            if nxt is None or not isinstance(nxt, QWidget):
+                break
+            inner = nxt
         return type(inner).__name__
 
     def load(self):

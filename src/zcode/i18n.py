@@ -7,7 +7,8 @@ import re
 from PyQt5.QtCore import QLibraryInfo, Qt, QTranslator
 from PyQt5.QtCore import QTimer
 from PyQt5.QtWidgets import (QApplication, QLabel, QAbstractButton, QTabWidget, QDockWidget, QWidget,
-                             QComboBox, QLineEdit, QTableWidget, QGroupBox, QAction)
+                             QComboBox, QLineEdit, QTableWidget, QGroupBox, QAction,
+                             QPlainTextEdit, QTextEdit)
 
 AR_RE = re.compile(r"[؀-ۿ]")
 _CURRENT = "en"
@@ -230,7 +231,16 @@ _LTR_TYPES = ("CodeEditor", "QsciScintilla", "PtyTerminal", "TerminalTabs",
 
 
 def _keeps_ltr(w):
+    """A widget whose content is code, a path or a terminal stays left-to-right.
+
+    The check used to be the class NAME against a tuple, so every subclass was missed: the
+    notes editor is `_NoteEditor(QPlainTextEdit)` and got mirrored in Arabic (measured 12 Dec
+    10:05 in a popped-out notes window: editor direction 1 = RTL). isinstance catches the
+    subclasses, and the name check stays for the ones that only carry a matching name.
+    """
     if getattr(w, "_i18n_ltr", False):
+        return True
+    if isinstance(w, (QPlainTextEdit, QTextEdit)):
         return True
     return type(w).__name__ in _LTR_TYPES
 
