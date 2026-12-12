@@ -347,3 +347,7 @@
 ## 02:13 — row 160 CLOSED: the nine dialogs now follow the language
 - `test/test_rows_160_dialogs_follow_language.py` builds all nine with their real signatures on a real MainWindow, switches ar -> en, and reads the texts back: none keeps Arabic, all nine changed.
 - Red is not cleanly possible: what made them follow is not one revertable commit. The row's own measurement (9 of 18) was the red; the test is now the guard.
+
+## 02:16 — row 193 CLOSED: the Data studio sweep as a test
+- `test/test_rows_193_latin_sweep.py` (scoped to the Data studio tabs, the row's own scope): 80 texts read in Arabic mode, 6 Latin-only, all technical (JSON placeholder values, names, paths) -> 0 English prose.
+- Whole-window sweep for reference: 2002 texts, 298 Latin-only, all sample commands and demo values (npm install, sops encrypt, {"key": "value"}, category headers) - sample content, not UI chrome, so the row keeps its original scope.
