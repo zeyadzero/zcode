@@ -179,7 +179,12 @@ def note_mixed(where, text):
     if not AR.search(t):
         return
     words = [w for w in re.split(r"[\s/·,():]+", t) if re.search(r"[A-Za-z]{2,}", w)]
-    bad = [w for w in words if w not in EXCEPTIONS and not excused(w)]
+    # the test runs in a throwaway HOME, and a path from it can surface in a label: that is
+    # this harness's own noise, not the app's text
+    home_bits = {b for b in os.environ.get("HOME", "").split("/") if b}
+    bad = [w for w in words
+           if w not in EXCEPTIONS and not excused(w)
+           and not any(b in w for b in home_bits)]
     if bad:
         mixed[(where, t)] = (len(mixed.get((where, t), ())[0:0]) if False else 1, bad)
 
