@@ -384,3 +384,8 @@
 - `test/test_rows_28_pdf_reader.py` on a 5-page PDF the app itself wrote: go to page 2 lands on row 1, page 99 is refused, "alpha" returns [1, 5] and jumps to the first, a missing word returns [], save writes 5 page sections with the words intact.
 - Red on the old code: the three controls do not exist (the page had Open PDF and Copy only).
 - Written limit: the search is literal (no regex) and works on each page's whole text, not line by line.
+
+## 03:15 — row 39 CLOSED: the preview does draw tables and follows typing
+- Measured, not a defect: `notepreview._table` emits `<table><thead>…` with per-language column direction, and `vaultui` arms a 250 ms QTimer on `textChanged`.
+- `test/test_rows_39_preview_tables.py` (7 checks): a markdown note renders a table with thead and 6 rows, the RTL render too, and after typing in the editor the timer is armed (250 ms) and the pane holds a table after the render.
+- The rest of row 39's list (embeds, daily notes, templates, palette, API, snapshots) lives on its own rows.
