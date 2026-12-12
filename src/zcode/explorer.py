@@ -194,9 +194,14 @@ class FileExplorer(QWidget):
         return os.path.dirname(p) if p else self.root_path
 
     def _menu(self, pos):
-        from .i18n import T
         idx = self.tree.indexAt(pos)
         p = self.model.filePath(idx) if idx.isValid() else None
+        self._build_menu(p).exec_(self.tree.viewport().mapToGlobal(pos))
+
+    def _build_menu(self, p):
+        """Row 162: the menu is built here and shown by _menu, so a rig can press the real
+        QActions instead of hanging inside exec_ waiting for a click nobody makes."""
+        from .i18n import T
         m = QMenu(self)
         if p and os.path.isfile(p):
             m.addAction(T("Open | فتح"), lambda: self.file_open.emit(p))
@@ -223,7 +228,7 @@ class FileExplorer(QWidget):
         for a in m.actions():
             if a.text():
                 a.setText(T(a.text()))
-        m.exec_(self.tree.viewport().mapToGlobal(pos))
+        return m
 
     def _ask_name(self, title, label, text=""):
         from .i18n import T
