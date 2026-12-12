@@ -25,6 +25,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 from PyQt5.QtCore import Qt, QSettings, QSize, QRect
 from PyQt5.QtWidgets import (QApplication, QWidget, QLabel, QPushButton, QToolButton,
+                             QListWidget, QTreeWidget, QTableWidget, QTreeWidgetItemIterator,
                              QCheckBox, QRadioButton, QGroupBox, QComboBox, QTabBar,
                              QStyle, QStyleOptionButton, QStyleOptionGroupBox,
                              QStyleOptionToolButton, QStyleOptionTab,
@@ -57,6 +58,12 @@ UI_NOUN = re.compile(
     r"help|about|run|stop|start|refresh|reload|export|import|apply|reset|back|next|previous|"
     r"yes|no|edit|view|file|tools|terminal|history|plugins?|live data|sample data|new|rename)$",
     re.I)
+# Data the user typed or the app read, not copy the app wrote: a JSON example,
+# an image name, a domain, a package, a metric, a tool in a status line. These
+# are allowed by rule rather than one by one, and the rule is written down.
+CODEY = re.compile(r"[\[\]{}=$@]|://|^[\w.-]+/[\w.-]+|^[\w.-]+:[\w.-]+|^\S+\s*\([~\d]|"
+                   r"^(?:file|none|auto)$", re.I)
+NAMEY = re.compile(r"^[\w.-]+\s*\(.*\)$|^[\w.-]+\s+(?:[\w.-]+\s*){0,2}[·]\s")
 PATHLIKE = re.compile(r"^(?:/|~|\./|\.\./|[A-Za-z]:\\)")
 # a command a user types, shown as an example, is code and is not translated
 COMMANDY = re.compile(r"^(?:sudo|apt|apt-get|pip3?|npm|yarn|pnpm|git|docker|kubectl|helm|ssh|scp|"
@@ -68,7 +75,7 @@ KEEP_LATIN = re.compile(
     r"Docker|Compose|Kubernetes|Helm|SSH|SFTP|FTP|HTTP|HTTPS|API|REST|GraphQL|JSON|YAML|TOML|XML|"
     r"CSV|PDF|DOCX|HTML|CSS|JS|TS|Go|Java|Python|Rust|Ruby|PHP|Bash|Zsh|Fish|Git|GitHub|GitLab|"
     r"Debian|Ubuntu|Fedora|Arch|AppImage|DEB|RPM|AWS|Azure|GCP|S3|EC2|IAM|Vagrant|Ansible|Terraform|"
-    r"ZeroShell|Zeroshell|Google Cloud|VirtualBox|VMware|Hyper-V|Libvirt|KVM|QEMU|LSP|DPI|UTF-8|UUID|URL|URI|OAuth|TLS|SSL|VPN|DNS|TCP|UDP|IP|CPU|RAM|"
+    r"RedHat|Red Hat|Debian|Ubuntu|Fedora|Arch|Alpine|CentOS|Rocky|ZeroShell|Zeroshell|Google Cloud|VirtualBox|VMware|Hyper-V|Libvirt|KVM|QEMU|LSP|DPI|UTF-8|UUID|URL|URI|OAuth|TLS|SSL|VPN|DNS|TCP|UDP|IP|CPU|RAM|"
     r"GB|MB|KB|ms|s|min|h|OK|Cancel|sudo|root|localhost|127\.0\.0\.1)(?:\s|$|[-:/0-9])",
     re.I)
 
@@ -88,34 +95,85 @@ def _avail(x):
     return x.width() - m.left() - m.right() - 2 * x.frameWidth()
 
 
-def check_text(where, x):
+def _texts_of(x):
+    """Every string this widget puts in front of the user.
+
+    The first version read text() only, so a tab that was fully English in
+    Arabic mode passed: the search box said "Search every command" as a
+    placeholder and the filter chips were combo items, and neither is a label.
+    """
     cls = x.__class__.__name__
-    try:
-        t = x.text()
-    except Exception:
-        return
+    out = []
+    # a table or a tree shows the machine's data (process names, image names),
+    # not UI copy: the review is about words the app wrote, so only controls and
+    # placeholders are read. This limit is written down in the register.
+    if isinstance(x, (QTableWidget, QTreeWidget, QListWidget)):
+        return []
+    for get in ("text", "placeholderText", "title", "toolTip"):
+        f = getattr(x, get, None)
+        if callable(f):
+            try:
+                v = f()
+            except Exception:
+                v = None
+            if isinstance(v, str) and v.strip():
+                out.append((get, v))
+    if isinstance(x, QComboBox):
+        for i in range(x.count()):
+            out.append(("item", x.itemText(i)))
+    if isinstance(x, (QListWidget, QTreeWidget, QTableWidget)):
+        if isinstance(x, QListWidget):
+            for i in range(min(x.count(), 200)):
+                out.append(("item", x.item(i).text()))
+        elif isinstance(x, QTreeWidget):
+            it = QTreeWidgetItemIterator(x)
+            n = 0
+            while it.value() and n < 200:
+                for c in range(it.value().columnCount()):
+                    out.append(("item", it.value().text(c)))
+                it += 1
+                n += 1
+        else:
+            for r in range(min(x.rowCount(), 60)):
+                for c in range(min(x.columnCount(), 8)):
+                    it = x.item(r, c)
+                    if it is not None:
+                        out.append(("item", it.text()))
+    return out
+
+
+def check_text(where, x, visible=True):
+    cls = x.__class__.__name__
+    for field, t in _texts_of(x):
+        _check_one(where, x, cls, t, field, visible)
+
+
+def _check_one(where, x, cls, t, field="text", visible=True):
     if not isinstance(t, str) or not t.strip():
         return
     fm = x.fontMetrics()
     # --- the wrong language -------------------------------------------------
-    if LANG == "ar":
-        if cls in ("QLabel", "QPushButton", "QToolButton", "QCheckBox", "QRadioButton", "QGroupBox"):
+    if LANG == "ar" and field != "toolTip":
+        if True:
             plain = t.strip()
             words = [x for x in re.split(r"[\s\u00b7\u2014\-]+", plain) if x]
             latin = [x for x in words if LATIN_WORD.search(x)]
             phrase = len(latin) >= 2 and len(latin) >= len(words) - 1
             if (not AR.search(plain) and latin and not PATHLIKE.match(plain)
                     and not KEEP_LATIN.match(plain) and not COMMANDY.match(plain)
+                    and not CODEY.search(plain) and not NAMEY.match(plain)
                     and (phrase or UI_NOUN.match(plain))):
                 F("lang", where, cls, plain)
         if " | " in t and AR.search(t) and LATIN_WORD.search(t.split(" | ")[0]) \
-                and cls in ("QLabel", "QPushButton", "QToolButton", "QCheckBox", "QGroupBox"):
+                and field == "text":
             F("both", where, cls, t)
     # --- does it fit --------------------------------------------------------
     # The widget's own sizeHint is what its style says it needs. A layout that
     # gives it less than that is the layout squeezing text out of it. Doing the
     # arithmetic on the rect instead counted every stylesheet padding as missing
     # room and reported every pill in the app as clipped.
+    if field not in ("text",) or not visible:
+        return
     if isinstance(x, (QLineEdit, QAbstractSpinBox, QPlainTextEdit, QTextEdit)):
         # a text box scrolls its content; a narrow box is a design choice, not a
         # clipped label, and its sizeHint is a fixed default that says nothing
@@ -156,9 +214,11 @@ def check_tabbar(where, bar):
 
 def scan(where, root):
     for x in [root] + root.findChildren(QWidget):
-        if not x.isVisible():
-            continue
-        check_text(where, x)
+        # the language rule reads the whole tree, not just what is on screen: a
+        # search box that says "Search every command" in Arabic mode is a miss
+        # whether or not the row happens to be visible when the walk runs. Fit
+        # and clash still need a laid-out, visible widget.
+        check_text(where, x, visible=x.isVisible())
         if isinstance(x, QTabBar):
             check_tabbar(where, x)
 

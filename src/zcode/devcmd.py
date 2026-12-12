@@ -900,6 +900,23 @@ class CommandPanel(QWidget):
         self._tt.start(2400)
 
     # ---------- language ----------
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        # a panel built before the app applied its language keeps the labels it
+        # was born with; re-apply on every show so it cannot stay in the other one
+        try:
+            from .i18n import current_lang
+            if getattr(self, "lang", None) != current_lang():
+                self.set_lang(current_lang())
+        except Exception:
+            pass
+
+    def _i18n_retranslate(self, lang):
+        # the app-wide language walk calls this on the widgets it reaches; the
+        # panel had set_lang but no hook under this name, so the walk skipped it
+        # and an Arabic tab kept "Search every command" and "Inside the tool"
+        self.set_lang(lang)
+
     def set_lang(self, lang):
         from . import i18n
         i18n._CURRENT = lang
@@ -913,6 +930,16 @@ class CommandPanel(QWidget):
         for i in range(4):
             self.lvl_box.setItemText(i, I("lvl%d" % i))
         self.lvl_box.blockSignals(False)
+        # the "where does it run" combo and the terminal button were built once in
+        # whatever language was current at import, and set_lang never touched them,
+        # so an Arabic Command tab showed "Inside the tool / IDE terminal / Terminal"
+        self.term_box.blockSignals(True)
+        for i, key in enumerate(("embed", "ide", "ext")):
+            self.term_box.setItemText(i, I("tm" + key.capitalize() if key != "ide" else "tmIde"))
+        self.term_box.blockSignals(False)
+        self.term_box.setToolTip(I("tmLabel"))
+        self.term_btn.setText(G_TERM + " " + I("term"))
+        self.new_btn.setToolTip(I("newTab"))
         self.lvl_box._i18n_items = None
         self.term_btn.setText(G_TERM + " " + I("term"))
         for i, key in enumerate(("embed", "ide", "ext")):
