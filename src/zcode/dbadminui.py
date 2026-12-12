@@ -61,6 +61,68 @@ def _load_note(dlg, msg=None, table=None):
     return note
 
 
+def export_grid_csv(dlg, table, path=None):
+    """Write a grid exactly as it reads on screen (row 183).
+
+    The admin dialogs had no export of their own: dbclient.export covers the query-result
+    tabs only. What goes into the file is the cell text, so a dash that means "NULL" stays a
+    dash -- the export says what the screen says, it does not invent empty cells.
+    """
+    import csv as _csv
+    if path is None:
+        path, _f = QFileDialog.getSaveFileName(dlg, T("صدّر CSV | export CSV"),
+                                               "admin.csv", "CSV (*.csv)")
+        if not path:
+            return 0
+    cols = [table.horizontalHeaderItem(j).text() if table.horizontalHeaderItem(j) else ""
+            for j in range(table.columnCount())]
+    n = 0
+    with open(path, "w", newline="", encoding="utf-8") as fh:
+        w = _csv.writer(fh)
+        w.writerow(cols)
+        for i in range(table.rowCount()):
+            row = []
+            for j in range(table.columnCount()):
+                it = table.item(i, j)
+                row.append("" if it is None else it.text())
+            w.writerow(row)
+            n += 1
+    return n
+
+
+def add_export_buttons(dlg):
+    """Give every grid in an admin dialog its own export button.
+
+    Called from one place (dbclient._admin_dlg) so a dialog written later inherits it instead
+    of shipping without an export again.
+    """
+    tables = dlg.findChildren(QTableWidget)
+    if not tables:
+        return []
+    lay = dlg.layout()
+    if lay is None:
+        return []
+    bar = QHBoxLayout()
+    made = []
+    for idx, t in enumerate(tables):
+        b = QPushButton(T("صدّر هذا الجدول CSV | export this table as CSV"), dlg)
+        b.setObjectName("admin_export_%d" % idx)
+        b.clicked.connect(lambda _=False, tb=t: _export_and_say(dlg, tb))
+        bar.addWidget(b)
+        made.append(b)
+    bar.addStretch(1)
+    lay.addLayout(bar)
+    dlg._export_buttons = made
+    return made
+
+
+def _export_and_say(dlg, table):
+    n = export_grid_csv(dlg, table)
+    if n:
+        QMessageBox.information(dlg, T("تم | done"),
+                                T("اتصدّر %d صف | %d rows exported" % (n, n)))
+
+
 class SessionsDialog(QDialog):
     """Live sessions / process list with a kill button."""
 

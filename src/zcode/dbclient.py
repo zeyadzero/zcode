@@ -3261,6 +3261,10 @@ class DBPanel(QWidget):
         except Exception as e:
             confirm.notice(self, "Admin | إدارة", "%s" % e)
             return
+        try:
+            dbadminui.add_export_buttons(d)   # row 183: every admin grid gets its own export
+        except Exception:
+            pass
         d.exec_()
 
     def open_sessions(self, conn_name):
