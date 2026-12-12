@@ -4075,7 +4075,6 @@ class DBPanel(QWidget):
         # the labels are set here, not once at construction: this tab fills after the window
         # is already in Arabic, and a label built at construction keeps the old language
         self.undo_list.setHeaderLabels([T("What was dropped | اللي اتحذف"),
-                                        T("Back with | يترجع بـ"),
                                         T("State | الحالة")])
         # setHeaderLabels resets the section sizes, so the fit has to run again here or the
         # headers come back cut in the one panel that fills after the language pass
@@ -4095,11 +4094,12 @@ class DBPanel(QWidget):
             full = " ; ".join(str(x) for x in entry.get("inverse", []))
             irr = _now(entry.get("irreversible"))
             state = T("cannot be undone | مش قابل للتراجع") if irr else T("can be undone | قابل للتراجع")
-            it = QTreeWidgetItem([what, full.replace("\n", " ") if full else "—", state])
-            it.setToolTip(0, what)
-            it.setToolTip(1, full)          # the column can only cut it; the tooltip has it all
+            it = QTreeWidgetItem([what, state])
+            it.setToolTip(0, what if not full else "%s\n%s" % (what, full))
             if irr:
-                it.setToolTip(2, str(irr))   # why there is no way back, on the state cell
+                it.setToolTip(1, str(irr))   # why there is no way back, on the state cell
+            else:
+                it.setToolTip(1, full)       # what pressing undo will run
             it.setData(0, Qt.UserRole, entry)
             self.undo_list.addTopLevelItem(it)
         n = len(dbstudio.UNDO_LOG)

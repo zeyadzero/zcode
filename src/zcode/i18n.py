@@ -1296,14 +1296,28 @@ def fit_header(hv):
         if model is None:
             return
         fm = hv.fontMetrics()
+        needs = {}
         for i in range(hv.count()):
             text = str(model.headerData(i, 1) or "")
-            if not text.strip():
-                continue
-            need = fm.horizontalAdvance(text) + 12
-            if hv.sectionSize(i) < need:
-                hv.resizeSection(i, need)
-            cap = min(need, 96)
+            if text.strip():
+                needs[i] = fm.horizontalAdvance(text) + 12
+        # a side panel can be narrower than the sum of its headers. Widening every column
+        # anyway gives a cut header AND a scrollbar; instead the widths share what the panel
+        # has, so each header keeps as much of its word as the panel allows and the rest is
+        # elided by the view rather than pushed off the edge
+        view = None
+        parent = hv.parentWidget()
+        if parent is not None and hasattr(parent, "viewport"):
+            view = parent.viewport().width()
+        total = sum(needs.values())
+        scale = 1.0
+        if view and total > view and total:
+            scale = max(0.45, float(view) / total)
+        for i, need in needs.items():
+            want = int(need * scale)
+            if hv.sectionSize(i) < want:
+                hv.resizeSection(i, want)
+            cap = min(want, 96)
             if hv.minimumSectionSize() < cap:
                 hv.setMinimumSectionSize(cap)
     except Exception:

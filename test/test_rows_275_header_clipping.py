@@ -28,6 +28,9 @@ def pump(n=25):
         time.sleep(0.02)
 
 
+# the same measurement at three window widths: a header that fits at 1600 can be cut at 900,
+# and the panel a user actually drags narrow is the one nobody measured
+WIDTHS = (900, 1280, 1600)
 win = MainWindow(None)
 win.resize(1600, 1000)
 win.show()
@@ -46,28 +49,61 @@ for page in pages:
 # a header is only measured once its column has a real width; a panel that has not been laid
 # out yet reports 0 and would be a false alarm, so the widget is shown first
 problems = []
-for lang in ("ar", "en"):
+for width in WIDTHS:
+  win.resize(width, 900)
+  pump(10)
+  for lang in ("ar", "en"):
     win.set_language(lang)
-    pump(30)
+    pump(20)
     for page in pages + [win]:
-        where = type(page).__name__
-        for h in page.findChildren(QHeaderView):
-            if h.orientation() != Qt.Horizontal or h.isHidden():
-                continue
-            model = h.model()
-            if model is None:
-                continue
-            fm = h.fontMetrics()
-            for i in range(h.count()):
-                text = str(model.headerData(i, Qt.Horizontal) or "")
-                if not text.strip():
-                    continue
-                need = fm.horizontalAdvance(text) + 12        # the cell's own padding
-                have = h.sectionSize(i)
-                if have and need > have:
-                    problems.append((lang, where, text, need, have))
+          where = type(page).__name__
+          for h in page.findChildren(QHeaderView):
+              if h.orientation() != Qt.Horizontal or h.isHidden():
+                  continue
+              model = h.model()
+              if model is None:
+                  continue
+              fm = h.fontMetrics()
+              for i in range(h.count()):
+                  text = str(model.headerData(i, Qt.Horizontal) or "")
+                  if not text.strip():
+                      continue
+                  need = fm.horizontalAdvance(text) + 12        # the cell's own padding
+                  have = h.sectionSize(i)
+                  if have and need > have:
+                      problems.append((lang, where, text, need, have))
 
-print("headers measured: %d panels" % len(pages))
+# the narrow surface: a side panel the user can drag, where three columns never fit
+from zcode import dbstudio, dbclient  # noqa: E402
+for panel_w in (700, 1100):
+    dbstudio.UNDO_LOG.clear()
+    dbstudio._journal({"what": "row in t16g | صف في t16g",
+                       "inverse": ["INSERT INTO t16g VALUES (2,'gone')"]})
+    dbstudio._journal({"what": "session 999999 | الجلسة 999999", "inverse": [],
+                       "irreversible": "gone | رايح"})
+    panel = dbclient.DBPanel()
+    panel.resize(panel_w, 600)
+    panel.show()
+    pump(15)
+    panel.refresh_undo()
+    win.set_language("ar")
+    pump(10)
+    panel.refresh_undo()
+    pump(10)
+    hv = panel.undo_list.header()
+    fm = hv.fontMetrics()
+    for i in range(hv.count()):
+        text = str(hv.model().headerData(i, Qt.Horizontal) or "")
+        need, have = fm.horizontalAdvance(text) + 12, hv.sectionSize(i)
+        if need > have:
+            problems.append(("ar", "DBPanel/%d" % panel_w, text, need, have))
+    bar = panel.undo_list.horizontalScrollBar()
+    if bar.isVisible() and bar.maximum() > 0:
+        problems.append(("ar", "DBPanel/%d" % panel_w, "horizontal scrollbar", bar.maximum(), 0))
+    panel.close()
+    dbstudio.UNDO_LOG.clear()
+
+print("headers measured: %d panels + the side panel at 700 and 1100" % len(pages))
 for lang, where, text, need, have in problems:
     print("  CUT  [%s] %s: %r needs %dpx, column is %dpx" % (lang, where, text, need, have))
 print("CUT HEADERS: %d" % len(problems))
