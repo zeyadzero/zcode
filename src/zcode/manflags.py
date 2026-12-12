@@ -13,7 +13,8 @@ import shlex
 import shutil
 import subprocess
 
-_CACHE = {}          # command -> [(source_text, "man <cmd>" | "<cmd> --help")]
+_CACHE = {}
+_BUILTINS = None          # command -> [(source_text, "man <cmd>" | "<cmd> --help")]
 _TIMEOUT = 6
 _HELP_TIMEOUT = 3    # --help is small; the page is the one that can be long
 
@@ -88,8 +89,33 @@ def doc_texts(cmd):
         help_text = _clean(_run([path, "--help"], timeout=_HELP_TIMEOUT))
         if help_text.strip():
             out.append((help_text, "%s --help" % cmd))
+    if not out and cmd in _shell_builtins():
+        # row 199: a shell builtin has no binary, no man page and no --help, so `cd` used to
+        # come back "not found" and got no explanation at all. The shell can explain its own
+        # builtins -- `help cd` -- so ask it instead of hardcoding a table.
+        btext = _clean(_run(["bash", "-c", "help %s" % _shquote(cmd)], timeout=_HELP_TIMEOUT))
+        if btext.strip():
+            out.append((btext, "help %s" % cmd))
     _CACHE[cmd] = out
     return out
+
+
+def _shquote(s):
+    return "'" + str(s).replace("'", "'\\''") + "'"
+
+
+def _shell_builtins():
+    """Names the shell answers `help` for, asked once and cached."""
+    global _BUILTINS
+    if _BUILTINS is None:
+        names = set()
+        text = _run(["bash", "-c", "enable -a"], timeout=_HELP_TIMEOUT)
+        for line in (text or "").splitlines():
+            parts = line.split()
+            if len(parts) >= 2 and parts[0].startswith("enable"):
+                names.add(parts[1])
+        _BUILTINS = names
+    return _BUILTINS
 
 
 def doc_text(cmd):
