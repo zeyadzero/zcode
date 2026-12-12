@@ -194,6 +194,41 @@ def parse(text):
     return {"tables": tables, "order": order, "fks": resolved, "aliases": aliases}
 
 
+def many_to_many(model):
+    """[(left, junction, right)] for the tables that only exist to join two others.
+
+    A junction is a table whose key is made of two foreign keys pointing at two different
+    tables: `user_roles(user_id -> users.id, role_id -> roles.id)`. Drawing its two edges
+    says "two one-to-many" when the model means one many-to-many, which is the difference
+    the row is about. A table with a single foreign key is not a junction, and neither is
+    one whose two foreign keys point at the same table (that is a tree, not a join).
+    """
+    by_table = {}
+    for t, c, rt, rc, _rel in model["fks"]:
+        by_table.setdefault(t, []).append((c, rt, rc))
+    pk = {}
+    for name, cols in model["tables"].items():
+        pk[name] = [c["name"] for c in cols if c.get("pk")]
+    out = []
+    for name in model["order"]:
+        fks = by_table.get(name) or []
+        targets = {rt for _c, rt, _rc in fks}
+        if len(fks) < 2 or len(targets) != 2:
+            continue
+        fk_cols = {c for c, _rt, _rc in fks}
+        key_cols = set(pk.get(name) or [])
+        # the joining columns have to be the key (or the whole table): otherwise this is a
+        # real table that happens to hold two references, and flattening it would hide it
+        if key_cols and not key_cols.issubset(fk_cols):
+            continue
+        other = [c["name"] for c in model["tables"][name] if c["name"] not in fk_cols]
+        if len(other) > 2:      # payload columns: a real entity, not a link table
+            continue
+        left, right = sorted(targets)
+        out.append((left, name, right))
+    return out
+
+
 def to_canvas_model(model):
     """Shape the parse result the way erdcanvas.ErdScene.show_tables expects."""
     columns = {}
