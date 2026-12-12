@@ -67,7 +67,7 @@
     "systemd",
     "⚙️",
     "systemd & Logs|systemd والسجلات",
-    "Services, targets, timers, journal and boot analysis|الخدمات و targets والمؤقتات والسجلات وتحليل الإقلاع",
+    "Services, targets, timers, journal and boot analysis|الخدمات والأهداف والمؤقتات والسجلات وتحليل الإقلاع",
     "sys",
     "all",
     []
@@ -186,7 +186,7 @@
     "storage",
     "💾",
     "Disks, LVM & Filesystems|الأقراص و LVM ونظم الملفات",
-    "Partitioning, filesystems, mounts, LVM, RAID, encryption, swap, NFS|التقسيم ونظم الملفات و mount و LVM و RAID والتشفير و swap و NFS",
+    "Partitioning, filesystems, mounts, LVM, RAID, encryption, swap, NFS|التقسيم ونظم الملفات والتركيب و LVM و RAID والتشفير وملف التبديل و NFS",
     "store",
     "all",
     [
@@ -230,7 +230,7 @@
     "docker",
     "🐳",
     "Docker|Docker",
-    "Containers, images, networks, volumes, Compose, Swarm and registry|الحاويات والصور والشبكات و volumes و Compose و Swarm و registry",
+    "Containers, images, networks, volumes, Compose, Swarm and registry|الحاويات والصور والشبكات ووحدات التخزين و Compose و Swarm وسجل الحاويات",
     "cont",
     "all",
     [
@@ -360,7 +360,7 @@
     "oc",
     "🔴",
     "OpenShift (oc)|أوبن شيفت (oc)",
-    "Projects, apps, builds, routes, SCC, operators, nodes and cluster administration|المشاريع والتطبيقات والبناء و routes و SCC و operators والعقد وإدارة العنقود",
+    "Projects, apps, builds, routes, SCC, operators, nodes and cluster administration|المشاريع والتطبيقات والبناء والمسارات و SCC و operators والعقد وإدارة العنقود",
     "orch",
     "all",
     [
@@ -391,7 +391,7 @@
     "argo",
     "🐙",
     "Argo CD · Rollouts · Workflows|Argo CD و Rollouts و Workflows",
-    "GitOps delivery, progressive rollouts and workflow engine|تسليم GitOps والنشر التدريجي ومحرك workflows",
+    "GitOps delivery, progressive rollouts and workflow engine|تسليم GitOps والنشر التدريجي ومحرك سير العمل",
     "cicd",
     "all",
     [
@@ -459,7 +459,7 @@
     "terraform",
     "🏗️",
     "Terraform · OpenTofu|Terraform و OpenTofu",
-    "Infrastructure as Code: init, plan, apply, state, workspaces, modules, tooling|البنية كتعليمات برمجية: التهيئة والخطة والتطبيق و state و workspaces و modules والأدوات",
+    "Infrastructure as Code: init, plan, apply, state, workspaces, modules, tooling|البنية كتعليمات برمجية: التهيئة والخطة والتطبيق والحالة ومساحات العمل والوحدات والأدوات",
     "iac",
     "all",
     [
@@ -490,7 +490,7 @@
     "jenkins",
     "🤵",
     "Jenkins|جنكنز",
-    "Server install, CLI, REST API, pipelines, agents, backup and troubleshooting|التثبيت و CLI و REST API وخطوط pipelines و agents والنسخ الاحتياطي وحل المشاكل",
+    "Server install, CLI, REST API, pipelines, agents, backup and troubleshooting|التثبيت و CLI و REST API وخطوط التشغيل والعُقد العاملة والنسخ الاحتياطي وحل المشاكل",
     "cicd",
     "all",
     [
@@ -527,7 +527,7 @@
     "monitor",
     "📈",
     "Monitoring & Logging|المراقبة والسجلات",
-    "Prometheus, Grafana, Alertmanager, Loki, ELK, exporters|Prometheus و Grafana و Alertmanager و Loki و ELK و exporters",
+    "Prometheus, Grafana, Alertmanager, Loki, ELK, exporters|Prometheus و Grafana و Alertmanager و Loki و ELK والمصدِّرون",
     "mon",
     "all",
     [
