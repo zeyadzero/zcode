@@ -97,4 +97,3 @@ DNS
 Debian / Ubuntu
 RedHat / Rocky / Alma / Fedora
 out.txt
-IDE
