@@ -278,3 +278,45 @@ def apply_fix(text, line0, fix, match=None):
     if kind == "npm_install":
         return None, "شغّل: npm install %s | run: npm install %s" % (match.group(1), match.group(1)) if match else (None, "")
     return None, "لا يوجد إصلاح تلقائي آمن | no safe auto-fix"
+
+# ---------- whose error is this? (row 231) ----------
+_PKG_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
+def external_origin(exc, pkg_dir=None):
+    """The library an exception came from when no frame of ours is involved, else "".
+
+    A crash raised inside a third-party library used to reach the user as the library's own
+    raw English text, with nothing saying where it came from. This decides whether the error
+    is ours or the library's, so the message can open with a line that says which.
+    """
+    tb = getattr(exc, "__traceback__", None)
+    if tb is None:
+        return ""
+    pkg_dir = (pkg_dir or _PKG_DIR).rstrip(os.sep) + os.sep
+    ours = False
+    origin = ""
+    while tb is not None:
+        fn = tb.tb_frame.f_code.co_filename or ""
+        try:
+            fn = os.path.abspath(fn)
+        except Exception:
+            pass
+        if fn.startswith(pkg_dir):
+            ours = True
+        else:
+            # the deepest frame outside our package is where the library itself gave up
+            mod = tb.tb_frame.f_globals.get("__name__") or ""
+            origin = mod.split(".")[0] if mod else os.path.basename(fn)
+        tb = tb.tb_next
+    if ours:
+        return ""
+    return origin or "?"
+
+
+def origin_line(exc, pkg_dir=None):
+    """A bilingual first line for an error that came from outside our code, else ""."""
+    lib = external_origin(exc, pkg_dir)
+    if not lib:
+        return ""
+    return ("خطأ من مكتبة خارجية: %s | error from an external library: %s" % (lib, lib))

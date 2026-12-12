@@ -118,6 +118,15 @@ def _surface_error(exc_type, exc, text):
         from PyQt5.QtCore import QTimer
         from PyQt5.QtWidgets import QApplication, QMessageBox, QMainWindow
         msg = "%s: %s" % (exc_type.__name__, exc)
+        # row 231: say plainly when the error came from a library rather than from Z Code,
+        # instead of showing the library's raw text as if it were our own message
+        try:
+            from .errors import origin_line
+            _origin = origin_line(exc)
+            if _origin:
+                msg = _origin + "\n" + msg
+        except Exception:
+            pass
         now = time.time()
         if now - _SHOWN.get(msg, 0) < 30:
             return
