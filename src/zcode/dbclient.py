@@ -786,6 +786,17 @@ class DBBackend:
         ph = self._ph()
         sql = "INSERT INTO %s (%s) VALUES (%s)" % (
             qtable(self.kind, table), ", ".join(qident(self.kind, c) for c in cols), ", ".join([ph] * len(vals)))
+        # an added row can be taken back too: the journal gets the DELETE that removes exactly
+        # the row this statement inserts, matched on every value it was given
+        from zcode import dbundo, dbstudio
+        try:
+            lit = " AND ".join("%s = %s" % (qident(self.kind, c), dbundo._literal(v))
+                               for c, v in zip(cols, vals))
+            dbstudio._journal({"what": "new row in %s | صف جديد في %s" % (table, table),
+                               "inverse": ["DELETE FROM %s WHERE %s" % (qtable(self.kind, table), lit)]})
+            dbundo.claim(sql)
+        except Exception:
+            pass
         cur = self._db.cursor()
         cur.execute(sql, list(vals))
         self._db.commit()

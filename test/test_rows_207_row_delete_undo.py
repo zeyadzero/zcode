@@ -68,5 +68,16 @@ _c, rows, _m = b.execute("SELECT name FROM t207 WHERE id = 2")
 check("undo put the row back with its values", rows and rows[0][0] == "gone",
       str(rows))
 
+# an added row can be taken back too
+dbstudio.UNDO_LOG.clear()
+n = b.insert_row("t207", ["id", "name"], [7, "new"])
+_c, rows, _m = b.execute("SELECT COUNT(*) FROM t207")
+check("the row is inserted", n == 1 and str(rows[0][0]) == "2", "n=%s rows=%s" % (n, rows[0][0]))
+check("the insert left a journal line", len(dbstudio.UNDO_LOG) == 1,
+      str([e.get("what") for e in dbstudio.UNDO_LOG]))
+dbstudio.undo_last_drop(b)
+_c, rows, _m = b.execute("SELECT COUNT(*) FROM t207 WHERE id = 7")
+check("undo takes the added row away", str(rows[0][0]) == "0", str(rows[0][0]))
+
 print("FAILS: %s" % (", ".join(fails) if fails else "none"))
 sys.exit(1 if fails else 0)
