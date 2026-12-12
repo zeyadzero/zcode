@@ -112,10 +112,20 @@ class JWTPanel(QWidget):
         self.secret.setEchoMode(QLineEdit.Password)
         self.secret.setPlaceholderText("HMAC secret (optional) | السر (اختياري)")
         row.addWidget(self.secret, 1)
+        self.claims = QPlainTextEdit()
+        self.claims.setMaximumHeight(70)
+        self.claims.setPlaceholderText('claims as JSON, e.g. {"sub": "zeyad"} | الحمولة كـJSON')
+        lay.addWidget(self.claims)
         self.pubkey = QPlainTextEdit()
         self.pubkey.setMaximumHeight(64)
         self.pubkey.setPlaceholderText("المفتاح العام (RS/ES) — PEM | public key for RS/ES, PEM")
         lay.addWidget(self.pubkey)
+        self.jwkbtn = QPushButton("JWK | مفتاح JWK")
+        self.jwkbtn.clicked.connect(lambda: self.export_jwk())
+        row.addWidget(self.jwkbtn)
+        self.genbtn = QPushButton("Generate | توليد")
+        self.genbtn.clicked.connect(lambda: self.generate())
+        row.addWidget(self.genbtn)
         self.vbtn = QPushButton("Verify | تحقّق")
         self.vbtn.clicked.connect(lambda: self.verify())
         row.addWidget(self.vbtn)
@@ -161,6 +171,51 @@ class JWTPanel(QWidget):
         pair = "algorithm %s · %s | الخوارزمية %s · %s" % (d["alg"], d["verdict"], d["alg"],
                                                            d.get("verdict_pair", "").split(" | ")[-1])
         self._say(T(pair))
+
+    def export_jwk(self):
+        """Show the pasted public key as a JWK, so it can be handed to a verifier elsewhere."""
+        pem = self.pubkey.toPlainText().strip()
+        if not pem:
+            self._say(T("paste a public key first | الصق مفتاحًا عامًا الأول"))
+            return
+        try:
+            jwk = public_key_to_jwk(pem)
+        except Exception as e:
+            self._say(T("could not export the key: %s | تعذّر تصدير المفتاح: %s" % (e, e)))
+            return
+        self.claims.setPlainText(json.dumps(jwk, indent=2))
+        self._say(T("exported the key as JWK (%s) | تم تصدير المفتاح JWK (%s)"
+                    % (jwk.get("kty"), jwk.get("kty"))))
+
+    def generate(self):
+        """Sign the claims with the secret and put the token in the box (row 200).
+
+        The panel could read a token and check an HMAC, but it could not make one, so a user who
+        wanted to try a claim had to go elsewhere. This is HS256 with the secret that is already
+        on the page.
+        """
+        raw = self.claims.toPlainText().strip() or '{"sub": "zeyad"}'
+        try:
+            claims = json.loads(raw)
+        except Exception as e:
+            self._say(T("the claims are not JSON: %s | الحمولة ليست JSON: %s" % (e, e)))
+            return
+        secret = self.secret.text()
+        if not secret:
+            self._say(T("type the HMAC secret first | اكتب السر الأول"))
+            return
+        head = base64.urlsafe_b64encode(json.dumps({"alg": "HS256", "typ": "JWT"},
+                                                   separators=(",", ":")).encode()).decode().rstrip("=")
+        body = base64.urlsafe_b64encode(json.dumps(claims, separators=(",", ":"),
+                                                   ensure_ascii=False).encode()).decode().rstrip("=")
+        signing_input = ("%s.%s" % (head, body)).encode()
+        sig = base64.urlsafe_b64encode(hmac.new(secret.encode(), signing_input,
+                                                hashlib.sha256).digest()).decode().rstrip("=")
+        token = "%s.%s.%s" % (head, body, sig)
+        self.inp.setPlainText(token)
+        state, _text = verify_hs(token, secret)
+        self._say(T("generated HS256 · signature %s | تم التوليد HS256 · التوقيع %s"
+                    % (state, state)))
 
     def verify(self):
         secret = self.secret.text()
@@ -242,3 +297,24 @@ def verify_public(token, pem_text):
     except Exception as e:
         return "unsupported", "%s: %s" % (type(e).__name__, e)
     return "unsupported", "%s is not an asymmetric algorithm" % (alg or "?")
+
+def public_key_to_jwk(pem_text):
+    """The pasted public key as a JWK dict (row 200: the panel could read a key, not export it)."""
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec, rsa
+    key = serialization.load_pem_public_key(pem_text.encode())
+    if isinstance(key, rsa.RSAPublicKey):
+        n = key.public_numbers()
+        return {"kty": "RSA", "n": b64url(n.n.to_bytes((n.n.bit_length() + 7) // 8, "big")),
+                "e": b64url(n.e.to_bytes((n.e.bit_length() + 7) // 8, "big"))}
+    if isinstance(key, ec.EllipticCurvePublicKey):
+        num = key.public_numbers()
+        size = (num.curve.key_size + 7) // 8
+        crv = {256: "P-256", 384: "P-384", 521: "P-521"}.get(num.curve.key_size, "P-256")
+        return {"kty": "EC", "crv": crv, "x": b64url(num.x.to_bytes(size, "big")),
+                "y": b64url(num.y.to_bytes(size, "big"))}
+    raise ValueError("this key type has no JWK form here")
+
+
+def b64url(raw):
+    return base64.urlsafe_b64encode(raw).decode().rstrip("=")
