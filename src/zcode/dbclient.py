@@ -2233,7 +2233,12 @@ class DataTab(QWidget):
         it = self.grid.itemAt(pos)
         if it is None:
             return
-        row, col = it.row(), it.column()
+        self._build_cell_menu(it.row(), it.column()).exec_(
+            self.grid.viewport().mapToGlobal(pos))
+
+    def _build_cell_menu(self, row, col):
+        """Row 162: built here, shown by _cell_menu. A rig that goes through exec_ waits for a
+        click nobody makes, so the actions have to exist before the menu is on screen."""
         colname = self._cols[col]
         if self._fks is None:
             try:
@@ -2253,7 +2258,7 @@ class DataTab(QWidget):
             if str(rt).lower() == tname.lower() and rc == colname:
                 menu.addAction(T("اعرض صفوف %s المرتبطة | show related rows in %s" % (t, t)),
                                lambda t=t, c=c, row=row, col=col: self.goto_ref(t, c, row, col))
-        menu.exec_(self.grid.viewport().mapToGlobal(pos))
+        return menu
 
     def view_value(self, row, col):
         it = self.grid.item(row, col)
