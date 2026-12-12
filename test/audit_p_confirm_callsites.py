@@ -26,7 +26,10 @@ for name, want in FILES.items():
     t = io.open(os.path.join(SRC, "zcode", name), encoding="utf-8").read()
     if "QMessageBox.question" in t:
         left.append(name)
-    seen[name] = t.count("confirm.ask(")
+    # a method whose parameter is called `confirm` shadows the module, so that file asks
+    # through an alias (`_confirm_mod.ask`). Both spellings are the app's own dialog; the
+    # count is about the sites, not the spelling.
+    seen[name] = t.count("confirm.ask(") + t.count("_confirm_mod.ask(")
     ck(seen[name] == want, "%s asks through the app's dialog at every site" % name,
        "%d sites" % seen[name])
 ck(not left, "no stock question box is left in the git and Linux panels", ",".join(left))

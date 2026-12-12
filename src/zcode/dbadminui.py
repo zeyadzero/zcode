@@ -119,8 +119,10 @@ def add_export_buttons(dlg):
 def _export_and_say(dlg, table):
     n = export_grid_csv(dlg, table)
     if n:
-        QMessageBox.information(dlg, T("تم | done"),
-                                T("اتصدّر %d صف | %d rows exported" % (n, n)))
+        # the app's own dialog, not the stock box: QMessageBox draws English buttons
+        # under Arabic text (row 254's rule, and the audit that checks it)
+        confirm.notice(dlg, T("تم | done"),
+                       T("اتصدّر %d صف | %d rows exported" % (n, n)))
 
 
 class SessionsDialog(QDialog):
