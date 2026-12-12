@@ -55,7 +55,7 @@ SECTIONS = [
      [("Addresses | العناوين", ["ip", "-brief", "addr"]),
       ("Routes | المسارات", ["ip", "route", "show"]),
       ("Links | الواجهات", ["ip", "-brief", "link"]),
-      ("DNS | الدي إن إس", ["resolvectl", "status"]),
+      ("DNS | DNS", ["resolvectl", "status"]),
       ("Hostname | اسم الجهاز", ["hostnamectl"]),
       ("Net config | إعداد الشبكة", ("task", "net_config", ())),
       ("Listening ports | المنافذ", ["ss", "-tulpn"])]),
