@@ -17,7 +17,7 @@ sys.path.insert(0, HERE)
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PyQt5.QtCore import QSettings  # noqa: E402
-from PyQt5.QtWidgets import (QApplication, QTabWidget, QWidget, QListWidget,  # noqa: E402
+from PyQt5.QtWidgets import (QApplication, QTabWidget, QTreeWidget, QWidget, QListWidget,  # noqa: E402
                              QTableWidget, QAction)
 
 app = QApplication([])
@@ -62,7 +62,7 @@ def add_text(out, t):
 
 def walk(page, out):
     for w in page.findChildren(QWidget):
-        for name in ("text", "title", "placeholderText", "windowTitle"):
+        for name in ("text", "title", "placeholderText", "windowTitle", "toolTip"):
             fn = getattr(w, name, None)
             if callable(fn):
                 try:
@@ -72,6 +72,16 @@ def walk(page, out):
         if isinstance(w, QTabWidget):
             for i in range(w.count()):
                 add_text(out, w.tabText(i))
+        if isinstance(w, QTreeWidget):
+            stack = [w.topLevelItem(i) for i in range(w.topLevelItemCount())]
+            while stack:
+                it = stack.pop()
+                try:
+                    add_text(out, it.text(0))
+                    add_text(out, it.toolTip(0))
+                except Exception:
+                    pass
+                stack.extend(it.child(i) for i in range(it.childCount()))
         if isinstance(w, QListWidget):
             for i in range(w.count()):
                 try:
