@@ -104,6 +104,26 @@ def settle(widget, app, quiet=0.35, limit=8.0):
     return False
 
 
+def capture_has_content(path, rect, min_colours=12):
+    """True when the capture really shows something inside the window's own rectangle.
+
+    A frame taken before the window painted is a single flat colour with a title bar, and it
+    reads as "this page renders empty". Every frame this kit writes goes through this check.
+    """
+    from PyQt5.QtGui import QImage
+    img = QImage(path)
+    if img.isNull():
+        return False
+    x, y, w, h = rect
+    seen = set()
+    for yy in range(max(0, y), min(img.height(), y + h), 3):
+        for xx in range(max(0, x), min(img.width(), x + w), 3):
+            seen.add(img.pixel(xx, yy))
+            if len(seen) > min_colours:
+                return True
+    return False
+
+
 def shoot(build, lang, path, size=(1150, 640), title=None, allow_grab=False):
     """Build, apply `lang`, prove the language landed, then capture.
 
@@ -156,12 +176,23 @@ def shoot(build, lang, path, size=(1150, 640), title=None, allow_grab=False):
         return {"path": path, "lang": lang, "capture": "grab", "settled": settled,
                 "texts": len(texts), "warning": "grab, not the screen"}
 
-    time.sleep(0.45)
-    app.processEvents()
+    # keep the event loop running while the window paints: a bare sleep leaves the paint
+    # events queued and the capture comes back as an empty white box (measured 12 Dec on a
+    # dialog frame that read as "the app renders nothing")
+    end = time.time() + 1.2
+    while time.time() < end:
+        app.processEvents()
+        time.sleep(0.03)
     subprocess_run = subprocess.run(["scrot", "-o", path], check=False)
     if subprocess_run.returncode != 0 or not os.path.exists(path):
         w.hide()
         raise FrameError("scrot failed with %r" % (subprocess_run.returncode,))
+    from PyQt5.QtCore import QPoint
+    o = w.mapToGlobal(QPoint(0, 0))          # the client area, not the WM decorations
+    if not capture_has_content(path, (o.x(), o.y(), w.width(), w.height())):
+        w.hide()
+        raise FrameError("the capture at %s is blank inside the window -- that is a broken "
+                         "capture, not evidence" % path)
     w.hide()
     return {"path": path, "lang": lang, "capture": "scrot", "settled": settled,
             "texts": len(texts)}
@@ -174,8 +205,11 @@ if __name__ == "__main__":
 
     bad = 0
 
+    _checks = [0]
+
     def ck(ok, what, detail=""):
         global bad
+        _checks[0] += 1
         print(("PASS " if ok else "FAIL ") + what + ("  " + detail if detail else ""))
         if not ok:
             bad += 1
@@ -197,6 +231,18 @@ if __name__ == "__main__":
         QTimer.singleShot(0, lambda: lab.setText("الخطورة | Severity"))
         return w
 
+    # a window with nothing on it must be refused, not written: that is the "empty frame"
+    # that reads as a page which renders nothing
+    def blank():
+        return QWidget()
+
+    try:
+        shoot(blank, "en", "/tmp/framekit-blank.png", size=(400, 200), title="blank")
+        ck(False, "a blank window is refused instead of written")
+    except Exception as e:
+        ck("blank" in str(e).lower() or "empty" in str(e).lower() or "content" in str(e).lower(),
+           "a blank window is refused instead of written", str(e)[:60])
+
     try:
         shoot(late_pair, "ar", "/tmp/framekit-must-not-exist.png",
               title="must not be captured")
@@ -206,5 +252,5 @@ if __name__ == "__main__":
            str(e)[:90])
     ck(not os.path.exists("/tmp/framekit-must-not-exist.png"),
        "no file is written when the guard fires")
-    print("%d checks, %d failed" % (3, bad))
+    print("%d checks, %d failed" % (_checks[0], bad))
     sys.exit(1 if bad else 0)
