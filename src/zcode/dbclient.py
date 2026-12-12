@@ -1662,7 +1662,15 @@ class DataTab(QWidget):
         self.undo_b.setEnabled(False)
         self.undo_b.clicked.connect(self.undo_last_edit)
         top.addWidget(self.undo_b)
+        # row 207: undo had no way back; the redo sits next to it and is armed only after an undo
+        self.redo_b = QPushButton("إعادة | redo")
+        self.redo_b.setToolTip("يرجّع التعديل اللي لسه اتلغى بالتراجع | re-applies the change "
+                               "the last undo took away")
+        self.redo_b.setEnabled(False)
+        self.redo_b.clicked.connect(self.redo_last_undo)
+        top.addWidget(self.redo_b)
         self._undo = None
+        self._redo = None      # row 207: what the last undo put back, so it can be re-applied
         self.reload_b, self.add_b, self.del_b, self.save_b = rf, add, dele, sv
         self.msg = QLabel("")
         top.addWidget(self.msg, 1)
@@ -1710,7 +1718,7 @@ class DataTab(QWidget):
         if self._bg is not None:
             self.msg.setText(T("عملية أخرى ما زالت تعمل | another operation is still running"))
             return
-        for b in (self.reload_b, self.add_b, self.del_b, self.save_b, self.undo_b):
+        for b in (self.reload_b, self.add_b, self.del_b, self.save_b, self.undo_b, self.redo_b):
             b.setEnabled(False)
         w = _Bg(work, self)
         self._bg = w
@@ -1720,6 +1728,7 @@ class DataTab(QWidget):
             for b in (self.reload_b, self.add_b, self.del_b, self.save_b):
                 b.setEnabled(True)
             self.undo_b.setEnabled(self._undo is not None)
+            self.redo_b.setEnabled(self._redo is not None)
             done(payload[0], payload[1])
 
         w.done.connect(_fin)
@@ -2009,6 +2018,10 @@ class DataTab(QWidget):
                 self.msg.setText(T("خطأ | error: %s" % data))
                 return
             ok_n, fail = data
+            # row 207: what was just put back is exactly what a redo has to write over again
+            self._redo = {"rows": rec["rows"], "table": table} if ok_n else None
+            if getattr(self, "redo_b", None) is not None:
+                self.redo_b.setEnabled(self._redo is not None)
             self._undo = None
             self.undo_b.setEnabled(False)
             if ok_n:
@@ -2017,6 +2030,54 @@ class DataTab(QWidget):
                 T("تم التراجع ✓ الصفوف: %d | undone %d row(s)" % (ok_n, ok_n)) if not fail else
                 T("تم التراجع عن %d وفشل %d | undone %d, failed %d — %s"
                   % (ok_n, len(fail), ok_n, len(fail), fail[0])))
+            self.reload()
+
+        self._bg_run(work, done)
+
+    def redo_last_undo(self):
+        """Put back what the last undo took away (row 207).
+
+        The undo record is gone by then, so the redo keeps the jobs it reversed: writing the
+        new values again reproduces the state the user had before pressing undo, and the undo
+        record is rebuilt so Ctrl+Z works again on the same edit.
+        """
+        rec = self._redo
+        if not rec or not rec.get("rows"):
+            self.msg.setText(T("لا يوجد تراجع لإعادته | nothing undone to redo"))
+            return
+        b, table = self.backend, rec["table"]
+
+        def work():
+            ok_n = 0
+            with b._lock:
+                for where, olds, changes in rec["rows"]:
+                    # the row now holds the values undo restored, so that is what finds it
+                    old_map = dict(olds)
+                    where_now = [(c, old_map.get(c, v)) for c, v in where]
+                    try:
+                        n = b.update_cells(table, changes, where_now)
+                    except Exception:
+                        try:
+                            b._db.rollback()
+                        except Exception:
+                            pass
+                        continue
+                    if n == 1:
+                        ok_n += 1
+            return ok_n
+
+        def done(kind, data):
+            if kind == "err":
+                self.msg.setText(T("خطأ | error: %s" % data))
+                return
+            self._redo = None
+            self._undo = {"rows": rec["rows"]}
+            self.undo_b.setEnabled(True)
+            if getattr(self, "redo_b", None) is not None:
+                self.redo_b.setEnabled(False)
+            if data:
+                self.panel.record_history("-- redo edit %s" % table)
+            self._pending_msg = T("تمت الإعادة ✓ الصفوف: %d | redone %d row(s)" % (data, data))
             self.reload()
 
         self._bg_run(work, done)
