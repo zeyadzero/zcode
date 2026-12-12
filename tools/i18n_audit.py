@@ -298,6 +298,11 @@ def scan_composed():
                     continue
                 if not (text != text.strip() or t.endswith((":", "=", "-", "|", "/"))):
                     continue
+                # the allowlist is the recorded-decision mechanism for a literal that is not
+                # UI text (SQL sent to a server, a command example): it applies here too, or the
+                # same decision has to be made twice and the second time it is made by fudging
+                if text.strip() in load_allow_py():
+                    continue
                 out.append({"file": rel, "line": node.lineno, "shape": shape, "text": text[:90]})
     return out
 

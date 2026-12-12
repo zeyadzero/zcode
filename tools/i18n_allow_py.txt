@@ -39,3 +39,11 @@ trivy: %s   sonar-scanner: %s   vault: %s
 
 # Vault status keys exactly as Vault prints them
 initialized=%s sealed=%s version=%s storage=%s
+
+# SQL assembled from identifiers for the undo journal (row 16): these strings go to the database,
+# not to the screen. Reviewed 12 Dec 2026 16:12 with the drop paths that use them.
+ALTER TABLE %s ADD COLUMN %s
+ALTER TABLE %s ADD %s
+CREATE TYPE %s AS ENUM (%s)
+# SQL fragments the undo journal matches against a table's own CREATE statement (row 16)
+KEY %s 
