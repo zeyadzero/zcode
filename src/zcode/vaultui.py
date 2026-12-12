@@ -552,6 +552,13 @@ class VaultPage(QWidget):
         self.rename_btn.setToolTip("غيّر اسم الملاحظة وحدّث كل الروابط التي تشير إليها | rename the note and repoint every link that names it")
         self.rename_btn.clicked.connect(self.rename_note)
         act.addWidget(self.rename_btn)
+        # Row 208: a rename only ever changed the name inside the same folder. Moving the note to
+        # another folder is the same vault operation, so it gets its own button and the same
+        # link-repointing path.
+        self.move_btn = QPushButton(T("نقل | move"))
+        self.move_btn.setToolTip(T("انقل الملاحظة لمجلد تاني وحدّث الروابط | move the note to another folder and repoint the links"))
+        self.move_btn.clicked.connect(self.move_note)
+        act.addWidget(self.move_btn)
         self.export_btn = QPushButton("تصدير | export")
         self.export_btn.setToolTip("احفظ الملاحظة في مكان تاني | save the note somewhere else")
         self.export_btn.clicked.connect(self.export_note)
@@ -1986,6 +1993,43 @@ class VaultPage(QWidget):
         set_textT(self.status,
                   "renamed to %s - links repointed in %d note(s) | تم تغيير الاسم إلى %s — وحُدّثت الروابط في %d ملاحظة"
                   % (newrel, len(changed), newrel, len(changed)))
+
+    def move_note(self, target_dir=None):
+        """Move the open note to another folder inside the vault (row 208)."""
+        if not self.current:
+            set_textT(self.status, "pick a note first | اختر ملاحظة أولًا")
+            return None
+        old = self.current
+        if target_dir is None:
+            target_dir = QFileDialog.getExistingDirectory(self, T("انقل إلى مجلد | move to folder"),
+                                                           self.vault.root)
+            if not target_dir:
+                return None
+        root = os.path.abspath(self.vault.root)
+        target = os.path.abspath(target_dir)
+        if not target.startswith(root + os.sep) and target != root:
+            set_textT(self.status, "المجلد بره المكتبة | that folder is outside the vault")
+            return None
+        rel_dir = os.path.relpath(target, root)
+        newrel = os.path.basename(old) if rel_dir == "." else os.path.join(rel_dir, os.path.basename(old))
+        if newrel == old:
+            return None
+        try:
+            if self.editor.toPlainText() != self.vault.read(old):
+                self.save()
+            changed = self.vault.rename(old, newrel)
+        except FileExistsError:
+            set_textT(self.status, "%s already exists | %s موجودة بالفعل" % (newrel, newrel))
+            return None
+        except OSError as e:
+            set_textT(self.status, "could not move: %s | تعذّر النقل: %s" % (e, e))
+            return None
+        self.fill_tree()
+        self.open_note(newrel)
+        set_textT(self.status,
+                  "moved to %s - links repointed in %d note(s) | اتنقلت إلى %s — وحُدّثت الروابط في %d ملاحظة"
+                  % (newrel, len(changed), newrel, len(changed)))
+        return newrel
 
     def export_note(self):
         """Write the note to a file the user picks, and end in saved() like every

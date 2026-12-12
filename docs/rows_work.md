@@ -409,3 +409,8 @@
 - `jsongraph.JsonGraph`: `export_image()` renders the scene to PNG or SVG by extension through the shared save box; `setAcceptDrops` + `dragEnterEvent`/`dropEvent` open a dropped `.json`; `open_path()` is the one path both the dialog and the drop use.
 - `draw()` used to reset `_collapsed`, so every Draw press unfolded the document; the folds are keyed by JSON path and now survive a redraw.
 - `test/test_rows_198_graph_export.py` (10 checks): PNG 15,735 bytes, valid SVG, dropped file opened and drawn, a fold takes 38 items to 23 and keeps 23 after another Draw. Red on the old code: export and drop do not exist.
+
+## 03:55 — row 208 CLOSED: move a note to another folder
+- `vaultui.move_note()` + a "move" button: asks for a folder inside the vault (refuses one outside), saves unsaved text, then uses the same `Vault.rename` that makes the target folder, moves the file and repoints `[[links]]`.
+- `test/test_rows_208_move_note.py` (7 checks) on a real vault with two folders: the note lands in `projects/target.md`, is gone from the old place, `[[target]]` still resolves to it, and a folder outside the vault is refused.
+- A bare `[[target]]` is not rewritten because it resolves by name anywhere; only links naming the old path are rewritten.
