@@ -47,8 +47,8 @@ class _Probe(QThread):
 
     def run(self):
         out, code = self._cmd(["docker", "info", "--format", "{{.ContainersRunning}}"])
-        docker = (f"Docker: {out} running | Docker: {out} Container قيد التشغيل"
-                  if code == 0 else "Docker: not running | Docker: لا يعمل")
+        docker = (T("Docker: {n} running | Docker: الحاويات قيد التشغيل: {n}").format(n=out)
+                  if code == 0 else T("Docker: not running | Docker: لا يعمل"))
         git = "⎇ Git: no project open | ⎇ Git: لا يوجد مشروع مفتوح"
         if self.project and os.path.isdir(self.project):
             br, c1 = self._cmd(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=self.project)
