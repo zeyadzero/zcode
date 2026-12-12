@@ -341,16 +341,26 @@ class ToolGroups(QWidget):
             self.shown = []
             for e in self.entries:
                 if self.present(e):
-                    self.bar.addTab(self.label_of(e).replace("&", "&&"))   # '&' would be read as a mnemonic and underline the next letter
+                    label = self.label_of(e)
+                    idx = self.bar.addTab(label.replace("&", "&&"))   # '&' would be read as a mnemonic and underline the next letter
+                    # the strip shortens a tab's name once many groups are open, and a shortened
+                    # name is all the user gets: the tooltip carries the whole one back
+                    self.bar.setTabToolTip(idx, label.replace("&", ""))
                     self.shown.append(e["id"])
             if keep in self.shown:
                 self.bar.setCurrentIndex(self.shown.index(keep))
             self._order()
+            self.retip()
             self._apply_visibility()
             self.bar.refit()
         finally:
             self._busy = False
         self.update_overflow()
+
+    def retip(self):
+        """Keep every tab's tooltip equal to its own label, after a rename or a reorder."""
+        for i in range(self.bar.count()):
+            self.bar.setTabToolTip(i, self.bar.tabText(i).replace("&&", "&"))
 
     def _order(self):
         want = []
@@ -400,6 +410,7 @@ class ToolGroups(QWidget):
         # which tabs are on the strip just changed: pick the name size for the new set
         if hasattr(bar, "refit"):
             bar.refit()
+        self.retip()          # a language switch renames the tabs; the tooltips follow
         self.btn_prev.setEnabled(not alone)
         self.btn_next.setEnabled(not alone)
 
