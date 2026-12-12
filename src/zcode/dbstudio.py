@@ -15,6 +15,7 @@ import json
 import os
 
 from .dbclient import qident, qtable
+from .i18n import T   # compare_data builds its note with T(); it was used without an import and raised NameError
 
 PLACEHOLDER = {"SQLite": "?", "MySQL": "%s", "PostgreSQL": "%s", "SQL Server": "%s"}
 TYPE_NAMES = {

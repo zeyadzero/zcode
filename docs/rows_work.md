@@ -351,3 +351,8 @@
 ## 02:16 — row 193 CLOSED: the Data studio sweep as a test
 - `test/test_rows_193_latin_sweep.py` (scoped to the Data studio tabs, the row's own scope): 80 texts read in Arabic mode, 6 Latin-only, all technical (JSON placeholder values, names, paths) -> 0 English prose.
 - Whole-window sweep for reference: 2002 texts, 298 Latin-only, all sample commands and demo values (npm install, sops encrypt, {"key": "value"}, category headers) - sample content, not UI chrome, so the row keeps its original scope.
+
+## 02:18 — row 17 CLOSED on 12 tables x 50,000 rows, and a real NameError fixed
+- `test/test_rows_17_big_data.py`: two SQLite databases, 12 tables x 50,000 rows each, the right one missing a table and carrying a different column type. Snapshot sees all tables, the diff reports type_differs + table_missing, the sync script (given a real `ddl_of`) creates the missing table, `compare_data` reads all 50,000 rows.
+- Real bug fixed: `dbstudio.compare_data` called `T(...)` with no import at all, so the "no primary key" branch and the row-count note raised NameError for anyone opening the compare. Fixed by importing T in dbstudio.py; the red is the NameError itself.
+- The only diff left after the sync is the column-type change, which is SQLite's recorded limit (row 224).
