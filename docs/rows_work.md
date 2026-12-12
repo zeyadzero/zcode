@@ -389,3 +389,8 @@
 - Measured, not a defect: `notepreview._table` emits `<table><thead>…` with per-language column direction, and `vaultui` arms a 250 ms QTimer on `textChanged`.
 - `test/test_rows_39_preview_tables.py` (7 checks): a markdown note renders a table with thead and 6 rows, the RTL render too, and after typing in the editor the timer is armed (250 ms) and the pane holds a table after the render.
 - The rest of row 39's list (embeds, daily notes, templates, palette, API, snapshots) lives on its own rows.
+
+## 03:16 — row 62 CLOSED: the T() recount as a test with a bracket matcher
+- `test/test_rows_62_t_singles.py` reads every `T(...)` call whole (balanced brackets, skips strings containing `|`) and judges only calls whose argument is a string literal, because `T(variable)` carries the pair in the value, not the source.
+- Today: 1715 calls (1536 at the old recount - the tree grew), 19 single-sided, exactly one in `addTab` (`T("JSON")`, the approved product name) and zero in widget constructors.
+- What is left on the row is the composed messages built by cronpanel/datapanel/searchpanel, which the row itself assigns to another row.
