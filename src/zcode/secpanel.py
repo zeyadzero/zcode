@@ -441,7 +441,7 @@ class TrivyPage(CmdRunner):
         lay.addLayout(row)
         self.table = QTableWidget(0, 5)
         self.table.setHorizontalHeaderLabels(
-            ["Severity | الخطورة", "ID", "Title | العنوان", "Package | الحزمة", "Fix | الحل"])
+            ["Severity | الخطورة", "ID | المعرّف", "Title | العنوان", "Package | الحزمة", "Fix | الحل"])
         self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.Stretch)
         lay.addWidget(self.table, 1)
         self.status = QLabel("")

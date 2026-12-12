@@ -385,7 +385,7 @@ class ServerPage(QWidget):
         self.files.itemDoubleClicked.connect(self._open_item)
         split.addWidget(self.files)
         self.vhosts = QTreeWidget()
-        self.vhosts.setHeaderLabels(["Names | الأسماء", "Listen | المنفذ", "Root / Proxy | الجذر / البروكسي", "TLS", "File | الملف"])
+        self.vhosts.setHeaderLabels(["Names | الأسماء", "Listen | المنفذ", "Root / Proxy | الجذر / البروكسي", "TLS | التشفير", "File | الملف"])
         self.vhosts.setRootIsDecorated(False)
         self.vhosts.header().setSectionResizeMode(QHeaderView.ResizeToContents)
         split.addWidget(self.vhosts)

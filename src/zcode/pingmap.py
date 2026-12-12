@@ -156,7 +156,7 @@ class PingMapPage(QWidget):
         lay.addLayout(row)
         self.map = HopMap(); lay.addWidget(self.map)
         self.table = QTableWidget(0, 3)
-        self.table.setHorizontalHeaderLabels(["#", "Address | العنوان", "Time (ms) | الزمن (ms)"])
+        self.table.setHorizontalHeaderLabels(["#", "Address | العنوان", "Time (ms) | الزمن بالمللي ثانية"])
         self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
         lay.addWidget(self.table, 1)

@@ -190,6 +190,7 @@ for page in pages:
     for _ in range(6):
         app.processEvents()
         time.sleep(0.02)
+WIN = w                      # the word-count loop below reuses `w` for a word
 w.set_language("ar")
 for _ in range(60):
     app.processEvents()
@@ -331,6 +332,67 @@ for _cls in (getattr(_dbadmin, "SessionsDialog", None), getattr(_dbadmin, "Users
         walk(_d, _cls.__name__, force=True)
     except Exception as _e:
         print("  (could not build %s: %s)" % (_cls.__name__, _e))
+
+# a header is a display name, so it gets no exception at all: the parent's rule (12 Dec 15:18)
+# is that any Latin left in a header in Arabic mode counts, and the server's own column name
+# belongs in the header's tooltip instead
+latin_headers = []
+
+
+# A header gets no exception for being an interface word, but a header that NAMES a real
+# object or product stays as it is (parent, 12 Dec 15:21) - and the reason is written here.
+HEADER_EXCEPTIONS = {
+    "HEAD": "a git ref: the user looks it up by this name in the terminal",
+    ".env": "a file name on disk",
+    "Vagrantfile": "a file name on disk",
+    "PromQL": "a query language, the product's own name",
+    "ms": "a unit",
+}
+
+
+def scan_headers(widget, where):
+    for h in widget.findChildren(QHeaderView):
+        model = h.model()
+        if model is None:
+            continue
+        for i in range(h.count()):
+            text = str(model.headerData(i, h.orientation()) or "")
+            if re.search(r"[A-Za-z]", text):
+                bare = text.strip()
+                if bare in HEADER_EXCEPTIONS:
+                    continue          # a written reason exists, see HEADER_EXCEPTIONS
+                latin_headers.append((where, text))
+
+
+for page in pages:
+    scan_headers(page, type(page).__name__)
+scan_headers(WIN, "MainWindow")
+for _cls in (getattr(_dbadmin, "SessionsDialog", None), getattr(_dbadmin, "UsersDialog", None)):
+    if _cls is None:
+        continue
+    try:
+        _d2 = _cls(_StubBackend())
+        for _m in ("refresh", "_load", "load"):
+            if hasattr(_d2, _m):
+                try:
+                    getattr(_d2, _m)()
+                except Exception:
+                    pass
+        try:
+            from zcode.i18n import apply_language as _al2
+            _al2(_d2, "ar", app, walk_tops=False)
+        except Exception:
+            pass
+        for _ in range(5):
+            app.processEvents()
+        scan_headers(_d2, _cls.__name__)
+    except Exception:
+        pass
+print("  headers with any Latin left in Arabic mode: %d" % len(latin_headers))
+for _w, _t in sorted(set(latin_headers))[:20]:
+    print("     %-22s %r" % (_w, _t))
+for _w, _t in set(latin_headers):
+    found[(_w + " (header)", _t)] = 1
 
 total = sum(found.values())      # recomputed: the dialogs above add to the same dict
 print("  headers still Latin in the dialogs and pages:")

@@ -25,6 +25,15 @@ _COL_AR = {
     "Comment": "التعليق", "Collation": "الترتيب", "Null": "فارغ", "Key": "المفتاح",
     "Default": "الافتراضي", "Extra": "إضافي", "Database": "القاعدة", "Table": "الجدول",
     "Status": "الحالة", "Duration": "المدة", "Query": "الاستعلام", "Progress": "التقدّم",
+    # the mysql.user privilege columns: a display name in the interface, and the real column
+    # name stays in the header's tooltip so nothing is hidden from whoever needs it
+    "priv": "الصلاحيات", "Update_priv": "تعديل", "Insert_priv": "إدخال",
+    "Select_priv": "اختيار", "Delete_priv": "حذف", "Create_priv": "إنشاء",
+    "Drop_priv": "إسقاط", "Grant_priv": "منح", "Index_priv": "فهرسة",
+    "Alter_priv": "تعديل البنية", "Create_view_priv": "إنشاء عرض",
+    "Show_view_priv": "عرض التعريفات", "Trigger_priv": "مشغّل",
+    "Execute_priv": "تنفيذ", "Super_priv": "إشراف", "File_priv": "ملفات",
+    "Process_priv": "العمليات", "Reload_priv": "إعادة تحميل", "Shutdown_priv": "إيقاف الخادم",
 }
 
 
@@ -37,6 +46,10 @@ def _fill(table, cols, rows):
         ar = _COL_AR.get(name)
         labels.append("%s | %s" % (name, ar) if ar else name)
     table.setHorizontalHeaderLabels(labels)
+    for j, c in enumerate(cols):
+        item = table.horizontalHeaderItem(j)
+        if item is not None:
+            item.setToolTip(str(c))     # the server's own name, never lost
     for r in rows:
         i = table.rowCount()
         table.insertRow(i)

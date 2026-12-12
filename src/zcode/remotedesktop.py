@@ -374,7 +374,7 @@ class RemotePanel(QWidget):
             br.addWidget(b)
         rl.addLayout(br)
         self.tree = QTreeWidget()
-        self.tree.setHeaderLabels(["Session | الجلسة", "Client | عميل", "PID", "Started | بدأ"])
+        self.tree.setHeaderLabels(["Session | الجلسة", "Client | عميل", "PID | المعرّف", "Started | بدأ"])
         self.tree.setRootIsDecorated(False)
         self.tree.header().setSectionResizeMode(QHeaderView.ResizeToContents)
         self.tree.setMaximumHeight(110)

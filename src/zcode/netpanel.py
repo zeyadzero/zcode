@@ -217,7 +217,7 @@ class LanScanPage(QWidget):
         row.addWidget(arp)
         lay.addLayout(row)
         self.table = QTableWidget(0, 2)
-        self.table.setHorizontalHeaderLabels(["IP", "MAC/source | MAC/المصدر"])
+        self.table.setHorizontalHeaderLabels(["IP | العنوان", "MAC/source | العنوان الفيزيائي"])
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
         lay.addWidget(self.table, 1)
@@ -367,7 +367,7 @@ class UptimePage(QWidget):
         lay.addLayout(row)
         self.table = QTableWidget(0, 4)
         self.table.setHorizontalHeaderLabels(
-            ["URL", "last status | آخر حالة", "latency | زمن الاستجابة", "history | السجل"])
+            ["URL | الرابط", "last status | آخر حالة", "latency | زمن الاستجابة", "history | السجل"])
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
         lay.addWidget(self.table, 1)

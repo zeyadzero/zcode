@@ -231,7 +231,7 @@ class SecurityTools(QWidget):
         self.t_summary = QLabel("")
         v.addWidget(self.t_summary)
         self.t_tree = QTreeWidget()
-        self.t_tree.setHeaderLabels(["Severity | الخطورة", "Target | الهدف", "ID", "Title | العنوان",
+        self.t_tree.setHeaderLabels(["Severity | الخطورة", "Target | الهدف", "ID | المعرّف", "Title | العنوان",
                                      "Package | الحزمة", "Installed | مثبّتة", "Fixed / Fix | الإصلاح"])
         self.t_tree.setRootIsDecorated(False)
         self.t_tree.setSortingEnabled(False)

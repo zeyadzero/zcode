@@ -216,7 +216,7 @@ class IaCPanel(QWidget):
         note = QLabel("define your servers and export an inventory file | عرف خوادمك واطلع ملف الجرد")
         lay.addWidget(note)
         self.inv_table = QTableWidget(0, 4)
-        self.inv_table.setHorizontalHeaderLabels(["Name | الاسم", "Host/IP | المضيف/IP", "User | المستخدم", "Groups (comma) | المجموعات (بفاصلة)"])
+        self.inv_table.setHorizontalHeaderLabels(["Name | الاسم", "Host/IP | المضيف/العنوان", "User | المستخدم", "Groups (comma) | المجموعات (بفاصلة)"])
         self.inv_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         lay.addWidget(self.inv_table, 1)
         row = QHBoxLayout()
