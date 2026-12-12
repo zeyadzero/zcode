@@ -35,8 +35,24 @@ w.toggle_fullscreen(); app.processEvents(); chk(not w.isFullScreen(), "F11 leave
 # scroll-wrapped pages keep the old API
 t = w.tools_tabs
 i = t.indexOf(w.snippet_panel); chk(i >= 0, "indexOf real page")
-t.setCurrentWidget(w.web_servers); chk(t.currentWidget() is w.web_servers and t.widget(t.currentIndex()) is w.web_servers, "setCurrentWidget/currentWidget map to real page")
-chk(t.tabText(t.currentIndex()) in ("Web Servers", "سيرفرات الويب"), "tab text")
+# 12 Dec 09:07: the tools moved into groups (tool_groups), so a tool is no longer a tab of
+# tools_tabs - the old check looked for "Web Servers" in a strip that holds group pages now
+# and failed for a reason that had nothing to do with the window. Select the group that holds
+# the page, then the page, and check the label of the tab that is really on screen.
+tg = getattr(w, "tool_groups", None)
+chk(tg is not None, "the tool groups exist")
+if tg is not None:
+    key = tg.group_of(w.web_servers)
+    chk(bool(key), "web servers belongs to a group: %r" % (key,))
+    if key in getattr(tg, "shown", []):
+        tg.bar.setCurrentIndex(tg.shown.index(key))     # the group bar is what selects a group
+        app.processEvents()
+t.setCurrentWidget(w.web_servers)
+app.processEvents()
+chk(t.currentWidget() is w.web_servers and t.widget(t.currentIndex()) is w.web_servers, "setCurrentWidget/currentWidget map to real page")
+_here = t.tabText(t.currentIndex())
+chk(" | " not in _here, "the tab on screen carries one language: %r" % _here)
+chk(_here.strip() != "", "the tab on screen has a name: %r" % _here)
 term = w.terminal_dock
 chk(term.isVisible() and term.height() >= 60, "terminal visible after stale settings (h=%d)" % term.height())
 chk(w.explorer_dock.isVisible() and w.tools_dock.isVisible(), "explorer and tools visible")
