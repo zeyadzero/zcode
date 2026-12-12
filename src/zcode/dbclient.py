@@ -2746,6 +2746,24 @@ class DBPanel(QWidget):
         self.saved_list.itemDoubleClicked.connect(self._saved_reuse)
         svl.addWidget(self.saved_list)
         self.left_tabs.addTab(saved_w, "محفوظة | Saved")
+        # A destructive statement in this window records what it removed (dbstudio.UNDO_LOG),
+        # and this tab is the way back: every entry it holds, newest first, one press to undo.
+        undo_w = QWidget()
+        ul = QVBoxLayout(undo_w)
+        self.undo_list = QTreeWidget()
+        self.undo_list.setHeaderLabels([T("What was dropped | اللي اتحذف"),
+                                        T("Back with | يترجع بـ")])
+        ul.addWidget(self.undo_list)
+        urow = QHBoxLayout()
+        self.undo_btn = QPushButton(T("undo | تراجع"))
+        self.undo_btn.clicked.connect(self._undo_last)
+        self.undo_note = QLabel("")
+        self.undo_note.setWordWrap(True)
+        urow.addWidget(self.undo_btn)
+        urow.addWidget(self.undo_note, 1)
+        ul.addLayout(urow)
+        self.left_tabs.addTab(undo_w, "التراجع | Undo")
+        self.left_tabs.currentChanged.connect(lambda _i: self.refresh_undo())
         ll.addWidget(self.left_tabs, 1)
         split.addWidget(left)
 
@@ -4026,6 +4044,31 @@ class DBPanel(QWidget):
         self.saved_list.clear()
         for n, q in _load_json(SAVED_FILE, {}).items():
             self.saved_list.addTopLevelItem(QTreeWidgetItem([n, q.replace("\n", " ")[:80]]))
+
+    def refresh_undo(self):
+        """List what this window can still put back."""
+        from zcode import dbstudio
+        self.undo_list.clear()
+        for entry in reversed(dbstudio.UNDO_LOG):
+            it = QTreeWidgetItem([str(entry.get("what", "")),
+                                  " ; ".join(entry.get("inverse", []))[:120]])
+            self.undo_list.addTopLevelItem(it)
+        n = len(dbstudio.UNDO_LOG)
+        self.undo_btn.setEnabled(n > 0)
+        self.undo_note.setText(T("nothing dropped here yet | مفيش حاجة اتحذفت من النافذة دي لسه")
+                               if n == 0 else
+                               T("%d can come back | %d يقدر يترجع" % (n, n)))
+
+    def _undo_last(self):
+        from zcode import dbstudio
+        backend = getattr(self, "backend", None) or getattr(self, "conn", None)
+        try:
+            n = dbstudio.undo_last_drop(backend)
+            msg = T("restored | رجع") if n else T("nothing to undo | مفيش حاجة تترجع")
+        except Exception as e:
+            msg = T("failed: %s | فشل: %s" % (e, e))
+        set_textT(self.status, msg)
+        self.refresh_undo()
 
     def _saved_reuse(self, item, _c=0):
         tab = self.tabs.currentWidget()

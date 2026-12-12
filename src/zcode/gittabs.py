@@ -384,6 +384,9 @@ class PRsPage(_GitPage):
         row.addStretch(1)
         lay.addLayout(row)
         self.table = QTableWidget(0, 1)
+        # one column of pull request titles: a header would only show Qt's default column
+        # number ("1"), so the header stays hidden
+        self.table.horizontalHeader().setVisible(False)
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
         lay.addWidget(self.table, 1)

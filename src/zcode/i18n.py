@@ -1174,11 +1174,12 @@ HEADER_PLAIN = {
 }
 
 HEADER_WHY = {
-    "HEAD": "git ref: you look it up by this name in the terminal",
-    ".env": "file name on disk",
-    "Vagrantfile": "file name on disk",
-    "PromQL": "a query language, its product's own name",
-    "ms": "a unit",
+    "HEAD": "\u0645\u0631\u062c\u0639 git \u2014 \u0628\u062a\u0644\u0627\u0642\u064a\u0647 \u0628\u0627\u0644\u0627\u0633\u0645 \u062f\u0647 \u0641\u064a \u0627\u0644\u062a\u0631\u0645\u064a\u0646\u0627\u0644",
+    ".env": "\u0627\u0633\u0645 \u0645\u0644\u0641 \u0639\u0644\u0649 \u0627\u0644\u062f\u064a\u0633\u0643",
+    "Vagrantfile": "\u0627\u0633\u0645 \u0645\u0644\u0641 \u0639\u0644\u0649 \u0627\u0644\u062f\u064a\u0633\u0643",
+    "PromQL": "\u0644\u063a\u0629 \u0627\u0633\u062a\u0639\u0644\u0627\u0645 \u2014 \u0627\u0633\u0645 \u0627\u0644\u0645\u0646\u062a\u062c \u0646\u0641\u0633\u0647",
+    "\u0627\u0644\u0627\u0644\u062a\u0632\u0627\u0645": "Commit",
+    "ms": "\u0648\u062d\u062f\u0629 \u0632\u0645\u0646",
 }
 
 
@@ -1191,42 +1192,61 @@ def normalize_headers(root):
     """
     from PyQt5.QtWidgets import QTreeWidget as _T, QTableWidget as _TB
     for tw in root.findChildren(_T):
-        if tw.columnCount() != 1:
+        try:
+            if tw.columnCount() != 1:
+                continue
+            hi = tw.headerItem()
+            if hi is None or tw.columnCount() == 0:
+                continue
+            if str(hi.text(0) or "").strip().isdigit():
+                tw.setHeaderHidden(True)
+        except Exception:
             continue
-        hi = tw.headerItem()
-        if hi is None:
-            continue
-        if str(hi.text(0) or "").strip().isdigit():
-            tw.setHeaderHidden(True)
     for tb in root.findChildren(_TB):
-        if tb.columnCount() != 1:
+        try:
+            if tb.columnCount() != 1:
+                continue
+            hi = tb.horizontalHeaderItem(0)
+            # a single-column table with no header item at all shows Qt's default column
+            # number ("1") just like a tree does, so it gets the same treatment
+            if hi is None or str(hi.text() or "").strip().isdigit():
+                tb.setHorizontalHeaderHidden(True)
+        except Exception:
             continue
-        hi = tb.horizontalHeaderItem(0)
-        if hi is not None and str(hi.text() or "").strip().isdigit():
-            tb.setHorizontalHeaderHidden(True)
     from PyQt5.QtWidgets import QTableWidget as _TW, QTreeWidget as _TR
     for w in list(root.findChildren(_TW)) + list(root.findChildren(_TR)):
         for i in range(w.columnCount()):
             try:
-                it = (w.horizontalHeaderItem(i) if isinstance(w, _TW) else w.headerItem())
+                _tip_one(w, i)
             except Exception:
-                it = None
-            if it is None:
                 continue
-            try:
-                label = it.text()          # QTableWidgetItem
-            except TypeError:
-                label = it.text(0)         # QTreeWidgetItem needs its column
-            text_now = str(label or "").strip()
-            plain = HEADER_PLAIN.get(text_now)
-            if plain:
-                it.setText(plain)
-                text_now = plain
-            why = HEADER_WHY.get(text_now)
-            if not why:
-                continue
-            if isinstance(w, _TW):
-                if not it.toolTip():
-                    it.setToolTip(why)
-            elif not it.toolTip(0):
-                it.setToolTip(0, why)
+        continue
+    return
+
+
+def _tip_one(w, i):
+    """Put the reason for a Latin header on the header itself, in Arabic."""
+    from PyQt5.QtWidgets import QTableWidget as _TW
+    it = w.horizontalHeaderItem(i) if isinstance(w, _TW) else w.headerItem()
+    if it is None:
+        return
+    try:
+        label = it.text()           # QTableWidgetItem
+    except TypeError:
+        label = it.text(i) if isinstance(w, _TW) else it.text(i)   # QTreeWidgetItem wants its column
+    text_now = str(label or "").strip()
+    plain = HEADER_PLAIN.get(text_now)
+    if plain:
+        if isinstance(w, _TW):
+            it.setText(plain)
+        else:
+            it.setText(i, plain)
+        text_now = plain
+    why = HEADER_WHY.get(text_now)
+    if not why:
+        return
+    if isinstance(w, _TW):
+        if not it.toolTip():
+            it.setToolTip(why)
+    elif not it.toolTip(i):
+        it.setToolTip(i, why)

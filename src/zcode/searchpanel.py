@@ -83,6 +83,9 @@ class SearchPanel(QWidget):
         lay.addWidget(self.status)
 
         self.tree = QTreeWidget()
+        # one column of "file: line  text": a header would only carry Qt's default column
+        # number, which reads as a column called 1
+        self.tree.setHeaderHidden(True)
         self.tree.setHeaderHidden(True)
         self.tree.itemDoubleClicked.connect(self._jump)
         lay.addWidget(self.tree, 1)
