@@ -246,7 +246,7 @@ class IncidentsPage(QWidget):
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
         lay.addWidget(self.table, 1)
         row3 = QHBoxLayout()
-        gen = QPushButton("Generate postmortem | إنشاء Postmortem")
+        gen = QPushButton("Generate postmortem | إنشاء تقرير ما بعد الحادث")
         gen.clicked.connect(self._gen)
         row3.addWidget(gen)
         self.save_md = QPushButton("Save .md… | احفظ .md…")
