@@ -134,6 +134,44 @@ me2.delete_row()
 me2.undo_last_edit()
 check("207 a row with its primary key comes back too", rows(), before)
 
+# ---- the insert half: a row added from the grid can be taken back -----------------------
+from zcode import dbclient as _dbc
+
+_answers = ["4", "delta", "d"]
+
+
+def _fake_gettext(parent, title, label, *a, **k):
+    return (_answers.pop(0), True)
+
+
+_dbc.QInputDialog.getText = staticmethod(_fake_gettext)
+me3 = FakeSelf(b, rows())
+me3.add_row = _DT.add_row.__get__(me3, FakeSelf)
+me3.undo_last_edit = _DT.undo_last_edit.__get__(me3, FakeSelf)
+me3._undo_inserted = _DT._undo_inserted.__get__(me3, FakeSelf)
+me3._undo_deleted = _DT._undo_deleted.__get__(me3, FakeSelf)
+me3._undo_where = _DT._undo_where.__get__(me3, FakeSelf)
+_answers[:] = ["4", "delta", "d"]
+
+me3.add_row()
+check("207 the added row is on the server", [r[0] for r in rows()], [1, 2, 3, 4])
+check("207 the insert is remembered by its key", me3._undo, {"inserted": (["id"], ["4"])})
+check("207 undo is armed after an add", me3.undo_b.isEnabled(), True)
+
+me3.undo_last_edit()
+check("207 the added row is gone again", [r[0] for r in rows()], [1, 2, 3])
+check("207 the status says the added row was removed", "removed again" in me3.msg.text(), True)
+check("207 the insert record is spent", me3._undo, None)
+check("207 the history line names the insert undo", [h for h in me3.panel.hist if "undo insert" in h], ["-- undo insert t"])
+
+# a key the server fills in cannot be matched: it must say so, not claim success
+me4 = FakeSelf(b, rows())
+me4._undo = {"inserted": (["id"], ["999"])}
+me4.undo_last_edit = _DT.undo_last_edit.__get__(me4, FakeSelf)
+me4._undo_inserted = _DT._undo_inserted.__get__(me4, FakeSelf)
+me4.undo_last_edit()
+check("207 a key that matches nothing says so", "not found by that key" in me4.msg.text(), True)
+
 print()
 if fails:
     print("FAILED (%d): %s" % (len(fails), "; ".join(fails)))

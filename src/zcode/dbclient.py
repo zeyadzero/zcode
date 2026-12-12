@@ -1980,10 +1980,39 @@ class DataTab(QWidget):
 
         self._bg_run(work, done)
 
+    def _undo_inserted(self, rec):
+        """Delete the row this tab inserted, matched on the key the add dialog asked for."""
+        cols, vals = rec["inserted"]
+        b, table = self.backend, self.table
+
+        def work():
+            with b._lock:
+                return b.delete_row(table, list(cols), list(vals))
+
+        def done(kind, data):
+            if kind == "err":
+                self.msg.setText(T("خطأ | error: %s" % data))
+                return
+            self._undo = None
+            self.undo_b.setEnabled(False)
+            if data == 1:
+                self.panel.record_history("-- undo insert %s" % table)
+                self._pending_msg = T("تم الرجوع ✓ الصف اتشال تاني | added row removed again")
+            else:
+                # a key the server filled in (serial/identity) cannot be matched here, and
+                # saying so is better than a silent success that removed nothing
+                self._pending_msg = T("الصف اللي اتضاف مش موجود بالمفتاح ده (%d) | "
+                                      "the added row was not found by that key (%d)" % (data, data))
+            self.reload()
+
+        self._bg_run(work, done)
+
     def undo_last_edit(self):
         """Put back the cell values the last Save wrote over. One level: the record is
         dropped once it is used, and it covers cell edits saved from this tab only."""
         rec = self._undo
+        if rec and rec.get("inserted"):
+            return self._undo_inserted(rec)
         if rec and rec.get("deleted"):
             return self._undo_deleted(rec)
         if not rec or not rec.get("rows"):
@@ -2099,6 +2128,15 @@ class DataTab(QWidget):
             if kind == "err":
                 self.msg.setText(T("خطأ | error: %s" % data))
                 return
+            # row 207: an added row was the one write with no way back. The add dialog asks
+            # for every column, so the key values the user typed are the row's identity and
+            # undo can delete exactly that row again.
+            keys = list(self._pk or self._cols)
+            self._undo = {"inserted": (keys, [vals.get(k) for k in keys])}
+            self._redo = None
+            self.undo_b.setEnabled(True)
+            if getattr(self, "redo_b", None) is not None:
+                self.redo_b.setEnabled(False)
             self.reload()
 
         self._bg_run(work, done)
