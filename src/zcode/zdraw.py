@@ -689,7 +689,10 @@ class DrawCanvas(QGraphicsView):
             super().keyPressEvent(ev)
 
     def contextMenuEvent(self, ev):
-        item = self.itemAt(ev.pos())
+        self._build_context_menu(self.itemAt(ev.pos())).exec_(ev.globalPos())
+
+    def _build_context_menu(self, item):
+        """Row 162: built here, shown by contextMenuEvent, so a rig can press the real actions."""
         menu = QMenu(self)
         if isinstance(item, ShapeItem):
             menu.addAction(T("rename | إعادة تسمية"), lambda: self.panel.rename_item(item))
@@ -717,7 +720,7 @@ class DrawCanvas(QGraphicsView):
             menu.addSeparator()
             menu.addAction(T("zoom fit | ملاءمة"), self.panel.zoom_fit)
             menu.addAction("zoom reset 100% | إعادة التكبير ١٠٠٪", lambda: self.resetTransform())
-        menu.exec_(ev.globalPos())
+        return menu
 
 
 TEMPLATES = {

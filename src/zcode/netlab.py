@@ -275,7 +275,10 @@ class NetCanvas(QGraphicsView):
         super().mouseDoubleClickEvent(ev)
 
     def contextMenuEvent(self, ev):
-        item = self.itemAt(ev.pos())
+        self._build_context_menu(self.itemAt(ev.pos())).exec_(ev.globalPos())
+
+    def _build_context_menu(self, item):
+        """Row 162: built here, shown by contextMenuEvent, so a rig can press the real actions."""
         menu = QMenu(self)
         if isinstance(item, DeviceItem):
             n = item.dev_name
@@ -293,7 +296,7 @@ class NetCanvas(QGraphicsView):
             menu.addAction(T("delete cable | حذف الكابل"), lambda: self.panel.delete_link(item))
         else:
             menu.addAction(T("delete selected | حذف المحدد"), self.panel.delete_selected)
-        menu.exec_(ev.globalPos())
+        return menu
 
     def keyPressEvent(self, ev):
         if ev.key() == Qt.Key_Delete:
