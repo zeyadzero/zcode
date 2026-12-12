@@ -2751,8 +2751,6 @@ class DBPanel(QWidget):
         undo_w = QWidget()
         ul = QVBoxLayout(undo_w)
         self.undo_list = QTreeWidget()
-        self.undo_list.setHeaderLabels([T("What was dropped | اللي اتحذف"),
-                                        T("Back with | يترجع بـ")])
         ul.addWidget(self.undo_list)
         urow = QHBoxLayout()
         self.undo_btn = QPushButton(T("undo | تراجع"))
@@ -4048,6 +4046,10 @@ class DBPanel(QWidget):
     def refresh_undo(self):
         """List what this window can still put back."""
         from zcode import dbstudio
+        # the labels are set here, not once at construction: this tab fills after the window
+        # is already in Arabic, and a label built at construction keeps the old language
+        self.undo_list.setHeaderLabels([T("What was dropped | اللي اتحذف"),
+                                        T("Back with | يترجع بـ")])
         self.undo_list.clear()
         for entry in reversed(dbstudio.UNDO_LOG):
             it = QTreeWidgetItem([str(entry.get("what", "")),
