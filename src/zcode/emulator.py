@@ -673,22 +673,20 @@ class EmulatorView(QWidget):
         self.update()
 
     def _menu(self, gpos):
+        self._build_menu().exec_(gpos)
+
+    def _build_menu(self):
+        """Row 162: built here, shown by _menu, and every action carries its own callback, so a
+        rig can press it instead of waiting for exec_ to come back with a choice."""
         m = QMenu(self)
-        a_copy = m.addAction(T("Copy | نسخ"))
+        a_copy = m.addAction(T("Copy | نسخ"), self.copy)
+        a_copy.setData("copy")
         a_copy.setEnabled(bool(self.selected_text()))
-        a_paste = m.addAction(T("Paste | لصق"))
-        a_all = m.addAction(T("Select all | تحديد الكل"))
+        m.addAction(T("Paste | لصق"), self.paste).setData("paste")
+        m.addAction(T("Select all | تحديد الكل"), self.select_all).setData("all")
         m.addSeparator()
-        a_clear = m.addAction(T("Clear | مسح"))
-        act = m.exec_(gpos)
-        if act is a_copy:
-            self.copy()
-        elif act is a_paste:
-            self.paste()
-        elif act is a_all:
-            self.select_all()
-        elif act is a_clear:
-            self.send.emit(b"\x0c")
+        m.addAction(T("Clear | مسح"), lambda: self.send.emit(b"\x0c")).setData("clear")
+        return m
 
     def wheelEvent(self, ev):
         dy = ev.angleDelta().y()

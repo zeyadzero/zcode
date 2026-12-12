@@ -488,11 +488,15 @@ class Edge(QGraphicsItem):
             p.drawText(QPointF(mid.x(), mid.y() - 6), self.label)
 
     def mouseDoubleClickEvent(self, ev):
+        self._build_style_menu().exec_(ev.screenPos())
+
+    def _build_style_menu(self):
+        """Row 162: built here, shown by the double click, so a rig can press a style."""
         menu = QMenu()
         for s in ("straight", "ortho", "curved"):
             menu.addAction("style: " + s, lambda st=s: self._set_style(st))
         menu.addAction(T("edit label | تسمية الوصلة"), self._edit_label)
-        menu.exec_(ev.screenPos())
+        return menu
 
     def _set_style(self, st):
         self.style = st
