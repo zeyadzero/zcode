@@ -13,6 +13,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
+sys.path.insert(0, HERE)
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PyQt5.QtCore import QSettings  # noqa: E402
@@ -25,44 +26,24 @@ from zcode.mainwindow import MainWindow  # noqa: E402
 AR = re.compile(r"[\u0600-\u06FF]")
 BIDI = re.compile("[\u200e\u200f\u202a-\u202e\u2066-\u2069]")
 
+# --- row 217 runs in parts: one call here is capped at ~120 s and the full walk needs more.
+# R217_ONLY="5,6,7,8,9" runs only those stages; each run writes what it collected to
+# /tmp/r217/part-<stages>.txt and test/r217_combine.py counts over all parts together.
+_ONLY = set(int(x) for x in os.environ.get("R217_ONLY", "").replace(",", " ").split()
+            if x.strip().isdigit())
 
-def clean(t):
-    """Qt inserts bidi marks around Latin inside Arabic; they are not part of the text a person sees."""
-    return BIDI.sub("", t)
 
+class _Skip(Exception):
+    pass
+
+
+def _skip(n):
+    return bool(_ONLY) and n not in _ONLY
+
+
+
+from r217_pairs import PAIRS, prefix, clean  # noqa: E402
 # The 30 distinct pair literals added by the five batches the row names.
-PAIRS = [
-    "listen port: | منفذ الاستماع:",
-    "peer pubkey: | مفتاح الطرف:",
-    "datasource uid: | معرّف مصدر البيانات:",
-    "YAML syntax check | فحص صيغة YAML",
-    "document (JSON) | مستند (JSON)",
-    "zoom reset 100% | إعادة التكبير ١٠٠٪",
-    "schema error: %s | خطأ في المخطط: %s",
-    "USE failed: %s | فشل USE: %s",
-    "+%d / -%d / %d unchanged lines | +%d / -%d / %d سطر بدون تغيير",
-    "HTTP %d — %d bytes | HTTP %d — %d بايت",
-    "error: %s | خطأ: %s",
-    "method (btree/hash/gin) | الطريقة (btree/hash/gin)",
-    "* = all namespaces | * = كل النطاقات",
-    "up ✓ | شغّال ✓",
-    "down ✗ | واقف ✗",
-    "→ %s → %s (ttl %s) | → %s → %s (مدة %s)",
-    "✓ deliver at %s | ✓ يوصل عند %s",
-    "✗ drop at %s (%s) | ✗ يسقط عند %s (%s)",
-    "✗ loop at %s | ✗ لفة عند %s",
-    "Root | الجذر",
-    "input: a URL or text, or key=value lines for join | المدخل: رابط أو نص، أو أسطر key=value للدمج",
-    "Subject: %s\\nIssuer: %s\\nValid: %s → %s  %s | الموضوع: %s\\nالمُصدر: %s\\nصالح: %s → %s  %s",
-    "~$%.2f / month%s | ~$%.2f / شهر%s",
-    "%s  |  %d x %d px  |  %d bytes | %s  |  %d x %d px  |  %d بايت",
-    "querying %s ... | جارٍ الاستعلام من %s ...",
-    "%d machine(s). | %d ماكينة.",
-    "zoom %d%% | تكبير %d%%",
-    "%s%s   [%s · ns %s] | %s%s   [%s · نطاق %s]",
-    "+ Markdown | + ماركداون",
-    "Shell: | الشل:",
-]
 
 fails = []
 
@@ -143,14 +124,6 @@ en_hay = clean("\n".join(en_texts))
 print("   widgets' texts collected: %d in Arabic, %d in English" % (len(ar_texts), len(en_texts)))
 
 
-def prefix(side):
-    """The longest run of literal text between placeholders -- what must be on screen verbatim.
-
-    A pair like "+%d / -%d / %d unchanged lines" has no useful text before its first placeholder,
-    so the matcher takes the longest literal chunk instead of the head of the string.
-    """
-    chunks = [c.strip() for c in re.split(r"%[-+ #0-9.]*[a-zA-Z]|\\n", side)]
-    return [c for c in chunks if len(c) >= 3]
 
 
 # ---- stage 2: the pairs whose page the tab walk does not build (they need a click, a live
@@ -205,6 +178,8 @@ print("   stage 2 added %d texts" % len(direct_texts))
 # ---- stage 3: the pairs that only appear once the panel has real data ----
 data_texts_ar, data_texts_en = [], []
 try:
+    if _skip(3):
+        raise _Skip()
     import tempfile
     from zcode.diffpanel import FileDiffPage
     d = tempfile.mkdtemp(prefix="r217-")
@@ -228,6 +203,8 @@ print("   stage 3 added %d Arabic and %d English texts" % (len(data_texts_ar), l
 # ---- stage 4: the certificate summary needs a real certificate ----
 cert_texts_ar, cert_texts_en = [], []
 try:
+    if _skip(4):
+        raise _Skip()
     import subprocess, tempfile as _tf, time as _time
     d4 = _tf.mkdtemp(prefix="r217cert-")
     key = os.path.join(d4, "k.pem"); crt = os.path.join(d4, "c.pem")
@@ -260,6 +237,8 @@ print("   stage 4 added %d Arabic and %d English texts" % (len(cert_texts_ar), l
 # ---- stage 5: the HTTP client needs a real response ----
 http_texts_ar, http_texts_en = [], []
 try:
+    if _skip(5):
+        raise _Skip()
     import http.server, threading, socket, functools, time as _t2
     from zcode.httpclient import HttpClient
     body = b'{"ok": true, "note": "zcode"}'
@@ -299,6 +278,8 @@ print("   stage 5 added %d Arabic and %d English texts" % (len(http_texts_ar), l
 # ---- stage 6: netlab's packet-flow lines need a real ping over the demo topology ----
 net_texts_ar, net_texts_en = [], []
 try:
+    if _skip(6):
+        raise _Skip()
     from PyQt5.QtWidgets import QInputDialog as _QID
     from zcode.netlab import NetLabPanel
     for lang, bucket in (("ar", net_texts_ar), ("en", net_texts_en)):
@@ -321,6 +302,8 @@ print("   stage 6 added %d Arabic and %d English texts" % (len(net_texts_ar), le
 # ---- stage 7: the error branches (a dead port for the HTTP client, a backend that refuses USE) ----
 err_texts_ar, err_texts_en = [], []
 try:
+    if _skip(7):
+        raise _Skip()
     import socket as _sk, time as _t3
     from zcode.httpclient import HttpClient as _HC
     dead = _sk.socket(); dead.bind(("127.0.0.1", 0)); dead_port = dead.getsockname()[1]; dead.close()
@@ -377,6 +360,8 @@ en_hay += "\n" + clean("\n".join(err_texts_en))
 # ---- stage 8: the kubectx context menu needs a kubeconfig, not a cluster ----
 kub_texts_ar, kub_texts_en = [], []
 try:
+    if _skip(8):
+        raise _Skip()
     import tempfile as _tf2
     from PyQt5.QtWidgets import QMenu
     from zcode.kubectx import ContextBar
@@ -411,6 +396,8 @@ print("   stage 8 added %d Arabic and %d English texts" % (len(kub_texts_ar), le
 more_ar, more_en = [], []
 # zdraw is driven separately: DrawPanel() hangs under this harness (no window shown yet)
 try:
+    if _skip(9):
+        raise _Skip()
     from PyQt5.QtWidgets import QComboBox as _QCB
     from zcode.multiserver import MultiServerPanel
     for lang, bucket in (("ar", more_ar), ("en", more_en)):
@@ -437,6 +424,15 @@ except Exception as e:
 ar_hay += "\n" + clean("\n".join(more_ar))
 en_hay += "\n" + clean("\n".join(more_en))
 print("   stage 9 added %d Arabic and %d English texts" % (len(more_ar), len(more_en)))
+
+if _ONLY:
+    _d = "/tmp/r217"
+    os.makedirs(_d, exist_ok=True)
+    _key = "-".join(str(x) for x in sorted(_ONLY))
+    open(os.path.join(_d, "part-%s.ar.txt" % _key), "w", encoding="utf-8").write(ar_hay)
+    open(os.path.join(_d, "part-%s.en.txt" % _key), "w", encoding="utf-8").write(en_hay)
+    print("   part %s written: %d AR chars, %d EN chars" % (_key, len(ar_hay), len(en_hay)))
+    sys.exit(0)
 
 missing = []
 checked = []
