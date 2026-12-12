@@ -8,7 +8,7 @@ import os
 import re
 
 from PyQt5.QtCore import QRectF, QSizeF, Qt, QUrl
-from PyQt5.QtGui import QColor, QPageSize, QPainter, QTextDocument
+from PyQt5.QtGui import QColor, QImage, QPageSize, QPainter, QTextDocument
 from PyQt5.QtPrintSupport import QPrinter
 from PyQt5.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit,
                              QPlainTextEdit, QPushButton, QSpinBox, QSplitter, QListWidget,
@@ -121,7 +121,19 @@ class _PdfWritePage(QWidget):
             # a tight marker column: the default leaves the bullet far from its text
             d.setIndentWidth(16)
             # images in the markdown are file paths relative to the document's folder
-            d.setBaseUrl(QUrl.fromLocalFile(os.path.dirname(os.path.abspath(self._base or ".")) + "/"))
+            base = os.path.dirname(os.path.abspath(self._base or ".")) + "/"
+            d.setBaseUrl(QUrl.fromLocalFile(base))
+            # QTextDocument will not read a local image by itself when the text came from
+            # markdown: the resource has to be handed to it, or the picture is silently dropped
+            for rel in re.findall(r"!\[[^\]]*\]\(([^)\s]+)", chunk):
+                path = rel if os.path.isabs(rel) else os.path.join(base, rel)
+                if os.path.isfile(path):
+                    _im = QImage(path)
+                    # the document asks for the URL it resolved against its base, so the
+                    # resource is registered under that key as well as the bare name
+                    for key in (QUrl(rel), QUrl.fromLocalFile(os.path.abspath(path)),
+                                QUrl.fromLocalFile(path)):
+                        d.addResource(QTextDocument.ImageResource, key, _im)
             docs.append(d)
         return docs or [QTextDocument()]
 
