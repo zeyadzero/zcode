@@ -2671,6 +2671,9 @@ class _ConnLabel(QLabel):
 
 # the plan statement per engine, in one place: the dialog reads the same JSON shape from both
 PLAN_SQL = {"MariaDB": "EXPLAIN FORMAT=JSON ", "PostgreSQL": "EXPLAIN (FORMAT JSON) "}
+# ANALYZE really runs the statement, so it is only used for a SELECT: an UPDATE analysed by
+# accident would change the user's data. MariaDB spells it ANALYZE FORMAT=JSON, not EXPLAIN.
+PLAN_SQL_ANALYZE = {"MariaDB": "ANALYZE FORMAT=JSON ", "PostgreSQL": "EXPLAIN (ANALYZE, FORMAT JSON) "}
 
 
 class DBPanel(QWidget):
@@ -3781,6 +3784,16 @@ class DBPanel(QWidget):
                     "Plans": []}
             if t.get("key"):
                 node["Index Name"] = t.get("key")
+            # ANALYZE FORMAT=JSON adds the measured side; the dialog already has a column for
+            # it. A table node reports r_table_time_ms and r_other_time_ms rather than one
+            # total, so the two are added; the query_block carries its own r_total_time_ms.
+            if t.get("r_total_time_ms") is not None:
+                node["Actual Total Time"] = t.get("r_total_time_ms")
+            elif t.get("r_table_time_ms") is not None or t.get("r_other_time_ms") is not None:
+                node["Actual Total Time"] = (float(t.get("r_table_time_ms") or 0)
+                                             + float(t.get("r_other_time_ms") or 0))
+            if t.get("r_rows") is not None:
+                node["Actual Rows"] = t.get("r_rows")
             return node
 
         def walk(obj, out):
@@ -3813,6 +3826,8 @@ class DBPanel(QWidget):
         if isinstance(qb, dict):
             if qb.get("cost") is not None:
                 root["Total Cost"] = qb.get("cost")
+            if qb.get("r_total_time_ms") is not None:
+                root["Actual Total Time"] = qb.get("r_total_time_ms")
             walk(qb, root)
         return root
 
@@ -3836,7 +3851,10 @@ class DBPanel(QWidget):
         def work():
             try:
                 with b._lock:
-                    _c, rows, _m = b.execute(PLAN_SQL["MariaDB" if mariadb else "PostgreSQL"] + q)
+                    engine = "MariaDB" if mariadb else "PostgreSQL"
+                    analyse = q.lstrip().lower().startswith(("select", "with"))
+                    _c, rows, _m = b.execute(
+                        (PLAN_SQL_ANALYZE if analyse else PLAN_SQL)[engine] + q)
                 holder["rows"] = rows
             except Exception as e:
                 holder["err"] = "%s" % e
