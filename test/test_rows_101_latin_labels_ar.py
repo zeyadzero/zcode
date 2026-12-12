@@ -258,6 +258,10 @@ print("  distinct Latin words inside Arabic text: %d" % len(word_count))
 for w, n in sorted(word_count.items(), key=lambda kv: (-kv[1], kv[0]))[:120]:
     print("     %-28s x%d" % (w, n))
 
+print("  labels with words left:")
+for (where, text), (_, bad) in sorted(mixed.items())[:40]:
+    print("     %-22s %-58r %s" % (where, text[:54], bad[:5]))
+
 print()
 print("RESULT %d distinct / %d occurrences" % (len(found), total))
 sys.exit(0 if total == 0 else 1)
