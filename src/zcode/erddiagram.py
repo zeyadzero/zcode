@@ -107,6 +107,13 @@ class ErdDslPage(QWidget):
         self.scene._columns = cols
         # erdcanvas draws (table, col, ref_table, ref_col); the relation glyph is ours
         self.scene._fks = [(t, c, rt, rc) for t, c, rt, rc, _rel in fks]
+        # row 197: the pairs a join table stands for, so the scene can draw one N:N line
+        from . import erddsl as _E
+        try:
+            self.scene.m2m_pairs = _E.many_to_many({"tables": model["tables"], "order": order,
+                                                    "fks": fks})
+        except Exception:
+            self.scene.m2m_pairs = []
         self.scene.show_tables(order)
         self.fit()
         n_cols = sum(len(c) for c in cols.values())

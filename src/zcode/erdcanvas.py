@@ -13,7 +13,7 @@ import json
 import os
 
 from PyQt5.QtCore import Qt, QRectF, QPointF
-from PyQt5.QtGui import QColor, QPainter, QPen, QFont, QPolygonF, QImage
+from PyQt5.QtGui import QColor, QPainter, QPen, QFont, QPolygonF, QImage, QBrush
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QComboBox,
                              QGraphicsView, QGraphicsScene, QGraphicsItem, QGraphicsTextItem,
                              QFileDialog, QLabel)
@@ -197,6 +197,68 @@ class Edge(QGraphicsItem):
         p.drawText(mid + QPointF(4, -4), label)
 
 
+class M2MEdge(QGraphicsItem):
+    """Row 197: one dashed line between the two ends of a join table, marked N:N.
+
+    The two real foreign keys stay drawn (they are true); this is the relation the model
+    actually means, and without it the picture reads as two unrelated one-to-manys.
+    """
+
+    def __init__(self, left_box, right_box, junction_name):
+        super().__init__()
+        self.left, self.right, self.junction_name = left_box, right_box, junction_name
+        self.setZValue(-2)          # under the boxes and under the real edges
+        self.setFlag(self.ItemIsSelectable, False)
+
+    def label(self):
+        return "N:N"
+
+    def _ends(self):
+        """Where the line leaves one box and meets the other: on the box edges, not the
+        centres, or the line runs underneath both boxes and nobody sees it."""
+        ra = self.left.sceneBoundingRect()
+        rb = self.right.sceneBoundingRect()
+        a, b = ra.center(), rb.center()
+
+        def edge(rect, toward):
+            cx, cy = rect.center().x(), rect.center().y()
+            dx, dy = toward.x() - cx, toward.y() - cy
+            if dx == 0 and dy == 0:
+                return toward
+            hw, hh = rect.width() / 2.0, rect.height() / 2.0
+            sx = hw / abs(dx) if dx else float("inf")
+            sy = hh / abs(dy) if dy else float("inf")
+            k = min(sx, sy)
+            return QPointF(cx + dx * k, cy + dy * k)
+
+        return edge(ra, b), edge(rb, a)
+
+    def boundingRect(self):
+        a, b = self._ends()
+        return QRectF(a, b).normalized().adjusted(-30, -18, 30, 18)
+
+    def paint(self, p, opt, widget=None):
+        a, b = self._ends()
+        pen = QPen(_on_accent())
+        pen.setStyle(Qt.DashLine)
+        pen.setWidthF(2.0)
+        pen.setDashPattern([4.0, 3.0])      # explicit: a hairline dash reads as solid
+        p.setPen(pen)
+        p.drawLine(a, b)
+        mid = (a + b) / 2
+        # the label sits on the line, with its own patch behind it: above the line is the
+        # box header, and under the boxes (this item is behind them) nothing would be seen
+        box = QRectF(mid.x() - 20, mid.y() - 8, 40, 16)
+        p.fillRect(box, QBrush(_pal()["bg"] if isinstance(_pal(), dict) and "bg" in _pal()
+                               else QColor("#101418")))
+        f = p.font()
+        f.setBold(True)
+        f.setPointSizeF(max(9.0, f.pointSizeF()))
+        p.setFont(f)
+        p.setPen(QPen(QColor(255, 255, 255, 235)))   # readable on the patch in both themes
+        p.drawText(box, Qt.AlignCenter, self.label())
+
+
 class ErdScene(QGraphicsScene):
     """Owns the boxes/edges for one connection's schema."""
 
@@ -208,6 +270,7 @@ class ErdScene(QGraphicsScene):
         self._all_tables = []
         self._columns = {}
         self._fks = []
+        self.m2m = []
         self.backend = None
 
     def load(self, backend, conn_key):
@@ -248,10 +311,23 @@ class ErdScene(QGraphicsScene):
                 e = Edge(self.boxes[t], c, self.boxes[rt], rc)
                 self.addItem(e)
                 self.edges.append(e)
+        self.m2m = []
+        try:
+            from . import erddsl as _E
+            for left, junction, right in getattr(self, "m2m_pairs", []):
+                if left in self.boxes and right in self.boxes:
+                    me = M2MEdge(self.boxes[left], self.boxes[right], junction)
+                    self.addItem(me)
+                    self.m2m.append(me)
+        except Exception:
+            pass
         self.update_edges()
 
     def update_edges(self):
         for e in self.edges:
+            e.prepareGeometryChange()
+            e.update()
+        for e in getattr(self, "m2m", []):
             e.prepareGeometryChange()
             e.update()
 
