@@ -404,3 +404,8 @@
 - `tools/theme_matrix.py`: reads `theme.THEMES` and `langregistry.LANGS`, computes WCAG contrast of 8 token colours against each theme's own editor_bg, rewrites `/downloads/theme-matrix.md`. `--check` fails on a missing key or a colour under 3.0.
 - Today: 16 themes x 55 languages, 0 missing keys, 0 colours below 3.0. Red proved by deleting `keyword` from the first theme: `missing keys: 1`, rc=1.
 - `test/test_rows_74_theme_matrix.py`: 6 checks / 0 failures.
+
+## 03:53 — row 198 CLOSED: JSON graph exports (PNG/SVG), takes a drop, keeps its folds
+- `jsongraph.JsonGraph`: `export_image()` renders the scene to PNG or SVG by extension through the shared save box; `setAcceptDrops` + `dragEnterEvent`/`dropEvent` open a dropped `.json`; `open_path()` is the one path both the dialog and the drop use.
+- `draw()` used to reset `_collapsed`, so every Draw press unfolded the document; the folds are keyed by JSON path and now survive a redraw.
+- `test/test_rows_198_graph_export.py` (10 checks): PNG 15,735 bytes, valid SVG, dropped file opened and drawn, a fold takes 38 items to 23 and keeps 23 after another Draw. Red on the old code: export and drop do not exist.

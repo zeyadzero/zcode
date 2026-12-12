@@ -108,6 +108,7 @@ class JsonGraph(QWidget):
         self._edges = []
         self._data = None
         self._collapsed = set()
+        self.setAcceptDrops(True)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(6, 6, 6, 6)
         hint = QLabel(
@@ -128,6 +129,11 @@ class JsonGraph(QWidget):
         self.draw_b.setObjectName("accent")
         self.draw_b.clicked.connect(self.draw)
         row.addWidget(self.draw_b)
+        # Row 198: the graph could only be looked at. It now exports as PNG or SVG, and it takes a
+        # file dropped on the page, not only one picked from the dialog.
+        self.export_b = QPushButton(T("صدّر صورة | export image"))
+        self.export_b.clicked.connect(self.export_image)
+        row.addWidget(self.export_b)
         self.find_e = QLineEdit()
         self.find_e.setPlaceholderText("ابحث في المفاتيح والقيم | search keys and values")
         self.find_e.returnPressed.connect(self.find)
@@ -160,6 +166,79 @@ class JsonGraph(QWidget):
         set_textT(self.status, "لا يوجد رسم بعد | nothing drawn yet")
 
     # -- input ---------------------------------------------------------
+    def dragEnterEvent(self, ev):
+        if ev.mimeData().hasUrls():
+            ev.acceptProposedAction()
+
+    def dropEvent(self, ev):
+        for u in ev.mimeData().urls():
+            path = u.toLocalFile()
+            if path and path.lower().endswith(".json"):
+                self.open_path(path)
+                ev.acceptProposedAction()
+                return
+        set_textT(self.status, "الإفلات بياخد ملف .json بس | a drop takes a .json file only")
+
+    def open_path(self, path):
+        """Open one JSON file by path: the dialog and a drop both land here."""
+        try:
+            size = os.path.getsize(path)
+        except OSError as e:
+            set_textT(self.status, "تعذّرت قراءة %s: %s | could not read %s: %s" % (path, e, path, e))
+            return None
+        if size > MAX_BYTES:
+            set_textT(self.status, "الملف أكبر من السقف | the file is above the cap")
+            return None
+        try:
+            with open(path, encoding="utf-8", errors="replace") as fh:
+                text = fh.read()
+        except OSError as e:
+            set_textT(self.status, "تعذّرت قراءة %s: %s | could not read %s: %s" % (path, e, path, e))
+            return None
+        self.text.setPlainText(text)
+        self.draw()
+        return path
+
+    def export_image(self, path=None):
+        """The drawing as a PNG or an SVG (row 198)."""
+        from PyQt5.QtCore import QRectF, QSize
+        from PyQt5.QtGui import QImage, QPainter
+        if not self.scene.items():
+            set_textT(self.status, "مفيش رسم يتصدّر | nothing drawn to export")
+            return None
+        if not path:
+            path, _f = QFileDialog.getSaveFileName(self, T("صدّر الرسم | export the drawing"),
+                                                   "graph.png", "PNG (*.png);;SVG (*.svg)")
+        if not path:
+            return None
+        rect = self.scene.itemsBoundingRect().adjusted(-20, -20, 20, 20)
+        try:
+            if path.lower().endswith(".svg"):
+                from PyQt5.QtSvg import QSvgGenerator
+                gen = QSvgGenerator()
+                gen.setFileName(path)
+                gen.setSize(QSize(int(rect.width()), int(rect.height())))
+                gen.setViewBox(QRectF(0, 0, rect.width(), rect.height()))
+                gen.setTitle("Z Code JSON graph")
+                p = QPainter(gen)
+                self.scene.render(p, QRectF(0, 0, rect.width(), rect.height()), rect)
+                p.end()
+            else:
+                img = QImage(int(rect.width()), int(rect.height()), QImage.Format_ARGB32)
+                img.fill(Qt.white)
+                p = QPainter(img)
+                self.scene.render(p, QRectF(0, 0, rect.width(), rect.height()), rect)
+                p.end()
+                if not img.save(path, "PNG"):
+                    set_textT(self.status, "فشل حفظ الصورة | the image was not saved")
+                    return None
+        except Exception as e:
+            set_textT(self.status, "فشل التصدير: %s | export failed: %s" % (e, e))
+            return None
+        from .savefeedback import saved
+        saved(self, path, note=T("الرسم اتصدّر | the drawing was exported"))
+        return path
+
     def open_file(self):
         p, _f = QFileDialog.getOpenFileName(self, T("افتح ملف JSON | open a JSON file"),
                                            os.path.expanduser("~"), "JSON (*.json);;All files (*)")
@@ -201,7 +280,8 @@ class JsonGraph(QWidget):
                       % (e.lineno, e.colno, e.msg, e.lineno, e.colno, e.msg))
             return
         self._data = data
-        self._collapsed = set()
+        # Row 198: the folds are keyed by JSON path, so a redraw keeps them; clearing them here
+        # meant every Draw press unfolded the whole document again.
         self._render()
 
     def _render(self):
