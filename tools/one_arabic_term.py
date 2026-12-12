@@ -23,7 +23,13 @@ for name in sorted(os.listdir(SRC)):
     except (OSError, UnicodeDecodeError):
         continue
     for i, line in enumerate(text.splitlines(), 1):
-        for en, ar in PAIR.findall(line):
+        for _m in PAIR.finditer(line):
+            # a pair that starts after a "#" on the same line is an example in a comment,
+            # not a string the app shows: counting it invents a second rendering for a term
+            # nobody translates (langregistry's "# \"English | عربي\"" did exactly that).
+            if "#" in line[: _m.start()]:
+                continue
+            en, ar = _m.group(1), _m.group(2)
             en = en.strip()
             ar = ar.strip()
             # a "|" inside either side is not a pair boundary: those lines are format
