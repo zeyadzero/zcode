@@ -2669,6 +2669,10 @@ class _ConnLabel(QLabel):
             self._conn_inset()
 
 
+# the plan statement per engine, in one place: the dialog reads the same JSON shape from both
+PLAN_SQL = {"MariaDB": "EXPLAIN FORMAT=JSON ", "PostgreSQL": "EXPLAIN (FORMAT JSON) "}
+
+
 class DBPanel(QWidget):
     def __init__(self, parent=None):
         super().__init__()
@@ -3757,6 +3761,61 @@ class DBPanel(QWidget):
 
         self._start_bg(tab, b, work)
 
+    @staticmethod
+    def mariadb_plan(doc):
+        """MariaDB/MySQL EXPLAIN FORMAT=JSON -> the same node shape the plan dialog draws.
+
+        MariaDB nests the steps differently from PostgreSQL: a query_block holds a table, a
+        nested_loop list, or a wrapper (ordering_operation, grouping_operation, filesort,
+        duplicates_removal) that holds the next thing down. This walks that and hands back one
+        root node, so the dialog needs no second renderer (row 138).
+        """
+        WRAP = ("ordering_operation", "grouping_operation", "filesort",
+                "duplicates_removal", "union_result", "materialized")
+
+        def table_node(t):
+            node = {"Node Type": t.get("access_type") or "table",
+                    "Relation Name": t.get("table_name") or "",
+                    "Plan Rows": t.get("rows", ""),
+                    "Total Cost": t.get("cost", ""),
+                    "Plans": []}
+            if t.get("key"):
+                node["Index Name"] = t.get("key")
+            return node
+
+        def walk(obj, out):
+            """Walk whatever MariaDB nested here.
+
+            It is not one shape: a table, a nested_loop list, and wrappers whose names change
+            with the plan (ordering_operation, grouping_operation, block-nl-join, ...). Rather
+            than list the wrappers - the first version did, and lost the second table of a
+            block-nl-join join - any dict below a step becomes a node, and a node with nothing
+            under it is dropped so the tree has no empty branches.
+            """
+            if not isinstance(obj, dict):
+                return
+            if "table" in obj:
+                out["Plans"].append(table_node(obj["table"]))
+            for k, v in obj.items():
+                if k == "table":
+                    continue
+                if isinstance(v, dict):
+                    child = {"Node Type": k, "Plans": []}
+                    walk(v, child)
+                    if child["Plans"]:
+                        out["Plans"].append(child)
+                elif isinstance(v, list) and k == "nested_loop":
+                    for step in v:
+                        walk(step, out)
+
+        root = {"Node Type": "query_block", "Plans": []}
+        qb = doc.get("query_block") if isinstance(doc, dict) else None
+        if isinstance(qb, dict):
+            if qb.get("cost") is not None:
+                root["Total Cost"] = qb.get("cost")
+            walk(qb, root)
+        return root
+
     def plan_tree(self, tab):
         """A drawn plan: EXPLAIN (FORMAT JSON) as a tree, one node per plan step."""
         import threading
@@ -3767,16 +3826,17 @@ class DBPanel(QWidget):
         q = tab.query_text()
         if not q:
             return
-        if b.kind != "PostgreSQL":
-            set_textT(self.status, T("شجرة الخطة على PostgreSQL فقط | "
-                                     "the plan tree is PostgreSQL only"))
+        mariadb = str(b.kind) in ("MySQL", "MariaDB")
+        if b.kind != "PostgreSQL" and not mariadb:
+            set_textT(self.status, T("شجرة الخطة على PostgreSQL و MariaDB/MySQL | "
+                                     "the plan tree is PostgreSQL and MariaDB/MySQL"))
             return
         holder = {}
 
         def work():
             try:
                 with b._lock:
-                    _c, rows, _m = b.execute("EXPLAIN (FORMAT JSON) " + q)
+                    _c, rows, _m = b.execute(PLAN_SQL["MariaDB" if mariadb else "PostgreSQL"] + q)
                 holder["rows"] = rows
             except Exception as e:
                 holder["err"] = "%s" % e
@@ -3795,7 +3855,10 @@ class DBPanel(QWidget):
                 doc = holder["rows"][0][0]
                 if isinstance(doc, (str, bytes)):
                     doc = json.loads(doc)
-                plan = doc[0]["Plan"] if isinstance(doc, list) else doc["Plan"]
+                if mariadb:
+                    plan = self.mariadb_plan(doc)
+                else:
+                    plan = doc[0]["Plan"] if isinstance(doc, list) else doc["Plan"]
             except Exception as e:
                 set_textT(tab.count, T("تعذّرت قراءة الخطة | cannot read the plan: %s" % e))
                 return
@@ -3838,7 +3901,7 @@ class DBPanel(QWidget):
         tree.expandAll()
         for c in range(4):
             tree.resizeColumnToContents(c)
-        hint = QLabel(T("يبقى عمود الوقت فارغًا إلا إذا نُفّذ الاستعلام بـANALYZE، وهذه الشجرة على PostgreSQL. | the time column stays empty unless the statement runs with ANALYZE, and this tree is PostgreSQL only."))
+        hint = QLabel(T("يبقى عمود الوقت فارغًا إلا إذا نُفّذ الاستعلام بـANALYZE (PostgreSQL)، أو من EXPLAIN ANALYZE (MariaDB). الشجرة على PostgreSQL و MariaDB/MySQL. | the time column stays empty unless the statement runs with ANALYZE (PostgreSQL) or EXPLAIN ANALYZE (MariaDB). The tree is PostgreSQL and MariaDB/MySQL."))
         hint.setWordWrap(True)
         lay.addWidget(hint)
         close = QPushButton()
