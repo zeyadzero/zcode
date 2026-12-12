@@ -4050,6 +4050,14 @@ class DBPanel(QWidget):
         # is already in Arabic, and a label built at construction keeps the old language
         self.undo_list.setHeaderLabels([T("What was dropped | اللي اتحذف"),
                                         T("Back with | يترجع بـ")])
+        # the object name is short and the statement is long: give the first column room to
+        # read a whole name and let the statement take the rest, instead of cutting both
+        try:
+            from PyQt5.QtWidgets import QHeaderView as _HV
+            self.undo_list.header().setSectionResizeMode(0, _HV.ResizeToContents)
+            self.undo_list.header().setSectionResizeMode(1, _HV.Stretch)
+        except Exception:
+            pass
         self.undo_list.clear()
         for entry in reversed(dbstudio.UNDO_LOG):
             it = QTreeWidgetItem([str(entry.get("what", "")),
