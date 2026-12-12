@@ -53,7 +53,7 @@ def sql_of(node, assigns):
     return None
 
 
-total, covered, missing = 0, 0, []
+total, covered, missing, exempted = 0, 0, [], []
 for name in sorted(os.listdir(SRC)):
     if not name.endswith(".py"):
         continue
@@ -83,18 +83,26 @@ for name in sorted(os.listdir(SRC)):
             continue
         body = ast.dump(fn)
         ok = any(j in body for j in JOURNAL)
-        if (name, fn.name) in EXEMPT:
+        exempt = (name, fn.name) in EXEMPT
+        if exempt:
             ok = True
         for line in hits:
             total += 1
-            if ok:
+            if exempt:
+                exempted.append((name, line, fn.name))
+            elif ok:
                 covered += 1
             else:
                 missing.append((name, line, fn.name))
 
 print("destructive execute() sites in the tree: %d" % total)
-print("on a path that journals first: %d" % covered)
+print("  journal first: %d" % covered)
+print("  exempt, with a written reason: %d" % len(exempted))
+for name, fn in sorted({(n, f) for n, _l, f in exempted}):
+    first = min(l for n, l, f in exempted if (n, f) == (name, fn))
+    print("    exempt %s()  %s:%d — %s" % (fn, name, first, EXEMPT[(name, fn)]))
 for name, line, fn in missing:
     print("  NOT JOURNALED  %s:%d  in %s()" % (name, line, fn))
-print("RESULT: %d of %d" % (covered, total))
+print("RESULT: %d journal + %d exempt = %d of %d"
+      % (covered, len(exempted), covered + len(exempted), total))
 sys.exit(1 if missing else 0)
