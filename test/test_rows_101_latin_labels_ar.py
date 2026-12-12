@@ -21,6 +21,14 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ["HOME"] = tempfile.mkdtemp(prefix="zc-101l-")
 
+# a fake docker on PATH: without one the Docker panel builds only its "not installed" line and
+# every button and header it owns never exists, which is exactly how the last count missed them.
+_fake = tempfile.mkdtemp(prefix="zc-101l-bin-")
+with open(os.path.join(_fake, "docker"), "w") as fh:
+    fh.write('#!/bin/sh\ncase "$1" in --version) echo "Docker version 27.0.0, build fake";; esac\nexit 0\n')
+os.chmod(os.path.join(_fake, "docker"), 0o755)
+os.environ["PATH"] = _fake + os.pathsep + os.environ.get("PATH", "")
+
 from PyQt5.QtWidgets import (QApplication, QLabel, QPushButton, QToolButton, QCheckBox,
                              QRadioButton, QAction, QHeaderView, QAbstractButton, QWidget)
 
