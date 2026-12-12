@@ -1213,6 +1213,35 @@ def normalize_headers(root):
                 tb.setHorizontalHeaderHidden(True)
         except Exception:
             continue
+    # a column narrower than its own header shows a fragment of the word ("يترجع ب" for
+    # "يترجع بـ"), and the panel looks finished while the name is wrong. The width is measured
+    # against the header text in the language now on, and only ever widened.
+    from PyQt5.QtWidgets import QHeaderView as _HV
+    for hv in root.findChildren(_HV):
+        try:
+            if hv.orientation() != 1:      # Qt.Horizontal == 1
+                continue
+            model = hv.model()
+            if model is None:
+                continue
+            fm = hv.fontMetrics()
+            for i in range(hv.count()):
+                text = str(model.headerData(i, 1) or "")
+                if not text.strip():
+                    continue
+                need = fm.horizontalAdvance(text) + 12
+                if hv.sectionSize(i) < need:
+                    hv.resizeSection(i, need)
+                # the minimum holds even when the panel re-fills its rows later and a plain
+                # resizeSection would be undone by the next layout pass
+                # capped: a header is short, and an uncapped minimum on one wide column makes
+                # a side panel grow a horizontal scrollbar, which is the defect this row is
+                # fixing in the first place
+                cap = min(need, 96)
+                if hv.minimumSectionSize() < cap:
+                    hv.setMinimumSectionSize(cap)
+        except Exception:
+            continue
     from PyQt5.QtWidgets import QTableWidget as _TW, QTreeWidget as _TR
     for w in list(root.findChildren(_TW)) + list(root.findChildren(_TR)):
         for i in range(w.columnCount()):
