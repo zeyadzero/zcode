@@ -357,7 +357,6 @@ class DBTree(QTreeWidget):
         self.header().setStretchLastSection(False)   # otherwise the last section is forced to the viewport
         self.header().setSectionResizeMode(0, QHeaderView.ResizeToContents)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         self.setHorizontalScrollMode(self.ScrollPerPixel)
         self._connector = None                 # name -> fresh connected DBBackend
         self._jobs = set()
