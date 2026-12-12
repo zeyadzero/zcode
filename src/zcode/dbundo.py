@@ -14,6 +14,9 @@ import re
 _SAFE = re.compile(r"^[\w.`\"\[\]]+$")
 
 
+import re
+
+
 def _table_and_where(sql):
     """(table, where-clause) of a DELETE/UPDATE, or None when it is not one we can reverse."""
     s = sql.strip().rstrip(";")
@@ -134,3 +137,31 @@ class Journal:
 
     def __len__(self):
         return len(self.entries)
+
+
+# ---- the one door -------------------------------------------------------------------------
+# 16:25 (parent, verbatim): «كل أمر هدّام يعدّي على دالة واحدة في dbundo.py، وأي حاجة تانية
+# تستخدم المنفّذ الخام تبقى خطأ في البناء». So a destructive statement reaches the server from
+# here, with its way back already written down. A call site that keeps using backend.execute()
+# for a DROP is caught by test/test_rows_16_destructive_sites.py, which names the file and line.
+
+DESTRUCTIVE_SQL = re.compile(
+    r"(DROP\s+(VIEW|PROCEDURE|FUNCTION|EVENT|SEQUENCE|TYPE|INDEX|TABLE|TRIGGER|USER|ROLE|LOGIN)"
+    r"|TRUNCATE\s+TABLE|ALTER\s+TABLE\s+[^\s\"']+\s+DROP|^\s*KILL\s|DELETE\s+FROM)", re.I)
+
+
+def record_then_run(backend, sql, what, inverse=None, irreversible=None):
+    """Run a destructive statement, with its inverse already in the journal.
+
+    inverse:       the statement(s) that put the object back
+    irreversible:  why it cannot come back (the tab shows the reason and offers no button)
+    """
+    from . import dbstudio
+    if inverse:
+        dbstudio.UNDO_LOG.append({"what": what, "inverse": list(inverse)})
+    elif irreversible:
+        dbstudio.UNDO_LOG.append({"what": what, "inverse": [], "irreversible": irreversible})
+    else:
+        raise RuntimeError(
+            "destructive statement with no way back and no reason | أمر هدّام بلا رجوع وبلا سبب: %s" % sql)
+    return backend.execute(sql)

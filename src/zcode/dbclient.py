@@ -794,6 +794,25 @@ class DBBackend:
     def delete_row(self, table, pk_cols, pk_vals):
         w, wp = self._where(list(zip(pk_cols, pk_vals)))
         sql = "DELETE FROM %s WHERE %s" % (qtable(self.kind, table), w)
+        # the row goes through the one door: its own values are read first, so the undo tab can
+        # put the row back instead of the delete being a one-way door
+        from zcode import dbundo, dbstudio
+        try:
+            # capture() reads the row back by itself, so its WHERE must carry values, not
+            # placeholders — the delete's own WHERE has %s and nothing to fill them with there
+            lit = " AND ".join("%s = %s" % (qident(self.kind, c), dbundo._literal(v))
+                               for c, v in zip(pk_cols, pk_vals))
+            entry = dbundo.capture(self, "DELETE FROM %s WHERE %s" % (qtable(self.kind, table), lit))
+            if entry and entry.get("inverse"):
+                dbstudio.UNDO_LOG.append({"what": T("row in %s | صف في %s" % (table, table)),
+                                          "inverse": list(entry["inverse"])})
+            elif entry is not None:
+                dbstudio.UNDO_LOG.append({"what": T("row in %s | صف في %s" % (table, table)),
+                                          "inverse": [],
+                                          "irreversible": T("the row was gone before it could be read "
+                                                            "| الصف كان راح قبل ما يتقرا")})
+        except Exception:
+            pass
         cur = self._db.cursor()
         cur.execute(sql, wp)
         n = cur.rowcount
