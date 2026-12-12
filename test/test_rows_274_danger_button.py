@@ -49,5 +49,25 @@ for theme in ("Z Dark", "Z Light"):
     check("%s paints it in the error colour" % theme,
           "#E58289" in block or "#C0392B" in block, block.strip()[:70])
 
+# the 59 call sites that come through ask() never say "this is destructive", so the question's
+# own words decide. These are the cases that matter: a destroy question must be read as one,
+# and an ordinary question must not be dressed up as a warning.
+from zcode.confirm import looks_destructive
+
+DESTROYS = [("Drop | حذف", "drop table users?"),
+            ("Delete | حذف", "delete this saved connection?"),
+            ("Remove repo", "تشيل الريبو x؟"),
+            ("truncate | تفريغ", "truncate the table?"),
+            ("Restore | استعادة", "restore this backup over the current database?")]
+HARMLESS = [("save value | حفظ القيمة", "save 3 rows?"),
+            ("Run | شغّل", "run this in the terminal?"),
+            ("Merge | دمج", "merge branch a into b?"),
+            ("undo | رجّع", "undo the last change?"),
+            ("Vault", "show secret values on screen?")]
+for t, b in DESTROYS:
+    check("read as destructive: %s" % t[:24], looks_destructive(t, b) is True)
+for t, b in HARMLESS:
+    check("not read as destructive: %s" % t[:24], looks_destructive(t, b) is False)
+
 print("FAILS: %s" % (", ".join(fails) if fails else "none"))
 sys.exit(1 if fails else 0)

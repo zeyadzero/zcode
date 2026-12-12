@@ -137,13 +137,37 @@ def _current_lang():
     return _CURRENT
 
 
-def ask(parent, title, body, primary=PRIMARY, secondary=SECONDARY):
-    """True when the operator confirms. Same call shape as QMessageBox.question."""
+# A question is destructive when its own words say so. This is a reading of the question the
+# caller wrote, not a guess about intent: the caller keeps control with danger=True/False.
+_DESTRUCTIVE_WORDS = (
+    "delete", "drop", "remove", "kill", "destroy", "truncate", "uninstall", "prune", "purge",
+    "overwrite", "replace", "wipe", "clear", "revoke", "discard", "erase", "format",
+    "restore", "rollback",
+    "حذف", "مسح", "إفراغ", "إنهاء", "تدمير", "إزالة", "تشيل", "تمسح", "تستبدل", "تفرّغ",
+    "استعادة", "تراجع",
+)
+
+
+def looks_destructive(title, body):
+    """True when the question's own words are about destroying something."""
+    text = ("%s %s" % (title or "", body or "")).lower()
+    return any(w in text for w in _DESTRUCTIVE_WORDS)
+
+
+def ask(parent, title, body, primary=PRIMARY, secondary=SECONDARY, danger=None):
+    """True when the operator confirms. Same call shape as QMessageBox.question.
+
+    danger=None means "read it off the question's own words": a delete/drop/remove question
+    wears the danger style and a plain "continue?" does not. A caller that knows better
+    passes True or False.
+    """
     _stub = _test_stub("question")
     if _stub is not None:
         from PyQt5.QtWidgets import QMessageBox
         return _stub(parent, title, body) == QMessageBox.Yes
-    d = AskDialog(parent, title, body, primary, secondary)
+    if danger is None:
+        danger = looks_destructive(title, body)
+    d = AskDialog(parent, title, body, primary, secondary, danger=danger)
     return d.exec_() == QDialog.Accepted
 
 OK_WORD = "OK | تمام"
