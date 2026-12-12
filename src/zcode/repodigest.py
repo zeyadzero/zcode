@@ -11,7 +11,7 @@ import subprocess
 import tempfile
 
 from PyQt5.QtCore import QThread, pyqtSignal
-from PyQt5.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QSpinBox,
+from PyQt5.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QSpinBox, QProgressBar,
                              QPlainTextEdit, QPushButton, QVBoxLayout, QWidget)
 
 from .i18n import T, set_textT
@@ -212,6 +212,12 @@ class RepoDigest(QWidget):
         self.max_total_kb.setValue(8000)
         row2.addWidget(self.max_total_kb)
         lay.addLayout(row2)
+        # row 202: a clone takes a while and the only sign of life was a status line
+        self.bar = QProgressBar()
+        self.bar.setRange(0, 0)          # indeterminate: nobody knows how long a clone takes
+        self.bar.setTextVisible(False)
+        self.bar.setVisible(False)
+        lay.addWidget(self.bar)
         self.out = QPlainTextEdit()
         self.out.setReadOnly(True)
         self.out.setPlaceholderText("الدايجست بيظهر هنا | the digest appears here")
@@ -244,6 +250,7 @@ class RepoDigest(QWidget):
             return
         for b in (self.build_b, self.browse_b):
             b.setEnabled(False)
+        self.bar.setVisible(True)
         excl = [x for x in self.excl_e.text().split(",") if x.strip()]
         cap_file = self.max_file_kb.value() * 1024
         cap_total = self.max_total_kb.value() * 1024
@@ -282,6 +289,7 @@ class RepoDigest(QWidget):
 
         def fin(kind, payload):
             self._bg = None
+            self.bar.setVisible(False)
             for b in (self.build_b, self.browse_b):
                 b.setEnabled(True)
             if kind == "err":
