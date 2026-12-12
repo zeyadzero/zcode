@@ -609,6 +609,9 @@ def redis_value(backend, key):
 def kill_session(backend, sid):
     """Terminate one session by the id shown in list_sessions."""
     kind = backend.kind
+    _record_irreversible(T("session %s | الجلسة %s" % (sid, sid)),
+                         T("the work in a killed session is gone; a session cannot be restarted "
+                           "| الشغل اللي في الجلسة بيروح معاها، والجلسة مبتترجعش"))
     if kind == "MySQL":
         backend.execute("KILL %d" % int(sid))
         return
@@ -740,6 +743,17 @@ def drop_user(backend, user, host=None):
             u, h = user.split("@", 1)
         else:
             u, h = user, host or "%"
+        try:
+            _c, _g, _m = backend.execute("SHOW GRANTS FOR '%s'@'%s'" % (_esc(u), _esc(h)))
+            inv = ["CREATE USER '%s'@'%s'" % (_esc(u), _esc(h))]
+            for row in _g:
+                g = str(row[0])
+                if g.upper().startswith("GRANT USAGE"):
+                    continue        # USAGE is what CREATE USER already gives
+                inv.append(g)
+            UNDO_LOG.append({"what": T("user %s | مستخدم %s" % (u, u)), "inverse": inv})
+        except Exception:
+            pass
         backend.execute("DROP USER '%s'@'%s'" % (_esc(u), _esc(h)))
         return
     if kind == "PostgreSQL":
@@ -1384,6 +1398,13 @@ def _record_drop(backend, what, create_sql):
     return True
 
 
+def _record_irreversible(what, reason):
+    """A destructive action with no way back. It is still journaled: the tab must show it and
+    say why it cannot be restored, or the user reads an empty journal as 'nothing happened'."""
+    UNDO_LOG.append({"what": what, "inverse": [], "irreversible": reason})
+    return True
+
+
 def undo_last_drop(backend):
     """Put back the last dropped object. Returns how many statements ran."""
     if not UNDO_LOG:
@@ -1445,9 +1466,26 @@ def trigger_apply(backend, name, sql, old_sql=None, table=None):
                 "WHERE t.tgname = '%s' AND NOT t.tgisinternal LIMIT 1" % _esc(name))
             table = rows[0][0] if rows else None
         if table:
+            try:
+                _c, _r, _m = backend.execute(
+                    "SELECT pg_get_triggerdef(t.oid) FROM pg_trigger t WHERE t.tgname = '%s' "
+                    "AND NOT t.tgisinternal LIMIT 1" % _esc(name))
+                if _r and _r[0][0]:
+                    UNDO_LOG.append({"what": T("trigger %s | مشغّل %s" % (name, name)),
+                                     "inverse": [str(_r[0][0])]})
+            except Exception:
+                pass
             backend.execute("DROP TRIGGER IF EXISTS %s ON %s" % (
                 qident(kind, name), qtable(kind, table)))
     else:
+        try:
+            _c, _r, _m = backend.execute("SHOW CREATE TRIGGER %s" % qident(kind, name))
+            ddl = str(_r[0][2]) if _r and len(_r[0]) > 2 else ""
+            if ddl:
+                UNDO_LOG.append({"what": T("trigger %s | مشغّل %s" % (name, name)),
+                                 "inverse": [ddl]})
+        except Exception:
+            pass
         backend.execute("DROP TRIGGER IF EXISTS %s" % qident(kind, name))
     try:
         backend.execute(sql)

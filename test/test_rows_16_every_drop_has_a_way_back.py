@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
 
 from zcode import dbstudio
 
-DESTRUCTIVE = re.compile(r"^\s*(DROP|TRUNCATE|ALTER\s+TABLE\s+\S+\s+DROP)", re.I)
+DESTRUCTIVE = re.compile(r"^\s*(DROP|TRUNCATE|KILL|ALTER\s+TABLE\s+\S+\s+DROP)", re.I)
 
 fails = []
 
@@ -49,6 +49,13 @@ class Watch:
             return ([], [("CREATE INDEX idx_a ON t USING btree (id)",)], "")
         if "INFORMATION_SCHEMA.COLUMNS" in up:
             return ([], [("col_a", "integer", "NO", None)], "")
+        if "SHOW GRANTS" in up:
+            return ([], [("GRANT USAGE ON *.* TO `u`@`%`",),
+                         ("GRANT SELECT ON `test`.* TO `u`@`%`",)], "")
+        if "SHOW CREATE TRIGGER" in up:
+            return ([], [("t", "t", "CREATE TRIGGER t BEFORE INSERT ON x FOR EACH ROW SELECT 1")], "")
+        if "PG_GET_TRIGGERDEF" in up:
+            return ([], [("CREATE TRIGGER t BEFORE INSERT ON x FOR EACH ROW EXECUTE FUNCTION f()",)], "")
         if "INFORMATION_SCHEMA.SEQUENCES" in up:
             return ([], [("bigint", 1, 1, 1, 9223372036854775807, "NO")], "")
         return ([], [], "")
@@ -80,8 +87,22 @@ drive("drop_index (pg)", "PostgreSQL", dbstudio.drop_index, ("t1", "idx_a"))
 drive("alter_drop_column", "MySQL", dbstudio.alter_drop_column, ("t1", "col_a"))
 drive("drop_sequence", "PostgreSQL", dbstudio.drop_sequence, ("s1",))
 drive("drop_type", "PostgreSQL", dbstudio.drop_type, ("mood",))
+drive("kill_session", "MySQL", dbstudio.kill_session, (42,))
+drive("trigger_apply", "MySQL", dbstudio.trigger_apply,
+      ("t1", "CREATE TRIGGER t1 BEFORE INSERT ON x FOR EACH ROW SELECT 1"))
+drive("drop_user (mysql)", "MySQL", dbstudio.drop_user, ("u1",))
 
-print("paths driven: 8")
+# a kill cannot be undone, but it must still leave a line: an empty journal reads as
+# "nothing happened" and that is the one thing this tab must never say
+dbstudio.UNDO_LOG.clear()
+b = Watch("MySQL")
+dbstudio.kill_session(b, 42)
+irr = [e for e in dbstudio.UNDO_LOG if e.get("irreversible")]
+print("kill journaled as irreversible: %d of %d" % (len(irr), len(dbstudio.UNDO_LOG)))
+if not irr:
+    fails.append("kill_session left no line saying it cannot be undone")
+
+print("paths driven: 11")
 for f in fails:
     print("  FAIL", f)
 print("FAILS: %s" % (len(fails) if fails else "none"))
