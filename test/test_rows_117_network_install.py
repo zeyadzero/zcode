@@ -61,6 +61,26 @@ if os.path.exists(exe):
     check("the download log names the URL it used",
           any("dl.k8s.io/release" in l for l in lines), lines[:3])
 
+
+# The rustup branch is the other kind of install: it downloads a script and runs it, so it
+# proves a different path than the single-binary one above. It installs a real toolchain
+# (~300 MB), so it is opt-in: ZC_HEAVY=1 python3 test/test_rows_117_network_install.py
+if os.environ.get("ZC_HEAVY") == "1":
+    R = tempfile.mkdtemp(prefix="r117r-")
+    os.environ["RUSTUP_HOME"] = os.path.join(R, "rustup")
+    os.environ["CARGO_HOME"] = os.path.join(R, "cargo")
+    TI.STATE_DIR = os.path.join(R, "state")
+    ok2, msg2 = TI.user_install("rustup", log)
+    check("the script-download branch reports success (%s)" % msg2[:60], ok2, msg2)
+    cargo = os.path.join(R, "cargo", "bin", "cargo")
+    check("it left a working cargo behind", os.path.exists(cargo) and os.access(cargo, os.X_OK), cargo)
+    if os.path.exists(cargo):
+        r2 = subprocess.run([cargo, "--version"], capture_output=True, text=True, timeout=60)
+        check("that cargo runs and names its version", r2.returncode == 0 and "cargo" in r2.stdout,
+              (r2.stdout + r2.stderr)[:100])
+else:
+    print("note: the rustup branch is opt-in - ZC_HEAVY=1 runs it (installs a real toolchain)")
+
 print("\nFAILS: %d" % len(fails))
 for f in fails:
     print("  - " + f)
