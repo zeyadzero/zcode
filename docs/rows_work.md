@@ -343,3 +343,7 @@
 ## 02:11 — row 204 CLOSED on the shipped deb
 - `test/test_rows_204_save_paths.py` unpacks `z-code_3.92.15_all.deb` and counts inside the package: 27 modules with a save dialog, 26 importing `savefeedback`, the only exception `i18n.py` which wraps the dialog functions themselves.
 - The row had been closed twice on a tree audit and reopened for having no artifact; this is the artifact on what ships.
+
+## 02:13 — row 160 CLOSED: the nine dialogs now follow the language
+- `test/test_rows_160_dialogs_follow_language.py` builds all nine with their real signatures on a real MainWindow, switches ar -> en, and reads the texts back: none keeps Arabic, all nine changed.
+- Red is not cleanly possible: what made them follow is not one revertable commit. The row's own measurement (9 of 18) was the red; the test is now the guard.
