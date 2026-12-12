@@ -2755,6 +2755,7 @@ class DBPanel(QWidget):
         urow = QHBoxLayout()
         self.undo_btn = QPushButton(T("undo | تراجع"))
         self.undo_btn.clicked.connect(self._undo_last)
+        self.undo_list.itemDoubleClicked.connect(self._undo_details)
         self.undo_note = QLabel("")
         self.undo_note.setWordWrap(True)
         urow.addWidget(self.undo_btn)
@@ -4060,14 +4061,36 @@ class DBPanel(QWidget):
             pass
         self.undo_list.clear()
         for entry in reversed(dbstudio.UNDO_LOG):
-            it = QTreeWidgetItem([str(entry.get("what", "")),
-                                  " ; ".join(entry.get("inverse", []))[:120]])
+            what = str(entry.get("what", ""))
+            full = " ; ".join(entry.get("inverse", []))
+            it = QTreeWidgetItem([what, full.replace("\n", " ")])
+            it.setToolTip(0, what)
+            it.setToolTip(1, full)          # the column can only cut it; the tooltip has it all
+            it.setData(0, Qt.UserRole, entry)
             self.undo_list.addTopLevelItem(it)
         n = len(dbstudio.UNDO_LOG)
         self.undo_btn.setEnabled(n > 0)
         self.undo_note.setText(T("nothing dropped here yet | مفيش حاجة اتحذفت من النافذة دي لسه")
                                if n == 0 else
                                T("%d can come back | %d يقدر يترجع" % (n, n)))
+
+    def _undo_details(self, item, _col=0):
+        """The whole statement, for a row whose column can only show its start."""
+        entry = item.data(0, Qt.UserRole) or {}
+        from PyQt5.QtWidgets import QDialog, QPlainTextEdit, QDialogButtonBox
+        d = QDialog(self)
+        d.setWindowTitle(T("what comes back | اللي هيرجع"))
+        lay = QVBoxLayout(d)
+        box = QPlainTextEdit()
+        box.setReadOnly(True)
+        box.setPlainText("\n\n".join([str(entry.get("what", ""))] + list(entry.get("inverse", []))))
+        lay.addWidget(box, 1)
+        bb = QDialogButtonBox(QDialogButtonBox.Close)
+        bb.rejected.connect(d.reject)
+        bb.clicked.connect(d.reject)
+        lay.addWidget(bb)
+        d.resize(760, 420)
+        d.exec_()
 
     def _undo_last(self):
         from zcode import dbstudio
