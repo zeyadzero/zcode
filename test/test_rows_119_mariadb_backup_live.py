@@ -24,6 +24,45 @@ def check(name, got, want, extra=""):
         fails.append(name)
 
 
+
+
+def _ensure_mariadb():
+    """Start the tarball server on 3307 when it is not already listening.
+
+    The server is a plain tarball unpacked in /tmp and run as this user, so the test can bring it
+    up itself: a test that only passes while a hand-started daemon happens to be alive is not an
+    artifact anyone can re-run.
+    """
+    import socket
+    import subprocess
+    import time
+    def up():
+        try:
+            socket.create_connection(("127.0.0.1", 3307), timeout=0.5).close()
+            return True
+        except OSError:
+            return False
+    if up():
+        return True
+    base = "/tmp/mariadb-10.11.6-linux-systemd-x86_64"
+    if not os.path.isdir(base):
+        return False
+    subprocess.Popen([os.path.join(base, "bin", "mariadbd"), "--no-defaults",
+                      "--basedir=" + base, "--datadir=/tmp/mdbdata", "--port=3307",
+                      "--socket=/tmp/mdb.sock", "--bind-address=127.0.0.1"],
+                     stdout=open("/tmp/mdb.log", "ab"), stderr=subprocess.STDOUT,
+                     start_new_session=True)
+    for _ in range(60):
+        if up():
+            return True
+        time.sleep(0.5)
+    return False
+
+
+if not _ensure_mariadb():
+    print("119 the MariaDB tarball server is not available in /tmp")
+    sys.exit(2)
+
 from zcode.dbclient import DBBackend  # noqa: E402
 from zcode import dbstudio  # noqa: E402
 
