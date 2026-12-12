@@ -310,17 +310,47 @@ class FitLabelsTabBar(QTabBar):
         self._full = {(k - 1 if k > i else k): v for k, v in self._full.items()}
         QTimer.singleShot(0, self.refit)
 
+    def moveTab(self, from_, to):
+        """A move is not a remove plus an insert: Qt reorders the tabs and tells nobody, so
+        the full-label map stayed keyed to the old positions and refit() then painted the
+        label of whatever used to sit at that index onto the page that arrived (row 59,
+        measured 12 Dec 09:03: tab 20 held WebServers and read "Packages | الحزم")."""
+        super().moveTab(from_, to)
+        if from_ == to or not self._full:
+            return
+        new = {}
+        for k, v in self._full.items():
+            if k == from_:
+                new[to] = v
+            elif from_ < to and from_ < k <= to:
+                new[k - 1] = v
+            elif to < from_ and to <= k < from_:
+                new[k + 1] = v
+            else:
+                new[k] = v
+        self._full = new
+
     def setTabText(self, i, text):
         super().setTabText(i, text)
-        # a label carrying both languages is a full label; the short and icon
-        # states this bar writes never contain the pair separator
-        if not self._busy and " | " in text:
+        # remember the last label that was not written by this bar's own fitting, whatever it
+        # is: a pair at creation, then the picked side once the language walk translates the
+        # tab. Storing only the pair meant refit() painted the untranslated pair back over the
+        # translated label (row 59, measured 12 Dec 09:03). The short and icon states refit
+        # writes go through here with _busy set, and those must not become the full label.
+        if not self._busy:
             self._full[i] = text
 
     def full_text(self, i):
         if self.full_provider is not None:
             return self.full_provider(i)
-        return self._full.get(i) or self.tabText(i)
+        t = self._full.get(i) or self.tabText(i)
+        # never paint both halves: whoever stored this label may have stored the pair (the
+        # tool strip is built before the language walk runs), and the bar is the last place
+        # that can turn it into one language (row 59, measured 12 Dec 09:03)
+        if " | " in t:
+            from .i18n import current_lang, pick
+            return pick(t, current_lang())
+        return t
 
     def mode(self):
         return self._mode
