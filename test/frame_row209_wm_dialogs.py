@@ -36,6 +36,51 @@ app.setStyleSheet(theme.qss("Z Light"))
 
 OUT = "/downloads/reports"
 
+
+def _visible(w):
+    from PyQt5.QtWidgets import QWidget
+    return sum(1 for c in w.findChildren(QWidget) if c.isVisible())
+
+
+def _wait_painted(w, minimum, seconds=8.0):
+    """Wait until the window has its widgets on screen, then a moment longer for the paint.
+
+    A capture taken too early is a white rectangle with a title bar, which reads as "the dialog
+    renders empty" -- so the frame is only taken once the widgets are visible and the window has
+    had time to paint, and a capture with too few visible widgets fails instead of shipping.
+    """
+    end = time.time() + seconds
+    while time.time() < end:
+        app.processEvents()
+        if _visible(w) >= minimum:
+            # keep the event loop running while the window paints: a plain sleep leaves the
+            # paint events queued, and the capture then shows an empty white box
+            end2 = time.time() + 2.0
+            while time.time() < end2:
+                app.processEvents()
+                time.sleep(0.03)
+            w.repaint()
+            app.processEvents()
+            return True
+        time.sleep(0.1)
+    return False
+
+
+def _not_blank(path, rect):
+    """True when the capture actually shows something inside the dialog's own rectangle."""
+    from PyQt5.QtGui import QImage
+    img = QImage(path)
+    if img.isNull():
+        return False
+    x, y, w, h = rect
+    seen = set()
+    for yy in range(max(0, y), min(img.height(), y + h), 3):
+        for xx in range(max(0, x), min(img.width(), x + w), 3):
+            seen.add(img.pixel(xx, yy))
+            if len(seen) > 12:
+                return True
+    return False
+
 # 1. the secrets prompt (vaultui._ask builds one of these)
 dlg = QInputDialog()
 dlg.setWindowTitle(i18n.T("new secret | سر جديد"))
@@ -45,10 +90,16 @@ dlg.setCancelButtonText(i18n.T("Cancel | إلغاء"))
 dlg.resize(520, 180)
 i18n.apply_language(dlg, "ar")
 dlg.show()
-app.processEvents()
-time.sleep(1.2)
+dlg.raise_()
+dlg.activateWindow()
+if not _wait_painted(dlg, 3):
+    raise SystemExit("FRAME FAILED: the secrets dialog shows %d widgets, it never painted" % _visible(dlg))
+print("   secrets dialog widgets on screen: %d" % _visible(dlg))
 p1 = os.path.join(OUT, "r209-secret-dialog-wm-ar.png")
 subprocess.run(["scrot", "-o", p1])
+g = dlg.frameGeometry()
+if not _not_blank(p1, (g.x(), g.y(), g.width(), g.height())):
+    raise SystemExit("FRAME FAILED: %s is blank inside the dialog" % p1)
 print("wrote", p1)
 
 # 2. the VM confirm (a QMessageBox, the shape the vagrant panel asks with)
@@ -59,10 +110,16 @@ box.setInformativeText(i18n.T("this cannot be undone | لا يمكن الترا�
 box.resize(560, 220)
 i18n.apply_language(box, "ar")
 box.show()
-app.processEvents()
-time.sleep(1.2)
+box.raise_()
+box.activateWindow()
+if not _wait_painted(box, 3):
+    raise SystemExit("FRAME FAILED: the VM dialog shows %d widgets, it never painted" % _visible(box))
+print("   VM dialog widgets on screen: %d" % _visible(box))
 p2 = os.path.join(OUT, "r209-vm-dialog-wm-ar.png")
 subprocess.run(["scrot", "-o", p2])
+g2 = box.frameGeometry()
+if not _not_blank(p2, (g2.x(), g2.y(), g2.width(), g2.height())):
+    raise SystemExit("FRAME FAILED: %s is blank inside the dialog" % p2)
 print("wrote", p2)
 
 for p in (p1, p2):
