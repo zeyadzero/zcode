@@ -26,6 +26,8 @@ time.sleep(2.0)
 from PyQt5.QtWidgets import QApplication, QInputDialog, QMessageBox  # noqa: E402
 
 app = QApplication([])
+from zcode import msgbox  # noqa: E402
+msgbox.install()          # the app installs this at start-up; a raw QMessageBox would show Qt's English buttons
 from zcode import i18n, theme  # noqa: E402
 
 theme.set_current("Z Light")
@@ -50,11 +52,10 @@ subprocess.run(["scrot", "-o", p1])
 print("wrote", p1)
 
 # 2. the VM confirm (a QMessageBox, the shape the vagrant panel asks with)
-box = QMessageBox()
-box.setWindowTitle(i18n.T("VMs | الأجهزة"))
-box.setText(i18n.T("destroy the machine? | تحذف الجهاز؟"))
+box = msgbox.build(None, QMessageBox.Warning, i18n.T("VMs | الأجهزة"),
+                   i18n.T("destroy the machine? | تحذف الجهاز؟"),
+                   QMessageBox.Yes | QMessageBox.No)
 box.setInformativeText(i18n.T("this cannot be undone | لا يمكن التراجع"))
-box.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
 box.resize(560, 220)
 i18n.apply_language(box, "ar")
 box.show()
