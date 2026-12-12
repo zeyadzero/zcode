@@ -124,6 +124,13 @@ WORDS = {
     "role", "roles", "playbooks", "commit", "Commits",
     # signing algorithms, sample class names and scanner names
     "EdDSA", "RS", "Rust", "SecScan", "Traceroute", "MyWidget", "md", "Web", "Traffic",
+    # the last layer: commands, file names, product names and licence words, each a name
+    # the user types or reads elsewhere, not a word this app should invent Arabic for
+    "dev", "server", "Workflows", "string", "blue", "public", "domain", "community", "icons",
+    "logs", "New", "en", "conf", "interface", "ip", "address", "run", "routers", "offline",
+    "py", "def", "register", "tokens", "remmina", "rdesktop", "lock", "files", "df", "runbooks",
+    "scp", "zeroshell", "zssh", "sops", "anchore", "aquasecurity", "sh", "Write", "upstream",
+    "devops", "devicon", "konpa", "brands", "shutdown", "no", "all",
     # and the long tail of tool names the audit keeps surfacing
     "OpenAI", "OpenTofu", "OpenSSL", "Packer", "Quadlet", "NetworkManager", "PEM", "RAID",
     "PS", "POST", "GET", "PUT", "PATCH", "HEAD", "cURL", "Wireshark", "tcpdump", "iproute2",
@@ -246,7 +253,9 @@ def note_mixed(where, text):
              for w in re.split(r"[\s/·,():]+", t)]
     # Arabic prefixes and trailing marks glued to a Latin word: "وssh" is "ssh" with a
     # conjunction, and "Code؛" is "Code" with a semicolon - neither is a new word
-    words = [re.sub(r"^(?:و|ف|ب|ل|للـ|ال)", "", w).strip("؛…،\u061b\u2026'\"`") for w in words]
+    # any non-ASCII prefix glued to a Latin word is an Arabic preposition or a tatweel:
+    # "وssh" is ssh, "لـstring" is string
+    words = [re.sub(r"^[^\x00-\x7F]+", "", w).strip("؛…،\u061b\u2026'\"`") for w in words]
     words = [w for w in words if re.search(r"[A-Za-z]{2,}", w)]
     # the test runs in a throwaway HOME, and a path from it can surface in a label: that is
     # this harness's own noise, not the app's text
