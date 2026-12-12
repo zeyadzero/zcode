@@ -17,6 +17,7 @@ from .i18n import T, set_textT
 
 PY_EXT = (".py",)
 JS_EXT = (".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs")
+GO_EXT = (".go",)   # row 201: the first language added after Python and JS/TS
 MAX_FILES = 4000
 MAX_FILES_PER_BOX = 12
 MAX_BYTES = 1_000_000
@@ -24,6 +25,49 @@ ENTRY_NAMES = ("__main__.py", "main.py", "cli.py", "app.py", "manage.py", "serve
                "index.js", "index.ts", "run.py")
 
 _JS_IMPORT = re.compile(r"""(?:from\s*|require\(\s*|import\s*\(\s*)['"]([^'"]+)['"]""")
+
+
+_GO_QUOTED = re.compile(r'"([^"\n]+)"')
+
+
+def _go_imports(src):
+    """The import paths of a Go file: single `import "x"` and the `import ( ... )` block.
+
+    Go imports a package path, not a file, so the caller resolves a path to a repo folder.
+    A parse that finds nothing returns [] - an empty list is a real answer here (a file with
+    no imports), unlike Python where a syntax error is None.
+    """
+    out = []
+    lines = src.splitlines()
+    i = 0
+    while i < len(lines):
+        ln = lines[i].strip()
+        if ln.startswith("import (") or ln == "import (":
+            i += 1
+            while i < len(lines) and not lines[i].strip().startswith(")"):
+                for spec in _GO_QUOTED.findall(lines[i]):
+                    out.append(spec)
+                i += 1
+        elif ln.startswith("import "):
+            for spec in _GO_QUOTED.findall(ln):
+                out.append(spec)
+        i += 1
+    return out
+
+
+def _resolve_go(path, rel_file, by_path):
+    """A Go import path to a file in the repo: the package directory, then its .go files."""
+    p = path.replace("/", os.sep)
+    cands = [p]
+    parts = p.split(os.sep)
+    if len(parts) >= 2:
+        cands.append(os.path.join(*parts[-2:]))
+    for c in cands:
+        for f in sorted(by_path):
+            d = os.path.dirname(f)
+            if d == c or d.endswith(os.sep + c):
+                return f
+    return None
 
 
 def _module_of(rel):
@@ -105,7 +149,7 @@ def scan(root, max_files=MAX_FILES):
         modules.setdefault(mod, []).append(rel)
         ext = os.path.splitext(rel)[1].lower()
         targets = []
-        if ext in PY_EXT or ext in JS_EXT:
+        if ext in PY_EXT or ext in JS_EXT or ext in GO_EXT:
             try:
                 if os.path.getsize(os.path.join(root, rel)) > MAX_BYTES:
                     unresolved.append((rel, "bigger than the 1 MB parse cap"))
@@ -126,6 +170,13 @@ def scan(root, max_files=MAX_FILES):
                         targets.append(hit)
                     elif d.startswith("."):
                         unresolved.append((rel, "relative import %s not found in the repo" % d))
+            elif ext in GO_EXT:
+                for spec in _go_imports(src):
+                    hit = _resolve_go(spec, rel, by_path)
+                    if hit:
+                        targets.append(hit)
+                    elif "/" in spec:
+                        unresolved.append((rel, "import %s not found in the repo" % spec))
             else:
                 for spec in _JS_IMPORT.findall(src):
                     if not spec.startswith("."):
