@@ -628,6 +628,8 @@ def apply_language(root, lang, app=None, walk_tops=True):
             o = _orig_get(it) or origs[i]
             it.setText(pick(o, lang))
 
+    normalize_headers(root)
+
     # A language switch relayouts every tab strip (and flips its order when the direction
     # changes). Force a repaint so old pixels are never left beside new ones: a strip grabbed
     # during the switch used to come out with the old labels still on screen next to the new.
@@ -1159,3 +1161,72 @@ def plural_pair(n, key, en=None, oblique=False):
     """(english phrase, arabic phrase) for a counted noun, e.g. plural_pair(3, "file")."""
     en_one, en_many = en or (key, key + "s")
     return ("%d %s" % (n, en_one if int(n) == 1 else en_many)), plural_ar(n, AR_FORMS[key], oblique)
+
+
+# A header that stays Latin because translating it would lose the meaning. Each one carries its
+# reason as the header's own tooltip, so the reason is readable in the app, not only in a test.
+# Optional shaddas that one panel writes and another drops: the same header read two ways in one
+# window. One spelling wins, the plain one, which is how the rest of the app writes these words.
+HEADER_PLAIN = {
+    "\u0627\u0644\u0646\u0651\u0648\u0639": "\u0627\u0644\u0646\u0648\u0639",                      # النّوع -> النوع
+    "\u062a\u0627\u0631\u064a\u062e \u0627\u0644\u062a\u0651\u0639\u062f\u064a\u0644":
+        "\u062a\u0627\u0631\u064a\u062e \u0627\u0644\u062a\u0639\u062f\u064a\u0644",            # تاريخ التّعديل -> تاريخ التعديل
+}
+
+HEADER_WHY = {
+    "HEAD": "git ref: you look it up by this name in the terminal",
+    ".env": "file name on disk",
+    "Vagrantfile": "file name on disk",
+    "PromQL": "a query language, its product's own name",
+    "ms": "a unit",
+}
+
+
+def normalize_headers(root):
+    """Two header fixes that apply to every panel, in both languages.
+
+    A single-column tree whose header was never named keeps Qt's default header text, the
+    column number ("1"). That reads as a column called 1, so hide the header instead.
+    And an exception header (see HEADER_WHY) gets its reason as a tooltip.
+    """
+    from PyQt5.QtWidgets import QTreeWidget as _T, QTableWidget as _TB
+    for tw in root.findChildren(_T):
+        if tw.columnCount() != 1:
+            continue
+        hi = tw.headerItem()
+        if hi is None:
+            continue
+        if str(hi.text(0) or "").strip().isdigit():
+            tw.setHeaderHidden(True)
+    for tb in root.findChildren(_TB):
+        if tb.columnCount() != 1:
+            continue
+        hi = tb.horizontalHeaderItem(0)
+        if hi is not None and str(hi.text() or "").strip().isdigit():
+            tb.setHorizontalHeaderHidden(True)
+    from PyQt5.QtWidgets import QTableWidget as _TW, QTreeWidget as _TR
+    for w in list(root.findChildren(_TW)) + list(root.findChildren(_TR)):
+        for i in range(w.columnCount()):
+            try:
+                it = (w.horizontalHeaderItem(i) if isinstance(w, _TW) else w.headerItem())
+            except Exception:
+                it = None
+            if it is None:
+                continue
+            try:
+                label = it.text()          # QTableWidgetItem
+            except TypeError:
+                label = it.text(0)         # QTreeWidgetItem needs its column
+            text_now = str(label or "").strip()
+            plain = HEADER_PLAIN.get(text_now)
+            if plain:
+                it.setText(plain)
+                text_now = plain
+            why = HEADER_WHY.get(text_now)
+            if not why:
+                continue
+            if isinstance(w, _TW):
+                if not it.toolTip():
+                    it.setToolTip(why)
+            elif not it.toolTip(0):
+                it.setToolTip(0, why)
