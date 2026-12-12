@@ -106,6 +106,11 @@ WORDS = {
     "LDAP", "LTS", "NPM", "OAUTH", "OS", "PHP", "PKI", "POP", "PXE", "QEMU", "RBAC", "RDP",
     "REST", "RSA", "S3", "SAML", "SDK", "SMTP", "SNMP", "SOAP", "SSO", "SWAP", "TFTP", "TOTP",
     "USB", "VLAN", "VM", "VPC", "VPN", "WAF", "WS", "XSS", "YAML5", "ZFS", "SELinux",
+    # and the long tail of tool names the audit keeps surfacing
+    "OpenAI", "OpenTofu", "OpenSSL", "Packer", "Quadlet", "NetworkManager", "PEM", "RAID",
+    "PS", "POST", "GET", "PUT", "PATCH", "HEAD", "cURL", "Wireshark", "tcpdump", "iproute2",
+    "netstat", "ss", "iptables", "nftables", "systemd", "journalctl", "logrotate", "rsync",
+    "cron", "crontab", "at", "nice", "kill", "ps", "top", "htop", "iostat", "vmstat",
 }
 DATAISH = re.compile(r"[0-9._/@:\\-]")     # a token with a digit or a path mark is data
 
