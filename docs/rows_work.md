@@ -335,3 +335,7 @@
 - Fix: `o = _PAIRS.get(o, o)` — `T()` already records the pair, so the tab returns to the pair and is re-split on every switch.
 - `test/test_rows_205_tabs_follow_language.py`: 215 labels per language, ALL GREEN after the fix, RED on the old code with the same eight labels (بصمة · تحويل · تحقق · أشكال · أيقونات · الروابط الخلفية · الوسوم · مخطط الرموز).
 - The test itself was lying at first: it passed on the old code because QSettings left the start language as English; the bug only shows when the app STARTS in Arabic. The test now pins the start language before building the window.
+
+## 02:07 — row 106 CLOSED: the 26 zeroshell help topics on the shipped deb
+- `test/test_rows_106_help_topics.py` unpacks `zeroshell_1.21.234_all-3f3141eb.deb` (sha256 58b68ce7…, the baseline copy) and runs `-c "help <topic>"` for all 26 topics from inside the package: 26 of 26 print a real page, each with its first line printed.
+- The row's only open item was "one named artifact on what ships"; the rest was language coverage, which lives on row 205 (closed tonight).
