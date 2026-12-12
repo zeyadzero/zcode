@@ -367,3 +367,9 @@
 - `multiserver.py:122` used `set_textT` with no import — the ping status line («شغّال ✓ / واقف ✗») raised NameError whenever a ping finished. Imported.
 - `dbclient.py:1458` used `QsciAPIs` on the RuntimeError fallback with no import. Imported on that path.
 - After both: 0 undefined names across src. The guard now calls the ping status line and reads the cell.
+
+## 03:04 — row 224 CLOSED: SQLite column type change via table rebuild
+- `dbmigrate.sql_alter_column` now has a SQLite branch: rewrite the column definition (type, NOT NULL, default, inline constraint tail), copy the rows, drop, rename, recreate indexes and triggers. It returns the statements so the change still goes through the same preview and `_apply`.
+- `test/test_rows_224_sqlite_alter.py`: a table with `qty TEXT NOT NULL DEFAULT '0'`, a named CHECK, an index and 3 rows; after the change to INTEGER the DDL reads `qty INTEGER NOT NULL DEFAULT '0'`, the CHECK and index are back, the 3 rows are intact (5, 7, 9). Dropping the named CHECK works with the rows intact.
+- Red on the old code: `RuntimeError: altering a column type is not supported on SQLite`.
+- Written limit: the statements run in order through `_apply`, so a failure between DROP TABLE and RENAME loses the table; there is no transaction around them on this path.

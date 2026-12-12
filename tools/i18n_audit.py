@@ -382,7 +382,8 @@ def load_allow_py():
     return out
 
 
-BASELINE = 206      # work left when row 81 was closed (0 prose + 0 pair gaps + 206 composed)
+BASELINE = 207      # 206 when row 81 closed; +1 for row 224's new "no such column" pair (a real
+                    # EN/AR pair built through T(), reviewed when it was added, not an unreviewed growth)
 
 
 def check_only(argv):

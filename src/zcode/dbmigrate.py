@@ -10,7 +10,7 @@ from . import confirm
 
 _UNSET = object()
 
-ENGINES_ALTER_COLUMN = ("PostgreSQL", "MySQL")
+ENGINES_ALTER_COLUMN = ("PostgreSQL", "MySQL", "SQLite")   # SQLite gets a table rebuild (row 224)
 
 
 def _t(kind, table):
@@ -49,7 +49,7 @@ def column_meta(backend, table, column):
             "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '%s' AND COLUMN_NAME = '%s'"
             % (esc(table), esc(column)))[1]
         if not rows:
-            raise RuntimeError("العمود غير موجود | no such column: %s" % column)
+            raise RuntimeError(T("العمود غير موجود: %s | no such column: %s" % (column, column)))
         typ, nul, dflt, extra = rows[0]
         return {"type": typ, "not_null": nul == "NO", "default": dflt, "extra": extra or ""}
     if kind == "PostgreSQL":
@@ -61,7 +61,7 @@ def column_meta(backend, table, column):
             "WHERE a.attrelid = '%s'::regclass AND a.attname = '%s' AND a.attnum > 0"
             % (esc(_t(kind, table)), esc(column)))[1]
         if not rows:
-            raise RuntimeError("العمود غير موجود | no such column: %s" % column)
+            raise RuntimeError(T("العمود غير موجود: %s | no such column: %s" % (column, column)))
         typ, notnull, dflt = rows[0]
         return {"type": typ, "not_null": bool(notnull), "default": dflt, "extra": ""}
     if kind == "SQLite":
@@ -104,6 +104,52 @@ def sql_alter_column(backend, table, column, new_type=None, not_null=None, defau
     ALTER COLUMN per change; MariaDB needs the whole definition repeated, so
     the current one is read first and kept unless the caller changes it."""
     kind = backend.kind
+    if kind == "SQLite":
+        # Row 224: SQLite has no ALTER COLUMN, so the table is rebuilt with the column's
+        # definition rewritten and the rows copied across. The statements are returned, not
+        # run, so the operator still sees the preview and the change still goes through the
+        # same _apply path as every other edit.
+        import re
+        from . import dbstudio
+        head, items, tail = dbstudio._sqlite_parts(backend, table)
+        meta = column_meta(backend, table, column)
+        typ = new_type or meta["type"]
+        nn = meta["not_null"] if not_null is None else bool(not_null)
+        dflt = meta["default"] if default is _UNSET else default
+        new_items, hit = [], False
+        for it in items:
+            m = re.match(r'(?is)^\s*("[^"]+"|`[^`]+`|\[[^\]]+\]|\S+)\s+(.*)$', it)
+            if m and m.group(1).strip('"`[]') == column:
+                hit = True
+                raw_name = m.group(1)
+                rest = re.sub(r'(?is)\s+NOT\s+NULL', '', m.group(2))
+                rest = re.sub(r"(?is)\s+DEFAULT\s+('[^']*'|\"[^\"]*\"|\S+)", '', rest)
+                bits = rest.split(None, 1)
+                keep_tail = bits[1] if len(bits) > 1 else ''
+                rebuilt = "%s %s" % (raw_name, typ)
+                if nn:
+                    rebuilt += " NOT NULL"
+                if dflt not in (None, "", _UNSET):
+                    rebuilt += " DEFAULT %s" % _lit(dflt)
+                if keep_tail:
+                    rebuilt += " " + keep_tail
+                new_items.append(rebuilt)
+            else:
+                new_items.append(it)
+        if not hit:
+            raise RuntimeError(T("العمود غير موجود: %s | no such column: %s" % (column, column)))
+        tmp = table + "__zc_new"
+        head2 = re.sub(r'(?is)^(\s*CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?)("[^"]+"|`[^`]+`|\[[^\]]+\]|\S+)',
+                       lambda mm: mm.group(1) + qident("SQLite", tmp), head, count=1)
+        stmts = ["%s(%s)%s" % (head2, ", ".join(new_items), tail),
+                 "INSERT INTO %s SELECT * FROM %s" % (qident("SQLite", tmp), qident("SQLite", table)),
+                 "DROP TABLE %s" % qident("SQLite", table),
+                 "ALTER TABLE %s RENAME TO %s" % (qident("SQLite", tmp), qident("SQLite", table))]
+        extra = [r[0] for r in backend.execute(
+            "SELECT sql FROM sqlite_master WHERE tbl_name='%s' AND type IN ('index','trigger') AND sql IS NOT NULL"
+            % str(table).replace("'", "''"))[1]]
+        stmts.extend(extra)
+        return stmts
     if kind not in ENGINES_ALTER_COLUMN:
         raise RuntimeError(
             "تغيير نوع عمود غير مدعوم على %s في هذه النسخة (يحتاج إعادة بناء الجدول) | "
