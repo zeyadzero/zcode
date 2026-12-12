@@ -14,15 +14,37 @@ from .i18n import current_lang as _cur_lang
 from .i18n import T
 
 
+# The column names come from the server (SHOW FULL PROCESSLIST, DESCRIBE, ...), so they arrive
+# in English. The ones that are interface words get an Arabic half; anything not listed is a
+# real column name and stays as it is.
+_COL_AR = {
+    "Id": "المعرّف", "User": "المستخدم", "Host": "المضيف", "db": "القاعدة",
+    "Command": "الأمر", "Time": "الوقت", "State": "الحالة", "Info": "الاستعلام",
+    "priv": "الصلاحية", "File": "الملف", "Position": "الموضع", "Type": "النوع",
+    "Name": "الاسم", "Engine": "المحرك", "Rows": "الصفوف", "Size": "الحجم",
+    "Comment": "التعليق", "Collation": "الترتيب", "Null": "فارغ", "Key": "المفتاح",
+    "Default": "الافتراضي", "Extra": "إضافي", "Database": "القاعدة", "Table": "الجدول",
+    "Status": "الحالة", "Duration": "المدة", "Query": "الاستعلام", "Progress": "التقدّم",
+}
+
+
 def _fill(table, cols, rows):
     table.setRowCount(0)
     table.setColumnCount(len(cols))
-    table.setHorizontalHeaderLabels([str(c) for c in cols])
+    labels = []
+    for c in cols:
+        name = str(c)
+        ar = _COL_AR.get(name)
+        labels.append("%s | %s" % (name, ar) if ar else name)
+    table.setHorizontalHeaderLabels(labels)
     for r in rows:
         i = table.rowCount()
         table.insertRow(i)
         for j, v in enumerate(r):
             table.setItem(i, j, QTableWidgetItem("" if v is None else str(v)))
+    # a header that is cut in half ("and" for "Command") is not a header: fit the columns
+    from PyQt5.QtWidgets import QHeaderView
+    table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
 
 
 def _title(dlg, pair):

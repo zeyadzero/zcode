@@ -289,6 +289,54 @@ print("  distinct Latin words inside Arabic text: %d" % len(word_count))
 for w, n in sorted(word_count.items(), key=lambda kv: (-kv[1], kv[0]))[:120]:
     print("     %-28s x%d" % (w, n))
 
+# dialogs are separate windows: the page walk never reaches them, so their table headers were
+# invisible to this guard (the parent saw Id/User/Host/db/Command in a frame, 12 Dec 15:14).
+class _StubBackend:
+    kind = "MySQL"
+    def __init__(self):
+        self.calls = 0
+    def execute(self, q):
+        self.calls += 1
+        up = q.upper()
+        if "PROCESSLIST" in up:
+            return (["Id", "User", "Host", "db", "Command", "Time", "State", "Info", "Progress"],
+                    [(44, "root", "localhost:60444", "test", "Query", 0, "starting", "SHOW", "0.0")], "")
+        if "USER" in up or "MYSQL.USER" in up:
+            return (["User", "Host", "priv"], [("root", "%", "Y")], "")
+        return ([], [], "")
+
+
+from PyQt5.QtWidgets import QDialog
+from zcode import dbadminui as _dbadmin
+for _cls in (getattr(_dbadmin, "SessionsDialog", None), getattr(_dbadmin, "UsersDialog", None)):
+    if _cls is None:
+        continue
+    try:
+        _d = _cls(_StubBackend())
+        for _m in ("refresh", "_load", "load"):
+            if hasattr(_d, _m):
+                try:
+                    getattr(_d, _m)()
+                except Exception:
+                    pass
+        for _ in range(5):
+            app.processEvents()
+        from zcode.i18n import apply_language as _al
+        try:
+            _al(_d, "ar", app, walk_tops=False)
+        except TypeError:
+            _al(_d, "ar")
+        for _ in range(5):
+            app.processEvents()
+        walk(_d, _cls.__name__, force=True)
+    except Exception as _e:
+        print("  (could not build %s: %s)" % (_cls.__name__, _e))
+
+total = sum(found.values())      # recomputed: the dialogs above add to the same dict
+print("  headers still Latin in the dialogs and pages:")
+for (_w, _t), _n in sorted(found.items()):
+    print("     %-22s %r x%d" % (_w, _t, _n))
+
 print("  labels with words left:")
 for (where, text), (_, bad) in sorted(mixed.items())[:40]:
     print("     %-22s %-58r %s" % (where, text[:54], bad[:5]))
