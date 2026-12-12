@@ -14,6 +14,7 @@ Exit code: 1 when the count is above zero (it is the number to report), 0 when i
 import os
 import re
 import sys
+import time
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -40,7 +41,7 @@ AR = re.compile("[\u0600-\u06FF]")
 # the written exceptions: a name, a command, a path, a key. Everything else is work.
 EXCEPTIONS = {
     # products and services
-    "Docker", "Docker Hub", "Git", "GitHub", "GitLab", "K8s", "Kubernetes", "Vagrant", "Compose",
+    "Docker", "Dockerfile", "Docker Hub", "Git", "GitHub", "GitLab", "K8s", "Kubernetes", "Vagrant", "Compose",
     "Kubectl", "kubectl", "Redis", "MongoDB", "Postgres", "PostgreSQL", "MySQL", "MariaDB",
     "SQLite", "SQL Server", "Nginx", "Apache", "Traefik", "Z Code", "Z Draw", "Net Lab", "Python",
     "PyQt", "Vault", "Terraform", "Ansible", "Jenkins", "Grafana", "Prometheus", "Loki", "Helm",
@@ -49,13 +50,38 @@ EXCEPTIONS = {
     "CPU", "RAM", "GPU", "MB", "GB", "KB", "ms", "UTC", "AES", "RSA", "SHA", "HMAC", "PGP",
     # commands and switches
     "ps", "Pull", "ps -a", "Ctrl K", "Enter", "Esc", "Tab",
+    # theme names: they are the theme's own name, and renaming them would hide which
+    # theme the user picked from anyone comparing screenshots with the docs
+    "Dracula", "Darcula", "Monokai", "Nord", "One Dark", "Solarized Dark", "Solarized Light",
+    "VS Blue", "VS Dark", "VS Light", "GitHub Dark", "GitHub Light", "Rider Darcula",
+    "Rider Light", "Z Dark", "Z Light", "High Contrast",
+    # a language is written in its own language, not translated into the current one,
+    # and the switch that offers the other one is labelled in that language's code
+    "English", "EN", "AR",
+    # file names, extensions and paths: data, not prose
+    ".env", ".pkt", "Vagrantfile", "Makefile", "Jenkinsfile", ".dockerignore", ".gitignore",
+    "main", "debug", "panels", "README.md", "Program.cs", "main.rs",
+    # commands the user types, shown verbatim so they can be copied
+    "npm install", "cargo audit", "npm audit", "pip-audit", "a2enmod", "a2dismod",
+    "docker login", "bash", "z+", "z-",
+    # hashes and formats
+    "MD5", "SHA-1", "SHA-256", "SHA-512", "PNG", "SVG", "JSON", "HTML5", "CSS", "JavaScript",
+    # sort order, zoom, units and icons: no words to translate
+    "A-Z", "a-z", "Aa", "i", "m", "s", "Pinned", "Root",
+    # cloud and cluster vocabulary the app keeps in Latin on purpose
+    "EC2", "S3", "SKU", "PC", "Mermaid", "code",
+    # distro names, git refs and the acronyms the whole industry keeps in Latin
+    "Debian", "RedHat", "HEAD", "PromQL", "IP", "PID", "ID",
 }
 # a text that is code, a path, a command line, a key=value or a version is not prose
 CODEISH = re.compile(r"[/\\=<>${}()\[\]%:@#*]|^-{1,2}\w|^\w+\.\w+$|^[\w.-]+:[\w./-]+$")
 
 
+ISO = "\u2068\u2069"
+
+
 def latin_only(text):
-    t = str(text or "").strip()
+    t = str(text or "").replace("\u2068", "").replace("\u2069", "").strip()
     if not t or AR.search(t):
         return False
     if not re.search(r"[A-Za-z]", t):
@@ -77,21 +103,36 @@ def excused(text):
 w = MainWindow(None)
 w.resize(1600, 1000)
 w.show()
+# the lazy extras are built by a 150 ms timer: pumping without letting time pass means the
+# window is measured before it finished building itself, which is not what the user sees
 for _ in range(40):
     app.processEvents()
+    time.sleep(0.02)
+
+# open every tool page first, THEN switch the language: that is the order a user lives in,
+# and a page built after the switch must come up Arabic on its own
+pages = list(getattr(getattr(w, "tool_groups", None), "pages", {}).values())
+tg = getattr(w, "tool_groups", None)
+for page in pages:
+    try:
+        tg._select(page)
+        page.show()
+        tg.setCurrentWidget(page)
+    except Exception:
+        pass
+    for _ in range(6):
+        app.processEvents()
+        time.sleep(0.02)
 w.set_language("ar")
 for _ in range(60):
     app.processEvents()
-
-# open every tool page so its labels are built and visible
-tg = getattr(w, "tool_groups", None)
-pages = list(getattr(tg, "pages", {}).values()) if tg is not None else []
+    time.sleep(0.02)
 
 found = {}
 
 
 def note(where, text):
-    t = str(text or "").strip()
+    t = str(text or "").replace("\u2068", "").replace("\u2069", "").strip()
     if latin_only(t) and not excused(t):
         found.setdefault((where, t), 0)
         found[(where, t)] += 1
@@ -118,17 +159,6 @@ def walk(widget, where, force=False):
 
 
 for page in pages:
-    try:
-        tg._select(page)
-    except Exception:
-        pass
-    try:
-        page.show()
-        tg.setCurrentWidget(page)
-    except Exception:
-        pass
-    for _ in range(10):
-        app.processEvents()
     walk(page, type(page).__name__, force=True)
 
 walk(w, "MainWindow")

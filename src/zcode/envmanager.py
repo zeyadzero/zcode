@@ -46,7 +46,7 @@ class EnvManager(QWidget):
         self.mask.toggled.connect(self._remask)
         lay.addWidget(self.mask)
         self.table = QTableWidget(0, 2)
-        self.table.setHorizontalHeaderLabels(["Key", "Value | القيمة"])
+        self.table.setHorizontalHeaderLabels(["Key | المفتاح", "Value | القيمة"])
         self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
         self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
         lay.addWidget(self.table, 1)

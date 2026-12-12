@@ -148,6 +148,11 @@ class LinkPanel(QWidget):
             self.lang = lang
             self._ui()
 
+    def _i18n_retranslate(self, lang):
+        """The app-wide language walk calls this on every widget it reaches, so a tab that
+        was built before the language was applied comes right when the language changes."""
+        self.set_lang(lang)
+
     def _ui(self):
         self.title.setText("Link — " + self._tr("title"))
         self.demo_btn.setText(self._tr("live") if self.demo else self._tr("demo"))
@@ -187,11 +192,14 @@ class LinkPanel(QWidget):
             self.canvas.message = d["message"]
         else:
             self.canvas.message = "" if d.get("containers") else self._tr("none")
-        self.status.setText(f"{len(d.get('containers', []))} containers")
+        self.status.setText(_t("%d containers | الحاويات: %d")
+                            % len(d.get("containers", [])))
         self.canvas.apply_graph(d)
 
     def showEvent(self, ev):
         super().showEvent(ev)
+        if self.lang != current_lang():      # built before the language was applied
+            self.set_lang(current_lang())
         self.timer.start()
         self.canvas.anim.start()
         self.poll()

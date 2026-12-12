@@ -225,7 +225,7 @@ class QueryBuilderPage(QWidget):
         row.addWidget(self.columns, 2)
         lay.addLayout(row)
         self.where = QTableWidget(0, 3)
-        self.where.setHorizontalHeaderLabels(["Column | العمود", "Op", "Value | القيمة"])
+        self.where.setHorizontalHeaderLabels(["Column | العمود", "Op | العملية", "Value | القيمة"])
         self.where.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         lay.addWidget(self.where, 1)
         row2 = QHBoxLayout()
@@ -673,7 +673,7 @@ class MongoPage(QWidget):
 
         right.addWidget(QLabel("indexes | الفهارس"))
         self.idx = QTableWidget(0, 3)
-        self.idx.setHorizontalHeaderLabels(["name", "keys", "unique"])
+        self.idx.setHorizontalHeaderLabels(["name | الاسم", "keys | المفاتيح", "unique | فريد"])
         self.idx.setMinimumHeight(120)      # three rows of indexes must stay visible
         right.addWidget(self.idx, 1)
         ixrow = QHBoxLayout()
@@ -964,7 +964,7 @@ class RedisPage(QWidget):
         lay.addWidget(self.err)
         body = QHBoxLayout()
         self.keys = QTableWidget(0, 4)
-        self.keys.setHorizontalHeaderLabels(["key", "type", "ttl_s", "bytes"])
+        self.keys.setHorizontalHeaderLabels(["key | المفتاح", "type | النوع", "ttl_s | العمر (ثانية)", "bytes | الحجم (بايت)"])
         self.keys.setMinimumWidth(480)  # narrow window used to clip the "bytes" header
         self.keys.setEditTriggers(QTableWidget.NoEditTriggers)
         self.keys.setSelectionBehavior(QTableWidget.SelectRows)

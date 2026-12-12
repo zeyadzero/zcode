@@ -703,9 +703,9 @@ class ComposePanel(CmdRunner):
             lay.addWidget(self.out, 1)
             return
         row = QHBoxLayout()
-        for label, cmd in (("Up -d", ["up", "-d"]), ("Down", ["down"]),
-                           ("ps", ["ps"]), ("Logs", ["logs", "--tail", "100"]),
-                           ("Restart", ["restart"]), ("Build", ["build"])):
+        for label, cmd in (("Up -d | تشغيل", ["up", "-d"]), ("Down | إيقاف", ["down"]),
+                           ("ps", ["ps"]), ("Logs | السجلات", ["logs", "--tail", "100"]),
+                           ("Restart | إعادة تشغيل", ["restart"]), ("Build | بناء", ["build"])):
             b = QPushButton(label)
             b.clicked.connect(lambda _=False, c=cmd: self._run(c))
             row.addWidget(b)

@@ -1148,7 +1148,9 @@ class MainWindow(HubHost, QMainWindow):
             sub = m_gen.addMenu(gtitle)
             self._gen_groups[gname] = sub
         for g in GENERATORS:
-            a = QAction(g["name"], self)
+            # the label is a pair so the menu reads Arabic; the grouping key stays the
+            # English name, which is what generator_group() matches on
+            a = QAction(T(g["name"] + " | " + g["name_ar"]) if g.get("name_ar") else g["name"], self)
             a.triggered.connect(lambda _=False, gg=g: self.run_generator(gg))
             self._gen_groups[generator_group(g["name"])].addAction(a)
         m_guide = _menu("Guide | دليل")

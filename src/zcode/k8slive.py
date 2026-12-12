@@ -95,8 +95,8 @@ class LivePage(CmdRunner):
         lay.addLayout(top)
 
         self.table = QTableWidget(0, 5)
-        self.table.setHorizontalHeaderLabels(["Name | الاسم", "Ready", "Status | الحالة",
-                                              "Restarts", "Age | العمر"])
+        self.table.setHorizontalHeaderLabels(["Name | الاسم", "Ready | جاهز", "Status | الحالة",
+                                              "Restarts | إعادة تشغيل", "Age | العمر"])
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.setSelectionBehavior(QTableWidget.SelectRows)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)

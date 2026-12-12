@@ -249,8 +249,8 @@ class ToolInstallerPanel(QWidget):
         top.addWidget(self.btn_refresh)
         lay.addLayout(top)
         self.table = QTableWidget(len(TOOLS), 4)
-        self.table.setHorizontalHeaderLabels([T("Tool | الأداة"), T("State | الحالة"), T("Version | الإصدار"),
-                                              T("Method | الطريقة")])
+        self.table.setHorizontalHeaderLabels(["Tool | الأداة", "State | الحالة", "Version | الإصدار",
+                                              "Method | الطريقة"])
         self.table.verticalHeader().hide()
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SingleSelection)
@@ -283,8 +283,8 @@ class ToolInstallerPanel(QWidget):
 
     def retranslate(self):
         self.search.setPlaceholderText(T("Search tools | ابحث عن أداة"))
-        self.table.setHorizontalHeaderLabels([T("Tool | الأداة"), T("State | الحالة"), T("Version | الإصدار"),
-                                              T("Method | الطريقة")])
+        self.table.setHorizontalHeaderLabels(["Tool | الأداة", "State | الحالة", "Version | الإصدار",
+                                              "Method | الطريقة"])
         for t in TOOLS:
             self._paint(t[0])
 

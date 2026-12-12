@@ -88,7 +88,7 @@ class PortsPanel(QWidget):
         row.addWidget(self.pcount, 1)
         pl.addLayout(row)
         self.ptable = QTableWidget(0, 4)
-        self.ptable.setHorizontalHeaderLabels(["Proto | Proto", "Port | المنفذ", "PID | PID", "Process | العملية"])
+        self.ptable.setHorizontalHeaderLabels(["Proto | البروتوكول", "Port | المنفذ", "PID | PID", "Process | العملية"])
         self.ptable.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         pl.addWidget(self.ptable, 1)
         killp = QPushButton("Kill selected port PID | إنهاء العملية على المنفذ")
