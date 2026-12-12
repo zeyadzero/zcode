@@ -4047,10 +4047,16 @@ class DBPanel(QWidget):
     def refresh_undo(self):
         """List what this window can still put back."""
         from zcode import dbstudio
+        from zcode.i18n import pick as _pick, current_lang as _lang
+        # a journal entry keeps the "EN | AR" pair it was written with (the drop happens once,
+        # in whatever language was on then); the tab reads it in the language on now
+        def _now(v):
+            return _pick(str(v), _lang()) if isinstance(v, str) else v
         # the labels are set here, not once at construction: this tab fills after the window
         # is already in Arabic, and a label built at construction keeps the old language
         self.undo_list.setHeaderLabels([T("What was dropped | اللي اتحذف"),
-                                        T("Back with | يترجع بـ")])
+                                        T("Back with | يترجع بـ"),
+                                        T("State | الحالة")])
         # the object name is short and the statement is long: give the first column room to
         # read a whole name and let the statement take the rest, instead of cutting both
         try:
@@ -4061,18 +4067,25 @@ class DBPanel(QWidget):
             pass
         self.undo_list.clear()
         for entry in reversed(dbstudio.UNDO_LOG):
-            what = str(entry.get("what", ""))
-            full = " ; ".join(entry.get("inverse", []))
-            it = QTreeWidgetItem([what, full.replace("\n", " ")])
+            what = _now(str(entry.get("what", "")))
+            full = " ; ".join(str(x) for x in entry.get("inverse", []))
+            irr = _now(entry.get("irreversible"))
+            state = T("cannot be undone | مش قابل للتراجع") if irr else T("can be undone | قابل للتراجع")
+            it = QTreeWidgetItem([what, full.replace("\n", " ") if full else "—", state])
             it.setToolTip(0, what)
             it.setToolTip(1, full)          # the column can only cut it; the tooltip has it all
+            if irr:
+                it.setToolTip(2, str(irr))   # why there is no way back, on the state cell
             it.setData(0, Qt.UserRole, entry)
             self.undo_list.addTopLevelItem(it)
         n = len(dbstudio.UNDO_LOG)
-        self.undo_btn.setEnabled(n > 0)
+        undoable = sum(1 for e in dbstudio.UNDO_LOG if e.get("inverse"))
+        # a journal of nothing-but-irreversible lines must not offer a button that can only fail
+        self.undo_btn.setEnabled(undoable > 0)
         self.undo_note.setText(T("nothing dropped here yet | مفيش حاجة اتحذفت من النافذة دي لسه")
                                if n == 0 else
-                               T("%d can be undone | %d قابل للتراجع" % (n, n)))
+                               T("%d can be undone, %d cannot | %d قابل للتراجع و%d لأ"
+                                 % (undoable, n - undoable, undoable, n - undoable)))
 
     def _undo_details(self, item, _col=0):
         """The whole statement, for a row whose column can only show its start."""
@@ -4095,6 +4108,13 @@ class DBPanel(QWidget):
     def _undo_last(self):
         from zcode import dbstudio
         backend = getattr(self, "backend", None) or getattr(self, "conn", None)
+        # the newest line may be one that cannot come back: say so instead of pretending
+        if dbstudio.UNDO_LOG and not dbstudio.UNDO_LOG[-1].get("inverse"):
+            set_textT(self.status, T("the newest line cannot be undone: %s | آخر سطر مش قابل للتراجع: %s"
+                                     % (dbstudio.UNDO_LOG[-1].get("irreversible", ""),
+                                        dbstudio.UNDO_LOG[-1].get("irreversible", ""))))
+            self.refresh_undo()
+            return
         try:
             n = dbstudio.undo_last_drop(backend)
             msg = T("restored | رجع") if n else T("nothing to undo | مفيش حاجة تترجع")

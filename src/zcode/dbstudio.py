@@ -385,7 +385,7 @@ def alter_drop_column(backend, table, name):
             col += " NULL" if str(nullable).upper() in ("YES", "TRUE", "T") else " NOT NULL"
             if dflt is not None:
                 col += " DEFAULT %s" % dflt
-            UNDO_LOG.append({"what": T("column %s.%s | عمود %s.%s" % (table, name, table, name)),
+            UNDO_LOG.append({"what": "column %s.%s | عمود %s.%s" % (table, name, table, name),
                              "inverse": ["ALTER TABLE %s ADD COLUMN %s" % (qtable(kind, table), col)]})
     except Exception:
         pass
@@ -465,7 +465,7 @@ def drop_index(backend, table, name):
             ddl = str(rows[0][1]) if rows and len(rows[0]) > 1 else ""
             for line in ddl.splitlines():
                 if ("KEY `%s`" % name) in line or ("KEY %s " % name) in line:
-                    UNDO_LOG.append({"what": T("index %s on %s | فهرس %s على %s" % (name, table, name, table)),
+                    UNDO_LOG.append({"what": "index %s on %s | فهرس %s على %s" % (name, table, name, table),
                                      "inverse": ["ALTER TABLE %s ADD %s"
                                                  % (qtable(kind, table), line.strip().rstrip(","))]})
                     break
@@ -609,9 +609,9 @@ def redis_value(backend, key):
 def kill_session(backend, sid):
     """Terminate one session by the id shown in list_sessions."""
     kind = backend.kind
-    _record_irreversible(T("session %s | الجلسة %s" % (sid, sid)),
-                         T("the work in a killed session is gone; a session cannot be restarted "
-                           "| الشغل اللي في الجلسة بيروح معاها، والجلسة مبتترجعش"))
+    _record_irreversible("session %s | الجلسة %s" % (sid, sid),
+                         "the work in a killed session is gone; a session cannot be restarted "
+                           "| الشغل اللي في الجلسة بيروح معاها، والجلسة مبتترجعش")
     if kind == "MySQL":
         backend.execute("KILL %d" % int(sid))
         return
@@ -751,7 +751,7 @@ def drop_user(backend, user, host=None):
                 if g.upper().startswith("GRANT USAGE"):
                     continue        # USAGE is what CREATE USER already gives
                 inv.append(g)
-            UNDO_LOG.append({"what": T("user %s | مستخدم %s" % (u, u)), "inverse": inv})
+            UNDO_LOG.append({"what": "user %s | مستخدم %s" % (u, u), "inverse": inv})
         except Exception:
             pass
         backend.execute("DROP USER '%s'@'%s'" % (_esc(u), _esc(h)))
@@ -1226,7 +1226,7 @@ def routine_drop(backend, name, rtype):
     rt = (rtype or "PROCEDURE").upper()
     if kind in ("MySQL", "PostgreSQL"):
         if kind == "MySQL":
-            _record_drop(backend, T("%s %s | %s %s" % (rt.lower(), name, rt.lower(), name)),
+            _record_drop(backend, "%s %s | %s %s" % (rt.lower(), name, rt.lower(), name),
                          "SHOW CREATE %s %s" % (rt, qident(kind, name)))
         backend.execute("DROP %s IF EXISTS %s" % (rt, qident(kind, name)))
         return
@@ -1420,7 +1420,7 @@ def undo_last_drop(backend):
 def view_drop(backend, name):
     kind = backend.kind
     if kind in ("SQLite", "MySQL", "PostgreSQL", "SQL Server"):
-        _record_drop(backend, T("view %s | عرض %s" % (name, name)), "SHOW CREATE VIEW %s" % qtable(kind, name))
+        _record_drop(backend, "view %s | عرض %s" % (name, name), "SHOW CREATE VIEW %s" % qtable(kind, name))
         backend.execute("DROP VIEW IF EXISTS %s" % qtable(kind, name))
         return
     raise RuntimeError("views غير متاحة في %s | views not available for %s" % (kind, kind))
@@ -1471,7 +1471,7 @@ def trigger_apply(backend, name, sql, old_sql=None, table=None):
                     "SELECT pg_get_triggerdef(t.oid) FROM pg_trigger t WHERE t.tgname = '%s' "
                     "AND NOT t.tgisinternal LIMIT 1" % _esc(name))
                 if _r and _r[0][0]:
-                    UNDO_LOG.append({"what": T("trigger %s | مشغّل %s" % (name, name)),
+                    UNDO_LOG.append({"what": "trigger %s | مشغّل %s" % (name, name),
                                      "inverse": [str(_r[0][0])]})
             except Exception:
                 pass
@@ -1482,7 +1482,7 @@ def trigger_apply(backend, name, sql, old_sql=None, table=None):
             _c, _r, _m = backend.execute("SHOW CREATE TRIGGER %s" % qident(kind, name))
             ddl = str(_r[0][2]) if _r and len(_r[0]) > 2 else ""
             if ddl:
-                UNDO_LOG.append({"what": T("trigger %s | مشغّل %s" % (name, name)),
+                UNDO_LOG.append({"what": "trigger %s | مشغّل %s" % (name, name),
                                  "inverse": [ddl]})
         except Exception:
             pass
@@ -1544,7 +1544,7 @@ def event_set_status(backend, name, enable=True):
 def event_drop(backend, name):
     if backend.kind != "MySQL":
         raise RuntimeError("الأحداث متاحة في MariaDB/MySQL فقط | events exist only on MariaDB/MySQL")
-    _record_drop(backend, T("event %s | حدث %s" % (name, name)), "SHOW CREATE EVENT %s" % qident("MySQL", name))
+    _record_drop(backend, "event %s | حدث %s" % (name, name), "SHOW CREATE EVENT %s" % qident("MySQL", name))
     backend.execute("DROP EVENT IF EXISTS %s" % qident("MySQL", name))
 
 
@@ -1589,7 +1589,7 @@ def drop_sequence(backend, name):
             "FROM information_schema.sequences WHERE sequence_name = '%s'" % _esc(name))
         if rows:
             r = rows[0]
-            UNDO_LOG.append({"what": T("sequence %s | تسلسل %s" % (name, name)), "inverse": [
+            UNDO_LOG.append({"what": "sequence %s | تسلسل %s" % (name, name), "inverse": [
                 "CREATE SEQUENCE %s AS %s START WITH %s INCREMENT BY %s MINVALUE %s MAXVALUE %s %s"
                 % (qident("PostgreSQL", name), r[0], r[1], r[2], r[3], r[4],
                    "CYCLE" if str(r[5]).upper() in ("YES", "TRUE", "T") else "NO CYCLE")]})
@@ -1631,7 +1631,7 @@ def drop_type(backend, name):
             "SELECT enumlabel FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid "
             "WHERE t.typname = '%s' ORDER BY e.enumsortorder" % _esc(name))
         if rows:
-            UNDO_LOG.append({"what": T("type %s | نوع %s" % (name, name)), "inverse": [
+            UNDO_LOG.append({"what": "type %s | نوع %s" % (name, name), "inverse": [
                 "CREATE TYPE %s AS ENUM (%s)" % (qident("PostgreSQL", name),
                                                  ", ".join("'%s'" % _esc(r[0]) for r in rows))]})
     except Exception:
