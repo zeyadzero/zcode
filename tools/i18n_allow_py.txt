@@ -4,12 +4,15 @@
 # Read by tools/i18n_audit.py: a flagged Python literal that matches an entry here is reported
 # as allowlisted and is NOT part of WORK. Nothing goes on this list because the audit happened
 # to flag it: if the string does not belong here, the string gets Arabic instead (row 220).
+#
+# Reviewed entry by entry against its call site, 12 Dec 2026 07:25 (Z Code task agent). Six entries
+# were removed in that review because their strings had since been given Arabic pairs (JSON → YAML,
+# YAML → JSON, env → json, json → env, web :80, websecure :443), and two more because the audit's own
+# rules now call them Latin by nature (the tar example is a command, the Ansible collections are
+# sample data) - an allowlist entry that excuses nothing is a decision nobody can check. 11 left.
 
 # progress line; the only translatable word (done) is already a pair at the call site
 %s ✓ %s (%.1fs)
-
-# example command in a placeholder - a command is not prose
-tar -czf out.tgz /tmp | grep -v foo
 
 # tool output tooltip (exit code, stdout, stderr) - the text is the tool's own
 exit %s\n%s\n%s
@@ -25,21 +28,8 @@ read, readWrite, dbAdmin ...
 ~* +@read
 ~pattern +@category ...
 
-# example Ansible collection names in a placeholder
-geerlingguy.docker | community.general
-
-# format names - translating them would rename the formats
-JSON → YAML
-YAML → JSON
-env → json
-json → env
-
 # PDF object syntax shown as the file has it
 object %d 0  (%s)
-
-# Traefik entrypoint name from the user's own config
-web :80
-websecure :443
 
 # brand prefix; the title beside it is translated through _tr
 Link —

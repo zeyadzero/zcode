@@ -31,6 +31,19 @@ WHAT IT COUNTS
         token      one word, no space ("bash", "utf-8") - technical, stays Latin
      WORK counts format + label + prose: the strings a translator would actually touch.
 
+     THE LINE BETWEEN TWO BUCKETS (row 219, measured 12 Dec 07:23). These are the calls that
+     decide a string sitting on a boundary, and each one is pinned by a case in
+     test/smoke_3911_prose_bucket.py so a rule change has to face them:
+        command  a shell command carrying its own flags ("tar -czf out.tgz /tmp | grep -v foo",
+                 "docker run -it --rm ubuntu:22.04 bash") - but never when it has a comma or a
+                 capital letter, which is a sentence that happens to start with a verb
+        sample   dotted identifiers side by side ("geerlingguy.docker | community.general")
+        label    ends with ":" or is 32 characters or fewer ("row 12 of 340, sorted by name")
+        prose    everything else, so a 41-character phrase ("the selected column is not a
+                 foreign key") is prose even though it is not a full sentence
+     The counts are not snapshotted: the test asserts the rules, and re-derives them from the
+     tree, because a hard-coded count went stale twice (brand 17 -> 10, sample 7 -> 8).
+
 REGEXES (exact, so the number can be re-derived)
   call:     \\b(?:<CALLS>)\\(\\s*(['\\"])((?:[^\\\\]|\\\\.)*?)\\1
   ctor:     \\b(QLabel|QPushButton|QCheckBox|QRadioButton|QGroupBox|QToolButton|QMenu|QAction)\\(\\s*(['\\"])((?:[^\\\\]|\\\\.)*?)\\2
@@ -137,6 +150,12 @@ _SQLCALL = re.compile(r"^[a-z_][\w.]*\(")
 _CMD = re.compile(r"^(?:[a-z][\w.-]*\s+){1,2}(?:--?[\w-]+|show|remove|prune|login|reset|run|up|down"
                   r"|install|start|stop|status|exec|list|get|set|apply|delete)$")
 _KEY = re.compile(r"^Ctrl\s+\w")
+# a shell command carrying its own flags ("tar -czf out.tgz /tmp | grep -v foo") is Latin like
+# "docker login", even though it has more than three words and starts with a verb the _CMD list
+# does not know; a sentence with a comma or a capital letter is never a command (row 219)
+_SHELL = re.compile(r"^[a-z][\w.-]*(?:\s+[\w:./@=~*+|,-]+)*\s+(?:-{1,2}[\w-]+)(?:\s+[\w:./@=~*+|,-]+)*$")
+# dotted identifiers side by side are sample data ("geerlingguy.docker | community.general")
+_SAMPLE_IDS = re.compile(r"^[\w@/-]+\.[\w./@-]+(?:\s*(?:\||,|\u00b7)\s*[\w@/-]+\.[\w./@-]+)+$")
 # a real printf placeholder, not a literal percent: "100%" is a label, "%d machine(s)." is a template
 _PLACEHOLDER = re.compile(r"%[-+ 0-9.#]*[sdifrxXeEgGc%]")
 
@@ -151,8 +170,11 @@ def classify(s):
         return "brand"
     if t[:1] in "[{" or "{" in t or "example.com" in t:
         return "sample"
-    if _SQL.match(t) or _SQLCALL.match(t) or _CMD.match(t) or _KEY.match(t):
+    if _SQL.match(t) or _SQLCALL.match(t) or _CMD.match(t) or _KEY.match(t) or \
+            (_SHELL.match(t) and "," not in t and not re.search(r"[A-Z]", t)):
         return "command"
+    if _SAMPLE_IDS.match(t):
+        return "sample"
     if _PLACEHOLDER.search(t):
         return "format"
     if t.endswith(":") or len(t) <= 32:

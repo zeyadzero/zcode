@@ -43,6 +43,18 @@ CASES = [
     ("datasource uid:", "label"), ("YAML syntax check", "label"),
     ("document (JSON)", "label"), ("zoom reset 100%", "label"),
     ("input: a URL or text, or key=value lines for join", "prose"),
+    # the line between two buckets (row 219's open half): each of these sat on the wrong side
+    # before 12 Dec 07:23 and is pinned here so a rule change has to face them
+    ("tar -czf out.tgz /tmp | grep -v foo", "command"),      # a shell command with its own flags
+    ("docker run -it --rm ubuntu:22.04 bash", "command"),
+    ("geerlingguy.docker | community.general", "sample"),    # dotted identifiers side by side
+    ("Run the command in a new terminal window", "prose"),   # a sentence that starts with a verb
+    ("Show the query plan for the selected statement", "prose"),
+    ("read only, no root required, and it logs to stdout", "prose"),
+    ("listen port: 8080 - default", "label"),                # a dash is not a shell flag
+    ("read, readWrite, dbAdmin ...", "label"),               # a comma list of plain words
+    ("row 12 of 340, sorted by name", "label"),              # 29 chars: the 32-char boundary
+    ("the selected column is not a foreign key", "prose"),   # 41 chars: over it, so prose
 ]
 
 for text, want in CASES:
@@ -57,8 +69,17 @@ items = A.scan_python()
 import collections
 c = collections.Counter(A.classify(r["text"]) for r in items)
 print("buckets over the tree:", dict(c))
-check("brand is 17", c["brand"] == 17, c["brand"])
-check("sample is 7", c["sample"] == 7, c["sample"])
+# the snapshot numbers 17 and 7 went stale as brand strings were translated and literals
+# changed, and a snapshot nobody re-derives is the same defect the row is about: assert the
+# rule instead of the count
+brand = [r["text"] for r in items if A.classify(r["text"]) == "brand"]
+check("every brand-classified literal carries the brand", not [t for t in brand if not A._BRAND.search(t)], brand)
+check("every literal that carries the brand is classified brand",
+      not [r["text"] for r in items if A._BRAND.search(r["text"]) and A.classify(r["text"]) != "brand"],
+      [r["text"] for r in items if A._BRAND.search(r["text"]) and A.classify(r["text"]) != "brand"])
+check("the tree has sample data in it", c["sample"] > 0, c["sample"])
+check("WORK is smaller than the literals the scan reports", sum(c[k] for k in A.WORK_BUCKETS) < len(items),
+      (dict(c), len(items)))
 # format/label/prose move every time a pair lands, so they are checked for self-consistency, not for a snapshot
 check("every bucket adds up to the literals the scan reports", sum(c.values()) == len(items), (dict(c), len(items)))
 check("no captured literal is source text", not any(("'" in r["text"] or '"' in r["text"]) and r["text"].rstrip().endswith(")") for r in items))
