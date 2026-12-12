@@ -518,8 +518,8 @@ class HelmPage(_Base):
             self._cluster_btns.append(b)
         v.addLayout(row)
         row = QHBoxLayout()
-        for label, fn in (("Open Chart.yaml | فتح", lambda: self._open("Chart.yaml")),
-                          ("Open values.yaml | فتح", lambda: self._open("values.yaml"))):
+        for label, fn in (("Open Chart.yaml | فتح Chart.yaml", lambda: self._open("Chart.yaml")),
+                          ("Open values.yaml | فتح values.yaml", lambda: self._open("values.yaml"))):
             b = QPushButton(label)
             b.clicked.connect(fn)
             row.addWidget(b)

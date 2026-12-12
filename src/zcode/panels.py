@@ -823,7 +823,7 @@ class K8sPanel(CmdRunner):
             b.clicked.connect(lambda _=False, r=res: self.get(r))
             row.addWidget(b)
         lay.addLayout(row)
-        ab = QPushButton("Apply current folder yaml | تطبيق")
+        ab = QPushButton("Apply current folder yaml | تطبيق YAML المجلد الحالي")
         ab.clicked.connect(self.apply)
         lay.addWidget(ab)
         krow = QHBoxLayout()
