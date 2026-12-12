@@ -538,21 +538,22 @@ class DockerPanel(CmdRunner):
         containers = QWidget()
         cl = QVBoxLayout(containers)
         row = QHBoxLayout()
-        for label, fn in (("ps", self.refresh), ("Start", self.start), ("Stop", self.stop),
-                          ("Logs", self.logs), ("Remove", self.rm)):
+        for label, fn in (("ps", self.refresh), ("Start | تشغيل", self.start),
+                          ("Stop | إيقاف", self.stop), ("Logs | السجلات", self.logs),
+                          ("Remove | حذف", self.rm)):
             b = QPushButton(label)
             b.clicked.connect(fn)
             row.addWidget(b)
         cl.addLayout(row)
         self.table = QTableWidget(0, 3)
-        self.table.setHorizontalHeaderLabels(["Name", "Image", "Status"])
+        self.table.setHorizontalHeaderLabels(["Name | الاسم", "Image | الصورة", "Status | الحالة"])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         self.table.setSelectionBehavior(QTableWidget.SelectRows)
         cl.addWidget(self.table, 1)
         prow = QHBoxLayout()
         self.pull_edit = QLineEdit()
         self.pull_edit.setPlaceholderText("image:tag — e.g. nginx:alpine | مثال: nginx:alpine")
-        pb = QPushButton("Pull")
+        pb = QPushButton("Pull | سحب")
         pb.clicked.connect(self.pull)
         prow.addWidget(self.pull_edit, 1)
         prow.addWidget(pb)
@@ -565,14 +566,14 @@ class DockerPanel(CmdRunner):
         images = QWidget()
         il = QVBoxLayout(images)
         irow = QHBoxLayout()
-        for label, fn in (("Refresh", self.img_refresh), ("Remove", self.img_rm),
+        for label, fn in (("Refresh | تحديث", self.img_refresh), ("Remove | حذف", self.img_rm),
                           ("Prune | تنظيف", self.img_prune)):
             b = QPushButton(label)
             b.clicked.connect(fn)
             irow.addWidget(b)
         il.addLayout(irow)
         self.img_table = QTableWidget(0, 3)
-        self.img_table.setHorizontalHeaderLabels(["Repository", "Tag", "Size"])
+        self.img_table.setHorizontalHeaderLabels(["Repository | المستودع", "Tag | الوسم", "Size | الحجم"])
         self.img_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         self.img_table.setSelectionBehavior(QTableWidget.SelectRows)
         il.addWidget(self.img_table, 1)
