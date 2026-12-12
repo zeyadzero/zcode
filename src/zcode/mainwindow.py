@@ -2996,6 +2996,14 @@ class MainWindow(HubHost, QMainWindow):
         _api = getattr(self, "_plugin_api", None)
         for _t, _ic in getattr(_api, "tab_icons", {}).items():
             _want[T(_t)] = _ic                      # the strip shows the translated title
+        from . import tabicons as _ti              # row 276: the user's own choice wins
+        for _tabs in (getattr(self, "tools_tabs", None), getattr(self, "bottom_tabs", None)):
+            if _tabs is None:
+                continue
+            for _i in range(_tabs.count()):
+                _pick = _ti.get_choice(_tabs.tabText(_i))
+                if _pick:
+                    _want[_tabs.tabText(_i)] = _pick
         for tabs in (getattr(self, "tools_tabs", None),
                      getattr(self, "bottom_tabs", None)):
             if tabs is None:
