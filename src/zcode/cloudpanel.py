@@ -258,6 +258,19 @@ class ServerFeaturesPage(QWidget):
         lay.addStretch(1)
         self.refresh()
 
+    def showEvent(self, ev):
+        """Re-read the state every time the page is shown (row 76).
+
+        The marking was a snapshot taken when the page was built: a server that came up
+        afterwards stayed "unavailable" until the user found the re-check button. Showing the
+        page is the moment the user is asking, so that is when it re-reads.
+        """
+        super().showEvent(ev)
+        try:
+            self.refresh()
+        except Exception:
+            pass
+
     def refresh(self):
         for (name, state, needs), (n, st, nd) in zip(self.rows, server_states()):
             set_textT(name, n)
@@ -284,6 +297,9 @@ class CloudTabsPanel(QWidget):
         self.gcloud = GCloudPage(run_in_terminal=run_in_terminal)
         self.server = ServerFeaturesPage()
         self.tabs.addTab(self.server, "Server features | ميزات السيرفر")
+        # row 76: switching to the tab is also "the user is asking now"
+        self.tabs.currentChanged.connect(
+            lambda _i: self.server.refresh() if self.tabs.currentWidget() is self.server else None)
         self.tabs.addTab(self.aws, "AWS")
         self.tabs.addTab(self.azure, "Azure")
         self.tabs.addTab(self.gcloud, "Google Cloud")
