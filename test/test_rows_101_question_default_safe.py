@@ -59,5 +59,16 @@ d4 = box.defaultButton()
 check("a caller that names a default keeps it", d4 is not None and d4.text() in ("Yes", "نعم"),
       d4.text() if d4 is not None else "none")
 
+# the app's own question dialog: every confirm.ask() call site builds it with no override,
+# so the default has to be safe inside the dialog itself
+from zcode import confirm
+dlg = confirm.AskDialog(None, "delete | حذف", "delete the container? | تحذف الحاوية؟")
+dflt = None
+for b in (dlg.primary_btn, dlg.secondary_btn):
+    if b.isDefault():
+        dflt = b.text()
+check("the app's own question dialog defaults to the button that stops",
+      dflt is not None and dflt not in ("متابعة", "Continue", "continue"), str(dflt))
+
 print("FAILS: %s" % (", ".join(fails) if fails else "none"))
 sys.exit(1 if fails else 0)

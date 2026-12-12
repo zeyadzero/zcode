@@ -59,10 +59,14 @@ class AskDialog(QDialog):
         row.setSpacing(8)
         self.primary_btn = QPushButton()
         set_textT(self.primary_btn, primary)
-        self.primary_btn.setDefault(True)
+        # Enter is never the destructive answer: the default is the button that stops.
+        # danger.ask() re-states this, but the 59 call sites that come through ask() here
+        # never did, so a held Enter confirmed the delete nobody read.
+        self.primary_btn.setDefault(False)
         self.primary_btn.clicked.connect(self.accept)
         self.secondary_btn = QPushButton()
         set_textT(self.secondary_btn, secondary)
+        self.secondary_btn.setDefault(True)
         self.secondary_btn.clicked.connect(self.reject)
         row.addWidget(self.primary_btn)     # the side is measured in showEvent
         row.addWidget(self.secondary_btn)
