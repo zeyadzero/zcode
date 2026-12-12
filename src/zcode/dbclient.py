@@ -1700,8 +1700,8 @@ class DataTab(QWidget):
         self.redo_b.setEnabled(False)
         self.redo_b.clicked.connect(self.redo_last_undo)
         top.addWidget(self.redo_b)
-        self._undo = None
-        self._redo = None      # row 207: what the last undo put back, so it can be re-applied
+        self._undo_hist = []   # row 207: one entry per save/insert/delete, newest last
+        self._redo_hist = []   # what the last undos put back, newest last
         self.reload_b, self.add_b, self.del_b, self.save_b = rf, add, dele, sv
         self.msg = QLabel("")
         top.addWidget(self.msg, 1)
@@ -2002,7 +2002,7 @@ class DataTab(QWidget):
                 self.msg.setText(T("خطأ | error: %s" % data))
                 return
             self._undo = None
-            self.undo_b.setEnabled(False)
+            self.undo_b.setEnabled(self._undo is not None)
             self.panel.record_history("-- undo delete %s" % table)
             # the status line belongs to what the user just pressed, not to the row
             # counter: _fill puts this back once the reload has finished
@@ -2025,7 +2025,7 @@ class DataTab(QWidget):
                 self.msg.setText(T("خطأ | error: %s" % data))
                 return
             self._undo = None
-            self.undo_b.setEnabled(False)
+            self.undo_b.setEnabled(self._undo is not None)
             if data == 1:
                 self.panel.record_history("-- undo insert %s" % table)
                 self._pending_msg = T("تم الرجوع ✓ الصف اتشال تاني | added row removed again")
@@ -2037,6 +2037,33 @@ class DataTab(QWidget):
             self.reload()
 
         self._bg_run(work, done)
+
+    @property
+    def _undo(self):
+        """The newest undoable record. The stack behind it is what makes undo multi-level:
+        using one record pops it and the previous edit becomes the next thing to undo."""
+        return self._undo_hist[-1] if self._undo_hist else None
+
+    @_undo.setter
+    def _undo(self, rec):
+        if rec is None:
+            if self._undo_hist:
+                self._undo_hist.pop()
+        else:
+            self._undo_hist.append(rec)
+            self._redo_hist.clear()     # a new edit makes the old redo chain wrong
+
+    @property
+    def _redo(self):
+        return self._redo_hist[-1] if self._redo_hist else None
+
+    @_redo.setter
+    def _redo(self, rec):
+        if rec is None:
+            if self._redo_hist:
+                self._redo_hist.pop()
+        else:
+            self._redo_hist.append(rec)
 
     def undo_last_edit(self):
         """Put back the cell values the last Save wrote over. One level: the record is
@@ -2083,7 +2110,7 @@ class DataTab(QWidget):
             if getattr(self, "redo_b", None) is not None:
                 self.redo_b.setEnabled(self._redo is not None)
             self._undo = None
-            self.undo_b.setEnabled(False)
+            self.undo_b.setEnabled(self._undo is not None)
             if ok_n:
                 self.panel.record_history("-- undo edit %s" % table)
             self._pending_msg = (
