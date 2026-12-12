@@ -1133,6 +1133,12 @@ class VaultPage(QWidget):
 
     def _snapshot_menu(self):
         """Two things a person does with a snapshot, in one menu."""
+        m = self._build_snapshot_menu()
+        m.exec_(self.snap_btn.mapToGlobal(self.snap_btn.rect().bottomLeft()))
+        return m
+
+    def _build_snapshot_menu(self):
+        """Row 162: built here, shown by _snapshot_menu, so a rig can press the real actions."""
         from PyQt5.QtWidgets import QMenu
         m = QMenu(self)
         m.addAction(T("take a snapshot now | خُذ نسخة الآن"), self.take_snapshot)
@@ -1143,7 +1149,6 @@ class VaultPage(QWidget):
             if len(rows) > 1:
                 m.addAction(T("put the one before it back | استرجع السابقة"),
                             lambda: self.restore_snapshot(rows[1]))
-        m.exec_(self.snap_btn.mapToGlobal(self.snap_btn.rect().bottomLeft()))
         return m
 
     def palette_commands(self):
@@ -1389,15 +1394,25 @@ class VaultPage(QWidget):
         The menu is built when it is opened, not when the panel is built, so it
         carries the language the app is in at that moment.
         """
-        menu = QMenu(self)
-        keep = menu.addAction(T("Keep this note as a template | احفظ هذه الملاحظة كقالب"))
-        edit = menu.addAction(T("Edit a template | عدّل قالب"))
+        menu = self._build_templates_menu()
         chosen = menu.exec_(self.tpl_menu_btn.mapToGlobal(self.tpl_menu_btn.rect().bottomLeft()))
         menu.deleteLater()
-        if chosen is keep:
+        if chosen is None:
+            return
+        if chosen.data() == "keep":
             self.save_as_template()
-        elif chosen is edit:
+        elif chosen.data() == "edit":
             self.edit_template()
+
+    def _build_templates_menu(self):
+        """Row 162: the template menu, built apart from the click that shows it. Each action
+        carries its own name so the handler does not depend on which object it got back."""
+        menu = QMenu(self)
+        keep = menu.addAction(T("Keep this note as a template | احفظ هذه الملاحظة كقالب"))
+        keep.setData("keep")
+        edit = menu.addAction(T("Edit a template | عدّل قالب"))
+        edit.setData("edit")
+        return menu
 
     def open_source_view(self):
         """The note's source drawn line by line, each line at its own direction.
@@ -1726,16 +1741,21 @@ class VaultPage(QWidget):
 
     def _slash_menu(self, pos):
         """The block menu: pick a block, insert its markdown at the caret."""
-        from . import pages as _pages
-        menu = QMenu(self)
-        for name, label, _text, _caret in _pages.SLASH:
-            act = menu.addAction(T(label))
-            act.setData(name)
+        menu = self._build_slash_menu()
         chosen = menu.exec_(self.editor.mapToGlobal(self.editor.cursorRect().bottomRight()))
         menu.deleteLater()
         if chosen is None:
             return
         self.insert_block(chosen.data(), pos)
+
+    def _build_slash_menu(self):
+        """Row 162: the block menu, built apart from the click that shows it."""
+        from . import pages as _pages
+        menu = QMenu(self)
+        for name, label, _text, _caret in _pages.SLASH:
+            act = menu.addAction(T(label))
+            act.setData(name)
+        return menu
 
     def insert_block(self, name, pos=None):
         """Insert one block's markdown at `pos` and leave the caret where it belongs."""
