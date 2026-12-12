@@ -106,6 +106,22 @@ WORDS = {
     "LDAP", "LTS", "NPM", "OAUTH", "OS", "PHP", "PKI", "POP", "PXE", "QEMU", "RBAC", "RDP",
     "REST", "RSA", "S3", "SAML", "SDK", "SMTP", "SNMP", "SOAP", "SSO", "SWAP", "TFTP", "TOTP",
     "USB", "VLAN", "VM", "VPC", "VPN", "WAF", "WS", "XSS", "YAML5", "ZFS", "SELinux",
+    # package managers, distro tools and the commands that install things
+    "dpkg", "RPM", "APT", "DNF", "snap", "awscli", "configure", "cloud-init", "k3s", "oc",
+    "firewalld", "UFW", "ufw", "certbot", "vim", "htop", "curl", "wget", "make", "kind",
+    # cluster and cloud vocabulary: resource kinds and product names
+    "Tekton", "Skopeo", "Skaffold", "SonarQube", "Swarm", "SCC", "operators", "pods", "daemon",
+    "libvirt", "VirtualBox", "QEMU", "Vagrant", "Galaxy", "Vault", "Kustomize", "Flux",
+    "GitLab", "GitHub", "Helm", "Minikube", "Podman", "Buildah", "compose", "Worktrees",
+    "Rollouts", "Service", "Tag", "Commits", "requirements", "become", "init", "plan", "Run",
+    # query languages, token claims and file-format words
+    "SELECT", "TTL", "iat", "nbf", "sdk", "docs", "base", "custom", "man", "page", "net",
+    "symbols", "network", "affinity", "ecceman",
+    # providers, protocols and tools named in the panels
+    "openrouter", "openai", "anthropic", "pktlib", "RDAP", "Traefik", "Jupyter", "Microsoft",
+    "Grafana", "ping", "Unlicense", "ConfigMap", "Secret", "context", "collection",
+    # the glossary's "stays Latin" rows: object names, not prose
+    "role", "roles", "playbooks", "commit", "Commits",
     # and the long tail of tool names the audit keeps surfacing
     "OpenAI", "OpenTofu", "OpenSSL", "Packer", "Quadlet", "NetworkManager", "PEM", "RAID",
     "PS", "POST", "GET", "PUT", "PATCH", "HEAD", "cURL", "Wireshark", "tcpdump", "iproute2",
