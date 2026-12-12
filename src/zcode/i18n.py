@@ -531,6 +531,11 @@ def apply_language(root, lang, app=None, walk_tops=True):
             o = store.get(key)
             if o is None:
                 o = tw.tabText(i)
+                # A tab labelled through T(pair) at build time carries ONE half; the other half
+                # is in _PAIRS, which T() fills. Storing the resolved text here froze those tabs
+                # in the language they were built in (row 205, measured 12 Dec: eight tabs read
+                # Arabic in English mode although hub.py already had their English names).
+                o = _PAIRS.get(o, o)
                 store[key] = o
             tw.setTabText(i, pick(o, lang))
     for cb in root.findChildren(QComboBox):

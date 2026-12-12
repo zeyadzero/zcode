@@ -329,3 +329,9 @@
 - Fix shape: keep the pair on the tab (a Qt property or a dict on the panel) and re-split in `apply_language`/`scrolltabs.retranslate_tree`, instead of `setTabText(T(pair))` which throws the other half away.
 - Prove with `test/test_rows_205_tabs_follow_language.py` (215 labels per language; it currently fails on exactly those 8).
 - Then back to row 217's 11 remaining pairs, and to the register's 75 working rows for closed rows above zero.
+
+## 02:05 — row 205 CLOSED: one line in i18n.py
+- Cause: the tab pass stored `tw.tabText(i)` as the original, so a tab labelled `T(pair)` at build time stored its single resolved half and could never come back.
+- Fix: `o = _PAIRS.get(o, o)` — `T()` already records the pair, so the tab returns to the pair and is re-split on every switch.
+- `test/test_rows_205_tabs_follow_language.py`: 215 labels per language, ALL GREEN after the fix, RED on the old code with the same eight labels (بصمة · تحويل · تحقق · أشكال · أيقونات · الروابط الخلفية · الوسوم · مخطط الرموز).
+- The test itself was lying at first: it passed on the old code because QSettings left the start language as English; the bug only shows when the app STARTS in Arabic. The test now pins the start language before building the window.

@@ -37,6 +37,10 @@ def check(name, got, want, extra=""):
 st = QSettings("Zeyad", "Z Code")
 st.setValue("hub_detached", [])
 st.setValue("pins/list", "[]")
+# the bug only shows when the app STARTS in Arabic and is switched to English: a tab labelled
+# through T(pair) at build time keeps the half it was built with. Pin the start language.
+st.setValue("lang", "ar")
+st.sync()
 w = MainWindow(); w.resize(1400, 900); w.show(); app.processEvents()
 
 
@@ -61,10 +65,11 @@ check("205 the same number of tabs in both languages", len(ar), len(en))
 # a label that follows the language either carries Arabic in Arabic mode or is a name that is the
 # same in both (Git, JWT, PDF, SQL ...). What must never happen is a label that is English-only in
 # Arabic mode while its English twin is the same string - that is a tab stuck in one language.
+ALLOW = {"Google Cloud"}   # product names: the same words in both languages by design
 stuck = []
 for i, (a, e) in enumerate(zip(ar, en)):
     if a == e and re.search(r"[A-Za-z]", a) and not AR.search(a):
-        if len(a.split()) >= 2:          # "Git" or "JWT" are names; "save query" is a label
+        if len(a.split()) >= 2 and a not in ALLOW:   # "Git"/"JWT" are names; "save query" is a label
             stuck.append((i, a))
 print("   labels identical in both languages with two or more Latin words: %r" % stuck[:12])
 check("205 no multi-word label is stuck in one language", stuck, [])
