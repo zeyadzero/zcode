@@ -138,6 +138,38 @@ print("   distinct Latin labels in the Arabic interface: %d (%d occurrences)" % 
 for (where, text), n in sorted(found.items())[:200]:
     print("     %-24s %-40r x%d" % (where, text, n))
 
+# The pure-Latin count above cannot see the other half of the same defect: a label that has
+# Arabic in it and Latin words nobody wrote an exception for ("Docker: ok Container قيد التشغيل"
+# passed it). This pass counts those; it is a number now, a gate once it reaches zero.
+mixed = {}
+
+
+def note_mixed(where, text):
+    t = str(text or "").strip()
+    if not AR.search(t):
+        return
+    words = [w for w in re.split(r"[\s/·,():]+", t) if re.search(r"[A-Za-z]{2,}", w)]
+    bad = [w for w in words if w not in EXCEPTIONS and not excused(w)]
+    if bad:
+        mixed[(where, t)] = (len(mixed.get((where, t), ())[0:0]) if False else 1, bad)
+
+
+def walk_mixed(widget, where):
+    for child in widget.findChildren((QLabel, QAbstractButton)):
+        note_mixed(where, child.text())
+    for h in widget.findChildren(QHeaderView):
+        for i in range(h.count()):
+            note_mixed(where, h.model().headerData(i, h.orientation()) if h.model() else "")
+
+
+for page in pages:
+    walk_mixed(page, type(page).__name__)
+walk_mixed(w, "MainWindow")
+print()
+print("MIXED %d labels: Arabic text with Latin words that have no written exception" % len(mixed))
+for (where, text), (_, bad) in sorted(mixed.items())[:25]:
+    print("     %-24s %-52r %s" % (where, text[:50], bad[:4]))
+
 print()
 print("RESULT %d distinct / %d occurrences" % (len(found), total))
 sys.exit(0 if total == 0 else 1)
