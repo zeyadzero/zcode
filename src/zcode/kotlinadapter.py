@@ -10,6 +10,7 @@ Needs a JDK (java) to run the adapter and Gradle or Maven to build the
 project. Single loose .kt files cannot be resolved by the adapter without a
 build system - a build.gradle(.kts) or pom.xml is required. The relay says so
 plainly instead of failing silently."""
+from .i18n import T   # every message in this module goes through T()
 import glob
 import json
 import os

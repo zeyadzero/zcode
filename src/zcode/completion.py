@@ -3,6 +3,8 @@ words and filesystem paths."""
 import os
 import re
 
+from .i18n import T   # a snippet suggestion is labelled with T(); it was used without an import
+
 # Whole-line templates: when the current line prefix matches the start of a
 # template, the remainder is offered as an inline (ghost) completion.
 TEMPLATES = {

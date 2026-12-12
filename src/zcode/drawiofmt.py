@@ -5,6 +5,7 @@ from .i18n import T
 {"items": [{kind,label,x,y,w,h,color,layer,group,icon}], "edges": [{a,b,label,style,color}]}
 Coordinates: Z Draw items are center-based; mxGraph geometry is top-left based.
 """
+from .i18n import T   # every message in this module goes through T()
 import base64
 import re
 import urllib.parse

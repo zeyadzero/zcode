@@ -8,6 +8,7 @@ rdbg ships with Ruby 3.1+ as a bundled gem; on older rubies it needs
 `gem install debug`. The adapter says so plainly when rdbg is missing.
 The debug target is fixed at spawn (the file being debugged), passed in via
 ZC_RUBY_TARGET by dap.ruby_adapter_cmd()."""
+from .i18n import T   # every message in this module goes through T()
 import json
 import os
 import re

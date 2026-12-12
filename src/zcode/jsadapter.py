@@ -6,6 +6,7 @@ talks the Chrome DevTools Protocol to `node --inspect-brk` over a small
 WebSocket client written here, so nothing has to be installed on the machine
 beyond Node itself.
 """
+from .i18n import T   # every message in this module goes through T()
 import base64
 import json
 import os

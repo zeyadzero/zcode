@@ -10,6 +10,7 @@ Needs the .NET SDK (dotnet) to compile the program. Single loose .cs files
 cannot be built for debugging - C# compiles per project, so a .csproj is
 required (dotnet new console). The relay says so plainly instead of failing
 silently."""
+from .i18n import T   # every message in this module goes through T()
 import glob
 import json
 import os

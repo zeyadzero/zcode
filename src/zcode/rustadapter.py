@@ -5,6 +5,7 @@ port; this tiny stdio relay makes it look like every other Z Code adapter and
 rewrites the generic launch request: the .rs file is first built with rustc -g
 (or cargo build when the file lives in a cargo project), then debugged.
 Needs the Rust toolchain (rustc / cargo) to compile the program."""
+from .i18n import T   # every message in this module goes through T()
 import hashlib
 import json
 import os

@@ -356,3 +356,8 @@
 - `test/test_rows_17_big_data.py`: two SQLite databases, 12 tables x 50,000 rows each, the right one missing a table and carrying a different column type. Snapshot sees all tables, the diff reports type_differs + table_missing, the sync script (given a real `ddl_of`) creates the missing table, `compare_data` reads all 50,000 rows.
 - Real bug fixed: `dbstudio.compare_data` called `T(...)` with no import at all, so the "no primary key" branch and the row-count note raised NameError for anyone opening the compare. Fixed by importing T in dbstudio.py; the red is the NameError itself.
 - The only diff left after the sync is the column-type change, which is SQLite's recorded limit (row 224).
+
+## 02:20 — row 271 (new) CLOSED: T() called with no import
+- Found while fixing row 17: `dbstudio.compare_data` called `T(...)` with no import at all, so the "no primary key" branch and the row-count note raised NameError for anyone opening a data compare.
+- An AST scan of all 127 modules that call T() found 8 with the same hole: dbstudio, completion, csharpadapter, drawiofmt, jsadapter, kotlinadapter, rubyadapter, rustadapter (the last six had the line inside their docstring, not a real import).
+- `test/test_t_import_guard.py`: AST guard over every module + runtime calls on the two that were actually broken. Green; red when completion's import is removed (the scan names completion.py).
