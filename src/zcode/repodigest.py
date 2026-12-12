@@ -44,6 +44,46 @@ def _encoder():
     return _ENC
 
 
+AUTH_HINTS = ("authentication failed", "could not read username", "could not read password",
+              "permission denied (publickey)", "terminal prompts disabled",
+              "repository not found", "invalid username or password", "403")
+
+
+def _git_env():
+    """The environment a clone runs in.
+
+    Row 202: a private repo made git ask for a username on a terminal this app does not have,
+    and the clone sat there until the 600-second timeout. With prompts disabled it fails at
+    once with a reason, and an existing credential helper or ssh-agent still works because
+    neither needs a terminal. Z Code stores no credential of its own.
+    """
+    env = dict(os.environ)
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    env.setdefault("GIT_SSH_COMMAND", "ssh -o BatchMode=yes")
+    return env
+
+
+def auth_message(err):
+    """The line to show for a failed clone, or None when the failure is not about credentials."""
+    low = (err or "").lower()
+    if any(h in low for h in AUTH_HINTS):
+        return ("ريبو خاص: git مالوش بيانات دخول للعنوان ده. Z Code مش بيخزّن أي بيانات — "
+                "ظبّط git credential helper أو مفتاح SSH وبعدين جرّب تاني | "
+                "private repo: git has no credentials for this URL. Z Code stores none - set up a "
+                "git credential helper or an SSH key, then try again")
+    return None
+
+
+def clone_repo(url, dest):
+    """Shallow-clone `url` into `dest`, or raise with a message that says what went wrong."""
+    r = subprocess.run(["git", "clone", "--depth", "1", "--quiet", url, dest],
+                       capture_output=True, text=True, timeout=600, env=_git_env())
+    if r.returncode != 0:
+        err = (r.stderr or r.stdout or "git clone failed").strip()
+        raise RuntimeError(auth_message(err) or err)
+    return dest
+
+
 def count_tokens(text):
     """Tokens in `text`: a real count when a tokenizer is available, else chars/4."""
     enc = _encoder()
@@ -299,10 +339,7 @@ class RepoDigest(QWidget):
             def work():
                 tmp = tempfile.mkdtemp(prefix="zcode-repo-")
                 try:
-                    r = subprocess.run(["git", "clone", "--depth", "1", "--quiet", target, tmp],
-                                       capture_output=True, text=True, timeout=600)
-                    if r.returncode != 0:
-                        raise RuntimeError((r.stderr or r.stdout or "git clone failed").strip())
+                    clone_repo(target, tmp)
                     # the temp folder name is not the repo name: a digest titled
                     # zcode-repo-jrgsuszg says nothing about what it is
                     repo_name = target.rstrip("/").split("/")[-1]
