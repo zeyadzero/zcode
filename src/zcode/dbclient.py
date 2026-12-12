@@ -4072,7 +4072,7 @@ class DBPanel(QWidget):
         self.undo_btn.setEnabled(n > 0)
         self.undo_note.setText(T("nothing dropped here yet | مفيش حاجة اتحذفت من النافذة دي لسه")
                                if n == 0 else
-                               T("%d can come back | %d يقدر يترجع" % (n, n)))
+                               T("%d can be undone | %d قابل للتراجع" % (n, n)))
 
     def _undo_details(self, item, _col=0):
         """The whole statement, for a row whose column can only show its start."""
