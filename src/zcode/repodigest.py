@@ -4,13 +4,14 @@ with the exclusions a paste-into-an-AI digest needs.
 Nothing here uploads anything. A local path is read in place; a public repo URL is
 cloned with git into a temp folder and deleted after the digest is built.
 """
+import fnmatch
 import os
 import shutil
 import subprocess
 import tempfile
 
 from PyQt5.QtCore import QThread, pyqtSignal
-from PyQt5.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QLabel, QLineEdit,
+from PyQt5.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QSpinBox,
                              QPlainTextEdit, QPushButton, QVBoxLayout, QWidget)
 
 from .i18n import T, set_textT
@@ -40,14 +41,38 @@ def _is_binary(path):
     return b"\0" in head
 
 
-def walk_files(root):
+def _excluded(rel, patterns):
+    """True when the relative path matches one of the user's extra exclusions.
+
+    Patterns are globs, matched against the whole relative path and against the file name, so
+    "*.md" and "docs/*" both do what they look like (row 202: the list was code-only).
+    """
+    if not patterns:
+        return False
+    base = rel.rsplit("/", 1)[-1]
+    for pat in patterns:
+        pat = pat.strip()
+        if not pat:
+            continue
+        if fnmatch.fnmatch(rel, pat) or fnmatch.fnmatch(base, pat):
+            return True
+        if pat.endswith("/") and rel.startswith(pat):
+            return True
+    return False
+
+
+def walk_files(root, exclude=None, max_file=None):
     """(kept, skipped). kept is [(rel, size)], skipped is [(rel, reason)]."""
+    max_file = MAX_FILE if max_file is None else max_file
     kept, skipped = [], []
     for base, dirs, files in os.walk(root):
         dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not d.startswith("."))
         for name in sorted(files):
             p = os.path.join(base, name)
             rel = os.path.relpath(p, root).replace(os.sep, "/")
+            if _excluded(rel, exclude):
+                skipped.append((rel, "excluded"))
+                continue
             if name in SKIP_FILES:
                 skipped.append((rel, "lock"))
                 continue
@@ -59,7 +84,7 @@ def walk_files(root):
             except OSError:
                 skipped.append((rel, "unreadable"))
                 continue
-            if size > MAX_FILE:
+            if size > max_file:
                 skipped.append((rel, "too big"))
                 continue
             if _is_binary(p):
@@ -90,15 +115,16 @@ def tree_lines(paths):
     return out
 
 
-def build_digest(root, name=None):
-    """(text, stats). stats: files, skipped, bytes, tokens, reasons, capped."""
-    kept, skipped = walk_files(root)
+def build_digest(root, name=None, exclude=None, max_file=None, max_total=None):
+    """(text, stats). stats: files, skipped, bytes, tokens, reasons, capped, skipped_names."""
+    max_total = MAX_TOTAL if max_total is None else max_total
+    kept, skipped = walk_files(root, exclude=exclude, max_file=max_file)
     body = []
     total = 0
     included = 0
     capped = 0
     for rel, size in kept:
-        if total + size > MAX_TOTAL:
+        if total + size > max_total:
             skipped.append((rel, "size cap"))
             capped += 1
             continue
@@ -120,7 +146,9 @@ def build_digest(root, name=None):
     for _rel, why in skipped:
         reasons[why] = reasons.get(why, 0) + 1
     return out, {"files": included, "skipped": len(skipped), "bytes": len(out.encode("utf-8")),
-                 "tokens": len(out) // 4, "reasons": reasons, "capped": capped}
+                 "tokens": len(out) // 4, "reasons": reasons, "capped": capped,
+                 # the count alone did not say WHICH file went missing (row 202)
+                 "skipped_names": [rel for rel, _why in skipped[:12]]}
 
 
 class _Bg(QThread):
@@ -168,6 +196,22 @@ class RepoDigest(QWidget):
         self.save_b.clicked.connect(self.save)
         row.addWidget(self.save_b)
         lay.addLayout(row)
+        # row 202: the exclusions and the two size caps were fixed in code; now they are on screen
+        row2 = QHBoxLayout()
+        self.excl_e = QLineEdit()
+        self.excl_e.setPlaceholderText("استثناءات إضافية، مفصولة بفاصلة: *.md, docs/* | extra excludes, comma separated")
+        row2.addWidget(self.excl_e, 1)
+        row2.addWidget(QLabel("أقصى ملف KB | max file KB"))
+        self.max_file_kb = QSpinBox()
+        self.max_file_kb.setRange(1, 100000)
+        self.max_file_kb.setValue(1000)
+        row2.addWidget(self.max_file_kb)
+        row2.addWidget(QLabel("أقصى دايجست KB | max digest KB"))
+        self.max_total_kb = QSpinBox()
+        self.max_total_kb.setRange(1, 200000)
+        self.max_total_kb.setValue(8000)
+        row2.addWidget(self.max_total_kb)
+        lay.addLayout(row2)
         self.out = QPlainTextEdit()
         self.out.setReadOnly(True)
         self.out.setPlaceholderText("الدايجست بيظهر هنا | the digest appears here")
@@ -200,6 +244,9 @@ class RepoDigest(QWidget):
             return
         for b in (self.build_b, self.browse_b):
             b.setEnabled(False)
+        excl = [x for x in self.excl_e.text().split(",") if x.strip()]
+        cap_file = self.max_file_kb.value() * 1024
+        cap_total = self.max_total_kb.value() * 1024
         if self._looks_like_url(target):
             set_textT(self.status, "بينسخ الريبو… | cloning the repo… %s" % target)
 
@@ -215,7 +262,8 @@ class RepoDigest(QWidget):
                     repo_name = target.rstrip("/").split("/")[-1]
                     if repo_name.endswith(".git"):
                         repo_name = repo_name[:-4]
-                    text, stats = build_digest(tmp, name=repo_name)
+                    text, stats = build_digest(tmp, name=repo_name, exclude=excl,
+                                               max_file=cap_file, max_total=cap_total)
                     stats["cloned"] = True
                     return text, stats
                 finally:
@@ -224,7 +272,8 @@ class RepoDigest(QWidget):
             set_textT(self.status, "بيقرا %s … | reading %s …" % (target, target))
 
             def work():
-                text, stats = build_digest(target)
+                text, stats = build_digest(target, exclude=excl, max_file=cap_file,
+                                           max_total=cap_total)
                 stats["cloned"] = False
                 return text, stats
 
@@ -253,11 +302,14 @@ class RepoDigest(QWidget):
             cloned = stats.get("cloned")
             cloned_ar = " · من ريبو منسوخ" if cloned else ""
             cloned_en = " · from a clone" if cloned else ""
+            names = stats.get("skipped_names") or []
+            named = ("" if not names else " · منها: " + ", ".join(names))
+            named_en = ("" if not names else " · e.g. " + ", ".join(names))
             set_textT(self.status,
-                      "الملفات: %d · المتخطّى: %d (%s) · %s · %s%s | "
-                      "%d files · %d skipped (%s) · %s · %s%s"
-                      % (stats["files"], stats["skipped"], why or "-", size_ar, tok_ar, cloned_ar,
-                         stats["files"], stats["skipped"], why or "-", size_en, tok_en, cloned_en))
+                      "الملفات: %d · المتخطّى: %d (%s)%s · %s · %s%s | "
+                      "%d files · %d skipped (%s)%s · %s · %s%s"
+                      % (stats["files"], stats["skipped"], why or "-", named, size_ar, tok_ar, cloned_ar,
+                         stats["files"], stats["skipped"], why or "-", named_en, size_en, tok_en, cloned_en))
 
         w.done.connect(fin)
         w.start()
