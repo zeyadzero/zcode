@@ -81,6 +81,16 @@ print("  sides: primary x=%d secondary x=%d -> affirmative is %s"
       % (dlg.primary_btn.x(), dlg.secondary_btn.x(), "rightmost" if right_is_primary else "leftmost"))
 check("the affirmative is the rightmost button in Arabic", right_is_primary)
 
+# Enter must never be the destructive answer: on a delete dialog a held Enter deletes
+# a QDialog has no defaultButton(); the default is whichever button says so
+default_text = None
+for b in (dlg.primary_btn, dlg.secondary_btn):
+    if b.isDefault():
+        default_text = b.text()
+print("  default button: %r (primary default=%s, secondary default=%s)"
+      % (default_text, dlg.primary_btn.isDefault(), dlg.secondary_btn.isDefault()))
+check("Enter is not the destructive answer", default_text == "إلغاء", str(default_text))
+
 out = "/downloads/reports/r101-confirm-dialog-grab.png"
 pm.save(out)
 print("  saved %s" % out)

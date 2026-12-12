@@ -41,11 +41,19 @@ def build(parent, icon, title, text, buttons=None, default=None):
     box.setText(text)
     if buttons is not None:
         box.setStandardButtons(buttons)
-    if default is not None:
+    if default:
         try:
             box.setDefaultButton(default)
         except Exception:
             pass
+    else:
+        # A question whose caller left the default alone must not answer itself. Qt falls
+        # back to the first button, which on Yes|No is Yes - so a held Enter confirmed a
+        # delete nobody read. Enter is the safe answer here: No, or Cancel.
+        for safe in (QMessageBox.No, QMessageBox.Cancel):
+            if box.button(safe) is not None:
+                box.setDefaultButton(safe)
+                break
     for which, pair in PAIRS.items():
         btn = box.button(which)
         if btn is not None:
