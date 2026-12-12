@@ -408,7 +408,7 @@ class PackagesPanel(QWidget):
         self._outdated = {}
         note = self._env_note(eco, project)
         if tool_path(eco) is None and eco != "pip":
-            self.status.setText(T("%s is not installed on this machine. | الأداة غير مثبّتة." % TOOL[eco]))
+            self.status.setText(T("%s is not installed on this machine. | الأداة %s غير مثبّتة." % (TOOL[eco], TOOL[eco])))
             self._rows = []
             self._fill()
             return
