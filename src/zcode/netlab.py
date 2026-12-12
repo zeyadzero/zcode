@@ -1018,7 +1018,10 @@ class NetLabPanel(QWidget):
             self.topo = Topology()
             self.custom_icons = {}
             for dev in topo.devices:
-                kind = str(getattr(dev, "model", "server")).lower()
+                # pktlib gives the device's own kind ("Router", "PC", "Switch"); the model
+                # number alone ("2911", "2960") says nothing about what the box is, which is
+                # how a 2911 router used to land on the canvas as a server (row 111)
+                kind = str(getattr(dev, "kind", "") or getattr(dev, "model", "server")).lower()
                 kind = "router" if "router" in kind else ("switch" if "switch" in kind else
                        ("pc" if "pc" in kind or "laptop" in kind else "server"))
                 self.topo.add(dev.name, kind, float(getattr(dev, "x", 0) or 0) / 2,
