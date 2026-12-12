@@ -141,12 +141,17 @@ class ContextBar(QWidget):
     # ---- menus ----
     def show_contexts(self):
         self.refresh()
+        self._build_contexts_menu().exec_(
+            self.ctx_btn.mapToGlobal(self.ctx_btn.rect().bottomLeft()))
+
+    def _build_contexts_menu(self):
+        """Row 162: built here, shown by show_contexts, so a rig can press the real actions."""
         m = QMenu(self)
         for c in self.state["contexts"]:
             mark = "✓ " if c["name"] == self.state["current"] else "   "
             a = m.addAction("%s%s   [%s · ns %s] | %s%s   [%s · نطاق %s]" % (mark, c["name"], c["cluster"], c["namespace"], mark, c["name"], c["cluster"], c["namespace"]))
             a.triggered.connect(lambda _=False, n=c["name"]: self._pick_context(n))
-        m.exec_(self.ctx_btn.mapToGlobal(self.ctx_btn.rect().bottomLeft()))
+        return m
 
     def _pick_context(self, name):
         if name == self.current():
@@ -170,12 +175,17 @@ class ContextBar(QWidget):
             if ok and ns.strip():
                 self._pick_ns(ns.strip())
             return
+        self._build_namespaces_menu(names).exec_(
+            self.ns_btn.mapToGlobal(self.ns_btn.rect().bottomLeft()))
+
+    def _build_namespaces_menu(self, names):
+        """Row 162: the namespace menu, built apart from the click that shows it."""
         m = QMenu(self)
         cur = self.current_namespace()
         for n in names:
             a = m.addAction(("✓ " if n == cur else "   ") + n)
             a.triggered.connect(lambda _=False, x=n: self._pick_ns(x))
-        m.exec_(self.ns_btn.mapToGlobal(self.ns_btn.rect().bottomLeft()))
+        return m
 
     def _pick_ns(self, ns):
         try:
