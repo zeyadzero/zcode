@@ -269,6 +269,10 @@ class PinManager:
         if i < 0:
             return
         key, title = self.key_of(self.tabs.widget(i)), self.tabs.tabText(i)
+        self._build_tab_menu(key, title).exec_(self.tabs.tabBar().mapToGlobal(pos))
+
+    def _build_tab_menu(self, key, title):
+        """Row 162: built here, shown by _tab_menu, so a rig can press the real actions."""
         from .i18n import T
         m = QMenu(self.tabs)
         if self.is_pinned(key):
@@ -276,18 +280,22 @@ class PinManager:
         else:
             m.addAction(T("Pin to sidebar | ثبّت في القايمة"), lambda: self.pin(key, title))
         m.addAction(T("Open in a separate window | افتح في نافذة منفصلة"), lambda: self.open_window(key, title))
-        m.exec_(self.tabs.tabBar().mapToGlobal(pos))
+        return m
 
     def _list_menu(self, pos):
         it = self.list.itemAt(pos)
         if it is None:
             return
         key = it.data(Qt.UserRole)
+        self._build_list_menu(key).exec_(self.list.mapToGlobal(pos))
+
+    def _build_list_menu(self, key):
+        """Row 162: the pinned-list menu, built apart from the click that shows it."""
         from .i18n import T
         m = QMenu(self.list)
         m.addAction(T("Open in a separate window | افتح في نافذة منفصلة"), lambda: self.open_window(key))
         m.addAction(T("Unpin from sidebar | شيل التثبيت"), lambda: self.unpin(key))
-        m.exec_(self.list.mapToGlobal(pos))
+        return m
 
     # ---- external windows ----
     def open_window(self, key, title=None):
