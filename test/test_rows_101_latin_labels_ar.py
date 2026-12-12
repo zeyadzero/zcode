@@ -122,6 +122,8 @@ WORDS = {
     "Grafana", "ping", "Unlicense", "ConfigMap", "Secret", "context", "collection",
     # the glossary's "stays Latin" rows: object names, not prose
     "role", "roles", "playbooks", "commit", "Commits",
+    # signing algorithms, sample class names and scanner names
+    "EdDSA", "RS", "Rust", "SecScan", "Traceroute", "MyWidget", "md", "Web", "Traffic",
     # and the long tail of tool names the audit keeps surfacing
     "OpenAI", "OpenTofu", "OpenSSL", "Packer", "Quadlet", "NetworkManager", "PEM", "RAID",
     "PS", "POST", "GET", "PUT", "PATCH", "HEAD", "cURL", "Wireshark", "tcpdump", "iproute2",
@@ -129,6 +131,7 @@ WORDS = {
     "cron", "crontab", "at", "nice", "kill", "ps", "top", "htop", "iostat", "vmstat",
 }
 DATAISH = re.compile(r"[0-9._/@:\\-]")     # a token with a digit or a path mark is data
+KEYISH = re.compile(r"[+`^<>]")              # a keyboard shortcut, not a word
 
 # a text that is code, a path, a command line, a key=value or a version is not prose
 CODEISH = re.compile(r"[/\\=<>${}()\[\]%:@#*]|^-{1,2}\w|^\w+\.\w+$|^[\w.-]+:[\w./-]+$")
@@ -241,13 +244,16 @@ def note_mixed(where, text):
               .replace("\u202b", "").replace("\u200e", "").replace("\u200f", "")
               .strip(".,،:;()[]«»")
              for w in re.split(r"[\s/·,():]+", t)]
+    # Arabic prefixes and trailing marks glued to a Latin word: "وssh" is "ssh" with a
+    # conjunction, and "Code؛" is "Code" with a semicolon - neither is a new word
+    words = [re.sub(r"^(?:و|ف|ب|ل|للـ|ال)", "", w).strip("؛…،\u061b\u2026'\"`") for w in words]
     words = [w for w in words if re.search(r"[A-Za-z]{2,}", w)]
     # the test runs in a throwaway HOME, and a path from it can surface in a label: that is
     # this harness's own noise, not the app's text
     home_bits = {b for b in os.environ.get("HOME", "").split("/") if b}
     bad = [w for w in words
            if w not in EXCEPTIONS and w not in WORDS and not excused(w)
-           and not DATAISH.search(w)
+           and not DATAISH.search(w) and not KEYISH.search(w)
            and not any(b in w for b in home_bits)]
     if bad:
         mixed[(where, t)] = (len(mixed.get((where, t), ())[0:0]) if False else 1, bad)
