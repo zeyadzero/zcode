@@ -339,3 +339,7 @@
 ## 02:07 — row 106 CLOSED: the 26 zeroshell help topics on the shipped deb
 - `test/test_rows_106_help_topics.py` unpacks `zeroshell_1.21.234_all-3f3141eb.deb` (sha256 58b68ce7…, the baseline copy) and runs `-c "help <topic>"` for all 26 topics from inside the package: 26 of 26 print a real page, each with its first line printed.
 - The row's only open item was "one named artifact on what ships"; the rest was language coverage, which lives on row 205 (closed tonight).
+
+## 02:11 — row 204 CLOSED on the shipped deb
+- `test/test_rows_204_save_paths.py` unpacks `z-code_3.92.15_all.deb` and counts inside the package: 27 modules with a save dialog, 26 importing `savefeedback`, the only exception `i18n.py` which wraps the dialog functions themselves.
+- The row had been closed twice on a tree audit and reopened for having no artifact; this is the artifact on what ships.
