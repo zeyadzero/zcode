@@ -28,12 +28,12 @@ EXEMPT = {
     ("dbmigrate.py", "up"): "a migration's own script: the down script is its inverse",
     ("dbmigrate.py", "down"): "a migration's own script: the up script is its inverse",
     ("dbclient.py", "cancel"): "cancelling a running query, not a change to data",
-    ("dbstudio.py", "_sqlite_rebuild"): "rebuilds the table from a copy: the old rows are the "
-                                        "source of the new table, not something thrown away",
-    ("dbstudio.py", "view_apply"): "ALTER VIEW in place; the DROP is the fallback when the server "
-                                   "refuses the replace, and old_sql is restored on failure",
-    ("dbstudio.py", "event_apply"): "same as view_apply: replace, with the old statement restored "
-                                    "if the replace fails",
+    ("dbstudio.py", "_sqlite_rebuild"):
+        "measured in the function (12 Dec 16:29): one transaction — BEGIN, CREATE tmp, "
+        "INSERT INTO tmp SELECT * FROM old (the copy), DROP TABLE old, RENAME tmp, recreate "
+        "indexes and triggers, COMMIT; any exception runs ROLLBACK and re-raises. The DROP is "
+        "after the copy and inside the same transaction, so a failure in the middle leaves the "
+        "original table as it was",
 }
 
 

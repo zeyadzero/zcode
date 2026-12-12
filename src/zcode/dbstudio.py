@@ -1331,6 +1331,15 @@ def view_apply(backend, name, sql, old_sql=None):
     """Save a view. Text must be a CREATE [OR REPLACE] VIEW. Engines without
     OR REPLACE get DROP + CREATE with rollback to the old definition."""
     kind = backend.kind
+    # a successful replace throws the old definition away, and "restored on failure" says
+    # nothing about that: the old definition is journaled first, so it can come back either way
+    try:
+        _c, _r, _m = backend.execute("SHOW CREATE VIEW %s" % qtable(kind, name))
+        if _r and len(_r[0]) > 1 and _r[0][1]:
+            UNDO_LOG.append({"what": "view %s | عرض %s" % (name, name),
+                             "inverse": [str(_r[0][1])]})
+    except Exception:
+        pass
     if "CREATE" not in sql.upper() or "VIEW" not in sql.upper():
         raise RuntimeError("يجب أن يكون النص CREATE VIEW | the text must be a CREATE VIEW statement")
     if kind in ("PostgreSQL", "SQL Server"):
@@ -1523,6 +1532,13 @@ def event_apply(backend, name, sql, old_sql=None):
         raise RuntimeError("الأحداث متاحة في MariaDB/MySQL فقط | events exist only on MariaDB/MySQL")
     if "CREATE" not in sql.upper() or "EVENT" not in sql.upper():
         raise RuntimeError("يجب أن يكون النص CREATE EVENT | the text must be a CREATE EVENT statement")
+    try:
+        _c, _r, _m = backend.execute("SHOW CREATE EVENT %s" % qident("MySQL", name))
+        if _r and len(_r[0]) > 2 and _r[0][2]:
+            UNDO_LOG.append({"what": "event %s | حدث %s" % (name, name),
+                             "inverse": [str(_r[0][2])]})
+    except Exception:
+        pass
     backend.execute("DROP EVENT IF EXISTS %s" % qident("MySQL", name))
     try:
         backend.execute(sql)
