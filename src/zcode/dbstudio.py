@@ -1881,6 +1881,46 @@ def drop_constraint(backend, table, name, ctype=None):
             sql = "ALTER TABLE %s DROP CONSTRAINT %s" % (t, qident(kind, name))
     else:
         sql = "ALTER TABLE %s DROP CONSTRAINT %s" % (t, qident(kind, name))
+    # the constraint's own definition, read before the drop, so ADD CONSTRAINT can put it back
+    try:
+        _inv = None
+        if kind == "MySQL":
+            _c, _cols, _m = backend.execute(
+                "SELECT column_name, referenced_table_name, referenced_column_name "
+                "FROM information_schema.key_column_usage WHERE table_schema = DATABASE() "
+                "AND table_name = '%s' AND constraint_name = '%s' ORDER BY ordinal_position"
+                % (_esc(table), _esc(name)))
+            if _cols:
+                _c2, _rule, _m2 = backend.execute(
+                    "SELECT delete_rule, update_rule FROM information_schema.referential_constraints "
+                    "WHERE constraint_schema = DATABASE() AND constraint_name = '%s'"
+                    % _esc(name))
+                cols = ", ".join(qident(kind, r[0]) for r in _cols)
+                if ctype == "PRIMARY KEY":
+                    _inv = "ALTER TABLE %s ADD PRIMARY KEY (%s)" % (t, cols)
+                elif ctype == "UNIQUE":
+                    _inv = "ALTER TABLE %s ADD UNIQUE KEY %s (%s)" % (t, qident(kind, name), cols)
+                elif ctype == "FOREIGN KEY" and _cols[0][1]:
+                    rule = (" ON DELETE %s ON UPDATE %s" % (_rule[0][0], _rule[0][1])
+                            if _rule else "")
+                    _inv = ("ALTER TABLE %s ADD CONSTRAINT %s FOREIGN KEY (%s) REFERENCES %s (%s)%s"
+                            % (t, qident(kind, name), cols, qtable(kind, _cols[0][1]),
+                               ", ".join(qident(kind, r[2]) for r in _cols), rule))
+        else:
+            _c, _def, _m = backend.execute(
+                "SELECT pg_get_constraintdef(c.oid) FROM pg_constraint c "
+                "JOIN pg_class t ON t.oid = c.conrelid WHERE t.relname = '%s' AND c.conname = '%s'"
+                % (_esc(table), _esc(name)))
+            if _def and _def[0][0]:
+                _inv = "ALTER TABLE %s ADD CONSTRAINT %s %s" % (t, qident(kind, name), _def[0][0])
+        if _inv:
+            UNDO_LOG.append({"what": "constraint %s | قيد %s" % (name, name), "inverse": [_inv]})
+        else:
+            _record_irreversible("constraint %s | قيد %s" % (name, name),
+                                 "the server gave no definition to rebuild this constraint "
+                                 "| السيرفر مدّاش تعريف يتعاد بيه القيد")
+    except Exception:
+        pass
     backend.execute(sql)
     return sql
 

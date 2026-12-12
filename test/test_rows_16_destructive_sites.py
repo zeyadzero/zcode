@@ -69,6 +69,16 @@ for name in sorted(os.listdir(SRC)):
                 txt = sql_of(n.value, assigns)
                 if txt:
                     assigns[n.targets[0].id] = txt
+        # a journal call counts only for the sites that come after it: a function with two
+        # destructive statements and one journal call is half covered, not covered
+        journal_lines = [n.lineno for n in ast.walk(fn) if isinstance(n, ast.Call) and
+                         ((getattr(n.func, "id", "") or getattr(n.func, "attr", "")) in
+                          ("_record_drop", "_record_irreversible", "capture", "run_destructive",
+                           "record_then_run", "Journal"))]
+        for n in ast.walk(fn):
+            if (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+                    and getattr(n.func.value, "id", "") == "UNDO_LOG"):
+                journal_lines.append(n.lineno)
         hits = []
         for n in ast.walk(fn):
             if not isinstance(n, ast.Call):
@@ -81,16 +91,12 @@ for name in sorted(os.listdir(SRC)):
                 hits.append(n.lineno)
         if not hits:
             continue
-        body = ast.dump(fn)
-        ok = any(j in body for j in JOURNAL)
         exempt = (name, fn.name) in EXEMPT
-        if exempt:
-            ok = True
         for line in hits:
             total += 1
             if exempt:
                 exempted.append((name, line, fn.name))
-            elif ok:
+            elif any(j < line for j in journal_lines):
                 covered += 1
             else:
                 missing.append((name, line, fn.name))
