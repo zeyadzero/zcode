@@ -111,6 +111,31 @@ class SecurityScanPanel(QWidget):
         self.tree = QTreeWidget()
         self.tree.setHeaderLabels(["Severity | الخطورة", "File:line | ملف:سطر", "Issue | المشكلة"])
         lay.addWidget(self.tree, 1)
+        self._fit_headers()
+
+    def _fit_headers(self):
+        """Make every header column wide enough for its own words (row 238).
+
+        The first column held "Severity | الخطورة", and at the default width the header came
+        out elided -- the column was sized for the severity words in the cells, not for the
+        title above them. Each column is now at least as wide as its header's ink plus the
+        header's own padding, in whichever language is showing.
+        """
+        head = self.tree.header()
+        fm = head.fontMetrics()
+        for i in range(head.count()):
+            item = self.tree.headerItem()
+            text = item.text(i) if item is not None else ""
+            need = fm.horizontalAdvance(text) + 24
+            if head.sectionSize(i) < need:
+                head.resizeSection(i, need)
+
+    def _i18n_retranslate(self, lang):
+        # the headers change with the language, so the widths have to follow them
+        try:
+            self._fit_headers()
+        except Exception:
+            pass
 
     def _pick(self):
         d = QFileDialog.getExistingDirectory(self, "المشروع | project", self.dir.text() or os.path.expanduser("~"))
