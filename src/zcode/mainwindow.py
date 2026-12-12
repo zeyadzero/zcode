@@ -623,6 +623,9 @@ class MainWindow(HubHost, QMainWindow):
         from PyQt5.QtWidgets import QApplication as _QA
         apply_language(self, self.lang, _QA.instance(), walk_tops=False)
         self.link_panel.set_lang(self.lang)
+        _dash = getattr(self, "dash", None)      # its two status lines come from a probe
+        if _dash is not None and hasattr(_dash, "_i18n_retranslate"):
+            _dash._i18n_retranslate(self.lang)
         self._apply_lang_extras()
         self._latin_digits()
         self.new_tab()

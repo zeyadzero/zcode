@@ -47,8 +47,11 @@ class _Probe(QThread):
 
     def run(self):
         out, code = self._cmd(["docker", "info", "--format", "{{.ContainersRunning}}"])
-        docker = (T("Docker: {n} running | Docker: الحاويات قيد التشغيل: {n}").format(n=out)
-                  if code == 0 else T("Docker: not running | Docker: لا يعمل"))
+        # the pair is emitted whole and picked on the UI thread by set_textT: applying T()
+        # here chose the language of the worker thread, which is why an Arabic window showed
+        # "Docker: not running" in a frame
+        docker = (("Docker: {n} running | Docker: الحاويات قيد التشغيل: {n}".format(n=out))
+                  if code == 0 else "Docker: not running | Docker: لا يعمل")
         git = "⎇ Git: no project open | ⎇ Git: لا يوجد مشروع مفتوح"
         if self.project and os.path.isdir(self.project):
             br, c1 = self._cmd(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=self.project)
@@ -145,5 +148,18 @@ class Dashboard(QWidget):
 
     def _fill(self, docker, git):
         from .i18n import set_textT
+        self._last_pairs = (docker, git)     # kept so a language change can re-pick them
         set_textT(self.docker_lbl, docker)
         set_textT(self.git_lbl, git)
+
+    def _i18n_retranslate(self, lang):
+        """The two status lines are set from a probe that finishes in its own thread, so they
+        can land in the language that was current at that moment. The pairs are kept here and
+        re-picked whenever the language changes."""
+        from .i18n import set_textT
+        pairs = getattr(self, "_last_pairs", None)
+        if not pairs:
+            return
+        for lbl, pair in zip((self.docker_lbl, self.git_lbl), pairs):
+            if pair:
+                set_textT(lbl, pair)
