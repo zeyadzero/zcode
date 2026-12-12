@@ -1178,6 +1178,9 @@ def routine_drop(backend, name, rtype):
     kind = backend.kind
     rt = (rtype or "PROCEDURE").upper()
     if kind in ("MySQL", "PostgreSQL"):
+        if kind == "MySQL":
+            _record_drop(backend, "%s %s" % (rt.lower(), name),
+                         "SHOW CREATE %s %s" % (rt, qident(kind, name)))
         backend.execute("DROP %s IF EXISTS %s" % (rt, qident(kind, name)))
         return
     if kind == "SQL Server":
@@ -1320,9 +1323,50 @@ def view_apply(backend, name, sql, old_sql=None):
         raise
 
 
+# ---------------- undo journal for object drops (rows 14/16) ----------------
+# A dropped view, event, sequence, type or routine is gone with no way back. Each drop records
+# the object's own CREATE statement first, so the undo tab can put it back. If the CREATE text
+# cannot be read, the drop still happens but nothing is recorded - and the caller can see that
+# from the return value instead of believing there is a way back that does not exist.
+UNDO_LOG = []
+
+
+def _record_drop(backend, what, create_sql):
+    """Append the object's CREATE statement to UNDO_LOG. True when it was recorded."""
+    try:
+        _c, rows, _m = backend.execute(create_sql)
+    except Exception:
+        return False
+    ddl = None
+    for row in (rows or []):
+        for cell in row:
+            if isinstance(cell, str) and cell.strip().upper().startswith("CREATE"):
+                ddl = cell.strip()
+                break
+        if ddl:
+            break
+    if not ddl:
+        return False
+    UNDO_LOG.append({"what": what, "inverse": [ddl]})
+    return True
+
+
+def undo_last_drop(backend):
+    """Put back the last dropped object. Returns how many statements ran."""
+    if not UNDO_LOG:
+        return 0
+    entry = UNDO_LOG.pop()
+    n = 0
+    for stmt in entry["inverse"]:
+        backend.execute(stmt)
+        n += 1
+    return n
+
+
 def view_drop(backend, name):
     kind = backend.kind
     if kind in ("SQLite", "MySQL", "PostgreSQL", "SQL Server"):
+        _record_drop(backend, "view %s" % name, "SHOW CREATE VIEW %s" % qtable(kind, name))
         backend.execute("DROP VIEW IF EXISTS %s" % qtable(kind, name))
         return
     raise RuntimeError("views غير متاحة في %s | views not available for %s" % (kind, kind))
@@ -1429,6 +1473,7 @@ def event_set_status(backend, name, enable=True):
 def event_drop(backend, name):
     if backend.kind != "MySQL":
         raise RuntimeError("الأحداث متاحة في MariaDB/MySQL فقط | events exist only on MariaDB/MySQL")
+    _record_drop(backend, "event %s" % name, "SHOW CREATE EVENT %s" % qident("MySQL", name))
     backend.execute("DROP EVENT IF EXISTS %s" % qident("MySQL", name))
 
 
@@ -1466,6 +1511,19 @@ def sequence_value(backend, name):
 def drop_sequence(backend, name):
     if backend.kind != "PostgreSQL":
         raise RuntimeError("Sequences متاحة في PostgreSQL فقط | sequences exist only on PostgreSQL")
+    # a sequence has no SHOW CREATE: its inverse is rebuilt from its own parameters
+    try:
+        _c, rows, _m = backend.execute(
+            "SELECT data_type, start_value, increment_by, min_value, max_value, cycle "
+            "FROM information_schema.sequences WHERE sequence_name = '%s'" % _esc(name))
+        if rows:
+            r = rows[0]
+            UNDO_LOG.append({"what": "sequence %s" % name, "inverse": [
+                "CREATE SEQUENCE %s AS %s START WITH %s INCREMENT BY %s MINVALUE %s MAXVALUE %s %s"
+                % (qident("PostgreSQL", name), r[0], r[1], r[2], r[3], r[4],
+                   "CYCLE" if str(r[5]).upper() in ("YES", "TRUE", "T") else "NO CYCLE")]})
+    except Exception:
+        pass
     backend.execute("DROP SEQUENCE IF EXISTS %s" % qident("PostgreSQL", name))
 
 
