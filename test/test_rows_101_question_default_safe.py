@@ -67,8 +67,13 @@ dflt = None
 for b in (dlg.primary_btn, dlg.secondary_btn):
     if b.isDefault():
         dflt = b.text()
-check("the app's own question dialog defaults to the button that stops",
-      dflt is not None and dflt not in ("متابعة", "Continue", "continue"), str(dflt))
+# the labels carry bidi isolate marks, so a plain string compare would pass for the wrong
+# reason; strip them before deciding which button the default is
+# by identity, not by text: the labels carry bidi marks and the wording can change, but
+# "the affirmative must not be the default" is the rule and it is the same either way
+check("the app's own question dialog does not default to the affirmative",
+      not dlg.primary_btn.isDefault() and dlg.secondary_btn.isDefault(),
+      "primary default=%s secondary default=%s" % (dlg.primary_btn.isDefault(), dlg.secondary_btn.isDefault()))
 
 print("FAILS: %s" % (", ".join(fails) if fails else "none"))
 sys.exit(1 if fails else 0)
