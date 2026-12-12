@@ -614,7 +614,13 @@ class HubDialog(QDialog):
         if it is None:
             return
         self.list.setCurrentItem(it)
-        title = it.data(Qt.UserRole)
+        m = self._build_tile_menu(it.data(Qt.UserRole))
+        self._last_menu = m          # keep the popup alive while it is open
+        m.exec_(self.list.viewport().mapToGlobal(pos))
+        self._last_menu = None
+
+    def _build_tile_menu(self, title):
+        """Row 162: built here, shown by _tile_menu, so a rig can press the real actions."""
         from PyQt5.QtWidgets import QMenu
         m = QMenu(self.list)
         a_page = m.addAction(T("Open as page | فتح كصفحة"))
@@ -623,9 +629,7 @@ class HubDialog(QDialog):
                             else T("Open in its own window | فتح في نافذة خارجية"))
         a_page.triggered.connect(lambda: self._open())
         a_win.triggered.connect(lambda: self._detach())
-        self._last_menu = m          # keep the popup alive while it is open
-        m.exec_(self.list.viewport().mapToGlobal(pos))
-        self._last_menu = None
+        return m
 
     def _detach(self):
         title = self._current_title()
