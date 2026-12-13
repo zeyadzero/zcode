@@ -1,0 +1,47 @@
+"""Does a Windows build of Z Code have a way to run a shell in a tab?
+
+The terminal tabs are built on pty/termios/fcntl, which Python on Windows does not
+have; the Windows equivalent is ConPTY. This asks the only question that matters
+for a PyInstaller bundle: can pywinpty spawn a process and hand its output back,
+in a frozen exe, on a real Windows runner.
+"""
+import sys
+
+fails = []
+
+
+def check(name, ok, detail=""):
+    print(("ok   " if ok else "FAIL ") + name + ("" if ok else "  " + str(detail)))
+    if not ok:
+        fails.append(name)
+
+
+try:
+    from winpty import PtyProcess
+except Exception as e:                                    # noqa: BLE001
+    print("FAIL import pywinpty: %s: %s" % (type(e).__name__, e))
+    sys.exit(1)
+
+check("pywinpty imports on Windows", True)
+try:
+    p = PtyProcess.spawn("cmd.exe /c echo ZCODE-CONPTY-OK")
+    out = ""
+    for _ in range(60):
+        try:
+            chunk = p.read(1024)
+        except EOFError:
+            break
+        if not chunk:
+            break
+        out += chunk
+    check("ConPTY spawns a process and its output comes back", "ZCODE-CONPTY-OK" in out, repr(out[-200:]))
+    try:
+        p.close()
+    except Exception:
+        pass
+except Exception as e:                                    # noqa: BLE001
+    check("ConPTY spawns a process and its output comes back", False, "%s: %s" % (type(e).__name__, e))
+
+print("")
+print("checks: %d, failed: %d" % (3, len(fails)))
+sys.exit(1 if fails else 0)

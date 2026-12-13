@@ -44,3 +44,23 @@ jobs:
 
 # re-registered 13 Dec 13:22: a workflow file that existed before the token could
 # write one is not picked up until it changes on the default branch.
+
+  conpty:
+    # A terminal tab on Windows is ConPTY, not pty/termios. This asks whether the
+    # binding survives a frozen build on a real Windows runner.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pywinpty pyinstaller
+      - name: plain python
+        run: python test/win_conpty_probe.py
+      - name: frozen exe
+        run: |
+          python -m PyInstaller --noconfirm --clean --onefile --hidden-import winpty test/win_conpty_probe.py
+          .\dist\win_conpty_probe.exe
