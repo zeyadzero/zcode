@@ -41,8 +41,10 @@ lines = [l for l in n.splitlines() if l.strip()]
 print("   lines -> %r" % (lines,))
 check("the notice is four lines: problem, the path alone, what to do, the command alone",
       len(lines) == 4, lines)
-check("the path sits alone on its own line",
-      lines[1] == "%s (uid %d)" % (d, uid_before), lines[1])
+check("the path sits alone on its own line, with nothing after it",
+      lines[1] == d, lines[1])
+check("the uid rides on the first line",
+      ("uid %d" % uid_before) in lines[0], lines[0])
 check("no line is long enough to wrap in an 80-column terminal",
       all(len(l) <= 78 for l in lines), [len(l) for l in lines])
 check("the command sits alone on its own line, whole and copyable",

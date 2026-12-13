@@ -41,10 +41,13 @@ def notice(paths=PATHS, uid=0):
     # command broken across the middle of a path cannot be copied (owner, 13 Dec 08:17)
     what = ", ".join("%s (uid %d)" % (p, u) for p, u in bad)
     cmd = command([p for p, _u in bad])
-    # the path and the command each sit alone on their own line, short enough not to wrap in
-    # an 80-column terminal: the user has to copy the command, and a command broken in the
-    # middle of a path cannot be copied (owner, 13 Dec 08:17)
-    return ("Z Code is installed but owned by another user. Nothing was changed.\n"
+    # the path sits alone on its own line and the uid rides on the first line, so the shape
+    # of the message does not depend on how tight a space renders next to a bracket, and the
+    # command can be copied whole (owner, 13 Dec 08:20)
+    uids = sorted({u for _p, u in bad})
+    paths = [p for p, _u in bad]
+    uid_txt = ", ".join("uid %d" % u for u in uids)
+    return ("Z Code is installed but owned by another user (%s). Nothing was changed.\n"
             "%s\n"
             "Run this yourself:\n"
-            "%s" % (what, cmd))
+            "%s" % (uid_txt, "\n".join(paths), cmd))
