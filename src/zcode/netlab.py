@@ -414,7 +414,7 @@ class NetLabPanel(QWidget):
         act("demo | ديمو", self.load_demo, tip="demo topology | طوبولوجي جاهزة")
         tb.addSeparator()
         act("save | حفظ", self.save_topo)
-        act("load | فتح", self.load_topo)
+        act("load | تحميل", self.load_topo)
         tb.addSeparator()
         act(T("YAML ↓ | نزّل YAML"), self.export_yaml, tip="containerlab-style topology YAML | تصدير")
         act(T("YAML ↑ | ارفع YAML"), self.import_yaml, tip="import topology YAML | استورد")
@@ -1100,7 +1100,7 @@ class NetLabPanel(QWidget):
         saved(self, path, status=self.status)
 
     def load_topo(self):
-        path, _ = QFileDialog.getOpenFileName(self, "load | فتح", "", "JSON (*.json)")
+        path, _ = QFileDialog.getOpenFileName(self, "load | تحميل", "", "JSON (*.json)")
         if not path:
             return
         try:

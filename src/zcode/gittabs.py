@@ -378,7 +378,7 @@ class PRsPage(_GitPage):
         self.kind = QComboBox()
         self.kind.addItems(["prs", "issues", "runs"])
         row.addWidget(self.kind)
-        go = QPushButton("Load | جلب")
+        go = QPushButton("Load | تحميل")
         go.clicked.connect(self.load)
         row.addWidget(go)
         row.addStretch(1)

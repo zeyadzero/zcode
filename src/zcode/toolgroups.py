@@ -44,7 +44,7 @@ MORE_ID, MORE_LABEL = "more", "More | المزيد"
 SHORT = {
     "command": "Cmd | أوامر",
     "git": "Git | Git",
-    "remote": "Remote | بعيد",
+    "remote": "Remote | عن بعد",
     "containers": "Boxes | حاويات",
     "servers": "Servers | خوادم",
     "ops": "Linux | لينكس",

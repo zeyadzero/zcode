@@ -540,7 +540,7 @@ class DockerPanel(CmdRunner):
         row = QHBoxLayout()
         for label, fn in (("ps", self.refresh), ("Start | تشغيل", self.start),
                           ("Stop | إيقاف", self.stop), ("Logs | السجلات", self.logs),
-                          ("Remove | حذف", self.rm)):
+                          ("Remove | إزالة", self.rm)):
             b = QPushButton(label)
             b.clicked.connect(fn)
             row.addWidget(b)
@@ -566,7 +566,7 @@ class DockerPanel(CmdRunner):
         images = QWidget()
         il = QVBoxLayout(images)
         irow = QHBoxLayout()
-        for label, fn in (("Refresh | تحديث", self.img_refresh), ("Remove | حذف", self.img_rm),
+        for label, fn in (("Refresh | تحديث", self.img_refresh), ("Remove | إزالة", self.img_rm),
                           ("Prune | تنظيف", self.img_prune)):
             b = QPushButton(label)
             b.clicked.connect(fn)

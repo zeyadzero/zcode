@@ -110,7 +110,7 @@ class JournalPage(CmdRunner):
         self.lines.setValue(500)
         self.lines.setMaximumWidth(90)
         row.addWidget(self.lines)
-        go = QPushButton("Load | جلب")
+        go = QPushButton("Load | تحميل")
         go.setObjectName("accent")
         go.clicked.connect(self.load)
         row.addWidget(go)

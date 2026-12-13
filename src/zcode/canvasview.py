@@ -619,7 +619,7 @@ class CanvasDialog(QDialog):
         self.add_btn = QPushButton(T("Add a card | ضيف كارت"))
         self.add_btn.clicked.connect(self.add_from_box)
         row.addWidget(self.add_btn)
-        self.map_btn = QPushButton(T("Mind map | خريطة"))
+        self.map_btn = QPushButton(T("Mind map | خريطة ذهنية"))
         self.map_btn.setToolTip(T("a topic in the middle and its branches around it, joined by arrows | "
                                   "موضوع في النص وفروعه حواليه بسهام"))
         self.map_btn.clicked.connect(self.mind_map)

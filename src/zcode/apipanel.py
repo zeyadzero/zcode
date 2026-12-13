@@ -182,7 +182,7 @@ class MockServerPage(_ServerBase):
             "خادم HTTP حقيقي على 127.0.0.1 بالمسارات أدناه. متاح من هذا الجهاز فقط."))
         self.table = QTableWidget(1, 4)
         self.table.setHorizontalHeaderLabels(
-            ["Method | الطريقة", "Path | المسار", "Status | الكود", "Body | النص"])
+            ["Method | الطريقة", "Path | المسار", "Status | الحالة", "Body | النص"])
         self.table.horizontalHeader().setSectionResizeMode(3, QHeaderView.Stretch)
         for j, v in enumerate(("GET", "/hello", "200", '{"msg": "hi"}')):
             self.table.setItem(0, j, QTableWidgetItem(v))

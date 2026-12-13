@@ -519,7 +519,7 @@ class VagrantPanel(QWidget):
         self.tpl.addItems(list(TEMPLATES))
         r.addWidget(self.tpl)
         self._btn("Insert template | قالب", self.insert_template, r)
-        self._btn("Load | فتح", self.load_file, r)
+        self._btn("Load | تحميل", self.load_file, r)
         self._btn("Save | حفظ", self.save_file, r)
         self._btn("Validate | تحقق", self.validate, r)
         self._btn("Open in editor | في المحرر", self.open_in_editor, r)

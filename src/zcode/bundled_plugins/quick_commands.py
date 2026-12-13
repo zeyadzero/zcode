@@ -15,7 +15,7 @@ class QuickCommands(QWidget):
         row = QHBoxLayout()
         self.edit = QLineEdit()
         row.addWidget(self.edit, 1)
-        for label, fn in (("Add | إضافة", self.add), ("Run | تشغيل", self.run), ("Remove | حذف", self.rm)):
+        for label, fn in (("Add | إضافة", self.add), ("Run | تشغيل", self.run), ("Remove | إزالة", self.rm)):
             b = QPushButton(label)
             b.clicked.connect(fn)
             row.addWidget(b)

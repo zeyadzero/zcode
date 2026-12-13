@@ -302,7 +302,7 @@ class SecurityTools(QWidget):
         self.s_props.setPlaceholderText("sonar-project.properties")
         v.addWidget(self.s_props, 1)
         r2 = QHBoxLayout()
-        self._btn("Load | فتح", self.sonar_load, r2)
+        self._btn("Load | تحميل", self.sonar_load, r2)
         self._btn("Save | حفظ", self.sonar_save, r2)
         v.addLayout(r2)
         self.tabs.addTab(w, "SonarQube")

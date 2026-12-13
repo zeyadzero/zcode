@@ -550,7 +550,7 @@ class SSHConfigPage(QWidget):
                 shutil.copy2(self._path, self._path + ".bak")
             with open(self._path, "w") as f:
                 f.write(text)
-            self.hosts.setText(T("saved | تم الحفظ ✓"))
+            self.hosts.setText(T("saved | تم الحفظ"))
             from .savefeedback import saved
             saved(self, self._path, note=T("نسخة من القديم: %s.bak | previous copy: %s.bak" % (self._path, self._path)))
         except OSError as e:

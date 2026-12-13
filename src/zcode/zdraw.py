@@ -61,7 +61,7 @@ PALETTE = [
     ("queue", "Queue | طابور", "#E06C75", "Data", "MQ"),
     ("cache", "Cache | ذاكرة وسيطة", "#E06C75", "Data", "RDS"),
     ("server", "Server | خادم", "#3EB489", "Network", "SRV"),
-    ("router", "Router | موجّه", "#3EB489", "Network", "RTR"),
+    ("router", "Router | راوتر", "#3EB489", "Network", "RTR"),
     ("switch", "Switch | محوّل شبكة", "#3EB489", "Network", "SW"),
     ("firewall", "Firewall | جدار الحماية", "#E06C75", "Network", "FW"),
     ("lb", "Load balancer | موازن حمل", "#3EB489", "Network", "LB"),
