@@ -7,8 +7,9 @@ file is small enough to read in one sitting.
 """
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout,
-                             QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton,
-                             QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+                             QFrame, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
+                             QPushButton, QScrollArea, QTableWidget, QTableWidgetItem,
+                             QVBoxLayout, QWidget)
 
 from . import pages
 from .mdvault import parse_properties
@@ -44,6 +45,14 @@ class DatabaseView(QWidget):
         self.table.verticalHeader().setVisible(False)
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         lay.addWidget(self.table)
+        # a board is the same rows cut into one column per select value, so it sits
+        # beside the table and only one of them is ever shown
+        self.board = QWidget()
+        self.board_lay = QHBoxLayout(self.board)
+        self.board_lay.setContentsMargins(0, 0, 0, 0)
+        self.board.hide()
+        lay.addWidget(self.board)
+        self.board_groups = []
         self.refresh()
 
     def current_view(self):
@@ -52,6 +61,51 @@ class DatabaseView(QWidget):
             return {}
         views = self.data.get("views") or []
         return views[idx] if idx < len(views) else {}
+
+    def _render_board(self, cols, rows):
+        """One column per value of the select column the view groups by.
+
+        The group column is the view's `group_by`, else the first select column. A
+        row whose value is not one of the options goes in its own column named after
+        the value, because a row that matches nothing must not disappear.
+        """
+        while self.board_lay.count():
+            item = self.board_lay.takeAt(0)
+            w = item.widget()
+            if w is not None:
+                w.deleteLater()
+        view = self.current_view() or {}
+        want = str(view.get("group_by") or "").lower()
+        group = next((c for c in cols if want and str(c.get("name", "")).lower() == want), None)
+        if group is None:
+            group = next((c for c in cols if c.get("type") == "select"), None)
+        if group is None:
+            self.board_groups = [("", [pages.row_title(self.data, r) for r in rows])]
+            self._board_column("", self.board_groups[0][1])
+            return
+        options = [str(o) for o in (group.get("options") or [])]
+        buckets = {o: [] for o in options}
+        for row in rows:
+            val = str(row.get(group.get("name")) or "")
+            buckets.setdefault(val, []).append(pages.row_title(self.data, row))
+        self.board_groups = [(k, v) for k, v in buckets.items() if k or v]
+        for name, titles in self.board_groups:
+            self._board_column(name, titles)
+
+    def _board_column(self, name, titles):
+        col = QFrame()
+        col.setFrameShape(QFrame.StyledPanel)
+        cl = QVBoxLayout(col)
+        head = QLabel(("%s (%d)" % (name, len(titles))) if name else ("%d" % len(titles)))
+        head.setStyleSheet("font-weight:600")
+        cl.addWidget(head)
+        for t in titles:
+            card = QLabel(t or "")
+            card.setWordWrap(True)
+            card.setFrameShape(QFrame.StyledPanel)
+            cl.addWidget(card)
+        cl.addStretch(1)
+        self.board_lay.addWidget(col)
 
     def new_row(self):
         d = NewRowDialog(self.data.get("columns") or [], self)
@@ -70,6 +124,14 @@ class DatabaseView(QWidget):
         cols = self.data.get("columns") or []
         rows = pages.view_apply(self.data.get("rows") or [], self.current_view())
         kind = str((self.current_view() or {}).get("kind") or "table").lower()
+        if kind == "board":
+            self._render_board(cols, rows)
+            self.table.hide()
+            self.board.show()
+            set_textT(self.count, T(("%d rows | %d صف") % (len(rows), len(rows))))
+            return len(rows)
+        self.board.hide()
+        self.table.show()
         if kind == "list":
             # a list view is one line per row: the title column, nothing else. It is
             # the same rows, so a filter and a sort still apply - only the shape changes.

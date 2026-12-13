@@ -128,12 +128,49 @@ try:
     check("a list view shows one column and every row",
           w.table.columnCount() == 1 and w.table.rowCount() == len(_d["rows"]),
           "%d cols, %d rows" % (w.table.columnCount(), w.table.rowCount()))
-    w.view_box.setCurrentIndex(0)
+    # a board cuts the same rows into one column per select value
+    _d = pages.db_load(vault, rel)
+    _d["views"].append({"name": "By status", "kind": "board", "group_by": "Status"})
+    pages.db_save(vault, rel, _d)
+    w.view_box.addItem("By status", len(_d["views"]) - 1)
+    w.view_box.setCurrentIndex(w.view_box.count() - 1)
+    app.processEvents()
+    _groups = dict(w.board_groups)
+    check("a board groups the rows by the select column",
+          sorted(_groups) == ["done", "todo"], str(sorted(_groups)))
+    check("every row lands in its group",
+          sum(len(v) for v in _groups.values()) == len(_d["rows"]),
+          str({k: len(v) for k, v in _groups.items()}))
+    check("the table steps aside for the board", not w.table.isVisible() and w.board.isVisible())
 
+    w.view_box.setCurrentIndex(0)
     w.refresh()
     app.processEvents()
-    check("the table shows the row the dialog added",
-          w.table.rowCount() == 4, str(w.table.rowCount()))
+
+    # the button's own path: click -> dialog -> the layer -> a redrawn table
+    _real_dialog = pagesdb.NewRowDialog
+
+    class _Auto(pagesdb.NewRowDialog):
+        def exec_(self):
+            self.fields["Title"].setText("Clicked in")
+            self.fields["Points"].setText("7")
+            return pagesdb.QDialog.Accepted
+
+    pagesdb.NewRowDialog = _Auto
+    try:
+        before = len(pages.db_load(vault, rel)["rows"])
+        w.add_btn.click()
+    finally:
+        pagesdb.NewRowDialog = _real_dialog
+    after = len(pages.db_load(vault, rel)["rows"])
+    check("the New row button adds a row through the dialog", after == before + 1,
+          "%d -> %d" % (before, after))
+    check("the table redraws with the clicked row",
+          "Clicked in" in [w.table.item(r, 0).text() for r in range(w.table.rowCount())],
+          str([w.table.item(r, 0).text() for r in range(w.table.rowCount())]))
+
+    check("the table shows every row the store holds",
+          w.table.rowCount() == after, "%d on screen, %d stored" % (w.table.rowCount(), after))
     w.grab().save("/downloads/reports/r40-db-table-raw.png")
     print("saved /downloads/reports/r40-db-table-raw.png")
 finally:
