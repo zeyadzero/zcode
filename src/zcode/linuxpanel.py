@@ -73,9 +73,19 @@ def parse_timers(text):
 
 
 def read_processes(limit=50):
-    """Top processes by RSS from /proc: [(pid, user, rss_mb, name)]."""
+    """Top processes by RSS from /proc: [(pid, user, rss_mb, name)].
+
+    Windows has no /proc at all: os.listdir raises FileNotFoundError (WinError 3)
+    and that happened inside MainWindow.__init__, so the window never appeared.
+    No /proc is not an error here - the page shows no processes, like it shows "?"
+    for the other facts it cannot read.
+    """
     out = []
-    for pid in os.listdir("/proc"):
+    try:
+        pids = os.listdir("/proc")
+    except OSError:
+        return []
+    for pid in pids:
         if not pid.isdigit():
             continue
         try:

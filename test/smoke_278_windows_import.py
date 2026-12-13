@@ -64,6 +64,21 @@ try:
         facts = lp.overview_facts()
         check("the Overview page answers with no os.uname and no getloadavg",
               isinstance(facts, list) and len(facts) >= 5, repr(facts)[:120])
+        # Windows has no /proc: os.listdir("/proc") raises FileNotFoundError, and
+        # that happened inside MainWindow.__init__ too.
+        real_listdir = os.listdir
+
+        def _no_proc(path=".", *a, **k):
+            if str(path) == "/proc":
+                raise FileNotFoundError(2, "The system cannot find the path specified", path)
+            return real_listdir(path, *a, **k)
+        os.listdir = _no_proc
+        try:
+            procs = lp.read_processes()
+            check("the processes page answers with no /proc",
+                  procs == [], repr(procs)[:120])
+        finally:
+            os.listdir = real_listdir
     finally:
         if real_uname is not None:
             os.uname = real_uname
