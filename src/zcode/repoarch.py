@@ -289,7 +289,14 @@ def scan(root, max_files=MAX_FILES, exclude=(), include_defaults=True):
         if len(fs) > MAX_FILES_PER_BOX:
             cols.append(("+%d more" % (len(fs) - MAX_FILES_PER_BOX), "", False, False))
         mods.append((name, cols))
-    return {"modules": mods,
+    # row 201: an entry point is a module nothing else imports, not a file whose
+    # name happens to be main.py. The name check stays as a second, named column.
+    imported = {b for (_a, b) in edges}
+    entry = [n for n, _fs in sorted(modules.items()) if n not in imported]
+    entry_named = sorted({n for n, fs in modules.items()
+                          if any(os.path.basename(f) in ENTRY_NAMES for f in fs)})
+    return {"entry": entry, "entry_named": entry_named,
+            "modules": mods,
             "edges": [(a, os.path.basename(af), b, os.path.basename(bf))
                       for (a, b), (af, bf) in sorted(edges.items())],
             "unresolved": unresolved, "not_parsed": not_parsed,

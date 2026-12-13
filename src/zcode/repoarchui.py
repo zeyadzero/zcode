@@ -150,12 +150,16 @@ class RepoArchPage(QWidget):
         extra_en = (" · not parsed: %s" % np_txt) if np_txt else ""
         cap_ar = (" · اتقرا %d ملف وسيب %d" % (m["files"], m["skipped"])) if m["skipped"] else ""
         cap_en = (" · %d files read, %d left out" % (m["files"], m["skipped"])) if m["skipped"] else ""
-        return ("%s: %d موديول · %d ملف · %d علاقة بين موديولات · %d استيراد جوّه الموديول · %d غير محلول%s%s | "
-                "%s: %d modules · %d files · %d cross-module imports · %d inside a module · %d unresolved%s%s"
+        # row 201: entry points are the modules nothing imports, said on the line
+        ent = m.get("entry") or []
+        ent_ar = (" · نقاط الدخول: %s" % " · ".join(ent[:4])) if ent else ""
+        ent_en = (" · entry points: %s" % " · ".join(ent[:4])) if ent else ""
+        return ("%s: %d موديول · %d ملف · %d علاقة بين موديولات · %d استيراد جوّه الموديول · %d غير محلول%s%s%s | "
+                "%s: %d modules · %d files · %d cross-module imports · %d inside a module · %d unresolved%s%s%s"
                 % (m["source"], len(m["modules"]), m["files"], len(m["edges"]), m["intra"],
-                   len(m["unresolved"]), extra_ar, cap_ar,
+                   len(m["unresolved"]), extra_ar, cap_ar, ent_ar,
                    m["source"], len(m["modules"]), m["files"], len(m["edges"]), m["intra"],
-                   len(m["unresolved"]), extra_en, cap_en))
+                   len(m["unresolved"]), extra_en, cap_en, ent_en))
 
     def _fill_missed(self, m):
         lines = ["%s: %s" % (rel, why) for rel, why in m["unresolved"][:60]]
