@@ -50,6 +50,25 @@ try:
     mw = importlib.import_module("zcode.mainwindow")
     check("zcode.mainwindow imports, which is what the exe could not do", mw is not None)
     check("the terminal class is still defined", hasattr(mw, "MainWindow"))
+    # The Overview page reads os.uname() while the main window is being built, so
+    # on Windows the missing call kept the window from appearing at all. Take the
+    # two POSIX-only calls away and ask the page for its facts.
+    import zcode.linuxpanel as lp
+    real_uname = getattr(os, "uname", None)
+    real_load = getattr(os, "getloadavg", None)
+    if real_uname is not None:
+        del os.uname
+    if real_load is not None:
+        del os.getloadavg
+    try:
+        facts = lp.overview_facts()
+        check("the Overview page answers with no os.uname and no getloadavg",
+              isinstance(facts, list) and len(facts) >= 5, repr(facts)[:120])
+    finally:
+        if real_uname is not None:
+            os.uname = real_uname
+        if real_load is not None:
+            os.getloadavg = real_load
 finally:
     sys.meta_path.remove(finder)
 

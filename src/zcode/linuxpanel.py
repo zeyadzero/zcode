@@ -99,8 +99,21 @@ def read_processes(limit=50):
 
 
 def overview_facts():
-    """uname + /proc facts for the Overview page."""
-    u = os.uname()
+    """uname + /proc facts for the Overview page.
+
+    Windows has no os.uname and no /proc, and this page is opened while the main
+    window is being built - so the missing call did not degrade one page, it kept
+    the whole window from appearing (row 278, the fourth defect found by running
+    the exe). platform.uname() answers the same two fields everywhere, and every
+    /proc read below already falls back to "?".
+    """
+    try:
+        u = os.uname()
+    except AttributeError:
+        import platform as _platform
+        _p = _platform.uname()
+        # platform.uname() calls the field "node", os.uname() calls it "nodename"
+        u = type("_Uname", (), {"nodename": _p.node, "release": _p.release})()
     total, used = 0, 0
     try:
         with open("/proc/meminfo") as f:
@@ -126,7 +139,7 @@ def overview_facts():
     load = ""
     try:
         load = " ".join("%.2f" % x for x in os.getloadavg())
-    except OSError:
+    except (OSError, AttributeError):
         pass
     return [
         ("host | المضيف", u.nodename),
