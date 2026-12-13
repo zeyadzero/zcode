@@ -779,7 +779,7 @@ def install_guards():
     _STD_BUTTON_PAIRS = (
         (QMessageBox.Yes, "Yes | نعم"), (QMessageBox.No, "No | لا"),
         (QMessageBox.Ok, "OK | موافق"), (QMessageBox.Cancel, "Cancel | إلغاء"),
-        (QMessageBox.Save, "Save | حفظ"), (QMessageBox.Open, "Open | افتح"),
+        (QMessageBox.Save, "Save | حفظ"), (QMessageBox.Open, "Open | فتح"),
         (QMessageBox.Discard, "Don't save | متتحفظش"),
         (QMessageBox.Close, "Close | إغلاق"), (QMessageBox.Retry, "Retry | إعادة المحاولة"),
         (QMessageBox.Abort, "Abort | إيقاف"), (QMessageBox.Ignore, "Ignore | تجاهل"),
@@ -925,7 +925,7 @@ def install_guards():
         for lab, pair in ((QFileDialog.LookIn, "Look in: | المكان:"),
                           (QFileDialog.FileName, "File name: | اسم الملف:"),
                           (QFileDialog.FileType, "Files of type: | نوع الملف:"),
-                          (QFileDialog.Accept, "Open | افتح"
+                          (QFileDialog.Accept, "Open | فتح"
                            if dlg.acceptMode() == QFileDialog.AcceptOpen else "Save | حفظ"),
                           (QFileDialog.Reject, "Cancel | إلغاء")):
             try:

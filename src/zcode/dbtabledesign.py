@@ -65,7 +65,7 @@ class UndoLogDialog(QDialog):
         # every other window in the app: the stretch comes last, not between them
         row.addWidget(self.restore_btn)
         self.close_btn = QPushButton()
-        set_textT(self.close_btn, "close | اقفل")
+        set_textT(self.close_btn, "close | إغلاق")
         self.close_btn.clicked.connect(self.accept)
         row.addWidget(self.close_btn)
         row.addStretch(1)
@@ -124,7 +124,7 @@ class UndoLogDialog(QDialog):
             recs = self.records()
             rec = recs[0] if recs else None
         if rec is None:
-            confirm.notice(self, T("undo | رجّع"),
+            confirm.notice(self, T("undo | تراجع"),
                                     T("pick a row first | اختار صف الأول"))
             return False
         note_pair = rec.get("note", "") or ""
@@ -135,12 +135,12 @@ class UndoLogDialog(QDialog):
         else:
             msg = T("this puts back the shape only, and the rows stay gone (%s) | "
                     "ده هيرجّع الشكل بس، والصفوف مش هترجع (%s)" % (n_en, n_ar))
-        if not confirm.ask(self, "undo | رجّع", msg):
+        if not confirm.ask(self, "undo | تراجع", msg):
             return False
         try:
             dbmigrate.run_migration(self.backend, rec.get("undo") or [])
         except Exception as e:
-            confirm.notice(self, T("undo | رجّع"), "%s" % e)
+            confirm.notice(self, T("undo | تراجع"), "%s" % e)
             return False
         ddlundo.mark_undone(rec)
         self._fill()
@@ -460,7 +460,7 @@ class EditTableDialog(QDialog):
         """Run the newest record's undo statements, and say what it will restore first."""
         recs = ddlundo.pending(self._conn_name())
         if not recs:
-            confirm.notice(self, T("undo | رجّع"),
+            confirm.notice(self, T("undo | تراجع"),
                                     T("no destructive change is waiting for an undo | "
                                       "مفيش أمر هدّام مستني رجوع"))
             return
@@ -475,12 +475,12 @@ class EditTableDialog(QDialog):
             msg_en = "this puts back the shape only, and the column comes back empty (%s)" % (n_en,)
             msg_ar = "ده هيرجّع الشكل بس، والعمود هيرجع فاضي (%s)" % (n_ar,)
         msg = T(msg_en + " | " + msg_ar)
-        if not confirm.ask(self, "undo | رجّع", msg):
+        if not confirm.ask(self, "undo | تراجع", msg):
             return
         try:
             dbmigrate.run_migration(self.backend, rec.get("undo") or [])
         except Exception as e:
-            confirm.notice(self, T("undo | رجّع"), "%s" % e)
+            confirm.notice(self, T("undo | تراجع"), "%s" % e)
             return
         ddlundo.mark_undone(rec)
         self._reload()
@@ -490,7 +490,7 @@ class EditTableDialog(QDialog):
         """Make the last undone change again — destructive, so it says what goes first."""
         recs = [] if os.environ.get("DDLUNDO_MUTATION") == "no-redo" else ddlundo.redoable(self._conn_name())
         if not recs:
-            confirm.notice(self, T("redo | كرّر"),
+            confirm.notice(self, T("redo | إعادة"),
                                     T("nothing has been undone, so there is nothing to make again | "
                                       "مفيش أمر اترجع، فمفيش حاجة تتكرر"))
             return
@@ -504,12 +504,12 @@ class EditTableDialog(QDialog):
         msg_ar = ("تكرّره؟ ده بينفّذ نفس الأمر تاني، وبعدها تقدر ترجّعه تاني بالتراجع: %s على %s"
                   % (what_ar, table))
         msg = T(msg_en + " | " + msg_ar)
-        if not confirm.ask(self, "redo | كرّر", msg):
+        if not confirm.ask(self, "redo | إعادة", msg):
             return
         try:
             dbmigrate.run_migration(self.backend, rec.get("statements") or [])
         except Exception as e:
-            confirm.notice(self, T("redo | كرّر"), "%s" % e)
+            confirm.notice(self, T("redo | إعادة"), "%s" % e)
             return
         ddlundo.mark_redone(rec)
         self._reload()

@@ -264,7 +264,7 @@ class GitPanel(CmdRunner):
         grid.setSpacing(6)
         acts = (("Refresh | تحديث", self.refresh),
                 ("Fetch | جلب", lambda: self._git_then_refresh(["fetch"])),
-                ("Stash | خزّن", self.git_stash),
+                ("Stash changes | خزّن", self.git_stash),
                 ("Stash pop | استرجاع", self.git_stash_pop),
                 ("Del branch | حذف الفرع", self.git_del_branch),
                 ("Checkout… | انتقل", self.git_checkout_ask),
@@ -273,7 +273,7 @@ class GitPanel(CmdRunner):
                 ("Tag… | تاج", self.git_tag),
                 ("Pull rebase | اسحب ريبيس", self.git_pull_rebase),
                 ("Undo commit | تراجع عن Commit", self.git_reset_soft),
-                ("Clean | نظّف", self.git_clean))
+                ("Clean | تنظيف", self.git_clean))
         for i, (label, fn) in enumerate(acts):
             b = QPushButton(label)
             b.clicked.connect(fn)

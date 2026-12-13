@@ -668,7 +668,7 @@ class NotesCanvasPage(QWidget):
         if not self.scene.root:
             return None
         p = self.scene.save()
-        self.info.setText(T("saved | اتحفظت:") + " " + p)
+        self.info.setText(T("saved | تم الحفظ:") + " " + p)
         return p
 
     def fit(self):

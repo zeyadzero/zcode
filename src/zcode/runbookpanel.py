@@ -324,7 +324,7 @@ class RunbookPanel(QWidget):
                 return
         self._log = None
         self.refresh()
-        self._set_state("deleted | اتحذفت: %s  (%d)" % (stamp, gone))
+        self._set_state("deleted: %s | تم الحذف: %s  (%d)" % (stamp, gone))
 
     def refresh(self):
         self.list.clear()

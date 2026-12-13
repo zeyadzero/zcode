@@ -682,7 +682,7 @@ class MongoPage(QWidget):
         ixrow.addWidget(self.keys, 2)
         self.uniq = QCheckBox("unique | فريد")
         ixrow.addWidget(self.uniq)
-        mk = QPushButton("create index | أنشئ فهرسًا")
+        mk = QPushButton("create index | إنشاء فهرس")
         mk.clicked.connect(self.create_index)
         ixrow.addWidget(mk)
         rm = QPushButton("drop selected | حذف المحدد")

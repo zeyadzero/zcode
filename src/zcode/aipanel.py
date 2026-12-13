@@ -36,8 +36,8 @@ def _model_count(n):
     if n == 2:
         return "2 models | موديلان"
     if 3 <= n <= 10:
-        return "%d models | موديلات: %d" % (n, n)
-    return "%d models | موديلًا: %d" % (n, n)
+        return "%d models | عدد الموديلات: %d" % (n, n)
+    return "%d models | عدد الموديلات: %d" % (n, n)
 
 
 class _Bridge(QObject):

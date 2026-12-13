@@ -382,7 +382,7 @@ class MainWindow(HubHost, QMainWindow):
         # 3.77.0: Command is the first tool tab by default (user request).
         from .devcmd import CommandPanel
         self.devcmd_panel = CommandPanel(self._devcmd_run, term=self._devcmd_term)
-        self.tools_tabs.addTab(self.devcmd_panel, "Command | الأوامر")
+        self.tools_tabs.addTab(self.devcmd_panel, "Commands | الأوامر")
         from .cmdexplain import CmdExplainPanel
         self.cmdexplain_panel = CmdExplainPanel()
         self.tools_tabs.addTab(self.cmdexplain_panel, "Explain | اشرح")
@@ -859,7 +859,7 @@ class MainWindow(HubHost, QMainWindow):
         self.act_preview = self.preview_dock.toggleViewAction()
         self.act_preview.setText(T("Web Preview | معاينة الويب"))
         self.act_preview.setShortcut("Ctrl+Shift+V")
-        self.act_find = A("Find | ابحث", self.show_find_bar, "Ctrl+F", "search")
+        self.act_find = A("Find | بحث", self.show_find_bar, "Ctrl+F", "search")
         self.act_replace = A("Replace | استبدال", self.show_replace_bar, "Ctrl+H", "replace")
         self.act_find_files = A("Find in Files | بحث في الملفات", self.show_search_panel, "Ctrl+Shift+F", "search")
         self.act_quick = A("Quick Open | فتح سريع", self.quick_open, "Ctrl+P", "files")
@@ -944,7 +944,7 @@ class MainWindow(HubHost, QMainWindow):
         if dc is not None:
             i = self.tools_tabs.indexOf(dc)
             if i >= 0:
-                self.tools_tabs.setTabText(i, T("Command | الأوامر"))
+                self.tools_tabs.setTabText(i, T("Commands | الأوامر"))
             if hasattr(dc, "set_lang"):
                 dc.set_lang(self.lang)
         pi = getattr(self, "plugins_info", None)
@@ -1031,7 +1031,7 @@ class MainWindow(HubHost, QMainWindow):
         hb.addWidget(self.replace_edit, 1)
         nxt = QToolButton(text="Next | التالي")
         nxt.clicked.connect(self.find_next)
-        rep = QToolButton(text="Replace | استبدل")
+        rep = QToolButton(text="Replace | استبدال")
         rep.clicked.connect(self.replace_one)
         rep.hide()
         self._rep_btn = rep
@@ -3313,7 +3313,7 @@ class MainWindow(HubHost, QMainWindow):
         if not ed:
             return
         d = QDialog(self)
-        d.setWindowTitle(T("Markdown Preview | معاينة"))
+        d.setWindowTitle(T("Markdown Preview | معاينة MD"))
         d.resize(720, 640)
         v = QVBoxLayout(d)
         from PyQt5.QtWidgets import QTextBrowser

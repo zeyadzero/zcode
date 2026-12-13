@@ -134,7 +134,7 @@ def tool_missing_widget(name, hint=None):
     lay = QHBoxLayout(w)
     lay.setContentsMargins(0, 0, 0, 0)
     lay.addWidget(tool_missing_label(name), 1)
-    btn = QPushButton("Install | ثبّت")
+    btn = QPushButton("Install | تثبيت")
     btn.setToolTip(hint or name)
     btn.clicked.connect(lambda: _open_install(w, hint or name))
     lay.addWidget(btn)
@@ -150,7 +150,7 @@ def install_button(hint, parent=None):
     b = QPushButton()
     # the label carries its pair, so a panel that switches language after this
     # button was built still shows one language (row 71 / row 205)
-    set_textT(b, "Install | ثبّت")
+    set_textT(b, "Install | تثبيت")
     text = (hint or "").strip()
     # the button's whole value is that it runs the exact line the sentence names, so a
     # hint that is not one "sudo apt install ..." line would make it a lie (row 71)

@@ -253,7 +253,7 @@ class _DeviceCard(QFrame):
         self.state.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         right.addWidget(self.state)
         self.btn = QPushButton()
-        set_textT(self.btn, "Connect | اتصل")
+        set_textT(self.btn, "Connect | اتصال")
         self.btn.clicked.connect(on_connect)
         right.addWidget(self.btn)
         lay.addLayout(right)
@@ -368,7 +368,7 @@ class RemotePanel(QWidget):
         self.btn_save.clicked.connect(self._save)
         self.btn_test = QPushButton("Test reachability | اختبار الاتصال")
         self.btn_test.clicked.connect(self._test)
-        self.btn_connect = QPushButton("Connect | اتصل")
+        self.btn_connect = QPushButton("Connect | اتصال")
         self.btn_connect.clicked.connect(self.connect_current)
         for b in (self.btn_save, self.btn_test, self.btn_connect):
             br.addWidget(b)

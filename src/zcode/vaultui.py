@@ -965,7 +965,7 @@ class VaultPage(QWidget):
                                      table.setItem(table.rowCount() - 1, 0, QTableWidgetItem("")),
                                      table.setItem(table.rowCount() - 1, 1, QTableWidgetItem(""))))
         rowb.addWidget(add)
-        rm = QPushButton(T("remove | امسح"))
+        rm = QPushButton(T("remove | إزالة"))
         rm.clicked.connect(lambda: table.removeRow(table.currentRow()) if table.currentRow() >= 0 else None)
         rowb.addWidget(rm)
         lay.addLayout(rowb)

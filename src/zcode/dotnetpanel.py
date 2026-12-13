@@ -64,7 +64,7 @@ class DotNetPage(CmdRunner):
         self._cmd_buttons = []
         for label, args in (("info | معلومات", ["--info"]),
                             ("templates | القوالب", ["new", "list"]),
-                            ("build | ابنِ", ["build"]),
+                            ("build | بناء", ["build"]),
                             ("test | اختبارات", ["test"]),
                             ("publish | نشر", ["publish", "-c", "Release"])):
             b = QPushButton(label)

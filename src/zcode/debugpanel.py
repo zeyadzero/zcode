@@ -57,7 +57,7 @@ class DebugPanel(QWidget):
         self.start_btn.clicked.connect(self.start)
         row.addWidget(self.start_btn)
         self._step_buttons = []
-        for label, cmd in (("continue | متابعة", "continue"), ("pause | إيقاف", "pause"),
+        for label, cmd in (("continue | متابعة", "continue"), ("pause | إيقاف مؤقت", "pause"),
                            ("over | تخطٍّ", "next"), ("into | دخول", "stepIn"),
                            ("out | خروج", "stepOut")):
             b = QPushButton(label)
@@ -165,7 +165,7 @@ class DebugPanel(QWidget):
         ir = QHBoxLayout(self.install_row)
         ir.setContentsMargins(0, 0, 0, 0)
         ir.addWidget(self.note, 1)
-        self.install_btn = QPushButton("Install | ثبّت")
+        self.install_btn = QPushButton("Install | تثبيت")
         self.install_btn.clicked.connect(self._open_install_hint)
         ir.addWidget(self.install_btn)
         self.install_btn.setVisible(False)

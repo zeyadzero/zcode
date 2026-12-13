@@ -507,7 +507,7 @@ class VagrantPanel(QWidget):
         self._btn("Add… | إضافة", self.box_add, r)
         self._btn("Remove | إزالة", self.box_remove, r)
         self._btn("Update box | حدّث الصندوق", self.box_update, r)
-        self._btn("Prune | نظّف", self.box_prune, r)
+        self._btn("Prune | تنظيف", self.box_prune, r)
         v.addLayout(r)
         self.tabs.addTab(w, "Boxes | حاويات")
 

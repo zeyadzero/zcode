@@ -285,7 +285,7 @@ class QuickTools(QWidget):
             if res.get("capped"):
                 tail = " — " + T("stopped at the 20,000-file limit, pick a smaller folder | وقف عند حد 20,000 ملف، اختر مجلدًا أصغر")
             elif res.get("stopped"):
-                tail = " — " + T("stopped | أُوقف")
+                tail = " — " + T("stopped | تم الإيقاف")
             msg = (T("found | لقيت") + " %d" % n) if n else T("clean ✓ | نظيف ✓")
             status.setText(msg + " (%d files)" % res.get("files", 0) + tail)
 

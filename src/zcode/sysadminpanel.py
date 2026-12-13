@@ -36,7 +36,7 @@ SECTIONS = [
      [("Failed units | الفاشلة", ["systemctl", "--failed", "--no-pager"]),
       ("Running | يعمل", ["systemctl", "list-units", "--type=service",
                              "--state=running", "--no-pager"]),
-      ("Enabled | المفعلة", ["systemctl", "list-unit-files", "--state=enabled",
+      ("Enabled units | المفعلة", ["systemctl", "list-unit-files", "--state=enabled",
                              "--no-pager"]),
       ("ssh status | حالة ssh", ["systemctl", "status", "ssh", "--no-pager"]),
       ("Timers | المؤقتات", ["systemctl", "list-timers", "--all", "--no-pager"]),
