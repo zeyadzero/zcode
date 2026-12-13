@@ -64,3 +64,42 @@ jobs:
         run: |
           python -m PyInstaller --noconfirm --clean --onefile --hidden-import winpty test/win_conpty_probe.py
           .\dist\win_conpty_probe.exe
+
+  wslprobe:
+    # What a fresh Windows runner actually has: which distros WSL reports, whether
+    # root inside a distro needs a password, and whether Docker is there. The answers
+    # decide whether installing the packages is a four-hour job with a user-facing
+    # password prompt or a two-hour job with no wall at all.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: what is on the runner
+        shell: pwsh
+        run: |
+          "--- wsl --status" | Tee-Object -FilePath wsl.txt
+          wsl.exe --status 2>&1 | Out-String | Tee-Object -FilePath wsl.txt -Append
+          "--- wsl -l -v" | Tee-Object -FilePath wsl.txt -Append
+          wsl.exe -l -v 2>&1 | Out-String | Tee-Object -FilePath wsl.txt -Append
+          "--- wsl exit: $LASTEXITCODE" | Tee-Object -FilePath wsl.txt -Append
+          "--- docker" | Tee-Object -FilePath wsl.txt -Append
+          (docker --version 2>&1 | Out-String) | Tee-Object -FilePath wsl.txt -Append
+          (docker info --format '{{.ServerVersion}}' 2>&1 | Out-String) | Tee-Object -FilePath wsl.txt -Append
+      - name: root inside the distro, from outside
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          "--- wsl -d Ubuntu -u root -- whoami" | Tee-Object -FilePath wsl.txt -Append
+          (wsl.exe -d Ubuntu -u root -- whoami 2>&1 | Out-String) | Tee-Object -FilePath wsl.txt -Append
+          "--- exit: $LASTEXITCODE" | Tee-Object -FilePath wsl.txt -Append
+      - name: apt through wsl as root
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          "--- apt-get update as root through wsl" | Tee-Object -FilePath wsl.txt -Append
+          (wsl.exe -d Ubuntu -u root -- bash -lc "id -u; apt-get -y -qq update && echo APT-OK" 2>&1 | Out-String) | Tee-Object -FilePath wsl.txt -Append
+          "--- exit: $LASTEXITCODE" | Tee-Object -FilePath wsl.txt -Append
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wsl-probe
+          path: wsl.txt
