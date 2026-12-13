@@ -187,6 +187,91 @@ class VMBackend:
                              "--type", "headless"])
         return self.run(["vagrant", "up", vm.ident], cwd=vm.path or None)
 
+    VAGRANT_VERBS = {"start": ["up"], "stop": ["halt"], "force": ["halt", "-f"],
+                     "suspend": ["suspend"], "restart": ["reload"],
+                     "destroy": ["destroy", "-f"]}
+
+    def kind(self, vm):
+        """"vagrant" only when a Vagrantfile is really in the machine's
+        folder; "vagrant-nofile" when it is listed by vagrant but the folder
+        has none; otherwise the provider name."""
+        if vm.source == "vagrant":
+            d = os.path.expanduser(vm.path or "")
+            if d and os.path.isfile(os.path.join(d, "Vagrantfile")):
+                return "vagrant"
+            return "vagrant-nofile"
+        return vm.source
+
+    def plain_argv(self, vm, action):
+        c = vm.get("conn", "qemu:///session")
+        t = {"vmware": {"start": ["vmrun", "start", vm.ident, "nogui"],
+                        "stop": ["vmrun", "stop", vm.ident, "soft"],
+                        "force": ["vmrun", "stop", vm.ident, "hard"],
+                        "suspend": ["vmrun", "suspend", vm.ident],
+                        "restart": ["vmrun", "reset", vm.ident, "soft"],
+                        "destroy": ["vmrun", "deleteVM", vm.ident]},
+             "libvirt": {"start": ["virsh", "-c", c, "start", vm.ident],
+                         "stop": ["virsh", "-c", c, "shutdown", vm.ident],
+                         "force": ["virsh", "-c", c, "destroy", vm.ident],
+                         "suspend": ["virsh", "-c", c, "managedsave", vm.ident],
+                         "restart": ["virsh", "-c", c, "reboot", vm.ident],
+                         "destroy": ["virsh", "-c", c, "undefine", vm.ident,
+                                     "--nvram"]},
+             "virtualbox": {"start": ["VBoxManage", "startvm", vm.ident,
+                                      "--type", "headless"],
+                            "stop": ["VBoxManage", "controlvm", vm.ident,
+                                     "acpipowerbutton"],
+                            "force": ["VBoxManage", "controlvm", vm.ident,
+                                      "poweroff"],
+                            "suspend": ["VBoxManage", "controlvm", vm.ident,
+                                        "savestate"],
+                            "restart": ["VBoxManage", "controlvm", vm.ident,
+                                        "reset"],
+                            "destroy": ["VBoxManage", "unregistervm",
+                                        vm.ident, "--delete"]}}
+        return (t.get(vm.source) or {}).get(action)
+
+    def perform(self, vm, action, on_line=None):
+        """Run one power action for the machine's real kind. Returns
+        (rc, full_output, kind, command_text). Vagrant runs `vagrant <verb>
+        <name>` in the Vagrantfile folder, streamed, never killed on a
+        timer; other kinds use their provider command."""
+        on_line = on_line or (lambda _l: None)
+        kind = self.kind(vm)
+        if kind == "vagrant-nofile":
+            return (2, "no Vagrantfile in %s" % (vm.path or "(unknown folder)"),
+                    kind, "(nothing run)")
+        if kind != "vagrant":
+            argv = self.plain_argv(vm, action)
+            if not argv:
+                return 2, "%s: no %r action" % (kind, action), kind, "(nothing run)"
+            rc, out = self.run(argv)
+            for ln in (out or "").splitlines():
+                on_line(ln)
+            return rc, out, kind, " ".join(argv)
+        argv = ["vagrant"] + self.VAGRANT_VERBS[action] + [vm.name]
+        d = os.path.expanduser(vm.path)
+        text = "%s  (in %s)" % (" ".join(argv), d)
+        try:
+            p = subprocess.Popen(argv, cwd=d, stdout=subprocess.PIPE,
+                                 stderr=subprocess.STDOUT)
+        except FileNotFoundError:
+            return 127, "vagrant: not installed", kind, text
+        except OSError as e:
+            return 126, "vagrant: %s" % e, kind, text
+        out = []
+        for raw in iter(p.stdout.readline, b""):
+            line = raw.decode("utf-8", "replace").rstrip()
+            out.append(line)
+            if line.strip():
+                on_line(line)
+        p.wait()
+        return p.returncode, "\n".join(out), kind, text
+
+    def start_stream(self, vm, on_line):
+        rc, out, _k, _c = self.perform(vm, "start", on_line)
+        return rc, out
+
     def stop(self, vm):
         """Graceful stop. Needs guest cooperation (ACPI / VMware Tools /
         guest agent); when the user reports it doing nothing, force_stop
@@ -355,7 +440,9 @@ class VMBackend:
         Vagrant needs nothing at all (its own key); other sources only
         need the password once user+IP are filled in."""
         if vm.source == "vagrant":
-            return "vagrant ssh %s" % shlex.quote(vm.ident), (vm.path or None)
+            if self.kind(vm) != "vagrant":
+                return None, "no Vagrantfile in %s" % (vm.path or "(unknown folder)")
+            return "vagrant ssh %s" % shlex.quote(vm.name), (vm.path or None)
         info = self.ssh_info(vm)
         ip = info.get("ip")
         if not ip:

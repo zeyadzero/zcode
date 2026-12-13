@@ -1,4 +1,4 @@
-"""SFTP backend for the zterminal file manager - Develop By Zeyad Hossam.
+"""SFTP backend for the zterminal file manager - Developed by Eng. Zeyad Hossam.
 Uses the OpenSSH `sftp -b -` batch client, so the user's normal ssh config,
 keys and agent apply, and a saved zterminal SSH profile works as-is."""
 import os
@@ -27,6 +27,7 @@ class SFTPBackend:
         self.port = str(port or "22")
         self.password = password or None
         self.key = key or None
+        self.auth_method = ""      # 0.9.22: what the server accepted
         self.exec_fn = exec_fn or self._real_exec
 
     def _askpass(self):
@@ -56,6 +57,14 @@ class SFTPBackend:
                     diag = ""
                 if diag:
                     text += diag
+                if not self.password and "permission denied" in text.lower():
+                    text += ("\n\nNO PASSWORD WAS GIVEN for this connection, so "
+                             "only key files were tried%s. The server did not "
+                             "refuse your password: none was sent. Type the "
+                             "password in the password box (or save it in the "
+                             "SSH profile) and connect again."
+                             % ((": " + self.key) if self.key else
+                                " (your default keys in ~/.ssh)"))
             return text
         except subprocess.TimeoutExpired:
             raise BackendError(
@@ -104,6 +113,18 @@ class SFTPBackend:
                                input=batch.encode(), capture_output=True,
                                timeout=40)
         return p.stdout.decode("utf-8", "replace") + p.stderr.decode("utf-8", "replace")
+
+    def probe_auth(self):
+        """0.9.22: after a successful connect, one verbose run to learn which
+        method the server accepted (publickey / password / ...). Never raises."""
+        import re as _re
+        try:
+            t = self._real_exec2("pwd\n", verbose=True)
+        except Exception:
+            return ""
+        m = _re.search(r'Authenticated to \S+ .*?using "([^"]+)"', t)
+        self.auth_method = m.group(1) if m else ""
+        return self.auth_method
 
     @staticmethod
     def explain(text):

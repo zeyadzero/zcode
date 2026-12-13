@@ -7,8 +7,8 @@ Bump VERSION here for a release. Everything that shows a version reads it:
   * the crash-log header
   * the runbook engine's exported headers and CLI banner
 Nothing else in the package may hardcode a version string.
-Develop By Zeyad Hossam
+Developed by Eng. Zeyad Hossam
 """
 
-VERSION = "0.9.21"
+VERSION = "0.9.59"
 BRAND = "Developed by Eng. Zeyad Hossam"

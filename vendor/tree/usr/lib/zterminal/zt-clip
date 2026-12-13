@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""zt-clip: clipboard helper for zterminal shells - Develop By Zeyad Hossam.
+"""zt-clip: clipboard helper for zterminal shells - Developed by Eng. Zeyad Hossam.
 Reads stdin into the desktop clipboard (default), or prints it with -p.
 Works around VTE 0.68 not honoring the OSC 52 escape: pipes in the shell
 get real clipboard access through GTK. The writer forks and holds the

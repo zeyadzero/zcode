@@ -1,0 +1,34 @@
+#!/usr/bin/env python3
+"""zt-askpass: SSH_ASKPASS helper for zterminal SSH profiles that have a
+saved password - Developed by Eng. Zeyad Hossam.
+ssh calls it with the prompt text as argv[1]. It answers ONLY password
+prompts, with the password of the profile named in $ZT_PROFILE (read from
+ssh.json). The password is never on a command line. Any other prompt
+(host-key question, key passphrase) is refused so ssh falls back."""
+import json
+import os
+import sys
+
+prompt = (sys.argv[1] if len(sys.argv) > 1 else "").lower()
+name = os.environ.get("ZT_PROFILE", "")
+if not name or "password" not in prompt or "passphrase" in prompt:
+    sys.exit(1)
+home = os.path.expanduser("~")
+dirs = [os.path.join(home, ".config", "zterminal"),
+        os.path.join(home, ".local", "share", "zterminal")]
+def _mt(d):
+    try:
+        return os.path.getmtime(os.path.join(d, "ssh.json"))
+    except OSError:
+        return 0
+dirs.sort(key=_mt, reverse=True)      # newest file first (same rule as the app)
+for d in dirs:
+    try:
+        with open(os.path.join(d, "ssh.json")) as f:
+            pw = json.load(f).get(name, {}).get("password")
+    except Exception:
+        continue
+    if pw:
+        print(pw)
+        sys.exit(0)
+sys.exit(1)

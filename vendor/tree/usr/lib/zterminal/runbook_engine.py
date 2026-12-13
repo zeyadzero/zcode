@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Zeyad Runbook engine - records terminal commands and builds a bilingual (AR/EN) runbook.
-Develop By Zeyad Hossam"""
+Developed by Eng. Zeyad Hossam"""
 import os, sys, json, time, shlex, subprocess, tempfile, html, datetime, re, shutil
 
 # the app version comes from zversion.py (single source of truth); the bundle
@@ -12,6 +12,45 @@ except ImportError:
     from zversion import VERSION, BRAND
 FORMAT_VERSION = "1.0.1"
 BANNER = BRAND
+
+# 0.9.44: one language per document. The generator used to write every label
+# and every explanation as an English half and an Arabic half on one line, so
+# a reader in English got Arabic in the middle of the page. The halves are
+# unchanged; L() now picks one of them from the interface language.
+_LANG = None
+
+
+def set_lang(code):
+    global _LANG
+    _LANG = "ar" if str(code).strip().lower() == "ar" else "en"
+
+
+def lang():
+    if _LANG:
+        return _LANG
+    # a per-process ZS_LANG wins over the saved interface language
+    v = (os.environ.get("ZS_LANG") or "").strip().lower()
+    if v in ("ar", "en"):
+        return v
+    try:
+        with open(os.path.join(os.path.expanduser("~"),
+                               ".config/zeroshell/language"),
+                  encoding="utf-8") as f:
+            v = f.read().strip().lower()
+        if v in ("ar", "en"):
+            return v
+    except OSError:
+        pass
+    return "en"
+
+
+def L(en, ar):
+    """The English half or the Arabic half, never both."""
+    return ar if lang() == "ar" else en
+
+
+def RTL():
+    return "rtl" if lang() == "ar" else "ltr"
 HOME = os.path.expanduser("~")
 DATA = os.path.join(os.environ.get("XDG_DATA_HOME", os.path.join(HOME, ".local/share")), "zeyad-runbook")
 SESSIONS = os.path.join(DATA, "sessions")
@@ -417,16 +456,18 @@ def record(title=None):
     json.dump({"title": mask(title or f"Session {stamp}"), "started": time.time()}, _private_open(meta, "w"), ensure_ascii=False)
     rc = tempfile.NamedTemporaryFile("w", suffix=".rc", delete=False)
     rc.write(HOOK); rc.close()
-    print(f"[Zeyad Runbook] Recording started / بدأ التسجيل. Type `exit` to stop / اكتب exit للإيقاف.\n{BANNER}")
+    print(L("[Zeyad Runbook] Recording started. Type `exit` to stop.",
+            "[Zeyad Runbook] بدأ التسجيل. اكتب exit للإيقاف.") + f"\n{BANNER}")
     env = dict(os.environ, ZR_LOG=log, ZR_PY=os.path.abspath(__file__))
     subprocess.call(["bash", "--rcfile", rc.name, "-i"], env=env)
     os.unlink(rc.name)
     _m = json.load(open(meta)); json.dump({**_m, "ended": time.time()}, _private_open(meta, "w"), ensure_ascii=False)
     if os.path.exists(log) and os.path.getsize(log):
         p = build(log)
-        print(f"[Zeyad Runbook] Runbook saved / تم حفظ الـ runbook:\n  {p[0]}\n  {p[1]}")
+        print(f"[Zeyad Runbook] {L('Runbook saved', 'تم حفظ الـ runbook')}:\n  {p[0]}\n  {p[1]}")
     else:
-        print("[Zeyad Runbook] No commands were recorded / لم يتم تسجيل أي أمر.")
+        print(L("[Zeyad Runbook] No commands were recorded.",
+                "[Zeyad Runbook] لم يتم تسجيل أي أمر."))
 
 # ---------- building ----------
 def load(log):
@@ -464,6 +505,14 @@ def clean_steps(rows, keep_failed=False):
             r["path"] = mask(r.get("path", ""))
             if r.get("diff"):
                 r["diff"] = mask(r["diff"])
+        elif r.get("type") == "remote" or (not r.get("type") and r.get("via") in ("ssh-screen", "zssh")):
+            r["type"] = "remote"
+            r["cmd"] = mask(r.get("cmd", ""))
+            r["host"] = mask(r.get("host", "") or "")
+            r["exit"] = "unknown"      # a remote exit code is never seen
+            r["cwd"] = mask(r.get("cwd", "") or "")
+            if r.get("output"):
+                r["output"] = mask(r["output"])[-3000:]
         elif r.get("type") == "tui":
             r["prog"] = mask(r.get("prog", ""))
             r["cwd"] = mask(r.get("cwd", ""))
@@ -473,11 +522,93 @@ def clean_steps(rows, keep_failed=False):
         else:
             r["cmd"] = mask(r.get("cmd", "")); r["cwd"] = mask(r.get("cwd", ""))
         steps.append(r)
+    # 0.9.23: a full-screen session is logged twice, once by the poller as a
+    # tui row and once by the shell hook as the command that started it
+    # ("Editor session zero 99.yaml" + "Run zero 99.yaml"). Keep the tui row.
+    tuis = [x for x in steps if x.get("type") == "tui"]
+    def _dup_of_tui(c):
+        if c.get("type") in ("tui", "edit", "remote") or not tuis:
+            return False
+        words = (c.get("cmd") or "").split()
+        while words and ("=" in words[0] or words[0] in ("sudo", "env", "command", "exec", "time")):
+            words.pop(0)
+        if not words:
+            return False
+        prog = os.path.basename(words[0])
+        tc = c.get("t")
+        if not isinstance(tc, (int, float)):
+            return False
+        for x in tuis:
+            if os.path.basename(str(x.get("prog", ""))) != prog:
+                continue
+            if x.get("tab") and c.get("tab") and x.get("tab") != c.get("tab"):
+                continue
+            t0, t1 = x.get("t"), x.get("end", x.get("t"))
+            if isinstance(t0, (int, float)) and isinstance(t1, (int, float)) \
+                    and t0 - 3 <= tc <= t1 + 5:
+                return True
+        return False
+    steps = [x for x in steps if not _dup_of_tui(x)]
+    # 0.9.24: an editor session with typing but no edit row means the file
+    # on disk did not change: say so (he quit without saving).
+    _EDITORS = {"vi", "vim", "nvim", "view", "vimdiff", "nano", "pico",
+                "zero"}
+    def _save_signal(prog, keys):
+        """True: keys show a save. False: keys show none. None: unknown."""
+        if len(keys) >= 3900:
+            return None   # key log was cut, the save may be out of view
+        low = keys.lower()
+        if re.search(r":\s*(w|wq|x|up|update|wa|wqa|xa|saveas|sav|w!|wq!)(\s|<cr>|$)", low) \
+                or "ZZ" in keys:
+            return True
+        if prog in ("nano", "pico", "zero"):
+            if "<c-o>" in low:
+                return True
+            # exit prompt: the answer is typed after <C-x>; "y..." saves
+            for m in re.finditer(r"<c-x>", low):
+                tail = re.sub(r"<[^<>]{1,20}>", "", low[m.end():m.end() + 12].split("<cr>")[0])
+                if tail.startswith("y"):
+                    return True
+        return False
+    _edits = [x for x in steps if x.get("type") == "edit"]
+    for x in steps:
+        pg = os.path.basename(str(x.get("prog", "")))
+        if x.get("type") != "tui" or pg not in _EDITORS:
+            continue
+        ks = re.sub(r"<[^<>]{1,20}>", "", x.get("keys") or "")
+        if not ks.strip():
+            continue
+        t0, t1 = x.get("t"), x.get("end", x.get("t"))
+        if not isinstance(t0, (int, float)) or not isinstance(t1, (int, float)):
+            continue
+        hit = False
+        for e in _edits:
+            te = e.get("t")
+            if isinstance(te, (int, float)) and t0 - 1 <= te <= t1 + 5 and \
+                    (not x.get("tab") or not e.get("tab") or x.get("tab") == e.get("tab")):
+                hit = True
+                break
+        if hit:
+            continue
+        sig = _save_signal(pg, x.get("keys") or "")
+        if sig is False:
+            kk = x.get("keys") or ""
+            if pg in ("nano", "pico", "zero"):
+                # needs text typed before the first ctrl key (a real change)
+                if not re.sub(r"<[^<>]{1,20}>", "", re.split(r"<c-[a-z]>", kk, 1, flags=re.I)[0]).strip():
+                    continue
+            elif not re.search(r":\s*(q!|qa!|cq)", kk.lower()):
+                continue   # vim family: only an explicit discard proves it
+            x["note"] = {"en": "Quit without saving: no save key was pressed (or the exit prompt was not answered yes), and the file on disk did not change.",
+                         "ar": "خرج من غير حفظ: ما اتضغطش مفتاح حفظ (أو ما اتجاوبش بـ y على سؤال الخروج) والملف على القرص ما اتغيرش."}
+        elif sig is True:
+            x["note"] = {"en": "Saved, but the file's final content is the same as before, so no edit step was recorded.",
+                         "ar": "اتحفظ، لكن محتوى الملف النهائي زي ما كان فمفيش خطوة تعديل اتسجلت."}
     out = []
     i = 0
     while i < len(steps):
         r = steps[i]
-        if r.get("type") == "tui":
+        if r.get("type") in ("tui", "remote"):
             out.append(r)
             i += 1
             continue
@@ -516,16 +647,225 @@ def clean_steps(rows, keep_failed=False):
         later = [x.get("cmd", "") for x in steps[i+1:i+4]
                  if x.get("type") not in ("edit", "tui")]
         if r["exit"] != 0 and not keep_failed:
-            first = r["cmd"].split()[0] if r["cmd"].split() else ""
-            if any(c.split()[:1] == [first] for c in later):
+            # 0.9.28: only a GENUINE retry hides the failed attempt - the same
+            # command typed again. Matching the first word alone dropped
+            # distinct commands (a failed "mkdir a" vanished because
+            # "mkdir -p b" came next), so the report looked like nothing
+            # ever failed.
+            if _same_cmd(r.get("cmd", ""), later):
                 i += 1
                 continue  # retried: hide the failed attempt
-        if r["cmd"].split()[:1] in (["ls"], ["pwd"], ["clear"], ["history"]) and not keep_failed:
-            i += 1
-            continue  # navigation noise
+        # 0.9.28: ls / pwd / clear / history are no longer dropped as
+        # "navigation noise". The report has to show every command that ran:
+        # a report that skips the ls that produced the result reads as if the
+        # work happened by itself.
         out.append(r)
         i += 1
+    _fill_hosts(out)
     return out
+
+# 0.9.28: what counts as "the same command typed again" for the retry rule
+_CMD_WRAPPERS = ("sudo", "env", "command", "exec", "time", "nohup", "doas")
+
+
+def _cmd_head(cmd):
+    """A command with its privilege/env wrappers removed, so a retry of
+    "sudo mkdir a" after "mkdir a" still counts as the same command."""
+    words = (cmd or "").split()
+    while words and ("=" in words[0] or words[0] in _CMD_WRAPPERS):
+        words.pop(0)
+    return " ".join(words)
+
+
+def _same_cmd(cmd, later):
+    """True when one of the following commands is the same command again."""
+    me = _cmd_head(cmd)
+    if not me:
+        return False
+    for c in later:
+        if _cmd_head(c) == me:
+            return True
+    return False
+
+
+_SSHLIKE = ("ssh", "zssh", "mosh", "telnet", "sftp")
+
+def _host_of(argv):
+    """The user@host (or host) of an ssh-like argv; options are already gone."""
+    cand = [a for a in (argv or []) if isinstance(a, str) and a]
+    for a in cand:
+        if "@" in a:
+            return a
+    for a in reversed(cand):
+        if not a.isdigit() and "/" not in a:
+            return a
+    return ""
+
+def _fill_hosts(steps):
+    """A remote step without a host takes it from the ssh session around it."""
+    ssh = [x for x in steps if x.get("type") == "tui" and x.get("prog") in _SSHLIKE]
+    for x in steps:
+        if x.get("type") not in ("remote",) and not (x.get("type") == "tui" and x.get("remote")):
+            continue
+        if x.get("host"):
+            continue
+        t = x.get("t")
+        for sx in ssh:
+            if sx.get("tab") and x.get("tab") and sx["tab"] != x["tab"]:
+                continue
+            if isinstance(t, (int, float)) and sx.get("t", 0) - 1 <= t <= sx.get("end", sx.get("t", 0)) + 5:
+                x["host"] = _host_of(sx.get("argv"))
+                break
+
+# ---------- editable explanations (0.9.24) ----------
+def step_key(r):
+    return "%s:%.3f" % (r.get("type") or "cmd", float(r.get("t") or 0))
+
+def generated_explanation(r):
+    """(en, ar) the engine writes by itself for a step."""
+    ty = r.get("type")
+    if ty == "edit":
+        ex = r.get("explain") or {}
+        return ex.get("en", ""), ex.get("ar", "")
+    if ty == "tui":
+        if r.get("remote"):
+            return ("Full-screen program `%s` ran inside the SSH session on %s." % (r.get("prog", ""), r.get("host") or "the remote host"),
+                    "برنامج بملء الشاشة `%s` اشتغل جوه جلسة SSH على %s." % (r.get("prog", ""), r.get("host") or "الجهاز البعيد"))
+        if r.get("note"):
+            return r["note"]["en"], r["note"]["ar"]
+        if r.get("prog") in _SSHLIKE:
+            return ("An SSH session was open to %s." % (_host_of(r.get("argv")) or "a remote host"),
+                    "كانت فيه جلسة SSH مفتوحة على %s." % (_host_of(r.get("argv")) or "جهاز بعيد"))
+        return ("An editor or full-screen program session.", "جلسة محرر أو برنامج بملء الشاشة.")
+    if ty == "remote":
+        en, ar = describe(r.get("cmd", ""))
+        h = r.get("host") or "the remote host"
+        return ("%s (ran on %s, not on this machine)" % (en, h),
+                "%s (اتنفذ على %s مش على الجهاز ده)" % (ar, r.get("host") or "الجهاز البعيد"))
+    return describe(r.get("cmd", ""))
+
+def load_overrides(log):
+    base = os.path.basename(log).split(".")[0]
+    mp = os.path.join(os.path.dirname(log), base + ".meta.json")
+    try:
+        with open(mp, encoding="utf-8") as f:
+            return (json.load(f).get("overrides") or {})
+    except Exception:
+        return {}
+
+def _write_overrides(log, ov):
+    base = os.path.basename(log).split(".")[0]
+    mp = os.path.join(os.path.dirname(log), base + ".meta.json")
+    try:
+        with open(mp, encoding="utf-8") as f:
+            meta = json.load(f)
+    except Exception:
+        meta = {}
+    if ov:
+        meta["overrides"] = ov
+    else:
+        meta.pop("overrides", None)
+    tmp = mp + ".tmp"
+    with _private_open(tmp, "w") as f:
+        json.dump(meta, f, ensure_ascii=False)
+    os.replace(tmp, mp)
+
+def set_override(log, key, en, ar):
+    """Persist the user's own explanation for one step (masked before disk)."""
+    ov = load_overrides(log)
+    en, ar = mask((en or "").strip()), mask((ar or "").strip())
+    if not en and not ar:
+        ov.pop(key, None)
+    else:
+        ov[key] = {"en": en, "ar": ar}
+    _write_overrides(log, ov)
+
+def clear_override(log, key):
+    ov = load_overrides(log)
+    ov.pop(key, None)
+    _write_overrides(log, ov)
+
+def annotated_steps(log, keep_failed=False):
+    """Cleaned steps, each with key, gen (en, ar) and edited flag; this is
+    what the runbook page edits and what every export prints."""
+    ov = load_overrides(log)
+    steps = clean_steps(load(log), keep_failed)
+    for r in steps:
+        k = step_key(r)
+        r["key"] = k
+        g = generated_explanation(r)
+        r["gen"] = {"en": g[0], "ar": g[1]}
+        o = ov.get(k)
+        if o and (o.get("en") or o.get("ar")):
+            r["shown"] = {"en": o.get("en") or g[0], "ar": o.get("ar") or g[1]}
+            r["edited"] = True
+        else:
+            r["shown"] = dict(r["gen"])
+            r["edited"] = False
+    return steps
+
+def replay_events(log, keep_failed=True):
+    """Timed replay script of a recorded session: one event per step with the
+    ORIGINAL time offset (seconds from the first step). The recorder keeps
+    steps (command, output where it was seen, edits, full-screen sessions),
+    not a raw keystroke stream, so this replays step by step with the real
+    gaps, not every key press."""
+    steps = annotated_steps(log, keep_failed)
+    ts = [r.get("t") for r in steps if isinstance(r.get("t"), (int, float))]
+    t0 = min(ts) if ts else 0.0
+    out, last = [], 0.0
+    for r in steps:
+        t = r.get("t") if isinstance(r.get("t"), (int, float)) else None
+        at = max(last, (t - t0)) if t is not None else last
+        last = at
+        ty = r.get("type")
+        if ty == "tui":
+            prog = (r.get("prog", "") + " " + " ".join(r.get("argv", []))).strip()
+            head = "[%s%s: %s, %s]" % ("remote " if r.get("remote") else "",
+                                      "session", prog, fmt_dur(r.get("dur", 0)))
+            body = ("keys: " + r["keys"]) if r.get("keys") else ""
+            text = head + ("\n" + body if body else "")
+            kind = "tui"
+        elif ty == "edit":
+            text = "[edited %s  +%s/-%s]" % (r.get("path", ""), r.get("added", 0), r.get("removed", 0))
+            if r.get("diff"):
+                text += "\n" + r["diff"].rstrip()
+            kind = "edit"
+        elif ty == "remote":
+            text = "[%s]$ %s" % (r.get("host") or "remote", r.get("cmd", ""))
+            if r.get("output"):
+                text += "\n" + r["output"].rstrip()
+            kind = "remote"
+        else:
+            text = "$ " + r.get("cmd", "")
+            if r.get("output"):
+                text += "\n" + str(r["output"]).rstrip()
+            if r.get("exit") not in (0, None, "0"):
+                text += "\n[exit %s]" % r.get("exit")
+            kind = "cmd"
+        out.append({"at": round(at, 3), "kind": kind, "text": text,
+                    "note": (r.get("shown") or {}).get("en", "")})
+    return out
+
+
+def replay_delays(events, speed=1.0, cap=2.0):
+    """Seconds to wait BEFORE showing each event: the recorded gap divided by
+    the speed, each gap capped (idle time is skipped). speed<=0 = instant."""
+    delays, prev = [], 0.0
+    for ev in events:
+        gap = max(0.0, ev["at"] - prev)
+        prev = ev["at"]
+        if speed <= 0:
+            delays.append(0.0)
+        else:
+            delays.append(min(gap, cap) / speed if cap else gap / speed)
+    return delays
+
+
+def _lbl(r):
+    return (L("Explanation (edited by you)", "الشرح (معدّل)")
+            if r.get("edited") else
+            L("Explanation (generated)", "الشرح (مولّد)"))
 
 def build(log, title=None, keep_failed=False, out_dir=None):
     out_dir = out_dir or OUT
@@ -535,8 +875,8 @@ def build(log, title=None, keep_failed=False, out_dir=None):
     mp = os.path.join(os.path.dirname(log), base + ".meta.json")
     if os.path.exists(mp): meta = json.load(open(mp))
     title = mask(title or meta.get("title") or base)
-    steps = clean_steps(load(log), keep_failed)
-    date = datetime.datetime.fromtimestamp(steps[0]["t"] if steps else time.time()).strftime("%Y-%m-%d %H:%M")
+    steps = annotated_steps(log, keep_failed)
+    date = datetime.datetime.fromtimestamp((steps[0].get("t") or time.time()) if steps else time.time()).strftime("%Y-%m-%d %H:%M")
     md = [f"# {title}", "", f"{date}  |  Zeyad Runbook v{VERSION}", ""]
     hs = [f"<h1>{html.escape(title)}</h1><p class=meta>{date} &middot; Zeyad Runbook v{VERSION}</p>"]
     prev_cwd = None
@@ -553,24 +893,33 @@ def build(log, title=None, keep_failed=False, out_dir=None):
                                 " " + files if r.get("argv") else "")
             ar = "%s `%s%s`" % (kind_ar, r["prog"],
                                 " " + files if r.get("argv") else "")
-            md += [f"## {n}. {en} / {ar}", ""]
-            md += [f"Duration / المدة: `{fmt_dur(r.get('dur', 0))}`" +
-                   (f"  |  Tab / التبويب: `{r['tab']}`" if r.get("tab") else ""),
+            md += [f"## {n}. {L(en, ar)}", ""]
+            md += [f"{L('Duration', 'المدة')}: `{fmt_dur(r.get('dur', 0))}`" +
+                   (f"  |  {L('Tab', 'التبويب')}: `{r['tab']}`" if r.get("tab") else ""),
                    ""]
+            if r["prog"] in _SSHLIKE and _host_of(r.get("argv")):
+                md += [f"{L('Host', 'المضيف')}: `{_host_of(r.get('argv'))}`", ""]
+            if r.get("remote") and r.get("host"):
+                md += [f"{L('REMOTE on host', 'على جهاز بعيد')}: `{r['host']}`", ""]
+            md += [f"**{_lbl(r)}:** {L(r['shown']['en'], r['shown']['ar'])}", ""]
             if r.get("keys"):
-                md += ["Keys / المفاتيح:", "", "```text",
+                md += [L("Keys", "المفاتيح") + ":", "", "```text",
                        r["keys"], "```", ""]
             if r.get("screen"):
-                md += ["Last screen / آخر شاشة:", "", "```text",
+                md += [L("Last screen", "آخر شاشة") + ":", "", "```text",
                        r["screen"], "```", ""]
-            h = (f"<section><h2>{n}. {_ic(en)}<br>"
-                 f"<span dir=rtl class=ar>{_ic(ar)}</span></h2>"
-                 f"<p class=cwd>Duration / <span dir=rtl>المدة:</span> "
+            h = (f"<section><h2>{n}. {_ic(L(en, ar))}</h2>"
+                 f"<p class=cwd>{L('Duration', 'المدة')}: "
                  f"<code>{fmt_dur(r.get('dur', 0))}</code></p>")
+            if r["prog"] in _SSHLIKE and _host_of(r.get("argv")):
+                h += "<p class=cwd>%s: <code>%s</code></p>" % (L("Host", "المضيف"), html.escape(_host_of(r.get("argv"))))
+            if r.get("remote") and r.get("host"):
+                h += "<p class=warn>%s: <code>%s</code></p>" % (L("REMOTE on host", "على جهاز بعيد"), html.escape(r["host"]))
+            h += ("<p class=%s><b>%s:</b> %s</p>"
+                  % ("warn" if r.get("note") else "why", _lbl(r), _ic(L(r["shown"]["en"], r["shown"]["ar"]))))
             if r.get("keys"):
-                h += ("<p>Keys / <span dir=rtl>المفاتيح:</span> "
-                      "<code dir=ltr>%s</code></p>"
-                      % html.escape(r["keys"][:2000]))
+                h += ("<p>%s: <code dir=ltr>%s</code></p>"
+                      % (L("Keys", "المفاتيح"), html.escape(r["keys"][:2000])))
             if r.get("screen"):
                 h += ("<pre dir=ltr><code>%s</code></pre>"
                       % html.escape(r["screen"]))
@@ -584,21 +933,21 @@ def build(log, title=None, keep_failed=False, out_dir=None):
             ar = f"{kind_ar} `{r['path']}`"
             stats = f"+{r.get('added', 0)} / -{r.get('removed', 0)}"
             md += [f"## {n}. {en} / {ar}", ""]
+            ex = dict(ex, en=r["shown"]["en"], ar=r["shown"]["ar"]) if ex else ex
             if ex:
-                md += [f"**Explanation / الشرح:** {ex['en']} / {ex['ar']}", ""]
+                md += [f"**{_lbl(r)}:** {ex['en']} / {ex['ar']}", ""]
                 for pe, pa in ex.get("points", []):
-                    md.append(f"- {pe} / {pa}")
+                    md.append(f"- {L(pe, pa)}")
                 if ex.get("points"): md.append("")
-            md += [f"Lines / أسطر: `{stats}`", ""]
+            md += [f"{L('Lines', 'أسطر')}: `{stats}`", ""]
             if r.get("diff"):
                 md += ["```diff", r["diff"], "```", ""]
-            h = (f"<section><h2>{n}. {html.escape(kind_en)} <code>{html.escape(r['path'])}</code><br>"
-                 f"<span dir=rtl class=ar>{html.escape(kind_ar)} <code>{html.escape(r['path'])}</code></span></h2>")
+            h = (f"<section><h2>{n}. {html.escape(L(kind_en, kind_ar))} <code>{html.escape(r['path'])}</code></h2>")
             if ex:
-                h += f"<p class=why><b>Explanation / <span dir=rtl>الشرح:</span></b> {_ic(ex['en'])}<br><span dir=rtl class=ar>{_ic(ex['ar'])}</span></p>"
+                h += f"<p class=why><b>{_lbl(r)}:</b> {_ic(L(ex['en'], ex['ar']))}</p>"
                 if ex.get("points"):
-                    h += "<ul>" + "".join(f"<li><bdi>{_ic(pe)}</bdi> / <span dir=rtl><bdi>{_ic(pa)}</bdi></span></li>" for pe, pa in ex["points"]) + "</ul>"
-            h += f"<p class=cwd>Lines / <span dir=rtl>أسطر:</span> <code>{html.escape(stats)}</code></p>"
+                    h += "<ul>" + "".join(f"<li><bdi>{_ic(L(pe, pa))}</bdi></li>" for pe, pa in ex["points"]) + "</ul>"
+            h += f"<p class=cwd>{L('Lines', 'أسطر')}: <code>{html.escape(stats)}</code></p>"
             if r.get("diff"):
                 h += f"<pre dir=ltr><code>{html.escape(r['diff'])}</code></pre>"
             hs.append(h + "</section>")
@@ -606,35 +955,57 @@ def build(log, title=None, keep_failed=False, out_dir=None):
         en, ar = describe(r["cmd"])
         ws = warnings(r["cmd"])
         det = None
-        md += [f"## {n}. {en} / {ar}", ""]
+        if r.get("type") == "remote":
+            hz = r.get("host") or "(unknown host)"
+            md += [f"## {n}. REMOTE command on `{hz}` / \u0623\u0645\u0631 \u0639\u0644\u0649 \u062c\u0647\u0627\u0632 \u0628\u0639\u064a\u062f `{hz}`", "",
+                   f"Host / \u0627\u0644\u0645\u0636\u064a\u0641: `{hz}`  |  Exit code / \u0643\u0648\u062f \u0627\u0644\u062e\u0631\u0648\u062c: `unknown / \u063a\u064a\u0631 \u0645\u0639\u0631\u0648\u0641`", ""]
+            md += ["```bash", r["cmd"], "```", ""]
+            md += [f"**{_lbl(r)}:** {r['shown']['en']} / {r['shown']['ar']}", ""]
+            if r.get("output"):
+                md += ["Output / \u0627\u0644\u0646\u0627\u062a\u062c:", "", "```text", r["output"], "```", ""]
+            for we, wa in ws:
+                md += [f"> WARNING / \u062a\u062d\u0630\u064a\u0631: {we} / {wa}", ""]
+            h = (f"<section><h2>{n}. REMOTE command on <code>{html.escape(hz)}</code><br>"
+                 f"<span dir=rtl class=ar>\u0623\u0645\u0631 \u0639\u0644\u0649 \u062c\u0647\u0627\u0632 \u0628\u0639\u064a\u062f <code>{html.escape(hz)}</code></span></h2>"
+                 f"<p class=cwd>Host / <span dir=rtl>\u0627\u0644\u0645\u0636\u064a\u0641:</span> <code>{html.escape(hz)}</code> &middot; Exit code / <span dir=rtl>\u0643\u0648\u062f \u0627\u0644\u062e\u0631\u0648\u062c:</span> <code>unknown</code> / <span dir=rtl>\u063a\u064a\u0631 \u0645\u0639\u0631\u0648\u0641</span></p>"
+                 f"<pre dir=ltr><code>{html.escape(r['cmd'])}</code></pre>"
+                 f"<p class=why><b>{_lbl(r)}:</b> {_ic(r['shown']['en'])}<br><span dir=rtl class=ar>{_ic(r['shown']['ar'])}</span></p>")
+            if r.get("output"):
+                h += f"<p class=cwd>Output / <span dir=rtl>\u0627\u0644\u0646\u0627\u062a\u062c:</span></p><pre dir=ltr><code>{html.escape(r['output'])}</code></pre>"
+            for we, wa in ws:
+                h += f"<p class=warn>{L('WARNING', 'تحذير')}: <bdi>{_ic(L(we, wa))}</bdi></p>"
+            hs.append(h + "</section>")
+            continue
+        md += [f"## {n}. {L(en, ar)}", ""]
         if r["cwd"] != prev_cwd:
-            md += [f"Directory / المجلد: `{r['cwd']}`", ""]
+            md += [f"{L('Directory', 'المجلد')}: `{r['cwd']}`", ""]
         if r.get("tab"):
-            md += [f"Tab / التبويب: `{r['tab']}`", ""]
+            md += [f"{L('Tab', 'التبويب')}: `{r['tab']}`", ""]
         md += ["```bash", r["cmd"], "```", ""]
         det = command_details(r["cmd"])
-        md += [f"**Explanation / الشرح:** {en} / {ar}", ""]
+        md += [f"**{_lbl(r)}:** {L(r['shown']['en'], r['shown']['ar'])}", ""]
         for de, da in det:
-            md.append(f"- {de} / {da}")
+            md.append(f"- {L(de, da)}")
         if det: md.append("")
         if r["exit"] != 0:
-            md += [f"> Failed with exit code {r['exit']} / فشل بكود {r['exit']}", ""]
+            md += [f"> {L('Failed with exit code', 'فشل بكود')} {r['exit']}", ""]
         for we, wa in ws:
-            md += [f"> WARNING / تحذير: {we} / {wa}", ""]
-        h = f"<section><h2>{n}. {_ic(en)}<br><span dir=rtl class=ar>{_ic(ar)}</span></h2>"
+            md += [f"> {L('WARNING', 'تحذير')}: {L(we, wa)}", ""]
+        h = f"<section><h2>{n}. {_ic(L(en, ar))}</h2>"
         if r["cwd"] != prev_cwd:
-            h += f"<p class=cwd>Directory / المجلد: <code>{html.escape(r['cwd'])}</code></p>"
+            h += f"<p class=cwd>{L('Directory', 'المجلد')}: <code>{html.escape(r['cwd'])}</code></p>"
         h += f"<pre dir=ltr><code>{html.escape(r['cmd'])}</code></pre>"
+        h += f"<p class=why><b>{_lbl(r)}:</b> {_ic(L(r['shown']['en'], r['shown']['ar']))}</p>"
         if det:
-            h += "<ul>" + "".join(f"<li><bdi>{_ic(de)}</bdi> / <span dir=rtl><bdi>{_ic(da)}</bdi></span></li>" for de, da in det) + "</ul>"
+            h += "<ul>" + "".join(f"<li><bdi>{_ic(L(de, da))}</bdi></li>" for de, da in det) + "</ul>"
         if r["exit"] != 0:
-            h += f"<p class=bad>Failed, exit code {r['exit']} / فشل بكود {r['exit']}</p>"
+            h += f"<p class=bad>{L('Failed, exit code', 'فشل بكود')} {r['exit']}</p>"
         for we, wa in ws:
-            h += f"<p class=warn>WARNING / تحذير: <bdi>{_ic(we)}</bdi> / <span dir=rtl><bdi>{_ic(wa)}</bdi></span></p>"
+            h += f"<p class=warn>{L('WARNING', 'تحذير')}: <bdi>{_ic(L(we, wa))}</bdi></p>"
         hs.append(h + "</section>")
         prev_cwd = r["cwd"]
     if n == 0:
-        md.append("No steps. / لا توجد خطوات.")
+        md.append(L("No steps.", "لا توجد خطوات."))
     # one-file script
     sh = ["#!/usr/bin/env bash", f"# {title} - generated by Zeyad Runbook", f"# {BANNER}", "# Secrets were masked as **** at capture. Replace them before running.", "set -e", ""]
     sn = 0
@@ -643,16 +1014,24 @@ def build(log, title=None, keep_failed=False, out_dir=None):
         if r.get("type") == "tui":
             files = " ".join(r.get("argv", []))
             sh.append("# step %d: editor session %s %s (%s) - not a "
-                      "reproducible command / جلسة محرر"
+                      + L("reproducible command", "جلسة محرر")
                       % (sn, r["prog"], files, fmt_dur(r.get("dur", 0))))
+            if r.get("note"):
+                sh.append("#   " + r["note"]["en"])
             continue
         if r.get("type") == "edit":
-            sh.append(f"# step {sn}: edit {r['path']} (+{r.get('added', 0)} / -{r.get('removed', 0)}) - apply by hand / خطوة تعديل ملف")
+            sh.append(f"# step {sn}: edit {r['path']} (+{r.get('added', 0)} / -{r.get('removed', 0)}) - "
+                       + L("apply by hand", "خطوة تعديل ملف"))
             ex = r.get("explain") or {}
             if ex:
                 sh.append(f"#   {ex['en']}")
                 sh.append(f"#   {ex['ar']}")
                 for pe, pa in ex.get("points", []): sh.append(f"#   - {pe} / {pa}")
+            sh.append("")
+            continue
+        if r.get("type") == "remote":
+            sh.append("# step %d: REMOTE on %s (exit unknown) - run it on that host, not here / \u0639\u0644\u0649 \u062c\u0647\u0627\u0632 \u0628\u0639\u064a\u062f" % (sn, r.get("host") or "?"))
+            sh.append("#   " + r["cmd"].replace("\n", " "))
             sh.append("")
             continue
         if r["exit"] == 0:
@@ -665,7 +1044,7 @@ def build(log, title=None, keep_failed=False, out_dir=None):
            "section{background:#18202a;border-radius:10px;padding:.8em 1.2em;margin:1em 0}pre{background:#0b0f14;padding:.8em;border-radius:6px;overflow:auto;color:#ffd54f}"
            ".why{color:#cfd8dc}.warn{color:#ff8a65}.bad{color:#ef5350}footer{text-align:center;color:#90a4ae;margin:2em 0}"
            "code.ic{background:#0b0f14;color:#ffd54f;padding:0 .35em;border-radius:4px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92em}")
-    doc = (f"<!doctype html><html lang=en><meta charset=utf-8><title>{html.escape(title)}</title><style>{css}</style><body>"
+    doc = (f"<!doctype html><html lang={lang()} dir={RTL()}><meta charset=utf-8><title>{html.escape(title)}</title><style>{css}</style><body>"
            + "".join(hs) + f"<footer>{BANNER}</footer></body></html>")
     pmd = os.path.join(out_dir, base + ".md"); phtml = os.path.join(out_dir, base + ".html"); psh = os.path.join(out_dir, base + ".sh")
     # final pass on md and sh (defense in depth)
@@ -680,6 +1059,24 @@ def build(log, title=None, keep_failed=False, out_dir=None):
     with _private_open(pzrb, "w") as o:
         o.write(json.dumps(bundle, ensure_ascii=False, indent=1) + "\n")
     return pmd, phtml, psh, pzrb
+
+def build_pdf(log, title=None, keep_failed=False, out_dir=None):
+    """PDF of the runbook next to the md/html/sh (needs Pango/cairo)."""
+    import zpdf
+    zpdf.set_lang(lang())
+    out_dir = out_dir or OUT
+    _private_dir(DATA); _private_dir(out_dir)
+    base = os.path.basename(log).split(".")[0]
+    meta = {}
+    mp = os.path.join(os.path.dirname(log), base + ".meta.json")
+    if os.path.exists(mp):
+        try: meta = json.load(open(mp))
+        except ValueError: pass
+    title = mask(title or meta.get("title") or base)
+    steps = annotated_steps(log, keep_failed)
+    date = datetime.datetime.fromtimestamp((steps[0].get("t") or time.time()) if steps else time.time()).strftime("%Y-%m-%d %H:%M")
+    return zpdf.write_pdf(os.path.join(out_dir, base + ".pdf"), title, date, steps, BANNER, VERSION,
+                          lambda r: _lbl(r))
 
 def load_bundle(path):
     """Read a portable .zrunbook bundle -> (title, events)."""
@@ -727,7 +1124,7 @@ def main(argv):
         title = argv[argv.index("--title")+1] if "--title" in argv else None
         ids = [a for a in argv[1:] if not a.startswith("--") and a != title]
         sid = ids[0] if ids else (list_sessions() or [None])[0]
-        if not sid: sys.exit("No sessions / لا توجد جلسات")
+        if not sid: sys.exit(L("No sessions", "لا توجد جلسات"))
         for p in build(os.path.join(SESSIONS, sid + ".jsonl"), title, keep): print(p)
     elif c == "scrub": print("scrubbed")
     elif c == "gui":

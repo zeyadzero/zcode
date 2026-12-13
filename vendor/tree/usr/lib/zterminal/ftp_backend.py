@@ -1,4 +1,4 @@
-"""FTP / FTPS backend for the zterminal file manager - Develop By Zeyad Hossam.
+"""FTP / FTPS backend for the zterminal file manager - Developed by Eng. Zeyad Hossam.
 Same interface as SFTPBackend, built on the standard library ftplib.
 
 - plain FTP, or explicit FTPS (AUTH TLS) with tls=True

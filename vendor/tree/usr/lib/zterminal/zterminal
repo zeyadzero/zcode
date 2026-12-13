@@ -1,4 +1,22 @@
 #!/bin/sh
-# zterminal launcher - Develop By Zeyad Hossam
+# zterminal launcher - Developed by Eng. Zeyad Hossam
 # /usr/bin/zterminal is a symlink managed by update-alternatives.
+#
+# 0.9.26 (ligatures, opt-in): when the settings toggle "Font ligatures" is
+# on, load zterminal's OWN bundled libvte (a stock VTE 0.68 build plus a
+# small whole-run shaping patch) with VTE_LIGATURES=1. The bundled copy is
+# private to zterminal: the system libvte is never replaced and no other
+# application sees it. With the toggle off (the default), zterminal keeps
+# using the system libvte exactly as before, so the bundled library adds
+# zero risk for users who did not ask for the feature.
+_zt_conf="$HOME/.config/zterminal/config.json"
+[ -f "$_zt_conf" ] || _zt_conf="$HOME/.local/share/zterminal/config.json"
+if [ -f /usr/lib/zterminal/libvte/libvte-2.91.so.0 ] && \
+   grep -q '"ligatures"[[:space:]]*:[[:space:]]*true' "$_zt_conf" 2>/dev/null; then
+    LD_LIBRARY_PATH="/usr/lib/zterminal/libvte${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+    export LD_LIBRARY_PATH
+    VTE_LIGATURES=1
+    export VTE_LIGATURES
+fi
+unset _zt_conf
 exec python3 -B /usr/lib/zterminal/zterminal.py "$@"
