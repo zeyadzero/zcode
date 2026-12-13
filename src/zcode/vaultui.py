@@ -647,6 +647,8 @@ class VaultPage(QWidget):
         # right is the sheet of paper, not another reading view
         self.docsplit = QSplitter(Qt.Horizontal)
         self.docsplit.addWidget(self.editor)
+        # a database page opens as its table, not as the markdown that points at it
+        self.dbview = None
         from .pdfpreview import PagePreview
         self.pageview = PagePreview()
         self.page_scroll = QScrollArea()
@@ -1734,6 +1736,21 @@ class VaultPage(QWidget):
 
     def open_note(self, rel):
         self.current = rel
+        from . import pagesdb as _pagesdb
+        if _pagesdb.is_database(self.vault, rel):
+            if self.dbview is None:
+                self.dbview = _pagesdb.DatabaseView(self.vault, rel)
+                self.docsplit.insertWidget(0, self.dbview)
+            self.dbview.vault = self.vault
+            self.dbview.rel = rel
+            self.dbview.refresh()
+            self.dbview.show()
+            self.editor.hide()
+            set_textT(self.status, "database %s | داتابيز %s" % (rel, rel))
+            return
+        if self.dbview is not None:
+            self.dbview.hide()
+        self.editor.show()
         self.editor.setPlainText(self.vault.read(rel))
         self._apply_folds()
         self.side_refresh()
