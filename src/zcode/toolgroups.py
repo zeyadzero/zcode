@@ -58,6 +58,22 @@ SHORT = {
 GROUPS = [(g[0], g[1], g[2], len(g[2]) == 1) for g in DEFAULTS]   # kept for tests/back-compat
 
 
+
+def _mark(label):
+    """Row 312: where the two and a half seconds of ToolGroups go.
+
+    Measured: _load 0.00s, the bar rebuild 0.00s, _order 0.00s, retip 0.00s,
+    and the setTabVisible loop inside _apply_visibility 1.51s. Turning widget
+    updates off around that loop, and skipping tabs whose state is already
+    right, both left it at 1.50s: the cost is inside setTabVisible itself, about
+    27ms a call over 56 tabs, so the fix is not to call it 56 times at build.
+    """
+    try:
+        from . import startup
+        startup.mark(label)
+    except Exception:
+        pass
+
 class _Drag(QObject):
     """Event filter that turns a tab bar into a drag source and a drop target."""
     def __init__(self, ctl, bar, kind):
@@ -182,11 +198,14 @@ class ToolGroups(QWidget):
         self._gdrag = _Drag(self, self.bar, "group")
         self._tdrag = _Drag(self, tabs.tabBar(), "tool")
         self._body = _BodyDrop(self, tabs)
+        _mark("groups: before _load")
         self._load()
+        _mark("groups: after _load")
         self.bar.currentChanged.connect(self._group_changed)
         tabs.currentChanged.connect(self._tool_changed)
         tabs.structure_changed.connect(self._restructure)
         self._restructure()
+        _mark("groups: after _restructure")
         want = QSettings("Zeyad", "Z Code").value(SET_GROUP, "")
         if want in self.shown:
             self.bar.setCurrentIndex(self.shown.index(want))
@@ -424,6 +443,7 @@ class ToolGroups(QWidget):
         return id(self.tabs.widget(i)) in show
 
     def _apply_visibility(self):
+        _mark("vis: start")
         e = self.current_entry()
         show = set(id(self.pages[k]) for k in self.present(e)) if e else set()
         alone = bool(e) and self.is_alone(e)
@@ -438,6 +458,7 @@ class ToolGroups(QWidget):
             if can_ask and bar.isTabVisible(i) == want:
                 continue
             bar.setTabVisible(i, want)
+        _mark("vis: setTabVisible loop done")
         bar.setVisible(not alone)
         self.gprev.setEnabled(self.bar.currentIndex() > 0)
         self.gnext.setEnabled(self.bar.currentIndex() < self.bar.count() - 1)
@@ -447,6 +468,7 @@ class ToolGroups(QWidget):
         if hasattr(bar, "refit"):
             bar.refit()
         self.retip()          # a language switch renames the tabs; the tooltips follow
+        _mark("vis: done")
         self.btn_prev.setEnabled(not alone)
         self.btn_next.setEnabled(not alone)
 
