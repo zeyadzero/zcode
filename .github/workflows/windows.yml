@@ -35,3 +35,6 @@ jobs:
           path: |
             dist/ZCode
             Output/*.exe
+
+# re-registered 13 Dec 13:22: a workflow file that existed before the token could
+# write one is not picked up until it changes on the default branch.
