@@ -456,6 +456,40 @@ ar_hay += "\n" + clean("\n".join(more_ar))
 en_hay += "\n" + clean("\n".join(more_en))
 print("   stage 9 added %d Arabic and %d English texts" % (len(more_ar), len(more_en)))
 
+# ---- stage 10: the multiserver up/down pair, from a real TCP probe ----
+ms_ar, ms_en = [], []
+try:
+    import socket as _sk
+    from zcode.multiserver import MultiServerPanel as _MSP
+    _l = _sk.socket(); _l.setsockopt(_sk.SOL_SOCKET, _sk.SO_REUSEADDR, 1)
+    _l.bind(("127.0.0.1", 0)); _l.listen(5)
+    _up_port = _l.getsockname()[1]
+    _s2 = _sk.socket(); _s2.bind(("127.0.0.1", 0)); _dead_port = _s2.getsockname()[1]; _s2.close()
+    for lang, bucket in (("ar", ms_ar), ("en", ms_en)):
+        w.set_language(lang); app.processEvents()
+        _mp = _MSP(); _mp.resize(800, 300); _mp.show(); app.processEvents()
+        _mp.table.setRowCount(0)
+        _mp._append_row({"name": "live", "host": "127.0.0.1", "user": "u", "port": _up_port})
+        _mp._append_row({"name": "dead", "host": "127.0.0.1", "user": "u", "port": _dead_port})
+        _mp._ping_all()
+        _dl = _t3.time() + 20
+        _cs = ["", ""]
+        while _t3.time() < _dl:
+            app.processEvents(); _t3.sleep(0.05)
+            _cs = [_mp.table.item(r, 4).text() for r in (0, 1)]
+            if all(c.strip() not in ("", "?", "\u2026") for c in _cs):
+                break
+        for _c in _cs:
+            add_text(bucket, _c)
+        print("   stage 10: %s up/down -> %r" % (lang, _cs))
+        _mp.close()
+    _l.close()
+except Exception as e:
+    print("   stage 10: the multiserver probe could not be driven (%s: %s)" % (type(e).__name__, e))
+ar_hay += "\n" + clean("\n".join(ms_ar))
+en_hay += "\n" + clean("\n".join(ms_en))
+print("   stage 10 added %d Arabic and %d English texts" % (len(ms_ar), len(ms_en)))
+
 if _ONLY:
     _d = "/tmp/r217"
     os.makedirs(_d, exist_ok=True)
