@@ -75,7 +75,7 @@ class NotebooksPage(QWidget):
         # deleting a cell used to be final; the cell that was removed is kept here
         # until another notebook is opened or another cell is deleted
         self._deleted = None
-        self.undo_btn = QPushButton("Undo delete | رجّع آخر حذف")
+        self.undo_btn = QPushButton("Undo delete | تراجع عن الحذف")
         self.undo_btn.clicked.connect(self.undo_delete_cell)
         self.undo_btn.setEnabled(False)
         for b in (self.open_btn, self.new_btn, self.save_btn,
@@ -230,7 +230,7 @@ class DataPage(QWidget):
             set_textT(self.status, T("Error: | خطأ: ") + err)
             return
         set_textT(self.status, "%s - %d %s" % (
-            os.path.basename(p), n, T("rows | صف")))
+            os.path.basename(p), n, T("rows | صفوف")))
         self.table.clear()
         self.table.setHeaderLabels(cols)
         try:

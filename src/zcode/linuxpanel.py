@@ -135,7 +135,7 @@ def overview_facts():
         ("uptime | زمن التشغيل", uptime or "?"),
         ("CPU", "%d cores | أنوية" % (os.cpu_count() or 1)),
         ("memory | الذاكرة", "%d / %d MB" % (used, total)),
-        ("load | الحمل", load or "?"),
+        ("load avg | الحمل", load or "?"),
     ]
 
 

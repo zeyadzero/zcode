@@ -33,7 +33,7 @@ class MultiServerPanel(QWidget):
         lay = QVBoxLayout(self)
         row = QHBoxLayout()
         self.name = QLineEdit(); self.name.setPlaceholderText("الاسم | name")
-        self.host = QLineEdit(); self.host.setPlaceholderText("host or IP | المضيف أو العنوان")
+        self.host = QLineEdit(); self.host.setPlaceholderText("host or IP | اسم الجهاز أو IP")
         self.user = QLineEdit(); self.user.setPlaceholderText("user | المستخدم")
         self.port = QLineEdit("22"); self.port.setMaximumWidth(60)
         addb = QPushButton("+ خادم | add")
