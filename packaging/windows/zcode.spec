@@ -67,7 +67,10 @@ exe = EXE(
     debug=False,
     strip=False,
     upx=False,
-    console=False,
+    # ZCODE_CONSOLE=1 builds the same app with a console, so a hang can be told
+    # from a crash: a console build writes tracebacks and Qt's own messages to a
+    # redirected file, and a windowed build has no stderr at all (row 304).
+    console=bool(os.environ.get("ZCODE_CONSOLE")),
     icon=ICON if os.path.exists(ICON) else None,
 )
 coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name="ZCode")

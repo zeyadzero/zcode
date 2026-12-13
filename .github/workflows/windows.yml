@@ -93,6 +93,35 @@ jobs:
           $applog = Join-Path $env:USERPROFILE ".cache\z-code\last-error.log"
           if (Test-Path $applog) { Get-Content $applog | Tee-Object -FilePath $log -Append } else { "  none written" | Tee-Object -FilePath $log -Append }
           if ($alive) { Stop-Process -Id $p.Id -Force }
+      # Row 304: is it hung or dead, and what does a console say? A console build
+      # of the same app writes its tracebacks to a file; the event log says whether
+      # Windows recorded a crash for the windowed one.
+      - name: console build, process state, event log
+        shell: pwsh
+        continue-on-error: true
+        timeout-minutes: 8
+        run: |
+          $log = Join-Path $PWD "diag.txt"
+          $env:ZCODE_CONSOLE = "1"
+          python -m PyInstaller --noconfirm --clean packaging\windows\zcode.spec | Out-Null
+          Remove-Item Env:\ZCODE_CONSOLE
+          $proj = Join-Path $PWD "proj"
+          $env:ZCODE_HEARTBEAT = Join-Path $PWD "hb-console.txt"
+          "--- console exe: launching" | Tee-Object -FilePath $log -Append
+          $out = Join-Path $PWD "console-out.txt"
+          $p = Start-Process -FilePath (Join-Path $PWD "dist\ZCode\ZCode.exe") -ArgumentList $proj -PassThru -RedirectStandardOutput $out -RedirectStandardError (Join-Path $PWD "console-err.txt")
+          Start-Sleep -Seconds 45
+          "--- tasklist after 45s" | Tee-Object -FilePath $log -Append
+          (tasklist /FI "IMAGENAME eq ZCode.exe" | Out-String) | Tee-Object -FilePath $log -Append
+          "--- console stdout" | Tee-Object -FilePath $log -Append
+          if (Test-Path $out) { Get-Content $out | Select-Object -Last 30 | Tee-Object -FilePath $log -Append }
+          "--- console stderr" | Tee-Object -FilePath $log -Append
+          if (Test-Path (Join-Path $PWD "console-err.txt")) { Get-Content (Join-Path $PWD "console-err.txt") | Select-Object -Last 40 | Tee-Object -FilePath $log -Append }
+          "--- heartbeats" | Tee-Object -FilePath $log -Append
+          if (Test-Path $env:ZCODE_HEARTBEAT) { "  " + ((Get-Content $env:ZCODE_HEARTBEAT).Count) + " beats" | Tee-Object -FilePath $log -Append } else { "  none" | Tee-Object -FilePath $log -Append }
+          "--- event log" | Tee-Object -FilePath $log -Append
+          (wevtutil qe Application /c:20 /rd:true /f:text | Select-String -Pattern "ZCode|Application Error|Error Reporting" -Context 0,3 | Out-String) | Tee-Object -FilePath $log -Append
+          Get-Process -Id $p.Id -ErrorAction SilentlyContinue | Stop-Process -Force
       - name: type a tool command into the window
         shell: pwsh
         continue-on-error: true
@@ -159,6 +188,10 @@ jobs:
             shot-tool.png
             shot-idle.png
             heartbeat.txt
+            diag.txt
+            console-out.txt
+            console-err.txt
+            hb-console.txt
             typed.txt
             term-typed.log
             term.log
