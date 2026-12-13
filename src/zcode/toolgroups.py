@@ -263,6 +263,34 @@ class ToolGroups(QWidget):
                 ents = None
         except Exception:
             ents = None
+        if ents:
+            # A saved layout is a file on disk, and a key in it that names no tool
+            # was drawn as an empty tab: the drop handler writes "t:" + the tab
+            # text, so a tab whose text was empty at save time came back as a tool
+            # with no tool behind it (seen 13 Dec 13:25 in group 'conv'). The known
+            # keys are the ones DEFAULTS names; anything else is dropped and said
+            # out loud, not drawn.
+            known = set()
+            for _i, _l, _names in DEFAULTS:
+                known.update(_names)
+            # and the keys the live pages actually answer to: a page that is not in
+            # DEFAULTS is keyed "t:" + its tab text, and those keys are real
+            for _i in range(self.tabs.count()):
+                _w = self.tabs.widget(_i)
+                if _w is not None:
+                    known.add(self.key_of(_w))
+            dropped = []
+            for _e in ents:
+                keep = []
+                for _k in _e["tools"]:
+                    if _k in known:
+                        keep.append(_k)
+                    else:
+                        dropped.append(_k)
+                _e["tools"] = keep
+            if dropped:
+                self.last_error = "unknown tool keys dropped: %s" % ", ".join(sorted(set(dropped)))
+                print("[toolgroups] %s" % self.last_error)
         self.entries = ents or self._default_entries()
 
     def save(self):
