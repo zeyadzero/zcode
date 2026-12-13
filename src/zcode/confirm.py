@@ -170,7 +170,7 @@ def ask(parent, title, body, primary=PRIMARY, secondary=SECONDARY, danger=None):
     d = AskDialog(parent, title, body, primary, secondary, danger=danger)
     return d.exec_() == QDialog.Accepted
 
-OK_WORD = "OK | تمام"
+OK_WORD = "OK | موافق"
 
 
 class NoticeDialog(QDialog):

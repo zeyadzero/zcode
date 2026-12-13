@@ -931,7 +931,7 @@ class VaultPage(QWidget):
         Nothing is written until OK, and the body is left exactly as it was."""
         from .mdvault import parse_properties, set_properties
         if not self.current:
-            set_textT(self.status, "pick a note first | اختر ملاحظة الأول")
+            set_textT(self.status, "pick a note first | اختر ملاحظة أولًا")
             return None
         text = self.editor.toPlainText()
         props = parse_properties(text)
@@ -2125,7 +2125,7 @@ class VaultPage(QWidget):
         the page opens straight away so the user sees what landed."""
         from . import pages as _pages
         if not self.vault.exists():
-            set_textT(self.status, "open a library first | افتح مكتبة الأول")
+            set_textT(self.status, "open a library first | افتح مكتبة أولًا")
             return
         src, _f = QFileDialog.getOpenFileName(
             self, T("Import Markdown | استورد Markdown"),

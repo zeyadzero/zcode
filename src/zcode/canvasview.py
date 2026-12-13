@@ -654,7 +654,7 @@ class CanvasDialog(QDialog):
                                     "منطقة بعنوان على اللوحة، بتترسم تحت الكروت"))
         self.frame_btn.clicked.connect(self.add_frame_from_box)
         row.addWidget(self.frame_btn)
-        self.sticky_btn = QPushButton(T("Sticky note | ستيكي"))
+        self.sticky_btn = QPushButton(T("Sticky note | ملاحظة لاصقة"))
         self.sticky_btn.setToolTip(T("a note on the board, in its own colour, beside the cards | "
                                      "ملاحظة على اللوحة بلونها جنب الكروت"))
         self.sticky_btn.clicked.connect(self.add_sticky_from_box)

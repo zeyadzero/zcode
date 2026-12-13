@@ -213,7 +213,7 @@ class SqlSession:
                 self.last_rows = None
                 self.last_rowcount = cur.rowcount
             self.io.event("output", {"category": "console",
-                                     "output": T("ok: | تمام: ") + "%s\n" % sql.split("\n", 1)[0][:120]})
+                                     "output": T("ok: | موافق: ") + "%s\n" % sql.split("\n", 1)[0][:120]})
             return None
         except sqlite3.Error as e:
             return str(e)

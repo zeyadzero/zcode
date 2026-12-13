@@ -79,7 +79,7 @@ class ContextBar(QWidget):
         self.ctx_btn.setObjectName("accent")
         self.ctx_btn.clicked.connect(self.show_contexts)
         row.addWidget(self.ctx_btn)
-        self.ns_btn = QPushButton(T("Namespace | النطاق"))
+        self.ns_btn = QPushButton(T("Namespace | النيمسبيس"))
         self.ns_btn.clicked.connect(self.show_namespaces)
         row.addWidget(self.ns_btn)
         self._timer = QTimer(self, interval=15000)   # picks up changes made in a terminal

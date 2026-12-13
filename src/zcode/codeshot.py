@@ -117,7 +117,7 @@ class RangeDialog(QDialog):
         row.addWidget(self.b)
         lay.addLayout(row)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        bb.button(QDialogButtonBox.Ok).setText(T("تمام | OK"))
+        bb.button(QDialogButtonBox.Ok).setText(T("موافق | OK"))
         bb.button(QDialogButtonBox.Cancel).setText(T("إلغاء | cancel"))
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)
