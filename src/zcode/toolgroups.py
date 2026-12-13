@@ -428,8 +428,16 @@ class ToolGroups(QWidget):
         show = set(id(self.pages[k]) for k in self.present(e)) if e else set()
         alone = bool(e) and self.is_alone(e)
         bar = self.tabs.tabBar()
+        # Row 310: ask before telling. Each setTabVisible() makes the bar lay itself
+        # out again, and this loop ran for every tab on every group change - 392
+        # calls while the window was being built, 1.33s of it. Setting a tab to the
+        # state it already has is the same answer with no work.
+        can_ask = hasattr(bar, "isTabVisible")
         for i in range(self.tabs.count()):
-            bar.setTabVisible(i, (id(self.tabs.widget(i)) in show) and not alone)
+            want = (id(self.tabs.widget(i)) in show) and not alone
+            if can_ask and bar.isTabVisible(i) == want:
+                continue
+            bar.setTabVisible(i, want)
         bar.setVisible(not alone)
         self.gprev.setEnabled(self.bar.currentIndex() > 0)
         self.gnext.setEnabled(self.bar.currentIndex() < self.bar.count() - 1)
