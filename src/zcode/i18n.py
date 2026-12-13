@@ -240,6 +240,11 @@ def _keeps_ltr(w):
     """
     if getattr(w, "_i18n_ltr", False):
         return True
+    # a text widget that holds sentences rather than code says so itself
+    # (textdir.follow_content(w, prose=True)): it mirrors with the language and
+    # its blocks still take their direction from the text
+    if getattr(w, "_i18n_prose", False):
+        return False
     if isinstance(w, (QPlainTextEdit, QTextEdit)):
         return True
     return type(w).__name__ in _LTR_TYPES

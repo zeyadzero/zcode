@@ -18,6 +18,8 @@ def trace_script(path, timeout=20):
         return ["TIMEOUT"], -1
 
 
+from .textdir import follow_content  # noqa: E402
+
 class ShellTracePanel(QWidget):
     def __init__(self, parent=None):
         super().__init__()
@@ -39,6 +41,7 @@ class ShellTracePanel(QWidget):
         self.steps.currentRowChanged.connect(self._show)
         split.addWidget(self.steps)
         self.detail = QPlainTextEdit()
+        follow_content(self.detail, prose=True)   # row 73: a step is described in words
         self.detail.setReadOnly(True)
         self.detail.setPlaceholderText(
             "كل خطوة من التتبع بتظهر هنا لما تختارها من القايمة | "

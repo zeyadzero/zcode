@@ -13,6 +13,8 @@ from .repoarch import scan_target
 from .i18n import T, set_textT
 
 
+from .textdir import follow_content  # noqa: E402
+
 class RepoArchPage(QWidget):
     """Draw a repo's modules, files and the imports between them."""
 
@@ -60,6 +62,7 @@ class RepoArchPage(QWidget):
         self.missed.setReadOnly(True)
         self.missed.setMinimumWidth(240)
         self.missed.setPlaceholderText("ما لم يُستطع حلّه | what could not be resolved")
+        follow_content(self.missed, prose=True)   # row 73: a sentence about what was missed
         split = QSplitter(Qt.Horizontal)
         split.addWidget(self.view)
         split.addWidget(self.missed)

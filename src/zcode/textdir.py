@@ -79,8 +79,16 @@ def apply_block_directions(widget):
         widget._setting_directions = False
 
 
-def follow_content(widget):
-    """Make a text widget take its direction from what it holds, from now on."""
+def follow_content(widget, prose=False):
+    """Make a text widget take its direction from what it holds, from now on.
+
+    `prose=True` marks the widget as one that holds sentences rather than code:
+    i18n stops forcing it left-to-right (see i18n._keeps_ltr), so its own
+    direction follows the language and its Arabic placeholder is drawn the right
+    way round, while the blocks still take their direction from the text.
+    """
+    if prose:
+        widget._i18n_prose = True
     widget.textChanged.connect(lambda w=widget: apply_block_directions(w))
     apply_block_directions(widget)
     return widget

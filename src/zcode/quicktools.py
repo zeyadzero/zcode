@@ -70,6 +70,8 @@ def scan_secrets(root, rules, should_stop=lambda: False, on_hit=None, on_progres
     return {"files": files, "hits": hits, "capped": capped, "stopped": stopped}
 
 
+from .textdir import follow_content  # noqa: E402
+
 class _SecretScanThread(QThread):
     hit = pyqtSignal(str, str)
     prog = pyqtSignal(int)
@@ -159,6 +161,7 @@ class QuickTools(QWidget):
             flags_row.addWidget(f)
         flags_row.addStretch(1)
         src = QPlainTextEdit(); src.setPlaceholderText(T("النص | test text…"))
+        follow_content(src, prose=True)   # row 73: the user pastes sentences here
         out = QPlainTextEdit(); out.setReadOnly(True)
         def go():
             flags = 0

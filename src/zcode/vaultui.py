@@ -108,6 +108,7 @@ class _NoteEditor(QTextEdit):
         self._drag_from = None
         self.set_ltr_source()
         self.viewport().setMouseTracking(True)   # the handle follows the mouse, not a press
+        self._i18n_prose = True   # row 73: the note is prose; i18n must not force it LTR
         self.textChanged.connect(self.apply_block_directions)
 
     def apply_block_directions(self):
