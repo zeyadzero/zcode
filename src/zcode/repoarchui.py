@@ -39,10 +39,11 @@ class RepoArchPage(QWidget):
         self.svg_b = QPushButton("SVG")
         self.fit_b = QPushButton("ملاءمة | fit")
         # row 201: isolate one module and what it talks to, and a way back
+        self.save_b = QPushButton("احفظ التخطيط | save layout")
         self.iso_b = QPushButton("اعزل المحدد | isolate")
         self.all_b = QPushButton("الكل | show all")
         for w in (self.browse_b, self.draw_b, self.png_b, self.svg_b, self.fit_b,
-                  self.iso_b, self.all_b):
+                  self.iso_b, self.all_b, self.save_b):
             row.addWidget(w)
         lay.addLayout(row)
         self.status = QLabel("")
@@ -69,9 +70,19 @@ class RepoArchPage(QWidget):
         self.svg_b.clicked.connect(lambda: self._export("svg"))
         self.fit_b.clicked.connect(self.fit)
         self.iso_b.clicked.connect(self.isolate_selected)
+        self.save_b.clicked.connect(self.save_layout)
         self.all_b.clicked.connect(self.show_all)
         self.path_e.returnPressed.connect(self.draw)
         set_textT(self.status, "اكتب مسار مجلد أو رابط ريبو واضغط ارسم | type a folder path or a repo URL and press draw")
+
+    def save_layout(self):
+        """Keep where the boxes are, for this repo and no other."""
+        if not self.scene.boxes:
+            set_textT(self.status, "مفيش رسم يتحفظ | nothing drawn to save")
+            return False
+        self.scene.save_layout()
+        set_textT(self.status, "التخطيط اتحفظ لهذا الريبو | layout saved for this repo")
+        return True
 
     def isolate_selected(self):
         """Draw one module and the modules it is linked to, or say nothing is picked."""
@@ -114,6 +125,10 @@ class RepoArchPage(QWidget):
             self.scene.boxes, self.scene.edges = {}, []
             set_textT(self.status, "مقدرتش أقرا الريبو: %s | could not read the repo: %s" % (e, e))
             return False
+        # row 201: the layout is kept per repo, not under one shared key
+        import os as _os
+        self.scene.conn_key = "repoarch:" + (_os.path.abspath(target) if _os.path.isdir(target)
+                                            else target)
         order = [name for name, _cols in model["modules"]]
         self.scene._all_tables = list(order)
         self.scene._columns = {name: cols for name, cols in model["modules"]}
