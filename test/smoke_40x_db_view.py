@@ -1,0 +1,105 @@
+"""Row 40 / R37b-d on screen: a database page drawn as a table, with a view.
+
+The data layer is checked in smoke_40x_databases.py; this file checks the widget
+that draws it: the columns it shows, the rows a view leaves, and the count.
+"""
+import os
+import shutil
+import sys
+import tempfile
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(
+    os.path.abspath(__file__))), "src"))
+from PyQt5.QtWidgets import QApplication  # noqa: E402
+
+app = QApplication(sys.argv[:1])
+from zcode import i18n, pages, pagesdb  # noqa: E402
+from zcode.mdvault import Vault  # noqa: E402
+
+fails, ran = [], []
+
+
+def check(name, cond, extra=""):
+    print(("ok   " if cond else "FAIL ") + name + ((" - " + extra) if extra and not cond else ""))
+    ran.append(name)
+    if not cond:
+        fails.append(name)
+
+
+root = tempfile.mkdtemp(prefix="pagesdbview-")
+try:
+    vault = Vault(root)
+    rel = pages.db_create(vault, "Tasks", [
+        {"name": "Title", "type": "text"},
+        {"name": "Points", "type": "number"},
+        {"name": "Status", "type": "select", "options": ["todo", "done"]},
+        {"name": "Shipped", "type": "checkbox"}])
+    for title, pts, st, sh in (("Ship 1.0", 5, "todo", False),
+                               ("Write docs", 2, "done", True),
+                               ("Fix bidi", 9, "todo", False)):
+        pages.db_add_row(vault, rel, {"Title": title, "Points": pts, "Status": st, "Shipped": sh})
+    data = pages.db_load(vault, rel)
+    data["views"] = [{"name": "To do", "kind": "table",
+                      "filter": [{"column": "Status", "op": "is", "value": "todo"}],
+                      "sort": [{"column": "Points", "desc": True}]}]
+    pages.db_save(vault, rel, data)
+
+    check("a page whose frontmatter says database is one", pagesdb.is_database(vault, rel))
+    other = pages.new_page(vault, "Plain note")
+    check("a plain page is not a database", not pagesdb.is_database(vault, other))
+
+    i18n._CURRENT = "ar"
+    w = pagesdb.DatabaseView(vault, rel)
+    w.resize(720, 260)
+    w.show()
+    app.processEvents()
+
+    check("the table has one column per column", w.table.columnCount() == 4,
+          str(w.table.columnCount()))
+    check("the headers are the column names",
+          [w.table.horizontalHeaderItem(i).text() for i in range(4)] ==
+          ["Title", "Points", "Status", "Shipped"],
+          str([w.table.horizontalHeaderItem(i).text() for i in range(4)]))
+    check("every row is on screen", w.table.rowCount() == 3, str(w.table.rowCount()))
+    check("a checkbox cell reads as a box",
+          w.table.item(0, 3).text() == "☐" and w.table.item(1, 3).text() == "☑",
+          w.table.item(0, 3).text())
+    check("the view picker carries the view", w.view_box.count() == 2, str(w.view_box.count()))
+
+    w.view_box.setCurrentIndex(1)
+    app.processEvents()
+    check("the view leaves only its rows", w.table.rowCount() == 2, str(w.table.rowCount()))
+    check("the view sorts by points, high first",
+          [w.table.item(i, 0).text() for i in range(2)] == ["Fix bidi", "Ship 1.0"],
+          str([w.table.item(i, 0).text() for i in range(2)]))
+    check("the count says how many rows the view left",
+          "2" in w.count.text(), w.count.text())
+
+    # a relation column shows the row it points at by name, and a dead id as deleted
+    people = pages.db_create(vault, "People", [{"name": "Title", "type": "text"}])
+    p1 = pages.db_add_row(vault, people, {"Title": "Zeyad"})
+    data = pages.db_load(vault, rel)
+    data["columns"].append({"name": "Owner", "type": "relation", "database": people})
+    data["rows"][0]["Owner"] = [p1["id"]]
+    data["rows"][1]["Owner"] = ["r99"]
+    pages.db_save(vault, rel, data)
+    w.refresh()
+    app.processEvents()
+    owner_col = [c["name"] for c in pages.db_load(vault, rel)["columns"]].index("Owner")
+    w.view_box.setCurrentIndex(0)
+    app.processEvents()
+    names = [w.table.item(i, owner_col).text() for i in range(w.table.rowCount())]
+    check("a relation cell shows the row it points at by name", "Zeyad" in names, str(names))
+    check("a dead relation id reads as deleted, not as an id",
+          any("محذوف" in n for n in names), str(names))
+
+    app.processEvents()
+    w.grab().save("/downloads/reports/r40-db-table-raw.png")
+    print("saved /downloads/reports/r40-db-table-raw.png")
+finally:
+    shutil.rmtree(root, ignore_errors=True)
+
+print("")
+print("checks: %d, failed: %d" % (len(ran), len(fails)))
+sys.exit(1 if fails else 0)
