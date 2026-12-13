@@ -85,20 +85,12 @@ class FileExplorer(QWidget):
         top.addWidget(self.path_edit, 1)
         lay.addLayout(top)
         self.model = ZFileSystemModel(self)
+        self.model.setRootPath(self.root_path)
         self.model.setFilter(QDir.AllEntries | QDir.NoDotAndDotDot)
         self.model.setReadOnly(False)
         self.tree = QTreeView(self)
         self.tree.setModel(self.model)
-        # Row 313: setRootPath() starts QFileSystemModel scanning and watching the
-        # root, and on the Windows runner that is 3.47s of an 11.5s window build -
-        # it is under 0.05s on Linux. It runs after the window has painted, and the
-        # panel says it is loading in the meantime: an empty tree that fills a
-        # moment later reads as a bug, not as work in progress.
-        self.loading = QLabel("loading the folders... | بيحمّل المجلدات...")
-        self.loading.setObjectName("hint")
-        lay.addWidget(self.loading)
-        from PyQt5.QtCore import QTimer as _QTimer
-        _QTimer.singleShot(50, self._apply_root)
+        self.tree.setRootIndex(self.model.index(self.root_path))
         self.tree.setHeaderHidden(True)
         for col in (1, 2, 3):
             self.tree.hideColumn(col)
@@ -111,18 +103,6 @@ class FileExplorer(QWidget):
         self.tree.customContextMenuRequested.connect(self._menu)
         lay.addWidget(self.tree, 1)
         self._show_hidden = False
-
-    def _apply_root(self):
-        """Row 313: the root is set once the window is up, not while it is built."""
-        try:
-            self.model.setRootPath(self.root_path)
-            self.tree.setRootIndex(self.model.index(self.root_path))
-        except Exception:
-            pass
-        try:
-            self.loading.hide()
-        except Exception:
-            pass
 
     # ------------------------------------------------------- databases side
     def set_connections(self, cfgs):
