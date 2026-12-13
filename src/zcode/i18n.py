@@ -392,6 +392,19 @@ def relabel_dialogs(root):
     return n
 
 
+def _mark(label):
+    """Row 311: a wall-clock mark between the passes of the language walk.
+
+    The walk is 5.1s of a 10s window build and the profiler never pointed at it,
+    so the same treatment the window build got: name each pass, then measure.
+    """
+    try:
+        from .main import _startup_mark
+        _startup_mark(label)
+    except Exception:
+        pass
+
+
 def apply_language(root, lang, app=None, walk_tops=True):
     """Translate root and, when walk_tops, every other open top-level window.
 
@@ -400,7 +413,11 @@ def apply_language(root, lang, app=None, walk_tops=True):
     language switch) still walk, and every step of the walk is guarded."""
     global _CURRENT
     _CURRENT = lang
+    import time as _time
+    _t_enter = _time.time()
+    _mark("i18n: start")
     install_qt_language(app, lang)
+    _mark("i18n: qt language")
     # The direction is part of the language, not a build-time choice: a dialog that is open when
     # the language changes has to mirror too, otherwise the words turn Arabic and the layout stays
     # left-to-right. Setting it on every top-level widget covers dialogs the walk never reaches,
@@ -485,11 +502,21 @@ def apply_language(root, lang, app=None, walk_tops=True):
                     apply_language(_top, lang, None)
                 except Exception:
                     pass
+    _mark("i18n: tab bar elide + top windows")
     fill_tab_backgrounds(root)
+    _mark("i18n: tab backgrounds")
     if app is not None:
         for _t in (list(app.topLevelWidgets()) if walk_tops else []):
             if _t is not root and _alive(_t):
                 fill_tab_backgrounds(_t)
+    _cost = _time.time() - _t_enter
+    if _cost > 0.05:
+        try:
+            from .main import _startup_mark
+            _startup_mark("i18n SLOW %.2fs on %s (%d widgets)"
+                          % (_cost, type(root).__name__, len(root.findChildren(QWidget))))
+        except Exception:
+            pass
     lp = getattr(root, "link_panel", None)
     if lp is not None and hasattr(lp, "set_lang"):
         lp.set_lang(lang)
@@ -521,24 +548,30 @@ def apply_language(root, lang, app=None, walk_tops=True):
                 _d._i18n_title = _pair
         if _pair:
             _d.setWindowTitle(pick(_pair, lang))
+    _mark("i18n: dialogs + managed panels")
     from PyQt5.QtWidgets import QTreeWidget, QListWidget
     for w in root.findChildren(QLabel):
         if not _managed(w):
             _swap(w.text, w.setText, w, lang)
+    _mark("i18n: labels")
     for w in root.findChildren(QAbstractButton):
         if not _managed(w):
             _swap(w.text, w.setText, w, lang)
+    _mark("i18n: buttons")
     for w in root.findChildren(QGroupBox):
         if not _managed(w):
             _swap(w.title, w.setTitle, w, lang)
+    _mark("i18n: group boxes")
     for w in root.findChildren(QDockWidget):
         if not _managed(w):
             _swap(w.windowTitle, w.setWindowTitle, w, lang)
+    _mark("i18n: docks")
     from PyQt5.QtWidgets import QPlainTextEdit, QTextEdit, QComboBox
     for cls in (QLineEdit, QPlainTextEdit, QTextEdit, QComboBox):
         for w in root.findChildren(cls):
             if not _managed(w):
                 _swap(w.placeholderText, w.setPlaceholderText, w, lang)
+    _mark("i18n: line edits and combos")
     for tw in root.findChildren(QTabWidget):
         if getattr(tw, "_i18n_skip", False):
             continue  # editor tabs: titles are filenames/data, translated at creation
