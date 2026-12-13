@@ -172,6 +172,26 @@ def _splash_pixmap(logo):
     return pm
 
 
+def _startup_mark(label, t0):
+    """Row 307: where the first seconds of startup go, in a file.
+
+    The window answered nothing for the first 15 seconds on one Windows run and
+    fine on the next, so the cost is real and intermittent. Four marks tell us
+    which part of startup pays it: the process, the app object, the window, and
+    the first turn of the event loop. Wrapped, and it writes a file - a windowed
+    build has no stderr.
+    """
+    path = os.environ.get("ZCODE_STARTUP_LOG")
+    if not path:
+        return
+    try:
+        import time as _t
+        with open(path, "a", encoding="utf-8") as f:
+            f.write("%.3f %s (+%.3fs)\n" % (_t.time(), label, _t.time() - t0))
+    except Exception:
+        pass
+
+
 def main():
     _install_crash_log()
     # row 266: say it, never repair it behind the user's back (owner, 13 Dec 08:08)
@@ -183,7 +203,11 @@ def main():
             sys.stderr.flush()
     except Exception:
         pass
+    import time as _t_start
+    _t0 = _t_start.time()
+    _startup_mark("process start", _t0)
     app = QApplication(sys.argv)
+    _startup_mark("QApplication up", _t0)
     if not _preflight(app):
         sys.exit(1)
     try:
@@ -227,9 +251,14 @@ def _run(app):
     from zcode.mainwindow import MainWindow
     start = sys.argv[1] if len(sys.argv) > 1 and os.path.isdir(sys.argv[1]) else None
     w = MainWindow(start)
+    _startup_mark("MainWindow built", _t0)
     if len(sys.argv) > 1 and os.path.isfile(sys.argv[1]):
         w.open_path(sys.argv[1])
     w.show()
+    _startup_mark("window shown", _t0)
+    from PyQt5.QtCore import QTimer as _QT
+    _QT.singleShot(0, lambda: _startup_mark("first event-loop turn", _t0))
+    _QT.singleShot(5000, lambda: _startup_mark("five seconds in", _t0))
     if splash is not None:
         splash.finish(w)
     # Row 304: the Windows window answered nothing for 42s with no input, and
