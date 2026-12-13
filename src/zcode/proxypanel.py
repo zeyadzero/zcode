@@ -75,7 +75,7 @@ class HAProxyPage(CmdRunner):
         if not _have("haproxy"):
             self.out.setPlainText(T(
                 "haproxy is not on this machine. The config still generates; to validate it, add haproxy from your system software center (Z Code does not install it because it would start a service). | "
-                "haproxy غير موجود على الجهاز. الإعداد يُولَّد عاديًا؛ للتحقق منه أضف haproxy من مركز البرامج (Z Code لا يثبّته لأنه يشغّل خدمة مستقلة)."))
+                "أمر haproxy مش موجود على الجهاز، والإعداد بيتولّد عاديًا. للتحقق منه أضف haproxy من مركز البرامج (Z Code ما بيثبّتهوش لأنه بيشغّل خدمة مستقلة)."))
 
     def config_text(self):
         """Compose the haproxy.cfg text from the form (unit-testable)."""
