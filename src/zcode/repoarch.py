@@ -205,6 +205,17 @@ def _py_imports(src):
                 out.append("." * node.level + (node.module or ""))
             elif node.module:
                 out.append(node.module)
+        elif isinstance(node, ast.Assign) and any(
+                getattr(t, "id", None) == "__all__" for t in node.targets):
+            # a package's __all__ re-exports the names it lists, and those names are
+            # often submodules the file never imports (row 201)
+            vals = node.value
+            if isinstance(vals, (ast.List, ast.Tuple)):
+                for e in vals.elts:
+                    if isinstance(e, ast.Str):
+                        out.append("__all__:" + e.s)
+                    elif isinstance(e, ast.Constant) and isinstance(e.value, str):
+                        out.append("__all__:" + e.value)
         elif isinstance(node, ast.Call):
             fn = node.func
             name = getattr(fn, "attr", None) or getattr(fn, "id", None)
@@ -215,6 +226,19 @@ def _py_imports(src):
                 elif isinstance(a0, ast.Constant) and isinstance(a0.value, str):
                     out.append(a0.value)
     return out
+
+
+def _resolve_all_export(name, rel_file, by_dotted):
+    """A name in __all__ that is a submodule of this package, or None.
+
+    Only a name that resolves to a module in the repo counts: __all__ also lists
+    functions and classes, and those are not files.
+    """
+    if not rel_file.endswith("__init__.py"):
+        return None
+    pkg = rel_file[:-len("__init__.py")].replace(os.sep, ".").rstrip(".")
+    cand = (pkg + "." + name) if pkg else name
+    return by_dotted.get(cand)
 
 
 def _resolve_py(dotted, rel_file, by_dotted, by_path):
@@ -300,6 +324,11 @@ def scan(root, max_files=MAX_FILES, exclude=(), include_defaults=True):
                     unresolved.append((rel, "not valid Python, so its imports were not read"))
                     continue
                 for d in imports:
+                    if d.startswith("__all__:"):
+                        hit = _resolve_all_export(d[8:], rel, by_dotted)
+                        if hit:
+                            targets.append(hit)
+                        continue
                     hit = _resolve_py(d, rel, by_dotted, by_path)
                     if hit:
                         targets.append(hit)
