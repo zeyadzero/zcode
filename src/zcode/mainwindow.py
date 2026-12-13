@@ -601,6 +601,11 @@ class MainWindow(HubHost, QMainWindow):
         self.terminal_dock = QDockWidget("Terminal | الطرفية", self)
         self.terminal_dock.setObjectName("terminalDock")
         self.terminal_dock.setWidget(self.bottom_tabs)
+        # Row 295: at 1024x768 the terminal view came out three rows tall (48px),
+        # so a command's answer had nowhere to appear and the tab read as black.
+        # A floor of nine rows keeps the terminal usable on a small screen; the
+        # rest of the layout still decides everything above that.
+        self.terminal_dock.setMinimumHeight(280)
         self.addDockWidget(Qt.BottomDockWidgetArea, self.terminal_dock)
 
         # docks behave like VS Code panels: move, stack, float, close
