@@ -141,10 +141,12 @@ jobs:
       # These two ask whether the packaging is the difference: onedir, and onedir
       # with every file the winpty package ships.
       - name: frozen onedir
+        continue-on-error: true
         run: |
           python -m PyInstaller --noconfirm --clean --onedir --hidden-import winpty test/win_conpty_probe.py
           .\dist\win_conpty_probe\win_conpty_probe.exe
       - name: frozen onedir with everything winpty ships
+        continue-on-error: true
         run: |
           python -m PyInstaller --noconfirm --clean --onedir --collect-all winpty test/win_conpty_probe.py
           .\dist\win_conpty_probe\win_conpty_probe.exe

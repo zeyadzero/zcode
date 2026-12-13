@@ -42,6 +42,32 @@ try:
 except Exception as e:                                    # noqa: BLE001
     check("ConPTY spawns a process and its output comes back", False, "%s: %s" % (type(e).__name__, e))
 
+# ---- when exactly does a shell die, and does /k change it? ----
+# Frozen builds lose the shell; plain python keeps it. This polls every second
+# and asks whether the shell that keeps its input open survives longer.
+import time as _t2  # noqa: E402
+
+for _label, _argv in (("powershell", ["powershell.exe"]),
+                      ("cmd", ["cmd.exe"]),
+                      ("cmd /k", ["cmd.exe", "/k"]),
+                      ("powershell -NoExit", ["powershell.exe", "-NoExit"])):
+    try:
+        _p = PtyProcess.spawn(_argv, dimensions=(24, 80))
+        _died_at = None
+        for _i in range(1, 16):
+            _t2.sleep(1)
+            if not _p.isalive():
+                _died_at = _i
+                break
+        print("LIFE %-20s died_at=%r exitstatus=%r"
+              % (_label, _died_at, getattr(_p, "exitstatus", "?")))
+        try:
+            _p.close()
+        except Exception:
+            pass
+    except Exception as _e:                                # noqa: BLE001
+        print("LIFE %-20s spawn failed: %s: %s" % (_label, type(_e).__name__, _e))
+
 # ---- does a shell stay alive, or does this runner kill it? ----
 # The exe's tab spawns powershell and the shell is gone ~7-10s later with
 # 0xC000013A, with nothing written into the tab. This asks the same question
