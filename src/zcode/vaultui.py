@@ -1293,7 +1293,15 @@ class VaultPage(QWidget):
         self.refresh()
 
     def refresh(self):
-        self.root_lbl.setText(self.vault.root or T("no library open | لا توجد مكتبة مفتوحة"))
+        # the label names the library, not its path: "/tmp/notes-library" or
+        # "/home/someone/Documents/Notes" is the machine talking, and the name is what
+        # the person recognises. The full path stays in the tooltip for anyone who
+        # needs it (owner, 11:14: a master frame showed a /tmp path that read as a
+        # test folder rather than a product).
+        _root = self.vault.root or ""
+        self.root_lbl.setText(os.path.basename(_root.rstrip(os.sep)) or
+                              T("no library open | لا توجد مكتبة مفتوحة"))
+        self.root_lbl.setToolTip(_root)
         self.fill_tree()
         if self.vault.exists():
             n = len(self.vault.notes())

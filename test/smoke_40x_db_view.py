@@ -118,7 +118,18 @@ try:
         refused = True
     check("a word in a number column is refused by the layer, not stored", refused)
 
+    # a list view is the same rows in one column
+    _d = pages.db_load(vault, rel)
+    _d["views"].append({"name": "As a list", "kind": "list"})
+    pages.db_save(vault, rel, _d)
+    w.view_box.addItem("As a list", len(_d["views"]) - 1)
+    w.view_box.setCurrentIndex(w.view_box.count() - 1)
+    app.processEvents()
+    check("a list view shows one column and every row",
+          w.table.columnCount() == 1 and w.table.rowCount() == len(_d["rows"]),
+          "%d cols, %d rows" % (w.table.columnCount(), w.table.rowCount()))
     w.view_box.setCurrentIndex(0)
+
     w.refresh()
     app.processEvents()
     check("the table shows the row the dialog added",

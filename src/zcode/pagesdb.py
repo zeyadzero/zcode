@@ -69,6 +69,20 @@ class DatabaseView(QWidget):
         self.data = pages.db_load(self.vault, self.rel)
         cols = self.data.get("columns") or []
         rows = pages.view_apply(self.data.get("rows") or [], self.current_view())
+        kind = str((self.current_view() or {}).get("kind") or "table").lower()
+        if kind == "list":
+            # a list view is one line per row: the title column, nothing else. It is
+            # the same rows, so a filter and a sort still apply - only the shape changes.
+            title = next((c for c in cols if str(c.get("name", "")).lower() in ("title", "name")),
+                         next((c for c in cols if c.get("type") == "text"), cols[0] if cols else None))
+            self.table.clear()
+            self.table.setColumnCount(1 if title else 0)
+            self.table.setHorizontalHeaderLabels([str(title.get("name"))] if title else [])
+            self.table.setRowCount(len(rows))
+            for r, row in enumerate(rows):
+                self.table.setItem(r, 0, QTableWidgetItem("" if title is None else str(row.get(title.get("name")) or "")))
+            set_textT(self.count, T(("%d rows | %d صف") % (len(rows), len(rows))))
+            return len(rows)
         self.table.clear()
         self.table.setColumnCount(len(cols))
         self.table.setHorizontalHeaderLabels([str(c.get("name")) for c in cols])
