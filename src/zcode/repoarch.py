@@ -18,6 +18,7 @@ from .i18n import T, set_textT
 PY_EXT = (".py",)
 JS_EXT = (".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs")
 GO_EXT = (".go",)   # row 201: the first language added after Python and JS/TS
+RS_EXT = (".rs",)   # row 201: Rust, resolved from use/mod paths
 MAX_FILES = 4000
 MAX_FILES_PER_BOX = 12
 MAX_BYTES = 1_000_000
@@ -28,6 +29,60 @@ _JS_IMPORT = re.compile(r"""(?:from\s*|require\(\s*|import\s*\(\s*)['"]([^'"]+)[
 
 
 _GO_QUOTED = re.compile(r'"([^"\n]+)"')
+
+# Rust: `use crate::a::b::Thing;` and `mod x;`
+_RUST_USE = re.compile(r"^\s*(?:pub\s+)?use\s+([A-Za-z0-9_:{}, \t]+);", re.M)
+_RUST_MOD = re.compile(r"^\s*(?:pub\s+)?mod\s+([A-Za-z0-9_]+)\s*;", re.M)
+
+
+def _rust_imports(src):
+    """The paths a Rust file pulls in: `use` lines (brace lists flattened to their
+    common prefix) and `mod x;` declarations, which name a sibling file.
+
+    Rust imports a module path, not a file, so the caller resolves it to a repo
+    path the same way it does for Go.
+    """
+    out = []
+    for m in _RUST_USE.finditer(src):
+        spec = " ".join(m.group(1).split())
+        base = spec.split("{")[0].rstrip(":").strip()
+        if base:
+            out.append(base)
+        elif "{" in spec:                     # use crate::{a, b};
+            head = spec.split("{")[0].rstrip(":").strip()
+            if head:
+                out.append(head)
+    for m in _RUST_MOD.finditer(src):
+        out.append("mod:" + m.group(1))
+    return out
+
+
+def _resolve_rs(spec, rel, by_path):
+    """Turn a Rust import into a file in the repo, or None."""
+    d = os.path.dirname(rel)
+    if spec.startswith("mod:"):
+        name = spec[4:]
+        for cand in (os.path.join(d, name + ".rs"), os.path.join(d, name, "mod.rs")):
+            cand = os.path.normpath(cand)
+            if cand in by_path:
+                return cand
+        return None
+    for pre in ("crate::", "super::", "self::"):
+        if spec.startswith(pre):
+            body = spec[len(pre):]
+            break
+    else:
+        return None
+    segs = [x for x in body.split("::") if x and x != "self"]
+    if not segs:
+        return None
+    while segs:
+        stem = "/".join(segs)
+        for cand in (stem + ".rs", stem + "/mod.rs"):
+            if cand in by_path:
+                return cand
+        segs.pop()                            # crate::a::b::Thing -> crate::a::b -> crate::a
+    return None
 
 
 def _go_imports(src):
@@ -161,7 +216,7 @@ def scan(root, max_files=MAX_FILES, exclude=(), include_defaults=True):
         modules.setdefault(mod, []).append(rel)
         ext = os.path.splitext(rel)[1].lower()
         targets = []
-        if ext in PY_EXT or ext in JS_EXT or ext in GO_EXT:
+        if ext in PY_EXT or ext in JS_EXT or ext in GO_EXT or ext in RS_EXT:
             try:
                 if os.path.getsize(os.path.join(root, rel)) > MAX_BYTES:
                     unresolved.append((rel, "bigger than the 1 MB parse cap"))
@@ -182,6 +237,13 @@ def scan(root, max_files=MAX_FILES, exclude=(), include_defaults=True):
                         targets.append(hit)
                     elif d.startswith("."):
                         unresolved.append((rel, "relative import %s not found in the repo" % d))
+            elif ext in RS_EXT:
+                for spec in _rust_imports(src):
+                    hit = _resolve_rs(spec, rel, by_path)
+                    if hit:
+                        targets.append(hit)
+                    elif spec.startswith("mod:"):
+                        unresolved.append((rel, "module %s has no file next to it" % spec[4:]))
             elif ext in GO_EXT:
                 for spec in _go_imports(src):
                     hit = _resolve_go(spec, rel, by_path)
