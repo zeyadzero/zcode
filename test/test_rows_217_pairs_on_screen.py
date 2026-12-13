@@ -490,6 +490,38 @@ ar_hay += "\n" + clean("\n".join(ms_ar))
 en_hay += "\n" + clean("\n".join(ms_en))
 print("   stage 10 added %d Arabic and %d English texts" % (len(ms_ar), len(ms_en)))
 
+# ---- stage 11: netlab's drop and loop lines, from the real routing engine ----
+nl_ar, nl_en = [], []
+try:
+    from zcode.netsim import Topology as _Topo
+    _dt = _Topo(); _dt.add("R1", "router")
+    _dt.devices["R1"].ports["Gi0/0"].ip = "10.0.0.1"
+    _dt.devices["R1"].ports["Gi0/0"].mask = "255.255.255.0"
+    _okd, _evd, _whyd = _dt.ping("R1", "10.99.99.99")
+    _lt = _Topo(); _lt.add("R1", "router"); _lt.add("R2", "router")
+    _lk = _lt.connect("R1", "R2")
+    _lt.devices["R1"].ports[_lk[1]].ip = "10.1.0.1"; _lt.devices["R1"].ports[_lk[1]].mask = "255.255.255.252"
+    _lt.devices["R2"].ports[_lk[3]].ip = "10.1.0.2"; _lt.devices["R2"].ports[_lk[3]].mask = "255.255.255.252"
+    _lt.devices["R1"].routes.append(("10.9.0.0", "255.255.255.0", "10.1.0.2", "S"))
+    _lt.devices["R2"].routes.append(("10.9.0.0", "255.255.255.0", "10.1.0.1", "S"))
+    _okl, _evl, _whyl = _lt.ping("R1", "10.9.0.1")
+    for lang, bucket in (("ar", nl_ar), ("en", nl_en)):
+        w.set_language(lang); app.processEvents()
+        _np = NetLabPanel(); _np.resize(1200, 800); _np.show(); app.processEvents()
+        _np.show_pdu(_evd); app.processEvents()
+        _rows_d = [_np.pdu.item(i).text() for i in range(_np.pdu.count())]
+        _np.show_pdu(_evl); app.processEvents()
+        _rows_l = [_np.pdu.item(i).text() for i in range(_np.pdu.count())]
+        for _r in _rows_d + _rows_l:
+            add_text(bucket, _r)
+        print("   stage 11: %s drop=%r loop=%r" % (lang, _rows_d, _rows_l))
+        _np.close()
+except Exception as e:
+    print("   stage 11: netlab drop/loop could not be driven (%s: %s)" % (type(e).__name__, e))
+ar_hay += "\n" + clean("\n".join(nl_ar))
+en_hay += "\n" + clean("\n".join(nl_en))
+print("   stage 11 added %d Arabic and %d English texts" % (len(nl_ar), len(nl_en)))
+
 if _ONLY:
     _d = "/tmp/r217"
     os.makedirs(_d, exist_ok=True)

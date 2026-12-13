@@ -825,15 +825,22 @@ class NetLabPanel(QWidget):
     def show_pdu(self, events):
         self.pdu.clear()
         for e in events:
+            # Every line goes through T(): the pair must resolve to the panel's language.
+            # Written as a bare "A | B" the packet list showed both halves at once, in both
+            # languages, so the Arabic panel read English (row 217, 13 Dec).
             if e["action"] == "forward":
-                QListWidgetItem(self.pdu).setText("→ %s → %s (ttl %s) | → %s → %s (مدة %s)" % (e["at"], e["to"], e.get("ttl", ""), e["at"], e["to"], e.get("ttl", "")))
-                self.pdu.addItem("→ %s → %s (ttl %s) | → %s → %s (مدة %s)" % (e["at"], e["to"], e.get("ttl", ""), e["at"], e["to"], e.get("ttl", "")))
+                _line = T("→ %s → %s (ttl %s) | → %s → %s (مدة %s)"
+                          % (e["at"], e["to"], e.get("ttl", ""), e["at"], e["to"], e.get("ttl", "")))
+                # QListWidgetItem(self.pdu) already inserts the row; adding it again drew
+                # every hop twice in the packet list.
+                self.pdu.addItem(_line)
             elif e["action"] == "deliver":
-                self.pdu.addItem("✓ deliver at %s | ✓ يوصل عند %s" % (e["at"], e["at"]))
+                self.pdu.addItem(T("✓ deliver at %s | ✓ يوصل عند %s" % (e["at"], e["at"])))
             elif e["action"] == "drop":
-                self.pdu.addItem("✗ drop at %s (%s) | ✗ يسقط عند %s (%s)" % (e["at"], e.get("why", ""), e["at"], e.get("why", "")))
+                self.pdu.addItem(T("✗ drop at %s (%s) | ✗ يسقط عند %s (%s)"
+                                   % (e["at"], e.get("why", ""), e["at"], e.get("why", ""))))
             elif e["action"] == "loop":
-                self.pdu.addItem("✗ loop at %s | ✗ لفة عند %s" % (e["at"], e["at"]))
+                self.pdu.addItem(T("✗ loop at %s | ✗ لفة عند %s" % (e["at"], e["at"])))
 
     def animate_events(self, events):
         path = []
