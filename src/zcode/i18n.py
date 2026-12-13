@@ -392,6 +392,11 @@ def relabel_dialogs(root):
     return n
 
 
+_DEPTH = 0
+_TOP_COST = 0.0
+_TOP_CALLS = 0
+
+
 def _mark(label):
     """Row 311: a wall-clock mark between the passes of the language walk.
 
@@ -414,6 +419,8 @@ def apply_language(root, lang, app=None, walk_tops=True):
     global _CURRENT
     _CURRENT = lang
     import time as _time
+    global _DEPTH, _TOP_COST, _TOP_CALLS
+    _DEPTH += 1
     _t_enter = _time.time()
     _mark("i18n: start")
     install_qt_language(app, lang)
@@ -510,13 +517,18 @@ def apply_language(root, lang, app=None, walk_tops=True):
             if _t is not root and _alive(_t):
                 fill_tab_backgrounds(_t)
     _cost = _time.time() - _t_enter
-    if _cost > 0.05:
-        try:
-            from .main import _startup_mark
-            _startup_mark("i18n SLOW %.2fs on %s (%d widgets)"
-                          % (_cost, type(root).__name__, len(root.findChildren(QWidget))))
-        except Exception:
-            pass
+    _DEPTH -= 1
+    if _DEPTH == 0:
+        _TOP_CALLS += 1
+        _TOP_COST += _cost
+        if _cost > 0.05:
+            try:
+                from .main import _startup_mark
+                _startup_mark("i18n TOP %.2fs on %s (%d widgets) - call %d, %.2fs so far"
+                              % (_cost, type(root).__name__,
+                                 len(root.findChildren(QWidget)), _TOP_CALLS, _TOP_COST))
+            except Exception:
+                pass
     lp = getattr(root, "link_panel", None)
     if lp is not None and hasattr(lp, "set_lang"):
         lp.set_lang(lang)
@@ -596,6 +608,7 @@ def apply_language(root, lang, app=None, walk_tops=True):
                 o = _PAIRS.get(o, o)
                 store[key] = o
             tw.setTabText(i, pick(o, lang))
+    _mark("i18n: tab labels")
     for cb in root.findChildren(QComboBox):
         if _managed(cb):
             continue
@@ -606,10 +619,12 @@ def apply_language(root, lang, app=None, walk_tops=True):
         for i, o in enumerate(origs):
             if i < cb.count():
                 cb.setItemText(i, pick(o, lang))
+    _mark("i18n: combos")
     # Some strings do not live in widgets at all (a placeholder row inside a list, a model
     # cell). A window that owns such text exposes _i18n_retranslate(lang) and gets called here.
     _hooks = [root] + [t for t in (list(app.topLevelWidgets()) if app is not None and walk_tops else [])
                        if _alive(t)]
+    _mark("i18n: hooks listed")
     for _w in _hooks:
         _fn = getattr(_w, "_i18n_retranslate", None)
         if callable(_fn):
@@ -626,13 +641,16 @@ def apply_language(root, lang, app=None, walk_tops=True):
         for i, o in enumerate(origs):
             if tb.horizontalHeaderItem(i):
                 tb.horizontalHeaderItem(i).setText(pick(o, lang))
+    _mark("i18n: table headers")
     # menus, toolbar actions and menu-bar titles
     for a in root.findChildren(QAction):
         _swap(a.text, a.setText, a, lang)
         _swap(a.toolTip, a.setToolTip, a, lang, slot="tip")
+    _mark("i18n: actions")
     from PyQt5.QtWidgets import QWidget as _W
     for w in root.findChildren(_W):
         _swap(w.toolTip, w.setToolTip, w, lang, slot="tip")
+    _mark("i18n: tooltips")
     # tree and list items (library lists, schema trees)
     for tw in root.findChildren(QTreeWidget):
         origs = getattr(tw, "_i18n_items", None)
@@ -648,6 +666,7 @@ def apply_language(root, lang, app=None, walk_tops=True):
             if o:
                 for c in range(min(len(o), it.columnCount())):
                     it.setText(c, pick(o[c], lang))
+    _mark("i18n: tree items")
     for tw in root.findChildren(QTreeWidget):
         hi = tw.headerItem()
         if hi is None:
@@ -661,6 +680,7 @@ def apply_language(root, lang, app=None, walk_tops=True):
         for c, o in enumerate(ho):
             if c < tw.columnCount():
                 hi.setText(c, pick(o, lang))
+    _mark("i18n: tree headers")
     for lw in root.findChildren(QListWidget):
         # Keyed by row, not by id(item): a QListWidgetItem wrapper is not stable between calls,
         # so an id-keyed cache silently stopped matching and the row kept its old language.
