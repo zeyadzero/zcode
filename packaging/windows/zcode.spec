@@ -16,6 +16,23 @@ ICON = os.path.join(ROOT, "assets", "z-code.ico")
 datas = [(p, os.path.basename(p)) for p in
          (os.path.join(ROOT, "assets"), os.path.join(ROOT, "docs"))
          if os.path.isdir(p)]
+# The app reads its own data beside the module: devcmd_engine opens
+# dirname(__file__)/data/devops_command.json and devcmd opens .../devops_command_ui.json.
+# PyInstaller collects Python modules and not those files, so a Windows build without
+# this line starts with no command database and no Arabic command descriptions - the
+# Linux deb ships all 13 json files in zcode/data. Same for Qt's own translations,
+# which is where qt_ar.qm comes from (i18n.install_qt_language looks in the PyQt5
+# translations folder).
+_data = os.path.join(ROOT, "src", "zcode", "data")
+if os.path.isdir(_data):
+    datas.append((_data, os.path.join("zcode", "data")))
+try:
+    from PyQt5.QtCore import QLibraryInfo
+    _qt_tr = QLibraryInfo.location(QLibraryInfo.TranslationsPath)
+    if _qt_tr and os.path.isdir(_qt_tr):
+        datas.append((_qt_tr, os.path.join("PyQt5", "Qt5", "translations")))
+except Exception:
+    pass
 
 a = Analysis(
     [os.path.join(ROOT, "src", "zcode", "main.py")],
