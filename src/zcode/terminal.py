@@ -1,16 +1,19 @@
 """Embedded local terminals: real PTYs, minimal ANSI rendering, tabs,
 shell picker, lively prompt with exit-status marker."""
 import os
-import pty
 import re
 import shutil
 import shlex
 import signal
 import struct
 import subprocess
-import fcntl
-import termios
 import tempfile
+try:                      # POSIX only. On Windows these do not exist, and the
+    import pty            # top-level import alone kept zcode.mainwindow from
+    import fcntl          # loading at all: the exe died before it could draw.
+    import termios        # Row 278. The Windows terminal is ConPTY (pywinpty).
+except ImportError:
+    pty = fcntl = termios = None
 from PyQt5.QtCore import Qt, QSocketNotifier, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QTextCharFormat, QTextCursor, QFont
 from PyQt5.QtWidgets import (QWidget, QPlainTextEdit, QVBoxLayout, QHBoxLayout,
@@ -65,6 +68,17 @@ SUITE_BIN = os.environ.get("ZCODE_SUITE_BIN", "/usr/lib/zcode/vendor/bin")
 def available_shells(shells_file="/etc/shells", extra=("/usr/bin/zeroshell",)):
     """Known shells first (bash, zsh, fish, sh), then every other shell listed in
     /etc/shells that exists and is executable (so zeroshell, dash, ksh... appear)."""
+    if os.name == "nt":
+        # PowerShell first (owner's design, 13 Dec 13:49), then the rest. Windows
+        # Terminal is a launcher around one of these, not a shell of its own.
+        out = []
+        for name, exe in (("PowerShell", "powershell.exe"),
+                          ("PowerShell 7", "pwsh.exe"),
+                          ("Command Prompt", "cmd.exe")):
+            path = shutil.which(exe)
+            if path:
+                out.append((name, path))
+        return out or [("Command Prompt", os.environ.get("COMSPEC", "cmd.exe"))]
     out, seen = [], set()
     def add(name, path):
         if name not in seen and path and os.path.isfile(path) and os.access(path, os.X_OK):
@@ -124,8 +138,13 @@ class PtyTerminal(QWidget):
     def __init__(self, cwd=None, shell="bash", shell_path="/bin/bash", theme=DEFAULT_THEME, parent=None):
         super().__init__(parent)
         self.cwd = cwd or os.path.expanduser("~")
+        if os.name == "nt" and (not shell_path or shell_path.startswith("/")):
+            _name, shell_path = available_shells()[0]
+            shell = os.path.basename(shell_path)
         self.shell = shell
         self.shell_path = shell_path
+        self._conpty = None
+        self._conpty_timer = None
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
@@ -187,6 +206,8 @@ class PtyTerminal(QWidget):
         # 3.90.1: ssh in an interactive tab must prompt on the tab's own tty. "never" stops it
         # from silently falling back to a GUI askpass helper (which answers "Permission denied")
         env["SSH_ASKPASS_REQUIRE"] = "never"
+        if os.name == "nt":
+            return [self.shell_path], env
         if self.shell == "bash":
             return [self.shell_path, "-i"], env
         if self.shell == "zsh":
@@ -213,6 +234,9 @@ class PtyTerminal(QWidget):
                 # 3.90.6: a tab spawned while recording must also capture ssh/docker sessions typed in it
                 self._rb_recording = True
                 self._rb_log = env_extra.get("ZR_LOG")
+        if pty is None:
+            self._spawn_conpty(argv, env)
+            return
         master, slave = pty.openpty()
         try:
             self.proc = subprocess.Popen(
@@ -239,6 +263,47 @@ class PtyTerminal(QWidget):
                 pass
             self._pending_input = bytearray()
 
+    def _spawn_conpty(self, argv, env):
+        """Windows: pywinpty gives a real ConPTY, which is what a terminal on
+        Windows is. Proven to work in a frozen PyInstaller build by the conpty
+        job in .github/workflows/windows.yml before this was written."""
+        try:
+            from winpty import PtyProcess
+        except Exception as ex:
+            self.feed("\n[Z Code] the terminal on Windows needs pywinpty: %s\n" % ex)
+            return
+        try:
+            rows = max(5, self.view.rows or 24)
+            cols = max(20, self.view.cols or 80)
+            self._conpty = PtyProcess.spawn(argv, cwd=self.cwd, env=env,
+                                            dimensions=(rows, cols))
+        except Exception as ex:
+            self.feed("\n[Z Code] failed to start %s: %s\n" % (argv[0], ex))
+            self._conpty = None
+            return
+        self._conpty_timer = QTimer(self)
+        self._conpty_timer.timeout.connect(self._on_read_conpty)
+        self._conpty_timer.start(30)
+        self._last_size = None
+
+    def _on_read_conpty(self):
+        if self._conpty is None:
+            return
+        try:
+            data = self._conpty.read(65536)
+        except EOFError:
+            self._shell_died()
+            return
+        except Exception:
+            return
+        if not data:
+            return
+        if isinstance(data, str):
+            data = data.encode("utf-8", "replace")
+        self.view.feed_bytes(data)
+        if self._rb_pending is not None:
+            self._rb_idle.start(1200)
+
     def restart_shell(self):
         self.shutdown()
         self.view.clear()
@@ -246,9 +311,21 @@ class PtyTerminal(QWidget):
         self.view.setFocus()
 
     def shutdown(self):
+        if self._conpty_timer is not None:
+            self._conpty_timer.stop()
+            self._conpty_timer = None
+        if self._conpty is not None:
+            try:
+                self._conpty.terminate(force=True)
+            except Exception:
+                pass
+            self._conpty = None
         if self.proc and self.proc.poll() is None:
             try:
-                os.killpg(self.proc.pid, signal.SIGHUP)
+                if os.name == "nt":
+                    self.proc.terminate()
+                else:
+                    os.killpg(self.proc.pid, signal.SIGHUP)
             except Exception:
                 pass
         if self.notifier:
@@ -269,6 +346,12 @@ class PtyTerminal(QWidget):
 
     def write(self, data):
         self._rb_capture(data)
+        if self._conpty is not None:
+            try:
+                self._conpty.write(data.decode("utf-8", "replace"))
+            except Exception:
+                pass
+            return
         if self.master_fd is not None:
             try:
                 os.write(self.master_fd, data)
@@ -280,6 +363,16 @@ class PtyTerminal(QWidget):
             self._pending_input.extend(data)
 
     def _resize_pty(self):
+        if self._conpty is not None:
+            cols, rows = self.view.cols, self.view.rows
+            if (cols, rows) == self._last_size:
+                return
+            self._last_size = (cols, rows)
+            try:
+                self._conpty.setwinsize(rows, cols)
+            except Exception:
+                pass
+            return
         if self.master_fd is None:
             return
         cols, rows = self.view.cols, self.view.rows
@@ -309,6 +402,18 @@ class PtyTerminal(QWidget):
             self._shell_died()
 
     def _shell_died(self):
+        if self._conpty is not None:
+            if self._conpty_timer is not None:
+                self._conpty_timer.stop()
+                self._conpty_timer = None
+            try:
+                self._conpty.terminate(force=True)
+            except Exception:
+                pass
+            self._conpty = None
+            self.feed("\n[Z Code] shell exited - tab stays open; restart it from the + menu.\n")
+            self.exited.emit(self)
+            return
         if self.master_fd is None:
             return
         try:

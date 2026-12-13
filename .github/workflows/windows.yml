@@ -22,14 +22,14 @@ jobs:
       - name: install
         run: |
           python -m pip install --upgrade pip
-          python -m pip install PyQt5 QScintilla PyYAML pyinstaller
+          python -m pip install PyQt5 QScintilla PyYAML pywinpty pyinstaller
       # The first exe that got past the relative-import crash stopped here: the
       # bundle had no PyQt5.Qsci and no yaml, so the app's own preflight said
       # "Missing components: QScintilla editor, PyYAML" and refused to start.
       # They have to be installed on the build machine to be collected at all.
       - name: the bundle must carry the editor and yaml
         run: |
-          python -c "import PyQt5.Qsci, yaml; print('QScintilla and yaml are installed on the build machine')"
+          python -c "import PyQt5.Qsci, yaml, winpty; print('QScintilla, yaml and pywinpty are installed on the build machine')"
       - name: build the app folder
         run: python -m PyInstaller --noconfirm --clean packaging\windows\zcode.spec
       - name: build the installer
