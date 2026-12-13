@@ -171,9 +171,9 @@ DEBUG_CMD = {
     ".py": "python3 -m pdb '{f}'",
     ".js": "node inspect '{f}'", ".mjs": "node inspect '{f}'",
     ".go": "dlv debug '{f}'",
-    ".c": "gcc -g '{f}' -o /tmp/zcode-dbg && gdb /tmp/zcode-dbg",
-    ".cpp": "g++ -g '{f}' -o /tmp/zcode-dbg && gdb /tmp/zcode-dbg",
-    ".cc": "g++ -g '{f}' -o /tmp/zcode-dbg && gdb /tmp/zcode-dbg",
+    ".c": "gcc -g '{f}' -o /tmp/zcode-dbg && gdb -q -iex 'set pagination off' /tmp/zcode-dbg",
+    ".cpp": "g++ -g '{f}' -o /tmp/zcode-dbg && gdb -q -iex 'set pagination off' /tmp/zcode-dbg",
+    ".cc": "g++ -g '{f}' -o /tmp/zcode-dbg && gdb -q -iex 'set pagination off' /tmp/zcode-dbg",
     ".cs": "dotnet run",
 }
 
