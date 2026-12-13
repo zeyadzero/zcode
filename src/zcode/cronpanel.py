@@ -208,7 +208,7 @@ class CronPanel(QWidget):
         lay.addWidget(self.table, 1)
         row3 = QHBoxLayout()
         for label, fn in (("Run now | شغّل الآن", self.run_now),
-                          ("Toggle | تشغيل/إيقاف", self.toggle), ("Delete | حذف", self.delete),
+                          ("Toggle | بدّل", self.toggle), ("Delete | حذف", self.delete),
                           ("Refresh | تحديث", self.refresh)):
             bb = QPushButton(label)
             bb.clicked.connect(fn)

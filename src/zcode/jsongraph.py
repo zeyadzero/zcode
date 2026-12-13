@@ -358,7 +358,7 @@ class JsonGraph(QWidget):
         fold_ar = (" · %d فرع مطوي" % len(self._collapsed)) if self._collapsed else ""
         fold_en = (" · %d branch(es) folded" % len(self._collapsed)) if self._collapsed else ""
         set_textT(self.status,
-                  "الصناديق: %d (%s)%s%s | %d boxes (%s)%s%s"
+                  "حاويات: %d (%s)%s%s | %d boxes (%s)%s%s"
                   % (drawn, kinds_txt, cut_ar, fold_ar, drawn, kinds_txt, cut_en, fold_en))
 
     # -- drawing -------------------------------------------------------
@@ -492,7 +492,7 @@ class JsonGraph(QWidget):
                     first = items[0]
         if first is not None:
             self.view.centerOn(first)          # a match you cannot see is not a match
-            set_textT(self.status, "الصناديق المطابقة: %d من %d · اللوحة قفزت على أول واحد | "
+            set_textT(self.status, "الحاويات المطابقة: %d من %d · اللوحة قفزت على أول واحد | "
                       "%d matching box(es) of %d · jumped to the first one"
                       % (hits, len(self._nodes), hits, len(self._nodes)))
         else:

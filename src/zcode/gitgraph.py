@@ -132,7 +132,7 @@ class CommitGraphView(QWidget):
 
         menu.addAction(T("Show diff | التغييرات"),
                        lambda: self.commit_selected.emit(commit.full))
-        menu.addAction(T("Checkout | تبديل"),
+        menu.addAction(T("Checkout | انتقال"),
                        lambda: run(["checkout", short]))
         menu.addAction(T("New branch here | فرع جديد من هنا"), lambda: self._branch_here(short))
         cur = self.current_branch()
