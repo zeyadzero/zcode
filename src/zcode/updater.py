@@ -69,8 +69,15 @@ class UpdateError(RuntimeError):
     can show one language at a time."""
 
 
+# The releases repo Zeyad decided on, 13 Dec 12:41: the source stays private and
+# the deb goes to a public repo of its own. It is a default, not a hardcoded
+# address - the setting still wins, so pointing the app somewhere else needs no
+# code change.
+DEFAULT_REPO = "zeyadzero/zcode-releases"
+
+
 def get_repo(st):
-    return (st.value(REPO_KEY, "") or "").strip()
+    return (st.value(REPO_KEY, DEFAULT_REPO) or "").strip()
 
 
 def set_repo(st, repo):

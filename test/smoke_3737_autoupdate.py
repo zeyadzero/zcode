@@ -24,6 +24,7 @@ def check(name, cond):
 
 
 from zcode import updater  # noqa: E402
+from PyQt5.QtCore import QSettings  # noqa: E402
 
 # version parsing / comparison
 check("parse v3.82.0", updater.parse_version("v3.82.0") == (3, 82, 0))
@@ -129,6 +130,17 @@ try:
     check("unverified package refused", False)
 except RuntimeError as e:
     check("unverified package refused", "sha256" in str(e))
+
+# the feed ships pointed at Zeyad's releases repo, and the setting still wins:
+# a fresh install must find the releases without being configured by hand
+_st = QSettings("Zeyad", "Z Code")
+_st.remove(updater.REPO_KEY)
+check("a fresh install reads the releases repo",
+      updater.get_repo(_st) == "zeyadzero/zcode-releases")
+updater.set_repo(_st, "someone/else")
+check("the setting still wins over the default",
+      updater.get_repo(_st) == "someone/else")
+_st.remove(updater.REPO_KEY)
 
 srv.shutdown()
 srv2.shutdown()
