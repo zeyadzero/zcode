@@ -146,6 +146,8 @@ class PtyTerminal(QWidget):
         self._conpty = None
         self._conpty_timer = None
         self._pending_conpty = None
+        self._respawned = False
+        self._last_argv_env = ([], {})
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
@@ -302,6 +304,7 @@ class PtyTerminal(QWidget):
         try:
             rows = max(5, self.view.rows or 24)
             cols = max(20, self.view.cols or 80)
+            self._last_argv_env = (argv, env)
             self._conpty = PtyProcess.spawn(argv, cwd=self.cwd, env=env,
                                             dimensions=(rows, cols))
             self._term_log("spawned pid=%r dims=%r" % (getattr(self._conpty, "pid", "?"),
@@ -322,9 +325,22 @@ class PtyTerminal(QWidget):
             data = self._conpty.read(65536)
         except EOFError:
             alive = getattr(self._conpty, "isalive", lambda: "?")()
+            code = getattr(self._conpty, "exitstatus", "?")
             self._term_log("EOF from the shell pid=%r isalive=%r exitstatus=%r"
-                           % (getattr(self._conpty, "pid", "?"), alive,
-                              getattr(self._conpty, "exitstatus", "?")))
+                           % (getattr(self._conpty, "pid", "?"), alive, code))
+            # 0xC000013A is STATUS_CONTROL_C_EXIT: something closed the console
+            # under the shell. If that happens while the tab is on screen, start
+            # it once more rather than leaving the user with a dead tab.
+            if code == 3221225786 and self.view.isVisible() and not self._respawned:
+                self._respawned = True
+                self._term_log("the shell was killed early; spawning it once more")
+                try:
+                    self._conpty_timer.stop()
+                except Exception:
+                    pass
+                self._conpty = None
+                self._spawn_conpty(*self._last_argv_env)
+                return
             self._shell_died()
             return
         except Exception as _ex:
@@ -348,12 +364,14 @@ class PtyTerminal(QWidget):
             self._spawn_conpty(*pend)
 
     def restart_shell(self):
+        self._term_log("restart_shell called")
         self.shutdown()
         self.view.clear()
         self.spawn_shell()
         self.view.setFocus()
 
     def shutdown(self):
+        self._term_log("shutdown called")
         if self._conpty_timer is not None:
             self._conpty_timer.stop()
             self._conpty_timer = None
