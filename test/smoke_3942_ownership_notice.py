@@ -37,8 +37,16 @@ n = ownership.notice([d])
 print("   notice -> %r" % n[:160])
 check("the notice names the path and the owner it found",
       d in n and str(uid_before) in n, n)
-check("the notice gives one command to run by hand",
-      "sudo chown -R root:root " in n and ownership.command([d]) in n, n)
+lines = [l for l in n.splitlines() if l.strip()]
+print("   lines -> %r" % (lines,))
+check("the notice is four lines: problem, the path alone, what to do, the command alone",
+      len(lines) == 4, lines)
+check("the path sits alone on its own line",
+      lines[1] == "%s (uid %d)" % (d, uid_before), lines[1])
+check("no line is long enough to wrap in an 80-column terminal",
+      all(len(l) <= 78 for l in lines), [len(l) for l in lines])
+check("the command sits alone on its own line, whole and copyable",
+      lines[-1] == ownership.command([d]), lines[-1])
 check("the notice says nothing was changed",
       "Nothing was changed" in n, n)
 

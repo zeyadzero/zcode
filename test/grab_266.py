@@ -13,7 +13,7 @@ app = QApplication(sys.argv[:1])
 from zcode.terminal import PtyTerminal
 
 t = PtyTerminal()
-t.resize(430, 240)
+t.resize(760, 300)
 t.show()
 app.processEvents()
 time.sleep(0.8)

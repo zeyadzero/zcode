@@ -37,6 +37,14 @@ def notice(paths=PATHS, uid=0):
     bad = wrong_owner(paths, uid)
     if not bad:
         return ""
+    # three lines, each one copyable on its own: the user has to paste the command, and a
+    # command broken across the middle of a path cannot be copied (owner, 13 Dec 08:17)
     what = ", ".join("%s (uid %d)" % (p, u) for p, u in bad)
-    return ("Z Code is installed but owned by another user: %s. Nothing was changed. "
-            "Run this yourself: %s" % (what, command([p for p, _u in bad])))
+    cmd = command([p for p, _u in bad])
+    # the path and the command each sit alone on their own line, short enough not to wrap in
+    # an 80-column terminal: the user has to copy the command, and a command broken in the
+    # middle of a path cannot be copied (owner, 13 Dec 08:17)
+    return ("Z Code is installed but owned by another user. Nothing was changed.\n"
+            "%s\n"
+            "Run this yourself:\n"
+            "%s" % (what, cmd))
