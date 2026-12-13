@@ -522,7 +522,7 @@ class VagrantPanel(QWidget):
         self._btn("Load | تحميل", self.load_file, r)
         self._btn("Save | حفظ", self.save_file, r)
         self._btn("Validate | تحقق", self.validate, r)
-        self._btn("Open in editor | في المحرر", self.open_in_editor, r)
+        self._btn("Open in editor | فتح في المحرر", self.open_in_editor, r)
         v.addLayout(r)
         self.editor = QPlainTextEdit()
         self.editor.setPlaceholderText("Vagrantfile")

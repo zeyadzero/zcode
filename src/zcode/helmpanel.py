@@ -427,7 +427,7 @@ class HelmPage(_Base):
         row.addWidget(self.i_name)
         row.addWidget(self.i_ns)
         row.addWidget(self.i_dry)
-        b = QPushButton("Show values | القيم")
+        b = QPushButton("Show values | إظهار القيم")
         b.clicked.connect(self.show_values)
         row.addWidget(b)
         b2 = QPushButton("Install… | تثبيت")
