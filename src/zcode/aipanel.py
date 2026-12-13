@@ -40,6 +40,8 @@ def _model_count(n):
     return "%d models | عدد الموديلات: %d" % (n, n)
 
 
+from .textdir import follow_content  # noqa: E402
+
 class _Bridge(QObject):
     delta = pyqtSignal(str)
     done = pyqtSignal(str)
@@ -297,11 +299,16 @@ class AIPanel(QWidget):
 
         self.history = QPlainTextEdit()
         self.history.setReadOnly(True)
+        # row 73: a reply in Arabic is a page of prose, not code - it takes the
+        # direction of each line instead of the left-to-right every text widget
+        # is forced into (i18n._keeps_ltr)
+        follow_content(self.history)
         lay.addWidget(self.history, 3)
 
         lay.addWidget(QLabel("Ask | اسأل"))
         self.input = QPlainTextEdit()
         self.input.setMaximumHeight(70)
+        follow_content(self.input)
         self.input.setPlaceholderText("Ctrl+Enter sends | Ctrl+Enter للإرسال")
         self.input.installEventFilter(self)
         lay.addWidget(self.input)

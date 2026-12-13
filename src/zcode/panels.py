@@ -73,6 +73,8 @@ def QTimer_singleShot_delete(proc):
     QTimer.singleShot(0, proc.deleteLater)
 
 
+from .textdir import follow_content  # noqa: E402
+
 class CmdRunner(QWidget):
     """Base: run commands async, show output."""
     _live = set()      # every in-flight QProcess, app-wide
@@ -162,6 +164,10 @@ class OutputBox(QPlainTextEdit):
     def __init__(self):
         super().__init__()
         self.setReadOnly(True)
+        # row 73: a tool's output is code when it is code and prose when the tool
+        # is reporting a sentence - the widget takes the direction of each line
+        # instead of the left-to-right every text widget is forced into
+        follow_content(self)
 
 
 class ActsOnBar(QWidget):
