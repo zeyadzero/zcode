@@ -159,8 +159,13 @@ def ping_sweep(cidr, progress=None, limit=254):
     from concurrent.futures import ThreadPoolExecutor
 
     def one(ip):
-        r = subprocess.run(["ping", "-c", "1", "-W", "1", ip],
-                           capture_output=True)
+        # Row 305: -W bounds ping itself, and this bounds the call: a ping that
+        # never returns must not hold a worker thread open.
+        try:
+            r = subprocess.run(["ping", "-c", "1", "-W", "1", ip],
+                               capture_output=True, timeout=5)
+        except subprocess.TimeoutExpired:
+            return None
         return ip if r.returncode == 0 else None
 
     with ThreadPoolExecutor(max_workers=32) as ex:

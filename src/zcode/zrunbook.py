@@ -405,6 +405,8 @@ def record(title=None):
     print(f"[Runbook] Recording started / بدأ التسجيل. Type `exit` to stop / اكتب exit للإيقاف.")
     env = dict(os.environ, ZR_LOG=log, ZR_PY=os.path.abspath(__file__))
     open(log + ".active", "w").close()   # hook gate: recording is on
+    # no-timeout: this is the user's own interactive shell for the recording. It
+    # ends when they type exit; a ceiling here would kill their session.
     subprocess.call(["bash", "--rcfile", rc.name, "-i"], env=env)
     os.unlink(rc.name)
     try:

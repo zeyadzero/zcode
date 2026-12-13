@@ -303,7 +303,10 @@ def scaffold(tpl_id, name, root, git_init=False):
         first = next((w for w in written if w.lower().startswith("readme")), written[0] if written else "")
         if git_init:
             import subprocess
-            subprocess.run(["git", "init", "-q"], cwd=root, capture_output=True)
+            try:
+                subprocess.run(["git", "init", "-q"], cwd=root, capture_output=True, timeout=20)
+            except subprocess.TimeoutExpired:
+                pass
         return os.path.join(root, first), written
     raw = tpl.get("raw", False)
     for rel, content in tpl["files"].items():
@@ -321,7 +324,10 @@ def scaffold(tpl_id, name, root, git_init=False):
         written.append(rel)
     if git_init:
         import subprocess
-        subprocess.run(["git", "init", "-q"], cwd=root, capture_output=True)
+        try:
+            subprocess.run(["git", "init", "-q"], cwd=root, capture_output=True, timeout=20)
+        except subprocess.TimeoutExpired:
+            pass
     return os.path.join(root, _sub(tpl["main"], name, modname, raw)), written
 
 

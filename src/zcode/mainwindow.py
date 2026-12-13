@@ -2931,7 +2931,12 @@ class MainWindow(HubHost, QMainWindow):
         else:
             self.statusBar().showMessage("لا يوجد فاحص لهذا النوع | no linter", 3000)
             return
-        p = subprocess.run(cmd, capture_output=True, text=True)
+        try:
+            p = subprocess.run(cmd, capture_output=True, text=True, timeout=20)
+        except subprocess.TimeoutExpired:
+            self.statusBar().showMessage(
+                "الفاحص ما ردش في ٢٠ ثانية | the linter did not answer in 20s", 4000)
+            return
         out = (p.stdout + p.stderr).strip()
         rows = []
         if out:

@@ -333,7 +333,13 @@ class CronPanel(QWidget):
 
     # ---------- crontab I/O ----------
     def _read(self):
-        p = subprocess.run(["crontab", "-l"], capture_output=True, text=True)
+        # Row 305: crontab is an external program and can wait on a lock or a
+        # broken spool; a ceiling keeps the panel from taking the window with it.
+        try:
+            p = subprocess.run(["crontab", "-l"], capture_output=True, text=True, timeout=10)
+        except subprocess.TimeoutExpired:
+            confirm.notice(self, "Cron", T("crontab did not answer in 10s | crontab ما ردش في ١٠ ثواني"))
+            return []
         lines = []
         for l in (p.stdout or "").splitlines():
             s = l.strip()
@@ -358,8 +364,12 @@ class CronPanel(QWidget):
         for l in lines:
             line = f"{l['sched']} {l['cmd']}"
             out.append(line if l["on"] else "# ZCODE_OFF " + line)
-        p = subprocess.run(["crontab", "-"], input="\n".join(out) + "\n",
-                           capture_output=True, text=True)
+        try:
+            p = subprocess.run(["crontab", "-"], input="\n".join(out) + "\n",
+                               capture_output=True, text=True, timeout=10)
+        except subprocess.TimeoutExpired:
+            confirm.notice(self, "Cron", T("crontab did not answer in 10s | crontab ما ردش في ١٠ ثواني"))
+            return
         if p.returncode != 0:
             confirm.notice(self, "Cron", p.stderr)
 

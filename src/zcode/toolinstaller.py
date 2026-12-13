@@ -176,11 +176,13 @@ def user_install(kind, log):
             sp = os.path.join(STATE_DIR, "rustup-init.sh")
             os.makedirs(STATE_DIR, exist_ok=True)
             open(sp, "wb").write(script)
-            p = subprocess.Popen(["sh", sp, "-y", "--no-modify-path"], stdout=subprocess.PIPE,
-                                 stderr=subprocess.STDOUT, text=True)
-            for line in p.stdout:
+            # Row 305: a bounded call, not a stream. The old loop read stdout until
+            # EOF, so an installer that hung held this thread forever with no ceiling.
+            p = subprocess.run(["sh", sp, "-y", "--no-modify-path"], stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, text=True, timeout=900)
+            for line in (p.stdout or "").splitlines():
                 log(line.rstrip())
-            if p.wait() != 0:
+            if p.returncode != 0:
                 return False, "rustup exited with code %d" % p.returncode
         else:
             return False, T("no installer for | مفيش مثبّت لـ ") + kind
@@ -195,11 +197,11 @@ def user_remove(kind, log):
             exe = which("rustup")
             if not exe:
                 return False, "rustup not found"
-            p = subprocess.Popen([exe, "self", "uninstall", "-y"], stdout=subprocess.PIPE,
-                                 stderr=subprocess.STDOUT, text=True)
-            for line in p.stdout:
+            p = subprocess.run([exe, "self", "uninstall", "-y"], stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, text=True, timeout=300)
+            for line in (p.stdout or "").splitlines():
                 log(line.rstrip())
-            return p.wait() == 0, "removed"
+            return p.returncode == 0, "removed"
         for name in {"kubectl": ["kubectl"], "helm": ["helm"], "terraform": ["terraform"]}[kind]:
             p = os.path.join(LOCAL_BIN, name)
             if os.path.lexists(p):

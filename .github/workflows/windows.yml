@@ -28,6 +28,11 @@ jobs:
           python-version: "3.12"
       - name: the two trees must not drift apart
         run: python3 tools/parity_report.py
+      # Row 305: a tool that hangs must not take the window with it. Every
+      # blocking subprocess call passes timeout=, and an exception is allowed
+      # only where the reason is written next to the call.
+      - name: no external call without a ceiling
+        run: python3 tools/check_subprocess_timeouts.py --strict
   build:
     runs-on: windows-latest
     # The run step waited 9+ minutes once the shell stayed alive (16:23), which is

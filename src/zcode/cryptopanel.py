@@ -480,7 +480,11 @@ class SshKeysTab(CmdRunner):
                     pub = open(path + ".pub").read().strip()
                 except OSError:
                     pub = ""
-                fp = subprocess.run(["ssh-keygen", "-lf", path + ".pub"], capture_output=True, text=True).stdout.strip()
+                try:
+                    fp = subprocess.run(["ssh-keygen", "-lf", path + ".pub"],
+                                        capture_output=True, text=True, timeout=10).stdout.strip()
+                except subprocess.TimeoutExpired:
+                    fp = T("(no fingerprint in 10s) | (البصمة ما وصلتش في ١٠ ثواني)")
                 # one pair for the header and one for the footer; the field lines between
                 # them are file contents, not UI text (row 253)
                 self.out.setPlainText(
