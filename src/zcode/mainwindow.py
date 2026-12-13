@@ -239,6 +239,20 @@ def _stage(label):
         pass
 
 
+_PT = {}
+_PT_LAST = [None]
+
+
+def _pt(name):
+    """Row 313: which of the 106 statements in __init__ pays, one line each."""
+    import time as _t
+    now = _t.time()
+    last = _PT_LAST[0]
+    _PT_LAST[0] = now
+    if last is not None:
+        _PT[name] = _PT.get(name, 0.0) + (now - last)
+
+
 class MainWindow(HubHost, QMainWindow):
     def _apply_platform_window(self):
         """Row 289: the icon and the dark title bar on Windows."""
@@ -266,6 +280,7 @@ class MainWindow(HubHost, QMainWindow):
 
     def __init__(self, start_dir=None):
         super().__init__()
+        _PT_LAST[0] = __import__("time").time()
         _stage("build: super().__init__")
         from .envpath import apply_to_environ
         apply_to_environ()   # one PATH for the app, the terminal tabs and every Run
@@ -273,7 +288,9 @@ class MainWindow(HubHost, QMainWindow):
         install_subprocess_feedback(self)
         install_qprocess_feedback(self)   # 3.90.3: no silent UI-thread command
         self.mode = DEFAULT_THEME
+        _pt("mode")
         self.lang = "en"
+        _pt("lang")
         try:   # language first, so panels built below (terminal banner) start in it
             from . import i18n as _i18n
             _l = str(QSettings("Zeyad", "Z Code").value("lang", "en") or "en")
@@ -285,7 +302,9 @@ class MainWindow(HubHost, QMainWindow):
         except Exception:
             pass
         self._active_editor = None
+        _pt("_active_editor")
         self._icon_actions = []   # (action, icon_name) re-tinted per theme
+        _pt("_icon_actions")
         self.setWindowTitle("Z Code")
         # Row 289: on Windows the window carried the default Qt icon and the light
         # title bar, so it did not look like the program that was installed. The
@@ -302,10 +321,12 @@ class MainWindow(HubHost, QMainWindow):
 
         # center: two editor groups for split view
         self.tabs = EditorTabs()
+        _pt("tabs")
         self.tabs.setElideMode(Qt.ElideMiddle)
         self.tabs.tabCloseRequested.connect(self.close_tab)
         self.tabs.currentChanged.connect(self._tab_changed)
         self.tabs2 = EditorTabs()
+        _pt("tabs2")
         self.tabs2.setElideMode(Qt.ElideMiddle)
         self.tabs2.tabCloseRequested.connect(self.close_tab)
         self.tabs2.currentChanged.connect(self._tab_changed)
@@ -313,7 +334,9 @@ class MainWindow(HubHost, QMainWindow):
 
         # left: explorer
         self.explorer = FileExplorer(home)
+        _pt("explorer")
         self.explorer_dock = QDockWidget("Files | الملفات", self)
+        _pt("explorer_dock")
         self.explorer_dock.setObjectName("explorerDock")
         self.explorer_dock.setWidget(self.explorer)
         self.addDockWidget(Qt.LeftDockWidgetArea, self.explorer_dock)
@@ -325,11 +348,13 @@ class MainWindow(HubHost, QMainWindow):
 
         # right: tools tabs
         self.tools_tabs = ScrollTabs()
+        _pt("tools_tabs")
         # row 276: the tab's own right-click menu, where the user picks its icon
         self.tools_tabs.setContextMenuPolicy(Qt.CustomContextMenu)
         self.tools_tabs.customContextMenuRequested.connect(self._tool_tab_menu)
         # reload control for the tool page that is showing (asked for at 04:16)
         self.reload_tool_b = QToolButton(self.tools_tabs)
+        _pt("reload_tool_b")
         self.reload_tool_b.setText("\u27f3")
         self.reload_tool_b.setToolTip("أعد تحميل الأداة الحالية | reload the current tool page")
         self.reload_tool_b.setAutoRaise(True)
@@ -339,6 +364,7 @@ class MainWindow(HubHost, QMainWindow):
         # does it from the keyboard (Ctrl+Shift+P is already the command palette);
         # the tooltip says which way it will go.
         self.pin_tool_b = QToolButton(self.tools_tabs)
+        _pt("pin_tool_b")
         self.pin_tool_b.setObjectName("pinTool")
         self.pin_tool_b.setAutoRaise(True)
         self.pin_tool_b.clicked.connect(self.toggle_pin_current_tool)
@@ -349,13 +375,17 @@ class MainWindow(HubHost, QMainWindow):
         _cl.addWidget(self.pin_tool_b); _cl.addWidget(self.reload_tool_b)
         self.tools_tabs.setCornerWidget(_corner, Qt.TopRightCorner)
         self.git_panel = GitTabsPanel(lambda: self.explorer.root_path, self._pick_project_root)
+        _pt("git_panel")
         self.git_panel.open_diff = self.open_diff
         self.git_panel.open_path = self.open_path
         self.docker_panel = DockerPanel(run_in_terminal=lambda c: self.terminal.run_command(c))
+        _pt("docker_panel")
         self.compose_panel = ComposePanel(lambda: self.explorer.root_path, self._pick_project_root)
+        _pt("compose_panel")
         self.k8s_panel = K8sLivePanel(lambda: self.explorer.root_path, self._pick_project_root,
                                      run_in_terminal=lambda c: self.terminal.run_command(c))
         self._k8s_lbl = QLabel()
+        _pt("_k8s_lbl")
         self._k8s_lbl.setToolTip(T("Kubernetes: current context / cluster / namespace | الكونتكست الحالي"))
 
         def _k8s_status(pair, lbl=self._k8s_lbl):
@@ -366,52 +396,81 @@ class MainWindow(HubHost, QMainWindow):
         _k8s_status(getattr(self.k8s_panel.ctxbar.label, "_i18n_orig", self.k8s_panel.ctxbar.label.text()))
         self.statusBar().addPermanentWidget(self._k8s_lbl)
         self.ssh_panel = SSHPanel()
+        _pt("ssh_panel")
         from .remotepanel import WorkspacePanel
         self.remote_ws = WorkspacePanel()
+        _pt("remote_ws")
         from .dotnetpanel import DotNetTabs
         self.dotnet_panel = DotNetTabs(run_in_terminal=lambda c, cwd=None: self.terminal.run_command(c))
+        _pt("dotnet_panel")
         from .cloudpanel import CloudTabsPanel, ServerFeaturesPage
         self.cloud_panel = CloudTabsPanel(run_in_terminal=lambda c: self.terminal.run_command(c))
+        _pt("cloud_panel")
         # row 76: the same page also stands on its own, because a user looking for
         # sync, collab or publish does not open a tab called Cloud to find it
         self.server_features_panel = ServerFeaturesPage()
+        _pt("server_features_panel")
         self.aws_panel = self.cloud_panel.aws
+        _pt("aws_panel")
         self.utils_panel = ToolsPanel()
+        _pt("utils_panel")
         from .aipanel import AIPanel
         self.ai_panel = AIPanel()
+        _pt("ai_panel")
         self.ai_panel.insert_cb = self._ai_insert_text
         self.ai_panel.attach_cb = self._ai_current_file
         from .mlpanel import MLPanel
         self.ml_panel = MLPanel()
+        _pt("ml_panel")
         self.link_panel = LinkPanel()
+        _pt("link_panel")
         self.cron_panel = CronPanel()
+        _pt("cron_panel")
         self.runbook_panel = RunbookPanel(lambda: self.terminal, self.open_path,
                                           focus_terminal=self._focus_terminal,
                                           show_preview=self._show_preview_file)
         self._rb_seen = {}   # editor -> [label, baseline_text, last_tick_text]; live runbook capture (3.55)
+        _pt("_rb_seen")
         self._rb_timer = QTimer(self)
+        _pt("_rb_timer")
         self._rb_timer.setInterval(1500)
         self._rb_timer.timeout.connect(self._runbook_tick)
         self.runbook_panel.on_start = self._runbook_begin
         self.runbook_panel.on_stop = lambda: self._runbook_tick(force=True)
         self.sysadmin_panel = LinuxTabsPanel(run_in_terminal=lambda c: self.terminal.run_command(c))
+        _pt("sysadmin_panel")
         self.perms_panel = self.sysadmin_panel.perms
+        _pt("perms_panel")
         self.json_tool = JsonYamlTool()
+        _pt("json_tool")
         self.quick_tools = QuickTools(get_cwd=lambda: self.explorer.root_path)
+        _pt("quick_tools")
         self.crypto_panel = CryptoPanel(run_in_terminal=lambda c: self.terminal.run_command(c))
+        _pt("crypto_panel")
         self.log_panel = LogsTabsPanel()
+        _pt("log_panel")
         self.ports_panel = NetworkTabsPanel()
+        _pt("ports_panel")
         self.monitor_panel = MonitorTabsPanel()
+        _pt("monitor_panel")
         self.env_manager = EnvManager()
+        _pt("env_manager")
         self.iac_panel = IaCPanel(run_in_terminal=lambda c: self.terminal.run_command(c))
+        _pt("iac_panel")
         self.docker_builders = DockerBuilders()
+        _pt("docker_builders")
         self.security_scan = SecurityScanPanel()
+        _pt("security_scan")
         self.multi_server = MultiServerPanel()
+        _pt("multi_server")
         self.shell_trace = ShellTracePanel()
+        _pt("shell_trace")
         self.multi_server.ssh_requested = self._open_ssh_terminal
         from .datapanel import DataTabsPanel
         self.data_panel = DataTabsPanel()
+        _pt("data_panel")
         self.db_panel = self.data_panel.client
+        _pt("db_panel")
         # the studio's connections also live in the Files sidebar, as their own
         # section beside the projects; opening one brings up the studio on it
         try:
@@ -421,11 +480,14 @@ class MainWindow(HubHost, QMainWindow):
             pass
         from .apipanel import ApiTabsPanel
         self.api_panel = ApiTabsPanel()
+        _pt("api_panel")
         self.http_client = self.api_panel.client
+        _pt("http_client")
         self.npm_panel = NpmPanel(lambda: self.explorer.root_path,
                                   self._run_in_terminal, self.show_web_preview_url)
         from .packagespanel import PackagesPanel
         self.packages_panel = PackagesPanel(lambda: self.explorer.root_path)
+        _pt("packages_panel")
         from .vagrantpanel import VagrantPanel
         self.vagrant_panel = VagrantPanel(lambda: self.explorer.root_path,
                                           self._run_in_terminal, self.open_path)
@@ -436,51 +498,76 @@ class MainWindow(HubHost, QMainWindow):
             self.show_web_preview_url,
             run_in_terminal=lambda c: self.terminal.run_command(c))
         self.sectools_panel = self.security_panel.sectools
+        _pt("sectools_panel")
         self.security_scan = self.security_panel.secscan
+        _pt("security_scan")
         from .webservers import WebServers
         self.web_servers = WebServers(self.open_path, self._run_in_terminal)
+        _pt("web_servers")
         from .helmpanel import ChartsPanel
         self.charts_panel = ChartsPanel(lambda: self.explorer.root_path or os.getcwd(), self.open_path)
+        _pt("charts_panel")
         from .remotedesktop import RemotePanel
         self.remote_panel = RemotePanel()
+        _pt("remote_panel")
         from .browserpanel import BrowserPanel
         self.browser_panel = BrowserPanel(getattr(self, "lang", "en"))
+        _pt("browser_panel")
         self.mermaid_panel = MermaidPanel()
+        _pt("mermaid_panel")
         self.draw_panel = DrawPanel(lambda: self.explorer.root_path)
+        _pt("draw_panel")
         self.netlab_panel = NetLabPanel(run_in_terminal=lambda c: self.terminal.run_command(c))
+        _pt("netlab_panel")
         self.todo_panel = TodoPanel(lambda: self.explorer.root_path, self.open_at_line)
+        _pt("todo_panel")
         self.outline_panel = OutlinePanel()
+        _pt("outline_panel")
         self.snippet_panel = SnippetTabsPanel()
+        _pt("snippet_panel")
         self.toolbox_panel = ToolboxPanel()
+        _pt("toolbox_panel")
         self.metrics_panel = MetricsPanel(run_in_terminal=lambda c: self.terminal.run_command(c))
+        _pt("metrics_panel")
         self.diff_panel = DiffPanel()
+        _pt("diff_panel")
         self.snippet_panel.insert_snippet = self._insert_snippet
         self.outline_panel.tree.itemDoubleClicked.connect(self._outline_jump)
         self.outline_panel.tree.itemClicked.connect(self._outline_jump)
         # 3.77.0: Command is the first tool tab by default (user request).
         from .devcmd import CommandPanel
         self.devcmd_panel = CommandPanel(self._devcmd_run, term=self._devcmd_term)
+        _pt("devcmd_panel")
         self.tools_tabs.addTab(self.devcmd_panel, "Commands | الأوامر")
         from .cmdexplain import CmdExplainPanel
         self.cmdexplain_panel = CmdExplainPanel()
+        _pt("cmdexplain_panel")
         self.tools_tabs.addTab(self.cmdexplain_panel, "Explain | اشرح")
         from .jwtpanel import JWTPanel
         self.jwt_panel = JWTPanel()
+        _pt("jwt_panel")
         self.tools_tabs.addTab(self.jwt_panel, "JWT | توكن")
         from .pdfcode import PdfCodePage
         self.pdfcode_panel = PdfCodePage()
+        _pt("pdfcode_panel")
         from .vaultui import VaultPage as NotesVaultPage
         self.notes_vault = NotesVaultPage()
+        _pt("notes_vault")
         from .repodigest import RepoDigest
         self.repo_digest = RepoDigest()
+        _pt("repo_digest")
         from .jsongraph import JsonGraph
         self.json_graph = JsonGraph()
+        _pt("json_graph")
         from .erddiagram import ErdDslPage
         self.erd_dsl = ErdDslPage()
+        _pt("erd_dsl")
         from .repoarchui import RepoArchPage
         self.repo_arch = RepoArchPage()
+        _pt("repo_arch")
         from .vaultcanvas import NotesCanvasPage
         self.notes_canvas = NotesCanvasPage()
+        _pt("notes_canvas")
         for w, t in ((self.git_panel, "Git"),
                      (self.docker_panel, "Docker"),
                      (self.compose_panel, "Compose"),
@@ -556,16 +643,25 @@ class MainWindow(HubHost, QMainWindow):
                        self.terminal.new_tab(),
                        self.terminal.run_command(c)))
         self._apply_tool_tab_icons()
+        try:
+            from . import startup as _st
+            _top = sorted(_PT.items(), key=lambda kv: -kv[1])[:14]
+            _st.mark("PANELS " + " | ".join("%s %.2fs" % (k, v) for k, v in _top))
+        except Exception:
+            pass
         _stage("build: every panel built")
         self.tools_dock = QDockWidget("DevOps | أدوات", self)
+        _pt("tools_dock")
         self.tools_dock.setObjectName("toolsDock")
         from .toolgroups import ToolGroups
         self.tool_groups = ToolGroups(self, self.tools_tabs)
+        _pt("tool_groups")
         _stage("build: tool groups")
         self.tools_dock.setWidget(self.tool_groups)
         self.addDockWidget(Qt.RightDockWidgetArea, self.tools_dock)
         from .pinning import PinManager
         self.pin_mgr = PinManager(self, self.tools_tabs)
+        _pt("pin_mgr")
         from PyQt5.QtWidgets import QShortcut
         from PyQt5.QtGui import QKeySequence
         QShortcut(QKeySequence("Ctrl+Alt+P"), self, activated=self.toggle_pin_current_tool)
@@ -573,13 +669,16 @@ class MainWindow(HubHost, QMainWindow):
 
         # embedded web preview (HTML/CSS/JS), tabbed next to the tools dock
         self.preview = WebPreview("Web preview | معاينة الويب")
+        _pt("preview")
         self.preview_dock = QDockWidget("Web preview | معاينة الويب", self)
+        _pt("preview_dock")
         self.preview_dock.setObjectName("previewDock")
         self.preview_dock.setWidget(self.preview)
         self.addDockWidget(Qt.RightDockWidgetArea, self.preview_dock)
         self.tabifyDockWidget(self.tools_dock, self.preview_dock)
         self.tools_dock.raise_()
         self._preview_file = None
+        _pt("_preview_file")
 
         # center layout: find bar + breadcrumbs + editor groups
         editor_box = QWidget()
@@ -587,13 +686,16 @@ class MainWindow(HubHost, QMainWindow):
         vb.setContentsMargins(0, 0, 0, 0)
         vb.setSpacing(0)
         self.update_banner = self._build_update_banner()
+        _pt("update_banner")
         vb.addWidget(self.update_banner)
         vb.addWidget(self._build_find_bar())
         self.crumbs = QLabel("—")
+        _pt("crumbs")
         self.crumbs.setObjectName("crumbs")
         self.crumbs.hide()
         vb.addWidget(self.crumbs)
         self.split = QSplitter(Qt.Horizontal)
+        _pt("split")
         self.split.addWidget(self.tabs)
         self.split.addWidget(self.tabs2)
         vb.addWidget(self.split, 1)
@@ -601,14 +703,19 @@ class MainWindow(HubHost, QMainWindow):
 
         # auto-update (3.82.0): background check on start + every 6 hours
         self._update_info = None
+        _pt("_update_info")
         self._update_manual = False
+        _pt("_update_manual")
         self._update_busy = False
+        _pt("_update_busy")
         self._update_bridge = _UpdateBridge(self)
+        _pt("_update_bridge")
         self._update_bridge.result.connect(self._update_on_result)
         self._update_bridge.installed.connect(self._update_on_installed)
         self._update_bridge.install_done.connect(self._update_on_install_finished)
         self._update_bridge.error.connect(self._update_on_error)
         self._update_timer = QTimer(self)
+        _pt("_update_timer")
         self._update_timer.setInterval(6 * 3600 * 1000)
         self._update_timer.timeout.connect(self._update_check)
         self._update_timer.start()
@@ -616,7 +723,9 @@ class MainWindow(HubHost, QMainWindow):
 
         # bottom dock: terminal tabs + search + problems, like the VS Code panel
         self.terminal = TerminalTabs(home)
+        _pt("terminal")
         self.search_panel = SearchPanel(lambda: self.explorer.root_path, self.open_at_line)
+        _pt("search_panel")
         class _ProblemsTree(QTreeWidget):
             def paintEvent(self, ev):
                 super().paintEvent(ev)
@@ -634,13 +743,18 @@ class MainWindow(HubHost, QMainWindow):
                         "والنقر المزدوج ينقلك إلى السطر."))
                     p.end()
         self.problems = _ProblemsTree()
+        _pt("problems")
         self.problems.setHeaderLabels(["File | الملف", "Ln | سطر", "Issue | المشكلة"])
         self.problems.setColumnWidth(0, 320)
         self.problems.itemDoubleClicked.connect(self._problem_jump)
         self._lsp_clients = {}     # server key -> LSPClient | False (failed)
+        _pt("_lsp_clients")
         self._lsp_starting = set()
+        _pt("_lsp_starting")
         self._lsp_diags = {}       # uri -> [(line, message)]
+        _pt("_lsp_diags")
         self._lsp_debounce = {}    # id(editor) -> QTimer
+        _pt("_lsp_debounce")
         from PyQt5.QtCore import QObject, pyqtSignal
         class _LSPBridge(QObject):
             diags = pyqtSignal(str, list)
@@ -650,25 +764,32 @@ class MainWindow(HubHost, QMainWindow):
             formatted = pyqtSignal(object, str, list, str)
             logline = pyqtSignal(str)
         self._lsp_bridge = _LSPBridge(self)
+        _pt("_lsp_bridge")
         self._lsp_bridge.completed.connect(self._lsp_completed)
         self._lsp_bridge.formatted.connect(self._lsp_formatted)
         self._lsp_state = {}       # server key -> (state, detail)
+        _pt("_lsp_state")
         self._lsp_told = set()
+        _pt("_lsp_told")
         self._lsp_bridge.diags.connect(self._lsp_on_diags)
         self._lsp_bridge.started.connect(self._lsp_reopen_docs)
         self.bottom_tabs = LooseTabs()
+        _pt("bottom_tabs")
         self.bottom_tabs.addTab(self.terminal, "Terminal | الطرفية")
         self.bottom_tabs.addTab(self.search_panel, "Search | البحث")
         self.bottom_tabs.addTab(self.problems, "Problems | المشكلات")
         self.errors_panel = ErrorPanel()
+        _pt("errors_panel")
         self.errors_panel.jump_requested.connect(self._error_jump)
         self.errors_panel.fix_requested.connect(self._apply_error_fix)
         self.bottom_tabs.addTab(self.errors_panel, "Errors | الأخطاء")
         from .debugpanel import DebugPanel
         self.debug_panel = DebugPanel(self)
+        _pt("debug_panel")
         self.bottom_tabs.addTab(self.debug_panel, "Debug | التنقيح (Debug)")
         from .taskpanel import TaskPanel
         self.task_panel = TaskPanel(self)
+        _pt("task_panel")
         self.bottom_tabs.addTab(self.task_panel, "Tasks | المهام")
         # every page of the bottom strip, so "Restore all tools" can put back one that is gone
         self._bottom_pages = [(self.terminal, "Terminal | الطرفية"),
@@ -679,6 +800,7 @@ class MainWindow(HubHost, QMainWindow):
                               (self.task_panel, "Tasks | المهام")]
         self._apply_tool_tab_icons()
         self.terminal_dock = QDockWidget("Terminal | الطرفية", self)
+        _pt("terminal_dock")
         self.terminal_dock.setObjectName("terminalDock")
         self.terminal_dock.setWidget(self.bottom_tabs)
         # Row 295 needs a height floor here, but the first attempt (280px on the
@@ -705,6 +827,7 @@ class MainWindow(HubHost, QMainWindow):
         self._build_shortcuts()
         _stage("build: menus toolbar statusbar shortcuts")
         self.editor_zoom = 0
+        _pt("editor_zoom")
         self._restore_settings()
         _stage("build: settings restored")
         self.installEventFilter(self)
@@ -732,14 +855,18 @@ class MainWindow(HubHost, QMainWindow):
         # crash recovery: debounced backups of modified buffers (3.49)
         from .recovery import RecoveryStore
         self.recovery = RecoveryStore()
+        _pt("recovery")
         from .localhistory import HistoryStore
         self.history = HistoryStore()
+        _pt("history")
         self._backup_timers = {}   # editor -> QTimer (debounce 2s after last edit)
+        _pt("_backup_timers")
         QApplication.instance().aboutToQuit.connect(self._clean_exit)
         QTimer.singleShot(1500, self._offer_recovery)
 
         # autosave timer (off unless enabled in View menu)
         self._autosave_timer = QTimer(self, interval=10000)
+        _pt("_autosave_timer")
         self._autosave_timer.timeout.connect(self._autosave)
         if getattr(self, "_autosave_on", False):
             self._autosave_timer.start()
