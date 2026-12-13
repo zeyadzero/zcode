@@ -540,6 +540,49 @@ ar_hay += "\n" + clean("\n".join(zr_ar))
 en_hay += "\n" + clean("\n".join(zr_en))
 print("   stage 12 added %d Arabic and %d English texts" % (len(zr_ar), len(zr_en)))
 
+# ---- stage 13: prompanel's error line, from a real failing query ----
+pq_ar, pq_en = [], []
+try:
+    import threading as _th
+    from http.server import BaseHTTPRequestHandler as _BH, HTTPServer as _HS
+    from zcode.prompanel import PromQueryPage as _PQP
+
+    class _Bad(_BH):
+        def do_GET(self):
+            _b = b'{"status":"error","error":"parse error at char 1: unexpected end of input"}'
+            self.send_response(400)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(_b)))
+            self.end_headers()
+            self.wfile.write(_b)
+
+        def log_message(self, *a):
+            pass
+
+    _srv = _HS(("127.0.0.1", 0), _Bad)
+    _port = _srv.server_address[1]
+    _th.Thread(target=_srv.serve_forever, daemon=True).start()
+    for lang, bucket in (("ar", pq_ar), ("en", pq_en)):
+        w.set_language(lang); app.processEvents()
+        _pg = _PQP(); _pg.resize(900, 500); _pg.show(); app.processEvents()
+        _pg.base.setText("http://127.0.0.1:%d" % _port)
+        _pg.expr.setEditText("sum(rate(")
+        _pg._query()
+        _dl = _t3.time() + 20
+        while _t3.time() < _dl:
+            app.processEvents(); _t3.sleep(0.05)
+            if "parse error" in _pg.status.text() or "HTTP Error" in _pg.status.text():
+                break
+        add_text(bucket, _pg.status.text())
+        print("   stage 13: %s prom error -> %r" % (lang, _pg.status.text()[:80]))
+        _pg.close()
+    _srv.shutdown()
+except Exception as e:
+    print("   stage 13: prompanel could not be driven (%s: %s)" % (type(e).__name__, e))
+ar_hay += "\n" + clean("\n".join(pq_ar))
+en_hay += "\n" + clean("\n".join(pq_en))
+print("   stage 13 added %d Arabic and %d English texts" % (len(pq_ar), len(pq_en)))
+
 if _ONLY:
     _d = "/tmp/r217"
     os.makedirs(_d, exist_ok=True)

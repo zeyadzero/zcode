@@ -32,8 +32,20 @@ def prom_query(base, expr, timeout=8):
     """Instant query against /api/v1/query. Returns (cols, rows) or raises."""
     url = base.rstrip("/") + "/api/v1/query?" + urllib.parse.urlencode(
         {"query": expr})
-    with urllib.request.urlopen(url, timeout=timeout) as r:
-        data = json.loads(r.read().decode("utf-8", "replace"))
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as r:
+            data = json.loads(r.read().decode("utf-8", "replace"))
+    except urllib.error.HTTPError as e:
+        # Prometheus answers a rejected PromQL with 400 and the reason in the body. Reading
+        # only the status code showed «HTTP Error 400: Bad Request» and threw the reason
+        # away, which is the one thing the person needs (row 217, 13 Dec).
+        body = ""
+        try:
+            body = e.read().decode("utf-8", "replace")
+            detail = json.loads(body).get("error", "")
+        except Exception:
+            detail = body.strip()[:200]
+        raise RuntimeError("prometheus error: %s" % (detail or e))
     if data.get("status") != "success":
         raise RuntimeError("prometheus error: %s" % data.get("error", data))
     result = data["data"].get("result", [])
