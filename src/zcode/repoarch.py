@@ -111,13 +111,25 @@ def _resolve_py(dotted, rel_file, by_dotted, by_path):
     return by_dotted.get(dotted.split(".")[0])
 
 
-def scan(root, max_files=MAX_FILES):
+DEFAULT_EXCLUDE = ("node_modules", "__pycache__", "venv", ".venv", "dist", "build",
+                   "target", "vendor", "_vendor", "site-packages")
+
+
+def scan(root, max_files=MAX_FILES, exclude=(), include_defaults=True):
+    """Walk the tree and read what it can.
+
+    `exclude` adds folder names to skip on top of the defaults; the screen passes
+    what the owner typed, so a repo whose third-party code lives in `third_party`
+    or `extern` does not have to be read as part of the architecture (row 201:
+    the list used to be a constant in the code with no way to change it).
+    """
+    skip = set(exclude or ())
+    if include_defaults:
+        skip |= set(DEFAULT_EXCLUDE)
     files = []
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = sorted(d for d in dirnames
-                             if not d.startswith(".") and d not in
-                             ("node_modules", "__pycache__", "venv", ".venv", "dist", "build",
-                              "target", "vendor", "_vendor", "site-packages"))
+                             if not d.startswith(".") and d not in skip)
         for fn in sorted(filenames):
             files.append(os.path.relpath(os.path.join(dirpath, fn), root))
     files.sort()
@@ -227,12 +239,12 @@ def looks_like_url(s):
     return bool(re.match(r"^(https?://|git@)", s.strip())) or s.strip().endswith(".git")
 
 
-def scan_target(target):
+def scan_target(target, exclude=()):
     target = target.strip()
     if not looks_like_url(target):
         if not os.path.isdir(target):
             raise ValueError(T("not a folder: %s | مش مجلد: %s" % (target, target)))
-        out = scan(target)
+        out = scan(target, exclude=exclude)
         out["source"] = os.path.basename(os.path.abspath(target)) or target
         return out
     tmp = tempfile.mkdtemp(prefix="zcode-arch-")
@@ -241,7 +253,7 @@ def scan_target(target):
                            capture_output=True, text=True, timeout=180)
         if r.returncode != 0:
             raise ValueError((r.stderr or r.stdout or T("git clone failed | git clone فشل")).strip())
-        out = scan(tmp)
+        out = scan(tmp, exclude=exclude)
         out["source"] = os.path.basename(target.rstrip("/")).replace(".git", "")
         out["cloned"] = True
         return out

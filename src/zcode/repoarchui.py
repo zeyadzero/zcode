@@ -26,6 +26,12 @@ class RepoArchPage(QWidget):
         self.path_e = QLineEdit()
         self.path_e.setPlaceholderText("مسار مجلد أو رابط ريبو عام | a folder path or a public repo URL")
         row.addWidget(self.path_e, 1)
+        # row 201: the folders to skip were a constant in the code. The owner can
+        # add his own here, comma separated, on top of the defaults.
+        self.skip_e = QLineEdit()
+        self.skip_e.setPlaceholderText("استثناءات إضافية: extern, third_party | extra folders to skip")
+        self.skip_e.setToolTip(T("مجلدات تتشال من القراءة، مفصولة بفاصلة | folders to skip, comma separated"))
+        row.addWidget(self.skip_e)
         self.browse_b = QPushButton("افتح مجلد | browse")
         self.draw_b = QPushButton("ارسم | draw")
         self.draw_b.setObjectName("accent")
@@ -76,7 +82,8 @@ class RepoArchPage(QWidget):
         from PyQt5.QtWidgets import QApplication
         QApplication.processEvents()
         try:
-            model = scan_target(target)
+            extra = [x.strip() for x in self.skip_e.text().split(",") if x.strip()]
+            model = scan_target(target, exclude=extra)
         except Exception as e:
             self.scene.clear()
             self.scene.boxes, self.scene.edges = {}, []
