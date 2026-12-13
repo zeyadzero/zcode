@@ -35,12 +35,56 @@ jobs:
           Write-Host "installer version: $ver"
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVersion=$ver" packaging\windows\zcode.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed with $LASTEXITCODE" }
+      # Row 287: the deciding question is not whether the exe builds, it is
+      # whether it opens on a Windows machine that is not Zeyad's. The runner is
+      # the first such machine we have. A failure here is data, not a broken
+      # build, so the step is allowed to fail and its files still upload.
+      - name: run it on the runner and look at the window
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $proj = Join-Path $PWD "proj"
+          New-Item -ItemType Directory -Force $proj | Out-Null
+          Set-Content -Path (Join-Path $proj "hello.py") -Value "print('hi')"
+          $exe = Join-Path $PWD "dist\ZCode\ZCode.exe"
+          $log = Join-Path $PWD "run.txt"
+          "--- launching $exe on $proj" | Tee-Object -FilePath $log -Append
+          $p = Start-Process -FilePath $exe -ArgumentList $proj -PassThru `
+            -RedirectStandardError (Join-Path $PWD "err.txt") -RedirectStandardOutput (Join-Path $PWD "out.txt")
+          Start-Sleep -Seconds 40
+          $alive = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+          if ($alive) {
+            "--- alive after 40s: id=$($alive.Id) title=[$($alive.MainWindowTitle)] responding=$($alive.Responding)" | Tee-Object -FilePath $log -Append
+          } else {
+            "--- the process is gone after 40s" | Tee-Object -FilePath $log -Append
+          }
+          "--- every window on the runner" | Tee-Object -FilePath $log -Append
+          Get-Process | Where-Object { $_.MainWindowTitle } |
+            ForEach-Object { "  $($_.ProcessName): $($_.MainWindowTitle)" } | Tee-Object -FilePath $log -Append
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+          "--- screen $($b.Width)x$($b.Height)" | Tee-Object -FilePath $log -Append
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save((Join-Path $PWD "shot.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+          "--- stderr" | Tee-Object -FilePath $log -Append
+          if (Test-Path (Join-Path $PWD "err.txt")) { Get-Content (Join-Path $PWD "err.txt") | Tee-Object -FilePath $log -Append }
+          "--- the app's own error log" | Tee-Object -FilePath $log -Append
+          $applog = Join-Path $env:USERPROFILE ".cache\z-code\last-error.log"
+          if (Test-Path $applog) { Get-Content $applog | Tee-Object -FilePath $log -Append } else { "  none written" | Tee-Object -FilePath $log -Append }
+          if ($alive) { Stop-Process -Id $p.Id -Force }
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: zcode-windows
           path: |
             dist/ZCode
             Output/*.exe
+            run.txt
+            err.txt
+            out.txt
+            shot.png
 
 # re-registered 13 Dec 13:22: a workflow file that existed before the token could
 # write one is not picked up until it changes on the default branch.
