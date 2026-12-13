@@ -78,6 +78,18 @@ jobs:
           $g = [System.Drawing.Graphics]::FromImage($bmp)
           $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
           $bmp.Save((Join-Path $PWD "shot.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+          # Row 278: a tab with a title is not a working terminal. Type into the
+          # app's own window and photograph whatever the screen shows afterwards.
+          $ws = New-Object -ComObject WScript.Shell
+          $null = $ws.AppActivate($p.Id)
+          Start-Sleep -Seconds 3
+          $ws.SendKeys("echo ZCODE-EXE-OK{ENTER}")
+          Start-Sleep -Seconds 8
+          $bmp2 = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          $g2 = [System.Drawing.Graphics]::FromImage($bmp2)
+          $g2.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp2.Save((Join-Path $PWD "shot-typed.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+          "--- typed echo ZCODE-EXE-OK into the window; shot-typed.png is what the screen showed" | Tee-Object -FilePath $log -Append
           "--- stderr" | Tee-Object -FilePath $log -Append
           if (Test-Path (Join-Path $PWD "err.txt")) { Get-Content (Join-Path $PWD "err.txt") | Tee-Object -FilePath $log -Append }
           "--- the app's own error log" | Tee-Object -FilePath $log -Append
@@ -95,6 +107,7 @@ jobs:
             err.txt
             out.txt
             shot.png
+            shot-typed.png
 
 # re-registered 13 Dec 13:22: a workflow file that existed before the token could
 # write one is not picked up until it changes on the default branch.
