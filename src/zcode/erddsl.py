@@ -54,6 +54,9 @@ class DslError(Exception):
 #   // @pos users 60 120
 _POS_RE = re.compile(r"""^\s*//\s*@pos\s+(\S+)\s+(-?[0-9]+(?:\.[0-9]+)?)\s+(-?[0-9]+(?:\.[0-9]+)?)\s*$""")
 
+# TableGroup: DBML's way of naming a set of tables as one block
+_GROUP_RE = re.compile(r"""^\s*TableGroup\s+(\S+)\s*\{\s*$""", re.IGNORECASE)
+
 _NOTE_RE = re.compile(r"""^\s*Note\s*:\s*(?:'([^']*)'|"([^"]*)"|(\S.*))?\s*$""", re.IGNORECASE)
 
 
@@ -102,6 +105,9 @@ def parse(text):
     """
     tables = {}
     notes = {}                # table -> note text, DBML's table-level Note
+    groups = {}               # group name -> [tables]
+    group_at = {}             # group name -> line number
+    cur_group = None
     positions = {}            # table -> (x, y) from a // @pos line
     pos_at = {}               # table -> line number of that @pos, for the error
     order = []
@@ -120,6 +126,18 @@ def parse(text):
         if not line.strip():
             continue
         if current is None:
+            m = _GROUP_RE.match(line)
+            if m:
+                cur_group = m.group(1)
+                groups[cur_group] = []
+                group_at[cur_group] = lineno
+                continue
+            if cur_group is not None:
+                if line.strip().startswith("}"):
+                    cur_group = None
+                    continue
+                groups[cur_group].append(line.strip())
+                continue
             m = _TABLE_RE.match(line)
             if m:
                 current = m.group(1)
@@ -216,11 +234,16 @@ def parse(text):
             continue          # the same edge written twice (column flag + Ref line)
         seen.add(key)
         resolved.append((t2, c, rt2, rc, rel))
+    for _g, _mem in groups.items():
+        for _t in _mem:
+            if _t not in tables:
+                raise DslError(group_at[_g], 1,
+                               "TableGroup %r names unknown table %r" % (_g, _t))
     for _t, _ln in pos_at.items():
         if _t not in tables:
             raise DslError(_ln, 1, "@pos names unknown table %r" % _t)
     return {"tables": tables, "order": order, "fks": resolved, "aliases": aliases,
-            "notes": notes, "positions": positions}
+            "notes": notes, "positions": positions, "groups": groups}
 
 
 def many_to_many(model):

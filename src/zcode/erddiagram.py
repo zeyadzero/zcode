@@ -125,7 +125,7 @@ class ErdDslPage(QWidget):
                 _b.setPos(_x, _y)
         if _pos:
             self.scene.update_edges()
-            set_textT(self.status, "")
+        self.scene.show_groups(model.get("groups") or {})
         self.fit()
         n_cols = sum(len(c) for c in cols.values())
         set_textT(self.status,

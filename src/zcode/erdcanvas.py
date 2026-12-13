@@ -137,6 +137,37 @@ class TableBox(QGraphicsItem):
         super().mouseDoubleClickEvent(ev)
 
 
+class GroupFrame(QGraphicsItem):
+    """A dashed box around a TableGroup, with the group's name at its top.
+
+    Row 197: the DSL can name a set of tables as one block. A name that is only
+    in the text is a comment; this draws it, so the grouping is visible on the
+    canvas the same way the notes are.
+    """
+
+    def __init__(self, name, rect):
+        super().__init__()
+        self.name = name
+        self._rect = rect
+        self.setZValue(-1)
+
+    def boundingRect(self):
+        return self._rect
+
+    def paint(self, p, opt, widget=None):
+        pal = _pal()
+        p.setPen(QPen(pal["border"], 1, Qt.DashLine))
+        p.setBrush(Qt.NoBrush)
+        p.drawRoundedRect(self._rect, 10, 10)
+        f = QFont(p.font())
+        f.setBold(True)
+        p.setFont(f)
+        p.setPen(pal["fg"])
+        p.drawText(QRectF(self._rect.left() + 12, self._rect.top() + 4,
+                          self._rect.width() - 24, 20),
+                   Qt.AlignLeft | Qt.AlignVCenter, self.name)
+
+
 class Edge(QGraphicsItem):
     def __init__(self, src_box, col, dst_box, ref_col):
         super().__init__()
@@ -293,6 +324,7 @@ class ErdScene(QGraphicsScene):
         self._columns = {}
         self._fks = []
         self.m2m = []
+        self.group_frames = []
         self.backend = None
 
     def load(self, backend, conn_key):
@@ -345,6 +377,24 @@ class ErdScene(QGraphicsScene):
         except Exception:
             pass
         self.update_edges()
+
+    def show_groups(self, groups):
+        """Draw one dashed frame per TableGroup, around the boxes it names."""
+        for it in getattr(self, "group_frames", []):
+            self.removeItem(it)
+        self.group_frames = []
+        for name, members in (groups or {}).items():
+            rect = QRectF()
+            for m in members:
+                b = self.boxes.get(m)
+                if b is not None:
+                    rect = rect.united(b.sceneBoundingRect())
+            if rect.isNull():
+                continue
+            rect = rect.adjusted(-26, -34, 26, 26)
+            gf = GroupFrame(name, rect)
+            self.addItem(gf)
+            self.group_frames.append(gf)
 
     def update_edges(self):
         for e in self.edges:
