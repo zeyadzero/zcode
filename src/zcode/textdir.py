@@ -68,7 +68,9 @@ def apply_block_directions(widget):
             if d:
                 cur = d
             elif cur is None:
-                cur = "ltr"     # nothing above it: the document's own default
+                # nothing above it: an empty page takes the widget's direction, so
+                # an Arabic window shows its Arabic placeholder the right way round
+                cur = "rtl" if widget.layoutDirection() == Qt.RightToLeft else "ltr"
             want = Qt.RightToLeft if cur == "rtl" else Qt.LeftToRight
             fmt = block.blockFormat()
             if fmt.layoutDirection() != want:
