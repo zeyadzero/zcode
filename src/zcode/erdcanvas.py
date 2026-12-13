@@ -25,6 +25,7 @@ from .i18n import T
 TITLE_H = 24
 ROW_H = 18
 NOTE_H = 22          # one elided line for the table note
+IDX_H = 15           # one line per index in the indexes block
 BOX_W = 200
 def _on_accent():
     from .theme import is_dark, ui, _CURRENT, DEFAULT_THEME
@@ -58,7 +59,8 @@ def _save_layout(conn_key, positions):
 
 
 class TableBox(QGraphicsItem):
-    def __init__(self, name, columns, fks_for, scene_ref, note=None, enums=None):
+    def __init__(self, name, columns, fks_for, scene_ref, note=None, enums=None,
+                 indexes=None):
         """columns: [(name, type, notnull, pk)]; fks_for: {(col): (ref_table, ref_col)}
 
         note: the table's own Note from the text (DBML's table-level Note). It is
@@ -74,7 +76,11 @@ class TableBox(QGraphicsItem):
         # row 197: a column whose type is an enum shows the values it can hold,
         # because "status" alone does not tell you what a status can be
         self.enums = dict(enums or {})
+        # row 197: the indexes block, drawn as one line each so a composite key is
+        # visible as a key and not as two unrelated columns
+        self.indexes = list(indexes or [])
         self.h = TITLE_H + ROW_H * max(1, len(columns))
+        self.h += IDX_H * len(self.indexes)
         if self.note:
             self.h += NOTE_H
         self.setFlags(QGraphicsItem.ItemIsMovable | QGraphicsItem.ItemIsSelectable
@@ -92,6 +98,17 @@ class TableBox(QGraphicsItem):
 
     def title_center(self):
         return self.scenePos() + QPointF(0, TITLE_H / 2)
+
+    def index_labels(self):
+        """One line per index: PK / UQ / IDX, the columns, and a name if it has one."""
+        out = []
+        for ix in self.indexes:
+            tag = "PK" if ix.get("pk") else ("UQ" if ix.get("unique") else "IDX")
+            cols = ix.get("cols") or []
+            shown = cols[0] if len(cols) == 1 else "(%s)" % ", ".join(cols)
+            nm = ix.get("name")
+            out.append("%s  %s%s" % (tag, shown, ("  " + nm) if nm else ""))
+        return out
 
     def column_label(self, cn, typ, nn, pk):
         """The text this column's row draws, kept in one place for the test."""
@@ -123,8 +140,19 @@ class TableBox(QGraphicsItem):
             p.setPen(pal["fg"])
             p.drawText(QRectF(4, y, BOX_W - 8, ROW_H), Qt.AlignVCenter,
                        self.column_label(cn, typ, nn, pk))
+        if self.indexes:
+            f3 = QFont(p.font())
+            f3.setPointSizeF(max(6.5, f3.pointSizeF() - 1.5))
+            p.setFont(f3)
+            p.setPen(pal["fg"])
+            y0 = TITLE_H + ROW_H * max(1, len(self.columns))
+            for i, line in enumerate(self.index_labels()):
+                p.drawText(QRectF(6, y0 + IDX_H * i, BOX_W - 12, IDX_H),
+                           Qt.AlignVCenter | Qt.TextSingleLine, line)
+            f.setBold(False)
+            p.setFont(f)
         if self.note:
-            y = TITLE_H + ROW_H * max(1, len(self.columns))
+            y = TITLE_H + ROW_H * max(1, len(self.columns)) + IDX_H * len(self.indexes)
             p.setPen(QPen(pal["border"], 1, Qt.DashLine))
             p.drawLine(QPointF(6, y), QPointF(BOX_W - 6, y))
             f2 = QFont(p.font())
@@ -366,7 +394,8 @@ class ErdScene(QGraphicsScene):
         for i, t in enumerate(tables):
             box = TableBox(t, self._columns.get(t, []), fk_cols.get(t, {}), self,
                            note=getattr(self, "_notes", {}).get(t),
-                           enums=getattr(self, "_enums", {}))
+                           enums=getattr(self, "_enums", {}),
+                           indexes=getattr(self, "_indexes", {}).get(t, []))
             if t in saved:
                 box.setPos(saved[t][0], saved[t][1])
             else:

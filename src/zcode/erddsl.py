@@ -56,6 +56,14 @@ _POS_RE = re.compile(r"""^\s*//\s*@pos\s+(\S+)\s+(-?[0-9]+(?:\.[0-9]+)?)\s+(-?[0
 
 # TableGroup: DBML's way of naming a set of tables as one block
 # enum: DBML's named set of values
+# indexes block inside a table:
+#   indexes {
+#     (a, b) [pk]
+#     c [unique, name: idx_c]
+#   }
+_IDX_START = re.compile(r"""^\s*indexes\s*\{\s*$""", re.IGNORECASE)
+_IDX_ENTRY = re.compile(r"""^\s*(\([^)]*\)|\S+)\s*(?:\[([^\]]*)\])?\s*$""")
+
 _ENUM_RE = re.compile(r"""^\s*enum\s+(\S+)\s*\{\s*$""", re.IGNORECASE)
 
 _GROUP_RE = re.compile(r"""^\s*TableGroup\s+(\S+)\s*\{\s*$""", re.IGNORECASE)
@@ -108,6 +116,8 @@ def parse(text):
     """
     tables = {}
     notes = {}                # table -> note text, DBML's table-level Note
+    indexes = {}              # table -> [ {cols, pk, unique, name, line} ]
+    cur_idx = None            # table whose indexes block is open
     enums = {}                # enum name -> [values]
     enum_at = {}              # enum name -> line
     cur_enum = None
@@ -181,6 +191,27 @@ def parse(text):
             raise DslError(lineno, len(line) - len(line.lstrip()) + 1,
                            "expected 'Table <name> {' or 'Ref: a.col > b.col'")
         # inside a table body
+        if cur_idx is not None:
+            if line.strip().startswith("}"):
+                cur_idx = None
+                continue
+            mi = _IDX_ENTRY.match(line)
+            if not mi:
+                raise DslError(lineno, 1, "expected an index entry: 'col' or '(a, b) [pk]'")
+            _cols = [c.strip() for c in mi.group(1).strip("() ").split(",") if c.strip()]
+            _flags = [f.strip().lower() for f in (mi.group(2) or "").split(",") if f.strip()]
+            _nm = None
+            for _f in _flags:
+                if _f.startswith("name:"):
+                    _nm = _f.split(":", 1)[1].strip()
+            indexes.setdefault(cur_idx, []).append(
+                {"cols": _cols, "pk": "pk" in _flags, "unique": "unique" in _flags,
+                 "name": _nm, "line": lineno})
+            continue
+        if _IDX_START.match(line):
+            cur_idx = current
+            indexes.setdefault(current, [])
+            continue
         mnote = _NOTE_RE.match(line)
         if mnote:
             _g1, _g2, _g3 = mnote.groups()
@@ -266,9 +297,17 @@ def parse(text):
     for _t, _ln in pos_at.items():
         if _t not in tables:
             raise DslError(_ln, 1, "@pos names unknown table %r" % _t)
+    for _t, _lst in indexes.items():
+        for _e in _lst:
+            for _c in _e["cols"]:
+                if _c not in [x["name"] for x in tables.get(_t, [])]:
+                    raise DslError(_e["line"], 1,
+                                   "index names unknown column %s.%s" % (_t, _c))
+    if cur_idx is not None:
+        raise DslError(1, 1, "an indexes block is never closed with '}'")
     return {"tables": tables, "order": order, "fks": resolved, "aliases": aliases,
             "notes": notes, "positions": positions, "groups": groups,
-            "enums": enums}
+            "enums": enums, "indexes": indexes}
 
 
 def many_to_many(model):
