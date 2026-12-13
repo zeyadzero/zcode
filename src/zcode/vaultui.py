@@ -71,6 +71,31 @@ class _PageTree(QTreeWidget):
             self.page_dropped.emit(a, b)
 
 
+_RTL_BLOCKS = ((0x0590, 0x08FF), (0xFB1D, 0xFDFF), (0xFE70, 0xFEFF))
+_LTR_BLOCKS = ((0x0041, 0x005A), (0x0061, 0x007A), (0x00C0, 0x024F),
+               (0x0370, 0x03FF), (0x0400, 0x04FF))
+
+
+def first_strong_direction(text):
+    """'rtl', 'ltr', or None when the line carries no strong character.
+
+    The first strong character decides, which is what a reader does: a line that
+    starts with an Arabic word is an Arabic line even when it ends with a path,
+    and a line that starts with `def` is Latin even when it ends with a comment in
+    Arabic. Digits, punctuation, spaces and the markdown markers are neutral and
+    say nothing about the line, so they inherit from the line above.
+    """
+    for ch in text or "":
+        o = ord(ch)
+        for lo, hi in _RTL_BLOCKS:
+            if lo <= o <= hi:
+                return "rtl"
+        for lo, hi in _LTR_BLOCKS:
+            if lo <= o <= hi:
+                return "ltr"
+    return None
+
+
 class _NoteEditor(QTextEdit):
     """The notes source editor (row 227, his decision 13 Dec 12:37: this widget
     only). A QTextEdit, not a QPlainTextEdit, because a plain editor lays the
@@ -99,10 +124,43 @@ class _NoteEditor(QTextEdit):
         self.setAcceptRichText(False)
         self.setLineWrapMode(QTextEdit.WidgetWidth)
         self.setTabChangesFocus(False)
+        self._setting_directions = False
         self._handle_block = None
         self._drag_from = None
         self.set_ltr_source()
         self.viewport().setMouseTracking(True)   # the handle follows the mouse, not a press
+        self.textChanged.connect(self.apply_block_directions)
+
+    def apply_block_directions(self):
+        """Give every block the direction its own text carries (row 227).
+
+        The widget lays out per block, so the direction in a block's own format is
+        the direction on the screen. Nothing wrote it before this: the document
+        default was the only direction in the note. A line with no strong
+        character of its own keeps the direction of the line above it, so a list
+        of numbers under an Arabic sentence stays an Arabic block.
+        """
+        if self._setting_directions:
+            return
+        self._setting_directions = True
+        try:
+            doc = self.document()
+            cur = None
+            for i in range(doc.blockCount()):
+                block = doc.findBlockByNumber(i)
+                d = first_strong_direction(block.text())
+                if d:
+                    cur = d
+                elif cur is None:
+                    cur = "ltr"     # nothing above it: the document's own default
+                want = Qt.RightToLeft if cur == "rtl" else Qt.LeftToRight
+                fmt = block.blockFormat()
+                if fmt.layoutDirection() != want:
+                    fmt.setLayoutDirection(want)
+                    cur_text = QTextCursor(block)
+                    cur_text.setBlockFormat(fmt)
+        finally:
+            self._setting_directions = False
 
     def set_ltr_source(self):
         """The editor shows source, always left to right - Zeyad's decision, 10 Dec 03:29.
