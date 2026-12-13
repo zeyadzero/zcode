@@ -6,9 +6,9 @@ matter (a typed column, a filter, a relation) are tested without a screen and th
 file is small enough to read in one sitting.
 """
 from PyQt5.QtCore import Qt
-from PyQt5.QtWidgets import (QComboBox, QHBoxLayout, QHeaderView, QLabel,
-                             QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout,
-                             QWidget)
+from PyQt5.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout,
+                             QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton,
+                             QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from . import pages
 from .mdvault import parse_properties
@@ -36,6 +36,7 @@ class DatabaseView(QWidget):
         top.addWidget(self.count)
         top.addStretch(1)
         self.add_btn = QPushButton(T("New row | صف جديد"))
+        self.add_btn.clicked.connect(self.new_row)
         top.addWidget(self.add_btn)
         lay.addLayout(top)
         self.table = QTableWidget(0, 0)
@@ -51,6 +52,18 @@ class DatabaseView(QWidget):
             return {}
         views = self.data.get("views") or []
         return views[idx] if idx < len(views) else {}
+
+    def new_row(self):
+        d = NewRowDialog(self.data.get("columns") or [], self)
+        if d.exec_() != QDialog.Accepted:
+            return None
+        try:
+            row = _add_row(self.vault, self.rel, d.values())
+        except ValueError as e:
+            self.count.setText(str(e))
+            return None
+        self.refresh()
+        return row
 
     def refresh(self):
         self.data = pages.db_load(self.vault, self.rel)
@@ -98,3 +111,55 @@ def is_database(vault, rel):
         return False
     props = parse_properties(text)
     return str(props.get("type") or "").lower() == "database"
+
+
+class NewRowDialog(QDialog):
+    """One field per column, of the shape the column's type needs.
+
+    A relation column is not offered here: a link is picked from the other
+    database's rows, and typing an id is exactly the mistake the table avoids.
+    """
+
+    def __init__(self, columns, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(T("New row | صف جديد"))
+        self.columns = [c for c in columns if c.get("type") != "relation"]
+        form = QFormLayout(self)
+        self.fields = {}
+        for c in self.columns:
+            kind = c.get("type")
+            if kind == "checkbox":
+                w = QCheckBox()
+            elif kind == "select":
+                w = QComboBox()
+                w.addItems([str(o) for o in (c.get("options") or [])])
+            else:
+                w = QLineEdit()
+            self.fields[c["name"]] = w
+            form.addRow(QLabel(str(c.get("name"))), w)
+        box = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        box.accepted.connect(self.accept)
+        box.rejected.connect(self.reject)
+        form.addRow(box)
+
+    def values(self):
+        out = {}
+        for name, w in self.fields.items():
+            if isinstance(w, QCheckBox):
+                out[name] = w.isChecked()
+            elif isinstance(w, QComboBox):
+                out[name] = w.currentText()
+            else:
+                text = w.text().strip()
+                if text:
+                    out[name] = text
+        return out
+
+
+def _add_row(vault, rel, values):
+    """Add a row from the dialog and return it, or None when the layer refuses it.
+
+    A refusal is the layer's job (a number column with a word in it), and the
+    dialog closes only after it: a dialog that closes first loses what was typed.
+    """
+    return pages.db_add_row(vault, rel, values)

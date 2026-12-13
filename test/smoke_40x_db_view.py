@@ -94,7 +94,35 @@ try:
     check("a dead relation id reads as deleted, not as an id",
           any("محذوف" in n for n in names), str(names))
 
+    # the new-row dialog: one field per column, and the row lands in the store
+    d = pagesdb.NewRowDialog(pages.db_load(vault, rel)["columns"])
+    check("the dialog has a field per column, and none for a relation",
+          sorted(d.fields) == ["Points", "Shipped", "Status", "Title"], str(sorted(d.fields)))
+    d.fields["Title"].setText("Ship the frame")
+    d.fields["Points"].setText("4")
+    d.fields["Status"].setCurrentText("todo")
+    d.fields["Shipped"].setChecked(True)
+    row = pagesdb._add_row(vault, rel, d.values())
+    check("the dialog's values become a real row",
+          row is not None and len(pages.db_load(vault, rel)["rows"]) == 4,
+          str(len(pages.db_load(vault, rel)["rows"])))
+    check("the checkbox column keeps a real boolean",
+          [r for r in pages.db_load(vault, rel)["rows"] if r["id"] == row["id"]][0]["Shipped"] is True)
+    bad = pagesdb.NewRowDialog(pages.db_load(vault, rel)["columns"])
+    bad.fields["Title"].setText("bad row")
+    bad.fields["Points"].setText("five")
+    refused = False
+    try:
+        pagesdb._add_row(vault, rel, bad.values())
+    except ValueError:
+        refused = True
+    check("a word in a number column is refused by the layer, not stored", refused)
+
+    w.view_box.setCurrentIndex(0)
+    w.refresh()
     app.processEvents()
+    check("the table shows the row the dialog added",
+          w.table.rowCount() == 4, str(w.table.rowCount()))
     w.grab().save("/downloads/reports/r40-db-table-raw.png")
     print("saved /downloads/reports/r40-db-table-raw.png")
 finally:
