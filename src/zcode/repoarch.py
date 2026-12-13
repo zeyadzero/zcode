@@ -348,6 +348,27 @@ def scan(root, max_files=MAX_FILES, exclude=(), include_defaults=True):
             "module_files": {n: len(fs) for n, fs in modules.items()}}
 
 
+# row 201: the layer view. The rule is the folder's name, written down so the
+# owner can disagree with it - it is a reading of the tree, not a guess at design.
+LAYER_WORDS = (
+    ("presentation", ("ui", "view", "views", "frontend", "front", "pages", "components",
+                      "widgets", "screens", "templates", "static", "assets")),
+    ("domain", ("service", "services", "domain", "core", "app", "application", "usecase",
+                "usecases", "handlers", "controllers", "api", "routes")),
+    ("data", ("db", "database", "repo", "repos", "repository", "store", "stores", "model",
+              "models", "dao", "data", "migrations", "schema", "orm", "persistence")),
+)
+
+
+def layer_of(module_name):
+    """Which layer a module reads as, from the words in its path. None = unclassified."""
+    words = [w for w in re.split(r"[\\/._-]+", module_name.lower()) if w]
+    for layer, keys in LAYER_WORDS:
+        if any(w in keys for w in words):
+            return layer
+    return None
+
+
 def looks_like_url(s):
     return bool(re.match(r"^(https?://|git@)", s.strip())) or s.strip().endswith(".git")
 

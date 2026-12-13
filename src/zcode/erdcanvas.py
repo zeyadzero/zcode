@@ -76,6 +76,9 @@ class TableBox(QGraphicsItem):
         # row 197: a column whose type is an enum shows the values it can hold,
         # because "status" alone does not tell you what a status can be
         self.enums = dict(enums or {})
+        # row 201: an optional layer colour for the title bar, set by the repo map
+        # when the owner asks for the layer view. None keeps every other page as is.
+        self.layer_color = None
         # row 197: the indexes block, drawn as one line each so a composite key is
         # visible as a key and not as two unrelated columns
         self.indexes = list(indexes or [])
@@ -124,7 +127,7 @@ class TableBox(QGraphicsItem):
         r = self.boundingRect()
         sel = self.isSelected()
         p.setPen(QPen(pal["hi"] if sel else pal["border"], 2 if sel else 1))
-        p.setBrush(pal["hi"])
+        p.setBrush(self.layer_color if self.layer_color is not None else pal["hi"])
         p.drawRect(QRectF(0, 0, BOX_W, TITLE_H))
         p.setBrush(pal["base"])
         p.drawRect(QRectF(0, TITLE_H, BOX_W, self.h - TITLE_H))

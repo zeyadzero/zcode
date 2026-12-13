@@ -39,11 +39,13 @@ class RepoArchPage(QWidget):
         self.svg_b = QPushButton("SVG")
         self.fit_b = QPushButton("ملاءمة | fit")
         # row 201: isolate one module and what it talks to, and a way back
+        self.layers_b = QPushButton("طبقات | layers")
+        self.layers_b.setCheckable(True)
         self.save_b = QPushButton("احفظ التخطيط | save layout")
         self.iso_b = QPushButton("اعزل المحدد | isolate")
         self.all_b = QPushButton("الكل | show all")
         for w in (self.browse_b, self.draw_b, self.png_b, self.svg_b, self.fit_b,
-                  self.iso_b, self.all_b, self.save_b):
+                  self.iso_b, self.all_b, self.save_b, self.layers_b):
             row.addWidget(w)
         lay.addLayout(row)
         self.status = QLabel("")
@@ -71,9 +73,32 @@ class RepoArchPage(QWidget):
         self.fit_b.clicked.connect(self.fit)
         self.iso_b.clicked.connect(self.isolate_selected)
         self.save_b.clicked.connect(self.save_layout)
+        self.layers_b.toggled.connect(self.show_layers)
         self.all_b.clicked.connect(self.show_all)
         self.path_e.returnPressed.connect(self.draw)
         set_textT(self.status, "اكتب مسار مجلد أو رابط ريبو واضغط ارسم | type a folder path or a repo URL and press draw")
+
+    # row 201: the layer view. Colours come from the words in the module path, by
+    # the rule in repoarch.LAYER_WORDS, and the line says which rule was used.
+    LAYER_COLORS = {"presentation": "#2f6fbf", "domain": "#2f8f5f", "data": "#a8542f"}
+
+    def show_layers(self, on):
+        from .repoarch import layer_of
+        from PyQt5.QtGui import QColor
+        counts = {}
+        for name, box in self.scene.boxes.items():
+            lay = layer_of(name) if on else None
+            box.layer_color = QColor(self.LAYER_COLORS[lay]) if lay in self.LAYER_COLORS else None
+            if lay:
+                counts[lay] = counts.get(lay, 0) + 1
+            box.update()
+        if not on:
+            set_textT(self.status, "الطبقات مقفولة | layers off")
+            return False
+        said = " · ".join("%s %d" % (k, v) for k, v in sorted(counts.items()))
+        set_textT(self.status, "طبقات من أسماء المجلدات: %s · غير مصنّف %d | layers from folder names: %s"
+                  % (said or "مفيش", len(self.scene.boxes) - sum(counts.values()), said or "none"))
+        return True
 
     def save_layout(self):
         """Keep where the boxes are, for this repo and no other."""
