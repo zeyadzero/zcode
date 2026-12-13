@@ -583,6 +583,57 @@ ar_hay += "\n" + clean("\n".join(pq_ar))
 en_hay += "\n" + clean("\n".join(pq_en))
 print("   stage 13 added %d Arabic and %d English texts" % (len(pq_ar), len(pq_en)))
 
+# ---- stage 14: the table designer's placeholders and headers ----
+td_ar, td_en = [], []
+try:
+    from zcode.dbtabledesign import EditTableDialog as _ETD
+
+    class _SB(object):
+        kind = "PostgreSQL"
+
+        def execute(self, *a, **k):
+            return [], []
+
+    for lang, bucket in (("ar", td_ar), ("en", td_en)):
+        w.set_language(lang); app.processEvents()
+        _d = _ETD(_SB(), "shop_orders"); _d.resize(760, 560); _d.show(); app.processEvents()
+        for _le in (_d.idx_method, _d.idx_name, _d.idx_cols, _d.idx_where, _d.new_name):
+            add_text(bucket, _le.placeholderText())
+        add_text(bucket, _d.cols.horizontalHeaderItem(0).text())
+        add_text(bucket, _d.idxs.horizontalHeaderItem(0).text())
+        print("   stage 14: %s designer -> %r" % (lang, _d.idx_method.placeholderText()))
+        _d.close()
+except Exception as e:
+    print("   stage 14: the table designer could not be built (%s: %s)" % (type(e).__name__, e))
+ar_hay += "\n" + clean("\n".join(td_ar))
+en_hay += "\n" + clean("\n".join(td_en))
+print("   stage 14 added %d Arabic and %d English texts" % (len(td_ar), len(td_en)))
+
+# ---- stage 15: the IaC cost line, from the panel's own arithmetic ----
+iac_ar, iac_en = [], []
+try:
+    from zcode.iacpanel import IaCPanel as _IAC
+    for lang, bucket in (("ar", iac_ar), ("en", iac_en)):
+        w.set_language(lang); app.processEvents()
+        _ip = _IAC(); _ip.resize(1000, 700); _ip.show(); app.processEvents()
+        _ip.cost_table.setRowCount(3)
+        for _r, (_nm, _pr, _ct, _hr) in enumerate((("web", "0.0116", "2", "730"),
+                                                  ("db", "0.068", "1", "730"),
+                                                  ("bad", "n/a", "1", "730"))):
+            from PyQt5.QtWidgets import QTableWidgetItem as _TWI
+            for _c, _v in enumerate((_nm, _pr, _ct, _hr)):
+                _ip.cost_table.setItem(_r, _c, _TWI(_v))
+        _ip._calc_cost()
+        app.processEvents()
+        add_text(bucket, _ip.cost_out.text())
+        print("   stage 15: %s cost -> %r" % (lang, _ip.cost_out.text()))
+        _ip.close()
+except Exception as e:
+    print("   stage 15: the IaC cost line could not be driven (%s: %s)" % (type(e).__name__, e))
+ar_hay += "\n" + clean("\n".join(iac_ar))
+en_hay += "\n" + clean("\n".join(iac_en))
+print("   stage 15 added %d Arabic and %d English texts" % (len(iac_ar), len(iac_en)))
+
 if _ONLY:
     _d = "/tmp/r217"
     os.makedirs(_d, exist_ok=True)

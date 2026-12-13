@@ -207,8 +207,13 @@ class IaCPanel(QWidget):
                 total += price * cnt * hrs * 30.4375
             except (AttributeError, ValueError):
                 bad += 1
-        note = " (%d row(s) skipped)" % bad if bad else ""
-        set_textT(self.cost_out, "~$%.2f / month%s | ~$%.2f / شهر%s" % (total, note, total, note))
+        # the note lives on each side of the pair, not inside it: a resolved note inside a
+        # pair leaves Arabic on both halves, and then T() cannot tell which half to show
+        # (it printed both). Fixed at build time, one note per language.
+        note_en = " (%d row(s) skipped)" % bad if bad else ""
+        note_ar = " (متخطى: %d صف)" % bad if bad else ""
+        set_textT(self.cost_out,
+                  "~$%.2f / month%s | ~$%.2f / شهر%s" % (total, note_en, total, note_ar))
 
     def _inventory(self):
         w = QWidget()

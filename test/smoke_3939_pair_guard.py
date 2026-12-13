@@ -157,6 +157,14 @@ _lt.devices["R1"].routes.append(("10.9.0.0", "255.255.255.0", "10.1.0.2", "S"))
 _lt.devices["R2"].routes.append(("10.9.0.0", "255.255.255.0", "10.1.0.1", "S"))
 _ev_loop = _lt.ping("R1", "10.9.0.1")[1]
 
+class _StubBackend(object):
+    kind = "PostgreSQL"
+    def execute(self, *a, **k):
+        return [], []
+
+
+from zcode.dbtabledesign import EditTableDialog  # noqa: E402
+
 dp = DrawPanel()
 dp.resize(900, 600)
 dp.show()
@@ -171,6 +179,13 @@ for lang in ("ar", "en"):
     apply_language(dp, lang, app)
     app.processEvents()
     texts += menu_texts(dp_canvas._build_context_menu(None))
+    # the table designer is a dialog, so the window walk never reaches it: build it here
+    _td = EditTableDialog(_StubBackend(), "shop_orders")
+    apply_language(_td, lang, app)
+    _td.show()
+    app.processEvents()
+    deep(_td, texts)
+    _td.close()
     np = NetLabPanel()
     apply_language(np, lang, app)
     np.resize(1200, 800)
