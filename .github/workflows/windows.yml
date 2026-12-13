@@ -206,18 +206,32 @@ jobs:
           "--- AppActivate returned $ok" | Tee-Object -FilePath $log -Append
           Start-Sleep -Seconds 2
           Add-Type -AssemblyName System.Windows.Forms
-          [System.Windows.Forms.Cursor]::Position = New-Object System.Drawing.Point(400, 640)
           Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, int e);' -Name U -Namespace W
-          [W.U]::mouse_event(0x0002, 0, 0, 0, 0)
-          [W.U]::mouse_event(0x0004, 0, 0, 0, 0)
-          Start-Sleep -Seconds 2
-          $ws.SendKeys("python --version{ENTER}")
-          Start-Sleep -Seconds 8
-          $screen = ""
-          if (Test-Path $env:ZCODE_SCREEN_DUMP) { $screen = Get-Content $env:ZCODE_SCREEN_DUMP -Raw }
-          "--- the screen the app itself reports" | Tee-Object -FilePath $log -Append
-          $screen | Tee-Object -FilePath $log -Append
-          if ($screen -notmatch "Python 3\.") { $bad += "python --version did not come back on screen" }
+          # Row 304, run 49139724604: the click at (400,640) landed on the terminal's
+          # TAB STRIP, not on the view - the frame puts the strip at y=616 and the
+          # text at y=680..710 on a 1024x768 screen - so the keys never reached the
+          # tab. Click inside the text area, and check that the command's own text
+          # arrived before judging its answer, so "the keyboard never got there"
+          # and "the command ran and printed nothing" are different results.
+          function Click-Terminal([int]$y) {
+            [System.Windows.Forms.Cursor]::Position = New-Object System.Drawing.Point(400, $y)
+            [W.U]::mouse_event(0x0002, 0, 0, 0, 0)
+            [W.U]::mouse_event(0x0004, 0, 0, 0, 0)
+            Start-Sleep -Seconds 1
+          }
+          $typed = $false
+          foreach ($y in 690, 700, 675) {
+            Click-Terminal $y
+            $ws.SendKeys("python --version{ENTER}")
+            Start-Sleep -Seconds 6
+            $screen = ""
+            if (Test-Path $env:ZCODE_SCREEN_DUMP) { $screen = Get-Content $env:ZCODE_SCREEN_DUMP -Raw }
+            "--- after a click at (400,$y) the screen says:" | Tee-Object -FilePath $log -Append
+            $screen | Tee-Object -FilePath $log -Append
+            if ($screen -match "python --version") { $typed = $true; "--- the keys reached the tab at y=$y" | Tee-Object -FilePath $log -Append; break }
+          }
+          if (-not $typed) { $bad += "no click at 690/700/675 put the command line on screen: the keyboard never reached the tab" }
+          if ($typed -and $screen -notmatch "Python 3\.") { $bad += "the command line arrived but its answer did not" }
           Add-Type -AssemblyName System.Drawing
           $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
           $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
