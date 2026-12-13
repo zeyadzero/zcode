@@ -170,7 +170,7 @@ DEBUG_CMD = {
     ".sh": "bash -x '{f}'", ".bash": "bash -x '{f}'", ".zeroshell": "bash -x '{f}'",
     ".py": "python3 -m pdb '{f}'",
     ".js": "node inspect '{f}'", ".mjs": "node inspect '{f}'",
-    ".go": "dlv debug '{f}'",
+    ".go": "dlv attach 1 '{f}'",
     ".c": "gcc -g '{f}' -o /tmp/zcode-dbg && gdb -q -iex 'set pagination off' /tmp/zcode-dbg",
     ".cpp": "g++ -g '{f}' -o /tmp/zcode-dbg && gdb -q -iex 'set pagination off' /tmp/zcode-dbg",
     ".cc": "g++ -g '{f}' -o /tmp/zcode-dbg && gdb -q -iex 'set pagination off' /tmp/zcode-dbg",
