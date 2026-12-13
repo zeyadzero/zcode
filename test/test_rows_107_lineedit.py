@@ -156,6 +156,30 @@ out += sh.keys(b"\r", 0.8)
 check("Esc leaves the history picker without running a line",
       not out_line("R1:FILTERME").search(out), repr(out[-200:]))
 
+# --- the multi-candidate menu ------------------------------------------------
+# Two Tabs on "l" open a list of commands. What "Down moves the selection" means
+# is measured, not assumed: the candidate Enter takes without Down must differ
+# from the one it takes after Down.
+sh.keys(b"\x03", 0.4)
+out = sh.keys("l", 0.3) + sh.keys(b"\t", 0.5) + sh.keys(b"\t", 0.6)
+cands = set(re.findall(r"\b(l[a-z][a-z0-9-]{0,14})\b", out))
+check("two Tabs open a list of candidates", len(cands) >= 4, sorted(cands)[:8])
+
+sh.keys(b"\x03", 0.4)
+first = sh.keys("l", 0.3) + sh.keys(b"\t", 0.4) + sh.keys(b"\t", 0.5)
+first += sh.keys(b"\r", 0.6)                     # take whatever is highlighted
+taken_a = re.findall(r"»\s*([a-z][a-z0-9-]*)", first)
+sh.keys(b"\x03", 0.4)
+
+second = sh.keys("l", 0.3) + sh.keys(b"\t", 0.4) + sh.keys(b"\t", 0.5)
+second += sh.keys(b"\x1b[B", 0.5)                # Down moves the selection
+second += sh.keys(b"\r", 0.6)
+taken_b = re.findall(r"»\s*([a-z][a-z0-9-]*)", second)
+check("Down moves the selection, and Enter takes a different candidate",
+      bool(taken_a) and bool(taken_b) and taken_a[-1] != taken_b[-1],
+      "without Down %r, with Down %r" % (taken_a[-1:], taken_b[-1:]))
+sh.keys(b"\x03", 0.4)
+
 sh.close()
 
 bad = [r for r in results if not r[1]]
