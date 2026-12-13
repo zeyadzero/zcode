@@ -361,10 +361,15 @@ class ValidatePage(QWidget):
         b2 = QPushButton("YAML syntax check | فحص صيغة YAML")
         b2.clicked.connect(self.yaml_check)
         row.addWidget(b2)
+        # Row 309: ask whether jsonschema is installed without importing it.
+        # The import pulls in rfc3987_syntax and costs 2.16s, and it used to be
+        # paid while the window was being built for a page nobody had opened.
+        # find_spec answers the same question from the path without executing
+        # the module; the real import happens in validate(), on use.
         try:
-            import jsonschema  # noqa: F401
-            self._js = True
-        except ImportError:
+            import importlib.util as _ilu
+            self._js = _ilu.find_spec("jsonschema") is not None
+        except Exception:
             self._js = False
             row.addWidget(QLabel("(jsonschema missing: using built-in subset) | (jsonschema غير مثبّت: يُستخدم المدقق المدمج)"))
         row.addStretch(1)
