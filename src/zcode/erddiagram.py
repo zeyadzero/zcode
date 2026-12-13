@@ -103,6 +103,8 @@ class ErdDslPage(QWidget):
                       % (e.line, e.col, e.msg, e.line, e.col, e.msg))
             return False
         order, cols, fks, _fk_cols = to_canvas_model(model)
+        # the table notes travel with the model to the boxes (row 197)
+        self.scene._notes = model.get("notes", {})
         self.scene._all_tables = list(order)
         self.scene._columns = cols
         # erdcanvas draws (table, col, ref_table, ref_col); the relation glyph is ours

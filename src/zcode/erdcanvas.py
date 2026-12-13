@@ -24,6 +24,7 @@ from .i18n import T
 
 TITLE_H = 24
 ROW_H = 18
+NOTE_H = 22          # one elided line for the table note
 BOX_W = 200
 def _on_accent():
     from .theme import is_dark, ui, _CURRENT, DEFAULT_THEME
@@ -57,14 +58,22 @@ def _save_layout(conn_key, positions):
 
 
 class TableBox(QGraphicsItem):
-    def __init__(self, name, columns, fks_for, scene_ref):
-        """columns: [(name, type, notnull, pk)]; fks_for: {(col): (ref_table, ref_col)}"""
+    def __init__(self, name, columns, fks_for, scene_ref, note=None):
+        """columns: [(name, type, notnull, pk)]; fks_for: {(col): (ref_table, ref_col)}
+
+        note: the table's own Note from the text (DBML's table-level Note). It is
+        printed inside the box under a rule, not kept in a tooltip, because a note
+        nobody sees is not a note.
+        """
         super().__init__()
         self.name = name
         self.columns = columns
         self.fks_for = fks_for
         self._scene_ref = scene_ref
+        self.note = (note or "").strip()
         self.h = TITLE_H + ROW_H * max(1, len(columns))
+        if self.note:
+            self.h += NOTE_H
         self.setFlags(QGraphicsItem.ItemIsMovable | QGraphicsItem.ItemIsSelectable
                       | QGraphicsItem.ItemSendsGeometryChanges)
         self.setZValue(1)
@@ -103,6 +112,19 @@ class TableBox(QGraphicsItem):
             mark = "PK  " if pk else ("FK  " if cn in self.fks_for else "")
             p.drawText(QRectF(4, y, BOX_W - 8, ROW_H), Qt.AlignVCenter,
                        "%s%s  %s" % (mark, cn, (typ or "")[:18]))
+        if self.note:
+            y = TITLE_H + ROW_H * max(1, len(self.columns))
+            p.setPen(QPen(pal["border"], 1, Qt.DashLine))
+            p.drawLine(QPointF(6, y), QPointF(BOX_W - 6, y))
+            f2 = QFont(p.font())
+            f2.setItalic(True)
+            f2.setPointSizeF(max(6.5, f2.pointSizeF() - 1.5))
+            p.setFont(f2)
+            p.setPen(pal["fg"])
+            # one line, elided by Qt: a note is not allowed to grow the box forever
+            p.drawText(QRectF(6, y + 2, BOX_W - 12, NOTE_H - 4),
+                       Qt.AlignVCenter | Qt.TextSingleLine,
+                       p.fontMetrics().elidedText(self.note, Qt.ElideRight, int(BOX_W - 12)))
 
     def itemChange(self, change, value):
         if change == QGraphicsItem.ItemPositionHasChanged and self._scene_ref:
@@ -299,7 +321,8 @@ class ErdScene(QGraphicsScene):
         for t, c, rt, rc in self._fks:
             fk_cols.setdefault(t, {})[c] = (rt, rc)
         for i, t in enumerate(tables):
-            box = TableBox(t, self._columns.get(t, []), fk_cols.get(t, {}), self)
+            box = TableBox(t, self._columns.get(t, []), fk_cols.get(t, {}), self,
+                           note=getattr(self, "_notes", {}).get(t))
             if t in saved:
                 box.setPos(saved[t][0], saved[t][1])
             else:

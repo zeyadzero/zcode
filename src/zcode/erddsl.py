@@ -49,6 +49,10 @@ class DslError(Exception):
         super().__init__("line %d column %d: %s" % (line, col, msg))
 
 
+# Table-level note: DBML's Note: 'text' (single or double quotes).
+_NOTE_RE = re.compile(r"""^\s*Note\s*:\s*(?:'([^']*)'|"([^"]*)"|(\S.*))?\s*$""", re.IGNORECASE)
+
+
 def _strip_comment(raw):
     """Remove a // comment, keeping the column numbering of the rest intact."""
     in_str = None
@@ -93,6 +97,7 @@ def parse(text):
     Raises DslError with .line/.col/.msg on the first problem found.
     """
     tables = {}
+    notes = {}                # table -> note text, DBML's table-level Note
     order = []
     aliases = {}
     opened = {}               # table -> (line, col) where it was declared
@@ -125,6 +130,15 @@ def parse(text):
             raise DslError(lineno, len(line) - len(line.lstrip()) + 1,
                            "expected 'Table <name> {' or 'Ref: a.col > b.col'")
         # inside a table body
+        mnote = _NOTE_RE.match(line)
+        if mnote:
+            _g1, _g2, _g3 = mnote.groups()
+            text_ = _g1 if _g1 is not None else _g2
+            if text_ is None:
+                raise DslError(lineno, line.index("Note") + 1,
+                               "a note needs its text in quotes: Note: 'text'")
+            notes[current] = text_
+            continue
         if line.strip().startswith("}"):
             current = None
             current_alias = None
@@ -191,7 +205,8 @@ def parse(text):
             continue          # the same edge written twice (column flag + Ref line)
         seen.add(key)
         resolved.append((t2, c, rt2, rc, rel))
-    return {"tables": tables, "order": order, "fks": resolved, "aliases": aliases}
+    return {"tables": tables, "order": order, "fks": resolved, "aliases": aliases,
+            "notes": notes}
 
 
 def many_to_many(model):
