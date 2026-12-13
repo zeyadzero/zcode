@@ -395,6 +395,13 @@ def relabel_dialogs(root):
 _DEPTH = 0
 _TOP_COST = 0.0
 _TOP_CALLS = 0
+_PASS = {}
+
+
+def _tick(name, t0):
+    """Row 311: seconds per pass, summed over every call, dumped once at the end."""
+    import time as _t
+    _PASS[name] = _PASS.get(name, 0.0) + (_t.time() - t0)
 
 
 def _mark(label):
@@ -423,7 +430,9 @@ def apply_language(root, lang, app=None, walk_tops=True):
     _DEPTH += 1
     _t_enter = _time.time()
     _mark("i18n: start")
+    _t_q = _time.time()
     install_qt_language(app, lang)
+    _tick("install_qt_language", _t_q)
     _mark("i18n: qt language")
     # The direction is part of the language, not a build-time choice: a dialog that is open when
     # the language changes has to mirror too, otherwise the words turn Arabic and the layout stays
@@ -510,7 +519,9 @@ def apply_language(root, lang, app=None, walk_tops=True):
                 except Exception:
                     pass
     _mark("i18n: tab bar elide + top windows")
+    _t_f = _time.time()
     fill_tab_backgrounds(root)
+    _tick("fill_tab_backgrounds", _t_f)
     _mark("i18n: tab backgrounds")
     if app is not None:
         for _t in (list(app.topLevelWidgets()) if walk_tops else []):
@@ -521,6 +532,13 @@ def apply_language(root, lang, app=None, walk_tops=True):
     if _DEPTH == 0:
         _TOP_CALLS += 1
         _TOP_COST += _cost
+        if _cost > 0.5:
+            try:
+                from . import startup as _st
+                _top = sorted(_PASS.items(), key=lambda kv: -kv[1])[:8]
+                _st.mark("i18n PASSES " + " | ".join("%s %.2fs" % (k, v) for k, v in _top))
+            except Exception:
+                pass
         if _cost > 0.05:
             try:
                 from . import startup
@@ -564,6 +582,7 @@ def apply_language(root, lang, app=None, walk_tops=True):
             if isinstance(_w, _cls):
                 _by.setdefault(_cls, []).append(_w)
     _get = _by.get
+    _t_d = _time.time()
     for _d in ([root] if isinstance(root, QDialog) else []) + root.findChildren(QDialog):
         _pair = getattr(_d, "_i18n_title", None)
         if _pair is None:
@@ -575,30 +594,42 @@ def apply_language(root, lang, app=None, walk_tops=True):
                 _d._i18n_title = _pair
         if _pair:
             _d.setWindowTitle(pick(_pair, lang))
+    _tick("dialogs", _t_d)
     _mark("i18n: dialogs + managed panels")
     from PyQt5.QtWidgets import QTreeWidget, QListWidget
+    _t_p = _time.time()
     for w in _get(QLabel, ()):
         if not _managed(w):
             _swap(w.text, w.setText, w, lang)
+    _tick('labels', _t_p)
     _mark("i18n: labels")
+    _t_p = _time.time()
     for w in _get(QAbstractButton, ()):
         if not _managed(w):
             _swap(w.text, w.setText, w, lang)
+    _tick('buttons', _t_p)
     _mark("i18n: buttons")
+    _t_p = _time.time()
     for w in _get(QGroupBox, ()):
         if not _managed(w):
             _swap(w.title, w.setTitle, w, lang)
+    _tick('groupboxes', _t_p)
     _mark("i18n: group boxes")
+    _t_p = _time.time()
     for w in _get(QDockWidget, ()):
         if not _managed(w):
             _swap(w.windowTitle, w.setWindowTitle, w, lang)
+    _tick('docks', _t_p)
     _mark("i18n: docks")
     from PyQt5.QtWidgets import QPlainTextEdit, QTextEdit, QComboBox
+    _t_p = _time.time()
     for cls in (QLineEdit, QPlainTextEdit, QTextEdit, QComboBox):
         for w in _get(cls, ()):
             if not _managed(w):
                 _swap(w.placeholderText, w.setPlaceholderText, w, lang)
+    _tick('placeholders', _t_p)
     _mark("i18n: line edits and combos")
+    _t_p = _time.time()
     for tw in _get(QTabWidget, ()):
         if getattr(tw, "_i18n_skip", False):
             continue  # editor tabs: titles are filenames/data, translated at creation
@@ -623,7 +654,9 @@ def apply_language(root, lang, app=None, walk_tops=True):
                 o = _PAIRS.get(o, o)
                 store[key] = o
             tw.setTabText(i, pick(o, lang))
+    _tick('tab labels', _t_p)
     _mark("i18n: tab labels")
+    _t_p = _time.time()
     for cb in _get(_CB, ()):
         if _managed(cb):
             continue
@@ -634,6 +667,7 @@ def apply_language(root, lang, app=None, walk_tops=True):
         for i, o in enumerate(origs):
             if i < cb.count():
                 cb.setItemText(i, pick(o, lang))
+    _tick('combo items', _t_p)
     _mark("i18n: combos")
     # Some strings do not live in widgets at all (a placeholder row inside a list, a model
     # cell). A window that owns such text exposes _i18n_retranslate(lang) and gets called here.
@@ -647,6 +681,7 @@ def apply_language(root, lang, app=None, walk_tops=True):
                 _fn(lang)
             except Exception:
                 pass
+    _t_p = _time.time()
     for tb in _get(_TB, ()):
         origs = getattr(tb, "_i18n_headers", None)
         if origs is None:
@@ -656,17 +691,23 @@ def apply_language(root, lang, app=None, walk_tops=True):
         for i, o in enumerate(origs):
             if tb.horizontalHeaderItem(i):
                 tb.horizontalHeaderItem(i).setText(pick(o, lang))
+    _tick('table headers', _t_p)
     _mark("i18n: table headers")
     # menus, toolbar actions and menu-bar titles
+    _t_p = _time.time()
     for a in root.findChildren(QAction):
         _swap(a.text, a.setText, a, lang)
         _swap(a.toolTip, a.setToolTip, a, lang, slot="tip")
+    _tick('actions', _t_p)
     _mark("i18n: actions")
     from PyQt5.QtWidgets import QWidget as _W
+    _t_p = _time.time()
     for w in _all:
         _swap(w.toolTip, w.setToolTip, w, lang, slot="tip")
+    _tick('tooltips', _t_p)
     _mark("i18n: tooltips")
     # tree and list items (library lists, schema trees)
+    _t_p = _time.time()
     for tw in _get(_TREE, ()):
         origs = getattr(tw, "_i18n_items", None)
         if origs is None:
@@ -681,6 +722,7 @@ def apply_language(root, lang, app=None, walk_tops=True):
             if o:
                 for c in range(min(len(o), it.columnCount())):
                     it.setText(c, pick(o[c], lang))
+    _tick('tree items', _t_p)
     _mark("i18n: tree items")
     for tw in _get(_TREE, ()):
         hi = tw.headerItem()
@@ -695,7 +737,9 @@ def apply_language(root, lang, app=None, walk_tops=True):
         for c, o in enumerate(ho):
             if c < tw.columnCount():
                 hi.setText(c, pick(o, lang))
+    _tick('list items', _t_p)
     _mark("i18n: tree headers")
+    _t_p = _time.time()
     for lw in _get(_LW, ()):
         # Keyed by row, not by id(item): a QListWidgetItem wrapper is not stable between calls,
         # so an id-keyed cache silently stopped matching and the row kept its old language.
