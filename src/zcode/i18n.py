@@ -549,6 +549,21 @@ def apply_language(root, lang, app=None, walk_tops=True):
             return True
         return False
     from PyQt5.QtWidgets import QDialog
+    # Row 311: one walk, not fifteen. Each findChildren() walks the whole tree, and this
+    # function did it once per widget class - fifteen passes over 760 widgets inside the
+    # window build, 4.33s of a 10s build. The widgets are collected once and handed to the
+    # same per-class loops in the same order, so what each loop sees is unchanged.
+    from PyQt5.QtWidgets import (QPlainTextEdit as _PTE, QTextEdit as _TE,
+                                 QComboBox as _CB, QTableWidget as _TB,
+                                 QTreeWidget as _TREE, QListWidget as _LW)
+    _all = root.findChildren(QWidget)
+    _by = {}
+    for _w in _all:
+        for _cls in (QLabel, QAbstractButton, QGroupBox, QDockWidget, QLineEdit,
+                     _PTE, _TE, _CB, QTabWidget, _TB, _TREE, _LW):
+            if isinstance(_w, _cls):
+                _by.setdefault(_cls, []).append(_w)
+    _get = _by.get
     for _d in ([root] if isinstance(root, QDialog) else []) + root.findChildren(QDialog):
         _pair = getattr(_d, "_i18n_title", None)
         if _pair is None:
@@ -562,29 +577,29 @@ def apply_language(root, lang, app=None, walk_tops=True):
             _d.setWindowTitle(pick(_pair, lang))
     _mark("i18n: dialogs + managed panels")
     from PyQt5.QtWidgets import QTreeWidget, QListWidget
-    for w in root.findChildren(QLabel):
+    for w in _get(QLabel, ()):
         if not _managed(w):
             _swap(w.text, w.setText, w, lang)
     _mark("i18n: labels")
-    for w in root.findChildren(QAbstractButton):
+    for w in _get(QAbstractButton, ()):
         if not _managed(w):
             _swap(w.text, w.setText, w, lang)
     _mark("i18n: buttons")
-    for w in root.findChildren(QGroupBox):
+    for w in _get(QGroupBox, ()):
         if not _managed(w):
             _swap(w.title, w.setTitle, w, lang)
     _mark("i18n: group boxes")
-    for w in root.findChildren(QDockWidget):
+    for w in _get(QDockWidget, ()):
         if not _managed(w):
             _swap(w.windowTitle, w.setWindowTitle, w, lang)
     _mark("i18n: docks")
     from PyQt5.QtWidgets import QPlainTextEdit, QTextEdit, QComboBox
     for cls in (QLineEdit, QPlainTextEdit, QTextEdit, QComboBox):
-        for w in root.findChildren(cls):
+        for w in _get(cls, ()):
             if not _managed(w):
                 _swap(w.placeholderText, w.setPlaceholderText, w, lang)
     _mark("i18n: line edits and combos")
-    for tw in root.findChildren(QTabWidget):
+    for tw in _get(QTabWidget, ()):
         if getattr(tw, "_i18n_skip", False):
             continue  # editor tabs: titles are filenames/data, translated at creation
         # R56: original labels are kept per page, not per position. A tab can be removed
@@ -609,7 +624,7 @@ def apply_language(root, lang, app=None, walk_tops=True):
                 store[key] = o
             tw.setTabText(i, pick(o, lang))
     _mark("i18n: tab labels")
-    for cb in root.findChildren(QComboBox):
+    for cb in _get(_CB, ()):
         if _managed(cb):
             continue
         origs = getattr(cb, "_i18n_items", None)
@@ -632,7 +647,7 @@ def apply_language(root, lang, app=None, walk_tops=True):
                 _fn(lang)
             except Exception:
                 pass
-    for tb in root.findChildren(QTableWidget):
+    for tb in _get(_TB, ()):
         origs = getattr(tb, "_i18n_headers", None)
         if origs is None:
             origs = [tb.horizontalHeaderItem(i).text() if tb.horizontalHeaderItem(i) else ""
@@ -648,11 +663,11 @@ def apply_language(root, lang, app=None, walk_tops=True):
         _swap(a.toolTip, a.setToolTip, a, lang, slot="tip")
     _mark("i18n: actions")
     from PyQt5.QtWidgets import QWidget as _W
-    for w in root.findChildren(_W):
+    for w in _all:
         _swap(w.toolTip, w.setToolTip, w, lang, slot="tip")
     _mark("i18n: tooltips")
     # tree and list items (library lists, schema trees)
-    for tw in root.findChildren(QTreeWidget):
+    for tw in _get(_TREE, ()):
         origs = getattr(tw, "_i18n_items", None)
         if origs is None:
             origs = {}
@@ -667,7 +682,7 @@ def apply_language(root, lang, app=None, walk_tops=True):
                 for c in range(min(len(o), it.columnCount())):
                     it.setText(c, pick(o[c], lang))
     _mark("i18n: tree items")
-    for tw in root.findChildren(QTreeWidget):
+    for tw in _get(_TREE, ()):
         hi = tw.headerItem()
         if hi is None:
             continue
@@ -681,7 +696,7 @@ def apply_language(root, lang, app=None, walk_tops=True):
             if c < tw.columnCount():
                 hi.setText(c, pick(o, lang))
     _mark("i18n: tree headers")
-    for lw in root.findChildren(QListWidget):
+    for lw in _get(_LW, ()):
         # Keyed by row, not by id(item): a QListWidgetItem wrapper is not stable between calls,
         # so an id-keyed cache silently stopped matching and the row kept its old language.
         n = lw.count()
@@ -701,8 +716,7 @@ def apply_language(root, lang, app=None, walk_tops=True):
     # A language switch relayouts every tab strip (and flips its order when the direction
     # changes). Force a repaint so old pixels are never left beside new ones: a strip grabbed
     # during the switch used to come out with the old labels still on screen next to the new.
-    from PyQt5.QtWidgets import QTabWidget as _TW
-    for _tw in root.findChildren(_TW):
+    for _tw in _get(QTabWidget, ()):
         _tw.tabBar().update()
         _tw.update()
     root.update()
