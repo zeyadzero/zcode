@@ -57,11 +57,33 @@ def short(ns, cap=12):
     return " ".join(str(n) for n in ns[:cap]) + (" ..." if len(ns) > cap else "")
 
 
-def compare_register(register):
+def compare_register(register, snapshot=None, write=None):
+    """Row by row: what is closed on each system.
+
+    The register is not in the repo, so CI reads the committed snapshot instead:
+    the same two figures, from the same parse, so the gate runs where nobody is
+    watching. The hourly build regenerates the snapshot from the register, and a
+    drift shows up as a diff in the commit rather than as a memory.
+    """
     if not os.path.exists(register):
-        print("1. the register: not in this checkout (%s) - skipped" % register)
-        return []
-    rs = rows(register)
+        if snapshot and os.path.exists(snapshot):
+            import json
+            snap = json.load(io.open(snapshot, encoding="utf-8"))
+            rs = [(int(n), "?", v.get("linux"), v.get("windows"))
+                  for n, v in sorted(snap["rows"].items(), key=lambda kv: int(kv[0]))]
+            print("1. the register: from the committed snapshot %s (%d rows)"
+                  % (snapshot, len(rs)))
+        else:
+            print("1. the register: not in this checkout (%s) and no snapshot - skipped" % register)
+            return []
+    else:
+        rs = rows(register)
+        if write:
+            import json, datetime
+            json.dump({"generated": datetime.datetime.now().isoformat(timespec="seconds"),
+                       "rows": {str(n): {"linux": l, "windows": w} for n, _s, l, w in rs}},
+                      io.open(write, "w", encoding="utf-8"), ensure_ascii=False, indent=0)
+            print("1. the register: %d rows, snapshot written to %s" % (len(rs), write))
     both = [n for n, _s, l, w in rs if l == "closed" and w == "closed"]
     linux_only = [n for n, _s, l, w in rs if l == "closed" and w and w != "closed"]
     win_only = [n for n, _s, l, w in rs if w == "closed" and l and l != "closed"]
@@ -222,9 +244,11 @@ def main():
     ap.add_argument("--register", default=DEFAULT_REGISTER)
     ap.add_argument("--linux-selftest")
     ap.add_argument("--windows-selftest")
+    ap.add_argument("--snapshot", default=os.path.join(ROOT, "docs", "platform-state.json"))
+    ap.add_argument("--write-snapshot")
     a = ap.parse_args()
     problems = []
-    problems += compare_register(a.register)
+    problems += compare_register(a.register, a.snapshot, a.write_snapshot)
     problems += compare_branches()
     problems += compare_bundle()
     problems += compare_artifact(a.linux_selftest, a.windows_selftest)
