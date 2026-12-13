@@ -23,6 +23,9 @@ OutputBaseFilename=zcode-{#AppVersion}-setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+; Row 289: without this the installer showed Inno's own icon while the program it
+; installs has the Z Code one.
+SetupIconFile=..\..\assets\z-code.ico
 ArchitecturesInstallIn64BitMode=x64
 
 [Files]

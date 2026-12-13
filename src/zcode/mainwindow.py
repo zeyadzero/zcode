@@ -195,7 +195,59 @@ class EditorTabs(QTabWidget):
         self.tabBar().setUsesScrollButtons(False)
 
 
+def _log_window(line):
+    """Row 289: what the window chrome did, in a file, wrapped. A windowed build
+    has no stderr and a diagnostic that can raise is worse than none."""
+    try:
+        import time as _t
+        d = os.path.join(os.path.expanduser("~"), ".cache", "z-code")
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, "window-chrome.log"), "a", encoding="utf-8") as f:
+            f.write("%.1f %s\n" % (_t.time(), line))
+    except Exception:
+        pass
+
+
+def _asset(*names):
+    """The first of these paths that exists, frozen build or source tree."""
+    import sys as _sys
+    root = getattr(_sys, "_MEIPASS", None)
+    here = os.path.dirname(os.path.abspath(__file__))
+    for n in names:
+        for base in (root, os.path.join(here, "..", ".."), os.path.join(here, "..")):
+            if not base:
+                continue
+            p = os.path.join(base, n)
+            if os.path.exists(p):
+                return p
+    return None
+
+
 class MainWindow(HubHost, QMainWindow):
+    def _apply_platform_window(self):
+        """Row 289: the icon and the dark title bar on Windows."""
+        icon = _asset(os.path.join("assets", "z-code.ico"), os.path.join("assets", "z-code.png"))
+        if icon:
+            self.setWindowIcon(QIcon(icon))
+            _log_window("icon %s" % icon)
+        else:
+            _log_window("no icon asset found")
+        if os.name != "nt":
+            return
+        try:
+            import ctypes
+            hwnd = int(self.winId())
+            value = ctypes.c_int(1)
+            for attr in (20, 19):
+                r = ctypes.windll.dwmapi.DwmSetWindowAttribute(
+                    ctypes.c_void_p(hwnd), ctypes.c_int(attr),
+                    ctypes.byref(value), ctypes.sizeof(value))
+                _log_window("DwmSetWindowAttribute(%d) -> %d" % (attr, r))
+                if r == 0:
+                    return
+        except Exception as ex:
+            _log_window("dark title bar failed: %r" % (ex,))
+
     def __init__(self, start_dir=None):
         super().__init__()
         from .envpath import apply_to_environ
@@ -218,6 +270,15 @@ class MainWindow(HubHost, QMainWindow):
         self._active_editor = None
         self._icon_actions = []   # (action, icon_name) re-tinted per theme
         self.setWindowTitle("Z Code")
+        # Row 289: on Windows the window carried the default Qt icon and the light
+        # title bar, so it did not look like the program that was installed. The
+        # icon is the same asset the exe is built with; the dark title bar is one
+        # DWM attribute (20 on Windows 11, 19 on 10) that fails quietly on an old
+        # build and leaves a line in the log when it does.
+        try:
+            self._apply_platform_window()
+        except Exception as _ex:
+            _log_window("window chrome skipped: %r" % (_ex,))
         scr = QApplication.primaryScreen().availableGeometry() if QApplication.primaryScreen() else None
         self.resize(min(1440, scr.width() - 40) if scr else 1440, min(900, scr.height() - 60) if scr else 900)
         home = start_dir or os.path.expanduser("~")

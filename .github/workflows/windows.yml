@@ -115,6 +115,9 @@ jobs:
           if (Test-Path (Join-Path $PWD "err.txt")) { Get-Content (Join-Path $PWD "err.txt") | Tee-Object -FilePath $log -Append }
           "--- the terminal's own log" | Tee-Object -FilePath $log -Append
           if (Test-Path $env:ZCODE_TERM_LOG) { Get-Content $env:ZCODE_TERM_LOG | Tee-Object -FilePath $log -Append } else { "  none written" | Tee-Object -FilePath $log -Append }
+          "--- the window chrome log (row 289)" | Tee-Object -FilePath $log -Append
+          $chromelog = Join-Path $env:USERPROFILE ".cache\z-code\window-chrome.log"
+          if (Test-Path $chromelog) { Get-Content $chromelog | Tee-Object -FilePath $log -Append } else { "  none written" | Tee-Object -FilePath $log -Append }
           "--- the app's own error log" | Tee-Object -FilePath $log -Append
           $applog = Join-Path $env:USERPROFILE ".cache\z-code\last-error.log"
           if (Test-Path $applog) { Get-Content $applog | Tee-Object -FilePath $log -Append } else { "  none written" | Tee-Object -FilePath $log -Append }
