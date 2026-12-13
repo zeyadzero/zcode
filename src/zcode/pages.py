@@ -10,6 +10,7 @@ or hang the panel that draws it.
 No Qt here, so the tree and the block list can be tested without a screen.
 """
 import datetime
+import json
 import os
 import re
 
@@ -627,3 +628,238 @@ def fold_key(line):
     number would point at the wrong block after one insert. Editing the toggle line
     itself resets its state to open, which is the safe way to be wrong."""
     return line.strip()
+
+
+# ---- R37b-d: databases, views and relations ----------------------------------
+#
+# A database is a page, so it lives in the tree beside every other page and a link
+# to it is an ordinary page link. The rows are not markdown: a table written as
+# markdown cannot hold a typed column, a filter or a relation without inventing a
+# dialect nobody else can read. They live in a sidecar next to the page,
+# "<page>.md.db.json", and the page itself stays a page with a title and a body.
+
+DB_SUFFIX = ".db.json"
+COLUMN_TYPES = ("text", "number", "select", "checkbox", "date", "relation")
+VIEW_KINDS = ("table", "list", "board")
+
+
+def _db_path(vault, rel):
+    return os.path.join(vault.root, rel + DB_SUFFIX)
+
+
+def db_load(vault, rel):
+    """The database behind a page: columns, rows, views. Missing sidecar is empty."""
+    try:
+        with open(_db_path(vault, rel), encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        data = {}
+    return {"columns": list(data.get("columns") or []),
+            "rows": list(data.get("rows") or []),
+            "views": list(data.get("views") or [])}
+
+
+def db_save(vault, rel, data):
+    path = _db_path(vault, rel)
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=1, sort_keys=True)
+    os.replace(tmp, path)
+
+
+def check_columns(columns):
+    """A column list is valid or it is refused before anything is written.
+
+    Two columns with one name is the defect this catches: every filter and every
+    relation names a column by its name, so a duplicate makes the answer to
+    "which column" ambiguous and the first one silently wins.
+    """
+    seen = set()
+    for c in columns or []:
+        name = str((c or {}).get("name") or "").strip()
+        kind = str((c or {}).get("type") or "").strip()
+        if not name:
+            raise ValueError("every column needs a name")
+        if kind not in COLUMN_TYPES:
+            raise ValueError("column %r has an unknown type %r" % (name, kind))
+        if name.lower() in seen:
+            raise ValueError("two columns are called %r" % name)
+        seen.add(name.lower())
+    if not columns:
+        raise ValueError("a database needs at least one column")
+    return True
+
+
+def db_create(vault, title, columns, parent=""):
+    """Create a database page and its sidecar; returns the page's vault path."""
+    check_columns(columns)
+    rel = new_page(vault, title, parent=parent)
+    head, body = split_frontmatter(open(vault.path_of(rel), encoding="utf-8").read())
+    head = (head + "\ntype: database").strip("\n")
+    vault.write(rel, "---\n%s\n---\n%s" % (head, body if body.startswith("\n") else "\n" + body))
+    db_save(vault, rel, {"columns": columns, "rows": [], "views": []})
+    return rel
+
+
+def _coerce(kind, value, column):
+    if kind == "number":
+        if isinstance(value, bool):
+            raise ValueError("%s is a number column, not a checkbox" % column["name"])
+        if isinstance(value, (int, float)):
+            return value
+        text = str(value).strip()
+        try:
+            return float(text) if "." in text else int(text)
+        except ValueError:
+            raise ValueError("%s needs a number, got %r" % (column["name"], value))
+    if kind == "checkbox":
+        if isinstance(value, bool):
+            return value
+        raise ValueError("%s needs true or false, got %r" % (column["name"], value))
+    if kind == "select":
+        options = list(column.get("options") or [])
+        if options and value not in options:
+            raise ValueError("%s must be one of %s, got %r"
+                             % (column["name"], ", ".join(options), value))
+        return value
+    if kind == "relation":
+        if not isinstance(value, list):
+            raise ValueError("%s holds a list of row ids" % column["name"])
+        return [str(v) for v in value]
+    return "" if value is None else str(value)
+
+
+def db_add_row(vault, rel, values):
+    """Add a row. An unknown column or a value of the wrong type is refused."""
+    data = db_load(vault, rel)
+    by_name = {c["name"].lower(): c for c in data["columns"]}
+    row = {"id": "r%d" % (len(data["rows"]) + 1)}
+    for key, val in (values or {}).items():
+        col = by_name.get(str(key).lower())
+        if col is None:
+            raise ValueError("no column called %r in this database" % key)
+        row[col["name"]] = _coerce(col["type"], val, col)
+    data["rows"].append(row)
+    db_save(vault, rel, data)
+    return row
+
+
+def db_update_row(vault, rel, row_id, values):
+    data = db_load(vault, rel)
+    by_name = {c["name"].lower(): c for c in data["columns"]}
+    for row in data["rows"]:
+        if row.get("id") != row_id:
+            continue
+        for key, val in (values or {}).items():
+            col = by_name.get(str(key).lower())
+            if col is None:
+                raise ValueError("no column called %r in this database" % key)
+            row[col["name"]] = _coerce(col["type"], val, col)
+        db_save(vault, rel, data)
+        return row
+    raise KeyError("no row %r" % row_id)
+
+
+def db_delete_row(vault, rel, row_id):
+    data = db_load(vault, rel)
+    keep = [r for r in data["rows"] if r.get("id") != row_id]
+    if len(keep) == len(data["rows"]):
+        raise KeyError("no row %r" % row_id)
+    data["rows"] = keep
+    db_save(vault, rel, data)
+    return True
+
+
+def _matches(row, f):
+    """One filter against one row. An unknown column matches nothing, not everything."""
+    col = f.get("column")
+    op = (f.get("op") or "is").strip().lower()
+    want = f.get("value")
+    have = row.get(col)
+    if op == "is empty":
+        return have in (None, "", [], False)
+    if op == "is not empty":
+        return have not in (None, "", [], False)
+    if op == "contains":
+        return str(want or "").lower() in str(have or "").lower()
+    if op == "is not":
+        return have != want
+    if op == ">":
+        return _num(have) is not None and _num(want) is not None and _num(have) > _num(want)
+    if op == "<":
+        return _num(have) is not None and _num(want) is not None and _num(have) < _num(want)
+    return have == want
+
+
+def _num(v):
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, (int, float)):
+        return v
+    try:
+        return float(str(v).strip())
+    except (TypeError, ValueError):
+        return None
+
+
+def view_apply(rows, view):
+    """A view is a filter and a sort over the same rows; the rows are never copied.
+
+    Sorting is stable and a value that cannot be compared (a number column with a
+    blank cell) goes last in both directions: a blank must not jump to the top
+    just because the sort was flipped.
+    """
+    out = list(rows or [])
+    for f in (view or {}).get("filter") or []:
+        out = [r for r in out if _matches(r, f)]
+    for s in reversed((view or {}).get("sort") or []):
+        col = s.get("column")
+        desc = bool(s.get("desc"))
+
+        def key(r, col=col):
+            v = r.get(col)
+            n = _num(v)
+            if n is not None:
+                return (0, n, "")
+            if v in (None, ""):
+                return (2, 0, "")
+            return (1, 0, str(v))
+
+        out.sort(key=key, reverse=desc)
+        if desc:
+            out.sort(key=lambda r, col=col: r.get(col) in (None, ""))
+    return out
+
+
+def db_relation_titles(vault, rel, column):
+    """For a relation column: (row id, title of the row it points at, page title).
+
+    The target is the database page named in the column's "database" key. A row id
+    that no longer exists comes back with an empty title, so a deleted row shows as
+    a broken link instead of vanishing from the cell.
+    """
+    data = db_load(vault, rel)
+    col = next((c for c in data["columns"]
+                if c["name"].lower() == str(column).lower()), None)
+    if col is None or col.get("type") != "relation":
+        raise ValueError("%r is not a relation column" % column)
+    target = str(col.get("database") or "")
+    tdata = db_load(vault, target) if target else {"rows": []}
+    titles = {r.get("id"): row_title(tdata, r) for r in tdata["rows"]}
+    out = []
+    for row in data["rows"]:
+        for rid in row.get(col["name"]) or []:
+            out.append((row.get("id"), rid, titles.get(rid, "")))
+    return out
+
+
+def row_title(data, row):
+    """What a row is called in a link: its title column, else its first text column."""
+    cols = data.get("columns") or []
+    named = [c for c in cols if str(c.get("name", "")).lower() in ("title", "name")]
+    for c in named or [c for c in cols if c.get("type") == "text"]:
+        val = row.get(c["name"])
+        if val not in (None, ""):
+            return str(val)
+    return row.get("id", "")
