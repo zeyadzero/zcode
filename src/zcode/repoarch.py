@@ -22,6 +22,7 @@ RS_EXT = (".rs",)   # row 201: Rust, resolved from use/mod paths
 JAVA_EXT = (".java",)   # row 201: Java, resolved from the package path
 CS_EXT = (".cs",)       # row 201: C#, resolved from the namespace path
 RB_EXT = (".rb",)       # row 201: Ruby, resolved from require_relative
+PHP_EXT = (".php",)     # row 201: PHP, resolved from require/include paths
 MAX_FILES = 4000
 MAX_FILES_PER_BOX = 12
 MAX_BYTES = 1_000_000
@@ -32,6 +33,14 @@ _JS_IMPORT = re.compile(r"""(?:from\s*|require\(\s*|import\s*\(\s*)['"]([^'"]+)[
 
 
 _GO_QUOTED = re.compile(r'"([^"\n]+)"')
+
+# PHP: require/include of a relative path is a repo file
+_PHP_REQ = re.compile(r"""^\s*(?:require|require_once|include|include_once)\s*\(?\s*['"]([^'"]+)['"]""", re.M)
+
+
+def _php_requires(src):
+    return [m.group(1) for m in _PHP_REQ.finditer(src)]
+
 
 # Ruby: `require_relative "x"` is a repo file; a bare `require "gem"` is not.
 _RB_REQUIRE = re.compile(r"""^\s*require(?:_relative)?\s*\(?\s*['"]([^'"]+)['"]""", re.M)
@@ -321,7 +330,7 @@ def scan(root, max_files=MAX_FILES, exclude=(), include_defaults=True):
         modules.setdefault(mod, []).append(rel)
         ext = os.path.splitext(rel)[1].lower()
         targets = []
-        if ext in PY_EXT or ext in JS_EXT or ext in GO_EXT or ext in RS_EXT or ext in JAVA_EXT or ext in CS_EXT or ext in RB_EXT:
+        if ext in PY_EXT or ext in JS_EXT or ext in GO_EXT or ext in RS_EXT or ext in JAVA_EXT or ext in CS_EXT or ext in RB_EXT or ext in PHP_EXT:
             try:
                 if os.path.getsize(os.path.join(root, rel)) > MAX_BYTES:
                     unresolved.append((rel, "bigger than the 1 MB parse cap"))
@@ -347,6 +356,13 @@ def scan(root, max_files=MAX_FILES, exclude=(), include_defaults=True):
                         targets.append(hit)
                     elif d.startswith("."):
                         unresolved.append((rel, "relative import %s not found in the repo" % d))
+            elif ext in PHP_EXT:
+                for name in _php_requires(src):
+                    if not name.startswith((".", "/")):
+                        continue          # a path from the include_path, not this repo
+                    cand = os.path.normpath(os.path.join(os.path.dirname(rel), name))
+                    if cand in by_path:
+                        targets.append(cand)
             elif ext in RB_EXT:
                 for is_rel, name in _rb_requires(src):
                     if not is_rel:
