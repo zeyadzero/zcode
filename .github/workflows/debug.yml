@@ -44,9 +44,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.10"
+      # delve@latest refuses to run on a Go older than its own minimum: with
+      # Go 1.22 it exited with "Go version go1.22.12 is too old for this version
+      # of Delve (minimum supported version 1.25)" and never reached its prompt.
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.22"
+          go-version: "stable"
       - name: install
         run: |
           sudo apt-get update -qq
