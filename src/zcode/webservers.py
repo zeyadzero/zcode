@@ -184,7 +184,7 @@ def validate_gen(server, kind, d):
         if not okp:
             errs.append("PHP-FPM socket path is invalid. | مسار سوكت PHP-FPM غلط.")
     if not _port_ok(d.get("port", 80)):
-        errs.append("Port must be 1-65535. | يجب أن يكون المنفذ بين 1 و65535.")
+        errs.append("Port must be 1-65535. | يجب أن يكون المنفذ رقمًا بين 1 و 65535.")
     if d.get("ssl"):
         for k in ("cert", "key"):
             if not valid_path(d.get(k, "")):

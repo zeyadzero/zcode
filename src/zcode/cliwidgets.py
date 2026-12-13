@@ -118,7 +118,7 @@ def make_output(max_blocks=5000):
 
 
 def tool_missing_label(name):
-    l = QLabel("%s is not installed on this machine. | %s غير مثبّت." % (name, name))
+    l = QLabel("%s is not installed on this machine. | الأداة %s غير مثبّتة." % (name, name))
     l.setWordWrap(True)
     return l
 

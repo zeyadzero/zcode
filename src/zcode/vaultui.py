@@ -1950,7 +1950,7 @@ class VaultPage(QWidget):
         try:
             self.vault.create(rel, "# %s\n" % os.path.basename(rel)[:-3])
         except FileExistsError:
-            set_textT(self.status, "%s already exists | موجودة بالفعل" % rel)
+            set_textT(self.status, "%s already exists | %s موجودة بالفعل" % rel)
             return
         self.fill_tree()
         self.open_note(rel)

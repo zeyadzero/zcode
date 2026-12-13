@@ -749,7 +749,7 @@ class SSHBrowser(WorkspacePanel):
             self._say(T("fill in the target first | املأ الهدف أولًا"))
             return
         self.target = t
-        self._say(T("connecting to %s... | جارٍ الاتصال بـ %s..." % (t.label(), t.label())))
+        self._say(T("connecting to %s... | جارٍ الاتصال بـ %s…" % (t.label(), t.label())))
         if path and path not in ("~",):
             self.browse(path)
             return
