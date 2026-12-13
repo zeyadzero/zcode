@@ -716,8 +716,11 @@ class MainWindow(HubHost, QMainWindow):
         _stage("build: theme applied")
         QTimer.singleShot(0, self.restore_detached)
         from PyQt5.QtWidgets import QApplication as _QA
+        _stage("lang: before apply_language")
         apply_language(self, self.lang, _QA.instance(), walk_tops=False)
+        _stage("lang: after apply_language")
         self.link_panel.set_lang(self.lang)
+        _stage("lang: link panel")
         _dash = getattr(self, "dash", None)      # its two status lines come from a probe
         if _dash is not None and hasattr(_dash, "_i18n_retranslate"):
             _dash._i18n_retranslate(self.lang)
@@ -1013,6 +1016,7 @@ class MainWindow(HubHost, QMainWindow):
         self.addToolBar(Qt.LeftToolBarArea, self.act_bar)
 
     def _apply_lang_extras(self):
+        _stage("lang: start")
         dash = getattr(self, "dash", None)
         if dash is not None:
             i = self.tabs.indexOf(dash)
@@ -1023,6 +1027,7 @@ class MainWindow(HubHost, QMainWindow):
         for d in (self.explorer_dock, self.tools_dock, self.preview_dock, self.terminal_dock):
             orig = getattr(d, "_i18n_orig", d.windowTitle())
             d.toggleViewAction().setText(pick(orig, self.lang))
+        _stage("lang: titles and docks")
         pa = getattr(self, "_plugin_api", None)
         if pa is not None:
             for title, widget in pa.tabs:
@@ -1047,19 +1052,24 @@ class MainWindow(HubHost, QMainWindow):
             if i >= 0:
                 self.tools_tabs.setTabText(i, T("Tool Installer | مثبّت الأدوات"))
             ti.retranslate()
+        _stage("lang: tool installer")
         ep = getattr(self, "errors_panel", None)
         if ep is not None:
             ep.retranslate()
+        _stage("lang: errors panel")
         nv = getattr(self, "notes_vault", None)
         if nv is not None:
             i = self.tools_tabs.indexOf(nv)
             if i >= 0:
                 self.tools_tabs.setTabText(i, T("Notes | الملاحظات"))
             nv.retranslate()
+        _stage("lang: notes vault")
         tg = getattr(self, "tool_groups", None)
         if tg is not None:
             tg._restructure()          # group tab labels follow the language too
+        _stage("lang: tool groups restructure")
         self._apply_tool_tab_icons()
+        _stage("lang: tab icons")
 
     def toggle_sidebar(self):
         """One click hides the whole left area, a second click brings it back.
