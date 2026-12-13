@@ -13,20 +13,22 @@ app = QApplication(sys.argv[:1])
 from zcode.terminal import PtyTerminal
 
 t = PtyTerminal()
-t.resize(1000, 420)
+t.resize(760, 260)
 t.show()
 app.processEvents()
 time.sleep(0.8)
 app.processEvents()
-cmds = ("python3 %s/vendor/tree/usr/lib/zterminal/zterminal.py --version; "
-        "python3 %s/vendor/tree/usr/lib/zeroshell/zeroshell.py --version" % (ROOT, ROOT))
+cmds = ("echo \"$(printf '%%.0s=' $(seq 1 96))\"; "
+        "python3 %s/vendor/tree/usr/lib/zterminal/zterminal.py --version; "
+        "python3 %s/vendor/tree/usr/lib/zeroshell/zeroshell.py --version; "
+        "echo \"$(printf '%%.0s=' $(seq 1 96))\"" % (ROOT, ROOT))
 t.write((cmds + "\n").encode())
 deadline = time.time() + 12
 while time.time() < deadline:
     app.processEvents()
     time.sleep(0.1)
     txt = t.view.toPlainText() if hasattr(t.view, "toPlainText") else ""
-    if "1.21.258" in txt and "0.9.309" in txt:
+    if "1.21.258" in txt and "0.9.309" in txt and "====" in txt:
         break
 app.processEvents()
 pm = t.grab()
