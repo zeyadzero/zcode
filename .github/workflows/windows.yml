@@ -174,6 +174,59 @@ jobs:
           "--- typed python --version and pip list; shot-tool.png is the screen" | Tee-Object -FilePath $log -Append
           if (Test-Path $env:ZCODE_TERM_LOG) { Get-Content $env:ZCODE_TERM_LOG | Tee-Object -FilePath $log -Append }
           Get-Process -Id $p.Id -ErrorAction SilentlyContinue | Stop-Process -Force
+      # Row 304 closes on this step and nothing else: the window has to keep
+      # answering through 75 seconds of silence, and a command typed into it has
+      # to come back with its output. The pre-fix exe answered for two heartbeats
+      # and then went silent (runs 49132697947, 49133755892, 49134950361), so this
+      # step is the red the fix has to turn green.
+      - name: still answers after a minute of silence, and a command returns its output
+        shell: pwsh
+        timeout-minutes: 6
+        run: |
+          $proj = Join-Path $PWD "proj"
+          $log = Join-Path $PWD "idle.txt"
+          $env:ZCODE_HEARTBEAT = Join-Path $PWD "hb-idle.txt"
+          $env:ZCODE_SCREEN_DUMP = Join-Path $PWD "screen.txt"
+          $env:ZCODE_TERM_LOG = Join-Path $PWD "term-idle.log"
+          $p = Start-Process -FilePath (Join-Path $PWD "dist\ZCode\ZCode.exe") -ArgumentList $proj -PassThru
+          $bad = @()
+          foreach ($t in 15,30,45,60,75) {
+            Start-Sleep -Seconds 15
+            $q = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+            if (-not $q) { $bad += "the process is gone at ${t}s"; break }
+            "--- ${t}s: responding=$($q.Responding)" | Tee-Object -FilePath $log -Append
+            if (-not $q.Responding) { $bad += "the window is not responding at ${t}s" }
+          }
+          $beats = 0
+          if (Test-Path $env:ZCODE_HEARTBEAT) { $beats = @(Get-Content $env:ZCODE_HEARTBEAT).Count }
+          "--- heartbeats in 75s: $beats (2s each)" | Tee-Object -FilePath $log -Append
+          if ($beats -lt 25) { $bad += "only $beats heartbeats in 75s" }
+          $ws = New-Object -ComObject WScript.Shell
+          $ok = $ws.AppActivate($p.Id)
+          "--- AppActivate returned $ok" | Tee-Object -FilePath $log -Append
+          Start-Sleep -Seconds 2
+          Add-Type -AssemblyName System.Windows.Forms
+          [System.Windows.Forms.Cursor]::Position = New-Object System.Drawing.Point(400, 640)
+          Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, int e);' -Name U -Namespace W
+          [W.U]::mouse_event(0x0002, 0, 0, 0, 0)
+          [W.U]::mouse_event(0x0004, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
+          $ws.SendKeys("python --version{ENTER}")
+          Start-Sleep -Seconds 8
+          $screen = ""
+          if (Test-Path $env:ZCODE_SCREEN_DUMP) { $screen = Get-Content $env:ZCODE_SCREEN_DUMP -Raw }
+          "--- the screen the app itself reports" | Tee-Object -FilePath $log -Append
+          $screen | Tee-Object -FilePath $log -Append
+          if ($screen -notmatch "Python 3\.") { $bad += "python --version did not come back on screen" }
+          Add-Type -AssemblyName System.Drawing
+          $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save((Join-Path $PWD "shot-answer.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+          if (Test-Path $env:ZCODE_TERM_LOG) { "--- the tab's log" | Tee-Object -FilePath $log -Append; Get-Content $env:ZCODE_TERM_LOG | Tee-Object -FilePath $log -Append }
+          Get-Process -Id $p.Id -ErrorAction SilentlyContinue | Stop-Process -Force
+          if ($bad.Count -gt 0) { $bad | ForEach-Object { "FAIL: $_" | Tee-Object -FilePath $log -Append }; throw ("row 304: " + ($bad -join "; ")) }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -195,6 +248,11 @@ jobs:
             typed.txt
             term-typed.log
             term.log
+            idle.txt
+            hb-idle.txt
+            screen.txt
+            term-idle.log
+            shot-answer.png
 
 # re-registered 13 Dec 13:22: a workflow file that existed before the token could
 # write one is not picked up until it changes on the default branch.

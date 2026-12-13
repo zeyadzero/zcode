@@ -108,6 +108,32 @@ def available_shells(shells_file="/etc/shells", extra=("/usr/bin/zeroshell",)):
     return out or [("sh", "/bin/sh")]
 
 
+def drain_pty_socket(sock, limit=1 << 20, log=None):
+    """Everything a non-blocking pty socket holds right now, and whether it closed.
+
+    Row 304: pywinpty's PtyProcess.read() is a blocking recv() on this socket
+    ("Can block if there is nothing to read"), and it was called from the GUI
+    thread. This never waits: an empty buffer raises BlockingIOError at once, so
+    the window keeps answering while the shell has nothing to say.
+    """
+    out = bytearray()
+    while len(out) < limit:
+        try:
+            chunk = sock.recv(65536)
+        except BlockingIOError:
+            break
+        except InterruptedError:
+            continue
+        except OSError as ex:
+            if log:
+                log("recv failed: %r" % (ex,))
+            break
+        if not chunk:
+            return bytes(out), True
+        out += chunk
+    return bytes(out), False
+
+
 def _mono(size=10):
     f = QFont("JetBrains Mono")
     if f.family() != "JetBrains Mono":
@@ -145,6 +171,8 @@ class PtyTerminal(QWidget):
         self.shell_path = shell_path
         self._conpty = None
         self._conpty_timer = None
+        self._conpty_notifier = None
+        self._screen_dump_timer = None
         self._pending_conpty = None
         self._respawned = False
         self._last_argv_env = ([], {})
@@ -185,7 +213,32 @@ class PtyTerminal(QWidget):
         self.font_size = 10
         self.theme = theme
         self.set_colors(theme)
+        self._start_screen_dump()
         self.spawn_shell()
+
+    def _start_screen_dump(self):
+        """ZCODE_SCREEN_DUMP: write the visible screen text to a file every 2 s.
+
+        A frame shows a person what is on screen; this makes the same thing
+        readable by a check. Row 304 closes only when a command typed into the
+        window comes back with its answer, and that answer has to be assertable
+        without reading a PNG by eye.
+        """
+        path = os.environ.get("ZCODE_SCREEN_DUMP")
+        if not path:
+            return
+
+        def _dump():
+            try:
+                import time as _t
+                text = "\n".join(self.view.screen.display)
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write("%.1f tab=%r\n%s\n" % (_t.time(), self._tab_id, text))
+            except Exception:
+                pass
+        self._screen_dump_timer = QTimer(self)
+        self._screen_dump_timer.timeout.connect(_dump)
+        self._screen_dump_timer.start(2000)
 
     def zoom(self, delta):
         self.font_size = min(28, max(7, self.font_size + delta))
@@ -326,47 +379,96 @@ class PtyTerminal(QWidget):
             self.feed("\n[Z Code] failed to start %s: %s\n" % (argv[0], ex))
             self._conpty = None
             return
-        self._conpty_timer = QTimer(self)
-        self._conpty_timer.timeout.connect(self._on_read_conpty)
-        self._conpty_timer.start(30)
+        self._start_conpty_reader()
         self._last_size = None
 
-    def _on_read_conpty(self):
+    # ---- row 304: the Windows reader must never wait on the GUI thread ----
+    _CONPTY_SENTINEL = b"0011Ignore"
+
+    def _conpty_fd(self):
+        try:
+            return int(self._conpty.fd)
+        except Exception:
+            try:
+                return int(self._conpty.fileobj.fileno())
+            except Exception:
+                return -1
+
+    def _start_conpty_reader(self):
+        """Row 304: read the pty only when the pty says there is something.
+
+        pywinpty hands back a socket (PtyProcess.fileobj) and its own read() is a
+        blocking recv() on it - the docstring says "Can block if there is nothing
+        to read". Called from a 30 ms timer on the GUI thread it froze the window
+        the moment the shell went quiet: the event loop stopped, the keyboard with
+        it, and faulthandler could not write a stack because that recv held the
+        GIL. The socket is a real descriptor, so it gets what the POSIX pty gets:
+        a notifier that fires on readability, and a read that never waits.
+        """
+        fd = self._conpty_fd()
+        if fd < 0:
+            self._term_log("the pty gave no descriptor: the tab can be typed in but not read")
+            return False
+        try:
+            self._conpty.fileobj.setblocking(False)
+        except Exception as ex:
+            self._term_log("could not make the pty socket non-blocking: %r" % (ex,))
+        try:
+            self._conpty_notifier = QSocketNotifier(fd, QSocketNotifier.Read, self)
+            self._conpty_notifier.activated.connect(self._on_read_conpty)
+        except Exception as ex:
+            self._conpty_notifier = None
+            self._term_log("no notifier for fd=%r: %r" % (fd, ex))
+            return False
+        self._term_log("reader on fd=%r" % (fd,))
+        return True
+
+    def _stop_conpty_reader(self):
+        if self._conpty_notifier is not None:
+            try:
+                self._conpty_notifier.setEnabled(False)
+                self._conpty_notifier.deleteLater()
+            except Exception:
+                pass
+            self._conpty_notifier = None
+        self._stop_conpty_reader()
+
+    def _drain_conpty(self):
+        try:
+            return drain_pty_socket(self._conpty.fileobj, log=self._term_log)
+        except Exception as ex:
+            self._term_log("drain failed: %r" % (ex,))
+            return b"", False
+
+    def _on_read_conpty(self, *_args):
         if self._conpty is None:
             return
-        try:
-            data = self._conpty.read(65536)
-        except EOFError:
-            alive = getattr(self._conpty, "isalive", lambda: "?")()
-            code = getattr(self._conpty, "exitstatus", "?")
-            self._term_log("EOF from the shell pid=%r isalive=%r exitstatus=%r"
-                           % (getattr(self._conpty, "pid", "?"), alive, code))
-            # 0xC000013A is STATUS_CONTROL_C_EXIT: something closed the console
-            # under the shell. If that happens while the tab is on screen, start
-            # it once more rather than leaving the user with a dead tab.
-            if code == 3221225786 and self.view.isVisible() and not self._respawned:
-                self._respawned = True
-                self._term_log("the shell was killed early; spawning it once more")
-                try:
-                    self._conpty_timer.stop()
-                except Exception:
-                    pass
-                self._conpty = None
-                self._spawn_conpty(*self._last_argv_env)
-                return
-            self._shell_died()
+        data, eof = self._drain_conpty()
+        if data:
+            # pywinpty sends this word when its own read came back empty; it is
+            # not output and must not reach the screen.
+            data = data.replace(self._CONPTY_SENTINEL, b"")
+            if data:
+                self.view.feed_bytes(data)
+                if self._rb_pending is not None:
+                    self._rb_idle.start(1200)
+        if not eof:
             return
-        except Exception as _ex:
-            self._term_log("read failed: %r" % (_ex,))
+        alive = getattr(self._conpty, "isalive", lambda: "?")()
+        code = getattr(self._conpty, "exitstatus", "?")
+        self._term_log("the pty closed pid=%r isalive=%r exitstatus=%r"
+                       % (getattr(self._conpty, "pid", "?"), alive, code))
+        # 0xC000013A is STATUS_CONTROL_C_EXIT: something closed the console under
+        # the shell. If that happens while the tab is on screen, start it once
+        # more rather than leaving the user with a dead tab.
+        if code == 3221225786 and self.view.isVisible() and not self._respawned:
+            self._respawned = True
+            self._term_log("the shell was killed early; spawning it once more")
+            self._stop_conpty_reader()
+            self._conpty = None
+            self._spawn_conpty(*self._last_argv_env)
             return
-        if not data:
-            self._term_log("read returned nothing")
-            return
-        if isinstance(data, str):
-            data = data.encode("utf-8", "replace")
-        self.view.feed_bytes(data)
-        if self._rb_pending is not None:
-            self._rb_idle.start(1200)
+        self._shell_died()
 
     def showEvent(self, ev):
         super().showEvent(ev)
@@ -478,9 +580,7 @@ class PtyTerminal(QWidget):
 
     def _shell_died(self):
         if self._conpty is not None:
-            if self._conpty_timer is not None:
-                self._conpty_timer.stop()
-                self._conpty_timer = None
+            self._stop_conpty_reader()
             try:
                 self._conpty.terminate(force=True)
             except Exception:
