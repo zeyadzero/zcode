@@ -246,7 +246,12 @@ def _run(app):
     w.show()
     _startup_mark("window shown")
     from PyQt5.QtCore import QTimer as _QT
-    _QT.singleShot(0, lambda: _startup_mark("first event-loop turn"))
+    # Row 314: on Windows the first turn of the loop landed 3.5s after the window
+    # appeared (0.05s here), so the first turn says what it had to wait for.
+    def _first_turn():
+        _startup_mark("first event-loop turn")
+        _QT.singleShot(0, lambda: _startup_mark("second turn"))
+    _QT.singleShot(0, _first_turn)
     _QT.singleShot(5000, lambda: _startup_mark("five seconds in"))
     if splash is not None:
         splash.finish(w)
