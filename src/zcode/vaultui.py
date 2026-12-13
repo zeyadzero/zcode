@@ -3,14 +3,14 @@ the links, tags and outline that go with it."""
 
 import os
 
-from PyQt5.QtCore import QSize, Qt, QTimer, pyqtSignal
+from PyQt5.QtCore import QPoint, QSize, Qt, QTimer, pyqtSignal
 import math
 
 from PyQt5.QtGui import QBrush, QColor, QKeySequence, QPainter, QPen, QTextCursor
 from PyQt5.QtWidgets import (QDialog, QFileDialog, QGraphicsEllipseItem, QGridLayout,
                              QGraphicsScene, QGraphicsTextItem, QGraphicsView,
                              QHBoxLayout, QInputDialog, QLabel, QLineEdit,
-                             QListWidget, QListWidgetItem, QMenu, QPlainTextEdit,
+                             QListWidget, QListWidgetItem, QMenu, QPlainTextEdit, QTextEdit,
                              QFrame, QHeaderView, QKeySequenceEdit, QScrollArea, QTextBrowser,
                              QShortcut,
                              QPushButton, QSplitter, QTabWidget, QTableWidget,
@@ -71,10 +71,16 @@ class _PageTree(QTreeWidget):
             self.page_dropped.emit(a, b)
 
 
-class _NoteEditor(QPlainTextEdit):
-    """A plain editor that asks for a modest height, so the whole page fits the
-    dock without a scrollbar the first time it is opened. Ctrl+click on a
-    [[link]] asks the page to open the note it points at."""
+class _NoteEditor(QTextEdit):
+    """The notes source editor (row 227, his decision 13 Dec 12:37: this widget
+    only). A QTextEdit, not a QPlainTextEdit, because a plain editor lays the
+    whole document out in one direction: a line whose own block format says
+    right-to-left is stored but never painted. This one lays out per block, so
+    the format the note carries is the format on the screen.
+
+    It asks for a modest height, so the whole page fits the dock without a
+    scrollbar the first time it is opened. Ctrl+click on a [[link]] asks the page
+    to open the note it points at."""
 
     link_clicked = pyqtSignal(str)
     slash_requested = pyqtSignal(int)   # caret position the menu inserts at
@@ -89,6 +95,10 @@ class _NoteEditor(QPlainTextEdit):
 
     def __init__(self, *a, **kw):
         super().__init__(*a, **kw)
+        # source, not rich text: the markdown is what he reads and edits
+        self.setAcceptRichText(False)
+        self.setLineWrapMode(QTextEdit.WidgetWidth)
+        self.setTabChangesFocus(False)
         self._handle_block = None
         self._drag_from = None
         self.set_ltr_source()
@@ -159,6 +169,21 @@ class _NoteEditor(QPlainTextEdit):
             return
         super().keyPressEvent(e)
 
+    def _block_geometry(self, block):
+        """Where a block is drawn: its top in viewport coordinates, and its height.
+
+        QTextEdit has no firstVisibleBlock or blockBoundingGeometry. The line a
+        block starts on is what its first cursor rect gives, and the height the
+        block really occupies (wrapped lines included) comes from the document
+        layout, which does not move when the view scrolls.
+        """
+        top = self.cursorRect(QTextCursor(block)).top()
+        try:
+            h = self.document().documentLayout().blockBoundingRect(block).height()
+        except Exception:
+            h = float(self.fontMetrics().height())
+        return top, h
+
     def paintEvent(self, e):
         super().paintEvent(e)
         # a nested block has to be seen, not only stored: one vertical guide per
@@ -167,26 +192,26 @@ class _NoteEditor(QPlainTextEdit):
         from . import pages as _pages
         qp = QPainter(self.viewport())
         step = self.fontMetrics().horizontalAdvance("  ")
-        block = self.firstVisibleBlock()
-        off = self.contentOffset()
+        block = self.cursorForPosition(QPoint(0, 0)).block()
+        vh = self.viewport().height()
         while block.isValid():
-            g = self.blockBoundingGeometry(block).translated(off)
-            if g.top() > self.viewport().height():
+            top, bh = self._block_geometry(block)
+            if top > vh:
                 break
             depth = _pages.block_depth(block.text())
             if depth:
                 qp.setPen(QPen(QColor(120, 150, 180, 170), 1))
-                h = max(2.0, g.height() - 2.0)
+                h = max(2.0, bh - 2.0)
                 for lvl in range(depth):
                     x = 4 + lvl * step
-                    qp.drawLine(int(x), int(g.top()) + 2, int(x), int(g.top() + h))
+                    qp.drawLine(int(x), int(top) + 2, int(x), int(top + h))
             block = block.next()
         qp.end()
         if self._handle_block is not None and self._handle_block.isValid():
-            g = self.blockBoundingGeometry(self._handle_block).translated(self.contentOffset())
+            top, _bh = self._block_geometry(self._handle_block)
             qp = QPainter(self.viewport())
             qp.setPen(QPen(QColor(150, 150, 150, 140)))
-            qp.drawText(2, int(g.top()) + self.fontMetrics().ascent(), "\u28ff")
+            qp.drawText(2, int(top) + self.fontMetrics().ascent(), "\u28ff")
             qp.end()
 
     def _at_line_start(self):
