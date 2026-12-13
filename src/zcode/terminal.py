@@ -419,6 +419,7 @@ class PtyTerminal(QWidget):
         self.proc = None
 
     def write(self, data):
+        self._term_log("write %r" % (bytes(data)[:40],))
         self._rb_capture(data)
         if self._conpty is not None:
             try:
