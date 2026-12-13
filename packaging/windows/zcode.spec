@@ -34,12 +34,24 @@ try:
 except Exception:
     pass
 
+# pywinpty carries files of its own (the ConPTY agent). A frozen build without them
+# keeps a shell for about one second and then loses it with 0xC000013A; the same
+# probe with --collect-all winpty kept every shell alive past 15s (run 49118981201).
+# Without this line the Windows terminal dies in the shipped exe and works only when
+# the app is run from source.
+try:
+    from PyInstaller.utils.hooks import collect_all
+    _wp_datas, _wp_binaries, _wp_hidden = collect_all("winpty")
+except Exception:
+    _wp_datas, _wp_binaries, _wp_hidden = [], [], []
+
 a = Analysis(
     [os.path.join(ROOT, "src", "zcode", "main.py")],
     pathex=[os.path.join(ROOT, "src")],
-    binaries=[],
-    datas=datas,
-    hiddenimports=["PyQt5.QtPrintSupport", "PyQt5.QtSvg", "winpty", "pyte", "wcwidth", "tomli"],
+    binaries=_wp_binaries,
+    datas=datas + _wp_datas,
+    hiddenimports=["PyQt5.QtPrintSupport", "PyQt5.QtSvg", "winpty", "pyte", "wcwidth", "tomli"]
+    + _wp_hidden,
     hookspath=[],
     runtime_hooks=[],
     excludes=["tkinter"],
