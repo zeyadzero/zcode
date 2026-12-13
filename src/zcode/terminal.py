@@ -173,6 +173,7 @@ class PtyTerminal(QWidget):
         self._conpty = None
         self._conpty_timer = None
         self._conpty_notifier = None
+        self._conpty_repaint = False
         self._screen_dump_timer = None
         self._pending_conpty = None
         self._respawned = False
@@ -382,7 +383,10 @@ class PtyTerminal(QWidget):
             self._conpty = None
             return
         self._start_conpty_reader()
-        self._last_size = None
+        # Row 306: the pty was created at (rows, cols); recording that here stops the
+        # first layout pass from asking for the same size again, and every redundant
+        # setwinsize makes ConPTY repaint the screen from home over what is there.
+        self._last_size = (rows, cols)
 
     # ---- row 304: the Windows reader must never wait on the GUI thread ----
     _CONPTY_SENTINEL = b"0011Ignore"
@@ -446,6 +450,13 @@ class PtyTerminal(QWidget):
         if self._conpty is None:
             return
         data, eof = self._drain_conpty()
+        if data and getattr(self, "_conpty_repaint", False) and data.startswith(b"\x1b[1;1H"):
+            # the repaint is the whole visible screen, so the old one goes first
+            self._conpty_repaint = False
+            try:
+                self.view.clear()
+            except Exception:
+                pass
         if data:
             # pywinpty sends this word when its own read came back empty; it is
             # not output and must not reach the screen.
@@ -562,6 +573,10 @@ class PtyTerminal(QWidget):
             self._last_size = (cols, rows)
             try:
                 self._conpty.setwinsize(rows, cols)
+                # Row 306: ConPTY answers a resize by repainting the visible screen
+                # from home. Without clearing first, the repaint lands on top of what
+                # is already there and leaves the tail of the old line behind it.
+                self._conpty_repaint = True
             except Exception:
                 pass
             return
