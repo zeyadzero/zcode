@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
 sys.path.insert(0, HERE)
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PyQt5.QtCore import QSettings  # noqa: E402
+from PyQt5.QtCore import QSettings, Qt  # noqa: E402
 from PyQt5.QtWidgets import (QApplication, QTabWidget, QTreeWidget, QWidget, QListWidget,  # noqa: E402
                              QTableWidget, QAction)
 
@@ -355,11 +355,31 @@ try:
         panel._use_database(None, "refusing", "shop")
         app.processEvents()
         print("   stage 7: %s USE failed -> %r" % (lang, panel.status.text()[:70]))
-        try:
-            panel._populate_schema_old(None, "refusing")
-        except Exception as _e:
-            print("   stage 7: schema error path raised %s" % type(_e).__name__)
+        # the schema error pair lives on the LIVE path: the tree's own error note, driven by
+        # a database node whose «Tables» read the server refuses (row 217, 13 Dec)
+        panel.tree.set_connector(lambda name: Refusing())
+        node = panel.tree._make("shop", {"conn": "refusing", "kind": "database",
+                                         "database": "shop", "node_group": True}, group=True)
+        panel.tree.addTopLevelItem(node)
+        panel.tree._request(node)
+        _deadline = _t3.time() + 20
+        grp = None
+        while _t3.time() < _deadline and grp is None:
+            app.processEvents(); _t3.sleep(0.05)
+            for _i in range(node.childCount()):
+                _d = node.child(_i).data(0, Qt.UserRole) or {}
+                if _d.get("group") == "tables":
+                    grp = node.child(_i)
+                    break
+        if grp is not None:
+            panel.tree._request(grp)
+            _deadline = _t3.time() + 20
+            while _t3.time() < _deadline:
+                app.processEvents(); _t3.sleep(0.05)
+                if "access denied" in panel.status.text():
+                    break
         app.processEvents()
+        print("   stage 7: %s schema error -> %r" % (lang, panel.status.text()[:70]))
         walk(panel, bucket)
         panel.close()
 except Exception as e:

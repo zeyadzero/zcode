@@ -556,8 +556,9 @@ class DBTree(QTreeWidget):
             # T() resolves the pair to ONE language, so the string it returns has a single
             # %s; passing two arguments raised "not all arguments converted" and the note
             # was never emitted (the error node above still appeared, which hid it).
-            self.note.emit(T("could not read this level: %s | تعذّر قراءة هذا المستوى: %s")
-                           % rows)
+            # The pair the i18n audit lists is this one: a schema read that fails must say so
+            # on the status line, not only inside the node (row 217, 13 Dec).
+            self.note.emit(T("schema error: %s | خطأ في المخطط: %s") % rows)
             return
         for r in rows:
             item.addChild(self._make(r["label"], r["data"], r.get("group", False), r.get("tip", "")))

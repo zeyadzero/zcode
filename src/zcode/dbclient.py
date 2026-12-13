@@ -3186,66 +3186,6 @@ class DBPanel(QWidget):
             self.tree.refresh_node(it)
         self.status.setText(T("connected: | متصل ✓") + " " + name)
 
-    def _populate_schema_old(self, conn_item, name):
-        """Fill the connection node. Never leaves an empty panel: an error, an empty database or a
-        server connected without a database each get a visible node that says what is going on."""
-        b = self._backends[name]
-        conn_item.takeChildren()
-        cfg = conn_item.data(0, Qt.UserRole) or {}
-        pick = getattr(b, "_pick_db", False)
-        if b.kind == "MySQL" and not pick and not getattr(b, "_current_db", None):
-            try:
-                cur = b.execute("SELECT DATABASE()")[1]
-                if cur and cur[0][0]:
-                    b._current_db = cur[0][0]
-            except Exception:
-                pass
-        if b.kind == "MySQL" and (pick or not getattr(b, "_current_db", None)):
-            try:
-                dbs = b.list_databases()
-            except Exception as e:
-                conn_item.addChild(self._note_item("⚠ cannot list databases | تعذّر عرض قاعدة البيانات: %s" % e, "error"))
-                set_textT(self.status, "schema error: %s | خطأ في المخطط: %s" % (e, e))
-                conn_item.setExpanded(True)
-                return
-            hint = self._note_item("no database selected: double-click one | لا توجد قاعدة بيانات محددة: انقر مرتين على واحدة")
-            conn_item.addChild(hint)
-            for d in dbs:
-                di = QTreeWidgetItem(["◆ " + d])
-                di.setData(0, Qt.UserRole, {"conn": name, "database": d})
-                conn_item.addChild(di)
-            conn_item.setExpanded(True)
-            self.status.setText(T("pick a database (%d) | اختر قاعدة بيانات (%d)") % len(dbs))
-            return
-        try:
-            from .busy import busy
-            with busy(self, "تحميل الجداول | loading tables"):
-                tables = b.list_tables()
-        except Exception as e:
-            conn_item.addChild(self._note_item("⚠ cannot list tables | تعذّر عرض الجداول: %s" % e, "error"))
-            conn_item.addChild(self._note_item("right-click > refresh to retry | انقر بزر الفأرة الأيمن > تحديث لإعادة المحاولة"))
-            set_textT(self.status, "schema error: %s | خطأ في المخطط: %s" % (e, e))
-            conn_item.setExpanded(True)
-            return
-        if getattr(b, "_current_db", None):
-            back = QTreeWidgetItem(["◀ databases | قواعد البيانات"])
-            back.setData(0, Qt.UserRole, {"conn": name, "back_to_databases": True})
-            conn_item.addChild(back)
-        if not tables:
-            conn_item.addChild(self._note_item("(no tables yet) | (لا توجد جداول بعد)"))
-        for t in tables[:300]:
-            ti = QTreeWidgetItem([t])
-            ti.setData(0, Qt.UserRole, {"conn": name, "table": t})
-            ci = QTreeWidgetItem(["…"])
-            ci.setData(0, Qt.UserRole, {"conn": name, "table": t, "cols": True})
-            ti.addChild(ci)
-            conn_item.addChild(ti)
-        if len(tables) > 300:
-            conn_item.addChild(self._note_item("… %d more tables not shown (use the query editor) | … جداول أخرى غير ظاهرة: %d (استخدم محرر الاستعلامات)"
-                                               % (len(tables) - 300, len(tables) - 300)))
-        conn_item.setExpanded(True)
-        self.status.setText(T("الجداول: %d | %d tables" % (len(tables), len(tables))))
-
     def _use_database(self, conn_item, name, database):
         b = self._backends[name]
         try:
