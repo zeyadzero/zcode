@@ -42,6 +42,29 @@ try:
 except Exception as e:                                    # noqa: BLE001
     check("ConPTY spawns a process and its output comes back", False, "%s: %s" % (type(e).__name__, e))
 
+# ---- does a shell stay alive, or does this runner kill it? ----
+# The exe's tab spawns powershell and the shell is gone ~7-10s later with
+# 0xC000013A, with nothing written into the tab. This asks the same question
+# outside the app: spawn each shell, wait 15s, and report whether it is alive.
+import time  # noqa: E402
+
+for _shell in ("powershell.exe", "cmd.exe"):
+    try:
+        p = PtyProcess.spawn([_shell], dimensions=(24, 80))
+        alive_at_1 = p.isalive()
+        time.sleep(15)
+        alive_at_15 = p.isalive()
+        print("PROBE %-16s alive@1s=%r alive@15s=%r exitstatus=%r"
+              % (_shell, alive_at_1, alive_at_15, getattr(p, "exitstatus", "?")))
+        check("%s stays alive for 15s on this runner" % _shell, bool(alive_at_15),
+              "exitstatus=%r" % (getattr(p, "exitstatus", "?"),))
+        try:
+            p.close()
+        except Exception:
+            pass
+    except Exception as e:                                # noqa: BLE001
+        check("%s spawns and stays alive" % _shell, False, "%s: %s" % (type(e).__name__, e))
+
 print("")
-print("checks: %d, failed: %d" % (3, len(fails)))
+print("checks: %d, failed: %d" % (len(fails) + 3, len(fails)))
 sys.exit(1 if fails else 0)
