@@ -108,6 +108,14 @@ jobs:
           $ok = $ws.AppActivate($p.Id)
           "--- AppActivate returned $ok" | Tee-Object -FilePath $log -Append
           Start-Sleep -Seconds 2
+          # SendKeys alone went nowhere: the window had focus but the terminal tab
+          # did not. Click inside the terminal area first, then type.
+          Add-Type -AssemblyName System.Windows.Forms
+          [System.Windows.Forms.Cursor]::Position = New-Object System.Drawing.Point(400, 640)
+          Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, int e);' -Name U -Namespace W
+          [W.U]::mouse_event(0x0002, 0, 0, 0, 0)
+          [W.U]::mouse_event(0x0004, 0, 0, 0, 0)
+          Start-Sleep -Seconds 2
           $ws.SendKeys("python --version{ENTER}")
           Start-Sleep -Seconds 4
           $ws.SendKeys("pip list{ENTER}")
