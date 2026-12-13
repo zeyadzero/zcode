@@ -29,7 +29,7 @@ DEFAULTS = [
     ("git", None, ["git_panel"]),
     ("remote", "Remote | عن بعد", ["ssh_panel", "remote_panel", "remote_ws", "multi_server"]),
     ("containers", "Containers | الحاويات", ["docker_panel", "docker_builders", "compose_panel", "vagrant_panel", "k8s_panel"]),
-    ("servers", "Servers & IaC | خوادم و IaC", ["iac_panel", "cloud_panel"]),
+    ("servers", "Servers & IaC | خوادم و IaC", ["iac_panel", "cloud_panel", "server_features_panel"]),
     ("ops", "Linux & Ops | لينكس والعمليات", ["sysadmin_panel", "log_panel", "ports_panel", "monitor_panel", "cron_panel", "packages_panel", "security_panel"]),
     ("web", "Web & API | الويب وواجهات API", ["web_servers", "api_panel", "browser_panel", "npm_panel", "mermaid_panel"]),
     ("data", "Data & AI | البيانات", ["data_panel", "metrics_panel", "charts_panel", "ml_panel", "ai_panel"]),

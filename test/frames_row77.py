@@ -1,4 +1,6 @@
 import os, sys, tempfile, time
+# 2x pixels: a frame that has to be zoomed to be read is not a frame (owner, 01:45)
+os.environ["QT_SCALE_FACTOR"] = "2"
 os.environ["HOME"] = tempfile.mkdtemp(prefix="rf77_")
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 from PyQt5.QtCore import QSettings
