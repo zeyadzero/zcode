@@ -287,6 +287,16 @@ def apply_direction(root, lang, app=None):
                 w.setLayoutDirection(Qt.LeftToRight)
                 continue
             w.setLayoutDirection(d)
+            # a text widget that holds prose draws its placeholder and its empty
+            # block from the document's own option, not from the widget's
+            # direction, so the language has to reach the document too
+            if getattr(w, "_i18n_prose", False) and hasattr(w, "document"):
+                try:
+                    opt = w.document().defaultTextOption()
+                    opt.setTextDirection(d)
+                    w.document().setDefaultTextOption(opt)
+                except Exception:
+                    pass
         bar = getattr(h, "tabBar", None)
         if callable(bar):
             b = bar()

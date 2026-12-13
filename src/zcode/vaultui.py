@@ -134,8 +134,14 @@ class _NoteEditor(QTextEdit):
         widget's layout direction, because that is what the text layout reads.
         """
         self.setLayoutDirection(Qt.LeftToRight)
+        # His decision 13 Dec 13:11: the document's own direction follows the
+        # interface language. It no longer decides the content - every block
+        # carries its own direction (textdir) - so what it still decides is the
+        # placeholder and the empty block before the first character, and in an
+        # Arabic window those belong on the right.
+        from .i18n import current_lang
         opt = self.document().defaultTextOption()
-        opt.setTextDirection(Qt.LeftToRight)
+        opt.setTextDirection(Qt.RightToLeft if current_lang() == "ar" else Qt.LeftToRight)
         self.document().setDefaultTextOption(opt)
 
     def keyPressEvent(self, e):
@@ -184,6 +190,29 @@ class _NoteEditor(QTextEdit):
             return
         super().keyPressEvent(e)
 
+    def setPlaceholderText(self, text):
+        """Keep the hint ourselves: Qt draws its own placeholder from the left.
+
+        Measured 13 Dec 13:11: with the widget and the document both right-to-left
+        the caret sits on the right and Qt still paints the hint against the left
+        edge, so in an Arabic window the hint was the one line pointing the wrong
+        way. The text is stored here and painted in paintEvent, aligned with the
+        document's direction.
+        """
+        self._ph = text or ""
+        super().setPlaceholderText("")
+
+    def _paint_placeholder(self, qp):
+        ph = getattr(self, "_ph", "")
+        if not ph or self.document().toPlainText():
+            return
+        col = self.palette().placeholderText().color() if hasattr(self.palette(), "placeholderText") \
+            else self.palette().color(self.foregroundRole())
+        qp.setPen(col)
+        r = self.viewport().rect().adjusted(4, 2, -4, -2)
+        rtl = self.document().defaultTextOption().textDirection() == Qt.RightToLeft
+        qp.drawText(r, (Qt.AlignRight if rtl else Qt.AlignLeft) | Qt.AlignTop, ph)
+
     def _block_geometry(self, block):
         """Where a block is drawn: its top in viewport coordinates, and its height.
 
@@ -221,6 +250,9 @@ class _NoteEditor(QTextEdit):
                     x = 4 + lvl * step
                     qp.drawLine(int(x), int(top) + 2, int(x), int(top + h))
             block = block.next()
+        qp.end()
+        qp = QPainter(self.viewport())
+        self._paint_placeholder(qp)
         qp.end()
         if self._handle_block is not None and self._handle_block.isValid():
             top, _bh = self._block_geometry(self._handle_block)
