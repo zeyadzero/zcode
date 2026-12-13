@@ -214,6 +214,7 @@ jobs:
           $env:ZCODE_HEARTBEAT = Join-Path $PWD "hb-idle.txt"
           $env:ZCODE_SCREEN_DUMP = Join-Path $PWD "screen.txt"
           $env:ZCODE_TERM_LOG = Join-Path $PWD "term-idle.log"
+          $env:ZCODE_PTY_RAW = Join-Path $PWD "pty-raw.log"
           $p = Start-Process -FilePath (Join-Path $PWD "dist\ZCode\ZCode.exe") -ArgumentList $proj -PassThru
           $bad = @()
           foreach ($t in 15,30,45,60,75) {
@@ -292,6 +293,7 @@ jobs:
             hb-idle.txt
             screen.txt
             term-idle.log
+            pty-raw.log
             shot-answer.png
 
 # re-registered 13 Dec 13:22: a workflow file that existed before the token could

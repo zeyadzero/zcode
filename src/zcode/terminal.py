@@ -451,6 +451,18 @@ class PtyTerminal(QWidget):
             # not output and must not reach the screen.
             data = data.replace(self._CONPTY_SENTINEL, b"")
             if data:
+                # Row 306: the frame shows the prompt written over the banner line
+                # and the tail of the banner left behind, which means the bytes
+                # that arrived are not the bytes we assumed. ZCODE_PTY_RAW keeps
+                # exactly what the pty delivered, so the fix is read off the wire
+                # instead of guessed from a picture.
+                _raw = os.environ.get("ZCODE_PTY_RAW")
+                if _raw:
+                    try:
+                        with open(_raw, "ab") as _f:
+                            _f.write(b"%r\n" % (data,))
+                    except Exception:
+                        pass
                 self.view.feed_bytes(data)
                 if self._rb_pending is not None:
                     self._rb_idle.start(1200)
