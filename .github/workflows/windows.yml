@@ -132,10 +132,21 @@ jobs:
           python -m pip install pywinpty pyinstaller
       - name: plain python
         run: python test/win_conpty_probe.py
-      - name: frozen exe
+      - name: frozen onefile
         run: |
           python -m PyInstaller --noconfirm --clean --onefile --hidden-import winpty test/win_conpty_probe.py
           .\dist\win_conpty_probe.exe
+      # The onefile build loses the shell after ~15s while plain python keeps it.
+      # These two ask whether the packaging is the difference: onedir, and onedir
+      # with every file the winpty package ships.
+      - name: frozen onedir
+        run: |
+          python -m PyInstaller --noconfirm --clean --onedir --hidden-import winpty test/win_conpty_probe.py
+          .\dist\win_conpty_probe\win_conpty_probe.exe
+      - name: frozen onedir with everything winpty ships
+        run: |
+          python -m PyInstaller --noconfirm --clean --onedir --collect-all winpty test/win_conpty_probe.py
+          .\dist\win_conpty_probe\win_conpty_probe.exe
 
   tab:
     # Row 278: the window opening is not the terminal working. This types a
