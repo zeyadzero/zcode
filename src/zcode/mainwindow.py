@@ -289,8 +289,11 @@ class MainWindow(HubHost, QMainWindow):
         self.remote_ws = WorkspacePanel()
         from .dotnetpanel import DotNetTabs
         self.dotnet_panel = DotNetTabs(run_in_terminal=lambda c, cwd=None: self.terminal.run_command(c))
-        from .cloudpanel import CloudTabsPanel
+        from .cloudpanel import CloudTabsPanel, ServerFeaturesPage
         self.cloud_panel = CloudTabsPanel(run_in_terminal=lambda c: self.terminal.run_command(c))
+        # row 76: the same page also stands on its own, because a user looking for
+        # sync, collab or publish does not open a tab called Cloud to find it
+        self.server_features_panel = ServerFeaturesPage()
         self.aws_panel = self.cloud_panel.aws
         self.utils_panel = ToolsPanel()
         from .aipanel import AIPanel
@@ -410,6 +413,7 @@ class MainWindow(HubHost, QMainWindow):
                      (self.multi_server, "Servers | الخوادم"),
                      (self.remote_ws, "Workspace | مساحة العمل"),
                      (self.cloud_panel, "Cloud | السحابة"),
+                     (self.server_features_panel, "Server features | ميزات السيرفر"),
                      (self.iac_panel, "IaC"),
                      (self.cron_panel, "Cron"),
                      (self.json_tool, "JSON⇄YAML"),
