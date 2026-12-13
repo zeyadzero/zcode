@@ -20,6 +20,7 @@ JS_EXT = (".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs")
 GO_EXT = (".go",)   # row 201: the first language added after Python and JS/TS
 RS_EXT = (".rs",)   # row 201: Rust, resolved from use/mod paths
 JAVA_EXT = (".java",)   # row 201: Java, resolved from the package path
+CS_EXT = (".cs",)       # row 201: C#, resolved from the namespace path
 MAX_FILES = 4000
 MAX_FILES_PER_BOX = 12
 MAX_BYTES = 1_000_000
@@ -30,6 +31,34 @@ _JS_IMPORT = re.compile(r"""(?:from\s*|require\(\s*|import\s*\(\s*)['"]([^'"]+)[
 
 
 _GO_QUOTED = re.compile(r'"([^"\n]+)"')
+
+# C#: `using Acme.App;` and `using static Acme.Util;`
+_CS_USING = re.compile(r"^\s*using\s+(?:static\s+)?([A-Za-z0-9_.]+)\s*;", re.M)
+
+
+def _cs_usings(src):
+    """The namespaces a C# file pulls in. The ones starting with System are the
+    framework, not the repo, and are dropped here rather than reported as missing."""
+    out = []
+    for m in _CS_USING.finditer(src):
+        ns = m.group(1)
+        if ns == "System" or ns.startswith("System."):
+            continue
+        out.append(ns)
+    return out
+
+
+def _resolve_cs(ns, by_path):
+    """Acme.App -> a file under Acme/App, which is how a C# repo is normally laid out."""
+    segs = ns.split(".")
+    while segs:
+        stem = "/".join(segs)
+        for cand in sorted(by_path):
+            if cand.replace(os.sep, "/").startswith(stem + "/") and cand.endswith(".cs"):
+                return cand
+        segs.pop()
+    return None
+
 
 # Java: `import a.b.C;` and `import static a.b.C.method;`
 _JAVA_IMPORT = re.compile(r"^\s*import\s+(?:static\s+)?([A-Za-z0-9_.]+)\s*;", re.M)
@@ -255,7 +284,7 @@ def scan(root, max_files=MAX_FILES, exclude=(), include_defaults=True):
         modules.setdefault(mod, []).append(rel)
         ext = os.path.splitext(rel)[1].lower()
         targets = []
-        if ext in PY_EXT or ext in JS_EXT or ext in GO_EXT or ext in RS_EXT or ext in JAVA_EXT:
+        if ext in PY_EXT or ext in JS_EXT or ext in GO_EXT or ext in RS_EXT or ext in JAVA_EXT or ext in CS_EXT:
             try:
                 if os.path.getsize(os.path.join(root, rel)) > MAX_BYTES:
                     unresolved.append((rel, "bigger than the 1 MB parse cap"))
@@ -276,6 +305,11 @@ def scan(root, max_files=MAX_FILES, exclude=(), include_defaults=True):
                         targets.append(hit)
                     elif d.startswith("."):
                         unresolved.append((rel, "relative import %s not found in the repo" % d))
+            elif ext in CS_EXT:
+                for spec in _cs_usings(src):
+                    hit = _resolve_cs(spec, by_path)
+                    if hit:
+                        targets.append(hit)
             elif ext in JAVA_EXT:
                 for spec in _java_imports(src):
                     hit = _resolve_java(spec, by_path)
