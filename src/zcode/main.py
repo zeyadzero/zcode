@@ -251,7 +251,14 @@ def _run(app):
         _hb.timeout.connect(_beat)
         _hb.start(2000)
         _beat()
-        faulthandler.dump_traceback_later(20, repeat=True)
+        # A windowed build has no sys.stderr, and dump_traceback_later raises
+        # without a file - which crashed the app the first time this ran (the
+        # window said "Unhandled exception in script"). Give it its own file.
+        try:
+            _stacks = open(_hb_path + ".stacks", "a", buffering=1, encoding="utf-8")
+            faulthandler.dump_traceback_later(20, repeat=True, file=_stacks)
+        except Exception:
+            pass
     sys.exit(app.exec_())
 
 
