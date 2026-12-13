@@ -172,7 +172,10 @@ def _splash_pixmap(logo):
     return pm
 
 
-def _startup_mark(label, t0):
+_START_T0 = None
+
+
+def _startup_mark(label, t0=None):
     """Row 307: where the first seconds of startup go, in a file.
 
     The window answered nothing for the first 15 seconds on one Windows run and
@@ -184,6 +187,8 @@ def _startup_mark(label, t0):
     path = os.environ.get("ZCODE_STARTUP_LOG")
     if not path:
         return
+    if t0 is None:
+        t0 = _START_T0
     try:
         import time as _t
         with open(path, "a", encoding="utf-8") as f:
@@ -204,10 +209,11 @@ def main():
     except Exception:
         pass
     import time as _t_start
-    _t0 = _t_start.time()
-    _startup_mark("process start", _t0)
+    global _START_T0
+    _START_T0 = _t_start.time()
+    _startup_mark("process start", _START_T0)
     app = QApplication(sys.argv)
-    _startup_mark("QApplication up", _t0)
+    _startup_mark("QApplication up", _START_T0)
     if not _preflight(app):
         sys.exit(1)
     try:
@@ -251,14 +257,14 @@ def _run(app):
     from zcode.mainwindow import MainWindow
     start = sys.argv[1] if len(sys.argv) > 1 and os.path.isdir(sys.argv[1]) else None
     w = MainWindow(start)
-    _startup_mark("MainWindow built", _t0)
+    _startup_mark("MainWindow built")
     if len(sys.argv) > 1 and os.path.isfile(sys.argv[1]):
         w.open_path(sys.argv[1])
     w.show()
-    _startup_mark("window shown", _t0)
+    _startup_mark("window shown")
     from PyQt5.QtCore import QTimer as _QT
-    _QT.singleShot(0, lambda: _startup_mark("first event-loop turn", _t0))
-    _QT.singleShot(5000, lambda: _startup_mark("five seconds in", _t0))
+    _QT.singleShot(0, lambda: _startup_mark("first event-loop turn"))
+    _QT.singleShot(5000, lambda: _startup_mark("five seconds in"))
     if splash is not None:
         splash.finish(w)
     # Row 304: the Windows window answered nothing for 42s with no input, and
