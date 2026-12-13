@@ -723,7 +723,8 @@ class DrawCanvas(QGraphicsView):
                 it.setSelected(True) for it in self.panel.items()])
             menu.addSeparator()
             menu.addAction(T("zoom fit | ملاءمة"), self.panel.zoom_fit)
-            menu.addAction("zoom reset 100% | إعادة التكبير ١٠٠٪", lambda: self.resetTransform())
+            # the pair has to resolve to the canvas's language like every other action here
+            menu.addAction(T("zoom reset 100% | إعادة التكبير ١٠٠٪"), lambda: self.resetTransform())
         return menu
 
 
