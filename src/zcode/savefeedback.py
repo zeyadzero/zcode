@@ -45,6 +45,8 @@ def _ltr(s):
 def has_file_manager():
     """False only where we can tell there is nothing to open a folder with."""
     if sys.platform.startswith("win") or sys.platform == "darwin":
+        # parity-ok: a capability probe, not a feature row - the fallback is the
+        # next line and the caller only uses it to choose a message.
         return True
     return any(shutil.which(x) for x in _FILE_MANAGERS)
 

@@ -68,7 +68,7 @@ SUITE_BIN = os.environ.get("ZCODE_SUITE_BIN", "/usr/lib/zcode/vendor/bin")
 def available_shells(shells_file="/etc/shells", extra=("/usr/bin/zeroshell",)):
     """Known shells first (bash, zsh, fish, sh), then every other shell listed in
     /etc/shells that exists and is executable (so zeroshell, dash, ksh... appear)."""
-    if os.name == "nt":
+    if os.name == "nt":   # Row 282: the shell list on Windows
         # PowerShell first (owner's design, 13 Dec 13:49), then the rest. Windows
         # Terminal is a launcher around one of these, not a shell of its own.
         out = []
@@ -165,6 +165,7 @@ class PtyTerminal(QWidget):
         super().__init__(parent)
         self.cwd = cwd or os.path.expanduser("~")
         if os.name == "nt" and (not shell_path or shell_path.startswith("/")):
+            # Row 278: a Windows tab defaults to a Windows shell, not to /bin/bash
             _name, shell_path = available_shells()[0]
             shell = os.path.basename(shell_path)
         self.shell = shell
@@ -264,6 +265,7 @@ class PtyTerminal(QWidget):
         # from silently falling back to a GUI askpass helper (which answers "Permission denied")
         env["SSH_ASKPASS_REQUIRE"] = "never"
         if os.name == "nt":
+            # Row 278: no -i on Windows; the shell is started as it is
             return [self.shell_path], env
         if self.shell == "bash":
             return [self.shell_path, "-i"], env
@@ -499,6 +501,7 @@ class PtyTerminal(QWidget):
         if self.proc and self.proc.poll() is None:
             try:
                 if os.name == "nt":
+                    # Row 278: no process group to signal on Windows
                     self.proc.terminate()
                 else:
                     os.killpg(self.proc.pid, signal.SIGHUP)
