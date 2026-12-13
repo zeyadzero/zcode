@@ -145,6 +145,7 @@ class PtyTerminal(QWidget):
         self.shell_path = shell_path
         self._conpty = None
         self._conpty_timer = None
+        self._pending_conpty = None
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
@@ -235,6 +236,13 @@ class PtyTerminal(QWidget):
                 self._rb_recording = True
                 self._rb_log = env_extra.get("ZR_LOG")
         if pty is None:
+            # The exe's tab was spawned while the view was still hidden
+            # (view.cols=80 view.rows=24 visible=False) and the shell was gone
+            # 6.4s later. A tab that is not on screen yet waits for its show.
+            if not self.view.isVisible():
+                self._pending_conpty = (argv, env)
+                self._term_log("deferred: the view is not visible yet")
+                return
             self._spawn_conpty(argv, env)
             return
         master, slave = pty.openpty()
@@ -313,7 +321,10 @@ class PtyTerminal(QWidget):
         try:
             data = self._conpty.read(65536)
         except EOFError:
-            self._term_log("EOF from the shell")
+            alive = getattr(self._conpty, "isalive", lambda: "?")()
+            self._term_log("EOF from the shell pid=%r isalive=%r exitstatus=%r"
+                           % (getattr(self._conpty, "pid", "?"), alive,
+                              getattr(self._conpty, "exitstatus", "?")))
             self._shell_died()
             return
         except Exception as _ex:
@@ -327,6 +338,14 @@ class PtyTerminal(QWidget):
         self.view.feed_bytes(data)
         if self._rb_pending is not None:
             self._rb_idle.start(1200)
+
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        pend = getattr(self, "_pending_conpty", None)
+        if pend is not None:
+            self._pending_conpty = None
+            self._term_log("shown: spawning the shell now")
+            self._spawn_conpty(*pend)
 
     def restart_shell(self):
         self.shutdown()
