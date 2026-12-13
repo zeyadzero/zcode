@@ -84,8 +84,22 @@ class FileExplorer(QWidget):
         top.addWidget(up)
         top.addWidget(self.path_edit, 1)
         lay.addLayout(top)
+        # Row 313: which of the two costs the 3.47s on Windows - making the model,
+        # or pointing it at the folder. The deferral showed that moving setRootPath
+        # moves the cost, so the next question is whether the model itself pays it.
+        import time as _t
+        _t_m = _t.time()
         self.model = ZFileSystemModel(self)
+        _z313 = {"model": _t.time() - _t_m}
+        _t_r = _t.time()
         self.model.setRootPath(self.root_path)
+        _z313["setRootPath"] = _t.time() - _t_r
+        try:
+            from . import startup as _st
+            _st.mark("EXPLORER model %.2fs | setRootPath %.2fs"
+                     % (_z313["model"], _z313["setRootPath"]))
+        except Exception:
+            pass
         self.model.setFilter(QDir.AllEntries | QDir.NoDotAndDotDot)
         self.model.setReadOnly(False)
         self.tree = QTreeView(self)
