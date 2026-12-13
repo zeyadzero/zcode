@@ -174,7 +174,7 @@ def _splash_pixmap(logo):
 
 def _startup_mark(label, t0=None):
     """Row 307: kept for the callers already written; the marks live in startup.py."""
-    from . import startup
+    from zcode import startup  # absolute: main.py runs as a script in the deb and as __main__ in the exe
     if t0 is not None:
         startup.T0 = t0
     startup.mark(label)
@@ -192,7 +192,7 @@ def main():
     except Exception:
         pass
     import time as _t_start
-    from . import startup as _startup
+    from zcode import startup as _startup  # absolute, same reason (row 287)
     _startup.T0 = _t_start.time()
     _startup.mark("process start")
     app = QApplication(sys.argv)

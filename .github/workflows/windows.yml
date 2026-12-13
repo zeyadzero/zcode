@@ -33,6 +33,12 @@ jobs:
       # only where the reason is written next to the call.
       - name: no external call without a ceiling
         run: python3 tools/check_subprocess_timeouts.py --strict
+      # Row 287: the frozen entry file must have no relative import. This check
+      # existed and passed locally while the exe it protects crashed on the
+      # runner, because nothing ran it in CI - a relative import added inside a
+      # function body shipped a window titled "Unhandled exception in script".
+      - name: the frozen entry has no relative import
+        run: python3 test/smoke_287_frozen_entry.py
   build:
     runs-on: windows-latest
     # The run step waited 9+ minutes once the shell stayed alive (16:23), which is
