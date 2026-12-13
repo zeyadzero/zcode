@@ -38,7 +38,11 @@ class RepoArchPage(QWidget):
         self.png_b = QPushButton("PNG")
         self.svg_b = QPushButton("SVG")
         self.fit_b = QPushButton("ملاءمة | fit")
-        for w in (self.browse_b, self.draw_b, self.png_b, self.svg_b, self.fit_b):
+        # row 201: isolate one module and what it talks to, and a way back
+        self.iso_b = QPushButton("اعزل المحدد | isolate")
+        self.all_b = QPushButton("الكل | show all")
+        for w in (self.browse_b, self.draw_b, self.png_b, self.svg_b, self.fit_b,
+                  self.iso_b, self.all_b):
             row.addWidget(w)
         lay.addLayout(row)
         self.status = QLabel("")
@@ -64,8 +68,29 @@ class RepoArchPage(QWidget):
         self.png_b.clicked.connect(lambda: self._export("png"))
         self.svg_b.clicked.connect(lambda: self._export("svg"))
         self.fit_b.clicked.connect(self.fit)
+        self.iso_b.clicked.connect(self.isolate_selected)
+        self.all_b.clicked.connect(self.show_all)
         self.path_e.returnPressed.connect(self.draw)
         set_textT(self.status, "اكتب مسار مجلد أو رابط ريبو واضغط ارسم | type a folder path or a repo URL and press draw")
+
+    def isolate_selected(self):
+        """Draw one module and the modules it is linked to, or say nothing is picked."""
+        picked = [t for t, b in self.scene.boxes.items() if b.isSelected()]
+        if not picked:
+            set_textT(self.status, "اختار موديول من الرسم الأول | pick a module on the map first")
+            return False
+        self.scene.isolate(picked)
+        set_textT(self.status, "معزول: %s | isolated: %s" % (" · ".join(picked), " · ".join(picked)))
+        self.fit()
+        return True
+
+    def show_all(self):
+        if not getattr(self.scene, "_all_tables", None):
+            return False
+        self.scene.show_all()
+        set_textT(self.status, "رجع الكل | everything is back")
+        self.fit()
+        return True
 
     def browse(self):
         d = QFileDialog.getExistingDirectory(self, T("افتح مجلد الريبو | open the repo folder"))
