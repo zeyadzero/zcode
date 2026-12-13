@@ -247,6 +247,9 @@ class MainWindow(HubHost, QMainWindow):
 
         # right: tools tabs
         self.tools_tabs = ScrollTabs()
+        # row 276: the tab's own right-click menu, where the user picks its icon
+        self.tools_tabs.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.tools_tabs.customContextMenuRequested.connect(self._tool_tab_menu)
         # reload control for the tool page that is showing (asked for at 04:16)
         self.reload_tool_b = QToolButton(self.tools_tabs)
         self.reload_tool_b.setText("\u27f3")
@@ -2992,6 +2995,34 @@ class MainWindow(HubHost, QMainWindow):
             QTimer.singleShot(0, lambda e=pending: self._lint_editor(e))
 
     # ---------- view ----------
+    def _tool_tab_menu(self, pos):
+        """Row 276: right-click a tool tab to give it the icon you want."""
+        idx = self.tools_tabs.tabBar().tabAt(pos)
+        if idx < 0:
+            idx = self.tools_tabs.currentIndex()
+        if idx < 0:
+            return
+        label = self.tools_tabs.tabText(idx)
+        from PyQt5.QtWidgets import QMenu
+        from . import tabicons as _ti
+        menu = QMenu(self)
+        menu.addAction(T("pick this tab's icon… | اختيار أيقونة التاب ده…"),
+                       lambda: self._pick_tab_icon(label))
+        if _ti.get_choice(label):
+            menu.addAction(T("back to the automatic icon | رجّع الأيقونة الأوتوماتيك"),
+                           lambda: self._clear_tab_icon(label))
+        menu.exec_(self.tools_tabs.mapToGlobal(pos))
+
+    def _pick_tab_icon(self, label):
+        from .tabiconpick import pick_for
+        if pick_for(self, label):
+            self._apply_tool_tab_icons()
+
+    def _clear_tab_icon(self, label):
+        from . import tabicons as _ti
+        _ti.set_choice(label, "")
+        self._apply_tool_tab_icons()
+
     def _apply_tool_tab_icons(self):
         from .hub import _tool_icon
         from .theme import THEMES as _T, DEFAULT_THEME as _DT
