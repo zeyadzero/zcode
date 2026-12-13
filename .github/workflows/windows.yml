@@ -51,6 +51,11 @@ jobs:
       # bundle had no PyQt5.Qsci and no yaml, so the app's own preflight said
       # "Missing components: QScintilla editor, PyYAML" and refused to start.
       # They have to be installed on the build machine to be collected at all.
+      # Row 305 on the Windows side: the same AST check that runs on Linux, on the
+      # machine that builds the exe, so the row is proven on both and not only where
+      # it was written.
+      - name: no external call without a ceiling (Windows)
+        run: python tools/check_subprocess_timeouts.py --strict
       - name: the bundle must carry the editor and yaml
         run: |
           # Every third-party module zcode.mainwindow imports at load time, measured
