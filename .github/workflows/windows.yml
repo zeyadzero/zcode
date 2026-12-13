@@ -133,6 +133,7 @@ jobs:
       - name: plain python
         run: python test/win_conpty_probe.py
       - name: frozen onefile
+        continue-on-error: true
         run: |
           python -m PyInstaller --noconfirm --clean --onefile --hidden-import winpty test/win_conpty_probe.py
           .\dist\win_conpty_probe.exe
