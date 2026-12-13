@@ -6,6 +6,7 @@ Measured on the text itself (character index of each marker) and on the widget
 import os, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 from PyQt5.QtWidgets import QApplication
+from PyQt5.QtGui import QTextCursor  # noqa: E402
 from PyQt5.QtCore import Qt, QPoint
 from PyQt5.QtTest import QTest
 app = QApplication(sys.argv)
@@ -46,8 +47,10 @@ def y_of(marker):
     blk = ed.document().begin()
     while blk.isValid():
         if marker in blk.text():
-            g = ed.blockBoundingGeometry(blk).translated(ed.contentOffset())
-            return int(g.center().y())
+            # row 227: the editor is a QTextEdit now, so the line a block is drawn
+            # on comes from its cursor rect - the same place the widget itself looks
+            r = ed.cursorRect(QTextCursor(blk))
+            return int(r.center().y())
         blk = blk.next()
     return None
 
