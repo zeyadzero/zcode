@@ -102,6 +102,7 @@ jobs:
           $exe = Join-Path $PWD "dist\ZCode\ZCode.exe"
           $log = Join-Path $PWD "typed.txt"
           $env:ZCODE_TERM_LOG = Join-Path $PWD "term-typed.log"
+          $env:ZCODE_HEARTBEAT = Join-Path $PWD "heartbeat.txt"
           $p = Start-Process -FilePath $exe -ArgumentList $proj -PassThru
           Start-Sleep -Seconds 12
           # Does the window freeze on its own, or only under automation? Nothing
@@ -111,6 +112,8 @@ jobs:
           Start-Sleep -Seconds 30
           $q = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
           "--- idle 42s: responding=$($q.Responding) title=[$($q.MainWindowTitle)]" | Tee-Object -FilePath $log -Append
+          "--- heartbeats so far" | Tee-Object -FilePath $log -Append
+          if (Test-Path $env:ZCODE_HEARTBEAT) { "  " + ((Get-Content $env:ZCODE_HEARTBEAT).Count) + " beats" | Tee-Object -FilePath $log -Append } else { "  none" | Tee-Object -FilePath $log -Append }
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $bi = [System.Windows.Forms.SystemInformation]::VirtualScreen
           $bmi = New-Object System.Drawing.Bitmap $bi.Width, $bi.Height
@@ -155,6 +158,7 @@ jobs:
             shot.png
             shot-tool.png
             shot-idle.png
+            heartbeat.txt
             typed.txt
             term-typed.log
             term.log

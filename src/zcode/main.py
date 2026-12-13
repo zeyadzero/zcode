@@ -232,6 +232,26 @@ def _run(app):
     w.show()
     if splash is not None:
         splash.finish(w)
+    # Row 304: the Windows window answered nothing for 42s with no input, and
+    # Get-Process.Responding says nothing about why. With ZCODE_HEARTBEAT set the
+    # app writes a line every two seconds and dumps every thread's stack after 20s,
+    # so a freeze leaves a record of where it was instead of a guess.
+    if os.environ.get("ZCODE_HEARTBEAT"):
+        import faulthandler
+        from PyQt5.QtCore import QTimer as _QTimer
+        _hb_path = os.environ.get("ZCODE_HEARTBEAT")
+
+        def _beat():
+            try:
+                with open(_hb_path, "a", encoding="utf-8") as _f:
+                    _f.write("%.1f beat\n" % time.time())
+            except OSError:
+                pass
+        _hb = _QTimer(w)
+        _hb.timeout.connect(_beat)
+        _hb.start(2000)
+        _beat()
+        faulthandler.dump_traceback_later(20, repeat=True)
     sys.exit(app.exec_())
 
 
