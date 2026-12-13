@@ -1,0 +1,34 @@
+# The debugger adapters, checked on a machine that has the debuggers.
+#
+# gdb needs a chain of libraries the rig does not have on a 2 GB box, and the
+# Windows build already showed the answer: a runner is a real machine we do not
+# have to own. This job runs the C/C++ adapter against the gdb that ships with
+# ubuntu-latest, in Z Code's own terminal.
+name: debug-adapters
+on:
+  workflow_dispatch:
+  push:
+    paths: ["test/smoke_232_*.py", ".github/workflows/debug.yml"]
+jobs:
+  gdb:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: install
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gdb gcc xvfb libgl1 libegl1 libxkbcommon-x11-0 libxcb-cursor0
+          python -m pip install --upgrade pip
+          python -m pip install PyQt5
+      - name: gdb adapter
+        run: |
+          set -o pipefail
+          xvfb-run -a python3 test/smoke_232_gdb_c.py | tee gdb.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gdb-adapter
+          path: gdb.txt
