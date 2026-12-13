@@ -18,6 +18,7 @@ AppName={#AppName}
 AppVersion={#AppVersion}
 DefaultDirName={autopf}\ZCode
 DefaultGroupName={#AppName}
+OutputDir=..\..\Output
 OutputBaseFilename=zcode-{#AppVersion}-setup
 Compression=lzma2
 SolidCompression=yes
