@@ -132,6 +132,14 @@ def _module_of(rel):
 
 
 def _py_imports(src):
+    """Every module a Python file pulls in, including the literal dynamic ones.
+
+    `importlib.import_module("a.b")` and `__import__("a.b")` are imports the AST
+    cannot see as Import nodes, and they are common enough that a map without
+    them is wrong. Only a literal string is taken: a computed name is left out
+    and counted, because guessing it would draw an arrow nobody can check
+    (row 201).
+    """
     try:
         tree = ast.parse(src)
     except SyntaxError:
@@ -146,6 +154,15 @@ def _py_imports(src):
                 out.append("." * node.level + (node.module or ""))
             elif node.module:
                 out.append(node.module)
+        elif isinstance(node, ast.Call):
+            fn = node.func
+            name = getattr(fn, "attr", None) or getattr(fn, "id", None)
+            if name in ("import_module", "__import__") and node.args:
+                a0 = node.args[0]
+                if isinstance(a0, ast.Str):
+                    out.append(a0.s)
+                elif isinstance(a0, ast.Constant) and isinstance(a0.value, str):
+                    out.append(a0.value)
     return out
 
 
