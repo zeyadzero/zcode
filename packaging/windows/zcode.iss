@@ -5,7 +5,13 @@
 #define AppName "Z Code"
 #define AppExe "ZCode.exe"
 #define SourceDir "..\..\dist\ZCode"
-#define AppVersion GetFileVersion(AddBackslash(SourceDir) + AppExe)
+; The version comes from CURRENT_VERSION in src/zcode/mainwindow.py, passed by the
+; build with /DAppVersion=... . PyInstaller writes no version resource into the
+; exe, so GetFileVersion returned an empty string and Inno refused to compile -
+; the first Windows run failed on exactly that (13 Dec 13:26).
+#ifndef AppVersion
+  #define AppVersion GetFileVersion(AddBackslash(SourceDir) + AppExe)
+#endif
 
 [Setup]
 AppName={#AppName}
