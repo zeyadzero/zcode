@@ -404,8 +404,8 @@ def _mark(label):
     so the same treatment the window build got: name each pass, then measure.
     """
     try:
-        from .main import _startup_mark
-        _startup_mark(label)
+        from . import startup
+        startup.mark(label)
     except Exception:
         pass
 
@@ -523,8 +523,8 @@ def apply_language(root, lang, app=None, walk_tops=True):
         _TOP_COST += _cost
         if _cost > 0.05:
             try:
-                from .main import _startup_mark
-                _startup_mark("i18n TOP %.2fs on %s (%d widgets) - call %d, %.2fs so far"
+                from . import startup
+                startup.mark("i18n TOP %.2fs on %s (%d widgets) - call %d, %.2fs so far"
                               % (_cost, type(root).__name__,
                                  len(root.findChildren(QWidget)), _TOP_CALLS, _TOP_COST))
             except Exception:

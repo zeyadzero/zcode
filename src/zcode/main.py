@@ -172,29 +172,12 @@ def _splash_pixmap(logo):
     return pm
 
 
-_START_T0 = None
-
-
 def _startup_mark(label, t0=None):
-    """Row 307: where the first seconds of startup go, in a file.
-
-    The window answered nothing for the first 15 seconds on one Windows run and
-    fine on the next, so the cost is real and intermittent. Four marks tell us
-    which part of startup pays it: the process, the app object, the window, and
-    the first turn of the event loop. Wrapped, and it writes a file - a windowed
-    build has no stderr.
-    """
-    path = os.environ.get("ZCODE_STARTUP_LOG")
-    if not path:
-        return
-    if t0 is None:
-        t0 = _START_T0
-    try:
-        import time as _t
-        with open(path, "a", encoding="utf-8") as f:
-            f.write("%.3f %s (+%.3fs)\n" % (_t.time(), label, _t.time() - t0))
-    except Exception:
-        pass
+    """Row 307: kept for the callers already written; the marks live in startup.py."""
+    from . import startup
+    if t0 is not None:
+        startup.T0 = t0
+    startup.mark(label)
 
 
 def main():
@@ -209,11 +192,11 @@ def main():
     except Exception:
         pass
     import time as _t_start
-    global _START_T0
-    _START_T0 = _t_start.time()
-    _startup_mark("process start", _START_T0)
+    from . import startup as _startup
+    _startup.T0 = _t_start.time()
+    _startup.mark("process start")
     app = QApplication(sys.argv)
-    _startup_mark("QApplication up", _START_T0)
+    _startup.mark("QApplication up")
     if not _preflight(app):
         sys.exit(1)
     try:

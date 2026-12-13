@@ -233,8 +233,8 @@ def _stage(label):
     cold is what a fresh install feels.
     """
     try:
-        from .main import _startup_mark
-        _startup_mark(label)
+        from . import startup
+        startup.mark(label)
     except Exception:
         pass
 
