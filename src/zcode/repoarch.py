@@ -21,6 +21,7 @@ GO_EXT = (".go",)   # row 201: the first language added after Python and JS/TS
 RS_EXT = (".rs",)   # row 201: Rust, resolved from use/mod paths
 JAVA_EXT = (".java",)   # row 201: Java, resolved from the package path
 CS_EXT = (".cs",)       # row 201: C#, resolved from the namespace path
+RB_EXT = (".rb",)       # row 201: Ruby, resolved from require_relative
 MAX_FILES = 4000
 MAX_FILES_PER_BOX = 12
 MAX_BYTES = 1_000_000
@@ -31,6 +32,18 @@ _JS_IMPORT = re.compile(r"""(?:from\s*|require\(\s*|import\s*\(\s*)['"]([^'"]+)[
 
 
 _GO_QUOTED = re.compile(r'"([^"\n]+)"')
+
+# Ruby: `require_relative "x"` is a repo file; a bare `require "gem"` is not.
+_RB_REQUIRE = re.compile(r"""^\s*require(?:_relative)?\s*\(?\s*['"]([^'"]+)['"]""", re.M)
+
+
+def _rb_requires(src):
+    """(relative, name) pairs: only a relative require can name a repo file."""
+    out = []
+    for m in re.finditer(r"""^\s*(require_relative|require)\s*\(?\s*['"]([^'"]+)['"]""", src, re.M):
+        out.append((m.group(1) == "require_relative", m.group(2)))
+    return out
+
 
 # C#: `using Acme.App;` and `using static Acme.Util;`
 _CS_USING = re.compile(r"^\s*using\s+(?:static\s+)?([A-Za-z0-9_.]+)\s*;", re.M)
@@ -308,7 +321,7 @@ def scan(root, max_files=MAX_FILES, exclude=(), include_defaults=True):
         modules.setdefault(mod, []).append(rel)
         ext = os.path.splitext(rel)[1].lower()
         targets = []
-        if ext in PY_EXT or ext in JS_EXT or ext in GO_EXT or ext in RS_EXT or ext in JAVA_EXT or ext in CS_EXT:
+        if ext in PY_EXT or ext in JS_EXT or ext in GO_EXT or ext in RS_EXT or ext in JAVA_EXT or ext in CS_EXT or ext in RB_EXT:
             try:
                 if os.path.getsize(os.path.join(root, rel)) > MAX_BYTES:
                     unresolved.append((rel, "bigger than the 1 MB parse cap"))
@@ -334,6 +347,15 @@ def scan(root, max_files=MAX_FILES, exclude=(), include_defaults=True):
                         targets.append(hit)
                     elif d.startswith("."):
                         unresolved.append((rel, "relative import %s not found in the repo" % d))
+            elif ext in RB_EXT:
+                for is_rel, name in _rb_requires(src):
+                    if not is_rel:
+                        continue        # a gem, not a repo file
+                    cand = os.path.normpath(os.path.join(os.path.dirname(rel), name))
+                    for c in (cand, cand + ".rb", os.path.join(cand, "init.rb")):
+                        if c in by_path:
+                            targets.append(c)
+                            break
             elif ext in CS_EXT:
                 for spec in _cs_usings(src):
                     hit = _resolve_cs(spec, by_path)
