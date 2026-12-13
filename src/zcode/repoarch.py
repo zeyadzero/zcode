@@ -19,6 +19,7 @@ PY_EXT = (".py",)
 JS_EXT = (".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs")
 GO_EXT = (".go",)   # row 201: the first language added after Python and JS/TS
 RS_EXT = (".rs",)   # row 201: Rust, resolved from use/mod paths
+JAVA_EXT = (".java",)   # row 201: Java, resolved from the package path
 MAX_FILES = 4000
 MAX_FILES_PER_BOX = 12
 MAX_BYTES = 1_000_000
@@ -29,6 +30,27 @@ _JS_IMPORT = re.compile(r"""(?:from\s*|require\(\s*|import\s*\(\s*)['"]([^'"]+)[
 
 
 _GO_QUOTED = re.compile(r'"([^"\n]+)"')
+
+# Java: `import a.b.C;` and `import static a.b.C.method;`
+_JAVA_IMPORT = re.compile(r"^\s*import\s+(?:static\s+)?([A-Za-z0-9_.]+)\s*;", re.M)
+
+
+def _java_imports(src):
+    """The dotted names a Java file imports."""
+    return [m.group(1) for m in _JAVA_IMPORT.finditer(src)]
+
+
+def _resolve_java(dotted, by_path):
+    """a.b.C -> a/b/C.java, or the package a/b for a wildcard or static member."""
+    segs = dotted.split(".")
+    while segs:
+        stem = "/".join(segs)
+        for cand in (stem + ".java", stem + "/package-info.java"):
+            if cand in by_path:
+                return cand
+        segs.pop()
+    return None
+
 
 # Rust: `use crate::a::b::Thing;` and `mod x;`
 _RUST_USE = re.compile(r"^\s*(?:pub\s+)?use\s+([A-Za-z0-9_:{}, \t]+);", re.M)
@@ -233,7 +255,7 @@ def scan(root, max_files=MAX_FILES, exclude=(), include_defaults=True):
         modules.setdefault(mod, []).append(rel)
         ext = os.path.splitext(rel)[1].lower()
         targets = []
-        if ext in PY_EXT or ext in JS_EXT or ext in GO_EXT or ext in RS_EXT:
+        if ext in PY_EXT or ext in JS_EXT or ext in GO_EXT or ext in RS_EXT or ext in JAVA_EXT:
             try:
                 if os.path.getsize(os.path.join(root, rel)) > MAX_BYTES:
                     unresolved.append((rel, "bigger than the 1 MB parse cap"))
@@ -254,6 +276,11 @@ def scan(root, max_files=MAX_FILES, exclude=(), include_defaults=True):
                         targets.append(hit)
                     elif d.startswith("."):
                         unresolved.append((rel, "relative import %s not found in the repo" % d))
+            elif ext in JAVA_EXT:
+                for spec in _java_imports(src):
+                    hit = _resolve_java(spec, by_path)
+                    if hit:
+                        targets.append(hit)
             elif ext in RS_EXT:
                 for spec in _rust_imports(src):
                     hit = _resolve_rs(spec, rel, by_path)
