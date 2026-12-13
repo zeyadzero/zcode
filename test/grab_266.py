@@ -13,15 +13,13 @@ app = QApplication(sys.argv[:1])
 from zcode.terminal import PtyTerminal
 
 t = PtyTerminal()
-t.resize(760, 260)
+t.resize(430, 240)
 t.show()
 app.processEvents()
 time.sleep(0.8)
 app.processEvents()
 cmds = ("mkdir -p /tmp/zcode-own-demo; "
-        "echo \"$(printf '%%.0s=' $(seq 1 96))\"; "
-        "PYTHONPATH=%s/src python3 -c \"from zcode.ownership import notice; print(notice(['/tmp/zcode-own-demo']))\"; "
-        "echo \"$(printf '%%.0s=' $(seq 1 96))\"" % ROOT)
+        "PYTHONPATH=%s/src python3 -c \"from zcode.ownership import notice; print(notice(['/tmp/zcode-own-demo']))\"" % ROOT)
 t.write((cmds + "\n").encode())
 deadline = time.time() + 12
 while time.time() < deadline:
