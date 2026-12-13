@@ -223,6 +223,22 @@ def _asset(*names):
     return None
 
 
+def _stage(label):
+    """Row 307: a wall-clock mark between the sections of the window build.
+
+    The profiler said three sections cost six seconds and the clock said the fix
+    bought 1.2, so the profiler is not the guide any more. These marks write to
+    the same startup log as main.py's, with the same start time, so the build
+    becomes a list of sections with their own seconds - cold and warm, because
+    cold is what a fresh install feels.
+    """
+    try:
+        from .main import _startup_mark
+        _startup_mark(label)
+    except Exception:
+        pass
+
+
 class MainWindow(HubHost, QMainWindow):
     def _apply_platform_window(self):
         """Row 289: the icon and the dark title bar on Windows."""
@@ -250,6 +266,7 @@ class MainWindow(HubHost, QMainWindow):
 
     def __init__(self, start_dir=None):
         super().__init__()
+        _stage("build: super().__init__")
         from .envpath import apply_to_environ
         apply_to_environ()   # one PATH for the app, the terminal tabs and every Run
         from .busy import install_subprocess_feedback, install_qprocess_feedback
@@ -539,10 +556,12 @@ class MainWindow(HubHost, QMainWindow):
                        self.terminal.new_tab(),
                        self.terminal.run_command(c)))
         self._apply_tool_tab_icons()
+        _stage("build: every panel built")
         self.tools_dock = QDockWidget("DevOps | أدوات", self)
         self.tools_dock.setObjectName("toolsDock")
         from .toolgroups import ToolGroups
         self.tool_groups = ToolGroups(self, self.tools_tabs)
+        _stage("build: tool groups")
         self.tools_dock.setWidget(self.tool_groups)
         self.addDockWidget(Qt.RightDockWidgetArea, self.tools_dock)
         from .pinning import PinManager
@@ -677,20 +696,24 @@ class MainWindow(HubHost, QMainWindow):
             d.setFeatures(QDockWidget.DockWidgetMovable |
                           QDockWidget.DockWidgetClosable |
                           QDockWidget.DockWidgetFloatable)
+        _stage("build: before the chrome")
         self._build_actions()
         self._build_menus()
         self._build_toolbar()
         self._build_statusbar()
         self._build_banner()
         self._build_shortcuts()
+        _stage("build: menus toolbar statusbar shortcuts")
         self.editor_zoom = 0
         self._restore_settings()
+        _stage("build: settings restored")
         self.installEventFilter(self)
         # R49: the app-level filter catches popped-out panels and parentless dialogs
         QApplication.instance().installEventFilter(self)
         QTimer.singleShot(150, self._lazy_extras)  # after first paint: startup stays fast
         self._build_activity_bar()
         self.apply_theme(self.mode)
+        _stage("build: theme applied")
         QTimer.singleShot(0, self.restore_detached)
         from PyQt5.QtWidgets import QApplication as _QA
         apply_language(self, self.lang, _QA.instance(), walk_tops=False)
@@ -699,6 +722,7 @@ class MainWindow(HubHost, QMainWindow):
         if _dash is not None and hasattr(_dash, "_i18n_retranslate"):
             _dash._i18n_retranslate(self.lang)
         self._apply_lang_extras()
+        _stage("build: language applied")
         self._latin_digits()
         self.new_tab()
 

@@ -89,6 +89,9 @@ jobs:
           $log = Join-Path $PWD "run.txt"
           "--- launching $exe on $proj" | Tee-Object -FilePath $log -Append
           $env:ZCODE_TERM_LOG = Join-Path $PWD "term.log"
+          # row 307: where the first seconds of startup go, measured on the machine
+          # that shows the symptom. Without this the only numbers we have are Linux.
+          $env:ZCODE_STARTUP_LOG = Join-Path $PWD "startup.log"
           "--- terminal log: $env:ZCODE_TERM_LOG" | Tee-Object -FilePath $log -Append
           $p = Start-Process -FilePath $exe -ArgumentList $proj -PassThru `
             -RedirectStandardError (Join-Path $PWD "err.txt") -RedirectStandardOutput (Join-Path $PWD "out.txt")
@@ -115,6 +118,8 @@ jobs:
           if (Test-Path (Join-Path $PWD "err.txt")) { Get-Content (Join-Path $PWD "err.txt") | Tee-Object -FilePath $log -Append }
           "--- the terminal's own log" | Tee-Object -FilePath $log -Append
           if (Test-Path $env:ZCODE_TERM_LOG) { Get-Content $env:ZCODE_TERM_LOG | Tee-Object -FilePath $log -Append } else { "  none written" | Tee-Object -FilePath $log -Append }
+          "--- the startup marks (row 307)" | Tee-Object -FilePath $log -Append
+          if (Test-Path $env:ZCODE_STARTUP_LOG) { Get-Content $env:ZCODE_STARTUP_LOG | Tee-Object -FilePath $log -Append } else { "  none written" | Tee-Object -FilePath $log -Append }
           "--- the window chrome log (row 289)" | Tee-Object -FilePath $log -Append
           $chromelog = Join-Path $env:USERPROFILE ".cache\z-code\window-chrome.log"
           if (Test-Path $chromelog) { Get-Content $chromelog | Tee-Object -FilePath $log -Append } else { "  none written" | Tee-Object -FilePath $log -Append }
@@ -294,6 +299,7 @@ jobs:
             typed.txt
             term-typed.log
             term.log
+            startup.log
             idle.txt
             hb-idle.txt
             screen.txt
