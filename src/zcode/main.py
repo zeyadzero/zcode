@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-from .i18n import T
 """Z Code — native DevOps IDE. Develop By Zeyad Hossam."""
 import os
 import sys
@@ -48,7 +47,7 @@ def _report(app, title, text):
         pass
     sys.stderr.write(text + "\n")
     try:
-        from . import confirm
+        from zcode import confirm
         confirm.TextNoticeDialog(None, title, text,
                                  footer=T("Log: | السجل: ") + confirm.ltr(LOG)).exec_()
     except Exception:
@@ -121,7 +120,7 @@ def _surface_error(exc_type, exc, text):
         # row 231: say plainly when the error came from a library rather than from Z Code,
         # instead of showing the library's raw text as if it were our own message
         try:
-            from .errors import origin_line
+            from zcode.errors import origin_line
             _origin = origin_line(exc)
             if _origin:
                 msg = _origin + "\n" + msg
@@ -142,7 +141,7 @@ def _surface_error(exc_type, exc, text):
                     w.statusBar().showMessage(T("خطأ | error: ") + msg[:200], 12000)
             except Exception:
                 pass
-            from . import confirm
+            from zcode import confirm
             box = confirm.TextNoticeDialog(w, "Z Code - error | خطأ",
                                            msg[:600] + "\n\n" + text[-3000:])
             box.setWindowModality(0)
@@ -177,7 +176,7 @@ def main():
     _install_crash_log()
     # row 266: say it, never repair it behind the user's back (owner, 13 Dec 08:08)
     try:
-        from .ownership import notice as _own_notice
+        from zcode.ownership import notice as _own_notice
         _n = _own_notice()
         if _n:
             sys.stderr.write(_n + "\n")
