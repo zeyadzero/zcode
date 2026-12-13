@@ -138,8 +138,11 @@ class TableBox(QGraphicsItem):
         for i, (cn, typ, nn, pk) in enumerate(self.columns):
             y = TITLE_H + ROW_H * i
             p.setPen(pal["fg"])
+            # elided, not clipped: a long enum list used to be cut mid-word at the
+            # box edge, which reads as a broken value (owner's rule, 05:04)
             p.drawText(QRectF(4, y, BOX_W - 8, ROW_H), Qt.AlignVCenter,
-                       self.column_label(cn, typ, nn, pk))
+                       p.fontMetrics().elidedText(self.column_label(cn, typ, nn, pk),
+                                                  Qt.ElideRight, int(BOX_W - 12)))
         if self.indexes:
             f3 = QFont(p.font())
             f3.setPointSizeF(max(6.5, f3.pointSizeF() - 1.5))
