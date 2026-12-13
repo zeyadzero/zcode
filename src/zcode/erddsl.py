@@ -50,6 +50,10 @@ class DslError(Exception):
 
 
 # Table-level note: DBML's Note: 'text' (single or double quotes).
+# Where a box sits, kept in the text itself so the layout travels with the schema:
+#   // @pos users 60 120
+_POS_RE = re.compile(r"""^\s*//\s*@pos\s+(\S+)\s+(-?[0-9]+(?:\.[0-9]+)?)\s+(-?[0-9]+(?:\.[0-9]+)?)\s*$""")
+
 _NOTE_RE = re.compile(r"""^\s*Note\s*:\s*(?:'([^']*)'|"([^"]*)"|(\S.*))?\s*$""", re.IGNORECASE)
 
 
@@ -98,6 +102,8 @@ def parse(text):
     """
     tables = {}
     notes = {}                # table -> note text, DBML's table-level Note
+    positions = {}            # table -> (x, y) from a // @pos line
+    pos_at = {}               # table -> line number of that @pos, for the error
     order = []
     aliases = {}
     opened = {}               # table -> (line, col) where it was declared
@@ -105,6 +111,11 @@ def parse(text):
     current = None            # table name being read
     current_alias = None
     for lineno, raw in enumerate(text.splitlines(), 1):
+        mpos = _POS_RE.match(raw)
+        if mpos:
+            positions[mpos.group(1)] = (float(mpos.group(2)), float(mpos.group(3)))
+            pos_at[mpos.group(1)] = lineno
+            continue
         line = _strip_comment(raw)
         if not line.strip():
             continue
@@ -205,8 +216,11 @@ def parse(text):
             continue          # the same edge written twice (column flag + Ref line)
         seen.add(key)
         resolved.append((t2, c, rt2, rc, rel))
+    for _t, _ln in pos_at.items():
+        if _t not in tables:
+            raise DslError(_ln, 1, "@pos names unknown table %r" % _t)
     return {"tables": tables, "order": order, "fks": resolved, "aliases": aliases,
-            "notes": notes}
+            "notes": notes, "positions": positions}
 
 
 def many_to_many(model):

@@ -117,6 +117,15 @@ class ErdDslPage(QWidget):
         except Exception:
             self.scene.m2m_pairs = []
         self.scene.show_tables(order)
+        # the layout travels in the text: // @pos lines put each box where it was
+        _pos = model.get("positions") or {}
+        for _t, (_x, _y) in _pos.items():
+            _b = self.scene.boxes.get(_t)
+            if _b is not None:
+                _b.setPos(_x, _y)
+        if _pos:
+            self.scene.update_edges()
+            set_textT(self.status, "")
         self.fit()
         n_cols = sum(len(c) for c in cols.values())
         set_textT(self.status,
@@ -173,6 +182,28 @@ class ErdDslPage(QWidget):
         if self.draw():
             set_textT(self.status, "تم فتحه ورسمه من: %s | opened and drawn from: %s" % (path, path))
 
+    def text_with_layout(self):
+        """The editor's text plus where the boxes are now, as // @pos lines.
+
+        The layout used to live only in QSettings per connection, so the same
+        schema opened somewhere else drew itself in a default grid. Writing the
+        positions into the text makes the file the whole diagram: text, notes and
+        layout together. Old @pos lines are dropped first, so saving twice does
+        not stack them.
+        """
+        import re as _re
+        raw = self.text.toPlainText()
+        keep = [ln for ln in raw.splitlines() if not _re.match(r"\s*//\s*@pos\s", ln)]
+        while keep and not keep[-1].strip():
+            keep.pop()
+        pos = []
+        for name in sorted(self.scene.boxes):
+            b = self.scene.boxes[name]
+            pos.append("// @pos %s %d %d" % (name, round(b.pos().x()), round(b.pos().y())))
+        if not pos:
+            return "\n".join(keep) + "\n"
+        return "\n".join(keep) + "\n\n" + "\n".join(pos) + "\n"
+
     def save_text(self):
         path, _ = QFileDialog.getSaveFileName(self, "Save schema text", "schema.dbml",
                                               "Text (*.txt *.dbml);;All files (*)")
@@ -180,7 +211,7 @@ class ErdDslPage(QWidget):
             return
         try:
             with open(path, "w", encoding="utf-8") as fh:
-                fh.write(self.text.toPlainText())
+                fh.write(self.text_with_layout())
         except OSError as e:
             set_textT(self.status, "تعذّر الحفظ: %s | cannot save: %s" % (e, e))
             return
