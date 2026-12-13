@@ -59,6 +59,8 @@ jobs:
           $exe = Join-Path $PWD "dist\ZCode\ZCode.exe"
           $log = Join-Path $PWD "run.txt"
           "--- launching $exe on $proj" | Tee-Object -FilePath $log -Append
+          $env:ZCODE_TERM_LOG = Join-Path $PWD "term.log"
+          "--- terminal log: $env:ZCODE_TERM_LOG" | Tee-Object -FilePath $log -Append
           $p = Start-Process -FilePath $exe -ArgumentList $proj -PassThru `
             -RedirectStandardError (Join-Path $PWD "err.txt") -RedirectStandardOutput (Join-Path $PWD "out.txt")
           Start-Sleep -Seconds 40
@@ -92,6 +94,8 @@ jobs:
           "--- typed echo ZCODE-EXE-OK into the window; shot-typed.png is what the screen showed" | Tee-Object -FilePath $log -Append
           "--- stderr" | Tee-Object -FilePath $log -Append
           if (Test-Path (Join-Path $PWD "err.txt")) { Get-Content (Join-Path $PWD "err.txt") | Tee-Object -FilePath $log -Append }
+          "--- the terminal's own log" | Tee-Object -FilePath $log -Append
+          if (Test-Path $env:ZCODE_TERM_LOG) { Get-Content $env:ZCODE_TERM_LOG | Tee-Object -FilePath $log -Append } else { "  none written" | Tee-Object -FilePath $log -Append }
           "--- the app's own error log" | Tee-Object -FilePath $log -Append
           $applog = Join-Path $env:USERPROFILE ".cache\z-code\last-error.log"
           if (Test-Path $applog) { Get-Content $applog | Tee-Object -FilePath $log -Append } else { "  none written" | Tee-Object -FilePath $log -Append }
@@ -108,6 +112,7 @@ jobs:
             out.txt
             shot.png
             shot-typed.png
+            term.log
 
 # re-registered 13 Dec 13:22: a workflow file that existed before the token could
 # write one is not picked up until it changes on the default branch.

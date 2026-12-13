@@ -263,6 +263,23 @@ class PtyTerminal(QWidget):
                 pass
             self._pending_input = bytearray()
 
+    def _term_log(self, line):
+        """Row 278: when ZCODE_TERM_LOG is set, write what the tab did and when.
+
+        The exe's tab said "shell exited" while the same class answers in a test,
+        and the difference has to be measured, not guessed: the size the screen
+        had when the shell was spawned, and how long the shell lived.
+        """
+        path = os.environ.get("ZCODE_TERM_LOG")
+        if not path:
+            return
+        try:
+            import time as _t
+            with open(path, "a", encoding="utf-8") as f:
+                f.write("%.3f %s\n" % (_t.time(), line))
+        except OSError:
+            pass
+
     def _spawn_conpty(self, argv, env):
         """Windows: pywinpty gives a real ConPTY, which is what a terminal on
         Windows is. Proven to work in a frozen PyInstaller build by the conpty
@@ -272,11 +289,15 @@ class PtyTerminal(QWidget):
         except Exception as ex:
             self.feed("\n[Z Code] the terminal on Windows needs pywinpty: %s\n" % ex)
             return
+        self._term_log("spawn argv=%r view.cols=%r view.rows=%r visible=%r"
+                       % (argv, self.view.cols, self.view.rows, self.view.isVisible()))
         try:
             rows = max(5, self.view.rows or 24)
             cols = max(20, self.view.cols or 80)
             self._conpty = PtyProcess.spawn(argv, cwd=self.cwd, env=env,
                                             dimensions=(rows, cols))
+            self._term_log("spawned pid=%r dims=%r" % (getattr(self._conpty, "pid", "?"),
+                                                       (rows, cols)))
         except Exception as ex:
             self.feed("\n[Z Code] failed to start %s: %s\n" % (argv[0], ex))
             self._conpty = None
@@ -292,11 +313,14 @@ class PtyTerminal(QWidget):
         try:
             data = self._conpty.read(65536)
         except EOFError:
+            self._term_log("EOF from the shell")
             self._shell_died()
             return
-        except Exception:
+        except Exception as _ex:
+            self._term_log("read failed: %r" % (_ex,))
             return
         if not data:
+            self._term_log("read returned nothing")
             return
         if isinstance(data, str):
             data = data.encode("utf-8", "replace")
