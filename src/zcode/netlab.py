@@ -21,7 +21,7 @@ from .i18n import T, set_textT
 
 DEVICES = [
     ("router", "Router | راوتر", "#D8A03C"),
-    ("switch", "Switch | تبديل", "#4C9BD8"),
+    ("switch", "Switch | محوّل شبكة", "#4C9BD8"),
     ("pc", "PC", "#7AB648"),
     ("server", "Server | خادم", "#9B59B6"),
     ("cloud", "Cloud | سحابة", "#8A94B8"),

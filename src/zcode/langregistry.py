@@ -83,7 +83,7 @@ _L("cpp", "C/C++ | سي/سي++",
 _L("java", "Java | جافا", extensions=(".java",), lexer="java", comment="//")
 _L("php", "PHP | بي إتش بي", extensions=(".php", ".phtml"), lexer="html", comment="//")
 _L("csharp", "C# | سي شارب", extensions=(".cs",), lexer="csharp", comment="//")
-_L("go", "Go | جو", extensions=(".go",), lexer="cpp", comment="//", icon="go")
+_L("go", "Golang | جو", extensions=(".go",), lexer="cpp", comment="//", icon="go")
 _L("sql", "SQL | إس كيو إل", extensions=(".sql",), lexer="sql", icon="mysql")
 _L("json", "JSON | جيسون", extensions=(".json",), lexer="json", icon="json")
 _L("markdown", "Markdown | ماركداون", extensions=(".md", ".markdown"),

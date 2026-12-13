@@ -442,7 +442,7 @@ class GitPanel(CmdRunner):
 
     def git_switch_ask(self):
         from PyQt5.QtWidgets import QInputDialog
-        name, ok = QInputDialog.getText(self, "Switch | تبديل",
+        name, ok = QInputDialog.getText(self, "Switch branch | بدّل الفرع",
                                         "branch (new: prefix with +) | الفرع (جديد: ابدأ بـ +):")
         if ok and name.strip():
             n = name.strip()

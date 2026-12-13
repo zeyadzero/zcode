@@ -118,7 +118,7 @@ class Launcher(QWidget):
         self.url.setPlaceholderText(
             "Type any URL or search... | اكتب أي رابط أو ابحث")
         self.url.returnPressed.connect(self._go)
-        go = QPushButton("Go | فتح")
+        go = QPushButton("Go | اذهب")
         go.clicked.connect(self._go)
         top.addWidget(self.url, 1)
         top.addWidget(go)
