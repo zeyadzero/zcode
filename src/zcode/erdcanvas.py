@@ -58,7 +58,7 @@ def _save_layout(conn_key, positions):
 
 
 class TableBox(QGraphicsItem):
-    def __init__(self, name, columns, fks_for, scene_ref, note=None):
+    def __init__(self, name, columns, fks_for, scene_ref, note=None, enums=None):
         """columns: [(name, type, notnull, pk)]; fks_for: {(col): (ref_table, ref_col)}
 
         note: the table's own Note from the text (DBML's table-level Note). It is
@@ -71,6 +71,9 @@ class TableBox(QGraphicsItem):
         self.fks_for = fks_for
         self._scene_ref = scene_ref
         self.note = (note or "").strip()
+        # row 197: a column whose type is an enum shows the values it can hold,
+        # because "status" alone does not tell you what a status can be
+        self.enums = dict(enums or {})
         self.h = TITLE_H + ROW_H * max(1, len(columns))
         if self.note:
             self.h += NOTE_H
@@ -89,6 +92,15 @@ class TableBox(QGraphicsItem):
 
     def title_center(self):
         return self.scenePos() + QPointF(0, TITLE_H / 2)
+
+    def column_label(self, cn, typ, nn, pk):
+        """The text this column's row draws, kept in one place for the test."""
+        mark = "PK  " if pk else ("FK  " if cn in self.fks_for else "")
+        if typ in self.enums:
+            shown = "%s: %s" % (typ, "|".join(self.enums[typ]))
+        else:
+            shown = (typ or "")[:18]
+        return "%s%s  %s" % (mark, cn, shown)
 
     def paint(self, p, opt, widget=None):
         pal = _pal()
@@ -109,9 +121,8 @@ class TableBox(QGraphicsItem):
         for i, (cn, typ, nn, pk) in enumerate(self.columns):
             y = TITLE_H + ROW_H * i
             p.setPen(pal["fg"])
-            mark = "PK  " if pk else ("FK  " if cn in self.fks_for else "")
             p.drawText(QRectF(4, y, BOX_W - 8, ROW_H), Qt.AlignVCenter,
-                       "%s%s  %s" % (mark, cn, (typ or "")[:18]))
+                       self.column_label(cn, typ, nn, pk))
         if self.note:
             y = TITLE_H + ROW_H * max(1, len(self.columns))
             p.setPen(QPen(pal["border"], 1, Qt.DashLine))
@@ -354,7 +365,8 @@ class ErdScene(QGraphicsScene):
             fk_cols.setdefault(t, {})[c] = (rt, rc)
         for i, t in enumerate(tables):
             box = TableBox(t, self._columns.get(t, []), fk_cols.get(t, {}), self,
-                           note=getattr(self, "_notes", {}).get(t))
+                           note=getattr(self, "_notes", {}).get(t),
+                           enums=getattr(self, "_enums", {}))
             if t in saved:
                 box.setPos(saved[t][0], saved[t][1])
             else:

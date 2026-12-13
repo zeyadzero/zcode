@@ -55,6 +55,9 @@ class DslError(Exception):
 _POS_RE = re.compile(r"""^\s*//\s*@pos\s+(\S+)\s+(-?[0-9]+(?:\.[0-9]+)?)\s+(-?[0-9]+(?:\.[0-9]+)?)\s*$""")
 
 # TableGroup: DBML's way of naming a set of tables as one block
+# enum: DBML's named set of values
+_ENUM_RE = re.compile(r"""^\s*enum\s+(\S+)\s*\{\s*$""", re.IGNORECASE)
+
 _GROUP_RE = re.compile(r"""^\s*TableGroup\s+(\S+)\s*\{\s*$""", re.IGNORECASE)
 
 _NOTE_RE = re.compile(r"""^\s*Note\s*:\s*(?:'([^']*)'|"([^"]*)"|(\S.*))?\s*$""", re.IGNORECASE)
@@ -105,6 +108,9 @@ def parse(text):
     """
     tables = {}
     notes = {}                # table -> note text, DBML's table-level Note
+    enums = {}                # enum name -> [values]
+    enum_at = {}              # enum name -> line
+    cur_enum = None
     groups = {}               # group name -> [tables]
     group_at = {}             # group name -> line number
     cur_group = None
@@ -126,6 +132,22 @@ def parse(text):
         if not line.strip():
             continue
         if current is None:
+            m = _ENUM_RE.match(line)
+            if m:
+                cur_enum = m.group(1)
+                enums[cur_enum] = []
+                enum_at[cur_enum] = lineno
+                continue
+            if cur_enum is not None:
+                if line.strip().startswith("}"):
+                    if not enums[cur_enum]:
+                        raise DslError(enum_at[cur_enum], 1,
+                                       "enum %r has no values" % cur_enum)
+                    cur_enum = None
+                    continue
+                for _v in line.replace(",", " ").split():
+                    enums[cur_enum].append(_v)
+                continue
             m = _GROUP_RE.match(line)
             if m:
                 cur_group = m.group(1)
@@ -234,6 +256,8 @@ def parse(text):
             continue          # the same edge written twice (column flag + Ref line)
         seen.add(key)
         resolved.append((t2, c, rt2, rc, rel))
+    if cur_enum is not None:
+        raise DslError(enum_at[cur_enum], 1, "enum %r is never closed with '}'" % cur_enum)
     for _g, _mem in groups.items():
         for _t in _mem:
             if _t not in tables:
@@ -243,7 +267,8 @@ def parse(text):
         if _t not in tables:
             raise DslError(_ln, 1, "@pos names unknown table %r" % _t)
     return {"tables": tables, "order": order, "fks": resolved, "aliases": aliases,
-            "notes": notes, "positions": positions, "groups": groups}
+            "notes": notes, "positions": positions, "groups": groups,
+            "enums": enums}
 
 
 def many_to_many(model):
