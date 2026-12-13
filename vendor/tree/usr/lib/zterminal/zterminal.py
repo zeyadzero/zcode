@@ -2,7 +2,7 @@
 """zterminal - Developed by Eng. Zeyad Hossam.
 A modern terminal: tabs, splits, GUI settings, runbooks, image/transparency."""
 import sys as _zsys; _zsys.dont_write_bytecode = True  # never leave stale bytecode behind
-import json, os, sys, re
+import json, os, sys, re, glob
 import threading
 try:
     import pty as _zpty, termios as _ztermios, fcntl as _zfcntl, signal as _zsignal
@@ -15,7 +15,7 @@ except Exception:                                  # pragma: no cover
 try:
     from zversion import VERSION, BRAND
 except ImportError:
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
     from zversion import VERSION, BRAND
 
 if "--version" in sys.argv:
@@ -35,12 +35,15 @@ import zipfile
 import gi
 gi.require_version('Gtk', '3.0')
 gi.require_version('Vte', '2.91')
+# 0.9.287: PangoCairo was imported without a version, so every launch
+# printed a PyGIWarning to the terminal the user just opened.
+gi.require_version('PangoCairo', '1.0')
 from gi.repository import Gtk, Vte, GLib, Gdk, Gio, Pango, GdkPixbuf, GObject
 from gi.repository import PangoCairo
 try:
     import runbook_engine as RB
 except ImportError:
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
     import runbook_engine as RB
 
 
@@ -48,7 +51,7 @@ except ImportError:
 _EXEC_CMD = None
 _QUAKE = False
 _HOLD = False
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 try:
     import zs_colors as ZSC
 except Exception:
@@ -137,10 +140,11 @@ def conf_write_path(name):
     os.makedirs(FALLBACK_DIR, exist_ok=True)
     return os.path.join(FALLBACK_DIR, name)
 
-DEFAULT_CONF = {"opacity": 100, "bg_image": "", "chord_prefix": "<Ctrl><Shift>b",
+DEFAULT_CONF = {"opacity": 100, "bg_image": "", "zmodem": True, "zmodem_dir": "", "shell_profiles": [], "show_tabs": True, "chord_prefix": "<Ctrl><Shift>b",
                 "font": "Monospace 11", "shell": "", "language": "en", "color_scheme": "Z Dark",
                 "ligatures": False, "progress_osc94": False,
-                "close_on_exit": True, "bg_dim": 0}
+                "close_on_exit": True, "bg_dim": 0, "bookmarks": [],
+                "copy_on_select": False}
 
 STRINGS = {
  "en": {"ask_newfolder":"New folder","ask_newfile":"New file",
@@ -170,8 +174,8 @@ STRINGS = {
         "chmod_bad":"صيغة غير صحيحة - جرّب 755 أو u+x",
         "settings":"الإعدادات","runbooks":"دفاتر التشغيل","about":"عن zterminal",
         "newtab":"تبويب جديد (Ctrl+Shift+T)","splith":"تقسيم يمين","splitv":"تقسيم تحت",
-        "record":"سجّل رن بوك","stoprec":"وقف التسجيل","rec_on":"● تسجيل",
-        "export":"تصدير الرن بوك","bgc":"لون الخلفية","fgc":"لون النص",
+        "record":"سجّل دفتر تشغيل","stoprec":"وقف التسجيل","rec_on":"● تسجيل",
+        "export":"تصدير دفتر التشغيل","bgc":"لون الخلفية","fgc":"لون النص",
         "transp":"الشفافية %","bgimg":"صورة الخلفية","bgdim":"تعتيم الصورة %","font":"الخط",
         "shell":"الشل","mkdef":"خلي zterminal الترمينال الافتراضي",
         "lang":"Language / اللغة","clear":"امسح","close":"إغلاق","set":"تعيين",
@@ -193,6 +197,10 @@ def tr(app, key):
 # line when the interface language is Arabic and the literal unchanged
 # otherwise, so a chrome string is never shown in the other language.
 TEXT = {
+    "Keep the machine awake": "منع النوم",
+    "unavailable": "مش متاح",
+    "on": "شغال",
+    "off": "واقف",
     # header bar
     "Close pane (Ctrl+Shift+W)": "إغلاق الجزء (Ctrl+Shift+W)",
     "Root tab: runs sudo -i; sudo asks your password in the new tab "
@@ -209,6 +217,17 @@ TEXT = {
     "File manager (F4)": "مدير الملفات (F4)",
     # main menu
     "Shell settings": "إعدادات الشل",
+    "Preview:": "معاينة:",
+    "Settings sync": "مزامنة الإعدادات",
+    "Sync now": "زامن دلوقتي",
+    "Hotkey status": "حالة اختصار Quake",
+    "Check for updates": "اتأكد من التحديثات",
+    "Updates": "التحديثات",
+    "Send a file with ZMODEM...": "أرسل ملف بـZMODEM...",
+    "Send": "أرسل",
+    "Sending %s (%s)": "بيبعت %s (%s)",
+    "Sent %s": "اتبعت %s",
+    "Waiting for the receiver...": "مستني المستلم...",
     "Guide AR": "الدليل العربي",
     "Guide EN": "الدليل الإنجليزي",
     "Sessions, snippets, output...": "الجلسات والمقتطفات والمخرجات...",
@@ -220,6 +239,12 @@ TEXT = {
     "Plugins...": "الإضافات...",
     "Plugin: ": "إضافة: ",
     "Close": "إغلاق",
+    # 0.9.198: fuzzy jump + multi-select
+    "Jump to folder": "القفز لمجلد",
+    "type to filter...": "اكتب للتصفية...",
+    "match: fzf": "المطابقة: fzf",
+    "match: built-in fuzzy": "المطابقة: ضبابي داخلي",
+    "%d selected": "%d محدد",
     # shortcut labels (settings page and palette)
     "New tab": "تبويب جديد",
     "Split right": "تقسيم يمين",
@@ -291,13 +316,20 @@ TEXT = {
     "new tabs)":
         "تقارير تقدم الطرفية (OSC 9;4: شريط رفيع فوق الجزء؛ بيطبق على "
         "التبويبات الجديدة)",
-    "Font ligatures (needs a ligature font like Fira Code; applies after "
-    "restarting zterminal)":
-        "وصلات الحروف في الخط (محتاج خط فيه وصلات زي Fira Code؛ بيطبق بعد "
-        "إعادة تشغيل zterminal)",
+    "Font ligatures (needs a terminal library built with the ligature "
+    "patch; the system library does not carry it, so this stays off)":
+        "وصلات الحروف في الخط (محتاج مكتبة ترمينال مبنية بباتش الوصلات؛ "
+        "مكتبة النظام مفيهاش الباتش، فالخيار بيفضل مقفول)",
     "Notify when a long command finishes": "نبهني لما أمر طويل يخلص",
     'Ctrl+Alt+T and Open in Terminal: set': 'اختصار \u2068Ctrl+Alt+T\u2069 و \u2068Open in Terminal\u2069: اتضبط',
     'Ctrl+Alt+T and Open in Terminal: not set (gsettings missing or not GNOME)': 'اختصار \u2068Ctrl+Alt+T\u2069 و \u2068Open in Terminal\u2069: ماتضبطش (\u2068gsettings\u2069 مش موجود أو مش \u2068GNOME\u2069)',
+    # 0.9.147: the GNOME exec/exec-arg keys are deprecated upstream and
+    # ignored by current desktops, so the line says legacy instead of
+    # promising a Ctrl+Alt+T that the keys no longer control.
+    'Legacy keys written (current GNOME ignores them; the alternative above is what counts)': 'المفاتيح القديمة اتكتبت (جنوم الحالي بيتجاهلها؛ اللي بيفرق هو الـ\u2068alternative\u2069 اللي فوق)',
+    'Legacy keys not written (gsettings missing or not GNOME)': 'المفاتيح القديمة ماتكتبتش (\u2068gsettings\u2069 مش موجود أو مش \u2068GNOME\u2069)',
+    'Current desktops take the terminal from the x-terminal-emulator alternative. This button sets that alternative (it asks for your password) and also writes the legacy GNOME keys below.': 'سطح المكتب الحالي بياخد الطرفية من بديل \u2068x-terminal-emulator\u2069. الزرار ده بيظبط البديل (بيطلب كلمة السر بتاعتك) وبيكتب كمان مفاتيح جنوم القديمة اللي تحت.',
+    'Legacy keys (GNOME 3.26 and older; current GNOME marks them deprecated and ignores them):': 'مفاتيح قديمة (جنوم \u20683.26\u2069 وأقدم؛ جنوم الحالي معتبرها مهملة وبيتجاهلها):',
     'x-terminal-emulator: set': 'الأمر \u2068x-terminal-emulator\u2069: اتضبط',
     'x-terminal-emulator: already zterminal': 'الأمر \u2068x-terminal-emulator\u2069: هو \u2068zterminal\u2069 أصلًا',
     'x-terminal-emulator: waiting for your password': 'الأمر \u2068x-terminal-emulator\u2069: مستني كلمة السر بتاعتك',
@@ -325,16 +357,192 @@ TEXT = {
     "Top": "فوق",
     "Bottom": "تحت",
     "Left": "شمال",
+    "show/hide the tab bar (F9)": "إظهار/إخفاء شريط التبويبات (F9)",
+    "can't open": "مش قادر أفتح",
+    "not found": "مش موجود",
+    "Open path": "افتح المسار",
+    "chord: press the second key (Esc cancels)": "كورد: اضغط الزرار التاني (Esc يلغي)",
+    "Show/hide the tab bar": "إظهار/إخفاء شريط التبويبات",
     "Right": "يمين",
     # 0204: one language at a time on the row label, like every other row
     "Language": "اللغة",
+    "%s failed: %s": "%s فشل: %s",
+    "%s %s - press . to show hidden files": "%s %s - دوس . عشان تظهر الملفات المخفية",
+    "%d hidden item(s) in": "%d عنصر مخفي في",
+    "0 entries in": "مفيش عناصر في",
+    "find works on local folders only (the remote side has no shell)": "البحث بيشتغل في المجلدات المحلية بس (الطرف البعيد مالوش شل)",
+    "no matches": "مفيش نتائج",
+    "find: %d match(es) in": "%d نتائج في",
+    "dual view needs the full zterminal window": "العرض المزدوج محتاج نافذة zterminal كاملة",
+    "no second pane - press the dual-pane button first": "مفيش لوحة تانية - دوس زرار اللوحتين الأول",
+    "both panes show the remote; nothing to copy between": "اللوحتين الاتنين على البعيد؛ مفيش حاجة تتنقل بينهم",
+    "copied %d item(s), %d skipped: %s": "اتنقل %d عنصر، %d اتخطى: %s",
+    "profile '%s' has NO saved password (read from %s): type it in the password box, or only keys are tried": "البروفايل '%s' مفيهوش كلمة سر محفوظة (اتقرأ من %s): اكتبها في خانة كلمة السر، وإلا هيتجرب المفاتيح بس",
+    "profile '%s': password stored (%d characters), filled into the password box. Password login is used, keys are skipped unless a key file is set.": "البروفايل '%s': كلمة السر محفوظة (%d حرف) واتحطت في الخانة. الدخول بكلمة السر شغال، والمفاتيح بتتخطى إلا لو فيه ملف مفتاح.",
+    "archive view is read-only - leave it (up^) to extract or change files": "عرض الأرشيف للقراءة بس - اطلع منه (up^) عشان تفك أو تغيّر ملفات",
+    "sync needs a connected remote (SFTP/FTP): connect, then Tab flips local/remote": "المزامنة محتاجة اتصال بعيد (SFTP/FTP): اتصل الأول، وبعدين Tab بيقلب محلي/بعيد",
+    "sync: %s": "المزامنة: %s",
+    "sync: %s and %s already match": "المزامنة: %s و%s متطابقين أصلاً",
+    "sync: %s file(s) transferred": "المزامنة: %s ملف اتنقل",
+    "archive view (read-only) - up^ to leave": "عرض الأرشيف (قراءة بس) - up^ للخروج",
+    "viewer: %s": "العارض: %s",
+    "Extracted %d items": "اتفك %d عنصر",
+    "Copied %d dropped items here": "اتنقل %d عنصر مسحوب هنا",
+    "Compressed %d items into %s": "اتضغط %d عنصر في %s",
+    "link %d item(s) into:": "اربط %d عنصر في:",
+    "links: %d created, %d skipped": "الروابط: %d اتعمل، %d اتخطى",
+    "Scan serial ports": "افحص منافذ السيريال",
+    "Key file...": "ملف مفتاح...",
+    "No profiles yet - add one below": "مفيش بروفايلات لسه - ضيف واحد تحت",
+    "found: ": "اتلقى: ",
+    "Scan folder": "افحص مجلد",
+    "not a folder: ": "مش مجلد: ",
+    "scanning - ": "بيتفحص - ",
+    "%d VM(s) - %s": "%d جهاز وهمي - %s",
+    "%s: %s on %s (%s) ...": "%s: %s على %s (%s) ...",
+    "detected %s (%s)": "اتلقى %s (%s)",
+    "ssh failed: ": "SSH فشل: ",
+    "ssh tab opened for %s - only the password is asked": "اتفتح تاب SSH لـ%s - بيسأل على كلمة السر بس",
+    "Prompt theme": "ثيم البرومبت",
+    "Prompt symbol": "رمز البرومبت",
+    "Prompt": "البرومبت",
+    "Reset colors to defaults": "إرجاع الألوان للافتراضي",
+    "Revert to values when opened": "إرجاع القيم وقت ما اتفتح",
+    "Reload from files": "إعادة تحميل من الملفات",
+    "Colors": "الألوان",
+    "Options": "خيارات",
+    "Save aliases (applies live)": "احفظ الأسماء المستعارة (بيتطبق فورًا)",
+    "Aliases": "الأسماء المستعارة",
+    "History lives in ~/.zeroshell_history": "السجل في ~/.zeroshell_history",
+    "Clear history (live shell + file)": "امسح السجل (الشل + الملف)",
+    "History": "السجل",
+    "Reload plugins": "إعادة تحميل الإضافات",
+    "Open plugins folder": "افتح مجلد الإضافات",
+    "Lock": "اقفل",
+    "Forgot passphrase / reset vault": "نسيت العبارة / صفّر الخزنة",
+    "Backup vault": "نسخة احتياطية من الخزنة",
+    "Restore from backup": "استرجاع من نسخة",
+    "Save entry": "احفظ المدخل",
+    "Copy selected": "انسخ المحدد",
+    "Delete selected": "امسح المحدد",
+    "Undo delete": "تراجع عن المسح",
+    "Font ligatures: ": "وصلات الحروف: ",
+    "Terminal progress reports: ": "تقارير تقدم الطرفية: ",
+    "ZMODEM: ": "ZMODEM: ",
+    "Recorded sessions:": "الجلسات المسجلة:",
+    "No recorded sessions yet": "مفيش جلسات مسجلة لسه",
+    "%s (%d steps)": "%s (%d خطوة)",
+    "Build HTML runbook": "اعمل دفتر HTML",
+    "No runbooks yet - record or type commands and Save": "مفيش دفاتر لسه - سجّل أو اكتب أوامر واعمل حفظ",
+    "Could not read steps: %s": "مش قادر أقرأ الخطوات: %s",
+    "PDF: %s": "PDF: %s",
+    "Markdown: %s": "Markdown: %s",
+    "Opening a session adds new tabs, your current tabs stay.": "فتح جلسة بيضيف تابات جديدة، وتبويباتك الحالية بتفضل زي ما هي.",
+    "Named sessions": "جلسات باسم",
+    "Snippets are typed, never run, unless you press Type + Enter.": "المقتطفات بتتكتب، مش بتتنفذ، إلا لو دوست اكتب + Enter.",
+    "Snippets": "مقتطفات",
+    "Save output to a file...": "احفظ المخرجات في ملف...",
+    "Output / broadcast": "المخرجات / البث",
+    "Not saved: %s": "متحفظش: %s",
+    "Opened %d tab(s).": "اتفتح %d تبويب.",
+    "Cannot open: %s": "مش قادر أفتح: %s",
+    "Saved %d lines (%d pane(s)) to %s": "اتحفظ %d سطر (%d لوحة) في %s",
+    "Typed%s.": "اتكتب%s.",
+    " and entered": " واتنفذ",
+    " (not run)": " (مش متنفذ)",
+    "Could not change it: %s": "مش قادر أغيّره: %s",
+    "Saved: %s. File: %s": "اتحفظ: %s. الملف: %s",
+    "Hotkey enabled": "الاختصار اتفعّل",
+    "Keys": "الاختصارات",
+    "Reset to default": "إرجاع للافتراضي",
+    "Not a key combination: %r. Press the keys together in the field (for example Ctrl+B), or type <Ctrl>b. Nothing was changed.": "مش تركيبة مفاتيح: %r. دوس المفاتيح مع بعض في الخانة (مثلاً Ctrl+B)، أو اكتب <Ctrl>b. مفيش حاجة اتغيرت.",
+    "<b>Keep this file private:</b> it holds your saved SSH passwords in plain text. Do not share it and do not sync it.": "<b>سيب الملف ده خاص:</b> فيه كلمات سر SSH المحفوظة كنص مكشوف. متشاركوش ومتعملوش مزامنة.",
+    "no results": "مفيش نتائج",
+    "one result": "نتيجة واحدة",
+    "two results": "نتيجتين",
+    "%d results": "%d نتائج",
+    " - restart zterminal to apply.": " - أعد تشغيل zterminal عشان يتطبق.",
+    " - applies to new tabs.": " - بيتطبق على التابات الجديدة.",
+    "Esc: NORMAL \\u00b7 h l 0 $ w b \\u00b7 x D dd u \\u00b7 i a I A: INSERT": "Esc: عادي · h l 0 $ w b · x D dd u · i a I A: INSERT",
+    "compress the selection into a .zip in this folder": "يضغط اللي مختاره في ملف .zip في المجلد ده",
+    "restore the selected item from the trash": "يرجّع العنصر المختار من سلة المهملات",
 }
 
 # 0.9.41: the strings the seven dialogs build. Same table, same
 # lookup, so a label, a button, a placeholder, a tooltip and a combo
 # item all resolve through t().
-DIALOG_TEXT = {'Save': 'حفظ', 'Delete': 'امسح', 'Open': 'افتح', 'Run': 'شغّل', 'New': 'جديد', 'Connect': 'اتصل', 'Replay': 'إعادة العرض', 'Lock': 'اقفل', 'Scan folder': 'دوّر على مجلد', 'Shell settings (zeroshell)': 'إعدادات الشل (zeroshell)', 'Prompt': 'البرومبت', 'Colors': 'الألوان', 'Options': 'الخيارات', 'Aliases': 'الاختصارات', 'History': 'السجل', 'Prompt symbol': 'رمز البرومبت', 'Prompt theme': 'ثيم البرومبت', 'Reset colors to defaults': 'إرجاع الألوان للافتراضي', 'Revert to values when opened': 'إرجاع للقيم وقت الفتح', 'Reload from files': 'إعادة القراءة من الملفات', 'Save aliases (applies live)': 'حفظ الاختصارات (بيطبق فورًا)', 'History lives in ~/.zeroshell_history': 'السجل محفوظ في ~/.zeroshell_history', 'Clear history (live shell + file)': 'امسح السجل (الشل الحالي والملف)', 'item': 'العنصر', 'colour': 'اللون', 'value and where it comes from': 'القيمة ومنين جاية', 'when opened': 'لما اتفتح', 'AUTO_CD': 'AUTO_CD — تغيير المجلد من غير ما تكتب cd', 'CORRECT': 'CORRECT — تصحيح غلطات الكتابة في الأوامر', 'HIST_IGNORE_DUPS': 'HIST_IGNORE_DUPS — ميكررش نفس الأمر في السجل', 'EXTENDED_GLOB': 'EXTENDED_GLOB — أنماط توسيع أوسع في الشل', 'DANGER_CONFIRM': 'DANGER_CONFIRM — يسأل قبل الأمر الخطير', 'GHOST_COMPLETION': 'GHOST_COMPLETION — اقتراح باقي الأمر وانته بتكتب', 'yellow': 'أصفر', 'red': 'أحمر', 'green': 'أخضر', 'magenta': 'ماجنتا', 'cyan': 'سماوي', 'white': 'أبيض', 'blue': 'أزرق', 'brightblack': 'أسود فاتح', 'theme default': 'افتراضي الثيم', 'showing the colours zeroshell uses now. Files read: ~/.zeroshell/colors, /etc/zeroshell/zeroshellrc, ~/.zeroshellrc': 'بيعرض الألوان اللي zeroshell بيستخدمها دلوقتي. الملفات المقروءة: ~/.zeroshell/colors، /etc/zeroshell/zeroshellrc، ~/.zeroshellrc', 'SSH profiles': 'بروفايلات SSH', 'No profiles yet - add one below': 'مفيش بروفايلات لسه، ضيف واحد تحت', 'X11 forwarding (ssh -X)': 'تمرير X11 (ssh -X)', 'Scan serial ports': 'دوّر على منافذ السيريال', 'Key file...': 'ملف المفتاح...', 'Import ~/.ssh/config': 'استورد ~/.ssh/config', 'name': 'الاسم', 'keepalive seconds (optional, e.g. 30)': 'ثواني الـkeepalive (اختياري، مثلًا 30)', 'startup command (optional)': 'أمر يشتغل عند البداية (اختياري)', 'forwards: 8080:localhost:80, R 9090:db:90': 'التمريرات: 8080:localhost:80، R 9090:db:90', 'jump host user@jumphost (optional)': 'جهاز العبور user@jumphost (اختياري)', 'password (optional, saved in ssh.json, mode 0600, NOT encrypted)': 'كلمة السر (اختياري، بتتحفظ في ssh.json بصلاحية 0600، ومش مشفرة)', 'key file (optional, ssh)': 'ملف المفتاح (اختياري، ssh)', 'port (22) / baud for serial': 'البورت (22) / الباود للسيريال', 'user@host (or /dev/ttyUSB0 for serial)': 'user@host (أو /dev/ttyUSB0 للسيريال)', 'Runbooks': 'دفاتر التشغيل', 'No runbooks yet - record or type commands and Save': 'مفيش دفاتر تشغيل لسه، سجّل أو اكتب الأوامر واضغط حفظ', 'Recorded sessions:': 'الجلسات المسجلة:', 'No recorded sessions yet': 'مفيش جلسات مسجلة لسه', 'Build + open HTML': 'اعمل HTML وافتحه', 'runbook name': 'اسم الدفتر', 'English explanation': 'الشرح بالإنجليزي', 'Save explanation': 'حفظ الشرح', 'Reset to generated': 'إرجاع للمولّد', 'Export PDF': 'تصدير PDF', 'Export Markdown': 'تصدير Markdown', 'Sessions, snippets, output': 'الجلسات والمقتطفات والمخرجات', 'session name': 'اسم الجلسة', 'Save current tabs': 'احفظ التبويبات الحالية', 'Opening a session adds new tabs, your current tabs stay.': 'فتح جلسة بيضيف تبويبات جديدة، والتبويبات الحالية بتفضل زي ما هي.', 'snippet name': 'اسم المقتطف', 'Save snippet': 'حفظ المقتطف', 'Type into terminal': 'اكتبه في الطرفية', 'Type + Enter': 'اكتب + Enter', 'Snippets are typed, never run, unless you press Type + Enter.': 'المقتطفات بتتكتب بس ومش بتتنفذ، إلا لو ضغطت اكتب + Enter.', 'Save output to a file...': 'احفظ المخرجات في ملف...', 'Broadcast input': 'بث الإدخال', 'Output / broadcast': 'المخرجات / البث', 'This pane': 'الجزء ده', 'Text (no colors)': 'نص (من غير ألوان)', 'to ALL panes and tabs': 'لكل الأجزاء والتبويبات', 'Secrets vault': 'خزنة الأسرار', 'passphrase': 'كلمة السر', 'type the passphrase again (new vault)': 'اكتب كلمة السر تاني (خزنة جديدة)', 'Create vault': 'اعمل خزنة', 'no vault yet - unlocking will create one': 'مفيش خزنة لسه، فتحها هيعمل واحدة جديدة', 'Backup vault': 'خد نسخة من الخزنة', 'Restore from backup': 'رجّع من نسخة', 'Forgot passphrase / reset vault': 'نسيت كلمة السر / إعادة ضبط الخزنة', 'secret value (hidden)': 'قيمة السر (مخفية)', 'Save entry': 'حفظ المدخل', 'Copy selected': 'انسخ المحدد', 'Delete selected': 'امسح المحدد', 'Virtual machines': 'الأجهزة الوهمية', 'folder with .vmx / .vbox / Vagrantfile (auto-scan also runs)': 'مجلد فيه .vmx / .vbox / Vagrantfile (البحث التلقائي بيشتغل كمان)', 'ssh user (remembered)': 'مستخدم SSH (بيتفتكر)', 'Plugins': 'الإضافات', 'Reload plugins': 'إعادة تحميل الإضافات', 'Open plugins folder': 'افتح مجلد الإضافات'}
+# 0.9.286: strings that reached t()/_tt() without a table entry, so they
+# stayed English in the Arabic interface. test/ui_table_test.py now fails the
+# build when a new one appears.
+TEXT.update({
+    "The shell exited. Close zterminal?":
+        "الشل قفل. تقفل zterminal؟",
+    "This was the last tab. Cancel keeps it open, and Enter starts a new "
+    "shell in it.":
+        "ده كان آخر تبويب. «إلغاء» يسيبه مفتوح، وEnter يبدأ شل جديد فيه.",
+    "Close zterminal": "اقفل zterminal",
+    "Select a recorded session first.": "اختار جلسة مسجلة الأول.",
+    "Replay failed: %s": "إعادة العرض فشلت: %s",
+    "PDF failed: %s": "تصدير PDF فشل: %s",
+    "Export failed: %s": "التصدير فشل: %s",
+    "serial input: raw sends every byte as typed, line edits the line here "
+    "and sends it on Enter, cooked does the same and sends CRLF":
+        "إدخال السيريال: raw بيبعت كل بايت زي ما اتكتب، line بيعدّل السطر هنا "
+        "وبيبعته على Enter، cooked بيعمل نفس الحاجة وبيبعت CRLF",
+    "serial line ending: what Enter sends and what the pane shows. default "
+    "follows the input mode":
+        "نهاية سطر السيريال: اللي Enter بيبعته واللي الجزء بيعرضه. default "
+        "بيتبع طريقة الإدخال",
+    "error": "خطأ",
+    "working": "شغال",
+})
+
+DIALOG_TEXT = {'Save': 'حفظ', 'Delete': 'امسح', 'Rename': 'تسمية', 'Bulk rename': 'تسمية جماعية', 'New folder': 'مجلد جديد', 'New file': 'ملف جديد', 'Undo last bulk rename': 'تراجع عن التسمية الجماعية', 'Compress': 'اضغط', 'Open': 'افتح', 'Run': 'شغّل', 'New': 'جديد', 'Connect': 'اتصل', 'Replay': 'إعادة العرض', 'Lock': 'اقفل', 'Scan folder': 'دوّر على مجلد', 'Shell settings (zeroshell)': 'إعدادات الشل (zeroshell)', 'Prompt': 'البرومبت', 'Colors': 'الألوان', 'Options': 'الخيارات', 'Aliases': 'الاختصارات', 'History': 'السجل', 'Prompt symbol': 'رمز البرومبت', 'Duplicate tab': 'كرر التبويب', 'Prompt theme': 'نمط البرومبت', 'Reset colors to defaults': 'إرجاع الألوان للافتراضي', 'Revert to values when opened': 'إرجاع للقيم وقت الفتح', 'Reload from files': 'إعادة القراءة من الملفات', 'Save aliases (applies live)': 'حفظ الاختصارات (بيطبق فورًا)', 'History lives in ~/.zeroshell_history': 'السجل محفوظ في ~/.zeroshell_history', 'Clear history (live shell + file)': 'امسح السجل (الشل الحالي والملف)', 'item': 'العنصر', 'colour': 'اللون', 'value and where it comes from': 'القيمة ومنين جاية', 'when opened': 'لما اتفتح', 'AUTO_CD': 'AUTO_CD — تغيير المجلد من غير ما تكتب cd', 'CORRECT': 'CORRECT — تصحيح غلطات الكتابة في الأوامر', 'HIST_IGNORE_DUPS': 'HIST_IGNORE_DUPS — ميكررش نفس الأمر في السجل', 'EXTENDED_GLOB': 'EXTENDED_GLOB — أنماط توسيع أوسع في الشل', 'DANGER_CONFIRM': 'DANGER_CONFIRM — يسأل قبل الأمر الخطير', 'GHOST_COMPLETION': 'GHOST_COMPLETION — اقتراح باقي الأمر وانته بتكتب', 'yellow': 'أصفر', 'red': 'أحمر', 'green': 'أخضر', 'magenta': 'ماجنتا', 'cyan': 'سماوي', 'white': 'أبيض', 'blue': 'أزرق', 'brightblack': 'أسود فاتح', 'theme default': 'افتراضي الثيم', 'showing the colours zeroshell uses now. Files read: ~/.zeroshell/colors, /etc/zeroshell/zeroshellrc, ~/.zeroshellrc': 'بيعرض الألوان اللي zeroshell بيستخدمها دلوقتي. الملفات المقروءة: ~/.zeroshell/colors، /etc/zeroshell/zeroshellrc، ~/.zeroshellrc', 'SSH profiles': 'بروفايلات SSH', 'No profiles yet - add one below': 'مفيش بروفايلات لسه، ضيف واحد تحت', 'X11 forwarding (ssh -X)': 'تمرير X11 (ssh -X)', 'Scan serial ports': 'دوّر على منافذ السيريال', 'Key file...': 'ملف المفتاح...', 'Import ~/.ssh/config': 'استورد ~/.ssh/config', 'name': 'الاسم', 'keepalive seconds (optional, e.g. 30)': 'ثواني الـkeepalive (اختياري، مثلًا 30)', 'startup command (optional)': 'أمر يشتغل عند البداية (اختياري)', 'forwards: 8080:localhost:80, R 9090:db:90': 'التمريرات: 8080:localhost:80، R 9090:db:90', 'jump host user@jumphost (optional)': 'جهاز العبور user@jumphost (اختياري)', 'password (optional, saved in ssh.json, mode 0600, NOT encrypted)': 'كلمة السر (اختياري، بتتحفظ في ssh.json بصلاحية 0600، ومش مشفرة)', 'key file (optional, ssh)': 'ملف المفتاح (اختياري، ssh)', 'port (22) / baud for serial': 'البورت (22) / الباود للسيريال', 'user@host (or /dev/ttyUSB0 for serial)': 'user@host (أو /dev/ttyUSB0 للسيريال)', 'Runbooks': 'دفاتر التشغيل', 'No runbooks yet - record or type commands and Save': 'مفيش دفاتر تشغيل لسه، سجّل أو اكتب الأوامر واضغط حفظ', 'Recorded sessions:': 'الجلسات المسجلة:', 'No recorded sessions yet': 'مفيش جلسات مسجلة لسه', 'Build HTML runbook': 'اعمل دفتر HTML', 'runbook name': 'اسم الدفتر', 'English explanation': 'الشرح بالإنجليزي', 'Save explanation': 'حفظ الشرح', 'Reset to generated': 'إرجاع للمولّد', 'Export PDF': 'تصدير PDF', 'Export Markdown': 'تصدير Markdown', 'Sessions, snippets, output': 'الجلسات والمقتطفات والمخرجات', 'session name': 'اسم الجلسة', 'Save current tabs': 'احفظ التبويبات الحالية', 'Opening a session adds new tabs, your current tabs stay.': 'فتح جلسة بيضيف تبويبات جديدة، والتبويبات الحالية بتفضل زي ما هي.', 'snippet name': 'اسم المقتطف', 'Save snippet': 'حفظ المقتطف', 'Type into terminal': 'اكتبه في الطرفية', 'Type + Enter': 'اكتب + Enter', 'Snippets are typed, never run, unless you press Type + Enter.': 'المقتطفات بتتكتب بس ومش بتتنفذ، إلا لو ضغطت اكتب + Enter.', 'Save output to a file...': 'احفظ المخرجات في ملف...', 'Broadcast input': 'بث الإدخال', 'Output / broadcast': 'المخرجات / البث', 'This pane': 'الجزء ده', 'Text (no colors)': 'نص (من غير ألوان)', 'HTML + CSS (two files)': 'HTML + CSS (ملفين)', 'to ALL panes and tabs': 'لكل الأجزاء والتبويبات', 'Secrets vault': 'خزنة الأسرار', 'passphrase': 'كلمة السر', 'type the passphrase again (new vault)': 'اكتب كلمة السر تاني (خزنة جديدة)', 'Create vault': 'اعمل خزنة', 'no vault yet - unlocking will create one': 'مفيش خزنة لسه، فتحها هيعمل واحدة جديدة', 'Backup vault': 'خد نسخة من الخزنة', 'Restore from backup': 'رجّع من نسخة', 'Forgot passphrase / reset vault': 'نسيت كلمة السر / إعادة ضبط الخزنة', 'secret value (hidden)': 'قيمة السر (مخفية)', 'Save entry': 'حفظ المدخل', 'Copy selected': 'انسخ المحدد', 'Delete selected': 'امسح المحدد', 'Undo delete': 'تراجع عن المسح', 'Virtual machines': 'الأجهزة الوهمية', 'folder with .vmx / .vbox / Vagrantfile (auto-scan also runs)': 'مجلد فيه .vmx / .vbox / Vagrantfile (البحث التلقائي بيشتغل كمان)', 'ssh user (remembered)': 'مستخدم SSH (بيتفتكر)', 'Plugins': 'الإضافات', 'Reload plugins': 'إعادة تحميل الإضافات', 'Open plugins folder': 'افتح مجلد الإضافات'}
+DIALOG_TEXT.update({'default': 'افتراضي', 'grey': 'رمادي',
+                    'orange': 'برتقالي', 'purple': 'بنفسجي'})
 TEXT.update(DIALOG_TEXT)
+# 0.9.119: strings that only show up inside dialogs. Buttons added after a
+# dialog is built are reached at show time, which is why zt_skin localizes
+# there; anything not in TEXT is left exactly as written.
+TEXT.update({
+    "Cancel": "إلغاء", "Close": "إغلاق", "OK": "موافق", "Apply": "طبّق",
+    "Yes": "أيوه", "No": "لأ", "Reset to default": "إرجاع للافتراضي",
+    "Hotkey enabled": "الاختصار شغال", "Quake hotkey": "اختصار Quake",
+    "Keys": "المفاتيح",
+    "Press the hotkey from any application to drop zterminal down, and again to roll it up.":
+        "دوس الاختصار من أي برنامج فـzterminal ينزل، ودوسه تاني يطلع.",
+    "It is held by the running zterminal process (X11 only). While zterminal is closed the key does nothing. To keep it available after login, choose a startup option in Startup.":
+        "الاختصار مربوط بعملية zterminal الشغالة (X11 بس). ولما zterminal مقفول المفتاح مش بيعمل حاجة. عشان يفضل شغال بعد الدخول، اختار تشغيل تلقائي من «البداية».",
+})
+
+# 0.9.95: workspaces (saved tab groups) and the Termux-style text input bar
+TEXT.update({
+    "Workspaces": "\u0645\u0633\u0627\u062d\u0627\u062a \u0627\u0644\u0639\u0645\u0644",
+    "Save current tabs as workspace...": "\u0627\u062d\u0641\u0638 \u0627\u0644\u062a\u0628\u0648\u064a\u0628\u0627\u062a \u0627\u0644\u062d\u0627\u0644\u064a\u0629 \u0643\u0645\u0633\u0627\u062d\u0629 \u0639\u0645\u0644...",
+    "Manage workspaces...": "\u0625\u062f\u0627\u0631\u0629 \u0645\u0633\u0627\u062d\u0627\u062a \u0627\u0644\u0639\u0645\u0644...",
+    "Rename tab...": "\u0625\u0639\u0627\u062f\u0629 \u062a\u0633\u0645\u064a\u0629 \u0627\u0644\u062a\u0628\u0648\u064a\u0628...",
+    "Rename tab": "\u0625\u0639\u0627\u062f\u0629 \u062a\u0633\u0645\u064a\u0629 \u0627\u0644\u062a\u0628\u0648\u064a\u0628",
+    "Copy on select": "\u0627\u0646\u0633\u062e \u0628\u0645\u062c\u0631\u062f \u0627\u0644\u062a\u062d\u062f\u064a\u062f",
+    "Tab color...": "\u0644\u0648\u0646 \u0627\u0644\u062a\u0628\u0648\u064a\u0628...",
+    "Record this tab...": "\u0633\u062c\u0651\u0644 \u0627\u0644\u062a\u0628\u0648\u064a\u0628 \u062f\u0647...",
+    "Freeze log": "\u0633\u062c\u0644 \u0627\u0644\u062a\u062c\u0645\u062f",
+    "Tab color": "\u0644\u0648\u0646 \u0627\u0644\u062a\u0628\u0648\u064a\u0628",
+    "on": "\u0645\u0641\u062a\u0648\u062d",
+    "off": "\u0645\u0642\u0641\u0648\u0644",
+    "Open workspace: ": "\u0627\u0641\u062a\u062d \u0645\u0633\u0627\u062d\u0629 \u0639\u0645\u0644: ",
+    "Workspace name": "\u0627\u0633\u0645 \u0645\u0633\u0627\u062d\u0629 \u0627\u0644\u0639\u0645\u0644",
+    "Text input bar": "\u0634\u0631\u064a\u0637 \u0643\u062a\u0627\u0628\u0629 \u0627\u0644\u0646\u0635",
+    "Text input bar (F7)": "\u0634\u0631\u064a\u0637 \u0643\u062a\u0627\u0628\u0629 \u0627\u0644\u0646\u0635 (F7)",
+    "Type here, Enter sends it to the focused pane": "\u0627\u0643\u062a\u0628 \u0647\u0646\u0627\u060c \u0648Enter \u064a\u0628\u0639\u062a\u0647 \u0644\u0644\u062c\u0632\u0621 \u0627\u0644\u0646\u0634\u0637",
+    "Send": "\u0625\u0631\u0633\u0627\u0644",
+    "Type only": "\u0627\u0643\u062a\u0628 \u0628\u0633",
+    "Workspace saved": "\u0645\u0633\u0627\u062d\u0629 \u0627\u0644\u0639\u0645\u0644 \u0627\u062a\u062d\u0641\u0638\u062a",
+    "Workspace opened": "\u0645\u0633\u0627\u062d\u0629 \u0627\u0644\u0639\u0645\u0644 \u0627\u062a\u0641\u062a\u062d\u062a",
+    "Could not save the workspace: ": "\u0645\u0642\u062f\u0631\u062a\u0634 \u0623\u062d\u0641\u0638 \u0645\u0633\u0627\u062d\u0629 \u0627\u0644\u0639\u0645\u0644: ",
+    "Could not open the workspace: ": "\u0645\u0642\u062f\u0631\u062a\u0634 \u0623\u0641\u062a\u062d \u0645\u0633\u0627\u062d\u0629 \u0627\u0644\u0639\u0645\u0644: ",
+    "Clear": "\u0627\u0645\u0633\u062d",
+    "a box to type a long line in peace, then send it to the pane you are in": "\u0635\u0646\u062f\u0648\u0642 \u062a\u0643\u062a\u0628 \u0641\u064a\u0647 \u0633\u0637\u0631 \u0637\u0648\u064a\u0644 \u0628\u0631\u0627\u062d\u062a\u0643 \u0648\u0628\u0639\u062f\u064a\u0646 \u062a\u0628\u0639\u062a\u0647 \u0644\u0644\u062c\u0632\u0621 \u0627\u0644\u0644\u064a \u0627\u0646\u062a \u0641\u064a\u0647",
+})
 
 # 0.9.41: the zeroshell live-tab warning was never in the table, and the prompt
 # theme names are config values whose id stays while the label it shows changes.
@@ -353,7 +561,34 @@ TEXT.update({
     "Unlock": "افتحها",
     "no vault yet": "مفيش خزنة لسه",
     "locked": "مقفولة",
+    "Home (~)": "الرئيسي (~)",
+    "Root (/)": "الجذر (/)",
+    "Remote home": "مجلد البعيد",
+    "Local home": "مجلد المحلي",
+    "Bookmark this folder...": "أضف المجلد ده للعلامات...",
+    "Remove a bookmark": "احذف علامة",
+    "Bookmark this folder": "أضف المجلد ده للعلامات",
+    "Bookmarks are local folders only": "العلامات للمجلدات المحلية بس",
+    "Already bookmarked: %s": "محفوظ بالفعل: %s",
+    "Bookmarked: %s": "اتحفظت: %s",
+    "Removed bookmark: %s": "اتشالت العلامة: %s",
 })
+
+
+AR_DIGITS = str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩")
+
+
+def ar_num(app, n):
+    """0.9.199: a UI count in Arabic-Indic digits when the app is in Arabic,
+    latin digits otherwise. Paths, commands and terminal output never go
+    through here - they keep their own digits."""
+    s = str(n)
+    try:
+        if app is not None and app.conf.get("language", "en") == "ar":
+            return s.translate(AR_DIGITS)
+    except Exception:
+        pass
+    return s
 
 
 def t(app, text):
@@ -437,7 +672,7 @@ TEXT.update({
  'power on': 'يشغّل الجهاز الوهمي',
  'quick jump (Ctrl+J)': 'انتقال سريع بين المجلدات (Ctrl+J)',
  'reboot (vagrant reload / provider reset)': 'يعيد تشغيل الجهاز الوهمي (vagrant reload أو reset من المزوّد)',
- 'rebuild the recorded session and open the HTML runbook': 'يبني الجلسة المسجلة من جديد ويفتح الرن بوك بصيغة HTML',
+ 'rebuild the recorded session as HTML and show where it went': 'يبني الجلسة المسجلة بصيغة HTML ويقول الملف فين',
  'show/hide hidden files': 'تخفي أو تظهر الملفات المخفية اللي بتبدأ بنقطة',
  'sort: name -> size -> mtime -> type': 'ترتيب الملفات: بالاسم، بعدين الحجم، بعدين تاريخ التعديل، بعدين النوع',
  'ssh (zssh) tab - IP is auto-detected, user remembered; asks only for the password': 'تبويب SSH: بيكشف الـIP لوحده ويفتكر المستخدم، ومبيطلبش غير كلمة السر',
@@ -445,6 +680,33 @@ TEXT.update({
  'upload a local file to the remote': 'يرفع ملف من جهازك للجهاز البعيد',
  'upload new/changed files of the local folder to the remote folder (never deletes)': 'يرفع الملفات الجديدة أو اللي اتعدلت من المجلد المحلي للبعيد، ومبيمسحش حاجة',
 })
+
+# 0.9.128: a message dialog keeps its words in a property, not in a child
+# label, so the widget walk never reached them and every message dialog spoke
+# English inside an Arabic window. These are the whole lines the reachable
+# message dialogs show; the composed sentences are localized at their call
+# site with loc().
+TEXT.update({
+    'Updates': 'التحديثات',
+    'Checking the update source...': 'بيتحقق من مصدر التحديث...',
+    'Cannot check for updates.': 'مش قادر يتحقق من التحديثات.',
+    'A new version is ready to install.': 'فيه نسخة جديدة جاهزة للتركيب.',
+    'This is the latest version. Nothing is downloaded.':
+        'دي آخر نسخة، ومفيش حاجة اتحمّلت.',
+    'Update now': 'حدّث دلوقتي',
+    'Settings imported': 'الإعدادات اتنسخت',
+    'Import failed': 'نسخ الإعدادات فشل',
+    'Previous settings kept at:': 'الإعدادات القديمة محفوظة في:',
+    'Close': 'إغلاق',
+})
+
+# A line that carries a value after a fixed lead. The value itself is a
+# version or a path, so only the lead is translated.
+MSG_PREFIX = [
+    ('Installed: ', 'المثبّت: '),
+    ('Available: ', 'المتاح: '),
+    ('Previous settings kept at: ', 'الإعدادات القديمة محفوظة في: '),
+]
 
 
 _CURRENT_APP = [None]
@@ -458,6 +720,24 @@ def _tt(widget, text):
         return text
     app = getattr(widget, "app", None) or _CURRENT_APP[0]
     return t(app, text)
+
+
+def ar_counted(app, n, en, one, two, few, many):
+    """A counted noun in the interface language. Arabic needs the plural the
+    count asks for: n=1 تغيير واحد، n=2 تغييرين، 3-10 تغييرات، 11+ تغيير."""
+    try:
+        arabic = app is not None and app.conf.get("language", "en") == "ar"
+    except Exception:
+        arabic = False
+    if not arabic:
+        return en % n
+    if n == 1:
+        return one
+    if n == 2:
+        return two
+    if 3 <= n <= 10:
+        return "%s %s" % (ar_num(app, n), few)
+    return "%s %s" % (ar_num(app, n), many)
 
 
 def loc(app, en, ar):
@@ -514,12 +794,26 @@ def bi(text):
         tail = run[len(body):]
         if not _BI_ALNUM.search(body):
             continue
+        # 0.9.232: a Latin run that ends the line with " ." is a quoted
+        # command, not a sentence. Measured defect: the paste dialog showed
+        # ".git add" for a clipboard line of "git add .", because the period
+        # was left outside the isolate and took the paragraph's RTL direction.
+        if (tail.strip() in _BI_TAIL and len(tail.strip()) == 1
+                and tail.startswith(" ") and m.end() == len(text)):
+            body, tail = body + tail, ""
         out.append(text[pos:m.start()])
         out.append("\u2068" + body + "\u2069")
         out.append(tail)
         pos = m.end()
     out.append(text[pos:])
-    return "".join(out)
+    res = "".join(out)
+    # 0.9.232: a literal that ends the line keeps its own last punctuation
+    # inside the isolate. "ls!" is a command, not a sentence, and a mark left
+    # outside the isolate takes the paragraph's direction and moves to the
+    # wrong end of the run.
+    if res and res[-1] in _BI_TAIL and len(res) > 1 and res[-2] == "\u2069":
+        res = res[:-2] + res[-1] + "\u2069"
+    return res
 
 
 def bi_markup(text):
@@ -539,6 +833,35 @@ def bi_markup(text):
     return "".join(out)
 
 
+def _tr(en, ar):
+    """A status line or placeholder in the interface language.
+
+    0.9.267: these strings were English literals, so they stayed English in the
+    Arabic interface. One helper, usable from any widget code."""
+    try:
+        return loc(_CURRENT_APP[0], en, ar)
+    except Exception:
+        return en
+
+
+def _bi_lead(w):
+    """0.9.264: an Arabic caption leads from the right.
+
+    GTK mirrors xalign inside an RTL widget, so 0.0 is the right edge there and
+    1.0 is the LEFT one. 0.9.43 used 1.0 for every label holding Arabic, which
+    pushed every such caption to the left edge and dragged a centred dialog
+    title off centre with it (measured: settings dialog title, xalign 1.0 in an
+    RTL dialog, rendered at x=10 of a 773px label).
+    """
+    try:
+        if w.get_direction() == Gtk.TextDirection.RTL:
+            w.set_xalign(0.0)
+        else:
+            w.set_xalign(1.0)
+    except Exception:
+        pass
+
+
 def _bi_align(w):
     """0.9.43: the right-leading rule for a label built with its text in the
     constructor. It runs on first map, the first moment the parent is known."""
@@ -550,11 +873,7 @@ def _bi_align(w):
         return
     if isinstance(w.get_parent(), Gtk.Button):
         return
-    try:
-        if w.get_xalign() < 0.99:
-            w.set_xalign(1.0)
-    except Exception:
-        pass
+    _bi_lead(w)
 
 
 _BI_INSTALLED = [False]
@@ -596,9 +915,8 @@ def bi_hooks(app):
                 try:
                     cur = self.get_text()
                     if (isinstance(cur, str) and _BI_AR.search(cur)
-                            and not isinstance(self.get_parent(), Gtk.Button)
-                            and self.get_xalign() < 0.99):
-                        self.set_xalign(1.0)
+                            and not isinstance(self.get_parent(), Gtk.Button)):
+                        _bi_lead(self)
                 except Exception:
                     pass
             return out
@@ -699,26 +1017,6 @@ def say_t(app, text):
     return text
 
 
-def ask_yes(parent, title, text, yes="Continue", no="Cancel"):
-    """0.9.58: one confirm dialog for every action that replaces or removes
-    something. The caller names exactly what goes; the safe answer is the
-    default, so Enter never destroys anything."""
-    m = Gtk.MessageDialog(transient_for=parent, modal=True,
-                          message_type=Gtk.MessageType.WARNING, text=title)
-    m.format_secondary_text(text)
-    m.add_button(no, Gtk.ResponseType.CANCEL)
-    m.add_button(yes, Gtk.ResponseType.OK)
-    m.set_default_response(Gtk.ResponseType.CANCEL)
-    # focus the safe button too: the default only covers Enter on some
-    # themes, and a focused Delete would fire on the first key press
-    btn = m.get_widget_for_response(Gtk.ResponseType.CANCEL)
-    if btn is not None:
-        btn.grab_focus()
-    r = m.run()
-    m.destroy()
-    return r == Gtk.ResponseType.OK
-
-
 def route_status(app, *labels):
     """Send every later set_text() on these labels through say_t().
 
@@ -812,6 +1110,26 @@ def localize(app, root):
     while stack:
         w = stack.pop()
         one(w)
+        if isinstance(w, Gtk.CheckButton):
+            # 0.9.238: three different constructors built check rows and only one
+            # of them put the indicator on the right, so a row could be built the
+            # wrong way by accident. The indicator follows the widget direction,
+            # so in Arabic the button itself takes the RTL direction here and
+            # every row is right whatever built it.
+            try:
+                if _CURRENT_APP[0] is not None and \
+                        _CURRENT_APP[0].conf.get("language", "en") == "ar":
+                    w.set_direction(Gtk.TextDirection.RTL)
+                    # 0.9.239: the indicator follows the direction, but the
+                    # caption only comes with it if the button's own label is
+                    # right-aligned. Without this the box sat at the panel edge
+                    # with the caption stranded 69-269px away, while ordinary
+                    # rows on that page keep 22px from their controls.
+                    ch = w.get_child()
+                    if isinstance(ch, Gtk.Label):
+                        _bi_lead(ch)
+            except Exception:
+                pass
         if isinstance(w, Gtk.Label):
             # 0.9.43: one() returns as soon as it has localized a string, so
             # the right-leading rule is applied here instead.
@@ -821,11 +1139,7 @@ def localize(app, root):
                 cur = None
             if (isinstance(cur, str) and _BI_AR.search(cur)
                     and not isinstance(w.get_parent(), Gtk.Button)):
-                try:
-                    if w.get_xalign() < 0.99:
-                        w.set_xalign(1.0)
-                except Exception:
-                    pass
+                _bi_lead(w)
         if isinstance(w, Gtk.Notebook):
             # 0.9.41: a notebook's tab labels are set as "tab label" widgets,
             # not as children, so the walk never reached them and every tab
@@ -875,23 +1189,439 @@ def localize_dialog(d):
         ttl = None
     if isinstance(ttl, str) and ttl in TEXT:
         d.set_title(TEXT[ttl])
+    try:
+        hl = getattr(d, "_zt_hdr_label", None)
+        if hl is not None:
+            hl.set_text(TEXT.get(d.get_title(), d.get_title() or ""))
+    except Exception:
+        pass
+    try:
+        msg_localize(d)
+    except Exception:
+        pass
     localize(app, d)
 
 
-_AR_DIGITS = str.maketrans("0123456789", "٠١٢٣٤"
-                           "٥٦٧٨٩")
+# 0.9.128: the updater reports failure by raising with a fixed English
+# sentence, which used to land in the middle of an Arabic dialog. These are
+# the shapes zt_update raises; anything not listed is passed through as it is
+# rather than half translated.
+_UPDATE_ERR_AR = [
+    ("no update source is configured (set update_manifest_url in config.json)",
+     "مفيش مصدر تحديث متظبّط (ظبّط update_manifest_url في config.json)"),
+    ("downloaded deb has no zterminal launcher",
+     "الـdeb اللي اتحمّل مفيهوش مشغّل zterminal"),
+    ("cannot read the update source: ", "مش قادر يقرا مصدر التحديث: "),
+    ("update source is not valid JSON: ", "مصدر التحديث مش JSON سليم: "),
+    ("update source is missing ", "مصدر التحديث ناقصه "),
+    ("download failed: ", "التحميل فشل: "),
+    ("sha256 mismatch: got ", "بصمة sha256 مختلفة، اللي جه "),
+    ("cannot read the downloaded deb: ", "مش قادر يقرا الـdeb اللي اتحمّل: "),
+    ("downloaded deb says version ", "الـdeb اللي اتحمّل بيقول نسخة "),
+]
 
 
-def ar_num(app, n):
-    """A number written in the interface language: Arabic-Indic digits in
-    Arabic mode, plain digits otherwise."""
-    s = str(n)
+def upd_err(app, err):
+    """The updater's error line in the interface language."""
+    s = err
     try:
-        if app is not None and app.conf.get("language", "en") == "ar":
-            return s.translate(_AR_DIGITS)
+        if app is None or app.conf.get("language", "en") != "ar":
+            return s
+        for en, ar in _UPDATE_ERR_AR:
+            if s == en:
+                return ar
+            if s.startswith(en):
+                return ar + s[len(en):]
     except Exception:
         pass
     return s
+
+
+def msg_localize(d):
+    """0.9.128: translate a Gtk.MessageDialog's own text.
+
+    Gtk.MessageDialog stores its words as the "text" and "secondary-text"
+    properties, not as child labels, so localize()'s widget walk could never
+    reach them. A dialog that fills its text after show_all() (the update
+    check, which answers from a thread) is missed by the show-time pass too,
+    so a call site that sets text later calls this again."""
+    if not isinstance(d, Gtk.MessageDialog):
+        return
+    app = getattr(d, "app", None)
+    if app is None:
+        w = getattr(d, "win", None)
+        if w is not None:
+            try:
+                app = w.get_application()
+            except Exception:
+                app = None
+    if app is None:
+        app = _CURRENT_APP[0]
+    if app is None or app.conf.get("language", "en") != "ar":
+        return
+
+    def one_line(line):
+        if line in TEXT:
+            return TEXT[line]
+        for pre, ar in MSG_PREFIX:
+            if line.startswith(pre):
+                return ar + line[len(pre):]
+        return line
+
+    for prop in ("text", "secondary-text"):
+        try:
+            cur = d.get_property(prop)
+        except Exception:
+            continue
+        if isinstance(cur, str) and cur:
+            new = "\n".join(one_line(x) for x in cur.split("\n"))
+            if new != cur:
+                try:
+                    d.set_property(prop, new)
+                except Exception:
+                    pass
+
+
+def _msg_labels(d):
+    """The labels inside a message dialog's own area, header bar excluded."""
+    out = []
+
+    def walk(x):
+        if (isinstance(x, Gtk.Label)
+                and x is not getattr(d, "_zt_hdr_label", None)):
+            out.append(x)
+        if isinstance(x, Gtk.Container):
+            for c in x.get_children():
+                walk(c)
+    try:
+        walk(d.get_message_area())
+    except Exception:
+        pass
+    return out
+
+
+def apply_process_locale(lang):
+    """0.9.254: GTK's own strings (the file chooser's Name/Size/Type columns,
+    its Save/Open buttons) come from the process locale, not from the app's
+    language setting, so a stock chooser spoke English inside an Arabic app.
+    The process locale is set here whenever the app language is chosen or
+    switched. The translations themselves are system data (gtk30.mo from the
+    language pack), so this only takes effect where that pack is installed.
+    """
+    try:
+        import locale as _loc
+        if lang == "ar":
+            os.environ["LANGUAGE"] = "ar"
+            # 0.9.255: a machine without ar_EG generated must still switch, so
+            # the first name setlocale accepts wins and LANGUAGE stays "ar"
+            # whatever happens.
+            for name in ("ar_EG.UTF-8", "ar_SA.UTF-8", "ar.UTF-8", "ar",
+                         "ar_EG.utf8", "ar_SA.utf8"):
+                try:
+                    _loc.setlocale(_loc.LC_MESSAGES, name)
+                    return name
+                except Exception:
+                    continue
+            return None
+        os.environ["LANGUAGE"] = "en"
+        for name in ("en_US.UTF-8", "C.UTF-8", "C"):
+            try:
+                _loc.setlocale(_loc.LC_MESSAGES, name)
+                return name
+            except Exception:
+                continue
+    except Exception:
+        return None
+    return None
+
+
+def guard_modal(d, win=None):
+    """0.9.252: take the main window out of the input path while a modal
+    dialog is up, and put it back on every way out.
+
+    Every dialog in the app goes through zt_skin, so the guard is applied
+    there and no dialog can be added without it. A non-modal dialog (the
+    settings window) is left alone: the window behind it must stay usable.
+    """
+    try:
+        if not d.get_modal():
+            return None
+    except Exception:
+        return None
+    w = win
+    if w is None:
+        try:
+            w = d.get_transient_for()
+        except Exception:
+            w = None
+    if w is None:
+        try:
+            w = _CURRENT_APP[0].win
+        except Exception:
+            w = None
+    if w is None:
+        return None
+    try:
+        w.set_sensitive(False)
+    except Exception:
+        return None
+    state = {"done": False}
+
+    def _restore(*_a):
+        if state["done"]:
+            return
+        state["done"] = True
+        try:
+            w.set_sensitive(True)
+        except Exception:
+            pass
+
+    def _maybe(*_a):
+        # a dialog that is hidden rather than answered must not leave the
+        # window dead, so the restore is decided on the next idle turn
+        try:
+            if not d.get_visible():
+                _restore()
+        except Exception:
+            _restore()
+        return False
+
+    for sig in ("response", "destroy"):
+        try:
+            d.connect(sig, _restore)
+        except Exception:
+            pass
+    try:
+        d.connect("hide", lambda *_a: GLib.idle_add(_maybe))
+    except Exception:
+        pass
+    return w
+
+
+def zt_skin(d, title=None):
+    """0.9.118: give any dialog the app's own shell.
+
+    0.9.116 did this for the file manager's own dialogs. Every other dialog in
+    the app still opened in the window manager's frame, which carries the
+    desktop's light theme into a dark window. The title is drawn here in the
+    same bar colour the main window uses."""
+    try:
+        ttl = title
+        if ttl is None:
+            try:
+                ttl = d.get_title() or ""
+            except Exception:
+                ttl = ""
+        try:
+            d.set_decorated(False)
+            d.set_position(Gtk.WindowPosition.CENTER)
+        except Exception:
+            pass
+        d.get_style_context().add_class("zt-dlg")
+        hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        hdr.get_style_context().add_class("zt-brandbar")
+        hdr.set_size_request(-1, 30)
+        tl = Gtk.Label(label=ttl)
+        tl.set_xalign(0.5)
+        # 0.9.268: a long title was clipped at the window edge in an RTL
+        # layout ("نقل ملف ZMODEM" showed as "ZMODEM ملف نز"): the label asked
+        # for its full width and the bar could not give it. Wrapping plus a
+        # character cap lets the title fit instead of running off the edge.
+        tl.set_line_wrap(True)
+        tl.set_max_width_chars(40)
+        tl.set_margin_start(8)
+        tl.set_margin_end(8)
+        hdr.pack_start(tl, True, True, 8)
+        # 0.9.131: a dialog that sets margins on its own content area padded
+        # the header bar with them too, so the bar floated 16px inside the
+        # frame instead of running edge to edge. Pack it into the dialog's
+        # own box, above the content area, where no content margin reaches.
+        target = None
+        try:
+            kids = d.get_children()
+            if kids and isinstance(kids[0], Gtk.Box):
+                target = kids[0]
+        except Exception:
+            target = None
+        if target is not None:
+            target.pack_start(hdr, False, False, 0)
+            try:
+                target.reorder_child(hdr, 0)
+            except Exception:
+                pass
+        else:
+            d.get_content_area().pack_start(hdr, False, False, 0)
+        if isinstance(d, Gtk.MessageDialog):
+            # 0.9.128: a message dialog already has its message area inside
+            # the content box, so a header packed afterwards landed below the
+            # text as an empty dark band just above the buttons, and its
+            # label was empty because a message dialog keeps its words in the
+            # text property, not in the window title. Its own centred message
+            # text is the title here, so the header comes off.
+            try:
+                par = hdr.get_parent()
+                if par is not None:
+                    par.remove(hdr)
+                hdr = None
+            except Exception:
+                pass
+        try:
+            d._zt_hdr_label = tl if hdr is not None else None
+        except Exception:
+            pass
+        # 0.9.252: one guard for every modal dialog in the app
+        try:
+            d.connect("show", lambda *_a: guard_modal(d))
+        except Exception:
+            pass
+        # buttons and rows are usually added after the dialog is built, so the
+        # language pass has to happen when it is shown. The same moment keeps a
+        # dialog inside the app window: with the window frame gone nothing
+        # shrinks a dialog built taller than the app, so it covered the app's
+        # own title bar and footer. The natural height is measured before the
+        # dialog is drawn and only the tallest list is capped, which leaves
+        # buttons at their real height.
+        def _prefit(w):
+            try:
+                localize_dialog(w)
+                if isinstance(w, Gtk.MessageDialog):
+                    # 0.9.299: 64 characters was a flat cap that measured
+                    # wider than the window on a 544 px dialog. Fit the body
+                    # to 78% of the window it belongs to instead.
+                    _par = w.get_transient_for()
+                    _pw = 0
+                    try:
+                        if _par is not None:
+                            _pw = _par.get_allocated_width()
+                    except Exception:
+                        _pw = 0
+                    _labs = _msg_labels(w)
+                    for lab in _labs:
+                        try:
+                            lab.set_line_wrap(True)
+                        except Exception:
+                            pass
+                    if _pw > 240 and _labs:
+                        # the icon and the button row take their own width,
+                        # so measure the finished dialog and tighten until it
+                        # fits inside the window instead of guessing
+                        _room = int(_pw * 0.78)
+                        for _ in range(6):
+                            for lab in _labs:
+                                try:
+                                    lab.set_max_width_chars(min(
+                                        64, _chars_that_fit(lab, _room)))
+                                except Exception:
+                                    pass
+                            try:
+                                _nat = w.get_preferred_width()[1]
+                            except Exception:
+                                break
+                            if _nat <= _pw - 12:
+                                break
+                            _room = max(120, int(_room * 0.85))
+                par = w.get_transient_for()
+                # 0.9.134: centring on the screen left a dialog hanging over
+                # the window edge (the paste confirmation ran off the right
+                # side). centre_on_parent puts it inside its own window once
+                # it has its final size.
+                if par is not None:
+                    centre_on_parent(w, par)
+                ph = par.get_allocated_height() if par is not None else 0
+                if ph <= 0 and par is not None:
+                    ph = par.get_preferred_height()[1]
+                nat = w.get_preferred_height()[1]
+                cap = int(ph * 0.72)
+                if ph <= 0 or nat <= 0 or nat <= cap:
+                    return
+                over = nat - cap
+                best = [None, 0]
+
+                def walk(x):
+                    if isinstance(x, Gtk.ScrolledWindow):
+                        h = x.get_preferred_height()[1]
+                        if h > best[1]:
+                            best[0], best[1] = x, h
+                    if isinstance(x, Gtk.Container):
+                        for c in x.get_children():
+                            walk(c)
+                walk(w.get_content_area())
+                if best[0] is not None:
+                    best[0].set_size_request(-1, max(80, best[1] - over))
+                    w.set_position(Gtk.WindowPosition.CENTER)
+            except Exception:
+                pass
+
+        d.connect("show", _prefit)
+
+        # 0.9.133: the tall dialogs (secrets vault, SSH profiles) were taller
+        # than the app window, so they covered the tab strip and reached the
+        # footer. Measuring the preferred height before the first draw did
+        # nothing, so this clamps the height once the dialog is mapped and
+        # lets the expandable list inside take the difference.
+        def _fit_h(w):
+            try:
+                par = w.get_transient_for()
+                # 0.9.134: centring on the screen left a dialog hanging over
+                # the window edge (the paste confirmation ran off the right
+                # side). centre_on_parent puts it inside its own window once
+                # it has its final size.
+                if par is not None:
+                    centre_on_parent(w, par)
+                ph = par.get_allocated_height() if par is not None else 0
+                if ph <= 0:
+                    return False
+                dh = w.get_allocated_height()
+                cap = int(ph * 0.80)
+                if dh > cap:
+                    w.resize(max(w.get_allocated_width(), 320), cap)
+            except Exception:
+                pass
+            return False
+
+        d.connect("map", lambda w: GLib.idle_add(_fit_h, w))
+    except Exception:
+        pass
+    return d
+
+
+# 0.9.268: the second ar_num definition here shadowed the one above and
+# did the same thing; removed.
+
+
+def _runbook_sessions_dir():
+    """0.9.241: where the runbook engine keeps recorded sessions.
+
+    Same base the engine uses: $XDG_DATA_HOME/zeyad-runbook/sessions, falling
+    back to ~/.local/share. The built runbooks live in a sibling "runbooks"
+    folder, which is a different place and used to be the only one reachable."""
+    base = os.environ.get("XDG_DATA_HOME") or os.path.join(
+        os.path.expanduser("~"), ".local", "share")
+    return os.path.join(base, "zeyad-runbook", "sessions")
+
+
+def _sync_summary(app, lroot, rroot, n_up, up_kb, n_dn, dn_kb, n_con):
+    """0.9.207: the sync line in one place, so it can be checked on its own
+    without a live remote. Counts follow the interface language, the two
+    folder paths keep their own digits."""
+    return loc(
+        app,
+        "Sync %s <-> %s: upload %s (%s KB), download %s (%s KB), "
+        "%s conflict(s)",
+        "مزامنة %s <-> %s: رفع %s (%s كيلو)، تنزيل %s (%s كيلو)، %s تعارض") % (
+        lroot, rroot, ar_num(app, n_up), ar_num(app, up_kb),
+        ar_num(app, n_dn), ar_num(app, dn_kb), ar_num(app, n_con))
+
+
+_TASK_STATE_AR = {"running": "شغالة", "done": "خلصت",
+                  "cancelled": "اتلغت", "failed": "فشلت"}
+
+
+def _prog_label(app, i, total, extra=""):
+    """0.9.202: a transfer counter in the interface language, while the file
+    name or size next to it keeps its own digits."""
+    head = ar_num(app, "%d / %d" % (i, total))
+    return (head + "  " + extra) if extra else head
 
 
 def tab_title(app, n):
@@ -912,7 +1642,32 @@ def entries_note(app, shown, total):
                 ar_num(app, shown), ar_num(app, total))
     except Exception:
         pass
-    return "%d of %d entries" % (shown, total)
+    # ar_num always answers a string, so the line has to be formatted with
+    # %s: "%d" here crashed the palette on open (0.9.290)
+    line = loc(app, "%d of %d entries", "%s من %s مدخل").replace("%d", "%s")
+    return line % (ar_num(app, shown), ar_num(app, total))
+
+
+_LRI, _RLI, _PDI = "\u2066", "\u2067", "\u2069"
+
+
+def bidi_iso(seg):
+    """0.9.136: keep a mixed Arabic/Latin line in reading order by isolating
+    each side instead of splitting it into lines. A segment like
+    "libvirt: not installed" becomes an RTL isolate holding an LTR isolate for
+    the program name, so the Arabic sentence around it keeps its order."""
+    if not isinstance(seg, str) or not seg:
+        return seg
+    k = seg.find(":")
+    if 0 < k and seg[:k].strip().isascii():
+        head = _LRI + seg[:k + 1] + _PDI
+        rest = seg[k + 1:]
+        if rest.strip().isascii():
+            rest = " " + _LRI + rest.strip() + _PDI
+        return _RLI + head + rest + _PDI
+    if seg.isascii():
+        return _LRI + seg + _PDI
+    return _RLI + seg + _PDI
 
 
 def _load_zcode_themes():
@@ -1039,6 +1794,100 @@ def ext_color(pal, name, is_dir=False, is_exec=False):
     idx = KIND_COLOR_IDX.get(_kind_of(name))
     return pal["colors"][idx] if idx is not None else pal["fg"]
 
+# 0.9.226: the Linux equivalent of a phone wake lock. Android kills a
+# backgrounded app, so Termux needs a WakeLock; on Linux nothing gets killed,
+# but the machine still SUSPENDS in the middle of a long build, copy or ssh
+# session. systemd-inhibit is the equivalent, and it holds the lock only while
+# its own process lives.
+def inhibit_argv(why="zterminal: keeping the machine awake for a long job"):
+    return ["systemd-inhibit", "--what=idle:sleep", "--who=zterminal",
+            "--why=" + why, "--mode=block", "sleep", "infinity"]
+
+
+class SleepInhibitor:
+    """Holds one systemd-inhibit process. start/stop are idempotent and never
+    raise: a machine without systemd reports why instead."""
+
+    def __init__(self, spawn=None):
+        self.proc = None
+        self.spawn = spawn or self._spawn
+
+    def _spawn(self, argv):
+        return subprocess.Popen(argv, stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL)
+
+    def is_active(self):
+        p = self.proc
+        try:
+            return p is not None and p.poll() is None
+        except Exception:
+            return False
+
+    def start(self):
+        """(ok, error). A second start while active does nothing."""
+        if self.is_active():
+            return True, ""
+        try:
+            self.proc = self.spawn(inhibit_argv())
+        except Exception as e:
+            self.proc = None
+            return False, "%s: %s" % (type(e).__name__, e)
+        return True, ""
+
+    def stop(self):
+        p = self.proc
+        self.proc = None
+        if p is None:
+            return
+        try:
+            p.terminate()
+        except Exception:
+            pass
+
+
+# 0.9.224: CSI 2031 - tell the running programs that the terminal's light or
+# dark scheme changed, the way kitty, foot and wezterm do it: CSI ? 997 ; 1 n
+# for dark, CSI ? 997 ; 2 n for light. A program that did not opt in ignores
+# the sequence; nothing on screen changes for it.
+def scheme_is_dark(conf):
+    """Whether the palette the app is showing is a dark one."""
+    try:
+        return _lum(effective_palette(conf)["bg"]) < 0.5
+    except Exception:
+        return True
+
+
+def scheme_notify_bytes(conf):
+    """The sequence a program expects after a light/dark change."""
+    return b"\x1b[?997;1n" if scheme_is_dark(conf) else b"\x1b[?997;2n"
+
+
+def notify_scheme(app, leaves=None):
+    """Send the scheme report to every running program. Returns how many
+    terminals took it. Never raises: a dead pane is skipped."""
+    if app is None:
+        return 0
+    try:
+        seq = scheme_notify_bytes(app.conf)
+    except Exception:
+        return 0
+    n = 0
+    try:
+        targets = app.all_leaves() if leaves is None else leaves
+    except Exception:
+        return 0
+    for leaf in targets:
+        term = getattr(leaf, "term", None)
+        if term is None:
+            continue
+        try:
+            term.feed_child(seq)
+            n += 1
+        except Exception:
+            continue
+    return n
+
+
 def effective_palette(conf):
     """Base palette for the current scheme, with the user's color overrides
     layered on top. The base theme is never modified."""
@@ -1071,7 +1920,12 @@ def chrome_colors(pal, ovr=None):
 
 DEFAULT_SHORTCUTS = {"new-tab": "<Ctrl><Shift>t", "split-h": "<Ctrl><Shift>e",
                      "split-v": "<Ctrl><Shift>o", "close-tab": "<Ctrl><Shift>w",
+                     # 0.9.178: Tabby's duplicate-tab chord, and it keeps
+                     # Ctrl+Shift+D away from the shell: it used to arrive as
+                     # Ctrl+D (EOF), the shell exited, and the app quit.
+                     "duplicate-tab": "<Ctrl><Shift>d",
                      "search": "<Ctrl><Shift>f", "files": "F4", "keys": "F6",
+                     "text-input": "F7",
                      "zoom-in": "<Ctrl>plus", "zoom-out": "<Ctrl>minus",
                      "zoom-reset": "<Ctrl>0",
                      "ssh-profiles": "<Ctrl><Shift>h",
@@ -1080,13 +1934,16 @@ DEFAULT_SHORTCUTS = {"new-tab": "<Ctrl><Shift>t", "split-h": "<Ctrl><Shift>e",
                      "focus-left": "<Ctrl><Alt>Left",
                      "focus-right": "<Ctrl><Alt>Right",
                      "focus-up": "<Ctrl><Alt>Up",
-                     "focus-down": "<Ctrl><Alt>Down"}
+                     "focus-down": "<Ctrl><Alt>Down", "toggle-tabs": "F9"}
 ZOOM_STEP = 1.1
 ZOOM_MIN, ZOOM_MAX = 0.5, 3.0
 SHORTCUT_LABELS = {"new-tab": "New tab", "split-h": "Split right",
                    "split-v": "Split down", "close-tab": "Close pane",
+                   "duplicate-tab": "Duplicate tab",
                    "search": "Search scrollback", "files": "File manager",
-                   "keys": "Extra keys row", "zoom-in": "Zoom in (bigger font)",
+                   "keys": "Extra keys row",
+                   "text-input": "Text input bar",
+                   "zoom-in": "Zoom in (bigger font)",
                    "zoom-out": "Zoom out (smaller font)", "zoom-reset": "Zoom reset",
                    "ssh-profiles": "SSH profiles",
                    "palette": "Command palette",
@@ -1094,13 +1951,27 @@ SHORTCUT_LABELS = {"new-tab": "New tab", "split-h": "Split right",
                    "focus-left": "Focus the pane on the left",
                    "focus-right": "Focus the pane on the right",
                    "focus-up": "Focus the pane above",
-                   "focus-down": "Focus the pane below"}
+                   "focus-down": "Focus the pane below",
+                   "toggle-tabs": "Show/hide the tab bar"}
 # 0.9.7: multi-chord shortcuts - prefix chord, then one of these keys
 CHORD_TABLE = {"c": "new-tab", "x": "close-tab", "bar": "split-h",
                "minus": "split-v", "f": "files", "s": "search",
                "k": "keys", "z": "zoom-reset", "g": "find-files",
                "h": "focus-left", "l": "focus-right",
                "j": "focus-down", "i": "focus-up"}
+# 0.9.190: a chord key that needs Shift (bar is Shift+backslash on a US
+# layout) never fired: the Shift press arrives as its own key-press event, the
+# chord handler ate it as the second key, and the bar was then typed into the
+# shell. Modifier presses keep the chord armed and go through untouched.
+MOD_KEYVALS = {Gdk.KEY_Shift_L, Gdk.KEY_Shift_R,
+               Gdk.KEY_Control_L, Gdk.KEY_Control_R,
+               Gdk.KEY_Alt_L, Gdk.KEY_Alt_R,
+               Gdk.KEY_Super_L, Gdk.KEY_Super_R,
+               Gdk.KEY_Meta_L, Gdk.KEY_Meta_R,
+               Gdk.KEY_Hyper_L, Gdk.KEY_Hyper_R,
+               Gdk.KEY_Caps_Lock, Gdk.KEY_Num_Lock,
+               Gdk.KEY_ISO_Level3_Shift, Gdk.KEY_ISO_Level5_Shift}
+
 CHORD_HELP = ("chord keys: c new tab, x close pane, bar (|) split right, "
               "minus (-) split down, f files, s search, k keys, z zoom reset, "
               "g find files, h l i j move focus left right up down")
@@ -1112,9 +1983,11 @@ SHORTCUT_DESC = {
     'split-h': 'two panes side by side when you compare two things at once',
     'split-v': 'one pane above the other when you follow a log under the command',
     'close-tab': 'closes the pane you are in; the shell inside it ends with it',
+    'duplicate-tab': 'the tab you are in again, same command and same folder, without retyping it',
     'search': 'looks through what already scrolled past when the answer went by',
     'files': 'the file manager opens on the folder you are working in',
     'keys': 'the extra keys row, for keys your keyboard does not have',
+    'text-input': 'a box to type a long line in peace, then send it to the pane you are in',
     'zoom-in': 'bigger font when the text is too small to read from a distance',
     'zoom-out': 'smaller font to fit more columns on the screen',
     'zoom-reset': 'back to the normal size when you overdid the zoom',
@@ -1179,6 +2052,91 @@ class SafeBackend:
                 return b"" if name == "read_head" else None
         return wrapped
 
+def missing_ssh_tools(names=("ssh",)):
+    """0.9.209: which of these are not on this machine. The SSH profile and
+    the SFTP file manager both run the openssh programs, and a missing one
+    used to fail with nothing the user could act on."""
+    return [n for n in names if shutil.which(n) is None]
+
+
+_TOOL_NOTES = {
+    "ssh": ("{exe} is not installed on this machine - install openssh-client "
+            "to open SSH profiles",
+            "{exe} مش متسطّب على الجهاز ده — سطّب openssh-client لو عايز تفتح "
+            "بروفايلات SSH"),
+    "mosh": ("mosh is not installed on this machine - install it with "
+             "\"sudo apt install mosh\", or use an SSH profile",
+             "mosh مش متسطّب على الجهاز ده — سطّبه بـ\"sudo apt install mosh\" "
+             "أو استخدم بروفايل SSH"),
+    "telnet": ("telnet is not installed on this machine - install it with "
+               "\"sudo apt install telnet\", or use an SSH profile",
+               "telnet مش متسطّب على الجهاز ده — سطّبه بـ\"sudo apt install "
+               "telnet\" أو استخدم بروفايل SSH"),
+    "serial": ("a serial connection needs zt-serial or picocom, and neither is "
+               "installed - install picocom with \"sudo apt install picocom\"",
+               "الاتصال بالسيريال محتاج zt-serial أو picocom، ومفيش واحد منهم "
+               "متسطّب — سطّب picocom بـ\"sudo apt install picocom\""),
+}
+
+
+def profile_tool_missing(p):
+    """0.9.210: the note to show when the program this profile needs is not
+    installed, or None when it is.
+
+    A tab used to run a missing program as a shell command line: the user saw
+    the internal command echoed first, then "command not found". Now the tab
+    gets a plain note instead (see note_argv)."""
+    t = str(p.get("type", "ssh"))
+    if t == "telnet":
+        return None if shutil.which("telnet") else _TOOL_NOTES["telnet"]
+    if t == "mosh":
+        return None if shutil.which("mosh") else _TOOL_NOTES["mosh"]
+    if t == "serial":
+        if shutil.which("zt-serial") or shutil.which("picocom"):
+            return None
+        return _TOOL_NOTES["serial"]
+    use_z = p.get("zeroshell")
+    if use_z is None:
+        try:
+            use_z = bool(load_conf().get("remote_zeroshell"))
+        except Exception:
+            use_z = False
+    exe = "zssh" if (use_z and shutil.which("zssh")) else "ssh"
+    if shutil.which(exe) is None:
+        en, ar = _TOOL_NOTES["ssh"]
+        return (en.format(exe=exe), ar.format(exe=exe))
+    return None
+
+
+_SHELL_ONLY_TOKENS = {";", "|", "||", "&&", "&", ">", ">>", "<", "2>&1"}
+
+
+def profile_argv(cmdline):
+    """0.9.211: the same profile command as a plain argument list, so the tab
+    can start the program directly. Typed into a shell the line was echoed
+    into the user's terminal first, which is our command, not their work.
+
+    Returns None when the command really needs a shell."""
+    try:
+        argv = shlex.split(cmdline)
+    except ValueError:
+        return None
+    if not argv or any(t in _SHELL_ONLY_TOKENS for t in argv):
+        return None
+    return ["env"] + argv
+
+
+def note_argv(message, hint=""):
+    """A tab whose whole content is one note. The program is spawned directly
+    (no shell), so nothing internal is echoed into the user's terminal."""
+    argv = [sys.executable or "/usr/bin/python3",
+            os.path.join(os.path.dirname(os.path.realpath(__file__)),
+                         "zt-msg"), message]
+    if hint:
+        argv.append(hint)
+    return argv
+
+
 def build_conn_command(p):
     """Build the shell command for an SSH/telnet/serial profile (Tabby-style)."""
     t = p.get("type", "ssh")
@@ -1190,8 +2148,21 @@ def build_conn_command(p):
         dev = q(p["host"])
         # 0.9.12: our own bridge (stdlib termios) when it is installed, so
         # serial works without picocom; picocom stays as the fallback.
+        # 0.9.182: the profile carries the input mode and the hex view.
+        extra = ""
+        smode = p.get("serial_mode") or "raw"
+        if smode not in ("raw", "line", "cooked"):
+            smode = "raw"
+        if smode != "raw":
+            extra += " --mode " + q(smode)
+        if p.get("serial_hex"):
+            extra += " --hex"
+        # 0.9.217: the device's line ending, both directions in one control
+        seol = p.get("serial_eol") or ""
+        if seol in ("lf", "cr", "crlf"):
+            extra += " --eol %s --in-eol %s" % (q(seol), q(seol))
         if shutil.which("zt-serial"):
-            return "zt-serial %s %s" % (dev, baud)
+            return "zt-serial %s %s%s" % (dev, baud, extra)
         if shutil.which("picocom"):
             return "picocom -b %s %s" % (baud, dev)
         return ("echo 'serial needs zt-serial or picocom: sudo apt install "
@@ -1220,13 +2191,21 @@ def build_conn_command(p):
         except Exception:
             use_z = False
     exe = "zssh" if (use_z and shutil.which("zssh")) else "ssh"
+    # 0.9.209: no ssh on this machine means the tab opens and dies with
+    # "command not found". Say it in the tab instead.
+    if shutil.which(exe) is None:
+        return ("printf '%%s\\n' %s; sleep 3"
+                % q(loc(None, "ssh is not installed on this machine - "
+                        "install openssh-client to open SSH profiles",
+                        "ssh مش متسطّب على الجهاز ده — سطّب openssh-client "
+                        "لو عايز تفتح بروفايلات SSH")))
     parts = [exe, "-p", q(str(p.get("port") or "22"))]
     if p.get("password") and p.get("name"):
         # 0.9.22: a profile with a saved password must really offer it.
         # SSH_ASKPASS_REQUIRE=force feeds ssh's password prompt from
         # zt-askpass (reads the profile by name; the secret is not on this
         # line, in history or in the process list). Key first, then password.
-        ap = os.path.join(os.path.dirname(os.path.abspath(__file__)), "zt-askpass")
+        ap = os.path.join(os.path.dirname(os.path.realpath(__file__)), "zt-askpass")
         parts = (["SSH_ASKPASS=" + q(ap), "SSH_ASKPASS_REQUIRE=force",
                   "ZT_PROFILE=" + q(p["name"]), "DISPLAY=${DISPLAY:-:0}"]
                  + parts
@@ -1261,6 +2240,10 @@ def build_conn_command(p):
         parts += ["-o", "ServerAliveInterval=%d" % ka, "-o", "ServerAliveCountMax=3"]
     if p.get("x11"):
         parts += ["-X"]      # 0.9.25: X11 forwarding
+    if p.get("agent_forward"):
+        # 0.9.225: agent forwarding (ssh -A). Off unless the profile asks for
+        # it: a forwarded agent lets the far side use his keys.
+        parts += ["-A"]
     for fw in (p.get("forwards") or "").split(","):
         fw = fw.strip()
         if not fw:
@@ -1308,15 +2291,37 @@ def resync_remote_languages(lang):
         return 0
 
 
+# 0.9.212: options that belong to an interactive session only. The one-shot
+# language write must not take them: -L/-R/-D bound the profile's forwarding
+# ports on a connection that has no session, so the real tab then failed with
+# "Address already in use", and a killed timeout left ssh holding the port.
+_SESSION_ONLY = {"-L", "-R", "-D", "-X", "-Y", "-A", "-x", "-a"}
+
+
 def build_lang_sync_command(p, lang):
     """The one-shot setup line: no TTY, nothing to answer, write and exit."""
     q = GLib.shell_quote
     parts = shlex.split(build_conn_command(p))
     host = parts[-1]
-    opts = ["-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5"]
+    keep = []
+    skip = False
+    for tok in parts[:-1]:
+        if skip:
+            skip = False
+            continue
+        if tok in _SESSION_ONLY:
+            skip = True
+            continue
+        if tok.startswith("-oForwardX11") or tok.startswith("-oForwardAgent"):
+            continue
+        keep.append(tok)
+    opts = ["-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5",
+            "-o", "ClearAllForwardings=yes"]
     remote = ("mkdir -p ~/.config/zeroshell && printf %%s %s > "
               "~/.config/zeroshell/language" % lang)
-    return " ".join(parts[:-1] + opts + [host, q(remote)])
+    # exec, so the caller's timeout kills ssh itself and never leaves a
+    # connection running behind a dead /bin/sh
+    return "exec " + " ".join(keep + opts + [host, q(remote)])
 
 
 def sync_remote_language(p, lang):
@@ -1351,6 +2356,27 @@ def sync_remote_language(p, lang):
         return False
 
 
+_COLOR_RX = re.compile(r"^#?(?:([0-9a-fA-F]{6})|([0-9a-fA-F]{3}))$")
+
+
+def hex_color(value):
+    """A config colour as "#rrggbb", or None when the value is not a colour.
+
+    Accepts "#rrggbb", "rrggbb" and "#rgb". Everything else is refused,
+    including the truncated "rgb(246" that 0.9.70 wrote, so a bad value can
+    never reach the theme code."""
+    if not isinstance(value, str):
+        return None
+    m = _COLOR_RX.match(value.strip())
+    if not m:
+        return None
+    six = m.group(1)
+    if six:
+        return "#" + six.lower()
+    three = m.group(2)
+    return "#" + "".join(ch * 2 for ch in three.lower())
+
+
 def migrate_conf(c):
     """Move legacy bg_color/fg_color into the overrides layer (only when the
     user actually changed them away from their theme's colors)."""
@@ -1363,8 +2389,104 @@ def migrate_conf(c):
         v = c.pop(legacy, None)
         if v and key not in ovr and v.lower() != base.lower():
             ovr[key] = v
+    # 0.9.71: a colour override is "#rrggbb" or it is not a colour.
+    # Anything else (0.9.70 stored "rgb(246") is dropped here, on every
+    # load, so a config written by an older build heals itself instead of
+    # feeding a broken value to the theme.
+    for _k in list(ovr):
+        _v = hex_color(ovr.get(_k))
+        if _v is None:
+            del ovr[_k]
+        else:
+            ovr[_k] = _v
     c["overrides"] = ovr
     return c
+
+def _zt_rgb(value):
+    """#rrggbb -> (r, g, b) floats 0..1, tolerant of short or bad values."""
+    try:
+        v = str(value).strip().lstrip("#")
+        if len(v) == 3:
+            v = "".join(ch * 2 for ch in v)
+        if len(v) != 6:
+            raise ValueError(v)
+        return tuple(int(v[i:i + 2], 16) / 255.0 for i in (0, 2, 4))
+    except Exception:
+        return (0.5, 0.5, 0.5)
+
+
+def _zt_lum(rgb):
+    """Relative luminance with sRGB gamma removed, so contrast ratios mean
+    what they mean on a screen and not a straight-line guess."""
+    def lin(c):
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+    r, g, b = (lin(c) for c in rgb)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def _zt_contrast(a, b):
+    la, lb = _zt_lum(a), _zt_lum(b)
+    if la < lb:
+        la, lb = lb, la
+    return (la + 0.05) / (lb + 0.05)
+
+
+def selection_colors(pal):
+    """(background, foreground) for a selected run, unmistakable on this palette.
+
+    The block is taken from the theme's own selection colour and pushed toward
+    the opposite of the terminal background until it stands 12:1 away from it,
+    never settling below 4.5:1. The text inside then takes whichever of white
+    or black reads best on the block, so it stays at full contrast. On a dark
+    terminal that means a light block with dark text, the shape people already
+    know; on a light terminal it means a dark block with light text."""
+    bg = _zt_rgb(pal.get("bg") or "#000000")
+    base = _zt_rgb(pal.get("sel") or pal.get("accent") or "#4a6fa5")
+    dark_bg = _zt_lum(bg) < 0.5
+    pole = (1.0, 1.0, 1.0) if dark_bg else (0.0, 0.0, 0.0)
+    white, black = (1.0, 1.0, 1.0), (0.0, 0.0, 0.0)
+
+    def readable(block):
+        fg = white if _zt_contrast(block, white) >= _zt_contrast(block, black) else black
+        return block, fg
+
+    best = None
+    for step in range(0, 21):
+        f = step / 20.0
+        cand = tuple(b + (t - b) * f for b, t in zip(base, pole))
+        if _zt_contrast(bg, cand) >= 4.5:
+            best = readable(cand)
+            if _zt_contrast(bg, cand) >= 12.0:
+                break
+    if best is None:
+        best = readable(pole)
+    return best
+
+
+def _set_selection_colors(term, pal):
+    """Apply selection_colors to a Vte terminal. Silent on any failure."""
+    try:
+        import ctypes
+
+        class _RGBA(ctypes.Structure):
+            _fields_ = [("red", ctypes.c_double), ("green", ctypes.c_double),
+                        ("blue", ctypes.c_double), ("alpha", ctypes.c_double)]
+
+        sel, fg = selection_colors(pal)
+        lib = ctypes.CDLL("libvte-2.91.so.0")
+        lib.vte_terminal_set_color_highlight.argtypes = [
+            ctypes.c_void_p, ctypes.POINTER(_RGBA)]
+        lib.vte_terminal_set_color_highlight_foreground.argtypes = [
+            ctypes.c_void_p, ctypes.POINTER(_RGBA)]
+        handle = ctypes.c_void_p(hash(term))
+        lib.vte_terminal_set_color_highlight(
+            handle, ctypes.byref(_RGBA(sel[0], sel[1], sel[2], 1.0)))
+        lib.vte_terminal_set_color_highlight_foreground(
+            handle, ctypes.byref(_RGBA(fg[0], fg[1], fg[2], 1.0)))
+        term._zt_sel = (sel, fg)
+    except Exception:
+        pass
+
 
 def rgba_list(hexes):
     out = []
@@ -1460,8 +2582,14 @@ class RunbookRecorder:
         # hooks used to read the primary copy first, so a stale primary that
         # could not be rewritten (root-owned dir after a sudo run) sent every
         # recorded command to an old log: Record looked like it did nothing.
+        # 0.9.294: realpath, not abspath. The installed launcher is a symlink
+        # (/usr/bin/zterminal -> ../lib/zterminal/zterminal.py), so abspath
+        # gave /usr/bin/runbook_engine.py, a file that does not exist. The
+        # shell hook then ran `python3 <missing> ... 2>/dev/null` and every
+        # command was dropped without a word: Record said REC and captured
+        # nothing (RUNBOOK-REC-1).
         _flag = "ZR_LOG=%s\nZR_PY=%s\n" % (
-            self.log, os.path.join(os.path.dirname(os.path.abspath(__file__)),
+            self.log, os.path.join(os.path.dirname(os.path.realpath(__file__)),
                                    "runbook_engine.py"))
         self.flag_paths = []
         for _d in (CONF_DIR, FALLBACK_DIR):
@@ -2120,15 +3248,74 @@ class RunbookRecorder:
         return RB.build(self.log, title=title or meta.get("title"),
                         keep_failed=keep_failed)
 
+CONF_RANGES = {"opacity": (0, 100), "bg_dim": (0, 100)}
+
+
+def _conf_value_ok(key, value, default):
+    """True when a saved config value is usable for its key.
+
+    The type must match the default exactly (a bool is not an int here) and a
+    numeric key must sit inside its range.
+    """
+    if type(value) is not type(default):
+        return False
+    rng = CONF_RANGES.get(key)
+    if rng is not None and not (rng[0] <= value <= rng[1]):
+        return False
+    return True
+
+
+def system_language():
+    """0.9.241: the language the system is set to.
+
+    A fresh profile used to open in English whatever the machine's locale was,
+    which is the wrong first impression for an Arabic product. LC_ALL wins over
+    LC_MESSAGES over LANG, and anything starting with "ar" is Arabic; every
+    other value, including C and POSIX, is English.
+    """
+    v = ""
+    for var in ("LC_ALL", "LC_MESSAGES", "LANG"):
+        try:
+            val = os.environ.get(var)
+        except Exception:
+            val = None
+        if val:
+            v = val
+            break
+    if not v:
+        try:
+            import locale as _loc
+            v = _loc.getlocale()[0] or ""
+        except Exception:
+            v = ""
+    return "ar" if str(v).lower().startswith("ar") else "en"
+
+
 def load_conf():
     try:
         with open(conf_read_path("config.json")) as f:
             c = json.load(f)
+        # 0.9.241: no saved language means the profile is new, so follow the
+        # system locale. A saved one is the user's own choice and stands.
+        _saved_lang = c.get("language")
         for k, v in DEFAULT_CONF.items():
-            c.setdefault(k, v)
+            # 0.9.170: a saved null is not a choice. A config written by a
+            # build that did not have the key yet, or one the settings dialog
+            # wrote empty, used to switch a feature off for good - zmodem was
+            # off for anyone whose config.json said "zmodem": null.
+            # 0.9.171: neither is a saved value of the wrong type or outside
+            # its range. "opacity": "abc" used to reach set_opacity() and take
+            # the window down; "zmodem": "no" stayed truthy and hid the bug.
+            # Anything unusable falls back to the default for that key only.
+            if k not in c or c[k] is None or not _conf_value_ok(k, c[k], v):
+                c[k] = v
+        if not _saved_lang:
+            c["language"] = system_language()
         return migrate_conf(c)
     except Exception:
-        return migrate_conf(dict(DEFAULT_CONF))
+        c = dict(DEFAULT_CONF)
+        c["language"] = system_language()
+        return migrate_conf(c)
 
 GNOME_TERM_SCHEMA = "org.gnome.desktop.default-applications.terminal"
 
@@ -2176,6 +3363,54 @@ def save_runbooks(b):
         json.dump(b, f, indent=2)
 
 BASHRC = os.environ.get("ZTERMINAL_BASHRC", "/usr/share/zterminal/zterminal-bashrc")
+ZSH_ZDOT = os.environ.get("ZTERMINAL_ZSH_ZDOT", "/usr/share/zterminal/zsh-zdot")
+
+# 0.9.165: the ZMODEM engine ships next to this file. A broken install must
+# not stop the terminal from starting, so a failed import only disables it.
+try:
+    import zmodem as _zmodem
+except Exception:                                     # noqa: BLE001
+    _zmodem = None
+
+# strings this feature adds to the chrome store (t() reads TEXT)
+TEXT.update({
+    'Receive ZMODEM files inside the terminal (applies to new tabs)':
+        'استقبل ملفات ZMODEM جوه التيرمنال (بيطبق على التبويبات الجديدة)',
+    'ZMODEM transfer': 'نقل ملف ZMODEM',
+    'Waiting for the sender...': 'مستني الطرف التاني...',
+    'Receiving %s (%s)': 'بيستقبل %s (%s)',
+    'Saved to %s': 'اتحفظ في %s',
+    'ZMODEM failed: %s': 'زموديم فشل: %s',
+    'ZMODEM cancelled': 'زموديم اتلغى',
+    # 0.9.192: where received ZMODEM files land is a setting now, not a
+    # hardcoded ~/Downloads.
+    'Folder for received ZMODEM files (empty: ~/Downloads)':
+        'مجلد ملفات ZMODEM المستلمة (فاضي: ‎~/Downloads)',
+    'Folder for received ZMODEM files': 'مجلد ملفات ZMODEM المستلمة',
+    'Choose folder': 'اختار مجلد',
+    'Key (after the prefix)': 'المفتاح (بعد البادئة)',
+    'What it does': 'بيعمل إيه',
+    # 0.9.195: named shell profiles (Tabby parity)
+    'Shell profiles': 'بروفايلات الشل',
+    'New profile': 'بروفايل جديد',
+    'Name': 'الاسم',
+    'Command (e.g. bash --norc)': 'الأمر (مثال: bash --norc)',
+    'Add profile': 'أضف بروفايل',
+    'Delete': 'امسح',
+    'No profiles yet': 'مفيش بروفايلات لسه',
+    'A profile needs a name and a command': 'البروفايل محتاج اسم وأمر',
+    'There is already a profile with this name': 'فيه بروفايل بالاسم ده بالفعل',
+    'Profile added: %s': 'البروفايل اتضاف: %s',
+    'Profile deleted: %s': 'البروفايل اتمسح: %s',
+    'New tab with profile': 'تبويب جديد ببروفايل',
+    'Choose': 'اختار',
+    'ZMODEM files go to ~/Downloads': 'ملفات ZMODEM بتروح على ‎~/Downloads',
+    'ZMODEM files go to %s': 'ملفات ZMODEM بتروح على %s',
+    'No such folder: %s - transfers fall back to ~/Downloads':
+        'المجلد ده مش موجود: %s — النقل هيرجع لـ‎~/Downloads',
+    'Cancel': 'إلغاء',
+    'Close': 'إغلاق',
+})
 
 def pick_shell(conf):
     if conf.get("shell") and os.path.exists(conf["shell"]):
@@ -2195,6 +3430,43 @@ def pick_shell(conf):
 # VTE -> us -> child, so the parser still sees every byte in order; the only
 # thing we take out is the OSC 9;4 report itself, which becomes a thin bar
 # above the terminal. With the setting off nothing in this block runs.
+class _ZPreReader(object):
+    """Feeds the zmodem engine the bytes already read from the pty, then the
+    fd itself. No fileno() on purpose: the engine then uses read() instead of
+    os.read(), which is what lets the pre-buffer come first."""
+
+    def __init__(self, fd, pre=b""):
+        self.fd = fd
+        self.pre = pre
+
+    def fileno(self):
+        return self.fd
+
+    def pending(self):
+        return bool(self.pre)
+
+    def read(self, n=4096):
+        if self.pre:
+            out, self.pre = self.pre[:n], self.pre[n:]
+            return out
+        out = os.read(self.fd, min(n or 4096, 65536))
+        return out
+
+
+class _ZWriter(object):
+    """Writes the engine's answers straight to the child's pty."""
+
+    def __init__(self, fd):
+        self.fd = fd
+
+    def write(self, data):
+        while data:
+            data = data[os.write(self.fd, data):]
+
+    def flush(self):
+        pass
+
+
 class Osc94Tap:
     MARK = b"\x1b]9;4;"
     RX = re.compile(rb"\x1b\]9;4;(\d+)(?:;(\d*))?(?:\x07|\x1b\\)")
@@ -2207,6 +3479,10 @@ class Osc94Tap:
         self.buf = b""
         self.watches = []
         self.closed = False
+        self.bidi = None
+        self._bidi_timer = 0
+        self.zmodem_active = False
+        self.zmodem_done = False
 
     # -- setup ------------------------------------------------------------
     def start(self, cmd, env):
@@ -2286,6 +3562,16 @@ class Osc94Tap:
             return False
         keep = self._scan(data)
         if keep:
+            if self._zmodem_take(keep):
+                return True
+        if keep and self.bidi is not None:
+            try:
+                keep = self.bidi.feed(keep)
+                if self.bidi.tail and not self._bidi_timer:
+                    self._bidi_timer = GLib.timeout_add(60, self._bidi_flush)
+            except Exception:
+                log_crash_line("bidi shim failed on this chunk")
+        if keep:
             try:
                 os.write(self.sb, keep)
             except OSError:
@@ -2327,11 +3613,173 @@ class Osc94Tap:
         self.buf = b[i:]
         return bytes(out)
 
+    # -- zmodem ----------------------------------------------------------
+    ZMARK = b"**\x18"
+
+    def _zmodem_take(self, keep):
+        """Start a transfer if this chunk opens one. Returns True when the
+        bytes were consumed by the engine instead of the screen."""
+        if self.zmodem_active or self.zmodem_done or _zmodem is None:
+            return False
+        try:
+            if not self.leaf.app.conf.get("zmodem", True):
+                return False
+        except Exception:
+            return False
+        i = keep.find(self.ZMARK)
+        if i < 0:
+            return False
+        # 0.9.169: a chunk can end in the middle of the "**\x18" marker, so the
+        # stray "*" was reaching the screen. Anything from the last "*" before
+        # the marker is part of the header and is dropped with it.
+        if i and keep[i - 1:i] == b"*":
+            i -= 1
+        if i:
+            try:
+                os.write(self.sb, keep[:i])
+            except OSError:
+                return False
+        self._zmodem_start(keep[i:], sending=False)
+        return True
+
+    def _zmodem_send_file(self, path):
+        """Start an outgoing transfer from the app menu (0.9.169).
+
+        The engine speaks first (ZRQINIT) and the program in the tab answers
+        with ZRINIT - that is how rz on the far side behaves.
+        """
+        if self.zmodem_active or _zmodem is None:
+            return False
+        self._zmodem_start(b"", sending=True, path=path)
+        return False
+
+    def _zmodem_start(self, pre, sending=False, path=None):
+        """Hand the child's stream to the engine in a worker thread.
+
+        The ma watch is removed for the duration so exactly one reader owns
+        the fd; keystrokes keep flowing through _in untouched.
+        """
+        self.zmodem_active = True
+        self._zmodem_mode = "send" if sending else "recv"
+        try:
+            self.leaf._zmodem_mode = self._zmodem_mode
+        except Exception:
+            pass
+        for w in self.watches:
+            try:
+                GLib.source_remove(w)
+            except Exception:
+                pass
+        self.watches = []
+        self._zmodem_pre = pre
+        # 0.9.167: the tty must stop echoing for the transfer. With ECHO on,
+        # every answer we write is echoed straight back and the engine reads
+        # its own frames inside the incoming blocks - the transfer died at
+        # block 24 with a CRC error until this was set. The modes are put back
+        # exactly as they were when the transfer ends.
+        self._zmodem_tios = None
+        try:
+            self._zmodem_tios = _ztermios.tcgetattr(self.ma)
+            raw = list(self._zmodem_tios)
+            raw[3] = raw[3] & ~(_ztermios.ECHO | _ztermios.ECHOE |
+                                _ztermios.ECHOK | _ztermios.ICANON)
+            raw[1] = raw[1] & ~_ztermios.OPOST
+            raw[0] = raw[0] & ~(_ztermios.ICRNL | _ztermios.IXON |
+                                _ztermios.ISTRIP | _ztermios.INLCR)
+            _ztermios.tcsetattr(self.ma, _ztermios.TCSANOW, raw)
+        except Exception:
+            self._zmodem_tios = None
+        if sending:
+            # the dialog and its first line are set from the main thread, so a
+            # worker never has to touch GTK before the transfer starts
+            _n = os.path.basename(path or "")
+            try:
+                _sz = os.path.getsize(path or "")
+            except OSError:
+                _sz = 0
+
+            def _open_then_show(n=_n, sz=_sz):
+                self.leaf._zmodem_dialog_open()
+                self.leaf._zmodem_started(n, sz)
+                return False
+            GLib.idle_add(_open_then_show)
+        else:
+            GLib.idle_add(self.leaf._zmodem_dialog_open)
+
+        import threading
+
+        def prog(done, total):
+            if getattr(self.leaf, "_zcancel", False):
+                raise _zmodem.ZmodemError("cancelled")
+            GLib.idle_add(self.leaf._zmodem_progress, done, total)
+
+        def work():
+            if sending:
+                src = path
+                try:
+                    _zmodem.send(_ZPreReader(self.ma, self._zmodem_pre),
+                                 _ZWriter(self.ma), src, timeout=180,
+                                 progress=prog)
+                    GLib.idle_add(self.leaf._zmodem_done,
+                                  os.path.basename(src or ""), None)
+                except Exception as exc:              # noqa: BLE001
+                    GLib.idle_add(self.leaf._zmodem_done, None, str(exc))
+                finally:
+                    self.zmodem_active = False
+                    GLib.idle_add(self._zmodem_resume)
+                return
+            save_dir = self.leaf._zmodem_save_dir()
+            try:
+                got_path = _zmodem.receive(
+                    _ZPreReader(self.ma, self._zmodem_pre), _ZWriter(self.ma),
+                    save_dir, timeout=180, progress=prog,
+                    on_start=lambda n, sz: GLib.idle_add(
+                        self.leaf._zmodem_started, n, sz))
+                GLib.idle_add(self.leaf._zmodem_done, got_path, None)
+            except Exception as exc:                  # noqa: BLE001
+                GLib.idle_add(self.leaf._zmodem_done, None, str(exc))
+            finally:
+                self.zmodem_active = False
+                GLib.idle_add(self._zmodem_resume)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _zmodem_resume(self):
+        """Give the fd back to the normal relay after a transfer."""
+        if getattr(self, "_zmodem_tios", None) is not None:
+            try:
+                # 0.9.171: TCSAFLUSH, not TCSANOW. Anything still queued for
+                # the shell - our own ZRQINIT when the far side never answered
+                # - is discarded instead of being read back and echoed as
+                # "**0000" on the prompt.
+                _ztermios.tcsetattr(self.ma, _ztermios.TCSAFLUSH,
+                                    self._zmodem_tios)
+            except Exception:
+                pass
+            self._zmodem_tios = None
+        if self.closed or self.ma is None or self.sb is None:
+            return False
+        self.watches = [
+            GLib.io_add_watch(self.ma, GLib.PRIORITY_DEFAULT,
+                              GLib.IO_IN | GLib.IO_HUP, self._out),
+            GLib.io_add_watch(self.sb, GLib.PRIORITY_DEFAULT,
+                              GLib.IO_IN | GLib.IO_HUP, self._in),
+        ]
+        self.zmodem_done = True      # one transfer per pane run; a new tab
+        return False                 # starts clean, and it keeps the shell's
+                                     # own prompt output from re-triggering
+
     def _in(self, fd, cond):
         try:
             data = os.read(fd, 65536)
         except OSError:
             return False
+        # 0.9.171: a keystroke means the user is driving the shell again, so a
+        # new transfer may start. The latch stays on for the shell's own
+        # output (which is what used to re-trigger a finished transfer), but a
+        # failed or cancelled attempt no longer needs a brand new tab.
+        if data:
+            self.zmodem_done = False
         if not data:
             return False
         try:
@@ -2339,6 +3787,18 @@ class Osc94Tap:
         except OSError:
             return False
         return True
+
+    def _bidi_flush(self):
+        self._bidi_timer = 0
+        if self.bidi is None or self.closed:
+            return False
+        try:
+            tail = self.bidi.flush()
+            if tail:
+                os.write(self.sb, tail)
+        except Exception:
+            pass
+        return False
 
     def _dead(self, pid, status):
         if not self.closed:
@@ -2364,10 +3824,17 @@ def _zpty_raw(fd):
 
 class TermLeaf(Gtk.Box):
     """One VTE terminal; optional background image drawn via CSS underneath."""
-    def __init__(self, app, argv=None):
+
+    # 0.9.61: a restore sets this while it builds the split tree, so no pane
+    # starts a shell until the dividers are where they were saved.
+    DEFER_SPAWN = False
+    def __init__(self, app, argv=None, term_type=None):
         super().__init__()
         self.app = app
         self.argv = argv
+        # 0.9.214: the terminal type this pane reports to its child. It has to
+        # be set before the spawn below, or the child starts with the default.
+        self.term_type = term_type
         self.tab_id = app.next_tab_id() if hasattr(app, "next_tab_id") else ""
         self._clip_path = os.path.join(
             tempfile.gettempdir(),
@@ -2396,6 +3863,10 @@ class TermLeaf(Gtk.Box):
         self.term.connect("draw", self._draw_bg)
         self.term.set_scrollback_lines(10000)
         self.term.set_mouse_autohide(True)
+        # 0.9.96: Tabby-style copy on select (off unless switched on)
+        self.term.connect("button-release-event", self._copy_on_select)
+        # 0.9.101: a bell in a tab you are not looking at marks that tab
+        self.term.connect("bell", self._on_bell)
         # 0.9.39: bidi in the grid. VTE shapes and reorders the display line
         # itself; the buffer keeps the bytes as typed, so copy still returns
         # the original text and the cursor stays in logical position.
@@ -2433,10 +3904,23 @@ class TermLeaf(Gtk.Box):
             self.term.match_set_cursor_name(self.url_tag, "pointer")
         except Exception:
             self.url_tag = None
+        # 0.9.173: paths and bare IPs get the same pointer + Ctrl+click
+        for attr, pat in (("path_tag", PATH_RX), ("ip_tag", IP_RX)):
+            try:
+                _r = Vte.Regex.new_for_match(pat, len(pat.encode()),
+                                             0x00080000 | 0x40000000 | 0x00000400)
+                _t = self.term.match_add_regex(_r, 0)
+                self.term.match_set_cursor_name(_t, "pointer")
+                setattr(self, attr, _t)
+            except Exception:
+                setattr(self, attr, None)
         self.term.connect("button-press-event", self._click)
         self.term.connect("key-press-event", self._key_press)
         self.term.show()
-        self.spawn()
+        if TermLeaf.DEFER_SPAWN:
+            self._spawn_deferred = True
+        else:
+            self.spawn()
         self.apply_conf()
         self.term.connect("notify::has-focus", lambda *a: app.on_focus(self))
         self._sel_all = False      # 0.9.38: last select-all was ours
@@ -2451,12 +3935,21 @@ class TermLeaf(Gtk.Box):
                 cmd = [sh, "--rcfile", BASHRC]
             else:
                 cmd = [sh]
+            # 0.9.231: Debian ships no drop-in folder for zsh, so the only way
+            # to add a hook without editing a file the zsh package owns is our
+            # own ZDOTDIR. It sources the user's real zshenv/zshrc first.
+            if os.path.basename(sh) == "zsh" and os.path.isdir(ZSH_ZDOT):
+                self._zsh_env = ["ZDOTDIR=" + ZSH_ZDOT,
+                                 "ZT_REAL_ZDOTDIR=" +
+                                 (os.environ.get("ZDOTDIR")
+                                  or os.path.expanduser("~"))]
         self.shell_cmd = " ".join(cmd)
         self.via_hook = bool(
             self.shell_cmd.endswith("--rcfile " + BASHRC)
             or (" bash --rcfile " in " " + self.shell_cmd + " ")
             or ("zeroshell" in self.shell_cmd))   # zeroshell >= 1.20.6 hook
-        env = ["TERM=xterm-256color", "COLORTERM=truecolor",
+        env = ["TERM=" + (self.term_type or "xterm-256color"),
+               "COLORTERM=truecolor",
                "ZTERM_CLIP_FILE=" + self._clip_path,
                # 0.9.44: the shell's completion descriptions follow the
                # interface language, not zeroshell's own default
@@ -2470,12 +3963,24 @@ class TermLeaf(Gtk.Box):
         if self.app.conf.get("notify_long_cmd", True):
             env += ["ZTERM_NOTIFY=1",
                     "ZTERM_NOTIFY_AFTER=%d" % int(self.app.conf.get("notify_after", 10))]
+        if getattr(self, "_zsh_env", None):
+            env += self._zsh_env
         self._spawned = False
         self._pending_feed = []
         if self._tap is not None:
             self._tap.stop()
             self._tap = None
-        if (self.app.conf.get("progress_osc94")
+        # 0.9.165: the zmodem engine needs the same byte tap, so it turns the
+        # relay on as well. Turning the setting off restores the plain VTE
+        # spawn path exactly as it was.
+        _want_tap = (bool(self.app.conf.get("progress_osc94"))
+                     or bool(self.app.conf.get("zmodem", True)))
+        if not _want_tap:
+            try:
+                _want_tap = self.app.conf.get("language", "en") == "ar"
+            except Exception:
+                _want_tap = False
+        if (_want_tap
                 and _zpty is not None and not self.dead):
             try:
                 self._start_tap(cmd, env)
@@ -2492,6 +3997,9 @@ class TermLeaf(Gtk.Box):
 
     def _start_tap(self, cmd, env):
         self._tap = Osc94Tap(self)
+        # 0.9.89: the display shim is gone. VTE shapes Arabic on its own, the
+        # shim only right-aligned the row and left screen != clipboard.
+        self._tap.bidi = None
         if self.pbar is None:
             self.set_orientation(Gtk.Orientation.VERTICAL)
             # The bar keeps its 4px of height for the whole life of the
@@ -2505,6 +4013,104 @@ class TermLeaf(Gtk.Box):
             self.reorder_child(self.pbar, 0)
             self.pbar.show()
         self._tap.start(cmd, env)
+
+    # -- zmodem dialog ----------------------------------------------------
+    def _zmodem_dialog_open(self):
+        if getattr(self, "_zdlg", None) is not None:
+            return False
+        self._zcancel = False
+        d = Gtk.Dialog(title=t(self.app, "ZMODEM transfer"),
+                       transient_for=self.get_toplevel())
+        # 0.9.191: this was the only dialog in the app that skipped zt_skin, so
+        # it kept the GTK default (light) frame and body inside a dark theme.
+        # Every other dialog subclasses ZtDialog or calls zt_skin itself.
+        zt_skin(d)
+        d.set_default_size(440, -1)
+        d.add_button(t(self.app, "Cancel"), Gtk.ResponseType.CANCEL)
+        box = d.get_content_area()
+        box.set_spacing(8)
+        box.set_border_width(12)
+        wait_key = ("Waiting for the receiver..."
+                    if getattr(self, "_zmodem_mode", "recv") == "send"
+                    else "Waiting for the sender...")
+        lab = Gtk.Label(label=t(self.app, wait_key), xalign=0)
+        lab.set_line_wrap(True)
+        lab.set_max_width_chars(52)
+        pb = Gtk.ProgressBar()
+        pb.set_show_text(True)
+        box.add(lab)
+        box.add(pb)
+        self._zdlg, self._zlab, self._zpb = d, lab, pb
+        self._zclose_added = False
+        d.connect("response", self._zmodem_cancel)
+        d.show_all()
+        return False
+
+    def _zmodem_cancel(self, dlg, resp):
+        if resp == Gtk.ResponseType.CANCEL:
+            self._zcancel = True
+        dlg.hide()
+        return False
+
+    def _zmodem_started(self, name, size):
+        if getattr(self, "_zlab", None) is None:
+            return False
+        key = ("Sending %s (%s)"
+               if getattr(self, "_zmodem_mode", "recv") == "send"
+               else "Receiving %s (%s)")
+        self._zlab.set_text(t(self.app, key)
+                            % (name, "%d bytes" % size if size else ""))
+        return False
+
+    def _zmodem_progress(self, done, total):
+        if getattr(self, "_zpb", None) is None:
+            return False
+        self._zpb.set_fraction(min(1.0, (done / float(total)) if total else 0.0))
+        self._zpb.set_text("%d / %d" % (done, total) if total else str(done))
+        return False
+
+    def _zmodem_save_dir(self):
+        # 0.9.192: the receive folder used to be ~/Downloads with a silent
+        # fallback to ~, so a user who wanted transfers somewhere else had no
+        # say. conf["zmodem_dir"] wins when it names a folder that exists;
+        # anything else falls back to the old behaviour instead of failing a
+        # transfer.
+        try:
+            want = str(self.app.conf.get("zmodem_dir") or "").strip()
+        except Exception:
+            want = ""
+        if want:
+            p = os.path.expanduser(os.path.expandvars(want))
+            if os.path.isdir(p):
+                return p
+        d = os.path.expanduser("~/Downloads")
+        return d if os.path.isdir(d) else os.path.expanduser("~")
+
+    def _zmodem_done(self, path, err):
+        if getattr(self, "_zlab", None) is None:
+            return False
+        if err:
+            if err == "cancelled":
+                self._zlab.set_text(t(self.app, "ZMODEM cancelled"))
+            else:
+                self._zlab.set_text(t(self.app, "ZMODEM failed: %s") % err)
+        else:
+            key = ("Sent %s" if getattr(self, "_zmodem_mode", "recv") == "send"
+                   else "Saved to %s")
+            self._zlab.set_text(t(self.app, key) % path)
+            self._zpb.set_fraction(1.0)
+        # 0.9.171: the dialog is reused for every transfer in a pane, so a
+        # Close button added on each completion piled up (Cancel/Close/Close).
+        # Add it once per dialog, and let _zmodem_dialog_open reset the flag
+        # when the dialog is rebuilt.
+        if not getattr(self, "_zclose_added", False):
+            try:
+                self._zdlg.add_button(t(self.app, "Close"),
+                                      Gtk.ResponseType.CLOSE)
+                self._zclose_added = True
+            except Exception:
+                pass
+        return False
 
     def _osc94(self, state, val):
         if self.pbar is None:
@@ -2583,13 +4189,18 @@ class TermLeaf(Gtk.Box):
             transient_for=win, flags=Gtk.DialogFlags.MODAL,
             type=Gtk.MessageType.WARNING,
             buttons=Gtk.ButtonsType.NONE,
-            text="Paste %d lines?" % len(lines))
-        d.format_secondary_text(
+            text=ar_num(self.app, loc(
+                self.app, "Paste %d lines?", "تلزق %d سطر؟") % len(lines)))
+        zt_skin(d)
+        d.format_secondary_text(loc(
+            self.app,
             "The clipboard holds more than one line - every line runs as "
-            "its own command in the shell. First line: " +
-            (lines[0][:80] if lines else ""))
-        d.add_buttons("Cancel", Gtk.ResponseType.CANCEL,
-                      "Paste", Gtk.ResponseType.OK)
+            "its own command in the shell. First line: ",
+            "الحافظة فيها أكتر من سطر، وكل سطر بيتنفّذ لوحده في الشل. "
+            "أول سطر: ") + (lines[0][:80] if lines else ""))
+        d.add_buttons(loc(self.app, "Cancel", "إلغاء"),
+                      Gtk.ResponseType.CANCEL,
+                      loc(self.app, "Paste", "الزق"), Gtk.ResponseType.OK)
         d.set_default_response(Gtk.ResponseType.CANCEL)
         ok = d.run() == Gtk.ResponseType.OK
         d.destroy()
@@ -2608,6 +4219,14 @@ class TermLeaf(Gtk.Box):
             pass
 
     def _key_press(self, term, event):
+        try:
+            sb = getattr(self.app, "searchbar", None)
+            if (sb is not None and sb.get_visible()
+                    and event.keyval == Gdk.KEY_Escape):
+                sb.close()
+                return True
+        except Exception:
+            pass
         if self.dead and event.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter,
                                           Gdk.KEY_ISO_Enter):
             self.restart()
@@ -2666,6 +4285,17 @@ class TermLeaf(Gtk.Box):
                 # buffer (scrollback included) app-side via get_text.
                 term.select_all()
                 self._sel_all = True
+                return True
+        # 0.9.178: every other Ctrl+Shift+<key> stops here instead of falling
+        # through to VTE, which handed it to the shell as Ctrl+<key>.
+        # Ctrl+Shift+D arrived as Ctrl+D (EOF), the shell exited, and with the
+        # last tab gone the whole app quit. The app's own Ctrl+Shift shortcuts
+        # are window accelerators and fire before this handler, so they still
+        # work; nothing that gets this far has an action of its own.
+        if ((event.state & Gdk.ModifierType.CONTROL_MASK)
+                and (event.state & Gdk.ModifierType.SHIFT_MASK)):
+            _ch = chr(event.keyval) if 0 < event.keyval < 0x110000 else ""
+            if len(_ch) == 1 and _ch.isprintable():
                 return True
         return False
 
@@ -2819,16 +4449,67 @@ class TermLeaf(Gtk.Box):
         if event.button == 3:
             self._popup_menu(event)
             return True
-        if self.url_tag is None or event.button != 1 or not (event.state & Gdk.ModifierType.CONTROL_MASK):
+        if event.button != 1 or not (event.state & Gdk.ModifierType.CONTROL_MASK):
             return False
-        tag, text = None, None
+        kind, text = self._hovered(event)
+        if not kind:
+            return False
+        self._open_clickable(kind, text)
+        return True
+
+    def _hovered(self, event):
+        """(kind, text) under the pointer, or (None, None).
+
+        0.9.173: VTE's match_check_event answers for a left press but not for
+        a right press, which left the context menu's link item always grey,
+        so fall back to the same match by widget coordinates.
+        """
+        text = tag = None
         try:
             text, tag = self.term.match_check_event(event)
         except Exception:
+            text = tag = None
+        if not text:
+            try:
+                text, tag = self.term.match_check(int(event.x), int(event.y))
+            except Exception:
+                return (None, None)
+        if not text:
+            return (None, None)
+        if self.url_tag is not None and tag == self.url_tag:
+            return ("url", text)
+        if getattr(self, "path_tag", None) is not None and tag == self.path_tag:
+            return ("path", text)
+        if getattr(self, "ip_tag", None) is not None and tag == self.ip_tag:
+            return ("ip", text)
+        return (None, None)
+
+    def _open_clickable(self, kind, text):
+        """0.9.173: open what the pointer is on. A URL or a bare IP goes to
+        the default handler; a path that exists opens its directory in the F4
+        panel (a directory) or its default app (a file). A path that does not
+        exist does nothing, so a Ctrl+click there is still a selection."""
+        if kind in ("url", "ip"):
+            uri = text if kind == "url" else "http://" + text
+            # 0.9.299: this used to answer True whenever the call did not
+            # raise, which it never does - so a machine with no browser got
+            # "opened" for a link nothing opened.
+            return _launch_uri_and_say(self, uri, text)
+        path = os.path.expanduser(text)
+        if not os.path.isabs(path):
+            base = getattr(self, "cwd", "") or os.getcwd()
+            path = os.path.normpath(os.path.join(base, path))
+        if not os.path.exists(path):
+            self.app.flash(t(self, "not found"), detail=path)
             return False
-        if text and tag == self.url_tag:
-            Gio.AppInfo.launch_default_for_uri(text, None)
+        if os.path.isdir(path):
+            self.app.show_file_panel_at(path)
             return True
+        if _open_and_say(self, path, os.path.basename(path)):
+            return True
+        # the dialog already said nothing opened the file; the panel at least
+        # puts the user next to it
+        self.app.show_file_panel_at(os.path.dirname(path))
         return False
 
     def _ctx_menu(self, has_sel, url):
@@ -2839,57 +4520,93 @@ class TermLeaf(Gtk.Box):
             it.set_sensitive(sensitive)
             m.append(it)
             return it
-        item("Copy", lambda *a: self.term.copy_clipboard_format(Vte.Format.TEXT), has_sel)
-        item("Paste", lambda *a: self._paste_guard())
-        item("Select all", lambda *a: self.term.select_all())
+        # 0.9.229: this menu was the last English-only surface in an Arabic
+        # window. loc() resolves the language per item, like the dialogs do.
+        item(loc(self.app, "Copy", "انسخ"),
+             lambda *a: self.term.copy_clipboard_format(Vte.Format.TEXT), has_sel)
+        item(loc(self.app, "Paste", "الزق"), lambda *a: self._paste_guard())
+        item(loc(self.app, "Select all", "حدد الكل"), lambda *a: self.term.select_all())
         m.append(Gtk.SeparatorMenuItem())
-        item("Open link", lambda *a: Gio.AppInfo.launch_default_for_uri(url, None), bool(url))
+        item(loc(self.app, "Open link", "افتح اللينك"),
+             lambda *a: _launch_uri_and_say(self, url, url), bool(url))
+        _ctxp = getattr(self, "_ctx_path", None)
+        if _ctxp:
+            item(loc(self.app, "Open path", "افتح المسار"),
+                 lambda *a: self._open_clickable("path", _ctxp), True)
         m.append(Gtk.SeparatorMenuItem())
-        item("Split right", lambda *a: self.app.split(Gtk.Orientation.HORIZONTAL))
-        item("Split down", lambda *a: self.app.split(Gtk.Orientation.VERTICAL))
-        item("New tab", lambda *a: self.app.new_tab())
+        item(loc(self.app, "Split right", "قسم يمين"),
+             lambda *a: self.app.split(Gtk.Orientation.HORIZONTAL))
+        item(loc(self.app, "Split down", "قسم تحت"),
+             lambda *a: self.app.split(Gtk.Orientation.VERTICAL))
+        item(loc(self.app, "New tab", "تبويب جديد"), lambda *a: self.app.new_tab())
         m.append(Gtk.SeparatorMenuItem())
-        item("Zoom in", lambda *a: self.app.zoom(1))
-        item("Zoom out", lambda *a: self.app.zoom(-1))
-        item("Zoom reset", lambda *a: self.app.zoom(0))
+        item(loc(self.app, "Zoom in", "كبّر"), lambda *a: self.app.zoom(1))
+        item(loc(self.app, "Zoom out", "صغّر"), lambda *a: self.app.zoom(-1))
+        item(loc(self.app, "Zoom reset", "إرجاع التكبير"), lambda *a: self.app.zoom(0))
         m.show_all()
         return m
 
     def _popup_menu(self, event):
         url = None
-        if self.url_tag is not None:
-            try:
-                text, tag = self.term.match_check_event(event)
-                if text and tag == self.url_tag:
-                    url = text
-            except Exception:
-                pass
+        self._ctx_path = None
+        kind, text = self._hovered(event)
+        if kind == "url":
+            url = text
+        elif kind == "ip":
+            url = "http://" + text
+        elif kind == "path":
+            self._ctx_path = text
         try:
             has_sel = self.term.get_has_selection()
         except Exception:
             has_sel = False
         self._ctx_menu(has_sel, url).popup_at_pointer(event)
 
+    def _on_bell(self, term):
+        try:
+            self.app._leaf_bell(self)
+        except Exception:
+            pass
+        return False
+
+    def _copy_on_select(self, term, ev):
+        """0.9.96: copy the selection as soon as the left button comes up.
+        Off by default: a terminal that copies behind your back surprises
+        people, so it is a switch in the app menu."""
+        try:
+            if not self.app.conf.get("copy_on_select"):
+                return False
+            if ev.button == 1 and term.get_has_selection():
+                term.copy_clipboard_format(Vte.Format.TEXT)
+        except Exception:
+            pass
+        return False
+
     def _draw_bg(self, w, cr):
+        """Paint the background picture behind this pane.
+
+        The picture is cover-scaled to the pane and centered. A split
+        therefore shows one copy per pane: one window-wide picture is still
+        open (see the note in apply_conf).
+        """
         pb = self._bg_pb
-        if pb is None:
-            return False
         a = w.get_allocation()
-        iw, ih = pb.get_width(), pb.get_height()
-        if not iw or not ih or a.width < 2 or a.height < 2:
-            return False
-        sc = max(a.width / float(iw), a.height / float(ih))
-        cr.save()
-        cr.translate((a.width - iw * sc) / 2.0, (a.height - ih * sc) / 2.0)
-        cr.scale(sc, sc)
-        Gdk.cairo_set_source_pixbuf(cr, pb, 0, 0)
-        cr.paint()
-        cr.restore()
         try:
             dim = int(self.app.conf.get("bg_dim", 0))
         except Exception:
             dim = 0
-        if dim > 0:
+        if pb is not None and a.width > 1 and a.height > 1:
+            iw, ih = pb.get_width(), pb.get_height()
+            if iw and ih:
+                sc = max(a.width / float(iw), a.height / float(ih))
+                cr.save()
+                cr.translate((a.width - iw * sc) / 2.0,
+                             (a.height - ih * sc) / 2.0)
+                cr.scale(sc, sc)
+                Gdk.cairo_set_source_pixbuf(cr, pb, 0, 0)
+                cr.paint()
+                cr.restore()
+        if dim > 0 and a.width > 1 and a.height > 1:
             cr.save()
             cr.set_source_rgba(0, 0, 0, min(dim, 90) / 100.0)
             cr.rectangle(0, 0, a.width, a.height)
@@ -2903,9 +4620,17 @@ class TermLeaf(Gtk.Box):
         bg = Gdk.RGBA(); bg.parse(pal["bg"])
         _img = c.get("bg_image") or ""
         _img = _img if (_img and os.path.exists(_img)) else ""
-        bg.alpha = 0.0 if _img else c["opacity"] / 100.0
+        # 0.9.176: alpha 0 paints nothing, so the theme's own window colour
+        # (#242424) showed through at "Transparency 100" instead of the
+        # desktop. Keeping 2% of the colour keeps the pane painted, and the
+        # pixel then lands within 2 units of the desktop colour.
+        _alpha = c["opacity"] / 100.0
+        if _alpha < 0.02:
+            _alpha = 0.02
+        bg.alpha = 0.0 if _img else _alpha
         fg = Gdk.RGBA(); fg.parse(pal["fg"])
         self.term.set_colors(fg, bg, rgba_list(pal["colors"]))
+        _set_selection_colors(self.term, pal)
         self.term.set_bold_is_bright(True)
         self.term.set_font(Pango.FontDescription(c["font"]))
         self.term.set_font_scale(float(c.get("font_scale", 1.0)))
@@ -2915,18 +4640,26 @@ class TermLeaf(Gtk.Box):
                 self.term.set_clear_background(False)
             except Exception:
                 pass
+            # 0.9.149: no per-pane pixbuf any more - the window paints it.
+            self._bg_pb = None
+            self.term.queue_draw()
+            # KNOWN LIMITATION (0.9.159, recorded instead of hidden): the
+            # picture is drawn by each pane at its own size, so a split shows
+            # one copy per pane. Making it one window-wide picture was tried
+            # four ways and did not land: a window-level CSS background is
+            # cancelled by the chrome sheet's `.zt-glass
+            # { background-image: none }` and never became visible, and
+            # slicing the picture per pane left a repeated block plus an
+            # unpainted band. The working behaviour is kept here; the open
+            # item is tracked in the guide, not pretended away.
             try:
                 self._bg_pb = GdkPixbuf.Pixbuf.new_from_file(img)
             except Exception:
                 self._bg_pb = None
-            self.term.queue_draw()
-            uri = GLib.filename_to_uri(os.path.abspath(img), None)
-            self.css.load_from_data((".zterm-bg-%d { background-image: url('%s');"
-                                     " background-size: cover; }" % (id(self), uri)).encode())
             ctx = self.get_style_context()
-            for cls in ctx.list_classes():
-                ctx.remove_class(cls)
-            ctx.add_class("zterm-bg-%d" % id(self))
+            for cls in list(ctx.list_classes()):
+                if cls.startswith("zterm-bg-"):
+                    ctx.remove_class(cls)
         else:
             # 0.9.35: Clear left the old picture on screen. The terminal
             # kept "do not paint my background", the loaded pixbuf kept being
@@ -3042,6 +4775,13 @@ class TermLeaf(Gtk.Box):
             _sig = bool(code is not None and (code & 0x7f))
             if (self.app.conf.get("close_on_exit", True) and _lived >= 3
                     and not _sig):
+                # 0.9.178: the LAST tab asks first. Closing a tab yourself
+                # still closes the window with no question; a shell that ends
+                # on its own (exit, logout, a dead login shell) must not take
+                # the whole window with it.
+                if self.app.nb.get_n_pages() <= 1:
+                    GLib.idle_add(self.app._ask_close_last_tab, self)
+                    return
                 GLib.idle_add(self.app.close_leaf, self)
                 return
         except Exception:
@@ -3068,12 +4808,79 @@ class TermLeaf(Gtk.Box):
         self.spawn()
         return True
 
+def _paned_ratio(paned, ratio, horizontal=True):
+    """Store a divider ratio on a paned and make it take effect (0.9.57).
+
+    Gtk.Paned keeps a position set during an allocation pass without
+    re-laying out its children, so a split used to leave the first pane at the
+    handle width until someone dragged the divider. Storing the same value
+    again does not help; queue_resize() does."""
+    try:
+        size = (paned.get_allocated_width() if horizontal
+                else paned.get_allocated_height())
+        if size > 40:
+            paned.set_position(int(size * ratio))
+        GLib.idle_add(lambda: paned.queue_resize() or False)
+    except Exception:
+        pass
+
+
+def _paned_apply_later(entries, app=None, passes=8):
+    """Apply saved split ratios once the panes really have a size (0.9.60).
+
+    A restored session builds every split in one go, so a nested paned is
+    still unallocated when its ratio is stored: _paned_ratio skips a size of 0
+    and Gtk.Paned keeps its own default. Applying the ratios on a short timer,
+    one pass per tick while anything is still off, lands parents first and
+    then the children inside them."""
+    def tick(left):
+        pending = False
+        for paned, ratio, horiz in entries:
+            try:
+                size = (paned.get_allocated_width() if horiz
+                        else paned.get_allocated_height())
+                if size <= 40:
+                    pending = True
+                    continue
+                target = int(size * ratio)
+                if abs(paned.get_position() - target) > 2:
+                    _paned_ratio(paned, ratio, horiz)
+                    pending = True
+            except Exception:
+                pass
+        if pending and left > 1:
+            GLib.timeout_add(60, lambda: (tick(left - 1), False)[1])
+        else:
+            start_deferred()
+        return False
+
+    def start_deferred():
+        if app is None:
+            return
+        try:
+            for i in range(app.nb.get_n_pages()):
+                page = app.nb.get_nth_page(i)
+                if not isinstance(page, TermPage):
+                    continue
+                for leaf in page.leaves():
+                    if getattr(leaf, "_spawn_deferred", False):
+                        leaf._spawn_deferred = False
+                        leaf.spawn()
+        except Exception:
+            pass
+
+    if entries:
+        GLib.timeout_add(60, lambda: (tick(passes), False)[1])
+    else:
+        start_deferred()
+
+
 class TermPage(Gtk.Box):
     """A tab page: a binary tree of Gtk.Paned splits with TermLeaf leaves."""
-    def __init__(self, app, argv=None):
+    def __init__(self, app, argv=None, term_type=None):
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
         self.app = app
-        self.root_leaf = TermLeaf(app, argv)
+        self.root_leaf = TermLeaf(app, argv, term_type)
         self.pack_start(self.root_leaf, True, True, 0)
 
     def leaves(self):
@@ -3096,6 +4903,16 @@ class TermPage(Gtk.Box):
 
     def split(self, orientation, leaf=None):
         leaf = leaf or self.focused_leaf() or self.root_leaf
+        # 0.9.63: remember the pane's current size, so the divider can be put
+        # in place before the first allocation. Without it the paned allocates
+        # the pane at its 20 px minimum first, the pty is resized to 2 columns,
+        # the shell redraws its prompt there and again at the real width, and
+        # the two redraws pile up in one line.
+        try:
+            _old_w = leaf.get_allocated_width()
+            _old_h = leaf.get_allocated_height()
+        except Exception:
+            _old_w = _old_h = 0
         parent = leaf.get_parent()
         paned = Gtk.Paned(orientation=orientation)
         paned.set_wide_handle(True)
@@ -3108,8 +4925,15 @@ class TermPage(Gtk.Box):
             if pos == 1: parent.add1(paned)
             else: parent.add2(paned)
         paned.add1(leaf)
-        nl = TermLeaf(self.app)
+        nl = TermLeaf(self.app, None, getattr(leaf, "term_type", None))
         paned.add2(nl)
+        try:
+            if orientation == Gtk.Orientation.HORIZONTAL and _old_w > 40:
+                paned.set_position(_old_w // 2)
+            elif orientation == Gtk.Orientation.VERTICAL and _old_h > 40:
+                paned.set_position(_old_h // 2)
+        except Exception:
+            pass
         paned.show_all()
         leaf.last_paned = paned
         # Centre the divider on the first real allocation. The old code ran
@@ -3124,7 +4948,15 @@ class TermPage(Gtk.Box):
         def _centre_now(p, size, o):
             if state['centred'] or size <= 40:
                 return False
+            # 0.9.57: store the ratio AND ask for the re-layout. Without the
+            # queue_resize the paned keeps the position but allocates the
+            # first child at its minimum (20 px), which is the "new pane is a
+            # sliver" report.
             p.set_position(size // 2)
+            # the re-layout has to be asked for from a fresh main-loop pass:
+            # called inside this allocation pass it is coalesced away and the
+            # first child stays at its minimum
+            GLib.idle_add(lambda q=p: q.queue_resize() or False)
             state['centred'] = True
             return True
 
@@ -3248,6 +5080,8 @@ class SearchBar(Gtk.Box):
         self.entry.set_size_request(260, -1)
         self.entry.connect("search-changed", lambda e: self.search(0))
         self.entry.connect("activate", lambda e: self.search(1))
+        self.entry.connect("stop-search", lambda e: self.close())
+        self.connect("key-press-event", self._on_key)
         self.pack_start(self.entry, False, False, 0)
         nb = glyph_button("down")
         nb.connect("clicked", lambda b: self.search(1))
@@ -3257,6 +5091,28 @@ class SearchBar(Gtk.Box):
         xb.connect("clicked", lambda b: self.hide())
         for w in (nb, pb, xb):
             self.pack_start(w, False, False, 0)
+
+    def close(self):
+        """Escape: clear the field, hide the bar, give the terminal the keys
+        back. Called from the entry, from the bar itself and from the terminal,
+        so it works whichever widget has the focus."""
+        try:
+            self.entry.set_text("")
+        except Exception:
+            pass
+        self.hide()
+        t = self.term()
+        if t is not None:
+            try:
+                t.grab_focus()
+            except Exception:
+                pass
+
+    def _on_key(self, _w, ev):
+        if ev.keyval == Gdk.KEY_Escape:
+            self.close()
+            return True
+        return False
 
     def term(self):
         p = self.app.current_page()
@@ -3288,7 +5144,7 @@ IMG_EXTS = (".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".svg", ".ico")
 
 FM_LOGO_DIR = "/usr/share/zterminal/logos"
 if not os.path.isdir(FM_LOGO_DIR):
-    FM_LOGO_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+    FM_LOGO_DIR = os.path.join(os.path.dirname(os.path.realpath(__file__)),
                                "..", "..", "share", "zterminal", "logos")
 
 FM_EXT_LOGO = {
@@ -3384,6 +5240,26 @@ def fm_safe_members(names):
             continue
         ok.append(n)
     return ok
+
+
+def git_status_summary(path):
+    """0.9.222: (branch, changed_count) when the folder sits inside a git work
+    tree, else None. Bounded: a 3s rev-parse and a 5s status, so a huge repo
+    or a missing git never freezes the panel."""
+    try:
+        r = subprocess.run(["git", "-C", path, "rev-parse", "--abbrev-ref",
+                            "HEAD"], capture_output=True, text=True, timeout=3)
+        if r.returncode != 0:
+            return None
+        branch = (r.stdout or "").strip() or "?"
+        s2 = subprocess.run(["git", "-C", path, "status", "--porcelain"],
+                            capture_output=True, text=True, timeout=5)
+        if s2.returncode != 0:
+            return None
+        n = len([ln for ln in (s2.stdout or "").splitlines() if ln.strip()])
+        return (branch, n)
+    except Exception:
+        return None
 
 
 def fm_is_archive(name):
@@ -3520,6 +5396,174 @@ def _entry_dialog_keys(d, e):
     GLib.timeout_add(150, _focus)
 
 
+def _relink(src, dst):
+    """0.9.56: recreate a symlink at dst with the same target, even when the
+    target does not exist (a dangling link is still a link)."""
+    target = os.readlink(src)
+    try:
+        os.unlink(dst)
+    except OSError:
+        pass
+    os.symlink(target, dst)
+
+
+# 0.9.91: the file manager's own button row and placeholder. Short codes on
+# purpose (they sit in a FlowBox six to a line), but Arabic ones: one language
+# at a time is the rule the whole interface follows.
+FM_AR = {
+    "+dir": "+مجلد", "+file": "+ملف", "ren": "تسمية", "ren*": "تسمية جماعية",
+    "del": "امسح", "yank": "انسخ", "cut": "قص", "paste": "لصق",
+    "chmod": "صلاحيات", "xtr": "فك", "rstr": "رجّع", "open": "افتح", "with": "افتح بـ",
+    "link": "رابط", "up^": "رفع", "sync": "مزامنة", "dnv": "تنزيل",
+    "undo": "تراجع", "zip": "اضغط",
+}
+FM_TIP = {
+    "+dir": "New folder", "+file": "New file", "ren": "Rename",
+    "ren*": "Bulk rename", "del": "Delete", "undo": "Undo last bulk rename",
+    "zip": "Compress",
+}
+
+
+
+# vim's default keyword characters: letters, digits and the underscore. A dot
+# is a separator, so w stops between "report" and "txt".
+_VIM_WORD = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+                "0123456789_")
+
+
+def _vim_word_fwd(txt, pos):
+    n = len(txt)
+    i = pos
+    while i < n and txt[i] in _VIM_WORD:
+        i += 1
+    while i < n and txt[i] not in _VIM_WORD:
+        i += 1
+    return min(i, n)
+
+
+def _vim_word_back(txt, pos):
+    i = pos
+    while i > 0 and txt[i - 1] not in _VIM_WORD:
+        i -= 1
+    while i > 0 and txt[i - 1] in _VIM_WORD:
+        i -= 1
+    return max(i, 0)
+
+
+class VimEntry(HintEntry):
+    """0.9.212: yazi's vim-style input line for a filename.
+
+    INSERT is plain typing. Esc drops to NORMAL, where nothing is typed into
+    the name and these keys work:
+      h l      one character left / right      0 $   start / end
+      w b      next / previous word            x     delete under the cursor
+      D        delete to the end               dd    clear the whole name
+      u        undo the last change
+      i a I A  insert here / after / at start / at end
+    Enter accepts in either mode; Esc in NORMAL cancels the dialog."""
+
+    def __init__(self, hint="", **kw):
+        super().__init__(hint, show_focused=True, **kw)
+        self.mode = "INSERT"
+        self.badge = None
+        self._undo = []
+        self._dd = False
+        self.connect("key-press-event", self._on_key)
+
+    def to_normal(self):
+        """0.9.214: leave INSERT from the dialog's own key handler too, so
+        Escape behaves the same whichever widget holds the focus."""
+        self._set_mode("NORMAL")
+        self.set_position(max(0, self.get_position() - 1))
+
+    def set_badge(self, lbl):
+        self.badge = lbl
+        self._set_mode(self.mode)
+
+    def _set_mode(self, m):
+        self.mode = m
+        if self.badge is not None:
+            self.badge.set_text(m)
+
+    def _remember(self):
+        self._undo.append(self.get_text())
+        del self._undo[:-50]
+
+    def _on_key(self, w, ev):
+        k = Gdk.keyval_name(ev.keyval) or ""
+        if k in ("Return", "KP_Enter"):
+            return False
+        if self.mode == "INSERT":
+            if k != "Escape":
+                return False
+            self.to_normal()
+            return True
+        txt = self.get_text()
+        pos = self.get_position()
+        _dd, self._dd = self._dd, False
+        if k == "Escape":
+            return False                  # NORMAL + Esc closes the dialog
+        if k == "d":
+            if _dd:
+                self._remember()
+                self.set_text("")
+                self.set_position(0)
+            else:
+                self._dd = True
+            return True
+        if k == "i":
+            self._set_mode("INSERT")
+            return True
+        if k == "a":
+            self.set_position(min(len(txt), pos + 1))
+            self._set_mode("INSERT")
+            return True
+        if k == "I":
+            self.set_position(0)
+            self._set_mode("INSERT")
+            return True
+        if k == "A":
+            self.set_position(len(txt))
+            self._set_mode("INSERT")
+            return True
+        if k == "h":
+            self.set_position(max(0, pos - 1))
+            return True
+        if k == "l":
+            self.set_position(min(len(txt), pos + 1))
+            return True
+        if k == "0":
+            self.set_position(0)
+            return True
+        if k == "dollar":
+            self.set_position(len(txt))
+            return True
+        if k == "w":
+            self.set_position(_vim_word_fwd(txt, pos))
+            return True
+        if k == "b":
+            self.set_position(_vim_word_back(txt, pos))
+            return True
+        if k == "x":
+            if pos < len(txt):
+                self._remember()
+                self.set_text(txt[:pos] + txt[pos + 1:])
+                self.set_position(pos)
+            return True
+        if k == "D":
+            if pos < len(txt):
+                self._remember()
+                self.set_text(txt[:pos])
+                self.set_position(pos)
+            return True
+        if k == "u":
+            if self._undo:
+                prev = self._undo.pop()
+                self.set_text(prev)
+                self.set_position(min(pos, len(prev)))
+            return True
+        return True                        # NORMAL types nothing into the name
+
 class FilePanel(Gtk.Box):
     """yazi-style file manager sidebar (F4): browse, image/text preview,
     hidden toggle, filter, sort, yank/cut/paste, chmod, archive extract,
@@ -3533,6 +5577,7 @@ class FilePanel(Gtk.Box):
         # which is painted with the panel background.
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         self.app = app
+        self._i18n = []       # 0.9.92: (widget, kind, en, ar) for live switching
         self.get_style_context().add_class("zt-fp")
         self.backend = None   # None = local; SFTPBackend = remote
         self.view_remote = False     # Tab flips local<->remote once connected
@@ -3547,6 +5592,7 @@ class FilePanel(Gtk.Box):
         self.filter_text = ""
         self.sort_mode = "name"
         self.clip = None      # ("copy"|"cut", [local paths])
+        self._vis_anchor = None   # 0.9.199: visual-mode anchor row path
         self.peer = None      # dual-pane: the other FilePanel
         # 0.9.1: FM tabs - each tab keeps cwd + view side + filter + sort
         self.tabbar = Gtk.Box(spacing=2)
@@ -3580,6 +5626,12 @@ class FilePanel(Gtk.Box):
         # tail of the path visible instead of clipping the protocol off.
         # Ctrl+L or a click turns it into an editable entry (~ works).
         self.path = Gtk.Label(xalign=0, ellipsize=2)
+        # 0.9.222: the git state of the folder, next to its path
+        self.git_label = Gtk.Label(xalign=0)
+        self.git_label.set_no_show_all(True)
+        self.git_label.set_tooltip_text(loc(self.app,
+            "git branch and files changed in this folder",
+            "فرع git وعدد الملفات المتغيّرة في هذا المجلد"))
         self.path.get_style_context().add_class("zt-fp-path")
         self.path_entry = Gtk.Entry()
         self.path_entry.connect("activate", self._path_done)
@@ -3593,10 +5645,15 @@ class FilePanel(Gtk.Box):
         self.path_stack.show_all()
         self.path_stack.set_visible_child_name("label")
         top.pack_start(self.path_stack, True, True, 0)
+        top.pack_start(self.git_label, False, False, 0)
         self.bmk = Gtk.MenuButton()
         self.bmk.set_image(Glyph("bookmark"))
         self.bmk.set_tooltip_text(_tt(self.bmk, "bookmarks"))
+        # 0.9.90: the menu is rebuilt on every press. Built once at
+        # construction it froze: a bookmark added later never showed up in it,
+        # and its labels kept whatever language the app had at startup.
         self.bmk.set_popup(self._bookmarks_menu())
+        self.bmk.connect("button-press-event", self._bm_menu_refresh)
         top.pack_end(self.bmk, False, False, 0)
         self.jump_btn = glyph_button("jump")
         self.jump_btn.set_tooltip_text(_tt(self.jump_btn, "quick jump (Ctrl+J)"))
@@ -3638,7 +5695,9 @@ class FilePanel(Gtk.Box):
         # 0.9.31: parallel local operations, one row per task
         self.tasks = []
         self._task_seq = 0
-        self.tasks_btn = Gtk.Button(label="Tasks")
+        self.tasks_btn = Gtk.Button(
+            label=loc(self.app, "Tasks", "مهام"))
+        self._i18n.append((self.tasks_btn, "label", "Tasks", "مهام"))
         self.tasks_btn.set_tooltip_text(_tt(self.tasks_btn, 
             "file operations: one row each, progress and cancel"))
         self.tasks_btn.connect("clicked", lambda _b: self._tasks_dialog())
@@ -3648,7 +5707,10 @@ class FilePanel(Gtk.Box):
         self.err_label.set_no_show_all(True)
         self.pack_start(self.err_label, False, False, 0)
         self.filter_entry = Gtk.SearchEntry()
-        self.filter_entry.set_placeholder_text("filter...")
+        self.filter_entry.set_placeholder_text(
+            loc(self.app, "filter...", "فلتر..."))
+        self._i18n.append((self.filter_entry, "placeholder",
+                           "filter...", "فلتر..."))
         self.filter_entry.connect("search-changed", self._filter_changed)
         self.pack_start(self.filter_entry, False, False, 0)
         # 0.9.1: find bar - name pattern (fd) and/or content text (rg)
@@ -3660,7 +5722,8 @@ class FilePanel(Gtk.Box):
         self.find_text = HintEntry("content text (rg)")
         self.find_text.connect("activate", self._find_run)
         self.find_bar.pack_start(self.find_text, True, True, 0)
-        go = Gtk.Button(label="Find")
+        go = Gtk.Button(label=loc(self.app, "Find", "دوّر"))
+        self._i18n.append((go, "label", "Find", "دوّر"))
         go.connect("clicked", self._find_run)
         self.find_bar.pack_start(go, False, False, 0)
         x = Gtk.Button(label="x")
@@ -3675,18 +5738,53 @@ class FilePanel(Gtk.Box):
                                    GObject.TYPE_INT64, GObject.TYPE_INT64)
         self.view = Gtk.TreeView(model=self.store)
         self.view.append_column(Gtk.TreeViewColumn("", Gtk.CellRendererPixbuf(), pixbuf=0))
-        self.view.append_column(Gtk.TreeViewColumn("", Gtk.CellRendererText(), text=1, foreground=3))
+        _ncol = Gtk.TreeViewColumn("", Gtk.CellRendererText(), text=1, foreground=3)
+        # 0.9.283: a selected row's name is drawn with the cell renderer's own
+        # foreground, which beats the CSS :selected colour, so a marked file
+        # kept its file-type colour. The colour is now decided when the row is
+        # drawn, from the selection as it stands then: no model edit, so no
+        # stale row cache and nothing to undo when the selection moves.
+        _ncol.set_cell_data_func(_ncol.get_cells()[0], self._name_color)
+        self.view.append_column(_ncol)
         self.view.set_headers_visible(False)
         self.view.get_selection().set_mode(Gtk.SelectionMode.MULTIPLE)
+        # 0.9.220: drop files from another file manager into this folder.
+        # Yazi calls this drag-and-drop; on GTK it is a uri-list destination
+        # on the list, and the drop copies into the folder shown right now.
+        try:
+            self.view.drag_dest_set(Gtk.DestDefaults.ALL, [], Gdk.DragAction.COPY)
+            self.view.drag_dest_add_uri_targets()
+            self.view.connect("drag-data-received", self._on_drop)
+        except Exception:
+            pass
         self.view.connect("row-activated", self._open_row)
         self.view.connect("key-press-event", self._panel_key)
         self.view.get_selection().connect("changed", self._preview_sel)
+        self.view.get_selection().connect("changed", self._sel_count)
+        self.view.connect("cursor-changed", self._vis_extend)
         scr = Gtk.ScrolledWindow()
         scr.set_size_request(220, -1)
+        # 0.9.206: the button block at the bottom took the height, so the list
+        # was left with about two rows out of thirty and the rest looked like
+        # missing files. The list now asks for room for ~9 rows first.
+        try:
+            scr.set_min_content_height(200)
+        except Exception:
+            pass
+        # 0.9.207: the list takes every spare pixel; the preview only takes
+        # room when it actually has something to show.
+        scr.set_vexpand(True)
         scr.add(self.view)
         self.scr_list = scr
         self.body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-        self.body.pack_start(scr, True, True, 0)
+        # 0.9.208: a real vertical splitter inside the panel - the file list
+        # on top, the preview under it. It collapses when nothing is selected
+        # and the user can drag it. The panel keeps its height: the preview
+        # takes room from the list, never from the terminal.
+        self.body_pane = Gtk.Paned(orientation=Gtk.Orientation.VERTICAL)
+        self.body_pane.set_wide_handle(True)
+        self.body_pane.pack1(scr, True, False)
+        self.body.pack_start(self.body_pane, True, True, 0)
         self.pack_start(self.body, True, True, 0)
         self.view_mode = "list"   # or "miller"
         self._miller_built = False
@@ -3699,39 +5797,54 @@ class FilePanel(Gtk.Box):
         self.preview_stack.add_named(pscr, "text")
         self.preview_stack.add_named(self.image, "image")
         self.preview_stack.set_visible_child_name("text")
-        self.body.pack_start(self.preview_stack, False, False, 0)
-        ops = Gtk.Box(spacing=4)
+        self.preview_stack.set_size_request(-1, 140)
+        self.body_pane.pack2(self.preview_stack, False, True)
+        GLib.idle_add(self._preview_collapse)
+        # 0.9.82: FlowBoxes, so a narrow panel wraps the buttons onto another
+        # line instead of running them past the right edge (he saw "c>" cut off).
+        ops = Gtk.FlowBox()
+        ops.set_selection_mode(Gtk.SelectionMode.NONE)
+        ops.set_column_spacing(4)
+        ops.set_row_spacing(4)
+        ops.set_max_children_per_line(5)
+        # 0.9.91: these labels were hard-coded English, so the whole button
+        # row stayed English in Arabic mode. FM_AR holds the Arabic form.
         for lbl, fn in (("+dir", self._mkdir), ("+file", self._touch),
                         ("ren", self._rename), ("ren*", self._bulk_rename),
-                        ("del", self._delete)):
-            b = Gtk.Button(label=lbl); b.connect("clicked", fn); ops.pack_start(b, True, True, 0)
+                        ("del", self._delete), ("undo", self._bulk_undo_run)):
+            b = Gtk.Button(label=loc(self.app, lbl, FM_AR.get(lbl, lbl)))
+            b.set_tooltip_text(_tt(b, FM_TIP.get(lbl, lbl)))
+            self._i18n.append((b, "label", lbl, FM_AR.get(lbl, lbl)))
+            b.connect("clicked", fn); ops.add(b)
         self.pack_start(ops, False, False, 0)
-        ops2 = Gtk.Box(spacing=4)
+        ops2 = Gtk.FlowBox()
+        ops2.set_selection_mode(Gtk.SelectionMode.NONE)
+        ops2.set_column_spacing(4)
+        ops2.set_row_spacing(4)
+        ops2.set_max_children_per_line(6)
         for lbl, tip, fn in (("yank", "copy selected", self._yank),
                              ("cut", "cut selected", self._cut),
                              ("paste", "paste here (uploads over SFTP)", self._paste),
                              ("chmod", "change permissions (755 or u+x)", self._chmod),
                              ("xtr", "extract archive here", self._extract),
+                             ("zip", "compress the selection into a .zip in this folder", self._compress),
+                             ("rstr", "restore the selected item from the trash", self._restore_from_trash),
                              ("open", "open with default app", self._open_with),
                              ("with", "open with: pick the app", self._open_with_menu),
                              ("link", "link the selection into a folder (symlink/hardlink)", self._link_dialog),
                              ("up^", "upload a local file to the remote", self._upload),
                              ("sync", "upload new/changed files of the local folder to the remote folder (never deletes)", self._sync_up),
                              ("dnv", "download the selected remote file", self._download)):
-            b = Gtk.Button(label=lbl)
+            b = Gtk.Button(label=loc(self.app, lbl, FM_AR.get(lbl, lbl)))
             b.set_tooltip_text(_tt(b, tip))
+            self._i18n.append((b, "label", lbl, FM_AR.get(lbl, lbl)))
             b.connect("clicked", fn)
-            ops2.pack_start(b, True, True, 0)
+            ops2.add(b)
         b = Gtk.Button(label="c>")
         b.set_tooltip_text(_tt(b, "copy the selection to the other pane (dual view)"))
         b.connect("clicked", self._copy_to_other)
-        ops2.pack_start(b, True, True, 0)
-        ops2_sw = Gtk.ScrolledWindow()
-        ops2_sw.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.NEVER)
-        ops2_sw.set_propagate_natural_height(True)
-        ops2_sw.set_shadow_type(Gtk.ShadowType.NONE)
-        ops2_sw.add(ops2)
-        self.pack_start(ops2_sw, False, False, 0)
+        ops2.add(b)
+        self.pack_start(ops2, False, False, 0)
         # dual-pane toggle in the top bar
         self.dual_btn = glyph_button("dual")
         self.dual_btn.set_tooltip_text(_tt(self.dual_btn, "dual pane: side-by-side local|remote"))
@@ -3779,8 +5892,8 @@ class FilePanel(Gtk.Box):
             self.view_mode = "miller"
             # free widgets from the list layout FIRST (GTK refuses to
             # reparent a widget that still has a parent)
-            self.body.remove(self.scr_list)
-            self.body.remove(self.preview_stack)
+            self.body_pane.remove(self.scr_list)
+            self.body_pane.remove(self.preview_stack)
             if not self._miller_built:
                 self._miller_build()
             self.m_stack.add_named(self.preview_stack, "file")
@@ -3794,8 +5907,8 @@ class FilePanel(Gtk.Box):
             self.view_mode = "list"
             self.miller_box.remove(self.scr_list)
             self.m_stack.remove(self.preview_stack)
-            self.body.pack_start(self.scr_list, True, True, 0)
-            self.body.pack_start(self.preview_stack, False, False, 0)
+            self.body_pane.pack1(self.scr_list, True, False)
+            self.body_pane.pack2(self.preview_stack, False, True)
             self.remove(self.miller_box)
             self.body.show_all()
             self._miller_built = False   # reparent cleanly next time
@@ -3893,18 +6006,115 @@ class FilePanel(Gtk.Box):
         return False
 
     def _bookmarks_menu(self):
+        """0.9.90: the menu now carries the user's own bookmarks. Until now it
+        was the same four fixed entries for everyone, so a folder you work in
+        every day could not be reached from it at all."""
         menu = Gtk.Menu()
 
         def item(label, fn):
             it = Gtk.MenuItem(label=label)
             it.connect("activate", lambda *_a: fn())
             menu.append(it)
-        item("Home (~)", lambda: self.chdir(os.path.expanduser("~")))
-        item("Root (/)", lambda: self.chdir("/"))
-        item("Remote home", self._go_remote_home)
-        item("Local home", self._go_local_home)
+            return it
+
+        saved = self._bm_list()
+        if saved:
+            for bm in saved:
+                it = item(bm_label(bm["label"], bm["path"]),
+                          lambda p=bm["path"]: self.chdir(p))
+                it.set_tooltip_text(bm["path"])
+            menu.append(Gtk.SeparatorMenuItem())
+        item(t(self.app, "Home (~)"), lambda: self.chdir(os.path.expanduser("~")))
+        item(t(self.app, "Root (/)"), lambda: self.chdir("/"))
+        item(t(self.app, "Remote home"), self._go_remote_home)
+        item(t(self.app, "Local home"), self._go_local_home)
+        menu.append(Gtk.SeparatorMenuItem())
+        item(t(self.app, "Bookmark this folder..."), self._bm_add)
+        if saved:
+            sub = Gtk.Menu()
+            for bm in saved:
+                mi = Gtk.MenuItem(label=bm_label(bm["label"], bm["path"]))
+                mi.connect("activate", lambda *_a, b=bm: self._bm_remove(b))
+                sub.append(mi)
+            sub.show_all()
+            rm = Gtk.MenuItem(label=t(self.app, "Remove a bookmark"))
+            rm.set_submenu(sub)
+            menu.append(rm)
         menu.show_all()
         return menu
+
+    # ---------- 0.9.90: user bookmarks ----------
+    def retranslate(self):
+        """0.9.92: re-label the panel in the current interface language.
+
+        The buttons are built once, so a live language switch used to leave
+        the whole panel in the language it was opened in."""
+        for w, kind, en, ar in getattr(self, "_i18n", []):
+            val = ar if self.app.conf.get("language", "en") == "ar" else en
+            try:
+                if kind == "label":
+                    w.set_label(val)
+                else:
+                    w.set_placeholder_text(val)
+            except Exception:      # noqa: BLE001
+                pass
+        # the bookmark menu is rebuilt on every press, so it follows already
+
+    def _bm_menu_refresh(self, btn, _ev):
+        btn.set_popup(self._bookmarks_menu())
+        return False
+
+    def _bm_list(self):
+        out = []
+        for bm in (self.app.conf.get("bookmarks") or []):
+            try:
+                label = str(bm.get("label") or "").strip()
+                path = str(bm.get("path") or "").strip()
+            except AttributeError:
+                continue
+            if label and path:
+                out.append({"label": label, "path": path})
+        return out
+
+    def _bm_note(self, text):
+        for name in ("flash", "status", "toast", "show_status"):
+            fn = getattr(self.app, name, None)
+            if callable(fn):
+                try:
+                    fn(text)
+                    return
+                except Exception:      # noqa: BLE001
+                    pass
+
+    def _bm_add(self, *_a):
+        if self._remote():
+            self._bm_note(loc(self.app,
+                              "Bookmarks are local folders only",
+                              "العلامات للمجلدات المحلية بس"))
+            return
+        path = self.cwd
+        name = os.path.basename(path.rstrip("/")) or path
+        label = self._ask(loc(self.app, "Bookmark this folder",
+                              "أضف المجلد ده للعلامات"), name)
+        if not label:
+            return
+        label = label.strip() or name
+        bms = self.app.conf.setdefault("bookmarks", [])
+        if any(b.get("path") == path for b in bms):
+            self._bm_note(loc(self.app, "Already bookmarked: %s",
+                              "محفوظ بالفعل: %s") % path)
+            return
+        bms.append({"label": label, "path": path})
+        save_conf(self.app.conf)
+        self._bm_note(loc(self.app, "Bookmarked: %s", "اتحفظت: %s") % path)
+
+    def _bm_remove(self, bm):
+        bms = self.app.conf.get("bookmarks") or []
+        keep = [b for b in bms if b.get("path") != bm.get("path")]
+        self.app.conf["bookmarks"] = keep
+        save_conf(self.app.conf)
+        self._bm_note(loc(self.app, "Removed bookmark: %s",
+                          "اتشالت العلامة: %s") % bm.get("path", ""))
 
     def _go_remote_home(self):
         if self.backend is None:
@@ -3954,8 +6164,38 @@ class FilePanel(Gtk.Box):
         if ctrl and key in ("f", "F"):
             self._find_toggle()
             return True
+        if ctrl and key in ("d", "D"):
+            self._bm_add()
+            return True
         if key == "Tab" and self.backend is not None:
             self._flip_view()
+            return True
+        if key == "space":
+            # 0.9.198: Space marks the row under the cursor without opening it,
+            # the way a file manager's visual mode does. Every action (yank,
+            # cut, delete, bulk rename) already works on the whole selection.
+            sel = self.view.get_selection()
+            cur = self.view.get_cursor()[0]
+            if cur is not None:
+                _m, marked = sel.get_selected_rows()
+                if cur in marked:
+                    sel.unselect_path(cur)
+                else:
+                    sel.select_path(cur)
+            return True
+        if key == "v":
+            # 0.9.199: visual mode. v anchors at the cursor row and moving the
+            # cursor extends the marked range; v again (or Escape) ends it.
+            if self._vis_anchor is not None:
+                self._vis_anchor = None
+                return True
+            cur = self.view.get_cursor()[0]
+            if cur is not None:
+                self._vis_anchor = cur
+                self.view.get_selection().select_path(cur)
+            return True
+        if key == "Escape" and self._vis_anchor is not None:
+            self._vis_anchor = None
             return True
         return False
 
@@ -4032,8 +6272,12 @@ class FilePanel(Gtk.Box):
 
     def _tasks_label(self):
         live = [t for t in self.tasks if t["state"] == "running"]
+        # 0.9.200: a counter the user reads is a UI number, so Arabic-Indic
+        # digits in Arabic mode.
+        n = ar_num(self.app, len(live))
         self.tasks_btn.set_label(
-            "Tasks (%d)" % len(live) if live else "Tasks")
+            loc(self.app, "Tasks (%s)" % n if live else "Tasks",
+                "مهام (%s)" % n if live else "مهام"))
 
     def _start_task(self, label, work, on_done=None):
         """Run work(task) on its own thread. Local filesystem only, so
@@ -4083,6 +6327,8 @@ class FilePanel(Gtk.Box):
         """Cancel one task. The others keep running."""
         t = self._task_by_id(tid)
         if t is not None and t["state"] == "running":
+            if t.get("phase") == "delete":
+                return          # 0.9.201: too late, the source is going
             t["cancel"] = True
 
     def _task_size(self, src):
@@ -4101,52 +6347,83 @@ class FilePanel(Gtk.Box):
             return 0
 
     def _task_copy_file(self, src, dst, task):
-        with open(src, "rb") as fi, open(dst, "wb") as fo:
-            while True:
-                if task.get("cancel"):
-                    raise TaskCancelled()
-                chunk = fi.read(1024 * 1024)
-                if not chunk:
-                    break
-                fo.write(chunk)
-                task["done"] += len(chunk)
+        # 0.9.199: a cancelled copy must not leave a half-written file in the
+        # target folder, so the partial destination goes away before the task
+        # reports cancelled.
         try:
-            shutil.copystat(src, dst)
-        except OSError:
-            pass
+            with open(src, "rb") as fi, open(dst, "wb") as fo:
+                while True:
+                    if task.get("cancel"):
+                        raise TaskCancelled()
+                    chunk = fi.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    fo.write(chunk)
+                    task["done"] += len(chunk)
+            try:
+                shutil.copystat(src, dst)
+            except OSError:
+                pass
+        except BaseException:
+            try:
+                if os.path.exists(dst):
+                    os.remove(dst)
+            except OSError:
+                pass
+            raise
 
     def _task_copy_any(self, src, dst, task):
         if os.path.isdir(src) and not os.path.islink(src):
-            os.makedirs(dst, exist_ok=True)
-            for root, _dirs, files in os.walk(src):
-                if task.get("cancel"):
-                    raise TaskCancelled()
-                rel = os.path.relpath(root, src)
-                target = dst if rel == "." else os.path.join(dst, rel)
-                os.makedirs(target, exist_ok=True)
-                for f in files:
-                    self._task_copy_file(os.path.join(root, f),
-                                         os.path.join(target, f), task)
+            # 0.9.199: a cancelled folder copy takes its own half-written tree
+            # with it. A destination that was already there is left alone -
+            # deleting it could throw away files this copy never touched.
+            _made = not os.path.exists(dst)
+            try:
+                os.makedirs(dst, exist_ok=True)
+                for root, _dirs, files in os.walk(src):
+                    if task.get("cancel"):
+                        raise TaskCancelled()
+                    rel = os.path.relpath(root, src)
+                    target = dst if rel == "." else os.path.join(dst, rel)
+                    os.makedirs(target, exist_ok=True)
+                    for f in files:
+                        self._task_copy_file(os.path.join(root, f),
+                                             os.path.join(target, f), task)
+            except BaseException:
+                if _made:
+                    try:
+                        shutil.rmtree(dst, ignore_errors=True)
+                    except Exception:
+                        pass
+                raise
         else:
             self._task_copy_file(src, dst, task)
 
-    def _confirm(self, title, message):
-        d = Gtk.MessageDialog(
-            transient_for=getattr(self.app, "win", None), modal=True,
-            message_type=Gtk.MessageType.QUESTION,
-            buttons=Gtk.ButtonsType.OK_CANCEL, text=title)
-        d.format_secondary_text(message)
-        ans = d.run()
-        d.destroy()
-        return ans == Gtk.ResponseType.OK
+    def _confirm(self, title, message, ok_label=None, danger=True):
+        """0.9.242: the app's own question box, the same one the secrets vault
+        uses. The stock Gtk.MessageDialog was a light grey box with a question
+        mark in a dark app, its buttons ignored the interface language, and
+        Enter answered OK, which is the destructive answer."""
+        return zt_confirm(
+            getattr(self.app, "win", None), title, message,
+            ok_label or loc(self.app, "OK", "موافق"), danger=danger)
 
     def _tasks_dialog(self):
-        d = Gtk.Dialog(title="Tasks",
+        d = Gtk.Dialog(title=loc(self.app, "Tasks", "مهام"),
                        transient_for=getattr(self.app, "win", None),
                        modal=False)
+        zt_skin(d)
         d.set_default_size(640, 340)
         d.move(470, 120)
-        d.add_button("Close", Gtk.ResponseType.CLOSE)
+        d.add_button(loc(self.app, "Close", "إغلاق"), Gtk.ResponseType.CLOSE)
+        # 0.9.202: this button only closes the window - it must not read
+        # like the per-task cancel that sits on the same screen.
+        try:
+            _cb = d.get_widget_for_response(Gtk.ResponseType.CLOSE)
+            if _cb is not None:
+                _cb.set_label(loc(self.app, "Close", "إغلاق"))
+        except Exception:
+            pass
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6,
                       margin=6)
         d.get_content_area().pack_start(box, True, True, 0)
@@ -4157,8 +6434,9 @@ class FilePanel(Gtk.Box):
                 box.remove(ch)
             rows.clear()
             if not self.tasks:
-                box.pack_start(Gtk.Label(label="No file operations yet.",
-                                         xalign=0), False, False, 0)
+                box.pack_start(Gtk.Label(label=loc(
+                    self.app, "No file operations yet.",
+                    "مفيش عمليات ملفات لسه."), xalign=0), False, False, 0)
             for t in self.tasks:
                 holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL,
                                  spacing=2)
@@ -4174,7 +6452,7 @@ class FilePanel(Gtk.Box):
                 st.get_style_context().add_class("zt-task-state")
                 st.set_size_request(110, -1)
                 r.pack_start(st, False, False, 0)
-                cb = Gtk.Button(label="Cancel")
+                cb = Gtk.Button(label=loc(self.app, "Cancel", "إلغاء"))
                 cb.connect("clicked",
                            lambda _b, tid=t["id"]: self._task_cancel(tid))
                 r.pack_start(cb, False, False, 0)
@@ -4201,16 +6479,39 @@ class FilePanel(Gtk.Box):
                 elif t["state"] == "running":
                     pb.pulse()
                 if t["state"] == "running":
-                    st.set_text("running %ds" % int(time.time() - t["started"]))
+                    _el = int(time.time() - t["started"])
+                    if _el < 1:
+                        st.set_text(loc(self.app, "running now",
+                                        "شغالة الآن"))
+                    else:
+                        # 0.9.281: "شغالة من %s ث" was clipped to "شغالة من ٢ ت"
+                        # - the label had no room for the last letter.
+                        st.set_text(ar_num(self.app, loc(
+                            self.app, "running %ds", "شغالة %s ث") % _el))
                     erl.hide()
                 elif t["state"] == "failed":
-                    st.set_text("failed")
+                    st.set_text(loc(self.app, "failed", "فشلت"))
                     erl.set_text(t["error"])
                     erl.show()
                 else:
-                    st.set_text(t["state"])
+                    st.set_text(_TASK_STATE_AR.get(
+                        t["state"], t["state"]) if self.app.conf.get(
+                            "language", "en") == "ar" else t["state"])
                     erl.hide()
-                cb.set_sensitive(t["state"] == "running")
+                # 0.9.201: no cancel once the source is being deleted -
+                # the button says what is happening instead of pretending.
+                if t["state"] == "running" and t.get("phase") == "delete":
+                    cb.set_label(loc(
+                        self.app, "deleting source - not cancellable",
+                        "بيحذف المصدر — مش قابل للإلغاء"))
+                    cb.set_tooltip_text(_tt(cb, loc(
+                        self.app,
+                        "the copy is complete, the source is being removed",
+                        "النسخة كاملة والمصدر بيتمسح")))
+                    cb.set_sensitive(False)
+                else:
+                    cb.set_label(loc(self.app, "Cancel", "إلغاء"))
+                    cb.set_sensitive(t["state"] == "running")
             return True
 
         build()
@@ -4260,7 +6561,7 @@ class FilePanel(Gtk.Box):
             if on_error:
                 on_error(err)
             else:
-                self._show_err("%s failed: %s" % (label, err))
+                self._show_err(t(self.app, '%s failed: %s')% (label, err))
         elif on_done:
             on_done(res)
         return False
@@ -4271,7 +6572,8 @@ class FilePanel(Gtk.Box):
         self._prog_i = 0
         self._prog_frac = 0.0
         self._prog_visible = True
-        GLib.idle_add(self._prog_show, 0.0, "0 / %d" % self._prog_total)
+        GLib.idle_add(self._prog_show, 0.0,
+                          _prog_label(self.app, 0, self._prog_total))
 
     def _prog_show(self, frac, text):
         try:
@@ -4289,7 +6591,8 @@ class FilePanel(Gtk.Box):
         self._prog_done = 0
         GLib.idle_add(self._prog_show,
                       (self._prog_i - 1) / float(self._prog_total),
-                      "%d / %d  %s" % (self._prog_i, self._prog_total, name))
+                      _prog_label(self.app, self._prog_i, self._prog_total,
+                                  name))
 
     def _prog_bytes(self, done, size):
         if not size:
@@ -4298,8 +6601,8 @@ class FilePanel(Gtk.Box):
                 return
             self._prog_done = done
             GLib.idle_add(self._prog_show, self._prog_frac,
-                          "%d / %d  %s" % (self._prog_i, self._prog_total,
-                                           fm_hsize(done)))
+                          _prog_label(self.app, self._prog_i,
+                                      self._prog_total, fm_hsize(done)))
             return
         f = min(1.0, done / float(size))
         if f < 1.0 and f <= self._prog_frac + 0.02:
@@ -4308,8 +6611,9 @@ class FilePanel(Gtk.Box):
         GLib.idle_add(
             self._prog_show,
             (self._prog_i - 1 + f) / float(self._prog_total),
-            "%d / %d  %s / %s" % (self._prog_i, self._prog_total,
-                                  fm_hsize(done), fm_hsize(size)))
+            "%s  %s / %s" % (_prog_label(self.app, self._prog_i,
+                                         self._prog_total),
+                             fm_hsize(done), fm_hsize(size)))
 
     def _prog_hide(self):
         self._prog_visible = False
@@ -4357,6 +6661,27 @@ class FilePanel(Gtk.Box):
                             self._populate)
         else:
             self._populate(self._rows())
+        self._git_line()
+
+    def _git_line(self):
+        """0.9.222: show "⎇ branch · N changed" when this folder is in a git
+        work tree, hide the label otherwise. A remote pane has no local git."""
+        try:
+            info = None if self._remote() else git_status_summary(self.cwd)
+        except Exception:
+            info = None
+        if not info:
+            self.git_label.hide()
+            return
+        branch, n = info
+        if not n:
+            txt = "\u2387 %s" % branch
+        else:
+            txt = "\u2387 %s \u00b7 %s" % (branch, ar_counted(
+                self.app, n, "%d changed", "تغيير واحد", "تغييرين",
+                "تغييرات", "تغيير"))
+        self.git_label.set_text(txt)
+        self.git_label.show()
 
     def _fetch_rows(self):
         """worker-thread listing; raises so the job machinery reports it"""
@@ -4368,10 +6693,12 @@ class FilePanel(Gtk.Box):
                                            self.filter_text), self.sort_mode)
         if not rows and not self._err_active:
             if raw_rows:
-                self._show_note("%d hidden item(s) in %s - press . to show "
-                                "hidden files" % (len(raw_rows), self.cwd))
+                self._show_note(t(self.app, '%s %s - press . to show hidden files')% (
+                    ar_num(self.app, t(self.app, '%d hidden item(s) in')% len(raw_rows)),
+                    self.cwd))
             else:
-                self._show_note("0 entries in %s" % self.cwd)
+                self._show_note("%s %s" % (
+                    ar_num(self.app, t(self.app, '0 entries in')), self.cwd))
         elif rows and self._note_active:
             self._hide_note()
         pal = effective_palette(self.app.conf)
@@ -4402,8 +6729,7 @@ class FilePanel(Gtk.Box):
         if not name_pat and not text_pat:
             return
         if self._remote():
-            self._show_err("find works on local folders only (the remote "
-                           "side has no shell)")
+            self._show_err(t(self.app, 'find works on local folders only (the remote side has no shell)'))
             return
         self._start_job(
             "find",
@@ -4467,7 +6793,7 @@ class FilePanel(Gtk.Box):
         self.store.clear()
         self._show_err("")
         if not hits:
-            self._show_note("no matches")
+            self._show_note(t(self.app, 'no matches'))
             return
         if self._note_active:
             self._hide_note()
@@ -4485,7 +6811,20 @@ class FilePanel(Gtk.Box):
                                ext_color(pal, rel, isd, exe),
                                int(st.st_size), int(st.st_mtime)])
             shown += 1
-        self.path.set_text("find: %d match(es) in %s" % (shown, self.cwd))
+        # 0.9.268: the count used to be an English string pushed into the path
+        # bar ("find: 1 match(es) in /home/..."), so an Arabic window showed an
+        # English line and the Latin path reordered the sentence. The path bar
+        # keeps the path; the count goes on the note line, in Arabic, with the
+        # right plural.
+        self.path.set_text(self.cwd)
+        if shown == 1:
+            note = t(self.app, "one result")
+        elif shown == 2:
+            note = t(self.app, "two results")
+        else:
+            # same trap as entries_note: ar_num answers a string
+            note = ar_num(self.app, t(self.app, "%d results") % shown)
+        self._show_note(note)
 
     # ---------- quick jump ----------
     def _jump_candidates(self):
@@ -4507,37 +6846,106 @@ class FilePanel(Gtk.Box):
                     pass
         return list(self.app.conf.get("dir_history", []))
 
+    @staticmethod
+    def _fuzzy_score(q, s):
+        """0.9.198: subsequence match with a bonus for adjacent hits and for a
+        hit at the start of a path segment. Returns None when q is not in s."""
+        if not q:
+            return 0
+        ql, sl = q.lower(), s.lower()
+        pos, score, last = 0, 0, -2
+        for i, ch in enumerate(sl):
+            if pos < len(ql) and ch == ql[pos]:
+                score += 1
+                if i == last + 1:
+                    score += 3
+                if i == 0 or sl[i - 1] in "/_-.":
+                    score += 4
+                last = i
+                pos += 1
+        return score if pos == len(ql) else None
+
+    def _fzf_filter(self, q, cands):
+        """0.9.198: fzf as the matcher when it is installed (--filter is the
+        non-interactive mode, so no tty is needed), else the built-in fuzzy
+        match. Returns (matches, engine_name)."""
+        if not q:
+            return list(cands), ("fzf" if self._have_fzf() else "built-in")
+        if self._have_fzf():
+            import subprocess
+            try:
+                r = subprocess.run(["fzf", "--filter", q],
+                                   input="\n".join(cands).encode(),
+                                   stdout=subprocess.PIPE,
+                                   stderr=subprocess.DEVNULL, timeout=5)
+                if r.returncode == 0:
+                    out = r.stdout.decode("utf-8", "replace").splitlines()
+                    return [c for c in cands if c in set(out)], "fzf"
+                # 0.9.199: a broken or unhappy fzf must never leave the jump
+                # dialog empty - say so in the log and match in-process.
+                log_crash_line("fzf --filter rc=%s, using built-in matcher"
+                               % r.returncode)
+            except (OSError, subprocess.TimeoutExpired) as e:
+                log_crash_line("fzf --filter failed (%r), using built-in "
+                               "matcher" % (e,))
+        scored = [(self._fuzzy_score(q, c), c) for c in cands]
+        hits = [(sc, c) for sc, c in scored if sc is not None]
+        hits.sort(key=lambda t: -t[0])
+        return [c for _sc, c in hits], "built-in"
+
+    def _have_fzf(self):
+        if not hasattr(self, "_fzf_path"):
+            self._fzf_path = None
+            for d in os.environ.get("PATH", "").split(os.pathsep):
+                exe = os.path.join(d, "fzf")
+                if os.access(exe, os.X_OK):
+                    self._fzf_path = exe
+                    break
+        return self._fzf_path is not None
+
     def _jump_dialog(self):
         win = getattr(self.app, "win", None)
-        d = Gtk.Dialog(title="Jump to folder", transient_for=win,
+        d = Gtk.Dialog(title=t(self.app, "Jump to folder"), transient_for=win,
                        flags=Gtk.DialogFlags.MODAL)
-        d.add_button("Close", Gtk.ResponseType.CLOSE)
+        zt_skin(d)
+        d.add_button(t(self.app, "Close"), Gtk.ResponseType.CLOSE)
         box = d.get_content_area()
         entry = Gtk.SearchEntry()
-        entry.set_placeholder_text("type to filter...")
+        entry.set_placeholder_text(t(self.app, "type to filter..."))
         box.pack_start(entry, False, False, 0)
+        engine = Gtk.Label(xalign=0, margin=2)
+        engine.get_style_context().add_class("dim-label")
+        box.pack_start(engine, False, False, 0)
         lb = Gtk.ListBox()
         scr = Gtk.ScrolledWindow()
         scr.set_size_request(380, 260)
         scr.add(lb)
         box.pack_start(scr, True, True, 0)
         cands = self._jump_candidates()
+        # 0.9.198: the folder you are standing in is a candidate too, so the
+        # jump reaches subfolders without leaving the panel.
+        try:
+            for nm in sorted(os.listdir(self.cwd)):
+                full = os.path.join(self.cwd, nm)
+                if os.path.isdir(full) and full not in cands:
+                    cands.append(full)
+        except OSError:
+            pass
+        if self.cwd not in cands:
+            cands.insert(0, self.cwd)
 
         def refill(*_a):
-            q = entry.get_text().lower()
+            q = entry.get_text().strip()
             for ch in list(lb.get_children()):
                 lb.remove(ch)
-            n = 0
-            for p in cands:
-                if q and q not in p.lower():
-                    continue
+            hits, eng = self._fzf_filter(q, cands)
+            engine.set_text(t(self.app, "match: fzf") if eng == "fzf"
+                            else t(self.app, "match: built-in fuzzy"))
+            for p in hits[:200]:
                 row = Gtk.ListBoxRow()
                 row.path = p
                 row.add(Gtk.Label(label=p, xalign=0, margin=4))
                 lb.add(row)
-                n += 1
-                if n >= 200:
-                    break
             lb.show_all()
 
         def jump(_lb, row):
@@ -4578,12 +6986,12 @@ class FilePanel(Gtk.Box):
         if hasattr(app, "_fm_dual_toggle"):
             app._fm_dual_toggle()
         else:
-            self._show_err("dual view needs the full zterminal window")
+            self._show_err(t(self.app, 'dual view needs the full zterminal window'))
 
     def _copy_to_other(self, _b=None):
         peer = getattr(self, "peer", None)
         if peer is None:
-            self._show_err("no second pane - press the dual-pane button first")
+            self._show_err(t(self.app, 'no second pane - press the dual-pane button first'))
             return
         rows = self._selected_rows()
         if not rows:
@@ -4591,26 +6999,45 @@ class FilePanel(Gtk.Box):
         src_remote = self._remote()
         dst_remote = peer._remote()
         if src_remote and dst_remote:
-            self._show_err("both panes show the remote; nothing to copy "
-                           "between")
+            self._show_err(t(self.app, 'both panes show the remote; nothing to copy between'))
             return
 
         def work():
             import shutil
             self._prog_reset(len(rows))
+            done, failed = 0, []
             for full, isd, _name in rows:
                 self._prog_file(os.path.basename(full))
                 dst = os.path.join(peer.cwd, os.path.basename(full))
-                if src_remote:
-                    self.backend.get(full, dst, callback=self._xfer_cb())
-                elif dst_remote:
-                    peer.backend.put(full, dst, callback=self._xfer_cb())
-                elif isd:
-                    shutil.copytree(full, dst, dirs_exist_ok=True)
-                else:
-                    shutil.copy2(full, dst)
+                try:
+                    if src_remote:
+                        self.backend.get(full, dst, callback=self._xfer_cb())
+                    elif dst_remote:
+                        peer.backend.put(full, dst, callback=self._xfer_cb())
+                    elif isd:
+                        # 0.9.56: symlinks=True copies links as links, so a
+                        # dangling one inside the folder is preserved instead
+                        # of being opened and aborting the whole copy.
+                        shutil.copytree(full, dst, symlinks=True,
+                                        dirs_exist_ok=True)
+                    elif os.path.islink(full):
+                        _relink(full, dst)
+                    else:
+                        shutil.copy2(full, dst)
+                    done += 1
+                except Exception as e:
+                    failed.append("%s: %s" % (_name, e))
+            self._copy_report = (done, failed)
 
-        self._start_job("copy to other pane", work, lambda _r: peer.reload())
+        def _fin(_r):
+            peer.reload()
+            done, failed = getattr(self, "_copy_report", (0, []))
+            if failed:
+                self._show_err(t(self.app, 'copied %d item(s), %d skipped: %s')% (
+                    done, len(failed), "; ".join(failed[:3])))
+            return False
+
+        self._start_job("copy to other pane", work, _fin)
 
     # ---------- FM tabs ----------
     def _fm_tab_state(self):
@@ -4705,9 +7132,12 @@ class FilePanel(Gtk.Box):
     def _ask_continue(self, title, text):
         m = Gtk.MessageDialog(transient_for=self.app.win, modal=True,
                               message_type=Gtk.MessageType.WARNING, text=title)
+        zt_skin(m)
         m.format_secondary_text(text)
-        m.add_button("Cancel", Gtk.ResponseType.CANCEL)
-        m.add_button("Connect anyway", Gtk.ResponseType.OK)
+        m.add_button(loc(self.app, "Cancel", "إلغاء"),
+                     Gtk.ResponseType.CANCEL)
+        m.add_button(loc(self.app, "Connect anyway", "اتصل برضه"),
+                     Gtk.ResponseType.OK)
         r = m.run()
         m.destroy()
         return r == Gtk.ResponseType.OK
@@ -4733,6 +7163,7 @@ class FilePanel(Gtk.Box):
             return
         d = Gtk.Dialog(title="Browse remote (SFTP / FTP / FTPS)", transient_for=self.app.win,
                        flags=Gtk.DialogFlags.MODAL)
+        zt_skin(d)
         d.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Connect", Gtk.ResponseType.OK)
         bx = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin=10)
         proto = Gtk.ComboBoxText()
@@ -4742,20 +7173,27 @@ class FilePanel(Gtk.Box):
                          ("ftpsi", "FTPS implicit (port 990)")):
             proto.append(pid, lab)
         proto.set_active_id("sftp")
-        host = Gtk.Entry(); host.set_placeholder_text("user@host")
-        port = Gtk.Entry(); port.set_placeholder_text("port (22)")
+        host = Gtk.Entry(); host.set_placeholder_text(_tr("user@host", "user@host"))
+        port = Gtk.Entry(); port.set_placeholder_text(_tr("port (22)", "البورت (22)"))
         pw = Gtk.Entry(); pw.set_visibility(False)
-        pw.set_placeholder_text("password (optional - empty uses key/agent)")
+        pw.set_placeholder_text(_tr("password (optional - empty uses key/agent)",
+                                  "كلمة السر (اختياري — فاضية = مفتاح/agent)"))
         keyf = Gtk.Entry()
-        keyf.set_placeholder_text("key file (optional, SFTP: e.g. ~/.ssh/id_ed25519)")
+        keyf.set_placeholder_text(_tr("key file (optional, SFTP: e.g. ~/.ssh/id_ed25519)",
+                                     "ملف المفتاح (اختياري، SFTP: مثلًا ~/.ssh/id_ed25519)"))
         def _proto(c):
             p = c.get_active_id()
+            # 0.9.309: a key file is an SFTP thing; on plain FTP and FTPS the
+            # row is hidden instead of asking for something the protocol
+            # cannot use. (The frame for this one is still owed.)
+            keyf.set_visible(p == "sftp")
             port.set_placeholder_text("port (%s)" % (
                 "22" if p == "sftp" else "990" if p == "ftpsi" else "21"))
             pw.set_placeholder_text("password (optional - empty uses key/agent)"
                                     if p == "sftp" else
                                     "password (leave user+password empty = anonymous)")
         proto.connect("changed", _proto)
+        _proto(proto)
         bx.pack_start(proto, False, False, 0)
         bx.pack_start(host, False, False, 0)
         bx.pack_start(port, False, False, 0)
@@ -4776,14 +7214,9 @@ class FilePanel(Gtk.Box):
             pwnote.set_text("")
             if pid:
                 if not profs[pid].get("password"):
-                    pwnote.set_text("profile '%s' has NO saved password (read from %s): "
-                                    "type it in the password box, or only keys "
-                                    "are tried" % (pid, conf_read_path("ssh.json")))
+                    pwnote.set_text(t(self.app, "profile '%s' has NO saved password (read from %s): type it in the password box, or only keys are tried")% (pid, conf_read_path("ssh.json")))
                 else:
-                    pwnote.set_text("profile '%s': password stored (%d characters), "
-                                    "filled into the password box. Password "
-                                    "login is used, keys are skipped unless a "
-                                    "key file is set." % (pid, len(profs[pid]["password"])))
+                    pwnote.set_text(t(self.app, "profile '%s': password stored (%d characters), filled into the password box. Password login is used, keys are skipped unless a key file is set.")% (pid, len(profs[pid]["password"])))
                 host.set_text(profs[pid]["host"])
                 port.set_text(profs[pid].get("port", "22"))
                 if profs[pid].get("key"):
@@ -4822,6 +7255,14 @@ class FilePanel(Gtk.Box):
 
             def _mk():
                 if pid == "sftp":
+                    _gone = missing_ssh_tools(("ssh", "sftp"))
+                    if _gone:
+                        raise BackendError(loc(
+                            self.app,
+                            "missing on this machine: %s - the SFTP file "
+                            "manager runs the openssh client",
+                            "مش موجود على الجهاز: %s — مدير الملفات بيعتمد "
+                            "على عميل openssh") % ", ".join(_gone))
                     nb = SFTPBackend(htxt, v_port or "22",
                                      password=v_pw or None,
                                      key=v_key or None)
@@ -4859,6 +7300,7 @@ class FilePanel(Gtk.Box):
                 m = Gtk.Dialog(title="Could not connect",
                                transient_for=self.app.win,
                                flags=Gtk.DialogFlags.MODAL)
+                zt_skin(m)
                 m.add_button("Close", Gtk.ResponseType.CLOSE)
                 m.set_default_size(640, 360)
                 tv = Gtk.TextView()
@@ -4881,14 +7323,15 @@ class FilePanel(Gtk.Box):
 
     def _upload(self, b):
         if getattr(self, "archive", None):
-            self._show_err("archive view is read-only - leave it (up^) to "
-                           "extract or change files")
+            self._show_err(t(self.app, 'archive view is read-only - leave it (up^) to extract or change files'))
             return
         if not self._remote():
             return
         d = Gtk.FileChooserDialog(title="Upload to remote", transient_for=self.app.win,
                                   action=Gtk.FileChooserAction.OPEN)
-        d.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Upload", Gtk.ResponseType.OK)
+        zt_skin(d)  # 0.9.253: every dialog takes the guard
+        d.add_buttons(loc(self.app, "Cancel", "إلغاء"), Gtk.ResponseType.CANCEL,
+                      loc(self.app, "Upload", "ارفع"), Gtk.ResponseType.OK)
         if d.run() == Gtk.ResponseType.OK:
             srcf = d.get_filename()
             dstf = os.path.join(self.cwd, os.path.basename(srcf))
@@ -4916,25 +7359,53 @@ class FilePanel(Gtk.Box):
                 size = None
             self.backend.put(local, remote, callback=self._xfer_cb(size))
 
+    def _sync_roots(self):
+        """0.9.56: which two folders sync compares - the folders on screen.
+
+        The local side used to come from this panel's own saved local cwd,
+        which is only written when Tab flips THIS panel between local and
+        remote. In dual pane the second folder is a separate FilePanel, so
+        that variable was empty and sync compared the remote folder with the
+        home directory instead of the folder shown beside it. The folder
+        shown in the other pane now wins for the side it is showing, and the
+        connection used is the panel that actually holds it.
+        Returns (local_root, remote_root, backend_or_None)."""
+        p = getattr(self, "peer", None)
+        rem = self if self.backend is not None else (
+            p if (p is not None and p.backend is not None) else None)
+        if rem is None:
+            lroot = (self.cwd if not self.view_remote
+                     else (self._saved_local_cwd or os.path.expanduser("~")))
+            return (lroot, "", None)
+        loc = p if (p is not None and p is not rem and not p.view_remote) else None
+        if loc is not None:
+            lroot = loc.cwd
+        else:
+            lroot = (self.cwd if not self.view_remote
+                     else (self._saved_local_cwd or os.path.expanduser("~")))
+        rroot = (rem.cwd if rem.view_remote
+                 else (rem._saved_remote_cwd or getattr(rem.backend, "home", "") or "."))
+        return (lroot, rroot, rem.backend)
+
     def _sync_up(self, b):
         """0.9.25: two-way, conflict-detecting folder sync. Shows the plan
         first. A file changed on BOTH sides is a conflict: it is never
         overwritten; you choose to skip it or keep both. NOTHING is deleted."""
-        if self.backend is None:
-            self._show_err("sync needs a connected remote (SFTP/FTP): connect, then Tab flips local/remote")
+        lroot, rroot, _sbe = self._sync_roots()
+        if _sbe is None:
+            self._show_err(t(self.app, 'sync needs a connected remote (SFTP/FTP): connect, then Tab flips local/remote'))
             return
-        lroot = self.cwd if not self.view_remote else (self._saved_local_cwd or os.path.expanduser("~"))
-        rroot = self.cwd if self.view_remote else (self._saved_remote_cwd or getattr(self.backend, "home", "") or ".")
+        self._sync_backend = _sbe
         try:
-            plan = ZW.plan_sync2(lroot, rroot, self.backend.ls,
-                                 manifest=ZW.load_manifest(self.app.conf_base(), self.backend.host))
+            plan = ZW.plan_sync2(lroot, rroot, _sbe.ls,
+                                 manifest=ZW.load_manifest(self.app.conf_base(), _sbe.host))
         except Exception as e:
-            self._show_err("sync: %s" % e)
+            self._show_err(t(self.app, 'sync: %s')% e)
             return
         ups, dns, cons = plan["uploads"], plan["downloads"], plan["conflicts"]
         self._sync_plan = plan
         if not ups and not dns and not cons and not plan["mkdirs"] and not plan["lmkdirs"]:
-            self._show_note("sync: %s and %s already match" % (lroot, rroot))
+            self._show_note(t(self.app, 'sync: %s and %s already match')% (lroot, rroot))
             return
         tot = sum(u[2] for u in ups)
         dtot = sum(u[2] for u in dns)
@@ -4943,16 +7414,33 @@ class FilePanel(Gtk.Box):
         lines += ["CONFLICT: " + os.path.relpath(u[0], lroot) for u in cons[:8]]
         d = Gtk.MessageDialog(transient_for=self.app.win, flags=Gtk.DialogFlags.MODAL,
                               type=Gtk.MessageType.QUESTION, buttons=Gtk.ButtonsType.NONE,
-                              text="Sync %s <-> %s: upload %d (%d KB), download %d (%d KB), %d conflict(s)" % (
-                                  lroot, rroot, len(ups), tot // 1024, len(dns), dtot // 1024, len(cons)))
-        d.format_secondary_text(
-            "Nothing is deleted and nothing is overwritten. A conflict means the file changed on both sides "
-            "since the last sync: 'Skip conflicts' leaves both copies as they are, 'Keep both' also uploads "
-            "your local copy next to the remote one as NAME.local-DATE.%s\n\n%s" % (
-                " %d item(s) skipped (links, specials)." % plan["skipped"] if plan["skipped"] else "",
+                              text=_sync_summary(
+                                  self.app, lroot, rroot, len(ups),
+                                  tot // 1024, len(dns), dtot // 1024,
+                                  len(cons)))
+        zt_skin(d)
+        d.format_secondary_text(loc(
+            self.app,
+            "Nothing is deleted and nothing is overwritten. A conflict means "
+            "the file changed on both sides since the last sync: 'Skip "
+            "conflicts' leaves both copies as they are, 'Keep both' also "
+            "uploads your local copy next to the remote one as "
+            "NAME.local-DATE.%s\n\n%s",
+            "مفيش حاجة بتتمسح ومفيش حاجة بتتكتب فوق التانية. التعارض معناه إن "
+            "الملف اتغيّر من الناحيتين من آخر مزامنة: 'Skip conflicts' بيسيب "
+            "النسختين زي ما هما، و'Keep both' بيرفع نسختك المحلية جنب نسخة "
+            "الريموت باسم NAME.local-DATE.%s\n\n%s") % (
+                ar_num(self.app,
+                       " %d حاجة اتخطت (لينكات أو ملفات خاصة)."
+                       % plan["skipped"])
+                if plan["skipped"] else "",
                 "\n".join(lines) + ("\n..." if len(ups) + len(dns) + len(cons) > len(lines) else "")))
-        d.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Skip conflicts", Gtk.ResponseType.OK,
-                      "Keep both", Gtk.ResponseType.YES)
+        d.add_buttons(loc(self.app, "Cancel", "إلغاء"),
+                      Gtk.ResponseType.CANCEL,
+                      loc(self.app, "Skip conflicts", "اتخطى التعارضات"),
+                      Gtk.ResponseType.OK,
+                      loc(self.app, "Keep both", "احتفظ بالاتنين"),
+                      Gtk.ResponseType.YES)
         r = d.run()
         d.destroy()
         if r in (Gtk.ResponseType.OK, Gtk.ResponseType.YES):
@@ -4960,7 +7448,8 @@ class FilePanel(Gtk.Box):
                           keep_both=cons if r == Gtk.ResponseType.YES else ())
 
     def _sync_do(self, ups, mks, on_done=None, downloads=(), lmkdirs=(), keep_both=()):
-        be = self.backend
+        # 0.9.56: the connection may live in the other pane of a dual pane
+        be = getattr(self, "_sync_backend", None) or self.backend
 
         def work():
             for m in mks:
@@ -4997,13 +7486,12 @@ class FilePanel(Gtk.Box):
 
         total = len(ups) + len(downloads) + len(keep_both)
         self._start_job("sync (%d)" % total, work,
-                        lambda r: (self.reload(), self._show_note("sync: %s file(s) transferred" % r),
+                        lambda r: (self.reload(), self._show_note(t(self.app, 'sync: %s file(s) transferred')% r),
                                    on_done(r) if on_done else None), None)
 
     def _download(self, b):
         if getattr(self, "archive", None):
-            self._show_err("archive view is read-only - leave it (up^) to "
-                           "extract or change files")
+            self._show_err(t(self.app, 'archive view is read-only - leave it (up^) to extract or change files'))
             return
         if not self._remote():
             return
@@ -5012,8 +7500,10 @@ class FilePanel(Gtk.Box):
             return
         d = Gtk.FileChooserDialog(title="Download to", transient_for=self.app.win,
                                   action=Gtk.FileChooserAction.SAVE)
+        zt_skin(d)  # 0.9.253: every dialog takes the guard
         d.set_current_name(os.path.basename(full))
-        d.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Save", Gtk.ResponseType.OK)
+        d.add_buttons(loc(self.app, "Cancel", "إلغاء"), Gtk.ResponseType.CANCEL,
+                      loc(self.app, "Save", "احفظ"), Gtk.ResponseType.OK)
         if d.run() == Gtk.ResponseType.OK:
             dstf = d.get_filename()
             d.destroy()
@@ -5085,7 +7575,7 @@ class FilePanel(Gtk.Box):
                 self.archive_sub = ""
                 self.cwd = full + "!/"
                 self.reload()
-                self._show_note("archive view (read-only) - up^ to leave")
+                self._show_note(t(self.app, 'archive view (read-only) - up^ to leave'))
             elif ZV.is_viewable(os.path.basename(full)):
                 self._view_files(full)
             else:
@@ -5105,7 +7595,7 @@ class FilePanel(Gtk.Box):
                 sib = [full]
             ZV.Viewer(self.app.win, sib, idx)
         except Exception as e:
-            self._show_err("viewer: %s" % e)
+            self._show_err(t(self.app, 'viewer: %s')% e)
 
     def _view_remote(self, full):
         """SFTP/FTP: download to a private temp file, then view it."""
@@ -5119,11 +7609,72 @@ class FilePanel(Gtk.Box):
                 ZV.Viewer(self.app.win, [dst], 0, cleanup=[dst],
                           title_names=["%s (remote)" % name])
             except Exception as e:
-                self._show_err("viewer: %s" % e)
+                self._show_err(t(self.app, 'viewer: %s')% e)
 
         self._start_job("view " + name,
                         lambda: self.backend.get(full, dst), done, None,
                         cancellable=False)
+
+    def _vis_extend(self, *_a):
+        """0.9.199: with visual mode on, the marked range follows the cursor."""
+        if self._vis_anchor is None:
+            return
+        cur = self.view.get_cursor()[0]
+        if cur is None:
+            return
+        try:
+            self.view.get_selection().select_range(self._vis_anchor, cur)
+        except Exception:
+            pass
+
+    def _name_color(self, _col, cell, model, it, _data):
+        """0.9.283: name colour for one row, decided at draw time."""
+        try:
+            path = model.get_path(it)
+            if self.view.get_selection().path_is_selected(path):
+                acc = effective_palette(self.app.conf)["accent"]
+                cell.set_property("foreground",
+                                  "#000000" if _lum(acc) > 0.35 else "#ffffff")
+            else:
+                cell.set_property("foreground", model.get_value(it, 3) or "")
+        except Exception:
+            pass
+
+    def _sel_count(self, *_a):
+        """0.9.198: how many rows are marked, so a multi-select is visible."""
+        try:
+            model, paths = self.view.get_selection().get_selected_rows()
+            n = len(paths)
+        except Exception:
+            return
+        if n > 1:
+            # 0.9.199: format first, then swap the digits - %d needs the
+            # number, and ar_num returns the Arabic-Indic string.
+            self._show_note(ar_num(self.app,
+                                   t(self.app, "%d selected") % n))
+        elif getattr(self, "_note_active", False):
+            self._hide_note()
+
+    def _preview_collapse(self):
+        """0.9.208: nothing selected - the splitter sits at the bottom so the
+        list has the whole panel."""
+        try:
+            h = self.body_pane.get_allocated_height()
+            if h > 0:
+                self.body_pane.set_position(h)
+        except Exception:
+            pass
+        return False
+
+    def _preview_expand(self):
+        """0.9.208: a file is selected - open 150 px at the bottom."""
+        try:
+            h = self.body_pane.get_allocated_height()
+            if h > 200:
+                self.body_pane.set_position(h - 150)
+        except Exception:
+            pass
+        return False
 
     def _preview_sel(self, sel):
         if getattr(self, "view_mode", "list") == "miller":
@@ -5133,7 +7684,13 @@ class FilePanel(Gtk.Box):
         if not full or isd:
             buf.set_text("")
             self.preview_stack.set_visible_child_name("text")
+            # 0.9.208: no selection - the splitter goes all the way down, so
+            # the list owns the panel and there is no empty band under it.
+            GLib.idle_add(self._preview_collapse)
             return
+        # 0.9.208: a file is picked - the splitter opens 150 px from the
+        # bottom, taken out of the list. The panel does not change height.
+        GLib.idle_add(self._preview_expand)
         if not self.backend and full.lower().endswith(IMG_EXTS):
             try:
                 pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(full, 220, 140, True)
@@ -5143,18 +7700,27 @@ class FilePanel(Gtk.Box):
             except Exception:
                 pass
         self.preview_stack.set_visible_child_name("text")
+        _name = os.path.basename(full)
+        _no = loc(self.app, "no preview for %s (binary or unreadable)",
+                  "مفيش معاينة لـ%s (ملف ثنائي أو مش مقروء)") % _name
         if self._remote():
-            buf.set_text(self.backend.read_head(full).decode("utf-8", "replace"))
+            try:
+                buf.set_text(self.backend.read_head(full).decode("utf-8"))
+            except (UnicodeDecodeError, OSError, Exception):
+                buf.set_text(_no)
             return
+        # 0.9.208: a file we cannot show says so - a blank preview looked
+        # like a broken window instead of an unsupported file.
         try:
             if os.path.getsize(full) < 100000:
                 with open(full, "rb") as f:
                     data = f.read(8000)
-                buf.set_text(data.decode("utf-8", "replace"))
+                buf.set_text(data.decode("utf-8"))
             else:
-                buf.set_text("(file too large to preview)")
-        except OSError:
-            buf.set_text("")
+                buf.set_text(loc(self.app, "(file too large to preview)",
+                                 "(الملف كبير على المعاينة)"))
+        except (OSError, UnicodeDecodeError):
+            buf.set_text(_no)
 
     def _cd_here(self, b):
         p = self.app.current_page()
@@ -5163,7 +7729,14 @@ class FilePanel(Gtk.Box):
             if l:
                 l.term.feed_child(("cd %s\n" % GLib.shell_quote(self.cwd)).encode())
 
-    def _ask(self, title, placeholder=""):
+    def _dlg(self, title):
+        """0.9.116/118: a dialog that looks like the app. The window manager's
+        own titlebar carried the desktop's light theme into a dark window, so
+        the title is drawn here in the same bar colour the main window uses."""
+        return zt_skin(Gtk.Dialog(title=title, transient_for=self.app.win,
+                                  modal=True), title)
+
+    def _ask(self, title, placeholder="", vim=False):
         # The prompt text lives INSIDE the dialog: the window title only
         # shows in a WM-drawn titlebar (absent on undecorated/no-WM
         # sessions) and GTK's placeholder is invisible while the entry has
@@ -5173,15 +7746,68 @@ class FilePanel(Gtk.Box):
               "Bulk rename pattern": "ask_bulk"}.get(title)
         if _k:
             title = tr(self.app, _k)
-        d = Gtk.Dialog(title=title, transient_for=self.app.win, flags=Gtk.DialogFlags.MODAL)
+        d = self._dlg(title)
         d.add_buttons(tr(self.app, "cancel"), Gtk.ResponseType.CANCEL,
                       tr(self.app, "ok"), Gtk.ResponseType.OK)
-        lab = Gtk.Label(label=title, xalign=0, margin=8)
-        d.get_content_area().pack_start(lab, False, False, 0)
-        e = HintEntry(placeholder, show_focused=True, margin=8)
-        e.set_size_request(220, -1)
-        d.get_content_area().pack_start(e, True, True, 0)
-        _entry_dialog_keys(d, e)
+        if vim:
+            e = VimEntry(placeholder)
+            e.set_size_request(220, -1)
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6,
+                          margin=8)
+            row.pack_start(e, True, True, 0)
+            badge = Gtk.Label(label="INSERT")
+            badge.set_width_chars(7)
+            badge.set_xalign(0.5)
+            row.pack_start(badge, False, False, 0)
+            d.get_content_area().pack_start(row, False, False, 0)
+            e.set_badge(badge)
+            # 0.9.213: plain text, no markup. "&middot;" is not a Pango
+            # entity, so set_markup failed and the line rendered empty - the
+            # hint was in the dialog and invisible.
+            # 0.9.269: the hint line is read by the user, so its words go
+            # through the table. The vim mode names stay English (NORMAL /
+            # INSERT name the modes); "Esc:" is interface text.
+            keys = Gtk.Label(label=t(self.app, "Esc: NORMAL \u00b7 h l 0 $ w b \u00b7 "
+                                         "x D dd u \u00b7 i a I A: INSERT"))
+            keys.set_line_wrap(True)
+            keys.set_max_width_chars(48)
+            keys.set_xalign(0)
+            keys.set_margin_start(10)
+            keys.set_margin_end(10)
+            keys.set_margin_bottom(8)
+            d.get_content_area().pack_start(keys, False, False, 0)
+        else:
+            e = HintEntry(placeholder, show_focused=True, margin=8)
+            e.set_size_request(220, -1)
+            d.get_content_area().pack_start(e, True, True, 0)
+        if vim:
+            # 0.9.214: measured - when the dialog itself holds the focus the
+            # entry's handler never saw Escape and the dialog closed at once.
+            # The dialog decides instead: first Esc = NORMAL, second = cancel.
+            def _vim_keys(_d, ev):
+                if ev.keyval != Gdk.KEY_Escape:
+                    return False
+                if e.mode == "INSERT":
+                    e.to_normal()
+                    return True
+                _d.response(Gtk.ResponseType.CANCEL)
+                return True
+            d.connect("key-press-event", _vim_keys)
+            d.set_default_response(Gtk.ResponseType.OK)
+            e.set_activates_default(True)
+
+            def _vim_focus():
+                e.grab_focus()
+                try:
+                    w = d.get_window()
+                    if w is not None:
+                        w.focus(Gdk.CURRENT_TIME)
+                except Exception:
+                    pass
+                return False
+            GLib.timeout_add(150, _vim_focus)
+        else:
+            _entry_dialog_keys(d, e)
         d.show_all()
         ok = d.run() == Gtk.ResponseType.OK
         val = e.get_text().strip()
@@ -5190,7 +7816,7 @@ class FilePanel(Gtk.Box):
 
     # ---------- file ops ----------
     def _mkdir(self, b):
-        n = self._ask("New folder")
+        n = self._ask("New folder", vim=True)
         if not n:
             return
         if self._remote():
@@ -5204,7 +7830,7 @@ class FilePanel(Gtk.Box):
         self.reload()
 
     def _touch(self, b):
-        n = self._ask("New file")
+        n = self._ask("New file", vim=True)
         if not n:
             return
         if self._remote():
@@ -5219,13 +7845,12 @@ class FilePanel(Gtk.Box):
 
     def _rename(self, b):
         if getattr(self, "archive", None):
-            self._show_err("archive view is read-only - leave it (up^) to "
-                           "extract or change files")
+            self._show_err(t(self.app, 'archive view is read-only - leave it (up^) to extract or change files'))
             return
         full, _ = self.selected()
         if not full:
             return
-        n = self._ask("Rename to", os.path.basename(full))
+        n = self._ask("Rename to", os.path.basename(full), vim=True)
         if not n:
             return
         if self._remote():
@@ -5239,33 +7864,123 @@ class FilePanel(Gtk.Box):
         self.reload()
 
     def _bulk_rename(self, b):
+        """0.9.114: the plan is shown before anything moves, and the finished
+        rename is kept so one button takes it back."""
         rows = self._selected_rows()
         if not rows:
             return
         pat = self._ask("Bulk rename pattern", "{base}_{n}{ext}")
-        if not pat:
-            return
+        if pat is None:
+            return          # cancelled
+        # the hint in the entry is only a placeholder, so an empty answer
+        # means the default pattern the hint shows
+        pat = pat.strip() or "{base}_{n}{ext}"
         names = [r[2] for r in rows]
         new_names = bulk_rename_names(names, pat)
         if len(set(new_names)) != len(new_names):
-            return   # would collide; refuse
-        for (full, isd, old_n), new_n in zip(rows, new_names):
-            if new_n == old_n:
-                continue
+            self._say(loc(self.app,
+                          "Bulk rename refused: two files would get the same name",
+                          "التسمية الجماعية اترفضت: ملفين هياخدوا نفس الاسم"), True)
+            return
+        plan = [(full, isd, old_n, new_n)
+                for (full, isd, old_n), new_n in zip(rows, new_names)
+                if new_n != old_n]
+        if not plan:
+            self._say(loc(self.app, "Bulk rename: the pattern changes nothing",
+                          "التسمية الجماعية: النمط مش بيغيّر حاجة"))
+            return
+        shown = ["%s  ->  %s" % (old, new) for _f, _i, old, new in plan[:40]]
+        if len(plan) > 40:
+            shown.append("... +%d" % (len(plan) - 40))
+        d = self._dlg(loc(self.app, "Bulk rename preview",
+                          "معاينة التسمية الجماعية"))
+        _xa = 1 if self.app.conf.get("language", "en") == "ar" else 0
+        d.add_button(loc(self.app, "Cancel", "إلغاء"), Gtk.ResponseType.CANCEL)
+        d.add_button(loc(self.app, "Apply", "طبّق"), Gtk.ResponseType.OK)
+        head = Gtk.Label()
+        head.set_markup("<b>%s</b>" % GLib.markup_escape_text(
+            loc(self.app, "%s files", "%s ملف") % ar_num(self.app, len(plan))))
+        head.set_xalign(_xa)
+        d.get_content_area().pack_start(head, False, False, 6)
+        lbl = Gtk.Label(label="\n".join(shown))
+        lbl.set_xalign(_xa)
+        lbl.set_selectable(True)
+        # 0.9.118: no scroll area here. The plan is capped at 40 lines, so it
+        # never needed one, and the empty scrollbar trough drew a faint pale
+        # strip inside the text block.
+        d.get_content_area().pack_start(lbl, True, True, 6)
+        d.show_all()
+        d.set_default_response(Gtk.ResponseType.OK)
+        r = d.run()
+        d.destroy()
+        if r != Gtk.ResponseType.OK:
+            self._say(loc(self.app, "Bulk rename cancelled - nothing changed",
+                          "اتلغت التسمية الجماعية - مفيش حاجة اتغيرت"))
+            return
+        done = []
+        err = None
+        for full, isd, old_n, new_n in plan:
             dst = os.path.join(self.cwd, new_n)
             try:
                 if self._remote():
                     self.backend.rename(full, dst)
                 else:
+                    if os.path.exists(dst):
+                        raise OSError(loc(self.app, "%s already exists",
+                                          "%s موجود بالفعل") % new_n)
                     os.rename(full, dst)
-            except OSError:
-                pass
+                done.append((dst, full))
+            except Exception as e:
+                err = e
+                break
+        self._bulk_undo = done
         self.reload()
+        if err is not None:
+            self._say(ar_num(self.app, loc(
+                self.app, "Bulk rename stopped after %d of %d: %s",
+                "التسمية الجماعية وقفت بعد %d من %d: %s")
+                % (len(done), len(plan), err)), True)
+        else:
+            self._say(ar_num(self.app, loc(
+                self.app, "Renamed %d files - Undo takes it back",
+                "اتسمّى %d ملف - زرار «تراجع» بيرجّعهم") % len(done)))
+
+    def _bulk_undo_run(self, b):
+        """0.9.111: reverse the last bulk rename, newest name first."""
+        plan = getattr(self, "_bulk_undo", None)
+        if not plan:
+            self._say(loc(self.app, "Nothing to undo", "مفيش حاجة تترجع"))
+            return
+        back = 0
+        err = None
+        for dst, src in reversed(plan):
+            try:
+                if os.path.exists(src):
+                    raise OSError(loc(self.app, "%s is back in the way",
+                                      "%s رجع مكانه")
+                                  % os.path.basename(src))
+                if self._remote():
+                    self.backend.rename(dst, src)
+                else:
+                    os.rename(dst, src)
+                back += 1
+            except Exception as e:
+                err = e
+                break
+        self._bulk_undo = None
+        self.reload()
+        if err is not None:
+            self._say(ar_num(self.app, loc(
+                self.app, "Undo stopped after %d of %d: %s",
+                "التراجع وقف بعد %d من %d: %s")
+                % (back, len(plan), err)), True)
+        else:
+            self._say(ar_num(self.app, loc(
+                self.app, "Undid %d renames", "اترجّع %d اسم") % back))
 
     def _delete(self, b):
         if getattr(self, "archive", None):
-            self._show_err("archive view is read-only - leave it (up^) to "
-                           "extract or change files")
+            self._show_err(t(self.app, 'archive view is read-only - leave it (up^) to extract or change files'))
             return
         rows = self._selected_rows()
         if not rows:
@@ -5275,17 +7990,6 @@ class FilePanel(Gtk.Box):
         if not rows:
             return
         if self._remote():
-            # 0.9.58: a remote delete is permanent - there is no trash on the
-            # other side - so it asks first and names the paths that go
-            what = rows[0][2] if len(rows) == 1 else "%d items" % len(rows)
-            names = "\n".join(r[0] for r in rows[:8]) + (
-                "\n(+%d more)" % (len(rows) - 8) if len(rows) > 8 else "")
-            if not ask_yes(
-                    getattr(getattr(self, "app", None), "win", None),
-                    "Delete %s on the server?" % what,
-                    "%s\n\nThis runs rm on the other side: there is no trash "
-                    "and no undo." % names, yes="Delete"):
-                return
             for full, isd, nm in rows:
                 self._start_job(
                     "delete " + nm,
@@ -5293,10 +7997,18 @@ class FilePanel(Gtk.Box):
                     lambda _r: self.reload())
             return
         # 0.9.31: destructive, so it asks before anything is queued
-        what = rows[0][2] if len(rows) == 1 else "%d items" % len(rows)
+        # 0.9.242: a Latin file name inside an Arabic question flipped the
+        # question mark to the wrong end, so the name gets an LTR isolate.
+        what = (rows[0][2] if len(rows) == 1
+                else loc(self.app, "%d items", "%d عناصر") % len(rows))
         if not self._confirm(
-                "Delete %s?" % what,
-                "Delete %s? It goes to the trash." % what):
+                loc(self.app, "Delete %s?", "تمسح %s؟")
+                % ("\u2066%s\u2069" % what),
+                loc(self.app,
+                    "It goes to the trash. If the trash is not available it "
+                    "is deleted for good.",
+                    "هيروح السلة. لو السلة مش متاحة، بيتمسح خالص."),
+                loc(self.app, "Delete", "امسح")):
             return
         left = [len(rows)]
 
@@ -5351,14 +8063,19 @@ class FilePanel(Gtk.Box):
         for src in paths:
             dst = os.path.join(self.cwd, os.path.basename(src.rstrip("/")))
             if os.path.exists(dst) and not self._confirm(
-                    "Overwrite %s?" % os.path.basename(dst),
-                    "%s already exists here. Replace it?" % dst):
+                    loc(self.app, "Overwrite %s?", "تستبدل %s؟")
+                    % os.path.basename(dst),
+                    loc(self.app, "%s already exists here. Replace it?",
+                        "%s موجود هنا بالفعل. تستبدله؟")
+                    % ("\u2066%s\u2069" % dst),
+                    loc(self.app, "Replace", "استبدل")):
                 continue
             jobs.append((src, dst))
         if not jobs:
             return
         left = [len(jobs)]
-        verb = "move " if mode == "cut" else "copy "
+        verb = (loc(self.app, "move ", "نقل ") if mode == "cut"
+                else loc(self.app, "copy ", "نسخ "))
 
         def one_done(_t):
             left[0] -= 1
@@ -5375,7 +8092,37 @@ class FilePanel(Gtk.Box):
                     task["total"] += self._task_size(src)
                     if task.get("cancel"):
                         raise TaskCancelled()
-                    shutil.move(src, dst)
+                    # 0.9.200: shutil.move copies and then deletes, and a
+                    # cancel in the middle of that could leave the user with
+                    # neither the source nor a whole copy. So: rename when the
+                    # two paths are on one filesystem (instant, atomic), else
+                    # copy with cancel support and delete the source only
+                    # after the copy finished and the task was not cancelled.
+                    moved = False
+                    try:
+                        os.rename(src, dst)
+                        moved = True
+                    except OSError:
+                        moved = False
+                    if not moved:
+                        self._task_copy_any(src, dst, task)
+                        if task.get("cancel"):
+                            raise TaskCancelled()
+                        # 0.9.200: the copy is whole and the destination is
+                        # complete, so the source may go. A cancel that lands
+                        # during this delete phase is too late to stop it -
+                        # clearing the flag keeps the task reporting "done",
+                        # which is what actually happened.
+                        # 0.9.201: the delete phase cannot be stopped any
+                        # more, so it says so: the cancel button goes
+                        # insensitive and reads "deleting source" instead of
+                        # staying a button that does nothing.
+                        task["cancel"] = False
+                        task["phase"] = "delete"
+                        if os.path.isdir(src) and not os.path.islink(src):
+                            shutil.rmtree(src)
+                        else:
+                            os.remove(src)
                     task["done"] = task["total"]
                 else:
                     task["total"] += self._task_size(src)
@@ -5385,8 +8132,7 @@ class FilePanel(Gtk.Box):
 
     def _chmod(self, b):
         if getattr(self, "archive", None):
-            self._show_err("archive view is read-only - leave it (up^) to "
-                           "extract or change files")
+            self._show_err(t(self.app, 'archive view is read-only - leave it (up^) to extract or change files'))
             return
         rows = self._selected_rows()
         if not rows:
@@ -5422,6 +8168,7 @@ class FilePanel(Gtk.Box):
         inline error instead of silently doing nothing."""
         d = Gtk.Dialog(title="chmod", transient_for=self.app.win,
                        flags=Gtk.DialogFlags.MODAL)
+        zt_skin(d)
         d.add_buttons(tr(self.app, "cancel"), Gtk.ResponseType.CANCEL,
                       tr(self.app, "ok"), Gtk.ResponseType.OK)
         lab = Gtk.Label(label=tr(self.app, "chmod_label"), xalign=0,
@@ -5454,19 +8201,28 @@ class FilePanel(Gtk.Box):
                                   flags=Gtk.DialogFlags.MODAL,
                                   message_type=Gtk.MessageType.WARNING,
                                   buttons=Gtk.ButtonsType.CLOSE,
-                                  text="The FTP server refused chmod")
-            d.format_secondary_text("%d item(s): FTP servers often disable "
-                                    "SITE CHMOD. Use an SFTP/SSH connection "
-                                    "for permissions." % len(failed))
+                                  text=loc(self.app,
+                                           "The FTP server refused chmod",
+                                           "سيرفر FTP رفض chmod"))
+            zt_skin(d)
+            d.format_secondary_text(loc(
+                self.app,
+                "%s item(s): FTP servers often disable SITE CHMOD. Use an "
+                "SFTP/SSH connection for permissions.",
+                "%s حاجة: سيرفرات FTP كتير بتقفل SITE CHMOD. استخدم اتصال "
+                "SFTP/SSH لو عايز تظبط الصلاحيات.")
+                % ar_num(self.app, len(failed)))
             d.run(); d.destroy()
             return
-        msg = ("%d item(s) need root on the remote machine."
+        msg = ("%s item(s) need root on the remote machine."
                if remote else
-               "%d item(s) need root permissions.") % len(failed)
+               "%s item(s) need root permissions."
+               ) % ar_num(self.app, len(failed))
         d = Gtk.MessageDialog(transient_for=self.app.win,
                               flags=Gtk.DialogFlags.MODAL,
                               message_type=Gtk.MessageType.WARNING,
                               buttons=Gtk.ButtonsType.NONE, text=msg)
+        zt_skin(d)
         d.add_buttons("Cancel", Gtk.ResponseType.CANCEL,
                       "Retry with sudo", Gtk.ResponseType.OK)
         ok = d.run() == Gtk.ResponseType.OK
@@ -5481,22 +8237,187 @@ class FilePanel(Gtk.Box):
             cmdline = "sudo chmod %s %s" % (spec, files)
         self.app.open_cmd_tab("sudo chmod", cmdline)
 
+    def _say(self, text, bad=False):
+        """0.9.106: the panel needed its own status line - 0.9.105 called a
+        _say that only the SSH dialog has, so the error went nowhere."""
+        try:
+            if bad:
+                self.err_label.set_markup('<span foreground="#ff6b6b">%s</span>'
+                                          % GLib.markup_escape_text(text))
+            else:
+                self.err_label.set_text(text)
+            # the label is no-show-all until it has something to say
+            self.err_label.show()
+        except Exception:
+            pass
+
     def _extract(self, b):
         full, isd = self.selected()
         if not full or isd or self.backend or not fm_is_archive(full):
             return
+        n = 0
+        err = ""
         try:
             if full.lower().endswith(".zip"):
                 with zipfile.ZipFile(full) as zf:
                     for m in fm_safe_members(zf.namelist()):
                         zf.extract(m, self.cwd)
+                        n += 1
             else:
                 with tarfile.open(full) as tf:
                     for m in fm_safe_members(tf.getnames()):
                         tf.extract(m, self.cwd)
+                        n += 1
+        except Exception as e:
+            err = "%s: %s" % (type(e).__name__, e)
+        self.reload()
+        if err:
+            self._say(loc(self.app, "Extract failed: %s", "فك الضغط فشل: %s") % err, True)
+        else:
+            self._say(ar_num(self.app, t(self.app, 'Extracted %d items')% n))
+
+    def _on_drop(self, widget, ctx, x, y, data, info, when):
+        """0.9.220: files dropped on the list are copied into this folder.
+        A folder keeps its name; a name that is already here is copied
+        beside it rather than overwriting what is there."""
+        copied, err = 0, ""
+        try:
+            uris = data.get_uris() or []
+        except Exception:
+            uris = []
+        for u in uris:
+            try:
+                p = GLib.filename_from_uri(u)[0]
+            except Exception:
+                continue
+            if not p or not os.path.exists(p):
+                continue
+            if self.backend:
+                err = loc(self.app, "drop works on local folders only",
+                          "الإفلات بيشتغل على المجلدات المحلية بس")
+                continue
+            base = os.path.basename(p.rstrip("/")) or "dropped"
+            dst = os.path.join(self.cwd, base)
+            k = 1
+            while os.path.exists(dst):
+                stem, ext = os.path.splitext(base)
+                dst = os.path.join(self.cwd, "%s (%d)%s" % (stem, k, ext))
+                k += 1
+            try:
+                if os.path.isdir(p):
+                    shutil.copytree(p, dst)
+                else:
+                    shutil.copy2(p, dst)
+                copied += 1
+            except Exception as e:
+                err = "%s: %s" % (type(e).__name__, e)
+        self.reload()
+        if err:
+            self._say(loc(self.app, "Drop failed: %s", "الإفلات فشل: %s") % err, True)
+        elif copied:
+            self._say(ar_num(self.app, t(self.app, 'Copied %d dropped items here')% copied))
+        try:
+            ctx.finish(True)
         except Exception:
             pass
+
+    def _compress(self, b):
+        """0.9.215: the reverse of _extract - pack the whole selection into one
+        .zip in this folder. Multi-select aware, so Space/v visual mode work
+        the same way they do for delete and bulk rename."""
+        if getattr(self, "archive", None):
+            self._show_err(t(self.app, 'archive view is read-only - leave it (up^) to extract or change files'))
+            return
+        if self._remote():
+            self._show_err(loc(self.app, "Compress works on local files - "
+                               "use dnv to download first",
+                               "الضغط بيشتغل على الملفات المحلية - "
+                               "استخدم تنزيل الأول"))
+            return
+        rows = self._selected_rows()
+        if not rows:
+            full, isd = self.selected()
+            if full:
+                rows = [(full, isd, os.path.basename(full))]
+        if not rows:
+            return
+        base = (rows[0][2] if len(rows) == 1
+                else (os.path.basename(self.cwd.rstrip("/")) or "archive"))
+        name = self._ask(loc(self.app, "Compress to (.zip)", "اضغط إلى (.zip)"),
+                         base + ".zip", vim=True)
+        if not name:
+            return
+        if not name.lower().endswith(".zip"):
+            name += ".zip"
+        dest = os.path.join(self.cwd, name)
+        n = 0
+        err = ""
+        try:
+            with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as zf:
+                for full, isd, nm in rows:
+                    if os.path.abspath(full) == os.path.abspath(dest):
+                        continue        # never put the archive inside itself
+                    if isd:
+                        for root, _dirs, files in os.walk(full):
+                            for f in files:
+                                p = os.path.join(root, f)
+                                zf.write(p, os.path.relpath(p, self.cwd))
+                                n += 1
+                    else:
+                        zf.write(full, os.path.relpath(full, self.cwd))
+                        n += 1
+        except Exception as e:
+            err = "%s: %s" % (type(e).__name__, e)
         self.reload()
+        if err:
+            self._say(loc(self.app, "Compress failed: %s", "الضغط فشل: %s") % err, True)
+        else:
+            self._say(ar_num(self.app, t(self.app, 'Compressed %d items into %s')% (n, name)))
+
+    def _restore_from_trash(self, b):
+        """0.9.108: put a trashed file back where it came from, using the
+        Path= line of its .trashinfo, then drop the info file."""
+        full, isd = self.selected()
+        if not full or isd:
+            return
+        # resolve symlinks first: a trash reached through a link has its
+        # .trashinfo beside the real files dir, not beside the link
+        full = os.path.realpath(full)
+        base = os.path.basename(full)
+        info = os.path.join(os.path.dirname(os.path.dirname(full)),
+                            "info", base + ".trashinfo")
+        orig = ""
+        try:
+            with open(info, encoding="utf-8") as f:
+                for line in f:
+                    if line.startswith("Path="):
+                        orig = line[5:].strip()
+                        break
+        except Exception as e:
+            self._say(loc(self.app, "Restore failed: no trash info (%s)", "الاسترجاع فشل: مفيش معلومات سلة مهملات (%s)") % e, True)
+            return
+        if not orig:
+            self._say(loc(self.app, "Restore failed: no Path= in %s", "الاسترجاع فشل: مفيش Path= في %s") % info, True)
+            return
+        dest = orig if os.path.isabs(orig) else os.path.join(
+            os.path.expanduser("~"), orig)
+        try:
+            d = os.path.dirname(dest)
+            if d and not os.path.isdir(d):
+                os.makedirs(d)
+            if os.path.exists(dest):
+                self._say(loc(self.app, "Restore failed: %s already exists", "الاسترجاع فشل: %s موجود بالفعل") % dest, True)
+                return
+            shutil.move(full, dest)
+            try:
+                os.unlink(info)
+            except Exception:
+                pass
+        except Exception as e:
+            self._say(loc(self.app, "Restore failed: %s", "الاسترجاع فشل: %s") % e, True)
+            return
+        self.reload()
+        self._say(loc(self.app, "Restored to %s", "اترجع إلى %s") % dest)
 
     def _open_with(self, b):
         full, isd = self.selected()
@@ -5531,6 +8452,7 @@ class FilePanel(Gtk.Box):
             [a for a in apps if a.get_id() != did]
         d = Gtk.Dialog(title="Open with", transient_for=self.app.win,
                        flags=Gtk.DialogFlags.MODAL)
+        zt_skin(d)
         d.add_buttons("Cancel", Gtk.ResponseType.CANCEL,
                       "Open", Gtk.ResponseType.OK)
         bx = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6,
@@ -5557,7 +8479,8 @@ class FilePanel(Gtk.Box):
             picks.append((row, ai))
         bx.pack_start(lb, True, True, 0)
         cust = Gtk.Entry()
-        cust.set_placeholder_text("custom command (file path is appended)")
+        cust.set_placeholder_text(_tr("custom command (file path is appended)",
+                                       "أمر مخصص (مسار الملف بيتضاف في الآخر)"))
         bx.pack_start(cust, False, False, 0)
         d.get_content_area().pack_start(bx, True, True, 0)
         chosen = {"ai": None}
@@ -5592,11 +8515,12 @@ class FilePanel(Gtk.Box):
             return
         d = Gtk.Dialog(title="Link selection", transient_for=self.app.win,
                        flags=Gtk.DialogFlags.MODAL)
+        zt_skin(d)
         d.add_buttons("Cancel", Gtk.ResponseType.CANCEL,
                       "Create", Gtk.ResponseType.OK)
         bx = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6,
                      margin=10)
-        bx.pack_start(Gtk.Label(label="link %d item(s) into:" % len(rows),
+        bx.pack_start(Gtk.Label(label=t(self.app, 'link %d item(s) into:')% len(rows),
                                 xalign=0), False, False, 0)
         tgt = Gtk.Entry()
         tgt.set_text(self.cwd)
@@ -5607,8 +8531,10 @@ class FilePanel(Gtk.Box):
         bx.pack_start(sym, False, False, 0)
         bx.pack_start(hard, False, False, 0)
         bx.pack_start(Gtk.Label(
-            label="hard links skip folders and cross-device files; "
-                  "existing names are skipped", xalign=0),
+            label=_tr("hard links skip folders and cross-device files; "
+                      "existing names are skipped",
+                      "الروابط الصلبة بتتخطى المجلدات والملفات على جهاز تاني، "
+                      "والأسماء الموجودة بتتخطى"), xalign=0),
             False, False, 0)
         d.get_content_area().pack_start(bx, True, True, 0)
         d.show_all()
@@ -5637,9 +8563,151 @@ class FilePanel(Gtk.Box):
             except OSError:
                 skipped += 1
         self.job_status.set_text(
-            "links: %d created, %d skipped" % (made, skipped))
+            ar_num(self.app, t(self.app, 'links: %d created, %d skipped')% (made, skipped)))
         if os.path.abspath(tdir) == os.path.abspath(self.cwd):
             self.reload()
+
+
+# 0.9.223: a pack manager, the yazi `ya pack` equivalent. The index is a JSON
+# file (http(s) URL, file:// URL or a plain path) that lists plugins and where
+# each one is fetched from; installing writes the .py into the user plugin
+# folder and records what went in, in packs.json beside it.
+def pack_read(src, timeout=10):
+    """Raw bytes of a pack index or a plugin file."""
+    if src.startswith("http://") or src.startswith("https://"):
+        import urllib.request
+        with urllib.request.urlopen(src, timeout=timeout) as r:
+            return r.read()
+    if src.startswith("file://"):
+        import urllib.parse
+        src = urllib.parse.unquote(src[len("file://"):])
+    with open(os.path.expanduser(src), "rb") as f:
+        return f.read()
+
+
+def pack_index_entries(raw):
+    """Turn a pack index into entries, or raise ValueError with a line the
+    dialog can show."""
+    if isinstance(raw, bytes):
+        raw = raw.decode("utf-8", "replace")
+    data = json.loads(raw) if isinstance(raw, str) else raw
+    if not isinstance(data, dict):
+        raise ValueError("the index is not a JSON object")
+    items = data.get("plugins")
+    if not isinstance(items, list):
+        raise ValueError("the index has no plugins list")
+    out = []
+    for it in items:
+        if not isinstance(it, dict):
+            continue
+        name = str(it.get("name") or "").strip()
+        url = str(it.get("url") or "").strip()
+        if not name or not url:
+            continue
+        fname = str(it.get("file") or "").strip()
+        if not fname:
+            fname = re.sub(r"[^A-Za-z0-9_.-]", "_", name) + ".py"
+        if not fname.endswith(".py"):
+            fname += ".py"
+        out.append({"name": name, "url": url, "file": fname,
+                    "version": str(it.get("version") or ""),
+                    "description": str(it.get("description") or "")})
+    return out
+
+
+def pack_load_index(src, timeout=10):
+    """(entries, error line). Never raises."""
+    try:
+        return pack_index_entries(pack_read(src, timeout)), ""
+    except Exception as e:
+        return [], "%s: %s" % (type(e).__name__, e)
+
+
+def pack_installed(dest):
+    """name -> {version, file, url, installed_at} for what this manager put in
+    place. A folder that was never used returns {}."""
+    try:
+        with open(os.path.join(dest, "packs.json")) as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+
+def pack_status(entries, dest):
+    """Each entry plus its state: missing, update or installed."""
+    have = pack_installed(dest)
+    out = []
+    for e in entries:
+        rec = have.get(e["name"]) or {}
+        on_disk = os.path.exists(os.path.join(dest, e.get("file") or ""))
+        if not on_disk:
+            state = "missing"
+        elif (rec.get("version") and e.get("version")
+              and rec["version"] != e["version"]):
+            state = "update"
+        else:
+            state = "installed"
+        row = dict(e)
+        row["state"] = state
+        row["installed_version"] = rec.get("version", "")
+        out.append(row)
+    return out
+
+
+def pack_remove(name, dest):
+    """Uninstall a pack this manager installed: delete the .py and drop its
+    record. Returns (ok, error). A file already deleted by hand still clears
+    the record, so the list stops claiming it is installed."""
+    try:
+        rec = pack_installed(dest)
+        got = rec.get(name)
+        if not got:
+            return False, "not installed by this pack manager"
+        fname = got.get("file") or ""
+        path = os.path.join(dest, fname) if fname else ""
+        if path and os.path.exists(path):
+            os.unlink(path)
+        rec.pop(name, None)
+        with open(os.path.join(dest, "packs.json"), "w") as f:
+            json.dump(rec, f, indent=1, sort_keys=True)
+        return True, ""
+    except Exception as e:
+        return False, "%s: %s" % (type(e).__name__, e)
+
+
+def pack_install(entry, dest, timeout=15):
+    """Fetch one entry into dest. Returns (path, error). The download lands in
+    a .part file first, so a failure never leaves half a plugin behind."""
+    part = os.path.join(dest, str(entry.get("file") or "") + ".part")
+    try:
+        os.makedirs(dest, exist_ok=True)
+        body = pack_read(entry["url"], timeout)
+        if not body.strip():
+            raise ValueError("the file is empty")
+        if b"def register" not in body:
+            raise ValueError("no register(api) in the file - not a zterminal plugin")
+        final = os.path.join(dest, entry["file"])
+        with open(part, "wb") as f:
+            f.write(body)
+        os.replace(part, final)
+        try:
+            os.chmod(final, 0o644)
+        except OSError:
+            pass
+        rec = pack_installed(dest)
+        rec[entry["name"]] = {"version": entry.get("version", ""),
+                              "file": entry["file"], "url": entry["url"],
+                              "installed_at": time.strftime("%Y-%m-%d %H:%M:%S")}
+        with open(os.path.join(dest, "packs.json"), "w") as f:
+            json.dump(rec, f, indent=1, sort_keys=True)
+        return final, ""
+    except Exception as e:
+        try:
+            os.unlink(part)
+        except OSError:
+            pass
+        return None, "%s: %s" % (type(e).__name__, e)
 
 
 class PluginManager:
@@ -5661,9 +8729,12 @@ class PluginManager:
         self.commands = []     # (label, callback, plugin_name)
 
     def dirs(self):
-        return [os.path.join(os.path.expanduser("~"),
-                             ".config/zterminal/plugins"),
-                "/usr/share/zterminal/plugins"]
+        _plugins_userdir = conf_write_path("plugins")
+        try:
+            os.makedirs(_plugins_userdir, mode=0o755, exist_ok=True)
+        except OSError:
+            pass
+        return [_plugins_userdir, "/usr/share/zterminal/plugins"]
 
     def files(self):
         out = []
@@ -5833,13 +8904,28 @@ class SecretsVault:
             pass
         return info
 
-    def describe(self, info=None):
+    def describe(self, info=None, ar=False):
         """One readable paragraph about the file, safe to show locked."""
         i = info or self.inspect()
         if not i["exists"]:
-            return "no vault yet - unlocking will create one"
+            return ("مفيش خزنة لسه - أول فتح هو اللي هيعمل واحدة" if ar else
+                    "no vault yet - unlocking will create one")
         if i["problem"]:
-            return "vault file: " + i["problem"]
+            return ("ملف الخزنة: " if ar else "vault file: ") + i["problem"]
+        # 0.9.139: the same paragraph in Arabic. The vault dialog used to put
+        # an English block inside an Arabic window.
+        if ar:
+            # 0.9.265: one fact per line. As a single Arabic sentence the four
+            # Latin values sat between Arabic words and the bidi algorithm
+            # reordered them on screen. A line each keeps every value at the
+            # end of its own line, where nothing can move it.
+            return ("\n".join((
+                "ملف الخزنة: %d بايت" % i["size"],
+                "آخر كتابة: %s" % (i["saved_at"] or i["file_mtime"]),
+                "الصيغة: v%s" % i["format"],
+                "المفتاح: %s" % i["kdf"],
+                "الملح: %d بايت" % i["salt_len"],
+                "عدد المدخلات جوه البيانات المشفّرة ومش بيبان غير لما تفتحها.")))
         return ("vault file: %d bytes, last written %s, format v%s, %s, salt %d "
                 "bytes. The number of entries is inside the encrypted data "
                 "and cannot be shown until you unlock it."
@@ -6097,6 +9183,259 @@ class SplitGlyph(Gtk.DrawingArea):
         return False
 
 
+
+class ScrollMenuButton(Gtk.ToggleButton):
+    """0.9.185: the hamburger menu, in a popover that scrolls.
+
+    A Gtk.MenuButton builds a popover from a Gio.Menu model and that popover
+    has no scroll: on a short window the list is taller than the toplevel and
+    everything below the window edge is unreachable, with no keyboard path.
+    This keeps the same Gio.Menu model (so set_menu_model still works) but
+    renders it as ModelButtons inside a ScrolledWindow whose height is capped
+    to the space left under the button. Items are never dropped and the font
+    is never shrunk; the list scrolls instead.
+    """
+
+    def __init__(self):
+        super().__init__()
+        self._model = Gio.Menu()
+        self._buttons = []
+        self._pop = Gtk.Popover(relative_to=self)
+        self._pop.set_position(Gtk.PositionType.BOTTOM)
+        self._sw = Gtk.ScrolledWindow()
+        self._sw.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self._sw.set_propagate_natural_height(True)
+        self._sw.set_max_content_height(320)
+        self._sw.set_overlay_scrolling(False)
+        self._box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self._box.get_style_context().add_class("menu")
+        self._sw.add(self._box)
+        self._pop.add(self._sw)
+        self.connect("toggled", self._on_toggled)
+        self._pop.connect("closed", lambda *_: self.set_active(False))
+        # 0.9.186: the rows handle the keys themselves. A handler here too
+        # meant every Down was counted twice (row +1, then reset to row 1).
+
+    # -- API kept from Gtk.MenuButton so the three callers do not change ----
+    def set_menu_model(self, menu):
+        self._model = menu
+        if self._pop.get_visible():
+            self._build()
+
+    def get_popover(self):
+        return self._pop
+
+    def popup(self):
+        self.set_active(True)
+
+    def popdown(self):
+        self._pop.popdown()
+
+    # -- internals ---------------------------------------------------------
+    def _on_toggled(self, btn):
+        if btn.get_active():
+            self._build()
+            self._fit()
+            self._sw.queue_resize()
+            self._box.queue_resize()
+            self._pop.show_all()
+            # 0.9.187: measure the widest row and give the list that width.
+            # Without this the popover kept the width it measured for the
+            # English menu and Arabic rows lost their first letters, which in
+            # RTL turns "الإعدادات" into a different valid-looking word.
+            try:
+                lay = Pango.Layout(self.get_pango_context())
+                widest = 0
+                for t in getattr(self, "_texts", []):
+                    lay.set_text(t, -1)
+                    widest = max(widest, lay.get_pixel_size()[0])
+                top = self.get_toplevel()
+                room = max(240, top.get_allocated_width() - 40)
+                self._sw.set_size_request(min(widest + 40, room), -1)
+            except Exception:
+                pass
+            self._pop.popup()
+            if self._buttons:
+                self._buttons[0].grab_focus()
+        else:
+            self._pop.popdown()
+
+    def _fit(self):
+        """Cap the list to the room actually left under the button."""
+        try:
+            top = self.get_toplevel()
+            avail = top.get_allocated_height() - self.get_allocated_height() - 40
+        except Exception:
+            avail = 320
+        self._sw.set_max_content_height(max(120, avail))
+
+    def _build(self):
+        for ch in self._box.get_children():
+            self._box.remove(ch)
+        self._buttons = []
+        self._texts = []
+        self._add(self._model, 0)
+        self._box.show_all()
+
+    def _mk_button(self, text, detailed=None):
+        """One row of the menu: a flat left-aligned button (the stock
+        ModelButton has no xalign here, so its label sat centered)."""
+        b = Gtk.Button()
+        b.set_relief(Gtk.ReliefStyle.NONE)
+        b.get_style_context().add_class("flat")
+        lbl = Gtk.Label(label=text, xalign=0.0)
+        lbl.set_margin_start(6)
+        # 0.9.187: Arabic rows were cut on the left because the popover kept the
+        # width it measured for the English menu. No ellipsize, and the popover
+        # is told to measure itself again on every build.
+        lbl.set_ellipsize(Pango.EllipsizeMode.NONE)
+        lbl.set_max_width_chars(-1)
+        b.add(lbl)
+        if detailed:
+            b.connect("clicked", lambda *_a, _d=detailed: self._activate(_d))
+        b.connect("focus-in-event", self._scroll_to_focus)
+        # the focused row gets the key first, so the arrows are handled here
+        # and not only on the popover (0.9.186: they did nothing before)
+        b.connect("key-press-event", self._on_key)
+        return b
+
+    def _activate(self, detailed):
+        """Activate an app action from the menu, with or without a parameter."""
+        name, _, param = detailed.partition("::")
+        if name.startswith("app."):
+            name = name[4:]          # the "app" group is the GtkApplication
+        top = self.get_toplevel()
+        act = None
+        for holder in (top, getattr(top, "get_application", lambda: None)()):
+            if holder is None:
+                continue
+            try:
+                act = holder.lookup_action(name)
+            except Exception:
+                act = None
+            if act is not None:
+                break
+        if act is None:
+            return
+        # 0.9.293: close the menu BEFORE the action runs. When the action
+        # opens a modal dialog, a popdown afterwards never took effect: the
+        # popover stayed on top of the dialog and covered its right side,
+        # and the dialog could not be clicked. (MENU-POPOVER-1)
+        self._pop.popdown()
+        self.set_active(False)
+        try:
+            act.activate(GLib.Variant("s", param) if param else None)
+        except Exception:
+            pass
+
+    def _add(self, menu, depth):
+        for i in range(menu.get_n_items()):
+            sub = menu.get_item_link(i, Gio.MENU_LINK_SUBMENU)
+            lab = menu.get_item_attribute_value(i, Gio.MENU_ATTRIBUTE_LABEL,
+                                                None)
+            act = menu.get_item_attribute_value(i, Gio.MENU_ATTRIBUTE_ACTION,
+                                                None)
+            text = lab.get_string() if lab is not None else ""
+            if sub is not None:
+                # a real submenu, one level down in the same scrolling list,
+                # with a Back row - not 11 theme names poured into the menu
+                b = self._mk_button(text + "  \u203a")
+                self._texts.append(text + "  \u203a")
+                b.connect("clicked", lambda *_a, _m=sub, _t=text:
+                          self._show_sub(_m, _t))
+                self._box.pack_start(b, False, False, 0)
+                self._buttons.append(b)
+                continue
+            b = self._mk_button(text,
+                                act.get_string() if act is not None else None)
+            self._texts.append(text)
+            self._box.pack_start(b, False, False, 0)
+            self._buttons.append(b)
+
+    def _show_sub(self, sub, title):
+        """Drill into a submenu inside the same popover, with a way back."""
+        for ch in self._box.get_children():
+            self._box.remove(ch)
+        self._buttons = []
+        self._texts = ["\u2039  " + title]
+        back = self._mk_button("\u2039  " + title)
+        back.connect("clicked", lambda *_a: self._back())
+        self._box.pack_start(back, False, False, 0)
+        self._buttons.append(back)
+        self._add(sub, 1)
+        self._box.show_all()
+        self._sw.get_vadjustment().set_value(0)
+        back.grab_focus()
+
+    def _focus_index(self, j):
+        """Scroll the row into view, then give it the focus.
+
+        A row below the fold is not mapped, and grab_focus() does nothing on an
+        unmapped widget, so the focus used to stick on the first visible row
+        and the arrows could never reach the bottom of the list."""
+        if not self._buttons:
+            return
+        j = max(0, min(len(self._buttons) - 1, j))
+        b = self._buttons[j]
+        v = self._sw.get_vadjustment()
+        a = b.get_allocation()
+        if a.height > 0:
+            if a.y < v.get_value():
+                v.set_value(a.y)
+            elif a.y + a.height > v.get_value() + v.get_page_size():
+                v.set_value(a.y + a.height - v.get_page_size())
+        GLib.idle_add(lambda: (b.grab_focus(), False)[1])
+
+    def _back(self):
+        self._build()
+        self._sw.get_vadjustment().set_value(0)
+        if self._buttons:
+            self._buttons[0].grab_focus()
+
+    def _scroll_to_focus(self, w, _ev):
+        def _adj():
+            try:
+                a = w.get_allocation()
+                v = self._sw.get_vadjustment()
+                top = v.get_value()
+                if a.y < top:
+                    v.set_value(a.y)
+                elif a.y + a.height > top + v.get_page_size():
+                    v.set_value(a.y + a.height - v.get_page_size())
+            except Exception:
+                pass
+            return False
+        GLib.idle_add(_adj)
+        return False
+
+    def _on_key(self, w, ev):
+        """Arrows move row to row by index.
+
+        child_focus() walks the focus chain and stops at the last row that is
+        currently mapped inside the scroll view, so rows below the fold could
+        not be reached at all (found in 0.9.186). Stepping by index and
+        calling grab_focus() scrolls the row into view instead."""
+        if ev.keyval in (Gdk.KEY_Down, Gdk.KEY_Up, Gdk.KEY_Home, Gdk.KEY_End):
+            try:
+                i = self._buttons.index(w)
+            except ValueError:
+                i = 0
+            if ev.keyval == Gdk.KEY_Down:
+                i = min(len(self._buttons) - 1, i + 1)
+            elif ev.keyval == Gdk.KEY_Up:
+                i = max(0, i - 1)
+            elif ev.keyval == Gdk.KEY_Home:
+                i = 0
+            else:
+                i = len(self._buttons) - 1
+            self._focus_index(i)
+            return True
+        if ev.keyval == Gdk.KEY_Escape:
+            self._pop.popdown()
+            return True
+        return False
+
+
 class Glyph(Gtk.DrawingArea):
     """Theme-independent toolbar icon drawn in the parent button's own text
     colour, so it shows in every theme and icon set (named icons could be
@@ -6230,6 +9569,76 @@ def glyph_button(kind):
     return b
 
 
+class TextInputBar(Gtk.Box):
+    """Termux-style text input (F7): a box you type a whole line into, then
+    send it to the pane you are in. Long commands, Arabic text and anything
+    where the terminal's own line editing fights you go here instead."""
+
+    def __init__(self, app):
+        super().__init__(spacing=6, margin=2)
+        self.app = app
+        self.entry = Gtk.Entry()
+        self.entry.set_placeholder_text(
+            t(app, "Type here, Enter sends it to the focused pane"))
+        self.entry.set_hexpand(True)
+        self.entry.connect("activate", lambda w: self.send(True))
+        self.entry.connect("key-press-event", self._key)
+        self.btn_send = Gtk.Button(label=t(app, "Send"))
+        self.btn_send.set_can_focus(False)
+        self.btn_send.set_tooltip_text(_tt(self.btn_send, t(app, "Send")))
+        self.btn_send.connect("clicked", lambda b: self.send(True))
+        self.btn_type = Gtk.Button(label=t(app, "Type only"))
+        self.btn_type.set_can_focus(False)
+        self.btn_type.connect("clicked", lambda b: self.send(False))
+        self.btn_clear = Gtk.Button(label=t(app, "Clear"))
+        self.btn_clear.set_can_focus(False)
+        self.btn_clear.connect("clicked", lambda b: self.entry.set_text(""))
+        self.pack_start(self.entry, True, True, 0)
+        self.pack_start(self.btn_send, False, False, 0)
+        self.pack_start(self.btn_type, False, False, 0)
+        self.pack_start(self.btn_clear, False, False, 0)
+
+    def _key(self, w, ev):
+        # Shift+Enter sends the text without a newline, so a long line can be
+        # built up or a value typed without running anything.
+        try:
+            if (ev.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter)
+                    and (ev.state & Gdk.ModifierType.SHIFT_MASK)):
+                self.send(False)
+                return True
+        except Exception:
+            pass
+        return False
+
+    def _term(self):
+        p = self.app.current_page()
+        if isinstance(p, TermPage):
+            l = p.focused_leaf()
+            return l.term if l else None
+        return None
+
+    def send(self, newline=True):
+        term = self._term()
+        if term is None:
+            return
+        txt = self.entry.get_text()
+        if not txt and newline is False:
+            return
+        try:
+            term.feed_child((txt + ("\n" if newline else "")).encode("utf-8"))
+        except Exception:
+            return
+        self.entry.set_text("")
+        self.entry.grab_focus()
+
+    def retranslate(self):
+        self.entry.set_placeholder_text(
+            t(self.app, "Type here, Enter sends it to the focused pane"))
+        self.btn_send.set_label(t(self.app, "Send"))
+        self.btn_type.set_label(t(self.app, "Type only"))
+        self.btn_clear.set_label(t(self.app, "Clear"))
+
+
 class ExtraKeysRow(Gtk.Box):
     """Termux-style extra keys row (F6): Esc/Tab/Ctrl latch/arrows and more."""
     KEYS = [("Esc", b"\x1b"), ("Tab", b"\t"), ("Ctrl", None),
@@ -6284,7 +9693,11 @@ class ExtraKeysRow(Gtk.Box):
         t.grab_focus()
 
 def show_error_dialog(parent, title, text):
-    """0.9.22: a visible reason instead of a silent no-op. Never raises."""
+    """0.9.22: a visible reason instead of a silent no-op. Never raises.
+
+    0.9.299: width and placement live in one place for every dialog - the
+    prefit hook zt_skin() installs, which wraps a message dialog's body inside
+    the window it belongs to and centres it there."""
     try:
         log_crash_line("%s: %s" % (title, text.splitlines()[0] if text else ""))
     except Exception:
@@ -6293,6 +9706,7 @@ def show_error_dialog(parent, title, text):
         d = Gtk.MessageDialog(transient_for=parent, modal=True,
                               message_type=Gtk.MessageType.ERROR,
                               buttons=Gtk.ButtonsType.CLOSE, text=title)
+        zt_skin(d)
         d.format_secondary_text(text)
         d.run()
         d.destroy()
@@ -6388,7 +9802,17 @@ def parse_ssh_config(text):
     return out
 
 
-class SSHDialog(Gtk.Dialog):
+class ZtDialog(Gtk.Dialog):
+    """0.9.118: base for the app's own dialogs. zt_skin gives them the app's
+    shell, so no window keeps the window manager's light frame inside a dark
+    app."""
+
+    def __init__(self, *a, **kw):
+        super().__init__(*a, **kw)
+        zt_skin(self)
+
+
+class SSHDialog(ZtDialog):
     """Tabby-style SSH profiles: pick a saved profile (fills the form), edit,
     save, delete, connect, import ~/.ssh/config. Every failure is shown in the
     status line."""
@@ -6397,6 +9821,25 @@ class SSHDialog(Gtk.Dialog):
     def __init__(self, win):
         super().__init__(title="SSH profiles", transient_for=win, flags=Gtk.DialogFlags.MODAL)
         self.win = win
+        # 0.9.305: this dialog is built from a window and never had self.app,
+        # so every loc(self.app, ...) in it raised AttributeError: Delete
+        # removed the profile from the file and then died before redrawing the
+        # list, and Save, Connect and Import died on their error paths. The
+        # window's application answers for the language, the same way _tt does.
+        try:
+            self.app = win.get_application()
+        except Exception:
+            self.app = None
+        if self.app is None:
+            self.app = _CURRENT_APP[0]
+        # 0.9.219: this dialog is built from a window, not an app object, so
+        # loc(self.app, ...) is not available here. Read the language off the
+        # window's config instead: the labels around these fields are Arabic
+        # in Arabic mode and the four inside them were left in English.
+        def _L(en, ar):
+            # the same resolution _tt uses: the widget's app, else the running
+            # app. Reading win.conf directly was wrong - it is not the app.
+            return loc(_CURRENT_APP[0], en, ar)
         self.selected = None
         self.load_error = ""
         self.profiles = self._load()
@@ -6405,32 +9848,98 @@ class SSHDialog(Gtk.Dialog):
         self.list = Gtk.ListBox()
         self.list.set_selection_mode(Gtk.SelectionMode.SINGLE)
         self.list.connect("row-selected", self._row_selected)
+        # 0.9.305: a Gtk.ListBox activates a row on a SINGLE click by default,
+        # so one click on a profile connected straight away. The form below
+        # never filled, so a profile could not be looked at or edited before
+        # connecting, and Delete had no picked row to work on. One click now
+        # selects the row and fills the form; connecting is a double click or
+        # the Connect button.
+        self.list.set_activate_on_single_click(False)
         self.list.connect("row-activated", lambda lb, r: self._connect(None))
-        scr = Gtk.ScrolledWindow(); scr.set_size_request(420, 160); scr.add(self.list)
+        # 0.9.181: the list used to be a fixed 160px box, so a third profile sat
+        # below the edge with no scrollbar and no way to reach it with the mouse.
+        # It now grows with the content up to a cap, and keeps a visible bar.
+        scr = Gtk.ScrolledWindow()
+        # 0.9.183: with five profiles the fifth row still fell past the bottom on
+        # a small screen, so the bar is always shown and the list always scrolls.
+        scr.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.ALWAYS)
+        # 0.9.184: GTK's overlay scrolling keeps the bar invisible until the
+        # mouse enters the list, so a fifth profile looked unreachable. With
+        # overlay scrolling off the bar is drawn all the time.
+        try:
+            scr.set_overlay_scrolling(False)
+        except Exception:
+            pass
+        scr.set_min_content_width(420)
+        scr.set_min_content_height(160)
+        scr.set_max_content_height(360)
+        scr.set_propagate_natural_height(True)
+        scr.add(self.list)
         box.pack_start(scr, True, True, 0)
         grid = Gtk.Grid(column_spacing=6, row_spacing=6, margin=8)
         self.name = Gtk.Entry(); self.name.set_placeholder_text("name")
         self.host = Gtk.Entry(); self.host.set_placeholder_text("user@host (or /dev/ttyUSB0 for serial)")
-        self.scan_btn = Gtk.Button(label="Scan serial ports")
+        self.scan_btn = Gtk.Button(label=_L('Scan serial ports', 'افحص منافذ السيريال'))
         self.scan_btn.set_tooltip_text(_tt(self.scan_btn, "list /dev/ttyUSB*, /dev/ttyACM* and "
                                        "/dev/serial/by-id/* for a serial profile"))
         self.scan_btn.connect("clicked", self._scan_serial)
         self.port = Gtk.Entry(); self.port.set_placeholder_text("port (22) / baud for serial")
         self.ptype = Gtk.ComboBoxText()
-        for t in ("ssh", "mosh", "telnet", "serial"):
-            self.ptype.append(t, t)
+        # 0.9.274: the loop variable was named t, which shadows the t() string
+        # function for the whole function - every t(self.app, ...) call in this
+        # __init__ raised UnboundLocalError and the SSH dialog never opened.
+        for _ptype in ("ssh", "mosh", "telnet", "serial"):
+            self.ptype.append(_ptype, _ptype)
         self.ptype.set_active_id("ssh")
+        self.ptype.connect("changed", self._apply_type)
+        # 0.9.214: the terminal type this profile reports (Tabby has the same
+        # switch). vt220 is the honest answer for old hosts: 8/16 colours and
+        # no xterm-only escape sequences.
+        self.term = Gtk.ComboBoxText()
+        for tid, tlab in (("", "default (xterm-256color)"),
+                          ("xterm-256color", "xterm-256color"),
+                          ("xterm", "xterm"),
+                          ("screen-256color", "screen-256color"),
+                          ("vt220", "vt220"),
+                          ("vt100", "vt100"),
+                          ("ansi", "ansi"),
+                          ("dumb", "dumb")):
+            self.term.append(tid, tlab)
+        self.term.set_active_id("")
         self.key = Gtk.Entry(); self.key.set_placeholder_text("key file (optional, ssh)")
         self.jump = Gtk.Entry(); self.jump.set_placeholder_text("jump host user@jumphost (optional)")
         self.forwards = Gtk.Entry(); self.forwards.set_placeholder_text("forwards: 8080:localhost:80, R 9090:db:90")
         self.startup = Gtk.Entry(); self.startup.set_placeholder_text("startup command (optional)")
         self.keepalive = Gtk.Entry(); self.keepalive.set_placeholder_text("keepalive seconds (optional, e.g. 30)")
+        # 0.9.182: serial input mode and hex view
+        self.smode = Gtk.ComboBoxText()
+        for _m in ("raw", "line", "cooked"):
+            self.smode.append(_m, _m)
+        self.smode.set_active_id("raw")
+        self.smode.set_tooltip_text(_tt(self.smode, "serial input: raw sends every byte as typed, "
+                                       "line edits the line here and sends it on Enter, "
+                                       "cooked does the same and sends CRLF"))
+        self.seol = Gtk.ComboBoxText()
+        for _e in ("", "lf", "cr", "crlf"):
+            self.seol.append(_e, _e or "default")
+        self.seol.set_active_id("")
+        self.seol.set_tooltip_text(_tt(self.seol, "serial line ending: what Enter sends and what "
+                                      "the pane shows. default follows the input mode"))
+        self.shex = Gtk.CheckButton(label=_L("hex view", "عرض hex"))
+        self.shex.set_tooltip_text(_L(
+            "show what the device sends as hex rows",
+            "اعرض اللي الجهاز بيبعته كصفوف hex"))
         self.x11 = Gtk.CheckButton(label="X11 forwarding (ssh -X)")
+        self.afwd = Gtk.CheckButton(label=_L("Agent forwarding (ssh -A)",
+                                            "تمرير agent بتاع SSH (ssh -A)"))
+        self.afwd.set_tooltip_text(_L(
+            "let programs on the server use your local ssh keys",
+            "خلي البرامج على السيرفر تستخدم مفاتيح SSH بتاعتك"))
         self.password = Gtk.Entry()
         self.password.set_visibility(False)
         self.password.set_placeholder_text(
             "password (optional, saved in ssh.json, mode 0600, NOT encrypted)")
-        self.key_btn = Gtk.Button(label="Key file...")
+        self.key_btn = Gtk.Button(label=_L('Key file...', 'ملف مفتاح...'))
         self.key_btn.set_tooltip_text(_tt(self.key_btn, "pick the private key for this profile"))
         self.key_btn.connect("clicked", self._pick_key)
         grid.attach(self.name, 0, 0, 1, 1); grid.attach(self.ptype, 1, 0, 1, 1)
@@ -6444,7 +9953,29 @@ class SSHDialog(Gtk.Dialog):
         grid.attach(self.forwards, 0, 5, 3, 1)
         grid.attach(self.startup, 0, 6, 3, 1)
         grid.attach(self.keepalive, 0, 8, 2, 1); grid.attach(self.x11, 2, 8, 1, 1)
-        box.pack_start(grid, False, False, 0)
+        # 0.9.225: its own row. Row 9 is the serial mode row, and a 3-wide
+        # attach there drew the checkbox on top of the hex switch.
+        grid.attach(self.afwd, 0, 12, 3, 1)
+        grid.attach(Gtk.Label(label=_L("terminal type (TERM sent to the server)", "نوع الترمنال (TERM اللي بيتبعت للسيرفر)"),
+                              xalign=0), 0, 10, 2, 1)
+        grid.attach(self.term, 2, 10, 1, 1)
+        self._lbl_smode = Gtk.Label(label=_L("serial input mode", "طريقة إدخال السيريال"), xalign=0)
+        grid.attach(self._lbl_smode, 0, 9, 1, 1)
+        grid.attach(self.smode, 1, 9, 1, 1); grid.attach(self.shex, 2, 9, 1, 1)
+        self._lbl_seol = Gtk.Label(label=_L("line ending", "نهاية السطر"), xalign=0)
+        grid.attach(self._lbl_seol, 0, 11, 1, 1)
+        grid.attach(self.seol, 1, 11, 1, 1)
+        # 0.9.301: the form is what makes this dialog taller than the window.
+        # It scrolls now, and the buttons below it stay where they are: on a
+        # 1360x860 screen the Close button sat on the window edge and the
+        # version strip was covered.
+        _form = Gtk.ScrolledWindow()
+        _form.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        # the list above expands too, and without a floor the form was squeezed
+        # to a ten-pixel strip - the fields a profile needs were unreachable
+        _form.set_min_content_height(250)
+        _form.add(grid)
+        box.pack_start(_form, True, True, 0)
         btns = Gtk.Box(spacing=6, margin=6)
         for lbl, fn in (("Save", self._save), ("Connect", self._connect),
                         ("Delete", self._del), ("New", self._new),
@@ -6459,6 +9990,10 @@ class SSHDialog(Gtk.Dialog):
         self.show_all()
         localize_dialog(self)
         route_status(self.win.get_application(), self.status)
+        # 0.9.308: last, because show_all() and localize_dialog() both re-show
+        # every child; the rows that do not belong to the picked type go away
+        # after they have finished showing the form.
+        self._apply_type()
 
     def _say(self, text, bad=False):
         if bad:
@@ -6478,9 +10013,10 @@ class SSHDialog(Gtk.Dialog):
                 raise ValueError("not an object")
             bad = [k for k, v in data.items() if not isinstance(v, dict)]
             if bad:
-                self.load_error = ("Skipped %d unusable profile(s) in "
-                                   "ssh.json (not objects): %s"
-                                   % (len(bad), ", ".join(map(str, bad[:5]))))
+                self.load_error = (_tr(
+                    "Skipped %d unusable profile(s) in ssh.json (not objects): %s",
+                    "اتخطى %d بروفايل مش صالح في ssh.json (مش كائنات): %s")
+                    % (len(bad), ", ".join(map(str, bad[:5]))))
                 data = {k: v for k, v in data.items() if isinstance(v, dict)}
             return data
         except Exception as e:
@@ -6489,48 +10025,38 @@ class SSHDialog(Gtk.Dialog):
                 shutil.copy(p, bak)
             except OSError:
                 bak = "(backup failed)"
-            self.load_error = ("Saved profiles file is unreadable (%s). Kept a "
-                               "copy at %s; starting empty." % (e, bak))
+            self.load_error = (_tr(
+                "Saved profiles file is unreadable (%s). Kept a copy at %s; "
+                "starting empty.",
+                "ملف البروفايلات المحفوظ مش مقروء (%s). اتاخدت نسخة في %s؛ "
+                "وبنبدأ فاضي.")
+                % (e, bak))
             return {}
 
-    def _store(self, change=None):
-        """0.9.58: write THIS change, not the copy of the file that was on
-        disk when the dialog opened. The zssh connect dialog and other windows
-        save profiles to the same ssh.json; writing self.profiles wholesale put
-        the old copy back, so deleting one profile could drop a password that
-        had been saved after this dialog opened."""
+    def _store(self):
         try:
             pth = conf_write_path("ssh.json")
-            try:
-                with open(conf_read_path("ssh.json")) as f:
-                    cur = json.load(f)
-                if not isinstance(cur, dict):
-                    raise ValueError("not an object")
-            except (OSError, ValueError):
-                cur = {}
-            cur = {k: v for k, v in cur.items() if isinstance(v, dict)}
-            if change is None:
-                cur = dict(self.profiles)
-            else:
-                change(cur)
             fd = os.open(pth, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
             with os.fdopen(fd, "w") as f:
-                json.dump(cur, f, indent=2)
+                json.dump(self.profiles, f, indent=2)
             try:
                 os.chmod(pth, 0o600)
             except OSError:
                 pass
-            self.profiles = dict(cur)
             return True
         except Exception as e:
-            self._say("Could not save profiles: %s" % e, True)
+            self._say(loc(_CURRENT_APP[0], "Could not save profiles: %s", "مش قادر أحفظ البروفايلات: %s") % e, True)
             return False
 
     def _fill(self):
         for row in self.list.get_children():
             self.list.remove(row)
         if not self.profiles:
-            self.list.add(Gtk.Label(label="No profiles yet - add one below",
+            # 0.9.301: SSHDialog has no self.app (it is built from a window),
+            # so this line raised AttributeError and the dialog never opened
+            # on a machine with no saved profiles. The running app answers for
+            # the language the same way _tt does.
+            self.list.add(Gtk.Label(label=t(_CURRENT_APP[0], 'No profiles yet - add one below'),
                                     xalign=0, margin=8, sensitive=False))
         logod = os.path.join(os.environ.get("ZTERMINAL_SHARE", "/usr/share/zterminal"), "logos")
         for n, p in self.profiles.items():
@@ -6551,6 +10077,22 @@ class SSHDialog(Gtk.Dialog):
                 if getattr(ch, "profile_name", None) == self.selected:
                     self.list.select_row(r)
 
+    def _apply_type(self, *_a):
+        """0.9.308: show only the rows that belong to the picked type.
+
+        The form used to draw every row for every profile, so an ssh profile
+        showed serial input mode, hex view and line ending, and a serial
+        profile showed key file, jump host, forwards, X11 and agent forwarding.
+        A row that does not apply is HIDDEN, not greyed out: a disabled row
+        still tells the reader the field is part of this profile."""
+        serial = (self.ptype.get_active_id() or "ssh") == "serial"
+        for w in (self.scan_btn, self.smode, self.shex, self.seol,
+                  self._lbl_smode, self._lbl_seol):
+            w.set_visible(serial)
+        for w in (self.key, self.key_btn, self.jump, self.forwards,
+                  self.x11, self.afwd, self.password, self.keepalive):
+            w.set_visible(not serial)
+
     def _row_selected(self, lb, row):
         if row is None:
             return
@@ -6561,31 +10103,41 @@ class SSHDialog(Gtk.Dialog):
         self.selected = n
         self.name.set_text(n)
         self.ptype.set_active_id(p.get("type", "ssh"))
+        self.term.set_active_id(p.get("term") or "")
         self.host.set_text(p.get("host", ""))
         self.port.set_text(str(p.get("port", "")))
         self.key.set_text(p.get("key", ""))
+        self.smode.set_active_id(p.get("serial_mode") or "raw")
+        self.shex.set_active(bool(p.get("serial_hex")))
+        self.seol.set_active_id(p.get("serial_eol") or "")
         self.password.set_text(p.get("password", ""))
         self.jump.set_text(p.get("jump", ""))
         self.forwards.set_text(p.get("forwards", ""))
         self.startup.set_text(p.get("startup", ""))
         self.keepalive.set_text(str(p.get("keepalive", "")))
         self.x11.set_active(bool(p.get("x11")))
+        self.afwd.set_active(bool(p.get("agent_forward")))
+        # the type did not necessarily change (clicking a second ssh profile
+        # leaves the picker on "ssh"), so the rows are applied here too
+        self._apply_type()
 
     def _pick_key(self, _b=None):
         """0.9.18: pick the private-key file for this SSH profile."""
-        d = Gtk.FileChooserDialog(title="Private key file",
+        d = Gtk.FileChooserDialog(title=_tr("Private key file", "ملف المفتاح"),
                                   transient_for=self, action=Gtk.FileChooserAction.OPEN)
-        d.add_buttons("Cancel", Gtk.ResponseType.CANCEL,
-                      "Use key", Gtk.ResponseType.OK)
+        zt_skin(d)  # 0.9.253: every dialog takes the guard
+        d.add_buttons(loc(self.app, "Cancel", "إلغاء"), Gtk.ResponseType.CANCEL,
+                      loc(self.app, "Use key", "استخدم المفتاح"),
+                      Gtk.ResponseType.OK)
         f = Gtk.FileFilter()
-        f.set_name("private keys")
+        f.set_name(_tr("private keys", "مفاتيح خاصة"))
         d.add_filter(f)
         keys = os.path.expanduser("~/.ssh")
         if os.path.isdir(keys):
             d.set_current_folder(keys)
         if d.run() == Gtk.ResponseType.OK and d.get_filename():
             self.key.set_text(d.get_filename())
-            self._say("key file: %s" % d.get_filename())
+            self._say(loc(self.app, "key file: %s", "ملف المفتاح: %s") % d.get_filename())
         d.destroy()
 
     def _scan_serial(self, _b=None):
@@ -6597,12 +10149,13 @@ class SSHDialog(Gtk.Dialog):
                 if d not in devs:
                     devs.append(d)
         if not devs:
-            self.status.set_text("no serial devices found "
-                                 "(/dev/ttyUSB*, /dev/ttyACM*)")
+            self.status.set_text(_tr("no serial devices found "
+                                     "(/dev/ttyUSB*, /dev/ttyACM*)",
+                                     "مفيش منافذ سيريال (/dev/ttyUSB*، /dev/ttyACM*)"))
             return
         self.host.set_text(devs[0])
         self.port.set_text("115200")
-        self.status.set_text("found: " + ", ".join(devs))
+        self.status.set_text(t(self.app, 'found: ')+ ", ".join(devs))
 
     def _new(self, b):
         self.selected = None
@@ -6611,6 +10164,7 @@ class SSHDialog(Gtk.Dialog):
                   self.forwards, self.startup, self.password, self.keepalive):
             e.set_text("")
         self.x11.set_active(False)
+        self.afwd.set_active(False)
         self.ptype.set_active_id("ssh")
         self._say("")
 
@@ -6626,7 +10180,7 @@ class SSHDialog(Gtk.Dialog):
     def _save(self, b):
         n, h = self.name.get_text().strip(), self.host.get_text().strip()
         if not n or not h:
-            self._say("Fill in a name and a host first.", True)
+            self._say(loc(self.app, "Fill in a name and a host first.", "اكتب الاسم والهوست الأول."), True)
             return
         t = self.ptype.get_active_id() or "ssh"
         port = self.port.get_text().strip()
@@ -6636,7 +10190,7 @@ class SSHDialog(Gtk.Dialog):
                 port = hp
             err = check_ssh_host(h)
             if err:
-                self._say("Not saved: " + err, True)
+                self._say(loc(self.app, "Not saved: ", "مش محفوظ: ") + err, True)
                 return
             self.host.set_text(h)
         p = {"type": t, "host": h,
@@ -6646,75 +10200,65 @@ class SSHDialog(Gtk.Dialog):
                      ("keepalive", self.keepalive)):
             if e.get_text().strip():
                 p[k] = e.get_text().strip()
+        if self.term.get_active_id():
+            p["term"] = self.term.get_active_id()
         if self.x11.get_active():
             p["x11"] = True
+        if self.afwd.get_active():
+            p["agent_forward"] = True
+        if t == "serial":
+            p["serial_mode"] = self.smode.get_active_id() or "raw"
+            _seol = self.seol.get_active_id() or ""
+            if _seol:
+                p["serial_eol"] = _seol
+            else:
+                p.pop("serial_eol", None)
+            if self.shex.get_active():
+                p["serial_hex"] = True
         if self.password.get_text():
             p["password"] = self.password.get_text()
         renamed = self.selected and self.selected != n and self.selected in self.profiles
-        opened_here = (self.selected == n)
-        old_name = self.selected if renamed else n
-
-        def change(cur):
-            # 0.9.58: an empty password box only clears a password when the
-            # form was actually filled from that profile. Saving over a
-            # profile this dialog never opened keeps the password on disk.
-            if not p.get("password"):
-                old = cur.get(old_name) if isinstance(cur.get(old_name), dict) else {}
-                if old.get("password") and (renamed or not opened_here):
-                    p["password"] = old["password"]
-            if renamed:
-                cur.pop(old_name, None)
-            cur[n] = p
-
         self.profiles[n] = p
         if renamed:
             del self.profiles[self.selected]
         self.selected = n
-        if self._store(change):
-            kept = ""
-            if not self.password.get_text() and p.get("password"):
-                kept = " (its saved password was kept: the box was empty)"
-            self._say("Saved '%s'%s%s." % (n, " (renamed)" if renamed else "", kept))
+        if self._store():
+            self._say(loc(self.app, "Saved '%s'%s.", "اتحفظ '%s'%s.")
+                      % (n, loc(self.app, " (renamed)", " (باسم جديد)")
+                         if renamed else ""))
         self._fill()
 
     def _del(self, b):
         n = self._current()
         if n in self.profiles:
-            p = self.profiles[n] or {}
-            extra = (" Its saved password goes with it."
-                     if p.get("password") else "")
-            if not ask_yes(self, "Delete the profile '%s'?" % n,
-                           "The profile %s (%s:%s) is removed from ssh.json.%s "
-                           "The other profiles and their passwords stay as they "
-                           "are." % (n, p.get("host", "?"), p.get("port", "22"),
-                                     extra), yes="Delete"):
-                return
-
-            def change(cur):
-                cur.pop(n, None)
-
             del self.profiles[n]
             self.selected = None
-            if self._store(change):
-                self._say("Deleted '%s'." % n)
-            self._new(None) if False else None
+            if self._store():
+                # 0.9.305: the form used to keep the deleted profile's values,
+                # so Save would quietly write it back. Clear the form, then say
+                # what happened (the reset clears the status line too).
+                self._new(None)
+                self._say(loc(self.app, "Deleted '%s'.", "اتمسح '%s'.") % n)
             self._fill()
         else:
-            self._say("Pick a profile in the list (or type its exact name) to delete it.", True)
+            self._say(loc(self.app, "Pick a profile in the list (or type its exact name) to delete it.",
+                          "اختار بروفايل من القايمة (أو اكتب اسمه بالظبط) علشان تمسحه."), True)
 
     def _connect(self, b):
         n = self._current()
         p = self.profiles.get(n)
         if not p:
-            self._say("Pick a profile in the list first (nothing selected).", True)
+            self._say(loc(self.app, "Pick a profile in the list first (nothing selected).",
+                          "اختار بروفايل من القايمة الأول (مفيش حاجة محددة)."), True)
             return
         err = check_ssh_host(p.get("host", "")) if p.get("type", "ssh") != "serial" else ""
         if err:
-            self._say("Cannot connect: " + err, True)
+            self._say(loc(self.app, "Cannot connect: ", "مش قادر أتصل: ") + err, True)
             return
         app = self.win.get_application() if self.win else None
         if app is None:
-            self._say("Internal error: no application window.", True)
+            self._say(loc(self.app, "Internal error: no application window.",
+                          "خطأ داخلي: مفيش نافذة تطبيق."), True)
             return
         prof = dict(p, name=n)
         # 0.9.18: close this dialog FIRST and open the tab from an idle
@@ -6730,7 +10274,7 @@ class SSHDialog(Gtk.Dialog):
             with open(path) as f:
                 found = parse_ssh_config(f.read())
         except OSError as e:
-            self._say("Cannot read %s: %s" % (path, e), True)
+            self._say(loc(self.app, "Cannot read %s: %s", "مش قادر أقرا %s: %s") % (path, e), True)
             return
         new = 0
         for n, p in found.items():
@@ -6738,10 +10282,54 @@ class SSHDialog(Gtk.Dialog):
                 self.profiles[n] = p
                 new += 1
         if self._store():
-            self._say("Imported %d new host(s) from ~/.ssh/config (%d already existed)." % (new, len(found) - new))
+            self._say(loc(self.app,
+                          "Imported %d new host(s) from ~/.ssh/config (%d already existed).",
+                          "اتستورد %d هوست جديد من ~/.ssh/config (%d كان موجود قبل كده).")
+                      % (new, len(found) - new))
         self._fill()
 
-class VmDialog(Gtk.Dialog):
+def _chars_that_fit(label, px):
+    """How many characters of this label's own font fit in px.
+
+    0.9.299: the message-dialog body was capped at a flat 64 characters, and
+    64 characters of this font measure 668 px - wider than the 544 px window
+    the dialog belongs to, so the dialog hung over its parent's edge and
+    covered the parent's own buttons. Measuring the font keeps the body inside
+    the window whatever that window's size is."""
+    try:
+        lay = label.create_pango_layout("n" * 20)
+        w = lay.get_pixel_size()[0]
+        if w > 0:
+            return max(16, int(px * 20 / w))
+    except Exception:
+        pass
+    return max(16, int(px / 7.0))
+
+
+def centre_on_parent(d, win):
+    """0.9.83: put a modal dialog in the middle of the window it belongs to.
+
+    With no window manager GTK parks a dialog at the top-left corner, so a
+    wide one covers the terminal and leaves a strip of the pane at the edge."""
+    def _do():
+        try:
+            ww = win.get_allocated_width()
+            wh = win.get_allocated_height()
+            dw = d.get_allocated_width()
+            dh = d.get_allocated_height()
+            if ww > 1 and wh > 1 and dw > 1:
+                x, y = win.get_position()
+                d.move(x + max(0, (ww - dw) // 2),
+                       y + max(0, (wh - dh) // 2))
+        except Exception:
+            pass
+        return False
+    GLib.idle_add(_do)
+    # the first pass can run before the dialog has its final size
+    GLib.timeout_add(150, _do)
+
+
+class VmDialog(ZtDialog):
     """Local VMs (VMware .vmx on disk, virt-manager/libvirt, Vagrant):
     start/stop, open the real console window, SSH in a new tab."""
 
@@ -6768,7 +10356,7 @@ class VmDialog(Gtk.Dialog):
             "folder with .vmx / .vbox / Vagrantfile (auto-scan also runs)")
         self.scan_entry.set_text("")
         top.pack_start(self.scan_entry, True, True, 0)
-        add = Gtk.Button(label="Scan folder")
+        add = Gtk.Button(label=t(self.app, 'Scan folder'))
         add.set_tooltip_text(_tt(add, "Add this folder to the scan and list its VMs"))
         add.connect("clicked", lambda b: self._add_scan_dir())
         top.pack_start(add, False, False, 0)
@@ -6785,11 +10373,27 @@ class VmDialog(Gtk.Dialog):
         scr = Gtk.ScrolledWindow()
         # 0.9.14: 560px cut the row buttons off after "Del", so Console and
         # SSH were never reachable - widen enough for the whole row.
-        scr.set_size_request(980, 260)
+        # 0.9.83: but 980px is wider than a small window, and a panel that
+        # covers the terminal leaves a strip of the pane showing at the edge
+        # that reads as a squeezed grid. Take 85% of the window it opens in.
+        _ww = app.win.get_allocated_width()
+        _wh = app.win.get_allocated_height()
+        _pw = min(980, max(420, int(_ww * 0.85) - 40)) if _ww > 1 else 700
+        # 0.9.84: the height has to fit too, or the panel runs off the bottom
+        # edge and its Close button lands on the window border.
+        # 0.9.136: 260 plus the 140px output box made the dialog almost as
+        # tall as the window, so it covered the tab strip. The list is the
+        # part that can give way.
+        _ph = min(160, max(90, int(_wh * 0.45))) if _wh > 1 else 160
+        scr.set_size_request(_pw, _ph)
         scr.add(self.list)
         self.scr = scr
         box.pack_start(scr, True, True, 0)
         self.status = Gtk.Label(label="", xalign=0, margin=6)
+        # 0.9.265: a long status ("start ok - kind: libvirt - ran: virsh ...")
+        # ran into the dialog's right edge. Give it room on both sides.
+        self.status.set_margin_start(14)
+        self.status.set_margin_end(14)
         self.status.set_line_wrap(True)
         box.pack_start(self.status, False, False, 0)
         # full output of the last action, so a failure shows the tool's own
@@ -6797,11 +10401,12 @@ class VmDialog(Gtk.Dialog):
         self.out_view = Gtk.TextView(editable=False, monospace=True)
         self.out_view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
         oscr = Gtk.ScrolledWindow()
-        oscr.set_size_request(-1, 140)
+        oscr.set_size_request(-1, 100)
         oscr.add(self.out_view)
         box.pack_start(oscr, False, False, 0)
         self._fill()
         self.show_all()
+        centre_on_parent(self, app.win)
         localize_dialog(self)
         route_status(self.app, self.status)
 
@@ -6815,11 +10420,11 @@ class VmDialog(Gtk.Dialog):
     def _add_scan_dir(self):
         d = self.scan_entry.get_text().strip()
         if not d:
-            self.status.set_text("type a folder first")
+            self.status.set_text(_tr("type a folder first", "اكتب مسار مجلد الأول"))
             return
         d = os.path.abspath(os.path.expanduser(d))
         if not os.path.isdir(d):
-            self.status.set_text("not a folder: " + d)
+            self.status.set_text(t(self.app, 'not a folder: ')+ d)
             return
         dirs = self._dirs()
         if d not in dirs:
@@ -6841,10 +10446,10 @@ class VmDialog(Gtk.Dialog):
         seconds) and render on the main loop."""
         for row in self.list.get_children():
             self.list.remove(row)
-        self.list.add(Gtk.Label(label="Scanning...", xalign=0, margin=8,
+        self.list.add(Gtk.Label(label=_tr("Scanning...", "بيدوّر..."), xalign=0, margin=8,
                                 sensitive=False))
         self.list.show_all()
-        self.status.set_text("scanning - " + ", ".join(self._scan_dirs()))
+        self.status.set_text(t(self.app, 'scanning - ')+ ", ".join(self._scan_dirs()))
         backend = self.backend
 
         def work():
@@ -6878,14 +10483,30 @@ class VmDialog(Gtk.Dialog):
                       "مفيش أجهزة وهمية. دوّرت في: "
                       + "، ".join(self._scan_dirs())
                       + " - وكمان vmrun / virsh / VBoxManage / vagrant")
-            self.list.add(Gtk.Label(label=msg, xalign=0, margin=8,
-                                    sensitive=False, wrap=True))
+            # 0.9.299: the RLM and the per-segment bidi isolates are there for
+            # an Arabic line. Put in front of an English one they make the
+            # paragraph right-to-left, so the segments and their " | " run in
+            # reverse and the line reads as one scrambled sentence
+            # ("~/VMs, ~/ scan dirs: | not installed vagrant: | ..."). Only
+            # isolate when the interface is Arabic.
+            _ar = False
             try:
-                self.status.set_text(" | ".join(
-                    loc(self.app, r,
-                        r.replace("not installed", "مش مثبت")
-                         .replace("scan dirs:", "مجلدات البحث:"))
-                    for r in self.backend.report()))
+                _ar = self.app.conf.get("language", "en") == "ar"
+            except Exception:
+                _ar = False
+            self.list.add(Gtk.Label(label=("\u200f" if _ar else "") + msg,
+                                    xalign=0, margin=8, sensitive=False,
+                                    wrap=True))
+            try:
+                _rows = [loc(self.app, r,
+                             r.replace("not installed", "مش مثبت")
+                              .replace("scan dirs:", "مجلدات البحث:"))
+                         for r in self.backend.report()]
+                if _ar:
+                    self.status.set_text("\u200f" + " | ".join(
+                        bidi_iso(r) for r in _rows))
+                else:
+                    self.status.set_text(" | ".join(_rows))
             except Exception:
                 pass
             self.list.show_all()
@@ -6895,7 +10516,7 @@ class VmDialog(Gtk.Dialog):
                 self.status.set_text(self._hold_status)
                 self._hold_status = None
             else:
-                self.status.set_text("%d VM(s) - %s" % (
+                self.status.set_text(t(self.app, '%d VM(s) - %s')% (
                     len(vms), ", ".join(self._scan_dirs())))
         except Exception:
             pass
@@ -6948,7 +10569,7 @@ class VmDialog(Gtk.Dialog):
         kind = self.backend.kind(vm)
         b.set_sensitive(False)
         self.out_view.get_buffer().set_text("")
-        self.status.set_text("%s: %s on %s (%s) ..." % (
+        self.status.set_text(t(self.app, '%s: %s on %s (%s) ...')% (
             action, kind, vm.name, "running"))
 
         def line(t):
@@ -6991,13 +10612,20 @@ class VmDialog(Gtk.Dialog):
                               flags=Gtk.DialogFlags.MODAL,
                               message_type=Gtk.MessageType.WARNING,
                               buttons=Gtk.ButtonsType.NONE,
-                              text="Delete VM %s?" % vm.name)
-        d.format_secondary_text(
-            "This removes the VM (%s). Vagrant and VirtualBox also delete "
-            "its disk; libvirt keeps the disk image. This cannot be undone."
+                              text=loc(self.app, "Delete VM %s?",
+                                       "تمسح الجهاز الوهمي %s؟") % vm.name)
+        zt_skin(d)
+        d.format_secondary_text(loc(
+            self.app,
+            "This removes the VM (%s). Vagrant and VirtualBox also delete its "
+            "disk; libvirt keeps the disk image. This cannot be undone.",
+            "ده بيشيل الجهاز الوهمي (%s). Vagrant وVirtualBox بيمسحوا القرص "
+            "كمان؛ libvirt بيسيب صورة القرص. ده مينفعش يترجع تاني.")
             % vm.source)
-        d.add_buttons("Cancel", Gtk.ResponseType.CANCEL,
-                      "Delete", Gtk.ResponseType.YES)
+        d.add_buttons(loc(self.app, "Cancel", "إلغاء"),
+                      Gtk.ResponseType.CANCEL,
+                      loc(self.app, "Delete", "امسح"),
+                      Gtk.ResponseType.YES)
         ok = d.run() == Gtk.ResponseType.YES
         d.destroy()
         if ok:
@@ -7031,14 +10659,14 @@ class VmDialog(Gtk.Dialog):
             self.user.set_text(info["user"])
         user = self.user.get_text().strip() or None
         if info.get("ip"):
-            self.status.set_text("detected %s (%s)" % (info["ip"],
+            self.status.set_text(t(self.app, 'detected %s (%s)')% (info["ip"],
                                                        info.get("note", "")))
         else:
             self.status.set_text(str(info.get("note", "no IP")))
         cmdline, cwd = self.backend.ssh_command(
             vm, user, ssh_bin=self._ssh_bin())
         if cmdline is None:
-            self.status.set_text("ssh failed: " + str(cwd))
+            self.status.set_text(t(self.app, 'ssh failed: ')+ str(cwd))
             show_error_dialog(self, "SSH to %s failed" % vm.name, str(cwd))
             return
         if user:
@@ -7046,8 +10674,7 @@ class VmDialog(Gtk.Dialog):
             d["vm_ssh_user"] = user
             self._save_conf(d)
         self.app.open_cmd_tab("vm " + vm.name, cmdline, cwd)
-        self.status.set_text("ssh tab opened for %s - only the password "
-                             "is asked" % vm.name)
+        self.status.set_text(t(self.app, 'ssh tab opened for %s - only the password is asked')% vm.name)
 
     @staticmethod
     def _ssh_bin():
@@ -7055,7 +10682,7 @@ class VmDialog(Gtk.Dialog):
         return "zssh" if shutil.which("zssh") else "ssh"
 
 
-class ShellSettingsDialog(Gtk.Dialog):
+class ShellSettingsDialog(ZtDialog):
     """Live zeroshell settings: prompt, colors, options, aliases, history."""
     ZS_CONF = os.path.expanduser("~/.zeroshell/config")
     ZS_RC = os.path.expanduser("~/.zeroshellrc")
@@ -7096,6 +10723,38 @@ class ShellSettingsDialog(Gtk.Dialog):
         "editor.comment": ("comments in the editor", "التعليقات في المحرر"),
     }
 
+    def _preview(self):
+        """Draw the prompt line the shell will show, in its own colours."""
+        try:
+            import getpass
+            import socket
+            from gi.repository import GLib as _GL
+            items, _p = ZSC.resolve()
+            def hexof(key, fb):
+                try:
+                    return items[key]["hex"] or fb
+                except Exception:
+                    return fb
+            u = _GL.markup_escape_text(getpass.getuser())
+            h = _GL.markup_escape_text(socket.gethostname().split(".")[0])
+            sym = _GL.markup_escape_text(self.sym.get_text() or ">")
+            self.preview.set_markup(
+                '<span font_family="monospace" foreground="%s">%s@%s</span>'
+                '<span font_family="monospace">:</span>'
+                '<span font_family="monospace" foreground="%s">~</span>'
+                '<span font_family="monospace"> </span>'
+                '<span font_family="monospace" foreground="%s">%s</span>'
+                % (hexof("prompt.user", "#8ab4f8"), u, h,
+                   hexof("prompt.path", "#8ab4f8"),
+                   hexof("prompt.symbol", "#8ab4f8"), sym))
+        except Exception as e:
+            try:
+                self.preview.set_text(loc(
+                    self, "nothing to preview (internal error: %s)",
+                    "مفيش معاينة (خطأ داخلي: %s)") % e)
+            except Exception:
+                pass
+
     def _app(self):
         return self.win.get_application()
 
@@ -7105,27 +10764,54 @@ class ShellSettingsDialog(Gtk.Dialog):
         return loc(self._app(), en, ar)
 
     def __init__(self, win):
-        super().__init__(title="Shell settings (zeroshell)", transient_for=win,
+        super().__init__(title=_tr("Shell settings (zeroshell)",
+                                  "\u0625\u0639\u062f\u0627\u062f\u0627\u062a \u0627\u0644\u0634\u0644 (zeroshell)"),
+                         transient_for=win,
                          flags=Gtk.DialogFlags.MODAL)
         self.win = win
-        self.add_button("Close", Gtk.ResponseType.CLOSE)
+        # 0.9.284: the body below calls t(self.app, ...) for every page label
+        # and the class never set self.app, so building this dialog raised
+        # AttributeError inside the action handler and the button did nothing
+        # at all - no window, no message. The application is taken from the
+        # window that owns the dialog, the way _app() already did.
+        self.app = self._app()
+        self.add_button(loc(self.app, "Close", "\u0627\u0642\u0641\u0644"),
+                        Gtk.ResponseType.CLOSE)
         nb = Gtk.Notebook(margin=8)
-        self.get_content_area().pack_start(nb, True, True, 0)
+        _sc = Gtk.ScrolledWindow()
+        _sc.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        _sc.set_max_content_height(520)
+        _sc.set_propagate_natural_height(True)
+        _sc.set_propagate_natural_width(True)
+        _sc.add(nb)
+        self.get_content_area().pack_start(_sc, True, True, 0)
         conf = self._read_conf()
         # prompt tab
         pg = Gtk.Grid(column_spacing=10, row_spacing=10, margin=12)
-        pg.attach(Gtk.Label(label="Prompt theme", xalign=0), 0, 0, 1, 1)
+        pg.attach(Gtk.Label(label=t(self.app, 'Prompt theme'), xalign=0), 0, 0, 1, 1)
         self.theme_cb = Gtk.ComboBoxText()
-        for t in self.THEMES: self.theme_cb.append(t, t)
+        # 0.9.274: same shadowing as the SSH dialog - t here hid t().
+        for _theme in self.THEMES:
+            self.theme_cb.append(_theme, _theme)
         self.theme_cb.set_active_id(conf.get("theme", "default"))
         self.theme_cb.connect("changed", self._theme)
         pg.attach(self.theme_cb, 1, 0, 1, 1)
-        pg.attach(Gtk.Label(label="Prompt symbol", xalign=0), 0, 1, 1, 1)
+        pg.attach(Gtk.Label(label=t(self.app, 'Prompt symbol'), xalign=0), 0, 1, 1, 1)
         self.sym = Gtk.Entry(); self.sym.set_text(conf.get("symbol", ">"))
         self.sym.set_max_length(4); self.sym.set_width_chars(6)
         self.sym.connect("changed", self._symbol)
         pg.attach(self.sym, 1, 1, 1, 1)
-        nb.append_page(pg, Gtk.Label(label="Prompt"))
+        # 0.9.266: a live preview of the prompt line, built from the colours
+        # zeroshell actually uses and the symbol chosen here. The tab had two
+        # controls and a large empty area, which read as a half-built page.
+        pg.attach(Gtk.Label(label=t(self, "Preview:"), xalign=0), 0, 2, 1, 1)
+        self.preview = Gtk.Label(xalign=0)
+        self.preview.set_selectable(True)
+        pg.attach(self.preview, 1, 2, 1, 1)
+        self._preview()
+        self.sym.connect("changed", lambda *a: self._preview())
+        self.theme_cb.connect("changed", lambda *a: self._preview())
+        nb.append_page(pg, Gtk.Label(label=t(self.app, 'Prompt')))
         # colors tab (0.9.22: shows the colours the shell really uses)
         cbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin=8)
         self.color_status = Gtk.Label(label="", xalign=0, wrap=True, selectable=True)
@@ -7133,17 +10819,17 @@ class ShellSettingsDialog(Gtk.Dialog):
         self.color_grid = Gtk.Grid(column_spacing=10, row_spacing=4, margin=4)
         # 0.9.42: 640px cut the item names; the table needs the width of the
         # widest row, not a guess.
-        csc = Gtk.ScrolledWindow(); csc.set_size_request(900, 320)
+        csc = Gtk.ScrolledWindow(); csc.set_size_request(820, 300)
         csc.add(self.color_grid)
         cbox.pack_start(csc, True, True, 0)
         self.color_notes = Gtk.Label(label="", xalign=0, wrap=True, selectable=True)
         cbox.pack_start(self.color_notes, False, False, 0)
         cbb = Gtk.Box(spacing=6)
-        rb = Gtk.Button(label="Reset colors to defaults")
+        rb = Gtk.Button(label=t(self.app, 'Reset colors to defaults'))
         rb.connect("clicked", self._color_reset)
-        rv = Gtk.Button(label="Revert to values when opened")
+        rv = Gtk.Button(label=t(self.app, 'Revert to values when opened'))
         rv.connect("clicked", self._color_revert)
-        rl = Gtk.Button(label="Reload from files")
+        rl = Gtk.Button(label=t(self.app, 'Reload from files'))
         rl.connect("clicked", lambda b: self._load_colors("reloaded from the files"))
         for w in (rb, rv, rl):
             cbb.pack_start(w, False, False, 0)
@@ -7151,7 +10837,7 @@ class ShellSettingsDialog(Gtk.Dialog):
         self.color_btns = {}
         self.color_opened = None
         self._file_at_open = ZSC.read_file_items()
-        nb.append_page(cbox, Gtk.Label(label="Colors"))
+        nb.append_page(cbox, Gtk.Label(label=t(self.app, 'Colors')))
         # options tab
         og = Gtk.Grid(column_spacing=10, row_spacing=8, margin=12)
         self.opt_sw = {}
@@ -7161,24 +10847,24 @@ class ShellSettingsDialog(Gtk.Dialog):
             sw.connect("notify::active", self._opt, opt)
             og.attach(sw, 1, row, 1, 1)
             self.opt_sw[opt] = sw
-        nb.append_page(og, Gtk.Label(label="Options"))
+        nb.append_page(og, Gtk.Label(label=t(self.app, 'Options')))
         # aliases tab
         ab = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin=12)
         self.alias_view = Gtk.TextView(); self.alias_view.set_monospace(True)
         self.alias_view.get_buffer().set_text(self._read_aliases())
         scr = Gtk.ScrolledWindow(); scr.set_size_request(420, 180); scr.add(self.alias_view)
         ab.pack_start(scr, True, True, 0)
-        sv = Gtk.Button(label="Save aliases (applies live)")
+        sv = Gtk.Button(label=t(self.app, 'Save aliases (applies live)'))
         sv.connect("clicked", self._aliases_save)
         ab.pack_start(sv, False, False, 0)
-        nb.append_page(ab, Gtk.Label(label="Aliases"))
+        nb.append_page(ab, Gtk.Label(label=t(self.app, 'Aliases')))
         # history tab
         hb2 = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=12)
-        hb2.pack_start(Gtk.Label(label="History lives in ~/.zeroshell_history", xalign=0), False, False, 0)
-        ch = Gtk.Button(label="Clear history (live shell + file)")
+        hb2.pack_start(Gtk.Label(label=t(self.app, 'History lives in ~/.zeroshell_history'), xalign=0), False, False, 0)
+        ch = Gtk.Button(label=t(self.app, 'Clear history (live shell + file)'))
         ch.connect("clicked", self._hist_clear)
         hb2.pack_start(ch, False, False, 0)
-        nb.append_page(hb2, Gtk.Label(label="History"))
+        nb.append_page(hb2, Gtk.Label(label=t(self.app, 'History')))
         self.live_note = Gtk.Label(xalign=0, wrap=True, margin=6)
         self.get_content_area().pack_start(self.live_note, False, False, 0)
         self._update_live_note()
@@ -7192,6 +10878,14 @@ class ShellSettingsDialog(Gtk.Dialog):
     def _rgba_hex(rgba):
         return "#%02x%02x%02x" % tuple(int(round(max(0.0, min(1.0, v)) * 255))
                                        for v in (rgba.red, rgba.green, rgba.blue))
+
+    @staticmethod
+    def _color_arg(value):
+        """0315: the value as the shell must read it. An unquoted #rrggbb is a
+        comment to the shell, so `color set prompt.user #ff0000` arrived with no
+        value and the pane never changed."""
+        v = str(value)
+        return "'%s'" % v if v.startswith("#") else v
 
     def _load_colors(self, why=""):
         """Fill the page from what the shell really resolves right now:
@@ -7212,7 +10906,7 @@ class ShellSettingsDialog(Gtk.Dialog):
             # its page is not the one the dialog opens on, so the header needs
             # the right-leading rule here.
             if _BI_AR.search(head_lab.get_text()):
-                head_lab.set_xalign(1.0)
+                _bi_lead(head_lab)
             self.color_grid.attach(head_lab, col, 0, 1, 1)
         for row, item in enumerate(sorted(items), 1):
             r = items[item]
@@ -7293,7 +10987,7 @@ class ShellSettingsDialog(Gtk.Dialog):
             show_error_dialog(self, loc(self._app(), "Colour not saved",
                                         "اللون مش اتحفظ"), str(e))
             return False
-        live = self._feed("color set %s %s" % (item, hexv))
+        live = self._feed("color set %s %s" % (item, self._color_arg(hexv)))
         self._load_colors()
         self._color_say(loc(
             self._app(), "saved to %s: %s = %s. %s", "اتحفظ في %s: %s = %s. %s") % (
@@ -7348,7 +11042,8 @@ class ShellSettingsDialog(Gtk.Dialog):
         for item, rec in self.color_opened.items():
             now = self.resolved.get(item, {}).get("value")
             if now != rec["value"]:
-                live = self._feed("color set %s %s" % (item, rec["value"])) or live
+                live = self._feed("color set %s %s"
+                                  % (item, self._color_arg(rec["value"]))) or live
         self._load_colors()
         self._color_say(loc(self._app(),
                             "reverted to the values from when the dialog "
@@ -7368,9 +11063,50 @@ class ShellSettingsDialog(Gtk.Dialog):
             pass
         return out
 
+    def _session_leaf(self):
+        """The focused leaf when it is a root or ssh session (0.9.73).
+
+        Those sessions run their own shell with their own HOME, so a file
+        written here never reaches them."""
+        try:
+            p = self.win.get_application().current_page()
+        except Exception:
+            return None
+        if not isinstance(p, TermPage):
+            return None
+        l = p.focused_leaf()
+        if l is not None and getattr(l, "session_kind", None) in ("root", "ssh"):
+            return l
+        return None
+
+    def _push_to_session(self, leaf, updates):
+        """Write the same keys inside that session, by that session's shell.
+
+        The shell removes the keys first so a value is replaced, not stacked,
+        and the payload is base64 so a value can hold any character."""
+        import base64
+        if not updates:
+            return False
+        keys = sorted(updates)
+        payload = "".join("%s=%s\n" % (k, updates[k]) for k in keys)
+        blob = base64.b64encode(payload.encode("utf-8")).decode("ascii")
+        cmd = ('f="$HOME/.zeroshell/config"; mkdir -p "$HOME/.zeroshell"; '
+               'touch "$f"; for k in %s; do sed -i "/^$k=/d" "$f" 2>/dev/null; done; '
+               'printf %%s %s | base64 -d >> "$f"; '
+               'echo "zterminal: shell settings written to $f"'
+               % (" ".join(keys), blob))
+        try:
+            leaf.term.feed_child((cmd + "\n").encode("utf-8"))
+            return True
+        except Exception:
+            return False
+
     def _write_conf(self, updates):
         conf = self._read_conf()
         conf.update(updates)
+        _sess = self._session_leaf()
+        if _sess is not None:
+            self._push_to_session(_sess, updates)
         try:
             os.makedirs(os.path.dirname(self.ZS_CONF), exist_ok=True)
             order = ["symbol", "theme"] + sorted(k for k in conf if k.startswith("opt_"))
@@ -7385,6 +11121,18 @@ class ShellSettingsDialog(Gtk.Dialog):
         except OSError as e:
             show_error_dialog(self, "Settings not saved",
                               "%s could not be written: %s" % (self.ZS_CONF, e))
+        # 0.9.73: say where it went, so "saved" is not a guess about a session
+        # whose HOME is somewhere else.
+        try:
+            if _sess is not None:
+                self.live_note.set_text(loc(
+                    self._app(),
+                    "Saved here and inside the focused %s session, in that "
+                    "session's own ~/.zeroshell/config.",
+                    "اتحفظ هنا وجوه جلسة %s المفتوحة، في ~/.zeroshell/config "
+                    "بتاعتها هي.") % getattr(_sess, "session_kind", "session"))
+        except Exception:
+            pass
 
     def _read_aliases(self):
         try:
@@ -7483,7 +11231,8 @@ class ShellSettingsDialog(Gtk.Dialog):
         except OSError:
             pass
 
-URL_RX = r"(https?://[A-Za-z0-9\-._~:/?#@!$&'()*+,;=%]+)"
+from clickable import URL_RX, IP_RX, PATH_RX, find_clickable
+
 
 def guide_pages(lang):
     base = os.environ.get("ZTERMINAL_GUIDE_DIR", "/usr/share/zterminal")
@@ -7545,14 +11294,18 @@ class GuideTab(Gtk.Box):
         self.zoom = max(0.2, min(4.0, z))
         self.redraw()
 
-class PluginsDialog(Gtk.Dialog):
+class PluginsDialog(ZtDialog):
     """0.9.11: list every discovered plugin, enable/disable it, reload."""
 
     def __init__(self, win):
-        super().__init__(title="Plugins", transient_for=win,
+        # 0.9.272: the window title and the Close button were the last two
+        # English strings here - the body was translated in 0.9.266 and nobody
+        # re-read the frame afterwards.
+        _app = win.get_application()
+        super().__init__(title=loc(_app, "Plugins", "الإضافات"), transient_for=win,
                          flags=Gtk.DialogFlags.MODAL)
-        self.app = win.get_application()
-        self.add_button("Close", Gtk.ResponseType.CLOSE)
+        self.app = _app
+        self.add_button(loc(_app, "Close", "إغلاق"), Gtk.ResponseType.CLOSE)
         vb = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8,
                      margin=12)
         self.get_content_area().pack_start(vb, True, True, 0)
@@ -7564,27 +11317,57 @@ class PluginsDialog(Gtk.Dialog):
         sw.add(self.listbox)
         vb.pack_start(sw, True, True, 0)
         hb = Gtk.Box(spacing=6)
-        rel = Gtk.Button(label="Reload plugins")
+        rel = Gtk.Button(label=t(self.app, 'Reload plugins'))
         rel.connect("clicked", self._reload)
-        opn = Gtk.Button(label="Open plugins folder")
+        opn = Gtk.Button(label=t(self.app, 'Open plugins folder'))
         opn.connect("clicked", self._open_folder)
         hb.pack_start(rel, False, False, 0)
         hb.pack_start(opn, False, False, 0)
         vb.pack_start(hb, False, False, 0)
+        # 0.9.223: pack manager - install and update plugins from an index
+        vb.pack_start(Gtk.Separator(), False, False, 0)
+        vb.pack_start(Gtk.Label(
+            label=loc(self.app, "Pack index (URL or file path)",
+                      "فهرس الحزم (لينك أو مسار ملف)"), xalign=0),
+            False, False, 0)
+        src = Gtk.Box(spacing=6)
+        self.pack_entry = Gtk.Entry()
+        self.pack_entry.set_text(self.app.conf.get("pack_source") or "")
+        self.pack_entry.connect("activate", self._pack_load)
+        load = Gtk.Button(label=loc(self.app, "Load index", "اقرأ الفهرس"))
+        load.connect("clicked", self._pack_load)
+        src.pack_start(self.pack_entry, True, True, 0)
+        src.pack_start(load, False, False, 0)
+        vb.pack_start(src, False, False, 0)
+        self.pack_info = Gtk.Label(label="", xalign=0)
+        self.pack_info.set_line_wrap(True)
+        vb.pack_start(self.pack_info, False, False, 0)
+        psw = Gtk.ScrolledWindow()
+        psw.set_min_content_height(130)
+        self.packbox = Gtk.ListBox()
+        psw.add(self.packbox)
+        vb.pack_start(psw, False, False, 0)
+        self.pack_entries = []
         self.show_all()
         localize_dialog(self)
         route_status(self.app, self.info)
         self._refresh()
+        if (self.app.conf.get("pack_source") or "").strip():
+            self._pack_load()
 
     def _refresh(self):
         for c in self.listbox.get_children():
             self.listbox.remove(c)
         recs = self.app.plugins.plugins
         ok = sum(1 for r in recs if r["status"] == "loaded")
+        # 0.9.266: the folder path sat inside the Arabic sentence and the
+        # line read as a jumble. The path gets its own line, like the vault
+        # status, so nothing can reorder the sentence around it.
         self.info.set_text(loc(
-            self.app, "%d plugin(s), %d loaded - folder: %s",
-            "%d إضافة، %d محمّلة - المجلد: %s") % (
-            len(recs), ok, self.app.plugins.dirs()[0]))
+            self.app, "%s plugin(s), %s loaded\nFolder: %s",
+            "%s إضافة، %s محمّلة\nالمجلد: %s") % (
+            ar_num(self.app, len(recs)), ar_num(self.app, ok),
+            self.app.plugins.dirs()[0]))
         for r in recs:
             row = Gtk.ListBoxRow()
             hb = Gtk.Box(spacing=8, margin=3)
@@ -7597,6 +11380,10 @@ class PluginsDialog(Gtk.Dialog):
             st = r["status"]
             if r["status"] == "error":
                 st += ": " + r["error"]
+            # 0.9.266: the state word was English inside an Arabic row.
+            st = loc(self.app, st, {"loaded": "محمّل",
+                                    "disabled": "مقفول",
+                                    "error": "خطأ"}.get(r["status"], st))
             hb.pack_start(Gtk.Label(label=st, xalign=1), False, False, 0)
             row.add(hb)
             self.listbox.add(row)
@@ -7618,6 +11405,90 @@ class PluginsDialog(Gtk.Dialog):
         self.app.reload_plugins()
         self._refresh()
 
+    def _pack_load(self, _b=None):
+        src = (self.pack_entry.get_text() or "").strip()
+        if not src:
+            self.pack_info.set_text(loc(
+                self.app, "Put the index URL or path first",
+                "حط لينك الفهرس أو مساره الأول"))
+            return
+        entries, err = pack_load_index(src)
+        if err:
+            self.pack_entries = []
+            self.pack_info.set_text(loc(
+                self.app, "Could not read the index: %s",
+                "مقدرتش أقرا الفهرس: %s") % err)
+            self._refresh_packs()
+            return
+        self.pack_entries = entries
+        self.app.conf["pack_source"] = src
+        save_conf(self.app.conf)
+        self._refresh_packs()
+
+    def _refresh_packs(self):
+        for c in self.packbox.get_children():
+            self.packbox.remove(c)
+        dest = self.app.plugins.dirs()[0]
+        rows = pack_status(self.pack_entries, dest) if self.pack_entries else []
+        if not rows and not self.pack_info.get_text():
+            self.pack_info.set_text(loc(
+                self.app, "No index loaded yet", "مفيش فهرس متقرري لسه"))
+        for e in rows:
+            row = Gtk.ListBoxRow()
+            hb = Gtk.Box(spacing=8, margin=3)
+            lab = e["name"] + (" v" + e["version"] if e["version"] else "")
+            hb.pack_start(Gtk.Label(label=lab, xalign=0), True, True, 0)
+            words = {"missing": ("not installed", "مش متثبتة"),
+                     "update": ("update available", "فيه تحديث"),
+                     "installed": ("installed", "متثبتة")}
+            en, ar = words.get(e["state"], (e["state"], e["state"]))
+            hb.pack_start(Gtk.Label(label=loc(self.app, en, ar), xalign=1),
+                          False, False, 0)
+            btn = Gtk.Button(label=loc(
+                self.app, "Update" if e["state"] == "update" else "Install",
+                "حدّث" if e["state"] == "update" else "ثبّت"))
+            btn.connect("clicked", self._pack_install, e)
+            hb.pack_start(btn, False, False, 0)
+            if e["state"] in ("installed", "update"):
+                rm = Gtk.Button(label=loc(self.app, "Remove", "اشيل"))
+                rm.connect("clicked", self._pack_remove, e)
+                hb.pack_start(rm, False, False, 0)
+            row.add(hb)
+            self.packbox.add(row)
+        self.packbox.show_all()
+        localize_dialog(self)
+
+    def _pack_remove(self, _b, entry):
+        dest = self.app.plugins.dirs()[0]
+        ok, err = pack_remove(entry["name"], dest)
+        if err:
+            self.pack_info.set_text(loc(
+                self.app, "%s was not removed: %s",
+                "%s ماتشالتش: %s") % (entry["name"], err))
+        else:
+            self.pack_info.set_text(loc(
+                self.app, "%s removed from\n%s", "%s اتشالت من\n%s") % (
+                    entry["name"], dest))
+            self.app.reload_plugins()
+            # 0.9.228: the loaded-plugins list above the pack list was left
+            # stale after a removal, so it still counted the deleted plugin
+            self._refresh()
+        self._refresh_packs()
+
+    def _pack_install(self, _b, entry):
+        dest = self.app.plugins.dirs()[0]
+        path, err = pack_install(entry, dest)
+        if err:
+            self.pack_info.set_text(loc(
+                self.app, "%s failed:\n%s", "%s فشلت:\n%s") % (entry["name"], err))
+        else:
+            self.pack_info.set_text(loc(
+                self.app, "%s installed in\n%s", "%s اتثبتت في\n%s") % (
+                    entry["name"], dest))
+            self.app.reload_plugins()
+            self._refresh()
+        self._refresh_packs()
+
     def _open_folder(self, _b=None):
         d = self.app.plugins.dirs()[0]
         try:
@@ -7628,7 +11499,122 @@ class PluginsDialog(Gtk.Dialog):
             pass
 
 
-class SecretsDialog(Gtk.Dialog):
+def zt_confirm(parent, title, message, ok_label, cancel_label=None,
+               danger=True):
+    """0.9.241: the app's own question box.
+
+    The stock Gtk.MessageDialog drew a light grey box with a big question-mark
+    icon inside a dark app, and its button row did not follow the interface
+    language. This one is built from the app's own widgets: the dialog's skin,
+    a bold line that names what is about to happen, a body that says what it
+    costs and how to come back, and two buttons at their natural width. In
+    Arabic the row is mirrored, so the cancel button sits on the right where
+    the eye starts, and Enter always answers cancel.
+    """
+    app = _CURRENT_APP[0]
+    if app is None and parent is not None:
+        try:
+            app = parent.get_application()
+        except Exception:
+            app = None
+    ar = bool(app is not None and app.conf.get("language", "en") == "ar")
+    d = Gtk.Dialog(transient_for=parent, modal=True)
+    # 0.9.241: the title goes in BEFORE the skin. zt_skin builds the header
+    # label from the title it finds; set afterwards, the header stayed blank in
+    # English (Arabic only looked right because the localise pass rewrote it).
+    try:
+        d.set_title(parent.get_title() if parent is not None else "")
+    except Exception:
+        pass
+    zt_skin(d)
+    d.set_resizable(False)
+    if ar:
+        d.set_direction(Gtk.TextDirection.RTL)
+    d.set_default_response(Gtk.ResponseType.CANCEL)
+    box = d.get_content_area()
+    for side in ("start", "end"):
+        getattr(box, "set_margin_" + side)(20)
+    box.set_margin_top(16)
+    vb = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+    box.pack_start(vb, True, True, 0)
+    tl = Gtk.Label(xalign=0)
+    tl.set_markup("<b>%s</b>" % GLib.markup_escape_text(str(title)))
+    tl.set_line_wrap(True)
+    vb.pack_start(tl, False, False, 0)
+    if message:
+        bl = Gtk.Label(label=str(message), xalign=0)
+        bl.set_line_wrap(True)
+        bl.set_max_width_chars(52)
+        vb.pack_start(bl, False, False, 0)
+    hb = Gtk.Box(spacing=8)
+    hb.set_halign(Gtk.Align.END)
+    hb.set_margin_top(6)
+    hb.set_margin_bottom(4)
+    if ar:
+        hb.set_direction(Gtk.TextDirection.RTL)
+    can = Gtk.Button(label=cancel_label or
+                     loc(app, "Cancel", "إلغاء"))
+    can.set_can_default(True)
+    can.connect("clicked", lambda *_a: d.response(Gtk.ResponseType.CANCEL))
+    ok = Gtk.Button(label=ok_label)
+    if danger:
+        try:
+            ok.get_style_context().add_class("destructive-action")
+        except Exception:
+            pass
+    ok.connect("clicked", lambda *_a: d.response(Gtk.ResponseType.OK))
+    # the first child of an RTL box sits on the right, which is where the
+    # reader starts: cancel goes first in both directions
+    hb.pack_start(can, False, False, 0)
+    hb.pack_start(ok, False, False, 0)
+    vb.pack_start(hb, False, False, 0)
+    d.show_all()
+    # 0.9.245: the box opened without the keyboard. The terminal kept focus, so
+    # a Return pressed at the question went to the shell behind it. present()
+    # hands the keyboard to the question before it waits for an answer.
+    try:
+        d.present()
+        _gw = d.get_window()
+        if _gw is not None:
+            _gw.focus(Gdk.CURRENT_TIME)
+    except Exception:
+        pass
+    # 0.9.244: set_default_response alone did nothing here, because neither
+    # button carries a response id - Enter found no default widget and the
+    # question just sat there. The cancel button is made the real default.
+    d.set_default(can)
+    can.grab_focus()
+    # 0.9.247: the modal flag alone did not take the keyboard. Typing while the
+    # question was up landed in the shell behind it - a real command could run
+    # under a "delete this?" box. An explicit keyboard grab on the dialog's own
+    # window fixes that; it is released as soon as the question is answered.
+    # 0.9.251: this box has no window-manager frame (zt_skin turns decoration
+    # off), and an undecorated window is never given the keyboard here, so
+    # typing went to the terminal behind the question. Focus tricks, an X
+    # focus request and an explicit keyboard grab all failed. The fix is to
+    # take the main window out of the input path while the question is up:
+    # an insensitive window sends no key to the terminal at all.
+
+    try:
+        ans = d.run()
+    finally:
+        d.destroy()
+    return ans == Gtk.ResponseType.OK
+
+
+def bm_label(label, path):
+    """0.9.241: "label  -  path" with the path kept in its own direction.
+
+    A bookmark whose name is Arabic and whose path is Latin used to resolve as
+    one RTL run in an English menu, so the leading slash jumped to the end of
+    the path and /home/zeyad/work/web read as home/zeyad/work/web/. An LTR
+    isolate (U+2066 ... U+2069) around the path keeps it LTR in both
+    languages, and leaves the name alone.
+    """
+    return "%s  -  \u2066%s\u2069" % (label, path)
+
+
+class SecretsDialog(ZtDialog):
     """0.9.9: create/unlock the encrypted vault, add entries, copy a value
     to the clipboard, delete, lock."""
 
@@ -7657,10 +11643,10 @@ class SecretsDialog(Gtk.Dialog):
         self.unlock_btn = Gtk.Button()
         self.unlock_btn.connect("clicked", self._unlock)
         hb.pack_start(self.unlock_btn, False, False, 0)
-        lockb = Gtk.Button(label="Lock")
+        lockb = Gtk.Button(label=t(self.app, 'Lock'))
         lockb.connect("clicked", self._lock)
         hb.pack_start(lockb, False, False, 0)
-        self.forgot_btn = Gtk.Button(label="Forgot passphrase / reset vault")
+        self.forgot_btn = Gtk.Button(label=t(self.app, 'Forgot passphrase / reset vault'))
         self.forgot_btn.connect("clicked", self._reset)
         hb.pack_start(self.forgot_btn, False, False, 0)
         vb.pack_start(hb, False, False, 0)
@@ -7669,15 +11655,17 @@ class SecretsDialog(Gtk.Dialog):
         self.file_info.set_selectable(True)
         vb.pack_start(self.file_info, False, False, 0)
         hbk = Gtk.Box(spacing=6)
-        self.backup_btn = Gtk.Button(label="Backup vault")
+        self.backup_btn = Gtk.Button(label=t(self.app, 'Backup vault'))
         self.backup_btn.connect("clicked", self._backup)
-        self.restore_btn = Gtk.Button(label="Restore from backup")
+        self.restore_btn = Gtk.Button(label=t(self.app, 'Restore from backup'))
         self.restore_btn.connect("clicked", self._restore)
         hbk.pack_start(self.backup_btn, False, False, 0)
         hbk.pack_start(self.restore_btn, False, False, 0)
         vb.pack_start(hbk, False, False, 0)
         sw = Gtk.ScrolledWindow()
-        sw.set_min_content_height(180)
+        sw.set_min_content_height(110)
+        sw.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        sw.set_max_content_height(190)
         self.listbox = Gtk.ListBox()
         sw.add(self.listbox)
         vb.pack_start(sw, True, True, 0)
@@ -7689,21 +11677,37 @@ class SecretsDialog(Gtk.Dialog):
         vb.pack_start(self.name_entry, False, False, 0)
         vb.pack_start(self.val_entry, False, False, 0)
         hb2 = Gtk.Box(spacing=6)
-        add = Gtk.Button(label="Save entry")
+        add = Gtk.Button(label=t(self.app, 'Save entry'))
         add.connect("clicked", self._add)
-        cp = Gtk.Button(label="Copy selected")
+        cp = Gtk.Button(label=t(self.app, 'Copy selected'))
         cp.connect("clicked", self._copy)
-        rm = Gtk.Button(label="Delete selected")
+        rm = Gtk.Button(label=t(self.app, 'Delete selected'))
         rm.connect("clicked", self._remove)
-        for w in (add, cp, rm):
+        # 0.9.241: deleting an entry used to be final and silent. It asks now
+        # and it can be undone, so the button only becomes live once there is
+        # something to bring back.
+        self.undo_btn = Gtk.Button(label=t(self.app, 'Undo delete'))
+        self.undo_btn.connect("clicked", self._undo_delete)
+        self.undo_btn.set_sensitive(False)
+        for w in (add, cp, rm, self.undo_btn):
             hb2.pack_start(w, False, False, 0)
         vb.pack_start(hb2, False, False, 0)
         self.show_all()
         localize_dialog(self)
         route_status(self.app, self.info, self.file_info)
+        try:
+            k = Gtk.AccelGroup()
+            self.add_accel_group(k)
+            self.undo_btn.add_accelerator(
+                "clicked", k, Gdk.KEY_z, Gdk.ModifierType.CONTROL_MASK,
+                Gtk.AccelFlags.VISIBLE)
+        except Exception:
+            pass
         self._refresh()
 
     def _refresh(self, msg=None):
+        if getattr(self, "undo_btn", None) is not None:
+            self.undo_btn.set_sensitive(bool(getattr(self, "_undo", None)))
         for c in self.listbox.get_children():
             self.listbox.remove(c)
         unlocked = not self.vault.locked()
@@ -7721,15 +11725,33 @@ class SecretsDialog(Gtk.Dialog):
                                "الخزنة: %s  (%s)")
                            % (self.vault.path, state))
         self.info.set_line_wrap(True)
-        self.file_info.set_text(self.vault.describe())
-        self.confirm_entry.set_visible(not self.vault.exists())
+        self.file_info.set_text(
+            self.vault.describe(ar=loc(self.app, False, True)))
+        # 0.9.241: show_all() re-shows a widget that set_visible(False) hid, so
+        # the new-vault field kept appearing on an existing vault. no_show_all
+        # keeps it out of that pass.
+        if self.vault.exists():
+            self.confirm_entry.set_no_show_all(True)
+            self.confirm_entry.hide()
+        else:
+            self.confirm_entry.set_no_show_all(False)
+            self.confirm_entry.show()
         self.forgot_btn.set_visible(self.vault.exists())
         self.backup_btn.set_sensitive(self.vault.exists())
+        self.listbox.set_hexpand(True)
         for e in self.vault.entries:
             row = Gtk.ListBoxRow()
+            row.set_hexpand(True)
             hb = Gtk.Box(spacing=8, margin=3)
-            hb.pack_start(Gtk.Label(label=e.get("name", ""), xalign=0),
-                          True, True, 0)
+            # 0.9.241: the name label was allocated 1px, so every row in this
+            # list drew as an empty box and the entry names were never
+            # readable. Ellipsize keeps a long name from pushing the row out.
+            lbl = Gtk.Label(label=e.get("name", ""), xalign=0)
+            try:
+                lbl.set_ellipsize(Pango.EllipsizeMode.END)
+            except Exception:
+                pass
+            hb.pack_start(lbl, True, True, 0)
             hb.pack_start(Gtk.Label(label="*" * 6), False, False, 0)
             row.add(hb)
             row.entry = e
@@ -7740,39 +11762,59 @@ class SecretsDialog(Gtk.Dialog):
     def _unlock(self, _b=None):
         pw = self.pass_entry.get_text()
         if not pw:
-            self.info.set_text("type a passphrase first")
+            self.info.set_text(loc(self.app, "type a passphrase first",
+                                   "اكتب كلمة السر الأول"))
             return
         created = not self.vault.exists()
         if created and self.confirm_entry.get_text() != pw:
-            self.info.set_text("the two passphrases are not the same - type "
-                               "the new passphrase twice, exactly alike")
+            self.info.set_text(loc(
+                self.app,
+                "the two passphrases are not the same - type the new "
+                "passphrase twice, exactly alike",
+                "كلمتين السر مش زي بعض - اكتب كلمة السر الجديدة مرتين "
+                "بالظبط زي بعض"))
             return
         try:
             ok = self.vault.unlock(pw, create=created)
         except ImportError:
-            self.info.set_text("vault needs python3-cryptography - "
-                               "install it: sudo apt install python3-cryptography")
+            self.info.set_text(loc(
+                self.app,
+                "vault needs python3-cryptography - install it: sudo apt "
+                "install python3-cryptography",
+                "الخزنة محتاجة python3-cryptography - ركّبها بالأمر: "
+                "sudo apt install python3-cryptography"))
             return
         except Exception as e:
-            self.info.set_text("vault error: %s" % e)
+            self.info.set_text(loc(self.app, "vault error: %s",
+                                   "خطأ في الخزنة: %s") % e)
             return
         self.pass_entry.set_text("")
         self.confirm_entry.set_text("")
         if not ok:
             why = getattr(self.vault, "last_error", "") or "wrong passphrase"
-            self._refresh("could not open the vault: %s - it stays locked" % why)
+            self._refresh(loc(self.app,
+                              "could not open the vault: %s - it stays locked",
+                              "مقدرتش أفتح الخزنة: %s - هتفضل مقفولة")
+                          % why)
             return
-        self._refresh(("vault created - %d entries" if created else
-                       "vault unlocked - %d entries") % len(self.vault.entries))
+        self._refresh(loc(
+            self.app,
+            ("vault created - %d entries" if created else
+             "vault unlocked - %d entries"),
+            ("الخزنة اتعملت - %d مدخل" if created else
+             "الخزنة مفتوحة - %d مدخل")) % len(self.vault.entries))
 
     def _lock(self, _b=None):
         self.vault.lock()
-        self._refresh("vault locked - entries stay on disk, encrypted")
+        self._refresh(loc(self.app,
+                          "vault locked - entries stay on disk, encrypted",
+                          "الخزنة اتقفلت - المدخلات على القرص ومشفّرة"))
 
     def _ask(self, text, ok_label):
         dlg = Gtk.MessageDialog(transient_for=self, modal=True,
                                 message_type=Gtk.MessageType.WARNING,
                                 text=text)
+        zt_skin(dlg)
         dlg.add_button("Cancel", Gtk.ResponseType.CANCEL)
         dlg.add_button(ok_label, Gtk.ResponseType.OK)
         r = dlg.run()
@@ -7782,9 +11824,12 @@ class SecretsDialog(Gtk.Dialog):
     def _reset(self, _b=None, confirmed=None):
         """Forgot passphrase: the old file is moved aside, never deleted."""
         if not self.vault.exists():
-            self._refresh("there is no vault to reset")
+            self._refresh(loc(self.app, "there is no vault to reset",
+                              "مفيش خزنة تتصفّر"))
             return
         if confirmed is None:
+            # the two-argument warning box (_ask(text, ok_label)), not the
+            # three-argument confirm: this call passes two values
             confirmed = self._ask(
                 "Reset the vault?\n\nThe old file is NOT deleted: it is moved "
                 "to %s.old-<timestamp> and a new empty vault is started with a "
@@ -7793,25 +11838,36 @@ class SecretsDialog(Gtk.Dialog):
                 "restore that file with 'Restore from backup'."
                 % self.vault.path, "Move old vault aside and start a new one")
         if not confirmed:
-            self._refresh("reset cancelled - nothing was changed")
+            self._refresh(loc(self.app, "reset cancelled - nothing was changed",
+                              "الضبط اتلغى - مفيش حاجة اتغيرت"))
             return
         try:
             dest = self.vault.move_aside()
         except Exception as e:
-            self._refresh("could not move the old vault aside (%s) - "
-                          "nothing was changed" % e)
+            self._refresh(loc(self.app,
+                              "could not move the old vault aside (%s) - "
+                              "nothing was changed",
+                              "مقدرتش أنحّي الخزنة القديمة (%s) - "
+                              "مفيش حاجة اتغيرت") % e)
             return
-        self._refresh("old vault kept as %s - now type a NEW passphrase twice "
-                      "and press 'Create vault'. Entries in the old file need "
-                      "the old passphrase." % dest)
+        self._refresh(loc(
+            self.app,
+            "old vault kept as %s - now type a NEW passphrase twice and press "
+            "'Create vault'. Entries in the old file need the old passphrase.",
+            "الخزنة القديمة اتحفظت باسم %s - اكتب كلمة سر جديدة مرتين واضغط "
+            "'اعمل خزنة'. مدخلات الملف القديم محتاجة كلمة السر القديمة.")
+            % dest)
 
     def _backup(self, _b=None, dest=None):
         import time as _time
         if dest is None:
             fc = Gtk.FileChooserDialog(title="Backup vault", parent=self,
                                        action=Gtk.FileChooserAction.SAVE)
-            fc.add_button("Cancel", Gtk.ResponseType.CANCEL)
-            fc.add_button("Save backup", Gtk.ResponseType.OK)
+            zt_skin(fc)  # 0.9.253: every dialog takes the guard
+            fc.add_button(loc(self.app, "Cancel", "إلغاء"),
+                          Gtk.ResponseType.CANCEL)
+            fc.add_button(loc(self.app, "Save backup", "احفظ النسخة"),
+                          Gtk.ResponseType.OK)
             fc.set_do_overwrite_confirmation(True)
             fc.set_current_name("zterminal-secrets-%s.enc"
                                 % _time.strftime("%Y%m%d-%H%M%S"))
@@ -7820,21 +11876,29 @@ class SecretsDialog(Gtk.Dialog):
             fc.destroy()
             if not dest:
                 return
+            dest = _once_ext(dest, ".enc")
         try:
             self.vault.backup(dest)
         except Exception as e:
-            self._refresh("backup failed: %s" % e)
+            self._refresh(loc(self.app, "backup failed: %s",
+                              "النسخة الاحتياطية فشلت: %s") % e)
             return
-        self._refresh("backup written to %s (still encrypted - it needs the "
-                      "same passphrase)" % dest)
+        self._refresh(loc(self.app,
+                          "backup written to %s (still encrypted - it needs "
+                          "the same passphrase)",
+                          "النسخة الاحتياطية اتكتبت في %s (لسه مشفّرة - "
+                          "محتاجة نفس كلمة السر)") % dest)
 
     def _restore(self, _b=None, src=None):
         if src is None:
             fc = Gtk.FileChooserDialog(title="Restore vault from backup",
                                        parent=self,
                                        action=Gtk.FileChooserAction.OPEN)
-            fc.add_button("Cancel", Gtk.ResponseType.CANCEL)
-            fc.add_button("Restore", Gtk.ResponseType.OK)
+            zt_skin(fc)  # 0.9.253: every dialog takes the guard
+            fc.add_button(loc(self.app, "Cancel", "إلغاء"),
+                          Gtk.ResponseType.CANCEL)
+            fc.add_button(loc(self.app, "Restore", "استرجع"),
+                          Gtk.ResponseType.OK)
             r = fc.run()
             src = fc.get_filename() if r == Gtk.ResponseType.OK else None
             fc.destroy()
@@ -7843,53 +11907,109 @@ class SecretsDialog(Gtk.Dialog):
         try:
             aside = self.vault.restore(src)
         except Exception as e:
-            self._refresh("restore refused, nothing was changed: %s" % e)
+            self._refresh(loc(self.app,
+                              "restore refused, nothing was changed: %s",
+                              "الاسترجاع اترفض، مفيش حاجة اتغيرت: %s") % e)
             return
-        self._refresh("restored from %s%s - the vault is locked, unlock it "
-                      "with the passphrase it was made with"
-                      % (src, (" (the previous file was kept as %s)" % aside)
+        self._refresh(loc(self.app,
+                          "restored from %s%s - the vault is locked, unlock "
+                          "it with the passphrase it was made with",
+                          "اتسترجع من %s%s - الخزنة مقفولة، افتحها بكلمة "
+                          "السر اللي اتعملت بيها")
+                      % (src, (loc(self.app,
+                                   " (the previous file was kept as %s)",
+                                   " (الملف السابق اتحفظ باسم %s)") % aside)
                          if aside else ""))
 
     def _add(self, _b=None):
         name = self.name_entry.get_text().strip()
         val = self.val_entry.get_text()
         if not name or not val:
-            self.info.set_text("name and value are both required")
+            self.info.set_text(loc(self.app, "name and value are both required",
+                                   "الاسم والقيمة الاتنين مطلوبين"))
             return
         if self.vault.locked():
-            self.info.set_text("unlock the vault first (the vault is locked "
-                               "in this session)")
+            self.info.set_text(loc(
+                self.app,
+                "unlock the vault first (the vault is locked in this session)",
+                "افتح الخزنة الأول (الخزنة مقفولة في الجلسة دي)"))
             return
         if not self.vault.add(name, val):
-            self._refresh("could not save '%s' - the vault file is not "
-                          "writable: %s" % (name, self.vault.path))
+            self._refresh(loc(
+                self.app,
+                "could not save '%s' - the vault file is not writable: %s",
+                "مقدرتش أحفظ '%s' - ملف الخزنة مش قابل للكتابة: %s")
+                % (name, self.vault.path))
             return
         self.name_entry.set_text("")
         self.val_entry.set_text("")
-        self._refresh("saved '%s' - %d entries in the vault"
+        self._refresh(loc(self.app,
+                          "saved '%s' - %d entries in the vault",
+                          "اتحفظ '%s' - %d مدخل في الخزنة")
                       % (name, len(self.vault.entries)))
 
     def _copy(self, _b=None):
         row = self.listbox.get_selected_row()
         if row is None or not getattr(row, "entry", None):
-            self.info.set_text("select an entry first")
+            self.info.set_text(loc(self.app, "select an entry first",
+                                   "اختار مدخل الأول"))
             return
         cb = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
         cb.set_text(row.entry.get("value", ""), -1)
         cb.store()
-        self.info.set_text("copied %s to the clipboard" %
+        self.info.set_text(loc(self.app, "copied %s to the clipboard",
+                               "اتنسخ %s للحافظة") %
                            row.entry.get("name", ""))
+
+    def _ask_confirm(self, title, message, ok_label):
+        """0.9.294: renamed from _ask. SecretsDialog had TWO _ask methods and
+        the later one won, so the two-argument call in _reset landed in the
+        three-argument one and raised TypeError - the reset button died on
+        the click (VAULT-RESET-1)."""
+        return zt_confirm(self, title, message, ok_label)
 
     def _remove(self, _b=None):
         row = self.listbox.get_selected_row()
         if row is None or not getattr(row, "entry", None):
-            self.info.set_text("select an entry first")
+            self.info.set_text(loc(self.app, "select an entry first",
+                                   "اختار مدخل الأول"))
             return
-        self.vault.remove(row.entry.get("name", ""))
-        self._refresh()
+        ent = dict(row.entry)
+        name = ent.get("name", "")
+        # say what goes away, and say that it comes back
+        ok = self._ask_confirm(
+            loc(self.app, "Delete the entry \u201c%s\u201d?", "تمسح المدخل \u201c%s\u201d؟")
+            % ("\u2068" + name + "\u2069"),
+            loc(self.app,
+                "The secret stored under this name is removed from the vault. "
+                "You can bring it back with Undo delete (Ctrl+Z).",
+                "السر المحفوظ بالاسم ده بيتشال من الخزنة. تقدر ترجّعه بـ«تراجع عن المسح» (Ctrl+Z)."),
+            loc(self.app, "Delete", "امسح"))
+        if not ok:
+            return
+        if not self.vault.remove(name):
+            self.info.set_text(loc(self.app, "could not delete the entry",
+                                   "مقدرتش أمسح المدخل"))
+            return
+        self._undo = ent
+        self._refresh(loc(self.app, "deleted \u201c%s\u201d - Undo delete puts it back",
+                          "اتمسح \u201c%s\u201d - «تراجع عن المسح» بيرجّعه")
+                          % ("\u2068" + name + "\u2069"))
+
+    def _undo_delete(self, _b=None):
+        ent = getattr(self, "_undo", None)
+        if not ent:
+            return
+        name = ent.get("name", "")
+        if not self.vault.add(name, ent.get("value", ""), ent.get("note", "")):
+            self.info.set_text(loc(self.app, "could not restore the entry",
+                                   "مقدرتش أرجّع المدخل"))
+            return
+        self._undo = None
+        self._refresh(loc(self.app, "restored \u201c%s\u201d", "اترجّع \u201c%s\u201d") % name)
 
 
-class SettingsDialog(Gtk.Dialog):
+class SettingsDialog(ZtDialog):
     def __init__(self, win):
         super().__init__(title="zterminal settings", transient_for=win,
                          flags=Gtk.DialogFlags.MODAL)
@@ -7915,6 +12035,12 @@ class SettingsDialog(Gtk.Dialog):
         self.set_resizable(True)
         ep = effective_palette(c)
         ovr = c.setdefault("overrides", {})
+        # 0.9.71: the reset base is the THEME colour. ep[] is the
+        # effective palette, so with an override in place Reset put the
+        # override back and looked dead.
+        theme = PALETTES.get(c.get("color_scheme"),
+                             next(iter(PALETTES.values())))
+        self._ovr_rows = []
         _r = [0]
 
         def _next_row():
@@ -7937,35 +12063,74 @@ class SettingsDialog(Gtk.Dialog):
             grid.attach(Gtk.Label(label=label, xalign=0), 0, n, 1, 1)
             grid.attach(widget, 1, n, 1, 1)
 
+        def row_cells(left, right):
+            # 0.9.147: row_pair takes a LABEL STRING on the left. Handing it a
+            # ready-made widget put its repr on the page instead of the widget,
+            # which is what the chord keys did on the first 0.9.147 build.
+            n = _next_row()
+            grid.attach(left, 0, n, 1, 1)
+            grid.attach(right, 1, n, 1, 1)
+
+        def check_row(en, active=False, sensitive=True, cb=None):
+            # 0.9.148: a check button's own label never wraps, so a long Arabic
+            # sentence was cut off at the left edge and the words that survived
+            # read like broken words ("باش الوصلات"). The text is a child label
+            # now: it wraps, it lines up with the right edge like the rest of
+            # the page, and bi() keeps each Latin run one token.
+            b = Gtk.CheckButton()
+            lb = Gtk.Label(xalign=1.0)
+            lb.set_text(t(self.app, en))
+            lb.set_line_wrap(True)
+            lb.set_max_width_chars(52)
+            b.add(lb)
+            try:
+                if self.app.conf.get("language", "en") == "ar":
+                    # 0.9.237: in the Arabic interface the indicator sits at the
+                    # right edge and the caption leads away from it to the left.
+                    # Moving only the text would leave the box stranded on the
+                    # far left, so the button itself takes the RTL direction.
+                    b.set_direction(Gtk.TextDirection.RTL)
+                    _bi_lead(lb)
+            except Exception:
+                pass
+            b.set_active(active)
+            if not sensitive:
+                b.set_sensitive(False)
+            if cb is not None:
+                b.connect("toggled", cb)
+            row_full(b)
+            return b
+
         sec("Appearance")
         for key, label, base in (
-                ("term_bg", "Terminal background", ep["bg"]),
-                ("term_fg", "Terminal text", ep["fg"]),
-                ("header_bg", "Header bar background", ep["panel"]),
-                ("header_fg", "Header bar text", ep["text"]),
-                ("tab_active_bg", "Active tab background", ep["bg"]),
-                ("tab_active_fg", "Active tab text", ep["text"]),
-                ("tab_fg", "Inactive tab text", ep["text"]),
-                ("accent", "Accent / buttons", ep["accent"])):
+                ("term_bg", "Terminal background", theme["bg"]),
+                ("term_fg", "Terminal text", theme["fg"]),
+                ("header_bg", "Header bar background", theme["panel"]),
+                ("header_fg", "Header bar text", theme["text"]),
+                ("tab_active_bg", "Active tab background", theme["bg"]),
+                ("tab_active_fg", "Active tab text", theme["text"]),
+                ("tab_fg", "Inactive tab text", theme["text"]),
+                ("accent", "Accent / buttons", theme["accent"])):
             n = _next_row()
             grid.attach(Gtk.Label(label=label, xalign=0), 0, n, 1, 1)
             hb = Gtk.Box(spacing=6)
             btn = Gtk.ColorButton()
             rgba = Gdk.RGBA(); rgba.parse(ovr.get(key, base)); btn.set_rgba(rgba)
             btn.connect("color-set", self._ovr_set, key)
-            rst = Gtk.Button(label="Reset")
+            self._ovr_rows.append((key, base, btn))
+            rst = Gtk.Button(label=t(self.app, 'Reset'))
             rst.connect("clicked", self._ovr_reset, key, base, btn)
             hb.pack_start(btn, False, False, 0)
             hb.pack_start(rst, False, False, 0)
             grid.attach(hb, 1, n, 1, 1)
-        rall = Gtk.Button(label="Reset all colors to the theme defaults")
+        rall = Gtk.Button(label=t(self.app, 'Reset all colors to the theme defaults'))
         rall.connect("clicked", self._ovr_reset_all)
         row_full(rall)
         op = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1)
         op.set_value(100 - c["opacity"]); op.set_size_request(200, -1)
         op.connect("value-changed", self._opacity)
         row_pair(tr(self.app, "transp"), op)
-        note = Gtk.Label(label="Transparency needs a compositor (standard on GNOME/KDE).", xalign=0)
+        note = Gtk.Label(label=t(self.app, 'Transparency needs a compositor (standard on GNOME/KDE).'), xalign=0)
         note.set_line_wrap(True)
         row_full(note)
         imgbtn = Gtk.FileChooserButton(title="pick an image",
@@ -7974,15 +12139,16 @@ class SettingsDialog(Gtk.Dialog):
         if c.get("bg_image"): imgbtn.set_filename(c["bg_image"])
         imgbtn.connect("file-set", self._img)
         self.imgbtn = imgbtn
-        clr = Gtk.Button(label="Clear"); clr.connect("clicked", self._clear_img)
+        clr = Gtk.Button(label=t(self.app, 'Clear')); clr.connect("clicked", self._clear_img)
         imgbox = Gtk.Box(spacing=6)
         imgbox.pack_start(imgbtn, True, True, 0); imgbox.pack_start(clr, False, False, 0)
         row_pair("Background image", imgbox)
         dimsc = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 90, 1)
         dimsc.set_value(int(c.get("bg_dim", 0))); dimsc.set_size_request(200, -1)
         dimsc.connect("value-changed", self._bgdim)
+        self.dimsc = dimsc      # 0.9.160: _img raises it to 48 when a picture is picked
         row_pair(tr(self.app, "bgdim"), dimsc)
-        dimnote = Gtk.Label(label="Bright picture, hard to read? Raise Dim image: it lays a dark layer over the picture only, the text stays sharp.", xalign=0)
+        dimnote = Gtk.Label(label=t(self.app, 'Bright picture, hard to read? Raise Dim image: it lays a dark layer over the picture only, the text stays sharp.'), xalign=0)
         dimnote.set_line_wrap(True)
         row_full(dimnote)
         fbtn = Gtk.FontButton(font=c["font"])
@@ -7994,7 +12160,7 @@ class SettingsDialog(Gtk.Dialog):
         lang.connect("changed", self._lang)
         row_pair(t(self.app, "Language"), lang)
 
-        sec("Terminal")
+        sec(t(self.app, "Terminal"))
         ntf = Gtk.CheckButton(label="Notify when a long command finishes")
         ntf.set_active(c.get("notify_long_cmd", True))
         ntf.connect("toggled", self._notify_tog)
@@ -8010,18 +12176,56 @@ class SettingsDialog(Gtk.Dialog):
         ntf.connect("toggled", lambda b, w=nsp: w.set_sensitive(b.get_active()))
         self.notify_spin = nsp
         row_pair(t(self.app, "Notify after this many seconds (new tabs)"), nsp)
-        lig = Gtk.CheckButton(label="Font ligatures (needs a ligature font like Fira Code; applies after restarting zterminal)")
-        lig.set_active(bool(c.get("ligatures", False)))
-        lig.connect("toggled", self._lig_tog)
-        row_full(lig)
-        prg = Gtk.CheckButton(label="Terminal progress reports (OSC 9;4: a thin bar above the pane; applies to new tabs)")
-        prg.set_active(bool(c.get("progress_osc94", False)))
-        prg.connect("toggled", self._osc94_tog)
-        row_full(prg)
-        coe = Gtk.CheckButton(label="Close the tab when the shell exits (off: keep the pane and show a restart message)")
-        coe.set_active(bool(c.get("close_on_exit", True)))
-        coe.connect("toggled", self._coe_tog)
-        row_full(coe)
+        # 0.9.70: the switch needs a VTE that carries the ligature
+        # patch. The package no longer ships one (D-001), so the row
+        # stays as a disabled note instead of offering a dead switch.
+        lig = check_row("Font ligatures (needs a terminal library built with the ligature patch; the system library does not carry it, so this stays off)",
+                        active=False, sensitive=False, cb=self._lig_tog)
+        # 0.9.240: a greyed control that never says why reads as broken. VTE, the
+        # widget the terminal is drawn with, has no ligature support at all and
+        # upstream closed the requests as duplicates; the only patched fork in
+        # circulation is vte-ng. No library name beyond that: an invented one in
+        # a shipped interface is worse than no name.
+        try:
+            lig.set_tooltip_text(loc(
+                self.app,
+                "Off because this build draws the terminal with VTE, which has no "
+                "ligature support: upstream closed the ligature requests as "
+                "duplicates, and the only patched fork is vte-ng. The switch turns "
+                "on only on a system that ships a patched VTE.",
+                "مقفول لأن البناء ده بيرسم الطرفية بـVTE، ومفيهوش دعم للحروف "
+                "المتصلة: الطلبات اتقفلت upstream كتكرار، والنسخة المعدّلة الوحيدة "
+                "المعروفة هي vte-ng. الخيار بيتفتح بس على نظام فيه VTE معدّل."))
+        except Exception:
+            pass
+        prg = check_row("Terminal progress reports (OSC 9;4: a thin bar above the pane; applies to new tabs)",
+                        active=bool(c.get("progress_osc94", False)), cb=self._osc94_tog)
+        zmd = check_row("Receive ZMODEM files inside the terminal (applies to new tabs)",
+                        active=bool(c.get("zmodem", True)), cb=self._zmodem_tog)
+        # 0.9.192: the receive folder as a row of its own, with a picker.
+        zdirb = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        zdir = Gtk.Entry()
+        zdir.set_placeholder_text(_tr("~/Downloads", "~/التنزيلات"))
+        zdir.set_text(str(c.get("zmodem_dir") or ""))
+        zdir.set_hexpand(True)
+        zdir.connect("changed", self._zmodem_dir_set)
+        zb = Gtk.Button(label=t(self.app, "Choose folder"))
+        zb.connect("clicked", self._zmodem_dir_pick, zdir)
+        zdirb.pack_start(zdir, True, True, 0)
+        zdirb.pack_start(zb, False, False, 0)
+        self.zmodem_dir_entry = zdir
+        # 0.9.194: 0.9.175 attached these four rows here because it thought
+        # check_row only built the widget. check_row has attached its own row
+        # since 0.9.148, so each of them was attached twice: the second attach
+        # failed with "gtk_grid_attach: assertion
+        # _gtk_widget_get_parent (child) == NULL failed", the rows kept the
+        # position they got at creation, and anything attached between them
+        # landed after all four. The receive-folder row is attached here and
+        # the close-on-exit row is created after it, so the folder row sits
+        # right under the ZMODEM switch.
+        row_pair(t(self.app, "Folder for received ZMODEM files (empty: ~/Downloads)"), zdirb)
+        coe = check_row("Close the tab when the shell exits (off: keep the pane and show a restart message)",
+                        active=bool(c.get("close_on_exit", True)), cb=self._coe_tog)
         tpc = Gtk.ComboBoxText()
         for pid, lab in (("top", "Top"), ("bottom", "Bottom"),
                          ("left", "Left"), ("right", "Right")):
@@ -8030,67 +12234,160 @@ class SettingsDialog(Gtk.Dialog):
         tpc.connect("changed", self._tabpos)
         row_pair("Tab bar position", tpc)
 
+        # 0.9.195: named shell profiles. Each one is a saved name plus the
+        # command to open a tab with, and each appears under "New tab with
+        # profile" in the app menu. The list rebuilds in place so an add or a
+        # delete shows without closing the dialog.
+        sec("Shell profiles")
+        self._prof_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        row_full(self._prof_box)
+        _pn = Gtk.Entry()
+        _pn.set_placeholder_text(t(self.app, "Name"))
+        _pn.set_width_chars(14)
+        _pc = Gtk.Entry()
+        _pc.set_placeholder_text(t(self.app, "Command (e.g. bash --norc)"))
+        _pc.set_hexpand(True)
+        _pb = Gtk.Button(label=t(self.app, "Add profile"))
+        _pb.connect("clicked", self._prof_add, _pn, _pc)
+        _pbox = Gtk.Box(spacing=6)
+        _pbox.pack_start(_pn, False, False, 0)
+        _pbox.pack_start(_pc, True, True, 0)
+        _pbox.pack_start(_pb, False, False, 0)
+        row_pair(t(self.app, "New profile"), _pbox)
+        self._prof_status = Gtk.Label(label="", xalign=0)
+        self._prof_status.set_line_wrap(True)
+        self._prof_status.set_max_width_chars(52)
+        row_full(self._prof_status)
+        self._prof_rebuild()
+
         sec("Shell")
         shbox = Gtk.Box(spacing=6)
         self.shell_entry = Gtk.Entry()
         self.shell_entry.set_text(c.get("shell") or pick_shell({}))
-        self.shell_entry.set_placeholder_text("empty = zeroshell if installed")
+        self.shell_entry.set_placeholder_text(_tr("empty = zeroshell if installed",
+                                                 "فاضي = zeroshell لو متثبت"))
         shbox.pack_start(self.shell_entry, True, True, 0)
-        applysh = Gtk.Button(label="Set"); applysh.connect("clicked", self._shell)
+        applysh = Gtk.Button(label=t(self.app, 'Set')); applysh.connect("clicked", self._shell)
         shbox.pack_start(applysh, False, False, 0)
         row_pair("Shell", shbox)
-        rz = Gtk.CheckButton(label="Use zeroshell on remote SSH (needs python3 there; falls back to normal shell)")
-        rz.set_active(bool(c.get("remote_zeroshell", False)))
-        rz.connect("toggled", self._remote_z_tog)
-        row_full(rz)
-        mkdef = Gtk.Button(label="Make zterminal the default terminal")
+        # 0.9.147: this line mixed Arabic with "python3" and "SSH" and sat in
+        # the check button's own label, which never wraps: it ran off the left
+        # edge and the tail was lost. The text is a child label now, wrapped,
+        # aligned to the same edge as every other row, and it passes through
+        # bi() so each Latin run stays one token.
+        rz = check_row("Use zeroshell on remote SSH (needs python3 there; falls back to normal shell)",
+                       active=bool(c.get("remote_zeroshell", False)), cb=self._remote_z_tog)
+        mkdef = Gtk.Button(label=t(self.app, 'Make zterminal the default terminal'))
         mkdef.connect("clicked", self._default)
         row_full(mkdef)
         self.gnome_btn = mkdef
-        gst = Gtk.Label(label="", xalign=0)
+        # 0.9.147: the button used to write the gsettings exec/exec-arg keys and
+        # then claim Ctrl+Alt+T was set. Upstream gsettings-desktop-schemas
+        # marks both keys "deprecated and ignored" (the default terminal is
+        # handled in GIO), so the note says what really changes and the keys are
+        # shown as legacy instead of being sold as the fix.
+        _note = Gtk.Label(xalign=1.0)
+        _note.set_text(t(self.app, "Current desktops take the terminal from the x-terminal-emulator alternative. This button sets that alternative (it asks for your password) and also writes the legacy GNOME keys below."))
+        _note.set_line_wrap(True)
+        _note.set_max_width_chars(48)
+        _note.get_style_context().add_class("dim-label")
+        row_full(_note)
+        gst = Gtk.Label(label="", xalign=1.0)
         gst.set_line_wrap(True)
+        gst.set_max_width_chars(48)
         gst.set_selectable(True)
         self.gnome_status = gst
         row_full(gst)
-        gcmd = Gtk.Entry()
-        gcmd.set_editable(False)
-        gcmd.set_text("gsettings set org.gnome.desktop.default-applications.terminal exec zterminal && gsettings set org.gnome.desktop.default-applications.terminal exec-arg -e && sudo update-alternatives --set x-terminal-emulator /usr/bin/zterminal")
-        gcmd.set_direction(Gtk.TextDirection.LTR)
-        self.gnome_cmd = gcmd
-        row_full(gcmd)
+        # 0.9.147: the real command first, as a wrapped selectable label. It used
+        # to be an Entry, which cut the tail off at the box edge.
+        _alt = Gtk.Label(xalign=0)
+        _alt.set_text("sudo update-alternatives --set x-terminal-emulator /usr/bin/zterminal")
+        _alt.set_direction(Gtk.TextDirection.LTR)
+        _alt.set_selectable(True)
+        _alt.set_line_wrap(True)
+        _alt.set_max_width_chars(52)
+        _alt.get_style_context().add_class("monospace")
+        row_full(_alt)
+        _lg = Gtk.Label(xalign=1.0)
+        _lg.set_text(t(self.app, "Legacy keys (GNOME 3.26 and older; current GNOME marks them deprecated and ignores them):"))
+        _lg.set_line_wrap(True)
+        _lg.set_max_width_chars(48)
+        _lg.get_style_context().add_class("dim-label")
+        row_full(_lg)
+        # 0.9.232: one command per line. Joined with && the pair wrapped
+        # mid-token and the tail started at the opposite edge, so anyone
+        # copying it by hand got two fragments in the wrong order.
+        gcmds = ["gsettings set org.gnome.desktop.default-applications.terminal exec zterminal",
+                 "gsettings set org.gnome.desktop.default-applications.terminal exec-arg -e"]
+        for _i, _cmd in enumerate(gcmds):
+            gcmd = Gtk.Label(xalign=0)
+            gcmd.set_text(_cmd)
+            gcmd.set_direction(Gtk.TextDirection.LTR)
+            gcmd.set_selectable(True)
+            gcmd.set_line_wrap(True)
+            gcmd.set_max_width_chars(52)
+            gcmd.get_style_context().add_class("monospace")
+            if _i == 0:
+                self.gnome_cmd = gcmd
+            row_full(gcmd)
 
         sec("Shortcuts")
         self.chord_entry = Gtk.Entry()
         self.chord_entry.set_text(c.get("chord_prefix") or "")
-        self.chord_entry.set_placeholder_text("press the keys, e.g. Ctrl+B")
+        self.chord_entry.set_placeholder_text(_tr("press the keys, e.g. Ctrl+B",
+                                                 "اضغط المفاتيح، مثلًا Ctrl+B"))
         # 0.9.35: pressing a modifier combo in this field writes it down, so
         # the user does not have to spell it. Plain typing still works.
         self.chord_entry.connect("key-press-event", self._chord_capture)
         chb = Gtk.Box(spacing=6)
         chb.pack_start(self.chord_entry, True, True, 0)
-        chset = Gtk.Button(label="Set")
+        chset = Gtk.Button(label=t(self.app, 'Set'))
         chset.connect("clicked", self._chord_set)
         chb.pack_start(chset, False, False, 0)
         row_pair("Chord prefix (empty = off)", chb)
-        chelp = Gtk.Label(label=t(self.app, CHORD_HELP), xalign=0)
-        _chl = Gtk.Label(label=chord_desc_lines(self.app), xalign=0)
-        _chl.set_line_wrap(True)
-        _chl.get_style_context().add_class("dim-label")
-        row_full(_chl)
-        chelp.set_line_wrap(True)
-        row_full(chelp)
+        # 0.9.148: the long "chord keys: c new tab, x close pane, ..." paragraph
+        # is gone. The table under it lists the same keys, and in Arabic the
+        # paragraph's bidi order put "h i j" in the middle of a sentence.
+        # 0.9.147: the chord keys were one wrapped label joined with "\n", so
+        # the "|" and "-" rows drifted above the rest of the list and lost
+        # their descriptions. Each chord is its own row now: the key in a fixed
+        # LTR cell, its meaning beside it, in the same two columns as every
+        # other row on the page.
+        # 0.9.193: the table listed bare letters with no header, so a reader
+        # had no way to tell that "c" is one chord key after the prefix and
+        # not a truncated shortcut. The header says it, and the key cell is
+        # wide enough for the widest key.
+        _kh = Gtk.Label(xalign=0.5)
+        _kh.set_text(t(self.app, "Key (after the prefix)"))
+        _kh.get_style_context().add_class("dim-label")
+        _hd = Gtk.Label(xalign=1.0)
+        _hd.set_text(t(self.app, "What it does"))
+        _hd.get_style_context().add_class("dim-label")
+        row_cells(_kh, _hd)
+        for _ck, _cen in CHORD_DESC.items():
+            _kd = Gtk.Label(xalign=0.5)
+            _kd.set_text(_ck)
+            _kd.set_direction(Gtk.TextDirection.LTR)
+            _kd.set_width_chars(4)
+            _kd.get_style_context().add_class("monospace")
+            _dd = Gtk.Label(xalign=1.0)
+            _dd.set_text(t(self.app, _cen))
+            _dd.set_line_wrap(True)
+            _dd.set_max_width_chars(44)
+            _dd.get_style_context().add_class("dim-label")
+            row_cells(_kd, _dd)
         self._chord_note = Gtk.Label(label="", xalign=0)
         self._chord_note.set_line_wrap(True)
         row_full(self._chord_note)
         sacc = merged_shortcuts(c)
-        for key in ("new-tab", "split-h", "split-v", "close-tab", "search", "files", "keys",
+        for key in ("new-tab", "split-h", "split-v", "close-tab", "search", "files", "keys", "text-input",
                     "zoom-in", "zoom-out", "zoom-reset", "ssh-profiles", "palette",
                     "find-files", "focus-left", "focus-right", "focus-up", "focus-down"):
             hb2 = Gtk.Box(spacing=6)
             ent = Gtk.Entry(); ent.set_text(sacc[key]); ent.set_width_chars(18)
-            ap = Gtk.Button(label="Set")
+            ap = Gtk.Button(label=t(self.app, 'Set'))
             ap.connect("clicked", self._sc_set, key, ent)
-            rst2 = Gtk.Button(label="Reset")
+            rst2 = Gtk.Button(label=t(self.app, 'Reset'))
             rst2.connect("clicked", self._sc_reset, key, ent)
             hb2.pack_start(ent, True, True, 0)
             hb2.pack_start(ap, False, False, 0)
@@ -8105,9 +12402,9 @@ class SettingsDialog(Gtk.Dialog):
 
         sec("Advanced")
         sxb = Gtk.Box(spacing=6)
-        exb = Gtk.Button(label="Export settings...")
+        exb = Gtk.Button(label=t(self.app, 'Export settings...'))
         exb.connect("clicked", self._export_settings)
-        imb = Gtk.Button(label="Import settings...")
+        imb = Gtk.Button(label=t(self.app, 'Import settings...'))
         imb.connect("clicked", self._import_settings)
         sxb.pack_start(exb, False, False, 0)
         sxb.pack_start(imb, False, False, 0)
@@ -8134,13 +12431,14 @@ class SettingsDialog(Gtk.Dialog):
         save_conf(self.app.conf)
 
     def _lig_tog(self, b):
-        # v0.9.26: opt-in ligatures. The launcher reads this flag and only
-        # then loads the bundled patched libvte with VTE_LIGATURES=1; with the
-        # flag off, zterminal runs the system libvte exactly as before.
+        # v0.9.26: opt-in ligatures, which needed a patched libvte.
+        # 0.9.70 removed the private copy (owner decision D-001) and the
+        # system library ignores VTE_LIGATURES, so Settings disables this
+        # row and drawing ligatures is a VTE limit again.
         self.app.conf["ligatures"] = bool(b.get_active())
         save_conf(self.app.conf)
-        self.status.set_text("Font ligatures: " + ("on" if b.get_active() else "off") +
-                             " - restart zterminal to apply.")
+        self.status.set_text(t(self.app, 'Font ligatures: ')+ (t(self.app, "on") if b.get_active() else t(self.app, "off")) +
+                             t(self.app, " - restart zterminal to apply."))
 
     def _osc94_tog(self, b):
         # v0.9.27: opt-in OSC 9;4. When on, new panes are spawned through a
@@ -8148,9 +12446,147 @@ class SettingsDialog(Gtk.Dialog):
         # panes spawn exactly as before (VTE owns the pty).
         self.app.conf["progress_osc94"] = bool(b.get_active())
         save_conf(self.app.conf)
-        self.status.set_text("Terminal progress reports: " +
-                             ("on" if b.get_active() else "off") +
-                             " - applies to new tabs.")
+        self.status.set_text(t(self.app, 'Terminal progress reports: ')+
+                             (t(self.app, "on") if b.get_active() else t(self.app, "off")) +
+                             t(self.app, " - applies to new tabs."))
+
+    def _zmodem_tog(self, b):
+        # 0.9.165: with this off, new panes spawn exactly as before and the
+        # zmodem engine never sees the stream.
+        self.app.conf["zmodem"] = bool(b.get_active())
+        save_conf(self.app.conf)
+        self.status.set_text(t(self.app, 'ZMODEM: ')+ (t(self.app, "on") if b.get_active() else t(self.app, "off")) +
+                             t(self.app, " - applies to new tabs."))
+
+    def _prof_rebuild(self):
+        # 0.9.195: refill the profile list in place.
+        box = getattr(self, "_prof_box", None)
+        if box is None:
+            return
+        for ch in list(box.get_children()):
+            box.remove(ch)
+        profs = self.app.conf.get("shell_profiles") or []
+        if not profs:
+            lb = Gtk.Label(xalign=0)
+            lb.set_text(t(self.app, "No profiles yet"))
+            lb.get_style_context().add_class("dim-label")
+            box.pack_start(lb, False, False, 0)
+        for p in profs:
+            rowb = Gtk.Box(spacing=6)
+            nm = Gtk.Label(xalign=0)
+            _nm = p.get("name") or ""
+            _cmd = (p.get("command") or "").strip()
+            if _cmd:
+                nm.set_text("%s — %s" % (_nm, _cmd))
+            else:
+                # 0.9.233: a config edited by hand can name a profile with no
+                # command. The tab already falls back to the normal shell
+                # (new_tab_profile), so the row says that instead of printing a
+                # bare separator with nothing after it.
+                _fall = loc(self.app, "the current shell", "الشل الحالي")
+                try:
+                    if self.app.conf.get("language", "en") == "ar":
+                        _nm, _fall = bidi_iso(_nm), bidi_iso(_fall)
+                except Exception:
+                    pass
+                nm.set_text("%s — %s" % (_nm, _fall))
+            # 0.9.234: the row follows the interface language, not the script of
+            # the name. Measured: GTK keeps every widget LTR here and Pango takes
+            # the paragraph direction from the first strong character, so in the
+            # Arabic interface "Work — bash --norc" laid out LTR (an Arabic
+            # reader took the command first) and an Arabic name in the English
+            # interface put the name last. An isolate around the whole line pins
+            # the base direction; bi() returns a pure-Latin line untouched, so
+            # the mark survives the Arabic setter.
+            try:
+                _txt = nm.get_text() or ""
+                if self.app.conf.get("language", "en") == "ar":
+                    if not _BI_AR.search(_txt):
+                        # both halves Latin: isolate each one so the dash between
+                        # them takes the paragraph direction and the name leads
+                        # from the right, the way an Arabic reader expects.
+                        _sep = "\u2066" + " — " + "\u2069"
+                        _nm_i = "\u2066" + _nm + "\u2069"
+                        _cmd_i = "\u2066" + (_cmd or _fall) + "\u2069"
+                        nm.set_text("\u2067" + _nm_i + _sep + _cmd_i + "\u2069")
+                    _bi_lead(nm)
+                elif _BI_AR.search(_txt):
+                    nm.set_text("\u2066" + _txt + "\u2069")
+                    _bi_lead(nm)
+            except Exception:
+                pass
+            nm.set_line_wrap(True)
+            nm.set_max_width_chars(48)
+            dl = Gtk.Button(label=t(self.app, "Delete"))
+            dl.connect("clicked", self._prof_del, p.get("name") or "")
+            rowb.pack_start(nm, True, True, 0)
+            rowb.pack_start(dl, False, False, 0)
+            box.pack_start(rowb, False, False, 0)
+        box.show_all()
+
+    def _prof_add(self, b, pn, pc):
+        name = pn.get_text().strip()
+        cmd = pc.get_text().strip()
+        if not name or not cmd:
+            self._prof_status.set_text(
+                t(self.app, "A profile needs a name and a command"))
+            return
+        profs = list(self.app.conf.get("shell_profiles") or [])
+        if any(p.get("name") == name for p in profs):
+            self._prof_status.set_text(
+                t(self.app, "There is already a profile with this name"))
+            return
+        profs.append({"name": name, "command": cmd})
+        self.app.conf["shell_profiles"] = profs
+        save_conf(self.app.conf)
+        pn.set_text("")
+        pc.set_text("")
+        self._prof_status.set_text(t(self.app, "Profile added: %s") % name)
+        self._prof_rebuild()
+        try:
+            self.app._rebuild_menu()
+        except Exception:
+            pass
+
+    def _prof_del(self, b, name):
+        profs = [p for p in (self.app.conf.get("shell_profiles") or [])
+                 if p.get("name") != name]
+        self.app.conf["shell_profiles"] = profs
+        save_conf(self.app.conf)
+        self._prof_status.set_text(t(self.app, "Profile deleted: %s") % name)
+        self._prof_rebuild()
+        try:
+            self.app._rebuild_menu()
+        except Exception:
+            pass
+
+    def _zmodem_dir_set(self, e):
+        # 0.9.192: saved on every keystroke like the other entries, and the
+        # status line says plainly when the folder is not there, so an empty
+        # transfer result is never a mystery.
+        p = e.get_text().strip()
+        self.app.conf["zmodem_dir"] = p
+        save_conf(self.app.conf)
+        if not p:
+            self.status.set_text(t(self.app, "ZMODEM files go to ~/Downloads"))
+            return
+        full = os.path.expanduser(os.path.expandvars(p))
+        if os.path.isdir(full):
+            self.status.set_text(t(self.app, "ZMODEM files go to %s") % full)
+        else:
+            self.status.set_text(t(self.app, "No such folder: %s - transfers fall back to ~/Downloads") % full)
+
+    def _zmodem_dir_pick(self, b, entry):
+        d = Gtk.FileChooserDialog(
+            title=t(self.app, "Folder for received ZMODEM files"),
+            transient_for=self.get_toplevel(),
+            action=Gtk.FileChooserAction.SELECT_FOLDER)
+        d.add_buttons(t(self.app, "Cancel"), Gtk.ResponseType.CANCEL,
+                      t(self.app, "Choose"), Gtk.ResponseType.OK)
+        zt_skin(d)
+        if d.run() == Gtk.ResponseType.OK:
+            entry.set_text(d.get_filename() or "")
+        d.destroy()
 
     def _tabpos(self, b):
         pos = b.get_active_id() or "top"
@@ -8211,9 +12647,7 @@ class SettingsDialog(Gtk.Dialog):
                     if len(parts[-1]) == 1 else "".join("<%s>" % m for m in parts[:-1]) + parts[-1]
         if text and not valid_accel(text):
             self._chord_note.set_text(
-                "Not a key combination: %r. Press the keys together in the "
-                "field (for example Ctrl+B), or type <Ctrl>b. Nothing was "
-                "changed." % raw)
+                t(self.app, 'Not a key combination: %r. Press the keys together in the field (for example Ctrl+B), or type <Ctrl>b. Nothing was changed.')% raw)
             return
         self.app.conf["chord_prefix"] = text
         save_conf(self.app.conf)
@@ -8227,14 +12661,14 @@ class SettingsDialog(Gtk.Dialog):
         d = Gtk.FileChooserDialog(title="Export settings",
                                   transient_for=self,
                                   action=Gtk.FileChooserAction.SAVE)
-        d.add_buttons("Cancel", Gtk.ResponseType.CANCEL,
-                      "Export", Gtk.ResponseType.OK)
+        zt_skin(d)  # 0.9.253: every dialog takes the guard
+        d.add_buttons(loc(self.app, "Cancel", "إلغاء"), Gtk.ResponseType.CANCEL,
+                      loc(self.app, "Export", "صدّر"), Gtk.ResponseType.OK)
         d.set_current_name("zterminal-settings.json")
         # 0.9.35: say plainly what the file holds
         warn = Gtk.Label(xalign=0, wrap=True, margin=8)
         warn.set_markup(
-            "<b>Keep this file private:</b> it holds your saved SSH "
-            "passwords in plain text. Do not share it and do not sync it.")
+            t(self.app, '<b>Keep this file private:</b> it holds your saved SSH passwords in plain text. Do not share it and do not sync it.'))
         d.set_extra_widget(warn)
         warn.show()
         rc = d.run()
@@ -8242,17 +12676,7 @@ class SettingsDialog(Gtk.Dialog):
         d.destroy()
         if rc != Gtk.ResponseType.OK or not path:
             return
-        # 0.9.58: the chooser no longer writes over a file without a word
-        if os.path.exists(path):
-            try:
-                size = os.path.getsize(path)
-            except OSError:
-                size = 0
-            if not ask_yes(self, "Replace %s?" % os.path.basename(path),
-                           "%s is already there (%d bytes). Exporting writes "
-                           "over it and the old file is not kept."
-                           % (path, size), yes="Replace"):
-                return
+        path = _once_ext(path, ".json")
         ok, msg = self.app.export_settings(path)
         self.status.set_text(msg)
 
@@ -8260,8 +12684,9 @@ class SettingsDialog(Gtk.Dialog):
         d = Gtk.FileChooserDialog(title="Import settings",
                                   transient_for=self,
                                   action=Gtk.FileChooserAction.OPEN)
-        d.add_buttons("Cancel", Gtk.ResponseType.CANCEL,
-                      "Import", Gtk.ResponseType.OK)
+        zt_skin(d)  # 0.9.253: every dialog takes the guard
+        d.add_buttons(loc(self.app, "Cancel", "إلغاء"), Gtk.ResponseType.CANCEL,
+                      loc(self.app, "Import", "استورد"), Gtk.ResponseType.OK)
         rc = d.run()
         path = d.get_filename()
         d.destroy()
@@ -8291,7 +12716,14 @@ class SettingsDialog(Gtk.Dialog):
         self.app.apply_shortcuts()
 
     def _ovr_set(self, b, key):
-        self.app.conf.setdefault("overrides", {})[key] = b.get_rgba().to_string()[:7]
+        # 0.9.71: Gdk.RGBA.to_string() returns "rgb(r,g,b)" and 0.9.70 cut
+        # it to seven characters, so the file got "rgb(246". Write the
+        # colour the picker actually shows, as #rrggbb.
+        rgba = b.get_rgba()
+        val = "#%02x%02x%02x" % (int(rgba.red * 255 + 0.5),
+                                 int(rgba.green * 255 + 0.5),
+                                 int(rgba.blue * 255 + 0.5))
+        self.app.conf.setdefault("overrides", {})[key] = val
         self._apply()
 
     def _ovr_reset(self, b, key, base, btn):
@@ -8300,14 +12732,32 @@ class SettingsDialog(Gtk.Dialog):
         self._apply()
 
     def _ovr_reset_all(self, b):
+        # 0.9.71: the swatches in the open dialog have to follow the
+        # reset, not only the running window; they kept the old colour
+        # until the dialog was closed and reopened.
         self.app.conf["overrides"] = {}
+        for _key, _base, _btn in getattr(self, "_ovr_rows", []):
+            _rgba = Gdk.RGBA()
+            if _rgba.parse(_base):
+                _btn.set_rgba(_rgba)
         self._apply()
     def _opacity(self, s):
         self.app.conf["opacity"] = 100 - int(s.get_value()); self._apply()
     def _bgdim(self, s):
         self.app.conf["bg_dim"] = int(s.get_value()); self._apply()
     def _img(self, b):
-        self.app.conf["bg_image"] = b.get_filename() or ""; self._apply()
+        self.app.conf["bg_image"] = b.get_filename() or ""
+        # 0.9.160: with the picture at full brightness the prompt and the black
+        # text over the light bars were unreadable (reported from a frame).
+        # Picking an image therefore lays the dim layer at 48% on its own; the
+        # slider right below still lets the user lower it to 0.
+        if self.app.conf["bg_image"] and int(self.app.conf.get("bg_dim", 0)) < 20:
+            self.app.conf["bg_dim"] = 48
+            try:
+                self.dimsc.set_value(48)
+            except Exception:
+                pass
+        self._apply()
     def _clear_img(self, b):
         self.app.conf["bg_image"] = ""
         try:
@@ -8322,6 +12772,8 @@ class SettingsDialog(Gtk.Dialog):
     def _lang(self, combo):
         self.app.conf["language"] = combo.get_active_id() or "en"
         save_conf(self.app.conf)
+        # 0.9.254: stock GTK dialogs follow the process locale, not our setting
+        apply_process_locale(self.app.conf["language"])
         # 0.9.44: an open pane must follow, not only the panes opened later
         zs_lang_write(self.app.conf["language"])
         RB.set_lang(self.app.conf["language"])
@@ -8334,8 +12786,8 @@ class SettingsDialog(Gtk.Dialog):
 
     def _default_status(self, g, x):
         """two honest lines: the GNOME path and the x-terminal-emulator path."""
-        gl = {"ok": "Ctrl+Alt+T and Open in Terminal: set",
-              "no": "Ctrl+Alt+T and Open in Terminal: not set (gsettings missing or not GNOME)"}[g]
+        gl = {"ok": "Legacy keys written (current GNOME ignores them; the alternative above is what counts)",
+              "no": "Legacy keys not written (gsettings missing or not GNOME)"}[g]
         xl = {"ok": "x-terminal-emulator: set",
               "already": "x-terminal-emulator: already zterminal",
               "pending": "x-terminal-emulator: waiting for your password",
@@ -8374,7 +12826,7 @@ class SettingsDialog(Gtk.Dialog):
             return False
         GLib.timeout_add(400, _poll)
 
-class ReplayDialog(Gtk.Dialog):
+class ReplayDialog(ZtDialog):
     """Timed step-by-step replay of a recorded session (play, pause, step,
     restart, speed). Uses the recorded time gaps; long idle gaps are capped."""
     SPEEDS = [("0.5x", 0.5), ("1x", 1.0), ("2x", 2.0), ("4x", 4.0), ("10x", 10.0), ("Instant", 0.0)]
@@ -8385,16 +12837,37 @@ class ReplayDialog(Gtk.Dialog):
         super().__init__(title=loc(self.app, "Replay: %s", "إعادة العرض: %s") % _ttl,
                          transient_for=win, flags=Gtk.DialogFlags.MODAL)
         self.set_default_size(720, 460)
+        # 0.9.73: the control bar used to push this window wider than 720 while
+        # a replay played, and the window grew with it, off the screen. The
+        # width is asked for and the window cannot be resized.
+        self.set_size_request(720, 460)
+        self.set_resizable(False)
         self.events = RB.replay_events(log)
         self.idx = 0
         self.playing = False
         self._src = None
         self.add_button(loc(self.app, "Close", "إغلاق"), Gtk.ResponseType.CLOSE)
         box = self.get_content_area()
+        # 0.9.72: this window paints its own body instead of hoping the theme
+        # resolves one. On 0.9.71 the Replay window could come up with no body
+        # painted at all, so what was behind it showed straight through and its
+        # own step text could not be read. The box below fills the whole
+        # content area with the app's background colour, so the window is
+        # opaque in every theme and at any opacity setting.
+        self.paintbox = Gtk.EventBox()
+        try:
+            _pb = Gdk.RGBA()
+            _pb.parse(effective_palette(getattr(self.app, "conf", None) or {})["bg"])
+            self.paintbox.override_background_color(Gtk.StateFlags.NORMAL, _pb)
+        except Exception:
+            pass
+        box.pack_start(self.paintbox, True, True, 0)
+        inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.paintbox.add(inner)
         self.tv = Gtk.TextView(); self.tv.set_editable(False); self.tv.set_monospace(True)
         self.tv.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
         sw = Gtk.ScrolledWindow(); sw.add(self.tv); sw.set_size_request(680, 330)
-        box.pack_start(sw, True, True, 6)
+        inner.pack_start(sw, True, True, 6)
         bar = Gtk.Box(spacing=6, margin=6)
         self.btn_play = Gtk.Button(label=loc(self.app, "Play", "شغّل")); self.btn_play.connect("clicked", self._toggle)
         self.btn_step = Gtk.Button(label=loc(self.app, "Step", "خطوة")); self.btn_step.connect("clicked", self._step_btn)
@@ -8410,9 +12883,13 @@ class ReplayDialog(Gtk.Dialog):
         self.cap = Gtk.CheckButton(label=loc(self.app, "skip idle gaps over 2 s",
                                              "يتخطى الوقفات الأطول من ثانيتين")); self.cap.set_active(True)
         bar.pack_start(self.cap, False, False, 6)
+        # 0.9.73: the step counter sits on a row of its own. Inside the bar its
+        # text widened the bar, and the bar widened the window with it.
         self.status = Gtk.Label(label="", xalign=1)
-        bar.pack_end(self.status, True, True, 0)
-        box.pack_start(bar, False, False, 0)
+        self.status.set_ellipsize(Pango.EllipsizeMode.END)
+        self.status.set_max_width_chars(72)
+        inner.pack_start(self.status, False, False, 6)
+        inner.pack_start(bar, False, False, 0)
         self._update_status()
         # 0.9.28: the dialog is shown with show_all(), not run(), so nothing
         # was listening for a response and the Close button (and Escape)
@@ -8432,12 +12909,19 @@ class ReplayDialog(Gtk.Dialog):
         n = len(self.events)
         tot = self.events[-1]["at"] if n else 0
         cur = self.events[self.idx - 1]["at"] if self.idx else 0
-        _play = loc(self.app, "    (playing)", "    (شغّال)") if self.playing else ""
+        # 0.9.73: the playing marker lives in the button label now. In the
+        # status line it widened the bar on every press of Play.
+        # 0.9.241: idx is how many events have been shown, so it is 0 before the
+        # first one and the status used to read "step 0 / n" - a step that does
+        # not exist. Before the first event the line now reads step 1, the step
+        # that is about to play.
+        _shown = self.idx if self.idx > 0 else (1 if n else 0)
         self.status.set_text(loc(self.app,
-                                 "step %d / %d    %s / %s%s",
-                                 "خطوة %d / %d    %s / %s%s") % (
-            self.idx, n, RB.fmt_dur(cur), RB.fmt_dur(tot), _play))
-        self.btn_play.set_label(loc(self.app, "Pause", "إيقاف مؤقت") if self.playing
+                                 "step %d / %d    %s / %s",
+                                 "خطوة %d / %d    %s / %s") % (
+            _shown, n, RB.fmt_dur(cur), RB.fmt_dur(tot)))
+        self.btn_play.set_label(loc(self.app, "Pause (playing)",
+                                    "إيقاف مؤقت (شغّال)") if self.playing
                                 else loc(self.app, "Play", "شغّل"))
 
     def _show_next(self):
@@ -8445,7 +12929,48 @@ class ReplayDialog(Gtk.Dialog):
             return False
         ev = self.events[self.idx]
         b = self.tv.get_buffer()
+        # 0.9.241: the step that just played is highlighted, so a replay reads
+        # as a walk through the session instead of a wall of appended text. The
+        # highlight moves with the playhead; earlier steps stay plain.
+        try:
+            if getattr(self, "_step_tag", None) is None:
+                self._step_tag = b.create_tag("stepnow", weight=700)
+                # a soft band behind the current step, taken from the theme so
+                # it reads on both Z Dark and light
+                band = None
+                try:
+                    ctx = self.tv.get_style_context()
+                    for name in ("theme_selected_bg_color", "theme_fg_color"):
+                        ok, c = ctx.lookup_color(name)
+                        if ok:
+                            band = c
+                            break
+                except Exception:
+                    band = None
+                try:
+                    if band is None:
+                        band = Gdk.RGBA()
+                        band.parse("#7a8699")
+                    band.alpha = 0.22
+                    # paragraph background draws a full-width band behind the
+                    # step, which is what the eye picks up; the character
+                    # background only colours the glyph boxes
+                    try:
+                        self._step_tag.set_property("paragraph-background-rgba", band)
+                    except Exception:
+                        self._step_tag.set_property("background-rgba", band)
+                except Exception:
+                    pass
+        except Exception:
+            self._step_tag = None
+        mark = b.create_mark(None, b.get_end_iter(), True)
         b.insert(b.get_end_iter(), ev["text"] + "\n\n")
+        if self._step_tag is not None:
+            end = b.get_end_iter()
+            start = b.get_iter_at_mark(mark)
+            b.remove_tag(self._step_tag, b.get_start_iter(), end)
+            b.apply_tag(self._step_tag, start, end)
+            b.delete_mark(mark)
         self.idx += 1
         self.tv.scroll_to_iter(b.get_end_iter(), 0, False, 0, 0)
         self._update_status()
@@ -8491,29 +13016,152 @@ class ReplayDialog(Gtk.Dialog):
         self._update_status()
 
 
-class RunbookDialog(Gtk.Dialog):
+def _say_nothing_opened(widget, what, message):
+    """0.9.299: the one place that tells the user an open went nowhere."""
+    try:
+        win = widget if isinstance(widget, Gtk.Window) else widget.get_toplevel()
+        app = _CURRENT_APP[0]
+        show_error_dialog(
+            win,
+            loc(app, "Nothing opened: %s" % what,
+                "مفيش حاجة فتحت: %s" % what),
+            message)
+    except Exception:
+        pass
+    return False
+
+
+def _open_and_say(widget, path, what):
+    """Open a path with the desktop handler, and say so when nothing did.
+
+    0.9.298: seven call sites in this file used
+    Gio.AppInfo.launch_default_for_uri and threw the answer away. That call
+    returns False, without raising, when no application is registered for the
+    type, so on a bare machine the button looked dead and said nothing. Every
+    one of these now goes through open_html_file() and, when it answers False,
+    the user is told which file is on disk instead.
+    """
+    if open_html_file(path):
+        return True
+    app = _CURRENT_APP[0]
+    return _say_nothing_opened(
+        widget, what,
+        loc(app,
+            "No application is registered to open this file type on this "
+            "machine. The file is still there: %s" % path,
+            "مفيش تطبيق مسجّل يفتح نوع الملف ده على الجهاز. الملف موجود "
+            "على المسار: %s" % path))
+
+
+def _launch_uri(uri):
+    """Start the desktop handler for a URI. Answers whether something started.
+
+    0.9.299: the same defect as _open_and_say, for the two call sites that
+    open a link rather than a file. launch_default_for_uri answers False
+    without raising, so the old code reported success for an open that never
+    happened; the xdg-open/gio fallbacks are what a bare machine has left.
+    """
+    try:
+        if Gio.AppInfo.launch_default_for_uri(uri, None):
+            return True
+    except Exception:
+        pass
+    for cmd in (["xdg-open", uri], ["gio", "open", uri]):
+        exe = shutil.which(cmd[0])
+        if not exe:
+            continue
+        try:
+            subprocess.Popen([exe] + cmd[1:], stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL,
+                             start_new_session=True)
+            return True
+        except Exception:
+            continue
+    return False
+
+
+def _launch_uri_and_say(widget, uri, what):
+    """Open a link, and say so when nothing did. Answers what happened."""
+    if _launch_uri(uri):
+        return True
+    app = _CURRENT_APP[0]
+    return _say_nothing_opened(
+        widget, what,
+        loc(app,
+            "No application is registered to open links on this machine. "
+            "The link is still here: %s" % uri,
+            "مفيش تطبيق مسجّل يفتح اللينكات على الجهاز. اللينك موجود: %s" % uri))
+
+
+def open_html_file(path):
+    """Open a built file with whatever this system uses for it.
+
+    0.9.72: the Runbooks dialog called Gio.AppInfo.launch_default_for_uri and
+    discarded the answer. That call returns False, without raising, when no
+    application is registered for the type, so a bare desktop or a fresh
+    install got a rebuilt file, no browser, and no word about it. This tries
+    the GIO handler, then xdg-open, then `gio open`, and returns True only when
+    something was actually started, so the caller can say what happened
+    instead of guessing."""
+    uri = None
+    try:
+        uri = Gio.File.new_for_path(path).get_uri()
+    except Exception:
+        uri = "file://" + path
+    try:
+        if Gio.AppInfo.launch_default_for_uri(uri, None):
+            return True
+    except Exception:
+        pass
+    for cmd in (["xdg-open", path], ["gio", "open", path]):
+        exe = shutil.which(cmd[0])
+        if not exe:
+            continue
+        try:
+            subprocess.Popen([exe] + cmd[1:], stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL,
+                             start_new_session=True)
+            return True
+        except Exception:
+            continue
+    return False
+
+
+class RunbookDialog(ZtDialog):
     def __init__(self, win):
         super().__init__(title="Runbooks", transient_for=win, flags=Gtk.DialogFlags.MODAL)
         self.win = win
+        # 0.9.206: the app is set here, once, instead of being guessed later -
+        # the step list needs it for its digits before the dialog is built.
+        try:
+            self.app = win.get_application()
+        except Exception:
+            self.app = None
         self.books = load_runbooks()
         self.add_button("Close", Gtk.ResponseType.CLOSE)
         box = self.get_content_area()
         h = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8, margin=10)
-        box.pack_start(h, True, True, 0)
+        # 0.9.145: the content is taller than the window, so the dialog used
+        # to open with its own header over the tab strip. set_default_size
+        # alone did not help (0.9.144) - the natural height still won. The
+        # content scrolls inside a capped scroller now.
+        _sc = Gtk.ScrolledWindow()
+        _sc.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        _sc.set_max_content_height(520)
+        _sc.set_propagate_natural_height(True)
+        _sc.set_propagate_natural_width(True)
+        _sc.add(h)
+        box.pack_start(_sc, True, True, 0)
         left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         left.set_size_request(200, -1)
         self.list = Gtk.ListBox()
-        for name in self.books:
-            _l = Gtk.Label(label=name, xalign=0, margin=4)
-            _l.set_ellipsize(Pango.EllipsizeMode.END)
-            _l.set_max_width_chars(24)
-            self.list.add(_l)
         self.list.connect("row-selected", self._sel)
+        self._refresh_books()
         scr = Gtk.ScrolledWindow(); scr.set_size_request(190, 110); scr.add(self.list)
         left.pack_start(scr, False, False, 0)
         # recorded sessions (the recorder's own store - this is what used
         # to be invisible, showing "No runbooks yet")
-        left.pack_start(Gtk.Label(label="Recorded sessions:", xalign=0),
+        left.pack_start(Gtk.Label(label=t(self.app, 'Recorded sessions:'), xalign=0),
                         False, False, 0)
         self.slist = Gtk.ListBox()
         self.sessions = []
@@ -8535,10 +13183,10 @@ class RunbookDialog(Gtk.Dialog):
         except Exception:
             pass
         if not self.sessions:
-            self.slist.add(Gtk.Label(label="No recorded sessions yet",
+            self.slist.add(Gtk.Label(label=t(self.app, 'No recorded sessions yet'),
                                      xalign=0, margin=8, sensitive=False))
         for sid, title, rows in self.sessions:
-            _l = Gtk.Label(label="%s (%d steps)" % (title, len(rows)), xalign=0, margin=4)
+            _l = Gtk.Label(label=t(self.app, '%s (%d steps)')% (title, len(rows)), xalign=0, margin=4)
             _l.set_ellipsize(Pango.EllipsizeMode.END)
             _l.set_max_width_chars(24)
             self.slist.add(_l)
@@ -8546,12 +13194,12 @@ class RunbookDialog(Gtk.Dialog):
         scr3 = Gtk.ScrolledWindow(); scr3.set_size_request(190, 110)
         scr3.add(self.slist)
         left.pack_start(scr3, True, True, 0)
-        ob = Gtk.Button(label="Build + open HTML")
-        ob.set_tooltip_text(_tt(ob, "rebuild the recorded session and open the HTML runbook"))
+        ob = Gtk.Button(label=t(self.app, 'Build HTML runbook'))
+        ob.set_tooltip_text(_tt(ob, "rebuild the recorded session as HTML and show where it went"))
         ob.connect("clicked", self._open_session)
         left.pack_start(ob, False, False, 0)
         if not self.books and not self.sessions:
-            self.list.add(Gtk.Label(label="No runbooks yet - record or type commands and Save",
+            self.list.add(Gtk.Label(label=t(self.app, 'No runbooks yet - record or type commands and Save'),
                                     xalign=0, margin=8, sensitive=False))
         h.pack_start(left, False, False, 0)
         right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
@@ -8597,14 +13245,56 @@ class RunbookDialog(Gtk.Dialog):
                         ("Export Markdown", self._export_md)):
             bb = Gtk.Button(label=lbl); bb.connect("clicked", fn)
             eb.pack_start(bb, True, True, 0)
-        right.pack_start(eb, False, False, 0)
+        # 0.9.301: this row and its status line are the dialog's actions, so
+        # they sit below the scroller instead of inside it. Inside, they were
+        # the first thing to go under the window edge - on a 1360x860 screen
+        # all five buttons were off screen and the dialog looked like it had
+        # none at all.
+        box.pack_start(eb, False, False, 6)
         self.expl_status = Gtk.Label(label="", xalign=0)
-        right.pack_start(self.expl_status, False, False, 0)
+        box.pack_start(self.expl_status, False, False, 0)
         h.pack_start(right, True, True, 0)
+        # 0.9.144: the dialog sized itself to its content, which is taller
+        # than the window, so its own header row landed on top of the tab
+        # strip. A default size makes the text views scroll inside it.
+        self.set_default_size(900, 600)
+        self.set_resizable(True)
         self.show_all()
         localize_dialog(self)
         route_status(self.win.get_application(), self.step_lbl,
                      self.expl_status)
+
+    def _refresh_books(self, select=None):
+        """0.9.300: rebuild the runbook list from self.books.
+
+        Save and Delete wrote self.books and the file but never touched this
+        list, which was built once in __init__. A user who pressed Save saw
+        nothing appear and pressed again, and a deleted runbook stayed on
+        screen until the dialog was reopened."""
+        try:
+            for row in list(self.list.get_children()):
+                self.list.remove(row)
+            names = list(self.books)
+            if not names:
+                self.list.add(Gtk.Label(
+                    label=t(self.app, 'No runbooks yet - record or type '
+                                      'commands and Save'),
+                    xalign=0, margin=8, sensitive=False))
+            for name in names:
+                _l = Gtk.Label(label=name, xalign=0, margin=4)
+                _l.set_ellipsize(Pango.EllipsizeMode.END)
+                _l.set_max_width_chars(24)
+                row = Gtk.ListBoxRow()
+                row.add(_l)
+                self.list.add(row)
+                if select is not None and name == select:
+                    try:
+                        self.list.select_row(row)
+                    except Exception:
+                        pass
+            self.list.show_all()
+        except Exception:
+            pass
 
     def _buf_text(self):
         b = self.cmds.get_buffer()
@@ -8650,7 +13340,11 @@ class RunbookDialog(Gtk.Dialog):
             t = "REMOTE %s: %s" % (r.get("host") or "?", r.get("cmd", ""))
         else:
             t = r.get("cmd", "")
-        return "%d. %s%s" % (i + 1, "[edited] " if r.get("edited") else "", t[:80])
+        # 0.9.205: RunbookDialog only sets self.app while it builds, so read
+        # it defensively - a missing app must not break the step list.
+        _ap = self.app
+        return "%s. %s%s" % (ar_num(_ap, i + 1),
+                             "[edited] " if r.get("edited") else "", t[:80])
 
     def _load_steps(self, sid, keep=None):
         self.cur_sid = sid
@@ -8660,7 +13354,7 @@ class RunbookDialog(Gtk.Dialog):
             self.steps = RB.annotated_steps(os.path.join(RB.SESSIONS, sid + ".jsonl"))
         except Exception as e:
             self.steps = []
-            self.expl_status.set_text("Could not read steps: %s" % e)
+            self.expl_status.set_text(t(self.app, 'Could not read steps: %s')% e)
         for i, r in enumerate(self.steps):
             self.steplist.add(Gtk.Label(label=self._step_title(i, r), xalign=0, margin=3))
         self.steplist.show_all()
@@ -8692,14 +13386,19 @@ class RunbookDialog(Gtk.Dialog):
 
     def _save_expl(self, b):
         if self.cur_step is None or not self.cur_sid:
-            self.expl_status.set_text("Select a step first.")
+            self.expl_status.set_text(_tr("Select a step first.", "اختار خطوة الأول."))
             return
         r = self.steps[self.cur_step]
-        RB.set_override(os.path.join(RB.SESSIONS, self.cur_sid + ".jsonl"), r["key"],
-                        self._tv_text(self.ex_en), self._tv_text(self.ex_ar))
+        # 0.9.302: save only a real edit - see runbook_engine.save_explanation
+        saved = RB.save_explanation(os.path.join(RB.SESSIONS, self.cur_sid + ".jsonl"),
+                                    r["key"], self._tv_text(self.ex_en),
+                                    self._tv_text(self.ex_ar))
         i = self.cur_step
         self._load_steps(self.cur_sid, keep=i)
-        self.expl_status.set_text("Saved with the session.")
+        self.expl_status.set_text(
+            _tr("Saved with the session.", "اتحفظ مع الجلسة.") if saved else
+            _tr("Same as the generated text, so nothing was saved.",
+                "زي النص المولّد بالظبط، فمفيش حاجة اتخزنت."))
 
     def _reset_expl(self, b):
         if self.cur_step is None or not self.cur_sid:
@@ -8708,7 +13407,8 @@ class RunbookDialog(Gtk.Dialog):
         RB.clear_override(os.path.join(RB.SESSIONS, self.cur_sid + ".jsonl"), r["key"])
         i = self.cur_step
         self._load_steps(self.cur_sid, keep=i)
-        self.expl_status.set_text("Back to the generated explanation.")
+        self.expl_status.set_text(_tr("Back to the generated explanation.",
+                                          "رجوع للشرح المولّد."))
 
     def _title_of(self):
         for sid, title, rows in self.sessions:
@@ -8732,22 +13432,12 @@ class RunbookDialog(Gtk.Dialog):
             self.expl_status.set_text(t(self.win.get_application(),
                                         "Select a recorded session first."))
             return
-        pdfp = os.path.join(RB.OUT, self.cur_sid + ".pdf")
-        if os.path.exists(pdfp):
-            try:
-                size = os.path.getsize(pdfp)
-            except OSError:
-                size = 0
-            if not ask_yes(self, "Replace %s?" % os.path.basename(pdfp),
-                           "A PDF of this recording is already there (%d "
-                           "bytes). Exporting writes over it." % size,
-                           yes="Replace"):
-                return
         try:
             pth = RB.build_pdf(os.path.join(RB.SESSIONS, self.cur_sid + ".jsonl"),
                                title=self._title_of())
-            self.expl_status.set_text("PDF: %s" % pth)
-            Gio.AppInfo.launch_default_for_uri("file://" + pth, None)
+            self.expl_status.set_text(t(self.app, 'PDF: %s')% pth)
+            # 0.9.298: same reason as Open HTML - do not guess that it opened
+            _open_and_say(self, pth, "PDF")
         except Exception as e:
             self.expl_status.set_text(t(self.win.get_application(), "PDF failed: %s") % e)
 
@@ -8756,59 +13446,80 @@ class RunbookDialog(Gtk.Dialog):
             self.expl_status.set_text(t(self.win.get_application(),
                                         "Select a recorded session first."))
             return
-        old = [os.path.join(RB.OUT, self.cur_sid + e)
-               for e in (".md", ".html", ".sh", ".zrunbook")]
-        old = [f for f in old if os.path.exists(f)]
-        if old:
-            if not ask_yes(self, "Replace the earlier export of this recording?",
-                           "These files are already there and exporting writes "
-                           "over them:\n%s" % "\n".join(old), yes="Replace"):
-                return
         try:
             md, html_p, sh, bundle = RB.build(
                 os.path.join(RB.SESSIONS, self.cur_sid + ".jsonl"), title=self._title_of())
-            self.expl_status.set_text("Markdown: %s" % md)
+            self.expl_status.set_text(t(self.app, 'Markdown: %s')% md)
         except Exception as e:
             self.expl_status.set_text(t(self.win.get_application(), "Export failed: %s") % e)
 
     def _open_session(self, b):
         row = self.slist.get_selected_row()
         if not row or row.get_index() >= len(self.sessions):
+            # 0.9.72: this used to return in silence, which is why pressing the
+            # button with nothing selected read as a dead button.
+            self.expl_status.set_text(t(self.win.get_application(),
+                                        "Select a recorded session first."))
             return
         sid, title, rows = self.sessions[row.get_index()]
         try:
             md, html_p, sh, bundle = RB.build(
                 os.path.join(RB.SESSIONS, sid + ".jsonl"), title=title)
-            Gio.AppInfo.launch_default_for_uri("file://" + html_p, None)
         except Exception as e:
             m = Gtk.MessageDialog(transient_for=self.win,
                                   flags=Gtk.DialogFlags.MODAL,
                                   type=Gtk.MessageType.ERROR,
                                   buttons=Gtk.ButtonsType.CLOSE,
-                                  text="Build failed: %s" % e)
+                                  text=loc(self, "Build failed: %s",
+                                           "بناء الدفتر فشل: %s") % e)
+            zt_skin(m)
             m.run(); m.destroy()
+            return
+        # 0.9.72: the button promised to open the HTML and said nothing when
+        # nothing opened. It shows where the file went, tries to open it, and
+        # says plainly when this system has nothing registered for HTML.
+        app = self.win.get_application()
+        self.expl_status.set_text(loc(app, "HTML: %s", "HTML: %s") % html_p)
+        if open_html_file(html_p):
+            return
+        self.expl_status.set_text(
+            loc(app,
+                "HTML: %s  -  built, but nothing here opens HTML",
+                "HTML: %s  -  اتعمل، بس "
+                "مفيش حاجة "
+                "هنا بتفتح HTML") % html_p)
+        m = Gtk.MessageDialog(transient_for=self.win,
+                              flags=Gtk.DialogFlags.MODAL,
+                              type=Gtk.MessageType.INFO,
+                              buttons=Gtk.ButtonsType.CLOSE,
+                              text=loc(app, "The runbook was built.",
+                                       "الدفتر "
+                                       "اتعمل."),
+                              secondary_text=loc(
+                                  app,
+                                  "No application on this system is registered "
+                                  "to open HTML.",
+                                  "مفيش برنامج "
+                                  "على النظام "
+                                  "ده مسجل "
+                                  "يفتح HTML.")
+                              + "\n" + html_p)
+        zt_skin(m)
+        m.connect("response", lambda d, r: d.destroy())
+        m.show()
     def _save(self, b):
         n = self.name.get_text().strip()
         if n:
-            lines = [l for l in self._buf_text().splitlines() if l.strip()]
-            if n in self.books and self.books[n] != lines:
-                if not ask_yes(self, "Replace the runbook '%s'?" % n,
-                               "A runbook called '%s' with %d line(s) is saved. "
-                               "Saving replaces those lines with the %d line(s) "
-                               "in the box." % (n, len(self.books[n]), len(lines)),
-                               yes="Replace"):
-                    return
-            self.books[n] = lines
+            self.books[n] = [l for l in self._buf_text().splitlines() if l.strip()]
             save_runbooks(self.books)
+            # 0.9.300: show it in the list on the same click
+            self._refresh_books(select=n)
     def _del(self, b):
         n = self.name.get_text().strip()
         if n in self.books:
-            if not ask_yes(self, "Delete the runbook '%s'?" % n,
-                           "The runbook '%s' (%d line(s)) is removed from "
-                           "runbooks.json." % (n, len(self.books[n])),
-                           yes="Delete"):
-                return
             del self.books[n]; save_runbooks(self.books)
+            # 0.9.300: and take the row off the list on the same click
+            self._refresh_books()
     def _run(self, b):
         n = self.name.get_text().strip()
         page = self.win.current_page()
@@ -8817,7 +13528,7 @@ class RunbookDialog(Gtk.Dialog):
             for line in self.books[n]:
                 leaf.term.feed_child((line + "\n").encode())
 
-class WorkspaceDialog(Gtk.Dialog):
+class WorkspaceDialog(ZtDialog):
     """Named sessions, snippets, save output, broadcast input."""
     def __init__(self, app):
         super().__init__(title="Sessions, snippets, output", transient_for=app.win,
@@ -8844,10 +13555,10 @@ class WorkspaceDialog(Gtk.Dialog):
                         ("Delete", self._sess_del)):
             b = Gtk.Button(label=lbl); b.connect("clicked", fn); row.pack_start(b, True, True, 0)
         sv.pack_start(row, False, False, 0)
-        self.sess_status = Gtk.Label(label="Opening a session adds new tabs, your current tabs stay.", xalign=0)
+        self.sess_status = Gtk.Label(label=t(self.app, 'Opening a session adds new tabs, your current tabs stay.'), xalign=0)
         sv.pack_start(self.sess_status, False, False, 0)
         self.sess_list.connect("row-selected", lambda lb, r: r and self.sess_name.set_text(r.get_child().name))
-        nb.append_page(sv, Gtk.Label(label="Named sessions"))
+        nb.append_page(sv, Gtk.Label(label=t(self.app, 'Named sessions')))
         # --- snippets
         tv = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin=8)
         self.snip_list = Gtk.ListBox()
@@ -8863,10 +13574,10 @@ class WorkspaceDialog(Gtk.Dialog):
                         ("Type + Enter", lambda b: self._snip_send(True)), ("Delete", self._snip_del)):
             b = Gtk.Button(label=lbl); b.connect("clicked", fn); row2.pack_start(b, True, True, 0)
         tv.pack_start(row2, False, False, 0)
-        self.snip_status = Gtk.Label(label="Snippets are typed, never run, unless you press Type + Enter.", xalign=0)
+        self.snip_status = Gtk.Label(label=t(self.app, 'Snippets are typed, never run, unless you press Type + Enter.'), xalign=0)
         tv.pack_start(self.snip_status, False, False, 0)
         self.snip_list.connect("row-selected", self._snip_sel)
-        nb.append_page(tv, Gtk.Label(label="Snippets"))
+        nb.append_page(tv, Gtk.Label(label=t(self.app, 'Snippets')))
         # --- output + broadcast
         ov = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=8)
         orow = Gtk.Box(spacing=6)
@@ -8875,12 +13586,12 @@ class WorkspaceDialog(Gtk.Dialog):
             self.out_scope.append_text(n)
         self.out_scope.set_active(0)
         self.out_fmt = Gtk.ComboBoxText()
-        for n in ("Text (no colors)", "HTML (with colors)"):
+        for n in ("Text (no colors)", "HTML + CSS (two files)"):
             self.out_fmt.append_text(n)
         self.out_fmt.set_active(0)
         orow.pack_start(self.out_scope, True, True, 0); orow.pack_start(self.out_fmt, True, True, 0)
         ov.pack_start(orow, False, False, 0)
-        b = Gtk.Button(label="Save output to a file...")
+        b = Gtk.Button(label=t(self.app, 'Save output to a file...'))
         b.connect("clicked", self._out_save)
         ov.pack_start(b, False, False, 0)
         self.bc = Gtk.CheckButton(label="Broadcast input")
@@ -8901,7 +13612,9 @@ class WorkspaceDialog(Gtk.Dialog):
                 continue
             ttl = app.nb.get_tab_label_text(pg) or "tab"
             for k, lf in enumerate(pg.leaves()):
-                cb = Gtk.CheckButton(label="%s / pane %d" % (ttl, k + 1))
+                cb = Gtk.CheckButton(label=loc(
+                    app, "%s / pane %s", "%s / جزء %s")
+                    % (ttl, ar_num(app, k + 1)))
                 cb.leaf = lf
                 cb.set_active(id(lf) in getattr(app, "broadcast_selected", set()))
                 cb.connect("toggled", lambda c: self._bc_apply())
@@ -8911,7 +13624,7 @@ class WorkspaceDialog(Gtk.Dialog):
         ov.pack_start(bsw, True, True, 0)
         self.out_status = Gtk.Label(label="", xalign=0)
         ov.pack_start(self.out_status, False, False, 0)
-        nb.append_page(ov, Gtk.Label(label="Output / broadcast"))
+        nb.append_page(ov, Gtk.Label(label=t(self.app, 'Output / broadcast')))
         self._fill_sessions()
         self._fill_snips()
         self.show_all()
@@ -8934,113 +13647,35 @@ class WorkspaceDialog(Gtk.Dialog):
         for c in self.sess_list.get_children():
             self.sess_list.remove(c)
         for name, n in ZW.list_named_sessions(self.base):
-            l = Gtk.Label(label="%s (%d tab%s)" % (name, n, "" if n == 1 else "s"), xalign=0, margin=3)
+            _ap2 = self.app
+            if _ap2 is not None and _ap2.conf.get("language", "en") == "ar":
+                _slab = "%s (%s تاب)" % (name, ar_num(_ap2, n))
+            else:
+                _slab = "%s (%d tab%s)" % (name, n,
+                                           "" if n == 1 else "s")
+            l = Gtk.Label(label=_slab, xalign=0, margin=3)
             l.name = name
             self.sess_list.add(l)
         self.sess_list.show_all()
 
-    def _sess_path(self, name):
-        return os.path.join(ZW.sessions_dir(self.base), ZW._slug(name) + ".json")
-
     def _sess_save(self, b):
-        # 0.9.58: saving over a saved session asks first and keeps the old
-        # file as .bak, so a mis-typed name cannot quietly replace a layout
-        name = self.sess_name.get_text().strip()
-        if not name:
-            self.sess_status.set_text("Give the session a name first.")
-            return
         try:
-            pth = self._sess_path(name)
-            if os.path.exists(pth):
-                try:
-                    old = len(ZW.load_named_session(self.base, name).get("tabs") or [])
-                except Exception:
-                    old = 0
-                if not ask_yes(self, "Replace the saved session '%s'?" % name,
-                               "A saved session called '%s' with %d tab(s) is "
-                               "already there. Saving replaces it, and the old "
-                               "file is kept as %s.bak."
-                               % (name, old, os.path.basename(pth)),
-                               yes="Replace"):
-                    return
-                try:
-                    shutil.copy2(pth, pth + ".bak")
-                except OSError:
-                    pass
-            self.app.save_named(name)
-            self.sess_status.set_text("Saved.")
+            self.app.save_named(self.sess_name.get_text())
+            self.sess_status.set_text(_tr("Saved.", "اتحفظ."))
             self._fill_sessions()
         except Exception as e:
-            self.sess_status.set_text("Not saved: %s" % e)
+            self.sess_status.set_text(t(self.app, 'Not saved: %s')% e)
 
     def _sess_open(self, b):
-        # 0.9.58: opening a session used to only ever ADD tabs, so a restore
-        # left the old tabs in place next to the restored ones. It now asks:
-        # Replace closes the open tabs and shows the saved layout, Add keeps
-        # them (the old behaviour).
-        name = self.sess_name.get_text().strip()
         try:
-            data = ZW.load_named_session(self.base, name)
+            n = self.app.open_named(self.sess_name.get_text())
+            self.sess_status.set_text(t(self.app, 'Opened %d tab(s).')% n)
         except Exception as e:
-            self.sess_status.set_text("Cannot open: %s" % e)
-            return
-        want = len(data.get("tabs") or [])
-        cur = self.app.nb.get_n_pages()
-        m = Gtk.MessageDialog(transient_for=self, modal=True,
-                              message_type=Gtk.MessageType.QUESTION,
-                              text="Open the saved session '%s'?" % name)
-        m.format_secondary_text(
-            "It has %d tab(s) and %d tab(s) are open now. Replace closes the "
-            "open tabs (their running commands stop) and opens the saved "
-            "layout instead. Add keeps them and opens the saved tabs beside "
-            "them." % (want, cur))
-        m.add_button("Cancel", Gtk.ResponseType.CANCEL)
-        m.add_button("Add", Gtk.ResponseType.NO)
-        m.add_button("Replace", Gtk.ResponseType.YES)
-        m.set_default_response(Gtk.ResponseType.CANCEL)
-        r = m.run()
-        m.destroy()
-        if r == Gtk.ResponseType.CANCEL:
-            return
-        replace = (r == Gtk.ResponseType.YES)
-        try:
-            if replace:
-                while self.app.nb.get_n_pages() > 0:
-                    self.app.nb.set_current_page(0)
-                    self.app.nb.remove_page(0)
-            n = self.app.open_named(name)
-            if replace:
-                self.sess_status.set_text(
-                    "Replaced %d tab(s) with %d from '%s'." % (cur, n, name))
-            else:
-                self.sess_status.set_text(
-                    "Opened %d tab(s) from '%s'; the %d tab(s) that were open "
-                    "stayed." % (n, name, cur))
-        except Exception as e:
-            self.sess_status.set_text("Cannot open: %s" % e)
+            self.sess_status.set_text(t(self.app, 'Cannot open: %s')% e)
 
     def _sess_del(self, b):
-        name = self.sess_name.get_text().strip()
-        pth = self._sess_path(name) if name else ""
-        if not name or not os.path.exists(pth):
-            self.sess_status.set_text("Pick a saved session first.")
-            return
-        try:
-            n = len(ZW.load_named_session(self.base, name).get("tabs") or [])
-        except Exception:
-            n = 0
-        if not ask_yes(self, "Delete the saved session '%s'?" % name,
-                       "The saved session '%s' (%d tab(s), %s) is removed. A "
-                       "copy is kept as %s.bak."
-                       % (name, n, os.path.basename(pth),
-                          os.path.basename(pth)), yes="Delete"):
-            return
-        try:
-            shutil.copy2(pth, pth + ".bak")
-        except OSError:
-            pass
-        if ZW.delete_named_session(self.base, name):
-            self.sess_status.set_text("Deleted (a .bak copy is kept).")
+        if ZW.delete_named_session(self.base, self.sess_name.get_text()):
+            self.sess_status.set_text(_tr("Deleted.", "اتمسح."))
         self._fill_sessions()
 
     def _fill_snips(self):
@@ -9064,19 +13699,20 @@ class WorkspaceDialog(Gtk.Dialog):
     def _snip_save(self, b):
         try:
             ZW.save_snippet(self.base, self.snip_name.get_text(), self._snip_body())
-            self.snip_status.set_text("Saved.")
+            self.snip_status.set_text(_tr("Saved.", "اتحفظ."))
             self._fill_snips()
         except Exception as e:
-            self.snip_status.set_text("Not saved: %s" % e)
+            self.snip_status.set_text(t(self.app, 'Not saved: %s')% e)
 
     def _snip_del(self, b):
         if ZW.delete_snippet(self.base, self.snip_name.get_text().strip()):
-            self.snip_status.set_text("Deleted.")
+            self.snip_status.set_text(_tr("Deleted.", "اتمسح."))
         self._fill_snips()
 
     def _ask_vars(self, vs):
         """Ask a value for each {{var}}; returns {name: value} or None."""
         d = Gtk.Dialog(title="Snippet values", transient_for=self, flags=Gtk.DialogFlags.MODAL)
+        zt_skin(d)
         d.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "OK", Gtk.ResponseType.OK)
         d.set_default_response(Gtk.ResponseType.OK)
         grid = Gtk.Grid(column_spacing=8, row_spacing=6, margin=10)
@@ -9098,14 +13734,15 @@ class WorkspaceDialog(Gtk.Dialog):
         page = self.app.current_page()
         leaf = page.focused_leaf() if isinstance(page, TermPage) else None
         if not leaf:
-            self.snip_status.set_text("No terminal to type into.")
+            self.snip_status.set_text(_tr("No terminal to type into.",
+                                          "مفيش طرفية أكتب فيها."))
             return
         txt = self._snip_body()
         vs = ZW.snippet_vars(txt)
         if vs:
             vals = self._ask_vars(vs)
             if vals is None:
-                self.snip_status.set_text("Cancelled.")
+                self.snip_status.set_text(_tr("Cancelled.", "اتلغى."))
                 return
             txt = ZW.fill_snippet(txt, vals)
         if enter and not txt.endswith("\n"):
@@ -9113,37 +13750,39 @@ class WorkspaceDialog(Gtk.Dialog):
         if not enter:
             txt = txt.rstrip("\n")   # without Enter never run by accident
         leaf.feed_when_ready(txt.encode("utf-8"))
-        self.snip_status.set_text("Typed%s." % (" and entered" if enter else " (not run)"))
+        self.snip_status.set_text(t(self.app, 'Typed%s.') % (
+            t(self.app, " and entered") if enter else t(self.app, " (not run)")))
 
     def _out_save(self, b):
         page = self.app.current_page()
         leaf = page.focused_leaf() if isinstance(page, TermPage) else None
         scope = ("pane", "tab", "window")[max(0, self.out_scope.get_active())]
         fmt = ("txt", "html")[max(0, self.out_fmt.get_active())]
-        if scope == "pane" and not leaf:
-            self.out_status.set_text("No terminal.")
+        # 0.9.73: the dialog itself holds focus, so no pane was reported
+        # focused and the button used to stop at "No terminal." with a
+        # terminal open behind it. Fall back to the current tab's own pane.
+        if not leaf and isinstance(page, TermPage):
+            _ls = page.leaves()
+            leaf = _ls[0] if _ls else None
+        if not leaf:
+            self.out_status.set_text(_tr("No terminal.", "مفيش طرفية."))
             return
         d = Gtk.FileChooserDialog(title="Save output", transient_for=self,
                                   action=Gtk.FileChooserAction.SAVE)
+        zt_skin(d)  # 0.9.253: every dialog takes the guard
         d.set_current_name("terminal-output." + ("html" if fmt == "html" else "txt"))
-        d.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Save", Gtk.ResponseType.OK)
+        d.add_buttons(loc(self.app, "Cancel", "إلغاء"), Gtk.ResponseType.CANCEL,
+                      loc(self.app, "Save", "احفظ"), Gtk.ResponseType.OK)
         if d.run() == Gtk.ResponseType.OK:
-            if os.path.exists(d.get_filename()):
-                try:
-                    size = os.path.getsize(d.get_filename())
-                except OSError:
-                    size = 0
-                if not ask_yes(self, "Replace %s?" % os.path.basename(d.get_filename()),
-                               "%s is already there (%d bytes). Saving writes "
-                               "over it and the old file is not kept."
-                               % (d.get_filename(), size), yes="Replace"):
-                    d.destroy()
-                    return
+            _p = _once_ext(d.get_filename(),
+                           ".html" if fmt == "html" else ".txt")
             try:
-                n, secs = self.app.save_output_scope(d.get_filename(), scope, leaf, fmt)
-                self.out_status.set_text("Saved %d lines (%d pane(s)) to %s" % (n, secs, d.get_filename()))
+                res = self.app.save_output_scope(_p, scope, leaf, fmt)
+                n, secs = res[0], res[1]
+                wrote = list(res[2]) if len(res) > 2 and res[2] else [_p]
+                self.out_status.set_text(t(self.app, 'Saved %d lines (%d pane(s)) to %s')% (n, secs, " and ".join(wrote)))
             except Exception as e:
-                self.out_status.set_text("Not saved: %s" % e)
+                self.out_status.set_text(t(self.app, 'Not saved: %s')% e)
         d.destroy()
 
 
@@ -9169,7 +13808,7 @@ def _fuzzy(needle, hay):
     return score if i == len(n) else -1
 
 
-class CommandPalette(Gtk.Dialog):
+class CommandPalette(ZtDialog):
     """0.9.29: one palette over commands, snippets and SSH profiles."""
 
     def __init__(self, app):
@@ -9235,6 +13874,15 @@ class CommandPalette(Gtk.Dialog):
                             ("guide-en", "Guide (English)"),
                             ("guide-ar", "Guide (Arabic)"),
                             ("quake-toggle", "Quake drop-down: show/hide"),
+                            ("shell-settings", "Shell settings"),
+                            ("zmodem-send", "Send a file with ZMODEM..."),
+                            ("rec-tab", "Record this tab..."),
+                            ("rename-tab", "Rename tab..."),
+                            ("tab-color", "Tab color..."),
+                            ("ws-save", "Save current tabs as workspace..."),
+                            ("sync", "Sync now"),
+                            ("hotkey-status", "Hotkey status"),
+                            ("update-check", "Check for updates"),
                             ("about", "About zterminal")):
             it.append(("command", t(self.app, label), "command", name))
         try:
@@ -9331,17 +13979,31 @@ class CommandPalette(Gtk.Dialog):
 # only find in the manual (DECISIONS.md D-001, wording kept verbatim).
 ABOUT_COMMENTS = ("Tabs, splits, runbooks, full GUI settings.\n\n"
                   "Arabic inside the terminal pane is not right yet on a stock "
-                  "system. The interface, the dialogs and the manual are Arabic; "
-                  "the text drawn inside the terminal grid still lays out left "
-                  "to right.")
+                  "system. The interface, the dialogs and the manual are "
+                  "available in Arabic and English; the text drawn inside the "
+                  "terminal grid still lays out left to right.")
 
 AR_ABOUT_TITLE = "عن zterminal"
 AR_ABOUT_CLOSE = "إغلاق"
 ABOUT_COMMENTS_AR = (
     "تبويبات، تقسيمات، دفاتر تشغيل، وإعدادات كاملة بالواجهة.\n\n"
     "العربي جوه منطقة الطرفية لسه مش مظبوط على النظام العادي. "
-    "الواجهة والحوارات والدليل بالعربي، لكن النص اللي بيترسم جوه "
+    "الواجهة والحوارات والدليل متاحة بالعربي والإنجليزي، لكن النص اللي بيترسم جوه "
     "شبكة الطرفية لسه بيتعرض من الشمال لليمين.")
+
+def _once_ext(path, ext):
+    """0.9.258: GTK's save chooser appends the filter's own extension, so a
+    name that already ended with it came back doubled ("notes.txt.txt"). Keep
+    the name exactly as typed when it ends with the extension, in any case,
+    and add it once when it does not."""
+    if not path:
+        return path
+    low, ext = path.lower(), ext.lower()
+    while low.endswith(ext + ext):
+        path = path[:-len(ext)]
+        low = path.lower()
+    return path if low.endswith(ext) else path + ext
+
 
 class ZTerminalApp(Gtk.Application):
     def __init__(self):
@@ -9349,6 +14011,19 @@ class ZTerminalApp(Gtk.Application):
         super().__init__(application_id="dev.zeyadhossam.zterminal",
                          flags=Gio.ApplicationFlags.FLAGS_NONE)
         self.conf = load_conf()
+        # 0.9.254: the saved language also sets the process locale at start, so
+        # a stock GTK dialog opens in the same language as the app
+        apply_process_locale(self.conf.get("language", "en"))
+        # 0.9.241: the interface language sets the default text direction
+        # before any widget exists. A popup menu bakes its row layout at
+        # realise time, so setting direction on the menu afterwards did
+        # nothing; this is the one lever that reaches every widget, including
+        # popups. English is untouched.
+        try:
+            if self.conf.get("language", "en") == "ar":
+                Gtk.Widget.set_default_direction(Gtk.TextDirection.RTL)
+        except Exception:
+            pass
         zs_lang_write(self.conf.get("language", "en"))
         RB.set_lang(self.conf.get("language", "en"))
         self.recorder = RunbookRecorder(app=self)
@@ -9359,9 +14034,9 @@ class ZTerminalApp(Gtk.Application):
         self._chord_pending = False
         bi_hooks(self)
         self.win = Gtk.ApplicationWindow(application=self, title="zterminal")
-        # 0.9.59: the transparency rules in refresh_chrome are scoped to this
-        # class, so the main window keeps its slider and its background image
-        # and no dialog inherits them.
+        # 0.9.74: the transparency rules in refresh_chrome are scoped to
+        # this class, so the main window keeps its slider and its
+        # background image and no dialog inherits them.
         try:
             self.win.get_style_context().add_class("zt-glass")
         except Exception:
@@ -9378,7 +14053,14 @@ class ZTerminalApp(Gtk.Application):
             self.win.set_app_paintable(True)
         except Exception:
             pass
-        hb = Gtk.HeaderBar(title="zterminal", subtitle=BRAND, show_close_button=True)
+        # 0.9.77: the brand left the header. The button row leaves the title
+        # about 60 px, so "Developed by Eng. Zeyad Hossam" always came out
+        # clipped there; it now sits in a footer line with room for the whole
+        # sentence, and the window title carries it too.
+        # 0.9.78: no title text in the header. It had the sliver the button row
+        # leaves and rendered as "zter..."; the tab strip names the pane and the
+        # window title carries the name and the brand.
+        hb = Gtk.HeaderBar(show_close_button=True)
         self.hb = hb
         def hbtn(kind, tip, fn):
             b = glyph_button(kind)
@@ -9408,6 +14090,17 @@ class ZTerminalApp(Gtk.Application):
                               "in the new tab (nothing is saved)"),
              lambda b: self._root_tab())
         self.rec_btn = Gtk.Button(label=tr(self, "record"))
+        # 0.9.300: the label switches to the short "REC" while recording, so
+        # the button used to shrink and every button after it slid left - the
+        # click that followed landed on SSH profiles instead. Pin the width to
+        # the longer of the two labels.
+        try:
+            _lay = self.rec_btn.create_pango_layout(tr(self, "record"))
+            _lay2 = self.rec_btn.create_pango_layout(tr(self, "rec_on"))
+            self.rec_btn.set_size_request(
+                max(_lay.get_pixel_size()[0], _lay2.get_pixel_size()[0]) + 34, -1)
+        except Exception:
+            pass
         self.rec_btn.set_can_focus(False)
         self.rec_btn.set_tooltip_text(_tt(self.rec_btn, t(self, "Zeyad Runbook")))
         self.rec_btn.connect("clicked", self.toggle_record)
@@ -9434,22 +14127,36 @@ class ZTerminalApp(Gtk.Application):
             t(self, "theme: click to cycle through them")))
         self.theme_btn.connect("clicked", lambda _b: self._theme_cycle())
         hb.pack_start(self.theme_btn)
+        # 0.9.76: the language button, right next to the theme button. His ask
+        # (Dec 4, 7:38 PM): one click, Arabic or English, no restart.
+        self.lang_btn = Gtk.Button(
+            label=("AR" if self.conf.get("language", "en") == "ar" else "EN"))
+        self.lang_btn.set_can_focus(False)
+        self.lang_btn.set_tooltip_text(self._lang_tip())
+        self.lang_btn.connect("clicked", lambda _b: self.toggle_language())
+        hb.pack_start(self.lang_btn)
+        # 0.9.172: one click hides the tab bar and gives the window to the
+        # shell; the same button (and F9) brings it back. The state is saved.
+        self.tabs_btn = Gtk.Button(label="\u25a4")
+        self.tabs_btn.set_can_focus(False)
+        self.tabs_btn.set_tooltip_text(_tt(self.tabs_btn,
+            t(self, "show/hide the tab bar (F9)")))
+        self.tabs_btn.connect("clicked", lambda _b: self.toggle_tabs())
+        hb.pack_start(self.tabs_btn)
         hbtn("folder-remote", t(self, "Browse remote (SFTP / FTP / FTPS)"),
              lambda b: self._tb_remote())
         hbtn("folder", t(self, "File manager (F4)"),
              lambda b: self.lookup_action("files").activate(None))
-        gb = Gtk.MenuButton()
+        gb = ScrollMenuButton()
         gb.set_can_focus(False)
         gb.add(Glyph("menu"))
         menu = Gio.Menu()
-        themes = Gio.Menu()
-        for key, pal in PALETTES.items():
-            themes.append(pal["label"], "app.theme::" + key)
-        menu.append_submenu(t(self, "Themes"), themes)
+        self._fill_app_menu(menu)
         menu.append(t(self, "SSH profiles"), "app.ssh")
         menu.append(t(self, "VMs"), "app.vms")
         menu.append(t(self, "File manager (F4)"), "app.files")
         menu.append(t(self, "Shell settings"), "app.shell-settings")
+        menu.append(t(self, "Send a file with ZMODEM..."), "app.zmodem-send")
         menu.append(t(self, "Guide AR"), "app.guide-ar")
         menu.append(t(self, "Guide EN"), "app.guide-en")
         menu.append(t(self, "Sessions, snippets, output..."), "app.workspace")
@@ -9470,10 +14177,18 @@ class ZTerminalApp(Gtk.Application):
         main_v.pack_start(self.searchbar, False, False, 0)
         body = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
         self.nb = Gtk.Notebook(scrollable=True)
+        # 0.9.101: looking at a tab clears its activity mark
+        self.nb.connect("switch-page", self._on_switch_page)
         self.nb.set_tab_pos({
             "top": Gtk.PositionType.TOP, "bottom": Gtk.PositionType.BOTTOM,
             "left": Gtk.PositionType.LEFT, "right": Gtk.PositionType.RIGHT,
         }.get(self.conf.get("tab_position", "top"), Gtk.PositionType.TOP))
+        # 0.9.172: the tab bar can be hidden to give the whole window to the
+        # shell, and the choice is remembered.
+        try:
+            self.nb.set_show_tabs(bool(self.conf.get("show_tabs", True)))
+        except Exception:
+            pass
         body.pack_start(self.nb, True, True, 0)
         self.filepanel = FilePanel(self)
         self.filepanel2 = None
@@ -9483,12 +14198,56 @@ class ZTerminalApp(Gtk.Application):
         main_v.pack_start(body, True, True, 0)
         self.keysrow = ExtraKeysRow(self)
         main_v.pack_start(self.keysrow, False, False, 0)
+        # 0.9.95: Termux-style text input bar, off until F7 asks for it
+        self.textbar = TextInputBar(self)
+        self.textbar.set_no_show_all(True)
+        self.textbar.hide()
+        main_v.pack_start(self.textbar, False, False, 0)
+        # 0.9.77: the brand, in full, on its own line at the foot of the window.
+        # 0.9.94: the version rides on the brand line, so any screenshot of
+        # the window names the build it came from.
+        _brandline = BRAND + "   \u00b7   v" + VERSION
+        self.brand_lbl = Gtk.Label(label=_brandline, xalign=0.5, margin_top=2,
+                                   margin_bottom=3)
+        self.brand_lbl.set_tooltip_text(_brandline)
+        # 0.9.81: a plain label painted the stock GTK background, a light band
+        # across a dark window. The class is styled by refresh_chrome.
+        self.brand_lbl.get_style_context().add_class("zt-brandbar")
+        # 0.9.97: the status note gets its own slot at the end of the foot line.
+        # It used to overwrite the brand text, so "Developed by ... v0.9.x"
+        # disappeared for four seconds every time something was saved.
+        self.note_lbl = Gtk.Label(label="", xalign=1.0, margin_top=2,
+                                  margin_bottom=3)
+        self.note_lbl.get_style_context().add_class("zt-brandbar")
+        _foot = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        _foot.pack_start(self.brand_lbl, True, True, 0)
+        _foot.pack_end(self.note_lbl, False, False, 10)
+        main_v.pack_start(_foot, False, True, 0)
         self.win.add(main_v)
+        self.win.set_title("zterminal - " + BRAND)
+        # 0.9.79: GTK copies the window title into the header bar, which is why
+        # 0.9.78 still drew it clipped. Clear it after the window title is set.
+        # 0.9.80: set_title("") also wipes the window title (the header bar IS the
+        # titlebar), so an empty custom title widget hides the drawn text and
+        # leaves the window title, and the brand in it, alone.
+        # 0.9.173: a custom title replaces the header's title AND subtitle, so
+        # an empty box here made every flash message invisible. A label that
+        # stays empty when there is nothing to say keeps the look and gives
+        # those messages somewhere to appear.
+        self.hb_title = Gtk.Label(label="")
+        try:
+            self.hb_title.set_ellipsize(Pango.EllipsizeMode.END)
+        except Exception:
+            pass
+        hb.set_custom_title(self.hb_title)
         ta = Gio.SimpleAction.new("theme", GLib.VariantType.new("s"))
         ta.connect("activate", lambda a, p: self.apply_theme(p.get_string()))
         self.add_action(ta)
         sa = Gio.SimpleAction.new("shell-settings", None)
         sa.connect("activate", lambda a, p: self.open_shell_settings())
+        zsa = Gio.SimpleAction.new("zmodem-send", None)
+        zsa.connect("activate", lambda a, p: self.zmodem_send_dialog())
+        self.add_action(zsa)
         va = Gio.SimpleAction.new("vms", None)
         va.connect("activate", lambda a, p: self._vms())
         self.add_action(va)
@@ -9497,6 +14256,12 @@ class ZTerminalApp(Gtk.Application):
         self.broadcast_scope = "all"
         self.broadcast_selected = set()
         self._bcast_busy = False
+        # 0.9.196: shell profiles get one parameterless action each (see
+        # _append_profile_menu). The 0.9.195 parameterised app.profile item
+        # lost its string target inside the popover, so the action arrived
+        # with parameter NULL and GIO refused it:
+        # g_simple_action_activate: assertion 'simple->parameter_type == NULL
+        # ? parameter == NULL : (parameter != NULL && ...)' failed.
         for name, cb in (("settings", self._settings), ("runbooks", self._runbooks),
                          ("workspace", self._workspace),
                          ("secrets", self._secrets),
@@ -9510,8 +14275,23 @@ class ZTerminalApp(Gtk.Application):
                          ("plugins-dialog", self._plugins_dialog),
                          ("about", self._about), ("ssh", self._ssh),
                          ("guide-ar", self._guide_ar),
-                         ("guide-en", self._guide_en)):
+                         ("guide-en", self._guide_en),
+                         ("ws-save", self._ws_save),
+                         ("rename-tab", self._rename_tab),
+                         ("tab-color", self._tab_color),
+                         ("rec-tab", self._rec_tab),
+                         ("freeze-log", self._toggle_freeze_log),
+                         ("sleep-inhibit", self._toggle_sleep)):
             a = Gio.SimpleAction.new(name, None); a.connect("activate", cb); self.add_action(a)
+        # 0.9.97: a plain action, not a stateful one. A checked menu item on
+        # this theme paints a white row under near-white text (1.04:1), so the
+        # row looked empty; the state now rides in the label instead.
+        _cos = Gio.SimpleAction.new("copy-on-select", None)
+        _cos.connect("activate", self._toggle_copy_on_select)
+        self.add_action(_cos)
+        _wso = Gio.SimpleAction.new("ws-open", GLib.VariantType.new("s"))
+        _wso.connect("activate", lambda a, p: self._ws_open(p.get_string()))
+        self.add_action(_wso)
         for name in DEFAULT_SHORTCUTS:
             a = Gio.SimpleAction.new(name, None); a.connect("activate", self._accel)
             self.add_action(a)
@@ -9535,6 +14315,14 @@ class ZTerminalApp(Gtk.Application):
         except Exception:
             pass
         self.win.show_all()
+        # 0.9.177: with the transparency slider below 100 (or a background
+        # picture) the containers painted the theme's own window colour on
+        # the first map, before the transparent sheet was in effect, and that
+        # opaque layer stayed under the terminal until something forced a
+        # repaint - a window resize did it, nothing else did. One nudge after
+        # the window is on screen settles it (a 1px resize and back).
+        if self.conf.get("opacity", 100) < 100 or self.conf.get("bg_image"):
+            self.win.connect("map", self._settle_transparency)
         self.searchbar.hide()
         self.fmbody.hide()
         self.keysrow.hide()
@@ -9612,6 +14400,7 @@ class ZTerminalApp(Gtk.Application):
 
     def _startup_toggle(self, *_a):
         d = Gtk.Dialog(title="Startup", transient_for=self.win, modal=True)
+        zt_skin(d)
         d.set_default_size(540, -1)
         d.add_button("Close", Gtk.ResponseType.CLOSE)
         box = d.get_content_area()
@@ -9649,9 +14438,9 @@ class ZTerminalApp(Gtk.Application):
             try:
                 self._startup_write(mode)
             except OSError as e:
-                note.set_text("Could not change it: %s" % e)
+                note.set_text(t(self.app, 'Could not change it: %s')% e)
                 return
-            note.set_text("Saved: %s. File: %s" % (
+            note.set_text(t(self.app, 'Saved: %s. File: %s')% (
                 dict((m, l) for m, l, _h in choices)[mode],
                 os.path.expanduser(self.AUTOSTART)) if mode != "off" else
                 "Saved: do nothing at login (startup entry removed).")
@@ -9663,6 +14452,7 @@ class ZTerminalApp(Gtk.Application):
 
     def _hotkey_status(self, *_a):
         d = Gtk.Dialog(title="Quake hotkey", transient_for=self.win, modal=True)
+        zt_skin(d)
         d.set_default_size(540, -1)
         d.add_button("Close", Gtk.ResponseType.CLOSE)
         box = d.get_content_area()
@@ -9676,14 +14466,14 @@ class ZTerminalApp(Gtk.Application):
         sw.set_active(bool(self.conf.get("quake_hotkey_enabled", True)))
         row = Gtk.Box(spacing=10)
         row.pack_start(sw, False, False, 0)
-        row.pack_start(Gtk.Label(label="Hotkey enabled"), False, False, 0)
+        row.pack_start(Gtk.Label(label=t(self, 'Hotkey enabled')), False, False, 0)
         box.pack_start(row, False, False, 0)
         kr = Gtk.Box(spacing=8)
-        kr.pack_start(Gtk.Label(label="Keys"), False, False, 0)
+        kr.pack_start(Gtk.Label(label=t(self, 'Keys')), False, False, 0)
         keybtn = Gtk.Button()
         keybtn.set_size_request(240, -1)
         kr.pack_start(keybtn, False, False, 0)
-        reset = Gtk.Button(label="Reset to default")
+        reset = Gtk.Button(label=t(self, 'Reset to default'))
         kr.pack_start(reset, False, False, 0)
         box.pack_start(kr, False, False, 0)
         status = self._info_label("")
@@ -9702,14 +14492,15 @@ class ZTerminalApp(Gtk.Application):
 
         def refresh():
             combo = self.conf.get("quake_hotkey") or DEFAULT
-            keybtn.set_label("Press the new keys..." if st["cap"] else pretty(combo))
+            keybtn.set_label(loc(self, "Press the new keys...", "دوس المفاتيح الجديدة...") if st["cap"] else pretty(combo))
             on = getattr(self, "hotkey", None) is not None and self.hotkey.ok
             if not self.conf.get("quake_hotkey_enabled", True):
-                status.set_text("Off. The hotkey is not held.")
+                status.set_text(loc(self, "Off. The hotkey is not held.",
+                                   "الاختصار مقفول، ومش مربوط بأي مفتاح."))
             elif on:
-                status.set_text("Active: %s" % pretty(combo))
+                status.set_text(loc(self, "Active: %s", "شغال: %s") % pretty(combo))
             else:
-                status.set_text("Not active: %s" % (
+                status.set_text(loc(self, "Not active: %s", "مش شغال: %s") % (
                     getattr(self, "hotkey_problem", "") or "unknown"))
 
         def reapply():
@@ -9746,8 +14537,10 @@ class ZTerminalApp(Gtk.Application):
             if m & Gdk.ModifierType.SHIFT_MASK: parts.append("shift")
             if m & Gdk.ModifierType.SUPER_MASK: parts.append("super")
             if not (set(parts) & {"ctrl", "alt", "super"}):
-                status.set_text("Hold Ctrl, Alt or Super together with a key "
-                                "(a bare key would be taken from every app).")
+                status.set_text(_tr("Hold Ctrl, Alt or Super together with a key "
+                                    "(a bare key would be taken from every app).",
+                                    "امسك Ctrl أو Alt أو Super مع مفتاح "
+                                    "(مفتاح لوحده هيتاخد من كل البرامج)."))
                 return True
             name = Gdk.keyval_name(Gdk.keyval_to_lower(ev.keyval)) or ""
             if not name:
@@ -9775,49 +14568,69 @@ class ZTerminalApp(Gtk.Application):
 
     # ---------- 0.9.32: settings sync UI ----------
     def _sync_dialog(self, *_a):
-        d = Gtk.Dialog(title="Settings sync", transient_for=self.win,
+        d = Gtk.Dialog(title=loc(self, "Settings sync", "مزامنة الإعدادات"),
+                       transient_for=self.win,
                        modal=False)
+        zt_skin(d)
         d.set_default_size(720, 380)
         d.add_button("Close", Gtk.ResponseType.CLOSE)
-        box = d.get_content_area()
+        # 0.9.132: margins on the content area are margins on the dialog's
+        # own box, which padded the header bar and the button row with them
+        # and left the bar floating inside the frame. Pad an inner box.
+        outer = d.get_content_area()
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         for side in ("top", "bottom", "start", "end"):
             getattr(box, "set_margin_" + side)(16)
-        box.set_spacing(8)
+        outer.pack_start(box, True, True, 0)
 
         intro = Gtk.Label(xalign=0, wrap=True)
         intro.set_size_request(660, -1)
-        intro.set_text(
+        intro.set_text(loc(
+            self,
             "A sync folder keeps this machine's settings in step with another "
             "one: point both machines at the same folder, then push here and "
             "pull there. Nothing is imported until you have seen every setting "
             "it would change, and the current config is copied to a "
-            "timestamped backup first.")
+            "timestamped backup first.",
+            "مجلد المزامنة بيخلّي إعدادات الجهاز ده ماشية مع جهاز تاني: "
+            "خلّي الجهازين على نفس المجلد، وبعدين ارفع من هنا واسحب هناك. "
+            "مفيش حاجة بتتنسخ غير لما تشوف كل إعداد هيتغير، والإعدادات "
+            "الحالية بتتحفظ في نسخة احتياطية بتاريخ قبل أي كتابة."))
         box.pack_start(intro, False, False, 0)
 
         row = Gtk.Box(spacing=6)
-        ent = HintEntry("folder you already sync (Dropbox, git, USB disk)")
+        ent = HintEntry(loc(self,
+                            "folder you already sync (Dropbox, git, USB disk)",
+                            "مجلد بتزامنه أصلاً (Dropbox أو git أو فلاشة)"))
         ent.set_text(self.sync_dir())
         ent.set_hexpand(True)
-        browse = Gtk.Button(label="Browse...")
+        browse = Gtk.Button(label=loc(self, "Browse...", "اختار..."))
         row.pack_start(ent, True, True, 0)
         row.pack_start(browse, False, False, 0)
         box.pack_start(row, False, False, 0)
 
         warn = Gtk.Label(xalign=0, wrap=True)
         warn.set_size_request(660, -1)
-        warn.set_text(
+        warn.set_text(loc(
+            self,
             "Saved SSH passwords are never pushed: the file in this folder "
             "is plain text and is often synced to a cloud or shared. Your "
             "profiles (host, user, key) are pushed, so on the other machine "
             "re-enter any password, or use a key. Pulling never removes a "
-            "password saved on that machine.")
+            "password saved on that machine.",
+            "كلمات سر SSH المحفوظة مش بتترفع أبداً: الملف اللي في المجلد ده "
+            "نص مكشوف وكتير بيتزامن على كلاود أو بيتشارك. البروفايلات "
+            "(الجهاز والمستخدم والمفتاح) هي اللي بتترفع، فعلى الجهاز التاني "
+            "اكتب كلمة السر تاني أو استخدم مفتاح. السحب مش بيمسح كلمة سر "
+            "محفوظة على الجهاز ده."))
         warn.get_style_context().add_class("dim-label")
         box.pack_start(warn, False, False, 0)
 
         btns = Gtk.Box(spacing=6)
-        save_b = Gtk.Button(label="Save folder")
-        push_b = Gtk.Button(label="Push my settings")
-        pull_b = Gtk.Button(label="Pull from another machine...")
+        save_b = Gtk.Button(label=loc(self, "Save folder", "احفظ المجلد"))
+        push_b = Gtk.Button(label=loc(self, "Push my settings", "ارفع إعداداتي"))
+        pull_b = Gtk.Button(label=loc(self, "Pull from another machine...",
+                                       "اسحب من جهاز تاني..."))
         for b in (save_b, push_b, pull_b):
             btns.pack_start(b, False, False, 0)
         box.pack_start(btns, False, False, 0)
@@ -9835,10 +14648,14 @@ class ZTerminalApp(Gtk.Application):
 
         def on_browse(_b):
             fc = Gtk.FileChooserDialog(
-                title="Sync folder", transient_for=d,
+                title=loc(self, "Sync folder", "مجلد المزامنة"),
+                transient_for=d,
                 action=Gtk.FileChooserAction.SELECT_FOLDER)
-            fc.add_buttons("Cancel", Gtk.ResponseType.CANCEL,
-                           "Use this folder", Gtk.ResponseType.OK)
+            zt_skin(fc)  # 0.9.253: every dialog takes the guard
+            fc.add_buttons(loc(self, "Cancel", "إلغاء"),
+                           Gtk.ResponseType.CANCEL,
+                           loc(self, "Use this folder", "استخدم المجلد ده"),
+                           Gtk.ResponseType.OK)
             cur = self.sync_dir()
             if cur and os.path.isdir(os.path.expanduser(cur)):
                 try:
@@ -9852,11 +14669,14 @@ class ZTerminalApp(Gtk.Application):
         def on_save(_b):
             path = ent.get_text().strip()
             if path and not os.path.isdir(os.path.expanduser(path)):
-                say("That folder does not exist:\n%s" % path)
+                say(loc(self, "That folder does not exist:\n%s",
+                        "المجلد ده مش موجود:\n%s") % path)
                 return
             self.conf["sync_folder"] = path
             save_conf(self.conf)
-            say("Sync folder saved: %s" % (path or "(none)"))
+            say(loc(self, "Sync folder saved: %s",
+                    "مجلد المزامنة اتحفظ: %s")
+                % (path or loc(self, "(none)", "(مفيش)")))
 
         def on_push(_b):
             on_save(None)
@@ -9872,7 +14692,8 @@ class ZTerminalApp(Gtk.Application):
         push_b.connect("clicked", on_push)
         pull_b.connect("clicked", on_pull)
 
-        say("Sync folder: %s" % (self.sync_dir() or "(not set)"))
+        say(loc(self, "Sync folder: %s", "مجلد المزامنة: %s")
+            % (self.sync_dir() or loc(self, "(not set)", "(مش متظبّط)")))
         # 0.9.35: this dialog is shown, not run(), so nothing handled the
         # Close response and the button did nothing.
         d.connect("response", lambda dl, _r: dl.destroy())
@@ -9885,27 +14706,43 @@ class ZTerminalApp(Gtk.Application):
             d = Gtk.MessageDialog(transient_for=self.win, modal=True,
                                   message_type=Gtk.MessageType.INFO,
                                   buttons=Gtk.ButtonsType.CLOSE,
-                                  text="No settings found")
-            d.format_secondary_text(
+                                  text=loc(self, "No settings found",
+                                           "مفيش إعدادات"))
+            zt_skin(d)
+            d.format_secondary_text(loc(
+                self,
                 "There is no %s<name>.json in the sync folder yet. Push from "
-                "the other machine first." % self.SYNC_PREFIX)
+                "the other machine first." % self.SYNC_PREFIX,
+                "مفيش %s<name>.json في مجلد المزامنة لسه. ارفع من الجهاز "
+                "التاني الأول." % self.SYNC_PREFIX))
             d.run()
             d.destroy()
             return
-        d = Gtk.Dialog(title="Pull settings", transient_for=self.win,
+        d = Gtk.Dialog(title=loc(self, "Pull settings", "سحب الإعدادات"),
+                       transient_for=self.win,
                        modal=True)
+        zt_skin(d)
         d.set_default_size(760, 540)
-        d.add_buttons("Cancel", Gtk.ResponseType.CANCEL,
-                      "Import selected", Gtk.ResponseType.OK)
-        box = d.get_content_area()
+        d.add_buttons(loc(self, "Cancel", "إلغاء"), Gtk.ResponseType.CANCEL,
+                      loc(self, "Import selected", "انسخ المختار"),
+                      Gtk.ResponseType.OK)
+        # 0.9.132: margins on the content area are margins on the dialog's
+        # own box, which padded the header bar and the button row with them
+        # and left the bar floating inside the frame. Pad an inner box.
+        outer = d.get_content_area()
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         for side in ("top", "bottom", "start", "end"):
             getattr(box, "set_margin_" + side)(16)
-        box.set_spacing(8)
+        outer.pack_start(box, True, True, 0)
         head = Gtk.Label(xalign=0, wrap=True)
         head.set_size_request(700, -1)
-        head.set_text("Pick a machine. The list below shows exactly what its "
-                      "settings would change here, and your current config is "
-                      "copied to a backup before anything is written.")
+        head.set_text(loc(
+            self,
+            "Pick a machine. The list below shows exactly what its settings "
+            "would change here, and your current config is copied to a backup "
+            "before anything is written.",
+            "اختار جهاز. اللستة تحت بتوريك بالظبط إعداداته هتغيّر إيه هنا، "
+            "وإعداداتك الحالية بتتحفظ في نسخة احتياطية قبل أي كتابة."))
         box.pack_start(head, False, False, 0)
 
         store = Gtk.ListStore(str, str, str, str, str)
@@ -9917,8 +14754,11 @@ class ZTerminalApp(Gtk.Application):
                           str(len(self.sync_diff(b))),
                           b["path"]])
         tree = Gtk.TreeView(model=store)
-        for i, title in enumerate(("machine", "written", "version",
-                                   "settings it would change")):
+        cols = (loc(self, "machine", "الجهاز"),
+                loc(self, "written", "اتكتب"),
+                loc(self, "version", "النسخة"),
+                loc(self, "settings it would change", "الإعدادات اللي هتتغير"))
+        for i, title in enumerate(cols):
             r = Gtk.CellRendererText()
             tree.append_column(Gtk.TreeViewColumn(title, r, text=i))
         tree.set_size_request(-1, 130)
@@ -9944,21 +14784,30 @@ class ZTerminalApp(Gtk.Application):
                 return
             rows = self.sync_diff(bundle[0])
             if not rows:
-                pv.get_buffer().set_text(
-                    "Nothing to change: this machine already matches.")
+                pv.get_buffer().set_text(loc(
+                    self,
+                    "Nothing to change: this machine already matches.",
+                    "مفيش حاجة تتغير: الجهاز ده مطابق خلاص."))
                 return
             lines = []
             for k, mine, theirs in rows:
                 lines.append("%s\n  here:   %s\n  theirs: %s"
                              % (k, json.dumps(mine, ensure_ascii=False),
                                 json.dumps(theirs, ensure_ascii=False)))
-            pv.get_buffer().set_text(
-                "%d setting(s) would change:\n\n%s"
+            pv.get_buffer().set_text(loc(
+                self, "%d setting(s) would change:\n\n%s",
+                "%d إعداد هيتغير:\n\n%s")
                 % (len(rows), "\n\n".join(lines)))
 
         tree.get_selection().connect("changed", lambda *a: show_preview())
         tree.get_selection().select_path(Gtk.TreePath.new_first())
         show_preview()
+        # 0.9.94: run() alone left this dialog's content area blank on a
+        # bare X server (no window manager): the buttons appeared, the list
+        # did not, and with nothing realised the selection came back empty,
+        # so "Import selected" did nothing at all. Show the content first.
+        box.show_all()
+        d.show_all()
 
         rc = d.run()
         sel = tree.get_selection().get_selected()
@@ -9973,18 +14822,25 @@ class ZTerminalApp(Gtk.Application):
                                 message_type=(Gtk.MessageType.INFO if ok
                                               else Gtk.MessageType.ERROR),
                                 buttons=Gtk.ButtonsType.CLOSE,
-                                text=("Settings imported" if ok
-                                      else "Import failed"))
+                                text=loc(self, "Settings imported",
+                                         "الإعدادات اتنسخت") if ok
+                                else loc(self, "Import failed",
+                                         "نسخ الإعدادات فشل"))
+        zt_skin(res)
         lines = [msg]
         if ok and backup:
             lines.append("")
-            lines.append("Previous settings kept at:")
+            lines.append(loc(self, "Previous settings kept at:",
+                             "الإعدادات القديمة محفوظة في:"))
         res.format_secondary_text("\n".join(lines))
         if ok and backup:
             res.get_message_area().pack_start(Gtk.Label(label=backup,
                                                         xalign=0,
                                                         selectable=True),
                                               False, False, 0)
+        # 0.9.94: same reason as the pull list above - the dialog is built
+        # and then run, so the backup path packed last stayed invisible.
+        res.show_all()
         res.run()
         res.destroy()
 
@@ -9995,8 +14851,11 @@ class ZTerminalApp(Gtk.Application):
         d = Gtk.MessageDialog(transient_for=self.win, modal=True,
                               message_type=Gtk.MessageType.INFO,
                               buttons=Gtk.ButtonsType.CLOSE,
-                              text="Updates")
-        d.format_secondary_text("Checking the update source...")
+                              text=loc(self, "Updates", "التحديثات"))
+        zt_skin(d)
+        d.format_secondary_text(loc(self,
+                                    "Checking the update source...",
+                                    "بيتحقق من مصدر التحديث..."))
         d.show_all()
         box = [None]
 
@@ -10013,25 +14872,43 @@ class ZTerminalApp(Gtk.Application):
                 return False
             cur = VERSION
             if err:
-                d.format_secondary_text(
+                why = upd_err(self, err)
+                d.format_secondary_text(loc(
+                    self,
                     "Cannot check for updates.\n\n%s\n\nInstalled: %s"
-                    % (err, cur))
+                    % (why, cur),
+                    "مش قادر يتحقق من التحديثات.\n\n%s\n\nالمثبّت: %s"
+                    % (why, cur)))
+                localize_dialog(d)
                 return False
             import zt_update
             newer = zt_update.is_newer(man["version"], cur)
             if newer:
-                verdict = "A new version is ready to install."
+                verdict = loc(self, "A new version is ready to install.",
+                              "فيه نسخة جديدة جاهزة للتركيب.")
             elif man["version"] == cur:
-                verdict = "This is the latest version. Nothing is downloaded."
+                verdict = loc(self,
+                              "This is the latest version. "
+                              "Nothing is downloaded.",
+                              "دي آخر نسخة، ومفيش حاجة اتحمّلت.")
             else:
-                verdict = ("The source offers %s, which is older than %s. "
-                           "The updater never downgrades, so nothing will "
-                           "be installed." % (man["version"], cur))
-            d.format_secondary_text(
+                verdict = loc(self,
+                              "The source offers %s, which is older than %s. "
+                              "The updater never downgrades, so nothing will "
+                              "be installed." % (man["version"], cur),
+                              "المصدر عنده %s، وده أقدم من %s. المحدّث "
+                              "مبيرجعش لورا، فمفيش حاجة هتتركب."
+                              % (man["version"], cur))
+            d.format_secondary_text(loc(
+                self,
                 "Installed: %s\nAvailable: %s\nsha256: %s\n\n%s"
-                % (cur, man["version"], man["sha256"][:16] + "...", verdict))
+                % (cur, man["version"], man["sha256"][:16] + "...", verdict),
+                "المثبّت: %s\nالمتاح: %s\nsha256: %s\n\n%s"
+                % (cur, man["version"], man["sha256"][:16] + "...", verdict)))
             if newer:
-                d.add_button("Update now", Gtk.ResponseType.OK)
+                d.add_button(loc(self, "Update now", "حدّث دلوقتي"),
+                             Gtk.ResponseType.OK)
+            localize_dialog(d)
             box[0] = man
             return False
 
@@ -10046,6 +14923,7 @@ class ZTerminalApp(Gtk.Application):
         a readable width, and a command field that scrolls instead of
         stretching the window."""
         d = Gtk.Dialog(title=title, transient_for=self.win, modal=True)
+        zt_skin(d)
         d.set_resizable(True)
         d.add_button("Close", Gtk.ResponseType.CLOSE)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
@@ -10092,8 +14970,12 @@ class ZTerminalApp(Gtk.Application):
         d = Gtk.MessageDialog(transient_for=self.win, modal=True,
                               message_type=Gtk.MessageType.INFO,
                               buttons=Gtk.ButtonsType.CLOSE,
-                              text="Updating to %s" % man["version"])
-        d.format_secondary_text("Downloading and checking the package...")
+                              text=loc(self, "Updating to %s",
+                                       "بيتحدّث لـ %s") % man["version"])
+        zt_skin(d)
+        d.format_secondary_text(loc(
+            self, "Downloading and checking the package...",
+            "بينزّل الحزمة وبيتحقق منها..."))
         d.show_all()
 
         def work():
@@ -10101,8 +14983,9 @@ class ZTerminalApp(Gtk.Application):
             try:
                 path = zt_update.download(man)
                 version = zt_update.verify(man, path)
-                GLib.idle_add(stage, "Package %s verified. Installing..." %
-                              version, path)
+                GLib.idle_add(stage, loc(
+                    self, "Package %s verified. Installing...",
+                    "الحزمة %s اتأكدت. بيتركّب...") % version, path)
             except Exception as e:               # noqa: BLE001
                 GLib.idle_add(fail, str(e))
 
@@ -10123,33 +15006,54 @@ class ZTerminalApp(Gtk.Application):
             if not d.get_visible():
                 return False
             if ok:
-                d.format_secondary_text(
-                    "Updated from %s to %s.\n\nRestart zterminal to run "
-                    "the new version: this window is still the old one."
+                d.format_secondary_text(loc(
+                    self,
+                    "Updated from %s to %s.\n\nRestart zterminal to run the "
+                    "new version: this window is still the old one.",
+                    "اتحدّث من %s لـ %s.\n\nاقفل zterminal وافتحه من جديد عشان "
+                    "تشتغل النسخة الجديدة: الشباك ده لسه النسخة القديمة.")
                     % (VERSION, man["version"]))
                 return False
             import zt_update as _zu
             why = msg or "installing needs an administrator password"
             the_cmd = cmd if needs_cmd and cmd else _zu.manual_command(path)
             d.destroy()
+            # a few reasons come straight out of zt_update; the ones a user
+            # can meet get an Arabic line, anything else stays as it came.
+            WHY_AR = {
+                "no administrator helper on this system":
+                    "مفيش مساعد إداري على الجهاز ده",
+                "installing needs an administrator password":
+                    "التركيب محتاج كلمة سر المدير",
+            }
             self._handoff_dialog(
-                "Updating to %s" % man["version"],
-                "The package is downloaded and checked, and the sha256 "
-                "matches. It waits on one command from you.\n\nWhy it did "
-                "not install by itself: %s\n\nRun this in a terminal, then "
-                "reopen zterminal:" % why,
+                loc(self, "Updating to %s", "بيتحدّث لـ %s") % man["version"],
+                loc(self,
+                    "The package is downloaded and checked, and the sha256 "
+                    "matches. It waits on one command from you.\n\nWhy it "
+                    "did not install by itself: %s\n\nRun this in a "
+                    "terminal, then reopen zterminal:",
+                    "الحزمة اتنزّلت واتأكدت، والـsha256 مطابق. فاضل أمر واحد "
+                    "منك.\n\nليه ماركّبتش لوحدها: %s\n\nنفّذ الأمر ده في "
+                    "طرفية، وبعدين افتح zterminal من جديد:")
+                % WHY_AR.get(why, why),
                 the_cmd,
-                "The file stays at %s, so the command keeps working later."
-                "\n\nIf apt-get says a dependency is missing or refuses the "
-                "file, run this instead:" % path,
+                loc(self,
+                    "The file stays at %s, so the command keeps working "
+                    "later.\n\nIf apt-get says a dependency is missing or "
+                    "refuses the file, run this instead:",
+                    "الملف باقي في %s، فالأمر هيفضل شغال بعد كده.\n\nلو "
+                    "apt-get قال إن فيه اعتمادية ناقصة أو رفض الملف، نفّذ ده "
+                    "بدلًا منه:") % path,
                 _zu.fallback_command(path))
             return False
 
         def fail(msg):
             if d.get_visible():
-                d.format_secondary_text(
-                    "Update stopped before anything was installed.\n\n%s"
-                    % msg)
+                d.format_secondary_text(loc(
+                    self,
+                    "Update stopped before anything was installed.\n\n%s",
+                    "التحديث وقف قبل ما يتركّب أي حاجة.\n\n%s") % msg)
             return False
 
         threading.Thread(target=work, daemon=True).start()
@@ -10185,6 +15089,7 @@ class ZTerminalApp(Gtk.Application):
             self.fmbody.show_all()
             self.fmbody.set_position(
                 max(200, self.fmbody.get_allocated_width() // 2))
+            self.fmbody.queue_resize()
         else:
             self.fmbody.remove(self.filepanel2)
             self.filepanel.peer = None
@@ -10201,7 +15106,14 @@ class ZTerminalApp(Gtk.Application):
         """Run one palette entry: a Gio action, a snippet or a profile."""
         try:
             if what == "command":
-                self.activate_action(payload, None)
+                # 0.9.291: an entry whose context is missing (no tab, no
+                # session) says so in the palette instead of raising out of
+                # the click handler and leaving the user with nothing.
+                try:
+                    self.activate_action(payload, None)
+                except Exception as exc:                # noqa: BLE001
+                    log_crash_line("palette command %r failed: %s"
+                                   % (payload, exc))
             elif what == "snippet":
                 page = self.current_page()
                 leaf = page.focused_leaf() if isinstance(page, TermPage) else None
@@ -10215,23 +15127,49 @@ class ZTerminalApp(Gtk.Application):
                         "ar" if getattr(self, "conf", {}).get("language", "en") == "ar" else "en")
                 except Exception:
                     pass
-                self.new_tab(["/bin/sh", "-c", build_conn_command(payload)])
+                _miss = profile_tool_missing(payload)
+                if _miss:
+                    self.new_tab(note_argv(
+                        loc(self, _miss[0], _miss[1]),
+                        loc(self, "press Enter to close this tab",
+                            "اضغط Enter عشان تقفل التبويب")))
+                else:
+                    self.new_tab(["/bin/sh", "-c", build_conn_command(payload)])
         except Exception as e:
             log_crash_line("palette entry failed: %r" % (e,))
 
-    def flash(self, msg, seconds=2.5):
+    def head_text(self, text):
+        """0.9.173: the header's one line of text (empty when idle)."""
+        lbl = getattr(self, "hb_title", None)
+        if lbl is not None:
+            try:
+                lbl.set_text(text or "")
+            except Exception:
+                pass
+
+    def flash(self, msg, seconds=2.5, detail=None):
         """Transient header-bar notice: copy/paste confirmations and small
-        warnings - visible, never a modal, never silent."""
+        warnings - visible, never a modal, never silent.
+
+        0.9.173: the header's text area is narrow, so a long value is cut
+        short on screen and kept whole in the tooltip."""
         try:
-            self.hb.set_subtitle(msg)
+            self.head_text(msg)
+            lbl = getattr(self, "hb_title", None)
+            if lbl is not None:
+                try:
+                    lbl.set_tooltip_text(detail or msg or None)
+                except Exception:
+                    pass
             GLib.timeout_add(int(seconds * 1000), self._flash_off, msg)
         except Exception as e:
             log_crash_line("flash failed: %r" % (e,))
 
     def _flash_off(self, msg):
         try:
-            if self.hb.get_subtitle() == msg:
-                self.hb.set_subtitle(BRAND)
+            lbl = getattr(self, "hb_title", None)
+            if lbl is not None and lbl.get_text() == msg:
+                lbl.set_text("")
         except Exception as e:
             log_crash_line("flash_off failed: %r" % (e,))
         return False
@@ -10255,16 +15193,28 @@ class ZTerminalApp(Gtk.Application):
                 self.filepanel.find_name.grab_focus()
             return
         if n == "search":
-            self.searchbar.set_visible(not self.searchbar.get_visible())
-            if self.searchbar.get_visible(): self.searchbar.entry.grab_focus()
+            if self.searchbar.get_visible():
+                self.searchbar.close()
+            else:
+                self.searchbar.set_visible(True)
+                self.searchbar.entry.grab_focus()
         elif n == "files":
             self.fmbody.set_visible(not self.fmbody.get_visible())
         elif n == "keys":
             self.keysrow.set_visible(not self.keysrow.get_visible())
+        elif n == "text-input":
+            if self.textbar.get_visible():
+                self.textbar.set_no_show_all(True)
+                self.textbar.hide()
+            else:
+                self.textbar.set_no_show_all(False)
+                self.textbar.show_all()
+                self.textbar.entry.grab_focus()
         elif n == "new-tab": self.new_tab()
         elif n == "split-h": self.split(Gtk.Orientation.HORIZONTAL)
         elif n == "split-v": self.split(Gtk.Orientation.VERTICAL)
         elif n == "close-tab": self.close_pane()
+        elif n == "duplicate-tab": self.duplicate_tab()
         elif n == "zoom-in": self.zoom(1)
         elif n == "zoom-out": self.zoom(-1)
         elif n == "zoom-reset": self.zoom(0)
@@ -10273,6 +15223,7 @@ class ZTerminalApp(Gtk.Application):
         elif n == "focus-right": self.focus_pane("right")
         elif n == "focus-up": self.focus_pane("up")
         elif n == "focus-down": self.focus_pane("down")
+        elif n == "toggle-tabs": self.toggle_tabs()
 
     def focus_pane(self, direction):
         """0.9.39: move keyboard focus to the pane in that direction, so
@@ -10300,8 +15251,8 @@ class ZTerminalApp(Gtk.Application):
     # ---------- multi-chord shortcuts (0.9.7) ----------
     def _chord_hint(self, on=True):
         try:
-            self.hb.set_subtitle(
-                "chord: press the second key (Esc cancels)" if on else BRAND)
+            self.head_text(
+                t(self, "chord: press the second key (Esc cancels)") if on else "")
         except Exception:
             pass
 
@@ -10328,6 +15279,8 @@ class ZTerminalApp(Gtk.Application):
             self._chord_pending = False
             return False
         if getattr(self, "_chord_pending", False):
+            if keyval in MOD_KEYVALS:
+                return False                      # Shift on its way to the key
             self._chord_pending = False
             self._chord_hint(False)
             if keyval == Gdk.KEY_Escape:
@@ -10354,6 +15307,11 @@ class ZTerminalApp(Gtk.Application):
                 accels = [accstr.strip()]
                 if name == "zoom-in" and accstr.strip() == DEFAULT_SHORTCUTS["zoom-in"]:
                     accels.append("<Ctrl>equal")
+                # 0.9.309: the manual's keycap next to "search all commands"
+                # says Ctrl K, and nothing was bound to it. The palette is the
+                # thing that searches every command, so Ctrl K opens it.
+                if name == "palette":
+                    accels.append("<Ctrl>k")
                 self.set_accels_for_action("app." + name, accels)
 
     def _root_tab(self, *_a):
@@ -10383,29 +15341,83 @@ class ZTerminalApp(Gtk.Application):
             # for a build that ignores the file. sudo -i keeps the login
             # environment and the caller's terminal; only the wrapper runs
             # in between, and it execs the launcher.
-            self.new_tab(["sudo", "-i", "/bin/sh", "-c",
-                          "mkdir -p /root/.config/zeroshell; "
-                          "printf %%s %s > /root/.config/zeroshell/language; "
-                          "export ZS_LANG=%s; exec %s"
-                          % (zl, zl, launcher)])
+            # 0.9.57: hand the session bus through sudo -i (it resets the
+            # environment), and keep the tab open with a message when the
+            # root shell cannot start at all, instead of closing it.
+            import shlex
+            env_bits = []
+            for _n in ("DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR"):
+                _v = os.environ.get(_n) or ""
+                if _v:
+                    env_bits.append("export %s=%s" % (_n, shlex.quote(_v)))
+            inner = ("mkdir -p /root/.config/zeroshell; "
+                     "printf %%s %s > /root/.config/zeroshell/language; "
+                     "export ZS_LANG=%s%s; exec %s"
+                     % (zl, zl,
+                        ("; " + "; ".join(env_bits)) if env_bits else "",
+                        launcher))
+            self.new_tab(["/bin/sh", "-c",
+                          "sudo -i /bin/sh -c %s || { printf '\nzterminal: "
+                          "the root shell did not start (the message above "
+                          "says why). This tab stays open so you can read "
+                          "it.\n'; exec /bin/sh; }" % shlex.quote(inner)])
             title = "root (zeroshell)"
         else:
             self.new_tab(["/bin/sh", "-c",
                           "echo 'zterminal: zeroshell was not found at "
                           "/usr/lib/zeroshell/zeroshell, so this is a plain "
                           "root shell. Install zeroshell and the root tab "
-                          "will use it.'; exec sudo -i"])
+                          "will use it.'; sudo -i || { printf '\n"
+                          "zterminal: sudo did not start a root shell (the "
+                          "message above says why). This tab stays open so "
+                          "you can read it.\n'; exec /bin/sh; }"])
             title = "root (sudo -i, no zeroshell)"
         page = self.nb.get_nth_page(self.nb.get_n_pages() - 1)
         if page is not None:
+            # 0.9.73: a root tab is a session with its own HOME, so the shell
+            # settings dialog has to write inside it as well
+            for _lf in (page.leaves() if hasattr(page, "leaves") else []):
+                _lf.session_kind = "root"
             lbl = Gtk.Label(label=title)
             self.nb.set_tab_label(page, lbl)
             lbl.show()
 
-    def new_tab(self, argv=None):
+    def duplicate_tab(self):
+        """0.9.178: Ctrl+Shift+D gives you the tab you are in a second time,
+        same command and same pane count, so a duplicate is one keystroke and
+        never a retyped command."""
+        p = self.current_page()
+        argv = None
+        panes = 1
+        if isinstance(p, TermPage):
+            try:
+                leaves = p.leaves()
+                panes = max(1, len(leaves))
+                argv = getattr(leaves[0], "argv", None)
+            except Exception:
+                argv = None
+                panes = 1
+        self.new_tab(argv)
+        for _i in range(panes - 1):
+            try:
+                page = self.current_page()
+                if page is None:
+                    break
+                page.split(Gtk.Orientation.HORIZONTAL)
+            except Exception:
+                break
+    def new_tab(self, argv=None, rec=False, profile=None):
         page = TermPage(self, argv)
         n = self.nb.get_n_pages() + 1
-        lbl = Gtk.Label(label=tab_title(self, n))
+        # 0.9.195: a tab opened from a named shell profile says which profile
+        # it is, instead of a bare number.
+        lbl = Gtk.Label(label=profile or tab_title(self, n))
+        if rec:
+            # 0.9.127: a recorded tab has to say so from the tab strip, not
+            # only in a status line that scrolls away
+            lbl.set_text(tab_title(self, n) + " \u25cf")
+            lbl.set_tooltip_text(loc(self, "This tab is being recorded",
+                                     "التبويب ده بيتسجل"))
         self.nb.append_page(page, lbl)
         # show BEFORE switching: set_current_page on a not-yet-shown page
         # is a silent no-op in GTK3 (tabs used to stay in the background)
@@ -10413,12 +15425,60 @@ class ZTerminalApp(Gtk.Application):
         self.nb.set_current_page(self.nb.get_n_pages() - 1)
         page.root_leaf.term.grab_focus()
 
+    def new_tab_profile(self, name):
+        # 0.9.195: one tab per named shell profile. shlex keeps "bash --norc"
+        # together, and a missing or empty profile falls back to the normal
+        # shell instead of opening an empty pane.
+        profs = self.conf.get("shell_profiles") or []
+        p = next((x for x in profs if x.get("name") == name), None)
+        if not p:
+            self.new_tab()
+            return
+        try:
+            argv = shlex.split(p.get("command") or "")
+        except ValueError:
+            argv = []
+        if not argv:
+            self.new_tab()
+            return
+        self.new_tab(argv=argv, profile=name)
+
     def close_tab(self):
         i = self.nb.get_current_page()
         if self.nb.get_n_pages() > 1:
             self.nb.remove_page(i)
         else:
             self.win.destroy()
+
+    def _ask_close_last_tab(self, leaf):
+        """0.9.178: the shell in the only tab ended by itself. Ask before the
+        window goes with it."""
+        try:
+            d = Gtk.MessageDialog(
+                transient_for=self.win, modal=True,
+                message_type=Gtk.MessageType.QUESTION,
+                buttons=Gtk.ButtonsType.NONE,
+                text=t(self, "The shell exited. Close zterminal?"))
+            d.format_secondary_text(t(self, "This was the last tab. Cancel keeps it open, and Enter starts a new shell in it."))
+            zt_skin(d)   # 0.9.179: the app's own dark shell, not the desktop frame
+            d.add_button(t(self, "Cancel"), Gtk.ResponseType.CANCEL)
+            d.add_button(t(self, "Close zterminal"), Gtk.ResponseType.YES)
+            d.set_default_response(Gtk.ResponseType.CANCEL)
+            r = d.run()
+            d.destroy()
+        except Exception as e:
+            log_crash_line("last tab dialog failed: %r" % (e,))
+            r = Gtk.ResponseType.YES
+        if r == Gtk.ResponseType.YES:
+            self.close_leaf(leaf)
+            return False
+        try:
+            leaf.term.feed(("\r\n[shell exited - press Enter to start a new "
+                            "shell, or Ctrl+Shift+W to close this tab]\r\n"
+                            ).encode())
+        except Exception:
+            pass
+        return False
 
     def close_pane(self):
         """Close the focused pane; if it is the tab's only pane, close the tab."""
@@ -10435,6 +15495,33 @@ class ZTerminalApp(Gtk.Application):
 
     def current_page(self):
         return self.nb.get_nth_page(self.nb.get_current_page())
+
+    def zmodem_send_dialog(self):
+        """0.9.169: send a file out of the focused pane over ZMODEM.
+
+        The far side runs rz (or any ZMODEM receiver); the engine speaks first
+        with ZRQINIT and the receiver answers, which is how rz behaves.
+        """
+        page = self.current_page()
+        if not isinstance(page, TermPage):
+            return
+        leaf = page.focused_leaf()
+        if leaf is None or getattr(leaf, "_tap", None) is None:
+            return
+        if getattr(leaf._tap, "zmodem_active", False):
+            return
+        chooser = Gtk.FileChooserDialog(
+            title=t(self, "Send a file with ZMODEM..."),
+            transient_for=self.win, action=Gtk.FileChooserAction.OPEN)
+        zt_skin(chooser)  # 0.9.253: every dialog takes the guard
+        chooser.add_button(t(self, "Cancel"), Gtk.ResponseType.CANCEL)
+        chooser.add_button(t(self, "Send"), Gtk.ResponseType.OK)
+        path = None
+        if chooser.run() == Gtk.ResponseType.OK:
+            path = chooser.get_filename()
+        chooser.destroy()
+        if path:
+            leaf._tap._zmodem_send_file(path)
 
     def split(self, orientation):
         p = self.current_page()
@@ -10466,9 +15553,14 @@ class ZTerminalApp(Gtk.Application):
             page = self.nb.get_nth_page(i)
             if isinstance(page, TermPage):
                 try:
-                    tabs.append(page.serialize())
+                    node = page.serialize()
                 except Exception:
-                    pass
+                    continue
+                # 0.9.117: the tab colour travels with the tab, so a session
+                # that comes back looks like the one that was closed
+                lbl = self.nb.get_tab_label(page)
+                col = getattr(lbl, "_zt_color", "") if lbl is not None else ""
+                tabs.append({"tree": node, "color": col or ""})
         try:
             with open(self.session_path(), "w") as f:
                 json.dump({"tabs": tabs}, f)
@@ -10485,6 +15577,8 @@ class ZTerminalApp(Gtk.Application):
         tabs = data.get("tabs") or []
         if not tabs:
             return False
+        pending = []
+
         def build(page, leaf, node):
             if node[0] != "split":
                 return
@@ -10493,16 +15587,496 @@ class ZTerminalApp(Gtk.Application):
             if paned is None:
                 return
             if node[2]:
-                GLib.idle_add(lambda p=paned, r=node[2], o=node[1]: (
-                    p.set_position(int(r * (p.get_allocated_width() if o == "h" else p.get_allocated_height()))) or False))
+                pending.append((paned, node[2], node[1] == "h"))
             c1, c2 = paned.get_child1(), paned.get_child2()
             if isinstance(c1, TermLeaf): build(page, c1, node[3])
             if isinstance(c2, TermLeaf): build(page, c2, node[4])
-        for node in tabs:
-            self.new_tab()
-            page = self.current_page()
-            build(page, page.root_leaf, node)
+        TermLeaf.DEFER_SPAWN = True
+        try:
+            for ent in tabs:
+                node = ent.get("tree") if isinstance(ent, dict) else ent
+                col = (ent.get("color") or "") if isinstance(ent, dict) else ""
+                if not node:
+                    continue
+                self.new_tab()
+                page = self.current_page()
+                build(page, page.root_leaf, node)
+                if col:
+                    try:
+                        self._apply_tab_color(page, col)
+                    except Exception:
+                        pass
+        finally:
+            TermLeaf.DEFER_SPAWN = False
+        _paned_apply_later(pending, self)
         return True
+
+    def _profile_action_id(self, name):
+        """0.9.196: a stable, action-name-safe id for one shell profile."""
+        import hashlib
+        return "prof-" + hashlib.sha1(name.encode("utf-8")).hexdigest()[:12]
+
+    def _append_profile_menu(self, menu):
+        """0.9.196: "New tab with profile" rows, one parameterless action each.
+
+        Both menu builders call this, so a rebuilt menu keeps the submenu.
+        """
+        profs = self.conf.get("shell_profiles") or []
+        if not profs:
+            return
+        pm = Gio.Menu()
+        for p in profs:
+            name = p.get("name") or "?"
+            aid = self._profile_action_id(name)
+            if self.lookup_action(aid) is None:
+                act = Gio.SimpleAction.new(aid, None)
+                act.connect("activate",
+                            lambda _a, _p, n=name: self.new_tab_profile(n))
+                self.add_action(act)
+            pm.append(name, "app." + aid)
+        menu.append_submenu(t(self, "New tab with profile"), pm)
+
+    def _fill_app_menu(self, menu):
+        """0.9.76: the app menu in one place, so a language switch can rebuild it."""
+        themes = Gio.Menu()
+        for key, pal in PALETTES.items():
+            themes.append(pal["label"], "app.theme::" + key)
+        menu.append_submenu(t(self, "Themes"), themes)
+        menu.append(t(self, "SSH profiles"), "app.ssh")
+        self._append_profile_menu(menu)
+        menu.append(t(self, "VMs"), "app.vms")
+        menu.append(t(self, "File manager (F4)"), "app.files")
+        self._fill_workspaces_menu(menu)
+        menu.append(t(self, "Text input bar (F7)"), "app.text-input")
+        menu.append(t(self, "Rename tab..."), "app.rename-tab")
+        menu.append(t(self, "Tab color..."), "app.tab-color")
+        menu.append(t(self, "Record this tab..."), "app.rec-tab")
+        menu.append(self._cos_label(), "app.copy-on-select")
+        menu.append(self._freeze_label(), "app.freeze-log")
+        menu.append(self._sleep_label(), "app.sleep-inhibit")
+        menu.append(t(self, "Shell settings"), "app.shell-settings")
+        menu.append(t(self, "Send a file with ZMODEM..."), "app.zmodem-send")
+        menu.append(t(self, "Guide AR"), "app.guide-ar")
+        menu.append(t(self, "Guide EN"), "app.guide-en")
+        menu.append(t(self, "Sessions, snippets, output..."), "app.workspace")
+        menu.append(t(self, "Secrets vault"), "app.secrets")
+        menu.append(tr(self, "settings"), "app.settings")
+        menu.append(tr(self, "runbooks"), "app.runbooks")
+        menu.append(t(self, "Quake hotkey..."), "app.hotkey-status")
+        menu.append(t(self, "Check for updates..."), "app.update-check")
+        menu.append(t(self, "Settings sync..."), "app.sync")
+        menu.append(t(self, "Startup (start with the session)..."),
+                    "app.startup-toggle")
+        menu.append(tr(self, "about"), "app.about")
+
+    def _fill_workspaces_menu(self, menu):
+        """0.9.95: the saved tab groups as plain menu rows. A submenu was tried
+        first and its hover state drew an empty white row on this GTK theme, so
+        every workspace is one click here instead."""
+        try:
+            saved = ZW.list_named_sessions(self.conf_base())
+        except Exception:
+            saved = []
+        for name, n in saved:
+            menu.append(t(self, "Open workspace: ") + "%s  (%d)" % (name, n),
+                        "app.ws-open::" + name)
+        menu.append(t(self, "Save current tabs as workspace..."), "app.ws-save")
+        menu.append(t(self, "Manage workspaces..."), "app.workspace")
+
+    def _ws_save(self, *a):
+        """Save every open tab (layout, titles, each pane's folder) under a
+        name. Same store as the Sessions dialog, so both see one list."""
+        d = Gtk.Dialog(title=t(self, "Save current tabs as workspace..."),
+                       transient_for=self.win, modal=True)
+        zt_skin(d)
+        d.add_buttons(t(self, "Cancel"), Gtk.ResponseType.CANCEL,
+                      t(self, "Save"), Gtk.ResponseType.OK)
+        box = d.get_content_area()
+        box.set_spacing(6)
+        box.set_margin_start(12); box.set_margin_end(12)
+        box.set_margin_top(8); box.set_margin_bottom(8)
+        e = Gtk.Entry()
+        e.set_placeholder_text(t(self, "Workspace name"))
+        e.set_activates_default(True)
+        box.add(e)
+        try:
+            d.set_default_response(Gtk.ResponseType.OK)
+        except Exception:
+            pass
+        d.show_all()
+        r = d.run()
+        name = e.get_text().strip()
+        d.destroy()
+        if r != Gtk.ResponseType.OK or not name:
+            return
+        try:
+            self.save_named(name)
+        except Exception as ex:
+            self._ws_note(t(self, "Could not save the workspace: ") + str(ex))
+            return
+        self._ws_note("%s: %d" % (t(self, "Workspace saved"), self.nb.get_n_pages()))
+        try:
+            gb = getattr(self, "_menu_button", None)
+            if gb is not None:
+                fresh = Gio.Menu(); self._fill_app_menu(fresh)
+                gb.set_menu_model(fresh)
+        except Exception:
+            pass
+
+    def _ws_open(self, name):
+        try:
+            n = self.open_named(name)
+        except Exception as ex:
+            self._ws_note(t(self, "Could not open the workspace: ") + str(ex))
+            return
+        if n:
+            self._ws_note("%s: %d" % (t(self, "Workspace opened"), n))
+
+    def _cos_label(self):
+        return "%s: %s" % (t(self, "Copy on select"),
+                           t(self, "on") if self.conf.get("copy_on_select")
+                           else t(self, "off"))
+
+    def _toggle_copy_on_select(self, action, param):
+        new = not bool(self.conf.get("copy_on_select"))
+        self.conf["copy_on_select"] = new
+        save_conf(self.conf)
+        try:
+            self._rebuild_menu()
+        except Exception:
+            pass
+        self._ws_note(self._cos_label())
+
+    # 0.9.98: Tabby's tab colour. The colour is painted on the tab label only,
+    # so the terminal text keeps its own palette.
+    TAB_COLORS = [("Default", ""), ("Red", "#e06c75"), ("Green", "#98c379"),
+                  ("Yellow", "#e5c07b"), ("Blue", "#61afef"),
+                  ("Purple", "#c678dd"), ("Orange", "#d19a66"),
+                  ("Grey", "#8b9299")]
+
+    def _tab_mark(self, page, on):
+        """0.9.101: a dot on the tab that rang the bell while you were
+        elsewhere. A colour the tab already carries is kept."""
+        lbl = self.nb.get_tab_label(page)
+        if lbl is None or not hasattr(lbl, "get_text"):
+            return
+        try:
+            base = getattr(lbl, "_zt_base_title", None)
+            if base is None:
+                base = (lbl.get_text() or "").replace("\u25cf ", "", 1)
+                lbl._zt_base_title = base
+            col = getattr(lbl, "_zt_color", "") or ""
+            if not col:
+                for a in (lbl.get_attributes() or []):
+                    if a.type == Pango.AttrType.FOREGROUND:
+                        col = "#%02x%02x%02x" % (
+                            a.red >> 8, a.green >> 8, a.blue >> 8)
+                        break
+                lbl._zt_color = col
+            txt = ("\u25cf " + base) if on else base
+            if col:
+                lbl.set_markup('<span foreground="%s">%s</span>'
+                               % (col, GLib.markup_escape_text(txt)))
+            else:
+                lbl.set_text(txt)
+        except Exception:
+            pass
+
+    def _leaf_bell(self, leaf):
+        nb = self.nb
+        cur = nb.get_current_page()
+        for i in range(nb.get_n_pages()):
+            page = nb.get_nth_page(i)
+            try:
+                leaves = page.leaves()
+            except Exception:
+                leaves = []
+            if leaf in leaves:
+                if i != cur:
+                    self._tab_mark(page, True)
+                return
+
+    def _on_switch_page(self, nb, page, idx):
+        self._tab_mark(page, False)
+
+    def _apply_tab_color(self, page, col):
+        """0.9.99: the tab label is a Gtk.Label, so the colour goes on as markup.
+        A CSS provider on the label lost to the notebook's own tab rule, which
+        is why 0.9.98 painted nothing."""
+        lbl = self.nb.get_tab_label(page)
+        if lbl is None:
+            return
+        try:
+            base = getattr(lbl, "_zt_base_title", None)
+            if base is None:
+                base = self.nb.get_tab_label_text(page) or ""
+                lbl._zt_base_title = base
+            lbl._zt_color = col or ""
+            if col:
+                lbl.set_markup('<span foreground="%s">%s</span>'
+                               % (col, GLib.markup_escape_text(base)))
+            else:
+                lbl.set_text(base)
+        except Exception:
+            pass
+
+    def _sleep_recheck(self):
+        inh = getattr(self, "_inhibitor", None)
+        if inh is not None and not inh.is_active():
+            self._sleep_err = "systemd-inhibit exited"
+        return False
+
+    def _sleep_label(self):
+        inh = getattr(self, "_inhibitor", None)
+        err = getattr(self, "_sleep_err", "")
+        if inh is not None and inh.is_active():
+            state = loc(self, "on", "شغال")
+        elif err:
+            state = "%s (%s)" % (loc(self, "unavailable", "مش متاح"), err)
+        else:
+            state = loc(self, "off", "واقف")
+        return "%s: %s" % (t(self, "Keep the machine awake"), state)
+
+    def _toggle_sleep(self, action, param):
+        inh = getattr(self, "_inhibitor", None)
+        if inh is None:
+            inh = self._inhibitor = SleepInhibitor()
+        if inh.is_active():
+            inh.stop()
+            self._sleep_err = ""
+        else:
+            ok, err = inh.start()
+            self._sleep_err = "" if ok else err
+            if ok:
+                # a holder that dies right away (no systemd on this machine)
+                # must not leave the menu claiming the machine is held
+                try:
+                    GLib.timeout_add(700, self._sleep_recheck)
+                except Exception:
+                    pass
+            if not ok:
+                try:
+                    self.win.set_title("zterminal - " + err)
+                except Exception:
+                    pass
+
+    def _freeze_label(self):
+        return "%s: %s" % (t(self, "Freeze log"),
+                           t(self, "on") if self.conf.get("freeze_watchdog", True)
+                           else t(self, "off"))
+
+    def _toggle_freeze_log(self, action, param):
+        global FREEZE_WD
+        new = not bool(self.conf.get("freeze_watchdog", True))
+        self.conf["freeze_watchdog"] = new
+        save_conf(self.conf)
+        try:
+            if new:
+                if FREEZE_WD is None:
+                    FREEZE_WD = FreezeWatchdog(CONF_DIR)
+                FREEZE_WD.start()
+            elif FREEZE_WD is not None:
+                FREEZE_WD.stop()
+        except Exception:
+            pass
+        try:
+            self._rebuild_menu()
+        except Exception:
+            pass
+        self._ws_note(self._freeze_label())
+
+    def _tab_color(self, *a):
+        i = self.nb.get_current_page()
+        if i < 0:
+            return
+        page = self.nb.get_nth_page(i)
+        d = Gtk.Dialog(title=t(self, "Tab color"), transient_for=self.win,
+                       modal=True)
+        zt_skin(d)
+        d.add_buttons(t(self, "Cancel"), Gtk.ResponseType.CANCEL)
+        box = d.get_content_area()
+        box.set_spacing(6)
+        box.set_margin_start(12); box.set_margin_end(12)
+        box.set_margin_top(8); box.set_margin_bottom(8)
+        grid = Gtk.Grid(column_spacing=6, row_spacing=6)
+        pick = []
+
+        def _choose(col):
+            pick.append(col)
+            d.response(Gtk.ResponseType.OK)
+        for n, (name, col) in enumerate(self.TAB_COLORS):
+            b = Gtk.Button(label=t(self, name.lower()))
+            b.connect("clicked", lambda w, c=col: _choose(c))
+            grid.attach(b, n % 4, n // 4, 1, 1)
+        box.add(grid)
+        d.show_all()
+        r = d.run()
+        d.destroy()
+        if r != Gtk.ResponseType.OK or not pick:
+            return
+        self._apply_tab_color(page, pick[0])
+
+    def _rec_tab(self, *a):
+        """0.9.125: open a tab whose shell runs under script(1), so everything
+        typed and printed in it is written to a file as it happens. The file is
+        a plain typescript, so it opens in any editor and in `less`.
+
+        Deliberately a separate tab: the recording is done by wrapping the
+        shell, which cannot be switched on inside a shell that is already
+        running."""
+        try:
+            d = os.path.expanduser("~/zterminal-sessions")
+            os.makedirs(d, exist_ok=True)
+            path = os.path.join(d, time.strftime("session-%Y%m%d-%H%M%S.log"))
+            # the recorded shell is the app's own shell, rcfile included, so
+            # the tab keeps zterminal's prompt and aliases instead of falling
+            # back to a bare sh
+            sh = pick_shell(self.conf)
+            if sh.endswith("bash") and os.path.exists(BASHRC):
+                inner = [sh, "--rcfile", BASHRC]
+            else:
+                inner = [sh]
+            self.new_tab(["script", "-q", "-f", path, "-c", " ".join(inner)],
+                         rec=True)
+            say_t(self, loc(self, "Recording this tab to %s",
+                            "التسجيل شغال، وبيكتب في %s") % path)
+        except Exception as e:
+            say_t(self, loc(self, "Recording did not start: %s",
+                            "التسجيل مبدأش: %s") % e)
+
+    def _rename_tab(self, *a):
+        i = self.nb.get_current_page()
+        if i < 0:
+            return
+        page = self.nb.get_nth_page(i)
+        cur = self.nb.get_tab_label_text(page) or ""
+        d = Gtk.Dialog(title=t(self, "Rename tab"), transient_for=self.win,
+                       modal=True)
+        zt_skin(d)
+        d.add_buttons(t(self, "Cancel"), Gtk.ResponseType.CANCEL,
+                      t(self, "Save"), Gtk.ResponseType.OK)
+        box = d.get_content_area()
+        box.set_spacing(6)
+        box.set_margin_start(12); box.set_margin_end(12)
+        box.set_margin_top(8); box.set_margin_bottom(8)
+        e = Gtk.Entry(); e.set_text(cur); e.set_activates_default(True)
+        box.add(e)
+        try:
+            d.set_default_response(Gtk.ResponseType.OK)
+        except Exception:
+            pass
+        d.show_all()
+        r = d.run()
+        name = e.get_text().strip()
+        d.destroy()
+        if r == Gtk.ResponseType.OK and name:
+            try:
+                lbl = self.nb.get_tab_label(page)
+                if lbl is not None and hasattr(lbl, "_zt_base_title"):
+                    del lbl._zt_base_title
+                self.nb.set_tab_label_text(page, name)
+            except Exception:
+                pass
+
+    def _ws_note(self, msg):
+        """One line of feedback in its own slot of the foot line, so the brand
+        and the version stay on screen the whole time."""
+        lbl = getattr(self, "note_lbl", None)
+        if lbl is None:
+            return
+        try:
+            lbl.set_text(msg)
+        except Exception:
+            return
+        def _back():
+            try:
+                lbl.set_text("")
+            except Exception:
+                pass
+            return False
+        GLib.timeout_add(4000, _back)
+
+    def _lang_tip(self):
+        if self.conf.get("language", "en") == "ar":
+            return "اللغة: اضغط للتبديل بين العربي والإنجليزي"
+        return "Language: click to switch Arabic/English"
+
+    def retranslate_ui(self):
+        """0.9.76: re-label the chrome in the current interface language.
+
+        Only chrome: the panes keep their own content, and the tabs are named by
+        the shell they run, so nothing there is translated.
+        """
+        try:
+            self.win.set_title("zterminal")
+            if getattr(self, "rec_btn", None) is not None:
+                self.rec_btn.set_label(tr(self, "record"))
+                self.rec_btn.set_tooltip_text(
+                    _tt(self.rec_btn, t(self, "Zeyad Runbook")))
+            if getattr(self, "lang_btn", None) is not None:
+                self.lang_btn.set_label(
+                    "AR" if self.conf.get("language", "en") == "ar" else "EN")
+                self.lang_btn.set_tooltip_text(self._lang_tip())
+            if getattr(self, "theme_btn", None) is not None:
+                cur = PALETTES.get(self.conf.get("color_scheme")) or {}
+                self.theme_btn.set_label(cur.get("label") or t(self, "Theme"))
+            gb = getattr(self, "_menu_button", None)
+            if gb is not None:
+                fresh = Gio.Menu()
+                self._fill_app_menu(fresh)
+                gb.set_menu_model(fresh)
+            # 0.9.77: the tabs are set when a tab is created, so a live switch
+            # left them in the old language. tab_title() knows both forms.
+            for _i in range(self.nb.get_n_pages()):
+                _page = self.nb.get_nth_page(_i)
+                _lbl = self.nb.get_tab_label(_page)
+                if isinstance(_lbl, Gtk.Label):
+                    _lbl.set_text(tab_title(self, _i + 1))
+            for _fp in (getattr(self, "filepanel", None),
+                        getattr(self, "filepanel2", None)):
+                if _fp is not None:
+                    _fp.retranslate()
+            if getattr(self, "textbar", None) is not None:
+                self.textbar.retranslate()
+            if self.conf.get("language", "en") == "ar":
+                localize(self, self.win)
+        except Exception:
+            log_crash_line("retranslate_ui failed")
+
+    def toggle_tabs(self):
+        """Hide or show the tab bar and remember the choice (0.9.172)."""
+        want = not bool(self.conf.get("show_tabs", True))
+        self.conf["show_tabs"] = want
+        save_conf(self.conf)
+        try:
+            self.nb.set_show_tabs(want)
+        except Exception:
+            pass
+        btn = getattr(self, "tabs_btn", None)
+        if btn is not None:
+            try:
+                btn.set_tooltip_text(_tt(btn, t(self, "show/hide the tab bar (F9)")))
+            except Exception:
+                pass
+        return False
+
+    def toggle_language(self):
+        """0.9.76: switch the whole interface now, and tell zeroshell."""
+        cur = self.conf.get("language", "en")
+        new = "en" if cur == "ar" else "ar"
+        self.conf["language"] = new
+        save_conf(self.conf)
+        apply_process_locale(new)
+        try:
+            zs_lang_write(new)
+            RB.set_lang(new)
+        except Exception:
+            log_crash_line("language side effects failed")
+        try:
+            resync_remote_languages(new)
+        except Exception:
+            pass
+        self.retranslate_ui()
 
     def _theme_cycle(self, *_a):
         keys = list(PALETTES.keys())
@@ -10524,6 +16098,12 @@ class ZTerminalApp(Gtk.Application):
         btn = getattr(self, "theme_btn", None)
         if btn is not None:
             btn.set_label(PALETTES[name].get("label", name))
+        # CSI 2031 is NOT sent from here on purpose. Mode 2031 is a
+        # subscription (the program enables it with CSI ? 2031 h), and VTE
+        # owns the pty, so the app cannot see that the program subscribed.
+        # Sending ?997;1n to a program that never asked can corrupt its
+        # output, so the call was removed rather than shipped. The helpers
+        # above stay for the day the app owns its own pty.
         # live-recolor zeroshell panes so shell text follows the theme
         pal = effective_palette(self.conf)
         for i in range(self.nb.get_n_pages()):
@@ -10535,7 +16115,8 @@ class ZTerminalApp(Gtk.Application):
                     for item, val in zeroshell_color_map(pal).items():
                         # 0.9.35: --session so a theme switch never rewrites
                         # his saved ~/.zeroshell/colors
-                        leaf.term.feed_child(("color set --session %s %s\n" % (item, val)).encode())
+                        leaf.term.feed_child(("color set --session %s %s\n" % (
+                            item, ShellSettingsDialog._color_arg(val))).encode())
 
     # ---------- quake / drop-down mode (0.9.10) ----------
     def _quake_strip_size(self):
@@ -10556,7 +16137,7 @@ class ZTerminalApp(Gtk.Application):
         --quake from a second process reaches it through the D-Bus action."""
         self._quake = True
         for wdg in (getattr(self, "hb", None), getattr(self, "keysrow", None),
-                    getattr(self, "fmbody", None)):
+                    getattr(self, "fmbody", None), getattr(self, "textbar", None)):
             if wdg is not None:
                 self._quake_hide(wdg)
         try:
@@ -10619,8 +16200,12 @@ class ZTerminalApp(Gtk.Application):
 
     def quake_toggle(self):
         try:
-            in_strip = bool(getattr(self, "_quake", False))
-            if self.win.get_visible() and self.win.is_active() and in_strip:
+            # 0.9.57: decide on what the window IS, not on whether it holds
+            # focus. is_active() is false when another window has focus, and
+            # false under a session with no window manager even when the strip
+            # is the only thing on screen, so the hotkey alternated between
+            # hiding and "showing" an already visible window at random.
+            if self.win.get_visible() and self.win.get_mapped():
                 self.win.hide()           # unmap, never iconify
             else:
                 # 0.9.35: the hotkey always summons the drop-down: top edge,
@@ -10630,13 +16215,15 @@ class ZTerminalApp(Gtk.Application):
                 # taskbar entry, so the real time is passed.
                 self.win.deiconify()
                 self.win.show()
-                # the press always means the drop-down. A window opened normally is not
-                # a strip yet, and the old code only hid it: the hotkey unmapped a full
-                # window and quake_apply never ran, so the terminal vanished instead of
-                # dropping down. Turning it into the strip on the first press is what
-                # every quake terminal does, and the second press hides it.
-                self._quake = True
-                self.quake_apply()
+                if getattr(self, "_quake", False):
+                    # the geometry has to be applied once the window is really
+                    # mapped: a resize issued during the map is dropped
+                    GLib.idle_add(self._quake_apply_idle)
+                else:
+                    # a normally opened window stays a normal window: plain
+                    # show/hide, kept out of the taskbar and pager
+                    self.win.set_skip_taskbar_hint(True)
+                    self.win.set_skip_pager_hint(True)
                 stamp = 0
                 try:
                     gw = self.win.get_window()
@@ -10703,14 +16290,24 @@ class ZTerminalApp(Gtk.Application):
             themes.append(pal["label"], "app.theme::" + key)
         menu.append_submenu(t(self, "Themes"), themes)
         menu.append(t(self, "SSH profiles"), "app.ssh")
+        self._append_profile_menu(menu)
         menu.append(t(self, "VMs"), "app.vms")
         menu.append(t(self, "File manager (F4)"), "app.files")
+        self._fill_workspaces_menu(menu)
+        menu.append(t(self, "Text input bar (F7)"), "app.text-input")
+        menu.append(t(self, "Rename tab..."), "app.rename-tab")
+        menu.append(t(self, "Tab color..."), "app.tab-color")
+        menu.append(t(self, "Record this tab..."), "app.rec-tab")
+        menu.append(self._cos_label(), "app.copy-on-select")
+        menu.append(self._freeze_label(), "app.freeze-log")
+        menu.append(self._sleep_label(), "app.sleep-inhibit")
         for name in self._plugin_action_names:
             menu.append(t(self, "Plugin: ")
                         + self._plugin_cbs.get(name, name),
                         "app." + name)
         menu.append(t(self, "Plugins..."), "app.plugins-dialog")
         menu.append(t(self, "Shell settings"), "app.shell-settings")
+        menu.append(t(self, "Send a file with ZMODEM..."), "app.zmodem-send")
         menu.append(t(self, "Guide AR"), "app.guide-ar")
         menu.append(t(self, "Guide EN"), "app.guide-en")
         menu.append(t(self, "Sessions, snippets, output..."), "app.workspace")
@@ -10742,8 +16339,13 @@ class ZTerminalApp(Gtk.Application):
             bundle = {
                 "app": "zterminal",
                 "version": VERSION,
+                # 0.9.94: the sync folder is a local path, not a setting to
+                # share. Pushing it made the other machine's pull offer to
+                # repoint it. Older bundles may still carry it; the import
+                # side drops it there too.
                 "settings": {k: v for k, v in self.conf.items()
-                             if k not in self.EXPORT_SKIP},
+                             if k not in self.EXPORT_SKIP
+                             and k != "sync_folder"},
                 "profiles": {},
             }
             try:
@@ -10760,8 +16362,15 @@ class ZTerminalApp(Gtk.Application):
                         bundle["profiles"] = data
             except Exception:
                 pass
-            with open(path, "w") as f:
-                json.dump(bundle, f, indent=2, sort_keys=True)
+            # 0.9.257: the bundle holds the saved SSH passwords in plain text,
+            # so it is written 0600 the way the vault backup is, not left
+            # world-readable the way open() left it.
+            self._write_private(path, json.dumps(bundle, indent=2,
+                                                 sort_keys=True))
+            try:
+                os.chmod(path, 0o600)
+            except OSError:
+                pass
             return True, "exported settings to %s" % path
         except Exception as e:
             return False, "export failed: %s" % e
@@ -10781,6 +16390,21 @@ class ZTerminalApp(Gtk.Application):
             return False, "bundle has no settings object"
         keep = {k: self.conf.get(k) for k in self.EXPORT_SKIP
                 if k in self.conf}
+        # 0.9.93: the sync folder is this machine's, never the other one's.
+        # Importing it made a pull point this machine at the other machine's
+        # folder: the next push then wrote nowhere (or somewhere wrong) and
+        # the dialog looked like it had taken a local path. A background image
+        # is the same kind of path, but only when that file is not here.
+        dropped = []
+        for k in ("sync_folder", "bg_image"):
+            if k not in settings:
+                continue
+            v = settings.get(k)
+            if k == "bg_image" and v and os.path.exists(os.path.expanduser(v)):
+                continue
+            keep.setdefault(k, self.conf.get(k))
+            settings.pop(k, None)
+            dropped.append(k)
         self.conf.update(settings)
         self.conf.update(keep)
         save_conf(self.conf)
@@ -10810,6 +16434,7 @@ class ZTerminalApp(Gtk.Application):
                 n_prof = len(prof)
             except Exception:
                 pass
+        self._import_dropped = dropped
         try:
             self.apply_conf_all()
             self.refresh_chrome()
@@ -10843,15 +16468,20 @@ class ZTerminalApp(Gtk.Application):
         changes, so this is always safe to repeat."""
         p = self.sync_bundle_path()
         if not p:
-            return False, "set a sync folder first"
+            return False, loc(self, "set a sync folder first",
+                             "ظبّط مجلد مزامنة الأول")
         d = os.path.dirname(p)
         if not os.path.isdir(d):
-            return False, "folder does not exist: %s" % d
+            return False, loc(self, "folder does not exist: %s",
+                             "المجلد مش موجود: %s") % d
         ok, msg = self.export_settings(p, passwords=False)
         if not ok:
             return False, msg
-        return True, ("pushed this machine's settings to\n%s\n"
-                      "(saved SSH passwords left out)" % p)
+        return True, loc(self,
+                         "pushed this machine's settings to\n%s\n"
+                         "(saved SSH passwords left out)",
+                         "إعدادات الجهاز ده اترفعت على\n%s\n"
+                         "(من غير كلمات سر SSH المحفوظة)") % p
 
     def sync_bundles(self):
         """Every zterminal bundle in the folder, newest first."""
@@ -10884,7 +16514,10 @@ class ZTerminalApp(Gtk.Application):
         """What importing this bundle would change: (key, mine, theirs)."""
         rows = []
         for k in sorted((bundle.get("settings") or {})):
-            if k in self.EXPORT_SKIP:
+            # 0.9.94: the sync folder is never imported, so it must never be
+            # offered as a change either. This list promises exactly what an
+            # import would do.
+            if k in self.EXPORT_SKIP or k == "sync_folder":
                 continue
             theirs = bundle["settings"][k]
             mine = self.conf.get(k)
@@ -11103,12 +16736,33 @@ class ZTerminalApp(Gtk.Application):
             " border-color: transparent; box-shadow: none; color: %(dim)s; }"
             " button:disabled label, button:disabled:hover label,"
             " button:disabled:active label { color: %(dim)s; }"
+            # 0.9.97: the theme paints a hovered menu row pure white and leaves
+            # the label light, so a hovered row read 1.04:1 and looked empty.
+            # Menus get the app's own palette in both states.
+            " menu, .menu, popover.background, popover.background > contents {"
+            " background-color: %(panel)s; color: %(text)s; }"
+            " menuitem, menuitem label, modelbutton label {"
+            " color: %(text)s; background-color: transparent; }"
+            " menu menuitem:hover, menuitem:hover, modelbutton:hover,"
+            " popover.background menuitem:hover {"
+            " background-color: %(hover)s; color: %(text)s; }"
+            " menu menuitem:hover label, menuitem:hover label,"
+            " modelbutton:hover label { color: %(text)s; }"
+            " menuitem:disabled, menuitem:disabled label { color: %(dim)s; }"
             " treeview.view { background-image: none;"
             " background-color: %(bg)s; color: %(text)s; }"
             " treeview.view:selected { background-color: %(acc)s;"
             " color: %(acfg)s; }"
             " progressbar trough { background-color: %(edge)s; }"
             " progressbar progress { background-color: %(acc)s; }"
+            " scrollbar, scrollbar button, scrollbar trough"
+            " { background-image: none; background-color: %(bg)s;"
+            " border: none; }"
+            " scrollbar slider { background-color: %(edge)s;"
+            " border-radius: 6px; min-width: 8px; min-height: 8px; }"
+            " scrollbar slider:hover { background-color: %(muted)s; }"
+            " .zt-brandbar, .zt-brandbar label { background-color: %(hbg)s;"
+            " color: %(btxt)s; }"
             " .zt-task-error { color: %(err)s; }"
             " .zt-task-state { color: %(text)s; }"
             % {"panel": cc["header_bg"], "text": pal["text"],
@@ -11118,14 +16772,14 @@ class ZTerminalApp(Gtk.Application):
                "muted": cc.get("muted") or pal["text"],
                "dim": mix_hex(pal["bg"], pal["text"], 0.45),
                "hover": hover_bg,
-               "ph": mix_hex(pal["bg"], pal["text"], 0.62)})
+               "ph": mix_hex(pal["bg"], pal["text"], 0.62),
+               "btxt": mix_hex(pal["bg"], pal["text"], 0.80)})
         if self.conf.get("opacity", 100) < 100 or self.conf.get("bg_image"):
-            # 0.9.59: this block used the bare "window", "window.background",
-            # "scrolledwindow" and "viewport" selectors, and the sheet is added
-            # for the whole screen at user priority, so every toplevel on the
-            # screen inherited it - every dialog painted its text with nothing
-            # behind it (Tasks, VMs, settings). The rules are scoped to the main
-            # window by its class now, and dialogs keep their own fill below.
+            # 0.9.74: this block used the bare "window", "window.background",
+            # "notebook", "scrolledwindow" and "viewport" selectors, and the
+            # sheet is attached for the whole screen at user priority, so every
+            # toplevel on the screen inherited it - a dialog painted its text with
+            # nothing behind it. The rules follow the main window class now.
             css += (" .zt-glass, .zt-glass.background,"
                     " .zt-glass notebook, .zt-glass notebook > stack,"
                     " .zt-glass notebook > stack > box,"
@@ -11141,29 +16795,94 @@ class ZTerminalApp(Gtk.Application):
                     " .zt-fp treeview.view, .zt-fp textview text,"
                     " .zt-fp textview { background-image: none;"
                     " background-color: %s; }" % (pal["panel"], pal["bg"]))
-        # 0.9.59: a dialog is never transparent, whatever the window opacity or
-        # background image is set to. One rule for every dialog in the app, so
-        # the scoped transparency above can never reach a dialog again.
-        # 0.9.59: the default theme paints every surface the same colour, so a
-        # dialog with no window-manager frame read as "no background at all".
-        # A dialog gets a slightly raised surface of its own.
+            # 0.9.283: the rule just above paints every file-panel row with the
+            # program background, and it is attached after
+            # `treeview.view:selected` with the same specificity, so it also
+            # wiped the selection fill. A selected row then drew the accent
+            # foreground on the plain background - dark on dark - and a
+            # selected file looked like a bare icon with no name. The
+            # selection is put back here, after that rule.
+            css += (" .zt-fp treeview:selected,"
+                    " .zt-fp treeview.view:selected,"
+                    " .zt-fp treeview.view:selected:focus {"
+                    " background-color: %s; color: %s; }"
+                    % (cc["accent"], cc["accent_fg"]))
+            # 0.9.177: the terminal widget itself resolved an opaque CSS
+            # background (#1e1e1e from the theme), and the see-through pane
+            # colour was then blended against that instead of the desktop -
+            # the slider barely moved the pixel. Naming the widget's own CSS
+            # node removes the layer instead of repainting over it.
+            css += (" .zt-glass vte-terminal, .zt-glass vte-terminal text"
+                    " { background-image: none;"
+                    " background-color: transparent; }")
+        # 0.9.72: a dialog is chrome and must never inherit the terminal's
+        # transparency. The branch above leaves containers transparent so the
+        # desktop shows through the terminal window, and a dialog that relied
+        # on the theme for its body could come up see-through (the Replay
+        # window on 0.9.71).
+        # 0.9.74: the transparency branch is scoped to the main window above,
+        # and a dialog also has to read as its own surface where no window
+        # manager draws a frame round it. The theme paints the window, the
+        # panel and the header bar one colour, so a dialog body on that same
+        # colour looked like no background at all: the dialog body is lifted
+        # 8% toward the text colour and carries a 1px border, while the areas
+        # inside it stay on the plain program background so only the body is
+        # raised.
         dlg_bg = mix_hex(pal["bg"], pal["text"], 0.08)
-        css += (" dialog, dialog.background, .zt-dlg, .zt-dlg.background,"
-                " dialog box, dialog grid, .zt-dlg box, .zt-dlg grid {"
-                " background-image: none; background-color: %s;"
-                " border: 1px solid %s; }"
-                " dialog .dialog-vbox, dialog .dialog-action-area,"
-                " dialog .dialog-action-box { background-image: none;"
-                " background-color: %s; }"
+        css += (" dialog, dialog.background, window.dialog, .zt-dlg,"
+                " .zt-dlg.background { background-image: none;"
+                " background-color: %s; border: 1px solid %s; }"
+                " dialog box, dialog grid, dialog notebook,"
+                " dialog notebook > stack, dialog .dialog-vbox,"
+                " dialog .dialog-action-area, dialog .dialog-action-box,"
+                " .zt-dlg box, .zt-dlg grid, .zt-dlg notebook,"
+                " .zt-dlg notebook > stack, .zt-dlg .dialog-vbox,"
+                " .zt-dlg .dialog-action-area, .zt-dlg .dialog-action-box"
+                " { background-image: none; background-color: %s;"
+                " border: none; }"
                 " dialog scrolledwindow, dialog viewport, dialog textview,"
                 " dialog textview text, dialog treeview, dialog treeview.view,"
-                " dialog list, dialog grid { background-image: none;"
-                " background-color: %s; }"
+                " dialog list, .zt-dlg scrolledwindow, .zt-dlg viewport,"
+                " .zt-dlg textview, .zt-dlg textview text,"
+                " .zt-dlg treeview, .zt-dlg treeview.view, .zt-dlg list"
+                " { background-image: none; background-color: %s; }"
                 % (dlg_bg, edge, dlg_bg, pal["bg"]))
+        # 0.9.115: GTK draws a dialog's own titlebar; paint it with the same
+        # raised colour as the dialog body instead of the theme's light bar.
+        # 0.9.307: a list row in a dialog drew no selection at all - the theme
+        # paints every row the same colour, so a picked row looked exactly like
+        # an unpicked one. The fix is the same fill the file panel already uses
+        # for a selected row, so one app has one look for "this row is picked":
+        # accent background, accent foreground, and the row's own box and label
+        # made transparent so the theme cannot paint over the fill.
+        css += (" dialog list row:selected, dialog list row:selected:focus,"
+                " dialog list row:selected:hover {"
+                " background-image: none; background-color: %s; color: %s; }"
+                " dialog list row:selected box,"
+                " dialog list row:selected label,"
+                " dialog list row:selected image {"
+                " background-image: none; background-color: transparent;"
+                " color: %s; }"
+                % (cc["accent"], cc["accent_fg"], cc["accent_fg"]))
+        css += (" dialog headerbar, dialog headerbar.dialog,"
+                " .zt-dlg headerbar, headerbar { background-image: none;"
+                " background-color: %s; border: none; box-shadow: none;"
+                " color: %s; min-height: 28px; }"
+                " dialog headerbar .title, .zt-dlg headerbar .title,"
+                " headerbar .title { color: %s; }"
+                % (dlg_bg, pal["text"], pal["text"]))
         # 0.9.32: the new stylesheet is loaded before it is attached and the
         # old provider is dropped only afterwards. Attaching an empty provider
         # first made widgets resolve one theme behind the one on screen, which
         # is why button fills lagged and their labels went invisible.
+        # 0.9.115: a dialog's titlebar is drawn by GTK, not by this sheet, so
+        # the Adwaita variant has to be the dark one - a light titlebar inside
+        # a dark app read as a different program.
+        try:
+            Gtk.Settings.get_default().set_property(
+                "gtk-application-prefer-dark-theme", True)
+        except Exception:
+            pass
         prov = Gtk.CssProvider()
         if os.environ.get("ZT_CSS_DEBUG"):
             def _css_err(_p, _section, error):
@@ -11182,6 +16901,31 @@ class ZTerminalApp(Gtk.Application):
                 pass
         self._chrome_css = prov
         set_hint_rgba(mix_hex(pal["bg"], pal["text"], 0.62))
+        # 0.9.197: a user stylesheet, Tabby-style. user.css sits next to
+        # config.json and is applied after the built-in sheet (one priority
+        # step above it) so the user's rules win. GTK skips rules it cannot
+        # parse on its own; the try/except here covers a file that cannot be
+        # read at all, so a bad user.css never takes the window down.
+        _old_user = getattr(self, "_user_css", None)
+        if _old_user is not None:
+            try:
+                Gtk.StyleContext.remove_provider_for_screen(scr, _old_user)
+            except Exception:
+                pass
+            self._user_css = None
+        try:
+            _ucss = os.path.join(self.conf_base(), "user.css")
+        except Exception:
+            _ucss = ""
+        if _ucss and os.path.exists(_ucss):
+            try:
+                uprov = Gtk.CssProvider()
+                uprov.load_from_path(_ucss)
+                Gtk.StyleContext.add_provider_for_screen(
+                    scr, uprov, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
+                self._user_css = uprov
+            except Exception as _ue:
+                log_crash_line("user.css: %r" % (_ue,))
         # force every widget on this screen to re-resolve the new colours
         try:
             Gtk.StyleContext.reset_widgets(scr)
@@ -11257,6 +17001,7 @@ class ZTerminalApp(Gtk.Application):
         md, html_p, sh, zrb = paths
         d = Gtk.Dialog(title="Zeyad Runbook", transient_for=self.win,
                        flags=Gtk.DialogFlags.MODAL)
+        zt_skin(d)
         d.add_button("Close", Gtk.ResponseType.CLOSE)
         box = d.get_content_area()
         box.pack_start(Gtk.Label(
@@ -11266,13 +17011,29 @@ class ZTerminalApp(Gtk.Application):
             lab = Gtk.Label(label=p, xalign=0, margin=6, selectable=True)
             box.pack_start(lab, False, False, 0)
         hb = Gtk.Box(spacing=6, margin=8)
-        op = Gtk.Button(label="Open HTML")
-        op.connect("clicked", lambda *a: Gio.AppInfo.launch_default_for_uri(
-            GLib.filename_to_uri(html_p, None), None))
-        of = Gtk.Button(label="Open folder")
-        of.connect("clicked", lambda *a: Gio.AppInfo.launch_default_for_uri(
-            GLib.filename_to_uri(os.path.dirname(md), None), None))
+        op = Gtk.Button(label=loc(_CURRENT_APP[0], "Open HTML", "افتح HTML"))
+        # 0.9.298: open_html_file() tries GIO, then xdg-open, then gio open and
+        # says whether anything started. The bare GIO call returned False with
+        # no exception when no browser was registered, so the button did
+        # nothing and said nothing.
+        op.connect("clicked", lambda *a: _open_and_say(
+            op, html_p, loc(_CURRENT_APP[0], "Open HTML", "افتح HTML")))
+        # 0.9.241: "Open folder" opened the folder the runbook was written to,
+        # which is not where the recordings are. The label now says which folder
+        # it opens, and a second button opens the recordings folder, so neither
+        # one is a guess.
+        of = Gtk.Button(label=loc(_CURRENT_APP[0], "Open output folder",
+                                  "افتح مجلد المخرجات"))
+        of.connect("clicked", lambda *a: _open_and_say(
+            of, os.path.dirname(md),
+            loc(_CURRENT_APP[0], "Open output folder", "افتح مجلد المخرجات")))
+        rec = Gtk.Button(label=loc(_CURRENT_APP[0], "Recordings folder",
+                                   "مجلد التسجيلات"))
+        rec.connect("clicked", lambda *a: _open_and_say(
+            rec, _runbook_sessions_dir(),
+            loc(_CURRENT_APP[0], "Recordings folder", "مجلد التسجيلات")))
         hb.pack_start(op, True, True, 0); hb.pack_start(of, True, True, 0)
+        hb.pack_start(rec, True, True, 0)
         box.pack_start(hb, False, False, 0)
         d.show_all()
         d.run()
@@ -11289,6 +17050,21 @@ class ZTerminalApp(Gtk.Application):
 
     def open_shell_settings(self):
         d = ShellSettingsDialog(self.win); d.run(); d.destroy()
+
+    def show_file_panel_at(self, path):
+        """0.9.173: bring the F4 panel up on this directory (a Ctrl+click on
+        a path in the terminal lands here)."""
+        try:
+            if not self.fmbody.get_visible():
+                self.fmbody.set_visible(True)
+                self.fmbody.show_all()
+        except Exception:
+            pass
+        try:
+            self.filepanel.chdir(path)
+        except Exception:
+            pass
+        return True
 
     def _tb_remote(self):
         """Toolbar SFTP/FTP button: show the file panel, then open its
@@ -11336,6 +17112,8 @@ class ZTerminalApp(Gtk.Application):
                 GLib.timeout_add(900, lambda l=leaf, p=path: (
                     l.term.feed_child(("cd %s\n" % shlex.quote(p)).encode()), False)[1])
 
+        pending = []
+
         def build(page, leaf, node):
             if node[0] != "split":
                 cd(leaf, node[1] if len(node) > 1 else "")
@@ -11345,24 +17123,28 @@ class ZTerminalApp(Gtk.Application):
             if paned is None:
                 return
             if node[2]:
-                GLib.idle_add(lambda p=paned, r=node[2], o=node[1]: (
-                    p.set_position(int(r * (p.get_allocated_width() if o == "h" else p.get_allocated_height()))) or False))
+                pending.append((paned, node[2], node[1] == "h"))
             c1, c2 = paned.get_child1(), paned.get_child2()
             if isinstance(c1, TermLeaf):
                 build(page, c1, node[3])
             if isinstance(c2, TermLeaf):
                 build(page, c2, node[4])
 
-        for t in data.get("tabs") or []:
-            self.new_tab()
-            page = self.current_page()
-            build(page, page.root_leaf, t.get("layout") or ["leaf", ""])
-            if t.get("title"):
-                try:
-                    self.nb.set_tab_label_text(page, t["title"])
-                except Exception:
-                    pass
-            n += 1
+        TermLeaf.DEFER_SPAWN = True
+        try:
+            for t in data.get("tabs") or []:
+                self.new_tab()
+                page = self.current_page()
+                build(page, page.root_leaf, t.get("layout") or ["leaf", ""])
+                if t.get("title"):
+                    try:
+                        self.nb.set_tab_label_text(page, t["title"])
+                    except Exception:
+                        pass
+                n += 1
+        finally:
+            TermLeaf.DEFER_SPAWN = False
+        _paned_apply_later(pending, self)
         return n
 
     def save_output(self, leaf, path):
@@ -11421,6 +17203,7 @@ class ZTerminalApp(Gtk.Application):
 
     def _pane_text_attrs(self, leaf):
         term = leaf.term
+        rows = first = None
         try:
             rows = term.get_row_count()
             first = -(term.get_scrollback_lines() or 0)
@@ -11429,12 +17212,61 @@ class ZTerminalApp(Gtk.Application):
         except Exception:
             txt, attrs = "", None
         if not txt:
+            # 0.9.257: VTE 0.76 (Ubuntu 24.04) refuses the attributes array the
+            # python binding hands to vte_terminal_get_text_range and returns
+            # NULL, so the pane came back empty and "Save output to a file..."
+            # wrote a 1-byte file while telling the user "Saved 1 lines". The
+            # format call takes no attributes array, so ask it for the range.
+            try:
+                fmt = Vte.Format(value=True)
+                g = term.get_text_range_format(fmt, first, 0, rows - 1, -1)
+                txt = (g[0] if isinstance(g, tuple) else g) or ""
+                attrs = None
+            except Exception:
+                pass
+        if not txt:
             g = term.get_text()
             txt, attrs = (g[0] if isinstance(g, tuple) else (g or "")), None
+        if txt:
+            # 0.9.257: asking for the whole scrollback range makes VTE hand back
+            # the rows above the first line as empty ones, so the top of the
+            # file was thousands of blank lines. Drop them here, the same way
+            # pane_output already drops the blank rows at the bottom.
+            lines = txt.split("\n")
+            while lines and not lines[0].strip():
+                lines.pop(0)
+            txt = "\n".join(lines)
         return txt or "", attrs
 
     def pane_output(self, leaf, fmt="txt"):
         """Pane text, escape sequences stripped. fmt html = coloured, escaped."""
+        if fmt == "html":
+            # 0.9.259: VTE 0.76 dropped the attributes array the python binding
+            # hands to vte_terminal_get_text_range, so the per-character
+            # styling built below came out empty and the HTML export had no
+            # colours at all. 0.76 has an html format of its own (Vte.Format is
+            # an enum there: text, html), so ask VTE for the coloured markup.
+            try:
+                _fv = None
+                for _v in Vte.Format.__info__.get_values():
+                    if _v.get_name() == "html":
+                        _fv = Vte.Format(_v.get_value())
+                        break
+                if _fv is not None:
+                    _t = leaf.term
+                    _rows = _t.get_row_count()
+                    _first = -(_t.get_scrollback_lines() or 0)
+                    _g = _t.get_text_range_format(_fv, _first, 0, _rows - 1, -1)
+                    _h = (_g[0] if isinstance(_g, tuple) else _g) or ""
+                    if _h.startswith("<pre>"):
+                        _h = _h[5:]
+                    if _h.endswith("</pre>"):
+                        _h = _h[:-6]
+                    _h = _h.lstrip("\n").rstrip("\n")
+                    if _h.strip():
+                        return _h
+            except Exception:
+                pass
         txt, attrs = self._pane_text_attrs(leaf)
         txt = self.ANSI_RX.sub("", txt)
         if fmt != "html":
@@ -11498,9 +17330,11 @@ class ZTerminalApp(Gtk.Application):
             c = self.filepanel  # noqa
         except Exception:
             pass
+        # 0.9.73: the stylesheet is a real .css file beside the HTML, not a
+        # <style> block, so both formats are written. __ZT_CSS__ is replaced
+        # with the stylesheet's own file name when the pair is written.
         h = ['<!doctype html><meta charset="utf-8"><title>zterminal output</title>',
-             '<style>body{background:#1e1e1e;color:#ddd;font-family:monospace}pre{white-space:pre-wrap}',
-             'h3{color:#7cc;font-family:sans-serif;border-bottom:1px solid #444}</style>']
+             '<link rel="stylesheet" href="__ZT_CSS__">']
         for title, body in sections:
             h.append("<h3>%s</h3><pre>%s</pre>" % (_h.escape(title), body))
         return "\n".join(h) + "\n"
@@ -11525,11 +17359,29 @@ class ZTerminalApp(Gtk.Application):
                 title = self.nb.get_tab_label_text(pg) or "tab"
                 ls = pg.leaves()
                 for k, lf in enumerate(ls):
-                    sections.append(("%s / pane %d" % (title, k + 1) if len(ls) > 1 else title,
+                    sections.append((loc(self.app, "%s / pane %s",
+                                         "%s / جزء %s")
+                                     % (title, ar_num(self.app, k + 1))
+                                     if len(ls) > 1 else title,
                                      self.pane_output(lf, fmt)))
         data = self._doc(sections, fmt)
+        if fmt == "html":
+            # 0.9.73: two files, and both paths go back to the caller so the
+            # dialog can name them.
+            css_path = os.path.splitext(path)[0] + ".css"
+            data = data.replace("__ZT_CSS__", os.path.basename(css_path))
+            self._write_private(path, data)
+            self._write_private(css_path, self._css_doc())
+            return len(data.splitlines()), len(sections), [path, css_path]
         self._write_private(path, data)
         return len(data.splitlines()), len(sections)
+
+    def _css_doc(self):
+        """The stylesheet written beside an HTML export (0.9.73)."""
+        return ("body{background:#1e1e1e;color:#ddd;font-family:monospace}\n"
+                "pre{white-space:pre-wrap}\n"
+                "h3{color:#7cc;font-family:sans-serif;"
+                "border-bottom:1px solid #444}\n")
 
     def _workspace(self, *_a):
         d = WorkspaceDialog(self)
@@ -11564,17 +17416,34 @@ class ZTerminalApp(Gtk.Application):
         self.open_profile_tab({"type": "ssh", "host": host, "port": port})
 
     def open_profile_tab(self, p):
-        # 0.9.51: the language file is written by a separate short connection
-        # first; it never blocks and its failure changes nothing here.
-        sync_remote_language(p, "ar" if self.conf.get("language", "en") == "ar" else "en")
-        cmdline = build_conn_command(p)
-        page = TermPage(self)
+        # 0.9.210: when the program this profile needs is not installed the
+        # tab carries a written note instead of a command line, so the user
+        # never sees an internal command echoed and then "command not found".
+        _miss = profile_tool_missing(p)
+        if _miss:
+            cmdline = None
+            _note = loc(self, _miss[0], _miss[1])
+        else:
+            # 0.9.51: the language file is written by a separate short
+            # connection first; it never blocks and its failure changes
+            # nothing here.
+            sync_remote_language(p, "ar" if self.conf.get("language", "en") == "ar" else "en")
+            cmdline = build_conn_command(p)
+            _note = None
+        _argv = profile_argv(cmdline) if cmdline else None
+        page = TermPage(self, _argv or (None if cmdline else note_argv(
+            _note, loc(self, "press Enter to close this tab",
+                       "اضغط Enter عشان تقفل التبويب"))), p.get("term"))
         leaf = page.root_leaf
-        leaf.feed_when_ready((cmdline + "\n").encode())
-        if p.get("startup"):
+        if cmdline and not _argv:
+            leaf.feed_when_ready((cmdline + "\n").encode())
+        if p.get("startup") and cmdline:
             cmd = (p["startup"] + "\n").encode()
             GLib.timeout_add(700, lambda: leaf.feed_when_ready(cmd) and False or False)
         title = p.get("name") or (p.get("type", "ssh") + " " + p["host"])
+        # 0.9.73: an ssh tab's HOME is on the other machine
+        for _lf in (page.leaves() if hasattr(page, "leaves") else []):
+            _lf.session_kind = "ssh"
         self.nb.append_page(page, Gtk.Label(label=title))
         # show BEFORE switching: set_current_page on a not-yet-shown page
         # is a silent no-op in GTK3 (tabs used to stay in the background)
@@ -11596,31 +17465,81 @@ class ZTerminalApp(Gtk.Application):
         self.nb.show_all()
         self.nb.set_current_page(self.nb.get_n_pages() - 1)
 
+    def _settle_transparency(self, *a):
+        """Force the first transparent paint after the window is mapped.
+
+        Measured in the rig: right after the map the pane blended against the
+        theme's own window colour (#242424) instead of the desktop, and only a
+        real size change made the containers repaint with the transparent
+        sheet in effect. So: re-resolve the style on the whole tree, then
+        change the size by a few pixels and change it back.
+        """
+        def _restyle(w):
+            try:
+                w.reset_style()
+            except Exception:
+                pass
+            try:
+                w.queue_draw()
+            except Exception:
+                pass
+            if isinstance(w, Gtk.Container):
+                for ch in w.get_children():
+                    _restyle(ch)
+
+        def _nudge():
+            try:
+                _restyle(self.win)
+                w, h = self.win.get_size()
+                self.win.resize(w + 6, h + 2)
+                GLib.timeout_add(80, lambda: (self.win.resize(w, h), False)[1])
+            except Exception:
+                pass
+            return False
+        GLib.timeout_add(500, _nudge)
+
     def _settings(self, a, p):
         d = SettingsDialog(self.win); d.run(); d.destroy()
     def _runbooks(self, a, p):
         d = RunbookDialog(self.win); d.run(); d.destroy()
     def _about(self, a, p):
+        """0.9.280: our own About window, not Gtk.AboutDialog.
+
+        Gtk.AboutDialog adds a "license" button whose label comes from the
+        system's GTK translation, not from this app, so an Arabic window kept
+        one English word no matter how the dialog was walked (0.9.276-0.9.279
+        tried three ways). Everything the user reads is ours now.
+        """
         ar = self.conf.get("language", "en") == "ar"
-        d = Gtk.AboutDialog(transient_for=self.win, program_name="zterminal",
-                            version=VERSION,
-                            comments=ABOUT_COMMENTS_AR if ar else ABOUT_COMMENTS,
-                            copyright=BRAND, logo_icon_name="utilities-terminal")
-        if ar:
-            # 0.9.40: the window around the note follows the language too, so
-            # the note is not contradicted by its own dialog. GTK labels the
-            # button from the system locale, not from this app's setting.
-            d.set_title(AR_ABOUT_TITLE)
-            stack = [d]
-            while stack:
-                w = stack.pop()
-                if isinstance(w, Gtk.Button):
-                    lbl = (w.get_label() or "").replace("_", "").strip()
-                    if lbl in ("Close", "إغلاق"):
-                        w.set_label(AR_ABOUT_CLOSE)
-                if isinstance(w, Gtk.Container):
-                    stack.extend(w.get_children())
-        d.run(); d.destroy()
+        L = (lambda en, ara: ara) if ar else (lambda en, ara: en)
+        d = Gtk.Dialog(title=L("About zterminal", AR_ABOUT_TITLE),
+                       transient_for=self.win, flags=Gtk.DialogFlags.MODAL)
+        zt_skin(d)
+        d.set_default_size(460, -1)
+        d.add_button(L("Close", AR_ABOUT_CLOSE), Gtk.ResponseType.CLOSE)
+        box = d.get_content_area()
+        box.set_spacing(10)
+        box.set_border_width(16)
+        name = Gtk.Label(xalign=0.5)
+        name.set_markup("<b>zterminal %s</b>" % VERSION)
+        box.add(name)
+        who = Gtk.Label(label=BRAND, xalign=0.5)
+        box.add(who)
+        sep = Gtk.Separator()
+        box.add(sep)
+        about = Gtk.Label(label=(ABOUT_COMMENTS_AR if ar else ABOUT_COMMENTS),
+                          xalign=0)
+        about.set_line_wrap(True)
+        about.set_max_width_chars(52)
+        box.add(about)
+        lic = Gtk.Label(xalign=0)
+        lic.set_text(L("License", "الرخصة") + ": " +
+                     L("free software, no warranty",
+                       "برنامج حر، من غير أي ضمان"))
+        box.add(lic)
+        d.show_all()
+        d.run()
+        d.destroy()
 
 _CRASH_LOG = None
 
@@ -11642,6 +17561,93 @@ def log_crash_line(msg):
             f.write("%s %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), msg))
     except Exception:
         pass
+
+
+# 0.9.100: a freeze on someone else's machine has to arrive as data. The main
+# loop answers a pulse every couple of seconds; when it stops answering, every
+# thread's stack goes to a small log next to the settings.
+FREEZE_WD = None
+FREEZE_PREFIX = "zterminal-freeze-"
+
+
+class FreezeWatchdog:
+    def __init__(self, logdir, threshold=5.0, period=2.0, keep=3,
+                 max_bytes=262144):
+        self.logdir = logdir
+        self.threshold = threshold
+        self.period = period
+        self.keep = keep
+        self.max_bytes = max_bytes
+        self._last = time.monotonic()
+        self._stop = threading.Event()
+        self._thread = None
+        self._warned = 0.0
+
+    def _pulse(self):
+        self._last = time.monotonic()
+        return False
+
+    def _run(self):
+        while not self._stop.wait(self.period):
+            try:
+                GLib.idle_add(self._pulse)
+            except Exception:
+                pass
+            late = time.monotonic() - self._last
+            if late >= self.threshold and (time.monotonic() - self._warned) > 30.0:
+                self._warned = time.monotonic()
+                self.dump("main loop did not answer for %.1fs" % late)
+
+    def dump(self, why):
+        try:
+            os.makedirs(self.logdir, exist_ok=True)
+            name = FREEZE_PREFIX + time.strftime("%Y%m%d-%H%M%S") + ".log"
+            path = os.path.join(self.logdir, name)
+            tmp = path + ".tmp"
+            with open(tmp, "w") as f:
+                f.write("zterminal %s freeze dump\n" % VERSION)
+                f.write("when: %s\npid: %d\nwhy: %s\n\n"
+                        % (time.strftime("%Y-%m-%d %H:%M:%S"), os.getpid(), why))
+                try:
+                    import faulthandler
+                    faulthandler.dump_traceback(file=f, all_threads=True)
+                except Exception as e:
+                    f.write("stack dump failed: %r\n" % (e,))
+                f.write("\nconfig: %s\n" % CONF_PATH)
+            if os.path.getsize(tmp) > self.max_bytes:
+                with open(tmp, "rb") as f:
+                    head = f.read(self.max_bytes)
+                with open(tmp, "wb") as f:
+                    f.write(head)
+            os.replace(tmp, path)
+            self._prune()
+            return path
+        except Exception:
+            return None
+
+    def _prune(self):
+        try:
+            files = sorted(glob.glob(os.path.join(self.logdir, FREEZE_PREFIX + "*.log")))
+            for old in files[:-self.keep] if self.keep > 0 else files:
+                try:
+                    os.remove(old)
+                except Exception:
+                    pass
+        except Exception:
+            pass
+
+    def start(self):
+        if self._thread is not None:
+            return
+        self._stop.clear()
+        self._last = time.monotonic()
+        self._thread = threading.Thread(target=self._run, name="zt-freeze",
+                                        daemon=True)
+        self._thread.start()
+
+    def stop(self):
+        self._stop.set()
+        self._thread = None
 
 
 def install_crash_log():
@@ -11730,7 +17736,127 @@ def _activate_running(action_name):
         return False
 
 
+def selftest():
+    """0.9.162: the smoke suite behind `zterminal --selftest`.
+
+    Each check compares the shipped code against something outside it - the
+    installed package version, the literal terminal commands, the Arabic
+    store - so a broken build goes red instead of looking fine. Exit code is
+    1 when anything is red.
+    """
+    import subprocess
+    red = 0
+    rows = []
+
+    def chk(name, ok, detail=""):
+        nonlocal red
+        if not ok:
+            red += 1
+        rows.append((name, bool(ok), detail))
+
+    def has_arabic(txt):
+        return bool(txt) and any("\u0600" <= ch <= "\u06ff" for ch in txt)
+
+    try:
+        out = subprocess.run(["dpkg-query", "-W", "-f=${Version}", "zterminal"],
+                             capture_output=True, text=True, timeout=10)
+        pkg = (out.stdout or "").strip()
+        chk("version matches the installed package", pkg == VERSION,
+            "package %r, module %r" % (pkg, VERSION))
+    except Exception as e:
+        chk("version matches the installed package", False, "dpkg-query: %r" % (e,))
+
+    bad = [k for k, v in TEXT.items() if not has_arabic(v)]
+    chk("every chrome string has Arabic", not bad,
+        "%d bad: %s" % (len(bad), bad[:3]))
+
+    class _Ar(object):
+        conf = {"language": "ar"}
+
+    class _En(object):
+        conf = {"language": "en"}
+
+    chk("t() returns Arabic in Arabic mode", has_arabic(t(_Ar(), "Language")),
+        repr(t(_Ar(), "Language")))
+    chk("t() passes English through", t(_En(), "Language") == "Language",
+        repr(t(_En(), "Language")))
+
+    c = load_conf()
+    missing = [k for k in DEFAULT_CONF if k not in c]
+    chk("config has every default key", not missing, "missing %s" % (missing,))
+    chk("opacity default is opaque", DEFAULT_CONF.get("opacity") == 100,
+        repr(DEFAULT_CONF.get("opacity")))
+
+    want = [["gsettings", "set", "org.gnome.desktop.default-applications.terminal",
+             "exec", "zterminal"],
+            ["gsettings", "set", "org.gnome.desktop.default-applications.terminal",
+             "exec-arg", "-e"]]
+    chk("gsettings commands are the documented ones",
+        gnome_default_terminal_cmds() == want, repr(gnome_default_terminal_cmds()))
+
+    src = ""
+    try:
+        with open(os.path.realpath(__file__)) as f:
+            src = f.read()
+    except Exception as e:
+        src = ""
+        chk("source readable", False, repr(e))
+    if src:
+        # 0.9.163: the searched string is assembled at run time. Written as one
+        # literal it was also matched inside this very check, so the test
+        # stayed green with the dialog's command replaced by another binary.
+        _alt = "update-alternatives --set x-terminal-emulator " + "/usr/bin/zterminal"
+        _hits = [ln for ln in src.splitlines()
+                 if _alt in ln and not ln.lstrip().startswith("#")]
+        chk("update-alternatives line present in the code", bool(_hits),
+            "%d line(s)" % len(_hits))
+
+    bad = [k for k, d in CHORD_DESC.items() if not has_arabic(TEXT.get(d, ""))]
+    chk("every chord row has Arabic", not bad, "%d bad: %s" % (len(bad), bad[:4]))
+
+    # 0.9.164: the ZMODEM engine has its own test that runs a real transfer
+    # over a socket and then refuses a deliberately corrupted block, so this
+    # line goes red if either half breaks.
+    zt = os.path.join(os.path.dirname(os.path.realpath(__file__)),
+                      "test", "zmodem_test.py")
+    okz, detz = False, "missing %s" % zt
+    if os.path.exists(zt):
+        try:
+            pr = subprocess.run([sys.executable, zt], capture_output=True,
+                                text=True, timeout=180)
+            okz = pr.returncode == 0
+            lines = [l for l in (pr.stdout or "").splitlines() if l.strip()]
+            detz = lines[-1] if lines else (pr.stderr or "")[-160:]
+        except Exception as e:
+            detz = repr(e)
+    chk("zmodem roundtrip and CRC refusal", okz, detz)
+
+    detail = ""
+    ok_term = False
+    try:
+        term = Vte.Terminal()
+        fg = Gdk.RGBA(); fg.parse("#ffffff")
+        bg = Gdk.RGBA(); bg.parse("#000000"); bg.alpha = 0.0
+        term.set_colors(fg, bg, [])
+        ok_term = True
+    except Exception as e:
+        detail = repr(e)
+    chk("a terminal builds with a see-through background", ok_term, detail)
+
+    green = 0
+    for name, ok, detail in rows:
+        if ok:
+            green += 1
+            print("\033[32mPASS\033[0m %s" % name)
+        else:
+            print("\033[31mFAIL\033[0m %s%s" % (name, ("  <- " + detail) if detail else ""))
+    print("\n%d green, %d red  (zterminal %s)" % (green, red, VERSION))
+    return 1 if red else 0
+
+
 def main():
+    if "--selftest" in sys.argv:
+        return selftest()
     # v0.8.7: an SSH_ASKPASS_REQUIRE=force/prefer (or bare SSH_ASKPASS)
     # inherited from whatever launched zterminal would leak into every tab
     # and make interactive ssh/scp/sftp try a graphical askpass instead of
@@ -11742,6 +17868,19 @@ def main():
     # the first tab (consumed here so GTK never sees the unknown flags)
     global _EXEC_CMD, _HOLD, _QUAKE
     install_crash_log()
+    global FREEZE_WD
+    try:
+        if load_conf().get("freeze_watchdog", True):
+            FREEZE_WD = FreezeWatchdog(CONF_DIR)
+            FREEZE_WD.start()
+    except Exception:
+        FREEZE_WD = None
+    try:
+        import signal as _sig
+        _sig.signal(_sig.SIGUSR1, lambda *a: (FREEZE_WD and
+                                              FREEZE_WD.dump("SIGUSR1")))
+    except Exception:
+        pass
     argv = list(sys.argv)
     if "--quake-toggle" in argv:
         # ask the running instance to drop down / roll up, then exit

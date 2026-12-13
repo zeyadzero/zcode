@@ -1,19 +1,34 @@
 #!/usr/bin/env python3
-"""zt-serial - Develop By Zeyad Hossam.
+"""zt-serial - Developed by Eng. Zeyad Hossam.
 
 Serial terminal bridge for zterminal: opens a serial device in raw mode at
 the requested baud rate and copies bytes between the device and this
 process's stdin/stdout, so it can run as the child of a terminal pane.
 
     zt-serial /dev/ttyUSB0 115200
+    zt-serial /dev/ttyUSB0 250000 --mode line
+    zt-serial /dev/ttyUSB0 115200 --hex
     zt-serial --list
 
-No third-party modules: termios + select from the standard library.
+0.9.182: three input modes and a real custom baud rate.
+  raw    - what you type goes to the device unchanged (the old behaviour).
+  line   - the line is edited here first: backspace erases, Ctrl-U kills the
+           line, and Enter sends the finished line as "\n".
+  cooked - same editing, Enter sends "\r\n" and an incoming "\n" is shown
+           as "\r\n".
+A baud rate that is not in BAUDS is set with BOTHER; if the device refuses it
+the bridge says so and exits instead of quietly running at 115200.
+
+No third-party modules: termios + select + fcntl from the standard library.
 """
+import shutil
 import sys as _zsys; _zsys.dont_write_bytecode = True  # never leave stale bytecode behind
+import fcntl
 import glob
 import os
 import select
+import time
+import struct
 import sys
 import termios
 
@@ -35,6 +50,46 @@ def list_ports():
     return seen
 
 
+TCGETS2 = 0x802C542A
+TCSETS2 = 0x402C542B
+CBAUD = 0o010017
+BOTHER = 0o010000
+
+
+class BaudUnsupported(Exception):
+    pass
+
+
+def set_custom_speed(fd, baud):
+    """Ask the device for a baud rate that is not in BAUDS.
+
+    Linux takes it through termios2 (BOTHER + the raw divisor). The speed is
+    read back afterwards: a device that silently ignores it is reported as
+    unsupported instead of being described as connected at that rate.
+    """
+    buf = bytearray(44)
+    try:
+        fcntl.ioctl(fd, TCGETS2, buf, True)
+    except OSError as e:
+        raise BaudUnsupported("%s does not take custom baud rates (%s)"
+                              % ("device", e.strerror))
+    c_cflag = struct.unpack_from("I", buf, 8)[0]
+    c_cflag = (c_cflag & ~CBAUD) | BOTHER
+    struct.pack_into("I", buf, 8, c_cflag)
+    struct.pack_into("I", buf, 36, int(baud))
+    struct.pack_into("I", buf, 40, int(baud))
+    try:
+        fcntl.ioctl(fd, TCSETS2, buf, True)
+    except OSError as e:
+        raise BaudUnsupported("%s does not take custom baud rates (%s)"
+                              % ("device", e.strerror))
+    check = bytearray(44)
+    fcntl.ioctl(fd, TCGETS2, check, True)
+    got = struct.unpack_from("I", check, 40)[0]
+    if int(got) != int(baud):
+        raise BaudUnsupported("device kept %s baud instead of %s" % (got, baud))
+
+
 def open_serial(dev, baud):
     fd = os.open(dev, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
     attrs = termios.tcgetattr(fd)
@@ -45,20 +100,101 @@ def open_serial(dev, baud):
     cflag = (cflag | termios.CLOCAL | termios.CREAD)
     cflag &= ~(termios.PARENB | termios.CSTOPB | termios.CSIZE)
     cflag |= termios.CS8
+    custom = int(baud) not in BAUDS
     speed = BAUDS.get(int(baud), termios.B115200)
     cc = list(cc)
     cc[termios.VMIN] = 1
     cc[termios.VTIME] = 0
     termios.tcsetattr(fd, termios.TCSANOW,
                       [iflag, oflag, cflag, lflag, speed, speed, cc])
+    if custom:
+        set_custom_speed(fd, int(baud))
     return fd
 
 
-def main(argv):
+MODES = ("raw", "line", "cooked")
+
+
+def _cols():
+    """How wide the pane is: $COLUMNS, else the tty, else 80."""
+    return shutil.get_terminal_size((80, 24)).columns or 80
+
+
+def hex_row_bytes():
+    """How many bytes fit on one hex row at this pane width (16 when it fits).
+
+    10 chars for the offset and gap, 3 per byte, and 2 columns of breathing
+    room so a line never lands exactly on the pane edge."""
+    return max(1, min(16, (_cols() - 12) // 3))
+
+
+def hexdump_row(off, row):
+    hexed = " ".join("%02x" % b for b in row)
+    text = "".join(chr(b) if 32 <= b < 127 else "." for b in row)
+    line = "%08x  %-*s  |%s|" % (off, 3 * hex_row_bytes() - 1, hexed, text)
+    # 0.9.185: never let the ascii panel run off the pane edge. If the row is
+    # wider than the pane, the panel goes on its own line under the bytes, so
+    # nothing is cut and nothing is silently dropped.
+    if len(line) <= _cols():
+        return (line + "\r\n").encode()
+    head = "%08x  %s" % (off, hexed)
+    cont = " " * 10 + "|%s|" % text
+    return (head + "\r\n" + cont + "\r\n").encode()
+
+
+def parse_args(argv):
     args = [a for a in argv[1:] if a]
+    mode, hexout, rest = "raw", False, []
+    eol, in_eol, recon = None, None, 0
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a == "--mode" and i + 1 < len(args):
+            mode = args[i + 1]; i += 2; continue
+        if a.startswith("--mode="):
+            mode = a.split("=", 1)[1]; i += 1; continue
+        if a == "--hex":
+            hexout = True; i += 1; continue
+        if a == "--eol" and i + 1 < len(args):
+            eol = args[i + 1]; i += 2; continue
+        if a.startswith("--eol="):
+            eol = a.split("=", 1)[1]; i += 1; continue
+        if a == "--reconnect" and i + 1 < len(args):
+            try:
+                recon = int(args[i + 1])
+            except ValueError:
+                recon = 0
+            i += 2; continue
+        if a.startswith("--reconnect="):
+            try:
+                recon = int(a.split("=", 1)[1])
+            except ValueError:
+                recon = 0
+            i += 1; continue
+        if a == "--in-eol" and i + 1 < len(args):
+            in_eol = args[i + 1]; i += 2; continue
+        if a.startswith("--in-eol="):
+            in_eol = a.split("=", 1)[1]; i += 1; continue
+        rest.append(a); i += 1
+    return rest, mode, hexout, eol, in_eol, recon
+
+
+def main(argv):
+    args, mode, hexout, eol_opt, in_eol, recon = parse_args(argv)
+    EOLS = {"lf": b"\n", "cr": b"\r", "crlf": b"\r\n", "none": None}
+    if eol_opt is not None and eol_opt not in EOLS:
+        sys.stderr.write("zt-serial: unknown --eol %r (lf, cr, crlf)\n" % eol_opt)
+        return 2
+    if in_eol is not None and in_eol not in EOLS:
+        sys.stderr.write("zt-serial: unknown --in-eol %r (lf, cr, crlf, none)\n" % in_eol)
+        return 2
+    if mode not in MODES:
+        sys.stderr.write("zt-serial: unknown mode %r (raw, line, cooked)\n"
+                         % mode)
+        return 2
     if not args or args[0] in ("-h", "--help"):
-        sys.stderr.write("usage: zt-serial <device> [baud]   |   "
-                         "zt-serial --list\n")
+        sys.stderr.write("usage: zt-serial <device> [baud] [--mode raw|line|cooked]"
+                         " [--hex]   |   zt-serial --list\n")
         return 2
     if args[0] == "--list":
         for d in list_ports():
@@ -68,14 +204,48 @@ def main(argv):
     baud = args[1] if len(args) > 1 else "115200"
     try:
         fd = open_serial(dev, baud)
+    except BaudUnsupported as e:
+        sys.stderr.write("zt-serial: %s baud is not supported on %s: %s\n"
+                         % (baud, dev, e))
+        return 3
     except Exception as e:
         sys.stderr.write("zt-serial: cannot open %s at %s baud: %s\n"
                          % (dev, baud, e))
         return 1
-    sys.stderr.write("zt-serial: connected to %s at %s baud "
-                     "(Ctrl-] quits)\n" % (dev, baud))
+    sys.stderr.write("zt-serial: connected to %s at %s baud, %s input%s "
+                     "(Ctrl-] quits)\n"
+                     % (dev, baud, mode, ", hex view" if hexout else ""))
     stdin_fd = sys.stdin.fileno()
     stdout_fd = sys.stdout.fileno()
+    line_mode = mode in ("line", "cooked")
+    eol = b"\r\n" if mode == "cooked" else b"\n"
+    # 0.9.217: Tabby's per-profile line-ending control. --eol picks what Enter
+    # sends, --in-eol rewrites whatever the device sends into one ending.
+    if eol_opt:
+        eol = EOLS[eol_opt]
+    buf = b""
+    hexbuf = b""
+    hexoff = 0
+
+    def _reconnect():
+        """Close the dead device and reopen the same path, with backoff."""
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+        back = 1.0
+        for attempt in range(recon):
+            sys.stderr.write("\r\nzt-serial: device lost, reconnecting "
+                             "(%d/%d)\r\n" % (attempt + 1, recon))
+            time.sleep(back)
+            back = min(back * 2, 8.0)
+            try:
+                return open_serial(dev, baud)
+            except Exception:
+                continue
+        sys.stderr.write("\r\nzt-serial: giving up after %d tries\r\n" % recon)
+        return None
+
     try:
         while True:
             try:
@@ -86,10 +256,45 @@ def main(argv):
                 try:
                     data = os.read(fd, 4096)
                 except OSError:
-                    sys.stderr.write("\r\nzt-serial: device disconnected\r\n")
-                    return 0
-                if data:
+                    data = b""
+                if not data:
+                    # 0.9.218: the device is gone - either an EIO from a real
+                    # adapter or a plain EOF from a pty. A USB replug used to
+                    # end the session; with --reconnect N we close, wait, and
+                    # reopen the SAME device path up to N times.
+                    if recon <= 0:
+                        sys.stderr.write("\r\nzt-serial: device disconnected\r\n")
+                        return 0
+                    newfd = _reconnect()
+                    if newfd is None:
+                        return 1
+                    fd = newfd
+                    continue
+                if hexout:
+                    hexbuf += data
+                    while len(hexbuf) >= hex_row_bytes():
+                        n = hex_row_bytes()
+                        row, hexbuf = hexbuf[:n], hexbuf[n:]
+                        os.write(stdout_fd, hexdump_row(hexoff, row))
+                        hexoff += n
+                else:
+                    if in_eol is not None:
+                        data = data.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+                        want = EOLS[in_eol]
+                        if want and want != b"\n":
+                            data = data.replace(b"\n", want)
+                    elif mode == "cooked":
+                        data = data.replace(b"\r\n", b"\n")
+                        data = data.replace(b"\n", b"\r\n")
                     os.write(stdout_fd, data)
+            elif hexout and hexbuf:
+                # 0.9.216: a device that sends fewer bytes than one hex row
+                # used to show NOTHING - the partial row sat in hexbuf until
+                # 16 bytes arrived. One second of quiet now flushes what we
+                # have.
+                os.write(stdout_fd, hexdump_row(hexoff, hexbuf))
+                hexoff += len(hexbuf)
+                hexbuf = b""
             if stdin_fd in r:
                 data = os.read(stdin_fd, 4096)
                 if not data:
@@ -99,7 +304,25 @@ def main(argv):
                     if before:
                         os.write(fd, before)
                     return 0
-                os.write(fd, data)
+                if not line_mode:
+                    os.write(fd, data)
+                    continue
+                for byte in data:
+                    if byte in (0x7f, 0x08):
+                        if buf:
+                            buf = buf[:-1]
+                            os.write(stdout_fd, b"\b \b")
+                    elif byte == 0x15:
+                        while buf:
+                            buf = buf[:-1]
+                            os.write(stdout_fd, b"\b \b")
+                    elif byte in (0x0d, 0x0a):
+                        os.write(stdout_fd, b"\r\n")
+                        os.write(fd, buf + eol)
+                        buf = b""
+                    else:
+                        buf += bytes([byte])
+                        os.write(stdout_fd, bytes([byte]))
     finally:
         try:
             os.close(fd)

@@ -10,11 +10,38 @@ only ever talks to this module.
 """
 import glob
 import os
+import re
 import shlex
 import subprocess
 
 VMWARE_DIRS = ("~/Virtual Machines", "~/vmware", "~/VMs",
-               "~/Documents/Virtual Machines")
+               "~/Documents/Virtual Machines",
+               # 0.9.85: VirtualBox's own defaults, and the folder VMware
+               # Workstation names in ~/.vmware/preferences (see below)
+               "~/VirtualBox VMs", "~/Documents/VirtualBox VMs")
+
+
+def vmware_pref_dirs(home):
+    """Folders VMware Workstation itself points at.
+
+    ~/.vmware/preferences carries prefvmx.defaultVMPath = "<folder>". Reading
+    it means a box in a folder the user picked shows up without them having to
+    add the folder by hand. Never raises: an unreadable file just adds
+    nothing."""
+    out = []
+    try:
+        with open(os.path.join(home, ".vmware", "preferences"),
+                  encoding="utf-8", errors="replace") as f:
+            for ln in f:
+                if "prefvmx.defaultVMPath" not in ln:
+                    continue
+                v = ln.split("=", 1)[-1].strip().strip('"').strip()
+                v = os.path.expanduser(v)
+                if v and os.path.isdir(v) and v not in out:
+                    out.append(v)
+    except OSError:
+        pass
+    return out
 
 
 def _default_run(cmd, cwd=None):
@@ -58,7 +85,7 @@ class VMBackend:
         self.run = run or _default_run
         self.spawn = spawn or _default_spawn
         self.home = home or os.path.expanduser("~")
-        self.scan_dirs = scan_dirs or VMWARE_DIRS
+        self.scan_dirs = list(scan_dirs or VMWARE_DIRS)
 
     def report(self):
         """One line per source: what was found and what was missing, so an
@@ -80,7 +107,12 @@ class VMBackend:
         vms = []
         # every source is independent: one broken or missing tool must not
         # hide the VMs the others can see
-        for fn in (self._vmware_vms, self._libvirt_vms,
+        if not isinstance(self.scan_dirs, list):
+            self.scan_dirs = list(self.scan_dirs)
+        for d in vmware_pref_dirs(self.home):
+            if d not in self.scan_dirs:
+                self.scan_dirs.append(d)
+        for fn in (self._vmware_vms, self._vbox_files, self._libvirt_vms,
                    self._vagrant_vms, self._vbox_vms):
             try:
                 vms += fn()
@@ -90,8 +122,20 @@ class VMBackend:
         # a vagrant machine's provider dir already shows it; drop a plain
         # VirtualBox entry with the same name to avoid doubles
         vagrant_names = {v.name for v in vms if v.source == "vagrant"}
-        return [v for v in vms
-                if v.source != "virtualbox" or v.name not in vagrant_names]
+        # 0.9.85: a .vbox read from disk and the same box listed by
+        # VBoxManage are one machine; keep the first (the tool's own entry,
+        # which carries the real state)
+        seen = set()
+        out = []
+        for v in vms:
+            if v.source == "virtualbox" and v.name in vagrant_names:
+                continue
+            key = (v.source, v.name)
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append(v)
+        return out
 
     def _vmware_vms(self):
         running = set()
@@ -156,6 +200,29 @@ class VMBackend:
             vms.append(VM(name=name, source="virtualbox", ident=uuid,
                           state="running" if uuid in running else "poweroff",
                           path=""))
+        return vms
+
+    def _vbox_files(self):
+        """VirtualBox machines found on disk (.vbox), with the box UUID read
+        from the file so VBoxManage actions work without the tool listing it
+        first."""
+        vms = []
+        for d in self.scan_dirs:
+            base = self.home + d[1:] if d.startswith("~") else d
+            for vb in sorted(glob.glob(os.path.join(base, "**", "*.vbox"),
+                                       recursive=True)):
+                name = os.path.splitext(os.path.basename(vb))[0]
+                uuid = ""
+                try:
+                    with open(vb, encoding="utf-8", errors="replace") as f:
+                        head = f.read(4096)
+                    m = re.search(r'uuid="\{([0-9a-fA-F-]{36})\}"', head)
+                    if m:
+                        uuid = "{%s}" % m.group(1)
+                except OSError:
+                    pass
+                vms.append(VM(name=name, source="virtualbox",
+                              ident=uuid or vb, state="poweroff", path=vb))
         return vms
 
     def _vagrant_vms(self):

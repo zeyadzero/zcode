@@ -1,7 +1,7 @@
 # name: docker
 # description: Docker + docker-compose shortcuts (dps, dimg, dcup, dclogs)
 # version: 1.0
-# zeroshell bundled plugin - Develop By Zeyad Hossam
+# zeroshell bundled plugin - Developed by Eng. Zeyad Hossam
 
 alias d='docker'
 alias dps='docker ps'

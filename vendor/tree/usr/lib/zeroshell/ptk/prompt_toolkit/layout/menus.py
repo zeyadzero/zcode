@@ -238,23 +238,36 @@ def _trim_formatted_text(
     """
     width = fragment_list_width(formatted_text)
 
-    # When the text is too wide, trim it.
+    # 0338: head-only elision. The owner rejected 0314's middle elision on
+    # 2026-12-08: dropping words out of the middle and leaving a marker in their
+    # place reads as corruption, and the tail it kept was the end of a clause
+    # whose head was gone. The row is now cut at the end and marked with the
+    # same " \u2026" the catalog cap uses, so one marker in one place means one
+    # thing: the text goes on past the column.
     if width > max_width:
-        result = []  # Text fragments.
-        remaining_width = max_width - 3
-
-        for style_and_ch in explode_text_fragments(formatted_text):
+        marker = " \u2026"
+        room = max_width - 2            # the marker takes two columns
+        chars = explode_text_fragments(formatted_text)
+        head, remaining = [], room
+        for style_and_ch in chars:
             ch_width = get_cwidth(style_and_ch[1])
-
-            if ch_width <= remaining_width:
-                result.append(style_and_ch)
-                remaining_width -= ch_width
+            if ch_width <= remaining:
+                head.append(style_and_ch)
+                remaining -= ch_width
             else:
                 break
-
-        result.append(("", "..."))
-
-        return result, max_width - remaining_width
+        # snap the cut to whitespace so the marker sits between words
+        while head and not head[-1][1].isspace():
+            head.pop()
+        if not head:
+            head = chars[:max(0, room)]
+        result = head + [("", marker)]
+        used = fragment_list_width(result)
+        while used > max_width and len(head) > 1:
+            head.pop()
+            result = head + [("", marker)]
+            used = fragment_list_width(result)
+        return result, used
     else:
         return formatted_text, width
 

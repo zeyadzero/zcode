@@ -267,6 +267,14 @@ class SFTPBackend:
                 rows.append(row)
         if not rows:
             low = out.lower()
+            if not low.strip():
+                # 0.9.209: an empty listing used to look like an empty folder.
+                # Nothing came back at all, so say what is actually wrong.
+                raise BackendError(
+                    "SFTP %s:%s - the server sent nothing back for %s. "
+                    "Check that the openssh `sftp` client is installed on "
+                    "this machine and that the login works."
+                    % (self.host, self.port, path))
             if any(k in low for k in _SFTP_ERR):
                 why = self.explain(out)
                 msg = why or " ".join(
@@ -278,6 +286,13 @@ class SFTPBackend:
                     " (is this really an SSH/SFTP server? FTP servers "
                     "need the FTP option)" if self.port in ("21", "990")
                     or "message too long" in low or "banner" in low else ""))
+            # 0.9.209: output came back but none of it looked like a file
+            # row. An empty pane here would read as "the folder is empty".
+            _first = " ".join(l.strip() for l in out.splitlines()[:3])[:200]
+            raise BackendError(
+                "SFTP %s:%s - could not read the folder %s: the output did "
+                "not look like a file list (%s). Check that `sftp` works on "
+                "this machine." % (self.host, self.port, path, _first))
         return sorted(rows, key=lambda r: (not r[1], r[0].lower()))
 
     def read_head(self, path, limit=8000):

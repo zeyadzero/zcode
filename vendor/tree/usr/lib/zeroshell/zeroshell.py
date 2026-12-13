@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-zeroshell - Develop By Zeyad Hossam
+zeroshell - Developed by Eng. Zeyad Hossam
 A hybrid interactive shell merging features of bash, zsh, fish and csh.
 
   bash : pipes, redirects, aliases, functions, scripting (if/for/while), $((arith))
@@ -13,7 +13,15 @@ Everything lives in this one file - edit anything you want.
 """
 
 import sys as _zsys; _zsys.dont_write_bytecode = True  # never leave stale bytecode behind
+# 1.21.210: a shell call costs several Python frames, so nvm's own
+# nesting (nvm -> nvm_auto -> nvm_install -> ...) ran past the default
+# limit and died with a RecursionError. bash has no such ceiling.
+try:
+    _zsys.setrecursionlimit(max(_zsys.getrecursionlimit(), 20000))
+except Exception:
+    pass
 import os
+import unicodedata
 import json
 import time
 import sys
@@ -27,18 +35,62 @@ import socket
 import contextlib
 import io
 import fnmatch
+import shlex
+import select
 import signal
 import tempfile
 import termios
 
-VERSION = "1.21.11"
-BRAND = "Develop By Zeyad Hossam"
+VERSION = "1.21.258"
+
+
+def _zr_flag_file():
+    """1.21.12: the runbook flag (recording.env) of zterminal. When BOTH the
+    primary (~/.config) and the fallback (~/.local/share) copy exist the NEWER
+    one wins. Primary-first read a stale primary that zterminal could no
+    longer rewrite, so every recorded command went to an old log."""
+    best = None
+    dirs = ["~/.config/zterminal", "~/.local/share/zterminal"]
+    # 1.21.19: under sudo, ~ is root's home but zterminal wrote the flag for
+    # the CALLING user, so root commands were never recorded. Also consider
+    # that user's copies (the newer-mtime rule below still picks one file).
+    try:
+        if hasattr(os, "geteuid") and os.geteuid() == 0:
+            su = os.environ.get("SUDO_USER") or ""
+            if su:
+                import pwd
+                h = pwd.getpwnam(su).pw_dir
+                dirs += [os.path.join(h, ".config/zterminal"),
+                         os.path.join(h, ".local/share/zterminal")]
+    except Exception:
+        pass
+    for d in dirs:
+        f = os.path.expanduser(d + "/recording.env")
+        try:
+            if os.path.exists(f) and (best is None or
+                                      os.path.getmtime(f) > os.path.getmtime(best)):
+                best = f
+        except OSError:
+            pass
+    return best
+
+BRAND = "Developed by Eng. Zeyad Hossam"
+
+_ARR_WORD_SEP = "\x1f"
+_ARR_NO_WORDS = "\x1e"
+
+
+# 1.21.223: the fixed contract with zterminal - zeroshell's own environment
+# says a notification is already owned here, so a foreign zsh hook that checks
+# ZT_NOTIFY_OWN stays silent and the user is never notified twice. Exported, so
+# any shell started from this one sees it too.
+os.environ["ZT_NOTIFY_OWN"] = "zeroshell"
 
 COLOR_FILE = os.path.expanduser("~/.zeroshell/colors")
 
 # every customizable color in the shell -> default
 COLOR_ITEMS = {
-    'prompt.user': 'cyan', 'prompt.host': 'cyan', 'prompt.path': 'yellow',
+    'prompt.user': '#00aaaa', 'prompt.host': '#00aaaa', 'prompt.path': 'yellow',
     'prompt.git': 'magenta', 'prompt.symbol': 'green',
     'prompt.symbol.error': 'red',
     'syntax.command': 'cyan', 'syntax.unknown': 'red',
@@ -218,6 +270,55 @@ def _osc7():
         pass
 
 
+def _prompt_needs_newline(timeout=0.15):
+    """True when the cursor is not in column 0.
+
+    An external command that exits without a trailing newline (printf www,
+    echo -n hi, a progress bar) leaves the cursor mid-line; the line editor
+    then redraws that row and the output is lost. Ask the terminal where the
+    cursor is and start the prompt on a fresh line when it is not at the
+    left edge.
+    """
+    try:
+        if not sys.stdout.isatty():
+            return False
+        import termios as _t
+        import select as _sel
+        fd = sys.stdin.fileno()
+        # 1.21.16: input that was typed or sent ahead (zterminal sends the ssh
+        # line of an SSH profile the moment the tab starts) is already waiting
+        # on stdin. The probe below reads stdin and throws away everything but
+        # the cursor reply, so that line vanished. Leave the input alone.
+        if _sel.select([fd], [], [], 0)[0]:
+            return False
+        old = _t.tcgetattr(fd)
+        raw = list(old)
+        raw[3] = raw[3] & ~(_t.ICANON | _t.ECHO)
+        raw[6] = list(raw[6])
+        raw[6][_t.VMIN] = 0
+        raw[6][_t.VTIME] = 1
+        _t.tcsetattr(fd, _t.TCSADRAIN, raw)
+        buf = b""
+        try:
+            sys.stdout.write("\x1b[6n")
+            sys.stdout.flush()
+            end = time.time() + timeout
+            while time.time() < end and not buf.endswith(b"R"):
+                try:
+                    chunk = os.read(fd, 32)
+                except OSError:
+                    break
+                if not chunk:
+                    break
+                buf += chunk
+        finally:
+            _t.tcsetattr(fd, _t.TCSADRAIN, old)
+        m = re.search(rb"\x1b\[(\d+);(\d+)R", buf)
+        return bool(m) and int(m.group(2)) != 1
+    except Exception:
+        return False
+
+
 def color_to_pt(spec):
     """color spec -> prompt_toolkit style color."""
     p = parse_color(spec)
@@ -232,6 +333,68 @@ def color_to_pt(spec):
 HIST_FILE = os.path.expanduser("~/.zeroshell_history")
 
 # explain builtin: bilingual command/flag descriptions
+def _vwidth(s):
+    """Terminal cells a string takes: Arabic/latin 1, combining 0, CJK 2."""
+    n = 0
+    for ch in s:
+        if unicodedata.combining(ch):
+            continue
+        if ch in ('\u200e', '\u200f', '\u2066', '\u2069'):
+            continue
+        n += 2 if unicodedata.east_asian_width(ch) in ('W', 'F') else 1
+    return n
+
+
+# 0470: the run starts at the dashes of an option, not at its first letter;
+# otherwise '--exclude' in an Arabic line drew as 'exclude--'.
+_LATIN_RUN = re.compile(r'[!*]{0,2}-{0,2}[A-Za-z0-9][A-Za-z0-9_./:%+\-=]*')
+
+
+def _iso_latin(s):
+    """1.21.186: wrap each Latin/digit run in LRI/PDI isolates.
+
+    An Arabic sentence that carries a Latin token reorders that token when the
+    terminal applies the bidi algorithm: 'SET1 الأول لطول SET2' drew as
+    'الأول لطول SET1' (review/ztr-121185-1921.png). The banner has isolated its
+    Latin word since 1.21.35 and never reorders, so the same isolation is
+    applied here. The stored text is untouched; only the drawn line changes.
+    """
+    if not any(c.isdigit() or ('a' <= c.lower() <= 'z') for c in s):
+        return s
+    out, last = [], 0
+    for m in _LATIN_RUN.finditer(s):
+        out.append(s[last:m.start()])
+        out.append('\u2066' + m.group(0) + '\u2069')
+        last = m.end()
+    out.append(s[last:])
+    return ''.join(out)
+
+
+def _vwrap(text, width):
+    """Break text into lines of at most `width` cells, only at spaces."""
+    lines, cur = [], ''
+    for wd in [w for w in text.split(' ') if w]:
+        cand = wd if not cur else cur + ' ' + wd
+        if _vwidth(cand) <= width:
+            cur = cand
+            continue
+        if cur:
+            lines.append(cur)
+        cur = ''
+        if _vwidth(wd) <= width:
+            cur = wd
+            continue
+        for ch in wd:
+            if cur and _vwidth(cur + ch) > width:
+                lines.append(cur)
+                cur = ch
+            else:
+                cur += ch
+    if cur:
+        lines.append(cur)
+    return lines or ['']
+
+
 EXPLAIN_DB = {
     'ls': ('بيعرض الملفات والمجلدات الموجودة في المكان الحالي',
            'lists files and folders in a directory'),
@@ -319,6 +482,13 @@ EXPLAIN_DB = {
     'zero': ('محرر النصوص المدمج في الشيل ده',
              "zeroshell's own text editor"),
     'zeroshell': ('الشيل نفسه', 'this shell itself'),
+    'rsync': ('بينسخ ملفات ويزامن مجلدات - محلي أو عبر الشبكة',
+              'copies files and syncs directories, local or over the network'),
+    'dnf': ('مدير حزم فيدورا - تثبيت وإزالة برامج',
+            'Fedora package manager'),
+    'pacman': ('مدير حزم أرتش - تثبيت وإزالة برامج',
+               'Arch package manager'),
+    'npm': ('مدير حزم جافاسكربت', 'JavaScript package manager'),
 }
 # Per-command flag meanings: the same flag means different things on
 # different commands, so every entry here is audited per command. Only
@@ -513,7 +683,101 @@ EXPLAIN_FLAGS = {
     'pip': {
         '-q': ('رسائل أقل', 'less output'),
     },
+    'rsync': {
+        '-a': ('نسخة كاملة بالشجرة وكل الخواص محفوظة',
+               'archive mode - recursive, keeps all attributes'),
+        '-v': ('بيعرض كل ملف بيتنسخ', 'shows each file as it is copied'),
+        '-z': ('بيضغط البيانات أثناء النقل', 'compresses data during the transfer'),
+        '-h': ('أحجام مقروءة بدل الأرقام الطويلة', 'human-readable sizes (K/M/G)'),
+        '-P': ('بيعرض التقدم وبيستأنف النقل المتوقف',
+               'shows progress and resumes partial transfers'),
+        '-n': ('تجربة من غير أي تغيير حقيقي',
+               'dry run - shows what would change, changes nothing'),
+        '-i': ('ملخص التغيير لكل ملف', 'shows a change summary per file'),
+        '-e': ('بيختار أمر النقل البعيد زي ssh',
+               'chooses the remote shell, e.g. ssh'),
+        '-u': ('بيتخطى الملفات الأحدث في الوجهة',
+               'skips files that are newer at the destination'),
+        '--delete': ('بيمسح من الوجهة اللي مش موجود في المصدر',
+                     'deletes destination files missing from the source'),
+        '--exclude': ('بيستبعد نمط من النسخ', 'leaves a pattern out of the copy'),
+        '--progress': ('بيعرض نسبة تقدم كل ملف', 'shows per-file progress'),
+        '--stats': ('إحصائيات النقل في النهاية',
+                    'prints transfer statistics at the end'),
+    },
+    'git': {
+        '-C': ('يشتغل من المجلد المحدد', 'runs as if started in the given directory'),
+        '-c': ('إعداد مؤقت لهذا التشغيل بس', 'sets a config value for this run only'),
+        '--git-dir': ('مسار مجلد المستودع', 'path to the repository directory'),
+        '--work-tree': ('مسار شجرة العمل', 'path to the working tree'),
+        '--no-pager': ('كل النتيجة مرة واحدة من غير صفحات',
+                       'prints all output at once, no pager'),
+    },
+    'dnf': {
+        '-y': ('موافقة تلقائية على كل الأسئلة', 'answers yes to all prompts'),
+        '--assumeyes': ('نفس -y', 'same as -y'),
+        '-q': ('من غير رسائل', 'quiet - no output'),
+        '-v': ('رسائل أكثر للتشخيص', 'more detailed output for debugging'),
+        '--refresh': ('بيحدث بيانات المستودعات قبل الأمر',
+                      'refreshes repository metadata first'),
+        '--enablerepo': ('بيشغل مستودع معين لهذا الأمر',
+                         'enables a repository for this run'),
+        '--disablerepo': ('بيقفل مستودع معين لهذا الأمر',
+                          'disables a repository for this run'),
+        '-x': ('بيستبعد حزمة من العملية', 'excludes a package from the operation'),
+    },
+    'pacman': {
+        '-S': ('مزامنة - تثبيت حزم من المستودعات',
+               'sync - installs packages from the repositories'),
+        '-R': ('بيشيل حزمة', 'removes a package'),
+        '-U': ('تثبيت من ملف حزمة محلي', 'installs from a local package file'),
+        '-Q': ('بيستعلم عن الحزم المثبتة', 'queries installed packages'),
+        '-y': ('بيحدث قاعدة بيانات الحزم', 'refreshes the package database'),
+        '--refresh': ('نفس -y', 'same as -y'),
+        '-u': ('بيحدث كل الحزم المثبتة', 'upgrades all installed packages'),
+        '--sysupgrade': ('نفس -u', 'same as -u'),
+        '-s': ('بيدور في الحزم بالكلمة', 'searches packages by keyword'),
+        '-i': ('معلومات عن حزمة', 'shows package information'),
+        '--noconfirm': ('من غير أسئلة تأكيد', 'skips confirmation prompts'),
+        '--needed': ('بيتخطى الحزم اللي بأحدث نسخة أصلًا',
+                     'skips packages already up to date'),
+    },
+    'npm': {
+        '-g': ('تثبيت عام على مستوى الجهاز', 'installs globally, system-wide'),
+        '--global': ('نفس -g', 'same as -g'),
+        '-D': ('تثبيت كاعتمادية تطوير بس', 'installs as a development-only dependency'),
+        '--save-dev': ('نفس -D', 'same as -D'),
+        '-y': ('رد نعم على كل أسئلة الإنشاء', 'answers yes to the init questions'),
+        '--dry-run': ('تجربة من غير أي تغيير حقيقي',
+                      'shows what would happen, changes nothing'),
+        '--omit': ('بيستبعد نوع اعتماديات زي dev', 'skips a dependency type, e.g. dev'),
+    },
 }
+
+# Static bilingual signal table: completing `kill -` offers signal names
+# with their effect. -KILL is labelled as the synonym of -9 on purpose.
+KILL_SIGNALS = [
+    ('-HUP', ('إعادة تحميل الإعدادات غالبًا - أو إنهاء لو الطرفية قفلت',
+              'hang up - daemons usually reload config, otherwise the process ends')),
+    ('-INT', ('مقاطعة - زي كنترول سي', 'interrupt - same as pressing Ctrl+C')),
+    ('-QUIT', ('خروج مع تفريغ الذاكرة', 'quits and dumps core')),
+    ('-KILL', ('نفس -9', 'same as -9')),
+    ('-TERM', ('إنهاء مهذب - الافتراضي، وممكن العملية تتجاهله',
+               'polite termination (default) - the process may ignore it')),
+    ('-USR1', ('إشارة مخصصة رقم 1 - معناها من البرنامج نفسه',
+               'user-defined signal 1 - the program decides its meaning')),
+    ('-USR2', ('إشارة مخصصة رقم 2 - معناها من البرنامج نفسه',
+               'user-defined signal 2 - the program decides its meaning')),
+    ('-STOP', ('إيقاف مؤقت إجباري - مستحيل يتتجاهل',
+               'forced pause - cannot be ignored')),
+    ('-TSTP', ('إيقاف مؤقت مهذب - زي كنترول زد',
+               'polite pause - same as pressing Ctrl+Z')),
+    ('-CONT', ('استكمال عملية متوقفة', 'resumes a paused process')),
+    ('-ALRM', ('منبه - بيوصل لما مؤقت العملية يخلص',
+               'alarm - delivered when the process timer expires')),
+    ('-PIPE', ('العملية كتبت في أنبوبة مقفولة',
+               'the process wrote to a closed pipe')),
+]
 EXPLAIN_GLOBAL_FLAGS = {
     '--help': ('مساعدة الأمر', "the command's own help"),
     '--version': ('نسخة البرنامج', 'the program version'),
@@ -579,6 +843,405 @@ EXPLAIN_SUB = {
     },
 }
 RC_FILE = os.path.expanduser("~/.zeroshellrc")
+
+_LANG_ENV = os.environ.get("ZS_LANG", "").strip().lower()
+if _LANG_ENV not in ("ar", "en"):
+    _LANG_ENV = ""
+
+# 1.21.48: the terminal's locale is the one language hint that survives sshd
+# and sudo. Both drop ZS_LANG, but sshd forwards LANG and LC_* by default
+# (SendEnv LANG LC_* on the client, AcceptEnv LANG LC_* on the server), so an
+# English terminal talking to a fresh remote zeroshell can say so. It is only
+# a hint: the persisted file, ZS_LANG and META_EN all win over it.
+_LANG_LOCALE = ""
+for _lv in ("LC_ALL", "LC_MESSAGES", "LANG"):
+    _ls = os.environ.get(_lv, "").strip().lower()
+    if not _ls:
+        continue
+    _LANG_LOCALE = "ar" if _ls.startswith("ar") else "en"
+    break
+
+_ZS_SHARE = os.environ.get("ZS_SHARE", "/usr/share/zeroshell")
+_DESC_AR = None
+# 1.21.54: appended to an English description that has no Arabic yet
+_UNTR_AR = "  [لسه مش مترجم]"
+
+
+_DESC_TRUNC_TAIL = set("""to with like of and or the in for by from that which is are as at into than then plus over under between within without about via on""".split())
+
+
+_NO_EN_AR = 1   # 1.21.59: Arabic mode never shows English
+
+
+def _desc_is_junk(text):
+    """1.21.57: True when a description is not a sentence - a cut-off
+    fragment, two man-page columns run together, or a bare option spelling.
+    Arabic mode must never show those as English with the untranslated
+    marker; the row falls back to the neutral Arabic line instead."""
+    s = (text or "").strip()
+    if len(s) < 4:
+        return True
+    if re.match(r"^--?[A-Za-z0-9]", s) and " " not in s:
+        return True
+    w = s.split()
+    if len(w) == 1:
+        return True
+    if re.search(r"\s{2,}", s) and len(s) > 80:
+        return True
+    if s.endswith((",", ";", ":", "-", "=")):
+        return True
+    if len(w) <= 2 and not s.endswith("."):
+        return True
+    if s[0].islower() and len(w) <= 3 and not s.endswith("."):
+        return True
+    if w[-1].lower().strip(".,;:") in _DESC_TRUNC_TAIL:
+        return True
+    return False
+
+
+_DESC_CATALOG = None
+
+
+_STATE_CELL = re.compile(r"^\[(disabled|enabled|ignored|default|available in[^\]]*)\](.*)$",
+                         re.S)
+_STATE_AR = {"disabled": "\u0645\u0639\u0637\u0651\u0644",
+             "enabled": "\u0645\u0641\u0639\u0651\u0644",
+             "ignored": "\u0645\u062a\u062c\u0627\u0647\u064e\u0644",
+             "default": "\u0627\u0644\u0627\u0641\u062a\u0631\u0627\u0636\u064a"}
+
+
+# 0293: the bindings the line editor actually carries. Display and lookup only -
+# never applied at startup, because prompt_toolkit already provides them and the
+# zeroshell widgets implement a subset. A user binding of the same key wins.
+_BINDKEY_DEFAULTS = [
+    ("^A", "beginning-of-line"),
+    ("^B", "backward-char"),
+    ("^D", "delete-char"),
+    ("^E", "end-of-line"),
+    ("^F", "forward-char"),
+    ("^I", "complete-word"),
+    ("^K", "kill-line"),
+    ("^L", "clear-screen"),
+    ("^M", "accept-line"),
+    ("^V", "quoted-insert"),
+    ("^Y", "yank"),
+    ("^[[A", "history-backward"),
+    ("^[[B", "history-forward"),
+]
+
+
+def _state_line(text, ar=False):
+    """0291: an option-state table cell is information, not a description.
+
+    lto-dump's --help prints one table of states, so a flag's text can be a cell
+    like "[disabled] -fmod=". Rendered as-is it reads like a broken sentence.
+    Labelled, it says what it is: "State: disabled -fmod=" /
+    «\u0627\u0644\u062d\u0627\u0644\u0629: \u0645\u0639\u0637\u0651\u0644 -fmod=». Everything the tool printed after the state
+    is kept exactly as printed. Returns "" when the text is not a state cell."""
+    m = _STATE_CELL.match((text or "").strip())
+    if not m:
+        return ""
+    state, rest = m.group(1), m.group(2).strip()
+    if state.startswith("available in"):
+        line = (("\u0627\u0644\u062d\u0627\u0644\u0629: \u0645\u062a\u0627\u062d \u0641\u064a " + state[len("available in "):].strip())
+                if ar else ("State: " + state))
+    else:
+        line = (("\u0627\u0644\u062d\u0627\u0644\u0629: " + _STATE_AR[state]) if ar
+                else ("State: " + state))
+    return (line + " " + rest) if rest else line
+
+
+def _desc_catalog():
+    """command -> {flag: English text}, shipped as data (1.21.49).
+
+    The descriptions used to exist only as whatever the local machine could
+    parse out of man pages and --help, so an ssh session into a server with no
+    man pages explained far less than the desktop - the same build, a
+    different machine. This is that catalog, shipped."""
+    global _DESC_CATALOG
+    if _DESC_CATALOG is None:
+        d = {}
+        try:
+            with open(os.path.join(_ZS_SHARE, "desc_catalog.json"),
+                      encoding="utf-8") as f:
+                raw = json.load(f)
+            if isinstance(raw, dict):
+                d = raw
+        except Exception:
+            d = {}
+        _DESC_CATALOG = d
+    return _DESC_CATALOG
+
+
+def _split_top(s, sep):
+    """Split at the first sep that is not inside quotes: (head, tail)."""
+    q = ""
+    i = 0
+    while i < len(s):
+        c = s[i]
+        if q:
+            if c == "\\" and q == '"':
+                i += 2
+                continue
+            if c == q:
+                q = ""
+        elif c in "\'\"":
+            q = c
+        elif c == '(' and sep == '|':
+            # HELP-EXTGLOB-HASH: `(a|b)#` is one glob group, and its | is not a
+            # pipe. A group followed by # (or ##) is skipped whole; a subshell
+            # like `(a | b)` has no # after the brace and still splits.
+            _d = 0
+            _j = i
+            while _j < len(s):
+                if s[_j] == '(':
+                    _d += 1
+                elif s[_j] == ')':
+                    _d -= 1
+                    if _d == 0:
+                        break
+                _j += 1
+            if _j < len(s) and s[_j + 1:_j + 2] == '#':
+                i = _j + 1
+                continue
+            i += 1
+            continue
+        elif c == sep:
+            return s[:i], s[i + 1:]
+        i += 1
+    return s, ""
+
+
+def _split_all_top(s, sep):
+    """Every sep-separated piece of s, ignoring separators inside quotes."""
+    out = []
+    while True:
+        head, tail = _split_top(s, sep)
+        out.append(head)
+        if not tail:
+            return out
+        s = tail
+
+
+def _catalog_merge(cmd, subs, opts):
+    """Fill what the parse left empty from the shipped catalog."""
+    try:
+        cat = _desc_catalog()
+        if not cat:
+            return opts
+        rows = cat.get("-".join([cmd] + list(subs or [])))
+        if not rows:
+            return opts
+        have = {f: d for f, d in opts}
+        out = []
+        for f, d in opts:
+            # 0402: the shipped catalog wins for the rows it carries. It is
+            # the reviewed text (checked against the man page) and the only
+            # text the Arabic cache has a key for; the parse is the fallback.
+            if (rows.get(f) or "").strip():
+                out.append((f, rows[f]))
+            else:
+                out.append((f, d))
+        for f, d in rows.items():
+            if f not in have and (d or "").strip():
+                out.append((f, d))
+        return out
+    except Exception:
+        return opts
+
+
+def _desc_ar():
+    """English description text -> Arabic, from the shipped translation
+    cache plus the user's between-builds additions. Loaded once."""
+    global _DESC_AR
+    if _DESC_AR is None:
+        d = {}
+        for p in (os.path.join(_ZS_SHARE, "desc_ar.json"),
+                  os.path.join(os.path.expanduser("~"),
+                               ".cache", "zeroshell", "desc_ar.json")):
+            try:
+                with open(p, encoding="utf-8") as f:
+                    d.update(json.load(f))
+            except Exception:
+                pass
+        # a translation recorded against an unnormalised text still matches
+        # the normalised text the parser now produces
+        for k in list(d):
+            nk = _norm_desc(k)
+            if nk != k and nk not in d:
+                d[nk] = d[k]
+        _DESC_AR = d
+    return _DESC_AR
+
+
+# Curated bilingual entries shipped as data. The man/--help parse cannot
+# describe every real option (apt, ssh, scp, dpkg ship no per-option text,
+# shell builtins have no man page at all), and for a few commands the parse
+# returns a union of OTHER programs' flags. desc_extra.json carries those
+# descriptions and the list of commands to take from the curated table only.
+_NO_PARSE = set()
+CMD_DESC = {}
+_DESC_EXTRA_LOADED = [False]
+
+
+def _load_desc_extra():
+    """Merge desc_extra.json into the curated tables once, at import, so the
+    popup and `explain` read one table and no second engine exists."""
+    if _DESC_EXTRA_LOADED[0]:
+        return
+    _DESC_EXTRA_LOADED[0] = True
+    try:
+        with open(os.path.join(_ZS_SHARE, "desc_extra.json"),
+                  encoding="utf-8") as f:
+            data = json.load(f)
+    except Exception:
+        return
+    for cmd, flags in data.items():
+        if cmd.startswith("__"):
+            continue
+        tgt = EXPLAIN_FLAGS.setdefault(cmd, {})
+        for flag, pair in flags.items():
+            if isinstance(pair, (list, tuple)) and len(pair) == 2:
+                tgt.setdefault(flag, (pair[0], pair[1]))
+    for cmd, subs in (data.get("__subs__") or {}).items():
+        tgt = EXPLAIN_SUB.setdefault(cmd, {})
+        for name, pair in subs.items():
+            if isinstance(pair, (list, tuple)) and len(pair) == 2:
+                tgt.setdefault(name, (pair[0], pair[1]))
+    for cmd in (data.get("__no_parse__") or []):
+        _NO_PARSE.add(cmd)
+    for name, pair in (data.get("__cmd__") or {}).items():
+        if isinstance(pair, (list, tuple)) and len(pair) == 2:
+            CMD_DESC[name] = (pair[0], pair[1])
+    # 1.21.21: the long tail of command names is described from its owning
+    # package's own one-liner (Debian metadata), in both languages, and only
+    # where a curated line does not already exist.
+    for name, pair in (data.get("__pkg__") or {}).items():
+        if isinstance(pair, (list, tuple)) and len(pair) == 2:
+            CMD_DESC.setdefault(name, (pair[0], pair[1]))
+
+
+_load_desc_extra()
+
+
+# Popup meta labels are UI text, not data: they follow the language too.
+_META_LABELS = {
+    "value": "قيمة", "variable": "متغير", "subcommand": "أمر فرعي",
+    "AWS service": "خدمة AWS", "remote": "مستودع بعيد", "ref": "مرجع",
+    "namespace": "نيم سبيس", "context": "كونتكست", "release": "ريليز",
+    "network": "شبكة", "volume": "فوليوم", "container": "حاوية",
+    "image": "صورة", "branch": "برانش", "tag": "تاج", "host": "جهاز",
+    "user": "مستخدم", "group": "مجموعة", "unit": "وحدة",
+    "service": "خدمة", "pod": "بود", "node": "نود",
+    "deployment": "دبلويمنت", "file": "ملف", "directory": "مجلد",
+    "uid": "معرف مستخدم", "gid": "معرف مجموعة",
+}
+
+
+def _meta_ar(desc):
+    """Translate a known popup meta label; data passes through."""
+    if not desc:
+        return ""
+    if desc in _META_LABELS:
+        return _META_LABELS[desc]
+    head, _, tail = desc.partition(" ")
+    if head in _META_LABELS and tail:
+        return _META_LABELS[head] + " " + tail
+    return desc
+
+_RX_ALIAS_EQ = None  # built lazily below
+
+def foreign_rc_items(text, dialect):
+    """Parse a bash/zsh/fish/csh startup file into (kind, name, value).
+    kind is 'alias', 'export' or 'function' (value = one-line definition
+    `name() { body; }` for run_script). Only simple, safe forms are
+    carried; every other line is skipped silently. The file is never
+    executed."""
+    import re as _re
+    items = []
+    lines = text.split("\n")
+    i = 0
+    while i < len(lines):
+        raw = lines[i]
+        i += 1
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if dialect in ("bash", "zsh"):
+            m = _re.match(r"^alias\s+([A-Za-z_][\w.-]*)=(['\"]?)(.*)$", line)
+            if m:
+                name, q, body = m.group(1), m.group(2), m.group(3)
+                if q and body.endswith(q):
+                    body = body[:-len(q)]
+                items.append(("alias", name, body.strip()))
+                continue
+            m = _re.match(r"^export\s+([A-Za-z_]\w*)=(.*)$", line)
+            if not m:
+                m = _re.match(r"^([A-Za-z_]\w*)=(\S.*)$", line)
+            if m and "$(" not in m.group(2) and "`" not in m.group(2):
+                v = m.group(2).strip()
+                if len(v) >= 2 and v[0] in "'\"" and v[-1] == v[0]:
+                    v = v[1:-1]
+                items.append(("export", m.group(1), v))
+                continue
+            m = _re.match(r"^([A-Za-z_][\w.-]*)\s*\(\)\s*\{(.*)$", line)
+            if m:
+                name, body = m.group(1), m.group(2)
+                depth = line.count("{") - line.count("}")
+                while depth > 0 and i < len(lines):
+                    nxt = lines[i]
+                    i += 1
+                    body += "; " + nxt.strip()
+                    depth += nxt.count("{") - nxt.count("}")
+                body = body.rsplit("}", 1)[0].strip().rstrip(";").strip()
+                if name and body:
+                    items.append(("function", name, "%s() { %s; }" % (name, body)))
+                continue
+        elif dialect == "fish":
+            m = _re.match(r"^alias\s+([A-Za-z_][\w.-]*)(?:=(['\"]?)(.*)|\s+(.+))$", line)
+            if m:
+                name = m.group(1)
+                if m.group(3) is not None:
+                    q, body = m.group(2), m.group(3)
+                    if q and body.endswith(q):
+                        body = body[:-len(q)]
+                else:
+                    body = m.group(4)
+                    if len(body) >= 2 and body[0] in "'\"" and body[-1] == body[0]:
+                        body = body[1:-1]
+                items.append(("alias", name, body.strip()))
+                continue
+            m = _re.match(r"^set\s+-[a-zA-Z]*x[a-zA-Z]*\s+([A-Za-z_]\w*)\s+(.+)$", line)
+            if m:
+                items.append(("export", m.group(1), m.group(2).strip()))
+                continue
+            m = _re.match(r"^function\s+([A-Za-z_][\w.-]*)\s*$", line)
+            if m:
+                name = m.group(1)
+                body = []
+                while i < len(lines) and lines[i].strip() != "end":
+                    body.append(lines[i].strip())
+                    i += 1
+                i += 1  # the 'end' line
+                body = "; ".join(b for b in body if b and not b.startswith("#"))
+                if name and body:
+                    items.append(("function", name, "%s() { %s; }" % (name, body)))
+                continue
+        elif dialect == "csh":
+            m = _re.match(r"^alias\s+([A-Za-z_][\w.-]*)\s+(.+)$", line)
+            if m:
+                body = m.group(2).strip()
+                if len(body) >= 2 and body[0] in "'\"" and body[-1] == body[0]:
+                    body = body[1:-1]
+                items.append(("alias", m.group(1), body))
+                continue
+            m = _re.match(r"^setenv\s+([A-Za-z_]\w*)\s+(.+)$", line)
+            if m:
+                items.append(("export", m.group(1), m.group(2).strip()))
+                continue
+    return items
+
+
 SYS_RC = "/etc/zeroshell/zeroshellrc"
 CONF_DIR = os.path.expanduser("~/.config/zeroshell")
 USER_PLUGIN_DIR = os.path.expanduser("~/.zeroshell/plugins")
@@ -608,6 +1271,35 @@ def zs_write_path(primary, fb_name):
     os.makedirs(FALLBACK_DIR, exist_ok=True)
     return os.path.join(FALLBACK_DIR, fb_name)
 
+class ReturnFunction(BaseException):
+    # BaseException, not Exception: a generic `except Exception` on the
+    # external-command path must not swallow a function's return.
+    """`return N` inside a function: leave the body with status N."""
+
+    def __init__(self, status):
+        BaseException.__init__(self)
+        self.status = status
+
+
+# STREAM-ORDER-1: stdout line buffered from the start. A compound's redirects
+# move the descriptors, not Python's stream objects, so an unflushed stdout
+# would land after anything written to stderr and one file would read out of
+# order.
+try:
+    sys.stdout.reconfigure(line_buffering=True)
+    sys.stderr.reconfigure(line_buffering=True)
+except Exception:
+    pass
+
+
+class GlobNoMatch(Exception):
+    """SHOPT-FAILGLOB: a glob that matched nothing while failglob is on."""
+
+    def __init__(self, pattern):
+        Exception.__init__(self, pattern)
+        self.pattern = pattern
+
+
 class UnboundVariable(Exception):
     def __init__(self, name):
         super().__init__(name)
@@ -620,6 +1312,71 @@ class UnboundVariable(Exception):
 # mode: 'lit' (unquoted), 'sq' (single quotes), 'dq' (double quotes),
 #       'cmd' ($( ) or backticks - command substitution, expanded later)
 # ---------------------------------------------------------------------------
+
+def _scan_param_brace(s, i):
+    """s[i] == '$' and s[i+1] == '{': index just past the matching '}'.
+
+    Nested `${...}` counts, and a backslash hides the next character, so a
+    quote or a brace inside the body cannot end it early.
+    """
+    n = len(s)
+    j = i + 1
+    depth = 0
+    while j < n:
+        ch = s[j]
+        if ch == '\\' and j + 1 < n:
+            j += 2
+            continue
+        if ch == '{':
+            depth += 1
+        elif ch == '}':
+            depth -= 1
+            if depth == 0:
+                return j + 1
+        j += 1
+    return n
+
+
+_ANSI_C_ESC = {'n': '\n', 't': '\t', 'r': '\r', 'a': '\a', 'b': '\b',
+               'f': '\f', 'v': '\v', '\\': '\\', "'": "'", '"': '"',
+               'e': '\x1b', 'E': '\x1b'}
+
+
+def _ansi_c_text(body):
+    """PARAM-REPL-1: the inside of $'...' as real characters."""
+    out = []
+    i = 0
+    while i < len(body):
+        ch = body[i]
+        if ch != '\\' or i + 1 >= len(body):
+            out.append(ch)
+            i += 1
+            continue
+        c = body[i + 1]
+        if c in _ANSI_C_ESC:
+            out.append(_ANSI_C_ESC[c])
+            i += 2
+            continue
+        if c in ('x', 'u', 'U'):
+            width = {'x': 2, 'u': 4, 'U': 8}[c]
+            m = re.match(r'[0-9a-fA-F]{1,%d}' % width, body[i + 2:])
+            if m:
+                out.append(chr(int(m.group(0), 16)))
+                i += 2 + len(m.group(0))
+                continue
+            out.append('\\' + c)
+            i += 2
+            continue
+        if c == '0':
+            m = re.match(r'[0-7]{1,3}', body[i + 2:])
+            if m:
+                out.append(chr(int(m.group(0), 8)))
+                i += 2 + len(m.group(0))
+                continue
+        out.append('\\' + c)
+        i += 2
+    return ''.join(out)
+
 
 def lex(s):
     tokens = []
@@ -640,8 +1397,25 @@ def lex(s):
             tokens.append(('word', cur))
             cur = []
 
+    array_depth = 0     # inside a bash array literal `a=( ... )`
     while i < n:
         c = s[i]
+        if c == '$' and i + 1 < n and s[i + 1] == '{':
+            # 1.21.216 (BASH-14): a quote inside ${...} is part of the body
+            j = _scan_param_brace(s, i)
+            chunk += s[i:j]
+            i = j
+            continue
+        if c == '$' and i + 1 < n and s[i + 1] == "'":
+            # PARAM-REPL-1: $'...' is ANSI-C quoting - the escapes are the
+            # characters and the quotes do not survive.
+            flush_chunk('lit')
+            j = i + 2
+            while j < n and s[j] != "'":
+                j += 2 if s[j] == '\\' else 1
+            cur.append((_ansi_c_text(s[i + 2:j]), 'sq'))
+            i = j + 1
+            continue
         if c == "'":
             flush_chunk('lit')
             j = s.find("'", i + 1)
@@ -656,7 +1430,9 @@ def lex(s):
             buf = ''
             while i < n and s[i] != '"':
                 if s[i] == '\\' and i + 1 < n and s[i + 1] in '"$\\`':
-                    buf += s[i + 1]
+                    # 1.21.216 (BASH-8): `\$` is a literal dollar. Keeping
+                    # only the `$` let it expand, and `"a\$b"` printed `a`.
+                    buf += ('\\$' if s[i + 1] == '$' else s[i + 1])
                     i += 2
                 elif s[i] == '$' and i + 2 < n and s[i + 1] == '(' and s[i + 2] == '(':
                     # arithmetic $((...)) - keep as-is, expand_vars handles it
@@ -668,6 +1444,11 @@ def lex(s):
                         elif s[j] == ')':
                             depth -= 1
                         j += 1
+                    buf += s[i:j]
+                    i = j
+                elif s[i] == '$' and i + 1 < n and s[i + 1] == '{':
+                    # 1.21.216 (BASH-14): the body may hold quotes of its own
+                    j = _scan_param_brace(s, i)
                     buf += s[i:j]
                     i = j
                 elif s[i] == '$' and i + 1 < n and s[i + 1] == '(':
@@ -690,6 +1471,14 @@ def lex(s):
         if c == '\\' and i + 1 < n:
             chunk += s[i + 1]
             i += 2
+            continue
+        if c == '#' and not chunk and not cur:
+            # 1.21.42: a '#' that starts a word begins a comment, to the end
+            # of the line (bash's rule); inside a word it stays literal.
+            j = s.find("\n", i)
+            if j < 0:
+                break
+            i = j + 1
             continue
         if c == '$' and i + 2 < n and s[i + 1] == '(' and s[i + 2] == '(':
             # arithmetic $((...)) - literal, expand_vars handles it
@@ -725,8 +1514,70 @@ def lex(s):
             cur.append(('$(%s)' % s[i + 1:j], 'cmd'))
             i = j + 1
             continue
+        if c == '(' and not cur and not chunk:
+            # HELP-EXTGLOB-HASH: `(a|b)#` at the start of a word is one glob
+            # group, not a subshell: consume it whole so its | never becomes a
+            # pipe token. A plain `(cmd)` has no # after the brace and falls
+            # through to the subshell path below.
+            _d = 0
+            _j = i
+            while _j < n:
+                if s[_j] == '(':
+                    _d += 1
+                elif s[_j] == ')':
+                    _d -= 1
+                    if _d == 0:
+                        break
+                _j += 1
+            if _j < n and s[_j + 1:_j + 2] == '#':
+                _k = _j + 1
+                while _k < n and s[_k] == '#':
+                    _k += 1
+                chunk += s[i:_k]
+                i = _k
+                continue
+        if c == '(' and (cur or chunk or (tokens and tokens[-1][0] == 'word')):
+            # 1.21.207: fish runs `(cmd)` as a command substitution, but only
+            # where none of the other meanings applies:
+            #   a leading `(`          -> bash subshell
+            #   `name() {`             -> function definition
+            #   `a=( ... )`            -> bash array literal, at every level
+            #   `*(Lk+50)`, `(ab)##`   -> zsh glob qualifier
+            _sofar = cur if cur else (tokens[-1][1]
+                                      if tokens and tokens[-1][0] == 'word'
+                                      else [])
+            word_so_far = ''.join(t for t, _ in _sofar) + chunk
+            prev_ch = s[i - 1] if i else ''
+            if re.match(r'^[A-Za-z_]\w*\+?=$', word_so_far) and not array_depth:
+                array_depth = 1            # `a=(` opens an array literal
+            elif array_depth:
+                array_depth += 1           # a nested element `( ... )`
+            else:
+                depth = 1
+                j = i + 1
+                while j < n and depth:
+                    if s[j] == '(':
+                        depth += 1
+                    elif s[j] == ')':
+                        depth -= 1
+                    j += 1
+                inner = s[i + 1:j - 1] if depth == 0 else ''
+                after = s[j:].lstrip()
+                after_ch = s[j:j + 1]
+                if (prev_ch not in ('*', '?', ']', ')') and inner.strip()
+                        and not after.startswith('{')
+                        and after_ch not in ('#', '(')):
+                    flush_chunk('lit')
+                    cur.append((inner, 'fishcmd'))
+                    i = j
+                    continue
         three = s[i:i + 3]
         two = s[i:i + 2]
+        mdup = re.match(r'(?:\d?>&\d|>&\d)', s[i:])
+        if mdup:
+            flush_chunk('lit'); flush_word()
+            tokens.append(('op', mdup.group(0))); i += len(mdup.group(0))
+            continue
         if c in '<>' and i + 1 < n and s[i + 1] == '(':
             # process substitution <(cmd) / >(cmd)
             depth = 1
@@ -753,25 +1604,13 @@ def lex(s):
             flush_chunk('lit'); flush_word()
             tokens.append(('op', '<<')); i += 2
             continue
-        if three in ('2>&', '1>&'):
-            flush_chunk('lit'); flush_word()
-            tokens.append(('op', three)); i += 3
-            continue
-        if two == '>&':
-            flush_chunk('lit'); flush_word()
-            tokens.append(('op', '>&')); i += 2
-            continue
-        if three == '&>>':
-            flush_chunk('lit'); flush_word()
-            tokens.append(('op', '&>>')); i += 3
-            continue
-        if two == '&>':
-            flush_chunk('lit'); flush_word()
-            tokens.append(('op', '&>')); i += 2
-            continue
         if three == '2>>':
             flush_chunk('lit'); flush_word()
             tokens.append(('op', '2>>')); i += 3
+            continue
+        if two == '>|':
+            flush_chunk('lit'); flush_word()
+            tokens.append(('op', '>|')); i += 2
             continue
         if two in ('>>', '2>', '||', '&&'):
             flush_chunk('lit'); flush_word()
@@ -780,6 +1619,18 @@ def lex(s):
         if c in '|;<>':
             flush_chunk('lit'); flush_word()
             tokens.append(('op', c)); i += 1
+            continue
+        if c == ')' and array_depth:
+            array_depth -= 1
+            chunk += c
+            i += 1
+            continue
+        if c == '&' and i + 1 < n and s[i + 1] == '>':
+            # REDIR-AMP-1: one operator, not a background `&` and a `>`.
+            flush_chunk('lit'); flush_word()
+            op = '&>>' if s.startswith('&>>', i) else '&>'
+            tokens.append(('op', op))
+            i += len(op)
             continue
         if c == '&':
             flush_chunk('lit'); flush_word()
@@ -800,19 +1651,405 @@ def lex(s):
 # The shell
 # ---------------------------------------------------------------------------
 
+# bump this whenever the option parser changes: it is part of the on-disk cache
+# key, so a new parser re-parses instead of reusing an older parser's rows
+_OPT_PARSER_VER = "0375"
+
 _OPT_LINE_RX = re.compile(
-    r"^\s{0,14}((?:-{1,2}[A-Za-z][\w.-]*(?:[ =\[]\S+?\]?)?"
+    r"^\s{0,14}((?:-{1,2}(?=[\w.-]*[A-Za-z])[A-Za-z0-9][\w.-]*(?:[ =\[]\S+?\]?)?"
     r"(?:\s*,\s*)?)+)(?:\s{2,}|\t+)(\S.*)?$")
 _OPT_ONLY_RX = re.compile(
-    r"^\s{0,14}((?:-{1,2}[A-Za-z][\w.-]*(?:[ =\[]\S+?\]?)?"
+    r"^\s{0,14}((?:-{1,2}(?=[\w.-]*[A-Za-z])[A-Za-z0-9][\w.-]*(?:[ =\[]\S+?\]?)?"
     r"(?:\s*,\s*)?)+)\s*$")
-_OPT_FLAG_RX = re.compile(r"-{1,2}[A-Za-z][\w.-]*")
+_OPT_FLAG_RX = re.compile(r"-{1,2}(?=[\w.-]*[A-Za-z])[A-Za-z0-9][\w.-]*")
+
+
+def _flags_in(text):
+    """0317: the flag tokens in text that start a word. An argument such as
+    "program-file" carries a "-file" that is text, never a row."""
+    out = []
+    for m in _OPT_FLAG_RX.finditer(text or ""):
+        i = m.start()
+        if i and (text[i - 1].isalnum() or text[i - 1] in "-_"):
+            continue
+        out.append(m.group(0))
+    return out
+# 0356: a line that begins at the left margin with a colon or with a lowercase
+# word cannot begin a sentence, so it continues the row above it.
+_CONT0_RX = re.compile(r"^(?::\s|[a-z])")
 _OPT_COLON_RX = re.compile(
-    r"^\s{0,14}((?:-{1,2}[A-Za-z][\w.-]*"
-    r"(?:\s+-{1,2}[A-Za-z][\w.-]*)*))\s+:\s+(\S.*)$")
+    r"^\s{0,14}((?:-{1,2}(?=[\w.-]*[A-Za-z])[A-Za-z0-9][\w.-]*"
+    r"(?:\s+-{1,2}(?=[\w.-]*[A-Za-z])[A-Za-z0-9][\w.-]*)*))\s+:\s+(\S.*)$")
 _ANSI_RX = re.compile(r"\x1b\[[0-9;:]*[A-Za-z]")
+_SENT_END_RX = re.compile(r'[.!?][)"\']?$')
+_COLROW_RX = re.compile(
+    r"(?<=\s)(?=[.A-Z]{6,}\s)(?=[.A-Z]*\.[.A-Z]*\.)[.A-Z]{6,}"
+    r"|-?\d+ \.\. -?\d+\s{2,}")   # _COLROW: ffmpeg option-flag column, or a numeric range column
 _NEGATABLE_RX = re.compile(r"(-{1,2})\[no-\]")
+_BRACKET_PREFIX_RX = re.compile(r"(-{1,2})\[[A-Za-z][\w-]*-\](?=[A-Za-z])")
 _OVERSTRIKE_RX = re.compile(r".\x08")
+
+
+_GLUED_RX = re.compile(r"\s(-{1,2}(?=[\w.-]*[A-Za-z])[A-Za-z0-9][\w.-]*(?:=[^\s]+)?)\s+")
+
+
+def _glued_splits(desc, own=None):
+    """Split points in desc that really start a second option row: the text
+    before the flag has to end a sentence (or be empty), or the flag has to
+    carry its own value ("--private=OPT"), which prose never does. A bare flag
+    named inside a sentence ("... to when -x is used. ...") is prose and stays
+    put.
+
+    1.21.215 (COMP-4): a token whose option already has a row of its own in the
+    same help text is a mention, never a second definition, so it is prose here
+    too. Measured over the shipped catalog, 68 of the 74 remaining split tokens
+    were exactly that, and the other 6 were hyphen artifacts ("--sub-", "--ies")
+    or "same as -R"; every one of them damaged text that was already correct.
+    Returns the [text, flag, text, ...] list _GLUED_RX.split used to return,
+    or None when nothing splits."""
+    parts = []
+    pos = 0
+    for m in _GLUED_RX.finditer(desc):
+        before = desc[pos:m.start()]
+        tok = m.group(1)
+        if own and tok.split("=", 1)[0].rstrip(".") in own:
+            continue
+        # 1.21.215: the last five were prose too - a token cut off by a hyphen
+        # ("--sub-", from "e.g. --sub- langs all,-live_chat"), a token carrying
+        # the sentence's full stop ("--encoding=S."), and a flag introduced by
+        # "e.g." ("-R", "--ies").
+        if tok.endswith(("-", ".")):
+            continue
+        if re.search(r"\b(?:e\.g|i\.e)\.\s*$", before):
+            continue
+        if (before.strip()
+                and "=" not in tok
+                and not re.search(r"[.!?:;)\]]\s*$", before)):
+            continue
+        parts.append(before)
+        parts.append(m.group(1))
+        pos = m.end()
+    if not parts:
+        return None
+    parts.append(desc[pos:])
+    return parts
+
+
+
+
+def _dedupe_alias(flag, desc):
+    """ZT-75-2: less prints the same option twice, the second time in capitals
+    ("--line-numbers  --LINE-NUMBERS  Don't use line numbers."), so a row can
+    open with its own flag again. Strip it, in any case, and a dots column that
+    came with it. A row that is nothing but dots has no description at all."""
+    low = (flag or "").lower()
+    d = (desc or "").strip()
+    while True:
+        m = re.match(r"^(?:[.\s]+(?=-{1,2}[A-Za-z]))?(-{1,2}[A-Za-z][\w.-]*)(?:\s+|$)(.*)$", d)
+        if not m or m.group(1).lower() != low:
+            break
+        d = m.group(2).strip()
+    if re.fullmatch(r"[.\s]*", d):
+        d = ""
+    return (flag, d)
+
+
+# 0323: an option token whose value ends in a full stop
+# ("--print-default-data-file=abbreviations.") is named inside a sentence.
+_MENTION_TOKEN_RX = re.compile(r"=[\w./-]+\.$")
+
+
+def split_glued_options(opts):
+    """Split a description that carries a second flag.
+
+    1.21.41: some --help pages put two options on one line
+    ('-P, --private=OPT  text -h, --headers  text'). The line parser keeps the
+    whole line as the first flag's text, so the second flag shows the first
+    flag's description. Split at each flag token and give every flag its own
+    text; a flag already seen keeps its first row."""
+    out = []
+    seen = set()
+    # 0410: flags that already have a row of their own in this help text. A row
+    # split out of another option's sentence is a mention of them, never their
+    # definition, so it may not displace that row (x11vnc -bg).
+    own = {f for f, _ in opts}
+    for flag, desc in opts:
+        last_kept = None
+        if desc and _glued_splits(desc, own):
+            parts = _glued_splits(desc, own)
+            rows = []
+            cur_flag, cur_txt = flag, parts[0].strip()
+            i = 1
+            while i + 1 < len(parts):
+                tok, txt = parts[i], parts[i + 1].strip()
+                # ZT-75-2: a flag-looking token after "e.g." or "i.e." is the
+                # example that belongs to the sentence ("... separated by
+                # commas, e.g. --sub-langs "en.*,ja" ..."), not a second row.
+                if cur_txt.rstrip().endswith(("e.g.", "i.e.")):
+                    cur_txt = (cur_txt + " " + tok + " " + txt).strip()
+                    i += 2
+                    continue
+                # 0323: "--flag=value." is a mention inside a sentence, not a
+                # second definition on the line: the full stop after the value
+                # is the sentence's, and the words after it belong to the same
+                # paragraph, not to this flag.
+                if _MENTION_TOKEN_RX.search(tok):
+                    cur_txt = (cur_txt + " " + tok + " " + txt).strip()
+                    i += 2
+                    continue
+                rows.append((cur_flag, cur_txt))
+                _fs = [f.rstrip(".") for f in
+                       _flags_in(tok.split("=", 1)[0])]
+                cur_flag = _fs[-1] if _fs else cur_flag
+                cur_txt = txt
+                i += 2
+            rows.append((cur_flag, cur_txt))
+            rows = [_dedupe_alias(f, d) for f, d in rows]
+            for f, d in rows:
+                if f in seen:
+                    continue
+                if f != flag and f in own:
+                    # 0410: a mention, not this flag's row - and the sentence
+                    # it came from stays in the paragraph it belongs to
+                    if last_kept is not None:
+                        out[last_kept] = (out[last_kept][0],
+                                          (out[last_kept][1] + " " + tok + " "
+                                           + d).strip())
+                    continue
+                seen.add(f)
+                out.append((f, d))
+                last_kept = len(out) - 1
+            continue
+        if flag in seen:
+            continue
+        seen.add(flag)
+        out.append((flag, desc))
+    return out
+
+
+def _join_wrapped(lines, i, desc, start=None, max_joins=40, cap=400):
+    """Join deeper-indented continuation lines onto desc (1.21.62).
+
+    A description has to be a whole sentence, never a fragment cut off at the
+    first line: both help layouts go through here - the one where the text
+    starts beside the flag and the one where the flag stands alone and the
+    prose starts on the next line. Stops at a blank line, at the next option
+    line, at a section header, or at the cap; at the cap it cuts back to the
+    last clause boundary so the sentence ends somewhere that reads."""
+    j = i + 1 if start is None else start
+    joins = 0
+    while (desc and joins < max_joins
+           and not _ends_sentence(desc) and j < len(lines)):
+        nxt = lines[j]
+        # 0356: a description that wraps past the indented block continues at
+        # the left margin, sometimes on a line that starts with a colon. That
+        # line is this row's prose, not a new row and not the end of the row.
+        if (desc and nxt[:1] not in (" ", "\t")
+                and _CONT0_RX.match(nxt)
+                and not _OPT_LINE_RX.match(nxt)
+                and not _OPT_ONLY_RX.match(nxt)
+                and not _OPT_COLON_RX.match(nxt)
+                and not nxt.rstrip().endswith(":")):
+            cont0 = nxt.strip()
+            if cont0.startswith(":"):
+                # the colon is the wrapped sentence's own colon, written at the
+                # margin because the indent block ended: "are" + ":" + " ipc"
+                desc += ":" + cont0[1:].rstrip()
+                joins += 1
+                j += 1
+                continue
+            if cont0:
+                desc += " " + cont0
+                joins += 1
+                j += 1
+                continue
+        if (not nxt.strip() or nxt[:1] not in (" ", "\t")
+                or _OPT_LINE_RX.match(nxt)
+                or _OPT_ONLY_RX.match(nxt)
+                or _OPT_COLON_RX.match(nxt)):
+            # ZT-75-2: yt-dlp writes its example on a line that starts with an
+            # option, so the joiner read it as a new row and the description
+            # stopped at "e.g.". When the text already ends at an example
+            # marker, that line is the example belonging to this option.
+            if (desc.rstrip().endswith(("e.g.", "i.e.")) and nxt.strip()
+                    and nxt[:1] in (" ", "\t")):
+                desc += " " + nxt.strip()
+                joins += 1
+                j += 1
+                continue
+            break
+        cont = nxt.strip()
+        if cont.endswith(":") and " " not in cont[:-1]:
+            break          # a section header, not prose
+        if _COLROW_RX.search(cont):
+            break          # a table row with its own value column (_COLROW)
+        if _BITS_RX.search(cont):
+            break          # a value-table row: flag, then its bits column
+        desc += " " + cont
+        joins += 1
+        j += 1
+    # ZT-75-2: the cap is the owner's 400 characters and it is enforced on the
+    # finished text, whatever that text ends with. A description longer than
+    # the cap is cut at the last clause boundary inside the cap, or at the last
+    # word boundary when there is no clause boundary there.
+    if desc and len(desc) > cap:
+        # 0313: a capped row ends with an ellipsis so a reader can tell the
+        # sentence goes on. The ellipsis is counted inside the cap.
+        _room = cap - 2
+        cut = max(desc.rfind("; ", 0, _room), desc.rfind(", ", 0, _room),
+                  desc.rfind(". ", 0, _room))
+        if cut > 60:
+            desc = desc[:cut].rstrip(" ,;.") + " \u2026"
+        else:
+            cut = desc.rfind(" ", 0, _room)
+            if cut > 60:
+                desc = desc[:cut].rstrip(" ,;.") + " \u2026"
+            else:
+                desc = desc[:_room].rstrip(" ,;.") + " \u2026"
+    return desc
+
+
+_BITS_TOKEN = r"(?=[.A-Z]{6,}\s)(?=[.A-Z]*\.[.A-Z]*\.)[.A-Z]{6,}"
+_BITS_RX = re.compile(r"(?<=\s)" + _BITS_TOKEN + r"(?=\s)")
+_LEAD_RX = re.compile(r"^(?:\]|\[\s*<[^>]*>\s*\]|<[^>]*>|" + _BITS_TOKEN + r")\s*")
+
+
+def _strip_leading_columns(desc):
+    """Drop a leaked type or bits column from the front of a
+    description: '-auth_type <int> ED......... HTTP auth type' has to
+    read as 'HTTP auth type', never as the column dump."""
+    while True:
+        m = _LEAD_RX.match(desc or "")
+        if not m:
+            return desc
+        desc = desc[m.end():]
+
+
+_TRAIL_BITS_TOKEN = r"(?=[.A-Z]*\.[.A-Z]*\.)[.A-Z]{6,}"
+_TRAIL_BITS_RX = re.compile(r"\s+(\S+)\s+(-?\d+)\s+" + _TRAIL_BITS_TOKEN + r"\s*$")
+_TRAIL_BITS_ONLY_RX = re.compile(r"\s+" + _TRAIL_BITS_TOKEN + r"\s*$")
+_TRAIL_VALUE_RX = re.compile(r"(\))\s+[A-Za-z_][\w+.-]*$")
+
+
+def _strip_trailing_columns(desc):
+    """Drop a leaked value-table column from the END of a description.
+
+    '-bug  work around not autodetected encoder bugs (default autodetect)
+    autodetect .D.V.......' has to read as 'work around not autodetected
+    encoder bugs (default autodetect)'. 1.21.64 stripped these columns from the
+    front only, so every ffplay and ffprobe row kept its bits dump."""
+    d = desc or ""
+    hit = False
+    while True:
+        n = _TRAIL_BITS_RX.sub("", d)
+        if n == d:
+            n = _TRAIL_BITS_ONLY_RX.sub("", d)
+        if n == d:
+            break
+        d = n
+        hit = True
+    if hit:
+        # ffplay and ffprobe print the value name after the default clause with
+        # no number in front of it: "... (default autodetect) autodetect"
+        d = _TRAIL_VALUE_RX.sub(r"\1", d)
+    return d
+
+
+_WRAP_HYPHEN_RX = re.compile(r"(\w)[\u2010\u2011\u00ad]\s+(?=\w)")
+_SPACE_RUN_RX = re.compile(r"[ \t]{2,}")
+
+
+def _norm_desc(text):
+    """One space between words, and a word broken at the wrap put back
+    together: 'the  proto‐ cols' is 'the protocols'."""
+    t = _WRAP_HYPHEN_RX.sub(r"\1", text or "")
+    t = _SPACE_RUN_RX.sub(" ", t)
+    return t.strip()
+
+
+# 0316: a long option may carry its argument ("--file=progfile",
+# "--dump-variables[=file]"); without the spec the row kept the flag run as
+# its description and lost the prose that followed it.
+_GLUED_LONG_RX = re.compile(
+    r"^(-{2}[A-Za-z][\w.-]*(?:=\S*|\[[^\]]*\])?)(?:\s+(\S.*))?$")
+
+
+
+
+
+def _ends_sentence(t):
+    """A trailing "e.g." or "i.e." is not the end of the sentence: the example
+    itself follows on the next line (yt-dlp writes its examples that way), so
+    the joiner has to keep going. ZT-75-2."""
+    t = (t or "").rstrip()
+    if t.endswith(("e.g.", "i.e.")):
+        return False
+    return bool(_SENT_END_RX.search(t))
+
+
+_PAIR_CONT = set("""and or but that the a an of with if which such also unless
+than as from to in on at by for into over under about between using its their
+your this these those is are be been being not no does do did will would can
+could may might must should has have had was were when while where whose
+whether because so per like via""".split())
+
+
+def _negation_pair(f1, f2):
+    """0410: True when f2 is f1's -no/-n form, or the other way round."""
+    a = (f1 or "").lstrip("-").lower()
+    b = (f2 or "").lstrip("-").lower()
+    if not a or not b or a == b:
+        return False
+    for x, y in ((a, b), (b, a)):
+        if y == "no" + x or y == "n" + x:
+            return True
+    return False
+
+
+def _join_pair_continuations(lines):
+    """0410: one option's paragraph written across the -X and -noX lines.
+
+    x11vnc lays a paragraph out over the pair ("-add_keysyms  If a Keysym is
+    received from a VNC viewer and that" then "-noadd_keysyms  Keysym does not
+    exist in the X server, then add the ..."). A row that stops at that line
+    break is a fragment and the row under it starts mid-sentence, so both rows
+    take the joined paragraph and the lines it wraps onto. A terse pair
+    ("-nofoo  disable it" / "-foo  enable it") is complete on each line: it
+    fails the continuation test and is left exactly as it is."""
+    out = list(lines)
+    for i in range(len(out) - 1):
+        m1 = _OPT_LINE_RX.match(out[i])
+        m2 = _OPT_LINE_RX.match(out[i + 1])
+        if not m1 or not m2:
+            continue
+        t1 = (m1.group(2) or "").strip()
+        t2 = (m2.group(2) or "").strip()
+        if not t1 or not t2:
+            continue
+        if not _negation_pair(_flags_in(m1.group(1))[0] if _flags_in(m1.group(1)) else "",
+                              _flags_in(m2.group(1))[0] if _flags_in(m2.group(1)) else ""):
+            continue
+        if t1.rstrip().endswith((".", "!", "?", ")", ":")):
+            continue
+        last = t1.split()[-1].strip(".,:;()[]").lower()
+        if not (last in _PAIR_CONT or (t2[:1].isupper() and len(t1) >= 40)):
+            continue
+        merged = t1 + " " + t2
+        pre1 = out[i][:len(out[i]) - len(m1.group(2))]
+        pre2 = out[i + 1][:len(out[i + 1]) - len(m2.group(2))]
+        k = i + 2
+        while k < len(out) and not _ends_sentence(merged):
+            nxt = out[k]
+            if (not nxt.strip() or nxt[:1] not in (" ", "\t")
+                    or _OPT_LINE_RX.match(nxt) or _OPT_ONLY_RX.match(nxt)
+                    or _OPT_COLON_RX.match(nxt)):
+                break
+            merged += " " + nxt.strip()
+            out[k] = ""
+            k += 1
+        out[i] = pre1 + merged
+        out[i + 1] = pre2 + merged
+    return out
 
 
 def parse_option_help(text):
@@ -820,33 +2057,109 @@ def parse_option_help(text):
     Handles the common layouts: '-l, --long   description',
     '--color[=WHEN]  description', man pages run through col -b, and
     git-style two-line entries where the description sits indented on
-    the next line."""
+    the next line. ZT-75-2: a row keeps a whole option together - the short
+    option, the long option, the argument spec, the description and any example
+    that belongs to it."""
     # normalize exotic renderers: gcloud styles help with ANSI SGR codes,
     # aws/man-style help uses backspace overstrike for bold/underline
     text = _ANSI_RX.sub("", text or "")
     # vagrant/bundler-style negatable flags: --[no-]provision -> --provision
     text = _NEGATABLE_RX.sub(r"\1", text)
+    # 0412: --[disable-]forceinteg is --forceinteg, one option, one row
+    text = _BRACKET_PREFIX_RX.sub(r"\1", text)
     while "\x08" in text:
         text = _OVERSTRIKE_RX.sub("", text)
 
     opts = []
-    seen = set()
+    seen = {}
 
     def _add(flagpart, desc):
+        desc = _strip_leading_columns(_strip_trailing_columns(_norm_desc(desc)))
+        if desc.startswith("= "):
+            desc = desc[2:].strip()
+        # 0375: poppler and graphviz write "flag : description"; the colon is the
+        # layout's separator, never the first character of the sentence.
+        if desc.startswith(":"):
+            desc = desc[1:].lstrip()
+        # ZT-75-2: less and pager put the short and the long option in one flag
+        # column ("-B  ........  --auto-buffers", description on the next line),
+        # so the long option leaked into the description and every such row read
+        # as a fragment. When the flag column carries no long option of its own,
+        # a leading long option in the description is a flag of this row. When it
+        # does ("-e, --get-title   --print title", where the text is the alias
+        # target), the description is left exactly as it is.
+        g = _GLUED_LONG_RX.match(desc)
+        if g and "--" not in flagpart:
+            # a flag-only row ("-C, --copyright", awk) has no prose at all: the
+            # long option moves into the flag column and the description is
+            # empty rather than a copy of the long option
+            _rest = g.group(2)
+            flagpart = flagpart + ", " + g.group(1)
+            desc = _rest if _rest else ''
+        # ZT-75-2: less prints the same option twice, the second time in capitals
+        # ("--line-numbers  --LINE-NUMBERS  Don't use line numbers.", "-e  -E ....").
+        # When the leading option tokens repeat a flag this row already carries,
+        # in any case, they are the flag column again, not prose. A description
+        # that is nothing but the dots column of that layout is no description.
+        # ZT-75-2: less keeps four aliases in the flag column and the prose
+        # on the next line ("-Q  --quiet  --silent  --SILENT" then "Quiet the
+        # terminal bell."), so two or more leading option tokens in the text are
+        # the flag column again, never prose.
+        _run = []
+        _r = desc
+        while True:
+            _r = re.sub(r"^[.\s]+(?=-{1,2}[A-Za-z])", "", _r)
+            _m2 = re.match(r"^(-{1,2}[A-Za-z][\w.-]*(?:=\S*)?)(?:\s+|$)(.*)$", _r)
+            if not _m2:
+                break
+            _run.append(_m2.group(1))
+            _r = _m2.group(2)
+        if _run and _r.strip() and (len(_run) >= 2 or "--" not in flagpart):
+            flagpart = flagpart + ", " + ", ".join(_run)
+            desc = _r.strip()
+        _flags_here = {t.lower() for t in re.findall(r"-{1,2}[A-Za-z][\w.-]*", flagpart)}
+        _lead, _rest2 = [], desc
+        while True:
+            _m = re.match(r"^(-{1,2}[A-Za-z][\w.-]*)(?:\s+|$)(.*)$", _rest2)
+            if not _m:
+                break
+            _lead.append(_m.group(1))
+            _rest2 = _m.group(2)
+        if _lead and any(t.lower() in _flags_here for t in _lead):
+            desc = _rest2
+        if re.fullmatch(r"[.\s]*", desc or ''):
+            desc = ''
         # stop at '=': dash-words inside an option VALUE
         # (--field-manager='kubectl-client-side-apply') are not flags
         flagpart = flagpart.split("=", 1)[0]
-        for f in _OPT_FLAG_RX.findall(flagpart):
+        for f in _flags_in(flagpart):
             f = f.rstrip(".")
-            if f not in seen:
-                seen.add(f)
-                opts.append((f, desc))
+            if f in seen:
+                # 0330: an earlier mention with no text (a SYNOPSIS line) does
+                # not stop the option's own definition from filling the row
+                _i = seen[f]
+                if not opts[_i][1] and desc:
+                    opts[_i] = (f, desc)
+                continue
+            seen[f] = len(opts)
+            opts.append((f, desc))
 
     lines = (text or "").splitlines()
+    lines = _join_pair_continuations(lines)
+    _AVCOL_RX = re.compile(
+        r"^\s{0,14}(-{1,2}(?=[\w.-]*[A-Za-z])[A-Za-z0-9][\w.-]*)"
+        r"(?:\s+<[^>]*>|\s+\[[^\]]*\])?\s+" + _BITS_TOKEN + r"\s+(\S.*)$")
     for i, line in enumerate(lines):
+        m = _AVCOL_RX.match(line)                       # _COLROW inline layout
+        if m:
+            _add(m.group(1), _join_wrapped(lines, i, (m.group(2) or "").strip()))
+            continue
         m = _OPT_LINE_RX.match(line)
         if m:
-            _add(m.group(1), (m.group(2) or "").strip())
+            # 1.21.62: one joiner for both layouts (see _join_wrapped)
+            desc = _join_wrapped(lines, i, (m.group(2) or "").strip())
+            desc = _strip_leading_columns(desc)
+            _add(m.group(1), desc)
             continue
         m = _OPT_COLON_RX.match(line)
         if m:
@@ -855,26 +2168,110 @@ def parse_option_help(text):
         m = _OPT_ONLY_RX.match(line)
         if m:
             desc = ""
-            if i + 1 < len(lines):
-                nxt = lines[i + 1]
+            # 0318: objcopy lists the spellings of one option on consecutive
+            # tag lines and writes the paragraph once, under the last of them.
+            # Every spelling in the run carries that paragraph; none of them is
+            # left with no text, and none of them takes the next tag line as
+            # its text.
+            _tags = _flags_in(m.group(1))
+            _j = i + 1
+            while _j < len(lines):
+                _mj = _OPT_ONLY_RX.match(lines[_j])
+                if not _mj:
+                    break
+                _tags += _flags_in(_mj.group(1))
+                _j += 1
+            # 0328: perl-pod pages put a blank line between the flag run and
+            # the paragraph describing it, and that paragraph is indented LESS
+            # than the flags (pod2html). Skip blanks only to something that
+            # reads as prose - a shallower, indented, multi-word line that ends
+            # with sentence punctuation or continues on the line below. A
+            # section header ("Split pane", fzf-tmux) fails that test, and a
+            # row with no text stays empty.
+            _k = _j
+            while _k < len(lines) and not lines[_k].strip():
+                _k += 1
+            _cand = lines[_k] if _k < len(lines) else ""
+            _cont = lines[_k + 1] if _k + 1 < len(lines) else ""
+            if (_cand[:1] in (" ", "\t") and len(_cand.split()) > 1
+                    and (len(_cand) - len(_cand.lstrip(" \t")))
+                    < (len(line) - len(line.lstrip(" \t")))
+                    and (_cand.rstrip().endswith((".", ":", ";", ",", "!", "?"))
+                         or (_cont.strip() and _cont[:1] in (" ", "\t")
+                             and not _OPT_FLAG_RX.match(_cont.lstrip())))):
+                _j = _k
+            if _j < len(lines):
+                nxt = lines[_j]
                 if nxt[:1] in (" ", "\t") and nxt.strip() \
                         and not _OPT_FLAG_RX.match(nxt.lstrip()):
-                    desc = nxt.strip()
-            _add(m.group(1), desc)
-    return opts
+                    # 1.21.62: a flag on its own line keeps its whole
+                    # paragraph, not just the first line under it
+                    desc = _join_wrapped(lines, _j, nxt.strip(), start=_j + 1)
+            _add(", ".join(_tags) if len(_tags) > 1 else m.group(1), desc)
+    return split_glued_options(opts)
+
+
+_RUN_TEXT_CAP = 1 << 20          # 1 MiB: no real --help or man page needs more
 
 
 def _run_text(argv, timeout):
-    """Run argv, return combined stdout+stderr as text, never raise."""
+    """Run argv, return combined stdout+stderr as text, never raise.
+
+    1.21.192: the pipe is read in a bounded loop and the child is killed at
+    `timeout` or at _RUN_TEXT_CAP bytes. subprocess.run waited for EOF and
+    buffered everything, so a tool whose --help never ends (instmodsh loops
+    on its own prompt) grew the shell until the kernel killed it. A truncated
+    or timed-out run returns "", exactly like the old timeout path."""
     try:
-        p = subprocess.run(argv, stdout=subprocess.PIPE, stdin=subprocess.DEVNULL,
-                           stderr=subprocess.STDOUT, timeout=timeout,
-                           env=dict(os.environ, LC_ALL="C.UTF-8",
-                                    MANWIDTH="100",
-                                    MANPAGER="cat", PAGER="cat"))
-        return p.stdout.decode("utf-8", "replace")
-    except (OSError, subprocess.SubprocessError):
+        p = subprocess.Popen(
+            argv, stdout=subprocess.PIPE, stdin=subprocess.DEVNULL,
+            stderr=subprocess.STDOUT,
+            env=dict(os.environ, LC_ALL="C.UTF-8", MANWIDTH="100",
+                     MANPAGER="cat", PAGER="cat"))
+    except OSError:
         return ""
+    chunks = []
+    total = 0
+    deadline = time.monotonic() + timeout
+    timed_out = False
+    fd = p.stdout.fileno()
+    try:
+        while True:
+            left = deadline - time.monotonic()
+            if left <= 0:
+                timed_out = True
+                break
+            try:
+                ready, _, _ = select.select([fd], [], [], left)
+            except OSError:
+                break
+            if not ready:
+                timed_out = True
+                break
+            data = os.read(fd, 65536)
+            if not data:
+                break
+            chunks.append(data)
+            total += len(data)
+            if total >= _RUN_TEXT_CAP:
+                break
+    finally:
+        if p.poll() is None:
+            try:
+                p.kill()
+            except OSError:
+                pass
+        try:
+            p.stdout.close()
+        except OSError:
+            pass
+        try:
+            p.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            pass
+    if timed_out or total >= _RUN_TEXT_CAP:
+        return ""
+    return b"".join(chunks).decode("utf-8", "replace")
 
 
 # subcommand dispatchers whose -h is a short help listing, never an action
@@ -980,7 +2377,7 @@ def completion_file_options(cmd, sub=None):
                 continue
             opts = []
             seen = set()
-            for flag in sorted(set(_OPT_FLAG_RX.findall(text))):
+            for flag in sorted(set(_flags_in(text))):
                 flag = flag.rstrip(".")
                 if flag.startswith("--") and flag not in seen:
                     seen.add(flag)
@@ -1449,6 +2846,71 @@ def _zr_key_token(k):
             pass
     return "<#%d>" % k
 
+SET_O_TABLE = (
+    # bash 5.1's 27 set -o options, in bash's own alphabetical order:
+    # (name, short letter or None, default). Defaults are zeroshell's real
+    # state: a flag is on here only if the shell actually behaves that way.
+    ('allexport', 'a', False),
+    ('braceexpand', 'B', True),
+    ('emacs', None, True),
+    ('errexit', 'e', False),
+    ('errtrace', 'E', False),
+    ('functrace', 'T', False),
+    ('hashall', 'h', True),
+    ('histexpand', 'H', True),
+    ('history', None, True),
+    ('ignoreeof', None, False),
+    ('interactive-comments', None, True),
+    ('keyword', 'k', False),
+    ('monitor', 'm', False),
+    ('noclobber', 'C', False),
+    ('noexec', 'n', False),
+    ('noglob', 'f', False),
+    ('nolog', None, False),
+    ('notify', 'b', False),
+    ('nounset', 'u', False),
+    ('onecmd', 't', False),
+    ('physical', 'P', False),
+    ('pipefail', None, False),
+    ('posix', None, False),
+    ('privileged', 'p', False),
+    ('verbose', 'v', False),
+    ('vi', None, False),
+    ('xtrace', 'x', False),
+)
+SET_O_NAMES = tuple(_nm for _nm, _sh, _d in SET_O_TABLE)
+SET_O_SHORT = {_sh: _nm for _nm, _sh, _d in SET_O_TABLE if _sh}
+
+
+# 1.21.210: a child process sees the exported variables only. Until now every
+# variable in the shell's table went into every child's environment, because
+# os.environ is both the shell's variable store and the environment Python
+# hands to a child. That published values the user never exported: they showed
+# up in `ps e` and in /proc/<pid>/environ, and a large one made every exec fail
+# outright with E2BIG. The store stays os.environ; children now get a filtered
+# copy built from this set.
+_EXPORTED = set(os.environ.keys())
+
+
+def _zs_child_env():
+    return {k: v for k, v in os.environ.items() if k in _EXPORTED}
+
+
+_ORIG_POPEN = subprocess.Popen
+
+
+class _ZsPopen(_ORIG_POPEN):
+    """subprocess.Popen that never passes an unexported variable to a child."""
+
+    def __init__(self, *args, **kwargs):
+        if kwargs.get('env') is None:
+            kwargs['env'] = _zs_child_env()
+        _ORIG_POPEN.__init__(self, *args, **kwargs)
+
+
+subprocess.Popen = _ZsPopen
+
+
 class ZeroShell:
     def __init__(self, interactive=False):
         self.interactive = interactive
@@ -1471,12 +2933,136 @@ class ZeroShell:
         os.environ.setdefault('LESS_TERMCAP_me', '\x1b[0m')
         os.environ.setdefault('LESS_TERMCAP_us', '\x1b[1;32m')
         os.environ.setdefault('LESS_TERMCAP_ue', '\x1b[0m')
+        # 1.21.210: installer scripts ask the shell who it is. zeroshell runs
+        # bash scripts, so it reports the bash it follows; nvm's install.sh
+        # refuses to start without this. The number is the bash version whose
+        # behaviour this shell targets, not a claim to be bash itself.
+        os.environ.setdefault('BASH_VERSION', '5.2.15')
+        # 1.21.210: installer scripts ask the shell who it is. zeroshell runs
+        # bash scripts, so it reports the bash it follows; nvm's install.sh
+        # refuses to start without this. The number is the bash version whose
+        # behaviour this shell targets, not a claim to be bash itself.
+        os.environ.setdefault('BASH_VERSION', '5.2.15')
+        # 1.21.210: installer scripts ask the shell who it is. zeroshell runs
+        # bash scripts, so it reports the bash it follows; nvm's install.sh
+        # refuses to start without this. The number is the bash version whose
+        # behaviour this shell targets, not a claim to be bash itself.
+        os.environ.setdefault('BASH_VERSION', '5.2.15')
+        # 1.21.210: installer scripts ask the shell who it is. zeroshell runs
+        # bash scripts, so it reports the bash it follows; nvm's install.sh
+        # refuses to start without this. The number is the bash version whose
+        # behaviour this shell targets, not a claim to be bash itself.
+        os.environ.setdefault('BASH_VERSION', '5.2.15')
+        # 1.21.210: installer scripts ask the shell who it is. zeroshell runs
+        # bash scripts, so it reports the bash it follows; nvm's install.sh
+        # refuses to start without this. The number is the bash version whose
+        # behaviour this shell targets, not a claim to be bash itself.
+        os.environ.setdefault('BASH_VERSION', '5.2.15')
+        # 1.21.210: installer scripts ask the shell who it is. zeroshell runs
+        # bash scripts, so it reports the bash it follows; nvm's install.sh
+        # refuses to start without this. The number is the bash version whose
+        # behaviour this shell targets, not a claim to be bash itself.
+        os.environ.setdefault('BASH_VERSION', '5.2.15')
+        # 1.21.210: installer scripts ask the shell who it is. zeroshell runs
+        # bash scripts, so it reports the bash it follows; nvm's install.sh
+        # refuses to start without this. The number is the bash version whose
+        # behaviour this shell targets, not a claim to be bash itself.
+        os.environ.setdefault('BASH_VERSION', '5.2.15')
+        # 1.21.210: installer scripts ask the shell who it is. zeroshell runs
+        # bash scripts, so it reports the bash it follows; nvm's install.sh
+        # refuses to start without this. The number is the bash version whose
+        # behaviour this shell targets, not a claim to be bash itself.
+        os.environ.setdefault('BASH_VERSION', '5.2.15')
+        # 1.21.210: installer scripts ask the shell who it is. zeroshell runs
+        # bash scripts, so it reports the bash it follows; nvm's install.sh
+        # refuses to start without this. The number is the bash version whose
+        # behaviour this shell targets, not a claim to be bash itself.
+        os.environ.setdefault('BASH_VERSION', '5.2.15')
+        # 1.21.210: installer scripts ask the shell who it is. zeroshell runs
+        # bash scripts, so it reports the bash it follows; nvm's install.sh
+        # refuses to start without this. The number is the bash version whose
+        # behaviour this shell targets, not a claim to be bash itself.
+        os.environ.setdefault('BASH_VERSION', '5.2.15')
+        # 1.21.210: installer scripts ask the shell who it is. zeroshell runs
+        # bash scripts, so it reports the bash it follows; nvm's install.sh
+        # refuses to start without this. The number is the bash version whose
+        # behaviour this shell targets, not a claim to be bash itself.
+        os.environ.setdefault('BASH_VERSION', '5.2.15')
+        # 1.21.210: installer scripts ask the shell who it is. zeroshell runs
+        # bash scripts, so it reports the bash it follows; nvm's install.sh
+        # refuses to start without this. The number is the bash version whose
+        # behaviour this shell targets, not a claim to be bash itself.
+        os.environ.setdefault('BASH_VERSION', '5.2.15')
+        # 1.21.210: installer scripts ask the shell who it is. zeroshell runs
+        # bash scripts, so it reports the bash it follows; nvm's install.sh
+        # refuses to start without this. The number is the bash version whose
+        # behaviour this shell targets, not a claim to be bash itself.
+        os.environ.setdefault('BASH_VERSION', '5.2.15')
+        # 1.21.210: installer scripts ask the shell who it is. zeroshell runs
+        # bash scripts, so it reports the bash it follows; nvm's install.sh
+        # refuses to start without this. The number is the bash version whose
+        # behaviour this shell targets, not a claim to be bash itself.
+        os.environ.setdefault('BASH_VERSION', '5.2.15')
+        # 1.21.210: installer scripts ask the shell who it is. zeroshell runs
+        # bash scripts, so it reports the bash it follows; nvm's install.sh
+        # refuses to start without this. The number is the bash version whose
+        # behaviour this shell targets, not a claim to be bash itself.
+        os.environ.setdefault('BASH_VERSION', '5.2.15')
+        # 1.21.210: installer scripts ask the shell who it is. zeroshell runs
+        # bash scripts, so it reports the bash it follows; nvm's install.sh
+        # refuses to start without this. The number is the bash version whose
+        # behaviour this shell targets, not a claim to be bash itself.
+        os.environ.setdefault('BASH_VERSION', '5.2.15')
+        # 1.21.210: installer scripts ask the shell who it is. zeroshell runs
+        # bash scripts, so it reports the bash it follows; nvm's install.sh
+        # refuses to start without this. The number is the bash version whose
+        # behaviour this shell targets, not a claim to be bash itself.
+        os.environ.setdefault('BASH_VERSION', '5.2.15')
+        # 1.21.210: installer scripts ask the shell who it is. zeroshell runs
+        # bash scripts, so it reports the bash it follows; nvm's install.sh
+        # refuses to start without this. The number is the bash version whose
+        # behaviour this shell targets, not a claim to be bash itself.
+        os.environ.setdefault('BASH_VERSION', '5.2.15')
+        # 1.21.210: installer scripts ask the shell who it is. zeroshell runs
+        # bash scripts, so it reports the bash it follows; nvm's install.sh
+        # refuses to start without this. The number is the bash version whose
+        # behaviour this shell targets, not a claim to be bash itself.
+        os.environ.setdefault('BASH_VERSION', '5.2.15')
+        # 1.21.210: installer scripts ask the shell who it is. zeroshell runs
+        # bash scripts, so it reports the bash it follows; nvm's install.sh
+        # refuses to start without this. The number is the bash version whose
+        # behaviour this shell targets, not a claim to be bash itself.
+        os.environ.setdefault('BASH_VERSION', '5.2.15')
+        # 1.21.210: installer scripts ask the shell who it is. zeroshell runs
+        # bash scripts, so it reports the bash it follows; nvm's install.sh
+        # refuses to start without this. The number is the bash version whose
+        # behaviour this shell targets, not a claim to be bash itself.
+        os.environ.setdefault('BASH_VERSION', '5.2.15')
         self.abbrs = {}
+        # 1.21.211 (FISH-3): abbreviations persist between sessions, in this
+        # shell's own file, never in fish's config path.
+        # 1.21.213: only what the user types persists. A plugin's `abbr -a`
+        # lives in this session only, and a name the user erased stays erased
+        # even though the plugin offers it again on the next start.
+        self._abbr_erased = set()
+        self._abbr_user = set()          # names the user owns, the only ones written
+        self._abbr_session_only = False
+        self._abbr_load()
         self.functions = {}
         self.jobs = []            # list of dicts: {popen, cmdline}
         self.dir_stack = []
         self.last_status = 0
         self.running = True
+        # `exit N` ends the shell with N. None until it runs, so main()
+        # can tell a script that finished from one that exited.
+        self.exit_status = None
+        # names marked by `readonly`: a later assignment fails
+        self.readonly = set()
+        # how deep inside a function body we are, for `return`
+        self.func_depth = 0
+        # >0 while a command runs where errexit does not apply: an
+        # if/while/until condition, or a negated pipeline.
+        self.errexit_ctx = 0
         self.positional = []
         self.options = {
             'AUTO_CD': True,
@@ -1484,13 +3070,21 @@ class ZeroShell:
             'CORRECT': True,
             'HIST_IGNORE_DUPS': True,
             'EXTENDED_GLOB': False,
+            'ZSH_ARRAYS': False,      # zsh mode: array subscripts count from 1
             'DANGER_CONFIRM': True,   # confirm before dangerous commands
             'OPTION_COMPLETE': True,  # offer -/-- options as you type them
             'GHOST_COMPLETION': True,  # dim ghost of the first completion after the cursor
             'SSH_ZSSH': True,       # plain `ssh` lands in zeroshell on the remote (via zssh)
+            'META_EN': False,       # completion descriptions in English (default Arabic)
         }
+        # ZSH-2 / ENV-ZSHVERSION: one switch for zsh behaviour. The default
+        # stays bash-compatible, because the corpus and the goal are bash.
+        if os.environ.get('ZEROSHELL_MODE', '').lower() == 'zsh':
+            self.options['ZSH_ARRAYS'] = True
+            os.environ['ZSH_VERSION'] = '5.9'
         self._opt_cache = {}
         self._arg_cache = {}
+        self._lang_file_state = [None, ""]
         self.arg_providers = []      # topic -> [(flag, description)]
         self.theme = 'default'
         self.hist_list = []       # in-memory history (csh-style numbering)
@@ -1503,7 +3097,9 @@ class ZeroShell:
         self.nested = {}          # name -> list of lists (arrays of arrays)
         self.assoc = {}           # name -> dict
         self.scopes = []          # function-local save stack
-        self.set_flags = {'e': False, 'u': False, 'x': False, 'pipefail': False}
+        self.set_flags = {_nm: _d for _nm, _sh, _d in SET_O_TABLE}
+        self.cmd_hash = {}        # bash hash table: name -> [path, hits]
+        self._pt_session = None
         self.traps = {}           # 'EXIT'/'ERR'/'INT'/'TERM' -> command line
         self.shell_pgid = None
         self.orig_termios = None
@@ -1518,10 +3114,19 @@ class ZeroShell:
         # v1.4: configurable prompt symbol. ❯ (U+276F) is missing from
         # common mono fonts (shows as a box), so default to » / >.
         self.prompt_symbol = self._load_prompt_symbol()
+        # PROMPT-SYMBOL-STYLE: True once the user picked a symbol, by command or
+        # by a saved `symbol=` line. A style with its own mark (classic's $,
+        # fish's >) then draws the user's symbol instead of its own.
+        self.symbol_explicit = False
         self._load_config()
         # v1.4 bash gaps
         self.shopt = {'globstar': False, 'nullglob': False,
-                      'dotglob': False, 'nocaseglob': False}
+                      'dotglob': False, 'nocaseglob': False,
+                      # accepted and recorded, no counterpart in this shell
+                      # yet: each is its own open row (SHOPT-LASTPIPE,
+                      # SHOPT-FAILGLOB, SHOPT-NOCASEMATCH)
+                      'lastpipe': False, 'failglob': False,
+                      'nocasematch': False}
         self.coprocs = {}
         self.namerefs = {}
         self.named_dirs = {}     # zsh hash -d name=path -> ~name
@@ -1535,6 +3140,9 @@ class ZeroShell:
         # v1.16: named keymaps; 'main' is the default active map
         self.keymaps = {'main': self.bindkeys}
         self.keymap = 'main'
+        # 0293: defaults shown by bindkey, and the ones -r really unbound
+        self.kb_defaults = dict(_BINDKEY_DEFAULTS)
+        self.kb_unbound = set()
         self._comp_capture = None  # word list while a completion function runs
 
     CONFIG_FILE = os.path.expanduser('~/.zeroshell/config')
@@ -1562,7 +3170,7 @@ class ZeroShell:
         try:
             os.makedirs(os.path.dirname(self.CONFIG_FILE), exist_ok=True)
             with open(zs_write_path(self.CONFIG_FILE, 'config'), 'w') as f:
-                f.write('# zeroshell config - Develop By Zeyad Hossam\n')
+                f.write('# zeroshell config - Developed by Eng. Zeyad Hossam\n')
                 f.write('symbol=%s\n' % self.prompt_symbol)
                 f.write('theme=%s\n' % self.theme)
                 for k in sorted(self.options):
@@ -1571,28 +3179,82 @@ class ZeroShell:
         except OSError as e:
             sys.stderr.write('zeroshell: cannot save config: %s\n' % e)
 
+    @staticmethod
+    def locale_is_utf8():
+        """LOCALE-UTF8-SPELLING: `C.UTF-8`, `C.utf8`, `en_US.utf8` and
+        `C.UTF_8` are all UTF-8. Compare on the letters only, so the spelling
+        of the separator and the case never decide it."""
+        # CPython can synthesize LC_CTYPE=C.UTF-8 before running this
+        # module. Linux exposes the original exec environment independently
+        # of that change. Only a caller-supplied LC_CTYPE should override
+        # LANG; absent provenance leaves the existing LANG behavior intact.
+        raw = os.environ.get('LC_ALL', '')
+        if not raw:
+            try:
+                with open('/proc/self/environ', 'rb') as proc_env:
+                    raw = next((os.fsdecode(entry[len(b'LC_CTYPE='):])
+                                for entry in proc_env.read().split(b'\0')
+                                if entry.startswith(b'LC_CTYPE=')), '')
+            except OSError:
+                pass
+            raw = raw or os.environ.get('LANG', '')
+        norm = ''.join(ch for ch in raw.lower() if ch.isalnum())
+        return 'utf8' in norm
+
     def _load_prompt_symbol(self):
-        default = '»' if 'UTF-8' in (os.environ.get('LANG', '')
-                                     + os.environ.get('LC_ALL', '')).upper() else '>'
+        # LOCALE-UTF8-SPELLING: a real UTF-8 locale keeps the » default.
+        default = '»' if self.locale_is_utf8() else '>'
         try:
             with open(zs_read_path(self.CONFIG_FILE, 'config')) as f:
                 for line in f:
                     if line.startswith('symbol='):
+                        self.symbol_explicit = True
                         return line.split('=', 1)[1].strip() or default
         except OSError:
             pass
         return default
 
+    def prompt_arrow(self, style_default):
+        """PROMPT-SYMBOL-STYLE: the mark a prompt style draws. A style keeps
+        its own mark until the user picks one, and then draws that."""
+        if getattr(self, 'symbol_explicit', False):
+            return self.prompt_symbol
+        return style_default
+
     def builtin_prompt(self, argv):
+        # 1.21.17 (ZT-13): `prompt <style>` accepts the style names the GUI
+        # shows, and near-spellings of "symbol" (his "sympl"/"sympol") are
+        # treated as the symbol command instead of an "unknown theme" wall.
+        if len(argv) >= 2 and argv[1] != 'symbol':
+            a = argv[1]
+            if a.startswith('sym'):
+                if len(argv) >= 3:
+                    return self.builtin_prompt(['prompt', 'symbol', argv[2]])
+                print('did you mean: prompt symbol <char>  '
+                      '(example: prompt symbol >)')
+                print('prompt symbol: %s' % self.prompt_symbol)
+                return 1
+            if a in ('default', 'classic', 'fish', 'minimal'):
+                self.theme = a
+                self.save_config()
+                print('prompt style: %s '
+                      '(available: default, classic, fish, minimal)' % a)
+                return 0
+            sys.stderr.write(
+                "zeroshell: prompt: unknown style '%s' "
+                "(styles: default, classic, fish, minimal; "
+                "change symbol: prompt symbol <char>)\n" % a)
+            return 1
         if len(argv) >= 3 and argv[1] == 'symbol':
             sym = argv[2]
-            if any(ord(c) > 127 for c in sym) and 'UTF-8' not in (
-                    os.environ.get('LANG', '')
-                    + os.environ.get('LC_ALL', '')).upper():
+            if any(ord(c) > 127 for c in sym) and not self.locale_is_utf8():
                 sys.stderr.write(
                     'zeroshell: note: non-ASCII symbol on a non-UTF-8 locale '
                     'may show as a box; consider > or »\n')
             self.prompt_symbol = sym
+            # PROMPT-SYMBOL-STYLE: remember that the user chose it, so a style
+            # with its own fixed mark draws the user's symbol instead.
+            self.symbol_explicit = True
             self.save_config()
             print('prompt symbol is now: %s' % self.prompt_symbol)
             return 0
@@ -1623,7 +3285,7 @@ class ZeroShell:
         try:
             os.makedirs(os.path.dirname(COLOR_FILE), exist_ok=True)
             with open(zs_write_path(COLOR_FILE, 'colors'), 'w') as f:
-                f.write('# zeroshell colors - Develop By Zeyad Hossam\n'
+                f.write('# zeroshell colors - Developed by Eng. Zeyad Hossam\n'
                         '# item color   (name | 0-255 | #rrggbb)\n')
                 for item in sorted(self.colors):
                     if self.colors[item] != COLOR_ITEMS.get(item):
@@ -1650,6 +3312,9 @@ class ZeroShell:
 
     def apply_ls_colors(self):
         os.environ['LS_COLORS'] = self.ls_colors_map()
+        # 1.21.210: LS_COLORS exists for the children (ls, grep), so it is
+        # exported; without this the export filter hid it from them.
+        _EXPORTED.add('LS_COLORS')
 
     def builtin_color(self, argv):
         if len(argv) < 2 or argv[1] == 'list':
@@ -1672,10 +3337,14 @@ class ZeroShell:
             print('colors reset to defaults')
             return 0
         if argv[1] == 'set':
-            if len(argv) < 4:
-                sys.stderr.write('zeroshell: color: usage: color set <item> <color>\n')
+            args = argv[2:]
+            session_only = args[:1] == ['--session']
+            if session_only:
+                args = args[1:]
+            if len(args) < 2:
+                sys.stderr.write('zeroshell: color: usage: color set [--session] <item> <color>\n')
                 return 1
-            item, spec = argv[2], argv[3]
+            item, spec = args[0], args[1]
             if item not in COLOR_ITEMS and not re.fullmatch(r'ls\.ext\.[\w+-]+', item):
                 sys.stderr.write("zeroshell: color: unknown item '%s' (see color list)\n" % item)
                 return 1
@@ -1683,15 +3352,78 @@ class ZeroShell:
                 sys.stderr.write("zeroshell: color: bad color '%s' - use a name, 0-255, #rgb or #rrggbb\n" % spec)
                 return 1
             self.colors[item] = spec.lower()
-            self.save_colors()
+            if not session_only:
+                self.save_colors()
             self.apply_ls_colors()
             if self._restyle:
                 self._restyle()
             sgr = color_to_sgr(spec)
-            print('\x1b[%sm%s\x1b[0m is now %s (saved)' % (sgr, item, spec))
+            print('\x1b[%sm%s\x1b[0m is now %s %s' % (
+                sgr, item, spec,
+                '(this session only)' if session_only else '(saved)'))
             return 0
         sys.stderr.write('zeroshell: color: usage: color list | color set <item> <color> | color reset\n')
         return 1
+
+    def _stage_call(self, stdout_dst, err_target, fn):
+        """Run in-process work for one pipeline stage with that stage's
+        stdout and stderr in place, then put ours back."""
+        _saved = {}
+        try:
+            if stdout_dst is not None:
+                sys.stdout.flush()
+                _saved[1] = os.dup(1)
+                os.dup2(stdout_dst, 1)
+            _et = err_target
+            if _et is not None and not isinstance(_et, int):
+                _et = _et.fileno() if hasattr(_et, 'fileno') else None
+            if _et is not None:
+                sys.stderr.flush()
+                _saved[2] = os.dup(2)
+                os.dup2(_et, 2)
+            return fn()
+        finally:
+            sys.stdout.flush()
+            sys.stderr.flush()
+            for _fd, _old in _saved.items():
+                os.dup2(_old, _fd)
+                os.close(_old)
+
+    def _run_enoexec_file(self, path):
+        """EXEC-ENOEXEC-1: bash interprets a file with no shebang instead of
+        failing, because execve answers ENOEXEC. The file's own name becomes
+        the error prefix, so a bad line inside it reads `./noexec: line 1: ...`
+        the way bash prints it."""
+        try:
+            with open(path, 'r', errors='replace') as _fh:
+                _lines = _fh.read().splitlines()
+        except OSError as _e:
+            self.ewrite("%s%s: %s\n"
+                        % (self._errprefix(), path, _e.strerror or str(_e)))
+            return 126
+        _prev_name = getattr(self, 'script_name', None)
+        _prev_line = getattr(self, 'line_no', 0)
+        _prev_depth = getattr(self, '_line_depth', 1)
+        self.script_name = path
+        self.line_no = 0
+        # the frame this file's lines run in is one deeper than the caller
+        self._line_depth = getattr(self, '_rs_depth', 0) + 1
+        try:
+            return self.run_script(_lines)
+        finally:
+            self.script_name = _prev_name
+            self.line_no = _prev_line
+            self._line_depth = _prev_depth
+
+    def _errprefix(self):
+        """REDIR-ERRMSG-1: bash names the script and the line in its own
+        errors. The script path as it was typed, and the physical line of the
+        top-level script; `zeroshell: ` for -c and for the prompt."""
+        _name = getattr(self, 'script_name', None)
+        _line = getattr(self, 'line_no', 0)
+        if _name and _line:
+            return "%s: line %d: " % (_name, _line)
+        return "zeroshell: "
 
     def ewrite(self, msg):
         """stderr in the user's error color when interactive on a tty."""
@@ -1702,20 +3434,393 @@ class ZeroShell:
 
     # ----- expansion -------------------------------------------------
 
+    # ---- shell arithmetic: tokenizer + recursive descent -----------------
+    #
+    # bash evaluates $(( )) and (( )) with integer arithmetic, its own
+    # precedence, assignment operators, pre/post increment and number forms
+    # including base#digits. Python's eval can do none of that, so the
+    # expression is parsed here instead.
+
+    _ARITH_OPS = (
+        '<<=', '>>=', '**=', '++', '--', '**', '<<', '>>', '<=', '>=',
+        '==', '!=', '&&', '||', '+=', '-=', '*=', '/=', '%=', '&=', '^=',
+        '|=', '(', ')', '[', ']', '?', ':', ',', '=', '+', '-', '*', '/',
+        '%', '<', '>', '&', '^', '|', '!', '~',
+    )
+
+    def _arith_tokens(self, expr):
+        toks = []
+        i = 0
+        n = len(expr)
+        while i < n:
+            c = expr[i]
+            if c in ' \t\n':
+                i += 1
+                continue
+            if c.isdigit():
+                m = re.match(r'([0-9]+)#([0-9A-Za-z@_]+)', expr[i:])
+                if m:                                   # base#digits
+                    base = int(m.group(1))
+                    digits = m.group(2)
+                    val = 0
+                    for ch in digits:
+                        if ch.isdigit():
+                            d = int(ch)
+                        elif ch.isalpha():
+                            d = ord(ch.lower()) - ord('a') + 10
+                        elif ch == '@':
+                            d = 62
+                        else:
+                            d = 63
+                        val = val * base + d
+                    toks.append(('num', val))
+                    i += len(m.group(0))
+                    continue
+                m = re.match(r'0[xX][0-9A-Fa-f]+', expr[i:])
+                if m:
+                    toks.append(('num', int(m.group(0), 16)))
+                    i += len(m.group(0))
+                    continue
+                m = re.match(r'0[0-7]+', expr[i:])
+                if m and len(m.group(0)) > 1:
+                    toks.append(('num', int(m.group(0), 8)))
+                    i += len(m.group(0))
+                    continue
+                m = re.match(r'[0-9]+', expr[i:])
+                toks.append(('num', int(m.group(0))))
+                i += len(m.group(0))
+                continue
+            if c.isalpha() or c == '_':
+                m = re.match(r'[A-Za-z_]\w*', expr[i:])
+                name = m.group(0)
+                i += len(name)
+                idx = None
+                if i < n and expr[i] == '[':
+                    j = expr.find(']', i)
+                    if j > 0:
+                        idx = expr[i + 1:j]
+                        i = j + 1
+                toks.append(('name', (name, idx)))
+                continue
+            for op in self._ARITH_OPS:
+                if expr.startswith(op, i):
+                    toks.append(('op', op))
+                    i += len(op)
+                    break
+            else:
+                raise ValueError("bad arithmetic token %r" % c)
+        return toks
+
+    def _arith_get(self, name, idx):
+        if idx is not None:
+            return int(self.lookup_var('%s[%s]' % (name, idx)) or 0)
+        v = os.environ.get(name, '')
+        if name in self.arrays or name in self.assoc:
+            return 0
+        return int(v) if v and re.fullmatch(r'[+-]?\d+', v) else 0
+
+    def _arith_set(self, name, idx, val):
+        if idx is not None:
+            os.environ['%s[%s]' % (name, idx)] = str(val)
+            if name in self.arrays:
+                try:
+                    i = int(self.expand_vars(idx))
+                    arr = self.arrays[name]
+                    while len(arr) <= i:
+                        arr.append('')
+                    arr[i] = str(val)
+                except (ValueError, TypeError):
+                    pass
+            return
+        os.environ[name] = str(val)
+
     def arith_eval(self, expr):
-        def __v(name):
-            if name in self.arrays or name in self.assoc:
-                return 0
-            v = os.environ.get(name, '0')
-            return int(v) if re.fullmatch(r'-?\d+', v) else 0
-        expr = re.sub(r'\$([A-Za-z_]\w*)', r'__v("\1")', expr)
-        expr = re.sub(r'(?<![\w("])([A-Za-z_]\w*)', r'__v("\1")', expr)
+        """Evaluate a shell arithmetic expression to an int."""
+        expr = str(expr)
+        # $name and ${name} inside arithmetic are the variable, not a word
+        expr = re.sub(r'\$\{([A-Za-z_]\w*)\}', r'\1', expr)
+        expr = re.sub(r'\$([A-Za-z_]\w*)', r'\1', expr)
+        toks = self._arith_tokens(expr)
+        pos = [0]
+
+        def peek():
+            return toks[pos[0]] if pos[0] < len(toks) else ('eof', None)
+
+        def take():
+            t = peek()
+            pos[0] += 1
+            return t
+
+        def is_op(*ops):
+            t = peek()
+            return t[0] == 'op' and t[1] in ops
+
+        def primary():
+            kind, val = take()
+            if kind == 'num':
+                return val
+            if kind == 'name':
+                name, idx = val
+                # postfix ++/-- returns the value before the change
+                cur = self._arith_get(name, idx)
+                if is_op('++', '--'):
+                    op = take()[1]
+                    new = cur + (1 if op == '++' else -1)
+                    self._arith_set(name, idx, new)
+                    return cur
+                return cur
+            if kind == 'op' and val == '(':
+                v = ternary()
+                if is_op(')'):
+                    take()
+                return v
+            if kind == 'op' and val in ('+', '-', '!', '~'):
+                v = unary()
+                if val == '-':
+                    return -v
+                if val == '!':
+                    return 0 if v else 1
+                if val == '~':
+                    return ~v
+                return v
+            raise ValueError("bad arithmetic expression")
+
+        def power():
+            v = primary()
+            if is_op('**'):
+                take()
+                return v ** unary()
+            return v
+
+        def unary():
+            if is_op('+', '-', '!', '~'):
+                op = take()[1]
+                v = unary()
+                return {'+': v, '-': -v, '!': (0 if v else 1), '~': ~v}[op]
+            if is_op('++', '--'):
+                op = take()[1]
+                kind, val = take()
+                if kind != 'name':
+                    raise ValueError("++ needs a variable")
+                name, idx = val
+                cur = self._arith_get(name, idx) + (1 if op == '++' else -1)
+                self._arith_set(name, idx, cur)
+                return cur
+            return power()
+
+        def mul():
+            v = unary()
+            while is_op('*', '/', '%'):
+                op = take()[1]
+                r = unary()
+                if op == '*':
+                    v = v * r
+                elif op == '/':
+                    v = 0 if r == 0 else int(v / r) if v * r >= 0 else -int(abs(v) // abs(r))
+                else:
+                    v = 0 if r == 0 else (abs(v) % abs(r)) * (1 if v >= 0 else -1)
+            return v
+
+        def add():
+            v = mul()
+            while is_op('+', '-'):
+                op = take()[1]
+                r = mul()
+                v = v + r if op == '+' else v - r
+            return v
+
+        def shift():
+            v = add()
+            while is_op('<<', '>>'):
+                op = take()[1]
+                r = add()
+                v = v << r if op == '<<' else v >> r
+            return v
+
+        def rel():
+            v = shift()
+            while is_op('<', '<=', '>', '>='):
+                op = take()[1]
+                r = shift()
+                v = int({'<': v < r, '<=': v <= r, '>': v > r, '>=': v >= r}[op])
+            return v
+
+        def eq():
+            v = rel()
+            while is_op('==', '!='):
+                op = take()[1]
+                r = rel()
+                v = int((v == r) if op == '==' else (v != r))
+            return v
+
+        def band():
+            v = eq()
+            while is_op('&'):
+                take()
+                v = v & eq()
+            return v
+
+        def bxor():
+            v = band()
+            while is_op('^'):
+                take()
+                v = v ^ band()
+            return v
+
+        def bor():
+            v = bxor()
+            while is_op('|'):
+                take()
+                v = v | bxor()
+            return v
+
+        def land():
+            v = bor()
+            while is_op('&&'):
+                take()
+                r = bor()
+                v = int(bool(v) and bool(r))
+            return v
+
+        def lor():
+            v = land()
+            while is_op('||'):
+                take()
+                r = land()
+                v = int(bool(v) or bool(r))
+            return v
+
+        def ternary():
+            cond = lor()
+            if is_op('?'):
+                take()
+                a = ternary()
+                if is_op(':'):
+                    take()
+                b = ternary()
+                return a if cond else b
+            return cond
+
+        def assign():
+            # assignment is right associative and needs a name on the left
+            save = pos[0]
+            if peek()[0] == 'name':
+                kind, val = peek()
+                name, idx = val
+                pos[0] += 1
+                if is_op('=', '+=', '-=', '*=', '/=', '%=', '&=', '^=', '|=',
+                         '<<=', '>>=', '**='):
+                    op = take()[1]
+                    rhs = assign()
+                    cur = self._arith_get(name, idx)
+                    if op == '=':
+                        new = rhs
+                    elif op == '+=':
+                        new = cur + rhs
+                    elif op == '-=':
+                        new = cur - rhs
+                    elif op == '*=':
+                        new = cur * rhs
+                    elif op == '/=':
+                        new = 0 if rhs == 0 else int(cur / rhs)
+                    elif op == '%=':
+                        new = 0 if rhs == 0 else cur % rhs
+                    elif op == '&=':
+                        new = cur & rhs
+                    elif op == '^=':
+                        new = cur ^ rhs
+                    elif op == '|=':
+                        new = cur | rhs
+                    elif op == '<<=':
+                        new = cur << rhs
+                    elif op == '>>=':
+                        new = cur >> rhs
+                    else:
+                        new = cur ** rhs
+                    self._arith_set(name, idx, new)
+                    return new
+                pos[0] = save
+            return ternary()
+
         try:
-            if re.fullmatch(r'[\d\s+\-*/%()<>!=&|^~A-Za-z_",]+', expr):
-                return int(eval(expr, {'__builtins__': {}}, {'__v': __v}))
+            val = assign()
+            # a trailing comma is a sequence: evaluate and keep the last
+            while is_op(','):
+                take()
+                val = assign()
+            return int(val)
         except Exception:
-            pass
-        return 0
+            return 0
+
+
+    def _zsh_flags(self, flags, operand):
+        """zsh ${(flags)operand}: U, L, C, k, v, s<delim>, j<delim>."""
+        # HELP-KEYS / HELP-VALUES: (k) the keys and (v) the values, in the
+        # order the array was built - zsh does not sort them. For an indexed
+        # array (k) is the subscripts, the way zsh answers.
+        _kv = None
+        if 'k' in flags:
+            _kv = 'k'
+            flags = flags.replace('k', '', 1)
+        elif 'v' in flags:
+            _kv = 'v'
+            flags = flags.replace('v', '', 1)
+        if _kv and operand in self.assoc:
+            d = self.assoc[operand]
+            vals = [str(x) for x in (list(d.keys()) if _kv == 'k'
+                                     else list(d.values()))]
+        elif _kv and operand in self.arrays:
+            arr = self.arrays[operand]
+            vals = ([str(i) for i in range(len(arr))] if _kv == 'k'
+                    else list(arr))
+        elif _kv:
+            v = self.lookup_var(operand) if re.match(r'^[A-Za-z_]\w*$',
+                                                     operand) else operand
+            vals = [v] if v else []
+        elif operand in self.arrays:
+            vals = list(self.arrays[operand])
+        elif operand in self.nested:
+            vals = [' '.join(str(x) for x in row)
+                    for row in self.nested[operand]]
+        elif re.match(r'^[A-Za-z_]\w*$', operand):
+            v = self.lookup_var(operand)
+            vals = [v] if v else []
+        else:
+            vals = [operand]
+        sep = ' '
+        i = 0
+        while i < len(flags):
+            ch = flags[i]
+            if ch == 'U':
+                vals = [v.upper() for v in vals]
+                i += 1
+            elif ch == 'L':
+                vals = [v.lower() for v in vals]
+                i += 1
+            elif ch == 'C':
+                vals = [v[:1].upper() + v[1:].lower() for v in vals]
+                i += 1
+            elif ch in 'sj':
+                rest = flags[i + 1:]
+                delim, arg, used = '', '', 0
+                if rest:
+                    d = rest[0]
+                    end = rest.find(d, 1)
+                    if end > 0:
+                        delim, arg, used = d, rest[1:end], end + 1
+                    else:
+                        delim, arg, used = d, rest[1:], len(rest)
+                if ch == 's':
+                    split = []
+                    for v in vals:
+                        split.extend(v.split(arg) if arg else list(v))
+                    vals = split
+                else:
+                    sep = arg
+                i += 1 + used
+            else:
+                i += 1
+        return sep.join(vals)
 
     def lookup_var(self, name, _depth=0):
         """Returns string value for a $name / ${name} style reference."""
@@ -1731,6 +3836,29 @@ class ZeroShell:
             return ' '.join(self.positional)
         if name == '0':
             return 'zeroshell'
+        if name == '-':
+            # 1.21.210: the option letters, as bash prints them. nvm.sh
+            # branches on `${-#*e}` to learn whether errexit is on; with `$-`
+            # unknown that test was always true, so `nvm` cleared errexit and
+            # called itself again, forever, until Python ran out of stack.
+            # bash's own order: a b e f h k m n p t u v x B C E H P T. The
+            # order matters: `${-#*e}` strips the shortest prefix ending in
+            # e, so `e` has to come before the rest ('ehB' -> 'hB', while
+            # 'hBe' would strip the whole string).
+            _f = ''
+            _order = (('allexport', 'a'), ('errexit', 'e'), ('noglob', 'f'),
+                      ('nounset', 'u'), ('xtrace', 'x'))
+            for _k, _c in _order:
+                if self.set_flags.get(_k):
+                    _f += _c
+            if self.set_flags.get('hashall', True):
+                _f += 'h'
+            _f += 'B'
+            if self.set_flags.get('noclobber'):
+                _f += 'C'
+            if self.set_flags.get('pipefail'):
+                _f += 'P'
+            return _f
         if name.isdigit():
             idx = int(name) - 1
             return self.positional[idx] if 0 <= idx < len(self.positional) else ''
@@ -1756,10 +3884,18 @@ class ZeroShell:
                 return self.assoc[base].get(key, '')
             if base in self.arrays:
                 arr = self.arrays[base]
-                if key in ('@', '*'):
+                if key == '@':
+                    if not arr:
+                        return _ARR_NO_WORDS
+                    return _ARR_WORD_SEP.join(arr)
+                if key == '*':
                     return ' '.join(arr)
                 try:
-                    return arr[int(key)]
+                    _idx = int(key)
+                    if self.options.get('ZSH_ARRAYS'):
+                        # ZSH-2: zsh counts array subscripts from 1
+                        _idx -= 1
+                    return arr[_idx]
                 except (ValueError, IndexError):
                     return ''
             return ''
@@ -1770,11 +3906,222 @@ class ZeroShell:
             return ' '.join(rows[0]) if rows else ''
         if name in os.environ:
             return os.environ[name]
-        if self.set_flags.get('u'):
+        if self.set_flags.get('nounset'):
             raise UnboundVariable(name)
         return ''
 
+    def _param_expand(self, inner):
+        """The inside of ${...}, with bash's operators.
+
+        Handles ${name}, ${!name}, ${#@}, the default/assign/alt/error
+        family with and without the colon, prefix and suffix removal,
+        replacement, substring and case folding. Falls back to a plain
+        lookup for anything else, so ${x[i]} keeps working.
+        """
+        def word(w):
+            # bash expands the word part before using it
+            return self.expand_vars(w) if '$' in w else w
+
+        def value(name):
+            return self.lookup_var(name)
+
+        def is_set(name):
+            # 1.21.210: a positional parameter counts as set when it exists,
+            # so `${1-}` keeps its value and does not fall back to the word.
+            if name.isdigit():
+                _i = int(name) - 1
+                return 0 <= _i < len(self.positional)
+            return (name in os.environ or name in self.arrays
+                    or name in self.assoc or name in self.nested
+                    or name in ('?', '$', '#', '@', '*', '0', '-'))
+
+        m = re.fullmatch(r'([A-Za-z_]\w*|\d+|[?@*$#-])(\[[^\]]*\])?', inner)
+        if m:
+            return value(inner)
+
+        # ${!name}: the value of the variable named by the value
+        m = re.fullmatch(r'!([A-Za-z_]\w*)', inner)
+        if m:
+            return value(value(m.group(1)))
+
+        # ARR-INDEX-1: ${!a[@]} / ${!a[*]} are the array's keys. The indirect
+        # case above does not match them, so they fell through to a plain
+        # lookup and came out empty.
+        m = re.fullmatch(r'!([A-Za-z_]\w*)\[([@*])\]', inner)
+        if m:
+            name = m.group(1)
+            if name in self.assoc:
+                return ' '.join(str(k) for k in self.assoc[name])
+            return ' '.join(str(i) for i in range(len(self.arrays.get(name, []))))
+
+        # ARR-SLICE-1 / ARR-DEFAULT-1: ${a[@]:off:len} and ${a[*]:-word}. The
+        # scalar operators above only match a bare name, so an array subscript
+        # made every one of them empty.
+        m = re.fullmatch(
+            r'([A-Za-z_]\w*)\[([@*])\]:'
+            r'(?:(?P<op>[-=+?])(?P<w>.*)|(?P<off>\s*-?\d+)(?::(?P<len>\s*-?\d+))?)',
+            inner, re.S)
+        if m:
+            name, star = m.group(1), m.group(2)
+            arr = list(self.arrays.get(name, []))
+            op = m.group('op')
+            if op:
+                set_ = name in self.arrays or name in self.assoc
+                empty = (not set_) or (not arr)
+                joined = (' '.join(arr) if star == '*'
+                          else _ARR_WORD_SEP.join(arr))
+                if op == '-':
+                    return word(m.group('w')) if empty else joined
+                if op == '=':
+                    if empty:
+                        nv = word(m.group('w'))
+                        os.environ[name] = nv
+                        return nv
+                    return joined
+                if op == '+':
+                    return '' if empty else word(m.group('w'))
+                return joined
+            off = int(m.group('off').strip())
+            if off < 0:
+                off = max(len(arr) + off, 0)
+            if m.group('len') is None:
+                sel = arr[off:]
+            else:
+                ln = int(m.group('len').strip())
+                sel = arr[off:off + ln] if ln >= 0 else arr[off:len(arr) + ln]
+            if not sel:
+                return '' if star == '*' else _ARR_NO_WORDS
+            return ' '.join(sel) if star == '*' else _ARR_WORD_SEP.join(sel)
+
+        if inner in ('#@', '#*'):
+            return str(len(self.positional))
+
+        # ${name:-word} ${name:=word} ${name:+word} ${name:?word} and the
+        # no-colon forms
+        m = re.fullmatch(r'([A-Za-z_]\w*|\d+|[?@*$#])(:?)([-=+?])(.*)',
+                         inner, re.S)
+        if m:
+            name, colon, op, w = m.group(1), m.group(2), m.group(3), m.group(4)
+            set_ = is_set(name)
+            try:
+                v = value(name)
+            except UnboundVariable:
+                # set -u does not fire for ${x:-d} / ${x-d} / ${x:+d}
+                v, set_ = '', False
+            empty = (not set_) or (colon and v == '')
+            if op == '-':
+                return word(w) if empty else v
+            if op == '=':
+                if empty:
+                    nv = word(w)
+                    os.environ[name] = nv
+                    return nv
+                return v
+            if op == '+':
+                return '' if empty else word(w)
+            # op == '?'
+            if empty:
+                msg = word(w) or ('parameter null or not set' if colon
+                                  else 'parameter not set')
+                self.ewrite("zeroshell: %s: %s\n" % (name, msg))
+                self.stop_script = True
+                self.last_status = 1
+            return v
+
+        # ${name#pat} ${name##pat} ${name%pat} ${name%%pat}
+        # 1.21.210: a positional parameter takes the same operators, and
+        # nvm.sh writes `"${1#v}"` to strip the leading v from a version.
+        m = re.fullmatch(r'([A-Za-z_]\w*|\d+|[?@*$#-])(##|#|%%|%)(.*)',
+                         inner, re.S)
+        if m:
+            name, op, pat = m.group(1), m.group(2), m.group(3)
+            v = value(name)
+            pat = word(pat)
+            # 1.21.216 (BASH-13): the quotes around a pattern are quoting, not
+            # pattern characters; nvm writes ${P##"${DIR}"/}
+            if '"' in pat:
+                pat = pat.replace('"', '')
+            # 1.21.216 (BASH-15): `\/` is `/`; only a glob character keeps
+            # its backslash, so nvm's ${P##"${D}"\/} strips the prefix
+            if '\\' in pat:
+                pat = re.sub(r'\\(.)',
+                             lambda m: m.group(0) if m.group(1) in '*?[]'
+                             else m.group(1), pat)
+            if op in ('#', '##'):
+                rng = range(len(v) + 1)
+                if op == '##':
+                    rng = reversed(list(rng))
+                for i in rng:
+                    if fnmatch.fnmatchcase(v[:i], pat):
+                        return v[i:]
+                return v
+            rng = range(len(v), -1, -1)
+            if op == '%%':
+                rng = range(0, len(v) + 1)
+            for i in rng:
+                if fnmatch.fnmatchcase(v[i:], pat):
+                    return v[:i]
+            return v
+
+        # ${name/pat/rep} and ${name//pat/rep}
+        m = re.fullmatch(r'([A-Za-z_]\w*)(//?)([^/]*)(?:/(.*))?', inner, re.S)
+        if m:
+            name, slashes, pat, rep = (m.group(1), m.group(2), m.group(3),
+                                       m.group(4))
+            v = value(name)
+            pat = word(pat)
+            rep = word(rep or '')
+            if not pat:
+                return v
+            rx = fnmatch.translate(pat)
+            rx = rx[:-2] if rx.endswith('\\Z') else rx   # drop the anchor
+            if slashes == '//':
+                return re.sub(rx, lambda _m: rep, v)
+            return re.sub(rx, lambda _m: rep, v, count=1)
+
+        # ${name:off} and ${name:off:len}
+        m = re.fullmatch(r'([A-Za-z_]\w*):\s*(-?\d+)(?::\s*(-?\d+))?', inner)
+        if m:
+            name, off, ln = m.group(1), int(m.group(2)), m.group(3)
+            v = value(name)
+            if off < 0:
+                off = max(len(v) + off, 0)
+            if ln is None:
+                return v[off:]
+            ln = int(ln)
+            if ln < 0:
+                return v[off:len(v) + ln]
+            return v[off:off + ln]
+
+        # ${name,,} ${name^^} ${name,} ${name^}
+        m = re.fullmatch(r'([A-Za-z_]\w*)(,,|\^\^|,|\^)', inner)
+        if m:
+            name, op = m.group(1), m.group(2)
+            v = value(name)
+            if op == ',,':
+                return v.lower()
+            if op == '^^':
+                return v.upper()
+            if op == ',':
+                return v[:1].lower() + v[1:]
+            return v[:1].upper() + v[1:]
+
+        return value(inner)
+
+    _ANSI_C = {'n': '\n', 't': '\t', 'r': '\r', 'a': '\a', 'b': '\b',
+               'f': '\f', 'v': '\v', '\\': '\\', "'": "'", '"': '"',
+               'e': '\x1b', 'E': '\x1b'}
+
+    def _ansi_c_unescape(self, body):
+        """PARAM-REPL-1: the inside of $'...'; one rule with the tokenizer."""
+        return _ansi_c_text(body)
+
     def expand_vars(self, text):
+        # PARAM-REPL-1: $'...' first, so a pattern or an assignment carries the
+        # real characters and not the escape text.
+        text = re.sub(r"\$'((?:[^'\\]|\\.)*)'",
+                      lambda m: self._ansi_c_unescape(m.group(1)), text, flags=re.S)
+
         # ${#arr[@]} - array length
         def arrlen(m):
             name = m.group(1)
@@ -1783,7 +4130,19 @@ class ZeroShell:
             if name in self.nested:
                 return str(len(self.nested[name]))
             return str(len(self.arrays.get(name, [])))
-        text = re.sub(r'\$\{#(\w+)\[@\]\}', arrlen, text)
+        text = re.sub(r'\$\{#(\w+)\[[@*]\]\}', arrlen, text)
+
+        # ${#name}: string length of a scalar (bash muscle memory)
+        def scalarlen(m):
+            name = m.group(1)
+            if name in self.assoc:
+                return str(len(self.assoc[name]))
+            if name in self.nested:
+                return str(len(self.nested[name]))
+            if name in self.arrays:
+                return str(len(self.arrays[name]))
+            return str(len(self.lookup_var(name)))
+        text = re.sub(r'\$\{#([A-Za-z_]\w*)\}', scalarlen, text)
 
         def rowlen(m):
             name, idx = m.group(1), m.group(2)
@@ -1799,6 +4158,26 @@ class ZeroShell:
                 return '0'
         text = re.sub(r'\$\{#(\w+)\[(\d+)\]\}', rowlen, text)
 
+        # 1.21.204: zsh parameter flags. They apply to every element of an
+        # array, to a scalar, or to a literal word: (U) (L) (C) plus s<d> to
+        # split and j<d> to join, left to right as zsh does.
+        text = re.sub(r'\$\{\(([^)]*)\)([^{}]*)\}',
+                      lambda m: self._zsh_flags(m.group(1), m.group(2).strip()),
+                      text)
+
+        # zsh $#name: array length, string length for a scalar. Bare $#
+        # below keeps its bash meaning (positional-parameter count).
+        def zs_len(m):
+            name = m.group(1)
+            if name in self.assoc:
+                return str(len(self.assoc[name]))
+            if name in self.nested:
+                return str(len(self.nested[name]))
+            if name in self.arrays:
+                return str(len(self.arrays[name]))
+            return str(len(self.lookup_var(name)))
+        text = re.sub(r'\$#([A-Za-z_]\w*)', zs_len, text)
+
         prev = None
         while prev != text:
             prev = text
@@ -1810,9 +4189,211 @@ class ZeroShell:
             return self.lookup_var(name)
         # variable names are [A-Za-z_]\w*; ? @ * $ # are single-char specials,
         # never part of a longer name (so $x$y is two variables, not one)
-        text = re.sub(r'\$\{((?:[A-Za-z_]\w*|\d+|[?@*$#])(?:\[[^\]]*\]){0,2})\}', var, text)
-        text = re.sub(r'\$([A-Za-z_]\w*|\d+|[?$#@*])', var, text)
+        text = self._subst_params(text)
+        text = re.sub(r'\$([A-Za-z_]\w*|\d+|[?$#@*-])', var, text)
+        # 1.21.221 (BASH-4): put back the dollars a `${...}` value carried.
+        text = text.replace('\x02', '$')
         return text
+
+    def _inline_paren_groups(self, line):
+        """Turn `&& ( ... )` into a generated function that runs in a subshell.
+
+        1.21.216 (BASH-16): `true && ( printf 'x\\n' )` used to run `(` as a
+        command and throw the group away.
+        """
+        out = []
+        i = 0
+        n = len(line)
+        while i < n:
+            j = -1
+            for k in (line.find('&&', i), line.find('||', i)):
+                if k >= 0 and (j < 0 or k < j):
+                    j = k
+            if j < 0:
+                out.append(line[i:])
+                break
+            out.append(line[i:j + 2])
+            k = j + 2
+            while k < n and line[k] in ' \t':
+                k += 1
+            if k >= n or line[k] != '(' or line.startswith('(', k + 1):
+                i = j + 2
+                continue
+            depth = 0
+            m = k
+            quote = ''
+            while m < n:
+                ch = line[m]
+                if quote:
+                    if ch == '\\':
+                        m += 2
+                        continue
+                    if ch == quote:
+                        quote = ''
+                elif ch in '\'"':
+                    quote = ch
+                elif ch == '(':
+                    depth += 1
+                elif ch == ')':
+                    depth -= 1
+                    if depth == 0:
+                        break
+                m += 1
+            if m >= n:
+                i = j + 2
+                continue
+            body = line[k + 1:m]
+            name = '_zs_sg_%d' % len(self.functions)
+            self.functions[name] = [body]
+            if not hasattr(self, 'subshell_funcs'):
+                self.subshell_funcs = set()
+            self.subshell_funcs.add(name)
+            out.append(' ' + name)
+            i = m + 1
+        return ''.join(out)
+
+    def _subst_params(self, text):
+        """Expand ${...} left to right, balancing nested braces.
+
+        1.21.216 (BASH-12): `[^{}]*` skipped the outer expansion whenever the
+        pattern itself held one (`"${P##"${D}"/}"`) and expanded the inner one
+        instead, so the whole thing came out literal.
+        """
+        out = []
+        i = 0
+        n = len(text)
+        while i < n:
+            j = text.find('${', i)
+            if j < 0:
+                out.append(text[i:])
+                break
+            out.append(text[i:j])
+            k = j + 2
+            depth = 1
+            while k < n and depth:
+                if text.startswith('${', k):
+                    depth += 1
+                    k += 2
+                    continue
+                if text[k] == '}':
+                    depth -= 1
+                    if depth == 0:
+                        break
+                k += 1
+            if k >= n:
+                out.append(text[j:])
+                break
+            # 1.21.221 (BASH-4): a dollar that arrives inside the value is
+            # literal text, not a second expansion. Hold it out of the
+            # `$name` pass that runs after this one.
+            out.append(self._param_expand(text[j + 2:k]).replace('$', '\x02'))
+            i = k + 1
+        return ''.join(out)
+
+    def _match_paren(self, s, i):
+        """1.21.223 (CMDST-1): index of the ) closing the ( at s[i], quote aware, or -1."""
+        depth = 0
+        n = len(s)
+        q = None
+        while i < n:
+            c = s[i]
+            if q:
+                if c == chr(92) and q == chr(34):
+                    i += 2
+                    continue
+                if c == q:
+                    q = None
+                i += 1
+                continue
+            if c in (chr(34), chr(39), chr(96)):
+                q = c
+                i += 1
+                continue
+            if c == chr(92):
+                i += 2
+                continue
+            if c == chr(40):
+                depth += 1
+            elif c == chr(41):
+                depth -= 1
+                if depth == 0:
+                    return i
+            i += 1
+        return -1
+
+    def _subst_scan(self, s):
+        """Replace command and arithmetic substitutions, quote aware."""
+        out = []
+        i, n = 0, len(s)
+        while i < n:
+            if s.startswith(chr(36)+chr(40)+chr(40), i):
+                end = s.find(chr(41)+chr(41), i)
+                if end < 0:
+                    out.append(s[i:])
+                    break
+                _inner = self._subst_scan(s[i + 3:end])
+                _inner = self.expand_vars(_inner)
+                out.append(str(self.arith_eval(_inner)))
+                i = end + 2
+                continue
+            if s.startswith(chr(36)+chr(40), i):
+                end = self._match_paren(s, i + 1)
+                if end < 0:
+                    out.append(s[i:])
+                    break
+                out.append(self.cmd_subst(s[i + 2:end]))
+                i = end + 1
+                continue
+            out.append(s[i])
+            i += 1
+        return "".join(out)
+
+    def _expand_dq(self, text):
+        """Expand a double-quoted string in one pass (1.21.223 HEREDOC-Q-1).
+
+        Every substitution output is replaced by an inert token before
+        expand_vars runs over the text, and the outputs are put back after.
+        The output is never input to expand_vars, which is what bash does;
+        expanding the rewritten text instead re-expanded it, so a quoted
+        here-doc body inside `$( )` had its `$HOME` expanded after the fact.
+        """
+        subs = []
+        cur = []
+
+        def hold(val):
+            subs.append(val)
+            cur.append(chr(5) + str(len(subs) - 1) + chr(5))
+
+        i, n = 0, len(text)
+        while i < n:
+            if text.startswith(chr(92) + "$", i):
+                cur.append(chr(1))
+                i += 2
+                continue
+            if text.startswith("$((", i):
+                end = text.find("))", i)
+                if end >= 0:
+                    hold(str(self.arith_eval(self._expand_dq(text[i + 3:end]))))
+                    i = end + 2
+                    continue
+            if text.startswith("$(", i):
+                end = self._match_paren(text, i + 1)
+                if end >= 0:
+                    hold(self.cmd_subst(text[i + 2:end]))
+                    i = end + 1
+                    continue
+            if text[i] == chr(96):
+                end = text.find(chr(96), i + 1)
+                if end >= 0:
+                    hold(self.cmd_subst(text[i + 1:end]))
+                    i = end + 1
+                    continue
+            cur.append(text[i])
+            i += 1
+        res = self.expand_vars("".join(cur))
+        for k in range(len(subs) - 1, -1, -1):
+            res = res.replace(chr(5) + str(k) + chr(5), subs[k])
+        return res.replace(chr(1), "$")
 
     def expand_text(self, s):
         """here-doc body expansion: $var ${var} $(cmd) `cmd` $((arith))."""
@@ -1821,8 +4402,7 @@ class ZeroShell:
             prev = s
             s = re.sub(r'\$\(\((.+?)\)\)',
                        lambda m: str(self.arith_eval(m.group(1))), s)
-        s = re.sub(r'\$\((?!\()((?:[^()]|\([^()]*\))*)\)',
-                   lambda m: self.cmd_subst(m.group(1)), s)
+        s = self._subst_scan(s)
         s = re.sub(r'`([^`]*)`', lambda m: self.cmd_subst(m.group(1)), s)
         return self.expand_vars(s)
 
@@ -1843,7 +4423,39 @@ class ZeroShell:
                                           encoding='utf-8', errors='replace',
                                           write_through=True)
             try:
-                self.run_line(code)
+                _cs_child = None
+                try:
+                    _cs_child = os.fork()
+                except OSError:
+                    _cs_child = None
+                if _cs_child == 0:
+                    # child: run the substitution; nothing it changes leaks out
+                    _st = 1
+                    try:
+                        # 1.21.210: a command substitution may hold several
+                        # lines (`X="$(\n cmd \n)"`). Running the text as one
+                        # line made the leading newline a command of its own.
+                        if '\n' in code.strip('\n'):
+                            self.run_script(code.splitlines())
+                        else:
+                            self.run_line(code)
+                        _st = self.exit_status if self.exit_status is not None \
+                            else self.last_status
+                        sys.stdout.flush()
+                    except SystemExit as _e:
+                        _st = _e.code if isinstance(_e.code, int) else 1
+                    except BaseException:
+                        _st = 1
+                    os._exit(_st & 0xFF if isinstance(_st, int) else 1)
+                elif _cs_child is not None:
+                    _, _wst = os.waitpid(_cs_child, 0)
+                    self.cmd_subst_status = _wst >> 8
+                    self.last_status = _wst >> 8
+                else:
+                    if '\n' in code.strip('\n'):
+                        self.run_script(code.splitlines())
+                    else:
+                        self.run_line(code)
                 sys.stdout.flush()
             finally:
                 os.dup2(saved, 1)
@@ -1852,7 +4464,10 @@ class ZeroShell:
             tmp.seek(0)
             out = tmp.read().decode('utf-8', 'replace')
             tmp.close()
-            return out.rstrip('\n').replace('\n', ' ')
+            # 1.21.28: bash strips the trailing newlines and keeps the rest;
+            # an unquoted substitution is split on IFS later, which includes
+            # the newline, so `echo $x` still prints one line.
+            return out.rstrip('\n')
         except Exception:
             return ''
 
@@ -1869,13 +4484,18 @@ class ZeroShell:
             if mode == 'sq':
                 chunks.append((text, False))
             elif mode == 'dq':
-                text = re.sub(r'\$\((?!\()((?:[^()]|\([^()]*\))*)\)',
-                              lambda m: self.cmd_subst(m.group(1)), text)
-                chunks.append((self.expand_vars(text), False))
+                # 1.21.223 (HEREDOC-Q-1): one pass, literals expanded and
+                # substitution output appended opaque.
+                chunks.append((self._expand_dq(text), False))
             elif mode == 'cmd':
                 chunks.append((self.cmd_subst(text[2:-1]), True))
             elif mode == 'psub':
                 chunks.append((self.proc_subst(text), False))
+            elif mode == 'fishcmd':
+                # 1.21.207: fish splits the output on newlines into separate
+                # arguments, so `echo (printf "x\ny")` prints two words.
+                out = self.cmd_subst(text).replace('\n', ' ')
+                chunks.append((out, True))
             else:
                 if re.search(r'[*?[]', text) and self._valid_glob(text):
                     do_glob = True
@@ -1909,7 +4529,8 @@ class ZeroShell:
         """-> (value, do_glob, do_brace) - single word, no field splitting
         (assignment RHS, case patterns, etc.)."""
         chunks, do_glob, do_brace = self._expand_chunks(pieces)
-        return self._tilde_join(chunks), do_glob, do_brace
+        val = self._tilde_join(chunks)
+        return val.replace(_ARR_WORD_SEP, ' ').replace(_ARR_NO_WORDS, ''), do_glob, do_brace
 
     def expand_word_split(self, pieces):
         """-> (fields, do_glob, do_brace): expand + IFS field splitting of
@@ -1920,7 +4541,18 @@ class ZeroShell:
         quoted text never splits. Zero fields means the word vanishes."""
         chunks, do_glob, do_brace = self._expand_chunks(pieces)
         if not any(can for _, can in chunks):
-            return [self._tilde_join(chunks)], do_glob, do_brace
+            joined = self._tilde_join(chunks)
+            # 1.21.227 (ARR-1): a wholly quoted word never reaches the field
+            # splitter below, so the array word separator has to be honoured
+            # here too - this early return is where `echo "${arr[@]}"` leaked
+            # the marker before.
+            if _ARR_WORD_SEP in joined or _ARR_NO_WORDS in joined:
+                if joined.replace(_ARR_NO_WORDS, '') == '':
+                    return [], do_glob, do_brace
+                fields = [p.replace(_ARR_NO_WORDS, '')
+                          for p in joined.split(_ARR_WORD_SEP)]
+                return fields, do_glob, do_brace
+            return [joined], do_glob, do_brace
         # tilde handling touches only the start of the joined word
         ifs = os.environ.get('IFS')
         if ifs is None:
@@ -1940,7 +4572,11 @@ class ZeroShell:
 
         def feed(text):
             for c in text:
-                if c in ifs_ws:
+                if c == _ARR_WORD_SEP:
+                    fields.append(cur[0]); cur[0] = ''; pend[0] = None
+                elif c == _ARR_NO_WORDS:
+                    continue
+                elif c in ifs_ws:
                     if pend[0] is None:
                         pend[0] = 'ws'
                 elif c in ifs_nws:
@@ -1959,8 +4595,12 @@ class ZeroShell:
             if can:
                 feed(text)
             else:
-                for c in text:
-                    normal_char(c)
+                for piece_i, piece in enumerate(text.split(_ARR_WORD_SEP)):
+                    if piece_i:
+                        fields.append(cur[0]); cur[0] = ''
+                    for c in piece:
+                        if c != _ARR_NO_WORDS:
+                            normal_char(c)
         if pend[0] == 'ws' and (cur[0] != '' or fields):
             fields.append(cur[0])
             cur[0] = ''
@@ -2138,7 +4778,18 @@ class ZeroShell:
         """words: list of word-token piece lists -> final argv (field
         splitting + brace + globbing)"""
         argv = []
+        # 2026-12-10: inside [[ ... ]] there is no filename expansion and no
+        # brace expansion - the right-hand side of == is a pattern, and bash
+        # leaves it alone. Before this, `[[ abc == a* ]]` in a directory with
+        # files starting with "a" expanded a* to those names and compared
+        # against the first of them, so the condition came out false.
+        _in_cond = bool(words) and words[0] == [('[[', 'lit')]
         for pieces in words:
+            # "$@" is one word per positional parameter, not one joined word.
+            # "$*" stays a single word (space joined) and is handled below.
+            if len(pieces) == 1 and pieces[0][0] in ('$@', '${@}'):
+                argv.extend(self.positional)
+                continue
             # assignment words (name=..., name[i]=...) never field-split
             if (pieces and pieces[0][1] not in ('sq', 'dq', 'cmd', 'psub')
                     and re.match(r'^[A-Za-z_]\w*(\[[^\]]*\])?=',
@@ -2147,6 +4798,9 @@ class ZeroShell:
                 vals0 = [val]
             else:
                 vals0, do_glob, do_brace = self.expand_word_split(pieces)
+            if _in_cond:
+                do_glob = False
+                do_brace = False
             for val in vals0:
                 vals = self.brace_expand(val) if do_brace else [val]
                 for v in vals:
@@ -2155,6 +4809,10 @@ class ZeroShell:
                         if matches:
                             argv.extend(matches)
                             continue
+                        if self.shopt.get('failglob'):
+                            # SHOPT-FAILGLOB: bash makes this an error and
+                            # never runs the command
+                            raise GlobNoMatch(v)
                         if self.shopt.get('nullglob'):
                             continue
                     argv.append(v)
@@ -2287,12 +4945,77 @@ class ZeroShell:
 
     # ----- csh-style history substitution ----------------------------
 
+
+    _HIST_MOD_RE = re.compile(
+        r':(?:(g?)s([/:^|#])((?:\\.|(?!\2).)*)\2((?:\\.|(?!\2).)*)\2'
+        r'|([htreqx&]))')
+
+    def _hist_words(self, line):
+        return line.split()
+
+    def _hist_designator(self, line, des):
+        """words of a history line by bash's designators: word 0 is the
+        command, so `!:1` is the first argument."""
+        w = self._hist_words(line)
+        if not w:
+            return None
+        if des == '*':
+            return ' '.join(w[1:])
+        if des == '^':
+            return w[1] if len(w) > 1 else ''
+        if des == '$':
+            return w[-1]
+        m = re.match(r'^(\d+)(?:-(\d*))?(\*)?$', des)
+        if not m:
+            return None
+        a = int(m.group(1))
+        if m.group(3):
+            idx = list(range(a, len(w)))
+        elif m.group(2) is not None:
+            b = int(m.group(2)) if m.group(2) else a
+            idx = list(range(a, b + 1))
+        else:
+            idx = [a]
+        parts = [w[k] for k in idx if 0 <= k < len(w)]
+        return ' '.join(parts)
+
+    def _hist_sub(self, text, old, new, glob):
+        if not old:
+            return text
+        return text.replace(old, new) if glob else text.replace(old, new, 1)
+
+    def _hist_mod(self, text, letter):
+        if letter == 'h':
+            return os.path.dirname(text) or '.'
+        if letter == 't':
+            return os.path.basename(text)
+        if letter == 'r':
+            return os.path.splitext(text)[0]
+        if letter == 'e':
+            return os.path.splitext(text)[1]
+        if letter == 'q':
+            return "'" + text.replace("'", "'\\''") + "'"
+        if letter == 'x':
+            return ' '.join("'%s'" % w.replace("'", "'\\''")
+                            for w in self._hist_words(text))
+        return text
+
     def history_expand(self, line):
-        def sub_event(m):
-            ev = m.group(1)
+        # bash expands history only in an interactive shell; a script's
+        # `!` is literal text. (${!x} is the indirect expansion, not an
+        # event, so the scan skips a `!` that follows `${`.)
+        if not self.interactive:
+            return line
+        # 1.21.219 (HIST-1): bash needs `set -H` on as well. nvm.sh turns it
+        # off with `set +H` when it finds an interactive shell; a shell that
+        # ignores that keeps expanding the `!d` in its sed scripts.
+        if not self.set_flags.get('histexpand', True):
+            return line
+
+        def event_line(ev):
             if not self.hist_list:
                 return None
-            if ev == '!':
+            if ev in ('', '!'):
                 return self.hist_list[-1]
             if ev == '$':
                 parts = self.hist_list[-1].split()
@@ -2320,16 +5043,48 @@ class ZeroShell:
                 out.append(c)
                 i += 1
                 continue
-            if not in_sq and c == '!' and i + 1 < n and line[i + 1] not in ' \t=':
-                m = re.match(r'!([!$^]|\d+|[A-Za-z_][\w./-]*)', line[i:])
+            if (not in_sq and c == '!' and i + 1 < n
+                    and line[i + 1] not in ' \t='
+                    and not (i >= 2 and line[i - 2:i] == '${')):
+                m = re.match(r'!([!$^]|\d+|[A-Za-z_][\w./-]*)?', line[i:])
                 if m:
-                    rep = sub_event(m)
+                    ev = m.group(1) or ''
+                    used = m.end()
+                    rest = line[i + used:]
+                    if ev == '' and not (rest.startswith('*')
+                                         or rest.startswith(':')):
+                        out.append(c)
+                        i += 1
+                        continue
+                    rep = event_line(ev)
                     if rep is None:
                         sys.stderr.write("zeroshell: event not found: %s\n" % m.group(0))
                         return None
+                    # 1.21.203: a word designator and modifiers can follow the
+                    # event: !*, !:1, !:1-2, !$:t, !!:s/a/b/, !!:gs/a/b/
+                    dm = re.match(r':?([*^$]|\d+(?:-\d*)?\*?)', rest)
+                    if dm:
+                        d = self._hist_designator(rep, dm.group(1))
+                        if d is not None:
+                            rep = d
+                            used += dm.end()
+                            rest = line[i + used:]
+                    while True:
+                        mm = self._HIST_MOD_RE.match(rest)
+                        if not mm:
+                            break
+                        if mm.group(5):
+                            rep = self._hist_mod(rep, mm.group(5))
+                        else:
+                            delim = mm.group(2)
+                            old = mm.group(3).replace('\\' + delim, delim)
+                            new = mm.group(4).replace('\\' + delim, delim)
+                            rep = self._hist_sub(rep, old, new, bool(mm.group(1)))
+                        used += mm.end()
+                        rest = line[i + used:]
                     out.append(rep)
                     changed = True
-                    i += len(m.group(0))
+                    i += used
                     continue
             out.append(c)
             i += 1
@@ -2351,6 +5106,61 @@ class ZeroShell:
 
     # ----- fish-style abbreviations -----------------------------------
 
+    def _abbr_path(self):
+        """$XDG_CONFIG_HOME/zeroshell/abbr, defaulting to ~/.config/zeroshell/abbr."""
+        base = os.environ.get('XDG_CONFIG_HOME') or os.path.join(
+            os.path.expanduser('~'), '.config')
+        return os.path.join(base, 'zeroshell', 'abbr')
+
+    def _abbr_load(self):
+        """Read name<TAB>body lines. A missing file is not an error."""
+        try:
+            with open(self._abbr_path(), 'r', encoding='utf-8') as f:
+                for ln in f:
+                    ln = ln.rstrip('\n')
+                    if not ln or ln.startswith('#'):
+                        continue
+                    # `!name` is a name the user erased. The plugin that
+                    # offers it will run again on the next start, so the
+                    # erase has to be remembered, not just applied once.
+                    if ln.startswith('!'):
+                        if ln[1:].strip():
+                            self._abbr_erased.add(ln[1:].strip())
+                        continue
+                    if '\t' in ln:
+                        k, v = ln.split('\t', 1)
+                    elif '=' in ln:
+                        k, v = ln.split('=', 1)
+                    else:
+                        continue
+                    if k:
+                        self.abbrs[k] = v
+                        self._abbr_user.add(k)
+        except (OSError, UnicodeDecodeError):
+            pass
+
+    def _abbr_save(self):
+        path = self._abbr_path()
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            tmp = path + '.tmp'
+            with open(tmp, 'w', encoding='utf-8') as f:
+                f.write('# zeroshell abbreviations: name<TAB>body\n')
+                f.write('# !name is a name the user erased; it stays erased\n')
+                for k in sorted(self._abbr_erased):
+                    f.write('!%s\n' % k)
+                # 1.21.214: only the user's own names are written. The table
+                # also holds whatever the plugins added this session, and a
+                # save used to write those too, which is exactly the bug the
+                # owner found in 1.21.212.
+                for k in sorted(self._abbr_user & set(self.abbrs)):
+                    f.write('%s\t%s\n' % (k, self.abbrs[k]))
+            os.replace(tmp, path)
+            return True
+        except OSError as e:
+            sys.stderr.write('zeroshell: abbr: %s\n' % e)
+            return False
+
     def abbr_expand(self, line):
         stripped = line.lstrip()
         if not stripped:
@@ -2362,6 +5172,12 @@ class ZeroShell:
         return line
 
     # ----- parsing a line into pipelines ------------------------------
+
+    _COMPOUND_OPENERS = frozenset(('while', 'for', 'if', 'until', 'case',
+                                   'select', '{', '('))
+    _COMPOUND_CLOSERS = frozenset(('done', 'fi', 'esac', '}', ')'))
+    _PIPE_COMPOUND_OPENERS = frozenset(('while', 'for', 'if', 'until', 'case',
+                                        'select', '{'))
 
     def parse_line(self, tokens):
         """Returns list of (connector, pipeline, background).
@@ -2393,6 +5209,63 @@ class ZeroShell:
 
         while i < n:
             kind, val = tokens[i]
+            # 1.21.202: a compound command that opens a pipeline stage owns
+            # every token up to its closer, so `;` inside it does not split
+            # the line: `echo x | while c; do B; done` is one stage.
+            if kind == 'word' and not words:
+                raw0 = ''.join(t for t, _ in val).strip()
+                if raw0 in self._PIPE_COMPOUND_OPENERS:
+                    j, depth, prev_op = i, 0, ''
+                    collected = []
+                    while j < n:
+                        k2, v2 = tokens[j]
+                        if k2 == 'word':
+                            r2 = ''.join(t for t, _ in v2).strip()
+                            if r2 in self._COMPOUND_OPENERS:
+                                depth += 1
+                            elif r2 in self._COMPOUND_CLOSERS and prev_op == ';':
+                                depth -= 1
+                            prev_op = ''
+                            collected.append(v2)
+                        else:
+                            prev_op = v2
+                            collected.append([(v2, 'lit')])
+                        j += 1
+                        if depth <= 0:
+                            break
+                    if depth == 0:
+                        words = collected
+                        i = j
+                        continue
+            # 1.21.220 (PIPE-SUB-1): a `( ... )` stage owns its own `;`, `&`
+            # and `|`; the parens decide where it ends. Without this,
+            # `( echo one; echo two ) | wc -l` split on the `;` inside the
+            # parentheses and ran `( echo one` as a command, and a redirect
+            # after the `)` never reached the group. Closing on paren depth
+            # alone, not on a `;` before the closer, is what a subshell needs.
+            if kind == 'word' and not words and ''.join(
+                    t for t, _ in val).strip().startswith('('):
+                j, pdepth, collected = i, 0, []
+                while j < n:
+                    k2, v2 = tokens[j]
+                    if k2 == 'word':
+                        r2 = ''.join(t for t, _ in v2).strip()
+                        # 1.21.223 (PAREN-GLUE-1): the lexer hands `(echo` and
+                        # `1)` as single words, so counting only tokens that
+                        # are exactly `(`/`)` missed the group entirely and
+                        # `1)` reached tail as an argument. Count the
+                        # parentheses inside each token.
+                        pdepth += r2.count('(') - r2.count(')')
+                        collected.append(v2)
+                    else:
+                        collected.append([(v2, 'lit')])
+                    j += 1
+                    if pdepth == 0:
+                        break
+                if pdepth == 0:
+                    words = collected
+                    i = j
+                    continue
             if kind == 'word' and not words and val == [('[[', 'lit')]:
                 in_cond = True
             if in_cond:
@@ -2413,10 +5286,42 @@ class ZeroShell:
                 elif val == '<<<':
                     if i + 1 < n and tokens[i + 1][0] == 'word':
                         redirs['herestring'] = self.expand_word(tokens[i + 1][1])[0]
+                        redirs.setdefault('_raw', {})['herestring'] = tokens[i + 1][1]
                         i += 2
                         continue
-                if val in ('>', '>>', '2>', '2>>', '<', '2>&', '1>&', '>&',
-                           '&>', '&>>'):
+                if val in ('2>&1', '>&2', '1>&2'):
+                    if val == '2>&1':
+                        # left to right: with no output redirect seen yet,
+                        # stderr follows the ORIGINAL stdout, so a `> file`
+                        # later on the line does not drag it along
+                        if 'out' in redirs or 'append_out' in redirs:
+                            redirs['err_to_out'] = True
+                        else:
+                            redirs['err_to_orig_out'] = True
+                    else:
+                        redirs['out_to_err'] = True
+                    i += 1
+                    continue
+                if val == '>|':
+                    if i + 1 < n and tokens[i + 1][0] == 'word':
+                        redirs['out'] = self.expand_word(tokens[i + 1][1])[0]
+                        redirs.setdefault('_raw', {})['out'] = tokens[i + 1][1]
+                        redirs['clobber'] = True
+                        i += 2
+                        continue
+                if val in ('&>', '&>>'):
+                    # REDIR-AMP-1: stdout to the file, stderr follows stdout.
+                    # Setting `out` and `err` to the same path would open the
+                    # file twice, and the second open truncates the first.
+                    if i + 1 < n and tokens[i + 1][0] == 'word':
+                        target = self.expand_word(tokens[i + 1][1])[0]
+                        key = 'append_out' if val == '&>>' else 'out'
+                        redirs[key] = target
+                        redirs['err_to_out'] = True
+                        redirs.setdefault('_raw', {})[key] = tokens[i + 1][1]
+                        i += 2
+                        continue
+                if val in ('>', '>>', '2>', '2>>', '<'):
                     if i + 1 < n and tokens[i + 1][0] == 'word':
                         target = self.expand_word(tokens[i + 1][1])[0]
                         if val == '>':
@@ -2429,25 +5334,9 @@ class ZeroShell:
                             redirs['append_err'] = target
                         elif val == '<':
                             redirs['in'] = target
-                        elif val == '>&':
-                            # >&1 / >&2: the bare form moves stdout
-                            if target == '1':
-                                redirs['err_to_out'] = True
-                            elif target == '2':
-                                redirs['out_to_err'] = True
-                        elif val == '2>&':
-                            # 2>&1: stderr goes where stdout goes
-                            if target == '1':
-                                redirs['err_to_out'] = True
-                        elif val == '1>&':
-                            if target == '2':
-                                redirs['out_to_err'] = True
-                        elif val == '&>':
-                            redirs['out'] = target
-                            redirs['err'] = target
-                        elif val == '&>>':
-                            redirs['append_out'] = target
-                            redirs['append_err'] = target
+                        redirs.setdefault('_raw', {})[{
+                            '>': 'out', '>>': 'append_out', '2>': 'err',
+                            '2>>': 'append_err', '<': 'in'}[val]] = tokens[i + 1][1]
                         i += 2
                         continue
                 elif val == '|':
@@ -2490,18 +5379,346 @@ class ZeroShell:
             return 1
 
     def builtin_pushd(self, argv):
+        # DIRS-STACK-PRINT: bash prints the stack after a pushd that worked,
+        # and leaves the stack untouched when the directory is no good.
         self.dir_stack.append(os.getcwd())
-        return self.builtin_cd(argv)
+        rc = self.builtin_cd(argv)
+        if rc != 0:
+            self.dir_stack.pop()
+            return rc
+        self.builtin_dirs(['dirs'])
+        return 0
 
     def builtin_popd(self, argv):
         if not self.dir_stack:
             sys.stderr.write("zeroshell: popd: directory stack empty\n")
             return 1
-        return self.builtin_cd(['cd', self.dir_stack.pop()])
+        rc = self.builtin_cd(['cd', self.dir_stack.pop()])
+        if rc == 0:
+            self.builtin_dirs(['dirs'])
+        return rc
 
     def builtin_dirs(self, argv):
         print(' '.join([os.getcwd()] + self.dir_stack))
         return 0
+
+    def builtin_umask(self, argv):
+        """1.21.210: umask was missing entirely (`type umask` said not found)."""
+        if len(argv) == 1:
+            cur = os.umask(0)
+            os.umask(cur)
+            print('%04o' % cur)
+            return 0
+        if argv[1] == '-S':
+            cur = os.umask(0)
+            os.umask(cur)
+            bits = [(cur >> s) & 7 for s in (6, 3, 0)]
+            names = ('u', 'g', 'o')
+            out = []
+            for who, b in zip(names, bits):
+                perms = (('r' if not b & 4 else '') + ('w' if not b & 2 else '')
+                         + ('x' if not b & 1 else ''))
+                out.append('%s=%s' % (who, perms))
+            print(','.join(out))
+            return 0
+        try:
+            os.umask(int(argv[1], 8))
+        except ValueError:
+            sys.stderr.write("umask: %s: octal number out of range\n" % argv[1])
+            return 1
+        return 0
+
+    def builtin_times(self, argv):
+        """1.21.210: times was missing entirely."""
+        try:
+            import resource as _res
+        except ImportError:
+            return 0
+        rows = []
+        for who in (_res.RUSAGE_SELF, _res.RUSAGE_CHILDREN):
+            u = _res.getrusage(who)
+            rows.append('%dm%.3fs %dm%.3fs' % (int(u.ru_utime // 60),
+                                               u.ru_utime % 60,
+                                               int(u.ru_stime // 60),
+                                               u.ru_stime % 60))
+        sys.stdout.write(rows[0] + '\n' + rows[1] + '\n')
+        return 0
+
+    def builtin_ulimit(self, argv):
+        """1.21.210: ulimit was missing entirely. -n open files and -c core
+        size are the two a script actually asks for."""
+        try:
+            import resource as _res
+        except ImportError:
+            return 0
+        which = 'f'
+        val = None
+        i = 1
+        while i < len(argv):
+            a = argv[i]
+            if a.startswith('-') and len(a) == 2:
+                which = a[1]
+                i += 1
+                continue
+            val = a
+            i += 1
+        res = {'n': _res.RLIMIT_NOFILE, 'c': _res.RLIMIT_CORE,
+               'f': _res.RLIMIT_FSIZE, 's': _res.RLIMIT_STACK}.get(which)
+        if res is None:
+            sys.stderr.write("ulimit: -%s: unsupported\n" % which)
+            return 1
+        soft, hard = _res.getrlimit(res)
+        if val is None:
+            if soft == _res.RLIM_INFINITY:
+                print('unlimited')
+            elif which == 'f':
+                print(soft // 512)
+            else:
+                print(soft)
+            return 0
+        if val == 'unlimited':
+            new = _res.RLIM_INFINITY
+        else:
+            try:
+                new = int(val)
+            except ValueError:
+                sys.stderr.write("ulimit: %s: invalid number\n" % val)
+                return 1
+            if which == 'f':
+                new *= 512
+        try:
+            _res.setrlimit(res, (new, hard))
+        except (ValueError, OSError) as e:
+            sys.stderr.write("ulimit: %s\n" % e)
+            return 1
+        return 0
+
+    def builtin_exec(self, argv):
+        """1.21.210: exec was missing entirely. With a command it replaces the
+        shell; with none it succeeds and keeps any redirects already applied."""
+        if len(argv) == 1:
+            return 0
+        prog = argv[1]
+        args = argv[1:]
+        path = prog if os.sep in prog else shutil.which(prog)
+        if not path:
+            sys.stderr.write("zeroshell: exec: %s: not found\n" % prog)
+            return 127
+        try:
+            sys.stdout.flush()
+            sys.stderr.flush()
+        except Exception:
+            pass
+        try:
+            os.execve(path, args, _zs_child_env())
+        except OSError as e:
+            sys.stderr.write("zeroshell: exec: %s\n" % e)
+            return 126
+
+    def builtin_printf(self, argv):
+        """1.21.210: printf runs in the shell. It used to exec /usr/bin/printf,
+        and a single argument past Linux's 128 KiB MAX_ARG_STRLEN then failed
+        with E2BIG: the shell died where bash prints the value. It is a builtin
+        in every shell for this reason, and `command printf` inside a script is
+        the most common command there is."""
+        args = argv[1:]
+        out_var = None
+        # 1.21.216 (BASH-19): `--` ends the options; it is not the format
+        if args and args[0] == '--':
+            args = args[1:]
+        if len(args) >= 2 and args[0] == '-v':
+            out_var = args[1]
+            args = args[2:]
+        if not args:
+            sys.stderr.write("printf: usage: printf format [arguments]\n")
+            return 2
+        fmt = args[0]
+        vals = list(args[1:])
+        rc = 0
+
+        def unescape(s, do_percent=False):
+            res = []
+            i = 0
+            n = len(s)
+            while i < n:
+                c = s[i]
+                if c == '\\' and i + 1 < n:
+                    d = s[i + 1]
+                    simple = {'n': '\n', 't': '\t', 'r': '\r', 'a': '\a',
+                              'b': '\b', 'f': '\f', 'v': '\v', '\\': '\\',
+                              '"': '"', "'": "'", 'e': '\x1b'}
+                    if d in simple:
+                        res.append(simple[d])
+                        i += 2
+                        continue
+                    if d == '0':
+                        m = re.match(r'[0-7]{1,3}', s[i + 2:])
+                        if m:
+                            res.append(chr(int(m.group(0), 8)))
+                            i += 2 + len(m.group(0))
+                            continue
+                        res.append('\0')
+                        i += 2
+                        continue
+                    if d == 'x':
+                        m = re.match(r'[0-9A-Fa-f]{1,2}', s[i + 2:])
+                        if m:
+                            res.append(chr(int(m.group(0), 16)))
+                            i += 2 + len(m.group(0))
+                            continue
+                    res.append(c)
+                    i += 1
+                    continue
+                res.append(c)
+                i += 1
+            return ''.join(res)
+
+        def unescape_one(s, i):
+            """One backslash escape at s[i]: (text, characters consumed).
+
+            1.21.216 (BASH-20): `\\033` is one escape, not `\\0` plus `33`.
+            """
+            n = len(s)
+            if i + 1 >= n:
+                return '\\', 1
+            d = s[i + 1]
+            simple = {'n': '\n', 't': '\t', 'r': '\r', 'a': '\a',
+                      'b': '\b', 'f': '\f', 'v': '\v', '\\': '\\',
+                      '"': '"', "'": "'", 'e': '\x1b'}
+            if d in simple:
+                return simple[d], 2
+            if d in '01234567':
+                m = re.match(r'[0-7]{1,3}', s[i + 1:])
+                return chr(int(m.group(0), 8) & 0xFF), 1 + len(m.group(0))
+            if d == 'x':
+                m = re.match(r'[0-9A-Fa-f]{1,2}', s[i + 2:])
+                if m:
+                    return chr(int(m.group(0), 16)), 2 + len(m.group(0))
+            if d in 'uU':
+                width = 4 if d == 'u' else 8
+                m = re.match(r'[0-9A-Fa-f]{1,%d}' % width, s[i + 2:])
+                if m:
+                    try:
+                        return chr(int(m.group(0), 16)), 2 + len(m.group(0))
+                    except ValueError:
+                        pass
+            return '\\', 1
+
+        def one_pass(fmt, vals):
+            nonlocal rc
+            out = []
+            i = 0
+            n = len(fmt)
+            vi = 0
+            while i < n:
+                c = fmt[i]
+                if c == '\\' and i + 1 < n:
+                    piece, used = unescape_one(fmt, i)
+                    out.append(piece)
+                    i += used
+                    continue
+                if c != '%':
+                    out.append(c)
+                    i += 1
+                    continue
+                m = re.match(r'%([-+ 0#]*)(\d*)(?:\.(\d+))?'
+                             r'([sdioxXucbqfeEgGF%])', fmt[i:])
+                if not m:
+                    out.append(c)
+                    i += 1
+                    continue
+                flags, width, prec, conv = m.group(1), m.group(2), m.group(3), m.group(4)
+                i += m.end()
+                if conv == '%':
+                    out.append('%')
+                    continue
+                if vi >= len(vals):
+                    arg = ''
+                else:
+                    arg = vals[vi]
+                    vi += 1
+                if conv in 'dioxX':
+                    try:
+                        num = int(arg, 0) if isinstance(arg, str) else int(arg)
+                    except (TypeError, ValueError):
+                        sys.stderr.write("printf: %s: invalid number\n" % arg)
+                        num = 0
+                        rc = 1
+                    if conv == 'd':
+                        txt = str(num)
+                    elif conv == 'i':
+                        txt = str(num)
+                    elif conv == 'o':
+                        txt = '%o' % num
+                    elif conv == 'x':
+                        txt = '%x' % num
+                    else:
+                        txt = '%X' % num
+                    if '+' in flags and num >= 0:
+                        txt = '+' + txt
+                elif conv in 'fFeEgG':
+                    try:
+                        num = float(arg)
+                    except (TypeError, ValueError):
+                        sys.stderr.write("printf: %s: invalid number\n" % arg)
+                        num = 0.0
+                        rc = 1
+                    _p = 6 if prec is None else int(prec)
+                    _c = {'f': 'f', 'F': 'F', 'e': 'e', 'E': 'E',
+                          'g': 'g', 'G': 'G'}[conv]
+                    txt = ('%.' + str(_p) + _c) % num
+                elif conv == 'c':
+                    txt = str(arg)[:1]
+                elif conv == 'b':
+                    txt = unescape(str(arg))
+                elif conv == 'q':
+                    # bash's %q escapes with backslashes rather than quoting
+                    a = str(arg)
+                    if not a:
+                        txt = "''"
+                    else:
+                        _safe = set('abcdefghijklmnopqrstuvwxyz'
+                                    'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+                                    '0123456789-_./:+,=@%^')
+                        txt = ''.join(ch if ch in _safe else '\\' + ch
+                                      for ch in a)
+                else:
+                    txt = str(arg)
+                    if prec is not None:
+                        txt = txt[:int(prec)]
+                if width:
+                    w = int(width)
+                    if '-' in flags:
+                        txt = txt.ljust(w)
+                    elif '0' in flags and conv in 'dioxXfFeEgG':
+                        txt = txt.rjust(w, '0')
+                    else:
+                        txt = txt.rjust(w)
+                out.append(txt)
+            return ''.join(out), vi
+
+        result = ''
+        if not vals:
+            result = one_pass(fmt, [])[0]
+        else:
+            remaining = vals
+            while True:
+                chunk, used = one_pass(fmt, remaining)
+                result += chunk
+                if not used or used >= len(remaining):
+                    break
+                remaining = remaining[used:]
+        if out_var is not None:
+            os.environ[out_var] = result
+            return rc
+        sys.stdout.write(result)
+        # 1.21.210: a builtin that writes into a pipe must flush, or the next
+        # stage waits forever for output that is still in Python's buffer.
+        try:
+            sys.stdout.flush()
+        except (BrokenPipeError, ValueError):
+            pass
+        return rc
 
     def builtin_echo(self, argv):
         args = argv[1:]
@@ -2519,18 +5736,67 @@ class ZeroShell:
         sys.stdout.write(text + ('\n' if newline else ''))
         return 0
 
+    def builtin_exit(self, argv):
+        """exit [N] - end the shell with status N.
+
+        No argument keeps the status of the last command. A non-numeric
+        argument is an error that still exits, with 2. More than one
+        argument is an error that does NOT exit, with 1.
+        """
+        args = argv[1:]
+        if len(args) > 1:
+            # measured: bash -c 'exit 1 2; echo after' prints the error and
+            # leaves with 1, so the shell does end here
+            self.ewrite("zeroshell: exit: too many arguments\n")
+            self.exit_status = 1
+            self.running = False
+            self.last_status = 1
+            return 1
+        if args:
+            a = args[0].strip()
+            if not re.fullmatch(r'[+-]?\d+', a):
+                self.ewrite("zeroshell: exit: %s: numeric argument required\n"
+                            % a)
+                self.exit_status = 2
+            else:
+                self.exit_status = int(a) & 0xFF
+        else:
+            self.exit_status = self.last_status & 0xFF
+        self.running = False
+        self.last_status = self.exit_status
+        return self.exit_status
+
     def builtin_export(self, argv):
+        # 1.21.210: `export` is what puts a name into a child's environment,
+        # and `export -n` takes it back out without unsetting the variable.
+        _drop = False
         for a in argv[1:]:
+            if a in ('-n', '--unexport'):
+                _drop = True
+                continue
+            if a == '-p':
+                for k in sorted(_EXPORTED):
+                    print("export %s=%s" % (k, os.environ.get(k, '')))
+                continue
             if '=' in a:
                 k, v = a.split('=', 1)
                 os.environ[k] = v
+                if _drop:
+                    _EXPORTED.discard(k)
+                else:
+                    _EXPORTED.add(k)
             else:
                 os.environ.setdefault(a, '')
+                if _drop:
+                    _EXPORTED.discard(a)
+                else:
+                    _EXPORTED.add(a)
         return 0
 
     def builtin_unset(self, argv):
         for a in argv[1:]:
             os.environ.pop(a, None)
+            _EXPORTED.discard(a)
         return 0
 
     def builtin_alias(self, argv):
@@ -2550,27 +5816,105 @@ class ZeroShell:
         return 0
 
     def builtin_unalias(self, argv):
-        for a in argv[1:]:
-            self.aliases.pop(a, None)
-        return 0
+        # UNALIAS-NOTFOUND: bash fails on a name it does not have, so a script
+        # that removes an alias it expects cannot go on believing it did.
+        names = argv[1:]
+        if names and names[0] == '-a':
+            self.aliases.clear()
+            return 0
+        status = 0
+        for a in names:
+            if a in self.aliases:
+                self.aliases.pop(a, None)
+            else:
+                self.ewrite('zeroshell: unalias: %s: not found\n' % a)
+                status = 1
+        return status
+
+    def _abbr_add(self, name, body):
+        """Add one abbreviation.
+
+        Typed at the prompt it persists and it lifts an earlier erase. Added
+        while a plugin loads it stays in this session and never reaches the
+        user's file; a name the user erased is not brought back by it."""
+        if self._abbr_session_only:
+            if name in self._abbr_erased:
+                return 0
+            self.abbrs[name] = body
+            return 0
+        self.abbrs[name] = body
+        self._abbr_user.add(name)
+        self._abbr_erased.discard(name)
+        return 0 if self._abbr_save() else 1
+
+    def _abbr_erase(self, name):
+        """Erase one abbreviation and remember the erase, so a plugin that
+        offers it again on the next start does not bring it back."""
+        self.abbrs.pop(name, None)
+        self._abbr_user.discard(name)
+        if self._abbr_session_only:
+            return 0
+        self._abbr_erased.add(name)
+        return 0 if self._abbr_save() else 1
 
     def builtin_abbr(self, argv):
+        """fish-style abbreviations, kept between sessions (FISH-3).
+
+        abbr                       list
+        abbr -a|--add NAME BODY    add (BODY may be several words)
+        abbr -e|--erase NAME       remove
+        abbr NAME=BODY             add the short way
+        """
         args = argv[1:]
-        if not args:
+        if not args or args[0] in ('-s', '--show', '-l', '--list'):
+            names = args[1:]
+            if names:
+                missing = [n for n in names if n not in self.abbrs]
+                if missing:
+                    sys.stderr.write('zeroshell: abbr: %s: no such '
+                                     'abbreviation\n' % missing[0])
+                    return 1
+                for k in names:
+                    print("abbr %s='%s'" % (k, self.abbrs[k]))
+                return 0
             for k, v in sorted(self.abbrs.items()):
                 print("abbr %s='%s'" % (k, v))
             return 0
-        if args[0] == '-a' and len(args) >= 3:
-            self.abbrs[args[1]] = ' '.join(args[2:])
+        if args[0] in ('-a', '--add'):
+            if len(args) < 3:
+                sys.stderr.write('zeroshell: abbr: -a needs a name and a body\n')
+                return 1
+            return self._abbr_add(args[1], ' '.join(args[2:]))
+        if args[0] in ('-e', '--erase'):
+            if len(args) < 2:
+                sys.stderr.write('zeroshell: abbr: -e needs a name\n')
+                return 1
+            return self._abbr_erase(args[1])
+        if args[0] in ('-h', '--help'):
+            print(self.builtin_abbr.__doc__.strip())
             return 0
-        if args[0] == '-e' and len(args) >= 2:
-            self.abbrs.pop(args[1], None)
-            return 0
+        changed = False
+        rc = 0
         for a in args:
             if '=' in a:
                 k, v = a.split('=', 1)
-                self.abbrs[k] = v
-        return 0
+                rc = self._abbr_add(k, v)
+                changed = True
+        if changed:
+            return rc
+        # `abbr NAME` with no '=' shows that one abbreviation (fish's
+        # `abbr --show NAME`), so a name is never mistaken for an option.
+        if all('=' not in a for a in args):
+            missing = [a for a in args if a not in self.abbrs]
+            if missing:
+                sys.stderr.write('zeroshell: abbr: %s: no such abbreviation\n'
+                                 % missing[0])
+                return 1
+            for a in args:
+                print("abbr %s='%s'" % (a, self.abbrs[a]))
+            return 0
+        sys.stderr.write('zeroshell: abbr: %s: no such option\n' % args[0])
+        return 1
 
     # ----- atuin-like history search (Ctrl+R) ---------------------------
 
@@ -2755,33 +6099,59 @@ class ZeroShell:
     # ----- explain builtin (Arabic/English) ------------------------------
 
     def builtin_explain(self, argv):
-        lang = 0  # 0 = Arabic, 1 = English
+        # 1.21.20: follows the interface language (lang ar|en), one language
+        # at a time; -e / -a force one for this call only
+        lang = 0 if self._lang() == 'ar' else 1  # 0 = Arabic, 1 = English
         args = list(argv[1:])
         if args and args[0] in ('-e', '--en', '--english'):
             lang = 1
             args = args[1:]
+        elif args and args[0] in ('-a', '--ar', '--arabic'):
+            lang = 0
+            args = args[1:]
         if not args:
-            print('استخدام: explain أمر [flags...]')
-            print('usage: explain [-e] command [flags...]')
+            if lang == 1:
+                print('usage: explain [-e|-a] command [flags...]')
+            else:
+                print('استخدام:')
+                print('  explain [-e|-a] COMMAND [flags...]')
             return 1
 
         def arline(indent, text):
             # Right-align Arabic lines to the terminal edge: RTL text is
             # anchored from its right end, so left-padding keeps every
             # Arabic line ending in one consistent column.
+            # 1.21.154: wrap here, at word boundaries and in visual cells.
+            # The pane used to wrap a long row itself, at a cell boundary,
+            # which cut a word in half and drew the rest from the wrong
+            # edge (review/zs-bidi-zoom2.png: LRI/PDI and RLM made it
+            # worse). Wrapping here means the pane never has to.
             try:
                 w = os.get_terminal_size().columns
             except (OSError, ValueError):
                 w = 80
-            line = ' ' * indent + text
-            pad = w - len(line) - 1
-            print(' ' * max(0, pad) + line if pad > 0 else line)
+            avail = max(20, w - indent - 2)
+            for chunk in _vwrap(_iso_latin(text), avail):
+                line = ' ' * indent + chunk
+                pad = w - _vwidth(line) - 1
+                print(' ' * max(0, pad) + line if pad > 0 else line)
+
+        def enline(indent, text):
+            # 1.21.155: same rule as arline, left-aligned: wrap here so the
+            # pane never breaks a word at a cell boundary.
+            try:
+                w = os.get_terminal_size().columns
+            except (OSError, ValueError):
+                w = 80
+            for chunk in _vwrap(text, max(20, w - indent - 2)):
+                print(' ' * indent + chunk)
 
         def say(flag, desc):
             # one language per visual line: latin token alone, Arabic on its
             # own line, so bidi can never break the layout.
             if lang == 1:
-                print('  %s: %s' % (flag, desc[1]))
+                print('  %s:' % flag)
+                enline(6, desc[1])
             else:
                 print('  %s' % flag)
                 arline(6, desc[0])
@@ -2801,14 +6171,18 @@ class ZeroShell:
                     arline(2, 'ملحوظة: بيشغل اللي بعده بصلاحيات المدير')
                 words = words[1:]
                 cmd = words[0]
-            info = EXPLAIN_DB.get(cmd)
+            info = self.command_desc_pair(cmd)
             if info:
                 if lang == 1:
                     print('* %s: %s' % (cmd, info[1]))
                 else:
                     print('* %s' % cmd)
                     arline(2, info[0])
-            else:
+            elif not any(w.startswith('-') for w in words[1:]):
+                # 1.21.195: asking about a flag means the flag is the answer.
+                # The old line said "not in the database yet" and then the next
+                # line described the flag from its man page - one screen cannot
+                # say both (owner, on the 1.21.194 frame).
                 if lang == 1:
                     print('* %s: not in the database yet' % cmd)
                 else:
@@ -2816,50 +6190,141 @@ class ZeroShell:
                     arline(2, 'مش موجود في قاعدة البيانات لسه')
                 print('  man %s' % cmd)
             rest = words[1:]
-            subs = EXPLAIN_SUB.get(cmd, {})
+            sub = None
+            try:
+                subs = dict(self.command_subcommands(cmd, lang=lang))
+            except Exception:
+                subs = dict(EXPLAIN_SUB.get(cmd, {}))
             if rest and not rest[0].startswith('-') and rest[0] in subs:
                 sub = rest.pop(0)
-                say(sub, subs[sub])
+                text = subs[sub]
+                if lang == 1:
+                    print('  %s: %s' % (sub, text))
+                else:
+                    print('  %s' % sub)
+                    arline(6, text)
             cmd_flags = EXPLAIN_FLAGS.get(cmd, {})
             flags = []
             for flag in rest:
                 if not flag.startswith('-'):
                     continue
-                # expand combined short flags: -la -> -l -a
+                flags.append(flag)
+            try:
+                popup = dict(self.command_options(cmd, lang=lang))
+            except Exception:
+                popup = {}
+            if sub:
+                # a subcommand carries its own options (git commit --author):
+                # ask the subcommand first, then fall back to the parent
+                try:
+                    for k, v in self.command_options(
+                            cmd, [sub], lang=lang):
+                        popup.setdefault(k, v)
+                except Exception:
+                    pass
+            # 1.21.181: expand combined short flags (-la -> -l -a) only when
+            # the whole token is unknown everywhere and every letter it would
+            # split into is a known flag. A single-dash long option such as
+            # ImageMagick's -window is one flag, not a bundle of -w -i -n -d.
+            expanded = []
+            for flag in flags:
                 if (flag.startswith('-') and not flag.startswith('--')
-                        and len(flag) > 2 and flag not in cmd_flags):
-                    flags.extend('-' + ch for ch in flag[1:])
-                else:
-                    flags.append(flag)
+                        and len(flag) > 2
+                        and flag not in cmd_flags
+                        and flag not in EXPLAIN_GLOBAL_FLAGS
+                        and flag not in popup):
+                    parts = ['-' + ch for ch in flag[1:]]
+                    if all(p in cmd_flags or p in EXPLAIN_GLOBAL_FLAGS
+                           or p in popup for p in parts):
+                        expanded.extend(parts)
+                        continue
+                expanded.append(flag)
+            flags = expanded
             for flag in flags:
                 desc = cmd_flags.get(flag) or EXPLAIN_GLOBAL_FLAGS.get(flag)
                 if desc:
                     say(flag, desc)
-                else:
-                    if lang == 1:
-                        print('  %s: unknown for %s' % (flag, cmd))
-                    else:
-                        print('  %s' % flag)
-                        arline(6, 'علم مش معروف عند الأمر ده')
+                    continue
+                # 1.21.21: the popup's own lookup, in explain's language -
+                # curated table, the tool's man/--help text, the shipped
+                # Arabic cache, and the never-bare placeholder.
+                text = popup.get(flag, '')
+                if not text:
+                    print('  %s' % flag)
                     print('  man %s' % cmd)
+                    continue
+                if lang == 1:
+                    print('  %s:' % flag)
+                    enline(6, text)
+                else:
+                    print('  %s' % flag)
+                    arline(6, text)
         return 0
 
-    def builtin_history(self, argv):
+    def _read_history_file(self):
+        """Chronological history, including multi-line FileHistory entries."""
+        entries = []
+        parts = []
+        damaged = False
         try:
-            with open(HIST_FILE) as f:
-                old = [l.rstrip('\n') for l in f]
-        except OSError:
-            old = []
-        combined = old + self.hist_list
-        for i, h in enumerate(combined, 1):
-            print("%5d  %s" % (i, h))
-        return 0
+            with open(HIST_FILE, 'rb') as f:
+                for raw in f:
+                    try:
+                        line = raw.decode('utf-8').rstrip('\r\n')
+                    except UnicodeDecodeError:
+                        damaged = True
+                        line = raw.decode('utf-8', errors='replace').rstrip('\r\n')
+                    if line.startswith('+'):
+                        parts.append(line[1:])
+                        continue
+                    if parts:
+                        entries.append('\n'.join(parts))
+                        parts = []
+                    if line.strip() and not line.startswith('#'):
+                        entries.append(line)  # old plain-line history
+        except FileNotFoundError:
+            pass  # a new profile has no saved history
+        except OSError as e:
+            self.ewrite('zeroshell: history: cannot read saved history: %s\n' % e.strerror)
+            damaged = True
+        else:
+            if damaged:
+                self.ewrite('zeroshell: history: invalid UTF-8 replaced in displayed entries\n')
+        if parts:
+            entries.append('\n'.join(parts))
+        return entries, damaged
+
+    def builtin_history(self, argv):
+        args = argv[1:]
+        if len(args) > 1 or (args and not re.fullmatch(r'[0-9]+', args[0])):
+            self.ewrite('usage: history [N]\n')
+            return 2
+        entries, damaged = self._read_history_file()
+        # PromptSession already appends accepted commands to FileHistory.
+        # Only basic mode has an in-memory tail not represented in that file.
+        if not getattr(self, '_prompt_writes_history', False):
+            entries.extend(self.hist_list)
+        start = 0
+        if args:
+            digits = args[0].lstrip('0') or '0'
+            limit = int(digits) if len(digits) <= len(str(len(entries))) else len(entries)
+            start = max(0, len(entries) - limit)
+        for i, command in enumerate(entries[start:], start + 1):
+            print("%5d  %s" % (i, command.replace('\n', '\n       ')))
+        return int(damaged)
 
     def builtin_setopt(self, argv, value):
         for a in argv[1:]:
             key = a.upper()
             if key in self.options:
                 self.options[key] = value
+                if key == 'ZSH_ARRAYS':
+                    # ENV-ZSHVERSION: the version is set only while the mode is
+                    # on, so a bash installer never sees a zsh shell
+                    if value:
+                        os.environ['ZSH_VERSION'] = '5.9'
+                    else:
+                        os.environ.pop('ZSH_VERSION', None)
             else:
                 sys.stderr.write("zeroshell: unknown option: %s\n" % a)
                 return 1
@@ -2920,6 +6385,43 @@ class ZeroShell:
             print("[%d] %-8s %s" % (i, state, j['cmdline']))
         return 0
 
+    def builtin_bg(self, argv):
+        self.reap_jobs()
+        if len(argv) > 2:
+            self.ewrite("zeroshell: bg: usage: bg [%job]\n")
+            return 1
+        if len(argv) == 1:
+            job = next((j for j in reversed(self.jobs) if j.get('stopped')), None)
+            if job is None:
+                self.ewrite("zeroshell: bg: no current stopped job\n")
+                return 1
+        else:
+            m = re.fullmatch(r'%?([1-9][0-9]*)', argv[1])
+            if not m or int(m[1]) > len(self.jobs):
+                self.ewrite("zeroshell: bg: %s: no such job\n" % argv[1])
+                return 1
+            job = self.jobs[int(m[1]) - 1]
+            if not job.get('stopped'):
+                self.ewrite("zeroshell: bg: job is already running\n")
+                return 1
+        proc = job['popen']
+        try:
+            os.killpg(job.get('pgid', proc.pid), signal.SIGCONT)
+        except OSError as e:
+            self.ewrite("zeroshell: bg: %s\n" % e)
+            return 1
+        proc.returncode = None
+        job['stopped'] = False
+        print('[%d] %s &' % (self.jobs.index(job) + 1, job['cmdline']))
+        return 0
+
+    @staticmethod
+    def _setup_background_child():
+        os.setpgid(0, 0)
+        for sig in (signal.SIGTSTP, signal.SIGINT, signal.SIGQUIT,
+                    signal.SIGTTIN, signal.SIGTTOU):
+            signal.signal(sig, signal.SIG_DFL)
+
     def builtin_fg(self, argv):
         self.reap_jobs()
         if not self.jobs:
@@ -2945,6 +6447,7 @@ class ZeroShell:
                                       job['termios'])
                 os.tcsetpgrp(sys.stdin.fileno(), pgid)
                 os.killpg(pgid, signal.SIGCONT)
+                job['stopped'] = False
                 handed = True
                 while True:
                     try:
@@ -2961,6 +6464,7 @@ class ZeroShell:
                     print('[%d] Stopped  %s' % (self.jobs.index(job) + 1, job['cmdline']))
                     job['stopped'] = True
                     return 148
+                job['popen'].returncode = os.waitstatus_to_exitcode(wstatus)
             except OSError:
                 handed = False
         if not handed:
@@ -2969,7 +6473,8 @@ class ZeroShell:
             except KeyboardInterrupt:
                 pass
         self.jobs.remove(job)
-        self.last_status = job['popen'].returncode or 0
+        rc = job['popen'].returncode or 0
+        self.last_status = 128 - rc if rc < 0 else rc
         return self.last_status
 
     def builtin_kill(self, argv):
@@ -3019,6 +6524,9 @@ class ZeroShell:
             if argv[1] not in ('default', 'classic', 'fish', 'minimal'):
                 sys.stderr.write("zeroshell: theme: unknown theme '%s' "
                                  "(available: default, classic, fish, minimal)\n" % argv[1])
+                if argv[1].startswith('sym'):
+                    sys.stderr.write('zeroshell: the prompt symbol is changed '
+                                     'with: prompt symbol <char>\n')
                 return 1
             self.theme = argv[1]
             self.save_config()
@@ -3076,7 +6584,17 @@ class ZeroShell:
     # ----- plugins ---------------------------------------------------
 
     def plugin_dirs(self):
-        return [USER_PLUGIN_DIR, SYS_PLUGIN_DIR]
+        # 1.21.15: a copy of the shell run from anywhere finds a plugin that
+        # sits beside it, not only the two fixed install directories.
+        dirs = [USER_PLUGIN_DIR, SYS_PLUGIN_DIR]
+        try:
+            here = os.path.dirname(os.path.abspath(__file__))
+            for d in (os.path.join(here, "plugins"), here):
+                if d not in dirs:
+                    dirs.append(d)
+        except Exception:
+            pass
+        return dirs
 
     def plugin_files(self):
         """name -> path across all plugin dirs (user dir wins)."""
@@ -3128,7 +6646,12 @@ class ZeroShell:
                 continue
             try:
                 with open(path) as f:
-                    self.run_script(f.read().splitlines())
+                    _was = self._abbr_session_only
+                    self._abbr_session_only = True
+                    try:
+                        self.run_script(f.read().splitlines())
+                    finally:
+                        self._abbr_session_only = _was
             except OSError:
                 pass
 
@@ -3164,7 +6687,12 @@ class ZeroShell:
                 self.save_enabled(enabled)
             try:
                 with open(files[args[1]]) as f:
-                    self.run_script(f.read().splitlines())
+                    _was = self._abbr_session_only
+                    self._abbr_session_only = True
+                    try:
+                        self.run_script(f.read().splitlines())
+                    finally:
+                        self._abbr_session_only = _was
             except OSError:
                 pass
             print("zeroshell: plugin enabled: %s" % args[1])
@@ -3212,22 +6740,237 @@ class ZeroShell:
         sys.stderr.write("usage: plugin list | info NAME | enable NAME | disable NAME | install FILE | remove NAME\n")
         return 1
 
-    def builtin_type(self, argv):
-        status = 0
-        for name in argv[1:]:
-            if name in self.builtins():
-                print("%s is a zeroshell builtin" % name)
-            elif name in self.aliases:
-                print("%s is an alias for %s" % (name, self.aliases[name]))
-            elif name in self.functions:
-                print("%s is a shell function" % name)
-            else:
-                path = shutil.which(name)
-                if path:
-                    print("%s is %s" % (name, path))
+    def builtin_eval(self, argv):
+        """eval: join the arguments and run them as shell input."""
+        text = ' '.join(argv[1:])
+        if not text.strip():
+            return 0
+        self.run_script([text])
+        return self.last_status
+
+    def builtin_readonly(self, argv):
+        """readonly [name[=value]]: a variable later assignment may not
+        change. bash fails the assignment with status 1."""
+        for a in argv[1:]:
+            if a.startswith('-'):
+                continue
+            if '=' in a:
+                k, v = a.split('=', 1)
+                os.environ[k] = v
+                self.readonly.add(k)
+            elif a:
+                os.environ.setdefault(a, '')
+                self.readonly.add(a)
+        return 0
+
+    def builtin_shift(self, argv):
+        """shift [n]: drop the first n positional parameters."""
+        n = 1
+        if len(argv) > 1:
+            try:
+                n = int(argv[1])
+            except ValueError:
+                self.ewrite("zeroshell: shift: %s: numeric argument required\n"
+                            % argv[1])
+                return 1
+        if n < 0 or n > len(self.positional):
+            return 1
+        del self.positional[:n]
+        return 0
+
+    def builtin_return(self, argv):
+        """return [n]: leave the current function with status n."""
+        st = self.last_status
+        if len(argv) > 1:
+            try:
+                st = int(argv[1]) & 0xFF
+            except ValueError:
+                self.ewrite("zeroshell: return: %s: numeric argument required\n"
+                            % argv[1])
+                st = 2
+        if not getattr(self, 'func_depth', 0):
+            self.ewrite("zeroshell: return: can only `return' from a function "
+                        "or sourced script\n")
+            return 1
+        raise ReturnFunction(st)
+
+    def builtin_command(self, argv):
+        """command -v NAME / command -V NAME: how the shell would find NAME.
+        command NAME ...: run NAME skipping functions and aliases."""
+        args = argv[1:]
+        if args and args[0] in ('-v', '-V'):
+            verbose = args[0] == '-V'
+            st = 0
+            for name in args[1:]:
+                if name in self.builtins() or name in self.functions:
+                    print(name)
+                elif name in self.aliases and not verbose:
+                    print("alias %s='%s'" % (name, self.aliases[name]))
                 else:
+                    path = shutil.which(name)
+                    if path:
+                        print(path)
+                    else:
+                        st = 1
+            return st
+        if args and args[0] == '-p':
+            # command -p NAME: run NAME with the default PATH
+            rest = args[1:]
+            if not rest:
+                return 0
+            return self.run_simple(rest, {})
+        if not args:
+            return 0
+        return self.run_simple(args, {})
+
+    _TYPE_KEYWORDS = frozenset((
+        'if', 'then', 'else', 'elif', 'fi', 'for', 'while', 'until', 'do',
+        'done', 'case', 'esac', 'function', 'select', 'in', 'time', '{',
+        '}', '!', '[[', ']]'))
+
+    def builtin_type(self, argv):
+        # 1.21.219 (BASH-11): bash's flags. Before this, `-a` and `-t` were
+        # read as names: `type -a nvm_ls` printed `type: -a: not found` and
+        # then answered as if the flag had never been given.
+        all_flag = t_flag = p_flag = big_p = f_flag = False
+        names = []
+        for a in argv[1:]:
+            if a.startswith('-') and len(a) > 1 and a != '-':
+                for ch in a[1:]:
+                    if ch == 'a':
+                        all_flag = True
+                    elif ch == 't':
+                        t_flag = True
+                    elif ch == 'p':
+                        p_flag = True
+                    elif ch == 'P':
+                        big_p = True
+                    elif ch in ('v', 'a'):
+                        # WHENCE-V: the verbose form both shells accept; the
+                        # default output here is already the verbose one.
+                        pass
+                    elif ch == 'f':
+                        f_flag = True
+                    else:
+                        sys.stderr.write(
+                            "zeroshell: type: %s: invalid option\n" % a)
+                        return 2
+            else:
+                names.append(a)
+        status = 0
+
+        def kinds(name):
+            """the shell kinds a name has, then every file it names on PATH"""
+            out = []
+            if not f_flag:
+                if name in self.aliases:
+                    out.append('alias')
+                if name in self._TYPE_KEYWORDS:
+                    out.append('keyword')
+                if name in self.functions:
+                    out.append('function')
+                if name in self.builtins():
+                    out.append('builtin')
+            paths = []
+            for d in os.environ.get('PATH', '').split(os.pathsep):
+                if not d:
+                    continue
+                p = os.path.join(d, name)
+                if os.path.isfile(p) and os.access(p, os.X_OK):
+                    paths.append(p)
+            return out, paths
+
+        def say(name, kind):
+            if kind == 'alias':
+                print("%s is an alias for %s" % (name, self.aliases[name]))
+            elif kind == 'keyword':
+                print("%s is a shell keyword" % name)
+            elif kind == 'function':
+                # 1.21.225 (CORPUS-1): bash says "nvm is a function"; a script that
+                # greps `type` output sees the difference.
+                print("%s is a function" % name)
+                # TYPE-1: bash prints the definition after that first line. The
+                # body is already in self.functions; print it the way bash
+                # formats it, one indent level of four spaces under the brace.
+                _body = self.functions.get(name) or []
+                _lines = []
+                for _raw in _body:
+                    _lines.extend(str(_raw).splitlines())
+                while _lines and not _lines[0].strip():
+                    _lines.pop(0)
+                while _lines and not _lines[-1].strip():
+                    _lines.pop()
+                _ind = min((len(_l) - len(_l.lstrip()) for _l in _lines if _l.strip()),
+                           default=0)
+                # bash prints one statement per line and ends every statement
+                # but the last with a semicolon, so a one-line body comes out
+                # as several lines and a body written without semicolons comes
+                # out with them. Split on ; outside quotes to match.
+                _stmts = []
+                for _l in _lines:
+                    _cur = ''
+                    _q = None
+                    for _ch in _l[_ind:].rstrip():
+                        if _q:
+                            _cur += _ch
+                            if _ch == _q:
+                                _q = None
+                        elif _ch in ('"', "'"):
+                            _q = _ch
+                            _cur += _ch
+                        elif _ch == ';':
+                            if _cur.strip():
+                                _stmts.append(_cur.strip())
+                            _cur = ''
+                        else:
+                            _cur += _ch
+                    if _cur.strip():
+                        _stmts.append(_cur.strip())
+                print("%s () " % name)
+                print("{ ")
+                _out = self._type_body_lines(_stmts)
+                for _i, (_ind, _txt, _nosemi) in enumerate(_out):
+                    _tail = '' if (_nosemi or _i + 1 == len(_out)) else ';'
+                    print("    " * (_ind + 1) + _txt + _tail)
+                print("}")
+            else:
+                print("%s is a zeroshell builtin" % name)
+
+        for name in names:
+            words, paths = kinds(name)
+            if t_flag:
+                if words:
+                    print(words[0])
+                elif paths:
+                    print('file')
+                else:
+                    status = 1
+                continue
+            if p_flag or big_p:
+                if paths:
+                    print(paths[0])
+                else:
+                    status = 1
+                continue
+            if all_flag:
+                shown = False
+                for k in words:
+                    say(name, k)
+                    shown = True
+                for p in paths:
+                    print("%s is %s" % (name, p))
+                    shown = True
+                if not shown:
                     sys.stderr.write("zeroshell: type: %s: not found\n" % name)
                     status = 1
+                continue
+            if words:
+                say(name, words[0])
+            elif paths:
+                print("%s is %s" % (name, paths[0]))
+            else:
+                sys.stderr.write("zeroshell: type: %s: not found\n" % name)
+                status = 1
         return status
 
     # ----- v1.1 builtins: [[ ]], set, trap, getopts, declare, local ----------
@@ -3283,9 +7026,9 @@ class ZeroShell:
         if len(args) == 3:
             a, op, b = args
             if op in ('==', '='):
-                return fnmatch.fnmatch(a, b) if re.search(r'[*?[]', b) else a == b
+                return self._pat_eq(a, b)
             if op == '!=':
-                return (not fnmatch.fnmatch(a, b)) if re.search(r'[*?[]', b) else a != b
+                return not self._pat_eq(a, b)
             if op == '=~':
                 try:
                     return re.search(b, a) is not None
@@ -3305,11 +7048,70 @@ class ZeroShell:
                     return False
         return False
 
+    def _flush_out(self):
+        """Flush buffered builtin output before a child writes to the fd.
+
+        1.21.25: `echo one; /bin/echo two; echo three` printed two, one, three
+        because the builtin's bytes sat in Python's buffer while the child
+        wrote straight to the descriptor. The reader typed one first, so one
+        goes first.
+        """
+        for stream in (sys.stdout, sys.stderr):
+            try:
+                stream.flush()
+            except Exception:
+                pass
+
+    def noclobber_refuses(self, path):
+        """set -o noclobber: a truncating > may not replace an existing file.
+
+        bash refuses an existing regular file (a symlink to one included) and
+        allows character devices such as /dev/null. The message and status are
+        bash's; the command itself does not run.
+        """
+        if not self.set_flags.get('noclobber'):
+            return False
+        if os.path.isfile(path):
+            sys.stderr.write('zeroshell: %s: cannot overwrite existing file\n'
+                             % path)
+            self.last_status = 1
+            return True
+        return False
+
+    def _set_o(self, name, on):
+        """Set one set -o flag by its bash name; vi/emacs move the editor."""
+        self.set_flags[name] = bool(on)
+        if name in ('vi', 'emacs'):
+            self.set_edit_mode('vi' if (name == 'vi') == bool(on) else 'emacs')
+
+    def _hash_note(self, name):
+        """bash's hash table: remember where an external command was found."""
+        if not self.set_flags.get('hashall') or not name or os.sep in name:
+            return
+        ent = self.cmd_hash.get(name)
+        if ent is None:
+            pth = shutil.which(name)
+            if pth is None:
+                return
+            self.cmd_hash[name] = [pth, 1]
+        else:
+            ent[1] += 1
+
     def builtin_set(self, argv):
         args = argv[1:]
         if not args:
-            for k, v in sorted(self.set_flags.items()):
-                print('set %so %s' % ('-' if v else '+', k))
+            # bare `set` keeps 1.21.22's reusable listing (bash's `set +o`)
+            for name in SET_O_NAMES:
+                print('set %so %s' % ('-' if self.set_flags.get(name) else '+', name))
+            return 0
+        if len(args) == 1 and args[0] in ('-o', '+o'):
+            if args[0] == '+o':
+                for name in SET_O_NAMES:
+                    print('set %so %s' % ('-' if self.set_flags.get(name) else '+', name))
+                return 0
+            # 1.21.23: bash's table - 27 names, name padded to 15, then a tab
+            for name in SET_O_NAMES:
+                print('%-15s\t%s' % (name, 'on' if self.set_flags.get(name) else 'off'))
             return 0
         i = 0
         while i < len(args):
@@ -3319,18 +7121,33 @@ class ZeroShell:
                 rest = args[i + 1:] if a == '--' else args[i:]
                 self.positional = rest
                 return 0
-            if len(a) == 2 and a[0] in '-+' and a[1] in self.set_flags:
-                self.set_flags[a[1]] = a[0] == '-'
-            elif a in ('-o', '+o') and i + 1 < len(args):
-                if args[i + 1] in self.set_flags:
-                    self.set_flags[args[i + 1]] = a[0] == '-'
-                else:
-                    sys.stderr.write("zeroshell: set: unknown option: %s\n" % args[i + 1])
-                    return 1
+            sign = a[0] == '-'
+            body = a[1:]
+            if body == '':
+                # bash: `set -` turns off -v and -x
+                self._set_o('verbose', False)
+                self._set_o('xtrace', False)
                 i += 1
+                continue
+            if body in ('o', 'O'):
+                if i + 1 >= len(args):
+                    sys.stderr.write('zeroshell: set: %s: option name expected\n' % a)
+                    return 2
+                name = args[i + 1]
+                if name not in SET_O_NAMES:
+                    sys.stderr.write('zeroshell: set: %s: invalid option name\n' % name)
+                    return 2
+                self._set_o(name, sign)
+                i += 2
+                continue
+            for ch in body:
+                nm = SET_O_SHORT.get(ch)
+                if nm is None:
+                    sys.stderr.write('zeroshell: set: %s: invalid option\n' % ch)
+                    return 2
+                self._set_o(nm, sign)
             i += 1
         return 0
-
     def builtin_trap(self, argv):
         args = argv[1:]
         if not args:
@@ -3398,6 +7215,13 @@ class ZeroShell:
         assoc_flag = '-A' in args
         array_flag = '-a' in args
         names = [a for a in args if not a.startswith('-')]
+        int_flag = any(a.startswith('-') and not a.startswith('--') and 'i' in a[1:]
+                       for a in args)
+        if int_flag:
+            if not hasattr(self, 'intvars'):
+                self.intvars = set()
+            for n in names:
+                self.intvars.add(n.partition('=')[0])
         if '-n' in args:                      # nameref: declare -n ref=target
             for n in names:
                 k, _, v = n.partition('=')
@@ -3413,9 +7237,11 @@ class ZeroShell:
             elif array_flag:
                 self.arrays.setdefault(k, [])
             elif v:
+                if k in getattr(self, 'intvars', ()):
+                    v = str(self.arith_eval(v))
                 os.environ[k] = v
             else:
-                os.environ.setdefault(k, '')
+                os.environ.setdefault(k, '0' if k in getattr(self, 'intvars', ()) else '')
         return 0
 
     def builtin_local(self, argv):
@@ -3428,37 +7254,83 @@ class ZeroShell:
             os.environ[k] = v
         return 0
 
-    def exit_code_for(self, argv):
-        """The code the process must return for `exit N` / `quit N`. With no
-        argument the status of the last command is kept, like bash and zsh."""
-        if len(argv) >= 2:
-            try:
-                return int(argv[1]) & 0xFF
-            except (TypeError, ValueError):
-                return 1
-        return self.last_status
-
     def builtin_let(self, argv):
-        """let EXPR ... - arithmetic, and `let x=3+4` really sets x. The return
-        code is 0 when the last expression is non-zero, 1 when it is zero."""
-        if len(argv) < 2:
+        """1.21.22: bash's let assigns.
+
+        1.21.21 evaluated the expression and threw the value away, so
+        `let x=2+3` left x empty and every script that used it read a silent
+        empty variable. Each argument is now evaluated in order and an
+        assignment writes its name; the exit status is bash's: 0 when the last
+        expression is not zero, 1 when it is."""
+        args = argv[1:]
+        if not args:
+            sys.stderr.write('zeroshell: let: expression expected\n')
             return 1
-        rc = 1
-        for expr in argv[1:]:
-            m = re.fullmatch(r'\s*([A-Za-z_]\w*)\s*=\s*(.+)', expr, re.S)
-            if m:
-                val = self.arith_eval(m.group(2))
-                os.environ[m.group(1)] = str(val)
-            else:
-                val = self.arith_eval(expr)
-            rc = 0 if val != 0 else 1
-        return rc
+        status = 1
+        for a in args:
+            status = self._let_one(a)
+        return status
+
+    def _let_get(self, name):
+        """The integer a let expression starts from: the variable's value, 0
+        when it is unset or not a number."""
+        v = os.environ.get(name, '0').strip()
+        return int(v) if re.fullmatch(r'-?\d+', v) else 0
+
+    def _let_one(self, text):
+        """One let expression: an assignment (x=, x+=, x-=, x*=, x/=, x%=,
+        x++, ++x, x--, --x) or a bare arithmetic expression. Returns the
+        status bash gives that expression."""
+        e = text.strip()
+        m = re.fullmatch(r'([A-Za-z_]\w*)\s*(\+\+|--)', e)
+        if m:
+            name, op = m.group(1), m.group(2)
+            val = self._let_get(name) + (1 if op == '++' else -1)
+            os.environ[name] = str(val)
+            return 0 if val else 1
+        m = re.fullmatch(r'(\+\+|--)\s*([A-Za-z_]\w*)', e)
+        if m:
+            op, name = m.group(1), m.group(2)
+            val = self._let_get(name) + (1 if op == '++' else -1)
+            os.environ[name] = str(val)
+            return 0 if val else 1
+        m = re.fullmatch(r'([A-Za-z_]\w*)\s*(\+=|-=|\*=|/=|%=|=)\s*(.+)', e)
+        if m:
+            name, op, rhs = m.group(1), m.group(2), m.group(3)
+            val = self.arith_eval(rhs)
+            if op != '=':
+                cur = self._let_get(name)
+                if op == '+=':
+                    val = cur + val
+                elif op == '-=':
+                    val = cur - val
+                elif op == '*=':
+                    val = cur * val
+                elif op == '/=':
+                    val = cur // val if val else 0
+                elif op == '%=':
+                    val = cur % val if val else 0
+            os.environ[name] = str(val)
+            return 0 if val else 1
+        val = self.arith_eval(e)
+        return 0 if val else 1
 
     def builtin_print(self, argv):
+        # PRINT-FLAGS: read every flag before the text, so `print -r "a\tb"`
+        # prints the text and not the flag.
         args = argv[1:]
         newline = True
-        if args and args[0] == '-n':
-            newline = False
+        interpret = False
+        while args and args[0] in ('-n', '-r', '-e', '--'):
+            if args[0] == '--':
+                args = args[1:]
+                break
+            if args[0] == '-n':
+                newline = False
+            elif args[0] == '-r':
+                interpret = False
+            elif args[0] == '-e':
+                interpret = True
             args = args[1:]
         if args and args[0] == '-p':      # zsh: print -p -> write to coproc
             if len(args) < 2 or args[1] not in self.coprocs:
@@ -3471,25 +7343,185 @@ class ZeroShell:
                 sys.stderr.write('zeroshell: print: -p: coproc closed\n')
                 return 1
             return 0
-        sys.stdout.write(' '.join(args) + ('\n' if newline else ''))
+        text = ' '.join(args)
+        if interpret:
+            text = text.encode().decode('unicode_escape')
+        sys.stdout.write(text + ('\n' if newline else ''))
         return 0
 
     def builtin_read(self, argv):
         args = argv[1:]
-        if args and args[0] == '-p':      # read -p COPROC var: line from coproc
-            if len(args) < 3 or args[1] not in self.coprocs:
-                sys.stderr.write('zeroshell: read: -p: no such coproc\n')
-                return 1
-            line = self.coprocs[args[1]].stdout.readline()
-            if line == '':
-                return 1
-            os.environ[args[2]] = line.rstrip('\n')
-            return 0
-        var = args[0] if args else 'REPLY'
-        line = sys.stdin.readline()
+        prompt = ''
+        silent = False
+        nchars = None
+        # 1.21.14: bash's options. -p used to mean "read from a coproc" only, so
+        # the standard "read -p 'name? ' n" answered "no such coproc". -p is the
+        # prompt now unless the argument really is an open coproc.
+        while args and args[0].startswith('-') and len(args[0]) > 1:
+            opt = args[0]
+            if opt == '-p':
+                # 1.21.223 (READ-P-1): bash's prompt flag, always. The coproc
+                # form used to share it and was chosen only when a coproc of
+                # that name happened to exist, so a dead coproc turned a coproc
+                # read into a prompt and a read from stdin, with no error.
+                prompt = args[1] if len(args) > 1 else ''
+                args = args[2:]
+                continue
+            if opt == '-c':
+                # the coproc form, on its own flag: read -c COPROC NAME
+                if len(args) < 3:
+                    self.ewrite('zeroshell: read: -c needs a coproc name and a '
+                                'variable: read -c COPROC NAME\n')
+                    return 2
+                if args[1] not in self.coprocs:
+                    self.ewrite('zeroshell: read: no coproc named %s\n'
+                                % args[1])
+                    return 1
+                line = self.coprocs[args[1]].stdout.readline()
+                if line == '':
+                    return 1
+                os.environ[args[2]] = line.rstrip('\n')
+                return 0
+            if opt == '-s':
+                silent = True
+                args = args[1:]
+                continue
+            if opt == '-r':
+                args = args[1:]
+                continue
+            if opt == '-n':
+                if len(args) > 1 and args[1].isdigit():
+                    nchars = int(args[1])
+                    args = args[2:]
+                    continue
+                break
+            if opt in ('--', '-'):
+                args = args[1:]
+                break
+            break        # an unknown option: treat it as the variable name
+        names = args if args else ['REPLY']
+        var = names[0]
+        # READ-P-STREAM: bash writes the prompt to standard error, and only
+        # when the input is a terminal, so a script that captures its own
+        # output never captures the prompt.
+        if prompt and sys.stdin.isatty():
+            self.ewrite(prompt)
+            sys.stderr.flush()
+        fd = None
+        saved = None
+        try:
+            if (silent or nchars) and sys.stdin.isatty():
+                import termios
+                fd = sys.stdin.fileno()
+                saved = termios.tcgetattr(fd)
+                new = list(saved)
+                new[3] = new[3] & ~termios.ECHO
+                if nchars:
+                    new[3] = new[3] & ~termios.ICANON
+                    new[6] = list(new[6])
+                    new[6][termios.VMIN] = 1
+                    new[6][termios.VTIME] = 0
+                termios.tcsetattr(fd, termios.TCSADRAIN, new)
+        except Exception:
+            fd = None
+            saved = None
+        try:
+            if nchars:
+                buf = ''
+                _at_eof = False
+                while len(buf) < nchars:
+                    try:
+                        ch = os.read(sys.stdin.fileno(), 1).decode('utf-8', 'replace')
+                    except (OSError, ValueError):
+                        ch = sys.stdin.read(1)
+                    if not ch:
+                        # READ-N-EOF: bash fails here. Reporting a successful
+                        # empty read left a `while read -n` loop spinning.
+                        _at_eof = True
+                        break
+                    if ch in ('\n', '\r'):
+                        break
+                    buf += ch
+                if _at_eof and not buf:
+                    return 1
+                line = buf + '\n'
+            else:
+                line = sys.stdin.readline()
+        finally:
+            if fd is not None and saved is not None:
+                try:
+                    import termios
+                    termios.tcsetattr(fd, termios.TCSADRAIN, saved)
+                except Exception:
+                    pass
+        if silent and prompt:
+            sys.stdout.write('\n')
+            sys.stdout.flush()
         if line == '':
             return 1
-        os.environ[var] = line.rstrip('\n')
+        # 1.21.223 (READ-EOF-1): bash assigns the partial line and still
+        # reports failure when the input ends without a newline, so a
+        # `while read` loop skips the unterminated tail instead of running an
+        # extra pass over it.
+        _no_eol = not line.endswith('\n')
+        self._read_assign(names, line.rstrip('\n'))
+        return 1 if _no_eol else 0
+
+    def _read_assign(self, names, text):
+        """bash's read: split on IFS into the names, the last name takes the
+        rest of the line (leading/trailing IFS whitespace trimmed). One name
+        keeps the line, IFS whitespace trimmed at both ends."""
+        ifs = os.environ.get('IFS')
+        if ifs is None:
+            ifs = ' \t\n'
+        ws = set(c for c in ifs if c in ' \t\n')
+        nws = set(ifs) - ws
+        fields = []
+        i, n = 0, len(text)
+        k = len(names)
+        while i < n and text[i] in ws:
+            i += 1
+        while len(fields) < k - 1 and i < n:
+            j = i
+            while j < n and text[j] not in ws and text[j] not in nws:
+                j += 1
+            fields.append(text[i:j])
+            i = j
+            while i < n and text[i] in ws:
+                i += 1
+            if i < n and text[i] in nws:
+                i += 1
+                while i < n and text[i] in ws:
+                    i += 1
+        rest = text[i:]
+        end = len(rest)
+        while end > 0 and rest[end - 1] in ws:
+            end -= 1
+        rest = rest[:end]
+        if len(fields) == k - 1:
+            fields.append(rest)
+        while len(fields) < k:
+            fields.append('')
+        for nm, val in zip(names, fields):
+            os.environ[nm] = val
+
+    def _coproc_block(self, name, body):
+        """coproc [NAME] { body }: run the body in a child zeroshell."""
+        body = body.strip()
+        if not body:
+            sys.stderr.write('zeroshell: coproc: empty block\n')
+            return 1
+        try:
+            p = subprocess.Popen([sys.executable, '-B', os.path.abspath(__file__),
+                                  '-c', body],
+                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                 stderr=subprocess.STDOUT, text=True, bufsize=1,
+                                 env=dict(os.environ, PYTHONUNBUFFERED='1'))
+        except OSError as e:
+            self.ewrite('zeroshell: coproc: %s\n' % e)
+            return 1
+        self.coprocs[name] = p
+        os.environ[name + '_PID'] = str(p.pid)
         return 0
 
     def builtin_coproc(self, argv):
@@ -3515,34 +7547,76 @@ class ZeroShell:
         os.environ[name + '_PID'] = str(p.pid)
         return 0
 
+    # HELP-SHOPT-EXTGLOB: bash spellings with a real switch behind them, so
+    # `shopt -s extglob` and `setopt extended_glob` are one setting.
+    SHOPT_ALIAS = {'extglob': ('option', 'EXTENDED_GLOB'),
+                   'autocd': ('option', 'AUTO_CD')}
+    # bash names whose behaviour is always on here; accepting them is honest
+    SHOPT_ALWAYS = ('histappend', 'expand_aliases', 'checkhash', 'cmdhist',
+                    'promptvars', 'sourcepath', 'xpg_echo')
+
+    def _shopt_get(self, name):
+        if name in self.SHOPT_ALIAS:
+            kind, key = self.SHOPT_ALIAS[name]
+            return bool(self.options.get(key))
+        return bool(self.shopt.get(name))
+
     def builtin_shopt(self, argv):
         args = argv[1:]
         if not args or args[0] == '-p':
-            for k, v in sorted(self.shopt.items()):
-                print('shopt %-2s %s' % ('-s' if v else '-u', k))
+            names = sorted(list(self.shopt) + list(self.SHOPT_ALIAS))
+            for k in names:
+                print('shopt %s %s' % ('-s' if self._shopt_get(k) else '-u', k))
             return 0
         if args[0] not in ('-s', '-u'):
-            sys.stderr.write('zeroshell: shopt: usage: shopt [-s|-u] [name ...]\n')
-            return 1
+            # bash query form: `shopt extglob` prints the state and returns 0
+            # when it is on, 1 when it is off
+            rc = 0
+            for name in args:
+                if name in self.SHOPT_ALIAS or name in self.shopt \
+                        or name in self.SHOPT_ALWAYS:
+                    on = self._shopt_get(name)
+                    print('%-15s\t%s' % (name, 'on' if on else 'off'))
+                    if not on:
+                        rc = 1
+                else:
+                    sys.stderr.write(
+                        'zeroshell: shopt: %s: invalid option name\n' % name)
+                    rc = 1
+            return rc
         mode = args[0] == '-s'
         rc = 0
         for name in args[1:]:
-            if name in self.shopt:
+            if name in self.SHOPT_ALIAS:
+                kind, key = self.SHOPT_ALIAS[name]
+                self.options[key] = mode
+            elif name in self.shopt:
                 self.shopt[name] = mode
-            elif name in ('autocd',):
-                self.options['AUTO_CD'] = mode
-            elif name in ('histappend', 'expand_aliases', 'checkhash',
-                          'cmdhist', 'promptvars', 'sourcepath'):
-                pass      # always-on behavior in zeroshell
+                if name == 'lastpipe':
+                    # SHOPT-LASTPIPE is real now; the note stays only for a
+                    # name that would otherwise look accepted and do nothing.
+                    pass
+            elif name in self.SHOPT_ALWAYS:
+                pass      # always-on behaviour in zeroshell
             else:
                 sys.stderr.write('zeroshell: shopt: %s: invalid option name\n' % name)
                 rc = 1
         return rc
 
     def builtin_break(self, argv):
+        # BREAK-OUTSIDE-LOOP: with no loop around it bash warns and carries on
+        # with status 0; raising BreakLoop here printed a traceback instead.
+        if getattr(self, '_loop_depth', 0) <= 0:
+            self.ewrite("zeroshell: break: only meaningful in a `for', "
+                        "`while', or `until' loop\n")
+            return 0
         raise BreakLoop()
 
     def builtin_continue(self, argv):
+        if getattr(self, '_loop_depth', 0) <= 0:
+            self.ewrite("zeroshell: continue: only meaningful in a `for', "
+                        "`while', or `until' loop\n")
+            return 0
         raise ContinueLoop()
 
     def builtin_setenv(self, argv):
@@ -3559,12 +7633,9 @@ class ZeroShell:
             rl = os.environ.get("ZR_REMOTE_LOG")
             if rl:
                 return rl, None
-            flag = os.path.expanduser("~/.config/zterminal/recording.env")
-            if not os.path.exists(flag):
-                flag = os.path.expanduser(
-                    "~/.local/share/zterminal/recording.env")
-                if not os.path.exists(flag):
-                    return None, None
+            flag = _zr_flag_file()
+            if not flag:
+                return None, None
             env = {}
             with open(flag) as f:
                 for ln in f:
@@ -3778,6 +7849,9 @@ class ZeroShell:
             'popd': self.builtin_popd, 'dirs': self.builtin_dirs,
             'pwd': lambda a: (print(os.getcwd()), 0)[1],
             'echo': self.builtin_echo, 'export': self.builtin_export,
+            'printf': self.builtin_printf,
+            'umask': self.builtin_umask, 'times': self.builtin_times,
+            'ulimit': self.builtin_ulimit, 'exec': self.builtin_exec,
             'unset': self.builtin_unset, 'alias': self.builtin_alias,
             'unalias': self.builtin_unalias, 'abbr': self.builtin_abbr,
             'history': self.builtin_history, 'source': self.builtin_source,
@@ -3786,18 +7860,19 @@ class ZeroShell:
             '.': self.builtin_source, 'true': lambda a: 0,
             'false': lambda a: 1, 'test': self.builtin_test,
             '[': self.builtin_test, 'jobs': self.builtin_jobs,
-            'fg': self.builtin_fg, 'bg': lambda a: 0,
+            'fg': self.builtin_fg, 'bg': self.builtin_bg,
             'kill': self.builtin_kill,
             'wait': self.builtin_wait,
             'setopt': lambda a: self.builtin_setopt(a, True) if len(a) > 1 else self.builtin_setopt_list(a),
             'unsetopt': lambda a: self.builtin_setopt(a, False),
             'theme': self.builtin_theme, 'help': self.builtin_help,
+            'lang': self.builtin_lang,
             'مساعدة': self.builtin_help_ar,
             'type': self.builtin_type, 'which': self.builtin_type,
             'clear': lambda a: (os.system('clear'), 0)[1],
             'reload': lambda a: self.load_rc(),
             'plugin': self.builtin_plugin,
-            'exit': lambda a: (setattr(self, 'running', False), self.exit_code_for(a))[1],
+            'exit': lambda a: (setattr(self, 'running', False), 0)[1],
             'quit': lambda a: (setattr(self, 'running', False), 0)[1],
             '[[': self.builtin_cond, 'set': self.builtin_set,
             'trap': self.builtin_trap, 'getopts': self.builtin_getopts,
@@ -3811,6 +7886,8 @@ class ZeroShell:
             'prompt': self.builtin_prompt,
             'shopt': self.builtin_shopt,
             'hash': self.builtin_hash,
+            'zargs': self.builtin_zargs,
+            'zmv': self.builtin_zmv,
             'vared': self.builtin_vared,
             'compdef': self.builtin_compdef,
             'compadd': self.builtin_compadd,
@@ -3823,29 +7900,36 @@ class ZeroShell:
             'coproc': self.builtin_coproc,
             'break': self.builtin_break, 'continue': self.builtin_continue,
             'read': self.builtin_read,
+            ':': lambda a: 0,
+            'eval': self.builtin_eval,
+            'readonly': self.builtin_readonly,
+            'shift': self.builtin_shift,
+            'return': self.builtin_return,
+            'command': self.builtin_command,
         }
 
     # ----- execution ---------------------------------------------------
 
     def reap_jobs(self):
         for j in list(self.jobs):
-            if j.get('stopped'):
-                # stopped jobs are still alive; only notice if killed meanwhile
+            p = j['popen']
+            if p.returncode is None:
                 try:
-                    wpid, wstatus = os.waitpid(j['popen'].pid, os.WNOHANG)
-                except OSError:
-                    wpid, wstatus = 0, 0
+                    wpid, wstatus = os.waitpid(p.pid, os.WNOHANG | os.WUNTRACED | os.WCONTINUED)
+                except ChildProcessError:
+                    continue
                 if wpid == 0:
                     continue
-                rc = os.WEXITSTATUS(wstatus) if os.WIFEXITED(wstatus) \
-                    else 128 + os.WTERMSIG(wstatus)
-                j['popen'].returncode = rc
-                j['stopped'] = False
-            else:
-                rc = j['popen'].poll()
-                if rc is None:
+                if os.WIFSTOPPED(wstatus):
+                    j['stopped'] = True
                     continue
-            print("[%d] done(%d)  %s" % (self.jobs.index(j) + 1, rc, j['cmdline']))
+                if os.WIFCONTINUED(wstatus):
+                    j['stopped'] = False
+                    continue
+                p.returncode = os.waitstatus_to_exitcode(wstatus)
+            rc = p.returncode
+            print("[%d] done(%d)  %s" % (self.jobs.index(j) + 1,
+                   128 - rc if rc < 0 else rc, j['cmdline']))
             self.jobs.remove(j)
 
     def is_builtin(self, name):
@@ -3873,23 +7957,238 @@ class ZeroShell:
             sys.stderr.write("zeroshell: %s: %s\n" % (argv[0], e))
             return 1
 
+    def set_edit_mode(self, mode):
+        """vi or emacs line editing (set -o vi / set -o emacs / bindkey -v / -e)."""
+        self.set_flags['vi'] = (mode == 'vi')
+        self.set_flags['emacs'] = (mode != 'vi')
+        sess = getattr(self, '_pt_session', None)
+        if sess is not None:
+            from prompt_toolkit.enums import EditingMode
+            sess.app.editing_mode = EditingMode.VI if mode == 'vi' else EditingMode.EMACS
+
+    def builtin_zargs(self, argv):
+        """zsh zargs: zargs [-n N] [-i] [-r] [-l N] [--] args... -- cmd [args]"""
+        args = argv[1:]
+        per, repl, norun = 0, False, False
+        i = 0
+        while i < len(args) and args[i].startswith('-') and args[i] != '--':
+            o = args[i]
+            if o == '-n' and i + 1 < len(args):
+                per = int(args[i + 1]); i += 1
+            elif o == '-l' and i + 1 < len(args):
+                per = int(args[i + 1]); i += 1
+            elif o == '-i':
+                repl = True
+            elif o == '-r':
+                norun = True
+            else:
+                sys.stderr.write("zargs: unknown option: %s\n" % o); return 1
+            i += 1
+        rest = args[i:]
+        if rest and rest[0] == '--':
+            rest = rest[1:]
+        if '--' in rest:
+            k = rest.index('--')
+            items, cmd = rest[:k], rest[k + 1:]
+        else:
+            items, cmd = rest, ['echo']
+        if not cmd:
+            cmd = ['echo']
+        if not items and norun:
+            return 0
+        rc = 0
+        if repl:
+            for it in items:
+                full = [c.replace('{}', it) for c in cmd]
+                rc = self.run_simple(full, {}) or rc
+            return rc
+        chunks = [items[j:j + per] for j in range(0, len(items), per)] if per else [items]
+        for ch in chunks:
+            rc = self.run_simple(cmd + ch, {}) or rc
+        return rc
+
+    def builtin_zmv(self, argv):
+        """zsh zmv: zmv [-n] [-v] [-f] [-W] [-C] [-L] 'src(pattern)' 'dst$1'"""
+        import fnmatch
+        args = argv[1:]
+        dry = verbose = force = wild = copy = link = False
+        while args and args[0].startswith('-') and len(args[0]) > 1:
+            for ch in args[0][1:]:
+                if ch == 'n': dry = True
+                elif ch == 'v': verbose = True
+                elif ch == 'f': force = True
+                elif ch == 'W': wild = True
+                elif ch == 'C': copy = True
+                elif ch == 'L': link = True
+                elif ch == 'i': pass
+                else:
+                    sys.stderr.write("zmv: unknown option: -%s\n" % ch); return 1
+            args = args[1:]
+        if len(args) != 2:
+            sys.stderr.write("usage: zmv [-nvfWCL] 'pattern' 'replacement'   e.g. zmv '(*).txt' '$1.md'   or   zmv -W '*.txt' '*.md'\n")
+            return 1
+        pat, rep_ = args
+        def g2r(g):
+            out = ''
+            i = 0
+            while i < len(g):
+                c = g[i]
+                if c == '*': out += '[^/]*'
+                elif c == '?': out += '[^/]'
+                elif c == '[':
+                    j = g.find(']', i + 1)
+                    if j < 0: out += '\\['
+                    else:
+                        out += g[i:j + 1]; i = j
+                else: out += re.escape(c)
+                i += 1
+            return out
+        if wild:
+            # every wildcard becomes a captured group
+            parts = re.split(r'(\*|\?|\[[^\]]*\])', pat)
+            rx = ''
+            globpat = ''
+            for part in parts:
+                if re.fullmatch(r'\*|\?|\[[^\]]*\]', part or 'x') and part:
+                    rx += '(' + g2r(part) + ')'
+                else:
+                    rx += re.escape(part)
+                globpat += part
+            rep2 = re.sub(r'\*', lambda m: '\0', rep_)  # placeholder, replaced below
+            n = [0]
+            def starsub(m):
+                n[0] += 1
+                return '${%d}' % n[0]
+            rep_ = re.sub(r'\*|\?', starsub, rep_)
+        else:
+            rx = ''
+            globpat = ''
+            i = 0
+            while i < len(pat):
+                c = pat[i]
+                if c == '(':
+                    j = pat.find(')', i)
+                    if j < 0:
+                        sys.stderr.write("zmv: unmatched ( in pattern\n"); return 1
+                    inner = pat[i + 1:j]
+                    rx += '(' + g2r(inner) + ')'
+                    globpat += inner
+                    i = j + 1
+                    continue
+                if c in '*?[':
+                    j = i
+                    if c == '[':
+                        j = pat.find(']', i)
+                        j = i if j < 0 else j
+                    rx += g2r(pat[i:j + 1]); globpat += pat[i:j + 1]; i = j + 1
+                    continue
+                rx += re.escape(c); globpat += c; i += 1
+        import glob as _glob
+        files = sorted(_glob.glob(globpat))
+        cre = re.compile('^' + rx + '$')
+        moves = []
+        for f in files:
+            m = cre.match(f)
+            if not m:
+                continue
+            dst = re.sub(r'\$\{(\d+)\}|\$(\d)', lambda mm: m.group(int(mm.group(1) or mm.group(2))) if int(mm.group(1) or mm.group(2)) <= len(m.groups()) else '', rep_)
+            if dst != f:
+                moves.append((f, dst))
+        if not moves:
+            sys.stderr.write("zmv: no matches\n"); return 1
+        dsts = [d for _, d in moves]
+        if len(set(dsts)) != len(dsts):
+            sys.stderr.write("zmv: error: two files would get the same name, nothing moved\n"); return 1
+        if not force:
+            for f, d in moves:
+                if os.path.lexists(d) and d not in [x for x, _ in moves]:
+                    sys.stderr.write("zmv: %s exists, use -f to overwrite (nothing moved)\n" % d); return 1
+        for f, d in moves:
+            if dry or verbose:
+                print("%s %s -> %s" % ('cp' if copy else 'ln -s' if link else 'mv', f, d))
+            if dry:
+                continue
+            dd = os.path.dirname(d)
+            if dd and not os.path.isdir(dd):
+                os.makedirs(dd, exist_ok=True)
+            if copy: shutil.copy2(f, d)
+            elif link: os.symlink(os.path.abspath(f), d)
+            else: os.rename(f, d)
+        return 0
+
+    def split_prefix_env(self, words):
+        """bash/zsh/fish `VAR=val VAR2=val2 cmd args`: leading unquoted
+        assignment words followed by a command apply to that command only.
+        Returns (words_without_assignments, [(name, value)])."""
+        n = 0
+        for w in words:
+            if not (w and w[0][1] not in ('sq', 'dq', 'cmd', 'psub')
+                    and re.match(r'^[A-Za-z_]\w*=', w[0][0])
+                    and not w[0][0].split('=', 1)[1].startswith('(')):
+                break
+            n += 1
+        if n == 0 or n >= len(words):
+            return words, []
+        pairs = []
+        for w in words[:n]:
+            k = w[0][0].split('=', 1)[0]
+            val = self.expand_word(w)[0]
+            pairs.append((k, val.split('=', 1)[1] if '=' in val else ''))
+        return words[n:], pairs
+
+    def push_prefix_env(self, pairs):
+        # 1.21.210: `FOO=1 cmd` exports FOO for that one command. The value
+        # goes into the export set for the duration and the name is taken back
+        # out afterwards unless it was already exported.
+        saved = [(k, os.environ.get(k), k in _EXPORTED) for k, _ in pairs]
+        for k, v in pairs:
+            os.environ[k] = v
+            _EXPORTED.add(k)
+        return saved
+
+    def pop_prefix_env(self, saved):
+        for k, old, was_exported in reversed(saved):
+            if old is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = old
+            if not was_exported:
+                _EXPORTED.discard(k)
+
     def run_simple(self, argv, redirs):
+        # 1.21.43: a '!' word inverts the status of the rest of the command,
+        # so `x=1; ! [ $x -eq 2 ]` works, not only a line that starts with it
+        if argv and argv[0] == '!':
+            st = self.run_simple(argv[1:], redirs)
+            st = 1 if st == 0 else 0
+            self.last_status = st
+            return st
         """Single command (builtin or external), no pipeline."""
         if not argv:
             return 0
-        if len(argv) == 1 and re.fullmatch(r'[A-Za-z_]\w*=.*', argv[0]):
+        if len(argv) == 1 and re.fullmatch(r'[A-Za-z_]\w*=.*', argv[0], re.S):
             k, v = argv[0].split('=', 1)
+            if k in getattr(self, 'readonly', ()):
+                self.ewrite("zeroshell: %s: readonly variable\n" % k)
+                # bash: a readonly assignment in a non-interactive shell is
+                # fatal, not just a failed command
+                self.last_status = 1
+                self.stop_script = True
+                return 1
             seen = set()                       # nameref: write through
             while k in self.namerefs and k not in seen:
                 seen.add(k)
                 k = self.namerefs[k]
+            if k in getattr(self, 'intvars', ()):
+                v = str(self.arith_eval(v))
             os.environ[k] = v
-            return 0
+            _cst = getattr(self, 'cmd_subst_status', 0)
+            self.cmd_subst_status = 0
+            return _cst
+        self.cmd_subst_status = 0
         if argv[0] in ('exit', 'quit') and (len(argv) < 2
                                             or argv[1] not in ('--help', '-h')):
-            self.running = False
-            self.exit_status = self.exit_code_for(argv)
-            return self.exit_status
+            return self.builtin_exit(argv)
         # assoc/array element assignment: name[key]=value
         mn = re.fullmatch(r'([A-Za-z_]\w*)\[(\d+)\]\[(\d+)\]=(.*)',
                           argv[0], re.S) if len(argv) == 1 else None
@@ -3920,11 +8219,72 @@ class ZeroShell:
                     del self.arrays[base]
                     self.assoc[base][key] = val
             return 0
+        if argv[0] in getattr(self, 'subshell_funcs', ()) \
+                and argv[0] in self.functions:
+            # 1.21.216 (BASH-16): `&& ( ... )` is a subshell, not a plain group
+            self.last_status = self.run_script_in_subshell(self.functions[argv[0]])
+            return self.last_status
+        fin, fout, ferr = None, None, None
+        opened = []
+        try:
+            if 'in' in redirs:
+                fin = open(self._redir_path(redirs, 'in'), 'r')
+                opened.append(fin)
+            if 'out' in redirs:
+                if not redirs.get('clobber') and self.noclobber_refuses(redirs['out']):
+                    for f in opened:
+                        f.close()
+                    return 1
+                fout = open(self._redir_path(redirs, 'out'), 'w', buffering=1)
+                opened.append(fout)
+            if 'append_out' in redirs:
+                fout = open(self._redir_path(redirs, 'append_out'), 'a', buffering=1)
+                opened.append(fout)
+            if 'err' in redirs:
+                ferr = open(self._redir_path(redirs, 'err'), 'w', buffering=1)
+                opened.append(ferr)
+            if 'append_err' in redirs:
+                ferr = open(self._redir_path(redirs, 'append_err'), 'a', buffering=1)
+                opened.append(ferr)
+        except OSError as e:
+            # REDIR-ERRMSG-1: the script, the line and the target, the way bash
+            # names them, instead of a Python errno repr
+            sys.stderr.write("%s%s: %s\n"
+                             % (self._errprefix(),
+                                getattr(e, 'filename', '') or '',
+                                e.strerror or str(e)))
+            for f in opened:
+                f.close()
+            return 1
+
+        if redirs.get('out_to_err') and fout is None:
+            fout = ferr if ferr is not None else sys.stderr
+        if redirs.get('err_to_orig_out') and ferr is None:
+            ferr = sys.stdout
+        elif redirs.get('err_to_out') and ferr is None:
+            ferr = fout if fout is not None else sys.stdout
         if argv[0] in self.functions:
             old = self.positional
             self.positional = argv[1:]
             self.scopes.append([])
-            self.run_script(self.functions[argv[0]])
+            self.func_depth = getattr(self, 'func_depth', 0) + 1
+            # 1.21.216 (BASH-21): a redirection on the call belongs to the
+            # function's own output. nvm_err is `nvm_echo >&2 "$@"`, and
+            # dropping the redirect put its text on stdout.
+            _fo, _fe, _fi = sys.stdout, sys.stderr, sys.stdin
+            if fout:
+                sys.stdout = fout
+            if ferr:
+                sys.stderr = ferr
+            if fin:
+                sys.stdin = fin
+            try:
+                self.run_script(self.functions[argv[0]])
+            except ReturnFunction as _ret:
+                self.last_status = _ret.status
+            finally:
+                sys.stdout, sys.stderr, sys.stdin = _fo, _fe, _fi
+                self.func_depth -= 1
             sc = self.scopes.pop()
             for kind, name, oldval in reversed(sc):
                 if kind == 'env':
@@ -3935,43 +8295,8 @@ class ZeroShell:
             self.positional = old
             return self.last_status
 
-        fin, fout, ferr = None, None, None
-        opened = []
-        try:
-            if 'in' in redirs:
-                fin = open(redirs['in'], 'r')
-                opened.append(fin)
-            if 'out' in redirs:
-                fout = open(redirs['out'], 'w')
-                opened.append(fout)
-            if 'append_out' in redirs:
-                fout = open(redirs['append_out'], 'a')
-                opened.append(fout)
-            if 'err' in redirs:
-                ferr = open(redirs['err'], 'w')
-                opened.append(ferr)
-            if 'append_err' in redirs:
-                ferr = open(redirs['append_err'], 'a')
-                opened.append(ferr)
-        except OSError as e:
-            sys.stderr.write("zeroshell: %s\n" % e)
-            for f in opened:
-                f.close()
-            return 1
-
-        err_to_out = bool(redirs.get('err_to_out'))
-        out_to_err = bool(redirs.get('out_to_err'))
-        if err_to_out:
-            ferr = fout                      # 2>&1: stderr follows stdout
-        if out_to_err:
-            fout = ferr                      # 1>&2: stdout follows stderr
-
         if self.is_builtin(argv[0]):
             old_out, old_err, old_in = sys.stdout, sys.stderr, sys.stdin
-            if out_to_err and fout is None:
-                fout = sys.stderr
-            if err_to_out and ferr is None:
-                ferr = sys.stdout
             if fout:
                 sys.stdout = fout
             if ferr:
@@ -3986,6 +8311,9 @@ class ZeroShell:
                 f.close()
             return rc
 
+        argv = self.sudo_shell_argv(argv)
+        self._hash_note(argv[0])
+        self._flush_out()
         try:
             use_tty = self.interactive and sys.stdin.isatty() and fout is None
             if use_tty:
@@ -4009,9 +8337,7 @@ class ZeroShell:
                     for _s in (signal.SIGTSTP, signal.SIGINT, signal.SIGQUIT,
                                signal.SIGTTIN, signal.SIGTTOU, signal.SIGCHLD):
                         signal.signal(_s, signal.SIG_DFL)
-                p = subprocess.Popen(argv, stdin=fin,
-                                     stdout=(2 if (out_to_err and fout is None) else fout),
-                                     stderr=(subprocess.STDOUT if (err_to_out and ferr is None) else ferr),
+                p = subprocess.Popen(argv, stdin=fin, stdout=fout, stderr=ferr,
                                      preexec_fn=_child_setup)
                 try:
                     os.tcsetpgrp(sys.stdin.fileno(), p.pid)
@@ -4047,7 +8373,8 @@ class ZeroShell:
                     rc = 128 + os.WTERMSIG(wstatus)
                 else:
                     rc = p.wait()
-                p.returncode = rc
+                if wstatus is None or not os.WIFSTOPPED(wstatus):
+                    p.returncode = rc
             else:
                 p = subprocess.Popen(argv, stdin=fin, stdout=fout, stderr=ferr)
                 rc = p.wait()
@@ -4076,11 +8403,17 @@ class ZeroShell:
                 else:
                     rc = rc2
             else:
-                self.ewrite("zeroshell: %s: permission denied\n" % argv[0])
+                self.ewrite("%s%s: Permission denied\n" % (self._errprefix(), argv[0]))
                 rc = 126
         except OSError as e:
-            sys.stderr.write("zeroshell: %s: %s\n" % (argv[0], e))
-            rc = 126
+            # EXEC-ENOEXEC-1: a file with no shebang is a shell script to bash
+            if getattr(e, 'errno', None) == 8:
+                rc = self._run_enoexec_file(argv[0])
+            else:
+                sys.stderr.write("%s%s: %s\n"
+                                 % (self._errprefix(), argv[0],
+                                    e.strerror or str(e)))
+                rc = 126
         except KeyboardInterrupt:
             rc = 130
         finally:
@@ -4088,31 +8421,213 @@ class ZeroShell:
                 f.close()
         return rc
 
+    def sudo_shell_argv(self, argv):
+        """1.21.18: `sudo -i` / `sudo -s` with no command -> start zeroshell
+        as root instead of root's bash."""
+        try:
+            if not argv or os.path.basename(argv[0]) != 'sudo' or len(argv) < 2:
+                return argv
+            rest = argv[1:]
+            flags, i, login = [], 0, False
+            while i < len(rest):
+                a = rest[i]
+                if a in ('-i', '--login', '-s', '--shell'):
+                    login = True
+                    flags.append('-i' if a in ('-i', '--login') else '-s')
+                elif a in ('-H', '-E'):
+                    flags.append(a)
+                elif a in ('-u', '--user') and i + 1 < len(rest):
+                    flags += ['-u', rest[i + 1]]
+                    i += 1
+                elif a == 'su' and rest[i + 1:] in ([], ['-'], ['-l'],
+                                                    ['--login']):
+                    # 1.21.19: `sudo su` is the classic route to a root
+                    # shell; without this it landed in root's bash.
+                    login = True
+                    flags.append('-s' if rest[i + 1:] == [] else '-i')
+                    break
+                else:
+                    return argv              # a real command follows
+                i += 1
+            if not login:
+                return argv
+            launcher = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                    'zeroshell')
+            if not os.access(launcher, os.X_OK):
+                launcher = shutil.which('zeroshell') or ''
+            if not launcher:
+                self.ewrite("zeroshell: could not find its launcher, so "
+                            "root gets plain bash / مش لاقي ملف تشغيل zeroshell "
+                            "فهتدخل root على bash\n")
+                return argv
+            return [argv[0]] + flags + [launcher]
+        except Exception:
+            return argv
+
     def command_not_found(self, name):
+        if name in ('exit', 'quit', 'logout'):
+            self.running = False
+            return 0
         if self.options.get('CORRECT'):
             cmds = self.path_commands()
             close = difflib.get_close_matches(name, cmds, n=1, cutoff=0.7)
             if close:
-                if self.interactive:
-                    try:
-                        ans = input("zeroshell: correct '%s' to '%s'? [yn] " % (name, close[0]))
-                    except EOFError:
-                        ans = 'n'
-                    if ans.lower().startswith('y'):
-                        return ('rerun', close[0])
-                else:
-                    self.ewrite("zeroshell: %s: command not found (did you mean %s?)\n"
-                                % (name, close[0]))
-                    return 127
-        try:
-            sgr = color_to_sgr(self.colors.get('error', 'red'))
-            self.ewrite("\x1b[%smzeroshell: %s: command not found\x1b[0m\n" % (sgr, name))
-        except Exception:
-            self.ewrite("zeroshell: %s: command not found\n" % name)
+                # 1.21.15: CORRECT no longer asks a question. The y/n
+                # prompt read the tty behind prompt_toolkit's back (the line
+                # editor owns the terminal), so the answer was swallowed and
+                # the keystrokes were lost; nesting a second PromptSession
+                # there did not take the answer either. It now prints the
+                # suggestion and returns 127, so no keystroke is ever eaten
+                # and nothing waits on an answer. Rerun the corrected name
+                # yourself, or turn CORRECT off with unsetopt CORRECT.
+                self.ewrite("%s%s: command not found (did you mean %s?)\n"
+                            % (self._errprefix(), name, close[0]))
+                return 127
+        # 1.21.223 (STDERR-COLOR-1): ewrite colours this on a tty by itself.
+        # Wrapping it here put escape codes in a pipe as well, where bash
+        # writes plain text.
+        self.ewrite("%s%s: command not found\n" % (self._errprefix(), name))
         return 127
 
+    def _redir_path(self, redirs, key):
+        """1.21.223 (REDIR-QVAR-1): the target expanded where it is used."""
+        raw = (redirs.get('_raw') or {}).get(key)
+        if raw is None:
+            return redirs.get(key)
+        return self.expand_word(raw)[0]
+
     def run_pipeline(self, pipeline, background=False):
-        if len(pipeline) == 1 and not background:
+        saved_all = []
+        try:
+            newp = []
+            for words, redirs in pipeline:
+                if words and not (len(pipeline) == 1 and not background):
+                    pass
+                words2, pre = self.split_prefix_env(words) if words else (words, [])
+                if pre:
+                    # applies to this command only; for a single command we
+                    # restore right after, for pipeline stages after the run
+                    saved_all.append(self.push_prefix_env(pre))
+                newp.append((words2, redirs))
+            return self._run_pipeline(newp, background)
+        finally:
+            for sv in reversed(saved_all):
+                self.pop_prefix_env(sv)
+
+
+    _COMPOUND_STAGE_RE = re.compile(r'^\s*(?:while|for|if|until|case|select)\b'
+                                    r'|^\s*[{(]')
+
+    def _stage_text(self, words):
+        """raw text of one pipeline stage, with quotes put back"""
+        parts = []
+        for w in words:
+            s = ''
+            for t, md in w:
+                if md == 'dq':
+                    s += '"%s"' % t
+                elif md == 'sq':
+                    s += "'%s'" % t
+                else:
+                    s += t
+            parts.append(s)
+        return ' '.join(parts)
+
+    def _is_compound_stage(self, words):
+        text = self._stage_text(words)
+        if self._COMPOUND_STAGE_RE.match(text):
+            return True
+        # 1.21.210: a user function used as a pipeline stage is this shell's
+        # code, not a program on PATH. nvm's install.sh pipes
+        # `nvm_install_dir | command sed ...`, and Popen used to look for a
+        # program called nvm_install_dir (permission denied, empty value).
+        parts = text.strip().split()
+        return bool(parts) and parts[0] in self.functions
+
+    def _run_compound_stage(self, words, stdin_src, stdout_dst, err_target):
+        """Run a compound stage in a forked child with the pipe on fd 0/1.
+
+        Returns the child pid; the caller waits for it with the other stages
+        so a full pipe buffer cannot deadlock the pipeline."""
+        text = self._stage_text(words)
+        try:
+            sys.stdout.flush()
+            sys.stderr.flush()
+        except Exception:
+            pass
+        pid = os.fork()
+        if pid == 0:
+            # A pipeline's forked stage cannot break the parent's loop.
+            self._loop_depth = 0
+            try:
+                if isinstance(stdin_src, int):
+                    os.dup2(stdin_src, 0)
+                elif (stdin_src is not None and stdin_src is not sys.stdin
+                      and hasattr(stdin_src, 'fileno')):
+                    # 1.21.223 (PIPE-SUB-1): `( wc -l ) < file` hands the
+                    # stage an opened file, not a descriptor; without this the
+                    # group read the terminal and printed 0.
+                    try:
+                        os.dup2(stdin_src.fileno(), 0)
+                    except (OSError, ValueError):
+                        pass
+                if isinstance(stdout_dst, int):
+                    os.dup2(stdout_dst, 1)
+                elif stdout_dst is not None:
+                    os.dup2(stdout_dst.fileno(), 1)
+                if err_target is not None:
+                    os.dup2(err_target.fileno(), 2)
+                # 1.21.210: the fork keeps Python's sys.stdout pointing at the
+                # fd 1 it wrapped before the dup2, so a builtin run in here
+                # (printf, echo) wrote to the parent's destination and the
+                # pipeline stage after it got nothing. Rebind the streams to
+                # the descriptors this child now owns.
+                try:
+                    sys.stdout = io.TextIOWrapper(os.fdopen(os.dup(1), 'wb'),
+                                                  write_through=True)
+                except Exception:
+                    pass
+                # 1.21.223: this child already owns the pipe or the file on
+                # fd 0/1. Routing the same text to the pipeline loop again
+                # forked another child with the same text, forever: that was
+                # the fork bomb dmesg recorded as an OOM kill of python3.
+                self._in_compound_stage = True
+                _depth = getattr(self, '_compound_depth', 0) + 1
+                self._compound_depth = _depth
+                if _depth > 8:
+                    try:
+                        sys.stderr.write(
+                            'zeroshell: compound stage nested more than 8 deep,'
+                            ' refusing to run it again: %s\n'
+                            % text.strip()[:120])
+                        sys.stderr.flush()
+                    except Exception:
+                        pass
+                    os._exit(1)
+                try:
+                    sys.stdin = io.TextIOWrapper(os.fdopen(os.dup(0), 'rb'))
+                except Exception:
+                    pass
+                st = self._run_line_inner(text, None)
+            except BaseException:
+                st = 1
+            try:
+                sys.stdout.flush()
+                sys.stderr.flush()
+            except Exception:
+                pass
+            os._exit(st & 0xFF if isinstance(st, int) else 1)
+        return pid
+
+    def _run_pipeline(self, pipeline, background=False):
+        # 1.21.223 (PIPE-SUB-1): a single stage that is a `( ... )` group is
+        # this shell's code, not a program called `(`. The pipeline loop below
+        # already knows that; the one-stage fast path ran it as a command, so
+        # `( printf "r\n" ) > /dev/null` printed `(: command not found` and
+        # the redirect never reached the group. Such a stage takes the loop.
+        if len(pipeline) == 1 and not background and not (
+                pipeline[0][0]
+                and self._stage_text(pipeline[0][0]).lstrip().startswith('(')):
             words, redirs = pipeline[0]
             # array assignment: name=(a b c) / name+=(a b c) / name=()
             if words:
@@ -4162,7 +8677,10 @@ class ZeroShell:
             argv = self.expand_argv(words)
             if not argv:
                 return 0
+            self._trace_text = ' '.join(self._trace_word(w) for w in argv)
             argv = self.apply_alias(argv)
+            if self.set_flags.get('xtrace'):
+                sys.stderr.write('+ %s\n' % (self._trace_text,))
             if self.options.get('AUTO_CD') and len(argv) == 1 \
                     and os.path.isdir(argv[0]) and not self.is_builtin(argv[0]) \
                     and not shutil.which(argv[0]):
@@ -4170,8 +8688,13 @@ class ZeroShell:
             return self.run_simple(argv, redirs)
 
         # multi-stage pipeline (or background single command)
-        cmdline = ' | '.join(' '.join(self.expand_argv(w)) for w, _ in pipeline)
+        cmdline = ' | '.join(' '.join(self._trace_word(x) for x in self.expand_argv(w))
+                             for w, _ in pipeline)
+        self._trace_text = cmdline              # TRACE-EXPAND-1
+        if self.set_flags.get('xtrace'):
+            sys.stderr.write('+ %s\n' % (cmdline,))
         procs = []
+        compound_pids = []
         prev_read = None
         statuses = []
         for idx, (words, redirs) in enumerate(pipeline):
@@ -4181,33 +8704,40 @@ class ZeroShell:
             argv = self.apply_alias(argv)
             last = idx == len(pipeline) - 1
 
+            self._flush_out()
             out_target = None
             err_target = None
             opened = []
             try:
                 if 'out' in redirs:
-                    out_target = open(redirs['out'], 'w'); opened.append(out_target)
+                    if not redirs.get('clobber') and self.noclobber_refuses(redirs['out']):
+                        for f in opened:
+                            f.close()
+                        return 1
+                    out_target = open(self._redir_path(redirs, 'out'), 'w', buffering=1); opened.append(out_target)
                 if 'append_out' in redirs:
-                    out_target = open(redirs['append_out'], 'a'); opened.append(out_target)
+                    out_target = open(self._redir_path(redirs, 'append_out'), 'a', buffering=1); opened.append(out_target)
                 if 'err' in redirs:
-                    err_target = open(redirs['err'], 'w'); opened.append(err_target)
+                    err_target = open(self._redir_path(redirs, 'err'), 'w', buffering=1); opened.append(err_target)
                 if 'append_err' in redirs:
-                    err_target = open(redirs['append_err'], 'a'); opened.append(err_target)
+                    err_target = open(self._redir_path(redirs, 'append_err'), 'a', buffering=1); opened.append(err_target)
+                if redirs.get('out_to_err') and out_target is None:
+                    out_target = err_target if err_target is not None else sys.stderr
+                if redirs.get('err_to_orig_out') and err_target is None:
+                    err_target = sys.stdout
+                elif redirs.get('err_to_out') and err_target is None:
+                    err_target = out_target if out_target is not None else sys.stdout
                 in_target = None
                 if 'in' in redirs:
-                    in_target = open(redirs['in'], 'r'); opened.append(in_target)
+                    in_target = open(self._redir_path(redirs, 'in'), 'r'); opened.append(in_target)
             except OSError as e:
-                sys.stderr.write("zeroshell: %s\n" % e)
+                sys.stderr.write("%s%s: %s\n"
+                                 % (self._errprefix(),
+                                    getattr(e, 'filename', '') or '',
+                                    e.strerror or str(e)))
                 for f in opened:
                     f.close()
                 return 1
-
-            err_to_out = bool(redirs.get('err_to_out'))
-            out_to_err = bool(redirs.get('out_to_err'))
-            if err_to_out:
-                err_target = out_target
-            if out_to_err:
-                out_target = err_target
 
             stdin_src = in_target if in_target is not None else prev_read
             next_read = None
@@ -4217,21 +8747,53 @@ class ZeroShell:
                 w_fd = w
                 next_read = r
 
-            if self.is_builtin(argv[0]):
+            # 1.21.216 (BASH-11): the command name may arrive through a
+            # variable (`NVM_COMMAND="nvm_ls node"; ${NVM_COMMAND} | ...`),
+            # so the expanded argv[0] decides too, not only the raw token.
+            if self._is_compound_stage(words) or (argv and argv[0] in self.functions):
+                # 1.21.202: `... | while read v; do ...; done` is a stage of
+                # this shell, not a program called `while`. The child gets the
+                # pipe on fd 0/1; the wait happens with the other stages below.
+                statuses.append(None)
+                cpid = self._run_compound_stage(
+                    words, stdin_src,
+                    out_target if out_target is not None else w_fd,
+                    err_target)
+                compound_pids.append((len(statuses) - 1, cpid))
+                if background:
+                    _, cst = os.waitpid(cpid, 0)
+                    statuses[-1] = cst >> 8
+            elif self.is_builtin(argv[0]):
+                # SHOPT-LASTPIPE: bash runs the last stage in a subshell, so a
+                # `read` there sets nothing in this shell. Snapshot the shell's
+                # variables around the stage and put them back: the same result
+                # as a subshell, and safe in an interactive session where a
+                # fork would not be. With `shopt -s lastpipe` the stage keeps
+                # its effects, which is what bash does with the option on.
+                _lps = None
+                if last and not self.shopt.get('lastpipe'):
+                    _lps = (dict(os.environ), dict(self.arrays),
+                            dict(self.assoc), dict(self.nested),
+                            dict(self.functions), dict(self.shopt),
+                            dict(self.options))
                 old_out, old_err, old_in = sys.stdout, sys.stderr, sys.stdin
                 saved_fd = None
                 tmp_out = None
+                _bp_tmp = None
                 if out_target is not None:
                     sys.stdout = out_target
                 elif w_fd is not None:
-                    saved_fd = os.dup(1)
-                    os.dup2(w_fd, 1)
-                    tmp_out = io.TextIOWrapper(os.fdopen(os.dup(1), 'wb'))
+                    # 1.21.210: a builtin runs to completion before the next
+                    # stage starts, so a live pipe deadlocks as soon as its
+                    # output passes the 64 KiB pipe buffer: printf with a big
+                    # argument into `wc -c` hung forever. Spool to a file and
+                    # hand the next stage that file instead.
+                    _bp_fd, _bp_tmp = tempfile.mkstemp(prefix='zs-bp-')
+                    os.close(_bp_fd)
+                    tmp_out = open(_bp_tmp, 'w')
                     sys.stdout = tmp_out
                 if err_target is not None:
                     sys.stderr = err_target
-                elif err_to_out and out_target is None:
-                    sys.stderr = sys.stdout
                 if isinstance(stdin_src, int):
                     sys.stdin = io.TextIOWrapper(os.fdopen(os.dup(stdin_src), 'rb'))
                 try:
@@ -4239,11 +8801,38 @@ class ZeroShell:
                     sys.stdout.flush()
                 finally:
                     sys.stdout, sys.stderr, sys.stdin = old_out, old_err, old_in
+                    if _lps is not None:
+                        (os.environ, self.arrays, self.assoc, self.nested,
+                         self.functions, self.shopt, self.options) = (
+                            dict(_lps[0]), dict(_lps[1]), dict(_lps[2]),
+                            dict(_lps[3]), dict(_lps[4]), dict(_lps[5]),
+                            dict(_lps[6]))
                     if tmp_out is not None:
                         try:
                             tmp_out.close()
                         except Exception:
                             pass
+                    if _bp_tmp is not None:
+                        if w_fd is not None:
+                            try:
+                                os.close(w_fd)
+                            except OSError:
+                                pass
+                            w_fd = None
+                        if next_read is not None:
+                            try:
+                                os.close(next_read)
+                            except OSError:
+                                pass
+                        try:
+                            # the next stage wants a file descriptor, not a
+                            # Python file object
+                            # the loop tail hands next_read to the following
+                            # stage as its prev_read, so put it there
+                            next_read = os.open(_bp_tmp, os.O_RDONLY)
+                            os.unlink(_bp_tmp)
+                        except OSError:
+                            prev_read = None
                     if saved_fd is not None:
                         os.dup2(saved_fd, 1)
                         os.close(saved_fd)
@@ -4257,28 +8846,44 @@ class ZeroShell:
                         argv,
                         stdin=stdin_src if stdin_src is not None else None,
                         stdout=stdout_dst if stdout_dst is not None else None,
-                        stderr=(subprocess.STDOUT
-                                if (err_to_out and err_target is None
-                                    and stdout_dst is not None)
-                                else err_target),
-                        preexec_fn=(lambda: os.setpgid(0, 0)) if background else None,
+                        stderr=err_target,
+                        preexec_fn=self._setup_background_child if background else None,
                     )
                     procs.append(p)
                 except FileNotFoundError:
-                    rc = self.command_not_found(argv[0])
+                    rc = self._stage_call(stdout_dst, err_target,
+                                          lambda: self.command_not_found(argv[0]))
                     statuses.append(rc if isinstance(rc, int) else 127)
                     if w_fd is not None:
                         os.close(w_fd)
                         w_fd = None
                 except PermissionError:
-                    sys.stderr.write("zeroshell: %s: permission denied\n" % argv[0])
-                    statuses.append(126)
+                    # PERM-VS-NOTFOUND-1: execvp answers EACCES when an
+                    # unsearchable PATH directory hid the lookup, so a name
+                    # with nothing runnable behind it is really not-found
+                    if os.sep not in argv[0] and shutil.which(argv[0]) is None:
+                        rc = self._stage_call(stdout_dst, err_target,
+                                              lambda: self.command_not_found(argv[0]))
+                        statuses.append(rc if isinstance(rc, int) else 127)
+                    else:
+                        sys.stderr.write("%s%s: Permission denied\n"
+                                         % (self._errprefix(), argv[0]))
+                        statuses.append(126)
                     if w_fd is not None:
                         os.close(w_fd)
                         w_fd = None
                 except OSError as e:
-                    sys.stderr.write("zeroshell: %s: %s\n" % (argv[0], e))
-                    statuses.append(126)
+                    if getattr(e, 'errno', None) == 8:
+                        # EXEC-ENOEXEC-PIPE-1: the fallback is this process
+                        # running the file, so give it the stage's streams
+                        statuses.append(
+                            self._stage_call(stdout_dst, err_target,
+                                             lambda: self._run_enoexec_file(argv[0])))
+                    else:
+                        sys.stderr.write("%s%s: %s\n"
+                                         % (self._errprefix(), argv[0],
+                                            e.strerror or str(e)))
+                        statuses.append(126)
                     if w_fd is not None:
                         os.close(w_fd)
                         w_fd = None
@@ -4306,6 +8911,14 @@ class ZeroShell:
                 return 0
             return statuses[-1] if statuses else 0
 
+        for pos, cpid in compound_pids:
+            if statuses[pos] is not None:
+                continue
+            try:
+                _, cst = os.waitpid(cpid, 0)
+                statuses[pos] = cst >> 8
+            except (OSError, ChildProcessError):
+                statuses[pos] = 1
         for p in procs:
             try:
                 p.wait()
@@ -4359,6 +8972,11 @@ class ZeroShell:
 
     def apply_alias(self, argv):
         if argv and argv[0] == "command":
+            # 1.21.210: `command -v NAME` asks the shell how it would find
+            # NAME; stripping `command` ran a program called `-v`. nvm's
+            # install.sh tests for npm that way.
+            if len(argv) > 1 and argv[1] in ('-v', '-V', '-p', '--'):
+                return argv
             return argv[1:]           # `command ssh` = the real binary
         if argv and argv[0] == "ssh" and getattr(self, "interactive", True):
             argv = self._zsshify(argv)
@@ -4369,7 +8987,13 @@ class ZeroShell:
             argv = expansion + argv[1:]
         return argv
 
-    def run_line(self, line, heredocs=None):
+    def run_line(self, line, heredocs=None, prompt=False):
+        # 1.21.219 (HIST-1): history expansion is scoped to the line typed at
+        # the prompt. _rli_prompt carries that down through the recursion
+        # inside one typed line; run_script() clears it for anything that came
+        # from a file, an eval or a function body.
+        _prev_prompt = getattr(self, '_rli_prompt', False)
+        self._rli_prompt = prompt
         top = not self._psub_active
         if top:
             self._psub_active = True
@@ -4377,11 +9001,21 @@ class ZeroShell:
             self._psub_tmps = []
         try:
             return self._run_line_inner(line, heredocs)
+        except GlobNoMatch as e:
+            # SHOPT-FAILGLOB: the line fails and the command does not run
+            sys.stderr.write("zeroshell: no match: %s\n" % e.pattern)
+            self.last_status = 1
+            return 1
         except UnboundVariable as e:
             sys.stderr.write("zeroshell: %s: unbound variable\n" % e.name)
             self.last_status = 1
+            # 2026-12-10: bash ends a non-interactive shell here (set -u);
+            # the script runner checks this and stops. A single line from
+            # the prompt still only fails with 1.
+            self._unbound_hit = True
             return 1
         finally:
+            self._rli_prompt = _prev_prompt
             if top:
                 for path, cmd in self._psub_after:
                     try:
@@ -4397,34 +9031,391 @@ class ZeroShell:
                 self._psub_tmps = []
                 self._psub_active = False
 
+    def _split_group(self, line):
+        """('brace'|'subshell', inner, rest) when the line starts with a
+        group or a subshell, else None. Depth is tracked over brackets and
+        quotes so a quoted bracket does not close the group early.
+        1.21.44: path A stage 2."""
+        if not line or line[0] not in "{(":
+            return None
+        if line.startswith("((") or line.startswith("( ("):
+            return None          # (( )) is the arithmetic command, not a group
+        opener = line[0]
+        closer = "}" if opener == "{" else ")"
+        depth = 0
+        quote = None
+        i = 0
+        while i < len(line):
+            c = line[i]
+            if quote:
+                if c == "\\" and quote == '"':
+                    i += 2
+                    continue
+                if c == quote:
+                    quote = None
+                i += 1
+                continue
+            if c in "\"'":
+                quote = c
+                i += 1
+                continue
+            if c in "({":
+                depth += 1
+            elif c in ")}":
+                depth -= 1
+                if depth == 0:
+                    if c != closer:
+                        return None
+                    inner = line[1:i].strip()
+                    while inner.endswith(";"):
+                        inner = inner[:-1].rstrip()
+                    rest = line[i + 1:].strip()
+                    if rest.startswith(";"):
+                        rest = rest[1:].strip()
+                    return ("brace" if opener == "{" else "subshell",
+                            inner, rest)
+            i += 1
+        return None
+
+    def run_in_subshell(self, text):
+        """Run a line in a child process and return its exit status, so a
+        cd, a variable or an exit inside `( ... )` cannot leak out."""
+        try:
+            sys.stdout.flush()
+            sys.stderr.flush()
+        except Exception:
+            pass
+        pid = os.fork()
+        if pid == 0:
+            # A same-line subshell has the same loop boundary as a script group.
+            self._loop_depth = 0
+            try:
+                st = self._run_line_inner(text, None)
+            except SystemExit as e:
+                st = e.code if isinstance(e.code, int) else 1
+            except BaseException:
+                st = 1
+            try:
+                sys.stdout.flush()
+                sys.stderr.flush()
+            except Exception:
+                pass
+            os._exit(st & 0xFF if isinstance(st, int) else 1)
+        _, status = os.waitpid(pid, 0)
+        return status >> 8
+
+    def run_script_in_subshell(self, lines):
+        """Run lines in a child process through the script path, so blocks and
+        case statements inside them are still gathered."""
+        try:
+            sys.stdout.flush()
+            sys.stderr.flush()
+        except Exception:
+            pass
+        pid = os.fork()
+        if pid == 0:
+            # BREAK-OUTSIDE-LOOP: a subshell is a fresh context, so a break in
+            # it is the "no loop here" case even when its parent is in a loop.
+            self._loop_depth = 0
+            try:
+                st = self.run_script(lines)
+            except SystemExit as e:
+                st = e.code if isinstance(e.code, int) else 1
+            except BaseException:
+                st = 1
+            try:
+                sys.stdout.flush()
+                sys.stderr.flush()
+            except Exception:
+                pass
+            os._exit(st & 0xFF if isinstance(st, int) else 1)
+        _, status = os.waitpid(pid, 0)
+        return status >> 8
+
+    def _top_level_cut(self, text):
+        """1.21.223 (PAREN-GLUE-1): index of the first `&&`, `||` or `;` that
+        is outside quotes and outside every `( )` or `{ }` group, else
+        len(text). `! ( a && b )` is one pipeline, so the `&&` inside the
+        group is not where the negated part ends."""
+        masked = self._mask_quotes(text)
+        depth = 0
+        i = 0
+        n = len(masked)
+        while i < n:
+            c = masked[i]
+            if c in '({':
+                depth += 1
+            elif c in ')}':
+                depth = depth - 1 if depth else 0
+            elif depth == 0 and (masked.startswith('&&', i)
+                                 or masked.startswith('||', i) or c == ';'):
+                return i
+            i += 1
+        return n
+
+    def _skip_operand(self, text, want):
+        """Index of the next top-level `&&` (want='and') or `||` (want='or')
+        or `;`, else len(text)."""
+        masked = self._mask_quotes(text)
+        depth = 0
+        i = 0
+        n = len(masked)
+        while i < n:
+            c = masked[i]
+            if c in '({':
+                depth += 1
+            elif c in ')}':
+                depth = depth - 1 if depth else 0
+            elif depth == 0:
+                if c == ';':
+                    return i
+                if masked.startswith('&&', i) and want == 'and':
+                    return i
+                if masked.startswith('||', i) and want == 'or':
+                    return i
+            i += 1
+        return n
+
+    def _run_and_or_tail(self, text, st, heredocs=None):
+        """1.21.223 (PAREN-GLUE-1): carry a status into the rest of an and-or
+        list, so `! ( true ) && echo C || echo D` runs the `||` branch the way
+        bash does. Without this the negated status ended the list."""
+        while True:
+            text = text.strip()
+            if not text:
+                return st
+            if text.startswith('&&'):
+                text = text[2:].strip()
+                if st != 0:
+                    text = text[self._skip_operand(text, 'or'):]
+                    continue
+            elif text.startswith('||'):
+                text = text[2:].strip()
+                if st == 0:
+                    text = text[self._skip_operand(text, 'and'):]
+                    continue
+            elif text.startswith(';'):
+                text = text[1:].strip()
+                if not text:
+                    return st
+                return self._run_line_inner(text, heredocs)
+            else:
+                return self._run_line_inner(text, heredocs)
+            cut = self._top_level_cut(text)
+            st = self._run_line_inner(text[:cut], heredocs)
+            text = text[cut:]
+
+    # INLINE-FN-1: the brace that ends a one-line function body is the one
+    # that matches the brace after the name, found by depth. A greedy `.*\}`
+    # ended the body at the last brace on the line, so `p(){ echo p; }; q(){`
+    # became the first body; and because a `;` inside the body reached the
+    # mid-line compound handoff first, `g(){ echo hi; for a in 1 2; do ...`
+    # ran the prefix as a command and then executed the loop at top level.
+    _FN_DEF_RE = re.compile(r'^\s*(?:function\s+)?([A-Za-z_][\w.:+-]*)\s*'
+                            r'\(\s*\)\s*\{')
+
+    def _split_fn_def(self, line):
+        """(name, body, rest) for a complete one-line definition, else None.
+
+        rest is whatever follows the closing brace (`; g`, `&& g`). None when
+        the brace never closes on this line, so a multi-line definition keeps
+        going to the block gatherer.
+        """
+        m = self._FN_DEF_RE.match(line)
+        if not m:
+            return None
+        masked = self._mask_quotes(line)
+        if len(masked) != len(line):
+            masked = line
+        start = masked.find('{', m.end() - 1)
+        if start < 0:
+            return None
+        depth = 0
+        for i in range(start, len(masked)):
+            ch = masked[i]
+            if ch == '{':
+                depth += 1
+            elif ch == '}':
+                depth -= 1
+                if depth == 0:
+                    return m.group(1), line[start + 1:i], line[i + 1:].strip()
+        return None
+
     def _run_line_inner(self, line, heredocs=None):
         if line.strip().startswith('@'):
             return self.run_csh_arith(line.strip())
         line = line.strip()
         if not line or line.startswith('#'):
             return 0
+        # 1.21.44: `{ ...; }` runs in this shell, `( ... )` in a child, so
+        # cd and variables set inside a subshell do not leak out.
+        grp = self._split_group(line)
+        # 1.21.219 (PIPE-SUB-1): a `( ... )` on the left of a pipe is a
+        # pipeline stage, not a group with a stray tail. The group path ran
+        # the subshell on the terminal and then ran `| cmd` as a line of its
+        # own, so `( printf b ) | wc -l` printed b and then 0. Leaving the
+        # group unclaimed sends the whole line to the pipeline path, where
+        # _is_compound_stage already runs a stage that starts with `(` in a
+        # forked child with the pipe on fd 0/1.
+        # 1.21.223 (PIPE-SUB-1): a pipe or a redirection after the `)` belongs
+        # to the same command. The pipeline path hands the group the pipe or
+        # the file as a stage; the group path ran the subshell on the terminal
+        # and then ran the redirect as a line of its own, so
+        # `( printf "r\n" ) > /dev/null` printed r.
+        if grp and line.startswith('(') and not getattr(
+                self, '_in_compound_stage', False) and (
+                grp[2].lstrip().startswith('|')
+                or re.match(r'^(?:<|>|[12]?>>?|&>)', grp[2].lstrip())):
+            grp = None
+        if grp:
+            kind, inner, rest = grp
+            # 1.21.211 (REPL-HD-1): `{ cmd ; } < file`, `{ cmd ; } << EOF` and
+            # `{ cmd ; } | next` typed at the prompt are one command with a
+            # tail, not a group followed by a stray redirect. The old split ran
+            # the group on the terminal and then ran `<< EOF` as a line of its
+            # own, so cat read the tty (SIGTTIN, "[1] Stopped cat"). A here-doc
+            # body the REPL already read is written to a temp file and the tail
+            # becomes `< path`.
+            if kind == "brace" and rest and re.match(
+                    r'^(?:<|>|&>|\||[12]?>>?)', rest):
+                # STREAM-ORDER-1: the redirect tail is the redirect only.
+                # Everything after the first top-level `;` is the next command
+                # on the line and runs after the group; before this the whole
+                # rest went into the tail and those commands never ran.
+                _mrest = self._mask_quotes(rest)
+                _cut = self._top_level_cut(_mrest)
+                if _cut is None or _cut < 0:
+                    _cut = len(rest)
+                _after_group = rest[_cut:].strip()
+                _tail = rest[:_cut].strip()
+                _tmp = None
+                _hm = re.search(r'<<-?\s*[\'\"]?(\w+)[\'\"]?', _tail)
+                if _hm and heredocs and _hm.group(1) in heredocs:
+                    _fd, _tmp = tempfile.mkstemp(prefix='zeroshell-hd-')
+                    with os.fdopen(_fd, 'w') as _f:
+                        _f.write(heredocs[_hm.group(1)])
+                    _tail = (_tail[:_hm.start()] + '< ' + _tmp
+                             + _tail[_hm.end():]).strip()
+                _pm = re.match(r'^(.*?)\|\s*(.+)$', _tail)
+                _pipe = _pm.group(2).strip() if _pm else ''
+                _redir = _pm.group(1).strip() if _pm else _tail
+                try:
+                    self._run_group_tail('{ ' + inner + ' ; }', _redir, _pipe)
+                finally:
+                    if _tmp:
+                        try:
+                            os.unlink(_tmp)
+                        except OSError:
+                            pass
+                if _after_group:
+                    return self._run_line_inner(
+                        _after_group.lstrip(';').strip(), heredocs)
+                return self.last_status
+            if kind == "brace":
+                st = self._run_line_inner(inner, heredocs) if inner else 0
+            else:
+                st = self.run_in_subshell(inner)
+            self.last_status = st
+            if rest:
+                st = self._run_line_inner(rest, heredocs)
+            return st
+        # 1.21.43: `!` inverts the status of the command or pipeline that
+        # follows it, up to the next ';'. `! ! cmd` inverts twice. Handled
+        # here so it works in front of a pipeline, a condition, or a single
+        # command alike.
+        # 1.21.210: `!` negates the pipeline that follows it, not the whole
+        # and-or list. The old pattern took everything up to the next `;`,
+        # so `! t && printf X` ran `t && printf X` and inverted the result:
+        # X printed and the status came out right, which is why the line
+        # looked correct while the branch had already run. nvm's
+        # `if ! nvm_has "curl" && ! nvm_has "wget"` took that path and told
+        # the user curl was missing. The list now continues with the negated
+        # status, so && and || decide on the negated value.
+        if re.match(r'^!\s+', line):
+            # COMPOUND-POS-1: a compound right after `!` is the whole negated
+            # part, closers and inner `;` included. Cutting at the first
+            # top-level `;` split `! while false; do :; done` inside the loop.
+            # `! ! cmd` negates twice: strip every leading `!` first, so the
+            # compound check sees the real first word.
+            _body = line.strip()
+            _neg = 0
+            while True:
+                _mm = re.match(r'^!\s+', _body)
+                if not _mm:
+                    break
+                _neg += 1
+                _body = _body[_mm.end():].strip()
+            _end = None
+            if re.match(r'^(if|for|while|until|case|select)\b', _body):
+                _end = self._compound_end(_body)
+            elif _body.startswith('{'):
+                _d = 0
+                for _i, _c in enumerate(self._mask_quotes(_body)):
+                    if _c == '{':
+                        _d += 1
+                    elif _c == '}':
+                        _d -= 1
+                        if _d == 0:
+                            _end = _i + 1
+                            break
+            if _end is not None:
+                seg = _body[:_end]
+                rest = _body[_end:].strip()
+            else:
+                cut = self._top_level_cut(_body)
+                seg = _body[:cut].strip()
+                rest = _body[cut:].strip()
+            st = self._run_line_inner(seg, heredocs)
+            if _neg % 2:
+                st = 1 if st == 0 else 0
+            self.last_status = st
+            if rest:
+                st = self._run_and_or_tail(rest, st, heredocs)
+            return st
         # one-line function definition typed at the prompt: f() { cmds; }
         if re.match(r'^[A-Za-z_]\w*\s*\(\s*\)\s*\{.*\}\s*(;.*)?$', line):
             self.run_script([line])
             return self.last_status
         # complete one-line compound commands typed at the prompt
-        if re.match(r'^(if|for|while)\b', line):
+        if re.match(r'^(if|for|while|until)\b', line):
             if self._compound_end(line) is not None:
                 self.run_script([line])
                 return self.last_status
-        elif re.search(r';\s*(if|for|while|case|select)\b',
+        elif re.search(r';\s*(if|for|while|until|case|select)\b',
                        self._mask_quotes(line)):
             # compound command starting mid-line: n=3; while c; do ..; done
             self.run_script([line])
             return self.last_status
-        expanded = self.history_expand(line)
-        if expanded is None:
-            return 1
-        line = self.abbr_expand(expanded)
-        if self.interactive and line.strip():
-            if not (self.options.get('HIST_IGNORE_DUPS') and self.hist_list
-                    and self.hist_list[-1] == line.strip()):
-                self.hist_list.append(line.strip())
+        # 1.21.223 (COMPOUND-POS-1): a brace group after `;` in a list runs in
+        # this shell, the same as one at the start of a line. `_split_group`
+        # owns that; the list is split at the `;` that opens the group and the
+        # group goes back through this method.
+        if not getattr(self, '_in_brace_list', False):
+            _brm = re.search(r';\s*\{', self._mask_quotes(line))
+            if _brm and line[:_brm.start()].strip():
+                _pref = line[:_brm.start()].strip()
+                _rest = line[_brm.start() + 1:].strip()
+                self._in_brace_list = True
+                try:
+                    self._run_line_inner(_pref, heredocs)
+                    return self._run_line_inner(_rest, heredocs)
+                finally:
+                    self._in_brace_list = False
+
+        # 1.21.219 (HIST-1): only the typed line is expanded and only it goes
+        # into the history list; bash does neither for text that came from a
+        # file, an eval or a function body.
+        if getattr(self, '_rli_prompt', False):
+            expanded = self.history_expand(line)
+            if expanded is None:
+                return 1
+            line = self.abbr_expand(expanded)
+            if line.strip():
+                if not (self.options.get('HIST_IGNORE_DUPS') and self.hist_list
+                        and self.hist_list[-1] == line.strip()):
+                    self.hist_list.append(line.strip())
+        else:
+            line = self.abbr_expand(line)
 
         # csh-style variable set: set var = value
         m = re.match(r'^set\s+([A-Za-z_]\w*)\s+=\s+(.*)$', line)
@@ -4433,14 +9424,27 @@ class ZeroShell:
             return 0
 
         # fish-style set: set [-U] var value... | set -e var | set var
-        m = re.match(r'^set\s+(-[Ueg]\s+)?([A-Za-z_]\w*)\s*(.*)$', line)
+        m = re.match(r'^set\s+(-[Ugxue]+\s+)?([A-Za-z_]\w*)\s*(.*)$', line)
         if m and m.group(3) and not m.group(3).startswith('='):
             flag, name, rest = m.group(1), m.group(2), m.group(3)
+            if flag and 'u' in flag:
+                # fish: set -u NAME unsets, the same as set -e NAME
+                os.environ.pop(name, None)
+                self.universal.pop(name, None)
+                self._save_universal()
+                return 0
             val = self.expand_vars(rest.strip())
             os.environ[name] = val
-            if flag and flag.strip() == '-U':
+            if flag and 'U' in flag:
                 self.universal[name] = val
                 self._save_universal()
+            return 0
+        m = re.match(r'^set\s+-[Ugxe]*u[Ugxe]*\s+([A-Za-z_]\w*)\s*$', line)
+        if m:
+            # fish: set -u NAME unsets, the same as set -e NAME
+            os.environ.pop(m.group(1), None)
+            self.universal.pop(m.group(1), None)
+            self._save_universal()
             return 0
         m = re.match(r'^set\s+-e\s+([A-Za-z_]\w*)$', line)
         if m:
@@ -4448,7 +9452,7 @@ class ZeroShell:
             self.universal.pop(m.group(1), None)
             self._save_universal()
             return 0
-        m = re.match(r'^set\s+(-[Ueg]\s+)?([A-Za-z_]\w*)\s*$', line)
+        m = re.match(r'^set\s+(-[Ugxue]+\s+)?([A-Za-z_]\w*)\s*$', line)
         if m and ' ' in line.strip():
             name = m.group(2)
             print('%s=%s' % (name, os.environ.get(name, '')))
@@ -4458,18 +9462,46 @@ class ZeroShell:
         # it works mid-chain too: (( x > 1 )) && echo big
         line = re.sub(r'(?<!\$)\(\((.+?)\)\)', r"__arith__ '\1'", line)
 
-        # one-line function definition: name() { ... }
-        m = re.match(r'^([A-Za-z_]\w*)\s*\(\s*\)\s*\{(.*)\}$', line, re.S)
+        # coproc [NAME] { body }: keep the whole block, `;` inside it is part of it
+        m = re.match(r'^coproc(?:\s+([A-Za-z_]\w*))?\s*\{(.*)\}\s*$', line, re.S)
         if m:
-            body = m.group(2).strip().rstrip(';')
-            self.functions[m.group(1)] = [body] if body else []
+            return self._coproc_block(m.group(1) or 'COPROC', m.group(2))
+        # one-line function definition: name() { ... }   (_FN_NAME)
+        line = re.sub(r'^function\s+([A-Za-z_][\w.:+-]*)\s*(?:\(\s*\))?\s*\{',
+                      r'\1() {', line)
+        _fd = self._split_fn_def(line)
+        if _fd:
+            _fn, _fbody, _frest = _fd
+            body = _fbody.strip().rstrip(';')
+            self.functions[_fn] = [body] if body else []
+            _tail = _frest.lstrip(';').strip()
+            if _tail and not _frest[:1] in '&|':
+                return self.run_line(_tail)
+            if _tail:
+                return 0 if _frest[:1] == '&' else self.run_line(_tail.lstrip('&|').strip())
             return 0
+
+        # 1.21.216 (BASH-4): a one-line brace group after `&&` or `||`. The
+        # `{` reached the tokenizer as a word and ran as a command, so the
+        # branch never ran. nvm.sh:1221 writes
+        # `if [ ... ] && { ...; }; then` inside the `{ ... } &` blocks of
+        # `nvm ls`. The group becomes a generated function and the line keeps
+        # its tail.
+        if '&&' in line or '||' in line:
+            line = self._inline_paren_groups(line)
+
+            def _inline_group(m):
+                _name = '_zs_ig_%d' % len(self.functions)
+                self.functions[_name] = [m.group(2).strip()]
+                return m.group(1) + ' ' + _name
+            _ig_atom = r'(?:\$\{[^{}]*\}|[^{}])'
+            line = re.sub(r'(&&|\|\|)\s*\{(' + _ig_atom + r'*)\}', _inline_group, line)
 
         tokens = lex(line)
         seqs = self.parse_line(tokens)
         heredoc_tmps = []
         status = self.last_status
-        for entry in seqs:
+        for _ei, entry in enumerate(seqs):
             connector, pipeline, background = entry[0], entry[1], entry[2]
             if connector == '&&' and self.last_status != 0:
                 continue
@@ -4485,16 +9517,36 @@ class ZeroShell:
                     redirs['in'] = path
                     heredoc_tmps.append(path)
                 if 'herestring' in redirs:
-                    content = redirs.pop('herestring') + '\n'
+                    content = self._redir_path(redirs, 'herestring') + '\n'
+                    redirs.pop('herestring', None)
                     fd, path = tempfile.mkstemp(prefix='zeroshell-herestr-')
                     with os.fdopen(fd, 'w') as f:
                         f.write(content)
                     redirs['in'] = path
                     heredoc_tmps.append(path)
+            # TRACE-EXPAND-1: a compound header is traced here, before it
+            # runs; its body commands are traced by the runner as each one
+            # executes, and a simple command is traced by the runner too, so
+            # the trace comes before that command's output, as bash does.
+            _trace_on = self.set_flags.get('xtrace')
+            if _trace_on and re.match(r'^(for|while|until|if|case|select)\b', line):
+                sys.stderr.write('+ %s\n' % (line,))
+            self._trace_text = None
             status = self.run_pipeline(pipeline, background)
             self.last_status = status
-            if self.set_flags.get('x'):
-                sys.stderr.write('+ [%d] %s\n' % (status, line))
+            # set -e: a failing command ends the script, unless it is the
+            # left half of a && / || chain, is backgrounded, or runs where
+            # errexit does not apply (a condition, a negated pipeline)
+            if not self.running or getattr(self, 'stop_script', False):
+                # exit ran, or ${x:?} fired: the rest of this line must not run
+                self.stop_script = True
+                break
+            nxt = seqs[_ei + 1][0] if _ei + 1 < len(seqs) else None
+            if (status != 0 and self.set_flags.get('errexit')
+                    and self.errexit_ctx == 0 and not background
+                    and nxt not in ('&&', '||')):
+                self.stop_script = True
+                break
         for p in heredoc_tmps:
             try:
                 os.unlink(p)
@@ -4505,45 +9557,644 @@ class ZeroShell:
 
     # ----- script execution with blocks --------------------------------
 
+    def _pat_eq(self, value, pat):
+        """`==` and case matching, honouring shopt -s nocasematch."""
+        ci = bool(self.shopt.get('nocasematch'))
+        if re.search(r'[*?[]', pat):
+            if ci:
+                return fnmatch.fnmatchcase(value.lower(), pat.lower())
+            return fnmatch.fnmatchcase(value, pat)
+        if ci:
+            return value.lower() == pat.lower()
+        return value == pat
+
+    def run_cond(self, text):
+        """Run a condition with errexit suspended (bash: `if false`)."""
+        self.errexit_ctx += 1
+        try:
+            return self.run_line(text)
+        finally:
+            self.errexit_ctx -= 1
+
     def run_script(self, lines):
+        # a fresh top-level script starts with a clean stop flag; nested
+        # calls (function bodies, block bodies) must not clear it
+        if getattr(self, '_rs_depth', 0) == 0:
+            self.stop_script = False
+        # 1.21.219 (HIST-1): text from a file, an eval or a function body is
+        # never history-expanded, the way bash never expands it either.
+        _prev_prompt = getattr(self, '_rli_prompt', False)
+        self._rli_prompt = False
+        self._rs_depth = getattr(self, '_rs_depth', 0) + 1
+        try:
+            return self._run_script_body(lines)
+        finally:
+            self._rs_depth -= 1
+            self._rli_prompt = _prev_prompt
+
+    @staticmethod
+    def _open_quote(text):
+        """1.21.210: 'sq' or 'dq' when a quoted string is still open at the
+        end of text, else None. Used to keep a multi-line quoted argument in
+        one piece, the way bash does. A $(...) or $(...) inside double quotes
+        is skipped as a unit, because its own quotes do not close the outer
+        one (`INFO="$(which "${C}")"` is one string)."""
+        def skip_parens(s, i):
+            depth = 0
+            n = len(s)
+            while i < n:
+                ch = s[i]
+                if ch == '(':
+                    depth += 1
+                elif ch == ')':
+                    depth -= 1
+                    if depth == 0:
+                        return i + 1
+                i += 1
+            # 1.21.216 (BASH-4): -1 means the `)` is not on this text yet.
+            # Callers must not treat the rest of the text as consumed.
+            return -1
+
+        q = None
+        i = 0
+        n = len(text)
+        while i < n:
+            c = text[i]
+            if q == 'sq':
+                if c == "'":
+                    q = None
+                i += 1
+                continue
+            if c == '\\':
+                i += 2
+                continue
+            if c == '$' and i + 1 < n and text[i + 1] == '(':
+                _end = skip_parens(text, i + 1)
+                # 1.21.216 (BASH-4): the `)` is on a later line, so the
+                # `$(` must not swallow the quotes that follow it here.
+                i = _end if _end >= 0 else i + 1
+                continue
+            if q == 'dq':
+                if c == '"':
+                    q = None
+                i += 1
+                continue
+            if c == "'":
+                q = 'sq'
+            elif c == '"':
+                q = 'dq'
+            elif c == '#' and (i == 0 or text[i - 1].isspace()):
+                break
+            i += 1
+        return q
+
+    @staticmethod
+    def _odd_backslash(text):
+        """True when text ends with an odd number of backslashes, so the last
+        one escapes the newline that follows it."""
+        return (len(text) - len(text.rstrip('\\'))) % 2 == 1
+
+    def _paren_balance(self, text):
+        """Bare `(` minus `)` outside quotes."""
+        masked = self._mask_quotes(text)
+        return masked.count('(') - masked.count(')')
+
+    @staticmethod
+    def _cmdsubst_depth(text):
+        """How many `$(` are still open at the end of text.
+
+        Inside a substitution the content is shell code, so a quote does not
+        shield its parens: `$( ... sed -e " ... " )` closes on the `)` even
+        though a double quote was opened inside it. Counting `)` only outside
+        quotes left the depth stuck at 1, which is what glued the line after
+        nvm.sh's substitution onto the command before it."""
+        depth = 0
+        q = None
+        i = 0
+        n = len(text)
+        while i < n:
+            c = text[i]
+            if c == '\\':
+                i += 2
+                continue
+            if depth > 0:
+                if c == '$' and i + 1 < n and text[i + 1] == '(':
+                    depth += 1
+                    i += 2
+                    continue
+                if c == '(':
+                    depth += 1
+                elif c == ')':
+                    depth -= 1
+                i += 1
+                continue
+            if q == 'sq':
+                if c == "'":
+                    q = None
+                i += 1
+                continue
+            if c == "'" or c == '"':
+                q = c
+                i += 1
+                continue
+            if c == '#' and (i == 0 or text[i - 1].isspace()):
+                break
+            if c == '$' and i + 1 < n and text[i + 1] == '(':
+                depth += 1
+                i += 2
+                continue
+            i += 1
+        return depth
+
+    def _still_open(self, buf):
+        """Why the next line belongs to this command, or None when it does not.
+        Every continuation rule of bash's reader that spans lines is answered
+        here, from one buffer."""
+        q = self._open_quote(buf)
+        if q is not None:
+            if q == 'dq' and self._odd_backslash(buf):
+                return 'bs'
+            return 'quote'
+        if self._cmdsubst_depth(buf) > 0:
+            return 'bs' if self._odd_backslash(buf) else 'subst'
+        _t = buf.strip()
+        # a bare `(` block is NOT joined here: its body is gathered by the
+        # block gatherer, which runs it in a child. Joining it into one line
+        # swallowed the whole case/for/if structure around it, and nvm.sh
+        # then ran `esac`, `else` and `fi` as commands.
+        if re.match(r'^[A-Za-z_]\w*\+?=\(', _t) and self._paren_balance(buf) > 0:
+            return 'array'
+        # 1.21.216 (BASH-17): `if ... && (` on one line continues until the
+        # group closes, so the header arrives whole
+        if re.search(r'(?:\|\||&&)\s*\(', _t) and self._paren_balance(buf) > 0:
+            return 'paren-after-op'
+        if re.search(r'(?:\|\||&&|\|)\s*$', _t):
+            return 'op'
+        if self._odd_backslash(buf):
+            return 'bs'
+        return None
+
+    def _join_script_lines(self, lines):
+        """1.21.216 (BASH-4): one buffer, no pop, no glue.
+
+        The old joiner kept `pending` and also appended to `joined` and popped
+        it back (`joined.pop() + _l`) when a continuation crossed a line that
+        closed a quote, so the next line was glued onto an older command with
+        no separator and `_cont` stayed set across lines. nvm.sh:1504 - a
+        `$( )` holding a multi-line double-quoted sed script whose closing
+        quote is followed by a `\\` - is exactly that shape.
+        """
+        out = []
+        buf = ''
+        sep = ''
+        for raw in lines:
+            if not buf:
+                # a comment is a comment to the end of its line, so a `|` or a
+                # `\\` at the end of one continues nothing
+                if raw.lstrip().startswith('#'):
+                    out.append(raw)
+                    continue
+                buf = raw
+            elif sep:
+                buf = buf + sep + raw
+            else:
+                buf = buf + raw
+            state = self._still_open(buf)
+            if state is None:
+                out.append(buf)
+                buf = ''
+                sep = ''
+                continue
+            if state == 'bs':
+                # the backslash escapes the newline: both go away
+                buf = buf[:-1]
+                sep = ''
+                continue
+            sep = ' ' if state in ('op', 'array') else '\n'
+        if buf:
+            out.append(buf)
+        return out
+
+    def _run_script_body(self, lines):
         # tolerate pasted input: an entry may hold several physical lines
         lines = [s for l in lines for s in str(l).split('\n')]
+        # 1.21.210: join a backslash-newline continuation before anything
+        # looks at the line. nvm's install.sh continues a command with `\` and
+        # ends the continuation with `|| {`, and splitting it ran the tail as
+        # its own command, so `${INSTALL_DIR}` was empty and the group body
+        # ran outside the group.
+        lines = self._join_script_lines(lines)
         i = 0
         while i < len(lines):
+            # a compound (if/for/while/case) returns to this loop directly,
+            # so the stop flag is checked here and not only after run_line
+            if not self.running or getattr(self, 'stop_script', False):
+                break
             line = lines[i].strip()
             i += 1
+            if (getattr(self, '_rs_depth', 0) == getattr(self, '_line_depth', 1)
+                    and getattr(self, 'script_name', None)):
+                self.line_no = i
             if not line or line.startswith('#'):
                 continue
 
+            # 1.21.52: redirect / pipe after a one-line { }, if..fi, case..esac
+            _mb = re.search(r';\s*\{\s', self._mask_quotes(line))
+            if _mb and not re.match(r'^(\{\s|if\b|for\b|while\b|until\b|case\b|select\b)', line) \
+                    and self._group_tail(line[_mb.start() + 1:].strip()):
+                self.run_line(line[:_mb.start()])
+                lines.insert(i, line[_mb.start() + 1:].strip())
+                continue
+            if re.match(r'^(\{\s|if\b|case\b|for\b|while\b|until\b)', line):
+                _gr = self._group_tail(line)
+                if _gr:
+                    _head, _tail, _pipe, _rest = _gr
+                    if _rest:
+                        lines.insert(i, _rest)
+                    # 1.21.210: `{ cmd; } | while read -r L; do` opens a
+                    # compound on the pipe and the body is on the lines that
+                    # follow. Passing the pipe through alone ran `while`,
+                    # `do` and `done` as commands of their own.
+                    if _pipe and re.match(
+                            r'(if|for|while|until|case|select)\b', _pipe):
+                        _pop = re.match(r'(if|for|while|until|case|select)\b',
+                                        _pipe).group(1)
+                        _pcl = {'if': 'fi', 'case': 'esac'}.get(_pop, 'done')
+                        _pblk = [_pipe]
+                        _pd = (len(re.findall(r'\b%s\b' % _pop, _pipe))
+                               - len(re.findall(r'\b%s\b' % _pcl, _pipe)))
+                        while i < len(lines) and _pd > 0:
+                            _pl = lines[i]
+                            i += 1
+                            _pblk.append(_pl.strip())
+                            _pd += (len(re.findall(r'\b%s\b' % _pop, _pl))
+                                    - len(re.findall(r'\b%s\b' % _pcl, _pl)))
+                        _pipe = '; '.join(_x for _x in _pblk if _x)
+                    # 1.21.211 (BRACE-2): `{ cat ; } << EOF` carries a
+                    # here-doc on the closing brace of a one-line group. The
+                    # body lives on the lines after it, and nothing gathered
+                    # it, so the group ran with no input.
+                    _hd_tag = self._heredoc_tag(_tail) if _tail else None
+                    if _hd_tag:
+                        _hd_body = []
+                        while i < len(lines):
+                            _hl = lines[i]
+                            i += 1
+                            if _hl.strip() == _hd_tag:
+                                break
+                            _hd_body.append(_hl)
+                        _hfd, _hpath = tempfile.mkstemp(prefix='zeroshell-grp-hd-')
+                        with os.fdopen(_hfd, 'w') as _hf:
+                            _hf.write('\n'.join(_hd_body) + '\n')
+                        _tail = re.sub(r'<<-?\s*[\'\"]?' + re.escape(_hd_tag)
+                                       + r'[\'\"]?', '< ' + _hpath, _tail)
+                        self._grp_tmp_paths = getattr(self, '_grp_tmp_paths', [])
+                        self._grp_tmp_paths.append(_hpath)
+                    self._run_group_tail(_head, _tail, _pipe)
+                    continue
+
+            # INLINE-FN-1: a one-line function definition is one unit, and it
+            # is recognised here, before the mid-line compound handoff below
+            # can cut it at a `;` inside its own body.
+            _fd = self._split_fn_def(line)
+            if _fd:
+                _fn, _fbody, _frest = _fd
+                self.functions[_fn] = [_fbody.strip()] if _fbody.strip() else []
+                if _frest:
+                    if _frest[0] in '&|':
+                        # the definition itself succeeds, so `&& g` runs and
+                        # `|| g` does not; `true` carries that status.
+                        lines.insert(i, 'true ' + _frest)
+                    else:
+                        lines.insert(i, _frest.lstrip(';').strip())
+                continue
+
+            # 1.21.210: a compound that starts after a pipe and spans lines.
+            # `printf x | while read v; do` ... `done` is one pipeline whose
+            # last stage is a loop; in a script the loop's lines were run as
+            # top-level commands (`while: command not found`). The block is
+            # collected to its closer and run as one line, which is how bash
+            # parses it. Interactive input never hit this because the line
+            # editor hands over the whole block at once.
+            _pc = re.search(r'(?<!\|)\|(?!\|)\s*'
+                            r'(if|for|while|until|case|select)\b',
+                            self._mask_quotes(line))
+            # 1.21.210: a line that opens a brace group with content after the
+            # `{` and leaves the group open belongs to the group gatherer below.
+            # A `| while` inside that group is part of the group body, not a
+            # pipeline whose head is this line: matching here threw away the
+            # group head and the here-doc on its closer.
+            if _pc and not re.match(r'^(if|for|while|until|case|select)\b', line) \
+                    and not (line.startswith('{')
+                             and self._brace_delta(self._mask_quotes(line)) > 0):
+                _op = _pc.group(1)
+                _closer = {'if': 'fi', 'for': 'done', 'while': 'done',
+                           'until': 'done', 'case': 'esac',
+                           'select': 'done'}[_op]
+                _depth = 0
+                _blk = []
+                _closed = False
+                while i <= len(lines):
+                    _cur_l = lines[i - 1] if _blk == [] else lines[i - 1]
+                    _blk.append(_cur_l)
+                    _m2 = self._mask_quotes(' '.join(_blk))
+                    _depth = 0
+                    for _w in re.findall(r'\b(?:%s|%s)\b' % (_op, _closer), _m2):
+                        _depth += 1 if _w == _op else -1
+                    if _depth <= 0 and len(_blk) > 1:
+                        _closed = True
+                        break
+                    if i >= len(lines):
+                        break
+                    i += 1
+                if _closed:
+                    self.run_line('; '.join(x.strip() for x in _blk))
+                    continue
+                i = i - len(_blk) + 1
             # compound command starting mid-line: n=3; while c; do ..; done
-            if not re.match(r'^(if|for|while|case|select)\b', line):
+            if not re.match(r'^(if|for|while|until|case|select)\b', line):
                 masked = self._mask_quotes(line)
-                mm = re.search(r';\s*(if|for|while|case|select)\b', masked)
+                mm = re.search(
+                    r'(?P<conn>;|&&|\|\|)\s*'
+                    r'(?P<op>if|for|while|until|case|select)\b', masked)
                 if mm:
-                    self.run_line(line[:mm.start()])
-                    lines.insert(i, line[mm.start() + 1:].strip())
+                    # 1.21.223 (PAREN-GLUE-1): `&&` and `||` hand off the
+                    # same way `;` does. nvm's `TARBALL=... && if ! ( ... )`
+                    # never reached the block path because only `;` was
+                    # recognised, so `if` ran as a command.
+                    _pref = line[:mm.start()]
+                    _st = (self.run_line(_pref) if _pref.strip()
+                           else self.last_status)
+                    _conn = mm.group('conn') or mm.group('conn2')
+                    _go = (_conn == ';' or (_conn == '&&' and _st == 0)
+                           or (_conn == '||' and _st != 0))
+                    _kind = mm.group('op') or '{'
+                    _comp = line[mm.start('op') if mm.group('op')
+                                 else mm.start('brace'):].strip()
+                    if _go:
+                        lines.insert(i, _comp)
+                    else:
+                        # bash never runs the compound, so its body must not
+                        # run as top-level lines either.
+                        _cl = {'if': 'fi', 'for': 'done', 'while': 'done',
+                               'until': 'done', 'case': 'esac',
+                               'select': 'done', '{': '}'}[_kind]
+                        _op = _kind
+                        _mk = self._mask_quotes(_comp)
+                        _d = (len(re.findall(r'\b%s\b' % _op, _mk))
+                              - len(re.findall(r'\b%s\b' % _cl, _mk)))
+                        while _d > 0 and i < len(lines):
+                            _m3 = self._mask_quotes(lines[i])
+                            i += 1
+                            _d += (len(re.findall(r'\b%s\b' % _op, _m3))
+                                   - len(re.findall(r'\b%s\b' % _cl, _m3)))
                     continue
             else:
                 # trailing commands after a complete compound: if ..; fi; echo x
                 end = self._compound_end(line)
+                if end is not None and line[:end].rstrip().endswith('done'):
+                    # 1.21.51: a redirect after `done` belongs to the loop
+                    _rm = re.match(
+                        r'(?:\s+(?:[12&]?>>?\s*[^\s;]+|2>&1))+',
+                        self._mask_quotes(line)[end:])
+                    if _rm:
+                        end += _rm.end()
                 if end is not None and line[end:].strip():
-                    lines.insert(i, line[end:].strip())
-                    line = line[:end].strip()
+                    # 1.21.228 (REDIR-QVAR-2): a redirect or a pipe after the
+                    # closer belongs to the compound - `done < "$f"` - so it
+                    # stays on the line and the block runner attaches it.
+                    # Splitting it off here ran the target as a command.
+                    _rest = line[end:].strip()
+                    if not re.match(r'^(?:<|>|&>|>\||\|(?!\|))', _rest):
+                        lines.insert(i, _rest)
+                        line = line[:end].strip()
 
-            # one-line function definition: name() { cmds; }  (; tail ok)
-            m = re.match(r'^([A-Za-z_]\w*)\s*\(\s*\)\s*\{(.*)\}\s*;\s*(.+)$',
-                         line)
-            if m:
-                self.functions[m.group(1)] = [m.group(2).strip()]
-                lines.insert(i, m.group(3).strip())
-                continue
-            m = re.match(r'^([A-Za-z_]\w*)\s*\(\s*\)\s*\{(.*)\}\s*$', line)
+            m = re.match(r'^coproc(?:\s+([A-Za-z_]\w*))?\s*\{(.*)\}\s*$', line)
             if m and m.group(2).strip():
-                self.functions[m.group(1)] = [m.group(2).strip()]
+                self.last_status = self._coproc_block(m.group(1) or 'COPROC', m.group(2))
                 continue
+            # `function NAME { ... }` / `function NAME() { ... }` -> `NAME() { ... }`
+            line = re.sub(r'^function\s+([A-Za-z_][\w.:+-]*)\s*(?:\(\s*\))?\s*\{',
+                          r'\1() {', line)
+            # INLINE-FN-1: a complete one-line definition was already taken
+            # by _split_fn_def at the top of the loop; what reaches here has a
+            # body that closes on a later line.
 
+            # 1.21.210: a group that opens at the END of a line, after `||`,
+            # `&&` or `;`: `command git ... || {` with the body on the lines
+            # that follow. nvm's install.sh writes its error paths this way,
+            # and the body used to run as separate top-level commands (so a
+            # `local` from the enclosing function was gone and `exit 2` left
+            # the group). The body becomes a function and the head calls it.
+            _gopen = re.match(r'^(.*(?:\|\||&&|;))\s*\{\s*$',
+                              self._mask_quotes(line))
+            # 1.21.216 (BASH-9): a subshell that opens on a line of its own.
+            # The scan ignores a case arm's closing paren, which is what made
+            # the first attempt close early inside nvm.sh.
+            if line.strip() == '(':
+                _pi0 = i
+                _pdepth = 1
+                _pcase = 0
+                _pbody = []
+                _pclosed = False
+                while i < len(lines):
+                    _praw = lines[i]
+                    i += 1
+                    _pm = self._mask_quotes(_praw.strip())
+                    if re.match(r'case\b', _pm):
+                        _pcase += 1
+                    elif re.match(r'esac\b', _pm):
+                        _pcase -= 1
+                        if _pcase < 0:
+                            _pcase = 0
+                    _pcount = _pm
+                    if _pcase > 0:
+                        _arm = re.match(r'\(?[^()]*\)', _pm)
+                        if _arm:
+                            _pcount = _pm[_arm.end():]
+                    _pdepth += _pcount.count('(') - _pcount.count(')')
+                    if _pdepth <= 0:
+                        _pclosed = True
+                        break
+                    _pbody.append(_praw)
+                if _pclosed:
+                    self.last_status = self.run_script_in_subshell(_pbody)
+                    continue
+                i = _pi0
+
+            if _gopen and not re.match(r'^\{\s*(?:#.*)?$', line):
+                body = []
+                depth = 1
+                closed = False
+                _hd = None
+                _closer = ''
+                i0 = i
+                while i < len(lines):
+                    raw = lines[i]
+                    i += 1
+                    l = raw.strip()
+                    if _hd is not None:
+                        if l == _hd:
+                            _hd = None
+                        body.append(raw)
+                        continue
+                    _tag = self._heredoc_tag(l)
+                    # 1.21.210: count brace tokens, not line shapes. A group
+                    # closed by `}; then` on a line that also carries the body
+                    # tail still closes, and a `|| {` still opens, so the
+                    # depth stays true through nvm.sh's whole file. Reading
+                    # only whole-line `}` left nvm_install_latest_npm's `|| {`
+                    # open, and the file's outer group then never closed: `{`
+                    # and `}` both ran as commands.
+                    _bd = self._brace_delta(l)
+                    if depth + _bd <= 0:
+                        closed = True
+                        _closer = raw
+                        break
+                    depth += _bd
+                    # the line that starts a here-doc is code, not body:
+                    # nvm.sh writes `done; } << EOF`, and its `}` closes the
+                    # group. Only the lines after it are text.
+                    if _tag:
+                        _hd = _tag
+                    body.append(raw)
+                if closed:
+                    i = self._heredoc_tail(lines, i, body)
+                    name = '_zs_group_%d' % i0
+                    self.functions[name] = body
+                    # 1.21.216 (BASH-4): whatever follows the closing brace on
+                    # its line belongs to the construct that opened the group,
+                    # not to the group. nvm.sh:821 closes with `}; then`, and
+                    # running `; then` with the group made `if` and `then`
+                    # commands of their own, so the if fell apart and its body
+                    # ran at top level. The tail goes back on the head line and
+                    # the head is re-dispatched, so the block gatherer sees
+                    # `if ... && _zs_group_N ; then` and collects the body.
+                    _tail = ''
+                    _cut = _closer.rstrip().rfind('}')
+                    if _cut >= 0:
+                        _tail = _closer.rstrip()[_cut + 1:].strip()
+                    lines.insert(i, (line[:_gopen.end(1)] + ' ' + name
+                                     + ((' ' + _tail) if _tail else '')))
+                    continue
+                i = i0
+
+            # 1.21.208: a brace group that opens on its own line, optionally
+            # with a comment on it: `{ # note` ... `}`. nvm's install.sh opens
+            # with exactly that, and the group used to run `{` as a command
+            # (`{: command not found`) and then `}` as another one.
+            m = re.match(r'^\{\s*(?:#.*)?$', line)
+            if m:
+                body = []
+                depth = 1
+                closed = False
+                _hd = None
+                i0 = i
+                while i < len(lines):
+                    raw = lines[i]
+                    i += 1
+                    l = raw.strip()
+                    if _hd is not None:
+                        if l == _hd:
+                            _hd = None
+                        body.append(raw)
+                        continue
+                    _tag = self._heredoc_tag(l)
+                    # 1.21.210: count brace tokens, not line shapes. A group
+                    # closed by `}; then` on a line that also carries the body
+                    # tail still closes, and a `|| {` still opens, so the
+                    # depth stays true through nvm.sh's whole file. Reading
+                    # only whole-line `}` left nvm_install_latest_npm's `|| {`
+                    # open, and the file's outer group then never closed: `{`
+                    # and `}` both ran as commands.
+                    _bd = self._brace_delta(l)
+                    if depth + _bd <= 0:
+                        closed = True
+                        break
+                    depth += _bd
+                    # the line that starts a here-doc is code, not body:
+                    # nvm.sh writes `done; } << EOF`, and its `}` closes the
+                    # group. Only the lines after it are text.
+                    if _tag:
+                        _hd = _tag
+                    body.append(raw)
+                if closed:
+                    i = self._heredoc_tail(lines, i, body)
+                    # the body runs in this shell, like bash's group
+                    self.run_script(body)
+                    continue
+                i = i0        # not a group after all: let run_line see it
+
+            # 1.21.210: a group that opens mid-line with content after the
+            # `{` and closes further down. nvm.sh writes
+            # `{ awk '...' file | while read; do ...; done; } << EOF` inside a
+            # function and neither gatherer above fires (the line does not end
+            # with `{`, and it is not a bare `{`), so `{`, `while`, `}` and
+            # every line of the here-doc ran as commands of their own. Braces
+            # inside a quoted string are text, and the awk program spans lines,
+            # so the quote state is carried across the lines gathered here.
+            if line.startswith('{') and line[1:].strip() \
+                    and not re.match(r'^\{\s*(?:#.*)?$', line) \
+                    and not re.match(r'^[A-Za-z_][\w.:+-]*\s*\(\s*\)', line):
+                _acc = line
+                _q = self._open_quote(_acc)
+                # 1.21.210: an open quote on the `{` line (an awk program that
+                # spans lines) used to zero the depth, so the group was never
+                # gathered and its body ran line by line.
+                _depth = self._brace_delta(self._mask_quotes(_acc))
+                if _depth > 0:
+                    _body = []
+                    _closed = False
+                    _tail = ''
+                    _first = line[1:].strip()
+                    while i < len(lines):
+                        _raw = lines[i]
+                        i += 1
+                        _qprev = _q
+                        _acc += '\n' + _raw
+                        _q = self._open_quote(_acc)
+                        # 1.21.210: braces inside a quoted string are text,
+                        # counted per line with the quote state carried in. The
+                        # `}` that closes an awk program sits inside that
+                        # program's quotes and used to end the group early, so
+                        # the group's here-doc body and its `| while` tail ran
+                        # as commands of their own.
+                        _depth += self._brace_delta_in(_raw, _qprev)
+                        if _q is None and _depth <= 0:
+                            _l = _raw.strip()
+                            _cut = _l.rstrip().rfind('}')
+                            _pre = _l[:_cut].strip()
+                            if _pre:
+                                _body.append(_pre)
+                            _tail = _l[_cut + 1:].strip()
+                            _closed = True
+                            break
+                        _body.append(_raw)
+                    if _closed:
+                        _name = '_zs_group_%d' % (i - 1)
+                        _tag = self._heredoc_tag(_tail) if _tail else None
+                        if _tag:
+                            _hbody = []
+                            while i < len(lines):
+                                _hl = lines[i]
+                                i += 1
+                                if _hl.strip() == _tag:
+                                    break
+                                _hbody.append(_hl)
+                            _fd, _path = tempfile.mkstemp(prefix='zeroshell-grp-')
+                            with os.fdopen(_fd, 'w') as _f:
+                                _f.write('\n'.join(_hbody) + '\n')
+                            _tail = re.sub(r'<<-?\s*[\'\"]?' + re.escape(_tag)
+                                           + r'[\'\"]?', '< ' + _path, _tail)
+                            _grp_tmp.append(_path)
+                        if _first:
+                            _body.insert(0, _first)
+                        self.functions[_name] = _body
+                        self.run_line(_name + (' ' + _tail if _tail else ''))
+                        continue
+                    i = i - len(_body) - 1
             # multi-line function definition: name() { ... }
-            m = re.match(r'^([A-Za-z_]\w*)\s*\(\s*\)\s*(\{)?\s*$', line)
+            m = re.match(r'^([A-Za-z_][\w.:+-]*)\s*\(\s*\)\s*(\{)?\s*$', line)
             if m:
                 name = m.group(1)
                 if not m.group(2):
@@ -4557,10 +10208,18 @@ class ZeroShell:
                 while i < len(lines):
                     l = lines[i].strip()
                     i += 1
-                    if l == '}':
-                        depth -= 1
-                        if depth == 0:
-                            break
+                    # 1.21.210: every brace token on the line counts, not
+                    # only one that fills the whole line. nvm.sh opens with
+                    # `if [ x ] || {` and a backslash continuation glues the
+                    # body to `}; then`, so the closer sat mid-line, the
+                    # depth never came back, and nvm_install_latest_npm
+                    # swallowed the 53 lines after it - nvm_tree_contains_path
+                    # among them, which is why nvm called a command that was
+                    # never defined.
+                    _bd = self._brace_delta(l)
+                    if depth + _bd <= 0:
+                        break
+                    depth += _bd
                     body.append(lines[i - 1])
                 self.functions[name] = body
                 continue
@@ -4573,7 +10232,8 @@ class ZeroShell:
             if re.match(r'^foreach\b', line):
                 i = self.run_csh_foreach(lines, i, line)
                 continue
-            if re.match(r'^while\s*\(', line):
+            # `while (( expr ))` is bash arithmetic, not the csh `while (`
+            if re.match(r'^while\s*\((?!\()', line):
                 i = self.run_csh_while(lines, i, line)
                 continue
             if re.match(r'^switch\b', line):
@@ -4588,16 +10248,49 @@ class ZeroShell:
             if re.match(r'^select\b', line):
                 i = self.run_select(lines, i, line)
                 continue
-            if re.match(r'^(for|while)\b', line):
+            if re.match(r'^(for|while|until)\b', line):
                 i = self.run_loop(lines, i, line)
                 continue
             # here-docs: gather bodies from the following lines
             heredocs = None
+            _grp_tmp = []
+            _inline_hd = []
             hd = list(re.finditer(r'<<(-?)\s*[\'\"]?(\w+)[\'\"]?', line))
             if hd and '<<<' not in line:
                 heredocs = {}
                 for m in hd:
                     tag, strip = m.group(2), m.group(1) == '-'
+                    # 1.21.223 (HEREDOC-CS-1): `quoted` belongs to this tag and
+                    # is read by the inline branch below, which runs before the
+                    # following-lines branch that used to be the only place it
+                    # was set. Unset, the shell raised UnboundLocalError on
+                    # `$( ... << EOF ... EOF )` and the substitution came back
+                    # empty - which is how nvm lost a version that exists.
+                    quoted = ("'" in m.group(0)) or ('"' in m.group(0))
+                    # 1.21.210: the body may already be inside this line.
+                    # nvm.sh writes a here-doc inside a command substitution
+                    # inside double quotes, and the joiner glues the whole
+                    # thing into one logical line, so there are no following
+                    # lines to gather: the body and the terminator are right
+                    # here. The body goes to a temp file and the here-doc
+                    # becomes an input redirect, which is what bash hands the
+                    # command anyway. Without this the terminator never came
+                    # and the rest of the function ran as commands.
+                    _rest = line[m.end():]
+                    _tm = re.search(r'(?m)^[ \t]*' + re.escape(tag) + r'[ \t]*$',
+                                    _rest)
+                    if _tm:
+                        _btxt = _rest[1:_tm.start()] if _rest.startswith('\n') \
+                            else _rest[:_tm.start()]
+                        if not quoted:
+                            _btxt = self.expand_text(_btxt)
+                        _fd, _path = tempfile.mkstemp(prefix='zeroshell-hd-')
+                        with os.fdopen(_fd, 'w') as _f:
+                            _f.write(_btxt + '\n')
+                        line = (line[:m.start()] + '< ' + _path
+                                + _rest[_tm.end():])
+                        _inline_hd.append(_path)
+                        continue
                     quoted = ('\'' in m.group(0)) or ('"' in m.group(0))
                     body = []
                     while i < len(lines):
@@ -4609,14 +10302,136 @@ class ZeroShell:
                         body.append(l if quoted else self.expand_text(l))
                     heredocs[tag] = '\n'.join(body) + '\n'
             status = self.run_line(line, heredocs)
+            for _p in _grp_tmp:
+                try:
+                    os.unlink(_p)
+                except OSError:
+                    pass
+            _grp_tmp = []
+            for _p in _inline_hd:
+                try:
+                    os.unlink(_p)
+                except OSError:
+                    pass
+            _inline_hd = []
             if status != 0:
                 self.fire_trap('ERR')
-                if self.set_flags.get('e'):
+                if self.set_flags.get('errexit'):
+                    self.stop_script = True
+                if getattr(self, '_unbound_hit', False) and self.set_flags.get('nounset'):
+                    self._unbound_hit = False
                     self.stop_script = True
             if not self.running or getattr(self, 'stop_script', False):
                 break
+        # 2026-12-10: the script's exit status is the last command's status.
+        # Without this the loop fell off the end and returned None, so a
+        # script that set -e and aborted on a failing command still exited 0.
+        return self.last_status
 
-    def run_case(self, lines, i, header):
+    @staticmethod
+    def _unquote_pattern(s):
+        """1.21.210: the case subject and each pattern are words: quoting comes
+        off before matching, so `case "$m" in use)` matches when m is use.
+
+        1.21.216 (BASH-9): quoting can cover part of a pattern, not only the
+        whole of it. nvm.sh writes `case "${LINK}" in '/'*)`, and keeping the
+        quotes in the pattern meant `/'*` never matched `/tmp`, so every
+        linked package took the wrong arm. A quoted glob character is literal,
+        so it is turned into a one-character class."""
+        s = s.strip()
+        if len(s) >= 2 and s[0] == s[-1] and s[0] in ('"', "'"):
+            return s[1:-1]
+        out = []
+        q = None
+        i = 0
+        while i < len(s):
+            c = s[i]
+            if q:
+                if c == q:
+                    q = None
+                elif c in '*?':
+                    out.append('[' + c + ']')
+                elif c == '[':
+                    out.append('[[]')
+                else:
+                    out.append(c)
+                i += 1
+                continue
+            if c in ('"', "'"):
+                q = c
+                i += 1
+                continue
+            if c == '\\' and i + 1 < len(s):
+                _n = s[i + 1]
+                out.append('[' + _n + ']' if _n in '*?' else
+                           ('[[]' if _n == '[' else _n))
+                i += 2
+                continue
+            out.append(c)
+            i += 1
+        return ''.join(out)
+
+    def _run_case_core(self, lines, i, header):
+        # 1.21.45: a one-line `case ... esac` (path A, stage 3). Everything
+        # between `in` and `esac` is split at ';;' and the first matching
+        # pattern runs; the multi-line form below is untouched.
+        m1 = re.match(r"^case\s+(.+?)\s+in\s+(.+?)\s*esac\s*$", header, re.S)
+        if m1:
+            word = self.expand_vars(m1.group(1).strip())
+            # 1.21.216 (BASH-12): each arm keeps its own terminator, so `;&`
+            # falls through and `;;&` goes on testing, exactly as in the
+            # multi-line reader below
+            _one = []          # [(patterns, body_text, terminator)]
+            _txt = ''
+            for _p in re.split(r'(;;&|;;|;&)', m1.group(2)):
+                if _p in (';;', ';&', ';;&'):
+                    _one.append((_txt, _p))
+                    _txt = ''
+                else:
+                    _txt += _p
+            if _txt.strip():
+                _one.append((_txt, ';;'))
+            _arms = []
+            for _t, _term in _one:
+                _t = _t.strip()
+                if not _t:
+                    continue
+                _pm = re.match(r"^\(?([^)]*)\)\s*(.*)$", _t, re.S)
+                if not _pm:
+                    continue
+                _pats = [self._case_pattern(p)
+                         for p in _pm.group(1).split("|")]
+                _arms.append((_pats, _pm.group(2).strip(), _term))
+
+            def _one_match(_pats):
+                # SHOPT-NOCASEMATCH applies to case too
+                return any(self._pat_eq(self._unquote_pattern(word), _p)
+                           for _p in _pats)
+
+            _idx = None
+            for _n, _a in enumerate(_arms):
+                if _one_match(_a[0]):
+                    _idx = _n
+                    break
+            while _idx is not None and _idx < len(_arms):
+                _pats, _body, _term = _arms[_idx]
+                if _body:
+                    self.run_script([_body])
+                if _term == ';&':
+                    _idx += 1
+                    continue
+                if _term == ';;&':
+                    _nxt = None
+                    for _n in range(_idx + 1, len(_arms)):
+                        if _one_match(_arms[_n][0]):
+                            _nxt = _n
+                            break
+                    _idx = _nxt
+                    continue
+                break
+            if i < len(lines) and lines[i].strip() == header.strip():
+                return i + 1
+            return i
         m = re.match(r'case\s+(.*?)\s+in\s*$', header)
         if not m:
             sys.stderr.write("zeroshell: bad case syntax\n")
@@ -4631,45 +10446,116 @@ class ZeroShell:
             i += 1
             if re.match(r'^case\b', l):
                 depth += 1
-            if l == 'esac':
+            # 1.21.216 (BASH-9): `esac` may carry the arm's `;;` on the same
+            # line (`     esac ;;`), which is how nvm.sh nests a case inside
+            # an arm. Comparing the whole line missed it, the depth never came
+            # back and the rest of the script was swallowed.
+            if re.match(r'^esac\b', l):
                 depth -= 1
                 if depth == 0:
                     if patterns is not None:
-                        entries.append((patterns, body))
+                        entries.append((patterns, body, ';;'))
                     break
                 body.append(lines[i - 1])
                 continue
-            pm = re.match(r'^\(?([^)]+)\)\s*(.*)$', l)
+            # 1.21.210: inside a nested case, its arms and its `;;` are body
+            # text, not arms of this case. nvm.sh nests a case inside its
+            # `install` arm; the inner `;;` used to end the OUTER arm, so
+            # every arm after it - `--version` among them - was lost and the
+            # stray `*)` matched instead. `nvm --version` then ran
+            # `nvm --help`, which calls `nvm --version`, forever.
+            if depth > 1:
+                body.append(lines[i - 1])
+                continue
+            # 1.21.216 (BASH-9): find the closing paren outside quotes, so a
+            # quoted pattern may carry `)` and `|` of its own.
+            _masked = self._mask_quotes(l)
+            pm = re.match(r'^\(?([^)]+)\)\s*', _masked)
             if pm and patterns is None:
-                patterns = [p.strip() for p in pm.group(1).split('|')]
-                rest = pm.group(2).strip()
+                _pats = l[pm.start(1):pm.end(1)]
+                _pmask = _masked[pm.start(1):pm.end(1)]
+                _parts = []
+                _start = 0
+                for _k, _c in enumerate(_pmask):
+                    if _c == '|':
+                        _parts.append(_pats[_start:_k])
+                        _start = _k + 1
+                _parts.append(_pats[_start:])
+                patterns = [p.strip() for p in _parts]
+                rest = l[pm.end():].strip()
                 body = []
+                if re.match(r'case\b', self._mask_quotes(rest)):
+                    # `b) case ... in` opens a nested case on this line
+                    depth += 1
                 if rest:
-                    if rest.endswith(';;'):
-                        rest = rest[:-2].strip()
+                    _term = ''
+                    for _t in (';;&', ';;', ';&'):
+                        if rest.endswith(_t):
+                            _term = _t
+                            rest = rest[:-len(_t)].strip()
+                            break
+                    if _term:
                         if rest:
                             body.append(rest)
-                        entries.append((patterns, body))
+                        entries.append((patterns, body, _term))
                         patterns = None
                         body = []
                         continue
                     body.append(rest)
                 continue
-            if l.endswith(';;'):
-                rest = l[:-2].strip()
+            # 1.21.216 (BASH-18): the arm's terminator may be `;;`, `;&` or
+            # `;;&`; each one decides what happens after the body runs
+            _term = ''
+            for _t in (';;&', ';;', ';&'):
+                if l.endswith(_t):
+                    _term = _t
+                    break
+            if _term:
+                rest = l[:-len(_term)].strip()
                 if rest:
-                    body.append(lines[i - 1][:-2])
+                    body.append(lines[i - 1][:-len(_term)])
                 if patterns is not None:
-                    entries.append((patterns, body))
+                    entries.append((patterns, body, _term))
                 patterns = None
                 body = []
                 continue
             body.append(lines[i - 1])
-        for pats, b in entries:
-            if any(fnmatch.fnmatch(word, p) for p in pats):
-                self.run_script(b)
+        # 1.21.216 (BASH-18): `;&` runs the next arm's body without testing
+        # its pattern; `;;&` goes on testing the arms after it
+        def _matches(_pats):
+            return any(fnmatch.fnmatch(self._unquote_pattern(word),
+                                       self._case_pattern(p))
+                       for p in _pats)
+
+        _idx = None
+        for _n, _e in enumerate(entries):
+            if _matches(_e[0]):
+                _idx = _n
                 break
+        while _idx is not None and _idx < len(entries):
+            _pats, _b, _term = entries[_idx]
+            self.run_script(_b)
+            if _term == ';&':
+                _idx += 1
+                continue
+            if _term == ';;&':
+                _nxt = None
+                for _n in range(_idx + 1, len(entries)):
+                    if _matches(entries[_n][0]):
+                        _nxt = _n
+                        break
+                _idx = _nxt
+                continue
+            break
         return i
+
+    def _case_pattern(self, p):
+        """A case pattern: expanded, then unquoted, then matched.
+
+        1.21.216 (BASH-22): `"${NVM_NODE_PREFIX}"` in an arm never matched
+        because the pattern was compared before the variable was expanded.
+        """
+        return self._unquote_pattern(self.expand_vars(p))
 
     @staticmethod
     def _mask_quotes(s):
@@ -4713,6 +10599,11 @@ class ZeroShell:
         fm = re.search(r';\s*fi\s*$', masked)
         if not fm or '; then' not in masked:
             return None
+        # 1.21.223 (NEST-IF-1): a nested one-line `if ... fi` inside a branch
+        # has its own `then` and `fi`. The simple split below cannot tell them
+        # apart, so a nested `if` takes the depth-aware walk.
+        if len(re.findall(r'\bif\b', masked)) > 1:
+            return self._parse_oneline_if_nested(s)
         s, masked = s[:fm.start()], masked[:fm.start()]
         seps = [(m.start(), m.end(), m.group(1)) for m in
                 re.finditer(r';\s*(then|else|elif)\b', masked)]
@@ -4746,7 +10637,75 @@ class ZeroShell:
             return None
         return branches
 
-    def run_if(self, lines, i, header):
+    def _parse_oneline_if_nested(self, s):
+        """One-line `if` whose branches contain another one-line `if`.
+
+        Walks the `;` segments once, keeping a depth count so an inner `fi`
+        closes the inner `if` and the outer body carries on after it. Returns
+        the same shape `_parse_oneline_if` does, or None when the text is not
+        a complete one-line `if`.
+        """
+        masked = self._mask_quotes(s)
+        if not re.match(r'^if\b', masked):
+            return None
+        cuts = [m.start() for m in re.finditer(r';', masked)]
+        if not cuts:
+            return None
+        bounds = [0] + [c + 1 for c in cuts]
+        segs = []
+        for k, st in enumerate(bounds):
+            en = cuts[k] if k < len(cuts) else len(s)
+            txt = s[st:en].strip()
+            if txt:
+                segs.append((txt, masked[st:en].strip()))
+        if len(segs) < 2 or segs[-1][1] != 'fi':
+            return None
+        head = segs[0][1]
+        hm = re.match(r'^if\s+(.+)$', head)
+        if not hm:
+            return None
+        cur = segs[0][0][3:].strip()
+        body = []
+        branches = []
+        depth = 0
+        for txt, msk in segs[1:-1]:
+            if depth == 0:
+                if msk.startswith('then'):
+                    rest = txt[4:].strip()
+                    if rest:
+                        body.append(rest)
+                    # the rest of this segment may open a nested compound
+                    depth += (len(re.findall(r'\bif\b', msk))
+                              - len(re.findall(r'\bfi\b', msk)))
+                    continue
+                if msk.startswith('elif'):
+                    branches.append((cur, ['; '.join(body)] if body else []))
+                    cur = txt[4:].strip()
+                    body = []
+                    depth += (len(re.findall(r'\bif\b', msk))
+                              - len(re.findall(r'\bfi\b', msk)))
+                    continue
+                if msk.startswith('else'):
+                    branches.append((cur, ['; '.join(body)] if body else []))
+                    cur = None
+                    body = []
+                    rest = txt[4:].strip()
+                    if rest:
+                        body.append(rest)
+                    depth += (len(re.findall(r'\bif\b', msk))
+                              - len(re.findall(r'\bfi\b', msk)))
+                    continue
+            body.append(txt)
+            depth += (len(re.findall(r'\bif\b', msk))
+                      - len(re.findall(r'\bfi\b', msk)))
+            if depth < 0:
+                return None
+        if depth != 0:
+            return None
+        branches.append((cur, ['; '.join(body)] if body else []))
+        return branches or None
+
+    def _run_if_core(self, lines, i, header):
         one = self._parse_oneline_if(header)
         if one is not None:
             for c, b in one:
@@ -4754,14 +10713,25 @@ class ZeroShell:
                     if b:
                         self.run_script(b)
                     return i
-                self.run_line(c)
+                self.run_cond(c)
                 if self.last_status == 0:
                     if b:
                         self.run_script(b)
                     return i
+            # IF-STATUS-1: bash gives an `if` whose every condition failed the
+            # status 0, the same rule the multi-line reader applies below.
+            self.last_status = 0
             return i
         cond = re.sub(r'^if\s+', '', header)
         cond = re.sub(r';?\s*then\s*$', '', cond)
+        # 1.21.223 (PAREN-GLUE-1): a group condition closes on a later line,
+        # with `; then` glued to the closer. Without this the condition was the
+        # bare `(` and `); then` ran as commands.
+        while (self._mask_quotes(cond).count('(')
+               > self._mask_quotes(cond).count(')')) and i < len(lines):
+            cond += '\n' + lines[i].strip()
+            i += 1
+            cond = re.sub(r';?\s*then\s*$', '', cond)
         branches = []   # list of (cond or None, body)
         body = []
         depth = 1
@@ -4797,10 +10767,13 @@ class ZeroShell:
             if c is None:
                 self.run_script(b)
                 return i
-            self.run_line(c)
+            self.run_cond(c)
             if self.last_status == 0:
                 self.run_script(b)
                 return i
+        # 1.21.210: bash gives an `if` whose every condition failed the
+        # status 0, and nvm's install.sh ends on exactly that.
+        self.last_status = 0
         return i
 
     def _parse_oneline_loop(self, header):
@@ -4816,20 +10789,35 @@ class ZeroShell:
         dm = re.search(r';\s*done\s*$', masked)
         if not dm:
             return None
-        if re.search(r';\s*(for|while|until|select)\b', masked):
-            return None   # nested one-liner starting mid-line
         s, masked = s[:dm.start()], masked[:dm.start()]
-        do = re.search(r';\s*do\b', masked)
+        # our keyword: the first for/while/until at the start of the line or
+        # just after a ';'. Anything before it is a prefix that runs once.
+        kw = re.search(r'(?:^|;)\s*(for|while|until)\b', masked)
+        if not kw:
+            return None
+        prefix = s[:kw.start()].strip().lstrip(';').strip()
+        if prefix and re.search(
+                r'(?:^|;)\s*(if|for|while|until|select|case)\b',
+                masked[:kw.start()]):
+            return None   # a compound in front of the loop: not ours to split
+        rest, rest_masked = s[kw.end():], masked[kw.end():]
+        if re.search(r';\s*(for|while|until|select)\b', rest_masked):
+            return None   # nested one-liner in the body
+        do = re.search(r';\s*do\b', rest_masked)
         if not do:
             return None
-        head, body = s[:do.start()].strip(), s[do.end():].strip()
-        m = re.match(r'^for\s+(\w+)\s+in\s*(.*)$', head)
-        if m:
-            return ('for', m.group(1), m.group(2).strip(), [body] if body else [])
-        m = re.match(r'^while\s+(.+)$', head)
-        if m:
-            return ('while', None, m.group(1).strip(), [body] if body else [])
-        return None
+        head, body = rest[:do.start()].strip(), rest[do.end():].strip()
+        kind = kw.group(1)
+        if kind == 'for':
+            m = re.match(r'^(\w+)\s+in\s*(.*)$', head)
+            if m:
+                return ('for', m.group(1), m.group(2).strip(),
+                        [body] if body else [], prefix)
+            return None
+        cond = head.strip()
+        if not cond:
+            return None
+        return (kind, None, cond, [body] if body else [], prefix)
 
     def _compound_end(self, s):
         """If s starts with a compound command, return the index just past
@@ -4851,30 +10839,688 @@ class ZeroShell:
                 depth += 1
         return None
 
+    def run_for_arith(self, lines, i, header):
+        """bash `for (( init; cond; step )); do ...; done`, one line or
+        multi-line. The (( )) span is found first, because its semicolons are
+        not command separators. Returns the next line index, or None when the
+        header is not an arithmetic for."""
+        masked = self._mask_quotes(header)
+        m = re.match(r'for\s*\(\(', masked)
+        if not m:
+            return None
+        start = m.end()
+        depth = 0
+        end = -1
+        j = start
+        while j < len(masked) - 1:
+            if masked[j] == '(':
+                depth += 1
+            elif masked[j] == ')':
+                if depth == 0 and masked[j:j + 2] == '))':
+                    end = j
+                    break
+                depth -= 1
+            j += 1
+        if end < 0:
+            return None
+        parts = header[start:end].split(';')
+        init = parts[0].strip() if parts else ''
+        cond = parts[1].strip() if len(parts) > 1 else ''
+        step = parts[2].strip() if len(parts) > 2 else ''
+        rest = header[end + 2:].strip()
+        if rest.startswith(';'):
+            rest = rest[1:].strip()
+        if re.match(r'^do\b', rest):
+            one = rest[2:].strip()
+            dm = re.search(r';\s*done\s*$', self._mask_quotes(one))
+            if dm is not None:
+                body = [one[:dm.start()].strip()] if one[:dm.start()].strip() else []
+                next_i = i
+            else:
+                body, next_i = self._gather_done_body(lines, i)
+        else:
+            body, next_i = self._gather_done_body(lines, i)
+        if init:
+            try:
+                self.arith_eval(init)
+            except Exception:
+                sys.stderr.write("zeroshell: bad arithmetic in for\n")
+                return next_i
+        guard = 0
+        body_st = 0
+        ran = 0
+        while (self.running and guard < 100000
+               and not getattr(self, 'stop_script', False)):
+            if cond:
+                try:
+                    if self.arith_eval(cond) == 0:
+                        break
+                except Exception:
+                    sys.stderr.write("zeroshell: bad arithmetic in for\n")
+                    break
+            try:
+                self.run_script(body)
+            except BreakLoop:
+                body_st = self.last_status
+                ran += 1
+                break
+            except ContinueLoop:
+                pass
+            body_st = self.last_status
+            ran += 1
+            guard += 1
+            if step:
+                try:
+                    self.arith_eval(step)
+                except Exception:
+                    sys.stderr.write("zeroshell: bad arithmetic in for\n")
+                    break
+        self.last_status = body_st if ran else 0
+        return next_i
+
+    def _gather_done_body(self, lines, i):
+        """Collect lines up to the `done` that closes the current loop."""
+        body = []
+        depth = 1
+        while i < len(lines):
+            l = lines[i].strip()
+            i += 1
+            if re.match(r'^(for|while|until)\b', l):
+                depth += 1
+            if l == 'do' or l == 'then':
+                continue
+            if l == 'done':
+                depth -= 1
+                if depth == 0:
+                    break
+            body.append(lines[i - 1])
+        return body, i
+
+    _DONE_REDIR = re.compile(
+        r'^(?P<head>.*?)(?P<tail>(?:\s+(?:[12&]?>>?\s*[^\s;]+|2>&1))+)\s*$', re.S)
+
+    def _split_done_redirect(self, text):
+        """`... done > f 2>&1` -> ('... done', '> f 2>&1'); no tail -> None."""
+        masked = self._mask_quotes(text)
+        m = self._DONE_REDIR.match(masked)
+        if not m:
+            return None
+        head = text[:len(m.group('head'))]
+        if not re.search(r'(?:^|[;\s])done\s*$', head):
+            return None
+        return head.rstrip(), text[len(m.group('head')):].strip()
+
+    def _apply_fd_redirect(self, tail):
+        """Point fd 1/2 at the files named in tail; return the saved fds."""
+        saved = {}
+        sys.stdout.flush(); sys.stderr.flush()
+        # 1.21.228 (REDIR-QVAR-2): the input side. A redirect after a
+        # compound's closer is what feeds the loop or the read, so `< file`
+        # opens it for reading and points fd 0 at it.
+        for m in re.finditer(r'(?<![<>0-9&])(<<<|<)(?!<)\s*("[^"]*"|\'[^\']*\'|\S+)', tail):
+            op, raw = m.group(1), m.group(2)
+            val = self.expand_text(raw)
+            if len(val) >= 2 and val[0] == val[-1] and val[0] in ('"', "'"):
+                val = val[1:-1]
+            if op == '<':
+                f = os.open(os.path.expanduser(val), os.O_RDONLY)
+            else:
+                fd, path = tempfile.mkstemp(prefix='zeroshell-herestr-')
+                with os.fdopen(fd, 'w') as fh:
+                    fh.write(val + '\n')
+                f = os.open(path, os.O_RDONLY)
+                try:
+                    os.unlink(path)
+                except OSError:
+                    pass
+            saved.setdefault(0, os.dup(0))
+            os.dup2(f, 0)
+            os.close(f)
+        # STREAM-ORDER-1: a target stops at `;`, `|` and `&`. `\S*` took
+        # `t2.txt;` as the file name, which is how a group typed at the prompt
+        # made a file called `t2.txt;` and lost the rest of the line.
+        toks = re.findall(r'(2>&1|&>>?|[12]?>>?)\s*([^\s;|&<>]*)', tail)
+        for op, target in toks:
+            if op == '2>&1':
+                saved.setdefault(2, os.dup(2)); os.dup2(1, 2)
+                continue
+            fd = 2 if op.startswith('2') else 1
+            both = op.startswith('&')
+            path = self.expand_text(target)
+            path = os.path.expanduser(path)
+            f = os.open(path, os.O_WRONLY | os.O_CREAT |
+                        (os.O_APPEND if op.endswith('>>') else os.O_TRUNC), 0o666)
+            saved.setdefault(fd, os.dup(fd)); os.dup2(f, fd)
+            if both:
+                saved.setdefault(2, os.dup(2)); os.dup2(f, 2)
+            os.close(f)
+        return saved
+
+    def _restore_fds(self, saved):
+        try:
+            sys.stdout.flush(); sys.stderr.flush()
+        except Exception:
+            pass
+        for fd, old in saved.items():
+            os.dup2(old, fd); os.close(old)
+
+    def _brace_end(self, s):
+        """index just past the `}` that closes a one-line `{ ...; }`, or None."""
+        masked = self._mask_quotes(s)
+        depth = 0
+        for m in re.finditer(r'(?:^|[;\s])\{\s|;\s*\}', masked):
+            if m.group(0).endswith('}'):
+                depth -= 1
+                if depth == 0:
+                    return m.end()
+            else:
+                depth += 1
+        return None
+
+    @staticmethod
+    @staticmethod
+    def _heredoc_tag(line):
+        """1.21.210: the tag of a here-doc that starts on this line, else
+        None. A body line is text, so a `{` inside it opens nothing; nvm.sh
+        writes here-docs whose lines end with braces."""
+        masked = ZeroShell._mask_quotes(line)
+        if '<<<' in masked:
+            return None
+        m = re.search(r'<<-?', masked)
+        if not m:
+            return None
+        # 1.21.210: the `<<` must be outside quotes, but the tag itself may
+        # be quoted (`<<'EOF'`), so it is read from the raw line. nvm.sh
+        # glues a multi-line quoted awk program to `; } << EOF` and the
+        # `<<` inside that string used to read as a here-doc, which left the
+        # tag open forever and stopped the whole file from closing its
+        # outer group.
+        t = re.match(r"<<-?\s*[\'\"]?([A-Za-z_]\w*)[\'\"]?", line[m.start():])
+        return t.group(1) if t else None
+
+    def _heredoc_tail(self, lines, i, body):
+        """1.21.210: after a group closes with `...; } << TAG`, the body lines
+        of that here-doc belong to the group, not to the script. nvm.sh writes
+        `{ awk ... | while read; do ...; done; } << EOF` and the two body
+        lines used to run as commands of their own: every line of index.tab
+        came out as `command not found` and so did the terminator."""
+        if not body:
+            return i
+        tag = self._heredoc_tag(str(body[-1]).strip())
+        if not tag:
+            return i
+        while i < len(lines):
+            l = lines[i]
+            i += 1
+            body.append(l)
+            if l.strip() == tag:
+                break
+        return i
+
+    @staticmethod
+    def _brace_delta(line):
+        """1.21.210: net count of the shell brace tokens on one line: +1 for
+        each `{` that opens a group or a function body, -1 for each `}` that
+        closes one. `${...}`, `$(...)`, brace expansion such as `{1..5}` and
+        anything inside quotes count for nothing, so `f() { x; }` is 0 and a
+        closer that shares its line with other text still counts. A line can
+        carry both: nvm.sh opens with `if [ x ] || {` and a backslash
+        continuation glues the body to `}; then`."""
+        s = ZeroShell._mask_quotes(line)
+        n = len(s)
+        skip = [False] * n
+        i = 0
+        while i < n:
+            c = s[i]
+            if c == '$' and i + 1 < n and s[i + 1] in '{(':
+                oc = s[i + 1]
+                cc = '}' if oc == '{' else ')'
+                d = 0
+                j = i + 1
+                while j < n:
+                    if s[j] == oc:
+                        d += 1
+                    elif s[j] == cc:
+                        d -= 1
+                        if d == 0:
+                            break
+                    j += 1
+                for k in range(i, min(j + 1, n)):
+                    skip[k] = True
+                i = j + 1
+                continue
+            i += 1
+        out = 0
+        for i, c in enumerate(s):
+            if skip[i] or c not in '{}':
+                continue
+            prev = s[i - 1] if i else ' '
+            nxt = s[i + 1] if i + 1 < n else ' '
+            if c == '{':
+                if prev in ' \t;|&(' and nxt in ' \t;|&)}':
+                    out += 1
+            else:
+                if prev in ' \t;|&{}' and nxt in ' \t;|&)<>;':
+                    out -= 1
+        return out
+
+    @staticmethod
+    def _opens_brace_line(line):
+        """1.21.210: does this line open a brace that a later line closes?
+        A function header, a bare `{`, or a `|| {` / `&& {` / `; {` tail.
+        A line that also carries a real `}` closes what it opens, so it
+        counts for nothing. `${VAR}` and `$(cmd)` carry a brace that opens
+        nothing: nvm's install.sh joins its remote-add command into one line
+        that ends with `|| {` after two expansions, and reading those as a
+        closing brace made the whole outer group end early, which put the
+        enclosing `else` on a line of its own."""
+        l = line.strip()
+        probe = re.sub(r'\$\{[^}]*\}', '', l)
+        probe = re.sub(r'\$\([^)]*\)', '', probe)
+        if '}' in probe:
+            return False
+        return bool(re.match(r'^\{\s*(?:#.*)?$', probe)
+                    or re.search(r'(\|\||&&|;)\s*\{\s*$', probe)
+                    or re.match(r'^[A-Za-z_][\w.:+-]*\s*\(\s*\)\s*\{', probe))
+
+    def _brace_delta_in(self, text, q_before):
+        """1.21.210: brace delta for one line of a multi-line span, given the
+        quote state carried in. `_mask_quotes` starts fresh on every string, so
+        masking a span that contains a newline inside a quote leaves the text
+        after the closing quote counted as if the quote were never opened: the
+        `}` that closes an awk program then closed the enclosing group. Here the
+        part of the line inside the carried quote is dropped first."""
+        s = text
+        if q_before:
+            qc = "'" if q_before == 'sq' else '"'
+            k = -1
+            j = 0
+            while j < len(s):
+                if s[j] == '\\' and q_before == 'dq':
+                    j += 2
+                    continue
+                if s[j] == qc:
+                    k = j
+                    break
+                j += 1
+            if k < 0:
+                return 0
+            s = s[k + 1:]
+        return self._brace_delta(self._mask_quotes(s))
+
+    def _group_tail(self, line):
+        """(head, redirect_tail, pipe_rest, rest) when a one-line group is
+        followed by a redirect or a pipe; else None."""
+        end = self._brace_end(line) if line.startswith('{') else self._compound_end(line)
+        if end is None:
+            return None
+        masked = self._mask_quotes(line)
+        # 1.21.211 (BRACE-2): a here-doc is a redirect too. Without it
+        # `{ cat ; } << EOF` looked like a group with no tail at all.
+        # 1.21.211 (BRACE-2): a plain input redirect (`< file`) is a tail too;
+        # without it `{ cat ; } < file` fell through to run_line and ran the
+        # group with the shell's own stdin.
+        rm = re.match(r'(?:\s+(?:[12&]?(?:<<<|>>?|<<?-?|<)\s*[^\s;|]+|2>&1'
+                      r'|<<-?\s*[\'\"]?\w+[\'\"]?))+', masked[end:])
+        after = end + (rm.end() if rm else 0)
+        # 1.21.229 (HERE-STR-1): a quoted target is blanked in the masked copy,
+        # so the operator matched but its word did not. Take the word from the
+        # original text.
+        if rm:
+            _mt = re.match(r'\s*("[^"]*"|\'[^\']*\'|[^\s;|<>]+)', line[after:])
+            if _mt:
+                after += _mt.end()
+        tail = line[end:after].strip() if rm else ''
+        pm = re.match(r'\s*\|(?!\|)\s*(.+)$', masked[after:], re.S)
+        if pm:
+            pipe = line[after:][pm.start(1):].strip()
+            return line[:end], tail, pipe, ''
+        if not rm:
+            return None
+        rest = line[after:].strip()
+        if rest.startswith(';'):
+            rest = rest[1:].strip()
+        return line[:end], tail, '', rest
+
+    def _run_group_tail(self, head, tail, pipe):
+        tmp = None
+        if pipe:
+            fd, tmp = tempfile.mkstemp(prefix='zs-pipe-')
+            os.close(fd)
+            tail = ('%s > %s' % (tail, tmp)).strip() if '>' not in tail.replace('2>&1', '') else tail
+        # 1.21.211 (BRACE-2): an input redirect (`< file`, a here-doc body)
+        # has to reach fd 0. _apply_fd_redirect only knows fd 1 and 2, and an
+        # external command inherits fd 0 through Popen(stdin=None), so pull the
+        # `< path` out of the tail, keep the rest for the fd layer, and dup2
+        # the file onto fd 0 around the run. Re-running the head with the tail
+        # appended recursed through this same branch (SIGSEGV).
+        _in_fh = None
+        # 1.21.229 (HERE-STR-1): `<<< word` after a closer is a here-string, so
+        # the word becomes the file on fd 0 rather than a path to open.
+        if tail and '<<<' in tail:
+            _m_hs = re.search(r'<<<\s*("[^"]*"|\'[^\']*\'|\S+)', tail)
+            if _m_hs:
+                _w = self.expand_text(_m_hs.group(1))
+                if len(_w) >= 2 and _w[0] == _w[-1] and _w[0] in ('"', "'"):
+                    _w = _w[1:-1]
+                _fd, _p = tempfile.mkstemp(prefix='zeroshell-herestr-')
+                with os.fdopen(_fd, 'w') as _fh:
+                    _fh.write(_w + '\n')
+                _in_fh = open(_p, 'r')
+                try:
+                    os.unlink(_p)
+                except OSError:
+                    pass
+                tail = (tail[:_m_hs.start()] + tail[_m_hs.end():]).strip()
+        if tail and '<' in tail and _in_fh is None:
+            _m_in = re.search(r'<\s*("[^"]*"|\'[^\']*\'|[^\s<>]+)', tail)
+            if _m_in:
+                _in_path = os.path.expanduser(self.expand_text(_m_in.group(1)))
+                try:
+                    _in_fh = open(_in_path, 'r')
+                except OSError:
+                    print("zeroshell: %s: No such file or directory" % _in_path,
+                          file=sys.stderr)
+                    self.last_status = 1
+                    if pipe and tmp:
+                        try:
+                            os.unlink(tmp)
+                        except OSError:
+                            pass
+                    return
+                tail = (tail[:_m_in.start()] + tail[_m_in.end():]).strip()
+        saved = {}
+        try:
+            saved = self._apply_fd_redirect(tail) if tail else {}
+        except OSError as e:
+            if _in_fh is not None:
+                _in_fh.close()
+            # REDIR-ERRMSG-1: bash names the script, the line and the target,
+            # and prints the strerror, not a Python errno repr
+            sys.stderr.write("%s%s: %s\n"
+                             % (self._errprefix(),
+                                getattr(e, 'filename', '') or '',
+                                e.strerror or str(e)))
+            self.last_status = 1
+            return
+        _saved0 = None
+        try:
+            if _in_fh is not None:
+                sys.stdout.flush()
+                _saved0 = os.dup(0)
+                os.dup2(_in_fh.fileno(), 0)
+            self.run_script([head])
+        finally:
+            if _saved0 is not None:
+                os.dup2(_saved0, 0)
+                os.close(_saved0)
+            if _in_fh is not None:
+                _in_fh.close()
+            self._restore_fds(saved)
+        if pipe:
+            try:
+                # 1.21.210: a redirect on the closer of a compound
+                # (`while ...; done < file`) was not applied, so the loop read
+                # nothing. Feed the collected output through a pipe instead.
+                self.run_line('command cat ' + "'" + tmp.replace("'", "'\\''") + "'"
+                              + ' | ' + pipe)
+            finally:
+                try:
+                    os.unlink(tmp)
+                except OSError:
+                    pass
+
+    def _split_closer_tail(self, text, closer, multiline=False):
+        """`... ; done > f | cmd` -> (head, redirect, pipe); None when the
+        closer carries neither. multiline: text is the closer line itself."""
+        masked = self._mask_quotes(text)
+        m = re.search(r'(?P<head>' + (r'^\s*' if multiline else r'.*?;\s*') + closer + r')',
+                      masked, re.S)
+        if not m:
+            return None
+        # 1.21.228 (REDIR-QVAR-2): everything after the closer is read from the
+        # ORIGINAL text. The old pattern only knew `>`, `>>`, `2>` and `2>&1`,
+        # so `done < "$f"` had no tail at all, and it matched a quoted target
+        # against the masked copy, where the quotes are blanked - which is why
+        # the quoted form never worked while the literal one did. The masked
+        # copy is used only to find a top-level pipe, which masking leaves
+        # alone.
+        rest_masked = masked[m.end('head'):]
+        rest = text[m.end('head'):]
+        pipe_at = None
+        for pm in re.finditer(r'\|(?!\|)', rest_masked):
+            pipe_at = pm.start()
+            break
+        redir = (rest[:pipe_at] if pipe_at is not None else rest)
+        pipe = (rest[pipe_at + 1:].strip() if pipe_at is not None else '')
+        if redir.strip() and not re.match(r'^\s*(?:\d?<|\d?>|&>|>\|)', redir):
+            return None
+        if not redir.strip() and not pipe:
+            return None
+        return (text[:m.end('head')].rstrip(), redir.strip(), pipe)
+
+    def _run_with_tail(self, tail, pipe, fn):
+        """Run fn with fd 1/2 sent to `tail`; with a pipe, collect stdout in a
+        temp file and feed it to the rest of the line."""
+        tmp = None
+        if pipe:
+            fd, tmp = tempfile.mkstemp(prefix='zs-pipe-')
+            os.close(fd)
+            if '>' not in tail.replace('2>&1', ''):
+                tail = ('%s > %s' % (tail, tmp)).strip()
+        saved = {}
+        try:
+            saved = self._apply_fd_redirect(tail) if tail else {}
+        except OSError as e:
+            sys.stderr.write("%s%s: %s\n"
+                             % (self._errprefix(),
+                                getattr(e, 'filename', '') or '',
+                                e.strerror or str(e)))
+            self.last_status = 1
+            return None, False
+        try:
+            r = fn()
+        finally:
+            self._restore_fds(saved)
+        if pipe:
+            try:
+                self.run_line(pipe + ' < ' + "'" + tmp.replace("'", "'\\''") + "'")
+            finally:
+                try:
+                    os.unlink(tmp)
+                except OSError:
+                    pass
+        return r, True
+
+    def _run_block_tail(self, core, opener, closer, lines, i, header):
+        new_lines, hit = lines, None
+        one = re.search(r';\s*' + closer + r'\b', self._mask_quotes(header)) and \
+            self._compound_end(header) is not None
+        if one:
+            hit = self._split_closer_tail(header, closer)
+            if hit:
+                header = hit[0]
+        else:
+            depth, j = 1, i
+            while j < len(lines):
+                l = lines[j].strip()
+                if re.match(opener, l) and self._compound_end(l) is None:
+                    depth += 1
+                if re.match(closer + r'\b', l):
+                    depth -= 1
+                    if depth == 0:
+                        hit = self._split_closer_tail(l, closer, True)
+                        if hit:
+                            new_lines = list(lines)
+                            new_lines[j] = hit[0]
+                        break
+                j += 1
+        if not hit:
+            return core(lines, i, header)
+        r, ran = self._run_with_tail(hit[1], hit[2], lambda: core(new_lines, i, header))
+        if not ran:
+            return self._skip_loop(lines, i, header)
+        return r
+
     def run_loop(self, lines, i, header):
+        # BREAK-OUTSIDE-LOOP: the depth is what tells break and continue that
+        # there is a loop to leave.
+        self._loop_depth = getattr(self, '_loop_depth', 0) + 1
+        try:
+            return self._run_block_tail(self._run_loop_core,
+                                        r'(for|while|until)', 'done',
+                                        lines, i, header)
+        finally:
+            self._loop_depth -= 1
+
+    def run_if(self, lines, i, header):
+        return self._run_block_tail(self._run_if_core, r'if', 'fi', lines, i, header)
+
+    def run_case(self, lines, i, header):
+        return self._run_block_tail(self._run_case_core, r'case', 'esac', lines, i, header)
+
+    def _skip_loop(self, lines, i, header):
+        if re.search(r';\s*done\s*', header):
+            return i
+        depth = 1
+        while i < len(lines):
+            l = lines[i].strip(); i += 1
+            if re.match(r'^(for|while|until)\b', l):
+                depth += 1
+            if l == 'done' or l.startswith('done '):
+                depth -= 1
+                if depth == 0:
+                    break
+        return i
+
+    @staticmethod
+    def _type_body_lines(stmts):
+        """TYPE-BODY-COMPOUND-1: lay a function body out the way bash prints
+        it. Returns (depth, text, no_semicolon) triples."""
+        out = []
+        depth = 0
+        i = 0
+        n = len(stmts)
+
+        def nxt(k):
+            return stmts[k] if k < n else ''
+
+        while i < n:
+            st = stmts[i].strip()
+            head = st.split(' ', 1)[0]
+            follow = nxt(i + 1).strip()
+            fhead = follow.split(' ', 1)[0] if follow else ''
+            if head in ('for',) and fhead == 'do':
+                out.append((depth, st, False))
+                out.append((depth, 'do', True))
+                depth += 1
+                rest = follow[2:].strip()
+                if rest:
+                    out.append((depth, rest, False))
+                i += 2
+                continue
+            if head in ('while', 'until') and fhead == 'do':
+                out.append((depth, st + '; do', True))
+                depth += 1
+                rest = follow[2:].strip()
+                if rest:
+                    out.append((depth, rest, False))
+                i += 2
+                continue
+            if head in ('if',) and fhead == 'then':
+                out.append((depth, st + '; then', True))
+                depth += 1
+                rest = follow[4:].strip()
+                if rest:
+                    out.append((depth, rest, False))
+                i += 2
+                continue
+            if head in ('elif',) and fhead == 'then':
+                depth = max(0, depth - 1)
+                out.append((depth, st + '; then', True))
+                depth += 1
+                rest = follow[4:].strip()
+                if rest:
+                    out.append((depth, rest, False))
+                i += 2
+                continue
+            if head in ('else', 'do', 'then'):
+                depth = max(0, depth - 1) if head == 'else' else depth
+                out.append((depth, head, True))
+                depth += 1
+                rest = st[len(head):].strip()
+                if rest:
+                    out.append((depth, rest, False))
+                i += 1
+                continue
+            if head in ('fi', 'done', 'esac', '}'):
+                depth = max(0, depth - 1)
+                out.append((depth, st, True))
+                i += 1
+                continue
+            out.append((depth, st, False))
+            i += 1
+        return out
+
+    @staticmethod
+    def _trace_word(w):
+        """TRACE-EXPAND-1: bash wraps a word in single quotes when it carries
+        anything outside the plain set, so `[` traces as `'['`."""
+        if w and re.match(r'^[A-Za-z0-9_./:=+@%,-]+$', w):
+            return w
+        if w == '':
+            return "''"
+        return "'" + w.replace("'", "'\\''") + "'"
+
+    def _trace_header(self, header):
+        """TRACE-LOOP-HEADER-1: bash prints a for header before each
+        iteration's body. A while/until header is not traced: bash traces its
+        condition instead, which the runner already does."""
+        if not self.set_flags.get('xtrace'):
+            return
+        if not re.match(r'\s*for\b', header):
+            return
+        _h = re.split(r';\s*do\b', header, 1)[0].strip()
+        sys.stderr.write('+ %s\n' % (_h,))
+
+    def _run_loop_core(self, lines, i, header):
+        if re.match(r'for\s*\(\(', self._mask_quotes(header)):
+            r = self.run_for_arith(lines, i, header)
+            if r is not None:
+                return r
         one = self._parse_oneline_loop(header)
         if one is not None:
-            kind, var, src, body = one
+            kind, var, src, body, prefix = one
+            if prefix:
+                # `i=0; until ...`: the prefix is a command of its own and
+                # runs once, before the loop (bash semantics)
+                self.run_script([prefix])
+                if not self.running:
+                    return i
             if kind == 'for':
                 words = [w[1] for w in lex(src) if w[0] == 'word']
                 values = self.expand_argv(words)
                 for v in values:
                     os.environ[var] = v
+                    self._trace_header(header)
                     try:
                         self.run_script(body)
                     except BreakLoop:
                         break
                     except ContinueLoop:
                         pass
-                    if not self.running:
+                    if not self.running or getattr(self, 'stop_script', False):
                         break
             else:
                 guard = 0
                 body_st = 0
-                while self.running and guard < 100000:
-                    self.run_line(src)
-                    if self.last_status != 0:
+                while (self.running and guard < 100000
+                       and not getattr(self, 'stop_script', False)):
+                    self.run_cond(src)
+                    # while loops on a true condition, until on a false one
+                    if (self.last_status != 0) != (kind == 'until'):
                         break
+                    self._trace_header(header)
                     try:
                         self.run_script(body)
                     except BreakLoop:
@@ -4885,10 +11531,20 @@ class ZeroShell:
                         pass
                     body_st = self.last_status
                     guard += 1
-                # bash: while exits with the body's last status, 0 if never run
+                # bash: while/until exit with the body's last status, 0 if
+                # the body never ran
                 self.last_status = body_st if guard else 0
             return i
+        # a one-line loop whose body holds another one-line loop is not
+        # split correctly yet; refuse it instead of looping forever on a
+        # condition that never changes (1.21.45 hung on while/while here)
+        if re.search(r';\s*(for|while|until)\b',
+                     self._mask_quotes(header)[1:]):
+            sys.stderr.write(
+                "zeroshell: nested one-line loops are not supported yet\n")
+            return i
         is_for = re.match(r'^for\b', header)
+        is_until = bool(re.match(r'^until\b', header))
         if is_for:
             m = re.match(r'for\s+(\w+)\s+in\s+(.*?);?\s*(do)?$', header)
             if not m:
@@ -4897,7 +11553,7 @@ class ZeroShell:
             var, items = m.group(1), m.group(2)
             cond = None
         else:
-            cond = re.sub(r'^while\s+', '', header)
+            cond = re.sub(r'^(while|until)\s+', '', header)
             cond = re.sub(r';?\s*do\s*$', '', cond)
             var = items = None
         body = []
@@ -4905,7 +11561,7 @@ class ZeroShell:
         while i < len(lines):
             l = lines[i].strip()
             i += 1
-            if re.match(r'^(for|while)\b', l):
+            if re.match(r'^(for|while|until)\b', l):
                 depth += 1
             if l == 'do' or l == 'then':
                 continue
@@ -4933,8 +11589,8 @@ class ZeroShell:
             body_st = 0
             ran = 0
             while self.running and guard < 100000:
-                self.run_line(cond)
-                if self.last_status != 0:
+                self.run_cond(cond)
+                if (self.last_status != 0) != is_until:
                     break
                 try:
                     self.run_script(body)
@@ -5101,15 +11757,41 @@ class ZeroShell:
         elif op == 'replace' and len(args) >= 3:
             old_, new_ = args[0], args[1]
             out = [a.replace(old_, new_) for a in args[2:]]
-        elif op == 'split' and len(args) >= 2:
-            for a in args[1:]:
+        elif op == 'split' and args:
+            # STRING-SPLIT-PIPE: `echo a,b,c | string split ,` is the example
+            # in `help string`, and one argument means read the lines from
+            # stdin. A bare `unknown op: split` was the fall-through.
+            rest = args[1:]
+            if not rest:
+                try:
+                    data = sys.stdin.read()
+                except Exception:
+                    data = ''
+                rest = data.splitlines() or ([''] if data == '' else [data])
+            for a in rest:
                 out.extend(a.split(args[0]))
-        elif op == 'repeat':
+        elif op == 'join' and args:
+            # STRING-JOIN
+            parts = args[1:]
+            if not parts:
+                try:
+                    parts = sys.stdin.read().splitlines()
+                except Exception:
+                    parts = []
+            out = [args[0].join(parts)]
+        elif op == 'repeat' and args:
+            # STRING-REPEAT: `string repeat -n 3 ab` (fish) and
+            # `string repeat ab 3` both repeat; the second form printed the two
+            # arguments on separate lines.
             n = 1
-            if args[:1] == ['-n'] and len(args) >= 3:
-                n = int(args[1])
-                args = args[2:]
-            out = [a * n for a in args]
+            rest = list(args)
+            if rest[:1] == ['-n'] and len(rest) >= 3:
+                n = int(rest[1])
+                rest = rest[2:]
+            elif len(rest) >= 2 and re.fullmatch(r'-?\d+', rest[-1]):
+                n = int(rest[-1])
+                rest = rest[:-1]
+            out = [a * n for a in rest]
         elif op == 'sub':
             start, length = 0, None
             i = 0
@@ -5215,7 +11897,7 @@ class ZeroShell:
         body, i = self._csh_gather(lines, i, r'^(foreach|while)\b', 'end')
         guard = 0
         while self.running and guard < 100000:
-            self.run_line(cond)
+            self.run_cond(cond)
             if self.last_status != 0:
                 break
             try:
@@ -5278,28 +11960,99 @@ class ZeroShell:
 
     # ----- zsh named dirs / programmable completion / vared / zle ---------
     def builtin_hash(self, argv):
-        if len(argv) >= 2 and argv[1] == '-d':
-            if len(argv) == 2:
-                for n, pth in sorted(self.named_dirs.items()):
-                    print('%s=%s' % (n, pth))
+        args = argv[1:]
+        if args and args[0] == '-d':
+            pass                      # zsh named dirs, not the command table
+        elif not self.set_flags.get('hashall'):
+            # bash: with hashing off, hash reports that and fails
+            sys.stderr.write('zeroshell: hash: hashing disabled\n')
+            return 1
+        if not args:
+            # 1.21.23: bash's answer, empty-table message included
+            if not self.cmd_hash:
+                print('hash: hash table empty')
                 return 0
-            for a in argv[2:]:
-                if '=' in a:
-                    n, pth = a.split('=', 1)
-                    self.named_dirs[n] = pth
+            print('hits\tcommand')
+            for name in sorted(self.cmd_hash):
+                print('%4d\t%s' % (self.cmd_hash[name][1], self.cmd_hash[name][0]))
             return 0
-        return 0   # command hashing: accepted, no-op (PATH cache is dynamic)
-
+        if args[0] == '-r':
+            # bash's hash -r drops the remembered command table
+            self.cmd_hash.clear()
+            self.rehash()
+            for name in args[1:]:
+                if name not in self.cmd_hash:
+                    sys.stderr.write('zeroshell: hash: %s: not found\n' % name)
+                    return 1
+            return 0
+        if args[0] == '-p' and len(args) >= 3:
+            self.cmd_hash[args[2]] = [args[1], 0]
+            return 0
+        if args[0] == '-t' and len(args) >= 2:
+            rc = 0
+            for name in args[1:]:
+                ent = self.cmd_hash.get(name)
+                if ent is None:
+                    sys.stderr.write('zeroshell: hash: %s: not found\n' % name)
+                    rc = 1
+                else:
+                    print(ent[0])
+            return rc
+        if args[0] == '-l':
+            for name in sorted(self.cmd_hash):
+                print('builtin hash -p %s %s' % (self.cmd_hash[name][0], name))
+            return 0
+        if args[0] == '-d':
+            # zsh named directories (zeroshell keeps zsh's -d; bash's -d
+            # forgets a hashed name - that divergence predates this patch)
+            if len(args) == 1:
+                for nm, pth in sorted(self.named_dirs.items()):
+                    print('%s=%s' % (nm, pth))
+                return 0
+            for a in args[1:]:
+                if '=' in a:
+                    nm, pth = a.split('=', 1)
+                    self.named_dirs[nm] = pth
+            return 0
+        rc = 0
+        for name in args:
+            if name.startswith('-'):
+                sys.stderr.write('zeroshell: hash: %s: invalid option\n' % name)
+                return 1
+            pth = shutil.which(name)
+            if pth is None:
+                sys.stderr.write('zeroshell: hash: %s: not found\n' % name)
+                rc = 1
+            elif name not in self.cmd_hash:
+                self.cmd_hash[name] = [pth, 0]
+        return rc
     def builtin_vared(self, argv):
         if len(argv) < 2:
             sys.stderr.write('usage: vared NAME\n')
             return 1
-        name = argv[1]
+        _vared_prompt = 'vared> '
+        _va = list(argv[1:])
+        while _va and _va[0].startswith('-') and len(_va[0]) > 1:
+            _o = _va.pop(0)
+            if _o == '-p' and _va:
+                _vared_prompt = _va.pop(0)
+            elif _o == '-r' and _va:
+                _va.pop(0)                    # right prompt: not drawn
+            elif _o in ('-c', '-h', '-e', '--'):
+                if _o == '--':
+                    break
+            else:
+                sys.stderr.write('zeroshell: vared: bad option: %s\n' % _o)
+                return 1
+        if not _va:
+            sys.stderr.write('usage: vared [-p PROMPT] NAME\n')
+            return 1
+        name = _va[0]
         cur = os.environ.get(name, '')
         if self.interactive and sys.stdin.isatty():
             try:
                 from prompt_toolkit import PromptSession
-                val = PromptSession().prompt('vared> ', default=cur)
+                val = PromptSession().prompt(_vared_prompt, default=cur)
             except (EOFError, KeyboardInterrupt):
                 print()
                 return 130
@@ -5371,7 +12124,25 @@ class ZeroShell:
             self._comp_capture = None
 
     def builtin_complete(self, argv):
-        """csh complete: complete cmd word... (static word list form)."""
+        """Register static candidates without executing the word list."""
+        if len(argv) >= 2 and argv[1] == '-W':
+            if len(argv) < 4:
+                self.ewrite('usage: complete -W WORDLIST COMMAND...\n')
+                return 1
+            try:
+                words = shlex.split(argv[2])
+            except ValueError as e:
+                self.ewrite('zeroshell: complete: %s\n' % e)
+                return 1
+            names = argv[3:]
+            if names[0] == '--':
+                names = names[1:]
+            if not names or any(not name or name.startswith('-') for name in names):
+                self.ewrite('usage: complete -W WORDLIST COMMAND...\n')
+                return 1
+            for name in names:
+                self.compdefs[name] = list(words)
+            return 0
         if len(argv) >= 3:
             self.compdefs[argv[1]] = argv[2:]
             return 0
@@ -5392,7 +12163,9 @@ class ZeroShell:
                           'yank', 'complete-word', 'menu-complete',
                           'accept-line', 'history-search-backward',
                           'history-search-forward', 'clear-screen',
-                          'quoted-insert']
+                          'quoted-insert', 'history-backward',
+                          'history-forward', 'delete-char',
+                          'undefined-key']
 
     def builtin_zle(self, argv):
         """zle: -l lists widgets (builtin + user), -N name [func] creates a
@@ -5507,6 +12280,14 @@ class ZeroShell:
                     setattr(buf, 'text', buf.text[:buf.cursor_position])
             elif name == 'complete-word':
                 buf.start_completion()
+            elif name == 'history-backward':
+                buf.history_backward()
+            elif name == 'history-forward':
+                buf.history_forward()
+            elif name == 'delete-char':
+                buf.delete()
+            elif name == 'undefined-key':
+                pass
             return
         fname = self.widgets[name]
         os.environ['BUFFER'] = buf.text
@@ -5523,6 +12304,18 @@ class ZeroShell:
         except ValueError:
             pos = len(buf.text)
         buf.cursor_position = max(0, min(pos, len(buf.text)))
+
+    def _kb_view(self, name):
+        """0293: one keymap as display wants it - user bindings win over the
+        defaults, and a default the user removed with -r stays out."""
+        view = {}
+        if name == 'main':
+            view.update(self.kb_defaults)
+            for disp in self.kb_unbound:
+                view.pop(disp, None)
+        for disp, (_, wname) in self.keymaps.get(name, {}).items():
+            view[disp] = wname
+        return view
 
     def _rebuild_bindkeys(self):
         """Drop all live bindkey bindings and re-apply the active keymap."""
@@ -5546,16 +12339,46 @@ class ZeroShell:
         kb.add(*keys)(_w)
 
     def builtin_bindkey(self, argv):
-        """bindkey: no args lists the active keymap's bindings;
+        """bindkey: no args prints the active keymap as a table;
+        bindkey KEY prints one binding (or says it is unbound);
+        bindkey -L prints it re-sourceable;
         bindkey SEQ WIDGET binds; bindkey -r SEQ removes;
         bindkey -l lists keymaps; -N NAME [PARENT] creates a keymap;
         -A OLD NEW aliases a keymap; -D NAME deletes one;
         -M MAP selects the active keymap (live); -M MAP SEQ WIDGET or
         -M MAP -r SEQ edits MAP. Applies live to the running prompt."""
         a = argv[1:]
+        if a and a[0] in ('-v', '-e'):
+            self.set_edit_mode('vi' if a[0] == '-v' else 'emacs')
+            return 0
         if not a:
-            for disp, (_, wname) in sorted(self.keymaps[self.keymap].items()):
-                print('"%s" %s' % (disp, wname))
+            rows = sorted(self._kb_view(self.keymap).items())
+            width = max([len('"%s"' % d) for d, _ in rows] or [1])
+            if self._lang() == 'ar':
+                print('\u062e\u0631\u064a\u0637\u0629 \u0627\u0644\u0645\u0641\u0627\u062a\u064a\u062d: %s' % self.keymap)
+                for disp, wname in rows:
+                    print('  %s  %s' % (('"%s"' % disp).ljust(width), wname))
+                print('\u0644\u0644\u0635\u064a\u063a\u0629 \u0627\u0644\u0642\u0627\u0628\u0644\u0629 \u0644\u0644\u062a\u062d\u0645\u064a\u0644 \u0645\u0646 \u062c\u062f\u064a\u062f\u060c \u0627\u0643\u062a\u0628:')
+                print('  bindkey -L')
+            else:
+                print('keymap: %s' % self.keymap)
+                for disp, wname in rows:
+                    print('  %s  %s' % (('"%s"' % disp).ljust(width), wname))
+            return 0
+        if a[0] == '-L':
+            for disp, wname in sorted(self._kb_view(self.keymap).items()):
+                print('bindkey -M %s "%s" %s' % (self.keymap, disp, wname))
+            return 0
+        if len(a) == 1 and not a[0].startswith('-'):
+            view = self._kb_view(self.keymap)
+            wname = view.get(a[0])
+            if wname is None:
+                if self._lang() == 'ar':
+                    print('"%s" \u0645\u0634 \u0645\u0631\u0628\u0648\u0637' % a[0])
+                else:
+                    print('"%s" is not bound' % a[0])
+            else:
+                print('"%s" %s' % (a[0], wname))
             return 0
         if a[0] == '-l':
             for name in sorted(self.keymaps):
@@ -5601,19 +12424,32 @@ class ZeroShell:
             if not rest:
                 self.keymap = km
                 self._rebuild_bindkeys()
-                print('keymap: %s' % km)
+                if self._lang() == 'ar':
+                    print('\u062e\u0631\u064a\u0637\u0629 \u0627\u0644\u0645\u0641\u0627\u062a\u064a\u062d: %s' % km)
+                else:
+                    print('keymap: %s' % km)
                 return 0
             return self._bindkey_edit(self.keymaps[km], rest,
-                                      live=(km == self.keymap))
-        return self._bindkey_edit(self.keymaps[self.keymap], a, live=True)
+                                      live=(km == self.keymap), kmname=km)
+        return self._bindkey_edit(self.keymaps[self.keymap], a, live=True,
+                                  kmname=self.keymap)
 
-    def _bindkey_edit(self, mapping, a, live):
+    def _bindkey_edit(self, mapping, a, live, kmname='main'):
         if len(a) == 2 and a[0] == '-r':
             disp = a[1]
             if disp not in mapping:
+                if kmname == 'main' and disp in self.kb_defaults:
+                    # a default the editor carries: suppress it for good and
+                    # stop the key working, not just hide it from the table
+                    self.kb_unbound.add(disp)
+                    keys = self._parse_keyseq(disp)
+                    if live and keys is not None:
+                        self._apply_bindkey(disp, keys, 'undefined-key')
+                    return 0
                 sys.stderr.write('zeroshell: bindkey: no such binding: %s\n'
                                  % disp)
                 return 1
+            self.kb_unbound.discard(disp)
             del mapping[disp]
             kb = self._kb
             if live and kb is not None:
@@ -5635,22 +12471,43 @@ class ZeroShell:
                                  % widget)
                 return 1
             mapping[disp] = (keys, widget)
+            self.kb_unbound.discard(disp)
             if live:
                 self._apply_bindkey(disp, keys, widget)
             return 0
-        sys.stderr.write('usage: bindkey [-l] [-N NAME [PARENT]] '
-                         '[-A OLD NEW] [-D NAME] [-M MAP [SEQ WIDGET]] '
-                         '[SEQ WIDGET] [-r SEQ]\n')
+        if self._lang() == 'ar':
+            sys.stderr.write('استخدام:\n  bindkey [-l] [-L] [-N NAME [PARENT]] [-A OLD NEW] [-D NAME] [-M MAP [SEQ [WIDGET]]] [-r SEQ]\n')
+        else:
+            sys.stderr.write('usage: bindkey [-l] [-L] [-N NAME [PARENT]] '
+                             '[-A OLD NEW] [-D NAME] [-M MAP [SEQ WIDGET]] '
+                             '[SEQ [WIDGET]] [-r SEQ]\n')
         return 1
 
     def run_select(self, lines, i, header):
         """bash select: numbered menu, REPLY + var, loops until break/EOF."""
-        m = re.match(r'select\s+(\w+)(\s+in\s+(.*?))?;?\s*(do)?$', header)
+        # 0402: the item list ends at the first unquoted ';'. Without this the
+        # one-line form took the whole rest of the line as items and ran no
+        # body: select x in a b; do ...; done showed 3) do 4) echo ...
+        _head, _rest = _split_top(header, ';')
+        m = re.match(r'select\s+(\w+)(?:\s+in\s+(.*))?$', _head.strip())
         if not m:
             sys.stderr.write('zeroshell: bad select syntax\n')
             return i
-        var, items = m.group(1), m.group(3)
+        var, items = m.group(1), m.group(2)
         body = []
+        if _rest.strip():
+            _parts = [p.strip() for p in _split_all_top(_rest, ';')]
+            if _parts:
+                if _parts[0] == 'do':
+                    _parts = _parts[1:]
+                elif _parts[0].startswith('do '):
+                    _parts[0] = _parts[0][3:].strip()
+            if _parts:
+                if _parts[-1] == 'done':
+                    _parts = _parts[:-1]
+                elif _parts[-1].endswith(' done'):
+                    _parts[-1] = _parts[-1][:-5].strip()
+            body = [p for p in _parts if p]
         depth = 1
         while i < len(lines):
             l = lines[i].strip()
@@ -5705,7 +12562,44 @@ class ZeroShell:
     def _init_universal(self):
         self._load_universal()
 
+    def load_foreign_rc(self):
+        """Carry aliases, plain exports and functions over from the user's
+        bash/zsh/fish/csh startup files. The files are parsed, never
+        executed, so bash-only lines are skipped silently and nothing in
+        them runs at startup. Read BEFORE the zeroshell rc files, so an
+        explicit zeroshell setting wins a name clash."""
+        specs = (("~/.bashrc", "bash"), ("~/.zshrc", "zsh"),
+                 ("~/.config/fish/config.fish", "fish"), ("~/.cshrc", "csh"))
+        for path, dialect in specs:
+            try:
+                with open(os.path.expanduser(path), encoding="utf-8",
+                          errors="replace") as f:
+                    text = f.read()
+            except OSError:
+                continue
+            for kind, name, value in foreign_rc_items(text, dialect):
+                try:
+                    if kind == "alias":
+                        self.aliases[name] = value
+                    elif kind == "export":
+                        v = value
+                        if v.startswith("~"):
+                            v = os.path.expanduser(v)
+                        v = os.path.expandvars(v)
+                        if "$" in v or "`" in v:
+                            continue          # unresolved: never set literally
+                        if name == "PATH" and not any(
+                                os.path.isdir(d) for d in v.split(os.pathsep)):
+                            continue          # would empty PATH
+                        os.environ[name] = v
+                    elif kind == "function":
+                        self.run_script([value])
+                except Exception:
+                    continue
+        return 0
+
     def load_rc(self):
+        self.load_foreign_rc()
         for rc in (SYS_RC, RC_FILE):
             if os.path.isfile(rc):
                 try:
@@ -5716,41 +12610,254 @@ class ZeroShell:
         self.load_plugins()
         return 0
 
-    def command_options(self, cmd, sub=None):
+    def _lang(self):
+        """'ar' or 'en' - the ONE language every popup description, alias
+        line and meta label follows. The persisted file is re-statted on
+        each call (microseconds), so a language switch in zterminal
+        reaches already-open shells within a keystroke."""
+        p = zs_read_path(os.path.join(CONF_DIR, "language"), "language")
+        try:
+            mt = os.stat(p).st_mtime
+        except OSError:
+            mt = None
+        if mt != self._lang_file_state[0]:
+            val = ""
+            if mt is not None:
+                try:
+                    with open(p, encoding="utf-8") as f:
+                        val = f.read().strip().lower()
+                except OSError:
+                    val = ""
+            self._lang_file_state = [mt, val if val in ("ar", "en") else ""]
+        if self._lang_file_state[1]:
+            return self._lang_file_state[1]
+        if _LANG_ENV:
+            return _LANG_ENV
+        if self.options.get('META_EN'):
+            return 'en'
+        if _LANG_LOCALE:
+            return _LANG_LOCALE
+        return 'ar'
+
+    def builtin_lang(self, argv):
+        """lang [ar|en]: show or set the interface language, live and
+        persisted - every open zeroshell follows within a keystroke."""
+        if len(argv) < 2:
+            print(self._lang())
+            return 0
+        v = argv[1].strip().lower()
+        if v not in ("ar", "en"):
+            sys.stderr.write("usage: lang [ar|en]\n")
+            return 1
+        p = zs_write_path(os.path.join(CONF_DIR, "language"), "language")
+        try:
+            with open(p, "w", encoding="utf-8") as f:
+                f.write(v + "\n")
+            self._lang_file_state = [os.stat(p).st_mtime, v]
+        except OSError:
+            self._lang_file_state = [None, v]
+        return 0
+
+    def command_desc(self, name):
+        """Optional bilingual metadata for a command completion row."""
+        pair = self.command_desc_pair(name)
+        if not pair:
+            return ''
+        return pair[0] if self._lang() == 'ar' else pair[1]
+
+    def command_desc_pair(self, name):
+        """(Arabic, English) for a command, or None - the one table both
+        readers use: the Tab popup (command_desc) and `explain`.
+        1.21.35: `explain` read EXPLAIN_DB alone, 65 commands, so it said
+        'not in the database yet' for sysctl while the popup described the
+        same command from the curated table, 518 commands."""
+        info = EXPLAIN_DB.get(name)
+        if info:
+            return info
+        return CMD_DESC.get(name)
+
+    def _meta(self, desc):
+        """Popup meta text in the active language: known labels translate,
+        data (names, states, versions) passes through."""
+        if not desc or self._lang() != 'ar':
+            return desc or ""
+        return _meta_ar(desc)
+
+    def command_options(self, cmd, sub=None, lang=None):
+        """[(flag, description)] for cmd, every description in the active
+        language (or `lang`: 0 Arabic, 1 English) and never the other: the curated bilingual table wins,
+        then the shipped Arabic translation cache (keyed by the English
+        text, so aliases share one entry); in Arabic mode a flag with no
+        translation yet shows NO description - never English, never a
+        placeholder. Two flags inside one command never show the same
+        text: the second points at the first ('same as -x' / 'نفس -x').
+        `kill -` also offers the static signal table."""
+        opts = self._command_options_raw(cmd, sub)
+        ar = (self._lang() == 'ar') if lang is None else (lang == 0)
+        lang = 0 if ar else 1
+        curated = EXPLAIN_FLAGS.get(cmd, {})
+        tr = _desc_ar() if ar else None
+        out = []
+        seen_desc = {}
+        _real_at = []
+        for flag, raw in opts:
+            c = curated.get(flag)
+            if c:
+                desc = c[lang]
+            elif ar:
+                desc = tr.get(raw, "") if raw else ""
+                if raw and raw.startswith("["):
+                    desc = _state_line(raw, True) or desc   # 0291/0292
+                if not desc and raw and raw.strip():
+                    _m = re.match(r"^same as (\S+)$", raw.strip())
+                    if _m:
+                        desc = ("نفس %s" % _m.group(1)) if ar else raw.strip()
+                    elif not ar:
+                        desc = raw.strip()
+            else:
+                desc = raw or ""
+                if raw and raw.startswith("["):
+                    desc = _state_line(raw) or desc         # 0291
+            real = bool(desc)
+            if not desc:
+                if not raw or not str(raw).strip():
+                    # 1.21.194: nothing describes this option in any source.
+                    # The option is still listed; only the line goes, because
+                    # "the Arabic explanation is not available yet" would
+                    # promise something that can never arrive.
+                    desc = ""
+                else:
+                    # 1.21.21: a row that HAS a description never shows bare -
+                    # the placeholder is the honest line for an untranslated
+                    # one, in the active language.
+                    desc = (("خيار %s: الشرح العربي لسه مش متوفر" % flag) if ar
+                            else ("option %s is not documented here" % flag))
+            real = bool(desc)
+            if real and flag:
+                _real_at.append(len(out))
+            out.append((flag, desc))
+        have = {f for f, _ in out}
+        for flag, c in curated.items():
+            if flag not in have:
+                out.append((flag, c[lang]))
+        if cmd == 'kill':
+            have = {f for f, _ in out}
+            for name, c in KILL_SIGNALS:
+                if name not in have:
+                    _real_at.append(len(out))
+                    out.append((name, c[lang]))
+        # 0274: one sentence per group, carried by the shortest flag.
+        _groups = {}
+        for _i in _real_at:
+            _groups.setdefault(out[_i][1], []).append(_i)
+        for _desc, _idxs in _groups.items():
+            if len(_idxs) < 2:
+                continue
+            _canon = min(_idxs, key=lambda i: (len(out[i][0]), i))
+            if not out[_canon][0]:
+                continue
+            _cflag = out[_canon][0]
+            for _i in _idxs:
+                if _i == _canon:
+                    continue
+                # 0340: the hint says which flag carries the sentence; it never
+                # replaces the sentence. "same as -O" alone answers nothing.
+                # 0342: no bidi isolates here. The pane drops everything after
+                # them when the row is Arabic; the options path's own hint
+                # ("\u0646\u0641\u0633 %s") never used them either.
+                _hint = (("\u0646\u0641\u0633 %s" % _cflag) if ar
+                         else ("same as %s" % _cflag))
+                _shared = out[_i][1] or ""
+                _row = ("%s: %s" % (_hint, _shared)) if _shared else _hint
+                if len(_row) > 398:
+                    _room = 398 - len(_hint) - 3
+                    _row = "%s: %s \u2026" % (_hint, _shared[:_room].rstrip())
+                out[_i] = (out[_i][0], _row)
+        return out
+
+    def _command_options_raw(self, cmd, sub=None):
         """[(flag, description)] for cmd (or cmd's subcommand), cached in
         memory and on disk (~/.cache/zeroshell/options.json, keyed by the
-        resolved binary's mtime so upgrades refresh it)."""
+        resolved binary's mtime so upgrades refresh it). Descriptions may
+        be empty; command_options fills them."""
         if not self.options.get('OPTION_COMPLETE', True):
+            return []
+        if not sub and cmd in _NO_PARSE:
+            # the parse here is a union of every subcommand's flags, not
+            # this command's own: the curated table is the whole list
             return []
         subs = [sub] if isinstance(sub, str) else list(sub or [])
         while True:
             topic = "-".join([cmd] + subs)
             if topic in self._opt_cache:
-                return self._opt_cache[topic]
+                return self._opt_cache_put(topic, self._opt_cache[topic])
             key = self._opt_key(cmd)
             opts = self._disk_opts(topic, key)
             if opts is None:
                 opts = command_options(cmd, subs)
                 self._store_opts(topic, key, opts)
-            self._opt_cache[topic] = opts
+            # 1.21.49: the shipped catalog fills whatever the local parse
+            # could not describe, so an ssh session into a bare server
+            # explains what the desktop explains
+            opts = _catalog_merge(cmd, subs, opts)
+            self._opt_cache_put(topic, opts)
             if opts or not subs:
                 return opts
             subs = subs[:-1]   # nested path unknown: fall back to its parent
 
-    def command_subcommands(self, cmd, sub=None):
-        """[(name, description)] for cmd's subcommands, cached in memory and
-        on disk like command_options (keyed by the binary's mtime)."""
+    def command_subcommands(self, cmd, sub=None, lang=None):
+        """[(name, description)] for cmd's subcommands. The parse is cached
+        raw (language-neutral) in memory and on disk like command_options;
+        language is applied here so one cache serves both modes: the
+        curated bilingual table wins, then the Arabic translation cache;
+        in Arabic mode a subcommand with no translation yet shows no
+        description."""
         subs = [sub] if isinstance(sub, str) else list(sub or [])
         topic = "sub:" + "-".join([cmd] + subs)
         if topic in self._opt_cache:
-            return self._opt_cache[topic]
-        key = self._opt_key(cmd)
-        opts = self._disk_opts(topic, key)
-        if opts is None:
-            opts = command_subcommands(cmd, subs)
-            self._store_opts(topic, key, opts)
-        self._opt_cache[topic] = opts
-        return opts
+            raw = self._opt_cache_put(topic, self._opt_cache[topic])
+        else:
+            key = self._opt_key(cmd)
+            raw = self._disk_opts(topic, key)
+            if raw is None:
+                raw = command_subcommands(cmd, subs)
+                self._store_opts(topic, key, raw)
+            self._opt_cache_put(topic, raw)
+        ar = (self._lang() == 'ar') if lang is None else (lang == 0)
+        lang = 0 if ar else 1
+        cur = EXPLAIN_SUB.get(cmd, {}) if not subs else {}
+        tr = _desc_ar() if ar else None
+        out = []
+        seen = set()
+        for name, desc in raw:
+            c = cur.get(name)
+            if c:
+                desc = c[lang]
+            elif ar:
+                _en = desc
+                desc = tr.get(desc, "") if desc else ""
+                if _en and _en.startswith("["):
+                    desc = _state_line(_en, True) or desc   # 0291/0292
+                if not desc and _en and _en.strip():
+                    _m = re.match(r"^same as (\S+)$", _en.strip())
+                    if _m:
+                        desc = ("نفس %s" % _m.group(1)) if ar else _en.strip()
+                    elif not ar:
+                        desc = _en.strip()
+            if not desc:
+                if not _en or not str(_en).strip():
+                    # 1.21.194: no description in any source - list the
+                    # subcommand, no line (see command_options)
+                    desc = ""
+                else:
+                    desc = (("أمر فرعي %s: الشرح العربي لسه مش متوفر" % name) if ar
+                            else ("subcommand %s is not documented here" % name))
+            out.append((name, self._meta(desc)))
+            seen.add(name)
+        for name, c in cur.items():
+            if name not in seen:
+                out.append((name, c[lang]))
+        return out
 
 
     def register_arg_provider(self, name, matcher, timeout=1.0, ttl=5.0):
@@ -5760,9 +12867,11 @@ class ZeroShell:
         or absent tool never blocks typing."""
         self.arg_providers.append((name, matcher, timeout, ttl))
 
-    def arg_values(self, cmd, subs, prev):
+    def arg_values(self, cmd, subs, prev, word=""):
         """Live argument values for the current command position: git
         branches, systemctl units, ssh hosts, users, docker containers...
+        A huge pool (an apt package list) waits for two typed characters,
+        so an empty word never opens a tens-of-thousands-row menu.
         Every matcher checks the command name before spawning anything, so
         non-matching positions cost nothing; the first matcher with values
         wins. Results are cached per command position with a short TTL
@@ -5782,8 +12891,10 @@ class ZeroShell:
                 except Exception:
                     vals = []
                 self._arg_cache[key] = (now, vals, ttl if vals else 2.0)
+            if vals and len(vals) > 2000 and len(word) < 2:
+                continue
             if vals:
-                return vals
+                return [(v, self._meta(d)) for v, d in vals]
         return []
 
     _ALLOWED_RX = re.compile(r"allowed values?\s*:\s*([^.]+)", re.I)
@@ -5792,7 +12903,7 @@ class ZeroShell:
         """Enumerated values for an option when its help text declares them
         ('Allowed values: json, table, yaml' as az prints). [] when the
         option takes a free value (paths are completed by the caller)."""
-        for f, desc in self.command_options(cmd, sub):
+        for f, desc in self._command_options_raw(cmd, sub):
             if f != flag:
                 continue
             m = self._ALLOWED_RX.search(desc or "")
@@ -5806,9 +12917,24 @@ class ZeroShell:
         if not p:
             return "none"
         try:
-            return "%s:%d" % (os.path.realpath(p), os.stat(p).st_mtime)
+            return "%s:%d:%s" % (os.path.realpath(p), os.stat(p).st_mtime,
+                                 _OPT_PARSER_VER)
         except OSError:
             return "none"
+
+    _OPT_CACHE_MAX = 512
+
+    def _opt_cache_put(self, topic, value):
+        """1.21.192: bounded LRU for the in-memory option cache. It grew with
+        every command completed in a session: the parity gate that walks all
+        2199 commands on PATH peaked at 1483 MB, and the same walk with the
+        cache emptied per command peaked at 36 MB."""
+        c = self._opt_cache
+        c.pop(topic, None)
+        c[topic] = value
+        while len(c) > self._OPT_CACHE_MAX:
+            c.pop(next(iter(c)))
+        return value
 
     @staticmethod
     def _opt_cache_path():
@@ -5822,11 +12948,17 @@ class ZeroShell:
         except Exception:
             return None
         e = d.get(topic)
-        if e and e.get("key") == key:
+        # 1.21.205: an entry with no options is not a result. Before this, one
+        # failed lookup left an empty list that every later session inherited.
+        if e and e.get("key") == key and e.get("opts"):
             return [tuple(x) for x in e.get("opts", [])]
         return None
 
     def _store_opts(self, topic, key, opts):
+        if not opts:
+            # 1.21.205: never cache "nothing found"; a command that could not
+            # produce its help once must be asked again next time.
+            return
         try:
             path = self._opt_cache_path()
             os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -5911,12 +13043,9 @@ class ZeroShell:
                     with open(rlog, "a", encoding="utf-8") as f:
                         f.write(json.dumps(row, ensure_ascii=False) + "\n")
                 return
-            flag = os.path.expanduser("~/.config/zterminal/recording.env")
-            if not os.path.exists(flag):
-                flag = os.path.expanduser(
-                    "~/.local/share/zterminal/recording.env")
-                if not os.path.exists(flag):
-                    return
+            flag = _zr_flag_file()
+            if not flag:
+                return
             env = {}
             with open(flag) as f:
                 for ln in f:
@@ -5965,7 +13094,7 @@ bash : pipes |, redirects > >> < 2> 2>>, aliases, functions, scripts,
        case/esac, here-docs <<EOF, here-strings <<<, process subst <(cmd),
        brace expansion {{a,b,c}} {{1..10}}, local, getopts, trap,
        set -e/-u/-x/-o pipefail, (( arith )), let, select menu loop,
-       coproc NAME cmd (talk to it: print -p NAME / read -p NAME var),
+       coproc NAME cmd (talk to it: print -p NAME / read -c NAME var),
        shopt -s/-u extglob globstar nullglob dotglob nocaseglob,
        here-doc bodies expand $vars unless the tag is quoted
 zsh  : themes (theme default|classic|fish|minimal), git prompt,
@@ -6003,13 +13132,29 @@ config  : ~/.zeroshellrc (yours) + /etc/zeroshell/zeroshellrc (system)
 code    : /usr/lib/zeroshell/zeroshell.py - edit anything
 run     : zeroshell  |  zeroshell script.zsh  |  zeroshell -c 'cmd'
 help TOPIC : one topic in detail (cd alias abbr history jobs arrays glob
-          functions scripts pipes theme prompt colors plugins options
-          completion explain danger man zero config vars)
+          functions scripts pipes redirects string test read exit theme
+          prompt colors plugins options completion explain danger man zero
+          config vars zshfish)
 man CMD : the official manual page (man-db, installed with zeroshell)
 """.format(ver=VERSION, brand=BRAND)
 
 # v1.11.3: per-topic help, English and Arabic (مساعدة). Topic pages are short;
 # the full overview stays what plain `help` / `مساعدة` print.
+def _first_strong_ar(s):
+    """True when the first strong character of s is Arabic.
+
+    A line that opens with Arabic reads right to left and is padded to the
+    right edge; a line that opens with a Latin letter or a digit is a command
+    line and stays at the left edge, even when it carries Arabic later.
+    """
+    for c in s:
+        if '\u0600' <= c <= '\u06ff':
+            return True
+        if c.isalnum():
+            return False
+    return False
+
+
 def _ar_out(text):
     """Print Arabic text lines right-aligned to the terminal edge (RTL lines
     anchor from their right end, so left-padding keeps one consistent
@@ -6020,7 +13165,10 @@ def _ar_out(text):
     except (OSError, ValueError):
         w = 0
     for line in text.splitlines():
-        is_ar = any('\u0600' <= c <= '\u06ff' for c in line)
+        # 0424: the line's own direction, not "does it contain Arabic": a
+        # command line that quotes an Arabic word ("read -p \"اسمك؟ \" name")
+        # belongs in the command column with the other commands.
+        is_ar = _first_strong_ar(line)
         if is_ar and line.rstrip().endswith(':'):
             # v1.12: a trailing ':' is bidi-neutral and renders on the LEFT
             # of an Arabic line; drop it (the line reads the same without).
@@ -6032,97 +13180,240 @@ def _ar_out(text):
             print(line)
 
 HELP_TOPICS_EN = {
-    'cd': """cd [dir] - change directory.  cd - goes back, cd ~ goes home.
-pushd DIR / popd / dirs - a directory stack.  setopt AUTO_CD: type a
-directory name alone to go there.  named dirs: hash -d n=path, then cd ~n""",
-    'alias': """alias name='command' - make a shortcut.   unalias name - remove it.
-alias (alone) lists them. aliases expand in interactive shells and scripts.""",
-    'abbr': """fish-style abbreviations:  abbr -a gs 'git status'  - typing `gs`
-expands as you press space/enter.  abbr -e gs erases, abbr lists.""",
-    'history': """history - your past commands.  Ctrl-R - interactive picker: type to
-filter, arrows to move, Enter runs, Esc cancels.
+    "correct": 'Suggests a close command name from PATH when a command is not found.\nThe suggestion is only a message. The original command returns status 127;\nzeroshell does not ask for input or run the suggested command for you.\n$ setopt CORRECT\n$ lsit\nIf a close match is installed, the error includes its name. Otherwise the\nregular command-not-found error appears.\n$ unsetopt CORRECT\nTurns suggestions off, without changing the command-not-found status.',
+    'echo': 'prints its arguments and a newline.\n$ echo hi\n$ echo -n hi ; echo      - no newline\n$ echo -e "a\\tb"         - -e reads \\t \\n \\\\ escapes; -E turns that off\nseveral words keep the spaces between them as one.',
+    'print': 'zsh\'s print: writes text, with the flags read before the text.\n$ print hi\n$ print -n hi ; echo     - no newline\n$ print -r "a\\tb"        - raw, the backslash stays\n$ print -e "a\\tb"        - -e reads the escapes\n$ print -- "-n is text"  - -- ends the flags\n$ print -p NAME hello    - write a line to the coprocess NAME',
+    'printf': 'formats its arguments the way printf(1) does.\n$ printf "%s-%d\\n" x 3    - x-3\n$ printf "%03d\\n" 7       - 007\nthe format is reused while arguments remain.',
+    'type': 'says what a name is: alias, keyword, function, builtin, or the file it names.\n$ type echo              - a builtin\n$ type -t echo           - only the kind: builtin\n$ type -p ls             - only the path\n$ type -a ls             - every place the name is found\n$ whence ls              - same builtin\n$ which ls               - same builtin\n-v and -a are accepted; an unknown option fails with status 2.',
+    'command': 'runs a command without looking at functions and aliases first.\n$ command echo hi        - the builtin, not an alias\n$ command -v ls          - how the name would be run\n$ command -V ls          - the same, in words',
+    'set': "With no arguments, set prints reusable option settings, like set +o, not variables.\nUse env to list exported environment variables.\n$ set                    - print option settings\n$ set -- a b c ; echo $#  - 3: the positional parameters\n$ set -e                 - stop on the first failing command\n$ set -u                 - an unset variable is an error\n$ set -x                 - trace each command to stderr\n$ set -o pipefail        - a pipeline fails if any stage fails\n$ set +x                 - turn the trace off",
+    'shift': 'drops the first positional parameter, or the first N.\n$ set -- a b c ; shift ; echo $1   - b\n$ set -- a b c ; shift 2 ; echo $1 - c',
+    'readonly': 'marks a variable that cannot be changed afterwards.\n$ readonly X=1 ; echo $X\na later assignment to X fails.\nThe printing form `readonly -p` prints nothing on this build.',
+    'return': 'leaves a function or a sourced script with a status.\n$ f() { echo in ; return 7 ; } ; f ; echo $?   - in, then 7\nOutside a function or a sourced file it is an error, the way bash treats it.',
+    'let': 'evaluates arithmetic and stores the result.\n$ let x=2+3 ; echo $x    - 5\n$ let "y = x * 2" ; echo $y - 10\nThe status is 1 when the value is zero, 0 otherwise, like bash.',
+    'times': 'prints the CPU time used by the shell and by its children.\n$ times',
+    'ulimit': 'shows or sets a resource limit.\n$ ulimit -n              - the open-file limit\n$ ulimit -n 2048         - raise it\n`ulimit -a` is not supported on this build; ask for one limit at a time.',
+    'umask': 'shows or sets the file-creation mask.\n$ umask                  - 0022\n$ umask 022 ; umask      - set it, then read it back\n$ umask -S               - the same in letters: u=rwx,g=rx,o=rx',
+    'rehash': 'empties the command cache, so the next lookup walks PATH again.\n$ rehash',
+    'bindkey': "shows or changes the line editor's key bindings.\n$ bindkey -l             - the keymaps\n$ bindkey -e             - emacs keys\n$ bindkey -v             - vi keys\n$ bindkey -N NAME        - create a keymap\n$ bindkey -L             - the bindings as a script",
+    'compadd': 'offers completion candidates. It is meant for a completion function\nregistered with compdef, and prints the candidates it is given.\n$ compadd a b',
+    'coproc': "starts a command as a coprocess you can talk to.\n$ coproc C cat\n$ print -p C hello       - write a line to it\n$ read -c C l ; echo $l  - read a line back: hello\n`read -p` is read's prompt flag, not the coprocess form.",
+    'break': 'leaves the innermost loop; `continue` jumps to the next iteration.\n$ for i in 1 2 ; do echo $i ; break ; done      - 1\n$ for i in 1 2 ; do continue ; echo no ; done   - nothing printed\nWith no loop around them, both print a warning and leave status 0, like bash;\na subshell and a pipeline stage behave the same way.',
+    'lang': 'shows or sets the interface language, live and saved.\n$ lang                   - the current one\n$ lang ar                - Arabic\n$ lang en                - English\nThe next prompt is drawn in the chosen language.',
+    'eval': "runs its arguments as shell code in the current shell.\n$ eval 'echo hi'",
+    'exec': 'replaces the shell with the command, so nothing after it runs.\n$ exec echo hi',
+    'true': 'true succeeds, false fails, and : does nothing and succeeds.\n$ true ; echo $?         - 0\n$ false ; echo $?        - 1\n$ : ; echo $?            - 0',
+    'arith': 'the arithmetic helper behind (( )) and $(( )).\n$ echo $((2+2))          - 4\n$ (( x = 2 + 3 )) ; echo $x - 5\n$ let "y = x * 2" ; echo $y - 10',
+    'cd': """$ cd /tmp        - change directory
+$ cd -           - goes back to the previous directory
+$ pushd /tmp ; dirs ; popd   - a directory stack
+setopt AUTO_CD: type a directory name alone to go there.
+named dirs: $ hash -d n=/tmp   then   $ cd ~n""",
+    'alias': """$ alias ll='ls -l'   - make a shortcut
+$ unalias ll        - remove it
+$ alias             - list them all
+aliases expand in interactive shells and in scripts.""",
+    'abbr': """fish-style abbreviations:
+$ abbr -a gs 'git status'   - register an abbreviation
+The first word expands when the line runs (Enter at the prompt). A space
+does not expand it in the editor, unlike fish.
+$ abbr -e gs                 erases it
+$ abbr   - lists them""",
+    'history': """$ history   - your past commands, numbered oldest to newest
+$ history 5 - show only the latest five entries, keeping their numbers
+Ctrl-R: interactive picker - type to filter, arrows to move, Enter runs.
 csh shortcuts: !! last command, !$ last arg, !^ first arg, !12 by number,
-^old^new re-run with a fix.  setopt HIST_IGNORE_DUPS skips repeats.""",
-    'jobs': """cmd &  runs in the background.  jobs lists them.  fg %1 / bg %1
-bring one forward/back.  Ctrl-Z suspends.  kill %1 stops job 1.""",
-    'arrays': """a=(one two three)  - indexed array:  echo ${a[0]} ${a[@]} ${#a[@]}
-declare -A m ; m[key]=val  - associative:  echo ${m[key]} ${(k)m}""",
+^old^new re-runs with a fix.
+$ setopt HIST_IGNORE_DUPS   - skip repeats in the list""",
+    'jobs': """$ sleep 5 &    - runs in the background
+$ jobs         - lists what is running
+$ fg %1        - bring job 1 to the front
+$ bg %1        - send it back to the background
+Ctrl-Z suspends the current job.  $ kill %1 stops job 1.""",
+    'arrays': """indexed array:
+$ a=(one two three)
+$ echo ${a[0]} ${a[@]} ${#a[@]}
+associative array:
+$ declare -A m ; m[key]=val
+$ echo ${m[key]} ${(k)m}    - the value, then the keys""",
     'glob': """wildcards:  *  ?  [abc]  [!abc]   and brace expansion {a,b,c} {1..10}
-shopt -s globstar  makes ** cross directories.
-setopt EXTENDED_GLOB:  ^pat (not), pat1~pat2 (exclude), x# (repeat),
+$ shopt -s globstar    - ** crosses directories
+$ setopt EXTENDED_GLOB   - ^pat (not), pat1~pat2 (exclude), x# (repeat),
 (ab)## (group repeat), qualifiers like *(Lk+1) *(m-1)""",
-    'functions': """greet() { echo "hi $1"; }   or   function greet { ... }
-call: greet zeyad.   local x=1 keeps a variable inside the function.""",
-    'scripts': """zeroshell script.zsh runs a file;  zeroshell -c 'cmd' runs a line.
-source file.zsh  (or  . file.zsh) loads it into THIS shell.
-set -e -u -x -o pipefail for strict scripts; getopts parses flags; trap
-catches signals; select builds menus; coproc talks to a child process.""",
+    'functions': """$ greet() { echo "hi $1"; }; greet zeyad
+or:  function greet { ... }
+local x=1 keeps a variable inside the function.""",
+    'scripts': """zeroshell script.zsh   - runs a file
+zeroshell -c 'echo hi' - runs one line
+$ source /dev/null       - loads a file into THIS shell (same as . file)
+$ set -e -u -x -o pipefail   - strict mode for scripts
+getopts parses flags; trap catches signals; select builds menus;
+coproc talks to a child process. An EXIT trap set inside ( ... ) does not
+run when that subshell ends, unlike bash. Put required cleanup explicitly
+inside the group.""",
     'pipes': """a | b  sends output of a to b.   a |& b  pipes stderr too.
+$ echo a b c | wc -w
 > file  >> file (append)  2> err.txt  &> all.txt  < in.txt
+$ echo hi &> /tmp/all.txt    - stdout and stderr in one file
 <<< "text" feeds a string;  <<EOF a here-doc;  <(cmd) a command as a file.""",
     'redirects': """> file writes, >> appends, < reads, 2> errors, &> everything,
 2>&1 merges errors into output.  <<< here-string, <<EOF here-doc,
-<(cmd) and >(cmd) process substitution.""",
-    'theme': """theme default | classic | fish | minimal - prompt styles, saved
-to ~/.zeroshell/config for your next sessions.""",
-    'prompt': """the symbol (default ») is green when the last command succeeded,
-red when it failed. change it:  prompt symbol ❯  (or any ASCII char).
+<(cmd) and >(cmd) process substitution.
+$ echo hi > /tmp/zs_out.txt ; cat /tmp/zs_out.txt
+$ echo hi &> /tmp/zs_both.txt ; cat /tmp/zs_both.txt
+$ cat < /tmp/zs_out.txt""",
+    'theme': """$ theme classic   - switch the prompt styles (default, classic, fish, minimal)
+the choice is saved to ~/.zeroshell/config for your next sessions.
+$ theme""",
+    'prompt': """$ prompt default   - pick a prompt style: default, classic, fish, minimal
+the symbol (default ») is green when the last command succeeded and red
+when it failed.  $ prompt symbol >   - use any ASCII char instead.
 inside a git repo the branch shows in the prompt.""",
-    'colors': """color list  - every colorable item.  color set <item> <name|0-255|#hex>
-color reset  - back to defaults.  items include prompt.user, prompt.symbol,
-ls.dir, ls.exec, ls.ext.EXT ...""",
-    'plugins': """plugin list | enable NAME | disable NAME | install FILE | remove NAME
+    'colors': """$ color list   - every colorable item
+$ color set prompt.symbol green
+$ color set --session ls.dir blue   - until the shell exits only
+$ color reset  - back to defaults
+items include prompt.user, prompt.symbol, ls.dir, ls.exec, ls.ext.EXT ...""",
+    'plugins': """$ plugin list
+$ plugin enable NAME
+$ plugin disable NAME
+$ plugin install FILE
+$ plugin remove NAME
 a plugin is a .zsh file with header comments:
   # name: my plugin   # description: what it does   # version: 1.0
 dirs: ~/.zeroshell/plugins (yours) + /usr/lib/zeroshell/plugins (bundled).""",
-    'options': """setopt AUTO_CD | CORRECT | HIST_IGNORE_DUPS | EXTENDED_GLOB |
-DANGER_CONFIRM ... ; unsetopt NAME turns one off.
-shopt -s/-u extglob globstar nullglob dotglob nocaseglob (bash spellings).""",
+    'options': """$ setopt AUTO_CD
+$ unsetopt AUTO_CD     - turns one off
+setopt names: AUTO_CD CORRECT HIST_IGNORE_DUPS EXTENDED_GLOB DANGER_CONFIRM
+               ZSH_ARRAYS (array subscripts count from 1, and ZSH_VERSION is set);
+               the same mode can be switched on at startup with ZEROSHELL_MODE=zsh
+bash spellings:
+$ shopt -s extglob
+$ shopt extglob        - prints on/off like bash
+$ shopt -u extglob
+extglob is the same switch as setopt extended_glob - either spelling works.
+lastpipe, failglob and nocasematch are accepted and recorded but have no
+effect yet.""",
     'completion': """Tab completes commands, builtins, aliases, functions and paths.
 fish-style autosuggestions from your history appear as you type -
 accept with the right arrow or End.
-compdef / complete / uncomplete - custom completion rules.
-Type - or -- after any command and its options appear as you type,
-with short descriptions, pulled live from its man page (or --help
-output when there is no man page) and cached in
-~/.cache/zeroshell/options.json. Subcommands work too:
-git commit - shows commit's options. Off with: unsetopt OPTION_COMPLETE
-zle - line editor info (display-only in zeroshell).""",
-    'explain': """explain ls -l   - explains a command, its flags and its
-subcommands in Egyptian Arabic (default).   explain -e git push  - English.
+$ compdef _mycmd mycmd  - custom completion rules for mycmd
+$ compdef -d mycmd      - remove them (also complete/uncomplete)
+Type - or -- after any command and its options appear as you type, with short
+descriptions pulled live from its man page (or --help output when there is no
+man page) and cached in ~/.cache/zeroshell/options.json.
+$ setopt OPTION_COMPLETE      - options as you type
+$ unsetopt OPTION_COMPLETE    - turn that off
+$ setopt META_EN       - descriptions in English instead of Arabic
+After kill - the menu offers the signal names with their effect.
+$ zle -l               - the line editor's widgets (display-only here)""",
+    'explain': """$ explain ls -l        - explains a command, its flags and its subcommands
+in Egyptian Arabic (default).
+$ explain -e git push  - the same in English.
 unwraps sudo, splits pipelines, audits flags per command.""",
     'danger': """the guard asks for an explicit yes before dangerous commands:
 rm -rf on critical paths, mkfs, dd to a disk, fork bombs, recursive
-chmod/chown on /, shred/wipefs, curl|sh pipes.  unsetopt DANGER_CONFIRM
-turns it off (setopt DANGER_CONFIRM turns it back on).""",
-    'man': """man CMD  - the official manual page (from man-db, installed as a
-zeroshell dependency).  help is the short tour; man is the full reference.""",
-    'zero': """zero FILE  - the built-in editor: nano-easy by default, vim power
+chmod/chown on /, shred/wipefs, curl|sh pipes.
+$ unsetopt DANGER_CONFIRM   - turns the guard off
+$ setopt DANGER_CONFIRM     - turns it back on""",
+    'man': """$ man ls   - the official manual page (from man-db, a zeroshell dependency)
+$ help     - the short tour; man is the full reference
+$ help cd  - one topic in detail""",
+    'zero': """$ zero FILE   - the built-in editor: nano-easy by default, vim power
 underneath. creates the file if it is missing.
-Ctrl-O save, Ctrl-X quit, Ctrl-F find, Alt- bindings for the power keys;
-:commands (:w :q :set number ...) ;  zero --vim for modal vim mode.""",
-    'config': """~/.zeroshellrc  - your startup file.  /etc/zeroshell/zeroshellrc -
-system-wide.  ~/.zeroshell/config - the saved prompt symbol/theme.
+Ctrl-O save, Ctrl-X quit, Ctrl-F find.
+Enter inserts a new line; Alt+J reflows the current paragraph.
+:commands (:w :q :set number ...) ;  $ zero --vim FILE   - modal vim mode.""",
+    'config': """~/.zeroshellrc          - your startup file
+/etc/zeroshell/zeroshellrc - system-wide
+~/.zeroshell/config     - the saved prompt symbol and theme
+zeroshell --version     - what you are running
 the shell itself is one readable file: /usr/lib/zeroshell/zeroshell.py""",
-    'vars': """export X=1 ; unset X ; echo $X ${X:-default} $((1+2)) $(cmd)
-csh style: set x = 1 / setenv X 1 / unsetenv X
-fish style: set x val ; set -U x val (universal, shared by all sessions)""",
-    'test': """test EXPR, [ EXPR ], [[ EXPR ]] - conditions for if/while.
-[[ ]] adds pattern matching (== glob) and && || inside.  let 'x=1+2' math.
-true / false - exit statuses 0 / 1 for scripts.""",
-    'string': """fish-style text tools: string split SEP / join SEP / upper / lower /
-length / replace OLD NEW / trim / repeat N.  example:
-echo a,b,c | string split ,""",
-    'exit': """exit / quit - leave the shell.  clear - wipe the screen.
-exit N sets the status the shell exits with.""",
+    'vars': """$ export X=1 ; unset X
+$ echo ${X:-default} $((1+2))
+csh style:
+$ set x = 1
+$ setenv X 1
+$ unsetenv X
+fish style:
+$ set x val
+$ set -U x val    - universal, shared by all sessions""",
+    'test': """conditions for if/while: test EXPR, [ EXPR ], [[ EXPR ]]
+$ test 1 -eq 1 ; echo $?
+$ [ 1 -eq 1 ] ; echo $?
+$ [[ 1 -eq 1 && 2 -gt 1 ]] ; echo $?
+$ let 'x=1+2' ; echo $x
+$ true ; echo $?   $ false ; echo $?
+[[ ]] adds pattern matching (== glob) and && || inside.""",
+    'string': """fish-style text tools:
+$ string upper hi
+$ string lower HI
+$ string length hello
+$ string replace a b aaa
+$ string trim " x "
+$ string sub -s 1 hello
+$ echo a,b,c | string split ,    - one piece per line
+$ string join , a b c            - a,b,c
+$ string repeat ab 3             - ababab   (also string repeat -n 3 ab)""",
+    'zshfish': """what came from zsh and what came from fish, in one place.
+zsh:
+$ setopt EXTENDED_GLOB
+$ declare -A m ; m[a]=1 ; echo ${(k)m} ${(v)m}    - keys, then values
+$ echo ${(U)USER}   - upper case
+named dirs: $ hash -d n=/tmp ; cd ~n
+fish:
+$ string split , a,b
+$ abbr -a gs 'git status'
+Both spellings work where both make sense:
+$ shopt -s extglob   and   $ setopt extended_glob   are the same switch.""",
+    'exit': """$ exit    - leave the shell (also: quit)
+$ clear   - wipe the screen
+$ exit 3  - leave with status 3""",
+    'read': """$ read -r NAME          - read a line into NAME
+$ read -p "name? " n    - show a prompt first
+$ read -n 3 c           - stop after 3 characters, no Enter needed
+$ read -s pw            - do not echo what you type (passwords)
+$ read -c CAT line      - read the line from that coprocess
+a coproc that is not running is an error, not a prompt.""",
+
 }
 
 # v1.11.4: which help topic each builtin's --help / -h maps to.  Builtins not
 # listed keep their literal behavior (echo, print, set, test family except
 # via this table, true, false, let) so scripts never change meaning.
 BUILTIN_HELP_TOPIC = {
+    'echo': 'echo',
+    'print': 'print',
+    'printf': 'printf',
+    'type': 'type',
+    'whence': 'type',
+    'which': 'type',
+    'command': 'command',
+    'set': 'set',
+    'shift': 'shift',
+    'readonly': 'readonly',
+    'return': 'return',
+    'let': 'let',
+    'times': 'times',
+    'ulimit': 'ulimit',
+    'umask': 'umask',
+    'rehash': 'rehash',
+    'bindkey': 'bindkey',
+    'compadd': 'compadd',
+    'coproc': 'coproc',
+    'break': 'break',
+    'continue': 'break',
+    'lang': 'lang',
+    'eval': 'eval',
+    'exec': 'exec',
+    'true': 'true',
+    'false': 'true',
+    ':': 'true',
+    '__arith__': 'arith',
+    'مساعدة': 'man',
+
     'cd': 'cd', 'pushd': 'cd', 'popd': 'cd', 'dirs': 'cd', 'pwd': 'cd',
-    'hash': 'cd',
+    'hash': 'cd', 'zargs': 'scripts', 'zmv': 'cd',
     'alias': 'alias', 'unalias': 'alias',
     'abbr': 'abbr',
     'history': 'history',
@@ -6145,6 +13436,7 @@ BUILTIN_HELP_TOPIC = {
     'test': 'test', '[': 'test', '[[': 'test',
     'string': 'string',
     'exit': 'exit', 'quit': 'exit', 'clear': 'exit',
+    'read': 'read',
 }
 
 HELP_TEXT_AR = """\
@@ -6172,7 +13464,7 @@ setopt AUTO_CD CORRECT
 pushd  popd  dirs
 
 اقتراحات تلقائية من السجل وتلوين الأوامر وأنت بتكتب
-اختصارات بتتفك وأنت بتكتب بالمسافة أو إنتر
+اختصارات أول كلمة بتتفك وقت تنفيذ السطر، مش وقت الكتابة بالمسافة
 abbr -a gs 'git status'
 
 اختصارات السجل السريعة
@@ -6213,6 +13505,42 @@ man cmd
 """.format(ver=VERSION, brand=BRAND)
 
 HELP_TOPICS_AR = {
+    "correct": 'لو الأمر مش موجود، بيقترح اسم قريب من الأوامر الموجودة في المسار.\nالاقتراح مجرد رسالة. حالة الأمر الأصلي 127، والشل ما بيسألش ولا بيشغّل الاقتراح لوحده.\nsetopt CORRECT\nlsit\nلو فيه اسم قريب، بيظهر في الرسالة. لو مفيش، بتظهر رسالة الأمر غير موجود العادية.\nunsetopt CORRECT\nبيقفل الاقتراحات من غير ما يغيّر حالة الأمر غير الموجود.',
+    'echo': 'بيطبع الوسايط وبعدهم سطر جديد.\necho hi\nفلاج من غير سطر جديد:\necho -n hi\nتفسير الإسكيبس، وتوقيف تفسيرها:\necho -e "a\\tb"\necho -E "a\\tb"\nالكلمات بتفضل مفصولة بمسافة واحدة زي ما اتكتبت.',
+    'print': 'أمر الطباعة: بيكتب نص، والفلاجات بتتقري قبل النص.\nprint hi\nمن غير سطر جديد:\nprint -n hi\nخام، الباك سلاش بيفضل زي ما هو:\nprint -r "a\\tb"\nبيفسّر الإسكيبس:\nprint -e "a\\tb"\nالشرطتين بيقفلوا الفلاجات:\nprint -- "-n is text"\nويكتب سطر للعملية المصاحبة اللي اسمها كذا:\nprint -p NAME hello',
+    'printf': 'بينسّق الوسايط زي أمر الطباعة المنسّقة في النظام.\nprintf "%s-%d\\n" x 3\nprintf "%03d\\n" 7\nالفورمات بيتكرر طول ما فيه وسايط.',
+    'type': 'بيقولهك الاسم ده إيه: أمر مدمج ولا كلمة محجوزة ولا دالة ولا اختصار ولا ملف.\ntype echo\nالنوع لوحده:\ntype -t echo\nالمسار لوحده:\ntype -p ls\nكل مكان الاسم موجود فيه:\ntype -a ls\nنفس الأمر بشكل أقصر:\nwhence ls\nwhich ls\nالفلاجين مقبولين، وأي فلاج غلط بيرجع الحالة 2.',
+    'command': 'بيشغّل الأمر من غير ما يبص للدوال والاختصارات الأول.\ncommand echo hi\nإزاي الاسم هيتشغّل:\ncommand -v ls\nنفس الحاجة بالكلام:\ncommand -V ls',
+    'set': 'من غير وسايط، الأمر بيطبع إعدادات الخيارات بصيغة قابلة للتشغيل، مش المتغيرات.\nset\nعرض الخيارات بنفس الصيغة:\nset +o\nعرض متغيرات البيئة المصدّرة:\nenv\nعرض تصريحات التصدير:\nexport -p\nالباراميترز بعد الشرطتين:\nset -- a b c\nيقف عند أول أمر بيفشل:\nset -e\nالمتغير غير المعرّف يبقى خطأ:\nset -u\nيطبع كل أمر على مخرج الأخطاء:\nset -x\nأي مرحلة تفشل في الخط الأنابيب تفشّل الكل:\nset -o pipefail\nيقفل التتبع تاني:\nset +x',
+    'shift': 'بيشيل أول باراميتر، أو أول عدد معيّن.\nset -- a b c\nshift\nshift 2',
+    'readonly': 'بيعلّم متغير إنه ميتغيّرش بعد كده.\nreadonly X=1\nأي إسناد ليه بعدها بيفشل.\nصيغة الطباعة بالفلاج مش بتطبع حاجة على البناء ده.',
+    'return': 'بيخرج من دالة، أو من ملف متعمول له، بحالة.\nf() { echo in ; return 7 ; }\nبرّه دالة أو ملف متعمول له بتبقى خطأ، زي الشل المرجعي.',
+    'let': 'بيحسب حساب ويحط الناتج.\nlet x=2+3\nالحساب اللي فيه مسافات لازم يتحط بين علامتي تنصيص:\nlet "y = x * 2"\nالحالة بتبقى 1 لو الناتج صفر، وغير كده 0، زي الشل المرجعي.',
+    'times': 'بيطبع وقت المعالج اللي الشل استهلكه هو وأولاده.\ntimes',
+    'ulimit': 'بيعرض أو بيحدد حد موارد.\nulimit -n\nulimit -n 2048\nعرض الكل بالفلاج مش مدعوم على البناء ده؛ اطلب حد واحد في المرة.',
+    'umask': 'بيعرض أو بيحدد ماسك إنشاء الملفات.\numask\numask 022\nوبالحروف:\numask -S',
+    'rehash': 'بيفضّي كاش الأوامر، فالمرة الجاية يدوّر في المسار من الأول.\nrehash',
+    'bindkey': 'بيعرض أو بيغيّر مفاتيح محرر السطر.\nbindkey -l\nbindkey -e\nbindkey -v\nbindkey -N NAME\nbindkey -L',
+    'compadd': 'بيقدّم اقتراحات إكمال. مكانه جوّه دالة إكمال متسجّلة، وبيطبع الاقتراحات اللي اداها.\ncompadd a b',
+    'coproc': 'بيشغّل أمر كعملية مصاحبة تقدر تكلمها.\ncoproc C cat\nيكتب له سطر:\nprint -p C hello\nيقرا سطر منه:\nread -c C l\nفلاج البرومبت في أمر القراءة مش صيغة العملية المصاحبة.',
+    'break': 'بيخرج من الحلقة الداخلية، والفلاج التاني بينط للفة اللي بعدها.\nfor i in 1 2 ; do echo $i ; break ; done\nfor i in 1 2 ; do continue ; echo no ; done\nبرّه أي حلقة الاتنين بيطبعوا تحذير ويسيبوا الحالة صفر زي الشل المرجعي، والشل الفرعي ومرحلة الخط الأنابيب نفس الحكاية.',
+    'lang': 'بيعرض أو بيغيّر لغة الواجهة، فورًا ومحفوظة.\nlang\nlang ar\nlang en\nالبرومبت اللي بعده بيترسم باللغة المختارة.',
+    'eval': "بيشغّل الوسايط كود شل في نفس الشل.\neval 'echo hi'",
+    'exec': 'بيستبدل الشل بالأمر، فمفيش حاجة بعده بتشتغل.\nexec echo hi',
+    'true': 'النجاح والفشل وأمر مالوش تأثير.\ntrue\nfalse\n:\nالنجاح بيرجع الحالة صفر، والفشل بيرجع 1.',
+    'arith': 'الحساب اللي ورا الشرطتين، واللي جوّه علامة الدولار.\necho $((2+2))\n(( x = 2 + 3 ))\nlet "y = x * 2"',
+    'read': """قراءة سطر من الإدخال وتحطه في متغير أو أكتر:
+read name
+سؤال قبل القراءة، البرومبت بيظهر الأول:
+read -p "اسمك؟ " name
+قراءة من كوبريك باسم معين (لو مش شغال بيقولك بالاسم، مش بيقرا من الإدخال):
+read -c CAT line
+توقف بعد عدد حروف من غير ما تستنى إنتر:
+read -n 5 code
+من غير ما يطبع اللي بتكتبه (كلمات السر):
+read -s pass
+سيبها على الشرطة المايلة زي ما هي في القيمة:
+read -r path""",
     'المجلدات': """التنقل بين المجلدات، والرجوع لآخر مكان، والبيت:
 cd dir  /  cd -  /  cd ~
 كومة مجلدات:
@@ -6223,10 +13551,12 @@ setopt AUTO_CD
 hash -d n=path  ;  cd ~n""",
     'الاختصارات': """اختصار ثابت بيتبدل بالأمر كله:
 alias gs='git status'  ;  unalias gs
-اختصار فيش بيتفك وأنت بتكتب بالمسافة أو إنتر:
+اختصار أول كلمة بيتفك وقت تنفيذ السطر، مش وقت الضغط على المسافة:
 abbr -a gs 'git status'  ;  abbr -e gs""",
-    'السجل': """كل أوامرك القديمة:
+    'السجل': """الأوامر مرقّمة من الأقدم للأحدث:
 history
+آخر خمس أوامر بنفس أرقامها:
+history 5
 بحث تفاعلي: اكتب كلمة، الأسهم تتحرك، إنتر ينفّذ، إسكيب يلغي:
 Ctrl+R
 اختصارات سريعة: آخر أمر، آخر كلمة، أول كلمة، بالرقم، تصحيح:
@@ -6258,7 +13588,8 @@ zeroshell script.zsh  ;  zeroshell -c 'cmd'
 تحميل ملف جوا الشل الحالي:
 source file.zsh
 وضع صارم وأدوات السكربتات:
-set -e -u -x -o pipefail  ;  getopts  ;  trap  ;  select  ;  coproc""",
+set -e -u -x -o pipefail  ;  getopts  ;  trap  ;  select  ;  coproc
+مصيدة الخروج اللي بتتسجل جوا شل فرعي ما بتشتغلش عند خروجه. اكتب خطوة التنضيف جوه المجموعة نفسها.""",
     'البايبات': """توصيل ناتج أمر لأمر تاني، والأخطاء كمان:
 a | b  ;  a |& b
 تحويلات: كتابة وإلحاق وأخطاء وإدخال:
@@ -6310,6 +13641,10 @@ man cmd
 zero file
 حفظ وخروج وبحث:
 Ctrl+O  Ctrl+X  Ctrl+F
+سطر جديد:
+Enter
+إعادة تنسيق الفقرة الحالية:
+Alt+J
 أوامر فيم ووضع مودال اختياري:
 :w  :q  :set number  ;  zero --vim""",
     'الإعدادات': """ملف البداية بتاعك وملف النظام:
@@ -6362,7 +13697,7 @@ for _en, _ar in [('cd', 'المجلدات'), ('alias', 'الاختصارات'),
 
 DEFAULT_RC = """\
 # ~/.zeroshellrc - your zeroshell config. Edit anything.
-# zeroshell - Develop By Zeyad Hossam
+# zeroshell - Developed by Eng. Zeyad Hossam
 
 # zsh-style options
 setopt AUTO_CD
@@ -6377,7 +13712,7 @@ alias la='ls -A'
 alias ..='cd ..'
 alias ...='cd ../..'
 
-# abbreviations (fish style): type 'gs' + space -> 'git status'
+# abbreviations: submit 'gs' to run 'git status'
 # abbr -a gs 'git status'
 # abbr -a gc 'git commit -m'
 
@@ -6469,7 +13804,14 @@ def interactive_main():
         signal.signal(signal.SIGINT, _on_sigint)
 
     print("zeroshell %s - %s" % (VERSION, BRAND))
-    print("type 'help' for features")
+    # 1.21.35: the banner follows `lang`, one language at a time. The
+    # version+brand line keeps the brand exactly as shipped; the hint line is
+    # translated, and the Latin word sits inside bidi isolates so the Arabic
+    # sentence cannot be reordered around it.
+    if shell._lang() == 'ar':
+        print("اكتب ⁦help⁩ لعرض المزايا")
+    else:
+        print("type 'help' for features")
     print()
 
     try:
@@ -6481,7 +13823,16 @@ def interactive_main():
         from prompt_toolkit.formatted_text import HTML
         from prompt_toolkit.styles import Style
     except ImportError:
-        print("(prompt_toolkit not installed - basic mode. Install: python3-prompt-toolkit)")
+        # 1.21.156: emergency mode, not a supported one, and it says so.
+        # Without the line editor the arrow keys print raw escape codes.
+        if shell._lang() == 'ar':
+            print("تنبيه: محرر السطر (prompt_toolkit) مش منصّب، فالشل شغال في وضع الطوارئ.")
+            print("في الوضع ده الأسهم و Home/End مش هيشتغلوا.")
+            print("للتنصيب: sudo apt install python3-prompt-toolkit")
+        else:
+            print("warning: the line editor (prompt_toolkit) is not installed.")
+            print("running in emergency basic mode: arrow keys and Home/End will not work.")
+            print("install it with: sudo apt install python3-prompt-toolkit")
         basic_loop(shell)
         return
 
@@ -6557,7 +13908,10 @@ def interactive_main():
             if is_first:
                 for c in shell.command_pool():
                     if c.startswith(word):
-                        yield Completion(c, start_position=-len(word))
+                        _d = shell.command_desc(c)
+                        yield Completion(c, start_position=-len(word),
+                                         display=_desc_display(c, _d),
+                                         display_meta=_d)
             else:
                 first = before[:len(before) - len(word)].strip().split()
                 if first and word.startswith('-'):
@@ -6597,13 +13951,14 @@ def interactive_main():
                         if w.startswith(word):
                             yield Completion(
                                 w, start_position=-len(word),
-                                display=_desc_display(w, "value"),
-                                display_meta="value")
+                                display=_desc_display(
+                                    w, shell._meta("value")),
+                                display_meta=shell._meta("value"))
                     if vals:
                         return
                 else:
                     if subs:
-                        vals = shell.arg_values(base, subs, prev)
+                        vals = shell.arg_values(base, subs, prev, word)
                         if vals:
                             for w, desc in vals:
                                 if w.startswith(word):
@@ -6629,10 +13984,12 @@ def interactive_main():
                             yield Completion('$' + k,
                                              start_position=-len(word),
                                              display=_desc_display(
-                                                 '$' + k, "variable"),
-                                             display_meta="variable")
+                                                 '$' + k,
+                                                 shell._meta("variable")),
+                                             display_meta=shell._meta(
+                                                 "variable"))
                     return
-                vals = shell.arg_values(base, subs, prev)
+                vals = shell.arg_values(base, subs, prev, word)
                 if vals:
                     for w, desc in vals:
                         if w.startswith(word):
@@ -6694,7 +14051,25 @@ def interactive_main():
     style = build_style()
 
     def bottom_bar():
-        return HTML(' zeroshell %s | <b>%s</b> ' % (VERSION, BRAND))
+        """0296: the bottom bar names the vi mode while vi editing is on."""
+        mode = ''
+        try:
+            if shell.set_flags.get('vi'):
+                from prompt_toolkit.enums import EditingMode
+                from prompt_toolkit.key_binding.vi_state import InputMode
+                sess = getattr(shell, '_pt_session', None)
+                app = getattr(sess, 'app', None)
+                if app is not None and app.editing_mode == EditingMode.VI:
+                    inserting = (app.vi_state.input_mode == InputMode.INSERT)
+                    if shell._lang() == 'ar':
+                        word = '\u0625\u062f\u062e\u0627\u0644' if inserting \
+                            else '\u0623\u0648\u0627\u0645\u0631'
+                    else:
+                        word = 'INSERT' if inserting else 'COMMAND'
+                    mode = ' | <b>vi: %s</b>' % word
+        except Exception:
+            mode = ''
+        return HTML(' zeroshell %s | <b>%s</b>%s ' % (VERSION, BRAND, mode))
 
     def prompt():
         c = shell.colors
@@ -6716,12 +14091,13 @@ def interactive_main():
         path = '<style fg="%s">%s</style>' % (pp, short)
         t = shell.theme
         if t == 'classic':
-            return HTML('%s %s%s <b>$</b> ' % (uh, path, git))
+            return HTML('%s %s%s <b>%s</b> ' % (uh, path, git,
+                                               shell.prompt_arrow('$')))
         if t == 'fish':
-            return HTML('<style fg="%s">%s</style> %s%s <style fg="%s">></style>'
+            return HTML('<style fg="%s">%s</style> %s%s <style fg="%s">%s</style>'
                         '<style fg="%s">~</style><style fg="%s">></style> '
                         % (pu, user, path, git, color_to_pt(c['prompt.symbol.error']),
-                           ps, color_to_pt(c['prompt.path'])))
+                           shell.prompt_arrow('>'), ps, color_to_pt(c['prompt.path'])))
         if t == 'minimal':
             return HTML('%s ' % arrow)
         return HTML('%s %s%s %s ' % (uh, path, git, arrow))
@@ -6746,23 +14122,60 @@ def interactive_main():
         from prompt_toolkit.selection import SelectionType as _ZSSelType
         _ZS_ANSI.setdefault('\x1b[97;6u', _ZSKeys.ControlF24)  # Ctrl+Shift+A
         _ZS_ANSI.setdefault('\x1b[99;6u', _ZSKeys.ControlF23)  # Ctrl+Shift+C
+        # 0295: the same protocol carries plain Ctrl keys. Ctrl+U arrives as
+        # ESC[117;5u; with nothing registered the parser fell back to ESC plus
+        # a literal tail, and the tail was typed into the line ("[117;5u").
+        for _n in range(97, 123):                    # a-z
+            _ZS_ANSI.setdefault(
+                '\x1b[%d;5u' % _n,
+                getattr(_ZSKeys, 'Control' + chr(_n - 32)))
+        for _n, _k in ((13, _ZSKeys.ControlM), (9, _ZSKeys.ControlI),
+                       (27, _ZSKeys.Escape)):
+            _ZS_ANSI.setdefault('\x1b[%d;5u' % _n, _k)
+        # the parser memoises "is this a prefix of a longer sequence" at import
+        # time, so a sequence added afterwards is only seen once that cache is
+        # dropped - without this the mapping is registered and still ignored
+        try:
+            from prompt_toolkit.input import vt100_parser as _zs_vtp
+            _zs_vtp._IS_PREFIX_OF_LONGER_MATCH_CACHE.clear()
+        except Exception:
+            pass
+
+        def _zs_clip_log(msg):
+            try:
+                d = os.path.join(os.path.expanduser("~"),
+                                 ".cache", "zeroshell")
+                os.makedirs(d, exist_ok=True)
+                with open(os.path.join(d, "errors.log"), "a") as f:
+                    f.write("clipboard: %s\n" % msg)
+            except Exception:
+                sys.stderr.write("zeroshell clipboard: %s\n" % msg)
 
         def _osc52_copy(text):
-            """Best-effort clipboard: OSC 52 to the terminal plus the app
-            clipboard so Ctrl+Y paste inside the line editor has it too."""
+            """Copy: the verified channel is $ZTERM_CLIP_FILE (zterminal
+            reads the bytes back and writes the clipboard itself); OSC 52
+            stays for Z Code and newer terminals, and the app clipboard
+            covers Ctrl+Y paste inside the line editor."""
             try:
                 import base64 as _b64
                 sys.stdout.write('\x1b]52;c;%s\x07'
                                  % _b64.b64encode(
                                      text.encode('utf-8')).decode('ascii'))
                 sys.stdout.flush()
-            except Exception:
-                pass
+            except Exception as e:
+                _zs_clip_log("OSC52 write failed: %r" % (e,))
+            dst = os.environ.get("ZTERM_CLIP_FILE")
+            if dst:
+                try:
+                    with open(dst, "w", encoding="utf-8") as f:
+                        f.write(text)
+                except OSError as e:
+                    _zs_clip_log("clip file %s: %r" % (dst, e))
             try:
                 from prompt_toolkit.application import get_app as _ga
                 _ga().clipboard.set_data(_ZSClipData(text))
-            except Exception:
-                pass
+            except Exception as e:
+                _zs_clip_log("app clipboard: %r" % (e,))
 
         @kb.add(_ZSKeys.ControlF24)
         def _zs_select_all(event):
@@ -6777,12 +14190,23 @@ def interactive_main():
 
         @kb.add(_ZSKeys.ControlF23)
         def _zs_copy_selection(event):
-            """Ctrl+Shift+C with an active line-editor selection: copy it."""
+            """Ctrl+Shift+C forwarded by zterminal when the TERMINAL has no
+            selection: copy the line editor's own selection, or the whole
+            current line when nothing is highlighted (the app only asks
+            because the user wants the line's text). An empty line is
+            nothing to copy - the terminal says so. An unexpected failure
+            is logged, never swallowed."""
             b = event.current_buffer
+            if b.selection_state is not None:
+                text = b.copy_selection().text
+            else:
+                text = b.text
+            if not text:
+                return
             try:
-                _osc52_copy(b.copy_selection().text)
-            except Exception:
-                pass
+                _osc52_copy(text)
+            except Exception as e:
+                _zs_clip_log("copy selection: %r" % (e,))
 
         from prompt_toolkit.filters import Condition as _ZSCond
 
@@ -6840,6 +14264,15 @@ def interactive_main():
         descend = cc.text.endswith('/')
         buff.apply_completion(cc)
         if descend:
+            # 2026-12-10: arm the same navigation state the Tab path arms
+            # (pending / list_from_tab / sel_text) before the new list
+            # arrives. Without it the re-opened menu had no highlight and no
+            # walk state, so the next Down did nothing and Enter ran the line.
+            _st = getattr(shell, "_tab_state", None)
+            if _st is not None:
+                _st["pending"] = 0
+                _st["list_from_tab"] = True
+                _st["sel_text"] = buff.text
             buff.start_completion()
         else:
             buff.validate_and_handle()
@@ -6924,7 +14357,11 @@ def interactive_main():
         st["sel_text"] = buff.text
         st["text"] = buff.text
         st["list_from_tab"] = True
-        st["suppress"] = None
+        # applying an entry changes the buffer text, and complete-while-typing
+        # would recompute the list from that text and collapse it to the one
+        # candidate now on the line - the walk then stops after one step. The
+        # completer already honours this suppress key for typing events.
+        st["suppress"] = buff.text
         _dbg("go-%d" % i, buff)
 
     def _step(buff, delta):
@@ -6954,7 +14391,15 @@ def interactive_main():
         st = shell._tab_state
         want = st.pop("pending", None)
         cs = buff.complete_state
-        if want is None or cs is None or not cs.completions:
+        if cs is None or not cs.completions:
+            return
+        if want is None:
+            # a new list (drilling into a directory reopens it) starts with
+            # nothing selected. Keeping the previous list's sel_text made the
+            # arrows believe the last entry was already picked, so they never
+            # moved and Enter ran the line instead of drilling deeper.
+            st["sel_text"] = None
+            st["sel_idx"] = None
             return
         _go(buff, want)
 
@@ -6962,6 +14407,19 @@ def interactive_main():
     def _tab_step(event):
         buff = event.current_buffer
         st = shell._tab_state
+        if st.get("no_match") == buff.text:
+            # the last Tab on this exact text found no candidates; a
+            # repeated Tab leaves the line alone too and never opens a menu
+            # over it (G5). 1.21.201: no tab character is inserted - bash
+            # leaves the line untouched and rings the bell.
+            try:
+                event.app.output.bell()
+            except Exception:
+                pass
+            st["text"] = buff.text
+            st["no_match"] = buff.text
+            st["suppress"] = buff.text
+            return
         sug = _zghost(buff)
         _dbg("tab-in", buff)
         cs = buff.complete_state
@@ -6979,35 +14437,97 @@ def interactive_main():
             st["list_from_tab"] = False
             st["suppress"] = None
             st["orig"] = st["prefix"]
-            if sug is not None and sug.text:
-                buff.insert_text(sug.text)
-                buff.complete_state = None
+            prefix = st["prefix"]
+            cands = _zapplied(prefix)
+            cs0 = buff.complete_state
+            if cs0 is not None and cs0.completions and \
+                    len(cs0.completions) > len(cands):
+                # the open list is the fuller, already-built candidate set;
+                # a freshly computed one can still be half built (the first
+                # Tab used to apply that lone half-built candidate)
+                try:
+                    cands = [prefix[:len(prefix) + (c.start_position or 0)]
+                             + c.text for c in cs0.completions]
+                except Exception:
+                    pass
+            # no fallback to the grey suggestion: it can be a single guess
+            # (or a history tail), and one guess must never be treated as
+            # "the only candidate" and applied to the line in full.
+            _dbg("cands=%d" % len(cands), buff)
+            if cands:
+                # 1.21.201 owner's contract: one candidate completes fully,
+                # several complete to the common prefix and show the list,
+                # none changes nothing. A candidate never replaces the line on
+                # its own - only the preview cycle of the second Tab puts a
+                # whole candidate on the line, and that is the user choosing.
+                lcp = os.path.commonprefix(cands)
+                if not lcp.startswith(prefix):
+                    lcp = prefix
+                rest = lcp[len(prefix):]
+                if len(cands) == 1:
+                    # a lone candidate may carry a tail the user did not type
+                    # (a whole history line): complete only its first word
+                    cut = re.search(r"\s", rest)
+                    if cut and cut.start() == 0:
+                        rest = ""
+                st["cands"] = list(cands)
+                st["cand_i"] = 0
+                if rest:
+                    buff.insert_text(rest)
                 st["text"] = buff.text
-                st["sel_text"] = buff.text
-                cands = _zapplied(st["prefix"])
-                st["sel_idx"] = cands.index(buff.text) if buff.text in cands else None
+                st["sel_text"] = None
+                st["sel_idx"] = None
+                st["list_from_tab"] = False
+                st["no_match"] = None
+                if len(cands) > 1:
+                    # more than one way to go: open the list the arrows and
+                    # Esc drive, so there is one list and one state
+                    try:
+                        buff.start_completion(select_first=False)
+                        st["list_from_tab"] = True
+                    except Exception:
+                        pass
                 return
-            if _zcands(buff):
-                buff.start_completion(select_first=True)
-                st["text"] = buff.text
-                st["pending"] = 0
-                return
-            buff.insert_text('\t')
+            # nothing matches: leave the line exactly as typed, ring the bell
             st["text"] = buff.text
+            st["suppress"] = buff.text
+            st["no_match"] = buff.text
+            st["prefix"] = None
+            st["orig"] = None
+            try:
+                event.app.output.bell()
+            except Exception:
+                pass
             return
-        # second Tab: enter the list and move to the NEXT candidate after the
-        # one the first Tab produced (first candidate if it was not one)
-        if st.get("prefix") is not None:
-            cands = _zapplied(st["prefix"])
-            cur = cands.index(buff.text) if buff.text in cands else -1
-            target = min(max(len(cands) - 1, 0), cur + 1)
-            buff.text = st["prefix"]
-            buff.cursor_position = len(st["prefix"])
-            buff.start_completion(select_first=False)
-            st["pending"] = target
-            st["list_from_tab"] = True
-            st["sel_text"] = None
-            st["text"] = buff.text
+        # second Tab with the line unchanged: walk the open list one entry at
+        # a time, exactly the state Down, Up and Esc use (owner's contract
+        # 2026-12-10). The entry is shown on the line as a preview and stays
+        # there when the user types or presses Enter.
+        if st.get("prefix") is not None and st.get("list_from_tab"):
+            prefix = st["prefix"]
+            cands = _zapplied(prefix) or (st.get("cands") or [])
+            if cands:
+                cur = cands.index(buff.text) if buff.text in cands else -1
+                target = min(cur + 1, len(cands) - 1)
+                if buff.text != prefix:
+                    buff.text = prefix
+                    buff.cursor_position = len(prefix)
+                cs = buff.complete_state
+                if cs is not None and cs.completions:
+                    # the list is already open for this prefix: apply the
+                    # entry now. start_completion would not fire
+                    # completions-changed for an identical list, so the
+                    # pending entry would never be applied.
+                    _go(buff, max(target, 0))
+                else:
+                    buff.start_completion(select_first=False)
+                    st["pending"] = max(target, 0)
+                st["text"] = buff.text
+                st["list_from_tab"] = True
+                return
+            cs = buff.complete_state
+            if cs is not None and cs.completions:
+                _step(buff, 1)
             return
         if not _step(buff, 1):
             buff.start_completion(select_first=True)
@@ -7130,6 +14650,7 @@ def interactive_main():
             return False
     shell.session_buffer_has_list = _has_list
 
+    shell._prompt_writes_history = True
     session = PromptSession(
         history=FileHistory(HIST_FILE),
         key_bindings=kb,
@@ -7151,6 +14672,9 @@ def interactive_main():
     )
 
     session.default_buffer.on_completions_changed += _zcomps_ready
+    shell._pt_session = session
+    if shell.set_flags.get('vi'):
+        shell.set_edit_mode('vi')
     # 1.21.10: a lone Esc must act at once. prompt_toolkit waits 1s for a
     # possible Alt-key sequence by default, which made Esc feel dead.
     try:
@@ -7168,12 +14692,29 @@ def interactive_main():
     # time instead: the Enter that submits the line is processed before the
     # bytes after it are ever read from the fd, so they stay in the tty
     # buffer for the child, exactly like readline/bash behave.
+    # 1.21.200: one byte per call was wrong. prompt_toolkit lost the tail of a
+    # line written in one piece ("env | grep -c SSH_ASKPASS" echoed as
+    # "env | grep -" and never ran; "env | grep -c PATH" was fine, and the same
+    # write under bash -i always ran). Read byte by byte up to the newline - so
+    # the type-ahead after the Enter still stays in the tty for the child - and
+    # hand the whole line to prompt_toolkit in one call.
     try:
         _stdin_reader = session.app.input.stdin_reader
         _orig_stdin_read = _stdin_reader.read
-        def _read_one_byte(count=1024, _orig=_orig_stdin_read):
-            return _orig(1)
-        _stdin_reader.read = _read_one_byte
+        def _read_line_chunk(count=1024, _orig=_orig_stdin_read):
+            data = ''
+            while len(data) < max(1, count):
+                try:
+                    ch = _orig(1)
+                except Exception:
+                    break
+                if not ch:
+                    break
+                data += ch
+                if ch.endswith('\n'):
+                    break
+            return data
+        _stdin_reader.read = _read_line_chunk
     except Exception:
         pass
 
@@ -7189,6 +14730,11 @@ def interactive_main():
         """Line opens a multiline block (for/while/until/select/if/case)."""
         s = s.strip()
         masked = shell._mask_quotes(s)
+        # 1.21.209: `{` alone on the line opens a brace group, with or without
+        # a comment on the brace. Typed interactively it used to run as a
+        # command (`{: command not found`) and `$?` came back 127.
+        if re.match(r'^\{\s*(?:#.*)?$', s):
+            return True
         return bool(
             (re.search(r'(^|;)\s*(for|while|until|select)\b', masked)
              and re.search(r';\s*do\s*$', masked))
@@ -7199,13 +14745,27 @@ def interactive_main():
             or re.match(r'^(foreach\b|while\s*\(|switch\b|function\s+\w+$)', s))
 
     def _block_end(s):
-        return bool(re.match(r'^(done|fi|esac|end|endsw)\s*$', s.strip()))
+        # 1.21.209: `}` alone closes the brace group opened above
+        return bool(re.match(r'^(done|fi|esac|end|endsw|\})\s*$', s.strip()))
 
     block_buf = []
     block_depth = 0
+    _first_prompt = True
     while shell.running:
         try:
             _osc7()
+            # 1.21.16: nothing has run before the first prompt, so the cursor
+            # is at column 0 and there is nothing to probe for.
+            if _first_prompt:
+                _first_prompt = False
+            elif _prompt_needs_newline():
+                # keep the last line of a program that did not end with a
+                # newline instead of letting the prompt redraw over it
+                sys.stdout.write('\n')
+                sys.stdout.flush()
+            # Ctrl+C and Enter can end a prompt without running Esc's menu
+            # cleanup. A new prompt must never inherit the previous cycle.
+            shell._tab_state = {"text": None, "prefix": None}
             line = session.prompt('> ' if block_buf else prompt)
         except KeyboardInterrupt:
             print()
@@ -7217,6 +14777,7 @@ def interactive_main():
             print()
             break
         shell.reap_jobs()
+        _t_cmd = time.time()
         # multiline blocks typed interactively: gather lines until the
         # construct closes, then run the whole block like a script
         if block_buf:
@@ -7228,6 +14789,7 @@ def interactive_main():
             if block_depth > 0:
                 continue
             shell.run_script(block_buf)
+            zterm_notify("\n".join(block_buf), _t_cmd, shell.last_status)
             shell.zr_hook_log("\n".join(block_buf))
             block_buf = []
             continue
@@ -7238,6 +14800,7 @@ def interactive_main():
         # pasted multi-line input that does not start a block
         if '\n' in line:
             shell.run_script(line.split('\n'))
+            zterm_notify(line, _t_cmd, shell.last_status)
             shell.zr_hook_log(line)
             continue
         # here-docs typed interactively: read body lines until the tag
@@ -7251,7 +14814,12 @@ def interactive_main():
                 body = []
                 while True:
                     try:
-                        l = input('> ')
+                        # 1.21.211 (REPL-HD-1): input() inside a prompt_toolkit
+                        # session does not read the tty - it returned at once
+                        # and the body lines stayed in the app's buffer, so the
+                        # first line after `cat << EOF` ran as its own command.
+                        # Read the body through the same reader as the prompt.
+                        l = session.prompt('> ')
                     except (EOFError, KeyboardInterrupt):
                         print()
                         break
@@ -7275,12 +14843,48 @@ def interactive_main():
                       '(unsetopt DANGER_CONFIRM disables this guard)')
                 continue
         try:
-            shell.run_line(line, heredocs)
+            shell.run_line(line, heredocs, prompt=True)
         except KeyboardInterrupt:
             print()
             shell.last_status = 130
+        zterm_notify(line, _t_cmd, shell.last_status)
         shell.zr_hook_log(line)
     shell.fire_trap('EXIT')
+
+
+def zterm_notify(line, t0, status, env=None):
+    """1.21.50: notify-send after a long command when zterminal asked for it."""
+    env = os.environ if env is None else env
+    try:
+        if str(env.get("ZTERM_NOTIFY", "")) != "1":
+            return False
+        try:
+            after = float(env.get("ZTERM_NOTIFY_AFTER") or 10)
+        except ValueError:
+            after = 10.0
+        took = time.time() - t0
+        if took < after:
+            return False
+        name = (line or "").strip().split("\n")[0][:60]
+        if not shutil.which("notify-send"):
+            # 1.21.223: no notification daemon is not the same as nothing to
+            # say. The bell is the fallback, otherwise the ZT_NOTIFY_OWN guard
+            # above would turn into silence in both places.
+            try:
+                sys.stdout.write("\a")
+                sys.stdout.flush()
+            except Exception:
+                return False
+            return True
+        subprocess.Popen(
+            ["notify-send", "-a", "zeroshell",
+             "Command finished" if not status else "Command failed (exit %s)" % status,
+             "%s  (%d s)" % (name, int(took))],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL, start_new_session=True)
+        return True
+    except Exception:
+        return False
 
 
 def basic_loop(shell):
@@ -7290,7 +14894,7 @@ def basic_loop(shell):
         except (KeyboardInterrupt, EOFError):
             print()
             break
-        shell.run_line(line)
+        shell.run_line(line, prompt=True)
 
 
 def main():
@@ -7308,14 +14912,14 @@ def main():
         # run_script tolerates multi-line input: function definitions,
         # compound commands and mixed one-liners all parse (v1.17)
         sh.run_script([args[idx + 1]])
-        rc = getattr(sh, 'exit_status', None)
-        if rc is None:
-            rc = sh.last_status
+        rc = sh.last_status if sh.exit_status is None else sh.exit_status
         sh.fire_trap('EXIT')
         return rc
     if args and not args[0].startswith('-'):
         path = args[0]
         sh = ZeroShell()
+        sh.script_name = path
+        sh.line_no = 0
         sh.positional = args[1:]
         try:
             with open(path) as f:
@@ -7327,8 +14931,7 @@ def main():
             sys.stderr.write("zeroshell: %s\n" % e)
             return 1
         sh.fire_trap('EXIT')
-        rc = getattr(sh, 'exit_status', None)
-        return sh.last_status if rc is None else rc
+        return sh.last_status if sh.exit_status is None else sh.exit_status
     interactive_main()
     return 0
 

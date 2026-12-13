@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-zero 1.2.0 - Develop By Zeyad Hossam
+zero 1.2.0 - Developed by Eng. Zeyad Hossam
 A text editor inside zeroshell: nano-easy by default, vim-power on demand.
 
   nano side : non-modal, Ctrl shortcuts, on-screen shortcut bar, easy
@@ -22,7 +22,7 @@ import sys
 import textwrap
 
 VERSION = "2.6.0"
-BRAND = "Develop By Zeyad Hossam"
+BRAND = "Developed by Eng. Zeyad Hossam"
 
 COLOR_FILE = os.path.expanduser("~/.zeroshell/colors")
 
@@ -1369,6 +1369,25 @@ class ZeroEditor:
 
     def _vim_key(self, b, key):
         """Handle one key in vim normal/visual mode. True = consumed."""
+        # 2026-12-10: the register prefix is the first key of a command only.
+        # With an operator or a text-object prefix pending the quote belongs to
+        # the text object, so di" da" ci" yi" run the command instead of opening
+        # the register chooser.
+        if (key == ord('"') and self.mode in ('normal', 'visual', 'vline')
+                and not getattr(self, 'vim_pending', '')
+                and not getattr(self, 'vim_op', None)):
+            # vim register prefix: "+yy yanks to the system clipboard,
+            # "ayy to register a. Same chooser as Alt+quote.
+            r = self.prompt('register (a-z, +, empty = unnamed): ')
+            if r == '':
+                self.current_register = None
+                self.message = 'unnamed register active'
+            elif r[0] == '+' or r[0].isalpha():
+                self.current_register = r[0] if r[0] == '+' else r[0].lower()
+                self.message = 'register "%s active' % self.current_register
+            else:
+                self.message = 'bad register'
+            return True
         if key == 27:
             self.vim_pending = ''
             self.vim_count = ''
@@ -1631,6 +1650,67 @@ class ZeroEditor:
 
     # ---------- prompt ----------
 
+    def _read_paste(self):
+        """Collect bytes until the ESC[201~ end marker and return them as
+        one ('paste', text) key. Blocking reads: a real paste always ends."""
+        self.scr.nodelay(False)
+        buf = bytearray()
+        state = 0                       # bytes matched of ESC [ 2 0 1 ~
+        endmark = b'\x1b[201~'
+        try:
+            while True:
+                k = self.scr.getch()
+                if k < 0:
+                    break
+                buf.append(k & 0xFF)
+                if bytes(buf[-6:]) == endmark:
+                    del buf[-6:]
+                    break
+        finally:
+            self.scr.nodelay(True)
+        text = bytes(buf).decode('utf-8', 'replace')
+        return ('paste', text)
+
+    def paste_text(self, b, text):
+        """Insert a pasted block BYTE FOR BYTE: no autoindent, no autopair,
+        no per-line Enter semantics. A trailing newline means the text
+        after the cursor continues on a fresh line, so a pasted file's
+        final newline does not grow an extra blank line on save; nothing
+        is executed or reformatted."""
+        b.snapshot()
+        text = text.replace('\r\n', '\n').replace('\r', '\n')
+        if b.selection() is not None:
+            self.delete_selection(b)
+        trailing = text.endswith('\n')
+        if trailing:
+            text = text[:-1]
+        parts = text.split('\n')
+        line = b.lines[b.cy]
+        before, after = line[:b.cx], line[b.cx:]
+        if len(parts) == 1 and not trailing:
+            b.lines[b.cy] = before + parts[0] + after
+            b.cx += len(parts[0])
+        else:
+            b.lines[b.cy] = before + parts[0]
+            for i, p in enumerate(parts[1:], 1):
+                b.lines.insert(b.cy + i, p)
+            last = b.cy + len(parts) - 1
+            if trailing and after:
+                b.lines.insert(last + 1, after)
+                b.cy = last + 1
+                b.cx = 0
+            elif trailing:
+                # nothing after the cursor: the trailing newline is the
+                # file's own final newline, not an extra blank line
+                b.cy = last
+                b.cx = len(parts[-1])
+            else:
+                b.lines[last] += after
+                b.cy = last
+                b.cx = len(parts[-1])
+        b.modified = True
+        self.message = 'pasted %d line(s)' % len(parts)
+
     def _next_key(self):
         """Single input source for the whole editor: replay queue first,
         then live input; every key is recorded while macro recording."""
@@ -1829,6 +1909,18 @@ class ZeroEditor:
 
     def _sysclip_write(self, text):
         import subprocess
+        # the verified channel first: zterminal watches this file and
+        # writes the system clipboard itself (no OSC52 dependency, works
+        # on every libvte). Tools and OSC52 stay as fallbacks elsewhere.
+        dst = os.environ.get("ZTERM_CLIP_FILE")
+        if dst:
+            try:
+                with open(dst, "w", encoding="utf-8") as f:
+                    f.write(text)
+                self.message = 'yanked -> clipboard'
+                return
+            except OSError:
+                pass
         t, p = self._clip_tool()
         if not t:
             if self._osc52_write(text):
@@ -2085,7 +2177,7 @@ class ZeroEditor:
     # ---------- justify ----------
 
     def justify(self, b, width=72):
-        """Reflow the paragraph around the cursor (nano ^J)."""
+        """Reflow the paragraph around the cursor (Alt+J)."""
         if not b.lines or not b.lines[b.cy].strip():
             self.message = 'nothing to justify'
             return
@@ -3100,7 +3192,7 @@ class ZeroEditor:
             self.scr.addnstr(h - self.bar_h - 1, 0, pos, w - 1)
 
         # shortcut bar (nano style)
-        bar1 = '^O Save  ^X Exit  ^F Find  ^B Back  ^R Repl  ^K Cut  ^U Paste  ^J Just'
+        bar1 = '^O Save  ^X Exit  ^F Find  ^B Back  ^R Repl  ^K Cut  ^U Paste  M-j Just'
         bar2 = '^A Mark  ^Z Undo  ^Y Redo  ^T :cmd  ^C Pos  M-n Next  M-N Prev  ^G Help'
         self.scr.addnstr(h - 2, 0, bar1, w - 1, curses.A_REVERSE)
         self.scr.addnstr(h - 1, 0, bar2, w - 1, curses.A_REVERSE)
@@ -3288,6 +3380,7 @@ class ZeroEditor:
             '  Ctrl+Z undo        Ctrl+Y redo        Ctrl+_ go to line',
             '  Ctrl+N next buffer Ctrl+P prev buffer Ctrl+W next window',
             '  Ctrl+G this help   Ctrl+T vim-style command line',
+            '  Enter new line    Alt+J reflow paragraph',
             '  arrows/home/end/pgup/pgdn move; typing inserts',
             '',
             'VIM-STYLE COMMANDS (^T):',
@@ -3295,7 +3388,7 @@ class ZeroEditor:
             '  :split :vsplit :close :only - :tabnew :tabn :tabp :tabc (Alt+t/T)',
             '  :%%s/old/new/g - :!cmd output - :r file/:r !cmd - :%%!cmd filter',
             '  :format (black/prettier/shfmt) - :fold - :spell (aspell/wordlist)',
-            '^F/^B isearch, M-n/M-N repeat, M-*/M-# word - ^J justify - ^C pos',
+            '^F/^B isearch, M-n/M-N repeat, M-*/M-# word - ^C pos',
             ':set number/syntax/autoindent/autopair/wrap/relativenumber/list (+no)',
             'REGISTERS / MACROS / MARKS (2.1):',
             '  Alt+" pick register a-z/+ - Alt+q record/stop macro - Alt+@/@. play',
@@ -3407,6 +3500,13 @@ class ZeroEditor:
 
     def handle_key(self, key):
         b = self.cur()
+        if isinstance(key, tuple) and key and key[0] == 'paste':
+            self.ac = None
+            if getattr(self, 'vimode', False) and self.mode != 'insert':
+                self.mode = 'insert'
+                self.message = '-- INSERT --'
+            self.paste_text(b, key[1])
+            return
         # 2.7: while the live popup is open it owns the navigation keys.
         # Tab accepts (so does a click on nothing); Enter closes it and
         # makes a normal newline, so a newline is never swallowed.
@@ -3420,7 +3520,7 @@ class ZeroEditor:
             if key == 9:
                 self.ac_accept(b)
                 return
-            if key in (13, curses.KEY_ENTER):
+            if key in (10, 13, curses.KEY_ENTER):
                 self.ac = None
                 self.newline(b)
                 return
@@ -3456,7 +3556,7 @@ class ZeroEditor:
             self.backspace(b)
         elif key == curses.KEY_DC:
             self.delete_char(b)
-        elif key in (13, curses.KEY_ENTER):  # 10 is ^J (justify)
+        elif key in (10, 13, curses.KEY_ENTER):
             self.newline(b)
         elif key == CTRL('O'):
             if self.save(b, None):
@@ -3477,7 +3577,7 @@ class ZeroEditor:
             self.isearch(b, False)
         elif key == CTRL('R'):
             self.replace(b)
-        elif key == CTRL('J'):
+        elif key == (27, ord('j')):
             self.justify(b)
         elif key == (27, ord('n')):
             self.search_repeat(b, True)
@@ -3701,6 +3801,8 @@ class ZeroEditor:
                     if kn == 126:           # '~'
                         break
                     digits += chr(kn)
+                if digits == '200':         # bracketed paste start
+                    return self._read_paste()
                 tilde = {'1': curses.KEY_HOME, '3': curses.KEY_DC,
                          '4': curses.KEY_END, '5': curses.KEY_PPAGE,
                          '6': curses.KEY_NPAGE, '7': curses.KEY_HOME,
@@ -3718,7 +3820,7 @@ class ZeroEditor:
         except Exception:
             pass
         curses.raw()
-        curses.nonl()  # Enter must stay CR(13); 10 is ^J (justify)
+        curses.nonl()  # preserve CR and LF; both insert a newline
         try:
             # short ESCDELAY: ESC alone must register fast (vimode), while
             # real Alt/escape sequences arrive back-to-back and still decode
@@ -3753,6 +3855,14 @@ class ZeroEditor:
             except curses.error:
                 self.colors = False
         self.scr.keypad(True)
+        # bracketed paste: the terminal wraps pasted text in ESC[200~ ...
+        # ESC[201~ so a multi-line paste arrives as ONE block, never as
+        # per-line Enters through autoindent (the staircase bug).
+        try:
+            sys.stdout.write('\x1b[?2004h')
+            sys.stdout.flush()
+        except Exception:
+            pass
         while self.running:
             if hasattr(self, '_rects'):
                 del self._rects
@@ -3762,6 +3872,11 @@ class ZeroEditor:
             except KeyboardInterrupt:
                 continue
             self.handle_key(key)
+        try:
+            sys.stdout.write('\x1b[?2004l')
+            sys.stdout.flush()
+        except Exception:
+            pass
         for b2 in self.buffers:  # 2.4: persistent undo survives the exit
             self.write_undofile(b2)
 
@@ -3786,6 +3901,7 @@ def main(args):
         print('       zero -S [session]    restore a session made with :mksession')
         print('inside: Ctrl-O save  Ctrl-X exit  Ctrl-F find  Ctrl-G full keybinding help')
         print('        Ctrl-T vim-style :commands (:w :q :split :%%s/old/new/g ...)')
+        print('        Enter new line  Alt+J reflow paragraph')
         print('config: ~/.zerorc (set ..., map KEY :cmd) - undo persists across runs')
         return 0
     if not sys.stdin.isatty():

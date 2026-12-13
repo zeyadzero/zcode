@@ -780,6 +780,32 @@ def set_override(log, key, en, ar):
         ov[key] = {"en": en, "ar": ar}
     _write_overrides(log, ov)
 
+def save_explanation(log, key, en, ar):
+    """0.9.302: Save stores an override only when the text really differs.
+
+    Pressing Save without touching the box used to store an override identical
+    to the generated explanation, so the step carried [edited] and "edited by
+    you" for something nobody edited, and the only way back was Reset. The box
+    is compared with generated_explanation() first; when they match nothing is
+    written, and an override left from an earlier edit is dropped, so a user who
+    types the generated text back gets rid of it by saving.
+    Returns True when an override was written."""
+    row = None
+    for r in clean_steps(load(log)):
+        if step_key(r) == key:
+            row = r
+            break
+    if row is not None:
+        g = generated_explanation(row)
+        same = ((en or "").strip() == (g[0] or "").strip() and
+                (ar or "").strip() == (g[1] or "").strip())
+        if same:
+            if key in load_overrides(log):
+                clear_override(log, key)
+            return False
+    set_override(log, key, en, ar)
+    return True
+
 def clear_override(log, key):
     ov = load_overrides(log)
     ov.pop(key, None)

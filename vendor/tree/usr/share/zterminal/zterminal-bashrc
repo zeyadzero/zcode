@@ -1,4 +1,4 @@
-# zterminal bash colors - Develop By Zeyad Hossam
+# zterminal bash colors - Developed by Eng. Zeyad Hossam
 [ -f /etc/bash.bashrc ] && . /etc/bash.bashrc
 [ -f ~/.bashrc ] && . ~/.bashrc
 # 0.9.14: a ~/.bashrc that turns on set -e / set -u or an ERR trap used to
@@ -15,7 +15,8 @@ __zt_ps1() {
   if [ -n "$ZTERM_NOTIFY" ] && [ -n "$__zt_start" ]; then
     local d=$(( SECONDS - __zt_start ))
     if [ "$d" -ge "${ZTERM_NOTIFY_AFTER:-10}" ] && command -v notify-send >/dev/null 2>&1; then
-      notify-send "zterminal" "command finished after ${d}s" >/dev/null 2>&1 &
+      ( ( notify-send "zterminal" "command finished after ${d}s" >/dev/null 2>&1 \
+          || printf '\a' >/dev/tty 2>/dev/null ) >/dev/null 2>&1 & )
     fi
   fi
   __zt_start=
@@ -25,34 +26,75 @@ __zt_ps1() {
 }
 # remember when each command started (skip our own prompt plumbing)
 __zt_preexec() {
-  [ -n "$COMP_LINE" ] && return 0
+  # 0.9.28: keep $? so the exit status the prompt hook reads stays the status
+  # of the command that just ran, not of this trap
+  local ec=$?
+  [ -n "$COMP_LINE" ] && return $ec
   case "$BASH_COMMAND" in
-    __zt_ps1*|__zt_preexec*|trap*|notify-send*) return 0 ;;
+    __zt_ps1*|__zt_preexec*|__zt_rb_hook*|__zt_osc7*|trap*|notify-send*|history*)
+      return $ec ;;
   esac
-  __zt_start=$SECONDS
-  return 0
+  # 0.9.189: only the FIRST simple command of the line starts the clock.
+  # The DEBUG trap fires once per simple command, so 'sleep 4; echo done'
+  # reset the timer at 'echo' and a long command followed by a short one
+  # never notified. __zt_ps1 clears the value at every prompt.
+  [ -n "$__zt_start" ] || __zt_start=$SECONDS
+  # 0.9.28: keep the command text as well. history drops a repeated command
+  # and a space-prefixed one under HISTCONTROL=ignoreboth, so those never
+  # reached the runbook; the trap sees the command either way.
+  [ -n "${__zt_cap:-}" ] || __zt_cap="$BASH_COMMAND"
+  return $ec
 }
 trap '__zt_preexec' DEBUG
 # runbook hook: when zterminal is recording, log each command with its real
 # exit code and cwd to the session log (masked before it touches disk)
 __zt_rb_hook() {
   local ec=$?
+  # the command the DEBUG trap saw for this prompt cycle; consumed here so one
+  # cycle can never be recorded twice
+  local cap="${__zt_cap:-}"
+  __zt_cap=
+  # 0.9.28: the first prompt of a shell happens before the user types
+  # anything. Take the history position as the baseline there, so an old
+  # command from ~/.bash_history is not recorded as if it had just run.
+  if [ -z "${__zr_ready:-}" ]; then
+    __zr_ready=1
+    local bl; bl=$(HISTTIMEFORMAT= history 1 2>/dev/null)
+    local bsp=${bl%%[![:space:]]*}; bl=${bl#"$bsp"}
+    __zr_last=${bl%%[[:space:]]*}
+  fi
   local flag="$HOME/.config/zterminal/recording.env"
-  [ -f "$flag" ] || flag="$HOME/.local/share/zterminal/recording.env"
+  local flag2="$HOME/.local/share/zterminal/recording.env"
+  # 0.9.23: the NEWER copy wins (a stale unwritable primary must not win)
+  if [ -f "$flag2" ] && { [ ! -f "$flag" ] || [ "$flag2" -nt "$flag" ]; }; then flag="$flag2"; fi
   if [ -f "$flag" ]; then
     . "$flag"
     local line; line=$(HISTTIMEFORMAT= history 1 2>/dev/null)
-    if [ -n "$line" ] && [ -n "${ZR_PY:-}" ] && [ -n "${ZR_LOG:-}" ] \
-       && command -v python3 >/dev/null 2>&1; then
+    local id="" cmd=""
+    if [ -n "$line" ]; then
       local num=${line%%[![:space:]]*}; line=${line#"$num"}
-      local id=${line%%[[:space:]]*}
-      local cmd=${line#*[[:space:]]}
+      id=${line%%[[:space:]]*}
+      cmd=${line#*[[:space:]]}
       cmd="${cmd#"${cmd%%[![:space:]]*}"}"
-      if [ "$id" != "$__zr_last" ] && [ -n "$cmd" ]; then
-        __zr_last="$id"
-        case "$cmd" in exit|logout) return 0;; esac
-        printf '%s' "$cmd" | python3 "$ZR_PY" _log "$ZR_LOG" "$ec" "$PWD" "${ZTERM_TAB_ID:-}" 2>/dev/null
+      # 0.9.28: history did not move on, so this command was a repeat or was
+      # typed with a leading space and never entered history. Log what the
+      # trap saw instead of dropping the command.
+      if [ -n "${__zr_last:-}" ] && [ "$id" = "$__zr_last" ]; then
+        cmd="$cap"
       fi
+    else
+      cmd="$cap"
+    fi
+    if [ -n "$cmd" ] && [ -n "${ZR_PY:-}" ] && [ -n "${ZR_LOG:-}" ] \
+       && command -v python3 >/dev/null 2>&1; then
+      case "$cmd" in exit|logout) return 0;; esac
+      [ -n "$id" ] && __zr_last="$id"
+      # 0.9.296: log the hook's own failure. A missing ZR_PY used to be
+      # swallowed by 2>/dev/null and Record looked like it worked while it
+      # captured nothing (RUNBOOK-REC-1).
+      local zrlog="${XDG_CONFIG_HOME:-$HOME/.config}/zterminal/runbook.log"
+      printf '%s' "$cmd" | python3 "$ZR_PY" _log "$ZR_LOG" "$ec" "$PWD" "${ZTERM_TAB_ID:-}" \
+        2>>"$zrlog" || printf 'hook: python3 %s _log failed (%s)\n' "$ZR_PY" "$?" >>"$zrlog" 2>/dev/null
     fi
   fi
   # never return the previous command's status: under set -e in the user's
@@ -86,3 +128,7 @@ export LESS_TERMCAP_so=$'\e[01;44;33m'
 export LESS_TERMCAP_se=$'\e[0m'
 export LESS_TERMCAP_us=$'\e[1;32m'
 export LESS_TERMCAP_ue=$'\e[0m'
+# 0.9.28: the DEBUG trap also fires for this file's own lines while the
+# shell starts up; drop whatever it captured so the first prompt records
+# nothing but what the user typed.
+__zt_cap=

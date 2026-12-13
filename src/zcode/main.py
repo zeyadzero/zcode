@@ -175,6 +175,15 @@ def _splash_pixmap(logo):
 
 def main():
     _install_crash_log()
+    # row 266: say it, never repair it behind the user's back (owner, 13 Dec 08:08)
+    try:
+        from .ownership import notice as _own_notice
+        _n = _own_notice()
+        if _n:
+            sys.stderr.write(_n + "\n")
+            sys.stderr.flush()
+    except Exception:
+        pass
     app = QApplication(sys.argv)
     if not _preflight(app):
         sys.exit(1)

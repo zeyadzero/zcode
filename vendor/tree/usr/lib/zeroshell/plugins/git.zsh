@@ -1,7 +1,7 @@
 # name: git
 # description: Git aliases + fish-style abbreviations (gs, gd, gp, gl)
 # version: 1.0
-# zeroshell bundled plugin - Develop By Zeyad Hossam
+# zeroshell bundled plugin - Developed by Eng. Zeyad Hossam
 
 alias g='git'
 alias gst='git status'

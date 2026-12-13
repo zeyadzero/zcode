@@ -10,5 +10,5 @@ Nothing else in the package may hardcode a version string.
 Developed by Eng. Zeyad Hossam
 """
 
-VERSION = "0.9.59"
+VERSION = "0.9.309"
 BRAND = "Developed by Eng. Zeyad Hossam"

@@ -1,6 +1,6 @@
 #!/bin/bash
 # zssh - ssh into a machine and land in zeroshell there (no root needed).
-# Part of zeroshell - Develop By Zeyad Hossam.
+# Part of zeroshell - Developed by Eng. Zeyad Hossam.
 #
 # Usage: exactly like ssh for interactive logins:
 #   zssh user@host

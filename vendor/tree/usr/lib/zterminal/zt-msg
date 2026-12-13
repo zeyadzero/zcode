@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""0.9.210: show one note in a terminal tab.
+
+The tab spawns this program directly, so the terminal shows the note and
+nothing else: no shell, no echoed command line. Lines are wrapped by words
+at the terminal's own width and every continuation line is indented, so a
+long sentence never breaks in the middle of a word.
+"""
+import shutil
+import sys
+import textwrap
+
+
+def wrap(text, cols):
+    width = max(20, cols - 1)
+    return textwrap.wrap(text, width=width, subsequent_indent="  ",
+                         break_long_words=True, break_on_hyphens=False) or [text]
+
+
+def main(argv):
+    if len(argv) < 2:
+        return 2
+    text = argv[1]
+    hint = argv[2] if len(argv) > 2 else ""
+    try:
+        cols = shutil.get_terminal_size((80, 24)).columns
+    except Exception:
+        cols = 80
+    # a pty needs CR before LF on every line, or the text stair-steps
+    out = "\r\n".join(wrap(text, cols))
+    sys.stdout.write("\r\n" + out + "\r\n")
+    if hint:
+        sys.stdout.write("\r\n" + "\r\n".join(wrap(hint, cols)) + "\r\n")
+    sys.stdout.flush()
+    try:
+        sys.stdin.readline()
+    except (EOFError, KeyboardInterrupt):
+        pass
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
