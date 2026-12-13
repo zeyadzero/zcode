@@ -478,6 +478,7 @@ def apply_language(root, lang, app=None, walk_tops=True):
     # Arabic label reads as a typo. No tab bar elides: tabs are sized to their text and the
     # bar scrolls when they do not fit. Done on the language pass so a dialog opened later
     # gets the same rule, not only the windows that existed at start-up.
+    _t_b = _time.time()
     try:
         from PyQt5.QtWidgets import QTabBar
         _bars = list(root.findChildren(QTabBar))
@@ -493,6 +494,7 @@ def apply_language(root, lang, app=None, walk_tops=True):
             _tb.setExpanding(False)
     except Exception:
         pass
+    _tick("tab bar elide", _t_b)
     # A dialog that is already open is not a child of the main window, so the widget walk
     # below never reaches it and it would keep the old language until it is closed. Anything
     # that knows how to translate itself gets the new language here.
@@ -674,6 +676,7 @@ def apply_language(root, lang, app=None, walk_tops=True):
     _hooks = [root] + [t for t in (list(app.topLevelWidgets()) if app is not None and walk_tops else [])
                        if _alive(t)]
     _mark("i18n: hooks listed")
+    _t_h = _time.time()
     for _w in _hooks:
         _fn = getattr(_w, "_i18n_retranslate", None)
         if callable(_fn):
@@ -682,6 +685,7 @@ def apply_language(root, lang, app=None, walk_tops=True):
             except Exception:
                 pass
     _t_p = _time.time()
+    _tick("retranslate hooks", _t_h)
     for tb in _get(_TB, ()):
         origs = getattr(tb, "_i18n_headers", None)
         if origs is None:
@@ -760,10 +764,12 @@ def apply_language(root, lang, app=None, walk_tops=True):
     # A language switch relayouts every tab strip (and flips its order when the direction
     # changes). Force a repaint so old pixels are never left beside new ones: a strip grabbed
     # during the switch used to come out with the old labels still on screen next to the new.
+    _t_r = _time.time()
     for _tw in _get(QTabWidget, ()):
         _tw.tabBar().update()
         _tw.update()
     root.update()
+    _tick("repaint loop", _t_r)
     # MEASURED 8 Dec (register row 221): the stale labels live in the popped-out window's own
     # backing store, and the only thing that clears them is a real two-step resize with an
     # event-loop turn between the two sizes. Tried as an automatic fix and reverted: in this
