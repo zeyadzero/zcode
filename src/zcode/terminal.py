@@ -148,6 +148,7 @@ class PtyTerminal(QWidget):
         self._pending_conpty = None
         self._respawned = False
         self._last_argv_env = ([], {})
+        self._tab_id = id(self)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
@@ -290,6 +291,17 @@ class PtyTerminal(QWidget):
         except OSError:
             pass
 
+    def __del__(self):
+        # Row 278: if the widget is collected while its ConPTY is open, closing
+        # the handle kills the shell with 0xC000013A and nobody calls shutdown().
+        # This line is what proves or kills that theory.
+        try:
+            self._term_log("PtyTerminal destroyed tab=%r conpty=%r"
+                           % (getattr(self, "_tab_id", "?"),
+                              getattr(self, "_conpty", None) is not None))
+        except Exception:
+            pass
+
     def _spawn_conpty(self, argv, env):
         """Windows: pywinpty gives a real ConPTY, which is what a terminal on
         Windows is. Proven to work in a frozen PyInstaller build by the conpty
@@ -299,8 +311,9 @@ class PtyTerminal(QWidget):
         except Exception as ex:
             self.feed("\n[Z Code] the terminal on Windows needs pywinpty: %s\n" % ex)
             return
-        self._term_log("spawn argv=%r view.cols=%r view.rows=%r visible=%r"
-                       % (argv, self.view.cols, self.view.rows, self.view.isVisible()))
+        self._term_log("spawn tab=%r argv=%r view.cols=%r view.rows=%r visible=%r"
+                       % (getattr(self, "_tab_id", "?"), argv, self.view.cols,
+                          self.view.rows, self.view.isVisible()))
         try:
             rows = max(5, self.view.rows or 24)
             cols = max(20, self.view.cols or 80)
