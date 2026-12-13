@@ -104,6 +104,19 @@ jobs:
           $env:ZCODE_TERM_LOG = Join-Path $PWD "term-typed.log"
           $p = Start-Process -FilePath $exe -ArgumentList $proj -PassThru
           Start-Sleep -Seconds 12
+          # Does the window freeze on its own, or only under automation? Nothing
+          # touches it for 30 seconds and the answer is written down.
+          $q = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+          "--- idle 12s: responding=$($q.Responding) title=[$($q.MainWindowTitle)]" | Tee-Object -FilePath $log -Append
+          Start-Sleep -Seconds 30
+          $q = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+          "--- idle 42s: responding=$($q.Responding) title=[$($q.MainWindowTitle)]" | Tee-Object -FilePath $log -Append
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $bi = [System.Windows.Forms.SystemInformation]::VirtualScreen
+          $bmi = New-Object System.Drawing.Bitmap $bi.Width, $bi.Height
+          $gi = [System.Drawing.Graphics]::FromImage($bmi)
+          $gi.CopyFromScreen($bi.Location, [System.Drawing.Point]::Empty, $bi.Size)
+          $bmi.Save((Join-Path $PWD "shot-idle.png"), [System.Drawing.Imaging.ImageFormat]::Png)
           $ws = New-Object -ComObject WScript.Shell
           $ok = $ws.AppActivate($p.Id)
           "--- AppActivate returned $ok" | Tee-Object -FilePath $log -Append
@@ -141,6 +154,7 @@ jobs:
             out.txt
             shot.png
             shot-tool.png
+            shot-idle.png
             typed.txt
             term-typed.log
             term.log
