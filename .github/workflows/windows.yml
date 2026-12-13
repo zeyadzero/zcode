@@ -84,6 +84,15 @@ jobs:
           "--- docker" | Tee-Object -FilePath wsl.txt -Append
           (docker --version 2>&1 | Out-String) | Tee-Object -FilePath wsl.txt -Append
           (docker info --format '{{.ServerVersion}}' 2>&1 | Out-String) | Tee-Object -FilePath wsl.txt -Append
+      - name: install a distro without launching it
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          "--- wsl --install -d Ubuntu --no-launch" | Tee-Object -FilePath wsl.txt -Append
+          (wsl.exe --install -d Ubuntu --no-launch 2>&1 | Out-String) | Tee-Object -FilePath wsl.txt -Append
+          "--- exit: $LASTEXITCODE" | Tee-Object -FilePath wsl.txt -Append
+          "--- wsl -l -v after install" | Tee-Object -FilePath wsl.txt -Append
+          (wsl.exe -l -v 2>&1 | Out-String) | Tee-Object -FilePath wsl.txt -Append
       - name: root inside the distro, from outside
         shell: pwsh
         continue-on-error: true
