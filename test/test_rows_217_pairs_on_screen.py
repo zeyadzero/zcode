@@ -522,6 +522,24 @@ ar_hay += "\n" + clean("\n".join(nl_ar))
 en_hay += "\n" + clean("\n".join(nl_en))
 print("   stage 11 added %d Arabic and %d English texts" % (len(nl_ar), len(nl_en)))
 
+# ---- stage 12: the canvas menu's zoom reset, from the real context menu ----
+zr_ar, zr_en = [], []
+try:
+    from zcode.zdraw import DrawPanel as _DP
+    for lang, bucket in (("ar", zr_ar), ("en", zr_en)):
+        w.set_language(lang); app.processEvents()
+        _dpp = _DP(); _dpp.resize(900, 600); _dpp.show(); app.processEvents()
+        _menu = _dpp.canvas._build_context_menu(None)
+        for _a in _menu.actions():
+            add_text(bucket, _a.text())
+        print("   stage 12: %s canvas menu -> %r" % (lang, [a.text() for a in _menu.actions()]))
+        _dpp.close()
+except Exception as e:
+    print("   stage 12: the canvas menu could not be built (%s: %s)" % (type(e).__name__, e))
+ar_hay += "\n" + clean("\n".join(zr_ar))
+en_hay += "\n" + clean("\n".join(zr_en))
+print("   stage 12 added %d Arabic and %d English texts" % (len(zr_ar), len(zr_en)))
+
 if _ONLY:
     _d = "/tmp/r217"
     os.makedirs(_d, exist_ok=True)
