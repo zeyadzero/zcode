@@ -1836,7 +1836,7 @@ class ToolsPanel(QWidget):
         w = QWidget(); lay = QVBoxLayout(w)
         self.cron_in = QLineEdit(); self.cron_in.setPlaceholderText("*/5 * * * *")
         lay.addWidget(self.cron_in)
-        b = QPushButton("Explain | شرح"); lay.addWidget(b)
+        b = QPushButton("Explain | اشرح"); lay.addWidget(b)
         self.cron_out = QPlainTextEdit(); self.cron_out.setReadOnly(True)
         lay.addWidget(self.cron_out, 1)
         b.clicked.connect(self._explain_cron)

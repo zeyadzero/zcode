@@ -361,7 +361,7 @@ class ProjectWizardDialog(QDialog):
         locrow.addWidget(self.loc, 1)
         locrow.addWidget(lb)
         lw = QWidget(); lw.setLayout(locrow)
-        _l = QLabel(); set_textT(_l, "Create inside | المجلد"); form.addRow(_l, lw)
+        _l = QLabel(); set_textT(_l, "Create inside | داخل أي مجلد"); form.addRow(_l, lw)
         right.addLayout(form)
         self.b_manage = QPushButton()
         set_textT(self.b_manage, "Manage templates | إدارة القوالب")

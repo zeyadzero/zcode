@@ -511,7 +511,7 @@ class HelmPage(_Base):
         v.addLayout(row)
         row = QHBoxLayout()
         for label, act in (("Lint | فحص", "lint"), ("Template | قالب", "template"),
-                           ("Dependency update | تحديث الاعتماديات", "dep-update"), ("Package | تغليف", "package")):
+                           ("Dependency update | تحديث الاعتماديات", "dep-update"), ("Package | الحزمة", "package")):
             b = QPushButton(label)
             b.clicked.connect(lambda _c, a=act: self.chart_action(a))
             row.addWidget(b)

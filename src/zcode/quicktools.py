@@ -264,7 +264,7 @@ class QuickTools(QWidget):
         stop.setEnabled(False)
         row.addWidget(path, 1); row.addWidget(pick); row.addWidget(go); row.addWidget(stop)
         tree = QTreeWidget()
-        tree.setHeaderLabels(["Type | النوع", "File:line | الملف"])
+        tree.setHeaderLabels(["Type | النوع", "File:line | ملف:سطر"])
         status = QLabel("Pick a folder and press Scan. | اختر مجلدًا ثم انقر زر فحص.")
         state = {"th": None}
 

@@ -18,7 +18,7 @@ from .i18n import T, set_textT
 from . import confirm
 
 PRIMARY = "yes | نعم"
-SECONDARY = "no | لأ"
+SECONDARY = "no | لا"
 
 
 def _skin(dlg):

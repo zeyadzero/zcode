@@ -416,8 +416,8 @@ class NetLabPanel(QWidget):
         act("save | حفظ", self.save_topo)
         act("load | تحميل", self.load_topo)
         tb.addSeparator()
-        act(T("YAML ↓ | نزّل YAML"), self.export_yaml, tip="containerlab-style topology YAML | تصدير")
-        act(T("YAML ↑ | ارفع YAML"), self.import_yaml, tip="import topology YAML | استورد")
+        act(T("YAML ↓ | نزّل YAML"), self.export_yaml, tip="export topology YAML | تصدير YAML")
+        act(T("YAML ↑ | ارفع YAML"), self.import_yaml, tip="import topology YAML | استورد YAML")
         act(".pkt", self.import_pkt, tip="experimental Packet Tracer import (needs pktlib) | تجريبي")
         # traffic generators: in-sim + real host tools
         from PyQt5.QtWidgets import QToolButton, QMenu
@@ -945,7 +945,7 @@ class NetLabPanel(QWidget):
 
     # ---------- interchange formats ----------
     def export_yaml(self):
-        path, _ = QFileDialog.getSaveFileName(self, "YAML | تصدير", "topology.yml", "YAML (*.yml *.yaml)")
+        path, _ = QFileDialog.getSaveFileName(self, "Export YAML | تصدير YAML", "topology.yml", "YAML (*.yml *.yaml)")
         if not path:
             return
         self.write_yaml(path)
@@ -983,7 +983,7 @@ class NetLabPanel(QWidget):
             yaml.safe_dump(doc, f, allow_unicode=True, sort_keys=False)
 
     def import_yaml(self):
-        path, _ = QFileDialog.getOpenFileName(self, "YAML | استورد", "", "YAML (*.yml *.yaml)")
+        path, _ = QFileDialog.getOpenFileName(self, "Import YAML | استورد YAML", "", "YAML (*.yml *.yaml)")
         if not path:
             return
         try:

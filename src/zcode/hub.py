@@ -629,7 +629,7 @@ class HubDialog(QDialog):
         m = QMenu(self.list)
         a_page = m.addAction(T("Open as page | فتح كصفحة"))
         detached = title in getattr(self.host, "_detached", {})
-        a_win = m.addAction(T("Re-dock | إرجاع إلى اللوحة") if detached
+        a_win = m.addAction(T("Re-dock | إرجاع") if detached
                             else T("Open in its own window | فتح في نافذة خارجية"))
         a_page.triggered.connect(lambda: self._open())
         a_win.triggered.connect(lambda: self._detach())

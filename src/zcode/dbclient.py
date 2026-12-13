@@ -1260,7 +1260,7 @@ class QueryTab(QWidget):
                           "insert a saved snippet or save this query"))
         row.addWidget(snip)
         self._bg = None
-        ex = QPushButton("Explain | خطة")
+        ex = QPushButton("Explain | اشرح")
         ex.clicked.connect(lambda: panel.explain_query(self))
         row.addWidget(ex)
         save = QPushButton("حفظ الاستعلام | save query")

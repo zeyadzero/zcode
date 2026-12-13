@@ -494,7 +494,7 @@ class SshKeysTab(CmdRunner):
                 from .savefeedback import saved
                 saved(self, path, what=T("key created | تم إنشاء المفتاح"))
             else:
-                self.out.setPlainText(T("ssh-keygen failed | فشل: ") + o)
+                self.out.setPlainText(T("ssh-keygen failed | فشل ssh-keygen: ") + o)
         self.out.setPlainText(T("generating… | جارٍ التوليد…"))
         self.run(args, input_text=stdin, on_done=done, no_tty=True)
         # never leave "generating…" on screen: a stuck ssh-keygen is killed after 60 s
