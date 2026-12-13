@@ -355,6 +355,7 @@ try:
         panel._use_database(None, "refusing", "shop")
         app.processEvents()
         print("   stage 7: %s USE failed -> %r" % (lang, panel.status.text()[:70]))
+        walk(panel, bucket)   # collect it now: the schema drive overwrites the status next
         # the schema error pair lives on the LIVE path: the tree's own error note, driven by
         # a database node whose «Tables» read the server refuses (row 217, 13 Dec)
         panel.tree.set_connector(lambda name: Refusing())
