@@ -2,7 +2,7 @@
 import os
 import re
 from PyQt5.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QTreeWidget, QTreeWidgetItem, QLabel
-from PyQt5.QtCore import Qt
+from PyQt5.QtCore import Qt, QThread, pyqtSignal
 from .i18n import T, set_textT
 
 RX = re.compile(r"\b(TODO|FIXME|HACK|XXX|BUG)\b[:\s]?(.*)")
@@ -32,6 +32,30 @@ def scan_todos(root, max_hits=2000):
     return hits
 
 
+class _ScanWorker(QThread):
+    """Row 308: the scan leaves the main thread.
+
+    scan_todos walks the whole project and runs ~340k regex calls on it, and it
+    used to run inside the window build, so the window could not paint until it
+    was done. A thread means the window paints first and the list fills when the
+    answers are in; the panel says it is scanning in the meantime, because an
+    empty panel that fills a second later reads as a bug.
+    """
+
+    done = pyqtSignal(list)
+
+    def __init__(self, root, parent=None):
+        super().__init__(parent)
+        self.root = root
+
+    def run(self):
+        try:
+            hits = scan_todos(self.root)
+        except Exception:
+            hits = []
+        self.done.emit(hits)
+
+
 class TodoPanel(QWidget):
     def __init__(self, get_cwd, open_at_line, parent=None):
         super().__init__()
@@ -56,17 +80,32 @@ class TodoPanel(QWidget):
         self.tree.setColumnWidth(0, 60)
         self.tree.itemDoubleClicked.connect(self._jump)
         lay.addWidget(self.tree, 1)
-        self.scan()   # says "open a project first" instead of an empty table
+        self._worker = None
+        self._root = None
+        self.scan()   # says "open a project first" or "scanning", never an empty final table
 
     def scan(self):
-        self.tree.clear()
         root = self.get_cwd()
         if not root or not os.path.isdir(root):
             # no project open: say so, the way the Git panel does
+            self.tree.clear()
             set_textT(self.count, "open a project first - File > Open folder | "
                                   "افتح مشروع الأول - File > Open folder")
             return
-        hits = scan_todos(root)
+        if self._worker is not None and self._worker.isRunning():
+            return
+        self._root = root
+        self.tree.clear()
+        set_textT(self.count, "scanning... | بيفحص...")
+        w = _ScanWorker(root, self)
+        w.done.connect(self._fill)
+        w.finished.connect(w.deleteLater)
+        self._worker = w
+        w.start()
+
+    def _fill(self, hits):
+        root = self._root
+        self.tree.clear()
         for fp, ln, tag, text in hits:
             it = QTreeWidgetItem([tag, "%s:%d" % (os.path.relpath(fp, root), ln), text[:140]])
             it.setData(0, Qt.UserRole, (fp, ln))
