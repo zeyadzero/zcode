@@ -174,3 +174,5 @@ check("secscan folded in", panel.secscan is not None and panel.sectools is not N
 
 print("FAILS:", fails or "none")
 print("TOTAL " + ("FAIL" if fails else "PASS"))
+# a test that prints its failures and exits 0 cannot fail (row 320 class)
+sys.exit(1 if fails else 0)

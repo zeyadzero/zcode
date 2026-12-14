@@ -1,4 +1,5 @@
-import os, sys, json, tempfile, time, stat
+import os
+import sys, sys, json, tempfile, time, stat
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 tmp = tempfile.mkdtemp(prefix="zc-rdp-")
@@ -111,3 +112,5 @@ p2.f_host.setText("h"); log_before = p2.log.toPlainText()
 chk(p2.connect_current() is None and ("apt install" in p2.log.toPlainText() or "reinstall Z Code" in p2.log.toPlainText()), "connect says not installed")
 chk("|" not in p2.log.toPlainText().replace("apt install", ""), "log is one language")
 print("FAILS:", fails or "none")
+# a test that prints its failures and exits 0 cannot fail (row 320 class)
+sys.exit(1 if fails else 0)

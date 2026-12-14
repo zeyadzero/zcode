@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """smoke_3758: data-grid 'save edits' persists after reopening, on real engines (SQLite, MariaDB;
 PostgreSQL via pgserver). Drives the real DataTab grid: edit a cell, Save, reopen with a NEW connection."""
-import os, sys, tempfile, time
+import os
+import sys, sys, tempfile, time
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 os.environ["HOME"] = tempfile.mkdtemp()
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"))
@@ -86,3 +87,5 @@ for kind, (cfg, pw) in cfgs.items():
         check(kind + ": bad edit reports failure in the grid message", "failed" in t2.msg.text() or "فشل" in t2.msg.text())
     print("   msg:", t2.msg.text()[:120], "| row1 qty now:", rows[0][0])
 print("FAILS:", FAIL or "none")
+# a test that prints its failures and exits 0 cannot fail (row 320 class)
+sys.exit(1 if FAIL else 0)

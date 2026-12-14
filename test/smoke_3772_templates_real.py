@@ -1,6 +1,7 @@
 """smoke_3772: every NEW stage-E template is scaffolded and then run through the real tool for it where this machine has one.
 A tool that is absent prints a named NOTE (not run here) instead of a PASS. Usage: smoke_3772 [id ...]"""
-import os, sys, subprocess, tempfile, json, shutil, ast, time, xml.dom.minidom as MD
+import os
+import sys, sys, subprocess, tempfile, json, shutil, ast, time, xml.dom.minidom as MD
 HOME = tempfile.mkdtemp(prefix="zc_tpl_home_"); REALHOME = os.path.expanduser("~")
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 os.environ["HOME"] = HOME
@@ -143,3 +144,5 @@ for k in want:
     except Exception as e:
         chk(False, "%s raised %r" % (k, e))
 print("FAILS", len(bad), bad); print("NOTES", len(notes))
+# a test that prints its failures and exits 0 cannot fail (row 320 class)
+sys.exit(1 if bad else 0)

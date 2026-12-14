@@ -1,4 +1,5 @@
-import os, sys, tempfile
+import os
+import sys, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("XDG_CONFIG_HOME", tempfile.mkdtemp(prefix="zc-bm-"))
@@ -23,3 +24,5 @@ if len(set(cols.values())) < len(cols) - 1: f.append(("colors not theme-specific
 p2 = zmark.mark_pixmap("Z Dark", 26, 2.0)
 if p2.height() != 52 or p2.width() < 50 or p2.devicePixelRatio() != 2.0: f.append("hidpi")
 print("FAILS:", f or "none", cols)
+# a test that prints its failures and exits 0 cannot fail (row 320 class)
+sys.exit(1 if f else 0)

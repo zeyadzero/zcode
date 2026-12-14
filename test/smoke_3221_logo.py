@@ -1,4 +1,5 @@
-import os,sys
+import os
+import sys,sys
 os.environ["QT_QPA_PLATFORM"]="offscreen"
 from PyQt5.QtGui import QImage
 from PyQt5.QtWidgets import QApplication
@@ -15,3 +16,5 @@ for n in("z-code.png","z-code-48.png","z-code.svg"):
   if not os.path.getsize(f"{R}/assets/{n}"): f.append(n)
 if not os.path.isfile(f"{R}/src/zcode/logo/z-code-128-dark.png"): f.append("pkg")
 print("FAILS:",f or "none")
+# a test that prints its failures and exits 0 cannot fail (row 320 class)
+sys.exit(1 if f else 0)

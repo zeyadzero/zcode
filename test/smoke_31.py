@@ -160,3 +160,5 @@ check("version string", mw.CURRENT_VERSION in inspect.getsource(mw)
       and re.match(r"^\d+\.\d+\.\d+$", mw.CURRENT_VERSION) is not None)
 
 print("FAILS:", fails if fails else "none")
+# a test that prints its failures and exits 0 cannot fail (row 320 class)
+sys.exit(1 if fails else 0)

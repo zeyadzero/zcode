@@ -123,3 +123,5 @@ check("webhook stopped", wp._srv is None)
 
 print("FAILS:", fails or "none")
 print("TOTAL " + ("FAIL" if fails else "PASS"))
+# a test that prints its failures and exits 0 cannot fail (row 320 class)
+sys.exit(1 if fails else 0)

@@ -81,3 +81,5 @@ w.resize(800, 520); pump(.6); chk(w.explorer_dock.isVisible(), "Files dock stays
 chk(w.terminal_dock.isVisible() and w.terminal_dock.height() >= 100, "terminal still visible at 800x520 (h=%d)" % w.terminal_dock.height())
 w.resize(1200, 700); pump(.6); chk(w.explorer_dock.isVisible(), "Files dock returns when wide")
 print("FAILS:", fails or "none")
+# a test that prints its failures and exits 0 cannot fail (row 320 class)
+sys.exit(1 if fails else 0)

@@ -1,5 +1,6 @@
 """About dialog and runtime dialogs show exactly one language."""
-import os, sys, tempfile, re
+import os
+import sys, sys, tempfile, re
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("XDG_CONFIG_HOME", tempfile.mkdtemp(prefix="zc-ab-"))
@@ -35,3 +36,5 @@ QTimer.singleShot(300, lambda: [b.close() for b in app.topLevelWidgets() if isin
 b = QMessageBox(); b.setText("Hello | مرحبا")
 if "|" in b.text() or ("Hello" in b.text() and AR_RE.search(b.text())): fails.append(("QMessageBox.setText not guarded", b.text()))
 print("FAILS:", fails or "none")
+# a test that prints its failures and exits 0 cannot fail (row 320 class)
+sys.exit(1 if fails else 0)
