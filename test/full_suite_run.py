@@ -18,6 +18,7 @@ import argparse
 import json
 import os
 import shutil
+import signal
 import subprocess
 import tempfile
 import sys
@@ -25,6 +26,10 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+
+
+class _TooLong(Exception):
+    """The test ran past its budget; carries whatever it printed before the kill."""
 
 
 KEEP_FRAMES = set()   # test file names whose frames we want to keep on disk
@@ -112,22 +117,36 @@ def main():
                 head = ""
             if "xvfb-run" in head and shutil.which("xvfb-run"):
                 cmd = ["xvfb-run", "-a", "-s", "-screen 0 1366x768x24"] + cmd
-            p = subprocess.run(cmd, cwd=ROOT, env=env,
-                               capture_output=True, text=True,
-                               timeout=slow.get(fn, a.timeout))
-            rc = p.returncode
-            tail = (p.stdout or "")[-400:] + (p.stderr or "")[-400:]
+            # Popen in its own process group, killed as a group on timeout. With
+            # subprocess.run a test that leaves a child holding stdout (a server, a
+            # browser, a shell) makes communicate() wait forever after the kill, and
+            # the whole shard hangs - shard 5 sat for 52 minutes that way on
+            # 2026-12-14 while the other five finished in 5-12.
+            proc = subprocess.Popen(cmd, cwd=ROOT, env=env, text=True,
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                    start_new_session=True)
+            try:
+                out, _ = proc.communicate(timeout=slow.get(fn, a.timeout))
+                rc = proc.returncode
+                tail = (out or "")[-800:]
+            except subprocess.TimeoutExpired:
+                try:
+                    os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+                except OSError:
+                    proc.kill()
+                try:
+                    out, _ = proc.communicate(timeout=15)
+                except subprocess.TimeoutExpired:
+                    out = ""
+                raise _TooLong(out or "")
             # 77 is the convention for "this test cannot run here" (a tool it needs
             # is not installed). It is NOT a pass: it is counted on its own, so the
             # PASS number stays honest and the skip is visible.
             state = "PASS" if rc == 0 else ("SKIP" if rc == 77 else "FAIL")
-        except subprocess.TimeoutExpired as e:
+        except _TooLong as e:
             # keep what the test printed before it was killed: "timed out" alone
             # cannot be diagnosed, the last line it reached can
-            got = ""
-            for part in (getattr(e, "stdout", None), getattr(e, "stderr", None)):
-                if part:
-                    got += part if isinstance(part, str) else part.decode("utf-8", "replace")
+            got = str(e)
             rc = None
             # a test that runs past the default and is not on the slow list is not a
             # broken test, it is a slow one: name it SLOW and print its time, so the
