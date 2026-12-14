@@ -281,6 +281,13 @@ class MainWindow(HubHost, QMainWindow):
             return widget
         raise AttributeError(name)
 
+    def _term_command(self, c):
+        """Run a command in a fresh terminal tab and bring the dock up."""
+        self.terminal_dock.setVisible(True)
+        self.bottom_tabs.setCurrentWidget(self.terminal)
+        self.terminal.new_tab()
+        self.terminal.run_command(c)
+
     def _enable_lazy_tools(self):
         """From the first event-loop turn on, a tab that is shown builds its page."""
         self._lazy_ready = True
@@ -448,16 +455,17 @@ class MainWindow(HubHost, QMainWindow):
         _cl.setContentsMargins(0, 0, 0, 0); _cl.setSpacing(0)
         _cl.addWidget(self.pin_tool_b); _cl.addWidget(self.reload_tool_b)
         self.tools_tabs.setCornerWidget(_corner, Qt.TopRightCorner)
-        self.git_panel = GitTabsPanel(lambda: self.explorer.root_path, self._pick_project_root)
-        _pt("git_panel")
-        self.git_panel.open_diff = self.open_diff
-        self.git_panel.open_path = self.open_path
+        def _make_git_panel():
+            _p = GitTabsPanel(lambda: self.explorer.root_path, self._pick_project_root)
+            _pt("git_panel")
+            _p.open_diff = self.open_diff
+            _p.open_path = self.open_path
+            return _p
+        self._defer_tool("git_panel", _make_git_panel)
         self.docker_panel = DockerPanel(run_in_terminal=lambda c: self.terminal.run_command(c))
         _pt("docker_panel")
         self.compose_panel = ComposePanel(lambda: self.explorer.root_path, self._pick_project_root)
         _pt("compose_panel")
-        self.k8s_panel = K8sLivePanel(lambda: self.explorer.root_path, self._pick_project_root,
-                                     run_in_terminal=lambda c: self.terminal.run_command(c))
         self._k8s_lbl = QLabel()
         _pt("_k8s_lbl")
         self._k8s_lbl.setToolTip(T("Kubernetes: current context / cluster / namespace | الكونتكست الحالي"))
@@ -466,11 +474,26 @@ class MainWindow(HubHost, QMainWindow):
             # the pair, not one side of it: the status bar has to follow a language switch too
             set_textT(lbl, pair)
             lbl.setVisible(not pair.startswith("⎈ no") and "kubeconfig" not in pair)
-        self.k8s_panel.ctxbar.state_changed.connect(_k8s_status)
-        _k8s_status(getattr(self.k8s_panel.ctxbar.label, "_i18n_orig", self.k8s_panel.ctxbar.label.text()))
+
+        def _make_k8s_panel():
+            _p = K8sLivePanel(lambda: self.explorer.root_path, self._pick_project_root,
+                              run_in_terminal=lambda c: self.terminal.run_command(c))
+            _pt("k8s_panel")
+            _p.ctxbar.state_changed.connect(_k8s_status)
+            _k8s_status(getattr(_p.ctxbar.label, "_i18n_orig", _p.ctxbar.label.text()))
+            _p.live.term_command.connect(self._term_command)
+            return _p
+        self._defer_tool("k8s_panel", _make_k8s_panel)
         self.statusBar().addPermanentWidget(self._k8s_lbl)
-        self.ssh_panel = SSHPanel()
-        _pt("ssh_panel")
+        def _make_ssh_panel():
+            _p = SSHPanel()
+            _pt("ssh_panel")
+            _p.open_remote.connect(self.open_remote_file)
+            _p.open_remote_target.connect(self.open_remote_target)
+            _p.term_requested = self._open_ssh_terminal
+            _p.run_in_terminal = lambda c: self.terminal.run_command(c)
+            return _p
+        self._defer_tool("ssh_panel", _make_ssh_panel)
         from .remotepanel import WorkspacePanel
         self.remote_ws = WorkspacePanel()
         _pt("remote_ws")
@@ -519,8 +542,12 @@ class MainWindow(HubHost, QMainWindow):
         _pt("json_tool")
         self.quick_tools = QuickTools(get_cwd=lambda: self.explorer.root_path)
         _pt("quick_tools")
-        self.crypto_panel = CryptoPanel(run_in_terminal=lambda c: self.terminal.run_command(c))
-        _pt("crypto_panel")
+        def _make_crypto_panel():
+            _p = CryptoPanel(run_in_terminal=lambda c: self.terminal.run_command(c))
+            _pt("crypto_panel")
+            _p.ssh.term_command.connect(self._term_command)
+            return _p
+        self._defer_tool("crypto_panel", _make_crypto_panel)
         self.log_panel = LogsTabsPanel()
         _pt("log_panel")
         self._defer_tool("ports_panel", lambda: (_pt("ports_panel"), NetworkTabsPanel())[1])
@@ -710,24 +737,10 @@ class MainWindow(HubHost, QMainWindow):
         _QTimer.singleShot(0, self._enable_lazy_tools)
         self.tools_tabs.currentChanged.connect(self._flush_tab)
         self.tools_tabs.currentChanged.connect(self._lang_new_tab)
-        self.ssh_panel.open_remote.connect(self.open_remote_file)
-        self.ssh_panel.open_remote_target.connect(self.open_remote_target)
         self.remote_ws.open_remote.connect(self.open_remote_target)
         self.remote_ws.run_in_terminal = lambda c: (self.terminal_dock.setVisible(True),
                                                        self.bottom_tabs.setCurrentWidget(self.terminal),
                                                        self.terminal.new_tab(), self.terminal.run_command(c))
-        self.ssh_panel.term_requested = self._open_ssh_terminal
-        self.ssh_panel.run_in_terminal = lambda c: self.terminal.run_command(c)
-        self.k8s_panel.live.term_command.connect(
-            lambda c: (self.terminal_dock.setVisible(True),
-                       self.bottom_tabs.setCurrentWidget(self.terminal),
-                       self.terminal.new_tab(),
-                       self.terminal.run_command(c)))
-        self.crypto_panel.ssh.term_command.connect(
-            lambda c: (self.terminal_dock.setVisible(True),
-                       self.bottom_tabs.setCurrentWidget(self.terminal),
-                       self.terminal.new_tab(),
-                       self.terminal.run_command(c)))
         self._apply_tool_tab_icons()
         try:
             from . import startup as _st
@@ -3006,7 +3019,7 @@ class MainWindow(HubHost, QMainWindow):
 
     def _cwd_changed(self, path):
         self.terminal.set_cwd(path)
-        if hasattr(self.git_panel, "refresh"):
+        if "git_panel" in self.__dict__ and hasattr(self.git_panel, "refresh"):
             self.git_panel.refresh()
 
     # ---------- run / debug / lint ----------
