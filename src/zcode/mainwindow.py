@@ -493,8 +493,10 @@ class MainWindow(HubHost, QMainWindow):
             lbl.setVisible(not pair.startswith("⎈ no") and "kubeconfig" not in pair)
 
         def _make_k8s_panel():
+            _stage("before k8s_panel")
             _p = K8sLivePanel(lambda: self.explorer.root_path, self._pick_project_root,
                               run_in_terminal=lambda c: self.terminal.run_command(c))
+            _stage("after k8s_panel")
             _pt("k8s_panel")
             _p.ctxbar.state_changed.connect(_k8s_status)
             _k8s_status(getattr(_p.ctxbar.label, "_i18n_orig", _p.ctxbar.label.text()))
@@ -616,20 +618,26 @@ class MainWindow(HubHost, QMainWindow):
         from .secpanel import SecurityTabsPanel
 
         def _make_security_panel():
+            _stage("before security_panel")
             _p = SecurityTabsPanel(
                 lambda: self.explorer.root_path,
                 lambda p, line=0: self.open_at_line(p, line) if line else self.open_path(p),
                 self.show_web_preview_url,
                 run_in_terminal=lambda c: self.terminal.run_command(c))
+            _stage("after security_panel")
             _pt("security_panel")
             return _p
         self._defer_tool("security_panel", _make_security_panel)
         self._defer_tool("sectools_panel", lambda: self.security_panel.sectools)
         self._defer_tool("security_scan", lambda: self.security_panel.secscan)
         from .webservers import WebServers
-        self._defer_tool("web_servers",
-                         lambda: WebServers(self.open_path, self._run_in_terminal))
-        _pt("web_servers")
+        def _make_web_servers():
+            _stage("before web_servers")
+            _p = WebServers(self.open_path, self._run_in_terminal)
+            _stage("after web_servers")
+            _pt("web_servers")
+            return _p
+        self._defer_tool("web_servers", _make_web_servers)
         from .helmpanel import ChartsPanel
         self.charts_panel = ChartsPanel(lambda: self.explorer.root_path or os.getcwd(), self.open_path)
         _pt("charts_panel")
