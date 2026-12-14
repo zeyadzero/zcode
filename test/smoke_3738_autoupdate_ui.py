@@ -102,6 +102,12 @@ messages = []
 QMessageBox.information = staticmethod(lambda *a, **k: messages.append(("info", str(a[2]))) or 0)
 QMessageBox.warning = staticmethod(lambda *a, **k: messages.append(("warn", str(a[2]))) or 0)
 
+# the update flow's "no repo" guidance goes through confirm.notice, not QMessageBox
+# (mainwindow.py:3831), so patching only QMessageBox recorded nothing and the check
+# failed while the app was doing exactly what it should.
+import zcode.confirm as _confirm  # noqa: E402
+_confirm.notice = lambda parent, title, text, **k: messages.append(("info", str(text)))
+
 app = QApplication(sys.argv)
 from zcode.mainwindow import MainWindow, CURRENT_VERSION  # noqa: E402
 # row 254/257: the app's dialogs replaced the Qt statics, so route the new calls through
@@ -150,6 +156,12 @@ def pump(seconds):
 
 
 # 1. no repo -> manual check guides the user
+# the app ships a default repo (updater.DEFAULT_REPO), so a fresh config is NOT
+# "no repo": the key has to be cleared explicitly, which is what the Set update
+# repo dialog does when the field is emptied.
+from zcode import updater as _up
+from PyQt5.QtCore import QSettings as _QS
+_up.set_repo(_QS("Zeyad", "Z Code"), "")
 w._update_check(manual=True)
 pump(0.5)
 check("no repo -> guidance message", any("No update repo" in m[1] for m in messages))
