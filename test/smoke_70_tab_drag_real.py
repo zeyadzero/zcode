@@ -5,6 +5,9 @@ QDrag.exec_ runs its own nested loop, so an in-process test cannot drive it: the
 first mouse move starts the loop and the test never gets to send the drop. This
 drives a real X pointer with xdotool from a thread while Qt sits in that loop -
 the gesture a hand makes, not a synthetic event inside the same process.
+
+Run: xvfb-run -a python3 test/smoke_70_tab_drag_real.py
+The drag needs a real X pointer for xdotool and a display that draws the tab strip.
 """
 import os
 import subprocess

@@ -115,14 +115,21 @@ def main():
                 head = open(path, encoding="utf-8").read(1200)
             except OSError:
                 head = ""
+            run_env = env
             if "xvfb-run" in head and shutil.which("xvfb-run"):
                 cmd = ["xvfb-run", "-a", "-s", "-screen 0 1366x768x24"] + cmd
+                # xvfb-run only sets DISPLAY. The platform is set to offscreen for the
+                # whole suite, so without this the child keeps drawing with the offscreen
+                # plugin on a display it was just given - which is why
+                # test_rows_73_qt_editor_arabic printed "run me under xvfb-run ... offscreen
+                # does not composite grabWindow" while it was already under xvfb-run.
+                run_env = dict(env, QT_QPA_PLATFORM="xcb")
             # Popen in its own process group, killed as a group on timeout. With
             # subprocess.run a test that leaves a child holding stdout (a server, a
             # browser, a shell) makes communicate() wait forever after the kill, and
             # the whole shard hangs - shard 5 sat for 52 minutes that way on
             # 2026-12-14 while the other five finished in 5-12.
-            proc = subprocess.Popen(cmd, cwd=ROOT, env=env, text=True,
+            proc = subprocess.Popen(cmd, cwd=ROOT, env=run_env, text=True,
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                     start_new_session=True)
             try:
