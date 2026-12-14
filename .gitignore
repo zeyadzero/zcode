@@ -4,3 +4,7 @@ __pycache__/
 
 src/zcode/data/guide/ar/
 src/zcode/data/guide/en/
+
+# secrets: a .env committed to this repo would be published (repo is public)
+.env
+.env.*

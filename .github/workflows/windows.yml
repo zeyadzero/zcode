@@ -399,6 +399,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: what is on the runner
         shell: pwsh
+        # A probe records what the runner has; "not there" is a finding, not a
+        # failure. Without this the step went red because `docker info` exits 1
+        # when the daemon is not running, and took the whole job with it.
+        continue-on-error: true
         run: |
           "--- wsl --status" | Tee-Object -FilePath wsl.txt
           wsl.exe --status 2>&1 | Out-String | Tee-Object -FilePath wsl.txt -Append
