@@ -2726,7 +2726,11 @@ class _ConnLabel(QLabel):
     the text runs right to left and the inset has to follow the direction.
     """
 
-    INSET = 13
+    # 15 Dec 01:07, row 237 measured again on a real display: the label's ink started 17 px from
+    # the panel edge against the search text's 4 (19 vs 5 in Arabic). The label already carries a
+    # 4 px bearing of its own, so the 13 px inset was adding the very offset the row was opened
+    # about. At 0 the two rows share a leading edge: 4 vs 4 English, 6 vs 5 Arabic.
+    INSET = 0
     # 11 Dec, row 251: at the panel's own 12 pt the Arabic teeth run together and a reader
     # at full resolution read «الاتصالات» as a different word. One point more and a little
     # letter spacing is enough for the letters to separate: measured 65 px wide before,
