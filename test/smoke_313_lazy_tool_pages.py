@@ -56,5 +56,26 @@ check("ToolGroups still keys the page by its attribute name, so a saved layout c
       tg is None or tg.key_of(real) == "ports_panel",
       tg.key_of(real) if tg is not None else "no tool_groups")
 
+# Every tab, one after another: each one must build a real page, keep its title,
+# and leave no placeholder behind. This is the guard for the batches that follow.
+bad = []
+for i in range(w.tools_tabs.count()):
+    title = w.tools_tabs.tabText(i)
+    try:
+        w.tools_tabs.setCurrentIndex(i)
+        for _ in range(3):
+            app.processEvents()
+        pg = w.tools_tabs.widget(i)
+        if getattr(pg, "zc_lazy_name", None):
+            bad.append((title, "still a placeholder"))
+        elif len(pg.findChildren(QWidget)) < 2:
+            bad.append((title, "empty page (%d widgets)" % len(pg.findChildren(QWidget))))
+        elif w.tools_tabs.tabText(i) != title:
+            bad.append((title, "title changed to %r" % w.tools_tabs.tabText(i)))
+    except Exception as e:
+        bad.append((title, repr(e)))
+check("every one of the %d tabs builds a real page and keeps its title" % w.tools_tabs.count(),
+      not bad, bad[:4])
+
 print("%d failure(s)" % len(fails))
 sys.exit(1 if fails else 0)
