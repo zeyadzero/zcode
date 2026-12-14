@@ -41,7 +41,9 @@ jobs:
           python -m pip install --upgrade pip
           # PyQtWebEngine: 8 tests import QtWebEngineWidgets and failed with
           # ModuleNotFoundError on the runner, not because of the code
-          python -m pip install PyQt5 PyQtWebEngine QScintilla PyYAML requests paramiko jsonschema pyflakes
+          # pillow: smoke_4079_conn_label_edge reads the rendered ink with PIL.Image to compare the
+          # connections label with the search box; without it the test died on import (run 49416157001)
+          python -m pip install PyQt5 PyQtWebEngine QScintilla PyYAML requests paramiko jsonschema pyflakes pillow
           # the app writes frames and reports under /downloads on the dev machine;
           # 30+ tests failed on a runner with "No such file or directory"
           sudo mkdir -p /downloads/reports /downloads/review /downloads/shots /downloads/shots3903

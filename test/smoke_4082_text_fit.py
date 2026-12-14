@@ -425,7 +425,10 @@ p = os.path.join(home, "drive.py"); open(p, "w").write(CHILD)
 r = subprocess.run([sys.executable, p], env=env, capture_output=True, text=True, timeout=110)
 out = r.stdout or ""
 print(out.strip()[:1200])
-if r.returncode: print("STDERR", (r.stderr or "")[-500:])
+if r.returncode:
+    # the code, not only the text: a child killed by a signal prints nothing on stderr and
+    # an empty STDERR line cannot tell "died" from "said nothing" (runner 49416157001)
+    print("STDERR rc=%r" % r.returncode, (r.stderr or "")[-500:])
 
 bad = 0
 def ck(ok, what, detail=""):
