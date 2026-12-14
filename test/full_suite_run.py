@@ -55,6 +55,10 @@ def main():
             # theme into QSettings, and a shared one leaked "ar" from one test into the
             # next, which made language-dependent checks fail in whatever order they ran
             env["XDG_CONFIG_HOME"] = tempfile.mkdtemp(prefix="fs-xdg-")
+            # a test that does `import zcode` without adding src itself (two of them
+            # do) fails on a runner where the package is not installed
+            env["PYTHONPATH"] = os.path.join(ROOT, "src") + (
+                os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
             cmd = [sys.executable, path]
             # a test whose own docstring says to run it under xvfb-run needs a real
             # display: offscreen cannot render its WebEngine pages, and it crawls
