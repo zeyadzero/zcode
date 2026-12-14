@@ -7,7 +7,7 @@ from PyQt5.QtWidgets import QApplication
 from PyQt5.QtCore import QSettings
 app = QApplication([])
 from zcode.mainwindow import MainWindow
-from zcode.theme import is_dark
+from zcode.theme import is_dark, theme_by_name
 # real theme names, not "dark"/"light": is_dark("dark") is False because that is
 # not a theme name, so every "dark" run counted dark pixels as clashes and
 # reported 0.78-0.97 on pages that are actually #111a2e. Row 320.
@@ -17,6 +17,13 @@ themes = (sys.argv[1] if len(sys.argv) > 1 else "Z Dark,Z Light").split(",")
 # MainWindow in the same process segfaults inside the paint sweep of its second
 # grab (same theme, first window closed first). Until that is fixed each theme
 # runs in its own process. Same coverage, no second window in one process.
+for _t in themes:
+    try:
+        theme_by_name(_t)
+    except ValueError as e:
+        sys.stderr.write("audit_theme_tabs: %s\n" % e)
+        sys.exit(2)
+
 if len(themes) > 1 and not os.environ.get("ZC_AUDIT_CHILD"):
     import subprocess
     bad = 0
