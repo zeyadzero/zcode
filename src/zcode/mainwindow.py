@@ -927,11 +927,12 @@ class MainWindow(HubHost, QMainWindow):
         _pt("terminal_dock")
         self.terminal_dock.setObjectName("terminalDock")
         self.terminal_dock.setWidget(self.bottom_tabs)
-        # Row 295 needs a height floor here, but the first attempt (280px on the
-        # dock) is suspected of freezing the window on Windows (row 304), so it is
-        # out of the tree until that is measured. The next attempt puts the floor
-        # on the terminal widget instead of the dock.
+        # Row 295 needs the terminal to be usable at a small window size; a hard
+        # minimum height on the dock is suspected of freezing the window on Windows
+        # (row 304), so this asks for a size instead of imposing a floor: the dock
+        # gets 200px when the window is laid out, and a user can drag it anywhere.
         self.addDockWidget(Qt.BottomDockWidgetArea, self.terminal_dock)
+        QTimer.singleShot(0, lambda: self.resizeDocks([self.terminal_dock], [260], Qt.Vertical))
 
         # docks behave like VS Code panels: move, stack, float, close
         for d in (self.explorer_dock, self.tools_dock, self.preview_dock, self.terminal_dock):
