@@ -31,7 +31,13 @@ jobs:
             libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xfixes0 gdb gcc \
             sqlite3 redis-server openssh-client
           python -m pip install --upgrade pip
-          python -m pip install PyQt5 QScintilla PyYAML requests paramiko jsonschema pyflakes
+          # PyQtWebEngine: 8 tests import QtWebEngineWidgets and failed with
+          # ModuleNotFoundError on the runner, not because of the code
+          python -m pip install PyQt5 PyQtWebEngine QScintilla PyYAML requests paramiko jsonschema pyflakes
+          # the app writes frames and reports under /downloads on the dev machine;
+          # 30+ tests failed on a runner with "No such file or directory"
+          sudo mkdir -p /downloads/reports /downloads/review /downloads/shots
+          sudo chmod -R 777 /downloads
       - name: run every test
         run: |
           xvfb-run -a python3 -u test/full_suite_run.py --timeout 90 | tee full-suite.log
