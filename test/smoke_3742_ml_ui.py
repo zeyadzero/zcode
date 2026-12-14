@@ -49,7 +49,10 @@ pump(0.5)
 
 # 1. ML tab exists with two sub-tabs
 tab_texts = [w.tools_tabs.tabText(i) for i in range(w.tools_tabs.count())]
-check("ML tab exists", any(t == "ML" for t in tab_texts))
+# the tab is added as the bilingual pair ("ML | التعلم الآلي") and only split when
+# the i18n guards are installed, which this test does not do - so match the part
+# before the pipe instead of an exact "ML" it can never see
+check("ML tab exists", any(t.split(" | ")[0] == "ML" for t in tab_texts))
 mp = w.ml_panel
 check("two sub-tabs", mp.tabs.count() == 2)
 

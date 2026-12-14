@@ -146,8 +146,19 @@ chk(w2._shortcut_objs["fullscreen"].key().toString() == "Ctrl+F12", "editor capt
 w2.reset_shortcuts()
 
 # --- menu entry ------------------------------------------------------------------
-acts = [a.text() for m in w2.menuBar().actions() for a in m.menu().actions()]
-chk("Settings" in acts, "Settings menu item exists")
+def _all_actions(menu):
+    out = []
+    for a in menu.actions():
+        out.append(a.text())
+        if a.menu() is not None:
+            out.extend(_all_actions(a.menu()))   # the settings entry sits one submenu down
+    return out
+
+
+acts = _all_actions(w2.menuBar())
+# the menu is bilingual until the guards split it, and this window was switched to
+# Arabic a few lines up - so an exact "Settings" can never match here. Either side.
+chk(any(("Settings" in t) or ("الإعدادات" in t) for t in acts), "Settings menu item exists")
 
 print("FAILS: " + (", ".join(fails) if fails else "none"))
 sys.exit(1 if fails else 0)

@@ -125,10 +125,19 @@ release["tag_name"] = "v" + NEW
 w = MainWindow()
 check("banner exists and hidden at start", hasattr(w, "update_banner") and w.update_banner.isHidden())
 
+def _walk(menu):
+    out = []
+    for a in menu.actions():
+        out.append(a.text())
+        if a.menu() is not None:
+            out.extend(_walk(a.menu()))   # the update items live one submenu down
+    return out
+
+
 help_texts = []
 for m in w.menuBar().actions():
     if "Help" in m.text():
-        help_texts = [a.text() for a in m.menu().actions()]
+        help_texts = _walk(m.menu())
 check("Help menu has Check for updates", any("Check for updates" in t for t in help_texts))
 check("Help menu has Set update repo", any("Set update repo" in t for t in help_texts))
 
