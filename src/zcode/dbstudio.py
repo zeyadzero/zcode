@@ -470,6 +470,21 @@ def drop_index(backend, table, name):
                                      "inverse": ["ALTER TABLE %s ADD %s"
                                                  % (qtable(kind, table), line.strip().rstrip(","))]})
                     break
+        elif kind == "SQLite":
+            # sqlite_master holds the index's own CREATE, so the line is a real way back.
+            # An index SQLite made for a UNIQUE/PRIMARY KEY constraint has no sql: it comes back
+            # with the constraint, and the line says so instead of leaving the journal empty.
+            _c, rows, _m = backend.execute(
+                "SELECT sql FROM sqlite_master WHERE type='index' AND name='%s'" % _esc(name))
+            ddl = str(rows[0][0]) if rows and rows[0] and rows[0][0] else ""
+            if ddl.strip().upper().startswith("CREATE"):
+                _journal({"what": "index %s on %s | فهرس %s على %s" % (name, table, name, table),
+                          "inverse": [ddl.strip()]})
+            else:
+                _record_irreversible(
+                    "index %s on %s | فهرس %s على %s" % (name, table, name, table),
+                    "the index belongs to a UNIQUE or PRIMARY KEY constraint, so it comes back with "
+                    "the constraint | الفهرس تابع لـUNIQUE أو PRIMARY KEY، فبيرجع مع القيد")
         else:
             _c, rows, _m = backend.execute(
                 "SELECT indexdef FROM pg_indexes WHERE indexname = '%s'" % _esc(name))
@@ -1809,6 +1824,32 @@ def _constraint_clause(kind, ctype, name, columns, expr, ref_table, ref_cols, on
     raise RuntimeError("unknown constraint type: %s" % ctype)
 
 
+def _rebuild_journal_entry(backend, table, extra):
+    """The journal line for a SQLite table rebuild: how to put the old shape and its rows back."""
+    undo_tbl = table + "__zc_undo"
+    orig = None
+    try:
+        _c, rows, _m = backend.execute(
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name='%s'" % _esc(table))
+        for row in (rows or []):
+            if row and isinstance(row[0], str) and row[0].strip().upper().startswith("CREATE"):
+                orig = row[0].strip()
+                break
+    except Exception:
+        orig = None
+    what = "rebuild %s | إعادة بناء %s" % (table, table)
+    if not orig:
+        return {"what": what, "inverse": [],
+                "irreversible": "the original CREATE could not be read, so the old shape cannot be "
+                                "rebuilt | مش قادر أقرأ تعريف الجدول الأصلي، فالشكل القديم مش هيتعاد"}
+    return {"what": what, "inverse":
+            ["CREATE TABLE %s AS SELECT * FROM %s" % (qident("SQLite", undo_tbl), qident("SQLite", table)),
+             "DROP TABLE %s" % qident("SQLite", table),
+             orig] + list(extra) +
+            ["INSERT INTO %s SELECT * FROM %s" % (qident("SQLite", table), qident("SQLite", undo_tbl)),
+             "DROP TABLE %s" % qident("SQLite", undo_tbl)]}
+
+
 def _sqlite_rebuild(backend, table, new_items):
     """SQLite cannot ALTER constraints: rebuild the table with the edited
     body, copy the rows (the copy itself validates them), restore indexes and
@@ -1825,17 +1866,25 @@ def _sqlite_rebuild(backend, table, new_items):
     old_iso = db.isolation_level
     db.isolation_level = None
     cur = db.cursor()
+    _jentry = None
     try:
         cur.execute("PRAGMA foreign_keys=OFF")
         cur.execute("BEGIN")
         cur.execute(new_sql)
         cur.execute("INSERT INTO %s SELECT * FROM %s" % (qident("SQLite", tmp), qident("SQLite", table)))
+        # The rebuild drops the real table, so it is journaled like every other drop: the line
+        # carries the original CREATE, the indexes and triggers, and a side copy of the rows, so
+        # undo puts the old shape back with its data. Without a line the user would see an empty
+        # journal after a destructive statement - and dbundo.run refuses to run it at all.
+        _jentry = _journal(_rebuild_journal_entry(backend, table, extra))
         dbundo.run(cur, "DROP TABLE %s" % qident("SQLite", table))
         cur.execute("ALTER TABLE %s RENAME TO %s" % (qident("SQLite", tmp), qident("SQLite", table)))
         for x in extra:
             cur.execute(x)
         cur.execute("COMMIT")
     except Exception:
+        if _jentry is not None and _jentry in UNDO_LOG:
+            UNDO_LOG.remove(_jentry)   # the rebuild rolled back: the journal must not claim it
         try:
             cur.execute("ROLLBACK")
         except Exception:
