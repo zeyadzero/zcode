@@ -66,8 +66,17 @@ def main():
             rc = p.returncode
             tail = (p.stdout or "")[-400:] + (p.stderr or "")[-400:]
             state = "PASS" if rc == 0 else "FAIL"
-        except subprocess.TimeoutExpired:
-            rc, tail, state = None, "timed out after %ds" % slow.get(fn, a.timeout), "ERROR"
+        except subprocess.TimeoutExpired as e:
+            # keep what the test printed before it was killed: "timed out" alone
+            # cannot be diagnosed, the last line it reached can
+            got = ""
+            for part in (getattr(e, "stdout", None), getattr(e, "stderr", None)):
+                if part:
+                    got += part if isinstance(part, str) else part.decode("utf-8", "replace")
+            rc = None
+            state = "ERROR"
+            tail = ("timed out after %ds | last output: %s"
+                    % (slow.get(fn, a.timeout), got[-500:].replace("\n", " ")))
         except Exception as e:                                    # noqa: BLE001
             rc, tail, state = None, "could not start: %s" % e, "ERROR"
         rows.append({"file": "test/" + fn, "state": state, "rc": rc,

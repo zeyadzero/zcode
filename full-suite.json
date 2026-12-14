@@ -1,0 +1,47 @@
+{
+ "counts": {
+  "total": 5,
+  "done": false,
+  "seconds": 10.3,
+  "PASS": 3,
+  "FAIL": 0,
+  "ERROR": 2
+ },
+ "rows": [
+  {
+   "file": "test/audit_arabic_text_places.py",
+   "state": "PASS",
+   "rc": 0,
+   "seconds": 2.4,
+   "tail": "الصق توكن \\u200eJWT\\u200e هنا'\n  tools[57]:                 QPlainTextEdit   'الحمولة كـ\\u200eJSON\\u200e'\n  tools[57]:                 QPlainTextEdit   'المفتاح العام (\\u200eRS/ES\\u200e) — \\u200ePEM\\u200e'\n  tools[57]:                 QPlainTextEdit   'الحمولة بتظهر هنا'\n  tools[57]:                 QPlainTextEdit   'الهيدر بيظهر هنا'\n\nRESULT places=19 arabic_in_ltr=7 content=0 placeholder_only=7\n"
+  },
+  {
+   "file": "test/audit_core.py",
+   "state": "PASS",
+   "rc": 0,
+   "seconds": 0.0,
+   "tail": ""
+  },
+  {
+   "file": "test/audit_f_menus.py",
+   "state": "ERROR",
+   "rc": null,
+   "seconds": 3.0,
+   "tail": "timed out after 3s | last output: SizeHints() This plugin does not support propagateSizeHints() This plugin does not support propagateSizeHints() This plugin does not support propagateSizeHints() This plugin does not support propagateSizeHints() This plugin does not support propagateSizeHints() This plugin does not support propagateSizeHints() This plugin does not support propagateSizeHints() This plugin does not support raise() This plugin does not support grabbing the keyboard This plugin does not support propagateSizeHints() "
+  },
+  {
+   "file": "test/audit_f_tabs.py",
+   "state": "ERROR",
+   "rc": null,
+   "seconds": 3.0,
+   "tail": "timed out after 3s | last output: TOOLS TABS 58 BOTTOM 6 QStandardPaths: XDG_RUNTIME_DIR not set, defaulting to '/tmp/runtime-sandbox' This plugin does not support propagateSizeHints() This plugin does not support propagateSizeHints() This plugin does not support propagateSizeHints() This plugin does not support propagateSizeHints() "
+  },
+  {
+   "file": "test/audit_g_dialogs.py",
+   "state": "PASS",
+   "rc": 0,
+   "seconds": 1.8,
+   "tail": "SITES 0\nBY KIND \nBY MODULE \nTEXT literal 0 · standin 0 · unreached 0  (sum 0)\nMEASURED none -- no DISPLAY, so nothing was opened and nothing is claimed\nPASS the census is complete and it says what it could not open\n"
+  }
+ ]
+}
