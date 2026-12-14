@@ -3545,11 +3545,10 @@ class MainWindow(HubHost, QMainWindow):
             page._zc_theme = getattr(self, "mode", None)
         lang = getattr(self, "lang", "en")
         if getattr(page, "_zc_lang", None) != lang:
-            from .i18n import apply_language as _al
+            from .i18n import apply_language_soon as _al
             try:
-                # walk_tops=False: this page is the thing being shown; re-walking every
-                # top-level window on each tab switch cost 58 full walks per startup
-                _al(page, lang, None, walk_tops=False)
+                # row 313: one walk per turn, not one per tab switch
+                _al(page, lang)
             except Exception:
                 import traceback
                 traceback.print_exc()
@@ -4339,9 +4338,9 @@ class MainWindow(HubHost, QMainWindow):
             # startup, 5.1s of it on Windows. Nothing is on screen yet to translate.
             return
         try:
-            # walk_tops=False: a tab switch does not change the language, so the
-            # open dialogs do not need translating again on every switch
-            apply_language(wdg, self.lang, None, walk_tops=False)
+            # row 313: coalesced - a tab switch only needs its own page, once a turn
+            from .i18n import apply_language_soon as _soon
+            _soon(wdg, self.lang)
         except Exception:
             pass
 

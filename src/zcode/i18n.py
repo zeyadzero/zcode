@@ -220,7 +220,9 @@ def retranslate_tree(widget):
     """
     if widget is None:
         return
-    apply_language(widget, _CURRENT)
+    # row 313: this subtree is the whole job; walking the other top-level windows
+    # again on every tab that is shown was 60 full walks in one startup
+    apply_language(widget, _CURRENT, None, walk_tops=False)
 
 
 # Content that must stay left-to-right even inside a mirrored page: a mirrored
@@ -415,6 +417,50 @@ def _mark(label):
         startup.mark(label)
     except Exception:
         pass
+
+
+_SOON = {"on": False, "root": None, "lang": None, "app": None, "tops": False}
+
+
+def _run_soon():
+    p = _SOON
+    root, lang, app, tops = p["root"], p["lang"], p["app"], p["tops"]
+    p["on"] = False
+    p["root"] = None
+    p["tops"] = False
+    try:
+        apply_language(root, lang, app, tops)
+    except Exception:
+        pass
+
+
+def apply_language_soon(root, lang, app=None, walk_tops=False):
+    """Translate on the next event-loop turn, once for the whole turn (row 313).
+
+    Startup called apply_language 476 times, and most of those were the same work
+    requested again inside one turn: every tab switch during construction walked
+    the whole window to translate one page. A pending flag means the turn pays for
+    one walk, not one per request. Nothing is on screen yet at that point, so
+    arriving a turn later cannot be seen.
+
+    Use apply_language itself where the text has to be right immediately (a dialog
+    that is about to be shown); use this one from tab switches and rebuilds.
+    """
+    p = _SOON
+    if p["root"] is None:
+        p["root"] = root
+    p["lang"] = lang
+    p["app"] = app or p["app"]
+    p["tops"] = p["tops"] or walk_tops
+    if p["on"]:
+        return
+    p["on"] = True
+    try:
+        from PyQt5.QtCore import QTimer
+        QTimer.singleShot(0, _run_soon)
+    except Exception:
+        p["on"] = False
+        apply_language(root, lang, app, walk_tops)
 
 
 def apply_language(root, lang, app=None, walk_tops=True):
