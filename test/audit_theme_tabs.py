@@ -9,6 +9,19 @@ app = QApplication([])
 from zcode.mainwindow import MainWindow
 from zcode.theme import is_dark
 themes = (sys.argv[1] if len(sys.argv) > 1 else "dark,light").split(",")
+
+# A second MainWindow in the same process crashes inside the paint sweep of its
+# second grab (same theme, first window closed first) - so each theme runs in its
+# own process. Same coverage, no second window in one process.
+if len(themes) > 1 and not os.environ.get("ZC_AUDIT_CHILD"):
+    import subprocess
+    bad = 0
+    for th in themes:
+        env = dict(os.environ, ZC_AUDIT_CHILD="1")
+        rc = subprocess.call([sys.executable, __file__, th] + sys.argv[2:], env=env)
+        print("theme %s -> exit %d" % (th, rc), flush=True)
+        bad += (rc != 0)
+    sys.exit(1 if bad else 0)
 shots = len(sys.argv) > 2 and sys.argv[2] == "shots"
 bad = {}
 tmp = tempfile.mkdtemp()
