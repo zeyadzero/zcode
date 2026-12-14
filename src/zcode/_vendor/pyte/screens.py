@@ -27,6 +27,7 @@
 from __future__ import annotations
 
 import copy
+import functools
 import json
 import math
 import os
@@ -1156,6 +1157,11 @@ class HistoryScreen(Screen):
         super(HistoryScreen, self).__init__(columns, lines)
 
     def _make_wrapper(self, event: str, handler: Callable[..., Any]) -> Callable[..., Any]:
+        # functools.wraps keeps the handler's own signature visible through the wrapper.
+        # Without it the wrapper looks like (*args, **kwargs), so a caller asking "does this
+        # handler take `private`?" gets yes for every handler - which is how a plain
+        # "CSI ? ... m" crashed the parser on a HistoryScreen but not on a plain Screen.
+        @functools.wraps(handler)
         def inner(*args: Any, **kwargs: Any) -> Any:
             self.before_event(event)
             result = handler(*args, **kwargs)
