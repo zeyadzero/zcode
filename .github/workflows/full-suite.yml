@@ -1,0 +1,60 @@
+# Every test in test/, run once, with the result written down.
+#
+# 677 of 683 test files were named by no workflow step: they existed and never
+# ran. This job runs them all and reports PASS/FAIL/ERROR. It does not judge a
+# red test - it fails on one condition only: the number that passes must not be
+# lower than the baseline in full-suite-baseline.txt. Down is a regression, up
+# is progress, and a test that breaks for an unrelated reason shows up by name
+# in the result file instead of blocking everyone.
+name: full-suite
+concurrency:
+  group: full-suite
+  cancel-in-progress: true
+on:
+  workflow_dispatch:
+  push:
+    paths: ["test/**", ".github/workflows/full-suite.yml", "full-suite-baseline.txt"]
+jobs:
+  suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: install
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1 libegl1 libxkbcommon-x11-0 libxcb-cursor0 \
+            libdbus-1-3 libfontconfig1 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
+            libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xfixes0 gdb gcc \
+            sqlite3 redis-server openssh-client
+          python -m pip install --upgrade pip
+          python -m pip install PyQt5 QScintilla PyYAML requests paramiko jsonschema pyflakes
+      - name: run every test
+        run: |
+          xvfb-run -a python3 -u test/full_suite_run.py --timeout 90 | tee full-suite.log
+      - name: the pass count must not go down
+        run: |
+          pass=$(python3 -c "import json;print(json.load(open('full-suite.json'))['counts']['PASS'])")
+          echo "PASS=$pass"
+          if [ ! -f full-suite-baseline.txt ]; then
+            echo "no baseline yet - first run sets it: $pass"
+            echo "$pass" > full-suite-baseline.txt
+          fi
+          base=$(cat full-suite-baseline.txt)
+          echo "baseline=$base"
+          if [ "$pass" -lt "$base" ]; then
+            echo "FAIL: $pass tests pass, the baseline is $base - the number went down"
+            exit 1
+          fi
+          echo "ok: $pass >= $base"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: full-suite
+          path: |
+            full-suite.md
+            full-suite.json
+            full-suite.log

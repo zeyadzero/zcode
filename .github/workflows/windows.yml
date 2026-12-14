@@ -258,9 +258,12 @@ jobs:
             $q = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
             if (-not $q) { $bad += "the process is gone at ${t}s"; break }
             "--- ${t}s: responding=$($q.Responding)" | Tee-Object -FilePath $log -Append
-            # Row 307: the 15s sample measures startup work, not the idle freeze.
-            # It is printed either way and only 30s onwards decides this check.
-            if (-not $q.Responding -and $t -ge 30) { $bad += "the window is not responding at ${t}s" }
+            # Row 307 is asserted at 15s again. The exemption this check used to
+            # carry (536847e0, "the 15s sample measures startup work") was written
+            # when the window took ~12s to appear; on 15b385c5 (run 49228063633)
+            # it is shown at 1.63s and painted at 2.76s, so no startup work is
+            # left at 15s. If the freeze is still there, this check has to go red.
+            if (-not $q.Responding) { $bad += "the window is not responding at ${t}s" }
           }
           $beats = 0
           if (Test-Path $env:ZCODE_HEARTBEAT) { $beats = @(Get-Content $env:ZCODE_HEARTBEAT).Count }
