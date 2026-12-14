@@ -53,6 +53,9 @@ def main():
             rc, tail, state = None, "could not start: %s" % e, "ERROR"
         rows.append({"file": "test/" + fn, "state": state, "rc": rc,
                      "seconds": round(time.time() - t0, 1), "tail": tail})
+        # write after every test: a job that is killed at its timeout still
+        # leaves the numbers it had reached, instead of an empty file
+        _write(a, rows, time.time() - t_all, done=False)
         print("%4d/%d %-6s %5.1fs %s" % (i, len(tests), state, rows[-1]["seconds"], fn), flush=True)
 
     counts = {"total": len(rows)}
@@ -60,6 +63,14 @@ def main():
         counts[s] = sum(1 for r in rows if r["state"] == s)
     counts["seconds"] = round(time.time() - t_all, 1)
 
+    _write(a, rows, time.time() - t_all, done=True)
+    return 0
+
+
+def _write(a, rows, seconds, done=False):
+    counts = {"total": len(rows), "done": done, "seconds": round(seconds, 1)}
+    for s in ("PASS", "FAIL", "ERROR"):
+        counts[s] = sum(1 for r in rows if r["state"] == s)
     with open(a.out, "w", encoding="utf-8") as f:
         f.write("# full suite\n\n")
         f.write("total %(total)d | PASS %(PASS)d | FAIL %(FAIL)d | ERROR %(ERROR)d | %(seconds)ss\n\n" % counts)
@@ -71,9 +82,6 @@ def main():
             f.write("\n")
     with open(a.json_out, "w", encoding="utf-8") as f:
         json.dump({"counts": counts, "rows": rows}, f, ensure_ascii=False, indent=1)
-
-    print("\ntotal %(total)d | PASS %(PASS)d | FAIL %(FAIL)d | ERROR %(ERROR)d | %(seconds)ss" % counts)
-    return 0
 
 
 if __name__ == "__main__":

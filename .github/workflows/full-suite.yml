@@ -7,6 +7,9 @@
 # is progress, and a test that breaks for an unrelated reason shows up by name
 # in the result file instead of blocking everyone.
 name: full-suite
+concurrency:
+  group: full-suite
+  cancel-in-progress: true
 on:
   workflow_dispatch:
   push:
@@ -31,7 +34,7 @@ jobs:
           python -m pip install PyQt5 QScintilla PyYAML requests paramiko jsonschema pyflakes
       - name: run every test
         run: |
-          xvfb-run -a python3 -u test/full_suite_run.py --timeout 120 | tee full-suite.log
+          xvfb-run -a python3 -u test/full_suite_run.py --timeout 90 | tee full-suite.log
       - name: the pass count must not go down
         run: |
           pass=$(python3 -c "import json;print(json.load(open('full-suite.json'))['counts']['PASS'])")
