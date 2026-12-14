@@ -301,6 +301,10 @@ def _run(app):
             faulthandler.dump_traceback_later(8, repeat=True, file=_stacks)
         except Exception:
             pass
+    # Row 313: everything between "window shown" and the first turn of the loop is
+    # inside exec_ - Qt's own first layout and paint. This mark says where that span
+    # starts, so the gap can be attributed instead of guessed.
+    _startup_mark("entering the event loop")
     sys.exit(app.exec_())
 
 
