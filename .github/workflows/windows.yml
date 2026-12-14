@@ -133,6 +133,28 @@ jobs:
           $applog = Join-Path $env:USERPROFILE ".cache\z-code\last-error.log"
           if (Test-Path $applog) { Get-Content $applog | Tee-Object -FilePath $log -Append } else { "  none written" | Tee-Object -FilePath $log -Append }
           if ($alive) { Stop-Process -Id $p.Id -Force }
+      # Row 313: three launches in ONE run, and the median printed here. Three
+      # separate runs were used to get a median before, and on a private repo a
+      # Windows run bills 18 minutes - so the median cost 54 minutes of quota to
+      # answer a question three launches answer for 25 seconds each.
+      - name: row 313 - three launches, one median
+        shell: pwsh
+        continue-on-error: true
+        timeout-minutes: 10
+        run: |
+          $exe = Join-Path $PWD "dist\ZCode\ZCode.exe"
+          $proj = Join-Path $PWD "proj"
+          foreach ($i in 1..3) {
+            $slog = Join-Path $PWD "startup-$i.log"
+            Remove-Item $slog -ErrorAction SilentlyContinue
+            $env:ZCODE_STARTUP_LOG = $slog
+            $p = Start-Process -FilePath $exe -ArgumentList $proj -PassThru `
+              -RedirectStandardError (Join-Path $PWD "err-$i.txt") -RedirectStandardOutput (Join-Path $PWD "out-$i.txt")
+            Start-Sleep -Seconds 25
+            $alive = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+            if ($alive) { Stop-Process -Id $p.Id -Force }
+          }
+          python test/startup_median.py .
       # Row 304: is it hung or dead, and what does a console say? A console build
       # of the same app writes its tracebacks to a file; the event log says whether
       # Windows recorded a crash for the windowed one.
@@ -306,6 +328,7 @@ jobs:
             term-typed.log
             term.log
             startup.log
+            startup-*.log
             idle.txt
             hb-idle.txt
             screen.txt
