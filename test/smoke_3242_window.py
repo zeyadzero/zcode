@@ -1,3 +1,10 @@
+"""Row: the window's first size, the tab on screen, reset layout and the tools panel width.
+
+Three of the four checks are geometry (w.width() <= the screen's width), and the offscreen plugin
+forces its own minimum-size hint - the same thing that made smoke_4059 report width=780 for a
+1234 px window. So this runs on a real display: xvfb-run -a python3 test/smoke_3242_window.py
+If it still fails there, the failure is the app's and not the platform's.
+"""
 import sys, os, tempfile
 os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp()
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
