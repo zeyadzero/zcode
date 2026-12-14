@@ -89,6 +89,14 @@ pairs = "بيفحص" in "scanning... | بيفحص..."
 if not pairs:
     bad.append("the scanning label has no Arabic side")
 
+# the panel's scan runs in a thread; leaving it running at interpreter shutdown
+# aborts the process (exit 134) even when every check passed, which in CI reads
+# as a failure. Wait for it, so a green here is a green exit code too.
+wkr = getattr(p, "_worker", None)
+if wkr is not None:
+    wkr.quit()
+    wkr.wait(5000)
+
 if bad:
     for b in bad:
         print("FAIL:", b)
