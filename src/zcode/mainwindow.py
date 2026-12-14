@@ -932,7 +932,6 @@ class MainWindow(HubHost, QMainWindow):
         # (row 304), so this asks for a size instead of imposing a floor: the dock
         # gets 200px when the window is laid out, and a user can drag it anywhere.
         self.addDockWidget(Qt.BottomDockWidgetArea, self.terminal_dock)
-        QTimer.singleShot(0, lambda: self.resizeDocks([self.terminal_dock], [260], Qt.Vertical))
 
         # docks behave like VS Code panels: move, stack, float, close
         for d in (self.explorer_dock, self.tools_dock, self.preview_dock, self.terminal_dock):
@@ -2953,7 +2952,11 @@ class MainWindow(HubHost, QMainWindow):
     def reset_dock_sizes(self):
         avail = max(600, self.width())
         self.resizeDocks([self.explorer_dock, self.tools_dock], [max(160, avail // 7), max(360, avail * 9 // 20)], Qt.Horizontal)
-        self.resizeDocks([self.terminal_dock], [max(120, self.height() * 22 // 100)], Qt.Vertical)
+        # Row 295: 168px (22% of 768) left the terminal at 3-5 rows; 260px is the
+        # measured floor for 8 rows at 1024x768, capped so the editor keeps its share.
+        _term = min(max(260, self.height() * 22 // 100),
+                    max(240, self.height() * 40 // 100))
+        self.resizeDocks([self.terminal_dock], [_term], Qt.Vertical)
 
     def toggle_tools_maximized(self):
         if getattr(self, "_tools_saved", None):
