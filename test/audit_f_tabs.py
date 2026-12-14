@@ -19,7 +19,9 @@ try:
 except Exception:
     pass
 
-LANG = sys.argv[1]; OUT = "/downloads/review/audit"; os.makedirs(OUT, exist_ok=True)
+LANG = sys.argv[1] if len(sys.argv) > 1 else "ar"
+OUT = os.environ.get("ZC_SHOTS_DIR") or tempfile.mkdtemp(prefix="audit-f-tabs-")
+os.makedirs(OUT, exist_ok=True)
 QDialog.exec_ = lambda self, *a: 0
 QMessageBox.warning = QMessageBox.information = QMessageBox.critical = staticmethod(lambda *a, **k: 0)
 BAD = re.compile(r"(/tmp/|/downloads|sandbox|lorem ipsum|TODO|FIXME|\bxxx\b|\?\?\?|\bNone\b|%s|%d|\{\w+\}(?!.*\bname\b))", re.I)

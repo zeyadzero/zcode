@@ -7,7 +7,7 @@ app = QApplication(sys.argv)
 w = MainWindow(); w.resize(1400, 900); w.show(); app.processEvents()
 w._lazy_extras(); w._offer_recovery = lambda: None
 for _ in range(30): app.processEvents(); time.sleep(0.02)
-mode = sys.argv[1]
+mode = sys.argv[1] if len(sys.argv) > 1 else "clean"
 if mode == "set":
     w.apply_theme("Dracula"); w.set_language("ar")
     w.current_editor() or w.new_tab(); w.current_editor().setFocus(); [w.zoom(1) for _ in range(3)]

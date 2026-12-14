@@ -8,7 +8,7 @@ from PyQt5.QtCore import QSettings
 app = QApplication([])
 from zcode.mainwindow import MainWindow
 from zcode.theme import is_dark
-themes = sys.argv[1].split(",")
+themes = (sys.argv[1] if len(sys.argv) > 1 else "dark,light").split(",")
 shots = len(sys.argv) > 2 and sys.argv[2] == "shots"
 bad = {}
 tmp = tempfile.mkdtemp()
