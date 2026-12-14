@@ -291,6 +291,7 @@ class MainWindow(HubHost, QMainWindow):
     def _enable_lazy_tools(self):
         """From the first event-loop turn on, a tab that is shown builds its page."""
         self._lazy_ready = True
+        self._lang_ready = True
         self._materialize_tool_tab(self.tools_tabs.currentIndex())
         # Row 313: the paint mark alone would flatter the change, because the
         # first page is built right after it. This mark is the honest one: the
@@ -3546,7 +3547,9 @@ class MainWindow(HubHost, QMainWindow):
         if getattr(page, "_zc_lang", None) != lang:
             from .i18n import apply_language as _al
             try:
-                _al(page, lang)
+                # walk_tops=False: this page is the thing being shown; re-walking every
+                # top-level window on each tab switch cost 58 full walks per startup
+                _al(page, lang, None, walk_tops=False)
             except Exception:
                 import traceback
                 traceback.print_exc()
@@ -4330,8 +4333,15 @@ class MainWindow(HubHost, QMainWindow):
             return
         if wdg is None:
             return
+        if not self.__dict__.get("_lang_ready"):
+            # Row 313: ToolGroups hides and shows tabs while it is being built, and
+            # every switch landed here - 476 walks of the whole window during one
+            # startup, 5.1s of it on Windows. Nothing is on screen yet to translate.
+            return
         try:
-            apply_language(wdg, self.lang, None)
+            # walk_tops=False: a tab switch does not change the language, so the
+            # open dialogs do not need translating again on every switch
+            apply_language(wdg, self.lang, None, walk_tops=False)
         except Exception:
             pass
 

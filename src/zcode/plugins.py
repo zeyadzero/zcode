@@ -506,6 +506,6 @@ class PluginManagerWidget(QWidget):
             old.deleteLater()
         try:
             from .i18n import apply_language, current_lang
-            apply_language(inner, current_lang(), QApplication.instance())
+            apply_language(inner, current_lang(), QApplication.instance(), walk_tops=False)
         except Exception:
             pass

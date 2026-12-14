@@ -932,7 +932,7 @@ def install_guards():
     _orig_qdlg_exec = QDialog.exec_
 
     def _qdlg_exec_bilingual(self):
-        apply_language(self, _CURRENT)
+        apply_language(self, _CURRENT, None, walk_tops=False)
         relabel_dialog_buttons(self)
         QTimer.singleShot(0, lambda _d=self: relabel_dialog_buttons(_d))
         return _orig_qdlg_exec(self)
@@ -962,7 +962,7 @@ def install_guards():
 
     def _qdlg_show_bilingual(self, ev):
         if _SHOW_GUARD:
-            apply_language(self, _CURRENT)
+            apply_language(self, _CURRENT, None, walk_tops=False)
         return _orig_qdlg_show(self, ev)
 
     QDialog.showEvent = _qdlg_show_bilingual
