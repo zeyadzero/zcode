@@ -16,6 +16,7 @@ Usage: python3 test/full_suite_run.py [--timeout 120] [--out full-suite.md]
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -32,6 +33,13 @@ def main():
     a = ap.parse_args()
 
     tests = sorted(f for f in os.listdir(HERE) if f.endswith(".py") and f != "full_suite_run.py")
+    # a few tests are slow, not stuck: they apply every theme to a window with
+    # 58 tabs, or walk every tab in both languages. Under the default timeout
+    # they looked broken when they were only long. They get room, and the reason
+    # is here rather than a quiet timeout bump for everyone.
+    slow = {"smoke_3245_alltabs.py": 600,
+            "test_rows_217_pairs_on_screen.py": 420,
+            "smoke_3750_designer_ui.py": 240}
     env = dict(os.environ)
     env.setdefault("QT_QPA_PLATFORM", "offscreen")
     env.setdefault("XDG_CONFIG_HOME", "/tmp/full-suite-xdg")
@@ -42,13 +50,24 @@ def main():
         path = os.path.join(HERE, fn)
         t0 = time.time()
         try:
-            p = subprocess.run([sys.executable, path], cwd=ROOT, env=env,
-                               capture_output=True, text=True, timeout=a.timeout)
+            cmd = [sys.executable, path]
+            # a test whose own docstring says to run it under xvfb-run needs a real
+            # display: offscreen cannot render its WebEngine pages, and it crawls
+            # there. Give it the display it documents instead of a bigger timeout.
+            try:
+                head = open(path, encoding="utf-8").read(1200)
+            except OSError:
+                head = ""
+            if "xvfb-run" in head and shutil.which("xvfb-run"):
+                cmd = ["xvfb-run", "-a", "-s", "-screen 0 1366x768x24"] + cmd
+            p = subprocess.run(cmd, cwd=ROOT, env=env,
+                               capture_output=True, text=True,
+                               timeout=slow.get(fn, a.timeout))
             rc = p.returncode
             tail = (p.stdout or "")[-400:] + (p.stderr or "")[-400:]
             state = "PASS" if rc == 0 else "FAIL"
         except subprocess.TimeoutExpired:
-            rc, tail, state = None, "timed out after %ds" % a.timeout, "ERROR"
+            rc, tail, state = None, "timed out after %ds" % slow.get(fn, a.timeout), "ERROR"
         except Exception as e:                                    # noqa: BLE001
             rc, tail, state = None, "could not start: %s" % e, "ERROR"
         rows.append({"file": "test/" + fn, "state": state, "rc": rc,

@@ -3841,11 +3841,21 @@ class MainWindow(HubHost, QMainWindow):
         bridge = self._update_bridge
 
         def work():
+            # the window can close while the check is in flight, and Qt deletes
+            # the bridge with it; emitting on the dead object raises in this
+            # thread and spams the log for a check nobody is waiting for any more.
+            def emit(name, value):
+                # reaching the signal itself is what raises on a deleted object,
+                # so the lookup has to be inside the guard too
+                try:
+                    getattr(bridge, name).emit(value)
+                except RuntimeError:
+                    pass
             try:
                 info = updater.check_for_update(repo, CURRENT_VERSION)
-                bridge.result.emit(info)
+                emit("result", info)
             except Exception as e:
-                bridge.error.emit(str(e))
+                emit("error", str(e))
         threading.Thread(target=work, daemon=True).start()
 
     def _update_later(self):
