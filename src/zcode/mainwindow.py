@@ -479,10 +479,10 @@ class MainWindow(HubHost, QMainWindow):
             _p.open_path = self.open_path
             return _p
         self._defer_tool("git_panel", _make_git_panel)
-        self.docker_panel = DockerPanel(run_in_terminal=lambda c: self.terminal.run_command(c))
-        _pt("docker_panel")
-        self.compose_panel = ComposePanel(lambda: self.explorer.root_path, self._pick_project_root)
-        _pt("compose_panel")
+        self._defer_tool("docker_panel",
+                         lambda: (_pt("docker_panel"), DockerPanel(run_in_terminal=lambda c: self.terminal.run_command(c)))[1])
+        self._defer_tool("compose_panel",
+                         lambda: (_pt("compose_panel"), ComposePanel(lambda: self.explorer.root_path, self._pick_project_root))[1])
         self._k8s_lbl = QLabel()
         _pt("_k8s_lbl")
         self._k8s_lbl.setToolTip(T("Kubernetes: current context / cluster / namespace | الكونتكست الحالي"))
@@ -514,34 +514,34 @@ class MainWindow(HubHost, QMainWindow):
             return _p
         self._defer_tool("ssh_panel", _make_ssh_panel)
         from .remotepanel import WorkspacePanel
-        self.remote_ws = WorkspacePanel()
-        _pt("remote_ws")
+        self._defer_tool("remote_ws",
+                         lambda: (_pt("remote_ws"), WorkspacePanel())[1])
         from .dotnetpanel import DotNetTabs
-        self.dotnet_panel = DotNetTabs(run_in_terminal=lambda c, cwd=None: self.terminal.run_command(c))
-        _pt("dotnet_panel")
+        self._defer_tool("dotnet_panel",
+                         lambda: (_pt("dotnet_panel"), DotNetTabs(run_in_terminal=lambda c, cwd=None: self.terminal.run_command(c)))[1])
         from .cloudpanel import CloudTabsPanel, ServerFeaturesPage
         self.cloud_panel = CloudTabsPanel(run_in_terminal=lambda c: self.terminal.run_command(c))
         _pt("cloud_panel")
         # row 76: the same page also stands on its own, because a user looking for
         # sync, collab or publish does not open a tab called Cloud to find it
-        self.server_features_panel = ServerFeaturesPage()
-        _pt("server_features_panel")
+        self._defer_tool("server_features_panel",
+                         lambda: (_pt("server_features_panel"), ServerFeaturesPage())[1])
         self.aws_panel = self.cloud_panel.aws
         _pt("aws_panel")
-        self.utils_panel = ToolsPanel()
-        _pt("utils_panel")
+        self._defer_tool("utils_panel",
+                         lambda: (_pt("utils_panel"), ToolsPanel())[1])
         from .aipanel import AIPanel
         self.ai_panel = AIPanel()
         _pt("ai_panel")
         self.ai_panel.insert_cb = self._ai_insert_text
         self.ai_panel.attach_cb = self._ai_current_file
         from .mlpanel import MLPanel
-        self.ml_panel = MLPanel()
-        _pt("ml_panel")
-        self.link_panel = LinkPanel()
-        _pt("link_panel")
-        self.cron_panel = CronPanel()
-        _pt("cron_panel")
+        self._defer_tool("ml_panel",
+                         lambda: (_pt("ml_panel"), MLPanel())[1])
+        self._defer_tool("link_panel",
+                         lambda: (_pt("link_panel"), LinkPanel())[1])
+        self._defer_tool("cron_panel",
+                         lambda: (_pt("cron_panel"), CronPanel())[1])
         self.runbook_panel = RunbookPanel(lambda: self.terminal, self.open_path,
                                           focus_terminal=self._focus_terminal,
                                           show_preview=self._show_preview_file)
@@ -557,34 +557,34 @@ class MainWindow(HubHost, QMainWindow):
         _pt("sysadmin_panel")
         self.perms_panel = self.sysadmin_panel.perms
         _pt("perms_panel")
-        self.json_tool = JsonYamlTool()
-        _pt("json_tool")
-        self.quick_tools = QuickTools(get_cwd=lambda: self.explorer.root_path)
-        _pt("quick_tools")
+        self._defer_tool("json_tool",
+                         lambda: (_pt("json_tool"), JsonYamlTool())[1])
+        self._defer_tool("quick_tools",
+                         lambda: (_pt("quick_tools"), QuickTools(get_cwd=lambda: self.explorer.root_path))[1])
         def _make_crypto_panel():
             _p = CryptoPanel(run_in_terminal=lambda c: self.terminal.run_command(c))
             _pt("crypto_panel")
             _p.ssh.term_command.connect(self._term_command)
             return _p
         self._defer_tool("crypto_panel", _make_crypto_panel)
-        self.log_panel = LogsTabsPanel()
-        _pt("log_panel")
+        self._defer_tool("log_panel",
+                         lambda: (_pt("log_panel"), LogsTabsPanel())[1])
         self._defer_tool("ports_panel", lambda: (_pt("ports_panel"), NetworkTabsPanel())[1])
-        self.monitor_panel = MonitorTabsPanel()
-        _pt("monitor_panel")
-        self.env_manager = EnvManager()
-        _pt("env_manager")
+        self._defer_tool("monitor_panel",
+                         lambda: (_pt("monitor_panel"), MonitorTabsPanel())[1])
+        self._defer_tool("env_manager",
+                         lambda: (_pt("env_manager"), EnvManager())[1])
         self._defer_tool("iac_panel",
                          lambda: (_pt("iac_panel"),
                                   IaCPanel(run_in_terminal=lambda c: self.terminal.run_command(c)))[1])
-        self.docker_builders = DockerBuilders()
-        _pt("docker_builders")
+        self._defer_tool("docker_builders",
+                         lambda: (_pt("docker_builders"), DockerBuilders())[1])
         self.security_scan = SecurityScanPanel()
         _pt("security_scan")
         self.multi_server = MultiServerPanel()
         _pt("multi_server")
-        self.shell_trace = ShellTracePanel()
-        _pt("shell_trace")
+        self._defer_tool("shell_trace",
+                         lambda: (_pt("shell_trace"), ShellTracePanel())[1])
         self.multi_server.ssh_requested = self._open_ssh_terminal
         from .datapanel import DataTabsPanel
 
@@ -610,8 +610,8 @@ class MainWindow(HubHost, QMainWindow):
         self.npm_panel = NpmPanel(lambda: self.explorer.root_path,
                                   self._run_in_terminal, self.show_web_preview_url)
         from .packagespanel import PackagesPanel
-        self.packages_panel = PackagesPanel(lambda: self.explorer.root_path)
-        _pt("packages_panel")
+        self._defer_tool("packages_panel",
+                         lambda: (_pt("packages_panel"), PackagesPanel(lambda: self.explorer.root_path))[1])
         from .vagrantpanel import VagrantPanel
         self.vagrant_panel = VagrantPanel(lambda: self.explorer.root_path,
                                           self._run_in_terminal, self.open_path)
@@ -639,32 +639,32 @@ class MainWindow(HubHost, QMainWindow):
             return _p
         self._defer_tool("web_servers", _make_web_servers)
         from .helmpanel import ChartsPanel
-        self.charts_panel = ChartsPanel(lambda: self.explorer.root_path or os.getcwd(), self.open_path)
-        _pt("charts_panel")
+        self._defer_tool("charts_panel",
+                         lambda: (_pt("charts_panel"), ChartsPanel(lambda: self.explorer.root_path or os.getcwd(), self.open_path))[1])
         from .remotedesktop import RemotePanel
-        self.remote_panel = RemotePanel()
-        _pt("remote_panel")
+        self._defer_tool("remote_panel",
+                         lambda: (_pt("remote_panel"), RemotePanel())[1])
         from .browserpanel import BrowserPanel
-        self.browser_panel = BrowserPanel(getattr(self, "lang", "en"))
-        _pt("browser_panel")
-        self.mermaid_panel = MermaidPanel()
-        _pt("mermaid_panel")
-        self.draw_panel = DrawPanel(lambda: self.explorer.root_path)
-        _pt("draw_panel")
-        self.netlab_panel = NetLabPanel(run_in_terminal=lambda c: self.terminal.run_command(c))
-        _pt("netlab_panel")
-        self.todo_panel = TodoPanel(lambda: self.explorer.root_path, self.open_at_line)
-        _pt("todo_panel")
+        self._defer_tool("browser_panel",
+                         lambda: (_pt("browser_panel"), BrowserPanel(getattr(self, "lang", "en")))[1])
+        self._defer_tool("mermaid_panel",
+                         lambda: (_pt("mermaid_panel"), MermaidPanel())[1])
+        self._defer_tool("draw_panel",
+                         lambda: (_pt("draw_panel"), DrawPanel(lambda: self.explorer.root_path))[1])
+        self._defer_tool("netlab_panel",
+                         lambda: (_pt("netlab_panel"), NetLabPanel(run_in_terminal=lambda c: self.terminal.run_command(c)))[1])
+        self._defer_tool("todo_panel",
+                         lambda: (_pt("todo_panel"), TodoPanel(lambda: self.explorer.root_path, self.open_at_line))[1])
         self.outline_panel = OutlinePanel()
         _pt("outline_panel")
         self.snippet_panel = SnippetTabsPanel()
         _pt("snippet_panel")
-        self.toolbox_panel = ToolboxPanel()
-        _pt("toolbox_panel")
-        self.metrics_panel = MetricsPanel(run_in_terminal=lambda c: self.terminal.run_command(c))
-        _pt("metrics_panel")
-        self.diff_panel = DiffPanel()
-        _pt("diff_panel")
+        self._defer_tool("toolbox_panel",
+                         lambda: (_pt("toolbox_panel"), ToolboxPanel())[1])
+        self._defer_tool("metrics_panel",
+                         lambda: (_pt("metrics_panel"), MetricsPanel(run_in_terminal=lambda c: self.terminal.run_command(c)))[1])
+        self._defer_tool("diff_panel",
+                         lambda: (_pt("diff_panel"), DiffPanel())[1])
         self.snippet_panel.insert_snippet = self._insert_snippet
         self.outline_panel.tree.itemDoubleClicked.connect(self._outline_jump)
         self.outline_panel.tree.itemClicked.connect(self._outline_jump)
@@ -683,23 +683,23 @@ class MainWindow(HubHost, QMainWindow):
         _pt("jwt_panel")
         self.tools_tabs.addTab(self.jwt_panel, "JWT | توكن")
         from .pdfcode import PdfCodePage
-        self.pdfcode_panel = PdfCodePage()
-        _pt("pdfcode_panel")
+        self._defer_tool("pdfcode_panel",
+                         lambda: (_pt("pdfcode_panel"), PdfCodePage())[1])
         from .vaultui import VaultPage as NotesVaultPage
-        self.notes_vault = NotesVaultPage()
-        _pt("notes_vault")
+        self._defer_tool("notes_vault",
+                         lambda: (_pt("notes_vault"), NotesVaultPage())[1])
         from .repodigest import RepoDigest
-        self.repo_digest = RepoDigest()
-        _pt("repo_digest")
+        self._defer_tool("repo_digest",
+                         lambda: (_pt("repo_digest"), RepoDigest())[1])
         from .jsongraph import JsonGraph
-        self.json_graph = JsonGraph()
-        _pt("json_graph")
+        self._defer_tool("json_graph",
+                         lambda: (_pt("json_graph"), JsonGraph())[1])
         from .erddiagram import ErdDslPage
-        self.erd_dsl = ErdDslPage()
-        _pt("erd_dsl")
+        self._defer_tool("erd_dsl",
+                         lambda: (_pt("erd_dsl"), ErdDslPage())[1])
         from .repoarchui import RepoArchPage
-        self.repo_arch = RepoArchPage()
-        _pt("repo_arch")
+        self._defer_tool("repo_arch",
+                         lambda: (_pt("repo_arch"), RepoArchPage())[1])
         from .vaultcanvas import NotesCanvasPage
         self.notes_canvas = NotesCanvasPage()
         _pt("notes_canvas")
