@@ -173,7 +173,7 @@ def main():
 
 def _write(a, rows, seconds, done=False):
     counts = {"total": len(rows), "done": done, "seconds": round(seconds, 1)}
-    for s in ("PASS", "FAIL", "ERROR"):
+    for s in ("PASS", "FAIL", "ERROR", "SKIP", "SLOW"):
         counts[s] = sum(1 for r in rows if r["state"] == s)
     with open(a.out, "w", encoding="utf-8") as f:
         f.write("# full suite\n\n")
