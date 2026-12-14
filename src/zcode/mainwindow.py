@@ -4366,9 +4366,28 @@ class MainWindow(HubHost, QMainWindow):
         self.tools_tabs.addTab(self.tool_installer, "Tool Installer | مثبّت الأدوات")
         self.tool_installer.refresh()
         self._apply_tool_tab_icons()
-        # widgets built after startup's apply_language: translate them now
-        from PyQt5.QtWidgets import QApplication as _QA
-        apply_language(self, self.lang, _QA.instance())
+        # Widgets built after startup's apply_language: translate those, and only
+        # those. A full walk here re-read all 767 widgets of the window to reach the
+        # handful that are new - 0.49s here and ~2.3s on Windows at the per-widget
+        # price measured there. Everything else was translated when it was built, and
+        # a tool page that opens later is translated by _lang_new_tab when it shows.
+        import time as _t_lang
+        _t_lang0 = _t_lang.time()
+        _fresh = [self.dash] + [w for _t, w in self._plugin_api.tabs] + [self.plugins_info]
+        _fresh.append(getattr(self, "tool_installer", None))
+        for _w in _fresh:
+            if _w is None:
+                continue
+            try:
+                apply_language(_w, self.lang, None, walk_tops=False)
+            except Exception:
+                pass
+        try:
+            from . import startup as _st_lang
+            _st_lang.mark("LANG new pages only: %d pages in %.2fs"
+                          % (len(_fresh), _t_lang.time() - _t_lang0))
+        except Exception:
+            pass
         self._apply_lang_extras()
 
     def show_home(self):
