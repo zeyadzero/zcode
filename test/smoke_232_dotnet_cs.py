@@ -37,7 +37,7 @@ def check(name, cond, extra=""):
         fails.append(name)
 
 
-def wait_for(t, needle, seconds=120):
+def wait_for(t, needle, seconds=60):
     end = time.time() + seconds
     while time.time() < end:
         app.processEvents()
