@@ -21,6 +21,7 @@
 from __future__ import annotations
 
 import codecs
+import inspect
 import itertools
 import re
 import warnings
@@ -35,6 +36,24 @@ if TYPE_CHECKING:
 
 
 ParserGenerator = Generator[Optional[bool], str, None]
+
+_PRIVATE_OK = {}
+
+
+def _takes_private(fn):
+    """Whether a CSI handler accepts the `private` keyword, asked once per handler."""
+    key = getattr(fn, "__func__", fn)
+    ok = _PRIVATE_OK.get(key)
+    if ok is None:
+        try:
+            ok = "private" in inspect.signature(key).parameters or any(
+                p.kind is inspect.Parameter.VAR_KEYWORD
+                for p in inspect.signature(key).parameters.values())
+        except (TypeError, ValueError):
+            ok = True
+        _PRIVATE_OK[key] = ok
+    return ok
+
 
 class Stream:
     """A stream is a state machine that parses a stream of bytes and
@@ -350,7 +369,14 @@ class Stream:
                             current = ""
                         else:
                             if private:
-                                csi_dispatch[char](*params, private=True)
+                                # not every CSI handler takes `private`
+                                # (select_graphic_rendition does not), and a program
+                                # that sends "CSI ? ... m" used to crash the parser
+                                fn = csi_dispatch[char]
+                                if _takes_private(fn):
+                                    fn(*params, private=True)
+                                else:
+                                    fn(*params)
                             else:
                                 csi_dispatch[char](*params)
                             break  # CSI is finished.
