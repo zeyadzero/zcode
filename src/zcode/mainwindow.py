@@ -528,8 +528,9 @@ class MainWindow(HubHost, QMainWindow):
         _pt("monitor_panel")
         self.env_manager = EnvManager()
         _pt("env_manager")
-        self.iac_panel = IaCPanel(run_in_terminal=lambda c: self.terminal.run_command(c))
-        _pt("iac_panel")
+        self._defer_tool("iac_panel",
+                         lambda: (_pt("iac_panel"),
+                                  IaCPanel(run_in_terminal=lambda c: self.terminal.run_command(c)))[1])
         self.docker_builders = DockerBuilders()
         _pt("docker_builders")
         self.security_scan = SecurityScanPanel()
@@ -558,10 +559,8 @@ class MainWindow(HubHost, QMainWindow):
         except Exception:
             pass
         from .apipanel import ApiTabsPanel
-        self.api_panel = ApiTabsPanel()
-        _pt("api_panel")
-        self.http_client = self.api_panel.client
-        _pt("http_client")
+        self._defer_tool("api_panel", lambda: (_pt("api_panel"), ApiTabsPanel())[1])
+        self._defer_tool("http_client", lambda: self.api_panel.client)
         self.npm_panel = NpmPanel(lambda: self.explorer.root_path,
                                   self._run_in_terminal, self.show_web_preview_url)
         from .packagespanel import PackagesPanel
@@ -619,9 +618,10 @@ class MainWindow(HubHost, QMainWindow):
         self.outline_panel.tree.itemClicked.connect(self._outline_jump)
         # 3.77.0: Command is the first tool tab by default (user request).
         from .devcmd import CommandPanel
-        self.devcmd_panel = CommandPanel(self._devcmd_run, term=self._devcmd_term)
-        _pt("devcmd_panel")
-        self.tools_tabs.addTab(self.devcmd_panel, "Commands | الأوامر")
+        self._defer_tool("devcmd_panel",
+                         lambda: (_pt("devcmd_panel"),
+                                  CommandPanel(self._devcmd_run, term=self._devcmd_term))[1])
+        self.tools_tabs.addTab(self._tool_page("devcmd_panel"), "Commands | الأوامر")
         from .cmdexplain import CmdExplainPanel
         self.cmdexplain_panel = CmdExplainPanel()
         _pt("cmdexplain_panel")
