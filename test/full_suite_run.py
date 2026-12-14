@@ -104,6 +104,20 @@ def main():
         # leaves the numbers it had reached, instead of an empty file
         _write(a, rows, time.time() - t_all, done=False)
         print("%4d/%d %-6s %5.1fs %s" % (i, len(tests), state, rows[-1]["seconds"], fn), flush=True)
+        # a runner that fills its disk is killed with no artifact and no log (that is
+        # what happened on 2026-12-14: 98 minutes, failure, nothing uploaded). Stop
+        # ourselves while there is still room to write the file and say why.
+        try:
+            st = os.statvfs("/")
+            free_gb = st.f_bavail * st.f_frsize / 1e9
+        except OSError:
+            free_gb = 99.0
+        if free_gb < 1.5:
+            rows.append({"file": "-", "state": "DISK", "rc": None, "seconds": 0.0,
+                         "tail": "stopped with %.1f GB free on / after %d tests" % (free_gb, i)})
+            print("STOP: only %.1f GB free on / after %d tests" % (free_gb, i), flush=True)
+            _write(a, rows, time.time() - t_all, done=True)
+            return 1
 
     counts = {"total": len(rows)}
     for s in ("PASS", "FAIL", "ERROR", "SKIP", "SLOW"):
