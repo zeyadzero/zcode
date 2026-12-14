@@ -162,7 +162,7 @@ GENERATORS = [
     },
     {
         "name": 'HTML5 page',
-        "name_ar": 'صفحة HTML',
+        "name_ar": 'صفحة HTML5',
         "filename": 'index.html',
         "body": '<!DOCTYPE html>\n<html lang="en">\n<head>\n  <meta charset="UTF-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1.0">\n  <title>My page</title>\n  <link rel="stylesheet" href="style.css">\n</head>\n<body>\n  <header><h1>Hello</h1></header>\n  <main>\n    <p>Edit me, then open the Web preview (View | عرض).</p>\n  </main>\n  <script src="app.js"></script>\n</body>\n</html>\n',
     },
@@ -174,14 +174,14 @@ GENERATORS = [
     },
     {
         "name": 'JavaScript module',
-        "name_ar": 'وحدة JS',
+        "name_ar": 'وحدة JavaScript',
         "filename": 'app.js',
         "body": '// app.js\nexport function init() {\n  console.log("ready");\n}\n\ndocument.addEventListener("DOMContentLoaded", init);\n',
     },
 
     {
         "name": 'C++ main',
-        "name_ar": 'ملف لغة C',
+        "name_ar": 'ملف C++',
         "filename": 'main.cpp',
         "body": '#include <iostream>\n#include <string>\n\nint main() {\n    std::cout << "Hello from Z Code" << std::endl;\n    return 0;\n}\n',
     },
