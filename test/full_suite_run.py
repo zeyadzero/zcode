@@ -27,6 +27,34 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 
 
+KEEP_FRAMES = set()   # test file names whose frames we want to keep on disk
+
+
+def _snapshot(root="/downloads"):
+    """Every file under /downloads, so the next test's writes can be found and removed."""
+    out = set()
+    for dirpath, _dirs, files in os.walk(root):
+        for f in files:
+            out.add(os.path.join(dirpath, f))
+    return out
+
+
+def _top_dirs(root="/downloads", n=10):
+    """The biggest things under /downloads, printed before anything is deleted."""
+    sizes = {}
+    for dirpath, _dirs, files in os.walk(root):
+        total = 0
+        for f in files:
+            try:
+                total += os.path.getsize(os.path.join(dirpath, f))
+            except OSError:
+                pass
+        if total:
+            sizes[dirpath] = total
+    for path, total in sorted(sizes.items(), key=lambda kv: -kv[1])[:n]:
+        print("  %8.1f MB  %s" % (total / 1e6, path), flush=True)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--timeout", type=int, default=120)
@@ -62,6 +90,7 @@ def main():
             # do) fails on a runner where the package is not installed
             env["PYTHONPATH"] = os.path.join(ROOT, "src") + (
                 os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+            before_files = _snapshot()
             cmd = [sys.executable, path]
             # a test whose own docstring says to run it under xvfb-run needs a real
             # display: offscreen cannot render its WebEngine pages, and it crawls
@@ -104,6 +133,18 @@ def main():
         # leaves the numbers it had reached, instead of an empty file
         _write(a, rows, time.time() - t_all, done=False)
         print("%4d/%d %-6s %5.1fs %s" % (i, len(tests), state, rows[-1]["seconds"], fn), flush=True)
+        # the run is a gate, not a picture album: drop what this test wrote before the
+        # next one starts, so the disk does not fill up over 683 tests
+        if fn not in KEEP_FRAMES:
+            freed = 0
+            for path in _snapshot() - before_files:
+                try:
+                    freed += os.path.getsize(path)
+                    os.remove(path)
+                except OSError:
+                    pass
+            if freed > 50e6:
+                print("     freed %.1f MB written by this test" % (freed / 1e6), flush=True)
         # a runner that fills its disk is killed with no artifact and no log (that is
         # what happened on 2026-12-14: 98 minutes, failure, nothing uploaded). Stop
         # ourselves while there is still room to write the file and say why.
@@ -116,6 +157,8 @@ def main():
             rows.append({"file": "-", "state": "DISK", "rc": None, "seconds": 0.0,
                          "tail": "stopped with %.1f GB free on / after %d tests" % (free_gb, i)})
             print("STOP: only %.1f GB free on / after %d tests" % (free_gb, i), flush=True)
+            print("biggest under /downloads before anything is deleted:", flush=True)
+            _top_dirs()
             _write(a, rows, time.time() - t_all, done=True)
             return 1
 
