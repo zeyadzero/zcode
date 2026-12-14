@@ -245,6 +245,14 @@ def _run(app):
         w.open_path(sys.argv[1])
     w.show()
     _startup_mark("window shown")
+    # Row 313: paint the window now, before the deferred work runs. The work after
+    # this point (splash.finish -> processEvents runs the queued startup timers)
+    # used to keep the window white for 5s on Windows even though it was on screen.
+    try:
+        w.repaint()
+        _startup_mark("window painted")
+    except Exception:
+        pass
     from PyQt5.QtCore import QTimer as _QT
     # Row 314: on Windows the first turn of the loop landed 3.5s after the window
     # appeared (0.05s here), so the first turn says what it had to wait for.
@@ -254,7 +262,18 @@ def _run(app):
     _QT.singleShot(0, _first_turn)
     _QT.singleShot(5000, lambda: _startup_mark("five seconds in"))
     if splash is not None:
-        splash.finish(w)
+        # Row 313: finish() calls processEvents, which ran the queued startup timers
+        # (the deferred panels and the translation) BEFORE the event loop ever started
+        # - so the window sat on screen unpainted for 5s on Windows. Closing the splash
+        # on the first loop turn lets the paint happen first.
+        def _finish_splash():
+            _t_fin = time.time()
+            try:
+                splash.finish(w)
+            except Exception:
+                pass
+            _startup_mark("splash finished (%.2fs)" % (time.time() - _t_fin))
+        _QT.singleShot(0, _finish_splash)
     # Row 304: the Windows window answered nothing for 42s with no input, and
     # Get-Process.Responding says nothing about why. With ZCODE_HEARTBEAT set the
     # app writes a line every two seconds and dumps every thread's stack after 20s,
