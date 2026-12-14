@@ -91,8 +91,10 @@ for ed2 in w2._all_editors():
     texts.append(ed2.text())
 chk(any("recovered = 2" in t for t in texts), "edited content restored for existing file")
 chk(any("orphan = True" in t for t in texts), "orphaned buffer restored as a tab")
-restored_ed = [e for e in w2._all_editors() if "recovered = 2" in e.text()][0]
-chk(restored_ed.isModified(), "restored buffer is marked modified (not silently saved)")
+_restored = [e for e in w2._all_editors() if "recovered = 2" in e.text()]
+chk(bool(_restored), "the restored buffer exists at all")
+restored_ed = _restored[0] if _restored else None
+chk(restored_ed is not None and restored_ed.isModified(), "restored buffer is marked modified (not silently saved)")
 chk(w2.recovery.backups() == [], "backups cleared after restore")
 
 # discard path: answering No clears without restoring

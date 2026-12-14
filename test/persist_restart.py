@@ -19,6 +19,9 @@ if mode == "set":
     w.close(); app.processEvents(); os._exit(0)
 else:
     print("CHECK theme=%s lang=%s zoom=%s" % (w.mode, w.lang, getattr(w, "editor_zoom", None)), flush=True)
-    os.makedirs(sys.argv[2], exist_ok=True)
-    w.grab().save(os.path.join(sys.argv[2], "restart_" + sys.argv[3] + ".png"))
+    import tempfile
+    outdir = sys.argv[2] if len(sys.argv) > 2 else tempfile.mkdtemp(prefix="persist-restart-")
+    name = sys.argv[3] if len(sys.argv) > 3 else "check"
+    os.makedirs(outdir, exist_ok=True)
+    w.grab().save(os.path.join(outdir, "restart_" + name + ".png"))
     os._exit(0)
