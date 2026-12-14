@@ -36,7 +36,7 @@ jobs:
           python -m pip install PyQt5 PyQtWebEngine QScintilla PyYAML requests paramiko jsonschema pyflakes
           # the app writes frames and reports under /downloads on the dev machine;
           # 30+ tests failed on a runner with "No such file or directory"
-          sudo mkdir -p /downloads/reports /downloads/review /downloads/shots
+          sudo mkdir -p /downloads/reports /downloads/review /downloads/shots /downloads/shots3903
           sudo chmod -R 777 /downloads
       - name: run every test
         run: |
