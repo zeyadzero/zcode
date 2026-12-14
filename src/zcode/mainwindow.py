@@ -426,7 +426,12 @@ class MainWindow(HubHost, QMainWindow):
         self.tabs2.hide()
 
         # left: explorer
+        # Row 313: "explorer 2.82s" while its own model/setRootPath/setRootIndex read
+        # 0.02s in total, so the bracket is not measuring the explorer. These two
+        # marks say what actually sits inside it.
+        _stage("before explorer")
         self.explorer = FileExplorer(home)
+        _stage("after explorer")
         _pt("explorer")
         self.explorer_dock = QDockWidget("Files | الملفات", self)
         _pt("explorer_dock")
