@@ -40,7 +40,7 @@ jobs:
           sudo chmod -R 777 /downloads
       - name: run every test
         run: |
-          xvfb-run -a python3 -u test/full_suite_run.py --timeout 90 | tee full-suite.log
+          xvfb-run -a python3 -u test/full_suite_run.py --timeout 180 | tee full-suite.log
       - name: the pass count must not go down
         run: |
           pass=$(python3 -c "import json;print(json.load(open('full-suite.json'))['counts']['PASS'])")

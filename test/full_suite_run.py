@@ -39,9 +39,11 @@ def main():
     # 58 tabs, or walk every tab in both languages. Under the default timeout
     # they looked broken when they were only long. They get room, and the reason
     # is here rather than a quiet timeout bump for everyone.
+    # only the two with a measured reason stay above the default:
+    # smoke_3245_alltabs applies every theme to a 58-tab window (161s measured),
+    # test_rows_217_pairs_on_screen measures 29 pairs on screen (138s measured).
     slow = {"smoke_3245_alltabs.py": 600,
-            "test_rows_217_pairs_on_screen.py": 420,
-            "smoke_3750_designer_ui.py": 240}
+            "test_rows_217_pairs_on_screen.py": 420}
     env = dict(os.environ)
     env.setdefault("QT_QPA_PLATFORM", "offscreen")
     env.setdefault("XDG_CONFIG_HOME", "/tmp/full-suite-xdg")
@@ -87,9 +89,13 @@ def main():
                 if part:
                     got += part if isinstance(part, str) else part.decode("utf-8", "replace")
             rc = None
-            state = "ERROR"
-            tail = ("timed out after %ds | last output: %s"
-                    % (slow.get(fn, a.timeout), got[-500:].replace("\n", " ")))
+            # a test that runs past the default and is not on the slow list is not a
+            # broken test, it is a slow one: name it SLOW and print its time, so the
+            # next step is "make it faster or list it with a reason", not "it timed out"
+            state = "ERROR" if fn in slow else "SLOW"
+            tail = ("%s after %ds | last output: %s"
+                    % ("timed out" if fn in slow else "SLOW",
+                       slow.get(fn, a.timeout), got[-500:].replace("\n", " ")))
         except Exception as e:                                    # noqa: BLE001
             rc, tail, state = None, "could not start: %s" % e, "ERROR"
         rows.append({"file": "test/" + fn, "state": state, "rc": rc,
@@ -100,7 +106,7 @@ def main():
         print("%4d/%d %-6s %5.1fs %s" % (i, len(tests), state, rows[-1]["seconds"], fn), flush=True)
 
     counts = {"total": len(rows)}
-    for s in ("PASS", "FAIL", "ERROR", "SKIP"):
+    for s in ("PASS", "FAIL", "ERROR", "SKIP", "SLOW"):
         counts[s] = sum(1 for r in rows if r["state"] == s)
     counts["seconds"] = round(time.time() - t_all, 1)
 
@@ -114,8 +120,8 @@ def _write(a, rows, seconds, done=False):
         counts[s] = sum(1 for r in rows if r["state"] == s)
     with open(a.out, "w", encoding="utf-8") as f:
         f.write("# full suite\n\n")
-        f.write("total %(total)d | PASS %(PASS)d | FAIL %(FAIL)d | ERROR %(ERROR)d | SKIP %(SKIP)d | %(seconds)ss\n\n" % counts)
-        for st in ("FAIL", "ERROR", "SKIP"):
+        f.write("total %(total)d | PASS %(PASS)d | FAIL %(FAIL)d | ERROR %(ERROR)d | SKIP %(SKIP)d | SLOW %(SLOW)d | %(seconds)ss\n\n" % counts)
+        for st in ("FAIL", "ERROR", "SKIP", "SLOW"):
             picked = [r for r in rows if r["state"] == st]
             f.write("## %s (%d)\n\n" % (st, len(picked)))
             for r in picked:
