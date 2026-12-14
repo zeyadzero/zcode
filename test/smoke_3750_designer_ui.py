@@ -13,6 +13,10 @@ def check(n, c):
     print(("ok  " if c else "FAIL") + " " + n)
     if not c: FAIL.append(n)
 from PyQt5.QtWidgets import QApplication, QMessageBox, QInputDialog
+# the migration preview is a modal dialog and nobody can answer it under the
+# offscreen platform, so the test hung at exec_() instead of failing. Accept it.
+from PyQt5.QtWidgets import QDialog as _QDialog
+_QDialog.exec_ = lambda self: _QDialog.Accepted
 from PyQt5.QtCore import Qt
 app = QApplication([])
 from zcode.dbclient import DBBackend
