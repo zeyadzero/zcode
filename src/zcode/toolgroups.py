@@ -255,19 +255,33 @@ class ToolGroups(QWidget):
         self.update_overflow()
 
     def _attr_map(self):
+        """id(page) -> attribute name, without building a page that is not built.
+
+        Row 313: this used to call getattr on every name in DEFAULTS, which built
+        all 56 tool panels at the exact moment the deferred ones were meant to
+        wait. Reading __dict__ sees the pages that exist and nothing else; the
+        key for every page still comes from the same attribute names, so a saved
+        layout keeps matching and no migration is needed.
+        """
         m = {}
+        built = getattr(self.win, "__dict__", None) or {}
         for _id, _l, names in DEFAULTS:
             for n in names:
-                w = getattr(self.win, n, None)
+                w = built.get(n)
                 if w is not None:
                     m[id(w)] = n
         return m
 
     def key_of(self, w):
+        i = self.tabs.indexOf(w)
+        # the page carries its own tool name: tabs are reordered here, so an
+        # index-based key would hand a page another tool's key (row 313)
+        k = getattr(w, "zc_tool_name", None)
+        if k:
+            return k
         k = self._attr_map().get(id(w))
         if k:
             return k
-        i = self.tabs.indexOf(w)
         return "t:" + (self.tabs.tabText(i) if i >= 0 else type(w).__name__)
 
     def _default_entries(self):

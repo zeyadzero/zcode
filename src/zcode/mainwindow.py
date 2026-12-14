@@ -103,6 +103,13 @@ from .palette import QuickOpenDialog, CommandPalette
 from .theme import qss, THEMES, DEFAULT_THEME, LEGACY, is_dark, set_current
 
 
+class _LazyToolPage(QWidget):
+    """Stands in for a tool page that has not been opened yet (row 313)."""
+    def __init__(self, name):
+        super().__init__()
+        self.zc_lazy_name = name
+
+
 def _scrolled(w):
     """Tools panels live in a short dock: let tall content scroll instead of clipping."""
     from PyQt5.QtWidgets import QScrollArea
@@ -254,6 +261,72 @@ def _pt(name):
 
 
 class MainWindow(HubHost, QMainWindow):
+    # --- row 313: a tool page is built when it is opened, not in __init__ ----
+    def _defer_tool(self, name, factory):
+        """Register a tool page to be built on its first open.
+
+        Measured 14 Dec (machinery/census_313.py): 4389 of the program's 6902
+        widgets belonged to the 56 tool tabs before the first paint, 64% of them
+        to tabs the user had not opened, and the same build costs 7.26s on
+        Windows against 1.72-1.95s here - so the price is per widget.
+        """
+        self._lazy_tools[name] = factory
+
+    def __getattr__(self, name):
+        lazy = self.__dict__.get("_lazy_tools")
+        if lazy and name in lazy:
+            factory = lazy.pop(name)
+            widget = factory()
+            self.__dict__[name] = widget
+            return widget
+        raise AttributeError(name)
+
+    def _enable_lazy_tools(self):
+        """From the first event-loop turn on, a tab that is shown builds its page."""
+        self._lazy_ready = True
+        self._materialize_tool_tab(self.tools_tabs.currentIndex())
+
+    def _tool_page(self, name):
+        """The page for a tool tab, with its attribute name stamped on it.
+
+        ToolGroups reorders tabs, so the name cannot live in an index: it rides
+        on the page, which is what key_of reads back.
+        """
+        if name in getattr(self, "_lazy_tools", {}):
+            page = _LazyToolPage(name)
+            page.zc_tool_name = name
+            return page
+        inner = getattr(self, name)
+        inner.zc_tool_name = name
+        return _scrolled(inner)
+
+    def _materialize_tool_tab(self, idx):
+        """Swap a placeholder for the real page the first time the tab is shown."""
+        tabs = getattr(self, "tools_tabs", None)
+        if tabs is None or idx is None or idx < 0:
+            return
+        if not self.__dict__.get("_lazy_ready"):
+            # ToolGroups hides tabs while it is being built, and every hide makes
+            # another tab current: materialising there built four panels during
+            # __init__ for no reason. The switch is opened once the event loop runs.
+            return
+        page = tabs.widget(idx)
+        name = getattr(page, "zc_lazy_name", None)
+        if not name:
+            return
+        title, icon, tip = tabs.tabText(idx), tabs.tabIcon(idx), tabs.tabToolTip(idx)
+        inner = getattr(self, name)
+        inner.zc_tool_name = name
+        real = _scrolled(inner)
+        tabs.blockSignals(True)
+        try:
+            tabs.removeTab(idx)
+            tabs.insertTab(idx, real, icon, title)
+            tabs.setTabToolTip(idx, tip)
+        finally:
+            tabs.blockSignals(False)
+        tabs.setCurrentIndex(idx)
+
     def _apply_platform_window(self):
         """Row 289: the icon and the dark title bar on Windows."""
         icon = _asset(os.path.join("assets", "z-code.ico"), os.path.join("assets", "z-code.png"))
@@ -279,6 +352,7 @@ class MainWindow(HubHost, QMainWindow):
             _log_window("dark title bar failed: %r" % (ex,))
 
     def __init__(self, start_dir=None):
+        self._lazy_tools = {}       # row 313: name -> factory, built on first open
         super().__init__()
         _PT_LAST[0] = __import__("time").time()
         _stage("build: super().__init__")
@@ -449,8 +523,7 @@ class MainWindow(HubHost, QMainWindow):
         _pt("crypto_panel")
         self.log_panel = LogsTabsPanel()
         _pt("log_panel")
-        self.ports_panel = NetworkTabsPanel()
-        _pt("ports_panel")
+        self._defer_tool("ports_panel", lambda: (_pt("ports_panel"), NetworkTabsPanel())[1])
         self.monitor_panel = MonitorTabsPanel()
         _pt("monitor_panel")
         self.env_manager = EnvManager()
@@ -467,14 +540,20 @@ class MainWindow(HubHost, QMainWindow):
         _pt("shell_trace")
         self.multi_server.ssh_requested = self._open_ssh_terminal
         from .datapanel import DataTabsPanel
-        self.data_panel = DataTabsPanel()
-        _pt("data_panel")
-        self.db_panel = self.data_panel.client
-        _pt("db_panel")
-        # the studio's connections also live in the Files sidebar, as their own
-        # section beside the projects; opening one brings up the studio on it
+
+        def _make_data_panel():
+            _p = DataTabsPanel()
+            _pt("data_panel")
+            # the studio's connections also live in the Files sidebar, as their own
+            # section beside the projects; opening one brings up the studio on it
+            try:
+                _p.client.conns_changed = self._refresh_sidebar_conns
+            except Exception:
+                pass
+            return _p
+        self._defer_tool("data_panel", _make_data_panel)
+        self._defer_tool("db_panel", lambda: self.data_panel.client)
         try:
-            self.db_panel.conns_changed = self._refresh_sidebar_conns
             self.explorer.connection_activated.connect(self._open_connection_in_studio)
         except Exception:
             pass
@@ -492,17 +571,21 @@ class MainWindow(HubHost, QMainWindow):
         self.vagrant_panel = VagrantPanel(lambda: self.explorer.root_path,
                                           self._run_in_terminal, self.open_path)
         from .secpanel import SecurityTabsPanel
-        self.security_panel = SecurityTabsPanel(
-            lambda: self.explorer.root_path,
-            lambda p, line=0: self.open_at_line(p, line) if line else self.open_path(p),
-            self.show_web_preview_url,
-            run_in_terminal=lambda c: self.terminal.run_command(c))
-        self.sectools_panel = self.security_panel.sectools
-        _pt("sectools_panel")
-        self.security_scan = self.security_panel.secscan
-        _pt("security_scan")
+
+        def _make_security_panel():
+            _p = SecurityTabsPanel(
+                lambda: self.explorer.root_path,
+                lambda p, line=0: self.open_at_line(p, line) if line else self.open_path(p),
+                self.show_web_preview_url,
+                run_in_terminal=lambda c: self.terminal.run_command(c))
+            _pt("security_panel")
+            return _p
+        self._defer_tool("security_panel", _make_security_panel)
+        self._defer_tool("sectools_panel", lambda: self.security_panel.sectools)
+        self._defer_tool("security_scan", lambda: self.security_panel.secscan)
         from .webservers import WebServers
-        self.web_servers = WebServers(self.open_path, self._run_in_terminal)
+        self._defer_tool("web_servers",
+                         lambda: WebServers(self.open_path, self._run_in_terminal))
         _pt("web_servers")
         from .helmpanel import ChartsPanel
         self.charts_panel = ChartsPanel(lambda: self.explorer.root_path or os.getcwd(), self.open_path)
@@ -568,60 +651,63 @@ class MainWindow(HubHost, QMainWindow):
         from .vaultcanvas import NotesCanvasPage
         self.notes_canvas = NotesCanvasPage()
         _pt("notes_canvas")
-        for w, t in ((self.git_panel, "Git"),
-                     (self.docker_panel, "Docker"),
-                     (self.compose_panel, "Compose"),
-                     (self.k8s_panel, "K8s"),
-                     (self.ssh_panel, "SSH"),
-                     (self.runbook_panel, "Runbook"),
-                     (self.sysadmin_panel, "Linux | لينكس"),
-                     (self.log_panel, "Logs | السجلات"),
-                     (self.ports_panel, "Network | الشبكة"),
-                     (self.monitor_panel, "Monitor | المراقبة"),
-                     (self.multi_server, "Servers | الخوادم"),
-                     (self.remote_ws, "Workspace | مساحة العمل"),
-                     (self.cloud_panel, "Cloud | السحابة"),
-                     (self.server_features_panel, "Server features | ميزات السيرفر"),
-                     (self.iac_panel, "IaC"),
-                     (self.cron_panel, "Cron"),
-                     (self.json_tool, "JSON⇄YAML"),
-                     (self.env_manager, ".env"),
-                     (self.packages_panel, "Packages | الحزم"),
-                     (self.security_panel, "Security | الأمان"),
-                     (self.docker_builders, "Docker build"),
-                     (self.api_panel, "API"),
-                     (self.data_panel, "Data | البيانات"),
-                     (self.metrics_panel, "Metrics | المقاييس"),
-                     (self.quick_tools, "Quick | أدوات سريعة"),
-                     (self.crypto_panel, "Crypto | التشفير"),
-                     (self.npm_panel, "Web | الويب"),
-                     (self.dotnet_panel, "DotNet | دوت نت"),
-                     (self.vagrant_panel, "Vagrant"),
-                     (self.remote_panel, "Remote | عن بعد"),
-                     (self.web_servers, "Web Servers | خوادم الويب"),
-                     (self.link_panel, "Link"),
-                     (self.mermaid_panel, "Mermaid"),
-                     (self.draw_panel, "Z Draw"),
-                     (self.netlab_panel, "Net Lab | معمل الشبكات"),
-                     (self.charts_panel, "Charts | الرسوم البيانية"),
-                     (self.todo_panel, "TODO"),
-                     (self.snippet_panel, "Snippets | المقتطفات"),
-                     (self.toolbox_panel, "Toolbox | صندوق الأدوات"),
-                     (self.diff_panel, "Diff | فروقات"),
-                     (self.shell_trace, "ShTrace"),
-                     (self.browser_panel, "Browser | المتصفح"),
-                     (self.outline_panel, "Outline | مخطط الرموز"),
-                     (self.utils_panel, "Tools | الأدوات"),
-                     (self.ai_panel, "AI | الذكاء الاصطناعي"),
-                     (self.ml_panel, "ML | التعلم الآلي"),
-                     (self.pdfcode_panel, "PDF | PDF"),
-                     (self.notes_vault, "Notes | الملاحظات"),
-                     (self.repo_digest, "Digest | دايجست"),
-                     (self.json_graph, "JSON graph | رسم JSON"),
-                     (self.erd_dsl, "ERD from text | رسم ERD من نص"),
-                     (self.notes_canvas, "Canvas | كانفاس"),
-                     (self.repo_arch, "Repo architecture | رسم معمارية الريبو")):
-            self.tools_tabs.addTab(_scrolled(w), t)
+        for _name, t in (("git_panel", "Git"),
+                     ("docker_panel", "Docker"),
+                     ("compose_panel", "Compose"),
+                     ("k8s_panel", "K8s"),
+                     ("ssh_panel", "SSH"),
+                     ("runbook_panel", "Runbook"),
+                     ("sysadmin_panel", "Linux | لينكس"),
+                     ("log_panel", "Logs | السجلات"),
+                     ("ports_panel", "Network | الشبكة"),
+                     ("monitor_panel", "Monitor | المراقبة"),
+                     ("multi_server", "Servers | الخوادم"),
+                     ("remote_ws", "Workspace | مساحة العمل"),
+                     ("cloud_panel", "Cloud | السحابة"),
+                     ("server_features_panel", "Server features | ميزات السيرفر"),
+                     ("iac_panel", "IaC"),
+                     ("cron_panel", "Cron"),
+                     ("json_tool", "JSON⇄YAML"),
+                     ("env_manager", ".env"),
+                     ("packages_panel", "Packages | الحزم"),
+                     ("security_panel", "Security | الأمان"),
+                     ("docker_builders", "Docker build"),
+                     ("api_panel", "API"),
+                     ("data_panel", "Data | البيانات"),
+                     ("metrics_panel", "Metrics | المقاييس"),
+                     ("quick_tools", "Quick | أدوات سريعة"),
+                     ("crypto_panel", "Crypto | التشفير"),
+                     ("npm_panel", "Web | الويب"),
+                     ("dotnet_panel", "DotNet | دوت نت"),
+                     ("vagrant_panel", "Vagrant"),
+                     ("remote_panel", "Remote | عن بعد"),
+                     ("web_servers", "Web Servers | خوادم الويب"),
+                     ("link_panel", "Link"),
+                     ("mermaid_panel", "Mermaid"),
+                     ("draw_panel", "Z Draw"),
+                     ("netlab_panel", "Net Lab | معمل الشبكات"),
+                     ("charts_panel", "Charts | الرسوم البيانية"),
+                     ("todo_panel", "TODO"),
+                     ("snippet_panel", "Snippets | المقتطفات"),
+                     ("toolbox_panel", "Toolbox | صندوق الأدوات"),
+                     ("diff_panel", "Diff | فروقات"),
+                     ("shell_trace", "ShTrace"),
+                     ("browser_panel", "Browser | المتصفح"),
+                     ("outline_panel", "Outline | مخطط الرموز"),
+                     ("utils_panel", "Tools | الأدوات"),
+                     ("ai_panel", "AI | الذكاء الاصطناعي"),
+                     ("ml_panel", "ML | التعلم الآلي"),
+                     ("pdfcode_panel", "PDF | PDF"),
+                     ("notes_vault", "Notes | الملاحظات"),
+                     ("repo_digest", "Digest | دايجست"),
+                     ("json_graph", "JSON graph | رسم JSON"),
+                     ("erd_dsl", "ERD from text | رسم ERD من نص"),
+                     ("notes_canvas", "Canvas | كانفاس"),
+                     ("repo_arch", "Repo architecture | رسم معمارية الريبو")):
+            self.tools_tabs.addTab(self._tool_page(_name), t)
+        self.tools_tabs.currentChanged.connect(self._materialize_tool_tab)
+        from PyQt5.QtCore import QTimer as _QTimer
+        _QTimer.singleShot(0, self._enable_lazy_tools)
         self.tools_tabs.currentChanged.connect(self._flush_tab)
         self.tools_tabs.currentChanged.connect(self._lang_new_tab)
         self.ssh_panel.open_remote.connect(self.open_remote_file)
