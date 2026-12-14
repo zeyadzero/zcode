@@ -99,9 +99,17 @@ class TodoPanel(QWidget):
         set_textT(self.count, "scanning... | بيفحص...")
         w = _ScanWorker(root, self)
         w.done.connect(self._fill)
+        w.finished.connect(self._scan_finished)
         w.finished.connect(w.deleteLater)
         self._worker = w
         w.start()
+
+    def _scan_finished(self):
+        """Row 317: keep the handle honest. `deleteLater` frees the C++ object
+        when the thread ends, and `self._worker` still pointed at it, so the
+        rescan button raised "wrapped C/C++ object of type _ScanWorker has been
+        deleted" instead of scanning again."""
+        self._worker = None
 
     def _fill(self, hits):
         root = self._root
