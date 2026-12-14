@@ -1,5 +1,6 @@
 """Real programs inside the emulator over a real PTY: bash, vim, htop, less, nano."""
-import os, sys, time, tempfile
+import os
+import sys, time, tempfile
 home = tempfile.mkdtemp(prefix="zc-term-")
 os.environ["HOME"] = home
 os.environ["XDG_CONFIG_HOME"] = home + "/.config"
@@ -97,3 +98,6 @@ for th in ("Z Dark", "Nord", "Z Light"):
 typ("exit\r"); pump(1); chk(t.master_fd is None, "exit closes the PTY, tab stays")
 t.shutdown()
 print("FAILS:", fails or "none")
+# a test that prints its failures and exits 0 cannot fail: the runner reads the exit
+# code, so a broken terminal would have counted as a pass forever
+sys.exit(1 if fails else 0)
