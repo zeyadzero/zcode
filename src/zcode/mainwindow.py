@@ -292,6 +292,17 @@ class MainWindow(HubHost, QMainWindow):
         """From the first event-loop turn on, a tab that is shown builds its page."""
         self._lazy_ready = True
         self._materialize_tool_tab(self.tools_tabs.currentIndex())
+        # Row 313: the paint mark alone would flatter the change, because the
+        # first page is built right after it. This mark is the honest one: the
+        # window has painted AND its first tool page exists.
+        try:
+            from . import startup as _st
+            _st.mark("lazy: first tool page built")
+            _top = sorted(_PT.items(), key=lambda kv: -kv[1])[:8]
+            _st.mark("PANELS after first open "
+                     + " | ".join("%s %.2fs" % (k, v) for k, v in _top))
+        except Exception:
+            pass
 
     def _tool_page(self, name):
         """The page for a tool tab, with its attribute name stamped on it.
