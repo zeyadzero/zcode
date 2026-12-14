@@ -837,7 +837,11 @@ class MainWindow(HubHost, QMainWindow):
         self._build_activity_bar()
         self.apply_theme(self.mode)
         _stage("build: theme applied")
-        QTimer.singleShot(0, self.restore_detached)
+        def _z314_restore():
+            _stage("deferred restore_detached start")
+            self.restore_detached()
+            _stage("deferred restore_detached done")
+        QTimer.singleShot(0, _z314_restore)
         from PyQt5.QtWidgets import QApplication as _QA
         _stage("lang: before apply_language")
         apply_language(self, self.lang, _QA.instance(), walk_tops=False)
@@ -2714,6 +2718,21 @@ class MainWindow(HubHost, QMainWindow):
     def moveEvent(self, ev):
         super().moveEvent(ev)
         self._layout_changed()
+
+    def showEvent(self, ev):
+        # Row 314: on Windows the first turn of the loop costs 2.4s and the second
+        # 0.3s, so the work is one thing that happens before the loop turns. The
+        # first show and the first paint are the two candidates inside it.
+        if not getattr(self, "_z314_shown", False):
+            self._z314_shown = True
+            _stage("first showEvent")
+        return super().showEvent(ev)
+
+    def paintEvent(self, ev):
+        if not getattr(self, "_z314_painted", False):
+            self._z314_painted = True
+            _stage("first paintEvent")
+        return super().paintEvent(ev)
 
     def resizeEvent(self, ev):
         super().resizeEvent(ev)
