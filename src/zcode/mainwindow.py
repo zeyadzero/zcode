@@ -1515,6 +1515,11 @@ class MainWindow(HubHost, QMainWindow):
             # the label is a pair so the menu reads Arabic; the grouping key stays the
             # English name, which is what generator_group() matches on
             a = QAction(T(g["name"] + " | " + g["name_ar"]) if g.get("name_ar") else g["name"], self)
+            # row 315: one name per generator, in one language. The Arabic side is
+            # Arabic only, so the file it writes is on the tooltip instead of being
+            # glued to the label in Latin letters.
+            if g.get("filename"):
+                a.setToolTip(g["filename"])
             a.triggered.connect(lambda _=False, gg=g: self.run_generator(gg))
             self._gen_groups[generator_group(g["name"])].addAction(a)
         m_guide = _menu("Guide | دليل")
