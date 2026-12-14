@@ -18,6 +18,7 @@ import json
 import os
 import shutil
 import subprocess
+import tempfile
 import sys
 import time
 
@@ -50,6 +51,10 @@ def main():
         path = os.path.join(HERE, fn)
         t0 = time.time()
         try:
+            # every test gets its own config dir: they write the session language and
+            # theme into QSettings, and a shared one leaked "ar" from one test into the
+            # next, which made language-dependent checks fail in whatever order they ran
+            env["XDG_CONFIG_HOME"] = tempfile.mkdtemp(prefix="fs-xdg-")
             cmd = [sys.executable, path]
             # a test whose own docstring says to run it under xvfb-run needs a real
             # display: offscreen cannot render its WebEngine pages, and it crawls

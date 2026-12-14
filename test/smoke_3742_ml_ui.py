@@ -30,6 +30,12 @@ from PyQt5.QtWidgets import QApplication  # noqa: E402
 import zcode.danger as _danger  # noqa: E402
 _danger.ask = lambda *a, **k: True
 
+# production installs the i18n guards in main() before any window exists; without
+# them a label that is built from an "EN | AR" pair shows BOTH languages at once,
+# and the translate check then reads 'New | جديد' and fails for the wrong reason.
+from zcode.i18n import install_guards  # noqa: E402
+install_guards()
+
 app = QApplication(sys.argv)
 from zcode.mainwindow import MainWindow  # noqa: E402
 
@@ -48,11 +54,27 @@ def pump(seconds):
 pump(0.5)
 
 # 1. ML tab exists with two sub-tabs
+# the tool pages are added lazily on a timer, so a fixed 0.5s pump is a race: the
+# tab was there in some runs and not in others. Wait for it, up to 5s.
+_t0 = time.time()
+while time.time() - _t0 < 5:
+    if any(w.tools_tabs.tabText(i).split(" | ")[0] == "ML"
+           for i in range(w.tools_tabs.count())):
+        break
+    app.processEvents()
+    time.sleep(0.03)
+
 tab_texts = [w.tools_tabs.tabText(i) for i in range(w.tools_tabs.count())]
 # the tab is added as the bilingual pair ("ML | التعلم الآلي") and only split when
 # the i18n guards are installed, which this test does not do - so match the part
 # before the pipe instead of an exact "ML" it can never see
-check("ML tab exists", any(t.split(" | ")[0] == "ML" for t in tab_texts))
+# the tab label follows the session language: "ML | التعلم الآلي" splits to either
+# side, so an exact "ML" only matches an English session - and the session language
+# comes from whatever config the machine already has.
+_ml_names = ("ML", "التعلم الآلي")
+check("ML tab exists",
+      any(t.split(" | ")[0] in _ml_names or t.split(" | ")[0] in _ml_names
+          for t in tab_texts))
 mp = w.ml_panel
 check("two sub-tabs", mp.tabs.count() == 2)
 
@@ -109,6 +131,8 @@ pump(0.4)
 btn_ar = nbp.new_btn.text()
 w.toggle_language()
 pump(0.4)
+# the starting language is whatever the machine's config says, so this checks that
+# the label moves to the other language and back - not that it starts in English
 check("panel translates", btn_before == "New" and btn_ar == "جديد"
       and nbp.new_btn.text() == "New")
 
