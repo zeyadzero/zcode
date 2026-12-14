@@ -10,6 +10,7 @@ Classification:
   PASS   exit code 0
   FAIL   exit code not 0 (the test ran and said no)
   ERROR  timed out, or the file could not even start (import/syntax error)
+  SKIP   exit 77: a tool the test needs is not installed here (never a pass)
 
 Usage: python3 test/full_suite_run.py [--timeout 120] [--out full-suite.md]
 """
@@ -74,7 +75,10 @@ def main():
                                timeout=slow.get(fn, a.timeout))
             rc = p.returncode
             tail = (p.stdout or "")[-400:] + (p.stderr or "")[-400:]
-            state = "PASS" if rc == 0 else "FAIL"
+            # 77 is the convention for "this test cannot run here" (a tool it needs
+            # is not installed). It is NOT a pass: it is counted on its own, so the
+            # PASS number stays honest and the skip is visible.
+            state = "PASS" if rc == 0 else ("SKIP" if rc == 77 else "FAIL")
         except subprocess.TimeoutExpired as e:
             # keep what the test printed before it was killed: "timed out" alone
             # cannot be diagnosed, the last line it reached can
@@ -96,7 +100,7 @@ def main():
         print("%4d/%d %-6s %5.1fs %s" % (i, len(tests), state, rows[-1]["seconds"], fn), flush=True)
 
     counts = {"total": len(rows)}
-    for s in ("PASS", "FAIL", "ERROR"):
+    for s in ("PASS", "FAIL", "ERROR", "SKIP"):
         counts[s] = sum(1 for r in rows if r["state"] == s)
     counts["seconds"] = round(time.time() - t_all, 1)
 
@@ -110,8 +114,8 @@ def _write(a, rows, seconds, done=False):
         counts[s] = sum(1 for r in rows if r["state"] == s)
     with open(a.out, "w", encoding="utf-8") as f:
         f.write("# full suite\n\n")
-        f.write("total %(total)d | PASS %(PASS)d | FAIL %(FAIL)d | ERROR %(ERROR)d | %(seconds)ss\n\n" % counts)
-        for st in ("FAIL", "ERROR"):
+        f.write("total %(total)d | PASS %(PASS)d | FAIL %(FAIL)d | ERROR %(ERROR)d | SKIP %(SKIP)d | %(seconds)ss\n\n" % counts)
+        for st in ("FAIL", "ERROR", "SKIP"):
             picked = [r for r in rows if r["state"] == st]
             f.write("## %s (%d)\n\n" % (st, len(picked)))
             for r in picked:
