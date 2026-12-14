@@ -437,8 +437,12 @@ ch = next((l for l in out.splitlines() if l.startswith("CHECKED")), "")
 bd = next((l for l in out.splitlines() if l.startswith("BAD")), "")
 cases = [l for l in out.splitlines() if l.startswith("CASE")]
 ck(ch and int(ch.split()[1]) > 20, "the window was walked and the headers were measured", ch)
-ck(len(_QT_ERRORS) == 0, "no exception was raised and swallowed inside an event handler",
-   str(len(_QT_ERRORS)) + " swallowed")
+# the count comes from the child's own EXCEPTIONS line: _QT_ERRORS lives in the child script,
+# and reading it here raised NameError on the last check, so this test never reached its verdict
+ex = next((l for l in out.splitlines() if l.startswith("EXCEPTIONS")), "")
+n_ex = int(ex.split()[1]) if ex else -1
+ck(n_ex == 0, "no exception was raised and swallowed inside an event handler",
+   "%d swallowed" % n_ex if n_ex >= 0 else "the child printed no EXCEPTIONS line")
 ck(bd == "BAD 0", "no header or menu entry is wider than the space it is given", "; ".join(cases[:4]))
-print("%d checks, %d failed" % (2, bad))
+print("%d checks, %d failed" % (3, bad))
 sys.exit(1 if bad else 0)
