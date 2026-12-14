@@ -57,12 +57,23 @@ def _top_dirs(root="/downloads", n=10):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--timeout", type=int, default=120)
+    ap.add_argument("--timeout", type=int, default=180)
+    # one job that runs 683 tests can be killed by the runner at ~85 minutes with no
+    # artifact and no log (that happened twice on 2026-12-14). Shards let the suite run
+    # as separate jobs: if one dies, the others still upload their results.
+    ap.add_argument("--shard", default="0/1", help="N/M: run every Mth test starting at N")
     ap.add_argument("--out", default=os.path.join(ROOT, "full-suite.md"))
     ap.add_argument("--json-out", default=os.path.join(ROOT, "full-suite.json"))
     a = ap.parse_args()
 
     tests = sorted(f for f in os.listdir(HERE) if f.endswith(".py") and f != "full_suite_run.py")
+    try:
+        shard_n, shard_m = (int(x) for x in a.shard.split("/"))
+    except ValueError:
+        ap.error("--shard must look like 0/3")
+    if shard_m > 1:
+        tests = tests[shard_n::shard_m]
+        print("shard %d/%d: %d tests" % (shard_n, shard_m, len(tests)), flush=True)
     # a few tests are slow, not stuck: they apply every theme to a window with
     # 58 tabs, or walk every tab in both languages. Under the default timeout
     # they looked broken when they were only long. They get room, and the reason

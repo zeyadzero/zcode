@@ -1,11 +1,15 @@
 # Every test in test/, run once, with the result written down.
 #
 # 677 of 683 test files were named by no workflow step: they existed and never
-# ran. This job runs them all and reports PASS/FAIL/ERROR. It does not judge a
-# red test - it fails on one condition only: the number that passes must not be
-# lower than the baseline in full-suite-baseline.txt. Down is a regression, up
-# is progress, and a test that breaks for an unrelated reason shows up by name
+# ran. This job runs them all and reports PASS/FAIL/ERROR/SKIP/SLOW. It does not
+# judge a red test - it fails on one condition only: the number that passes must
+# not be lower than the baseline in full-suite-baseline.txt. Down is a regression,
+# up is progress, and a test that breaks for an unrelated reason shows up by name
 # in the result file instead of blocking everyone.
+#
+# It runs in 3 shards as 3 separate jobs. One job running all 683 tests was killed
+# by the runner twice on 2026-12-14 (84 and 98 minutes, no artifact, no log); with
+# shards, a job that dies takes a third of the results with it instead of all of them.
 name: full-suite
 concurrency:
   group: full-suite
@@ -18,6 +22,10 @@ jobs:
   suite:
     runs-on: ubuntu-latest
     timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -38,11 +46,67 @@ jobs:
           # 30+ tests failed on a runner with "No such file or directory"
           sudo mkdir -p /downloads/reports /downloads/review /downloads/shots /downloads/shots3903
           sudo chmod -R 777 /downloads
-      - name: run every test
+      - name: run this shard
         run: |
           df -h / | tail -1
-          xvfb-run -a python3 -u test/full_suite_run.py --timeout 180 | tee full-suite.log
+          xvfb-run -a python3 -u test/full_suite_run.py --shard ${{ matrix.shard }}/3 \
+            --timeout 180 --out full-suite-${{ matrix.shard }}.md \
+            --json-out full-suite-${{ matrix.shard }}.json | tee full-suite-${{ matrix.shard }}.log
           df -h / | tail -1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: full-suite-${{ matrix.shard }}
+          path: |
+            full-suite-${{ matrix.shard }}.md
+            full-suite-${{ matrix.shard }}.json
+            full-suite-${{ matrix.shard }}.log
+  gate:
+    needs: suite
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: full-suite-*
+          merge-multiple: true
+      - name: merge the shards and compare with the baseline
+        run: |
+          ls -la full-suite-*.json || true
+          python3 - <<'PY'
+          import glob, json, sys
+          rows, seconds = [], 0.0
+          missing = []
+          for n in range(3):
+              path = "full-suite-%d.json" % n
+              try:
+                  d = json.load(open(path))
+              except Exception:
+                  missing.append(n)
+                  continue
+              rows.extend(d["rows"])
+              seconds += d["counts"].get("seconds", 0) or 0
+          counts = {"total": len(rows), "done": not missing, "seconds": round(seconds, 1)}
+          for s in ("PASS", "FAIL", "ERROR", "SKIP", "SLOW"):
+              counts[s] = sum(1 for r in rows if r["state"] == s)
+          json.dump({"counts": counts, "rows": rows}, open("full-suite.json", "w"),
+                    ensure_ascii=False, indent=1)
+          with open("full-suite.md", "w") as f:
+              f.write("# full suite\n\n")
+              f.write("total %(total)d | PASS %(PASS)d | FAIL %(FAIL)d | ERROR %(ERROR)d | "
+                      "SKIP %(SKIP)d | SLOW %(SLOW)d | %(seconds)ss\n\n" % counts)
+              for st in ("FAIL", "ERROR", "SKIP", "SLOW"):
+                  picked = [r for r in rows if r["state"] == st]
+                  f.write("## %s (%d)\n\n" % (st, len(picked)))
+                  for r in picked:
+                      f.write("- `%s` rc=%s %ss\n" % (r["file"], r["rc"], r["seconds"]))
+                  f.write("\n")
+          print(json.dumps(counts))
+          if missing:
+              print("MISSING SHARDS: %s" % missing)
+          sys.exit(1 if missing else 0)
+          PY
       - name: the pass count must not go down
         run: |
           pass=$(python3 -c "import json;print(json.load(open('full-suite.json'))['counts']['PASS'])")
@@ -65,4 +129,3 @@ jobs:
           path: |
             full-suite.md
             full-suite.json
-            full-suite.log
