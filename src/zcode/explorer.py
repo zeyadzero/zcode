@@ -104,7 +104,17 @@ class FileExplorer(QWidget):
         self.model.setReadOnly(False)
         self.tree = QTreeView(self)
         self.tree.setModel(self.model)
+        # Row 313: the model and setRootPath are ~0.02s, so the 2.96s attributed to
+        # "explorer" is neither of them. setRootIndex is the line that makes the model
+        # read the folder, so it is measured on its own.
+        import time as _t2
+        _t_r2 = _t2.time()
         self.tree.setRootIndex(self.model.index(self.root_path))
+        try:
+            from . import startup as _st2
+            _st2.mark("EXPLORER setRootIndex %.2fs" % (_t2.time() - _t_r2))
+        except Exception:
+            pass
         self.tree.setHeaderHidden(True)
         for col in (1, 2, 3):
             self.tree.hideColumn(col)
