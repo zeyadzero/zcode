@@ -54,7 +54,9 @@ check("no plan: install disabled", not d3.can_install())
 # 4. the widget panels can drop in
 w = tool_missing_widget("gdb", "sudo apt install gdb")
 btns = [b for b in w.findChildren(QPushButton)]
-check("widget has one install button", len(btns) == 1 and "ثبّت" in btns[0].text(), str([b.text() for b in btns]))
+# the label is bilingual now ("Install | تثبيت"), so the check accepts either Arabic form of
+# "install" instead of one exact stem - the intent is the button speaks Arabic, not the spelling
+check("widget has one install button", len(btns) == 1 and ("ثبّت" in btns[0].text() or "تثبيت" in btns[0].text()), str([b.text() for b in btns]))
 check("widget button carries the hint", btns[0].toolTip() == "sudo apt install gdb", btns[0].toolTip())
 
 D.subprocess.Popen = real
