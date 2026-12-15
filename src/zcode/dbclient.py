@@ -1291,9 +1291,18 @@ class QueryTab(QWidget):
         # The query toolbar used to set the right pane's minimum width, which capped how wide the
         # object tree could be dragged. Inside a horizontal scroll area the row can shrink instead
         # of pushing the pane, so the splitter is free in both directions.
-        _bar = QWidget()
+        # 359: the row asked for 992 px of buttons while the query tab gets the pane width
+        # minus the schema side (645 px at a 1200 px pane), so no pane width laid it out and
+        # the last buttons sat past the tab's edge behind a horizontal scrollbar. The row now
+        # wraps the way the schema buttons already do (_ReflowRow, the row-360 fix): every
+        # button keeps its own text width and the extras move to a second line.
         row.setContentsMargins(0, 0, 0, 0)
-        _bar.setLayout(row)
+        _items = []
+        while row.count():
+            _it = row.takeAt(0)
+            if _it.widget() is not None:
+                _items.append(_it.widget())
+        _bar = _ReflowRow(_items)
         _scroll = QScrollArea()
         _scroll.setWidget(_bar)
         _scroll.setWidgetResizable(True)
@@ -1302,10 +1311,14 @@ class QueryTab(QWidget):
         _scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         # 358: the row was only capped, never floored, so in a short pane the layout shrank it
         # below its buttons and the scroll area's own horizontal scrollbar landed on top of them.
-        _scroll.setFixedHeight(_bar.sizeHint().height()
-                               + _scroll.horizontalScrollBar().sizeHint().height() + 2)
+        def _fit_bar(*_a):
+            _scroll.setFixedHeight(_bar.sizeHint().height()
+                                   + _scroll.horizontalScrollBar().sizeHint().height() + 2)
+        _bar.on_reflow = _fit_bar
+        _fit_bar()
         self.actions_bar = _bar
         self.actions_scroll = _scroll
+        self._fit_actions_bar = _fit_bar
         lay.addWidget(_scroll)
         self.results = QTabWidget()
         self.results.setTabsClosable(True)
@@ -2799,14 +2812,27 @@ class _ReflowRow(QWidget):
         self._grid.setSpacing(4)
         self._grid.setContentsMargins(0, 0, 0, 0)
         self._btns = []
-        for label, tip, fn in items:
-            b = QPushButton(label)
-            b.setToolTip(tip)
-            b.setSizePolicy(QSizePolicy.Minimum, QSizePolicy.Fixed)
-            b.setMinimumWidth(b.sizeHint().width())
-            b.clicked.connect(fn)
+        # Row 359: the query toolbar already builds its own widgets (two of them are
+        # QToolButtons with menus, one is a status label), so an item may be a widget as
+        # well as a (label, tip, slot) triple. Either way every item keeps the width its
+        # own text needs; that is what makes wrapping honest instead of squeezing.
+        for item in items:
+            if isinstance(item, QWidget):
+                b = item
+                b.setSizePolicy(QSizePolicy.Minimum, b.sizePolicy().verticalPolicy())
+                b.setMinimumWidth(b.sizeHint().width())
+            else:
+                label, tip, fn = item
+                b = QPushButton(label)
+                b.setToolTip(tip)
+                b.setSizePolicy(QSizePolicy.Minimum, QSizePolicy.Fixed)
+                b.setMinimumWidth(b.sizeHint().width())
+                b.clicked.connect(fn)
             self._btns.append(b)
         self._placed = -1
+        # Called with the number of items per line whenever the wrap changes, so an owner
+        # that sizes itself from this row (the query toolbar's scroll area) can follow.
+        self.on_reflow = None
         self._reflow(self.width())
 
     def _per_row(self, width):
@@ -2822,6 +2848,8 @@ class _ReflowRow(QWidget):
             self._grid.removeWidget(b)
         for i, b in enumerate(self._btns):
             self._grid.addWidget(b, i // per, i % per)
+        if getattr(self, "on_reflow", None) is not None:
+            self.on_reflow(per)
 
     def resizeEvent(self, ev):
         super().resizeEvent(ev)

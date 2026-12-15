@@ -57,16 +57,32 @@ app.processEvents()
 
 
 def toolbar():
-    """The query tab's button row: the widest single line of buttons in the tab."""
-    lines = {}
-    for w in tab.findChildren(QPushButton) + tab.findChildren(QToolButton):
+    """Every button in the query tab's action row, whatever line it wrapped onto.
+
+    Before row 359 the row was a single line and taking the widest line was enough. The row
+    now wraps, so the measurement has to follow the row itself (tab.actions_bar) instead of
+    guessing from the y coordinate - otherwise a wrapped row would look like two short rows
+    and the test would stop seeing the buttons it exists to watch.
+    """
+    bar = getattr(tab, "actions_bar", None)
+    if bar is not None:
+        found = bar.findChildren(QPushButton) + bar.findChildren(QToolButton)
+    else:
+        lines = {}
+        for w in tab.findChildren(QPushButton) + tab.findChildren(QToolButton):
+            if not w.isVisible():
+                continue
+            r = QRect(w.mapTo(tab, QPoint(0, 0)), w.size())
+            lines.setdefault(r.top(), []).append((w, r))
+        if not lines:
+            return []
+        found = [w for w, r in max(lines.values(), key=len)]
+    out = []
+    for w in found:
         if not w.isVisible():
             continue
-        r = QRect(w.mapTo(tab, QPoint(0, 0)), w.size())
-        lines.setdefault(r.top(), []).append((w, r))
-    if not lines:
-        return []
-    return sorted(max(lines.values(), key=len), key=lambda t: t[1].left())
+        out.append((w, QRect(w.mapTo(tab, QPoint(0, 0)), w.size())))
+    return sorted(out, key=lambda t: (t[1].top(), t[1].left()))
 
 
 def label(w):
@@ -75,7 +91,12 @@ def label(w):
 
 first = toolbar()
 ck(len(first) >= 6, "the query tab has a toolbar row", "%d buttons" % len(first))
-ck(True, "the row asks for this much width", "%d px" % (first[-1][1].right() - first[0][1].left()) if first else "-")
+_lines = {}
+for _w, _r in first:
+    _lines.setdefault(_r.top(), []).append(_r)
+_widest = max([max(r.right() for r in v) - min(r.left() for r in v) for v in _lines.values()] or [0])
+ck(_widest <= tab.width(), "the widest line of the row fits the tab (%d px of %d)"
+   % (_widest, tab.width()), "%d line(s)" % len(_lines))
 
 for width in (1200, 1100, 1000, 900, 800, 700, 600):
     panel.resize(width, 700)
