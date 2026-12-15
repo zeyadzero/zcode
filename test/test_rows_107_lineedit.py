@@ -197,16 +197,29 @@ check("Down moves the selection, and Enter takes a different candidate",
       bool(taken_a) and bool(taken_b) and taken_a[-1] != taken_b[-1],
       "without Down %r, with Down %r" % (taken_a[-1:], taken_b[-1:]))
 # --- Shift+Tab: does it move the selection backwards? ------------------------
-# Same measurement as Down: the candidate Enter takes without Shift+Tab must differ from the
-# one it takes after it. If they are the same, Shift+Tab does not walk the menu.
+# Measured the only way it can be: Down first (so the highlight is on the second entry), then
+# Shift+Tab. If Shift+Tab walks back, Enter must take the candidate it takes with no key at all.
+# The menu stops at both ends by design (_step: "Stops at both ends"), so Shift+Tab on the first
+# entry is defined to do nothing - that is checked separately, not assumed.
 sh.keys(b"\x03", 0.4)
-third = sh.keys("l", 0.3) + sh.keys(b"\t", 0.4) + sh.keys(b"\t", 0.5)
-third += sh.keys(b"\x1b[Z", 0.5)                 # Shift+Tab
-third += sh.keys(b"\r", 0.6)
-taken_c = re.findall(r"»\s*([a-z][a-z0-9-]*)", third)
-check("Shift+Tab moves the selection, and Enter takes a different candidate",
-      bool(taken_a) and bool(taken_c) and taken_a[-1] != taken_c[-1],
-      "without Shift+Tab %r, with Shift+Tab %r" % (taken_a[-1:], taken_c[-1:]))
+back = sh.keys("l", 0.3) + sh.keys(b"\t", 0.4) + sh.keys(b"\t", 0.5)
+back += sh.keys(b"\x1b[B", 0.5)                 # Down: highlight the second entry
+back += sh.keys(b"\x1b[Z", 0.5)                 # Shift+Tab: back to the first
+back += sh.keys(b"\r", 0.6)
+taken_d = re.findall(r"»\s*([a-z][a-z0-9-]*)", back)
+check("Shift+Tab moves the selection back (Down then Shift+Tab lands where no key lands)",
+      bool(taken_a) and bool(taken_d) and taken_a[-1] == taken_d[-1]
+      and taken_b and taken_d[-1] != taken_b[-1],
+      "no key %r, Down %r, Down+Shift+Tab %r" % (taken_a[-1:], taken_b[-1:], taken_d[-1:]))
+sh.keys(b"\x03", 0.4)
+
+# the documented edge: on the first entry Shift+Tab stops instead of wrapping to the last
+sh.keys(b"\x03", 0.4)
+edge = sh.keys("l", 0.3) + sh.keys(b"\t", 0.4) + sh.keys(b"\t", 0.5)
+edge += sh.keys(b"\x1b[Z", 0.5) + sh.keys(b"\r", 0.6)
+taken_e = re.findall(r"»\s*([a-z][a-z0-9-]*)", edge)
+check("Shift+Tab on the first entry stops instead of wrapping", bool(taken_a) and taken_e[-1:] == taken_a[-1:],
+      "no key %r, Shift+Tab at top %r" % (taken_a[-1:], taken_e[-1:]))
 sh.keys(b"\x03", 0.4)
 
 # Shift+Tab on an empty prompt: whatever it does, the shell must still take the next line.
