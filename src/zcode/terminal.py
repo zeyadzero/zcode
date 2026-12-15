@@ -787,9 +787,7 @@ class PtyTerminal(QWidget):
                 self._say_short_pane(_short)
                 # written a moment after the shell's first prompt: written in the same tick the
                 # prompt's own repaint lands on top of it and the user never sees the line
-                QTimer.singleShot(700, lambda n=_short: self.feed(
-                    "\n" + T("[Z Code] the terminal pane is only %d rows tall, drag the divider above it to make it taller"
-                              " | [Z Code] لوحة الترمينال %d صفوف بس، اسحب الفاصل اللي فوقها وكبّرها") % (n, n) + "\n"))
+                QTimer.singleShot(700, lambda n=_short: self._say_short_pane(n))
             if self._rb_pending is not None:
                 self._rb_idle.start(1200)   # keep waiting while the command still prints
             if self._rb_keys is not None and not self.view.screen.alt:
