@@ -14,7 +14,13 @@ home = tempfile.mkdtemp(prefix="zc_4082_")
 SRC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src")
 import PyQt5
 SITE = os.path.dirname(os.path.dirname(PyQt5.__file__))
-env = dict(os.environ, HOME=home, PYTHONPATH=SITE, QT_QPA_PLATFORM="offscreen")
+FONTDIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                        "src", "zcode", "assets", "fonts")
+# The child measures drawn text, so it must see the same fonts on every machine: this test
+# was red on the CI runner and green here in the same minute (15 Dec 08:26). QT_QPA_FONTDIR
+# limits Qt to the fonts that ship in the repo (DejaVu Sans, Noto Naskh Arabic, Noto Kufi).
+env = dict(os.environ, HOME=home, PYTHONPATH=SITE, QT_QPA_PLATFORM="offscreen",
+           QT_QPA_FONTDIR=FONTDIR)
 
 CHILD = r'''
 import os, sys, time

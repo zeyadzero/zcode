@@ -45,18 +45,23 @@ w.resize(1400, 900)
 w.show()
 drain()
 
-# open the tool tabs the row was measured with
+# Open the tool tabs the row was measured with, the way the UI does it: hub_collect() lists
+# every tool and open_tool() brings it forward (test/smoke_3671_tools_reopen uses the same
+# pair). Lazily built tools are built on first open, which is exactly the weight the row is
+# about - 57 open tabs made the old application-wide repolish take 2-3 s.
 opened = 0
 try:
-    for name in list(w.tools.keys())[:TABS]:
+    titles = [t for t, _tb, _wd, _d in w.hub_collect()]
+    for name in titles[:TABS]:
         try:
-            w.show_tool(name)
-            opened += 1
-        except Exception:
-            pass
+            if w.open_tool(name):
+                opened += 1
+        except Exception as ex:
+            print("open_tool(%r) failed: %r" % (name, ex))
     drain()
 except Exception as ex:
     print("could not open tool tabs: %r" % (ex,))
+print("tool tabs available: %d, opened: %d" % (len(titles) if 'titles' in dir() else -1, opened))
 
 modes = [m for m in ("Z Light", "Z Dark", "Midnight") if m in getattr(theme, "THEMES", {})] or ["Z Light", "Z Dark"]
 
@@ -82,7 +87,7 @@ win = sum(win_times) / len(win_times)
 appw = sum(app_times) / len(app_times)
 ratio = appw / win if win > 0 else 0.0
 
-print("tool tabs opened: %d of %d" % (opened, TABS))
+print("tool tabs opened: %d of %d requested" % (opened, TABS))
 print("window-level switch (what apply_theme does): %s  avg %.3fs"
       % (" ".join("%.3f" % t for t in win_times), win))
 print("application-wide repolish (what R49 did):     %s  avg %.3fs"
