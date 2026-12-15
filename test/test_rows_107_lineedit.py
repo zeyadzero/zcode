@@ -196,6 +196,24 @@ taken_b = re.findall(r"»\s*([a-z][a-z0-9-]*)", second)
 check("Down moves the selection, and Enter takes a different candidate",
       bool(taken_a) and bool(taken_b) and taken_a[-1] != taken_b[-1],
       "without Down %r, with Down %r" % (taken_a[-1:], taken_b[-1:]))
+# --- Shift+Tab: does it move the selection backwards? ------------------------
+# Same measurement as Down: the candidate Enter takes without Shift+Tab must differ from the
+# one it takes after it. If they are the same, Shift+Tab does not walk the menu.
+sh.keys(b"\x03", 0.4)
+third = sh.keys("l", 0.3) + sh.keys(b"\t", 0.4) + sh.keys(b"\t", 0.5)
+third += sh.keys(b"\x1b[Z", 0.5)                 # Shift+Tab
+third += sh.keys(b"\r", 0.6)
+taken_c = re.findall(r"»\s*([a-z][a-z0-9-]*)", third)
+check("Shift+Tab moves the selection, and Enter takes a different candidate",
+      bool(taken_a) and bool(taken_c) and taken_a[-1] != taken_c[-1],
+      "without Shift+Tab %r, with Shift+Tab %r" % (taken_a[-1:], taken_c[-1:]))
+sh.keys(b"\x03", 0.4)
+
+# Shift+Tab on an empty prompt: whatever it does, the shell must still take the next line.
+out = sh.keys(b"\x1b[Z", 0.4)
+out += sh.keys("echo T7:OK", 0.3) + sh.keys(b"\r", 0.6)
+check("Shift+Tab on an empty prompt leaves a working prompt", out_line("T7:OK").search(out),
+      repr(out[-120:]))
 sh.keys(b"\x03", 0.4)
 
 sh.close()
