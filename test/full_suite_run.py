@@ -17,6 +17,7 @@ Usage: python3 test/full_suite_run.py [--timeout 120] [--out full-suite.md]
 import argparse
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -112,11 +113,18 @@ def main():
             # display: offscreen cannot render its WebEngine pages, and it crawls
             # there. Give it the display it documents instead of a bigger timeout.
             try:
-                head = open(path, encoding="utf-8").read(1200)
+                src = open(path, encoding="utf-8").read()
             except OSError:
-                head = ""
+                src = ""
+            head = src[:1200]
+            # Row 326: a test that measures a window's geometry on the offscreen platform
+            # measures a size that platform invented (smoke_4059_persist_more asked for 1234 px
+            # and read 780; the same file under xvfb read 1234 and passed 4/4). So a test that
+            # reads width/height/size/geometry/pos gets the real display too, whether or not its
+            # docstring happens to mention xvfb-run.
+            _measures = re.search(r"\.(width|height|sizeHint|size|geometry|pos)\(\)", src) is not None
             run_env = env
-            if "xvfb-run" in head and shutil.which("xvfb-run"):
+            if ("xvfb-run" in head or _measures) and shutil.which("xvfb-run"):
                 cmd = ["xvfb-run", "-a", "-s", "-screen 0 1366x768x24"] + cmd
                 # xvfb-run only sets DISPLAY. The platform is set to offscreen for the
                 # whole suite, so without this the child keeps drawing with the offscreen
