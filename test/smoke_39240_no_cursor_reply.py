@@ -54,3 +54,17 @@ if not any(b"R" in b for b in sent2):
     print("FAIL: an ordinary tab no longer answers the cursor query")
     raise SystemExit(1)
 print("PASS: an ordinary tab still answers")
+
+# a zeroshell tab lifts the silence after its startup, so a program started inside it
+# (vim, less, an ssh client) still gets the answer it may be waiting for
+from zcode.terminal import PtyTerminal
+t = PtyTerminal(shell="zeroshell", shell_path="/bin/true")
+print("zeroshell tab suppresses the reply at start:", t.view.suppress_cursor_reply)
+if not t.view.suppress_cursor_reply:
+    print("FAIL: a zeroshell tab answers during startup")
+    raise SystemExit(1)
+t._allow_cursor_reply()
+if t.view.suppress_cursor_reply:
+    print("FAIL: the zeroshell tab stays silent after startup")
+    raise SystemExit(1)
+print("PASS: the silence is lifted after startup")

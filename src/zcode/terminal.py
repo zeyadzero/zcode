@@ -191,9 +191,13 @@ class PtyTerminal(QWidget):
         lay.setSpacing(0)
         self.view = EmulatorView(self)
         # 3.92.40: zeroshell 1.21.272 misreads the cursor-position reply as a smaller window
-        # (measured 15 Dec on Rocky 9.9). Only its tab goes silent; every other program in
-        # a tab still gets the answer it may be waiting for.
+        # (measured 15 Dec on Rocky 9.9: no answer -> prompt, any answer -> "Window too
+        # small"). Only its own startup is silenced: the switch is lifted after the first
+        # second, so a program started inside the tab still gets the reply it may wait for.
         self.view.suppress_cursor_reply = (shell == "zeroshell")
+        if self.view.suppress_cursor_reply:
+            from PyQt5.QtCore import QTimer
+            QTimer.singleShot(1200, self._allow_cursor_reply)
         self.view.send.connect(self.write)
         self.view.resized.connect(lambda c, r: self._resize_pty())
         self.view.zoom_request.connect(self.zoom)
@@ -361,6 +365,12 @@ class PtyTerminal(QWidget):
         # size cache, so the resize was skipped and the shell drew its prompt on a 0-row screen.
         self._last_size = None
         self._resize_pty()
+
+    def _allow_cursor_reply(self):
+        """zeroshell only misreads the reply while it starts; afterwards it is normal."""
+        if self.view is not None:
+            self.view.suppress_cursor_reply = False
+        self._term_log("cursor reply allowed again")
 
     def _term_log(self, line):
         """Row 278: when ZCODE_TERM_LOG is set, write what the tab did and when.
