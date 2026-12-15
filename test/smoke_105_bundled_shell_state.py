@@ -1,5 +1,8 @@
 """Row 105 -- what the bundled shell carries, measured on the file the package ships.
 
+The old name said "absent": the test that asserted zmv and zargs were missing is gone, because a
+test that measures a feature is missing becomes a trap the day the feature lands.
+
 The row was opened when the bundled shell (1.21.11) had neither zmv nor zargs. The shell now
 ships both as builtins (1.21.272, zeroshell.py registers them in the builtin table), so a test
 that asserts their absence would be asserting a product state that no longer exists. This
