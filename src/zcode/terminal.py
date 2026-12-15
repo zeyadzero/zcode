@@ -161,6 +161,13 @@ class PtyTerminal(QWidget):
 
     exited = pyqtSignal(object)
 
+    # A pane shorter than this has not been through a real layout yet: the tab is
+    # created before the dock gets its height, and on a machine whose fonts measure
+    # differently the shell is spawned while the view still reports 3 rows. zeroshell
+    # draws "Window too small" at that size and never recovers, so the first tab waits
+    # for a real size instead (measured 15 Dec: Rocky 9.9, view 153x3 at spawn).
+    MIN_REAL_ROWS = 5
+
     def __init__(self, cwd=None, shell="bash", shell_path="/bin/bash", theme=DEFAULT_THEME, parent=None):
         super().__init__(parent)
         self.cwd = cwd or os.path.expanduser("~")
@@ -304,6 +311,25 @@ class PtyTerminal(QWidget):
                 return
             self._spawn_conpty(argv, env)
             return
+        if not getattr(self, "_ever_spawned", False) and (
+                not self.view.isVisible() or self.view.rows < self.MIN_REAL_ROWS):
+            # 3.92.40: the first tab used to spawn the shell before the dock had its
+            # height, so on Rocky the shell started on a 3-row pane, drew
+            # "Window too small" and stayed that way after the pane grew. Wait for the
+            # first real size instead; _resize_pty flushes this once the rows are real.
+            self._pending_conpty = (argv, env)
+            self._term_log("deferred: view rows=%r visible=%r" % (self.view.rows, self.view.isVisible()))
+            return
+        self._ever_spawned = True
+        self._spawn_pty(argv, env)
+        # flush anything a command sent before the shell existed
+        if self._pending_input:
+            try:
+                os.write(self.master_fd, bytes(self._pending_input))
+            except OSError:
+                pass
+
+    def _spawn_pty(self, argv, env):
         master, slave = pty.openpty()
         try:
             self.proc = subprocess.Popen(
@@ -322,13 +348,6 @@ class PtyTerminal(QWidget):
         # size cache, so the resize was skipped and the shell drew its prompt on a 0-row screen.
         self._last_size = None
         self._resize_pty()
-        # flush anything a command sent before the shell existed
-        if self._pending_input:
-            try:
-                os.write(self.master_fd, bytes(self._pending_input))
-            except OSError:
-                pass
-            self._pending_input = bytearray()
 
     def _term_log(self, line):
         """Row 278: when ZCODE_TERM_LOG is set, write what the tab did and when.
@@ -497,11 +516,25 @@ class PtyTerminal(QWidget):
 
     def showEvent(self, ev):
         super().showEvent(ev)
+        if getattr(self, "_pending_conpty", None) is not None:
+            # A view that has never been laid out still reports the 80x24 default, so the
+            # size is only real after the layout has run. Let it settle, then spawn.
+            from PyQt5.QtCore import QTimer
+            QTimer.singleShot(50, self._flush_pending_spawn)
+
+    def _flush_pending_spawn(self):
         pend = getattr(self, "_pending_conpty", None)
-        if pend is not None:
-            self._pending_conpty = None
-            self._term_log("shown: spawning the shell now")
+        if pend is None or not self.view.isVisible():
+            return
+        if self.height() <= 0 or self.view.rows < self.MIN_REAL_ROWS:
+            self._term_log("still waiting: height=%r rows=%r" % (self.height(), self.view.rows))
+            return
+        self._pending_conpty = None
+        self._term_log("the layout is real (rows=%r): spawning the shell" % (self.view.rows,))
+        if pty is None:
             self._spawn_conpty(*pend)
+        else:
+            self._spawn_pty(*pend)
 
     def restart_shell(self):
         self._term_log("restart_shell called")
@@ -581,6 +614,7 @@ class PtyTerminal(QWidget):
                 pass
             return
         if self.master_fd is None:
+            self._flush_pending_spawn()
             return
         cols, rows = self.view.cols, self.view.rows
         if (cols, rows) == self._last_size:
