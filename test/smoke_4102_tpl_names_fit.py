@@ -21,9 +21,16 @@ os.environ.setdefault("QT_QPA_PLATFORM", "xcb")
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"))
 
 from PyQt5.QtWidgets import QApplication, QListWidget  # noqa: E402
-from PyQt5.QtGui import QFontMetrics  # noqa: E402
+from PyQt5.QtGui import QFontMetrics, QFont  # noqa: E402
 
 app = QApplication(sys.argv[:1])
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from pinned_font import pin  # noqa: E402
+
+# The names are Arabic, so they are measured in the pinned Arabic font from the repo - not
+# in whatever font this machine happens to have (parent 15 Dec 08:27).
+ARABIC = pin("arabic")
 
 from zcode import i18n  # noqa: E402
 from zcode.tpllib import TemplateLibrary  # noqa: E402
@@ -39,6 +46,7 @@ def names_at(lang):
     lib.lang = lang
     lib.fill_list()
     lib.list.setFixedWidth(LIST_W)
+    lib.list.setFont(QFont(ARABIC, 10))
     lst = lib.list
     lst.setViewportMargins(0, 0, 0, 0)
     fm = QFontMetrics(lst.font())
@@ -63,8 +71,8 @@ else:
     over = [(t, w) for t, w, r, _tip in rows_ar if w > r]
     dotted = [t for t, _w, _r, _tip in rows_ar if t.endswith("\u2026")]
     widest = max(rows_ar, key=lambda r: r[1])
-    print("ar: %d names, room %dpx, widest %dpx (%r), over %d, with dots %d"
-          % (len(rows_ar), rows_ar[0][2], widest[1], widest[0][:40], len(over), len(dotted)))
+    print("ar: font %r, %d names, room %dpx, widest %dpx (%r), over %d, with dots %d"
+          % (ARABIC, len(rows_ar), rows_ar[0][2], widest[1], widest[0][:40], len(over), len(dotted)))
     for t, w in over[:8]:
         print("   CUT %r %dpx" % (t, w))
     if over:
