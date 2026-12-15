@@ -190,6 +190,7 @@ class PtyTerminal(QWidget):
         self._conpty_repaint = False
         self._screen_dump_timer = None
         self._pending_conpty = None
+        self._short_pane_notice = None
         self._respawned = False
         self._last_argv_env = ([], {})
         self._tab_id = id(self)
@@ -332,14 +333,12 @@ class PtyTerminal(QWidget):
                 return
             self._spawn_conpty(argv, env)
             return
-        if not getattr(self, "_ever_spawned", False) and (
-                not self.view.isVisible() or self.view.rows < self.MIN_REAL_ROWS):
-            # 3.92.40: the first tab used to spawn the shell before the dock had its
-            # height, so on Rocky the shell started on a 3-row pane, drew
-            # "Window too small" and stayed that way after the pane grew. Wait for the
-            # first real size instead; _resize_pty flushes this once the rows are real.
+        if not getattr(self, "_ever_spawned", False) and not self.view.isVisible():
+            # 3.92.40: a tab that is not on screen yet waits for its show - measured on the
+            # exe: a shell spawned into a hidden view was gone 6.4s later. The height is a
+            # different question and it no longer blocks the start (row 351).
             self._pending_conpty = (argv, env)
-            self._term_log("deferred: view rows=%r visible=%r" % (self.view.rows, self.view.isVisible()))
+            self._term_log("deferred: the view is not visible yet")
             return
         self._ever_spawned = True
         self._spawn_pty(argv, env)
@@ -378,6 +377,11 @@ class PtyTerminal(QWidget):
         # size cache, so the resize was skipped and the shell drew its prompt on a 0-row screen.
         self._last_size = None
         self._resize_pty()
+        if self.view.rows < self.MIN_REAL_ROWS:
+            # 351: a short pane used to mean no shell at all, so the tab looked dead and said
+            # nothing. The shell starts anyway, and the pane says why it looks cramped.
+            self._term_log("started on a short pane: rows=%r" % self.view.rows)
+            self._short_pane_notice = self.view.rows
 
     def _hold_dock_height(self):
         """Ask the terminal dock for the rows the shell needs, not just the view."""
@@ -430,6 +434,13 @@ class PtyTerminal(QWidget):
         # or the first tab keeps the size it was spawned at.
         self.view._fit()
         self._resize_pty()
+
+    def _say_short_pane(self, rows):
+        """Row 351: say the pane is too short, once, instead of leaving the tab silent."""
+        self._short_said = True
+        QTimer.singleShot(400, lambda n=rows: self.feed(
+            "\n" + T("[Z Code] the terminal pane is only %d rows tall, drag the divider above it to make it taller"
+                      " | [Z Code] لوحة الترمينال %d صفوف بس، اسحب الفاصل اللي فوقها وكبّرها") % (n, n) + "\n"))
 
     def _term_log(self, line):
         """Row 278: when ZCODE_TERM_LOG is set, write what the tab did and when.
@@ -623,7 +634,7 @@ class PtyTerminal(QWidget):
         pend = getattr(self, "_pending_conpty", None)
         if pend is None or not self.view.isVisible():
             return
-        if not getattr(self.view, "_fitted", False) or self.height() <= 0 or self.view.rows < self.MIN_REAL_ROWS:
+        if not getattr(self.view, "_fitted", False) or self.height() <= 0:
             self._term_log("still waiting: height=%r rows=%r" % (self.height(), self.view.rows))
             return
         self._pending_conpty = None
@@ -720,6 +731,8 @@ class PtyTerminal(QWidget):
         self._last_size = (cols, rows)
         fcntl.ioctl(self.master_fd, termios.TIOCSWINSZ,
                     struct.pack("HHHH", rows, cols, 0, 0))
+        if rows < self.MIN_REAL_ROWS and not getattr(self, "_short_said", False):
+            self._say_short_pane(rows)
 
     def resizeEvent(self, ev):
         super().resizeEvent(ev)
@@ -733,6 +746,15 @@ class PtyTerminal(QWidget):
             return
         if data:
             self.view.feed_bytes(data)
+            _short = getattr(self, "_short_pane_notice", None)
+            if _short is not None:
+                self._short_pane_notice = None
+                self._say_short_pane(_short)
+                # written a moment after the shell's first prompt: written in the same tick the
+                # prompt's own repaint lands on top of it and the user never sees the line
+                QTimer.singleShot(700, lambda n=_short: self.feed(
+                    "\n" + T("[Z Code] the terminal pane is only %d rows tall, drag the divider above it to make it taller"
+                              " | [Z Code] لوحة الترمينال %d صفوف بس، اسحب الفاصل اللي فوقها وكبّرها") % (n, n) + "\n"))
             if self._rb_pending is not None:
                 self._rb_idle.start(1200)   # keep waiting while the command still prints
             if self._rb_keys is not None and not self.view.screen.alt:
