@@ -1247,9 +1247,25 @@ def routine_drop(backend, name, rtype):
     kind = backend.kind
     rt = (rtype or "PROCEDURE").upper()
     if kind in ("MySQL", "PostgreSQL"):
+        what = "%s %s | %s %s" % (rt.lower(), name, rt.lower(), name)
         if kind == "MySQL":
-            _record_drop(backend, "%s %s | %s %s" % (rt.lower(), name, rt.lower(), name),
-                         "SHOW CREATE %s %s" % (rt, qident(kind, name)))
+            _record_drop(backend, what, "SHOW CREATE %s %s" % (rt, qident(kind, name)))
+        else:
+            # PostgreSQL: the text comes back from pg_get_functiondef. When it cannot be read the
+            # drop still has to leave a journal line, or dbundo.run refuses it (run on HEAD
+            # 844b4dda, 15 Dec 11:41: smoke_3751/3753 raised "no journal line" on DROP FUNCTION).
+            ddl = None
+            try:
+                _c, _r, _m = backend.execute(
+                    "SELECT pg_get_functiondef(to_regproc('%s'))" % _esc(name))
+                ddl = str(_r[0][0]) if _r and _r[0][0] else None
+            except Exception:
+                ddl = None
+            if ddl:
+                _journal({"what": what, "inverse": [ddl]})
+            else:
+                _record_irreversible(what, "تعذّر قراءة تعريف الإجراء، فمفيش طريق رجوع | "
+                                           "the routine's definition could not be read, so there is no way back")
         dbundo.run(backend, "DROP %s IF EXISTS %s" % (rt, qident(kind, name)))
         return
     if kind == "SQL Server":
@@ -1457,6 +1473,15 @@ def _record_irreversible(what, reason):
     return True
 
 
+def _ensure_journaled(what):
+    """A drop whose definition could not be read still leaves a journal line: dbundo.run
+    refuses a destructive statement that has none, and a swallowed read error must not turn
+    into a drop that cannot be run at all (15 Dec 11:41: DROP SEQUENCE / TYPE / EVENT)."""
+    if not any(e.get("pending") for e in UNDO_LOG):
+        _record_irreversible(what, "تعذّر قراءة التعريف، فمفيش طريق رجوع | "
+                                   "the definition could not be read, so there is no way back")
+
+
 def undo_last_drop(backend):
     """Put back the last dropped object. Returns how many statements ran."""
     if not UNDO_LOG:
@@ -1532,8 +1557,12 @@ def trigger_apply(backend, name, sql, old_sql=None, table=None):
                 if _r and _r[0][0]:
                     _journal({"what": "trigger %s | مشغّل %s" % (name, name),
                                      "inverse": [str(_r[0][0])]})
+                else:
+                    raise LookupError("no definition")
             except Exception:
-                pass
+                _record_irreversible("trigger %s | مشغّل %s" % (name, name),
+                                     "تعذّر قراءة تعريف المشغّل، فمفيش طريق رجوع | "
+                                     "the trigger's definition could not be read, so there is no way back")
             dbundo.run(backend, "DROP TRIGGER IF EXISTS %s ON %s" % (
                 qident(kind, name), qtable(kind, table)))
     else:
@@ -1543,8 +1572,12 @@ def trigger_apply(backend, name, sql, old_sql=None, table=None):
             if ddl:
                 _journal({"what": "trigger %s | مشغّل %s" % (name, name),
                                  "inverse": [ddl]})
+            else:
+                raise LookupError("no definition")
         except Exception:
-            pass
+            _record_irreversible("trigger %s | مشغّل %s" % (name, name),
+                                 "تعذّر قراءة تعريف المشغّل، فمفيش طريق رجوع | "
+                                 "the trigger's definition could not be read, so there is no way back")
         dbundo.run(backend, "DROP TRIGGER IF EXISTS %s" % qident(kind, name))
     try:
         backend.execute(sql)
@@ -1589,6 +1622,7 @@ def event_apply(backend, name, sql, old_sql=None):
                              "inverse": [str(_r[0][2])]})
     except Exception:
         pass
+    _ensure_journaled("event %s | حدث %s" % (name, name))
     dbundo.run(backend, "DROP EVENT IF EXISTS %s" % qident("MySQL", name))
     try:
         backend.execute(sql)
@@ -1611,6 +1645,7 @@ def event_drop(backend, name):
     if backend.kind != "MySQL":
         raise RuntimeError("الأحداث متاحة في MariaDB/MySQL فقط | events exist only on MariaDB/MySQL")
     _record_drop(backend, "event %s | حدث %s" % (name, name), "SHOW CREATE EVENT %s" % qident("MySQL", name))
+    _ensure_journaled("event %s | حدث %s" % (name, name))
     dbundo.run(backend, "DROP EVENT IF EXISTS %s" % qident("MySQL", name))
 
 
@@ -1661,6 +1696,7 @@ def drop_sequence(backend, name):
                    "CYCLE" if str(r[5]).upper() in ("YES", "TRUE", "T") else "NO CYCLE")]})
     except Exception:
         pass
+    _ensure_journaled("sequence %s | تسلسل %s" % (name, name))
     dbundo.run(backend, "DROP SEQUENCE IF EXISTS %s" % qident("PostgreSQL", name))
 
 
@@ -1702,6 +1738,7 @@ def drop_type(backend, name):
                                                  ", ".join("'%s'" % _esc(r[0]) for r in rows))]})
     except Exception:
         pass
+    _ensure_journaled("type %s | نوع %s" % (name, name))
     dbundo.run(backend, "DROP TYPE IF EXISTS %s" % qident("PostgreSQL", name))
 
 
