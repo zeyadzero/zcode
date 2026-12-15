@@ -11,17 +11,25 @@ of squeezing the message.
 
 Red on the code before this: the window takes 430 px and the label is 104 px wide.
 """
-import os, sys, time
+import os, sys, tempfile, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-os.environ["HOME"] = "/workspace/zeyad"
-os.environ["XDG_CONFIG_HOME"] = "/workspace/zeyad/.config"
+HOME = tempfile.mkdtemp(prefix="zc-4097-")
+os.environ["HOME"] = HOME
+os.environ["XDG_CONFIG_HOME"] = os.path.join(HOME, ".config")
+PROJ = os.path.join(HOME, "demo")
+os.makedirs(PROJ, exist_ok=True)
+with open(os.path.join(PROJ, "app.py"), "w", encoding="utf-8") as _fh:
+    _fh.write("def main():\n    print('hello from demo')\n")
+
 from PyQt5.QtWidgets import QApplication, QLabel
 app = QApplication.instance() or QApplication([])
 from zcode import i18n, hub
 from zcode.mainwindow import MainWindow
 from zcode.dbclient import DBPanel
+
+
 
 fails, checks = [], []
 
@@ -41,7 +49,7 @@ def pump(sec=0.6):
 
 
 i18n._CURRENT = "ar"
-mw = MainWindow("/workspace/zeyad/demo")
+mw = MainWindow(PROJ)
 mw.show()
 pump(1.2)
 mw.tool_groups.bar.setCurrentIndex(mw.tool_groups.keys.index("data"))

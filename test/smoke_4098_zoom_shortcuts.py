@@ -10,16 +10,24 @@ This checks what can be checked off Windows: that the four sequences are registe
 that the action still zooms an open editor. The Windows key handling itself has to be
 measured on a Windows machine.
 """
-import os, sys, time
+import os, sys, tempfile, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-os.environ["HOME"] = "/workspace/zeyad"
-os.environ["XDG_CONFIG_HOME"] = "/workspace/zeyad/.config"
+HOME = tempfile.mkdtemp(prefix="zc-4097-")
+os.environ["HOME"] = HOME
+os.environ["XDG_CONFIG_HOME"] = os.path.join(HOME, ".config")
+PROJ = os.path.join(HOME, "demo")
+os.makedirs(PROJ, exist_ok=True)
+with open(os.path.join(PROJ, "app.py"), "w", encoding="utf-8") as _fh:
+    _fh.write("def main():\n    print('hello from demo')\n")
+
 from PyQt5.QtWidgets import QApplication
 app = QApplication.instance() or QApplication([])
 from zcode import i18n
 from zcode.mainwindow import MainWindow
+
+
 
 fails, checks = [], []
 
@@ -39,7 +47,7 @@ def pump(sec=0.6):
 
 
 i18n._CURRENT = "ar"
-mw = MainWindow("/workspace/zeyad/demo")
+mw = MainWindow(PROJ)
 mw.show()
 pump(1.2)
 
@@ -54,7 +62,7 @@ ck(all(s for s in zin + zout), "no binding is an empty sequence", str(zin + zout
 ck("Ctrl+-" in zout, "Ctrl+minus zooms out")
 ck("Ctrl+Num+-" in zout, "the numeric pad's - zooms out", str(zout))
 
-mw.open_path("/workspace/zeyad/demo/app.py")
+mw.open_path(os.path.join(PROJ, "app.py"))
 pump(0.8)
 eds = mw._all_editors()
 ck(len(eds) >= 1, "an editor is open to zoom", str(len(eds)))
