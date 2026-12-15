@@ -105,13 +105,36 @@ if nwin is not None:
     from PyQt5.QtWidgets import QTextEdit as _QTE
     eds = nwin.findChildren(QPlainTextEdit) or nwin.findChildren(_QTE)
     check("234 the popped-out notes window has an editor in it", len(eds) >= 1, True)
-    check("234 and that editor starts left-to-right", [e.layoutDirection() for e in eds], [Qt.LeftToRight] * len(eds))
     i18n.apply_direction(nwin, "ar")
     for _ in range(30):
         app.processEvents()
     check("234 the notes window mirrors for Arabic", nwin.layoutDirection(), Qt.RightToLeft)
-    # the editor is `_NoteEditor(QPlainTextEdit)`, a SUBCLASS: the old name-only check missed it
-    check("234 the note editor inside does not mirror", [e.layoutDirection() for e in eds], [Qt.LeftToRight] * len(eds))
+    # Decision 15 Dec (parent, 09:26 and 11:49): the window's chrome follows Arabic, and the
+    # direction of each paragraph comes from its own content, never from the widget. So the
+    # test no longer demands that the editor's layoutDirection stays left-to-right (it was
+    # red against the 09:26 decision before the row was closed); it asks what the user sees.
+    from zcode.vaultui import _NoteEditor
+    note_eds = [e for e in nwin.findChildren(_NoteEditor)]
+    check("234 a real note editor is present after the pop-out", len(note_eds) >= 1, True)
+    if note_eds:
+        ed = note_eds[0]
+        page = "\n".join(["سطر عربي", "plain english line", "1234", "خط تاني"])
+        ed.setPlainText(page)
+        for _ in range(20):
+            app.processEvents()
+        doc = ed.document()
+        dirs = []
+        for i in range(doc.blockCount()):
+            d = doc.findBlockByNumber(i).blockFormat().layoutDirection()
+            dirs.append("rtl" if d == Qt.RightToLeft else ("ltr" if d == Qt.LeftToRight else "unset"))
+        check("234 each paragraph takes its direction from its own text (window is Arabic)",
+              dirs, ["rtl", "ltr", "ltr", "rtl"])
+        check("234 the saved text is exactly what was typed", ed.toPlainText(), page)
+        # flipping the window back changes the chrome, not a single paragraph or character
+        i18n.apply_direction(nwin, "en")
+        for _ in range(20):
+            app.processEvents()
+        check("234 the text is untouched after the window flips back", ed.toPlainText(), page)
 
 print()
 if fails:
