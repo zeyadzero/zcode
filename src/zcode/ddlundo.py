@@ -22,6 +22,7 @@ import os
 import uuid
 
 from . import dbmigrate
+from .i18n import rows_ar
 
 STATE_FILE = os.path.expanduser("~/.zcode/db_ddl_undo.json")
 KEEP = 100          # records kept on disk
@@ -150,7 +151,7 @@ def capture_drop_column(backend, table, column, limit=DATA_LIMIT):
         # the key values go in as literals, one statement per row, so the record is
         # readable and can be run by hand if the app is gone
         undo.append(stmt % tuple(_literal(k) for k in keys))
-    note = "%d صف هيرجع بقيمه | %d row(s) come back with their values" % (len(rows), len(rows))
+    note = "%s هيرجع بقيمه | %d row(s) come back with their values" % (rows_ar(len(rows)), len(rows))
     note = note.replace("%d" % len(rows), "%d" % len(rows))
     return undo, "structure+data", note
 
@@ -213,7 +214,7 @@ def capture_truncate(backend, table, limit=DATA_LIMIT):
         vals = ", ".join(_literal(v) for v in row)
         undo.append("INSERT INTO %s (%s) VALUES (%s)" % (
             dbmigrate._t(kind, table), ", ".join(dbmigrate._i(kind, c) for c in cols), vals))
-    note = "%d صف هيرجع | %d row(s) come back" % (len(rows), len(rows))
+    note = "%s هيرجع | %d row(s) come back" % (rows_ar(len(rows)), len(rows))
     return undo, "structure+data", note
 
 

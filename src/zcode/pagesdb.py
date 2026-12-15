@@ -13,7 +13,7 @@ from PyQt5.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QF
 
 from . import pages
 from .mdvault import parse_properties
-from .i18n import T, set_textT
+from .i18n import T, rows_ar, set_textT
 
 
 class DatabaseView(QWidget):
@@ -128,7 +128,7 @@ class DatabaseView(QWidget):
             self._render_board(cols, rows)
             self.table.hide()
             self.board.show()
-            set_textT(self.count, T(("%d rows | %d صف") % (len(rows), len(rows))))
+            set_textT(self.count, T(("%d rows | %s") % (len(rows), rows_ar(len(rows)))))
             return len(rows)
         self.board.hide()
         self.table.show()
@@ -143,7 +143,7 @@ class DatabaseView(QWidget):
             self.table.setRowCount(len(rows))
             for r, row in enumerate(rows):
                 self.table.setItem(r, 0, QTableWidgetItem("" if title is None else str(row.get(title.get("name")) or "")))
-            set_textT(self.count, T(("%d rows | %d صف") % (len(rows), len(rows))))
+            set_textT(self.count, T(("%d rows | %s") % (len(rows), rows_ar(len(rows)))))
             return len(rows)
         self.table.clear()
         self.table.setColumnCount(len(cols))
@@ -175,7 +175,7 @@ class DatabaseView(QWidget):
                 if col.get("type") == "number":
                     item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
                 self.table.setItem(r, c, item)
-        set_textT(self.count, T(("%d rows | %d صف") % (len(rows), len(rows))))
+        set_textT(self.count, T(("%d rows | %s") % (len(rows), rows_ar(len(rows)))))
         return len(rows)
 
 

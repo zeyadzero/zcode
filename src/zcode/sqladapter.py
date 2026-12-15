@@ -30,7 +30,7 @@ import sqlite3
 import sys
 
 from .jsadapter import DAPIO
-from .i18n import T
+from .i18n import T, rows_ar
 
 SQL_EXT = (".sql",)
 
@@ -316,7 +316,7 @@ class SqlSession:
                     lines.append(" | ".join(_fmt_value(v) for v in row))
                 return "\n".join(lines)
             self.db.commit()
-            return T("ok (%d rows affected) | تمام (%d صف متأثر)" % (cur.rowcount, cur.rowcount))
+            return T("ok (%d rows affected) | تمام (%s متأثر)" % (cur.rowcount, rows_ar(cur.rowcount)))
         except sqlite3.Error as e:
             return T("Error: %s | خطأ: %s" % (e, e))
 

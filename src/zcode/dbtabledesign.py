@@ -11,7 +11,7 @@ from PyQt5.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, QLa
 from PyQt5.QtCore import Qt
 
 from . import dbstudio, dbmigrate, ddlundo, confirm
-from .i18n import T, pick, set_textT
+from .i18n import T, pick, rows_ar, set_textT
 
 COMMON_TYPES = {
     "SQLite": ["INTEGER", "REAL", "TEXT", "BLOB"],
@@ -651,8 +651,8 @@ class EditTableDialog(QDialog):
             # offering: past the capture limit the question says so in the same words
             body_en = ("empty %s? Undo will NOT bring the rows back, because the table holds more "
                        "than %d rows." % (self.table, ddlundo.DATA_LIMIT))
-            body_ar = ("تفريغ %s؟ التراجع مش هيرجّع الصفوف، لأن الجدول فيه أكتر من %d صف."
-                       % (self.table, ddlundo.DATA_LIMIT))
+            body_ar = ("تفريغ %s؟ التراجع مش هيرجّع الصفوف، لأن الجدول فيه أكتر من %s."
+                       % (self.table, rows_ar(ddlundo.DATA_LIMIT)))
         body = T(body_en + " | " + body_ar)
         if not confirm.ask(self, "truncate | تفريغ", body):
             return
@@ -693,8 +693,8 @@ class EditTableDialog(QDialog):
                        "NOT its rows, because the table holds more than %d rows. %s"
                        % (self.table, ddlundo.DATA_LIMIT, x_en))
             body_ar = ("امسح الجدول %s؟ التراجع هيبني الجدول وفهارسه وقيوده بس، ومش هيرجّع الصفوف "
-                       "لأن الجدول فيه أكتر من %d صف. %s"
-                       % (self.table, ddlundo.DATA_LIMIT, x_ar))
+                       "لأن الجدول فيه أكتر من %s. %s"
+                       % (self.table, rows_ar(ddlundo.DATA_LIMIT), x_ar))
         body = T(body_en + " | " + body_ar)
         if not confirm.ask(self, "drop table | حذف الجدول", body):
             return

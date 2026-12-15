@@ -16,7 +16,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushBut
                              QComboBox, QSpinBox, QTabWidget, QPlainTextEdit,
                              QMessageBox, QListWidget, QCheckBox)
 
-from .i18n import T, set_textT
+from .i18n import T, rows_ar, set_textT
 from .dbclient import DBPanel, DBBackend, load_conns, driver_missing
 from . import confirm
 
@@ -437,7 +437,7 @@ class FakeDataPage(QWidget):
                                    quote_col=lambda name: qident(k, name),
                                    overrides=overrides)
         stmts = _split_sql(sql)
-        self.out.setPlainText(T("-- جارٍ إدخال %d صف... | -- inserting %d rows..." % (len(stmts), len(stmts))))
+        self.out.setPlainText(T("-- جارٍ إدخال %s... | -- inserting %d rows..." % (rows_ar(len(stmts)), len(stmts))))
         self._w = _Bg(lambda: self._insert_now(b, stmts))
         self._w.done.connect(self._insert_done)
         self._w.start()
@@ -465,8 +465,8 @@ class FakeDataPage(QWidget):
         if kind == "err":
             self.out.setPlainText(T("-- فشل الإدخال وتراجع كل شيء | -- insert failed, everything rolled back: %s" % data))
             return
-        self.out.setPlainText(T("-- أُدخل %d صفًا في %s ✓ | -- inserted %d row(s) into %s"
-                                % (data, self.table.text().strip(), data, self.table.text().strip())))
+        self.out.setPlainText(T("-- أُدخل %s في %s ✓ | -- inserted %d row(s) into %s"
+                                % (rows_ar(data), self.table.text().strip(), data, self.table.text().strip())))
 
     def col_specs(self):
         specs = []

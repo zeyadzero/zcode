@@ -9,7 +9,7 @@ from PyQt5.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, QLa
 from PyQt5.QtCore import Qt
 
 from . import dbstudio, confirm
-from .i18n import set_textT, pick
+from .i18n import pick, set_textT
 from .i18n import current_lang as _cur_lang
 from .i18n import T
 
@@ -157,7 +157,7 @@ def _export_and_say(dlg, table):
         # the app's own dialog, not the stock box: QMessageBox draws English buttons
         # under Arabic text (row 254's rule, and the audit that checks it)
         confirm.notice(dlg, T("تم | done"),
-                       T("اتصدّر %d صف | %d rows exported" % (n, n)))
+                       T("اتصدّر %s | %d rows exported" % (rows_ar(n), n)))
 
 
 class SessionsDialog(QDialog):
@@ -470,8 +470,8 @@ class BackupDialog(QDialog):
         except Exception as e:
             confirm.notice(self, "Backup | نسخ احتياطي", "%s" % e)
             return
-        self.status.setText(T("✓ تم نسخ %d عنصر، %d صف/مفتاح | backed up %d objects, %d rows/keys → %s"
-                            % (objs, rows, objs, rows, p)))
+        self.status.setText(T("✓ تم نسخ %s، %s | backed up %d objects, %d rows/keys → %s"
+                            % (items_ar(objs), rows_ar(rows), objs, rows, p)))
         from .savefeedback import saved
         saved(self, p, note=T("%d objects, %d rows/keys | العناصر: %d، الصفوف/المفاتيح: %d" % (objs, rows, objs, rows)))
 

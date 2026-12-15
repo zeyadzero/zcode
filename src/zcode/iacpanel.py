@@ -8,7 +8,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushBut
                              QTableWidget, QTableWidgetItem, QComboBox, QHeaderView,
                              QMessageBox, QInputDialog)
 
-from .i18n import T, set_textT
+from .i18n import T, rows_ar, set_textT
 
 LEVELS = ((("fatal", "failed", "error", "unreachable"), "#E06C75"),
           (("changed", "warning", "warn"), "#E8B33C"),
@@ -211,7 +211,7 @@ class IaCPanel(QWidget):
         # pair leaves Arabic on both halves, and then T() cannot tell which half to show
         # (it printed both). Fixed at build time, one note per language.
         note_en = " (%d row(s) skipped)" % bad if bad else ""
-        note_ar = " (متخطى: %d صف)" % bad if bad else ""
+        note_ar = " (متخطى: %s)" % rows_ar(bad) if bad else ""
         set_textT(self.cost_out,
                   "~$%.2f / month%s | ~$%.2f / شهر%s" % (total, note_en, total, note_ar))
 

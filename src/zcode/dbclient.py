@@ -23,7 +23,7 @@ from PyQt5.QtWidgets import QMessageBox, QMenu
 from PyQt5.QtGui import QFont
 from . import drivers
 from . import userfile as _uf
-from .i18n import T, set_textT
+from .i18n import T, rows_ar, set_textT
 from . import confirm
 
 
@@ -1641,7 +1641,7 @@ class QueryTab(QWidget):
             total += len(rows)
             if self._last == ([], []) and cols:
                 self._last = (cols, rows)
-        self.count.setText(msg or (T("%d rows | %d صف") % total))
+        self.count.setText(msg or (T("%d rows | %s") % (total, rows_ar(total))))
 
     def show_result(self, cols, rows, msg):
         self._last = (cols, rows)
@@ -1995,10 +1995,10 @@ class DataTab(QWidget):
                     self.grid.blockSignals(False)
                 missed = max(0, ok_n - len(back))
                 if missed:
-                    self.msg.setText(T("تم الحفظ ✓ الصفوف: %d — %d صف لم يُقرأ مرة أخرى، "
+                    self.msg.setText(T("تم الحفظ ✓ الصفوف: %d — %s لم يُقرأ مرة أخرى، "
                                        "والمعروض هو ما كُتب؛ اضغط تحديث | saved %d — %d row(s) "
                                        "could not be read back, shown is what was written; "
-                                       "press refresh" % (ok_n, missed, ok_n, missed)))
+                                       "press refresh" % (ok_n, rows_ar(missed), ok_n, missed)))
                 else:
                     self.msg.setText(self._pending_msg)
                 if ok_n:
@@ -2127,7 +2127,7 @@ class DataTab(QWidget):
                     if n == 1:
                         ok_n += 1
                     else:
-                        fail.append(T("صف لم يرجع: %d صف مطابق | row not restored: %d matched") % n)
+                        fail.append(T("صف لم يرجع: %s مطابق | row not restored: %d matched") % (rows_ar(n), n))
             return ok_n, fail
 
         def done(kind, data):
@@ -2281,8 +2281,8 @@ class DataTab(QWidget):
             if hit:
                 shown += 1
         if needle:
-            self.msg.setText(T("ظاهر %d من %d صف | showing %d of %d rows"
-                               % (shown, self.grid.rowCount(), shown, self.grid.rowCount())))
+            self.msg.setText(T("ظاهر %d من %s | showing %d of %d rows"
+                               % (shown, rows_ar(self.grid.rowCount()), shown, self.grid.rowCount())))
 
     def find_next(self):
         needle = self.find_e.text()

@@ -16,7 +16,7 @@ import os
 
 from .dbclient import qident, qtable
 from . import dbundo
-from .i18n import T   # compare_data builds its note with T(); it was used without an import and raised NameError
+from .i18n import T, rows_ar# compare_data builds its note with T(); it was used without an import and raised NameError
 
 PLACEHOLDER = {"SQLite": "?", "MySQL": "%s", "PostgreSQL": "%s", "SQL Server": "%s"}
 TYPE_NAMES = {
@@ -2707,7 +2707,7 @@ def compare_data(backend_a, backend_b, table, key_cols=None, limit=20000):
         elif da[k] != db_[k]:
             diff_cols = [cols[i] for i in range(len(cols)) if da[k][i] != db_[k][i]]
             rows.append([", ".join(k), "differs", ", ".join(diff_cols)])
-    note = T("%d row(s) on the left, %d on the right, %d difference(s) | %d صف على الشمال، %d على اليمين، %d اختلاف" % (len(ra), len(rb), len(rows), len(ra), len(rb), len(rows)))
+    note = T("%d row(s) on the left, %d on the right, %d difference(s) | %s على الشمال، %d على اليمين، %d اختلاف" % (len(ra), len(rb), len(rows), rows_ar(len(ra)), len(rb), len(rows)))
     return (["key", "state", "columns"], rows, note)
 
 

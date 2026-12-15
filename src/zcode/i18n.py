@@ -37,30 +37,6 @@ def T(text):
     return got
 
 
-# Arabic counts a noun four ways, and the number decides which: 1 is the singular,
-# 2 is the dual, 3-10 take the plural, 11 and up go back to a singular accusative
-# ("٣ صفوف" but "١١ صفًا"). One form for every count is the mark of a translated
-# interface rather than an Arabic one (measured 15 Dec 09:31: "%d صف" read wrong
-# for 3 and for 11).
-def plural_ar(n, one, two, few, many):
-    """The right Arabic form of a counted noun.
-
-    plural_ar(1, "صف", "صفان", "صفوف", "صفًا") -> "صف"
-    plural_ar(2, ...) -> "صفان"   plural_ar(7, ...) -> "صفوف"   plural_ar(40, ...) -> "صفًا"
-    """
-    try:
-        n = abs(int(n))
-    except (TypeError, ValueError):
-        return many
-    if n == 1:
-        return one
-    if n == 2:
-        return two
-    if 3 <= n <= 10:
-        return few
-    return many
-
-
 _LTR = re.compile(r"/?[A-Za-z0-9][A-Za-z0-9_./:@%?&=+#~\\-]*")
 
 
@@ -1356,6 +1332,39 @@ AR_FORMS = {
 }
 
 
+def plural_word(n, forms):
+    """Just the counted noun, for a string that carries the number itself ("%d %s").
+
+    The noun follows the last component of the number: 1 singular, 2 dual, 3-10
+    plural, 11-99 singular accusative ("3 صفوف" but "11 صفًا"), and a round hundred
+    or thousand takes the singular again ("100 صف", "1000 ملف"). Zero takes the
+    singular too: zero speaks of absence, not of a count, and "٠ صف" reads cleaner
+    than "٠ صفًا" in a status line.
+    """
+    one, two, few, many = forms[:4]
+    n = int(n)
+    if n == 0 or n % 100 == 0:
+        return one
+    last = n % 100
+    if last == 1:
+        return one
+    if last == 2:
+        return two
+    if 3 <= last <= 10:
+        return few
+    return many
+
+
+def rows_ar(n):
+    """Counted rows in Arabic: the number decides the form, not the sentence."""
+    return plural_word(n, ("صف", "صفان", "صفوف", "صفًا"))
+
+
+def items_ar(n):
+    """Counted objects in Arabic, same rule as rows_ar."""
+    return plural_word(n, ("عنصر", "عنصران", "عناصر", "عنصرًا"))
+
+
 def plural_ar(n, forms, oblique=False):
     """The full Arabic phrase for a count: '1 ملف', 'ملفان', '3 ملفات', '11 ملفًا'.
     oblique=True gives the dual after a preposition (في ملفين)."""
@@ -1363,13 +1372,7 @@ def plural_ar(n, forms, oblique=False):
     n = int(n)
     if n == 2:
         return forms[4] if oblique and len(forms) > 4 else two
-    if n == 1:
-        return "%d %s" % (n, one)
-    if 3 <= n % 100 <= 10 or n == 0:
-        return "%d %s" % (n, few)
-    if n >= 11:
-        return "%d %s" % (n, many)
-    return "%d %s" % (n, few)
+    return "%d %s" % (n, plural_word(n, forms))
 
 
 def plural_pair(n, key, en=None, oblique=False):
