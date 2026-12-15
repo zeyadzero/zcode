@@ -18,6 +18,9 @@ env = dict(os.environ, HOME=home, PYTHONPATH=SITE, QT_QPA_PLATFORM="offscreen")
 
 CHILD = r'''
 import os, sys, time
+# the first thing the child says: on the runner it exited 1 with empty stdout and stderr, and an
+# empty log cannot tell "never started" from "died before its first check" (run 49416157001)
+print("CHILD START", sys.version.split()[0], os.environ.get("QT_QPA_PLATFORM"), flush=True)
 sys.path.insert(0, %r)
 from PyQt5.QtWidgets import (QWidget, QComboBox, QStyle, QApplication, QTreeWidget, QTableWidget, QTreeView, QMenu, QAbstractButton, QAbstractScrollArea, QLabel, QTabBar)
 from PyQt5.QtCore import Qt
