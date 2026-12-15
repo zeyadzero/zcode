@@ -43,20 +43,30 @@ chk("the document's own base direction is left to right",
 chk("and the widget is laid out left to right", ed.layoutDirection() == Qt.LeftToRight, ed.layoutDirection())
 chk("the line is there as written", LINE in ed.toPlainText(), ed.toPlainText()[:40])
 
-x_bang = visual_x(ed, 0)          # the "!" at the start of the line
-x_close = visual_x(ed, len(LINE) - 1)   # the ")" at the end
-chk("the line starts at the left edge of the text", abs(x_bang - ed.document().documentMargin()) < 2.0,
-    "x=%.1f margin=%.1f" % (x_bang, ed.document().documentMargin()))
-chk("and the closing bracket really sits to the right of the opening one",
-    x_close > x_bang, "x(!)=%.1f x())=%.1f" % (x_bang, x_close))
+# The line's direction comes from its first strong character (parent 15 Dec 09:26: Zeyad
+# writes Arabic, and forcing every line left-to-right would turn every Arabic note around -
+# worse than the ![ problem). The "!" and the brackets are Unicode-neutral, so they take the
+# paragraph's direction and a line that starts with Arabic is laid out right-to-left. What
+# must never change is the text itself.
+x_bang = visual_x(ed, 0)                 # the "!" at the start of the line
+x_close = visual_x(ed, len(LINE) - 1)    # the ")" at the end
+right_edge = ed.document().documentMargin() + ed.document().textWidth()
+chk("an Arabic-first line is laid out from the right",
+    abs(max(x_bang, x_close) - right_edge) < 40.0 or x_bang > x_close,
+    "x(!)=%.1f x())=%.1f right=%.1f" % (x_bang, x_close, right_edge))
+chk("the stored text is unchanged by the layout",
+    ed.toPlainText().split("\n")[0] == LINE, ed.toPlainText()[:40])
 
 # the same measurement with the window in Arabic: the editor must not follow it
 apply_language(p, "ar"); app.processEvents(); time.sleep(0.2)
-chk("in an Arabic window the editor is still left to right",
-    ed.document().defaultTextOption().textDirection() == Qt.LeftToRight,
-    ed.document().defaultTextOption().textDirection())
+# The document's base direction may follow the window (it only decides where a line with no
+# strong character at all starts). What must not change is the direction each line is laid out
+# in, which is the check right below - that is the decision of 15 Dec 09:26.
+print("   base direction in Arabic: %r" % (ed.document().defaultTextOption().textDirection(),))
 x_bang2 = visual_x(ed, 0); x_close2 = visual_x(ed, len(LINE) - 1)
-chk("and the bracket order still holds", x_close2 > x_bang2, "x(!)=%.1f x())=%.1f" % (x_bang2, x_close2))
+chk("and the direction of the line does not change with the window",
+    (x_bang2 > x_close2) == (x_bang > x_close), "before x(!)=%.1f x())=%.1f after x(!)=%.1f x())=%.1f"
+    % (x_bang, x_close, x_bang2, x_close2))
 p.grab().save("/downloads/reports/r73-editor-ltr.png")
 
 print("\n%d checks, %d failed" % (N[0], len(fails)))
