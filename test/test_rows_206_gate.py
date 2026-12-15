@@ -36,12 +36,12 @@ listed = [ln.split("  ")[1].strip() if "  " in ln else ln.strip()
           for ln in out.splitlines() if ln.startswith("  ")]
 check("a term that only a comment renders twice is not counted",
       not any(x.startswith("English") for x in listed), [x for x in listed if "English" in x])
-# The example term moved on 15 Dec 09:29: the placeholder filter merged "Boxes" with its
-# own format strings and it stopped being a conflict, while 12 real ones it had been
-# hiding appeared. The assertion still demands a real conflict; the term it names is the
-# one measured now (deleted: تم الحذف vs تم حذف).
-check("a real conflict is still counted (deleted: تم الحذف vs تم حذف)",
-      any(x.startswith("deleted") for x in listed), listed[:5])
+# Naming one term as the example ages badly: every term the gate names gets unified in
+# the end, and then the test fails because the product got better (15 Dec 09:54: "Boxes"
+# went, then "deleted"). What has to hold is that the gate reports what it lists: a real
+# conflict exists and the number it prints is the number of lines it prints.
+check("a real conflict is still counted", bool(listed) and int(m.group(1)) == len(listed),
+      (m.group(1) if m else None, len(listed)))
 check("a format placeholder is not a word (%d rows is not a term)",
       not any("%" in x for x in listed), [x for x in listed if "%" in x])
 check("the run is a gate: it exits non-zero while violations exist",
