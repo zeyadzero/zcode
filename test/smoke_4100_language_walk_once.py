@@ -15,8 +15,9 @@ import os, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-os.environ["HOME"] = "/workspace/zeyad"
-os.environ["XDG_CONFIG_HOME"] = "/workspace/zeyad/.config"
+import tempfile
+os.environ["HOME"] = tempfile.mkdtemp(prefix="zc-4100-")
+os.environ["XDG_CONFIG_HOME"] = os.path.join(os.environ["HOME"], ".config")
 from PyQt5.QtWidgets import QApplication
 app = QApplication.instance() or QApplication([])
 from zcode import i18n
