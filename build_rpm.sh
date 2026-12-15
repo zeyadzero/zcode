@@ -32,7 +32,11 @@ Summary:        Z Code - native DevOps IDE
 License:        Proprietary
 Packager:       Eng. Zeyad Hossam <zeyadzero250@gmail.com>
 Source0:        z-code-%{version}.tar.gz
-BuildArch:      noarch
+# The payload carries the prebuilt codelldb adapter (x86_64 ELF), so it is not noarch, and
+# the dependencies the scanner reads off those binaries (liblldb, libpython3.12) are bundled
+# beside them, not packages: AutoReq would make the rpm uninstallable.
+ExclusiveArch:  x86_64
+AutoReq:        no
 Requires:       python3 >= 3.8, python3-qt5, python3-qscintilla-qt5, python3-PyYAML, python3-qt5-webengine, openssl, openssh-clients
 
 %description
