@@ -266,7 +266,7 @@ def capture_table_extras(backend, table, skip=()):
                 "AND NOT EXISTS (SELECT 1 FROM pg_constraint c WHERE c.conindid = i.indexrelid)"
                 % t)[1]
         except Exception as e:
-            return stmts, ("%d قيد اتحفظ، والفهارس مقدرتش أقراها: %s | %d constraint(s) kept, "
+            return stmts, ("قيود اتحفظت: %d، والفهارس مقدرتش أقراها: %s | %d constraint(s) kept, "
                            "indexes could not be read: %s" % (con_n, e, con_n, e))
         for row in idx:
             if row[0]:
@@ -286,12 +286,12 @@ def capture_table_extras(backend, table, skip=()):
         # SQLite keeps UNIQUE/CHECK/FOREIGN KEY inside the table's own CREATE statement,
         # so the columns alone do not carry them. Say so instead of pretending.
         if con_n == 0:
-            return stmts, ("%d فهرس اتحفظ؛ القيود في SQLite جوه تعريف الجدول نفسه "
+            return stmts, ("فهارس اتحفظت: %d؛ القيود في SQLite جوه تعريف الجدول نفسه "
                            "| %d index(es) kept; SQLite keeps constraints inside the table "
                            "definition itself" % (idx_n, idx_n))
     else:
         return [], "المحرّك مش بيرجّع تعريفات الفهارس والقيود | this engine does not hand back index and constraint definitions"
-    return stmts, "%d فهرس و%d قيد هيرجعوا | %d index(es) and %d constraint(s) come back" % (
+    return stmts, "فهارس %d وقيود %d هيرجعوا | %d index(es) and %d constraint(s) come back" % (
         idx_n, con_n, idx_n, con_n)
 
 def mark_redone(rec):

@@ -566,7 +566,7 @@ class Presenter(QDialog):
                                     "font-size:34px;padding:40px;border-radius:6px}" % col)
         else:
             self.word.setStyleSheet("QLabel#presenter_text{font-size:34px;padding:40px}")
-        self.count.setText(T("%d of %d | %d من %d"
+        self.count.setText(T("slide %d of %d | شريحة %d من %d"
                              % (self.index + 1, len(self.slides),
                                 self.index + 1, len(self.slides))))
 

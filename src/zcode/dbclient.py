@@ -1646,7 +1646,7 @@ class QueryTab(QWidget):
             total += len(rows)
             if self._last == ([], []) and cols:
                 self._last = (cols, rows)
-        self.count.setText(msg or ((T("%d صف | %d rows") % total) + " · " + rows_ar(total)))
+        self.count.setText(msg or ((T("%d rows | صفوف %d") % total) + " · " + rows_ar(total)))
 
     def show_result(self, cols, rows, msg):
         self._last = (cols, rows)
@@ -4187,7 +4187,7 @@ class DBPanel(QWidget):
         self.undo_btn.setEnabled(undoable > 0)
         self.undo_note.setText(T("nothing dropped here yet | مفيش حاجة اتحذفت من النافذة دي لسه")
                                if n == 0 else
-                               T("%d can be undone, %d cannot | %d قابل للتراجع و%d لأ"
+                               T("%d can be undone, %d cannot | قابل للتراجع %d ومش قابل %d"
                                  % (undoable, n - undoable, undoable, n - undoable)))
 
     def _undo_details(self, item, _col=0):
