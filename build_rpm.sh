@@ -88,7 +88,7 @@ AutoReq:        no
 Requires:       python3 >= 3.8, python3-qt5, python3-qscintilla-qt5, python3-PyYAML, python3-qt5-webengine, openssl, openssh-clients
 Requires:       python3-cryptography, iputils, python3-prompt-toolkit, man-db, python3-gobject, gtk3, vte291, gcc, gcc-c++
 # The bundled zeroshell 1.21.272 ships prompt_toolkit 3.0.53, which uses PEP 604 unions
-# (`X | bool`) at import time: on python3.9 the shell dies with a TypeError before it
+# (X | bool) at import time: on python3.9 the shell dies with a TypeError before it
 # draws a prompt (measured on Rocky 9.9, 15 Dec 12:28). The standalone package declares
 # python3 (>= 3.10); its launcher picks the newest suitable interpreter, so the rpm has
 # to bring one in. python3.11 is what el9 ships.
@@ -177,6 +177,12 @@ if ! command -v rpmbuild >/dev/null 2>&1; then
   echo "rpmbuild is not installed, so no .rpm was built. Install it (dnf install rpm-build, or apt install rpm) and run this again." >&2
   exit 2
 fi
+# a locally unpacked rpmbuild (no root, no dpkg lock: apt-get download + dpkg -x) finds its
+# rpmrc and macros through RPM_CONFIGDIR, not through a --define
+if [ -n "${RPMBUILD_PREFIX:-}" ]; then
+  export RPM_CONFIGDIR="$RPMBUILD_PREFIX/usr/lib/rpm"
+  export PATH="$RPMBUILD_PREFIX/usr/bin:$PATH"
+fi
 rpmbuild --define "_topdir $TOP" \
   --define "_buildhost z-code" \
   --define "use_source_date_epoch_as_buildtime 1" \
@@ -184,4 +190,11 @@ rpmbuild --define "_topdir $TOP" \
   -bb "$TOP/SPECS/z-code.spec"
 mkdir -p "${ZCODE_OUT:-dist}"
 find "$TOP/RPMS" -name "*.rpm" -exec cp {} "${ZCODE_OUT:-dist}/" \;
-echo BUILT: $(find "$TOP/RPMS" -name "*.rpm")
+RPMF=$(find "$TOP/RPMS" -name "*.rpm" | head -1)
+# the sha is written beside the package, with the commit and the epoch that produced it, so a
+# rebuild on another machine can be compared with this one instead of with a memory of it
+{ printf '%s  %s\n' "$(sha256sum "$RPMF" | cut -d" " -f1)" "$(basename "$RPMF")"
+  echo "# commit $(git rev-parse --short HEAD 2>/dev/null) · SOURCE_DATE_EPOCH $SOURCE_DATE_EPOCH · $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+} > "$TOP/RPMS/rpm-sha256.txt"
+echo BUILT: $RPMF
+echo "SHA256: $(cat "$TOP/RPMS/rpm-sha256.txt")"
