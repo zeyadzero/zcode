@@ -37,6 +37,30 @@ def T(text):
     return got
 
 
+# Arabic counts a noun four ways, and the number decides which: 1 is the singular,
+# 2 is the dual, 3-10 take the plural, 11 and up go back to a singular accusative
+# ("٣ صفوف" but "١١ صفًا"). One form for every count is the mark of a translated
+# interface rather than an Arabic one (measured 15 Dec 09:31: "%d صف" read wrong
+# for 3 and for 11).
+def plural_ar(n, one, two, few, many):
+    """The right Arabic form of a counted noun.
+
+    plural_ar(1, "صف", "صفان", "صفوف", "صفًا") -> "صف"
+    plural_ar(2, ...) -> "صفان"   plural_ar(7, ...) -> "صفوف"   plural_ar(40, ...) -> "صفًا"
+    """
+    try:
+        n = abs(int(n))
+    except (TypeError, ValueError):
+        return many
+    if n == 1:
+        return one
+    if n == 2:
+        return two
+    if 3 <= n <= 10:
+        return few
+    return many
+
+
 _LTR = re.compile(r"/?[A-Za-z0-9][A-Za-z0-9_./:@%?&=+#~\\-]*")
 
 
