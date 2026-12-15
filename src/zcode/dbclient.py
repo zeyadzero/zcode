@@ -2783,6 +2783,51 @@ PLAN_SQL = {"MariaDB": "EXPLAIN FORMAT=JSON ", "PostgreSQL": "EXPLAIN (FORMAT JS
 PLAN_SQL_ANALYZE = {"MariaDB": "ANALYZE FORMAT=JSON ", "PostgreSQL": "EXPLAIN (ANALYZE, FORMAT JSON) "}
 
 
+class _ReflowRow(QWidget):
+    """Buttons that wrap onto a second line instead of clipping their labels.
+
+    Row 360: the connection buttons sat in a fixed 3-column QGridLayout with an
+    Expanding policy, so in a narrow panel every cell got less width than its text
+    needed and Qt cut the first and last letters ("connect" drew as "onnect").
+    Here each button keeps its own text width and the row wraps when it cannot fit.
+    """
+
+    def __init__(self, items, parent=None):
+        super().__init__(parent)
+        from PyQt5.QtWidgets import QGridLayout
+        self._grid = QGridLayout(self)
+        self._grid.setSpacing(4)
+        self._grid.setContentsMargins(0, 0, 0, 0)
+        self._btns = []
+        for label, tip, fn in items:
+            b = QPushButton(label)
+            b.setToolTip(tip)
+            b.setSizePolicy(QSizePolicy.Minimum, QSizePolicy.Fixed)
+            b.setMinimumWidth(b.sizeHint().width())
+            b.clicked.connect(fn)
+            self._btns.append(b)
+        self._placed = -1
+        self._reflow(self.width())
+
+    def _per_row(self, width):
+        need = max([b.sizeHint().width() for b in self._btns] or [60]) + self._grid.spacing()
+        return max(1, int(max(width, need) // need))
+
+    def _reflow(self, width):
+        per = self._per_row(width)
+        if per == self._placed:
+            return
+        self._placed = per
+        for b in self._btns:
+            self._grid.removeWidget(b)
+        for i, b in enumerate(self._btns):
+            self._grid.addWidget(b, i // per, i % per)
+
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        self._reflow(self.width())
+
+
 class DBPanel(QWidget):
     def __init__(self, parent=None):
         super().__init__()
@@ -2826,18 +2871,17 @@ class DBPanel(QWidget):
         self.search.textChanged.connect(self.tree.set_filter)
         self.hide_sys.toggled.connect(self.tree.set_hide_system)
         sl.addWidget(self.tree, 1)
-        from PyQt5.QtWidgets import QGridLayout
-        row = QGridLayout()
-        row.setSpacing(4)
-        for pos, (label, fn) in enumerate((("+ جديد | add", self._add), ("✕", self._remove),
-                          ("اتصال | connect", self._connect_sel),
-                          ("open .db | فتح .db", self._open_db),
-                         ("جدول جديد | new table", self._designer))):
-            b = QPushButton(label)
-            b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-            b.clicked.connect(fn)
-            row.addWidget(b, pos // 3, pos % 3)
-        sl.addLayout(row)
+        # 360: a fixed 3-column grid of Expanding buttons clipped their labels in a narrow
+        # panel ("connect" drew as "onnect", "open .db" as "pen db"). The row wraps now and
+        # every button keeps the width its own text needs.
+        sl.addWidget(_ReflowRow((
+            ("+ جديد | add", "أضف اتصالًا جديدًا | add a connection", self._add),
+            ("✕", "امسح الاتصال المحدد | remove the selected connection", self._remove),
+            ("اتصال | connect", "اتصل بقاعدة البيانات المحددة | connect to the selected database",
+             self._connect_sel),
+            ("open .db | فتح .db", "افتح ملف SQLite | open a .db file", self._open_db),
+            ("جدول جديد | new table", "افتح مصمّم الجداول | open the table designer", self._designer),
+        )))
         self.left_tabs.addTab(schema_w, "مخطط | Schema")
         hist_w = QWidget()
         hl = QVBoxLayout(hist_w)
