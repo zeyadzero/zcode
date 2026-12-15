@@ -34,7 +34,11 @@ def pump(seconds):
 
 
 MIN = getattr(PtyTerminal, "MIN_REAL_ROWS", 5)   # the code before the fix has no such constant
-t = PtyTerminal(shell="zeroshell", shell_path=ZS)
+# Row 343/347: a zeroshell tab now holds nine rows from the moment it exists, so the pane it
+# used to start on (3 rows) cannot be built for that shell any more - the guard would skip
+# forever. The deferral itself is shell-agnostic (rows < MIN_REAL_ROWS), so it is measured on
+# bash, which has no row minimum; the zeroshell nine-row floor has its own test.
+t = PtyTerminal(shell="bash", shell_path="/bin/bash")
 t.resize(640, 60)          # the pane as it is before the dock is laid out: about 3 rows
 t.show()
 pump(0.3)
