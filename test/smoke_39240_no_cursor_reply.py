@@ -21,6 +21,7 @@ app = QApplication(sys.argv[:1])
 from zcode.emulator import EmulatorView
 
 v = EmulatorView()
+v.suppress_cursor_reply = True     # what a zeroshell tab sets
 v.resize(1100, 420)
 v.show()
 sent = []
@@ -37,3 +38,19 @@ if any(b"\x1b[" in b and b"R" in b for b in sent):
     print("FAIL: the emulator answered the cursor query: %r" % (sent,))
     raise SystemExit(1)
 print("PASS: no cursor reply was sent")
+
+# and every other program still gets its answer
+v2 = EmulatorView()
+v2.resize(1100, 420)
+sent2 = []
+v2.send.connect(lambda d: sent2.append(bytes(d)))
+v2.feed_bytes(b"\x1b[6n")
+end = time.time() + 0.6
+while time.time() < end:
+    app.processEvents()
+    time.sleep(0.02)
+print("bytes sent by an ordinary tab:", sent2)
+if not any(b"R" in b for b in sent2):
+    print("FAIL: an ordinary tab no longer answers the cursor query")
+    raise SystemExit(1)
+print("PASS: an ordinary tab still answers")

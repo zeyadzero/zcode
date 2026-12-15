@@ -190,6 +190,10 @@ class PtyTerminal(QWidget):
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
         self.view = EmulatorView(self)
+        # 3.92.40: zeroshell 1.21.272 misreads the cursor-position reply as a smaller window
+        # (measured 15 Dec on Rocky 9.9). Only its tab goes silent; every other program in
+        # a tab still gets the answer it may be waiting for.
+        self.view.suppress_cursor_reply = (shell == "zeroshell")
         self.view.send.connect(self.write)
         self.view.resized.connect(lambda c, r: self._resize_pty())
         self.view.zoom_request.connect(self.zoom)
