@@ -249,14 +249,7 @@ class EmulatorView(QWidget):
         self.cols, self.rows = 80, 24
         self._fitted = False   # True once the widget has computed its own size at least once
         self.screen = EmuScreen(self.cols, self.rows)
-        # 3.92.40: pyte answers a cursor-position query (ESC[6n) with ESC[<row>;<col>R and
-        # sends it to the program. zeroshell 1.21.272 reads that answer as "the window is
-        # smaller than it is" and paints "Window too small" on an 8-row pane (measured on
-        # Rocky 9.9: no answer -> the prompt draws; any answer, row 5 or row 8 -> the
-        # warning). Other programs rely on the answer, so this is a per-view switch that
-        # only the zeroshell tab turns off - not a global silence.
-        self.suppress_cursor_reply = False
-        self.screen.write_process_input = self._process_input
+        self.screen.write_process_input = lambda d: self.send.emit(d.encode("utf-8", "ignore"))
         self.stream = pyte.ByteStream(self.screen)
         self.scroll = 0               # lines scrolled back from the bottom
         self.sel = None               # ((row, col), (row, col)) absolute rows
@@ -347,15 +340,6 @@ class EmulatorView(QWidget):
         self.scroll = 0
         self.sel = None
         self.update()
-
-    def _process_input(self, data):
-        """pyte's reply channel for terminal queries (currently the cursor position).
-
-        Silent only while suppress_cursor_reply is set - see the note in __init__.
-        """
-        if self.suppress_cursor_reply:
-            return
-        self.send.emit(data.encode("utf-8", "ignore"))
 
     def _schedule(self):
         if not self._pending:

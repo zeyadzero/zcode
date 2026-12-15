@@ -190,16 +190,6 @@ class PtyTerminal(QWidget):
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
         self.view = EmulatorView(self)
-        # 3.92.40: zeroshell 1.21.272 misreads the cursor-position reply as a smaller window
-        # (measured 15 Dec on Rocky 9.9: no answer -> prompt, any answer -> "Window too
-        # small"). Only its own startup is silenced: the switch is lifted after the first
-        # second, so a program started inside the tab still gets the reply it may wait for.
-        self.view.suppress_cursor_reply = (shell == "zeroshell")
-        if self.view.suppress_cursor_reply:
-            # QTimer is imported at module level; a local import here made it local to
-            # __init__ and broke every non-zeroshell tab with UnboundLocalError (caught by
-            # the vim-tab probe, 13:08).
-            QTimer.singleShot(1200, self._allow_cursor_reply)
         self.view.send.connect(self.write)
         self.view.resized.connect(lambda c, r: self._resize_pty())
         self.view.zoom_request.connect(self.zoom)
@@ -367,12 +357,6 @@ class PtyTerminal(QWidget):
         # size cache, so the resize was skipped and the shell drew its prompt on a 0-row screen.
         self._last_size = None
         self._resize_pty()
-
-    def _allow_cursor_reply(self):
-        """zeroshell only misreads the reply while it starts; afterwards it is normal."""
-        if self.view is not None:
-            self.view.suppress_cursor_reply = False
-        self._term_log("cursor reply allowed again")
 
     def _term_log(self, line):
         """Row 278: when ZCODE_TERM_LOG is set, write what the tab did and when.
@@ -558,17 +542,9 @@ class PtyTerminal(QWidget):
         if t is None:
             t = QTimer(self)
             t.setSingleShot(True)
-            t.timeout.connect(self._on_settled)
+            t.timeout.connect(self._flush_pending_spawn)
             self._settle_timer = t
         t.start(150)
-
-    def _on_settled(self):
-        """The dock stopped moving: from here on its size is the user's size."""
-        self._size_locked = True
-        if getattr(self, "_pending_conpty", None) is not None:
-            self._flush_pending_spawn()
-        else:
-            self._resize_pty()
 
     def _flush_pending_spawn(self):
         pend = getattr(self, "_pending_conpty", None)
@@ -664,13 +640,6 @@ class PtyTerminal(QWidget):
         if self.master_fd is None:
             if getattr(self, "_pending_conpty", None) is not None:
                 self._arm_settle_timer()
-            return
-        if not getattr(self, "_size_locked", False):
-            # 3.92.40: while the dock is being laid out its height passes through values the
-            # user never sees (~3 rows). zeroshell renders "Window too small" at one of them
-            # and does not recover when the pane grows back (measured: 3 -> 8 and 3 -> 9 both
-            # stay). The size is only pushed once the height has settled.
-            self._arm_settle_timer()
             return
         cols, rows = self.view.cols, self.view.rows
         if (cols, rows) == self._last_size:
