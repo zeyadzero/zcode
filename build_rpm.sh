@@ -71,6 +71,12 @@ AutoReq:        no
 #   dnf install epel-release && dnf config-manager --set-enabled crb
 Requires:       python3 >= 3.8, python3-qt5, python3-qscintilla-qt5, python3-PyYAML, python3-qt5-webengine, openssl, openssh-clients
 Requires:       python3-cryptography, iputils, python3-prompt-toolkit, man-db, python3-gobject, gtk3, vte291, gcc, gcc-c++
+# The bundled zeroshell 1.21.272 ships prompt_toolkit 3.0.53, which uses PEP 604 unions
+# (`X | bool`) at import time: on python3.9 the shell dies with a TypeError before it
+# draws a prompt (measured on Rocky 9.9, 15 Dec 12:28). The standalone package declares
+# python3 (>= 3.10); its launcher picks the newest suitable interpreter, so the rpm has
+# to bring one in. python3.11 is what el9 ships.
+Requires:       python3.11
 
 %description
 A native desktop IDE for DevOps and web: smart completion with ghost text,
