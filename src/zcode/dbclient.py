@@ -1646,7 +1646,7 @@ class QueryTab(QWidget):
             total += len(rows)
             if self._last == ([], []) and cols:
                 self._last = (cols, rows)
-        self.count.setText(msg or (T("%d rows | %s") % (total, rows_ar(total))))
+        self.count.setText(msg or ((T("%d صف | %d rows") % total) + " · " + rows_ar(total)))
 
     def show_result(self, cols, rows, msg):
         self._last = (cols, rows)
@@ -2132,7 +2132,7 @@ class DataTab(QWidget):
                     if n == 1:
                         ok_n += 1
                     else:
-                        fail.append(T("صف لم يرجع: %s مطابق | row not restored: %d matched") % (rows_ar(n), n))
+                        fail.append(T("صف لم يرجع: %s مطابق من %d | row not restored: %s of %d") % (rows_ar(n), n))
             return ok_n, fail
 
         def done(kind, data):
