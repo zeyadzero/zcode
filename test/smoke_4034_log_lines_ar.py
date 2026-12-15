@@ -30,7 +30,11 @@ def check(name, cond, detail=""):
 
 # (file, exact source snippet, the pair, english frame words that must not survive)
 SITES = [
-    ("dbclient.py", 'T("  ok  |  تمام  ")', "  ok  |  تمام  ", ["ok"]),
+    # the "ok" line is written where the result is formatted, not where the query runs:
+    # dbclient._Bg emits a ("ok", result) signal token (dbclient.py:1131), and the text the
+    # user reads comes from sqladapter.py:319 (15 Dec 09:07)
+    ("sqladapter.py", 'T("ok (%d rows affected) | تمام (%d صف متأثر)" % (cur.rowcount, cur.rowcount))',
+     "ok (%d rows affected) | تمام (%d صف متأثر)", ["ok"]),
     ("dbclient.py", 'T("  ERR %s -> %s |  خطأ %s -> %s")', "  ERR %s -> %s |  خطأ %s -> %s", ["ERR"]),
     ("debugpanel.py", 'T("  (exit %s) |  (كود الخروج %s)" % (code, code))', "  (exit %s) |  (كود الخروج %s)", ["exit"]),
     ("busy.py", 'T(" (exit %s): %s |  (كود %s): %s" % (rc, nm, rc, nm))', " (exit %s): %s |  (كود %s): %s", ["exit"]),
