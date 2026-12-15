@@ -43,9 +43,13 @@ for cmd, man_n, help_n in PAIRS:
     man = one_source(cmd, "man")
     help_ = one_source(cmd, "help")
     merged = manflags.options(cmd)
-    check("%s: both sources still parse (man %d, --help %d)" % (cmd, man_n, help_n),
-          len(man) == man_n and len(help_) == help_n,
-          "got man %d, --help %d" % (len(man), len(help_)))
+    # The recorded counts are what one installed version printed, so an upstream update that
+    # adds a flag must not turn this red: the check is that both parsers still read the page
+    # (a broken parser returns a handful of lines, not a few hundred), and the numbers are
+    # printed either way. A floor of 90% of the record catches a real parser break.
+    check("%s: both sources still parse (man >= %d, --help >= %d)" % (cmd, man_n * 9 // 10, help_n * 9 // 10),
+          len(man) >= man_n * 9 // 10 and len(help_) >= help_n * 9 // 10,
+          "got man %d, --help %d (recorded %d, %d)" % (len(man), len(help_), man_n, help_n))
     missing = (set(man) | set(help_)) - set(merged)
     check("%s: the merged list is the union of both sources" % cmd, not missing,
           "missing %d, e.g. %s" % (len(missing), sorted(missing)[:4]))
