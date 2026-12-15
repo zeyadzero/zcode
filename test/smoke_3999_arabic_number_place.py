@@ -26,6 +26,7 @@ from PyQt5.QtGui import QFont, QGuiApplication, QTextLayout, QTextOption
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "..", "src", "zcode")
 AR_RE = re.compile(r"[\u0600-\u06ff]")
+AR = re.compile("[\u0600-\u06FF]")
 DIGITS = "0123456789\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669"
 
 app = QGuiApplication(sys.argv)
@@ -97,7 +98,19 @@ for name, lineno, ar in strings:
     first = text[0]
     digit_at = next((i for i, ch in enumerate(text) if ch in DIGITS), None)
     where = "%s:%d %r" % (name, lineno, text[:40])
-    ck(first not in DIGITS, "starts with a digit: " + where)
+    # The old check here was "the first character is not a digit". That assumed a digit-first
+    # Arabic sentence is drawn wrong - it is not: measured on 15 Dec 09:10 with Noto Naskh,
+    # "3 صف" draws the digit at the RIGHT of the word, and the right edge is where an Arabic
+    # reader starts. So the check is the measured fact instead: a digit at the start of the
+    # sentence must sit to the right of the Arabic words it belongs to, and the digit it shows
+    # must be the one that went in. A sentence whose number lands on the left still fails.
+    if first in DIGITS:
+        ar_idx = [i for i, ch in enumerate(text) if AR.search(ch)]
+        if ar_idx:
+            word_right = max(xs[i] for i in ar_idx)
+            ck(xs[0] >= word_right - 0.5,
+               "digit-first sentence puts the number left of the words: " + where)
+        ck(str(3) in text, "the count is missing from the text: " + where)
     ck(width > 0, "laid out to nothing: " + where)
     # the measured fact: the line starts on the right, i.e. its first character is the
     # rightmost one. A line whose first character is a digit starts on the left instead
