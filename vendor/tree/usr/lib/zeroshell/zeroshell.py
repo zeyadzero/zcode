@@ -8556,7 +8556,9 @@ class ZeroShell:
     def builtin_zargs(self, argv):
         """zsh zargs: zargs [-n N] [-i] [-r] [-l N] [--] args... -- cmd [args]"""
         args = argv[1:]
-        per, repl, norun = 0, False, False
+        per, repl, norun, token = 0, False, False, '{}'
+        marker = '--'      # -e changes the end-of-inputs marker, not the end-of-options one
+        exit255 = False    # -x: stop as soon as a run exits 255 (or is killed)
         i = 0
         while i < len(args) and args[i].startswith('-') and args[i] != '--':
             o = args[i]
@@ -8564,18 +8566,40 @@ class ZeroShell:
                 per = int(args[i + 1]); i += 1
             elif o == '-l' and i + 1 < len(args):
                 per = int(args[i + 1]); i += 1
+            elif o == '-L' and i + 1 < len(args):
+                per = int(args[i + 1]); i += 1
             elif o == '-i':
                 repl = True
+            elif o == '-I':
+                repl = True
+                if i + 1 < len(args):
+                    token = args[i + 1]; i += 1
+            elif o == '-e':
+                # zargs -e.. : the marker is attached to the option; a bare -e disables it
+                if len(o) > 2:
+                    marker = o[2:]
+                elif i + 1 < len(args) and not args[i + 1].startswith('-'):
+                    marker = args[i + 1]; i += 1
+                else:
+                    marker = None
             elif o == '-r':
                 norun = True
+            elif o == '-x':
+                exit255 = True
+            elif o == '-P':
+                # -P is documented for zsh's zargs and is not implemented here: running the
+                # batches in parallel changes what a failing run means, so it is refused
+                # loudly rather than half-done (row 362).
+                sys.stderr.write("zargs: -P (parallel) is not implemented in this shell\n")
+                return 1
             else:
                 sys.stderr.write("zargs: unknown option: %s\n" % o); return 1
             i += 1
         rest = args[i:]
         if rest and rest[0] == '--':
             rest = rest[1:]
-        if '--' in rest:
-            k = rest.index('--')
+        if marker and marker in rest:
+            k = rest.index(marker)
             items, cmd = rest[:k], rest[k + 1:]
         else:
             items, cmd = rest, ['echo']
@@ -8586,12 +8610,16 @@ class ZeroShell:
         rc = 0
         if repl:
             for it in items:
-                full = [c.replace('{}', it) for c in cmd]
+                full = [c.replace(token, it) for c in cmd]
                 rc = self.run_simple(full, {}) or rc
+                if exit255 and rc == 255:
+                    return rc
             return rc
         chunks = [items[j:j + per] for j in range(0, len(items), per)] if per else [items]
         for ch in chunks:
             rc = self.run_simple(cmd + ch, {}) or rc
+            if exit255 and rc == 255:
+                return rc
         return rc
 
     def builtin_zmv(self, argv):

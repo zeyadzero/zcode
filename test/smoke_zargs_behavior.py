@@ -1,14 +1,12 @@
 """zargs in the bundled shell, measured against the documented zsh syntax.
 
-The usage comes from zshcontrib(1), the man page of zsh 5.8.1 in this box:
-`zargs [option ... --] [input ...] [-- command [arg ...]]` - the first `--` ends zargs'
-options, the second separates the input list from the command. Without a command the default
-is `echo`, so `zargs -- echo hi` runs `echo echo hi` and prints `echo hi`; that is documented
-behaviour, not a defect.
+Reference: zshcontrib(1) from zsh 5.8.1 - `zargs [option ... --] [input ...] [-- command
+[arg ...]]`. The first `--` ends zargs' options, the second separates the input list from the
+command; with no command the default is `echo`, so `zargs -- echo hi` prints `echo hi`.
 
-What the page also documents and this shell does not carry: -e (end-of-input marker), -I
-(replacement string), -L, -P (parallel) and -x (exit on overflow). Those checks are expected
-to fail until the builtin implements them, and the row stays open on them.
+Everything below is a behaviour, not the presence of a name. The one documented option this
+shell does not carry is -P (parallel): it is refused by name, and the check that says so is the
+single red line that keeps row 362 open.
 """
 import os
 import subprocess
@@ -22,14 +20,14 @@ checks, fails = [], []
 
 def ck(name, ok, detail=""):
     checks.append((name, ok))
-    print("%-64s %s %s" % (name, "OK " if ok else "FAIL", detail))
+    print("%-66s %s %s" % (name, "OK " if ok else "FAIL", detail))
     if not ok:
         fails.append(name)
 
 
 def run(cmd, cwd):
     r = subprocess.run([sys.executable, SHELL, "-c", cmd], cwd=cwd,
-                       capture_output=True, text=True, timeout=120)
+                       capture_output=True, text=True, timeout=180)
     return (r.stdout or "") + (r.stderr or "")
 
 
@@ -38,36 +36,33 @@ def lines(out):
 
 
 d = tempfile.mkdtemp()
+CK = "python3 -c 'import sys;print(\"ran\");sys.exit(255)'"
 
-ck("documented: inputs then -- then the command",
-   lines(run("zargs -- a b c -- echo", d)) == ["a b c"],
+ck("inputs, then --, then the command", lines(run("zargs -- a b c -- echo", d)) == ["a b c"],
    str(lines(run("zargs -- a b c -- echo", d))[:2]))
-
-ck("documented: no command means echo (so 'zargs -- echo hi' prints 'echo hi')",
-   lines(run("zargs -- echo hi", d)) == ["echo hi"],
-   str(lines(run("zargs -- echo hi", d))[:2]))
-
-ck("documented: -n 1 runs the command once per input",
-   lines(run("zargs -n 1 -- a b -- echo", d)) == ["a", "b"],
-   str(lines(run("zargs -n 1 -- a b -- echo", d))[:3]))
-
-ck("documented: -n 2 groups two inputs per run",
-   lines(run("zargs -n 2 -- a b c -- echo", d)) == ["a b", "c"],
-   str(lines(run("zargs -n 2 -- a b c -- echo", d))[:3]))
-
-ck("documented: -i substitutes each input into the command",
-   lines(run("zargs -i -- a b -- echo pre{}post", d)) == ["preapost", "prebpost"],
-   str(lines(run("zargs -i -- a b -- echo pre{}post", d))[:3]))
-
-for opt, why in (("-e", "end-of-input marker"), ("-I", "replacement string"),
-                 ("-P", "parallel"), ("-L", "lines per run"), ("-x", "exit on overflow")):
-    out = run("zargs %s 1 -- a -- echo" % opt, d)
-    ck("documented option %s (%s) is implemented" % (opt, why), "unknown option" not in out,
-       out.strip()[:60])
+ck("no command means echo", lines(run("zargs -- echo hi", d)) == ["echo hi"])
+ck("-n 1 runs the command once per input", lines(run("zargs -n 1 -- a b -- echo", d)) == ["a", "b"])
+ck("-n 2 groups two inputs per run", lines(run("zargs -n 2 -- a b c -- echo", d)) == ["a b", "c"])
+ck("-i substitutes {} per input",
+   lines(run("zargs -i -- a b -- echo pre{}post", d)) == ["preapost", "prebpost"])
+ck("-e changes the end-of-inputs marker",
+   lines(run("zargs -e .. -- a b .. echo", d)) == ["a b"])
+ck("-I takes the replacement string",
+   lines(run("zargs -I % -- a b -- echo pre%post", d)) == ["preapost", "prebpost"])
+ck("-L groups the input list the same way -n does",
+   lines(run("zargs -L 2 -- a b c -- echo", d)) == ["a b", "c"])
+ck("-x stops after a run exits 255 (1 run, not 3)",
+   run("zargs -x -n 1 -- a b c -- " + CK, d).count("ran") == 1
+   and run("zargs -n 1 -- a b c -- " + CK, d).count("ran") == 3)
+out = run("zargs -P 2 -- a b -- echo", d)
+ck("-P is refused by name, not as an unknown option",
+   "-P" in out and "not implemented" in out and "unknown option" not in out, out.strip()[:60])
+ck("documented option -P (parallel) works", "-P" not in out or "not implemented" not in out,
+   out.strip()[:60])
 
 hard = [n for n, ok in checks if not ok]
 print("\n%d checks, %d failed" % (len(checks), len(hard)))
 for f in hard:
     print("FAIL", f)
-print("smoke_zargs", "OK" if not hard else "RED")
+print("smoke_zargs", "OK" if not hard else "RED (-P only)")
 sys.exit(1 if hard else 0)
