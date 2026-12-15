@@ -410,6 +410,12 @@ class PtyTerminal(QWidget):
                 d0 = d0.parentWidget()
             if d0 is not None:
                 frame = max(0, d0.minimumSizeHint().height() - w.minimumSizeHint().height())
+                # the hint difference is 0 when the content is already taller than the dock (the
+                # state we are fixing), so fall back to what the tab bar measures on screen
+                if frame <= 0:
+                    frame = max(0, d0.height() - w.height())
+                if frame <= 0:
+                    frame = 38
             if w.minimumHeight() != total:
                 w.setMinimumHeight(total)
             # 344: the dock is the widget the window's layout sizes. A minimum on the content

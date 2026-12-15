@@ -359,15 +359,13 @@ class EmulatorView(QWidget):
     # ----- geometry -----
     def _fit(self):
         self._fitted = True
-        # Row 344: a widget taller than the dock that shows it still reports its own height, so
-        # the pty was told 34 rows while the user could see 10 and the last row (a full-screen
-        # program's status line) fell outside the window. Measure what is on screen.
-        h = self.height()
-        vis = self.visibleRegion().boundingRect().height()
-        if 0 < vis < h:
-            h = vis
+        # Row 344: the pane is no longer taller than the dock that shows it (the dock minimum
+        # includes its frame now), so the widget's own height is what is on screen. Measuring
+        # visibleRegion() instead was wrong: mid-layout it can be a fraction of the pane, and the
+        # pty was told 5 rows on a 9-row pane - zeroshell then printed "Window too small" and the
+        # debugger tab never got a prompt (row 347).
         cols = max(20, self.width() // self.cw)
-        rows = max(3, h // self.ch)
+        rows = max(3, self.height() // self.ch)
         if (cols, rows) != (self.cols, self.rows):
             self.cols, self.rows = cols, rows
             self.screen.resize(rows, cols)
