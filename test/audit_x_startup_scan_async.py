@@ -73,9 +73,22 @@ try:
        "%d of %d" % (panel.tree.topLevelItemCount(), min(FILES, CAP)))
     ck("notes" in panel.count.text() or "الملاحظات" in panel.count.text(),
        "and the count replaces the scanning message", repr(panel.count.text()))
+    # The worker finishing is a different event from the list filling: the scan walks 20000
+    # files and stops collecting at 2000 hits, so on a slow or cold machine it is still
+    # running when the last item lands. Asserting "already finished" made this check depend
+    # on the machine - it failed here and passed on the CI runner at the same commit (15 Dec
+    # 08:55). Wait for it, with a deadline, and fail only if it never finishes.
     _w = getattr(panel, "_worker", None)
-    ck(_w is not None and not _w.isRunning(),
-       "the worker is finished, not left running behind the window")
+    _dl = time.time() + 120
+    while _w is not None and _w.isRunning() and time.time() < _dl:
+        app.processEvents()
+        time.sleep(0.02)
+    # A finished worker is cleared to None by the panel, so "no worker left" is the real
+    # condition: demanding a non-running object still attached failed on a machine where the
+    # scan finished fast, and passed on one where it had not (15 Dec 08:55).
+    ck(_w is None or not _w.isRunning(),
+       "no scan worker is left running behind the window",
+       "worker=%r" % (_w,))
 
     print("%d checks, %d failed" % (n, bad))
     sys.exit(1 if bad else 0)
