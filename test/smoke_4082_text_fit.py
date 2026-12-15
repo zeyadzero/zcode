@@ -21,6 +21,10 @@ import os, sys, time
 # the first thing the child says: on the runner it exited 1 with empty stdout and stderr, and an
 # empty log cannot tell "never started" from "died before its first check" (run 49416157001)
 print("CHILD START", sys.version.split()[0], os.environ.get("QT_QPA_PLATFORM"), flush=True)
+# a C-level crash (Qt, VTE) prints nothing on stderr and leaves only the exit code: faulthandler
+# writes the stack of whatever kills it, signal or segfault
+import faulthandler as _fh
+_fh.enable()
 sys.path.insert(0, %r)
 from PyQt5.QtWidgets import (QWidget, QComboBox, QStyle, QApplication, QTreeWidget, QTableWidget, QTreeView, QMenu, QAbstractButton, QAbstractScrollArea, QLabel, QTabBar)
 from PyQt5.QtCore import Qt
@@ -43,13 +47,21 @@ def _hook(t, v, tb):
         pass
     _QT_ERRORS.append("".join(_tb.format_exception_only(t, v)).strip()[:120] + where)
 sys.excepthook = _hook
+def _mark(m):
+    print("MARK " + m, flush=True)
+_mark("qt imported")
 app = QApplication([])
+_mark("qapplication")
 from zcode import i18n, theme
 theme.set_current("Z Light"); app.setStyleSheet(theme.qss("Z Light"))
+_mark("theme")
 from zcode.mainwindow import MainWindow
+_mark("mainwindow imported")
 
 w = MainWindow(); w.resize(1400, 900)
+_mark("window built")
 w.show(); app.processEvents()
+_mark("window shown")
 
 bad = []
 checked = 0
