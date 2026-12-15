@@ -1641,7 +1641,7 @@ class QueryTab(QWidget):
             total += len(rows)
             if self._last == ([], []) and cols:
                 self._last = (cols, rows)
-        self.count.setText(msg or (T("%d rows | الصفوف: %d") % total))
+        self.count.setText(msg or (T("%d rows | %d صف") % total))
 
     def show_result(self, cols, rows, msg):
         self._last = (cols, rows)

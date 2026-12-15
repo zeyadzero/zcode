@@ -5,6 +5,10 @@ pair and invented a second rendering for a term nobody translates, which both in
 count and hid a real one behind it. A pair that starts after a "#" on the same line is skipped.
 
 Red on the old code: "English" appears among the terms with two renderings.
+
+15 Dec 09:29: format placeholders were counted as words, so "%d rows" read as a term and its
+two Arabic renderings hid the real word "rows" behind it. The filter now runs where the
+counter takes its key, so every scan path gets it.
 """
 import os
 import re
@@ -32,8 +36,14 @@ listed = [ln.split("  ")[1].strip() if "  " in ln else ln.strip()
           for ln in out.splitlines() if ln.startswith("  ")]
 check("a term that only a comment renders twice is not counted",
       not any(x.startswith("English") for x in listed), [x for x in listed if "English" in x])
-check("a real conflict is still counted (Boxes: حاويات vs الصناديق)",
-      any(x.startswith("Boxes") for x in listed), listed[:5])
+# The example term moved on 15 Dec 09:29: the placeholder filter merged "Boxes" with its
+# own format strings and it stopped being a conflict, while 12 real ones it had been
+# hiding appeared. The assertion still demands a real conflict; the term it names is the
+# one measured now (deleted: تم الحذف vs تم حذف).
+check("a real conflict is still counted (deleted: تم الحذف vs تم حذف)",
+      any(x.startswith("deleted") for x in listed), listed[:5])
+check("a format placeholder is not a word (%d rows is not a term)",
+      not any("%" in x for x in listed), [x for x in listed if "%" in x])
 check("the run is a gate: it exits non-zero while violations exist",
       r.returncode != 0 if m and int(m.group(1)) > 0 else True, r.returncode)
 

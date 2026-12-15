@@ -96,7 +96,7 @@ class TodoPanel(QWidget):
             return
         self._root = root
         self.tree.clear()
-        set_textT(self.count, "scanning... | بيفحص...")
+        set_textT(self.count, "scanning... | جارٍ الفحص...")
         w = _ScanWorker(root, self)
         w.done.connect(self._fill)
         w.finished.connect(self._scan_finished)

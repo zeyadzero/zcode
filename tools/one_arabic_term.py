@@ -54,6 +54,7 @@ def _joined(text):
 def _pairs_in(block, name, lineno, by_en):
     for _m in PAIR.finditer(block):
         en, ar = _m.group(1).strip(), _m.group(2).strip()
+        ar = _no_placeholders(ar)
         if "|" in en or "|" in ar:
             continue
         if not en or not ar or not re.search(r"[\u0600-\u06FF]", ar):
@@ -61,7 +62,24 @@ def _pairs_in(block, name, lineno, by_en):
         by_en[en][ar].append("%s:%d" % (name, lineno))
 
 
-by_en = defaultdict(lambda: defaultdict(list))
+# Format placeholders are not words: "%d rows" and "rows" are one term, and a check that
+# treats "%d" as a word reports a conflict that does not exist while hiding the real word.
+# Normalizing happens once, where the counter takes its key, not at each comparison, so a
+# new scan path cannot walk around it (measured 15 Dec 09:29: with the filter only at the
+# comparison, the report still keyed the term as "%d rows").
+_PLACEHOLDER = re.compile(r"%\([^)]*\)[sdrf]|%[sdrf]|\{\}")
+
+
+def _no_placeholders(text):
+    return " ".join(_PLACEHOLDER.sub(" ", text).split())
+
+
+class _ByTerm(defaultdict):
+    def __getitem__(self, key):
+        return defaultdict.__getitem__(self, _no_placeholders(key))
+
+
+by_en = _ByTerm(lambda: defaultdict(list))
 for name in sorted(os.listdir(SRC)):
     if not name.endswith(".py"):
         continue
@@ -87,6 +105,7 @@ for name in sorted(os.listdir(SRC)):
             if "#" in line[: _m.start()]:
                 continue
             en, ar = _m.group(1).strip(), _m.group(2).strip()
+            ar = _no_placeholders(ar)
             # a "|" inside either side is not a pair boundary: those lines are format
             # strings with several placeholders, and counting them invents duplicates
             if "|" in en or "|" in ar:
