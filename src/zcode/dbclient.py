@@ -2735,7 +2735,17 @@ class _ConnLabel(QLabel):
     # at full resolution read «الاتصالات» as a different word. One point more and a little
     # letter spacing is enough for the letters to separate: measured 65 px wide before,
     # 75 px after, and the ink height 21 px -> 23 px.
-    EXTRA_PT = 1.0
+    #
+    # 15 Dec, row 334: that "+1 point" was measured against whatever font the label
+    # inherited, and the inherited font is not the same everywhere. Measured on the real
+    # display: the app font is 9 pt, so the label came out at 10 pt and the ink was
+    # 57 x 17 px again - the same illegibility row 251 was opened about. Under the
+    # offscreen platform the app font is 12 pt, so the same code gave 13 pt / 73 x 22 and
+    # every check passed. The size is now absolute, so the label reads the same on every
+    # platform: at 13 pt with 0.6 px tracking the ink is 73 x 22 px on xcb and offscreen
+    # alike (measured both). A bold 11 pt reaches the same width but only 18 px high, and
+    # size +2 with tracking reaches 72 x 21 - both short of the height the Arabic needs.
+    ABS_PT = 13.0
     TRACKING = 0.6
 
     def __init__(self, text):
@@ -2743,7 +2753,7 @@ class _ConnLabel(QLabel):
         self.setAlignment(Qt.AlignLeading | Qt.AlignVCenter)
         if os.environ.get("CONNLABEL_MUTATION") != "old":
             f = self.font()
-            f.setPointSizeF(f.pointSizeF() + self.EXTRA_PT)
+            f.setPointSizeF(self.ABS_PT)
             f.setLetterSpacing(QFont.AbsoluteSpacing, self.TRACKING)
             self.setFont(f)
         self._conn_inset()
