@@ -85,7 +85,12 @@ mw.show()
 for _ in range(40):
     app.processEvents()
 pm = mw.pin_mgr
-key = pm.key_of(mw.notes_vault)
+# The key belongs to the page the strip holds, not to the inner widget: the tab wraps the page
+# in a QScrollArea, and key_of(mw.notes_vault) reads the page's own class (measured 15 Dec
+# 09:23: 'VaultPage'). Resolve it through the strip, which is what the pin manager does.
+_ni = next((i for i in range(pm.tabs.count())
+            if pm.key_of(pm.tabs.widget(i)) == "notes_vault"), -1)
+key = pm.key_of(pm.tabs.widget(_ni)) if _ni >= 0 else pm.key_of(mw.notes_vault)
 print("   notes key: %r" % key)
 pm.pin(key, "Notes")
 nwin = pm.open_window(key)
@@ -93,7 +98,12 @@ for _ in range(40):
     app.processEvents()
 check("234 the notes tool really opens in its own window", type(nwin).__name__ if nwin else None, "ToolWindow")
 if nwin is not None:
-    eds = nwin.findChildren(QPlainTextEdit)
+    # the notes editor is a QTextEdit (vaultui._NoteEditor: "A QTextEdit, not a
+    # QPlainTextEdit, because a plain editor lays the line out without the shaping Arabic
+    # needs"). Asking for QPlainTextEdit found nothing in a window that was not empty
+    # (measured 15 Dec 09:24).
+    from PyQt5.QtWidgets import QTextEdit as _QTE
+    eds = nwin.findChildren(QPlainTextEdit) or nwin.findChildren(_QTE)
     check("234 the popped-out notes window has an editor in it", len(eds) >= 1, True)
     check("234 and that editor starts left-to-right", [e.layoutDirection() for e in eds], [Qt.LeftToRight] * len(eds))
     i18n.apply_direction(nwin, "ar")
