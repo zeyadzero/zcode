@@ -1,0 +1,39 @@
+# -*- coding: utf-8 -*-
+"""3.92.40: the terminal does not answer a cursor-position query.
+
+Measured 15 Dec on Rocky 9.9: zeroshell 1.21.272 asks ESC[6n while it starts, and the
+emulator's pyte answer (ESC[<row>;1R) is read by the shell as "the window is smaller than
+it is" - it paints "Window too small" on an 8-row pane. With no answer the prompt draws
+normally, so the reply is not sent.
+
+Red on the code before the fix: the answer goes out.
+"""
+import os
+import sys
+import time
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "src"))
+
+from PyQt5.QtWidgets import QApplication
+app = QApplication(sys.argv[:1])
+from zcode.emulator import EmulatorView
+
+v = EmulatorView()
+v.resize(1100, 420)
+v.show()
+sent = []
+v.send.connect(lambda d: sent.append(bytes(d)))
+
+v.feed_bytes(b"\x1b[6n")    # the query zeroshell sends while it starts
+end = time.time() + 0.6
+while time.time() < end:
+    app.processEvents()
+    time.sleep(0.02)
+
+print("bytes sent to the program after ESC[6n:", sent)
+if any(b"\x1b[" in b and b"R" in b for b in sent):
+    print("FAIL: the emulator answered the cursor query: %r" % (sent,))
+    raise SystemExit(1)
+print("PASS: no cursor reply was sent")

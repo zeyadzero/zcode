@@ -542,9 +542,17 @@ class PtyTerminal(QWidget):
         if t is None:
             t = QTimer(self)
             t.setSingleShot(True)
-            t.timeout.connect(self._flush_pending_spawn)
+            t.timeout.connect(self._on_settled)
             self._settle_timer = t
         t.start(150)
+
+    def _on_settled(self):
+        """The dock stopped moving: from here on its size is the user's size."""
+        self._size_locked = True
+        if getattr(self, "_pending_conpty", None) is not None:
+            self._flush_pending_spawn()
+        else:
+            self._resize_pty()
 
     def _flush_pending_spawn(self):
         pend = getattr(self, "_pending_conpty", None)
@@ -640,6 +648,13 @@ class PtyTerminal(QWidget):
         if self.master_fd is None:
             if getattr(self, "_pending_conpty", None) is not None:
                 self._arm_settle_timer()
+            return
+        if not getattr(self, "_size_locked", False):
+            # 3.92.40: while the dock is being laid out its height passes through values the
+            # user never sees (~3 rows). zeroshell renders "Window too small" at one of them
+            # and does not recover when the pane grows back (measured: 3 -> 8 and 3 -> 9 both
+            # stay). The size is only pushed once the height has settled.
+            self._arm_settle_timer()
             return
         cols, rows = self.view.cols, self.view.rows
         if (cols, rows) == self._last_size:
