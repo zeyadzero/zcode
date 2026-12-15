@@ -2884,6 +2884,14 @@ class DBPanel(QWidget):
         self.status = QLabel("انقر مرتين على اتصال | double-click a connection")
         self.status.setWordWrap(True)
         rl.addWidget(self.status)
+        # 15 Dec, row 337: in a popped-out window the user can drag the panel down to
+        # 430 px. Measured there: the tree keeps its 230 px minimum, the splitter gave the
+        # right pane what was left, and the empty-state message collapsed into a 104 px
+        # column with one letter per line (603 px tall). The right pane now has a floor of
+        # its own, so the splitter cannot squeeze it below a readable column: the window's
+        # own minimum grows instead (measured: 470 px wide -> the label is 240 px and the
+        # message reads as a paragraph, not a column).
+        right.setMinimumWidth(240)
         split.addWidget(right)
         split.setStretchFactor(1, 1)
         self.split = split

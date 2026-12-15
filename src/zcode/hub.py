@@ -270,6 +270,13 @@ def pop_out_page(host, page, win_title=None, maximize=True):
     title = tw.tabText(idx)
     tw.removeTab(idx)
     win = PageWindow(host, target, tw, idx, title, win_title, maximize, owner=page)
+    # Row 337: a popped window could be dragged narrower than the page inside it needs,
+    # so the page's own layout collapsed (the Data panel's empty state became a 104 px
+    # column of single letters). The window now carries the page's minimum width, capped
+    # at 640 px so a page that asks for more cannot make its window unshrinkable.
+    _hint = target.minimumSizeHint().width()
+    if _hint > 0:
+        win.setMinimumWidth(max(win.minimumWidth(), min(_hint, 640)))
     reg[id(page)] = win
     # Row 221: the popped window owns its strips from the first paint, so it fills their
     # background the same way apply_language does for the strips inside the main window.
