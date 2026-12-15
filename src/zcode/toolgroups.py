@@ -296,7 +296,7 @@ class ToolGroups(QWidget):
             # label is the name the key has to be built from, so it never depends on the width.
             name = full or painted or self.tabs.tabToolTip(i) or ""
         if not name:
-            name = getattr(w, "objectName", "") or type(w).__name__
+            name = (w.objectName() if hasattr(w, "objectName") else "") or type(w).__name__
         return "t:" + name
 
     def _default_entries(self):

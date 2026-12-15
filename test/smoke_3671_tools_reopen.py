@@ -16,6 +16,7 @@ check("tools listed (%d)" % len(titles), len(titles) > 30)
 def present():
     return sorted(t for t, _tb, _wd, _d in w.hub_collect())
 base = present()
+n0 = w.tools_tabs.count()          # row 324: the strip must have the same number after
 bad = []
 for t in titles:
 
@@ -35,6 +36,12 @@ for t in titles:
     w.detach_tool(t); app.processEvents(); w._detached[t].close(); app.processEvents()
     if present() != base: bad.append(("again", t))
 check("no tool lost via X / re-dock / repeat: %s" % bad[:3], not bad)
+# Row 324: the strip must not grow. redock() used to add a second tab for the same page
+# whenever indexOf() said -1 (26 times in this test, 58 -> 83 tabs), and Qt then segfaulted
+# inside setCurrentIndex. A check that only looks for "no crash" would pass with the tool
+# listed twice, so the count itself is the guard.
+check("the tool strip still has %d tabs after the detach/re-dock cycles (no duplicate pages)"
+      % n0, w.tools_tabs.count() == n0)
 # detach several at once, close in a different order
 few = titles[3:8]
 for t in few: w.detach_tool(t)

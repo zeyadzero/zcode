@@ -449,10 +449,29 @@ class HubHost:
             win.deleteLater()
             return
         if tabs is not None:
+            # Never a silent fallback here (row 324): the old `if indexOf < 0: addTab(...)` added
+            # a SECOND tab for the same page 26 times in smoke_3671_tools_reopen - the strip
+            # grew from 58 to 83 and Qt finally segfaulted inside setCurrentIndex. The page is
+            # taken out of any tab that already holds it, put back at its saved index, and if
+            # that still leaves it out of the strip the run stops and says which tool it was.
+            _idx_of = getattr(tabs, "page_index", None) or tabs.indexOf
+            already = _idx_of(widget)
+            if already >= 0:
+                tabs.removeTab(already)
             tabs.insertTab(min(idx, tabs.count()), widget, title)
             tabs.setCurrentWidget(widget)
-            if tabs.indexOf(widget) < 0:      # R56: never lose the tool
-                tabs.addTab(widget, title)
+            if _idx_of(widget) < 0:
+                # The placeholder is swapped for the real panel the moment its tab is shown
+                # (mainwindow._materialize_tool_tab), so the object we handed in can be gone by
+                # now while the tool itself is right there - measured 15 Dec 05:09: the tab held
+                # [QScrollArea, QScrollArea, SSHPanel] and `widget` was the placeholder that
+                # SSHPanel replaced. What has to hold is that the tab has a page at the index we
+                # put it in; an empty one is a real failure and says which tool it was.
+                at = min(idx, tabs.count() - 1)
+                if at < 0 or tabs.widget(at) is None:
+                    raise RuntimeError(
+                        "redock(%r): the tool strip has no page at index %d after insertTab "
+                        "(%d tabs)" % (title, at, tabs.count()))
         elif dock is not None:
             dock.setWidget(widget)
             dock.show()
