@@ -372,6 +372,18 @@ class PinManager:
                     w.show(); w.raise_(); w.activateWindow()
                     return w
             return None
+        # A tool's page is built the first time its tab is shown (mainwindow.
+        # _materialize_tool_tab). Popping out a tool that had never been opened put the lazy
+        # placeholder in the new window, so the user got an empty panel (measured 15 Dec
+        # 09:24: 0 editors in the notes window). Materialise it the way clicking the tab does,
+        # then re-resolve: the swap replaces the tab's widget, so the index can move.
+        try:
+            self.main._materialize_tool_tab(i)
+        except Exception:
+            pass
+        _j = self._find_index(key)
+        if _j >= 0:
+            i = _j
         title = title or next((p["title"] for p in self.pins if p["key"] == key), self.tabs.tabText(i))
         page, icon = self.tabs.widget(i), self.tabs.tabIcon(i)
         self.tabs.removeTab(i)
