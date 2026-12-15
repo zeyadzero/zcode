@@ -25,6 +25,7 @@ Release:        1%{?dist}
 Summary:        Z Code - native DevOps IDE
 License:        Proprietary
 Packager:       Eng. Zeyad Hossam <zeyadzero250@gmail.com>
+Source0:        z-code-%{version}.tar.gz
 BuildArch:      noarch
 Requires:       python3 >= 3.8, python3-qt5, python3-qscintilla-qt5, python3-PyYAML, python3-qt5-webengine, openssl, openssh-clients
 
