@@ -196,7 +196,9 @@ class PtyTerminal(QWidget):
         # second, so a program started inside the tab still gets the reply it may wait for.
         self.view.suppress_cursor_reply = (shell == "zeroshell")
         if self.view.suppress_cursor_reply:
-            from PyQt5.QtCore import QTimer
+            # QTimer is imported at module level; a local import here made it local to
+            # __init__ and broke every non-zeroshell tab with UnboundLocalError (caught by
+            # the vim-tab probe, 13:08).
             QTimer.singleShot(1200, self._allow_cursor_reply)
         self.view.send.connect(self.write)
         self.view.resized.connect(lambda c, r: self._resize_pty())

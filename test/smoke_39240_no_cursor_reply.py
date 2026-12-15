@@ -59,7 +59,13 @@ print("PASS: an ordinary tab still answers")
 # (vim, less, an ssh client) still gets the answer it may be waiting for
 from zcode.terminal import PtyTerminal
 t = PtyTerminal(shell="zeroshell", shell_path="/bin/true")
+# and a tab that is not zeroshell still constructs (a local QTimer import broke this once)
+other = PtyTerminal(shell="bash", shell_path="/bin/bash")
+print("bash tab suppress flag:", other.view.suppress_cursor_reply)
 print("zeroshell tab suppresses the reply at start:", t.view.suppress_cursor_reply)
+if other.view.suppress_cursor_reply:
+    print("FAIL: a bash tab silenced the cursor reply")
+    raise SystemExit(1)
 if not t.view.suppress_cursor_reply:
     print("FAIL: a zeroshell tab answers during startup")
     raise SystemExit(1)
