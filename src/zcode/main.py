@@ -54,6 +54,27 @@ def _report(app, title, text):
         pass
 
 
+def _missing_text(missing):
+    """Row 345: name the package that is actually missing, and the command that installs it.
+
+    The old text said the components "are part of the Z Code package" and told the user to
+    reinstall. QScintilla is not bundled - it is Depends: python3-pyqt5.qsci - so a machine
+    installed without dependencies sent the user round the same loop on every reinstall.
+    """
+    lines = []
+    for what, apt, dnf in missing:
+        lines.append("  %s\n    Debian/Ubuntu:  sudo apt install %s\n    Fedora/RHEL:    sudo dnf install %s"
+                     % (what, apt, dnf))
+    return ("Missing components: %s\n\n"
+            "They are not bundled with Z Code. They are separate packages, and installing Z Code "
+            "again will not bring them. Install them with your package manager, then start Z Code "
+            "again:\n\n%s\n\n"
+            "If Z Code came from a package and something was left half-installed, this finishes it:\n"
+            "    Debian/Ubuntu:  sudo apt install -f\n"
+            "    Fedora/RHEL:    sudo dnf install --setopt=install_weak_deps=False -f"
+            % (", ".join(m[0] for m in missing), "\n".join(lines)))
+
+
 def _preflight(app):
     import importlib
     missing = []
@@ -63,8 +84,7 @@ def _preflight(app):
         except ImportError:
             missing.append((what, apt, dnf))
     if missing:
-        _report(app, "Z Code can't start", "Missing components: %s\n\nThey are part of the Z Code package. Reinstall Z Code (the installer brings them) and start it again." % (
-            ", ".join(m[0] for m in missing)))
+        _report(app, "Z Code can't start", _missing_text(missing))
         return False
     return True
 
