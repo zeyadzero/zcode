@@ -7,6 +7,16 @@ if git rev-parse --git-dir >/dev/null 2>&1; then python3 test/sweep_lint.py "$(g
 # to hardcode it, so a tree at 3.92.8 still produced a package stamped 3.92.6 (main, 10 Dec 08:03)
 VER=$(python3 -c "import re,sys;print(re.search(r'CURRENT_VERSION = \"([0-9.]+)\"', open('src/zcode/mainwindow.py',encoding='utf-8').read()).group(1))")
 PKG=z-code_${VER}_all
+# 3.92.39: the same commit must give the same sha256. Without a fixed epoch every build
+# stamped the archive with "now", so the deb that was measured and the deb that was shipped
+# could never be proved to be the same bytes (two builds of 6f3e60e4 differed by 8 bytes and
+# by their whole sha256). The epoch is the commit time and every payload mtime is set to it,
+# so the archive carries no build clock at all.
+if [ -z "${SOURCE_DATE_EPOCH:-}" ]; then
+  SOURCE_DATE_EPOCH=$(git log -1 --format=%ct 2>/dev/null || echo 0)
+fi
+export SOURCE_DATE_EPOCH
+echo "SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH"
 rm -rf dist/$PKG dist/$PKG.deb
 mkdir -p dist/$PKG/DEBIAN dist/$PKG/opt/z-code dist/$PKG/usr/bin \
   dist/$PKG/usr/share/applications \
@@ -167,6 +177,8 @@ sed -i "s/@VER@/$VER/" dist/$PKG/DEBIAN/control
 # worse than a slightly larger one. Content is identical; the package is still xz.
 # 3.92.12: without --root-owner-group every entry in the archive belongs to the build
 # user (uid 1000), so an installed copy is owned by a normal account (row 265).
+# every mtime in the payload comes from the commit, never from the clock
+find dist/$PKG -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} + 2>/dev/null || true
 dpkg-deb -Zxz -z3 --root-owner-group --build dist/$PKG
 OUTDIR="${ZCODE_OUT:-dist}"; mkdir -p "$OUTDIR"; [ "$OUTDIR/$PKG.deb" -ef "dist/$PKG.deb" ] || mv dist/$PKG.deb "$OUTDIR/$PKG.deb"
 bash "$(dirname "$0")/test/check_maintainer.sh" "$OUTDIR/$PKG.deb" || { echo "BUILD FAILED: maintainer email missing"; exit 1; }

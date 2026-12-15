@@ -6,6 +6,16 @@
 set -e
 cd "$(dirname "$0")"
 VER=$(python3 -c 'import re;print(re.search(r"CURRENT_VERSION\s*=\s*\"([^\"]+)\"", open("src/zcode/mainwindow.py", encoding="utf-8").read()).group(1))')
+# 3.92.39: same commit, same bytes. rpmbuild stamps BuildTime and the payload mtimes with the
+# clock, so two builds of one commit produced two different packages and there was no way to
+# prove the .rpm that was measured is the .rpm that was shipped. The epoch is the commit time,
+# and rpm is told to use it for the build time and to clamp every mtime to it.
+if [ -z "${SOURCE_DATE_EPOCH:-}" ]; then
+  SOURCE_DATE_EPOCH=$(git log -1 --format=%ct 2>/dev/null || echo 0)
+fi
+export SOURCE_DATE_EPOCH
+echo "SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH"
+
 [ -n "$VER" ] || { echo "could not read CURRENT_VERSION from src/zcode/mainwindow.py" >&2; exit 1; }
 TOP=$(pwd)/dist/rpmbuild
 rm -rf "$TOP"
@@ -161,7 +171,11 @@ if ! command -v rpmbuild >/dev/null 2>&1; then
   echo "rpmbuild is not installed, so no .rpm was built. Install it (dnf install rpm-build, or apt install rpm) and run this again." >&2
   exit 2
 fi
-rpmbuild --define "_topdir $TOP" -bb "$TOP/SPECS/z-code.spec"
+rpmbuild --define "_topdir $TOP" \
+  --define "_buildhost z-code" \
+  --define "use_source_date_epoch_as_buildtime 1" \
+  --define "clamp_mtime_to_source_date_epoch 1" \
+  -bb "$TOP/SPECS/z-code.spec"
 mkdir -p "${ZCODE_OUT:-dist}"
 find "$TOP/RPMS" -name "*.rpm" -exec cp {} "${ZCODE_OUT:-dist}/" \;
 echo BUILT: $(find "$TOP/RPMS" -name "*.rpm")
