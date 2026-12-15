@@ -774,6 +774,9 @@ def drop_user(backend, user, host=None):
         return
     if kind == "PostgreSQL":
         try:
+            _record_irreversible("role %s | الدور %s" % (user, user),
+                                 "الدور اتشال ومعاه صلاحياته، ومفيش طريق رجوع | "
+                                 "the role was dropped with its grants and cannot be restored")
             dbundo.run(backend, "DROP ROLE %s" % qident(kind, user))
         except Exception:
             # the role still holds privileges: strip the public-schema ones,
@@ -785,6 +788,9 @@ def drop_user(backend, user, host=None):
                     backend.execute(stmt % qident(kind, user))
                 except Exception:
                     pass
+            _record_irreversible("role %s | الدور %s" % (user, user),
+                                 "الدور اتشال ومعاه صلاحياته، ومفيش طريق رجوع | "
+                                 "the role was dropped with its grants and cannot be restored")
             dbundo.run(backend, "DROP ROLE %s" % qident(kind, user))
         return
     if kind == "SQL Server":
@@ -1371,6 +1377,11 @@ def view_apply(backend, name, sql, old_sql=None):
                 raise
             # PostgreSQL: OR REPLACE cannot drop or retype columns - fall
             # back to DROP + CREATE, restoring the old view on failure
+            if old_sql:
+                _journal({"what": "view %s | عرض %s" % (name, name), "inverse": [old_sql]})
+            else:
+                _record_irreversible("view %s | عرض %s" % (name, name),
+                                     "the view is being replaced and its old text was not read")
             dbundo.run(backend, "DROP VIEW IF EXISTS %s" % qtable(kind, name))
             try:
                 backend.execute(sql.replace("CREATE OR REPLACE VIEW", "CREATE VIEW", 1))
@@ -1383,6 +1394,11 @@ def view_apply(backend, name, sql, old_sql=None):
                         pass
                 raise
             return
+    if old_sql:
+        _journal({"what": "view %s | عرض %s" % (name, name), "inverse": [old_sql]})
+    else:
+        _record_irreversible("view %s | عرض %s" % (name, name),
+                             "the view is being replaced and its old text was not read")
     dbundo.run(backend, "DROP VIEW IF EXISTS %s" % qtable(kind, name))
     try:
         backend.execute(sql)
@@ -1456,7 +1472,14 @@ def undo_last_drop(backend):
 def view_drop(backend, name):
     kind = backend.kind
     if kind in ("SQLite", "MySQL", "PostgreSQL", "SQL Server"):
-        _record_drop(backend, "view %s | عرض %s" % (name, name), "SHOW CREATE VIEW %s" % qtable(kind, name))
+        what = "view %s | عرض %s" % (name, name)
+        if not _record_drop(backend, what, "SHOW CREATE VIEW %s" % qtable(kind, name)):
+            # SHOW CREATE VIEW is MySQL's syntax; on PostgreSQL it fails and the view's text
+            # cannot be read that way. The drop still has to happen - but it must leave a
+            # journal line, or dbundo.run refuses it and the user cannot drop a view at all
+            # (run 49483459343, 15 Dec 09:11: DROP VIEW raised "no journal line recorded").
+            _record_irreversible(what, "تعذّر قراءة تعريف العرض، فمفيش طريق رجوع | "
+                                       "the view's definition could not be read, so there is no way back")
         dbundo.run(backend, "DROP VIEW IF EXISTS %s" % qtable(kind, name))
         return
     raise RuntimeError("views غير متاحة في %s | views not available for %s" % (kind, kind))
