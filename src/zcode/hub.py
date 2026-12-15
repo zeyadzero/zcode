@@ -298,7 +298,9 @@ class HubHost:
         w = tabs.widget(i)
         bar = tabs.tabBar()
         full = bar.full_text(i) if hasattr(bar, "full_text") else ""
-        return (tabs.tabText(i) or full
+        # the bar's own full label first: the painted label is now elided with an ellipsis
+        # when the strip is narrow (row 329), and "E…" is not a name anything can be found by
+        return (full or tabs.tabText(i)
                 or getattr(w, "zc_tool_name", "") or getattr(w, "zc_lazy_name", ""))
 
     def _tab_index_of_title(self, tabs, title):

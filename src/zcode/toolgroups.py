@@ -286,11 +286,15 @@ class ToolGroups(QWidget):
         # different pages the same key (row 328): the group then listed keys no page answered to
         # and their tabs stayed hidden. The bar's own full label is the name the key was made
         # from in the first place, so the same page always lands on the same key.
-        name = self.tabs.tabText(i) if i >= 0 else ""
-        if not name and i >= 0:
+        name = ""
+        if i >= 0:
             bar = self.tabs.tabBar()
-            if hasattr(bar, "full_text"):
-                name = bar.full_text(i) or ""
+            full = bar.full_text(i) if hasattr(bar, "full_text") else ""
+            painted = self.tabs.tabText(i)
+            # The painted label is not a name: it is elided with an ellipsis when the strip is
+            # narrow (row 329) and it used to be blank in the icon fallback. The bar's own full
+            # label is the name the key has to be built from, so it never depends on the width.
+            name = full or painted or self.tabs.tabToolTip(i) or ""
         if not name:
             name = getattr(w, "objectName", "") or type(w).__name__
         return "t:" + name
