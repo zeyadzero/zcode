@@ -19,6 +19,11 @@ cp assets/z-code.png assets/z-code-48.png "$TOP/SOURCES/z-code-$VER/assets/"
 tar -C "$TOP/SOURCES" -czf "$TOP/SOURCES/z-code-$VER.tar.gz" "z-code-$VER"
 rm -rf "$TOP/SOURCES/z-code-$VER"
 cat > "$TOP/SPECS/z-code.spec" <<SPEC
+# The package ships the codelldb adapter (prebuilt ELF binaries without a build-id note): the
+# debuginfo pass and the strip step stop %install on them. Nothing here is compiled, so there is
+# no debuginfo to extract and nothing to strip (first rpmbuild run, 15 Dec 11:34).
+%global debug_package %{nil}
+%global __os_install_post %{nil}
 Name:           z-code
 Version:        $VER
 Release:        1%{?dist}
