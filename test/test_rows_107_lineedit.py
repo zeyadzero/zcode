@@ -11,6 +11,7 @@ stops matching, so the test goes red on its own.
     python3 test/test_rows_107_lineedit.py
 """
 import fcntl
+import io
 import os
 import pty
 import re
@@ -23,9 +24,20 @@ import termios
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SHELL = os.environ.get("ZEROSHELL") or os.path.join(
-    ROOT, "dist", "z-code_3.92.17_all", "usr", "lib", "zcode",
-    "vendor", "zeroshell", "zeroshell.py")
+def _packaged_shell():
+    """The shell inside whatever package is in dist/, not a version typed into this file.
+
+    The old path named 3.92.17, so the test looked for a directory that stops existing the
+    moment the version moves, and every check failed with 'can't open file'.
+    """
+    import glob
+    hits = sorted(glob.glob(os.path.join(
+        ROOT, "dist", "z-code_*_all", "usr", "lib", "zcode", "vendor", "zeroshell",
+        "zeroshell.py")))
+    return hits[-1] if hits else ""
+
+
+SHELL = os.environ.get("ZEROSHELL") or _packaged_shell()
 ANSI = re.compile(r"\x1b\[[0-9;?]*[a-zA-Z]|\x1b\][^\x07]*\x07|\x1b[()][A-B]")
 
 results = []
@@ -90,8 +102,14 @@ class Shell:
 
 sh = Shell()
 banner = sh.banner + sh.read(1.5)
-check("the bundled shell starts and names its version",
-      "zeroshell" in banner.lower() and "1.21.11" in banner, repr(banner[:80]))
+# the version comes out of the shipped file, not out of this test: 1.21.11 was typed here and
+# stopped being true when the vendored shell moved on
+import re as _re
+_src = io.open(SHELL, encoding="utf-8").read() if os.path.exists(SHELL) else ""
+_m = _re.search(r'VERSION = "([0-9.]+)"', _src)
+_want = _m.group(1) if _m else ""
+check("the bundled shell starts and names its version (%s)" % _want,
+      "zeroshell" in banner.lower() and bool(_want) and _want in banner, repr(banner[:80]))
 
 # --- Tab completes a command -------------------------------------------------
 out = sh.keys("ec", 0.3)
