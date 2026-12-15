@@ -35,30 +35,42 @@ SITES = [
     ("debugpanel.py", 'T("  (exit %s) |  (كود الخروج %s)" % (code, code))', "  (exit %s) |  (كود الخروج %s)", ["exit"]),
     ("busy.py", 'T(" (exit %s): %s |  (كود %s): %s" % (rc, nm, rc, nm))', " (exit %s): %s |  (كود %s): %s", ["exit"]),
     ("mainwindow.py", 'T("diff: | فرق: ")', "diff: | فرق: ", ["diff"]),
-    ("linkpanel.py", 'T("image: | الصورة: ")', "image: | الصورة: ", ["image"]),
-    ("linkpanel.py", 'T("status: | الحالة: ")', "status: | الحالة: ", ["status"]),
-    ("linkpanel.py", 'T("ports: | المنافذ: ")', "ports: | المنافذ: ", ["ports"]),
-    ("linkpanel.py", 'T("nets: | الشبكات: ")', "nets: | الشبكات: ", ["nets"]),
-    ("linkpanel.py", 'T("cpu: | المعالج: ")', "cpu: | المعالج: ", ["cpu"]),
-    ("linkpanel.py", 'T("mem: | الذاكرة: ")', "mem: | الذاكرة: ", ["mem"]),
-    ("linkpanel.py", 'T("driver: | السواقة: ")', "driver: | السواقة: ", ["driver"]),
+    ("linkpanel.py", '_t("image: | الصورة: ")', "image: | الصورة: ", ["image"]),
+    ("linkpanel.py", '_t("status: | الحالة: ")', "status: | الحالة: ", ["status"]),
+    ("linkpanel.py", '_t("ports: | المنافذ: ")', "ports: | المنافذ: ", ["ports"]),
+    ("linkpanel.py", '_t("nets: | الشبكات: ")', "nets: | الشبكات: ", ["nets"]),
+    ("linkpanel.py", '_t("cpu: | المعالج: ")', "cpu: | المعالج: ", ["cpu"]),
+    ("linkpanel.py", '_t("mem: | الذاكرة: ")', "mem: | الذاكرة: ", ["mem"]),
+    ("linkpanel.py", '_t("driver: | السواقة: ")', "driver: | السواقة: ", ["driver"]),
 ]
 
 SRC = {}
 for rel in {s[0] for s in SITES}:
     SRC[rel] = open(os.path.join(ROOT, "src", "zcode", rel), encoding="utf-8").read()
 
+# linkpanel.py defines its own _t(pair): T there is the translation DICT, not the app's T()
+# function, so T("...") raised TypeError inside show_details (see the docstring on _t). The
+# check is "the label goes through the module's translation helper", and in that module the
+# helper is _t - expecting T( there asked for a call that must not exist (15 Dec 09:07).
 for rel, snippet, pair, words in SITES:
     check("source composes through T: %s %s" % (rel, pair.strip()), snippet in SRC[rel], "missing")
     check("same %%s count on both sides: %r" % pair.strip(),
           pair.split(" | ")[0].count("%s") == pair.split(" | ")[1].count("%s"), pair)
 
 i18n._CURRENT = "en"
+# linkpanel.py defines its own _t(pair): T there is the translation DICT, not the app's T()
+# function, so T("...") raised TypeError inside show_details (see the docstring on _t). The
+# check is "the label goes through the module's translation helper", and in that module the
+# helper is _t - expecting T( there asked for a call that must not exist (15 Dec 09:07).
 for rel, snippet, pair, words in SITES:
     got = T(pair)
     check("en half stays English: %r" % pair.strip(), not AR.search(got), repr(got))
 
 i18n._CURRENT = "ar"
+# linkpanel.py defines its own _t(pair): T there is the translation DICT, not the app's T()
+# function, so T("...") raised TypeError inside show_details (see the docstring on _t). The
+# check is "the label goes through the module's translation helper", and in that module the
+# helper is _t - expecting T( there asked for a call that must not exist (15 Dec 09:07).
 for rel, snippet, pair, words in SITES:
     got = T(pair)
     check("ar half is Arabic: %r" % pair.strip(), bool(AR.search(got)), repr(got))
