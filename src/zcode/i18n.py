@@ -463,12 +463,25 @@ def apply_language_soon(root, lang, app=None, walk_tops=False):
         apply_language(root, lang, app, walk_tops)
 
 
-def apply_language(root, lang, app=None, walk_tops=True):
+def apply_language(root, lang, app=None, walk_tops=True, force=False):
     """Translate root and, when walk_tops, every other open top-level window.
+
+    Row 340: every tool switch asks for this again for the page it is showing, and the
+    walk costs 43 ms a time (measured: retranslate_tree 0.043 s of a 0.13 s group change)
+    even when the language has not changed since the last walk. A widget remembers the
+    language it was last translated into, and a second ask in the same language returns
+    at once. force=True is for the callers that really mean "walk it again" (a freshly
+    built panel that already carries the mark, or a test that changed texts by hand).
 
     At construction time the only other top-level is the splash screen main.py is closing, so
     MainWindow calls with walk_tops=False and the race cannot happen at all. Later calls (a
     language switch) still walk, and every step of the walk is guarded."""
+    if not force and getattr(root, "_zc_lang_done", None) == lang:
+        return root
+    try:
+        root._zc_lang_done = lang
+    except Exception:
+        pass
     global _CURRENT
     _CURRENT = lang
     import time as _time
