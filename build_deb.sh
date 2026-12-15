@@ -180,5 +180,9 @@ if [ "$_bad" -ne 0 ]; then
   exit 1
 fi
 dpkg-deb -e "$OUTDIR/$PKG.deb" /tmp/_ctl_$$ && grep -q "__pycache__" /tmp/_ctl_$$/postinst || { echo "BUILD FAILED: postinst does not clean __pycache__"; exit 1; }
-grep -q "python3 -B" dist/$PKG/usr/lib/zcode/vendor/bin/zterminal || { echo "BUILD FAILED: vendored launcher not python3 -B"; exit 1; }
+# 0.9.322: the launcher is a script that hands over to the launcher beside the program,
+# so the -B has to be checked where it now lives, and the script must not be a symlink
+# (3.92.25: the deb's relative symlink resolved nowhere inside the vendor layout).
+[ -L dist/$PKG/usr/lib/zcode/vendor/bin/zterminal ] && { echo "BUILD FAILED: vendored zterminal launcher is a symlink"; exit 1; }
+grep -q "python3 -B /usr/lib/zcode/vendor/zterminal/zterminal.py" dist/$PKG/usr/lib/zcode/vendor/zterminal/zterminal || { echo "BUILD FAILED: vendored zterminal does not run python3 -B"; exit 1; }
 echo BUILT: $(ls -la "$OUTDIR/$PKG.deb")
