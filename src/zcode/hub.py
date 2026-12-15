@@ -408,8 +408,17 @@ class HubHost:
             win.show()
             # R56: a window that never appears (or loses its page) must not leave the
             # tool invisible. Check shortly after showing and dock it back if so.
+            # The timer used to carry the title only, so when the tool was detached again
+            # within 1.5 s it woke up and found the NEW window under that title, judged it
+            # (still not visible) and redocked - killing a window it was never armed for.
+            # Measured 15 Dec 04:05: smoke_3671_tools_reopen, 98 restyles then a segfault in
+            # eventFilter on a window whose C++ side was already gone.
             from PyQt5.QtCore import QTimer
-            QTimer.singleShot(1500, lambda t=title: self._verify_detached(t))
+            tmr = QTimer(self)
+            tmr.setSingleShot(True)
+            tmr.timeout.connect(lambda t=title, w=win: self._verify_detached(t, w))
+            win._verify_timer = tmr
+            tmr.start(1500)
             st = QSettings("Zeyad", "Z Code")
             cur = list(st.value(SET_DETACHED, []) or [])
             if title not in cur:
@@ -450,6 +459,18 @@ class HubHost:
             dock.raise_()
         else:
             self.tools_tabs.addTab(widget, title)   # R56: no known source, give it a tab
+        # Stop the pending "did it open?" check before the window goes: a timer that fires
+        # after deleteLater() is a Show event on a dead window, which is the segfault.
+        tmr = getattr(win, "_verify_timer", None)
+        if tmr is not None:
+            try:
+                tmr.stop()
+            except RuntimeError:
+                pass
+        try:
+            win.removeEventFilter(self)
+        except (RuntimeError, TypeError):
+            pass
         win.hide()
         win.deleteLater()
 
@@ -467,10 +488,23 @@ class HubHost:
         from PyQt5.QtCore import QTimer
         QTimer.singleShot(0, lambda: self.redock(title))
 
-    def _verify_detached(self, title):
-        """R56: dock a popped-out tool back in place if its window did not really open."""
-        win = getattr(self, "_detached", {}).get(title)
-        if win is None:
+    def _verify_detached(self, title, win=None):
+        """R56: dock a popped-out tool back in place if its window did not really open.
+
+        `win` is the window this check was armed for. A title alone is not enough: detach,
+        close and detach again inside 1.5 s leaves a different window under the same title,
+        and the old check then redocked (and deleted) the new one.
+        """
+        cur = getattr(self, "_detached", {}).get(title)
+        if cur is None:
+            return
+        if win is not None and cur is not win:
+            return
+        win = cur
+        try:
+            if not win.isVisible():      # not shown yet is not the same as broken
+                return
+        except RuntimeError:
             return
         page = getattr(win, "_page", None)
         try:

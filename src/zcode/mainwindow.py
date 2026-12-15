@@ -2987,6 +2987,22 @@ class MainWindow(HubHost, QMainWindow):
     def eventFilter(self, obj, ev):
         # double-click on a dock separator (it belongs to the window itself) resets the layout
         from PyQt5.QtCore import QEvent
+        from PyQt5 import sip as _sip
+        # a filter is installed on the whole application, so it is asked about objects whose
+        # C++ side is already gone (a detached window closed a moment ago). Touching one is a
+        # segfault, not an exception.
+        if _sip.isdeleted(obj):
+            return False
+        # A detached window that is no longer in the host's map is a window on its way out:
+        # the filter must not touch it at all. It is installed on the whole application, so it
+        # is asked about it between close() and deleteLater(), and reading windowFlags() on it
+        # is a segfault (smoke_3671_tools_reopen, mainwindow.py:2989).
+        try:
+            from .hub import DetachedWindow as _DW
+            if isinstance(obj, _DW) and obj not in getattr(self, "_detached", {}).values():
+                return False
+        except Exception:
+            pass
         if ev.type() == QEvent.MouseButtonDblClick and obj is self and ev.button() == Qt.LeftButton:
             if self.childAt(ev.pos()) is None:
                 self.reset_dock_sizes()
