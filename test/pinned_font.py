@@ -26,6 +26,10 @@ FONT_DIR = os.path.join(os.path.dirname(HERE), "src", "zcode", "assets", "fonts"
 FILES = {
     "latin": ("DejaVuSans.ttf", "DejaVuSans-Bold.ttf"),
     "arabic": ("NotoNaskhArabic-Regular.ttf", "NotoNaskhArabic-Bold.ttf"),
+    # A real, wider Arabic face, for the environment mutation: a defect that only shows on a
+    # wider font or a higher DPI is proved by measuring in this one, not by changing the code
+    # (parent 15 Dec 08:29). Real font file, real path, deterministic.
+    "arabic_wide": ("NotoKufiArabic-Regular.ttf",),
 }
 
 _cache = {}
