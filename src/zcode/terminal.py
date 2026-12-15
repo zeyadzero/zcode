@@ -453,8 +453,10 @@ class PtyTerminal(QWidget):
         if not hasattr(self, "short_pane"):
             return
         self.short_pane.setText(
-            T("[Z Code] the pane is %d rows tall, drag the divider above it to make the terminal taller"
-              " | [Z Code] اللوحة %d صفوف بس، اسحب الفاصل اللي فوقها وكبّر الترمينال") % rows)
+            # the Arabic side leads with a word: a line whose first strong character is Latin renders
+            # left-to-right, and the Arabic in it then starts on the wrong side (row 40)
+            T("the pane is %d rows tall, drag the divider above it to make the terminal taller"
+              " | اللوحة %d صفوف بس، اسحب الفاصل اللي فوقها وكبّر الترمينال") % rows)
         self.short_pane.show()
         self._term_log("short pane label shown: rows=%r" % rows)
 
