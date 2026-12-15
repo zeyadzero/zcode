@@ -411,10 +411,29 @@ class FitLabelsTabBar(QTabBar):
                 mode = "scroll"
         self._busy = True
         try:
+            _room = max(22, avail // max(1, len(idx)) - self.pad - ip)
+            txts = {}
+            if mode == "elide":
+                for _k, _i in enumerate(idx):
+                    txts[_i] = fm.elidedText(short[_k], Qt.ElideRight, _room) or short[_k]
+                # Two long names elide to the same visible text ("E…" twice), and then the strip
+                # shows two tabs nobody can tell apart (row 59). The colliding ones get more room
+                # until they differ or until each shows its whole short name; the full name stays
+                # in the tooltip either way.
+                for _step in range(8):
+                    _seen = {}
+                    for _i, t in txts.items():
+                        _seen.setdefault(t, []).append(_i)
+                    _clash = [_i for t, ks in _seen.items() if len(ks) > 1 for _i in ks]
+                    if not _clash:
+                        break
+                    for _i in _clash:
+                        _k = list(idx).index(_i)
+                        txts[_i] = (fm.elidedText(short[_k], Qt.ElideRight, _room + 7 * (_step + 1))
+                                    or short[_k])
             for k, i in enumerate(idx):
                 if mode == "elide":
-                    room = max(22, avail // max(1, len(idx)) - self.pad - ip)
-                    txt = fm.elidedText(short[k], Qt.ElideRight, room) or short[k]
+                    txt = txts.get(i, short[k])
                 elif mode == "full":
                     txt = full[k]
                 else:
