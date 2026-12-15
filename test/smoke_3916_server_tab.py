@@ -45,10 +45,26 @@ while time.time() - t0 < 2.5:
     time.sleep(0.05)
 
 tt = w.tools_tabs
+
+
+def tab_of(name):
+    """The tab whose page carries this tool name.
+
+    Tool tabs are lazy since 14 Dec (_defer_tool): the tab bar holds a placeholder that
+    carries zc_tool_name, and the real page is swapped in on first open. Asking
+    tt.indexOf(getattr(w, name)) therefore looks for an object the tab bar never held.
+    """
+    for i in range(tt.count()):
+        pg = tt.widget(i)
+        if getattr(pg, "zc_tool_name", None) == name:
+            return i
+    return -1
+
+
 page = getattr(w, "server_features_panel", None)
 check("the hub has a server-features page object", page is not None, page)
 
-idx = tt.indexOf(page) if page is not None else -1
+idx = tab_of("server_features_panel")
 check("that page is a top-level tab, not only a sub-tab", idx >= 0, "index %d of %d" % (idx, tt.count()))
 check("the tab bar really shows %d tool tabs" % tt.count(), tt.count() >= 58, tt.count())
 
@@ -74,7 +90,7 @@ t0 = time.time()
 while time.time() - t0 < 0.8:
     app.processEvents()
     time.sleep(0.05)
-idx = tt.indexOf(page) if page is not None else -1
+idx = tab_of("server_features_panel")
 en_label = tt.tabText(idx) if idx >= 0 else ""
 check("the English tab says Server features", "Server features" in en_label, en_label)
 
@@ -83,7 +99,7 @@ t0 = time.time()
 while time.time() - t0 < 0.8:
     app.processEvents()
     time.sleep(0.05)
-idx = tt.indexOf(page) if page is not None else -1
+idx = tab_of("server_features_panel")
 ar_label = tt.tabText(idx) if idx >= 0 else ""
 check("the Arabic tab says ميزات السيرفر", "ميزات السيرفر" in ar_label, ar_label)
 check("the English label is gone from the Arabic tab", "Server features" not in ar_label, ar_label)
