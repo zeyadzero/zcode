@@ -1230,7 +1230,7 @@ class QueryTab(QWidget):
         self.sql.setMarginLineNumbers(0, True)
         self.sql.setMarginWidth(0, "000")
         self.sql.setFolding(QsciScintilla.NoFoldStyle)
-        self.sql.setMinimumHeight(110)
+        self.sql.setMinimumHeight(80)
         self.sql.setMaximumHeight(200)
         lay.addWidget(self.sql)
         row = QHBoxLayout()
@@ -1300,7 +1300,12 @@ class QueryTab(QWidget):
         _scroll.setFrameShape(QFrame.NoFrame)
         _scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         _scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-        _scroll.setMaximumHeight(_bar.sizeHint().height() + 4)
+        # 358: the row was only capped, never floored, so in a short pane the layout shrank it
+        # below its buttons and the scroll area's own horizontal scrollbar landed on top of them.
+        _scroll.setFixedHeight(_bar.sizeHint().height()
+                               + _scroll.horizontalScrollBar().sizeHint().height() + 2)
+        self.actions_bar = _bar
+        self.actions_scroll = _scroll
         lay.addWidget(_scroll)
         self.results = QTabWidget()
         self.results.setTabsClosable(True)
