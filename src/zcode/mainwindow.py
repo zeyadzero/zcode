@@ -333,7 +333,11 @@ class MainWindow(HubHost, QMainWindow):
         name = getattr(page, "zc_lazy_name", None)
         if not name:
             return
-        title, icon, tip = tabs.tabText(idx), tabs.tabIcon(idx), tabs.tabToolTip(idx)
+        # not tabs.tabText(idx): the fit bar blanks the label in its icon mode, and the tab then
+        # came back from the swap with no name at all (row 328: K8s, Security, DotNet and Link
+        # disappeared from the Hub and could not be opened again).
+        title = self._tab_title(tabs, idx) if hasattr(self, "_tab_title") else tabs.tabText(idx)
+        icon, tip = tabs.tabIcon(idx), tabs.tabToolTip(idx)
         inner = getattr(self, name)
         inner.zc_tool_name = name
         real = _scrolled(inner)
@@ -344,6 +348,19 @@ class MainWindow(HubHost, QMainWindow):
             tabs.setTabToolTip(idx, tip)
         finally:
             tabs.blockSignals(False)
+        # The swap was done with signals blocked, so ToolGroups still maps this key to the
+        # placeholder that has just been removed: its group filter then treats the real page as
+        # a stranger and hides its tab (row 328: JWT was in "More", the bar said More, and the
+        # tab stayed hidden). Re-scan the pages, then let the filter look at them again.
+        tg = getattr(self, "tool_groups", None)
+        if tg is not None:
+            # Map the key onto the page that is really in the tab now, so the group's own
+            # bookkeeping (_select, group_of) can find it again. Nothing more: a full _scan()
+            # here runs inside currentChanged and re-entering the group model from there is
+            # how a segfault gets made.
+            k = getattr(inner, "zc_tool_name", None)
+            if k and k in tg.pages:
+                tg.pages[k] = tabs.widget(idx)
         tabs.setCurrentIndex(idx)
 
     def _apply_platform_window(self):

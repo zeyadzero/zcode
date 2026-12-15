@@ -6,7 +6,7 @@ be detached into its own external window and re-docked back; detached
 state and window geometry persist via QSettings. Bilingual EN | AR.
 """
 from PyQt5.QtCore import Qt, QSettings, QByteArray
-from PyQt5.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLineEdit,
+from PyQt5.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLineEdit, QTabWidget,
                              QListWidget, QListWidgetItem, QPushButton,
                              QMainWindow, QToolBar, QLabel, QShortcut,
                              QApplication)
@@ -287,6 +287,26 @@ def pop_out_page(host, page, win_title=None, maximize=True):
 class HubHost:
     """Owns detach/re-dock state. Mixed into use from MainWindow."""
 
+    def _tab_title(self, tabs, i):
+        """The stable name of tab i.
+
+        The label is not stable: the fit bar blanks it when the strip is in its icon mode, and a
+        tool with a blank label vanished from the Hub - open_tool could not find it, so it could
+        not be brought forward. The full label the bar keeps for itself is the real name, and the
+        page's own zc_tool_name is the last resort.
+        """
+        w = tabs.widget(i)
+        bar = tabs.tabBar()
+        full = bar.full_text(i) if hasattr(bar, "full_text") else ""
+        return (tabs.tabText(i) or full
+                or getattr(w, "zc_tool_name", "") or getattr(w, "zc_lazy_name", ""))
+
+    def _tab_index_of_title(self, tabs, title):
+        for i in range(tabs.count()):
+            if self._tab_title(tabs, i) == title:
+                return i
+        return -1
+
     def hub_collect(self):
         """[(title, tabwidget, widget, dock)] for every tool tab."""
         out = []
@@ -294,7 +314,7 @@ class HubHost:
                  (self.bottom_tabs, self.terminal_dock)]
         for tabs, dock in pairs:
             for i in range(tabs.count()):
-                out.append((tabs.tabText(i), tabs, tabs.widget(i), dock))
+                out.append((self._tab_title(tabs, i), tabs, tabs.widget(i), dock))
         out.append(("Files | الملفات", None, self.explorer, self.explorer_dock))
         out.append(("Web preview | معاينة الويب", None, self.preview,
                     self.preview_dock))
@@ -307,20 +327,61 @@ class HubHost:
             out.append((title, tabs, getattr(win, "_page", None), dock or self.tools_dock))
         return out
 
+    def _tabs_holding(self, widget):
+        """The tab widget that holds `widget` right now (kept for callers outside open_tool)."""
+        p = widget.parentWidget()
+        while p is not None:
+            if isinstance(p, QTabWidget) and p.indexOf(widget) >= 0:
+                return p
+            p = p.parentWidget()
+        for tw in self.findChildren(QTabWidget):
+            if tw.indexOf(widget) >= 0:
+                return tw
+        return None
+
     def open_tool(self, title):
+        """Bring a tool forward and return the page that is now current (None when it cannot).
+
+        Three things had to be fixed here (row 328, measured 15 Dec 03:44):
+        1. The group has to be selected FIRST. While another group is selected this page's tab
+           is hidden, and setCurrentWidget() on a hidden tab does nothing at all - no error, no
+           change - so Git/SSH/Remote/Workspace never came forward while the group bar already
+           said they were selected.
+        2. A lazily built tool replaces its placeholder page the first time its tab is shown, so
+           the widget hub_collect() handed out is gone by then. The page is found by its title,
+           not by that object.
+        3. Nothing may fail silently: a tool that cannot be brought forward says so, and the
+           return value tells the caller whether it worked.
+        """
         if title in getattr(self, "_detached", {}):
             w = self._detached[title]
             w.show()
             w.raise_()
             w.activateWindow()
-            return
+            return getattr(w, "_page", None)
         for t, tabs, widget, dock in self.hub_collect():
             if t == title:
                 dock.show()
                 dock.raise_()
-                if tabs is not None:
-                    tabs.setCurrentWidget(widget)
-                return
+                tg = getattr(self, "tool_groups", None)
+                gid = tg.group_of(widget) if (tg is not None and widget is not None) else None
+                if gid and gid in tg.keys and gid != tg.current_key():
+                    tg.bar.setCurrentIndex(tg.keys.index(gid))
+                if tabs is None:
+                    return widget            # Files / Web preview: the dock is the whole answer
+                idx = self._tab_index_of_title(tabs, title)
+                if idx < 0:
+                    print("open_tool: %r has no tab, it cannot be brought forward" % title,
+                          flush=True)
+                    return None
+                tabs.setCurrentIndex(idx)
+                if tabs.currentIndex() != idx:
+                    print("open_tool: %r stayed behind in %s" % (title, type(tabs).__name__),
+                          flush=True)
+                    return None
+                return tabs.currentWidget()
+        print("open_tool: %r is not in the Hub at all" % title, flush=True)
+        return None
 
     def detach_tool(self, title):
         if not hasattr(self, "_detached"):

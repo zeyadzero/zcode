@@ -25,14 +25,18 @@ assigned = sum(len(v) for v in tg.members.values())
 check("every real tab is in exactly one group (%d tabs)" % n, assigned == n)
 check("nothing in 'More' unless a plugin/extra tab", "more" not in tg.keys or all(tabs.tabText(tabs.indexOf(p)) for p in tg.members["more"]), str([tabs.tabText(tabs.indexOf(p)) for p in tg.members.get("more", [])]))
 # every tool: open_tool by title selects its group and shows the page
+# Row 328: open_tool has to bring the page forward, select its group and put its tab on the
+# strip. The page is taken from open_tool's own return value: a lazily built tool replaces its
+# placeholder the first time it is shown (mainwindow._materialize_tool_tab), so comparing
+# against the widget hub_collect() handed out would call a working open a failure.
 bad = []
-for title, t, widget, dock in w.hub_collect():
-    if t is not w.tools_tabs: continue
-    w.open_tool(title); pump(0.05)
-    key = tg.group_of(widget)
-    i = tabs.indexOf(widget)
-    vis = tabs.tabBar().isTabVisible(i) if tabs.tabBar().isVisible() else (key in ("command", "git"))
-    if tabs.currentWidget() is not widget or tg.current_key() != key or not vis:
+titles = [t for t, tw, _w, _d in w.hub_collect() if tw is w.tools_tabs]
+for title in titles:
+    page = w.open_tool(title); pump(0.05)
+    key = tg.group_of(page) if page is not None else None
+    i = tabs.indexOf(page) if page is not None else -1
+    vis = tabs.tabBar().isTabVisible(i) if (i >= 0 and tabs.tabBar().isVisible()) else (key in ("command", "git"))
+    if page is None or tabs.currentWidget() is not page or tg.current_key() != key or not vis:
         bad.append((title, key, tg.current_key()))
 check("Hub opens every tool and its group/tab is shown", not bad, str(bad[:5]))
 # the dock is widened first: a paged bar cannot show a 7-tool group in 700 px, and the checks

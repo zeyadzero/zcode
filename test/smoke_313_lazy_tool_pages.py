@@ -58,9 +58,13 @@ check("ToolGroups still keys the page by its attribute name, so a saved layout c
 
 # Every tab, one after another: each one must build a real page, keep its title,
 # and leave no placeholder behind. This is the guard for the batches that follow.
+# The name is compared through the app's own stable title, not the painted label: the tool strip
+# blanks its labels when it has to fall back to icon-only in a narrow dock (row 329, opened
+# 15 Dec 03:52), and a guard about a page keeping its identity must not fail on a display mode.
+name = lambda i: w._tab_title(w.tools_tabs, i)
 bad = []
 for i in range(w.tools_tabs.count()):
-    title = w.tools_tabs.tabText(i)
+    title = name(i)
     try:
         w.tools_tabs.setCurrentIndex(i)
         for _ in range(3):
@@ -70,8 +74,8 @@ for i in range(w.tools_tabs.count()):
             bad.append((title, "still a placeholder"))
         elif len(pg.findChildren(QWidget)) < 2:
             bad.append((title, "empty page (%d widgets)" % len(pg.findChildren(QWidget))))
-        elif w.tools_tabs.tabText(i) != title:
-            bad.append((title, "title changed to %r" % w.tools_tabs.tabText(i)))
+        elif name(i) != title:
+            bad.append((title, "title changed to %r" % name(i)))
     except Exception as e:
         bad.append((title, repr(e)))
 check("every one of the %d tabs builds a real page and keeps its title" % w.tools_tabs.count(),
