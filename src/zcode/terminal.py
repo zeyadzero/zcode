@@ -168,6 +168,13 @@ class PtyTerminal(QWidget):
     # for a real size instead (measured 15 Dec: Rocky 9.9, view 153x3 at spawn).
     MIN_REAL_ROWS = 5
 
+    # 3.92.40: zeroshell 1.21.272 needs nine rows when it starts. At eight it paints
+    # "Window too small" if it gets an answer to its cursor query and the CPR warning if it
+    # does not (measured on Rocky 9.9: 8 rows -> warning either way, 9 and 10 rows -> clean,
+    # Debian's pane is 9 rows and was always clean). The pane is held to that height so the
+    # shell starts on a size it can draw in.
+    MIN_SHELL_ROWS = 9
+
     def __init__(self, cwd=None, shell="bash", shell_path="/bin/bash", theme=DEFAULT_THEME, parent=None):
         super().__init__(parent)
         self.cwd = cwd or os.path.expanduser("~")
@@ -191,6 +198,8 @@ class PtyTerminal(QWidget):
         lay.setSpacing(0)
         self.view = EmulatorView(self)
         self.view.send.connect(self.write)
+        if shell == "zeroshell":
+            self.view.setMinimumHeight(self.MIN_SHELL_ROWS * self.view.ch + 2)
         self.view.resized.connect(lambda c, r: self._resize_pty())
         self.view.zoom_request.connect(self.zoom)
         lay.addWidget(self.view, 1)
