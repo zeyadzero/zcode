@@ -1238,6 +1238,15 @@ class MainWindow(HubHost, QMainWindow):
         self.act_guide_en = A("Guide EN | الدليل الإنجليزي", lambda: self.open_guide("en"))
         self.act_zin = A("Zoom In | تكبير الخط", lambda: self.zoom(1), "Ctrl+=")
         self.act_zout = A("Zoom Out | تصغير الخط", lambda: self.zoom(-1), "Ctrl+-")
+        # Row 339: on Windows the key next to Backspace is "=" and reaching "+" needs Shift,
+        # so Ctrl+= only fired when the user pressed Ctrl with the unshifted key. The three
+        # bindings every Windows app answers to (Ctrl+plus, Ctrl+minus and the numeric pad's
+        # own + and -) were not registered at all. Measured on 3.92.39 by the owner: "the
+        # zoom in and out do not work".
+        self.act_zin.setShortcuts([QKeySequence("Ctrl+="), QKeySequence("Ctrl++"),
+                                   QKeySequence("Ctrl+Num++")])
+        self.act_zout.setShortcuts([QKeySequence("Ctrl+-"),
+                                    QKeySequence("Ctrl+Num+-")])
         self.act_zreset = A("Zoom Reset | حجم الخط الأصلي", lambda: self.zoom(0), "Ctrl+0")
         self.act_split = A("Split Editor | تقسيم المحرر", self.split_editor, "Ctrl+\\", "split")
         self.act_unsplit = A("Close Split | قفل التقسيم", self.unsplit_editor)
