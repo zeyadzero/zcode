@@ -127,7 +127,7 @@ class IaCPanel(QWidget):
         root = os.path.join(self.ansible.dir.text() or os.path.expanduser("~"),
                             "roles", name)
         if os.path.exists(root):
-            self.ansible.out.setPlainText("refused: %s exists | مرفوض: %s موجود" % root)
+            self.ansible.out.setPlainText(T("refused: %s exists | مرفوض: %s موجود") % root)
             return
         files = {
             "tasks/main.yml": "---\n- name: %s task\n  debug:\n    msg: \"hello from %s\"\n" % (name, name),
