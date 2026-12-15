@@ -33,8 +33,8 @@ SITES = [
     # the "ok" line is written where the result is formatted, not where the query runs:
     # dbclient._Bg emits a ("ok", result) signal token (dbclient.py:1131), and the text the
     # user reads comes from sqladapter.py:319 (15 Dec 09:07)
-    ("sqladapter.py", 'T("ok (%d rows affected) | تمام (%d صف متأثر)" % (cur.rowcount, cur.rowcount))',
-     "ok (%d rows affected) | تمام (%d صف متأثر)", ["ok"]),
+    ("sqladapter.py", 'T("ok (%s rows affected) | تمام (%s متأثر)" % (cur.rowcount, rows_ar(cur.rowcount)))',
+     "ok (%s rows affected) | تمام (%s متأثر)", ["ok"]),
     ("dbclient.py", 'T("  ERR %s -> %s |  خطأ %s -> %s")', "  ERR %s -> %s |  خطأ %s -> %s", ["ERR"]),
     ("debugpanel.py", 'T("  (exit %s) |  (كود الخروج %s)" % (code, code))', "  (exit %s) |  (كود الخروج %s)", ["exit"]),
     ("busy.py", 'T(" (exit %s): %s |  (كود %s): %s" % (rc, nm, rc, nm))', " (exit %s): %s |  (كود %s): %s", ["exit"]),

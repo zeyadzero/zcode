@@ -37,7 +37,7 @@ Written as Markdown, exported as a real PDF.
 def _pages(n):
     """English and Arabic number agreement for pages."""
     en = "%d %s" % (n, "page" if n == 1 else "pages")
-    ar = "%d %s" % (n, pages_ar(n))  # arabic-lead-ok: composed as "جاهز، 3 صفحات"
+    ar = "صفحة واحدة" if n == 1 else pages_ar(n)  # arabic-lead-ok: composed as "جاهز، 3 صفحات"
     return en, ar
 
 

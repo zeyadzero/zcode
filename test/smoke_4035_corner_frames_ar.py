@@ -39,7 +39,7 @@ SITES = [
     ("completion.py", 'T("  (snippet) |  (مقتطف)")', "  (snippet) |  (مقتطف)", ["snippet"]),
     ("javaadapter.py", 'T("debug adapter: | محوّل التصحيح: ")',
      "debug adapter: | محوّل التصحيح: ", ["debug adapter"]),
-    ("main.py", 'T("\\n\\nLog: | \\n\\nالسجل: ")', "\n\nLog: | \n\nالسجل: ", ["Log"]),
+    ("main.py", 'T("Log: | السجل: ")', "Log: | السجل: ", ["Log"]),
 ]
 
 SRC = {}
@@ -71,7 +71,7 @@ lines = [
     T("apt, sudo prompt in the Terminal | apt مع طلب sudo في الطرفية") + T("  (apt-get install -y %s) |  (تثبيت بـapt-get -y %s)" % ("helm kubectl", "helm kubectl")),
     "for  " + T("  (snippet) |  (مقتطف)"),
     T("debug adapter: | محوّل التصحيح: ") + "%s" % "connection refused",
-    "حدث خطأ" + T("\n\nLog: | \n\nالسجل: ") + "/home/zeyad/.zcode/log.txt",
+    "حدث خطأ" + T("Log: | السجل: ") + "/home/zeyad/.zcode/log.txt",
 ]
 check("terminal line Arabic + shell kept", AR.search(lines[0]) and "/bin/zsh" in lines[0], lines[0])
 check("no-root line Arabic + label kept", AR.search(lines[1]) and "helm" in lines[1] and "no root" not in lines[1], lines[1])
@@ -90,9 +90,9 @@ rows = [l for l in txt.split("\n") if l.replace("\u200e", "").strip()]
 check("every line has Arabic", all(AR.search(l) for l in rows), repr(txt[:70]))
 check("no raw %%s left in any rendered line", "%s" not in txt, repr(txt[:90]))
 check("no double spaces from a broken pair", "  (" not in txt.replace("  (مقتطف)", ""), repr(txt[:90]))
-# the crash dialog label carries its own blank line ("\n\nLog: "), so the box
-# shows 7 rows for 6 messages: that is the pair working, not a lost line
-check("all rows rendered (7: the log label adds a blank line)", len(rows) == 7, str(len(rows)))
+# main.py now passes the log label as the dialog's footer (no blank line of its own), so
+# six messages are six rows (15 Dec 11:43: the label used to carry "\n\n" and make seven)
+check("all rows rendered (6: one per message)", len(rows) == 6, str(len(rows)))
 shot = "/downloads/reports/r64-corners-ar.png"
 box.grab().save(shot)
 check("frame written", os.path.exists(shot) and os.path.getsize(shot) > 3000,

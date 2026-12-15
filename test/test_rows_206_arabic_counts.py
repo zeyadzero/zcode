@@ -37,10 +37,12 @@ for n, want in sorted(cases.items()):
     got = plural_word(n, ROWS)
     check("%d rows -> %s" % (n, want), got == want, got)
 
-check("a counted object uses the same rule", items_ar(3) == "عناصر" and items_ar(11) == "عنصرًا",
+check("a counted object uses the same rule", items_ar(3) == "3 عناصر" and items_ar(11) == "11 عنصرًا",
       (items_ar(3), items_ar(11)))
 check("the phrase form keeps its number", plural_ar(3, AR_FORMS["file"]) == "3 ملفات",
       plural_ar(3, AR_FORMS["file"]))
+check("rows_ar carries its number (the number is never dropped)",
+      rows_ar(3) == "3 صفوف" and rows_ar(11) == "11 صفًا" and rows_ar(2) == "صفان", (rows_ar(3), rows_ar(11), rows_ar(2)))
 check("a hundred files is singular, not accusative",
       plural_ar(100, AR_FORMS["file"]) == "100 ملف", plural_ar(100, AR_FORMS["file"]))
 check("zero files is singular", plural_ar(0, AR_FORMS["file"]) == "0 ملف",

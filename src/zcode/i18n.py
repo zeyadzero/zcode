@@ -1356,38 +1356,38 @@ def plural_word(n, forms):
 
 
 def rows_ar(n):
-    """Counted rows in Arabic: the number decides the form, not the sentence."""
-    return plural_word(n, ("صف", "صفان", "صفوف", "صفًا"))
+    """Counted noun WITH its number: '3 صفوف', '11 صفًا', and the dual alone ('صفان')."""
+    return plural_ar(n, ("صف", "صفان", "صفوف", "صفًا"))
 
 
 def items_ar(n):
-    """Counted objects in Arabic, same rule as rows_ar."""
-    return plural_word(n, ("عنصر", "عنصران", "عناصر", "عنصرًا"))
+    """Counted noun WITH its number: '3 صفوف', '11 صفًا', and the dual alone ('صفان')."""
+    return plural_ar(n, ("عنصر", "عنصران", "عناصر", "عنصرًا"))
 
 
 def files_ar(n):
-    """Counted files in Arabic."""
-    return plural_word(n, ("ملف", "ملفان", "ملفات", "ملفًا"))
+    """Counted noun WITH its number: '3 صفوف', '11 صفًا', and the dual alone ('صفان')."""
+    return plural_ar(n, ("ملف", "ملفان", "ملفات", "ملفًا"))
 
 
 def pages_ar(n):
-    """Counted pages in Arabic."""
-    return plural_word(n, ("صفحة", "صفحتان", "صفحات", "صفحةً"))
+    """Counted noun WITH its number: '3 صفوف', '11 صفًا', and the dual alone ('صفان')."""
+    return plural_ar(n, ("صفحة", "صفحتان", "صفحات", "صفحةً"))
 
 
 def cols_ar(n):
-    """Counted columns in Arabic."""
-    return plural_word(n, ("عمود", "عمودان", "أعمدة", "عمودًا"))
+    """Counted noun WITH its number: '3 صفوف', '11 صفًا', and the dual alone ('صفان')."""
+    return plural_ar(n, ("عمود", "عمودان", "أعمدة", "عمودًا"))
 
 
 def lines_ar(n):
-    """Counted lines in Arabic."""
-    return plural_word(n, ("سطر", "سطران", "أسطر", "سطرًا"))
+    """Counted noun WITH its number: '3 صفوف', '11 صفًا', and the dual alone ('صفان')."""
+    return plural_ar(n, ("سطر", "سطران", "أسطر", "سطرًا"))
 
 
 def sites_ar(n):
-    """Counted matches/places in Arabic."""
-    return plural_word(n, ("موضع", "موضعان", "مواضع", "موضعًا"))
+    """Counted noun WITH its number: '3 صفوف', '11 صفًا', and the dual alone ('صفان')."""
+    return plural_ar(n, ("موضع", "موضعان", "مواضع", "موضعًا"))
 
 
 def plural_ar(n, forms, oblique=False):
