@@ -39,6 +39,9 @@ def _run(cmd, t=15):
     return subprocess.run(cmd, capture_output=True, text=True, timeout=t)
 
 
+_AR = re.compile("[\u0600-\u06FF]")
+
+
 def _t(pair):
     """Pick one half of an "ar | en" pair.
 
@@ -46,7 +49,15 @@ def _t(pair):
     T("...") here raised TypeError inside show_details and PyQt printed it and carried on:
     clicking a container opened the details pane with nothing in it.
     """
-    ar, _, en = pair.partition(" | ")
+    left, _, right = pair.partition(" | ")
+    # The pairs in this file are written "English | العربية", so the Arabic half is on the
+    # RIGHT. Assuming the left half was Arabic made every label come out English in Arabic
+    # mode - measured on the drawn QLabel at 15 Dec 09:08: the details pane read
+    # "status:running ... driver:overlay2" with the app in Arabic. Pick by script, not by side.
+    if _AR.search(left):
+        ar, en = left, right
+    else:
+        ar, en = right, left
     return ar if current_lang() == "ar" else (en or ar)
 
 
