@@ -238,6 +238,16 @@ class PinManager:
             if nxt is None or not isinstance(nxt, QWidget):
                 break
             inner = nxt
+        # An identity computed from the class name lies about every lazily built page: they
+        # all share the class _LazyToolPage, so 43 of the 58 tabs came back with the same key
+        # and _find_index returned the first of them (measured 15 Dec 09:21). The tool's name
+        # is known before the page is built (zc_lazy_name) and kept on it afterwards
+        # (zc_tool_name, set in mainwindow when the placeholder is swapped), so it is the same
+        # key before and after the first open.
+        for attr in ("zc_tool_name", "zc_lazy_name"):
+            name = getattr(inner, attr, None)
+            if isinstance(name, str) and name:
+                return name
         return type(inner).__name__
 
     def load(self):
@@ -245,7 +255,50 @@ class PinManager:
             self.pins = json.loads(str(QSettings("Zeyad", "Z Code").value("pins/list", "[]")))
         except Exception:
             self.pins = []
+        self._migrate_keys()
         self.refresh()
+
+    def _migrate_keys(self):
+        """Move pins saved under a class name onto the tool name they belong to.
+
+        Keys used to be the page's class name. A pin saved then still has to open the tool it
+        was made for. The old list is kept under pins_backup_v1 first, a pin whose class name
+        matches more than one tool is left exactly as it is (never guessed, never dropped), and
+        the count that could not be moved is printed rather than swallowed.
+        """
+        names = []
+        try:
+            for i in range(self.tabs.count()):
+                k = self.key_of(self.tabs.widget(i))
+                if k not in names:
+                    names.append(k)
+        except Exception:
+            return
+        if not self.pins:
+            return
+        moved = 0
+        kept = 0
+        changed = False
+        for p in self.pins:
+            key = p.get("key") or ""
+            if key in names:
+                continue
+            matches = [n for n in names if n.startswith(key) or key.startswith(n)]
+            if len(matches) == 1:
+                p["key_was"] = key
+                p["key"] = matches[0]
+                moved += 1
+                changed = True
+            else:
+                kept += 1
+        if changed:
+            st = QSettings("Zeyad", "Z Code")
+            st.setValue("pins_backup_v1", json.dumps(self.pins))
+            self.save()
+        if kept:
+            print("pins: %d left as they were, no single tool matches their key" % kept, flush=True)
+        if moved:
+            print("pins: %d moved from a class name to the tool name" % moved, flush=True)
 
     def save(self):
         QSettings("Zeyad", "Z Code").setValue("pins/list", json.dumps(self.pins))
