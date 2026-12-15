@@ -16,6 +16,33 @@ find "$TOP/SOURCES/z-code-$VER" -name __pycache__ -type d -exec rm -rf {} + 2>/d
 mkdir -p "$TOP/SOURCES/z-code-$VER/assets"
 cp -r assets/icons "$TOP/SOURCES/z-code-$VER/assets/icons"
 cp assets/z-code.png assets/z-code-48.png "$TOP/SOURCES/z-code-$VER/assets/"
+# The deb bundles zeroshell + zterminal as a private copy under /usr/lib/zcode/vendor (Z Code
+# prefers an installed standalone, else this copy). The rpm shipped without it, so a Z Code
+# install on Rocky had no default shell (found 15 Dec 12:07 comparing the two packages).
+V="$TOP/SOURCES/z-code-$VER/vendor"
+if [ -d vendor/tree/usr ]; then
+  mkdir -p "$V/bin" "$V/etc" "$V/share"
+  cp -a vendor/tree/usr/lib/zeroshell "$V/zeroshell"
+  cp -a vendor/tree/usr/lib/zterminal "$V/zterminal"
+  cp -a vendor/tree/etc/zeroshell "$V/etc/zeroshell"
+  cp -a vendor/tree/usr/share/zterminal "$V/share/zterminal"
+  for b in zeroshell zero zssh zterminal zt-serial; do cp -a vendor/tree/usr/bin/$b "$V/bin/$b"; done
+  grep -rIl -e '/usr/lib/zeroshell' -e '/usr/lib/zterminal' -e '/etc/zeroshell' -e '/usr/share/zterminal' -e '/usr/bin/zero' -e '/usr/bin/zterminal' -e '/usr/bin/zssh' "$V" | while read -r f; do
+    sed -i \
+      -e 's#/usr/lib/zeroshell#/usr/lib/zcode/vendor/zeroshell#g' \
+      -e 's#/usr/lib/zterminal#/usr/lib/zcode/vendor/zterminal#g' \
+      -e 's#/etc/zeroshell#/usr/lib/zcode/vendor/etc/zeroshell#g' \
+      -e 's#/usr/share/zterminal#/usr/lib/zcode/vendor/share/zterminal#g' \
+      -e 's#/usr/bin/zeroshell#/usr/lib/zcode/vendor/bin/zeroshell#g' \
+      -e 's#/usr/bin/zterminal#/usr/lib/zcode/vendor/bin/zterminal#g' \
+      -e 's#/usr/bin/zssh#/usr/lib/zcode/vendor/bin/zssh#g' \
+      -e 's#/usr/bin/zero\b#/usr/lib/zcode/vendor/bin/zero#g' "$f"
+  done
+  find "$V" -name __pycache__ -type d -exec rm -rf {} + 2>/dev/null || true
+  echo "bundled zeroshell + zterminal (private copy)"
+else
+  echo "WARNING: vendor/tree missing - suite siblings NOT bundled" >&2
+fi
 tar -C "$TOP/SOURCES" -czf "$TOP/SOURCES/z-code-$VER.tar.gz" "z-code-$VER"
 rm -rf "$TOP/SOURCES/z-code-$VER"
 cat > "$TOP/SPECS/z-code.spec" <<SPEC
@@ -37,7 +64,11 @@ Source0:        z-code-%{version}.tar.gz
 # beside them, not packages: AutoReq would make the rpm uninstallable.
 ExclusiveArch:  x86_64
 AutoReq:        no
+# Same set as the deb's Depends. Two of them are NOT in Rocky/RHEL 9's own repos: python3-qscintilla-qt5
+# and python3-qt5-webengine come from EPEL (enable it, and CRB, before installing):
+#   dnf install epel-release && dnf config-manager --set-enabled crb
 Requires:       python3 >= 3.8, python3-qt5, python3-qscintilla-qt5, python3-PyYAML, python3-qt5-webengine, openssl, openssh-clients
+Requires:       python3-cryptography, iputils, python3-prompt-toolkit, man-db, python3-gobject, gtk3, vte291, gcc, gcc-c++
 
 %description
 A native desktop IDE for DevOps and web: smart completion with ghost text,
@@ -61,7 +92,9 @@ cp -r assets/icons %{buildroot}/opt/z-code/assets/icons
 mkdir -p %{buildroot}%{_bindir}
 cat > %{buildroot}%{_bindir}/z-code <<'LAUNCH'
 #!/bin/bash
-exec python3 /opt/z-code/zcode/main.py "\$@"
+# started as a module, as the deb does since 3.92.13: running main.py as a file breaks its relative imports
+export PYTHONPATH="/opt/z-code\${PYTHONPATH:+:\$PYTHONPATH}"
+exec python3 -m zcode.main "\$@"
 LAUNCH
 chmod +x %{buildroot}%{_bindir}/z-code
 mkdir -p %{buildroot}%{_datadir}/applications
@@ -82,8 +115,26 @@ mkdir -p %{buildroot}%{_datadir}/icons/hicolor/48x48/apps
 cp assets/z-code.png %{buildroot}%{_datadir}/icons/hicolor/256x256/apps/z-code.png
 cp assets/z-code-48.png %{buildroot}%{_datadir}/icons/hicolor/48x48/apps/z-code.png
 
+if [ -d vendor ]; then
+  mkdir -p %{buildroot}/usr/lib/zcode
+  cp -a vendor %{buildroot}/usr/lib/zcode/vendor
+fi
+
+%post
+# private bundled copies, low priority: an installed standalone zeroshell/zterminal (priority 50) wins
+alternatives --install /usr/bin/zeroshell zeroshell /usr/lib/zcode/vendor/bin/zeroshell 10 || true
+alternatives --install /usr/bin/zterminal zterminal /usr/lib/zcode/vendor/bin/zterminal 10 || true
+find /usr/lib/zcode/vendor /opt/z-code -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null || true
+
+%preun
+if [ "\$1" = 0 ]; then
+  alternatives --remove zeroshell /usr/lib/zcode/vendor/bin/zeroshell || true
+  alternatives --remove zterminal /usr/lib/zcode/vendor/bin/zterminal || true
+fi
+
 %files
 /opt/z-code
+/usr/lib/zcode
 %{_bindir}/z-code
 %{_datadir}/applications/z-code.desktop
 %{_datadir}/icons/hicolor/256x256/apps/z-code.png
