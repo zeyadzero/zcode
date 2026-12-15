@@ -55,7 +55,7 @@ chk(ed.text().count("q") == 4 and "foo" not in ed.text(),
 # --- LSP client over a real stdio server ---------------------------------------
 from zcode.lspclient import LSPClient
 
-client = LSPClient([sys.executable, os.path.join(ROOT, "test", "fake_lsp.py")],
+client = LSPClient([sys.executable, os.path.join(ROOT, "tools", "fake_lsp.py")],
                    root=tempfile.mkdtemp())
 caps = client.start()
 chk(caps.get("capabilities", {}).get("renameProvider") is True, "server ready")

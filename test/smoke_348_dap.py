@@ -19,7 +19,7 @@ def chk(cond, name):
 
 
 events = []
-c = DAPClient([sys.executable, os.path.join(ROOT, "test", "fake_adapter.py")],
+c = DAPClient([sys.executable, os.path.join(ROOT, "tools", "fake_adapter.py")],
               on_event=lambda e, b: events.append((e, b)))
 
 caps = c.initialize()
