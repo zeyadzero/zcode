@@ -1344,7 +1344,7 @@ class SSHPanel(CmdRunner):
             del self._conns[r]
             self._save_all()
             label = (gone.get("user", "") + "@" if gone.get("user") else "") + gone.get("host", "")
-            self.out.setPlainText(T("deleted %s | تم حذف %s" % (label, label)))
+            self.out.setPlainText(T("deleted %s | تم الحذف %s" % (label, label)))
         else:
             self.out.setPlainText(T("Select a saved server first (or fill the form to match it) | اختر خادمًا محفوظًا أولًا (أو املأ النموذج ببياناته)"))
 

@@ -210,7 +210,7 @@ def _put_exe(data, name, log):
     with open(p, "wb") as f:
         f.write(data)
     os.chmod(p, 0o755)
-    log(T("installed | اتركب ") + p)
+    log(T("installed | تم تثبيت ") + p)
     return p
 
 
@@ -250,7 +250,7 @@ def install(key, log=print):
             if os.path.lexists(link):
                 os.remove(link)
             os.symlink(exe, link)
-            log(T("installed | اتركب ") + link)
+            log(T("installed | تم تثبيت ") + link)
             rc = 0
         elif kind[0] == "hashicorp":
             idx = json.loads(_download("https://releases.hashicorp.com/%s/index.json" % kind[1], log))
@@ -271,7 +271,7 @@ def install(key, log=print):
             with open(wrapper, "w") as f:
                 f.write('#!/bin/sh\nexec python3 "%s/bin/jdtls" "$@"\n' % base)
             os.chmod(wrapper, 0o755)
-            log(T("installed | اتركب ") + wrapper)
+            log(T("installed | تم تثبيت ") + wrapper)
             rc = 0
         else:
             return False, T("no installer for | مفيش مثبّت لـ ") + key
@@ -292,7 +292,7 @@ def uninstall(key, log=print):
             p = os.path.join(d, r["bin"])
             if os.path.lexists(p):
                 os.remove(p)
-                log(T("removed | اتشال ") + p)
+                log(T("removed | تم الحذف ") + p)
         return True, "removed"
     except Exception as e:
         return False, "%s: %s" % (type(e).__name__, e)

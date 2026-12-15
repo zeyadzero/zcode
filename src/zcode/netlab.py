@@ -735,7 +735,7 @@ class NetLabPanel(QWidget):
                    "%d selected item(s) will be removed from the topology and there is no undo. | "
                    "سيُحذف %s محددًا من المخطط ولا رجوع بعدها." % (len(sel), items_ar(len(sel)))):
             return
-        self.status.setText(T("تم حذف %d | deleted %d" % (len(sel), len(sel))))
+        self.status.setText(T("تم الحذف %d | deleted %d" % (len(sel), len(sel))))
         for it in list(self.canvas._scene.selectedItems()):
             if isinstance(it, DeviceItem):
                 self.delete_device(it.dev_name, confirm=False)

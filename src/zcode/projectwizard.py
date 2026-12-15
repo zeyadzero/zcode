@@ -244,7 +244,7 @@ def add_user_template(folder, label=None, desc=None):
     """Copy a folder into the template store. Text files may use {name} / {modname}. Returns the template id."""
     folder = os.path.abspath(folder)
     if not os.path.isdir(folder):
-        raise ValueError(T("not a folder: | مش فولدر: ") + folder)
+        raise ValueError(T("not a folder: | مش مجلد: ") + folder)
     key = os.path.basename(folder.rstrip("/")) or "template"
     key = "".join(c if c.isalnum() or c in "-_." else "-" for c in key)
     dest = os.path.join(store_dir(), key)
@@ -439,7 +439,7 @@ class ProjectWizardDialog(QDialog):
         base = self.loc.text().strip()
         root = os.path.join(base, name)
         if os.path.exists(root):
-            self.err.setText(root + " " + T("already exists | موجود أصلا"))
+            self.err.setText(root + " " + T("already exists | موجودة بالفعل"))
             return
         it = self.types.currentItem()
         self.result = (it.data(Qt.UserRole), name, root, self.git.isChecked())

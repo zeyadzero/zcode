@@ -1131,7 +1131,7 @@ class DrawPanel(QWidget):
             self.status.setText(T("حدّد عنصرًا أولًا | select something to delete first"))
             return
         self._snapshot_push()
-        self.status.setText(T("تم حذف %d | deleted %d" % (len(sel), len(sel))))
+        self.status.setText(T("تم الحذف %d | deleted %d" % (len(sel), len(sel))))
         for it in sel:
             if isinstance(it, Edge):
                 for node in (it.a, it.b):

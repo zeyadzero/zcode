@@ -142,7 +142,7 @@ def _put(data, name, log):
     with open(p, "wb") as f:
         f.write(data)
     os.chmod(p, 0o755)
-    log(T("installed | اتركب ") + p)
+    log(T("installed | تم تثبيت ") + p)
 
 
 def _arch():

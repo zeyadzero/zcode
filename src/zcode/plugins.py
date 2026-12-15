@@ -337,7 +337,7 @@ class PluginManagerWidget(QWidget):
         remove_plugin(fn)
         self.api.entries.pop(fn, None)
         self.errors = [e for e in self.errors if e[0] != fn]
-        self._msg_text = "removed %s | تم حذف %s" % (fn, fn)
+        self._msg_text = "removed %s | تم الحذف %s" % (fn, fn)
         self.rebuild()
 
     def _install_bundled(self, fn):
