@@ -203,9 +203,10 @@ class PtyTerminal(QWidget):
             # is fully inside the pane (a 2px margin left it clipped at the window edge).
             # The height is asked of the dock too: a minimum on the view alone was honoured
             # by the layout but the dock still clipped the last row.
-            # 344: the minimum is set in _hold_dock_height, from the cell height read at that
-            # moment. Setting it here pinned 9 rows of a 63px placeholder cell (577px) and the
-            # page kept that minimum inside a 260px dock for the rest of the session.
+            # 344: this is the first guess, from the cell height the view has right now (which
+            # can still be the pre-theme placeholder). _hold_dock_height re-reads it and lowers
+            # it once the real font is in, so the pane cannot stay pinned to a stale minimum.
+            self.view.setMinimumHeight(self.MIN_SHELL_ROWS * self.view.ch + 10)
             QTimer.singleShot(0, self._hold_dock_height)
             # Row 344: the first call runs before the theme font reaches the view, so it read a
             # 63px cell and pinned a 621px minimum on the dock; the pane stayed 583px tall inside
@@ -400,6 +401,15 @@ class PtyTerminal(QWidget):
             hdr = getattr(w, "_hdr", None)
             header = hdr.sizeHint().height() if hdr is not None else 0
             total = need + max(header, 0) + 8
+            # 344: the dock's own frame (title bar) sits above this widget, so a minimum equal to
+            # the content left the content 68px lower than the dock's top edge and 46px of it
+            # outside the window. Ask the dock for the frame as well.
+            frame = 0
+            d0 = w.parentWidget()
+            while d0 is not None and not hasattr(d0, "setWidget"):
+                d0 = d0.parentWidget()
+            if d0 is not None:
+                frame = max(0, d0.minimumSizeHint().height() - w.minimumSizeHint().height())
             if w.minimumHeight() != total:
                 w.setMinimumHeight(total)
             # 344: the dock is the widget the window's layout sizes. A minimum on the content
@@ -408,8 +418,12 @@ class PtyTerminal(QWidget):
             d = w.parentWidget()
             while d is not None and not hasattr(d, "setWidget"):
                 d = d.parentWidget()
-            if d is not None and d.minimumHeight() != total:
-                d.setMinimumHeight(total)
+            if d is not None and d.minimumHeight() != total + frame:
+                d.setMinimumHeight(total + frame)
+        # 344: the minimum just changed the layout under the pty. Re-measure and tell the shell,
+        # or the first tab keeps the size it was spawned at.
+        self.view._fit()
+        self._resize_pty()
 
     def _term_log(self, line):
         """Row 278: when ZCODE_TERM_LOG is set, write what the tab did and when.
