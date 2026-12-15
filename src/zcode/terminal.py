@@ -214,7 +214,15 @@ class PtyTerminal(QWidget):
             # a 260px dock for the rest of the session. Ask again whenever the cell changes.
             self.view.metrics_changed.connect(lambda *_: self._hold_dock_height())
         self.view.resized.connect(lambda c, r: self._resize_pty())
+        self.view.resized.connect(lambda c, r: self._update_short_pane(r))
         self.view.zoom_request.connect(self.zoom)
+        # 352: the pane that is too short says so in a widget, not in the terminal stream -
+        # anything written into the stream is repainted by the shell's own prompt
+        self.short_pane = QLabel(self)
+        self.short_pane.setObjectName("shortPane")
+        self.short_pane.setWordWrap(True)
+        self.short_pane.hide()
+        lay.addWidget(self.short_pane, 0)
         lay.addWidget(self.view, 1)
         self.master_fd = None
         self._pending_input = bytearray()
@@ -436,11 +444,31 @@ class PtyTerminal(QWidget):
         self._resize_pty()
 
     def _say_short_pane(self, rows):
-        """Row 351: say the pane is too short, once, instead of leaving the tab silent."""
+        """352: the pane is too short, so the tab says it in a widget above the terminal.
+
+        Written into the terminal stream it was repainted by the shell's prompt every time,
+        which is why this is a label and not a line of output.
+        """
         self._short_said = True
-        QTimer.singleShot(400, lambda n=rows: self.feed(
-            "\n" + T("[Z Code] the terminal pane is only %d rows tall, drag the divider above it to make it taller"
-                      " | [Z Code] لوحة الترمينال %d صفوف بس، اسحب الفاصل اللي فوقها وكبّرها") % (n, n) + "\n"))
+        if not hasattr(self, "short_pane"):
+            return
+        self.short_pane.setText(
+            T("[Z Code] the pane is %d rows tall, drag the divider above it to make the terminal taller"
+              " | [Z Code] اللوحة %d صفوف بس، اسحب الفاصل اللي فوقها وكبّر الترمينال") % rows)
+        self.short_pane.show()
+        self._term_log("short pane label shown: rows=%r" % rows)
+
+    def _update_short_pane(self, rows):
+        """352: the label follows the pane height, whether the tab just started or was resized."""
+        if rows < self.MIN_REAL_ROWS:
+            self._say_short_pane(rows)
+        else:
+            self._short_said = False
+            self._clear_short_pane()
+
+    def _clear_short_pane(self):
+        if getattr(self, "short_pane", None) is not None and self.short_pane.isVisible():
+            self.short_pane.hide()
 
     def _term_log(self, line):
         """Row 278: when ZCODE_TERM_LOG is set, write what the tab did and when.
@@ -731,8 +759,11 @@ class PtyTerminal(QWidget):
         self._last_size = (cols, rows)
         fcntl.ioctl(self.master_fd, termios.TIOCSWINSZ,
                     struct.pack("HHHH", rows, cols, 0, 0))
-        if rows < self.MIN_REAL_ROWS and not getattr(self, "_short_said", False):
+        if rows < self.MIN_REAL_ROWS:
             self._say_short_pane(rows)
+        else:
+            self._short_said = False
+            self._clear_short_pane()
 
     def resizeEvent(self, ev):
         super().resizeEvent(ev)
@@ -746,6 +777,10 @@ class PtyTerminal(QWidget):
             return
         if data:
             self.view.feed_bytes(data)
+            # 352: the view has no resize signal of its own, so the label is refreshed where the
+            # tab is known to be alive: on the shell's output. Cheap (a comparison) and it means
+            # the line is there after the shell printed, which is when the user looks.
+            self._update_short_pane(self.view.rows)
             _short = getattr(self, "_short_pane_notice", None)
             if _short is not None:
                 self._short_pane_notice = None
