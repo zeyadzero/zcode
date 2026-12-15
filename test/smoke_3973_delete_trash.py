@@ -28,15 +28,46 @@ i18n.apply_language(ex, "ar")
 
 seen = {}
 def answer(text_capture):
+    """Click the primary button of whatever confirm dialog is up.
+
+    The app asks through zcode.confirm.AskDialog (a QDialog with primary_btn), not through
+    QMessageBox; the old answer() only knew QMessageBox, so it never clicked anything and
+    the delete call blocked on a modal dialog until the shell killed the test.
+    """
     def go():
+        from zcode.confirm import AskDialog
         for w in app.topLevelWidgets():
-            if type(w).__name__ == "QMessageBox" and w.isVisible():
+            if not w.isVisible():
+                continue
+            if isinstance(w, AskDialog):
+                seen.setdefault("texts", []).append(w.body_text_raw)
+                w.primary_btn.click()
+                return True
+            if type(w).__name__ == "QMessageBox":
                 seen.setdefault("texts", []).append(w.text())
                 w.button(w.Yes).click()
+                return True
+        return False
     return go
 
+
+def arm(clicker, tries=40, every=100):
+    """Keep trying to answer while the action runs: one shot at 300 ms missed dialogs
+    that appear later, and a missed dialog hangs the whole test."""
+    t = QTimer()
+    t.setInterval(every)
+    def tick():
+        nonlocal tries
+        tries -= 1
+        clicker()
+        if tries <= 0:
+            t.stop()
+    t.timeout.connect(tick)
+    t.start()
+    return t
+
 # ---- file delete, the dialog answered Yes through its own button -----
-QTimer.singleShot(300, answer(seen))
+arm(answer(seen))
 ok = ex.delete(target)
 check("delete reported success", ok is True)
 check("the file is gone from where it was", not os.path.exists(target))
@@ -58,7 +89,7 @@ check("the dialog speaks one language only", "Move this" not in texts and " | " 
 check("the dialog is in Arabic", "سلة المهملات" in texts, repr(texts))
 
 # ---- undo brings it back --------------------------------------------
-QTimer.singleShot(300, answer(seen))
+arm(answer(seen))
 back = ex.undo_last_delete()
 check("undo put one item back", back == 1, repr(back))
 check("the file is back", os.path.exists(target))
@@ -67,7 +98,7 @@ check("nothing left in the trash folder",
       not (b0 and os.path.exists(os.path.join(b0, "001__del-me.txt"))))
 
 # ---- a folder goes the same way --------------------------------------
-QTimer.singleShot(300, answer(seen))
+arm(answer(seen))
 ok = ex.delete(inner)
 check("folder delete reported success", ok is True)
 check("the folder is gone", not os.path.exists(inner))
@@ -91,14 +122,14 @@ ex.tree.indexAt = lambda pos: idx
 ex._menu(QPoint(5, 5))
 check("the tree menu has the undo item", "act" in captured,
       repr([a.text() for a in captured.get("menu").actions()] if captured.get("menu") else None))
-QTimer.singleShot(300, answer(seen))
+arm(answer(seen))
 if "act" in captured:
     captured["act"].trigger()
 check("the folder came back from the menu item", os.path.exists(os.path.join(inner, "inner", "b.txt")))
 
 # ---- undo never overwrites something newer --------------------------
 open(target, "w").write("ملف جديد اتحط بعد الحذف\n")
-QTimer.singleShot(300, answer(seen))
+arm(answer(seen))
 back = ex.undo_last_delete()
 check("undo refuses when the path is taken", back == 0, repr(back))
 check("the newer file was not overwritten", open(target).read() == "ملف جديد اتحط بعد الحذف\n")
