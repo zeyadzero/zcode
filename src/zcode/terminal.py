@@ -199,7 +199,12 @@ class PtyTerminal(QWidget):
         self.view = EmulatorView(self)
         self.view.send.connect(self.write)
         if shell == "zeroshell":
-            self.view.setMinimumHeight(self.MIN_SHELL_ROWS * self.view.ch + 2)
+            # 9 rows of text plus a margin, so the footer bar the shell draws on the last row
+            # is fully inside the pane (a 2px margin left it clipped at the window edge).
+            # The height is asked of the dock too: a minimum on the view alone was honoured
+            # by the layout but the dock still clipped the last row.
+            self.view.setMinimumHeight(self.MIN_SHELL_ROWS * self.view.ch + 10)
+            QTimer.singleShot(0, self._hold_dock_height)
         self.view.resized.connect(lambda c, r: self._resize_pty())
         self.view.zoom_request.connect(self.zoom)
         lay.addWidget(self.view, 1)
@@ -366,6 +371,20 @@ class PtyTerminal(QWidget):
         # size cache, so the resize was skipped and the shell drew its prompt on a 0-row screen.
         self._last_size = None
         self._resize_pty()
+
+    def _hold_dock_height(self):
+        """Ask the terminal dock for the rows the shell needs, not just the view."""
+        need = self.MIN_SHELL_ROWS * self.view.ch + 10
+        w = self.parentWidget()
+        while w is not None and not hasattr(w, "shell_box"):
+            w = w.parentWidget()
+        if w is not None:
+            header = 0
+            lay = w.layout()
+            if lay is not None and lay.count():
+                first = lay.itemAt(0).widget() if hasattr(lay.itemAt(0), "widget") else None
+                header = first.sizeHint().height() if first is not None else 0
+            w.setMinimumHeight(need + max(header, 0) + 8)
 
     def _term_log(self, line):
         """Row 278: when ZCODE_TERM_LOG is set, write what the tab did and when.
