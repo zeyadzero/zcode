@@ -425,7 +425,9 @@ for b in bad[:12]:
 ''' % SRC
 
 p = os.path.join(home, "drive.py"); open(p, "w").write(CHILD)
-r = subprocess.run([sys.executable, p], env=env, capture_output=True, text=True, timeout=110)
+# -u: the child died with rc=1 and printed only the one line that used flush=True, so its
+# buffered output was lost. Unbuffered, the last line it reached survives whatever kills it.
+r = subprocess.run([sys.executable, "-u", p], env=env, capture_output=True, text=True, timeout=110)
 out = r.stdout or ""
 print(out.strip()[:1200])
 if r.returncode:
