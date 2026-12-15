@@ -151,8 +151,15 @@ def send_to_lrz():
 def main():
     for path in (LSZ, LRZ):
         if not os.access(path, os.X_OK):
-            print("SKIP: %s is not executable" % path)
-            return 1
+            # 2026-12-14: a skip is neither a pass nor a failure. This used to
+            # return 1, so a machine without lrzsz read as red - and a red that
+            # means "could not measure" is the same lie as a green that never
+            # measured. It now exits 0 and says SKIP on its own line; the suite
+            # counts SKIP apart from pass and fail.
+            print("SKIP: %s is not executable - lrzsz is not built in this "
+                  "rootfs, so the zmodem transfer was not measured" % path)
+            print("SKIP zmodem_lrzsz_test")
+            return 0
     ok, detail = receive_from_lsz()
     print("%s receive from lsz: %s" % ("PASS" if ok else "FAIL", detail or "sha256 identical"))
     ok2, detail2 = send_to_lrz()

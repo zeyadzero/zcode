@@ -2,6 +2,7 @@
 Uses the OpenSSH `sftp -b -` batch client, so the user's normal ssh config,
 keys and agent apply, and a saved zterminal SSH profile works as-is."""
 import os
+import re
 import subprocess
 import tempfile
 
@@ -200,29 +201,45 @@ class SFTPBackend:
     _MONTHS = {"Jan": 1, "Feb": 2, "Mar": 3, "Apr": 4, "May": 5, "Jun": 6,
                "Jul": 7, "Aug": 8, "Sep": 9, "Oct": 10, "Nov": 11, "Dec": 12}
 
+    # rows 208/209: only a real listing row may become a row. The old test was
+    # "the first character is one of -dl", and an ssh debug line starts with
+    # 'd' - `debug1: load_hostkeys: fopen /root/.ssh/known_hosts: No such file
+    # or directory` splits into nine fields, so its last word "directory"
+    # became the name of a folder that does not exist. A permissions column is
+    # ten characters: the type, then nine of rwxsStT-, then an optional . + @.
+    _PERMS = re.compile(r"^[-dlbcps][rwxsStT-]{9}[.+@]?\s")
+    _NOISE = ("debug", "ssh:", "ssh-", "Connection", "sftp>", "Warning:",
+              "Transferred:", "OpenSSH_", "Authenticated", "Pseudo-terminal")
+    # links owner group [selinux context] size Mon day time-or-year name
+    _ROW = re.compile(
+        r"^(?P<perms>[-dlbcps][rwxsStT-]{9}[.+@]?)\s+"
+        r"(?P<links>\d+)\s+(?P<owner>\S+)\s+(?P<group>\S+)\s+"
+        r"(?:(?P<ctx>[\w:.@-]+:[\w:.@-]+:\S*)\s+)?"
+        r"(?P<size>\d+)\s+"
+        r"(?P<mon>[A-Z][a-z]{2})\s+(?P<day>\d{1,2})\s+"
+        r"(?P<ts>[\d:]{4,5}|\d{4})\s+(?P<name>.+)$")
+
     @classmethod
     def _parse_ls_line(cls, ln):
         """One `ls -la` line -> (name, is_dir, size, mtime_epoch) or None.
         sftp-server prints 'Mmm dd HH:MM' for recent files and 'Mmm dd
         YYYY' for older ones; both map to an epoch like os.stat gives."""
-        parts = ln.split(None, 8)
-        if len(parts) < 9 or not parts[0] or parts[0][0] not in "-dl":
+        if not ln or ln.startswith(cls._NOISE) or not cls._PERMS.match(ln):
             return None
-        name = parts[8]
+        m = cls._ROW.match(ln.rstrip("\n"))
+        if not m:
+            return None
+        name = m.group("name")
         if name in (".", ".."):
             return None
         try:
-            size = int(parts[4])
+            size = int(m.group("size"))
         except ValueError:
             size = 0
         mt = 0
         # OpenSSH prints "Dec  3 02:04"; some servers print "03 Dec 02:04"
-        mon = cls._MONTHS.get(parts[5])
-        if mon:
-            day_s, ts = parts[6], parts[7]
-        else:
-            mon = cls._MONTHS.get(parts[6])
-            day_s, ts = parts[5], parts[7]
+        mon = cls._MONTHS.get(m.group("mon"))
+        day_s, ts = m.group("day"), m.group("ts")
         try:
             day = int(day_s)
         except ValueError:
@@ -252,7 +269,7 @@ class SFTPBackend:
                                         0, 0, 0, -1)))
                 except (ValueError, OverflowError):
                     mt = 0
-        is_dir = parts[0][0] == "d"
+        is_dir = m.group("perms")[0] == "d"
         return (name, is_dir, 0 if is_dir else size, mt)
 
     def ls(self, path):

@@ -1,5 +1,5 @@
 # /etc/zeroshell/zeroshellrc - system-wide zeroshell config
-# zeroshell - Develop By Zeyad Hossam
+# zeroshell - Developed by Eng. Zeyad Hossam
 # Loaded before ~/.zeroshellrc. Edit for all users.
 
 setopt AUTO_CD

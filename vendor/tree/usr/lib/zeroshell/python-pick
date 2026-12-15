@@ -1,0 +1,17 @@
+#!/bin/sh
+# python-pick - print the interpreter zeroshell should run on.
+# Developed by Eng. Zeyad Hossam
+#
+# The bundled prompt_toolkit 3.0.53 uses PEP 604 unions (X | bool) at import
+# time, which needs Python 3.10 or newer. A distribution whose /usr/bin/python3
+# is older (RHEL 9 ships 3.9) starts fine for one-shot commands and then dies
+# the moment the interactive line editor is imported, so the launcher asks for
+# the newest suitable interpreter instead of assuming /usr/bin/python3.
+for p in python3.13 python3.12 python3.11 python3.10 python3; do
+    command -v "$p" >/dev/null 2>&1 || continue
+    if "$p" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)' 2>/dev/null; then
+        command -v "$p"
+        exit 0
+    fi
+done
+echo /usr/bin/python3

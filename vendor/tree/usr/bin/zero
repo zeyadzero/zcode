@@ -1,3 +1,6 @@
 #!/bin/sh
 # zero editor launcher - Developed by Eng. Zeyad Hossam
-exec /usr/bin/python3 -B /usr/lib/zeroshell/zero.py "$@"
+# 1.21.259: same interpreter choice as the shell (see python-pick).
+ZS_PY=$(/usr/lib/zeroshell/python-pick 2>/dev/null) || ZS_PY=
+[ -n "$ZS_PY" ] || ZS_PY=/usr/bin/python3
+exec "$ZS_PY" -B /usr/lib/zeroshell/zero.py "$@"

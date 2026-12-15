@@ -1,0 +1,3389 @@
+{
+ "__cmd__": {
+  "7z": [
+   "بيضغط ويفك ضغط أرشيفات 7z",
+   "creates and extracts 7z archives"
+  ],
+  "add-apt-repository": [
+   "بيضيف مستودع حزم",
+   "adds a package repository"
+  ],
+  "addpart": [
+   "إبلاغ الكيرنل ببارتشن جديد",
+   "tell the kernel about a new partition"
+  ],
+  "agetty": [
+   "فتح تيرمنال وطلب تسجيل الدخول",
+   "open a terminal and prompt for login"
+  ],
+  "alias": [
+   "بيعمل اختصار لأمر",
+   "creates a command shortcut"
+  ],
+  "ansible": [
+   "بيدير سيرفرات من غير وكيل، بيشغل playbooks عبر SSH",
+   "agentless configuration management"
+  ],
+  "ansible-playbook": [
+   "بينفذ ملف playbook بأدواره ومهامه على الأجهزة",
+   "runs an Ansible playbook"
+  ],
+  "apachectl": [
+   "بيدير سيرفر Apache: تشغيل وإيقاف واختبار الإعدادات",
+   "controls the Apache web server"
+  ],
+  "apropos": [
+   "بيدور في أوصاف الأوامر",
+   "searches command descriptions"
+  ],
+  "apt-add-repository": [
+   "بيضيف مستودع حزم جديد",
+   "adds a new package repository"
+  ],
+  "apt-cache": [
+   "بيدور في فهرس الحزم ويعرض معلوماتها",
+   "searches the package index and shows package information"
+  ],
+  "apt-cdrom": [
+   "بيضيف قرص كمصدر للحزم",
+   "adds a CD-ROM as a package source"
+  ],
+  "apt-config": [
+   "بيقرأ إعدادات apt",
+   "reads apt configuration"
+  ],
+  "apt-get": [
+   "بينزل ويثبت ويرقي حزم دبيان من سطر الأوامر",
+   "installs, upgrades and removes Debian packages from the command line"
+  ],
+  "apt-key": [
+   "بيدير مفاتيح توقيع مستودعات الحزم",
+   "manages repository signing keys"
+  ],
+  "apt-mark": [
+   "بيعلّم الحزم كتلقائية أو مثبتة يدويًا أو موقوفة",
+   "marks packages auto, manual or held"
+  ],
+  "arch": [
+   "طباعة معمارية الجهاز",
+   "print the machine architecture"
+  ],
+  "arp": [
+   "بيعرض ويضبط جدول عناوين الشبكة المحلية",
+   "shows or sets the local address table"
+  ],
+  "as": [
+   "مجمّع لغة التجميع",
+   "the assembler"
+  ],
+  "at": [
+   "بيجدول أمر يتنفذ مرة واحدة في وقت محدد، عكس cron اللي بيكرر",
+   "runs a command once at a given time"
+  ],
+  "awk": [
+   "لغة معالجة نصوص بتشتغل بالأعمدة، لما تحتاج تجمع أو تفلتر أرقام من جدول",
+   "processes text by columns"
+  ],
+  "b2sum": [
+   "حساب بصمة BLAKE2 للملفات",
+   "compute BLAKE2 checksums"
+  ],
+  "badblocks": [
+   "بيفحص القرص قطاع قطاع ويكتب القطاعات التالفة؛ خطر على البيانات، شغله على قرص فاضي أو بوضع القراءة بس",
+   "searches a disk for bad blocks"
+  ],
+  "base32": [
+   "ترميز وفك ترميز base32",
+   "base32 encode or decode"
+  ],
+  "base64": [
+   "ترميز وفك ترميز base64",
+   "base64 encode or decode"
+  ],
+  "basename": [
+   "اسم الملف بدون المسار والامتداد",
+   "strip directory and suffix from a name"
+  ],
+  "basenc": [
+   "ترميز وفك ترميز بأكثر من قاعدة",
+   "encode or decode with several bases"
+  ],
+  "bash": [
+   "شل bash",
+   "the bash shell"
+  ],
+  "bg": [
+   "بيرجّع أمر موقوف يشتغل في الخلفية، بعد ما توقفه بـ Ctrl+Z",
+   "continues a stopped job in the background"
+  ],
+  "blkdiscard": [
+   "مسح قطاعات من جهاز تخزين",
+   "discard sectors on a storage device"
+  ],
+  "blkid": [
+   "بيعرض UUID ونوع أنظمة الملفات",
+   "shows filesystem UUIDs and types"
+  ],
+  "blkzone": [
+   "إدارة مناطق أجهزة التخزين المقسمة",
+   "manage zones on zoned block devices"
+  ],
+  "blockdev": [
+   "ضبط خصائص أجهزة الكتل",
+   "set block device properties"
+  ],
+  "bootctl": [
+   "التحكم في محمّل الإقلاع",
+   "control the boot loader"
+  ],
+  "bridge": [
+   "بيدير جسور الشبكة، بتستخدمه لما توصل أجهزة وهمية أو حاويات في شبكة واحدة",
+   "manages network bridges"
+  ],
+  "busctl": [
+   "استعلام ونداء خدمات D-Bus",
+   "inspect and call D-Bus services"
+  ],
+  "bzip2": [
+   "بيضغط الملفات بصيغة bzip2",
+   "compresses files with bzip2"
+  ],
+  "c++": [
+   "رابط مترجم السي بلس بلس الافتراضي",
+   "the default C++ compiler link"
+  ],
+  "cargo": [
+   "مدير حزم ومترجم رست",
+   "Rust package manager and build tool"
+  ],
+  "cat": [
+   "بيطبع محتوى الملف كله على الشاشة، للملفات الصغيرة. الطويلة استخدم لها less",
+   "prints a whole file"
+  ],
+  "cc": [
+   "رابط مترجم السي الافتراضي",
+   "the default C compiler link"
+  ],
+  "cd": [
+   "بينقلك لمجلد تاني، وأسرع طريقة تتحرك بيها في الشجرة بدل ما تكتب المسار الكامل كل مرة",
+   "changes the folder you are in"
+  ],
+  "certbot": [
+   "بيطلع ويجدد شهادات SSL المجانية من Let's Encrypt",
+   "obtains and renews Let's Encrypt certificates"
+  ],
+  "cfdisk": [
+   "بيدير بارتشنات القرص بواجهة بسيطة",
+   "partition editor with a simple interface"
+  ],
+  "chage": [
+   "بيدير صلاحية كلمة السر",
+   "manages password expiry"
+  ],
+  "chattr": [
+   "بيغير خصائص ملف متقدمة",
+   "changes extended file attributes"
+  ],
+  "chcon": [
+   "تغيير سياق SELinux لملف",
+   "change a file's SELinux context"
+  ],
+  "chcpu": [
+   "تشغيل وإيقاف أنوية المعالج",
+   "enable or disable CPUs"
+  ],
+  "chfn": [
+   "بيغير بيانات المستخدم الكاملة",
+   "changes a user's full name and details"
+  ],
+  "chgrp": [
+   "بيغيّر المجموعة المالكة للملف بس، من غير ما يلمس المالك",
+   "changes the group of a file"
+  ],
+  "chmem": [
+   "ضبط ذاكرة المعالج",
+   "configure CPU memory"
+  ],
+  "chmod": [
+   "بيغيّر صلاحيات الملف: مين يقرا ومين يكتب ومين ينفذ. 755 للسكربتات و644 للملفات العادية",
+   "changes file permissions"
+  ],
+  "choom": [
+   "ضبط أولوية قتل العملية عند نقص الذاكرة",
+   "adjust the out-of-memory killer score"
+  ],
+  "chown": [
+   "بيغيّر مالك الملف والمجموعة، ومحتاج sudo في أغلب الحالات",
+   "changes the owner of a file"
+  ],
+  "chroot": [
+   "تشغيل أمر بجذر مختلف",
+   "run a command with a different root"
+  ],
+  "chrt": [
+   "تغيير سياسة جدولة عملية",
+   "change a process's scheduling policy"
+  ],
+  "chsh": [
+   "بيغير شل المستخدم",
+   "changes a user's shell"
+  ],
+  "cksum": [
+   "بصمة وعدد بايتات الملف",
+   "checksum and byte count"
+  ],
+  "clear": [
+   "بينضف الشاشة",
+   "clears the screen"
+  ],
+  "cluster": [
+   "مرشح من graphviz بيعدل تجميعات العقد في رسم DOT، نادرًا ما تكتبه بنفسك",
+   "graphviz filter for node clusters"
+  ],
+  "cmake": [
+   "بيبني مشاريع سي وسي بلس بلس",
+   "builds C and C++ projects"
+  ],
+  "code": [
+   "محرر الأكواد الرسومي",
+   "the graphical code editor"
+  ],
+  "comm": [
+   "مقارنة ملفين مرتبين سطر بسطر",
+   "compare two sorted files line by line"
+  ],
+  "convert": [
+   "بيحوّل ويعدّل الصور",
+   "converts and edits images"
+  ],
+  "cp": [
+   "بينسخ ملف أو مجلد لمكان تاني، وبتستخدمه قبل ما تعدل على ملف مهم وتسيب نسخة أصلية",
+   "copies a file or folder"
+  ],
+  "crontab": [
+   "بيدير المهام المجدولة",
+   "manages scheduled jobs"
+  ],
+  "csplit": [
+   "تقسيم ملف لأجزاء حسب نمط",
+   "split a file into sections by pattern"
+  ],
+  "ctrlaltdel": [
+   "ضبط سلوك Ctrl+Alt+Del",
+   "set the Ctrl-Alt-Del behaviour"
+  ],
+  "cut": [
+   "بيقطع أعمدة من كل سطر بالفاصل أو بالحرف، لما الملف شبه جدول",
+   "cuts columns out of each line"
+  ],
+  "dash": [
+   "شل بوزيكس خفيف",
+   "lightweight POSIX shell"
+  ],
+  "date": [
+   "عرض أو ضبط التاريخ والوقت",
+   "show or set the date and time"
+  ],
+  "dd": [
+   "نسخ وتحويل بيانات خام",
+   "copy and convert raw data"
+  ],
+  "delpart": [
+   "إبلاغ الكيرنل بحذف بارتشن",
+   "tell the kernel to forget a partition"
+  ],
+  "df": [
+   "بيعرض المساحة الفاضية على كل قرص، و-h بالميجا والجيجا",
+   "shows free disk space"
+  ],
+  "diff": [
+   "بيقارن ملفين ويقولك الفرق سطر بسطر، لما تحتاج تعرف إيه اللي اتغير",
+   "compares two files line by line"
+  ],
+  "dig": [
+   "بيسأل سيرفرات DNS",
+   "queries DNS servers"
+  ],
+  "dir": [
+   "عرض محتويات مجلد في أعمدة",
+   "list directory contents in columns"
+  ],
+  "dircolors": [
+   "إعداد ألوان ls",
+   "set up the colors ls uses"
+  ],
+  "dirname": [
+   "المسار بدون آخر جزء",
+   "strip the last part of a path"
+  ],
+  "display": [
+   "بيعرض صورة في نافذة على الشاشة من غير ما تفتح برنامج صور، من أدوات ImageMagick",
+   "shows an image in a window (ImageMagick)"
+  ],
+  "dmesg": [
+   "بيعرض رسايل الكيرنل",
+   "shows kernel messages"
+  ],
+  "docker": [
+   "بيدير الحاويات: بناء وتشغيل وفحص",
+   "manages containers: build, run, inspect"
+  ],
+  "docker-compose": [
+   "بيشغل مجموعة حاويات من ملف compose، أمر واحد يرفع البيئة كلها",
+   "runs multi-container Docker applications"
+  ],
+  "dpkg-deb": [
+   "بيبني ويفك ويعرض حزم deb",
+   "builds, unpacks and inspects deb packages"
+  ],
+  "dpkg-query": [
+   "بيسأل عن الحزم المثبتة وملفاتها",
+   "queries installed packages and their files"
+  ],
+  "dpkg-reconfigure": [
+   "بيعيد إعداد حزمة مثبتة",
+   "reconfigures an installed package"
+  ],
+  "du": [
+   "بيحسب حجم مجلد أو ملف، و-sh بيجيب الحجم الكلي بس",
+   "shows how big a folder is"
+  ],
+  "e2fsck": [
+   "بيفحص ويصلح نظام ملفات ext",
+   "checks and repairs ext filesystems"
+  ],
+  "echo": [
+   "طباعة سطر نص",
+   "print a line of text"
+  ],
+  "editor": [
+   "رابط المحرر الافتراضي",
+   "the default editor link"
+  ],
+  "egrep": [
+   "بيدور بأنماط موسعة",
+   "searches with extended patterns"
+  ],
+  "env": [
+   "تشغيل أمر ببيئة معدّلة",
+   "run a command in a modified environment"
+  ],
+  "ethtool": [
+   "بيعرض ويظبط إعدادات كارت الشبكة: السرعة والوضع وWake-on-LAN",
+   "queries and sets network card settings"
+  ],
+  "expand": [
+   "تحويل التاب لمسافات",
+   "convert tabs to spaces"
+  ],
+  "expr": [
+   "حساب تعبير حسابي أو نصي",
+   "evaluate an expression"
+  ],
+  "factor": [
+   "تحليل عدد لعوامله الأولية",
+   "print prime factors"
+  ],
+  "fallocate": [
+   "حجز مساحة مسبقًا في ملف",
+   "preallocate space in a file"
+  ],
+  "false": [
+   "أمر بيرجع فشل دايمًا",
+   "always fail"
+  ],
+  "fdisk": [
+   "بيدير بارتشنات الأقراص",
+   "manages disk partitions"
+  ],
+  "ffmpeg": [
+   "بيحوّل ويسجل الصوت والفيديو",
+   "converts and records audio and video"
+  ],
+  "ffprobe": [
+   "بيعرض تفاصيل ملف صوت أو فيديو",
+   "shows audio and video file details"
+  ],
+  "fg": [
+   "بيرجّع أمر في الخلفية للواجهة تاني عشان تكمل تشتغل عليه",
+   "brings a background job back to the front"
+  ],
+  "fgrep": [
+   "بيدور بنص حرفي",
+   "searches for literal text"
+  ],
+  "file": [
+   "بيقولك نوع الملف الحقيقي من محتواه، مش من امتداد الاسم",
+   "tells you what kind of file it is from its content"
+  ],
+  "fincore": [
+   "حساب صفحات الملف الموجودة في الكاش",
+   "count a file's cached pages"
+  ],
+  "find": [
+   "بيدور على ملفات بالاسم أو النوع أو الحجم أو التاريخ جوه مجلد وشجرته",
+   "finds files by name, type, size or date"
+  ],
+  "findfs": [
+   "البحث عن نظام ملفات بالاسم أو UUID",
+   "find a filesystem by label or UUID"
+  ],
+  "findmnt": [
+   "بيعرض أنظمة الملفات المركبة",
+   "shows mounted filesystems"
+  ],
+  "firewall-cmd": [
+   "بيدير جدار الحماية firewalld: بتفتح بورت أو خدمة وتشوف الإعدادات",
+   "manages the firewalld firewall"
+  ],
+  "flatpak": [
+   "بيدير تطبيقات فلاتباك",
+   "manages flatpak applications"
+  ],
+  "flock": [
+   "إدارة أقفال الملفات من السكربتات",
+   "manage file locks from scripts"
+  ],
+  "fmt": [
+   "إعادة تنسيق الفقرات",
+   "reflow text paragraphs"
+  ],
+  "fold": [
+   "لف السطور عند عرض معيّن",
+   "wrap lines at a width"
+  ],
+  "free": [
+   "بيعرض الذاكرة الفاضية والمستخدمة، و-h بأرقام مقروءة",
+   "shows memory use"
+  ],
+  "fsck": [
+   "فحص وإصلاح نظام ملفات",
+   "check and repair a filesystem"
+  ],
+  "fsck.cramfs": [
+   "فحص نظام ملفات cramfs",
+   "check a cramfs filesystem"
+  ],
+  "fsck.minix": [
+   "فحص نظام ملفات minix",
+   "check a minix filesystem"
+  ],
+  "fsfreeze": [
+   "تجميد وإلغاء تجميد نظام ملفات",
+   "freeze or unfreeze a filesystem"
+  ],
+  "fstrim": [
+   "تحرير الكتل غير المستخدمة",
+   "discard unused blocks"
+  ],
+  "fuser": [
+   "بيعرض مين بيستخدم ملف أو بورت",
+   "shows what is using a file or port"
+  ],
+  "g++": [
+   "مترجم لغة سي بلس بلس",
+   "the C++ compiler"
+  ],
+  "gawk": [
+   "لغة awk لمعالجة النصوص",
+   "the awk text-processing language"
+  ],
+  "gcc": [
+   "مترجم لغة سي",
+   "the C compiler"
+  ],
+  "getopt": [
+   "تحليل خيارات الأوامر في السكربتات",
+   "parse command options in scripts"
+  ],
+  "getty": [
+   "فتح تيرمنال لطلب الدخول",
+   "open a terminal for login"
+  ],
+  "ghostscript": [
+   "مفسّر PostScript وPDF، بيحوّل ويضغط ملفات PDF وPS، والأمر gs هو نفسه",
+   "PostScript and PDF interpreter"
+  ],
+  "gnome-keyring": [
+   "بيدير مخزن كلمات السر في GNOME، بيشتغل في الخلفية وبيستقبل أوامر من سطر الأوامر",
+   "the GNOME keyring daemon and tools"
+  ],
+  "go": [
+   "لغة جو - بناء وتشغيل",
+   "the Go language toolchain"
+  ],
+  "gpg": [
+   "تشفير وتوقيع الملفات والرسايل",
+   "encrypts and signs files and messages"
+  ],
+  "grep": [
+   "بيدور على نص جوه الملفات أو جوه مخرجات أمر تاني، وده اللي بتستعمله تدور على إيرور في لوج",
+   "searches text inside files or in another command's output"
+  ],
+  "groff": [
+   "بيصفّ النصوص بجملة troff ويطلع مستند أو صفحة man، بتستخدمه لما تكتب صفحة man",
+   "formats text with groff/troff"
+  ],
+  "groupadd": [
+   "بيضيف مجموعة",
+   "adds a group"
+  ],
+  "groupdel": [
+   "بيحذف مجموعة",
+   "deletes a group"
+  ],
+  "groups": [
+   "عرض مجموعات المستخدم",
+   "print group memberships"
+  ],
+  "gsettings": [
+   "بيقرا ويعدل إعدادات GNOME من سطر الأوامر، زي خلفية الشاشة أو الثيم",
+   "reads and writes GNOME settings"
+  ],
+  "gunzip": [
+   "بيفك ضغط ملفات gzip",
+   "decompresses gzip files"
+  ],
+  "gzip": [
+   "بيضغط الملفات",
+   "compresses files"
+  ],
+  "hardlink": [
+   "ربط الملفات المتطابقة",
+   "link duplicate files together"
+  ],
+  "head": [
+   "بيطبع أول كام سطر من الملف، لما تحب تشوف بدايته من غير ما تقرا كله",
+   "prints the first lines"
+  ],
+  "helm": [
+   "مدير حزم Kubernetes: بيثبت ويرقي الـcharts",
+   "the Kubernetes package manager"
+  ],
+  "hexdump": [
+   "بيعرض الملف بصيغة سادسة عشرية",
+   "dumps a file in hex"
+  ],
+  "host": [
+   "بيسأل عن أسماء وعناوين DNS",
+   "looks up DNS names and addresses"
+  ],
+  "hostid": [
+   "معرّف الجهاز الرقمي",
+   "print the numeric host identifier"
+  ],
+  "hostname": [
+   "بيعرض أو يضبط اسم الجهاز",
+   "shows or sets the host name"
+  ],
+  "hostnamectl": [
+   "بيعرض ويضبط اسم الجهاز",
+   "shows or sets the host name"
+  ],
+  "htop": [
+   "مراقب عمليات وموارد بشكل تفاعلي",
+   "interactive process and resource viewer"
+  ],
+  "http": [
+   "أداة httpie: بتبعت طلب HTTP وتشوف الرد JSON منسق، أسهل في القراية من curl",
+   "sends HTTP requests and prints the response (httpie)"
+  ],
+  "httpd": [
+   "السيرفر نفسه في Apache، وفي Red Hat الأمر ده هو الاسم الافتراضي",
+   "the Apache HTTP server"
+  ],
+  "https": [
+   "زي http بالظبط بس على HTTPS، نفس أداة httpie",
+   "same as http but over HTTPS (httpie)"
+  ],
+  "hwclock": [
+   "قراءة أو ضبط ساعة الجهاز",
+   "read or set the hardware clock"
+  ],
+  "i386": [
+   "تشغيل بمعمارية 32 بت",
+   "run in the 32-bit personality"
+  ],
+  "id": [
+   "بيقولك رقم المستخدم والمجموعات بتاعتك، مفيد تعرف صلاحياتك",
+   "shows your user and group ids"
+  ],
+  "identify": [
+   "بيعرض تفاصيل الصور",
+   "shows image details"
+  ],
+  "ifconfig": [
+   "بيعرض ويضبط شبكة الإنترفيسات",
+   "shows or configures network interfaces"
+  ],
+  "info": [
+   "بيفتح صفحات GNU info، بديل man للمشاريع اللي بتوثق بصيغة info",
+   "reads GNU info documentation"
+  ],
+  "init": [
+   "أول عملية في النظام، بتوقف وتعيد تشغيل الخدمات، وفي systemd بقى مكانه systemctl",
+   "the first process in the system; service control"
+  ],
+  "install": [
+   "نسخ ملفات مع ضبط الصلاحيات",
+   "copy files and set attributes"
+  ],
+  "ionice": [
+   "ضبط أولوية الدخل والخرج لعملية",
+   "set a process's I/O priority"
+  ],
+  "iostat": [
+   "بيقولك إحصائيات القرص والـI/O لكل جهاز، من حزمة sysstat",
+   "CPU and disk I/O statistics"
+  ],
+  "ip": [
+   "بيدير عناوين ومسارات الشبكة",
+   "manages network addresses and routes"
+  ],
+  "ipcmk": [
+   "إنشاء موارد اتصال بين العمليات",
+   "create IPC resources"
+  ],
+  "ipcrm": [
+   "حذف موارد اتصال بين العمليات",
+   "remove IPC resources"
+  ],
+  "ipcs": [
+   "عرض موارد الاتصال بين العمليات",
+   "show IPC facilities"
+  ],
+  "iptables": [
+   "بيدير قواعد الجدار الناري",
+   "manages firewall rules"
+  ],
+  "isosize": [
+   "حجم صورة ISO",
+   "report the size of an ISO image"
+  ],
+  "java": [
+   "بيشغل برامج جافا",
+   "runs Java programs"
+  ],
+  "javac": [
+   "مترجم جافا",
+   "the Java compiler"
+  ],
+  "jenkins-cli": [
+   "عميل Jenkins من سطر الأوامر، بيشغل jobs من غير ما تفتح الواجهة",
+   "the Jenkins command line client"
+  ],
+  "jobs": [
+   "بيعرض الأوامر اللي شغلتها في الخلفية في الجلسة دي",
+   "lists the background jobs of this session"
+  ],
+  "join": [
+   "دمج ملفين على حقل مشترك",
+   "join lines of two files on a field"
+  ],
+  "journalctl": [
+   "بيعرض سجلات systemd",
+   "shows the systemd journal"
+  ],
+  "jq": [
+   "بيعالج ويستخرج من JSON",
+   "processes and queries JSON"
+  ],
+  "kernel-install": [
+   "إضافة وإزالة صور الكيرنل",
+   "add and remove kernel images"
+  ],
+  "kill": [
+   "بيبعت إشارة لعملية، وافتراضيًا بيقفلها. -9 لما ترفض تقفل",
+   "sends a signal to a process"
+  ],
+  "killall": [
+   "بيوقف كل عمليات بالاسم",
+   "signals all processes by name"
+  ],
+  "kubectl": [
+   "بيدير كلستر كوبرنيتس",
+   "manages a Kubernetes cluster"
+  ],
+  "last": [
+   "بيعرض سجل الدخول",
+   "shows login history"
+  ],
+  "lastb": [
+   "محاولات الدخول الفاشلة",
+   "show bad login attempts"
+  ],
+  "latex": [
+   "بيحوّل ملف tex لمخرج DVI، أول مرحلة في بناء مستند TeX",
+   "formats LaTeX source into DVI"
+  ],
+  "ld": [
+   "الرابط اللي بيجمع ملفات الأوبجكت",
+   "links object files into programs"
+  ],
+  "ldattach": [
+   "ربط انضباط خط تسلسلي",
+   "attach a line discipline"
+  ],
+  "less": [
+   "بيفتح الملف للقراءة وتتحرك فيه وتدور، أحسن من cat في الملفات الطويلة",
+   "reads a file page by page"
+  ],
+  "libreoffice": [
+   "بيفتح حزمة LibreOffice، و--headless بيحوّل مستندات من غير واجهة رسومية",
+   "the LibreOffice office suite"
+  ],
+  "link": [
+   "عمل رابط صلب لملف",
+   "create a hard link"
+  ],
+  "linux32": [
+   "تشغيل بمعمارية 32 بت",
+   "run in the 32-bit personality"
+  ],
+  "linux64": [
+   "تشغيل بمعمارية 64 بت",
+   "run in the 64-bit personality"
+  ],
+  "ln": [
+   "بيعمل لينك لملف، و-s لينك رمزي بيشاور على المسار",
+   "creates a link to a file"
+  ],
+  "locale": [
+   "بيقولك إعدادات اللغة والترميز الحالية، و-a بيعرض اللغات المتاحة على الجهاز",
+   "shows the current locale settings"
+  ],
+  "localectl": [
+   "عرض أو ضبط اللغة ولوحة المفاتيح",
+   "show or set the locale and keymap"
+  ],
+  "locate": [
+   "بيدور على ملف بالاسم في فهرس سريع، أسرع من find بس لازم الفهرس يتحدّث",
+   "finds a file by name through an index"
+  ],
+  "logger": [
+   "بيكتب رسالة في سجل النظام",
+   "writes a message to the system log"
+  ],
+  "login": [
+   "بيسألك اسم المستخدم وكلمة السر ويفتحلك جلسة جديدة، بتروح له على سيرفر أو على شاشة نصية لما الرسومي وقع",
+   "log in to the system from a text console"
+  ],
+  "loginctl": [
+   "بيدير جلسات الدخول والمستخدمين",
+   "manages login sessions and users"
+  ],
+  "logname": [
+   "اسم مستخدم الدخول",
+   "print the login name"
+  ],
+  "ls": [
+   "بيعرض اللي في المجلد: الملفات والمجلدات. بتروح له أول ما تحتاج تشوف إيه اللي موجود قبل أي حاجة",
+   "lists what is in a folder"
+  ],
+  "lsattr": [
+   "بيعرض خصائص الملفات المتقدمة",
+   "shows extended file attributes"
+  ],
+  "lsblk": [
+   "بيعرض الأقراص والبارتشنات",
+   "lists block devices"
+  ],
+  "lscpu": [
+   "بيعرض تفاصيل المعالج",
+   "shows CPU details"
+  ],
+  "lsipc": [
+   "عرض موارد الاتصال بين العمليات",
+   "list IPC facilities"
+  ],
+  "lslocks": [
+   "عرض الأقفال المحلية",
+   "list local locks"
+  ],
+  "lslogins": [
+   "عرض حسابات المستخدمين",
+   "list user accounts"
+  ],
+  "lsmem": [
+   "عرض نطاقات الذاكرة",
+   "list memory ranges"
+  ],
+  "lsns": [
+   "عرض مساحات الأسماء",
+   "list namespaces"
+  ],
+  "lsof": [
+   "بيعرض الملفات المفتوحة",
+   "lists open files"
+  ],
+  "mcookie": [
+   "توليد قيمة عشوائية (cookie)",
+   "generate a magic cookie"
+  ],
+  "md5sum": [
+   "حساب بصمة MD5 للملفات",
+   "compute MD5 checksums"
+  ],
+  "md5sum.textutils": [
+   "حساب بصمة MD5 (الاسم القديم)",
+   "MD5 checksums under the old name"
+  ],
+  "mesg": [
+   "التحكم في رسايل التيرمنال",
+   "control terminal messages"
+  ],
+  "mkdir": [
+   "بيعمل مجلد جديد، و-p بتعمله مع كل المجلدات اللي فوقه لو مش موجودة",
+   "creates a folder"
+  ],
+  "mkfifo": [
+   "إنشاء أنبوب مسمّى",
+   "create a named pipe"
+  ],
+  "mkfs": [
+   "بيعمل نظام ملفات على بارتشن",
+   "creates a filesystem on a partition"
+  ],
+  "mkfs.bfs": [
+   "إنشاء نظام ملفات bfs",
+   "make a bfs filesystem"
+  ],
+  "mkfs.cramfs": [
+   "إنشاء نظام ملفات cramfs",
+   "make a cramfs filesystem"
+  ],
+  "mkfs.minix": [
+   "إنشاء نظام ملفات minix",
+   "make a minix filesystem"
+  ],
+  "mknod": [
+   "إنشاء عقد أجهزة",
+   "create device nodes"
+  ],
+  "mkswap": [
+   "بيجهز مساحة swap",
+   "prepares a swap area"
+  ],
+  "mktemp": [
+   "إنشاء ملف أو مجلد مؤقت",
+   "create a temporary file or directory"
+  ],
+  "more": [
+   "بيعرض الملفات صفحة صفحة",
+   "pages through files"
+  ],
+  "mountpoint": [
+   "فحص إن كان المسار نقطة تركيب",
+   "check whether a path is a mountpoint"
+  ],
+  "mtr": [
+   "بيدمج ping وtraceroute: بيقيس كل قفزة في الطريق لحد الخادم",
+   "combines ping and traceroute in one tool"
+  ],
+  "mv": [
+   "بينقل ملف لمكان تاني أو بيغيّر اسمه، نفس الأمر للحالتين",
+   "moves or renames a file"
+  ],
+  "mysql": [
+   "عميل قاعدة بيانات ماي إس كيو إل",
+   "MySQL client"
+  ],
+  "namei": [
+   "تتبع مسار حتى نهايته",
+   "follow a path to its end"
+  ],
+  "nano": [
+   "محرر نصوص بسيط في التيرمنال",
+   "simple terminal text editor"
+  ],
+  "nc": [
+   "بيفتح اتصالات شبكة خام",
+   "opens raw network connections"
+  ],
+  "netcat": [
+   "أداة شبكة بتفتح اتصال TCP أو UDP وتبعت وتستقبل بيانات، بتستخدمها تختبر بورت أو تنقل ملف",
+   "reads and writes data over TCP/UDP"
+  ],
+  "netstat": [
+   "بيعرض اتصالات الشبكة",
+   "shows network connections"
+  ],
+  "networkctl": [
+   "فحص روابط الشبكة",
+   "inspect network links"
+  ],
+  "nft": [
+   "أداة جدار الحماية الجديدة في لينكس، بديل iptables",
+   "nftables firewall administration"
+  ],
+  "nginx": [
+   "سيرفر الويب nginx، بأوامره بتشغله أو توقفه وتختبر ملف الإعدادات",
+   "the nginx web server"
+  ],
+  "nice": [
+   "تشغيل أمر بأولوية مختلفة",
+   "run a command with an altered priority"
+  ],
+  "nl": [
+   "ترقيم سطور الملف",
+   "number the lines of a file"
+  ],
+  "nm": [
+   "بيعرض رموز ملف أوبجكت",
+   "lists symbols in an object file"
+  ],
+  "nmap": [
+   "بيفحص الشبكة والبورتات",
+   "scans networks and ports"
+  ],
+  "nmcli": [
+   "بيدير NetworkManager من سطر الأوامر: اتصالات وWi-Fi وعناوين IP",
+   "NetworkManager command line"
+  ],
+  "node": [
+   "بيئة تشغيل جافاسكربت",
+   "JavaScript runtime"
+  ],
+  "nohup": [
+   "بيخلي الأمر يكمل بعد ما تقفل الترمنال، وبيحط مخرجاته في nohup.out",
+   "keeps a command running after you log out"
+  ],
+  "npm": [
+   "مدير حزم جافاسكربت",
+   "the JavaScript package manager"
+  ],
+  "nproc": [
+   "عدد أنوية المعالج",
+   "print the number of processors"
+  ],
+  "nsenter": [
+   "تشغيل برنامج في مساحة أسماء تانية",
+   "run a program in another namespace"
+  ],
+  "nslookup": [
+   "بيسأل عن أسماء وعناوين DNS",
+   "looks up DNS names and addresses"
+  ],
+  "numfmt": [
+   "تحويل الأرقام لصيغة مقروءة",
+   "convert numbers to a readable form"
+  ],
+  "objdump": [
+   "بيعرض محتوى الملفات التنفيذية",
+   "disassembles and inspects executables"
+  ],
+  "od": [
+   "عرض الملف بأثمانية وصيغ أخرى",
+   "dump a file in octal and other formats"
+  ],
+  "openssl": [
+   "أدوات تشفير وشهادات",
+   "cryptography and certificate tools"
+  ],
+  "ownership": [
+   "أداة في /usr/sbin بتقرا معلومات العتاد من DMI وتقولك الجهاز والمالك المسجل في البايوس",
+   "reads DMI/SMBIOS ownership and hardware data"
+  ],
+  "packer": [
+   "بيبني صور (images) للأنظمة والحاويات آليًا من قالب",
+   "builds machine images from a template"
+  ],
+  "pager": [
+   "رابط برنامج عرض الصفحات الافتراضي",
+   "the default pager link"
+  ],
+  "parted": [
+   "بيدير بارتشنات الأقراص",
+   "manages disk partitions"
+  ],
+  "partx": [
+   "إبلاغ الكيرنل بالبارتشنات",
+   "tell the kernel about partitions"
+  ],
+  "paste": [
+   "دمج سطور ملفات جنب بعض",
+   "merge lines of files side by side"
+  ],
+  "patch": [
+   "بيطبق تعديلات على ملف",
+   "applies a diff to a file"
+  ],
+  "pathchk": [
+   "فحص صلاحية اسم الملف للانتقال",
+   "check file name portability"
+  ],
+  "pdftotext": [
+   "بيستخرج النص من ملفات PDF",
+   "extracts text from PDFs"
+  ],
+  "perl": [
+   "لغة بيرل - تشغيل سكربتات",
+   "the Perl language"
+  ],
+  "pgrep": [
+   "بيلاقي العمليات بالاسم",
+   "finds processes by name"
+  ],
+  "pidof": [
+   "بيلاقي رقم عملية بالاسم",
+   "finds a process id by name"
+  ],
+  "pinky": [
+   "معلومات مختصرة عن المستخدمين",
+   "lightweight user information"
+  ],
+  "pip3": [
+   "مدير حزم بايثون",
+   "the Python package manager"
+  ],
+  "pipewire": [
+   "خادم الصوت والفيديو الجديد في لينكس، بتروح له لما تظبط الصوت أو مشاركة الشاشة",
+   "starts the PipeWire multimedia server"
+  ],
+  "pivot_root": [
+   "تغيير نظام الملفات الجذري",
+   "change the root filesystem"
+  ],
+  "pkill": [
+   "بيقفل العمليات بالاسم بدل الرقم، أسرع لما تكون مش عارف الـPID",
+   "kills processes by name"
+  ],
+  "plymouth": [
+   "شاشة البوت الرسومية، بأوامره بتغير الثيم أو تشوف حالة البوت",
+   "the boot splash and its commands"
+  ],
+  "podman": [
+   "بديل docker من غير خدمة خلفية، بيشغل الحاويات بنفس الأوامر تقريبًا",
+   "a daemonless container engine"
+  ],
+  "poweroff": [
+   "بيقفل الجهاز",
+   "powers the machine off"
+  ],
+  "pr": [
+   "تنسيق الملفات للطباعة بصفحات",
+   "paginate files for printing"
+  ],
+  "printenv": [
+   "عرض متغيرات البيئة",
+   "print environment variables"
+  ],
+  "printf": [
+   "طباعة نص منسّق",
+   "format and print data"
+  ],
+  "prlimit": [
+   "عرض أو ضبط حدود موارد عملية",
+   "get or set process resource limits"
+  ],
+  "ps": [
+   "بيعرض العمليات الشغالة، وaux بتوريك كل عمليات النظام",
+   "lists running processes"
+  ],
+  "psql": [
+   "عميل قاعدة بيانات بوستجريس",
+   "PostgreSQL client"
+  ],
+  "pstree": [
+   "بيعرض العمليات في شكل شجرة",
+   "shows processes as a tree"
+  ],
+  "ptx": [
+   "فهرس كلمات مع سياقها",
+   "permuted index of words"
+  ],
+  "pulseaudio": [
+   "بيشغل خدمة الصوت PulseAudio، بتروح له لما الصوت يقع أو الأجهزة مش ظاهرة",
+   "starts the PulseAudio sound server"
+  ],
+  "pwd": [
+   "بيقولك انت واقف في أنهي مجلد بالظبط، مفيد لما تتوه بعد كام cd",
+   "prints the folder you are in"
+  ],
+  "python": [
+   "لغة بايثون - تشغيل سكربتات",
+   "the Python language"
+  ],
+  "python3": [
+   "لغة بايثون - تشغيل سكربتات ومفسر تفاعلي",
+   "the Python language - runs scripts and an interactive shell"
+  ],
+  "rclone": [
+   "بينسخ ويتزامن مع مساحات التخزين السحابية",
+   "syncs files with cloud storage"
+  ],
+  "read": [
+   "بيقرأ سطر من الدخل",
+   "reads a line of input"
+  ],
+  "readelf": [
+   "بيعرض معلومات ملفات ELF",
+   "shows ELF file information"
+  ],
+  "readlink": [
+   "عرض هدف الرابط الرمزي",
+   "print a symlink's target"
+  ],
+  "readprofile": [
+   "قراءة مخزن تحليل أداء الكيرنل",
+   "read the kernel profiling buffer"
+  ],
+  "realpath": [
+   "المسار الكامل بعد حل الروابط",
+   "print the resolved path"
+  ],
+  "reboot": [
+   "بيعيد تشغيل الجهاز",
+   "restarts the machine"
+  ],
+  "redis-cli": [
+   "عميل قاعدة بيانات ريديس",
+   "Redis client"
+  ],
+  "renice": [
+   "بيغير أولوية عملية شغالة",
+   "changes a running process's priority"
+  ],
+  "reset": [
+   "بيعيد ضبط التيرمنال",
+   "resets the terminal"
+  ],
+  "resize2fs": [
+   "بيغير حجم نظام ملفات ext",
+   "resizes an ext filesystem"
+  ],
+  "resizepart": [
+   "تغيير حجم بارتشن",
+   "resize a partition"
+  ],
+  "resolvectl": [
+   "التحكم في حل أسماء DNS",
+   "control DNS resolution"
+  ],
+  "rev": [
+   "عكس حروف كل سطر",
+   "reverse the characters of each line"
+  ],
+  "rg": [
+   "بيدور في الملفات بسرعة",
+   "fast recursive search"
+  ],
+  "rm": [
+   "بيمسح ملف، ومفيش سلة مهملات فالحذف نهائي. جرّب ls قبله",
+   "deletes a file for good"
+  ],
+  "rmdir": [
+   "حذف مجلدات فاضية",
+   "remove empty directories"
+  ],
+  "route": [
+   "بيعرض ويضبط جدول المسارات",
+   "shows or sets the routing table"
+  ],
+  "rtcwake": [
+   "النوم والاستيقاظ في وقت محدد",
+   "sleep and wake at a set time"
+  ],
+  "runcon": [
+   "تشغيل أمر بسياق SELinux",
+   "run a command with a SELinux context"
+  ],
+  "runlevel": [
+   "بيقولك مستوى التشغيل الحالي والسابق، أمر قديم في systemd بيقابله systemctl get-default",
+   "prints the current and previous runlevel"
+  ],
+  "runuser": [
+   "تشغيل أمر كمستخدم آخر",
+   "run a command as another user"
+  ],
+  "sar": [
+   "بيجمع ويعرض إحصائيات النظام من sysstat: معالج وذاكرة وشبكة، و-u للمعالج",
+   "system activity statistics (sysstat)"
+  ],
+  "screen": [
+   "بيدير جلسات تيرمنال",
+   "terminal session manager"
+  ],
+  "script": [
+   "بيسجل جلسة تيرمنال في ملف",
+   "records a terminal session to a file"
+  ],
+  "sed": [
+   "بيعدل على النص وهو ماشي، وأشهر استخدام ليه الاستبدال s/قديم/جديد/",
+   "edits text as it streams past"
+  ],
+  "sensors": [
+   "بيعرض حرارة وسنسورات الجهاز",
+   "shows hardware temperatures and sensors"
+  ],
+  "seq": [
+   "طباعة سلسلة أرقام",
+   "print a sequence of numbers"
+  ],
+  "service": [
+   "بيشغل ويوقف خدمات النظام",
+   "starts and stops system services"
+  ],
+  "set": [
+   "بيضبط متغيرات وخيارات الشل",
+   "sets shell variables and options"
+  ],
+  "setarch": [
+   "تغيير المعمارية المعلنة للبرنامج",
+   "change the architecture a program reports"
+  ],
+  "setpriv": [
+   "تشغيل برنامج بصلاحيات مختلفة",
+   "run a program with different privilege settings"
+  ],
+  "setsid": [
+   "بيشغل أمر في جلسة مستقلة",
+   "runs a command in a new session"
+  ],
+  "setterm": [
+   "ضبط خصائص التيرمنال",
+   "set terminal attributes"
+  ],
+  "sftp": [
+   "بينقل ملفات عبر ssh",
+   "transfers files over ssh"
+  ],
+  "sh": [
+   "شل بوزيكس",
+   "the POSIX shell"
+  ],
+  "sha1sum": [
+   "حساب بصمة SHA1 للملفات",
+   "compute SHA1 checksums"
+  ],
+  "sha224sum": [
+   "حساب بصمة SHA224 للملفات",
+   "compute SHA224 checksums"
+  ],
+  "sha256sum": [
+   "حساب بصمة SHA256 للملفات",
+   "compute SHA256 checksums"
+  ],
+  "sha384sum": [
+   "حساب بصمة SHA384 للملفات",
+   "compute SHA384 checksums"
+  ],
+  "sha512sum": [
+   "حساب بصمة SHA512 للملفات",
+   "compute SHA512 checksums"
+  ],
+  "shred": [
+   "مسح الملفات بشكل غير قابل للاسترجاع",
+   "overwrite files so they cannot be recovered"
+  ],
+  "shuf": [
+   "خلط ترتيب السطور",
+   "shuffle lines"
+  ],
+  "shutdown": [
+   "بيقفل أو يعيد تشغيل الجهاز بعد وقت",
+   "powers off or restarts after a delay"
+  ],
+  "size": [
+   "بيقولك حجم أقسام الملف التنفيذي، من أدوات binutils، بتستخدمه مع ملفات مترجمة",
+   "prints the section sizes of an executable"
+  ],
+  "sleep": [
+   "بيستنى عدد ثواني قبل ما ينفذ اللي بعده، مفيد في السكربتات",
+   "waits for a number of seconds"
+  ],
+  "snap": [
+   "بيدير حزم سناب",
+   "manages snap packages"
+  ],
+  "socat": [
+   "بيوصل بين قناتين بيانات، زي netcat بس أقوى: بيفتح بورت، يعمل relay، أو يوصل ملف بجهاز",
+   "relays data between two channels"
+  ],
+  "sort": [
+   "بيرتب سطور الملف أبجديًا أو رقميًا، و-n للأرقام و-r للعكس",
+   "sorts lines"
+  ],
+  "source": [
+   "بينفذ محتوى ملف في الشل الحالي، بتستخدمه لتحميل متغيرات أو إعدادات من غير ما تفتح شل جديد",
+   "runs a file in the current shell"
+  ],
+  "sox": [
+   "بيعالج الصوت: تحويل صيغ وقص ودمج ملفات، كله من سطر الأوامر",
+   "sound processing and format conversion"
+  ],
+  "split": [
+   "تقسيم ملف لأجزاء",
+   "split a file into pieces"
+  ],
+  "sql": [
+   "سكربت من parallel بيمرر استعلام SQL على كل سطر جاي من stdin، للشغل بالجملة على قواعد بيانات",
+   "runs a SQL statement per input line (parallel)"
+  ],
+  "sqlite3": [
+   "عميل قاعدة بيانات سكولايت",
+   "SQLite client"
+  ],
+  "ssh-add": [
+   "بيضيف مفتاح لوكيل ssh",
+   "adds a key to the ssh agent"
+  ],
+  "ssh-agent": [
+   "وكيل بيحفظ مفاتيح ssh للجلسة",
+   "holds ssh keys for the session"
+  ],
+  "ssh-copy-id": [
+   "بينسخ مفتاح ssh للسيرفر البعيد",
+   "copies an ssh key to a remote server"
+  ],
+  "ssh-keygen": [
+   "بيعمل مفاتيح ssh",
+   "generates ssh keys"
+  ],
+  "sshd": [
+   "خدمة SSH اللي بتستقبل الاتصالات على الخادم، بتشغلها من systemctl",
+   "the OpenSSH server daemon"
+  ],
+  "startx": [
+   "بيشغل جلسة X من غير مدير تسجيل دخول، لما تسطب نظام خفيف أو تصلح رسومي واقع",
+   "starts an X session without a display manager"
+  ],
+  "stat": [
+   "بيعرض تفاصيل الملف: الحجم والصلاحيات وتواريخ التعديل والوصول",
+   "shows a file's size, permissions and times"
+  ],
+  "stdbuf": [
+   "التحكم في تخزين مخرجات أمر",
+   "control a command's output buffering"
+  ],
+  "strace": [
+   "بيتتبع نداءات النظام لعملية",
+   "traces a process's system calls"
+  ],
+  "strings": [
+   "بيستخرج النصوص المقروءة من ملف ثنائي",
+   "extracts readable strings from a binary"
+  ],
+  "strip": [
+   "بيشيل الرموز من الملفات التنفيذية",
+   "strips symbols from executables"
+  ],
+  "stty": [
+   "ضبط إعدادات التيرمنال",
+   "change terminal settings"
+  ],
+  "su": [
+   "بيدخلك مستخدم تاني، وغالبًا الروت، بجلسة كاملة مش أمر واحد زي sudo",
+   "switches to another user for the whole session"
+  ],
+  "sudo": [
+   "بيشغل أمر واحد بصلاحيات الروت، وده اللي بيطلب كلمة السر",
+   "runs one command as root"
+  ],
+  "sulogin": [
+   "دخول المستخدم الواحد (وضع الإنقاذ)",
+   "single-user login"
+  ],
+  "sum": [
+   "بصمة وعدد كتل الملف",
+   "checksum and block count"
+  ],
+  "swaplabel": [
+   "تسمية مساحة swap",
+   "label a swap area"
+  ],
+  "swapoff": [
+   "بيوقف مساحة swap",
+   "disables swap"
+  ],
+  "swapon": [
+   "بيشغل مساحة swap",
+   "enables swap"
+  ],
+  "switch_root": [
+   "الانتقال لجذر نظام ملفات آخر",
+   "switch to another root filesystem"
+  ],
+  "sync": [
+   "كتابة البيانات المؤجلة على القرص",
+   "flush filesystem buffers to disk"
+  ],
+  "sysctl": [
+   "بيقرا ويعدل إعدادات الكيرنل وقت التشغيل، زي تفعيل IP forwarding؛ -w بيكتب و-a بيعرض الكل",
+   "reads and writes kernel parameters at runtime"
+  ],
+  "systemctl": [
+   "التحكم في خدمات ووحدات systemd",
+   "control systemd services and units"
+  ],
+  "systemd": [
+   "مدير النظام والخدمات",
+   "the system and service manager"
+  ],
+  "systemd-analyze": [
+   "بيحلل أداء إقلاع النظام",
+   "analyzes system boot performance"
+  ],
+  "systemd-ask-password": [
+   "طلب كلمة سر من الكونسول",
+   "ask for a password on the console"
+  ],
+  "systemd-cat": [
+   "توصيل مخرجات برنامج بالسجل",
+   "connect a program's output to the journal"
+  ],
+  "systemd-cgls": [
+   "عرض محتويات مجموعات التحكم",
+   "list cgroup contents"
+  ],
+  "systemd-cgtop": [
+   "عرض استهلاك موارد المجموعات",
+   "show cgroup resource usage"
+  ],
+  "systemd-cryptenroll": [
+   "تسجيل أجهزة ومفاتيح في LUKS",
+   "enroll devices and keys in LUKS"
+  ],
+  "systemd-delta": [
+   "عرض الوحدات المعدّلة",
+   "show overridden unit files"
+  ],
+  "systemd-detect-virt": [
+   "كشف بيئة الافتراضية",
+   "detect virtualization"
+  ],
+  "systemd-escape": [
+   "تهيئة أسماء الوحدات",
+   "escape unit names"
+  ],
+  "systemd-id128": [
+   "توليد وفحص المعرّفات",
+   "generate and inspect ids"
+  ],
+  "systemd-inhibit": [
+   "منع الإطفاء أو النوم",
+   "block shutdown or sleep"
+  ],
+  "systemd-machine-id-setup": [
+   "ضبط معرّف الجهاز",
+   "set the machine id"
+  ],
+  "systemd-mount": [
+   "تركيب أنظمة ملفات عند الطلب",
+   "mount filesystems on demand"
+  ],
+  "systemd-notify": [
+   "إرسال إشعارات حالة الخدمة",
+   "send service status notifications"
+  ],
+  "systemd-path": [
+   "عرض مسارات النظام",
+   "list system paths"
+  ],
+  "systemd-run": [
+   "تشغيل برامج كوحدات مؤقتة",
+   "run programs as transient units"
+  ],
+  "systemd-socket-activate": [
+   "تفعيل برنامج عند الاتصال",
+   "socket activation for a program"
+  ],
+  "systemd-stdio-bridge": [
+   "تمرير الدخل والخرج إلى D-Bus",
+   "relay standard I/O to D-Bus"
+  ],
+  "systemd-sysext": [
+   "دمج إضافات النظام",
+   "merge system extensions"
+  ],
+  "systemd-sysusers": [
+   "إنشاء مستخدمي النظام",
+   "create system users"
+  ],
+  "systemd-tmpfiles": [
+   "إنشاء وتنظيف الملفات المؤقتة",
+   "create and clean temporary files"
+  ],
+  "systemd-tty-ask-password-agent": [
+   "الرد على طلبات كلمات السر",
+   "handle password requests"
+  ],
+  "systemd-umount": [
+   "فصل أنظمة ملفات عند الطلب",
+   "unmount filesystems on demand"
+  ],
+  "tac": [
+   "عرض السطور بالعكس",
+   "print lines in reverse"
+  ],
+  "tail": [
+   "بيطبع آخر كام سطر، و-f بتخليك تتابع اللوج وهو بيتكتب",
+   "prints the last lines; -f follows a log"
+  ],
+  "taskset": [
+   "تحديد أنوية المعالج لعملية",
+   "set a process's CPU affinity"
+  ],
+  "tc": [
+   "بيدير الشبكة في الكيرنل: تحديد سرعة وتأخير وفقد حزم، بتستخدمه تختبر أداء الشبكة",
+   "traffic control for network interfaces"
+  ],
+  "tcpdump": [
+   "بيصوّر حزم الشبكة على الواجهة، بتحلل بيه المشاكل وبتكتب ملف pcap",
+   "captures network packets"
+  ],
+  "tee": [
+   "بيكتب المخرجات في الشاشة وفي ملف في نفس الوقت، لما تحب تشوف وتتحفظ",
+   "writes output to the screen and to a file"
+  ],
+  "telnet": [
+   "بيفتح اتصال نصي على بورت، بتستخدمه تختبر لو خدمة شغالة زي 25 أو 80",
+   "opens a raw TCP connection to test a port"
+  ],
+  "terraform": [
+   "بيبني البنية التحتية من ملفات كود: init وplan وapply",
+   "infrastructure as code"
+  ],
+  "test": [
+   "اختبار شرط",
+   "evaluate a condition"
+  ],
+  "thunar": [
+   "مدير ملفات Xfce، و-b بيفتح مجلد معين من سطر الأوامر",
+   "the Xfce file manager"
+  ],
+  "timedatectl": [
+   "بيعرض ويضبط الوقت والمنطقة الزمنية",
+   "shows or sets time and timezone"
+  ],
+  "timeout": [
+   "تشغيل أمر بحد زمني",
+   "run a command with a time limit"
+  ],
+  "tmux": [
+   "بيدير جلسات ونوافذ تيرمنال",
+   "terminal session and window manager"
+  ],
+  "top": [
+   "شاشة بتتحدث لحظيًا بالعمليات وترتيبها بالمعالج والذاكرة، لما الجهاز يبقى تقيل",
+   "live view of processes and load"
+  ],
+  "touch": [
+   "بيعمل ملف فاضي أو بيحدّث وقت آخر تعديل، لما تحتاج الملف موجود من غير محتوى",
+   "creates an empty file or updates its time"
+  ],
+  "tr": [
+   "بيبدّل أو يشيل حروف، زي تحويل النص لحروف كبيرة أو مسح المسافات",
+   "replaces or deletes characters"
+  ],
+  "traceroute": [
+   "بيتتبع مسار الحزم للوجهة",
+   "traces the route to a host"
+  ],
+  "true": [
+   "أمر بيرجع نجاح دايمًا",
+   "always succeed"
+  ],
+  "truncate": [
+   "تصغير أو تمديد ملف",
+   "shrink or extend a file"
+  ],
+  "tsort": [
+   "ترتيب طوبولوجي للسطور",
+   "topological sort"
+  ],
+  "tty": [
+   "اسم التيرمنال الحالي",
+   "print the terminal name"
+  ],
+  "tune2fs": [
+   "بيضبط إعدادات نظام ملفات ext",
+   "adjusts ext filesystem settings"
+  ],
+  "type": [
+   "بيقول نوع الأمر",
+   "tells what kind of command a name is"
+  ],
+  "uclampset": [
+   "ضبط حد استخدام المعالج",
+   "set utilization clamping"
+  ],
+  "ufw": [
+   "جدار ناري مبسط",
+   "simplified firewall"
+  ],
+  "umask": [
+   "بيحدد الصلاحيات الافتراضية لأي ملف جديد، وبتتخصم من 666 للملفات و777 للمجلدات",
+   "sets the default permissions for new files"
+  ],
+  "unalias": [
+   "بيشيل اختصار",
+   "removes a shortcut"
+  ],
+  "uname": [
+   "معلومات النظام والكيرنل",
+   "print system information"
+  ],
+  "unattended-upgrades": [
+   "بيطبق تحديثات الأمان لوحده من غير ما يسأل، نفس اللي بيشتغل مجدول في الخلفية",
+   "installs security upgrades automatically"
+  ],
+  "unexpand": [
+   "تحويل المسافات لتاب",
+   "convert spaces to tabs"
+  ],
+  "uniq": [
+   "بيشيل السطور المتكررة اللي جنب بعض، وبيتستخدم بعد sort عادة",
+   "removes adjacent duplicate lines"
+  ],
+  "unlink": [
+   "حذف ملف باسمه",
+   "remove a file by name"
+  ],
+  "unset": [
+   "بيشيل متغير أو دالة",
+   "removes a variable or function"
+  ],
+  "unshare": [
+   "تشغيل برنامج بمساحات أسماء جديدة",
+   "run a program with new namespaces"
+  ],
+  "unzip": [
+   "بيفك ضغط أرشيف zip",
+   "extracts a zip archive"
+  ],
+  "update-alternatives": [
+   "بيدير الإصدارات البديلة للأوامر",
+   "manages alternative program versions"
+  ],
+  "updatedb": [
+   "بيبني فهرس أسماء الملفات اللي locate بيدور فيه، وبيشتغل مجدول كل يوم",
+   "updates the file name database for locate"
+  ],
+  "uptime": [
+   "بيقولك الجهاز شغال من امتى وحمل المعالج في آخر دقيقة وخمسة وربع",
+   "how long the machine has been up, and its load"
+  ],
+  "useradd": [
+   "بيضيف مستخدم",
+   "adds a user"
+  ],
+  "userdel": [
+   "بيحذف مستخدم",
+   "deletes a user"
+  ],
+  "usermod": [
+   "بيعدل بيانات مستخدم",
+   "modifies a user"
+  ],
+  "users": [
+   "المستخدمين الداخلين دلوقتي",
+   "print the logged-in users"
+  ],
+  "utmpdump": [
+   "عرض ملفات سجل الدخول",
+   "dump the login record files"
+  ],
+  "vagrant": [
+   "بيشغل أجهزة وهمية للتطوير من Vagrantfile بأمر واحد",
+   "development virtual machines from a Vagrantfile"
+  ],
+  "vdir": [
+   "عرض المجلد بتفصيل كامل",
+   "list directory contents in long format"
+  ],
+  "vi": [
+   "محرر نصوص كلاسيكي في التيرمنال",
+   "classic terminal text editor"
+  ],
+  "vim": [
+   "محرر نصوص في التيرمنال",
+   "terminal text editor"
+  ],
+  "visudo": [
+   "بيعدل ملف إعدادات sudo بأمان",
+   "edits the sudo configuration safely"
+  ],
+  "vmstat": [
+   "بيطبع ملخص أداء النظام: معالجات وذاكرة وswap وI/O كل فترة",
+   "reports virtual memory and system activity"
+  ],
+  "w": [
+   "بيعرض مين داخل وبيشتغل إيه",
+   "shows who is logged in and what they run"
+  ],
+  "wait": [
+   "بيستنى انتهاء عمليات الخلفية",
+   "waits for background jobs"
+  ],
+  "watch": [
+   "بيعيد تشغيل أمر كل فترة",
+   "runs a command repeatedly"
+  ],
+  "wc": [
+   "بيعدّ السطور والكلمات والحروف، و-l لما تكون عايز عدد السطور بس",
+   "counts lines, words and characters"
+  ],
+  "wdctl": [
+   "عرض حالة مؤقت الحراسة",
+   "show the hardware watchdog status"
+  ],
+  "whatis": [
+   "بيعرض وصف سطر واحد للأمر",
+   "shows a one-line command description"
+  ],
+  "whereis": [
+   "بيلاقي ملفات الأمر: البرنامج والدليل والمصدر",
+   "locates a command's binary, manual and source"
+  ],
+  "which": [
+   "بيقولك الأمر ده هيتنفذ من أنهي مسار، لما يكون عندك أكتر من نسخة",
+   "shows which file a command runs"
+  ],
+  "who": [
+   "مين داخل دلوقتي",
+   "show who is logged in"
+  ],
+  "whoami": [
+   "بيقولك انت داخل باسم مين، خصوصًا بعد su أو sudo",
+   "prints the user you are"
+  ],
+  "wipefs": [
+   "مسح بصمات أنظمة الملفات",
+   "wipe filesystem signatures"
+  ],
+  "write": [
+   "بيبعت رسالة قصيرة لمستخدم داخل على نفس الجهاز، بتظهر له على الشاشة فورًا",
+   "sends a short message to another logged-in user"
+  ],
+  "x-session-manager": [
+   "رابط مدير الجلسة الافتراضي",
+   "the default session manager link"
+  ],
+  "x-terminal-emulator": [
+   "رابط التيرمنال الافتراضي (update-alternatives)",
+   "the default terminal link (update-alternatives)"
+  ],
+  "x-window-manager": [
+   "رابط مدير النوافذ الافتراضي",
+   "the default window manager link"
+  ],
+  "x-www-browser": [
+   "رابط المتصفح الافتراضي",
+   "the default browser link"
+  ],
+  "x11vnc": [
+   "بيشارك شاشتك الحالية على VNC، لما تحتاج تشوف سطح المكتب عن بعد",
+   "shares the running X display over VNC"
+  ],
+  "x86_64": [
+   "تشغيل بمعمارية 64 بت",
+   "run in the 64-bit personality"
+  ],
+  "xargs": [
+   "بياخد مخرجات أمر ويحوّلها وسايط لأمر تاني، زي لما تمسح ملفات كتير طلعت من find",
+   "turns output into arguments for another command"
+  ],
+  "xdg-open": [
+   "بيفتح ملف أو لينك بالبرنامج الافتراضي للنظام، بتستخدمه جوه سكربت لما تحتاج تفتح حاجة للمستخدم",
+   "opens a file or URL with the default application"
+  ],
+  "xfce4-terminal": [
+   "طرفية Xfce، بتفتحها بأمر أو تشغل فيها أمر معين مع -e",
+   "the Xfce terminal emulator"
+  ],
+  "xinit": [
+   "بيشغل سيرفر X وعميل واحد من غيره، الأساس اللي startx مبني عليه",
+   "starts the X server and one client"
+  ],
+  "xmodmap": [
+   "بتعدل خرائط الكيبورد: أي زرار يعمل إيه، لما مفتاح مش شغال زي ما تتوقع",
+   "edits the keyboard map"
+  ],
+  "xrandr": [
+   "بيظبط دقة الشاشة ومعدل التحديث وترتيب الشاشات المتعددة من سطر الأوامر، و-x بيعرض الوضع الحالي",
+   "sets screen resolution, refresh rate and multi-monitor layout"
+  ],
+  "xxd": [
+   "بيعرض أو يحوّل الملفات لصيغة سادسة عشرية",
+   "hex dumps and reverses"
+  ],
+  "xz": [
+   "بيضغط الملفات بصيغة xz",
+   "compresses files with xz"
+  ],
+  "yarn": [
+   "مدير حزم جافاسكربت",
+   "JavaScript package manager"
+  ],
+  "yes": [
+   "طباعة سطر متكرر",
+   "print a line repeatedly"
+  ],
+  "yq": [
+   "بيشتغل على ملفات YAML",
+   "works with YAML files"
+  ],
+  "zero": [
+   "محرر النصوص المدمج في الشيل",
+   "the built-in text editor"
+  ],
+  "zeyad-runbook": [
+   "بيسجل ويشغل رن بوكس",
+   "records and runs runbooks"
+  ],
+  "zip": [
+   "بيضغط ملفات في أرشيف zip",
+   "compresses files into a zip archive"
+  ],
+  "zramctl": [
+   "إعداد والتحكم في أجهزة zram",
+   "set up and control zram devices"
+  ],
+  "zssh": [
+   "بيفتح ssh ويدخلك على zeroshell في الجهاز البعيد",
+   "ssh that lands in zeroshell on the remote"
+  ],
+  "zterminal": [
+   "التيرمنال الرسومي",
+   "the graphical terminal"
+  ]
+ },
+ "__no_parse__": [
+  "git",
+  "lto-dump-11",
+  "x86_64-linux-gnu-lto-dump-11"
+ ],
+ "__pkg__": {
+  "antiword": [
+   "تحويل ملفات وورد إلى نص أو PS أو PDF أو XML",
+   "Converts MS Word files to text, PS, PDF and XML"
+  ],
+  "avahi-daemon": [
+   "خدمة Avahi لاكتشاف الأجهزة على الشبكة",
+   "Avahi mDNS/DNS-SD daemon"
+  ],
+  "bat": [
+   "بديل متقدم لأمر cat (bat)",
+   "cat(1) clone with wings."
+  ],
+  "curl": [
+   "أداة نقل بيانات عبر الروابط (curl)",
+   "command line tool for transferring data with URL syntax"
+  ],
+  "dvisvgm": [
+   "تحويل DVI إلى SVG",
+   "DVI to SVG converter"
+  ],
+  "eject": [
+   "إخراج الأقراص والتعامل مع ناقلات الأقراص",
+   "ejects CDs and operates CD-Changers under Linux"
+  ],
+  "firefox-esr": [
+   "متصفح فايرفوكس",
+   "Safe and easy web browser from Mozilla"
+  ],
+  "galculator": [
+   "آلة حاسبة علمية (bc)",
+   "scientific calculator"
+  ],
+  "gedit": [
+   "محرر نصوص جنوم (gedit)",
+   "official text editor of the GNOME desktop environment"
+  ],
+  "gh": [
+   "أداة جيت هاب الرسمية من سطر الأوامر (gh)",
+   "GitHub’s official command line tool."
+  ],
+  "git-lfs": [
+   "دعم الملفات الكبيرة في git",
+   "Git Large File Support"
+  ],
+  "google-chrome-stable": [
+   "متصفح جوجل كروم",
+   "The web browser from Google"
+  ],
+  "gpg-agent": [
+   "وكيل التشفير في GnuPG",
+   "GNU privacy guard - cryptographic agent"
+  ],
+  "gpg-wks-server": [
+   "سيرفر خدمة المفاتيح على الويب في GnuPG",
+   "GNU privacy guard - Web Key Service server"
+  ],
+  "gpgsm": [
+   "نسخة S/MIME من GnuPG",
+   "GNU privacy guard - S/MIME version"
+  ],
+  "gpgv": [
+   "أداة التحقق من التوقيعات في GnuPG",
+   "GNU privacy guard - signature verification tool"
+  ],
+  "ipp-usb": [
+   "خدمة دعم الطباعة عبر USB",
+   "Daemon for IPP over USB printer support"
+  ],
+  "logsave": [
+   "حفظ مخرجات أمر في ملف سجل",
+   "save the output of a command in a log file"
+  ],
+  "ltrace": [
+   "تتبع نداءات المكتبات في البرامج (ltrace)",
+   "Tracks runtime library calls in dynamically linked programs"
+  ],
+  "m4": [
+   "لغة معالجة الماكرو (m4)",
+   "macro processing language"
+  ],
+  "mawk": [
+   "لغة معالجة النصوص awk",
+   "Pattern scanning and text processing language"
+  ],
+  "mediainfo": [
+   "أداة قراءة معلومات ملفات الصوت والفيديو",
+   "command-line utility for reading information from audio/video files"
+  ],
+  "mousepad": [
+   "محرر نصوص بسيط لـ Xfce (mousepad)",
+   "simple Xfce oriented text editor"
+  ],
+  "networkd-dispatcher": [
+   "خدمة توزيع أحداث حالة اتصال الشبكة",
+   "Dispatcher service for systemd-networkd connection status changes"
+  ],
+  "ocrmypdf": [
+   "إضافة طبقة نص OCR لملفات PDF",
+   "add an OCR text layer to PDF files"
+  ],
+  "pandoc": [
+   "محوّل صيغ تنسيق عام (pandoc)",
+   "general markup converter"
+  ],
+  "pavucontrol": [
+   "التحكم في مستوى صوت PulseAudio",
+   "PulseAudio Volume Control"
+  ],
+  "pcmanfm": [
+   "مدير ملفات سريع وخفيف (pcmanfm)",
+   "extremely fast and lightweight file manager"
+  ],
+  "pinentry-curses": [
+   "نافذة إدخال كلمة السر لـ GnuPG في التيرمنال",
+   "curses-based PIN or pass-phrase entry dialog for GnuPG"
+  ],
+  "pinentry-gnome3": [
+   "نافذة إدخال كلمة السر لـ GnuPG في جنوم",
+   "GNOME 3 PIN or pass-phrase entry dialog for GnuPG"
+  ],
+  "pipewire-media-session": [
+   "مدير جلسات تجريبي لـ PipeWire",
+   "example session manager for PipeWire"
+  ],
+  "pkexec": [
+   "تشغيل أوامر كمستخدم آخر بصلاحية polkit (pkexec)",
+   "run commands as another user with polkit authorization"
+  ],
+  "pngquant": [
+   "تحسين حجم صور PNG",
+   "PNG (Portable Network Graphics) image optimising utility"
+  ],
+  "ristretto": [
+   "عارض صور خفيف لـ Xfce",
+   "lightweight picture-viewer for the Xfce desktop environment"
+  ],
+  "scrot": [
+   "أداة تصوير الشاشة من سطر الأوامر",
+   "command line screen capture utility"
+  ],
+  "sed": [
+   "محرر التدفق sed لتحويل النصوص",
+   "GNU stream editor for filtering/transforming text"
+  ],
+  "session-migration": [
+   "أداة ترحيل إعدادات جلسة المستخدم",
+   "Tool to migrate in user session settings"
+  ],
+  "tree": [
+   "عرض شجرة المجلدات بالألوان (tree)",
+   "displays an indented directory tree, in color"
+  ],
+  "unpaper": [
+   "معالجة الصفحات الممسوحة ضوئيًا (unpaper)",
+   "post-processing tool for scanned pages"
+  ],
+  "unrtf": [
+   "تحويل RTF لصيغ أخرى (unrtf)",
+   "RTF to other formats converter"
+  ],
+  "update-inetd": [
+   "تحديث ملف إعدادات inetd",
+   "inetd configuration file updater"
+  ],
+  "upower": [
+   "طبقة تجريد لإدارة الطاقة (upower)",
+   "abstraction for power management"
+  ],
+  "usbmuxd": [
+   "خدمة توصيل أجهزة آيفون عبر USB",
+   "USB multiplexor daemon for iPhone and iPod Touch devices"
+  ],
+  "wget": [
+   "تنزيل الملفات من الويب (wget)",
+   "retrieves files from the web"
+  ],
+  "wmctrl": [
+   "التحكم في مدير نوافذ X (wmctrl)",
+   "control an EWMH/NetWM compatible X Window Manager"
+  ],
+  "xarchiver": [
+   "واجهة GTK لأشهر صيغ الضغط",
+   "GTK+ frontend for most used compression formats"
+  ],
+  "xauth": [
+   "أداة مصادقة X (xauth)",
+   "X authentication utility"
+  ],
+  "xdg-dbus-proxy": [
+   "وسيط تصفية رسائل D-Bus",
+   "filtering D-Bus proxy"
+  ],
+  "xdotool": [
+   "محاكاة أحداث الكيبورد والماوس في X",
+   "simulate (generate) X11 keyboard/mouse input events"
+  ],
+  "xfburn": [
+   "برنامج حرق الأقراص في Xfce",
+   "CD-burner application for Xfce Desktop Environment"
+  ],
+  "xfce4-dict": [
+   "إضافة قاموس لشريط Xfce4",
+   "Dictionary plugin for Xfce4 panel"
+  ],
+  "xfce4-screenshooter": [
+   "أداة تصوير الشاشة في Xfce",
+   "screenshots utility for Xfce"
+  ],
+  "xfce4-taskmanager": [
+   "مدير العمليات في Xfce4",
+   "process manager for the Xfce4 Desktop Environment"
+  ],
+  "xiccd": [
+   "خدمة إدارة ألوان X",
+   "X color management daemon"
+  ],
+  "xinput": [
+   "ضبط واختبار أجهزة الإدخال في X",
+   "Runtime configuration and test of XInput devices"
+  ],
+  "xmlstarlet": [
+   "أدوات XML من سطر الأوامر",
+   "command line XML toolkit"
+  ],
+  "xsel": [
+   "أداة الوصول لحافظة X من سطر الأوامر",
+   "command-line tool to access X clipboard and selection buffers"
+  ]
+ },
+ "__subs__": {
+  "docker": {
+   "buildx": [
+    "بناء متقدم للصور",
+    "extended image builds"
+   ],
+   "commit": [
+    "بيعمل صورة جديدة من حالة حاوية",
+    "create an image from a container's state"
+   ],
+   "compose": [
+    "بيشغّل تطبيقات متعددة الحاويات من ملف compose",
+    "run multi-container apps from a compose file"
+   ],
+   "container": [
+    "أوامر إدارة الحاويات",
+    "container management commands"
+   ],
+   "cp": [
+    "بينسخ ملفات بين الحاوية والجهاز",
+    "copy files between a container and the host"
+   ],
+   "exec": [
+    "بينفّذ أمر جوه حاوية شغالة",
+    "run a command inside a running container"
+   ],
+   "history": [
+    "بيعرض تاريخ طبقات الصورة",
+    "show the layer history of an image"
+   ],
+   "image": [
+    "أوامر إدارة الصور",
+    "image management commands"
+   ],
+   "info": [
+    "بيعرض معلومات النظام عن docker",
+    "show system-wide docker information"
+   ],
+   "inspect": [
+    "بيعرض تفاصيل كاملة عن حاوية أو صورة",
+    "show full details of a container or image"
+   ],
+   "kill": [
+    "بيقتل حاوية شغالة فورًا",
+    "kill a running container right away"
+   ],
+   "load": [
+    "بيحمّل صورة من ملف tar",
+    "load an image from a tar file"
+   ],
+   "login": [
+    "بيسجّل الدخول لمستودع",
+    "log in to a registry"
+   ],
+   "logout": [
+    "بيسجّل الخروج من مستودع",
+    "log out of a registry"
+   ],
+   "logs": [
+    "بيعرض سجل الحاوية",
+    "show a container's logs"
+   ],
+   "network": [
+    "بيدير شبكات docker",
+    "manage docker networks"
+   ],
+   "pause": [
+    "بيجمّد العمليات في حاوية",
+    "pause all processes in a container"
+   ],
+   "pull": [
+    "بينزّل صورة من المستودع",
+    "download an image from a registry"
+   ],
+   "push": [
+    "بيرفع صورة للمستودع",
+    "upload an image to a registry"
+   ],
+   "rename": [
+    "بيغيّر اسم حاوية",
+    "rename a container"
+   ],
+   "restart": [
+    "بيعيد تشغيل حاوية",
+    "restart a container"
+   ],
+   "rm": [
+    "بيمسح حاوية",
+    "remove a container"
+   ],
+   "rmi": [
+    "بيمسح صورة",
+    "remove an image"
+   ],
+   "save": [
+    "بيحفظ صورة في ملف tar",
+    "save an image to a tar file"
+   ],
+   "search": [
+    "بيدوّر على صور في Docker Hub",
+    "search Docker Hub for images"
+   ],
+   "start": [
+    "بيشغّل حاوية واقفة",
+    "start a stopped container"
+   ],
+   "stats": [
+    "بيعرض استهلاك الموارد للحاويات لحظة بلحظة",
+    "show live resource usage of containers"
+   ],
+   "stop": [
+    "بيوقف حاوية شغالة",
+    "stop a running container"
+   ],
+   "system": [
+    "بيدير docker نفسه (تنظيف، معلومات)",
+    "manage docker itself (cleanup, info)"
+   ],
+   "tag": [
+    "بيحط اسم وعلامة جديدة لصورة",
+    "give an image a new name and tag"
+   ],
+   "top": [
+    "بيعرض العمليات الشغالة جوه حاوية",
+    "show the processes running in a container"
+   ],
+   "unpause": [
+    "بيكمّل العمليات المجمّدة في حاوية",
+    "resume the paused processes in a container"
+   ],
+   "version": [
+    "بيعرض نسخة docker",
+    "show the docker version"
+   ],
+   "volume": [
+    "بيدير مساحات التخزين",
+    "manage volumes"
+   ]
+  },
+  "ip": {
+   "addr": [
+    "بيعرض أو بيعدّل عناوين IP على الكروت",
+    "show or change IP addresses on interfaces"
+   ],
+   "address": [
+    "بيعرض أو بيعدّل عناوين IP على الكروت",
+    "show or change IP addresses on interfaces"
+   ],
+   "addrlabel": [
+    "بيدير لافتات العناوين (addrlabel)",
+    "manage address labels"
+   ],
+   "fou": [
+    "بيدير أنفاق FOU (Foo over UDP)",
+    "manage FOU tunnels"
+   ],
+   "help": [
+    "بيعرض المساعدة",
+    "show help"
+   ],
+   "ila": [
+    "بيدير ترجمة العناوين ILA",
+    "manage ILA address translation"
+   ],
+   "ioam": [
+    "بيدير مساحات ومخططات IOAM",
+    "manage IOAM namespaces and schemas"
+   ],
+   "l2tp": [
+    "بيدير أنفاق L2TP",
+    "manage L2TP tunnels"
+   ],
+   "link": [
+    "بيعرض أو بيعدّل كروت الشبكة (تشغيل، إيقاف، MTU)",
+    "show or change network interfaces (up, down, MTU)"
+   ],
+   "macsec": [
+    "بيدير إعدادات تشفير MACsec",
+    "manage MACsec configuration"
+   ],
+   "maddress": [
+    "بيعرض عناوين البث المتعدد",
+    "show multicast addresses"
+   ],
+   "monitor": [
+    "بيراقب تغييرات الشبكة لحظة بلحظة",
+    "watch network changes as they happen"
+   ],
+   "mptcp": [
+    "بيدير إعدادات MPTCP",
+    "manage MPTCP settings"
+   ],
+   "mroute": [
+    "بيدير مسارات البث المتعدد",
+    "manage multicast routes"
+   ],
+   "mrule": [
+    "بيدير قواعد توجيه البث المتعدد",
+    "manage multicast routing policy rules"
+   ],
+   "neigh": [
+    "بيعرض أو بيعدّل جدول الجيران (ARP)",
+    "show or change the neighbour (ARP) table"
+   ],
+   "neighbor": [
+    "بيعرض أو بيعدّل جدول الجيران (ARP)",
+    "show or change the neighbour (ARP) table"
+   ],
+   "neighbour": [
+    "بيدير جدول الجيران (ARP) زي neighbor",
+    "manage neighbour table (ARP)"
+   ],
+   "netconf": [
+    "بيدير إعدادات الشبكة عن طريق netconf",
+    "manage network configuration (netconf)"
+   ],
+   "netns": [
+    "بيدير مساحات أسماء الشبكة (network namespaces)",
+    "manage network namespaces"
+   ],
+   "nexthop": [
+    "بيدير كائنات الـ nexthop",
+    "manage nexthop objects"
+   ],
+   "ntable": [
+    "بيدير جداول التوجيه المسماة",
+    "manage named routing tables"
+   ],
+   "ntbl": [
+    "اختصار لـ ntable",
+    "alias for ntable"
+   ],
+   "route": [
+    "بيعرض أو بيعدّل جدول التوجيه",
+    "show or change the routing table"
+   ],
+   "rule": [
+    "بيعرض أو بيعدّل قواعد سياسة التوجيه",
+    "show or change routing policy rules"
+   ],
+   "sr": [
+    "بيدير التوجيه المقطعي (Segment Routing)",
+    "manage Segment Routing"
+   ],
+   "tap": [
+    "بيدير كروت tap الافتراضية",
+    "manage virtual tap devices"
+   ],
+   "tcp_metrics": [
+    "بيعرض مقاييس TCP المحفوظة",
+    "show cached TCP metrics"
+   ],
+   "tcpmetrics": [
+    "بيدير مقاييس TCP المخزنة",
+    "manage TCP metrics"
+   ],
+   "token": [
+    "بيدير توكنات عناوين الكروت",
+    "manage interface tokens"
+   ],
+   "tunnel": [
+    "بيدير أنفاق IP",
+    "manage IP tunnels"
+   ],
+   "tuntap": [
+    "بيدير أجهزة TUN/TAP",
+    "manage TUN/TAP devices"
+   ],
+   "vrf": [
+    "بيدير جداول التوجيه الافتراضية VRF",
+    "manage virtual routing tables (VRF)"
+   ],
+   "xfrm": [
+    "بيدير سياسات IPsec",
+    "manage IPsec policies"
+   ]
+  },
+  "kubectl": {
+   "annotate": [
+    "بيضيف أو بيعدّل ملاحظات على مورد",
+    "add or update annotations on a resource"
+   ],
+   "api-resources": [
+    "بيعرض أنواع الموارد المتاحة",
+    "list the available resource types"
+   ],
+   "apply": [
+    "بيطبّق إعدادات من ملف",
+    "apply a configuration from a file"
+   ],
+   "attach": [
+    "بيتوصّل بحاوية شغالة",
+    "attach to a running container"
+   ],
+   "auth": [
+    "بيفحص الصلاحيات",
+    "inspect authorization"
+   ],
+   "autoscale": [
+    "بيضبط التوسّع التلقائي",
+    "set up automatic scaling"
+   ],
+   "cluster-info": [
+    "بيعرض معلومات الكلاستر",
+    "show cluster information"
+   ],
+   "completion": [
+    "بيطلع سكريبت الإكمال التلقائي للشل",
+    "output a shell completion script"
+   ],
+   "config": [
+    "بيعدّل ملفات kubeconfig",
+    "modify kubeconfig files"
+   ],
+   "cordon": [
+    "بيعلّم عقدة إنها مش بتستقبل pods جديدة",
+    "mark a node as unschedulable"
+   ],
+   "cp": [
+    "بينسخ ملفات من وإلى حاوية",
+    "copy files to and from a container"
+   ],
+   "create": [
+    "بينشئ مورد من ملف أو من سطر الأوامر",
+    "create a resource from a file or the command line"
+   ],
+   "delete": [
+    "بيمسح موارد",
+    "delete resources"
+   ],
+   "describe": [
+    "بيعرض تفاصيل مورد",
+    "show the details of a resource"
+   ],
+   "diff": [
+    "بيقارن الحالي بالمطلوب",
+    "compare the live state with the wanted one"
+   ],
+   "drain": [
+    "بيفرّغ عقدة من pods قبل الصيانة",
+    "evict pods from a node before maintenance"
+   ],
+   "edit": [
+    "بيعدّل مورد في المحرر",
+    "edit a resource in your editor"
+   ],
+   "exec": [
+    "بينفّذ أمر جوه حاوية",
+    "run a command inside a container"
+   ],
+   "explain": [
+    "بيشرح حقول مورد",
+    "explain the fields of a resource"
+   ],
+   "expose": [
+    "بيعمل خدمة تعرض مورد",
+    "expose a resource as a service"
+   ],
+   "get": [
+    "بيعرض مورد أو أكتر",
+    "list one or more resources"
+   ],
+   "kustomize": [
+    "بيبني موارد من ملف kustomization",
+    "build resources from a kustomization"
+   ],
+   "label": [
+    "بيضيف أو بيعدّل علامات على مورد",
+    "add or update labels on a resource"
+   ],
+   "logs": [
+    "بيعرض سجل pod",
+    "print the logs of a pod"
+   ],
+   "patch": [
+    "بيعدّل جزء من مورد",
+    "update part of a resource"
+   ],
+   "plugin": [
+    "بيدير إضافات kubectl",
+    "manage kubectl plugins"
+   ],
+   "port-forward": [
+    "بيوصّل بورت محلي ببورت pod",
+    "forward a local port to a pod"
+   ],
+   "proxy": [
+    "بيشغّل بروكسي لسيرفر API",
+    "run a proxy to the API server"
+   ],
+   "replace": [
+    "بيستبدل مورد من ملف",
+    "replace a resource from a file"
+   ],
+   "rollout": [
+    "بيدير طرح التحديثات",
+    "manage the rollout of a resource"
+   ],
+   "run": [
+    "بيشغّل صورة في pod",
+    "run an image in a pod"
+   ],
+   "scale": [
+    "بيغيّر عدد النسخ",
+    "change the number of replicas"
+   ],
+   "set": [
+    "بيضبط خصائص موارد",
+    "set specific features on resources"
+   ],
+   "taint": [
+    "بيحط taint على عقدة",
+    "set taints on nodes"
+   ],
+   "top": [
+    "بيعرض استهلاك الموارد",
+    "show resource usage"
+   ],
+   "version": [
+    "بيعرض نسخة العميل والسيرفر",
+    "show the client and server versions"
+   ],
+   "wait": [
+    "بيستنى لحد ما شرط يتحقق",
+    "wait for a condition"
+   ]
+  }
+ },
+ "apt": {
+  "--all-versions": [
+   "كل النسخ المتاحة من الحزمة",
+   "all available versions of the package"
+  ],
+  "--allow-change-held-packages": [
+   "بيسمح بتغيير حزمة متعلّم عليها hold",
+   "allows changing a package held back"
+  ],
+  "--allow-downgrades": [
+   "بيسمح بالرجوع لنسخة أقدم",
+   "allows downgrading to an older version"
+  ],
+  "--allow-insecure-repositories": [
+   "بيسمح بمستودعات من غير تحقق أمني",
+   "allows repositories without secure verification"
+  ],
+  "--allow-remove-essential": [
+   "بيسمح بإزالة حزم أساسية - خطر",
+   "allows removing essential packages - risky"
+  ],
+  "--allow-unauthenticated": [
+   "بيسمح بحزم من غير تحقق من المصدر",
+   "allows packages that cannot be authenticated"
+  ],
+  "--arch-only": [
+   "بيبني بس للحزم اللي معماريتها هنا",
+   "process only architecture-dependent packages"
+  ],
+  "--assume-no": [
+   "بيرد لأ على كل سؤال تلقائيًا",
+   "answers no to every prompt"
+  ],
+  "--assume-yes": [
+   "بيرد أيوه على كل سؤال تلقائيًا",
+   "answers yes to every prompt"
+  ],
+  "--auto-remove": [
+   "بيشيل الحزم اللي مبقتش محتاجة",
+   "removes packages no longer needed"
+  ],
+  "--breaks": [
+   "بيعرض الحزم اللي بتتكسر بسبب الحزمة دي",
+   "shows packages this one breaks"
+  ],
+  "--build": [
+   "بيبني حزمة ثنائية من المصدر",
+   "builds a binary package from source"
+  ],
+  "--build-profiles": [
+   "بيستخدم بروفايلات البناء",
+   "uses build profiles"
+  ],
+  "--color": [
+   "بيلوّن المخرجات: always أو never أو auto",
+   "colours the output: always, never or auto"
+  ],
+  "--compile": [
+   "بيترجم حزمة المصدر",
+   "compiles a source package"
+  ],
+  "--conflicts": [
+   "بيعرض الحزم اللي بتتعارض مع دي",
+   "shows packages that conflict with this one"
+  ],
+  "--debian-only": [
+   "بيعرض بس الحزم الجاية من دبيان",
+   "shows only packages from Debian"
+  ],
+  "--depends": [
+   "بيعرض اعتماديات الحزمة",
+   "shows the package's dependencies"
+  ],
+  "--diff-only": [
+   "بينزل بس ملف الفروق",
+   "downloads only the diff file"
+  ],
+  "--download": [
+   "بينزل الحزمة من غير تثبيت",
+   "downloads the package without installing"
+  ],
+  "--download-only": [
+   "بينزل الحزم بس من غير تثبيت",
+   "downloads packages without installing them"
+  ],
+  "--dry-run": [
+   "بيقول هيعمل إيه من غير ما ينفذ",
+   "reports what would happen without doing it"
+  ],
+  "--dsc-only": [
+   "بينزل بس ملف dsc",
+   "downloads only the .dsc file"
+  ],
+  "--enhances": [
+   "بيعرض الحزم اللي الحزمة دي بتحسنها",
+   "shows packages this one enhances"
+  ],
+  "--fix-broken": [
+   "بيحاول يصلح الاعتماديات المكسورة",
+   "tries to fix broken dependencies"
+  ],
+  "--fix-missing": [
+   "بيكمل لو فيه حزم ناقصة",
+   "continues even if packages are missing"
+  ],
+  "--fix-policy": [
+   "بيصلح مشاكل سياسة الحزم",
+   "fixes policy problems"
+  ],
+  "--force-yes": [
+   "بيجبر التنفيذ من غير سؤال - خطر",
+   "forces the action without asking - risky"
+  ],
+  "--full": [
+   "بيعرض معلومات كاملة",
+   "shows full information"
+  ],
+  "--host-architecture": [
+   "بيستخدم معمارية الجهاز نفسه",
+   "uses the host architecture"
+  ],
+  "--ignore-hold": [
+   "بيتجاهل تعليم hold",
+   "ignores hold flags"
+  ],
+  "--ignore-missing": [
+   "بيتجاهل الحزم الناقصة",
+   "ignores missing packages"
+  ],
+  "--implicit": [
+   "بيعرض الحزم المثبتة ضمنًا",
+   "shows implicitly installed packages"
+  ],
+  "--important": [
+   "بيعرض الحزم المهمة بس",
+   "shows only important packages"
+  ],
+  "--install-recommends": [
+   "بيثبت الحزم الموصى بها كمان",
+   "installs recommended packages too"
+  ],
+  "--install-suggests": [
+   "بيثبت الحزم المقترحة كمان",
+   "installs suggested packages too"
+  ],
+  "--installed": [
+   "بيعرض المثبت بس",
+   "shows only installed packages"
+  ],
+  "--list-cleanup": [
+   "بينضف قوايم الحزم القديمة",
+   "cleans up old package lists"
+  ],
+  "--manual-installed": [
+   "بيعرض المثبت يدوي بس",
+   "shows only manually installed packages"
+  ],
+  "--names-only": [
+   "بيدور في أسماء الحزم بس",
+   "matches package names only"
+  ],
+  "--no-generate": [
+   "مبيجددش قوايم الحزم تلقائيًا",
+   "does not regenerate package lists"
+  ],
+  "--no-install-recommends": [
+   "مبيثبتش الحزم الموصى بها",
+   "does not install recommended packages"
+  ],
+  "--no-install-suggests": [
+   "مبيثبتش الحزم المقترحة",
+   "does not install suggested packages"
+  ],
+  "--only-source": [
+   "بيعرض حزم المصدر بس",
+   "shows only source packages"
+  ],
+  "--only-upgrade": [
+   "بيرقي المثبت بس ومش بيثبت جديد",
+   "upgrades installed packages only"
+  ],
+  "--pre-depends": [
+   "بيعرض الاعتماديات المسبقة",
+   "shows pre-dependencies"
+  ],
+  "--print-uris": [
+   "بيطبع روابط الحزم بدل ما ينزلها",
+   "prints package URIs instead of downloading"
+  ],
+  "--purge": [
+   "بيمسح الحزمة مع ملفات إعداداتها",
+   "removes a package with its config files"
+  ],
+  "--recommends": [
+   "بيعرض الحزم الموصى بها",
+   "shows recommended packages"
+  ],
+  "--recurse": [
+   "بيدخل جوه المجلدات",
+   "recurses into directories"
+  ],
+  "--reinstall": [
+   "بيعيد تثبيت الحزمة",
+   "reinstalls the package"
+  ],
+  "--remove": [
+   "بيشيل الحزمة",
+   "removes the package"
+  ],
+  "--replaces": [
+   "بيعرض الحزم اللي دي بتحل مكانها",
+   "shows packages this one replaces"
+  ],
+  "--show-progress": [
+   "بيعرض شريط تقدم",
+   "shows a progress bar"
+  ],
+  "--show-upgraded": [
+   "بيعرض الحزم اللي هتترقى",
+   "shows packages that will be upgraded"
+  ],
+  "--simulate": [
+   "تجربة من غير تنفيذ حقيقي",
+   "simulates without doing anything"
+  ],
+  "--solver": [
+   "بيختار محرك حل الاعتماديات",
+   "selects the dependency solver"
+  ],
+  "--suggests": [
+   "بيعرض الحزم المقترحة",
+   "shows suggested packages"
+  ],
+  "--tar-only": [
+   "بينزل بس ملف tar",
+   "downloads only the tar file"
+  ],
+  "--target-release": [
+   "بيستهدف إصدار أو توزيعة معينة",
+   "targets a specific release"
+  ],
+  "--trivial-only": [
+   "بيعمل بس التغييرات البسيطة",
+   "performs only trivial changes"
+  ],
+  "--upgradable": [
+   "بيعرض الحزم القابلة للترقية",
+   "shows upgradable packages"
+  ],
+  "--upgrade": [
+   "بيرقي الحزم",
+   "upgrades packages"
+  ],
+  "--verbose": [
+   "مخرجات مفصلة",
+   "verbose output"
+  ],
+  "--verbose-versions": [
+   "بيعرض نسخ الحزم بالتفصيل",
+   "shows full package versions"
+  ]
+ },
+ "cd": {
+  "-@": [
+   "بيعرض خصائص الملف الموسعة على ماك",
+   "shows extended attributes on macOS"
+  ],
+  "-L": [
+   "بيتتبع الروابط الرمزية",
+   "follows symbolic links"
+  ],
+  "-P": [
+   "بيستخدم المسار الحقيقي من غير روابط",
+   "uses the physical path, no symlinks"
+  ],
+  "-e": [
+   "بيرجع بكود خطأ لو المسار مش موجود",
+   "returns an error if the path does not exist"
+  ]
+ },
+ "docker": {
+  "--config": [
+   "مجلد ملفات إعدادات العميل",
+   "location of client config files"
+  ],
+  "--context": [
+   "اسم السياق اللي هيتستخدم",
+   "name of the context to use"
+  ],
+  "--debug": [
+   "وضع التصحيح",
+   "debug mode"
+  ],
+  "--host": [
+   "عنوان سيرفر docker (daemon)",
+   "docker daemon address"
+  ],
+  "--log-level": [
+   "مستوى السجل",
+   "log level"
+  ],
+  "--tls": [
+   "بيستخدم TLS",
+   "use TLS"
+  ],
+  "--version": [
+   "بيعرض النسخة وبيخرج",
+   "print the version and quit"
+  ],
+  "-D": [
+   "وضع التصحيح",
+   "debug mode"
+  ],
+  "-H": [
+   "عنوان سيرفر docker (daemon)",
+   "docker daemon address"
+  ],
+  "-l": [
+   "مستوى السجل",
+   "log level"
+  ],
+  "-v": [
+   "بيعرض النسخة وبيخرج",
+   "print the version and quit"
+  ]
+ },
+ "dpkg": {
+  "--ctrl-tarfile": [
+   "بيطبع ملف التحكم جوه deb كـ tar",
+   "prints the control tarball from a .deb"
+  ],
+  "--extract": [
+   "بيفك محتوى ملف deb في مجلد",
+   "extracts a .deb's files into a directory"
+  ],
+  "--field": [
+   "بيعرض حقل معين من معلومات الحزمة",
+   "shows a field of a package's control data"
+  ],
+  "--fsys-tarfile": [
+   "بيطبع ملفات الحزمة جوه deb كـ tar",
+   "prints the data tarball from a .deb"
+  ],
+  "--vextract": [
+   "بيفك الملفات ويعرض أسماءها",
+   "extracts a .deb and lists the files"
+  ],
+  "-X": [
+   "بيفك الملفات ويعرض أسماءها",
+   "extracts a .deb and lists the files"
+  ],
+  "-f": [
+   "بيعرض حقل معين من معلومات الحزمة",
+   "shows a field of a package's control data"
+  ],
+  "-x": [
+   "بيفك محتوى ملف deb في مجلد",
+   "extracts a .deb's files into a directory"
+  ]
+ },
+ "export": {
+  "-f": [
+   "بيصدّر دوال مش متغيرات",
+   "exports functions instead of variables"
+  ],
+  "-n": [
+   "بيشيل المتغير من البيئة",
+   "removes the variable from the environment"
+  ],
+  "-p": [
+   "بيعرض كل المتغيرات المصدّرة",
+   "lists all exported variables"
+  ]
+ },
+ "git": {
+  "--attr-source": [
+   "بيقرأ gitattributes من شجرة معينة",
+   "reads gitattributes from a given tree"
+  ],
+  "--bare": [
+   "بيتعامل مع المستودع من غير مجلد عمل",
+   "treats the repository as bare, with no working tree"
+  ],
+  "--exec-path": [
+   "بيحدد أو يعرض مكان أوامر git",
+   "sets or shows where git's own commands live"
+  ],
+  "--glob-pathspecs": [
+   "بيستخدم أنماط glob في المسارات",
+   "uses glob patterns in pathspecs"
+  ],
+  "--help": [
+   "بيعرض مساعدة git",
+   "shows git help"
+  ],
+  "--html-path": [
+   "بيعرض مسار توثيق git بصيغة HTML",
+   "prints the path of git's HTML docs"
+  ],
+  "--icase-pathspecs": [
+   "بيتجاهل حالة الحروف في المسارات",
+   "matches pathspecs case-insensitively"
+  ],
+  "--info-path": [
+   "بيعرض مسار توثيق git بصيغة info",
+   "prints the path of git's info docs"
+  ],
+  "--literal-pathspecs": [
+   "بيتعامل مع المسارات كنصوص حرفية",
+   "treats pathspecs literally"
+  ],
+  "--man-path": [
+   "بيعرض مسار صفحات man بتاعة git",
+   "prints the path of git's man pages"
+  ],
+  "--namespace": [
+   "بيحدد نيم سبيس للمراجع",
+   "sets the namespace for refs"
+  ],
+  "--no-pager": [
+   "بيمنع استخدام الباجر",
+   "never uses the pager"
+  ],
+  "--no-replace-objects": [
+   "بيتجاهل كائنات الاستبدال",
+   "ignores replace objects"
+  ],
+  "--noglob-pathspecs": [
+   "بيلغي أنماط glob في المسارات",
+   "disables glob patterns in pathspecs"
+  ],
+  "--paginate": [
+   "بيبعت المخرجات الطويلة للباجر",
+   "pipes long output through the pager"
+  ],
+  "--super-prefix": [
+   "بيضيف بادئة للمسارات النسبية",
+   "prefixes relative paths"
+  ],
+  "--version": [
+   "بيعرض نسخة git",
+   "shows the git version"
+  ],
+  "-P": [
+   "بيمنع استخدام الباجر",
+   "never uses the pager"
+  ],
+  "-p": [
+   "بيبعت المخرجات الطويلة للباجر",
+   "pipes long output through the pager"
+  ]
+ },
+ "grep": {
+  "--color": [
+   "بيلوّن النص المتطابق: always أو never أو auto",
+   "colours the matching text: always, never or auto"
+  ]
+ },
+ "history": {
+  "-a": [
+   "بيضيف الجديد للملف",
+   "appends new entries to the file"
+  ],
+  "-c": [
+   "بيمسح تاريخ الأوامر كله",
+   "clears the whole history"
+  ],
+  "-d": [
+   "بيمسح أمر معين من التاريخ برقمه",
+   "deletes one entry by its number"
+  ],
+  "-n": [
+   "بيقرأ السطور الجديدة بس",
+   "reads only new lines"
+  ],
+  "-p": [
+   "بيطبع الأمر من غير تنفيذه",
+   "prints the command without running it"
+  ],
+  "-r": [
+   "بيقرأ التاريخ من الملف",
+   "reads the history from the file"
+  ],
+  "-s": [
+   "بيضيف أمر للتاريخ من غير تنفيذ",
+   "adds a command to history without running it"
+  ],
+  "-w": [
+   "بيكتب التاريخ في الملف",
+   "writes the history to the file"
+  ]
+ },
+ "ip": {
+  "-4": [
+   "IPv4 بس",
+   "IPv4 only"
+  ],
+  "-6": [
+   "IPv6 بس",
+   "IPv6 only"
+  ],
+  "-V": [
+   "بيعرض النسخة",
+   "show the version"
+  ],
+  "-a": [
+   "بيعمل الأمر على كل العناصر",
+   "apply the command to all items"
+  ],
+  "-br": [
+   "عرض مختصر في جدول",
+   "brief, table-style output"
+  ],
+  "-c": [
+   "بيلوّن الناتج",
+   "colorize the output"
+  ],
+  "-d": [
+   "بيعرض تفاصيل",
+   "show details"
+  ],
+  "-h": [
+   "بيعرض المساعدة",
+   "show help"
+  ],
+  "-j": [
+   "ناتج JSON",
+   "JSON output"
+  ],
+  "-n": [
+   "بيشتغل جوه namespace محدد",
+   "work inside the named network namespace"
+  ],
+  "-o": [
+   "كل سجل في سطر واحد",
+   "one record per line"
+  ],
+  "-p": [
+   "ناتج JSON منسّق",
+   "pretty-printed JSON output"
+  ],
+  "-r": [
+   "بيحلّل العناوين لأسماء",
+   "resolve addresses to names"
+  ],
+  "-s": [
+   "بيعرض إحصائيات أكتر (اكتبه مرتين لتفاصيل أكتر)",
+   "show more statistics (twice for more detail)"
+  ]
+ },
+ "jobs": {
+  "-l": [
+   "بيعرض رقم العملية (PID) كمان",
+   "also shows process IDs"
+  ],
+  "-n": [
+   "بيعرض اللي غير حالته بس",
+   "shows only jobs that changed state"
+  ],
+  "-p": [
+   "بيعرض رقم العملية بس",
+   "shows process IDs only"
+  ],
+  "-r": [
+   "بيعرض الشغال بس",
+   "shows running jobs only"
+  ],
+  "-s": [
+   "بيعرض الموقوف بس",
+   "shows stopped jobs only"
+  ]
+ },
+ "kubectl": {
+  "--all-namespaces": [
+   "كل الـ namespaces",
+   "all namespaces"
+  ],
+  "--container": [
+   "اسم الحاوية جوه الـ pod",
+   "container name inside the pod"
+  ],
+  "--context": [
+   "اسم سياق kubeconfig",
+   "the kubeconfig context to use"
+  ],
+  "--dry-run": [
+   "بيجرّب من غير ما ينفّذ فعلًا",
+   "try it without actually doing it"
+  ],
+  "--field-selector": [
+   "فلتر بحقول المورد",
+   "filter by resource fields"
+  ],
+  "--filename": [
+   "الملف أو المجلد أو الرابط اللي فيه تعريف الموارد",
+   "file, directory or URL holding the resource definitions"
+  ],
+  "--kubeconfig": [
+   "مسار ملف kubeconfig",
+   "path to the kubeconfig file"
+  ],
+  "--namespace": [
+   "الـ namespace المطلوب",
+   "the namespace to use"
+  ],
+  "--output": [
+   "صيغة الناتج (json, yaml, wide, name...)",
+   "output format (json, yaml, wide, name...)"
+  ],
+  "--selector": [
+   "فلتر بالعلامات (labels)",
+   "filter by label selector"
+  ],
+  "--show-labels": [
+   "بيعرض العلامات في الناتج",
+   "show labels in the output"
+  ],
+  "--watch": [
+   "بيتابع التغييرات لحظة بلحظة",
+   "watch for changes"
+  ],
+  "-A": [
+   "كل الـ namespaces",
+   "all namespaces"
+  ],
+  "-c": [
+   "اسم الحاوية جوه الـ pod",
+   "container name inside the pod"
+  ],
+  "-f": [
+   "الملف أو المجلد أو الرابط اللي فيه تعريف الموارد",
+   "file, directory or URL holding the resource definitions"
+  ],
+  "-h": [
+   "بيعرض المساعدة",
+   "show help"
+  ],
+  "-l": [
+   "فلتر بالعلامات (labels)",
+   "filter by label selector"
+  ],
+  "-n": [
+   "الـ namespace المطلوب",
+   "the namespace to use"
+  ],
+  "-o": [
+   "صيغة الناتج (json, yaml, wide, name...)",
+   "output format (json, yaml, wide, name...)"
+  ],
+  "-w": [
+   "بيتابع التغييرات لحظة بلحظة",
+   "watch for changes"
+  ]
+ },
+ "scp": {
+  "-3": [
+   "بينقل بين جهازين بعيدين عن طريق الجهاز المحلي",
+   "copies between two remote hosts via the local one"
+  ],
+  "-4": [
+   "بيستخدم IPv4 بس",
+   "use IPv4 only"
+  ],
+  "-6": [
+   "بيستخدم IPv6 بس",
+   "use IPv6 only"
+  ],
+  "-A": [
+   "بيختار بروتوكول النقل",
+   "selects the transfer protocol"
+  ],
+  "-B": [
+   "وضع دفعي: مفيش أسئلة",
+   "batch mode: no prompts"
+  ],
+  "-C": [
+   "بيضغط البيانات",
+   "compresses the transfer"
+  ],
+  "-O": [
+   "بيستخدم بروتوكول scp القديم",
+   "uses the legacy scp protocol"
+  ],
+  "-R": [
+   "بينقل بين الجهازين مباشرة",
+   "copies directly between the two hosts"
+  ],
+  "-T": [
+   "بيوقف التحقق الصارم من اسم الجهاز",
+   "disables strict host name checking"
+  ],
+  "-p": [
+   "بيحافظ على وقت التعديل والصلاحيات",
+   "preserves times and permissions"
+  ],
+  "-q": [
+   "صامت: مفيش شريط تقدم",
+   "quiet: no progress bar"
+  ],
+  "-s": [
+   "بيحدد برنامج sftp المستخدم",
+   "selects the sftp program"
+  ],
+  "-v": [
+   "مخرجات مفصلة للتصحيح",
+   "verbose debugging output"
+  ]
+ },
+ "ssh": {
+  "-4": [
+   "بيستخدم IPv4 بس",
+   "use IPv4 only"
+  ],
+  "-6": [
+   "بيستخدم IPv6 بس",
+   "use IPv6 only"
+  ],
+  "-A": [
+   "بيمرر مفاتيح الـ agent للجهاز البعيد",
+   "forwards the agent to the remote host"
+  ],
+  "-C": [
+   "بيضغط البيانات",
+   "compresses the connection"
+  ],
+  "-G": [
+   "بيعرض الإعدادات الفعلية ويخرج",
+   "prints the effective config and exits"
+  ],
+  "-K": [
+   "بيفعّل تمرير GSSAPI",
+   "enables GSSAPI forwarding"
+  ],
+  "-M": [
+   "وضع الاتصال الرئيسي لاتصالات متعددة",
+   "master mode for connection sharing"
+  ],
+  "-T": [
+   "من غير tty",
+   "no pseudo-terminal"
+  ],
+  "-V": [
+   "بيعرض نسخة ssh ويخرج",
+   "shows the ssh version and exits"
+  ],
+  "-X": [
+   "بيمرر X11",
+   "enables X11 forwarding"
+  ],
+  "-Y": [
+   "بيمرر X11 بوضع موثوق",
+   "enables trusted X11 forwarding"
+  ],
+  "-a": [
+   "بيمنع تمرير مفاتيح الـ agent",
+   "disables agent forwarding"
+  ],
+  "-f": [
+   "بيشغل الأمر في الخلفية قبل تنفيذه",
+   "runs in the background before the command"
+  ],
+  "-g": [
+   "بيسمح للجهاز البعيد يوصل لبورتات محلية",
+   "lets the remote host reach local ports"
+  ],
+  "-k": [
+   "بيعطّل تمرير GSSAPI",
+   "disables GSSAPI forwarding"
+  ],
+  "-n": [
+   "بيمنع قراءة الـ stdin",
+   "redirects stdin from /dev/null"
+  ],
+  "-q": [
+   "صامت: مفيش رسايل غير الأخطاء",
+   "quiet mode"
+  ],
+  "-s": [
+   "بيشغل subsystem على الجهاز البعيد",
+   "requests a subsystem on the remote"
+  ],
+  "-t": [
+   "بيجبر تخصيص tty",
+   "forces pseudo-terminal allocation"
+  ],
+  "-x": [
+   "بيمنع تمرير X11",
+   "disables X11 forwarding"
+  ],
+  "-y": [
+   "بيمنع X11 الموثوق",
+   "disables trusted X11 forwarding"
+  ]
+ },
+ "top": {
+  "-1": [
+   "بيعرض كل الأنوية لوحدها",
+   "shows each CPU core separately"
+  ],
+  "-E": [
+   "بيضيف وحدة الذاكرة في سطر الملخص",
+   "shows the memory unit in the summary"
+  ],
+  "-H": [
+   "بيعرض الخيوط (threads)",
+   "shows threads"
+  ],
+  "-S": [
+   "بيعرض الوقت التراكمي للعمليات",
+   "shows cumulative time"
+  ],
+  "-U": [
+   "بيعرض عمليات مستخدم معين",
+   "shows one user's processes"
+  ],
+  "-b": [
+   "وضع دفعي: مخرجات نصية للملفات",
+   "batch mode: plain text output"
+  ],
+  "-c": [
+   "بيعرض مسار الأمر الكامل",
+   "shows the full command line"
+  ],
+  "-d": [
+   "بيحدد فترة التحديث بالثواني",
+   "sets the refresh delay in seconds"
+  ],
+  "-e": [
+   "بيضيف وحدة الذاكرة في قايمة العمليات",
+   "shows the memory unit in the task list"
+  ],
+  "-i": [
+   "بيخفي العمليات الخاملة",
+   "hides idle processes"
+  ],
+  "-n": [
+   "بيحدد عدد التحديثات قبل الخروج",
+   "sets how many updates to show before exiting"
+  ],
+  "-o": [
+   "بيحدد الحقل المستخدم في الترتيب",
+   "selects the sort field"
+  ],
+  "-p": [
+   "بيتابع أرقام عمليات معينة",
+   "monitors only the given process IDs"
+  ],
+  "-s": [
+   "وضع آمن: بيمنع أوامر داخل top",
+   "secure mode: no interactive commands"
+  ],
+  "-u": [
+   "بيعرض عمليات مستخدم معين",
+   "shows one user's processes"
+  ],
+  "-w": [
+   "بيحدد عرض المخرجات",
+   "sets the output width"
+  ]
+ },
+ "zeroshell": {
+  "--help": [
+   "بيعرض مساعدة zeroshell",
+   "shows zeroshell help"
+  ],
+  "--version": [
+   "بيعرض نسخة zeroshell",
+   "shows the zeroshell version"
+  ],
+  "-c": [
+   "بينفذ أوامر من نص ويخرج",
+   "runs commands from a string and exits"
+  ]
+ }
+}

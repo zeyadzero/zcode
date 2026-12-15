@@ -26,13 +26,15 @@ if [ -d vendor/tree/usr ]; then
   cp -a vendor/tree/usr/lib/zterminal $V/zterminal
   cp -a vendor/tree/etc/zeroshell $V/etc/zeroshell
   cp -a vendor/tree/usr/share/zterminal $V/share/zterminal
+  cp -a vendor/tree/usr/share/zeroshell $V/share/zeroshell
   for b in zeroshell zero zssh zterminal zt-serial; do cp -a vendor/tree/usr/bin/$b $V/bin/$b; done
   # point every absolute path inside the private copy at the private copy (text files only)
-  grep -rIl -e '/usr/lib/zeroshell' -e '/usr/lib/zterminal' -e '/etc/zeroshell' -e '/usr/share/zterminal' -e '/usr/bin/zero' -e '/usr/bin/zterminal' -e '/usr/bin/zssh' $V | while read -r f; do
+  grep -rIl -e '/usr/lib/zeroshell' -e '/usr/lib/zterminal' -e '/etc/zeroshell' -e '/usr/share/zeroshell' -e '/usr/share/zterminal' -e '/usr/bin/zero' -e '/usr/bin/zterminal' -e '/usr/bin/zssh' $V | while read -r f; do
     sed -i \
       -e 's#/usr/lib/zeroshell#/usr/lib/zcode/vendor/zeroshell#g' \
       -e 's#/usr/lib/zterminal#/usr/lib/zcode/vendor/zterminal#g' \
       -e 's#/etc/zeroshell#/usr/lib/zcode/vendor/etc/zeroshell#g' \
+      -e 's#/usr/share/zeroshell#/usr/lib/zcode/vendor/share/zeroshell#g' \
       -e 's#/usr/share/zterminal#/usr/lib/zcode/vendor/share/zterminal#g' \
       -e 's#/usr/bin/zeroshell#/usr/lib/zcode/vendor/bin/zeroshell#g' \
       -e 's#/usr/bin/zterminal#/usr/lib/zcode/vendor/bin/zterminal#g' \

@@ -2,7 +2,7 @@
 """zterminal - Developed by Eng. Zeyad Hossam.
 A modern terminal: tabs, splits, GUI settings, runbooks, image/transparency."""
 import sys as _zsys; _zsys.dont_write_bytecode = True  # never leave stale bytecode behind
-import json, os, sys, re, glob
+import hashlib, json, os, sys, re, glob
 import threading
 try:
     import pty as _zpty, termios as _ztermios, fcntl as _zfcntl, signal as _zsignal
@@ -312,10 +312,10 @@ TEXT = {
     "message)":
         "اقفل التبويب لما الشل يخرج (مقفول: الجزء يفضل مكانه وتظهر رسالة "
         "إعادة تشغيل)",
-    "Terminal progress reports (OSC 9;4: a thin bar above the pane; applies to "
-    "new tabs)":
-        "تقارير تقدم الطرفية (OSC 9;4: شريط رفيع فوق الجزء؛ بيطبق على "
-        "التبويبات الجديدة)",
+    "Terminal progress reports (OSC 9;4: a thin bar above the pane) and "
+    "light/dark change reports to programs (CSI 2031); applies to new tabs":
+        "تقارير تقدم الطرفية (OSC 9;4: شريط رفيع فوق الجزء) وتقارير تغيير "
+        "الثيم الفاتح/الغامق للبرامج (CSI 2031)؛ بيطبق على التبويبات الجديدة",
     "Font ligatures (needs a terminal library built with the ligature "
     "patch; the system library does not carry it, so this stays off)":
         "وصلات الحروف في الخط (محتاج مكتبة ترمينال مبنية بباتش الوصلات؛ "
@@ -392,7 +392,7 @@ TEXT = {
     "link %d item(s) into:": "اربط %d عنصر في:",
     "links: %d created, %d skipped": "الروابط: %d اتعمل، %d اتخطى",
     "Scan serial ports": "افحص منافذ السيريال",
-    "Key file...": "ملف مفتاح...",
+    "Key file": "ملف المفتاح",
     "No profiles yet - add one below": "مفيش بروفايلات لسه - ضيف واحد تحت",
     "found: ": "اتلقى: ",
     "Scan folder": "افحص مجلد",
@@ -412,6 +412,31 @@ TEXT = {
     "Colors": "الألوان",
     "Options": "خيارات",
     "Save aliases (applies live)": "احفظ الأسماء المستعارة (بيتطبق فورًا)",
+    "Save aliases": "احفظ الأسماء المستعارة",
+    "Quick jump to a folder": "قفزة سريعة لمجلد",
+    # row 205: the PDF preview's four tooltips shipped in English only - the
+    # dialog_text sweep found them in the main window.
+    "previous pages": "الصفحات اللي فاتت",
+    "next pages": "الصفحات اللي جاية",
+    "zoom in": "تكبير",
+    "zoom out": "تصغير",
+    "the quick-jump box: type part of a folder name and go there":
+        "صندوق القفزة السريعة: اكتب جزء من اسم مجلد وروح له",
+    "hides the tab bar when you want the width for the terminal":
+        "بيخفي شريط التبويبات لما تحتاج العرض للطرفية",
+    "Type them into the live shell": "اكتبهم في الشل الحالي",
+    "Saved %d alias line(s) to %s. Nothing was typed into the shell yet - "
+    "the button below applies them to this session; other open tabs need "
+    "their shell restarted, new tabs read the file.":
+        "اتحفظ %d سطر اختصار في %s. مفيش حاجة اتكتبت في الشل لسه - الزر اللي "
+        "تحت بيطبقهم على الجلسة دي؛ التبويبات التانية محتاجة الشل يترست، "
+        "والتبويبات الجديدة بتقرا الملف.",
+    "Typed %d alias line(s) into the live shell.":
+        "اتكتب %d سطر اختصار في الشل الحالي.",
+    "Nothing saved to apply. Press Save aliases first.":
+        "مفيش حاجة محفوظة تتطبق. اضغط حفظ الأسماء المستعارة الأول.",
+    "Could not write %s (%s). Nothing changed.":
+        "مش قادر أكتب %s (%s). مفيش حاجة اتغيرت.",
     "Aliases": "الأسماء المستعارة",
     "History lives in ~/.zeroshell_history": "السجل في ~/.zeroshell_history",
     "Clear history (live shell + file)": "امسح السجل (الشل + الملف)",
@@ -497,7 +522,7 @@ TEXT.update({
     "working": "شغال",
 })
 
-DIALOG_TEXT = {'Save': 'حفظ', 'Delete': 'امسح', 'Rename': 'تسمية', 'Bulk rename': 'تسمية جماعية', 'New folder': 'مجلد جديد', 'New file': 'ملف جديد', 'Undo last bulk rename': 'تراجع عن التسمية الجماعية', 'Compress': 'اضغط', 'Open': 'افتح', 'Run': 'شغّل', 'New': 'جديد', 'Connect': 'اتصل', 'Replay': 'إعادة العرض', 'Lock': 'اقفل', 'Scan folder': 'دوّر على مجلد', 'Shell settings (zeroshell)': 'إعدادات الشل (zeroshell)', 'Prompt': 'البرومبت', 'Colors': 'الألوان', 'Options': 'الخيارات', 'Aliases': 'الاختصارات', 'History': 'السجل', 'Prompt symbol': 'رمز البرومبت', 'Duplicate tab': 'كرر التبويب', 'Prompt theme': 'نمط البرومبت', 'Reset colors to defaults': 'إرجاع الألوان للافتراضي', 'Revert to values when opened': 'إرجاع للقيم وقت الفتح', 'Reload from files': 'إعادة القراءة من الملفات', 'Save aliases (applies live)': 'حفظ الاختصارات (بيطبق فورًا)', 'History lives in ~/.zeroshell_history': 'السجل محفوظ في ~/.zeroshell_history', 'Clear history (live shell + file)': 'امسح السجل (الشل الحالي والملف)', 'item': 'العنصر', 'colour': 'اللون', 'value and where it comes from': 'القيمة ومنين جاية', 'when opened': 'لما اتفتح', 'AUTO_CD': 'AUTO_CD — تغيير المجلد من غير ما تكتب cd', 'CORRECT': 'CORRECT — تصحيح غلطات الكتابة في الأوامر', 'HIST_IGNORE_DUPS': 'HIST_IGNORE_DUPS — ميكررش نفس الأمر في السجل', 'EXTENDED_GLOB': 'EXTENDED_GLOB — أنماط توسيع أوسع في الشل', 'DANGER_CONFIRM': 'DANGER_CONFIRM — يسأل قبل الأمر الخطير', 'GHOST_COMPLETION': 'GHOST_COMPLETION — اقتراح باقي الأمر وانته بتكتب', 'yellow': 'أصفر', 'red': 'أحمر', 'green': 'أخضر', 'magenta': 'ماجنتا', 'cyan': 'سماوي', 'white': 'أبيض', 'blue': 'أزرق', 'brightblack': 'أسود فاتح', 'theme default': 'افتراضي الثيم', 'showing the colours zeroshell uses now. Files read: ~/.zeroshell/colors, /etc/zeroshell/zeroshellrc, ~/.zeroshellrc': 'بيعرض الألوان اللي zeroshell بيستخدمها دلوقتي. الملفات المقروءة: ~/.zeroshell/colors، /etc/zeroshell/zeroshellrc، ~/.zeroshellrc', 'SSH profiles': 'بروفايلات SSH', 'No profiles yet - add one below': 'مفيش بروفايلات لسه، ضيف واحد تحت', 'X11 forwarding (ssh -X)': 'تمرير X11 (ssh -X)', 'Scan serial ports': 'دوّر على منافذ السيريال', 'Key file...': 'ملف المفتاح...', 'Import ~/.ssh/config': 'استورد ~/.ssh/config', 'name': 'الاسم', 'keepalive seconds (optional, e.g. 30)': 'ثواني الـkeepalive (اختياري، مثلًا 30)', 'startup command (optional)': 'أمر يشتغل عند البداية (اختياري)', 'forwards: 8080:localhost:80, R 9090:db:90': 'التمريرات: 8080:localhost:80، R 9090:db:90', 'jump host user@jumphost (optional)': 'جهاز العبور user@jumphost (اختياري)', 'password (optional, saved in ssh.json, mode 0600, NOT encrypted)': 'كلمة السر (اختياري، بتتحفظ في ssh.json بصلاحية 0600، ومش مشفرة)', 'key file (optional, ssh)': 'ملف المفتاح (اختياري، ssh)', 'port (22) / baud for serial': 'البورت (22) / الباود للسيريال', 'user@host (or /dev/ttyUSB0 for serial)': 'user@host (أو /dev/ttyUSB0 للسيريال)', 'Runbooks': 'دفاتر التشغيل', 'No runbooks yet - record or type commands and Save': 'مفيش دفاتر تشغيل لسه، سجّل أو اكتب الأوامر واضغط حفظ', 'Recorded sessions:': 'الجلسات المسجلة:', 'No recorded sessions yet': 'مفيش جلسات مسجلة لسه', 'Build HTML runbook': 'اعمل دفتر HTML', 'runbook name': 'اسم الدفتر', 'English explanation': 'الشرح بالإنجليزي', 'Save explanation': 'حفظ الشرح', 'Reset to generated': 'إرجاع للمولّد', 'Export PDF': 'تصدير PDF', 'Export Markdown': 'تصدير Markdown', 'Sessions, snippets, output': 'الجلسات والمقتطفات والمخرجات', 'session name': 'اسم الجلسة', 'Save current tabs': 'احفظ التبويبات الحالية', 'Opening a session adds new tabs, your current tabs stay.': 'فتح جلسة بيضيف تبويبات جديدة، والتبويبات الحالية بتفضل زي ما هي.', 'snippet name': 'اسم المقتطف', 'Save snippet': 'حفظ المقتطف', 'Type into terminal': 'اكتبه في الطرفية', 'Type + Enter': 'اكتب + Enter', 'Snippets are typed, never run, unless you press Type + Enter.': 'المقتطفات بتتكتب بس ومش بتتنفذ، إلا لو ضغطت اكتب + Enter.', 'Save output to a file...': 'احفظ المخرجات في ملف...', 'Broadcast input': 'بث الإدخال', 'Output / broadcast': 'المخرجات / البث', 'This pane': 'الجزء ده', 'Text (no colors)': 'نص (من غير ألوان)', 'HTML + CSS (two files)': 'HTML + CSS (ملفين)', 'to ALL panes and tabs': 'لكل الأجزاء والتبويبات', 'Secrets vault': 'خزنة الأسرار', 'passphrase': 'كلمة السر', 'type the passphrase again (new vault)': 'اكتب كلمة السر تاني (خزنة جديدة)', 'Create vault': 'اعمل خزنة', 'no vault yet - unlocking will create one': 'مفيش خزنة لسه، فتحها هيعمل واحدة جديدة', 'Backup vault': 'خد نسخة من الخزنة', 'Restore from backup': 'رجّع من نسخة', 'Forgot passphrase / reset vault': 'نسيت كلمة السر / إعادة ضبط الخزنة', 'secret value (hidden)': 'قيمة السر (مخفية)', 'Save entry': 'حفظ المدخل', 'Copy selected': 'انسخ المحدد', 'Delete selected': 'امسح المحدد', 'Undo delete': 'تراجع عن المسح', 'Virtual machines': 'الأجهزة الوهمية', 'folder with .vmx / .vbox / Vagrantfile (auto-scan also runs)': 'مجلد فيه .vmx / .vbox / Vagrantfile (البحث التلقائي بيشتغل كمان)', 'ssh user (remembered)': 'مستخدم SSH (بيتفتكر)', 'Plugins': 'الإضافات', 'Reload plugins': 'إعادة تحميل الإضافات', 'Open plugins folder': 'افتح مجلد الإضافات'}
+DIALOG_TEXT = {'Save': 'حفظ', 'Delete': 'امسح', 'Rename': 'تسمية', 'Bulk rename': 'تسمية جماعية', 'New folder': 'مجلد جديد', 'New file': 'ملف جديد', 'Undo last bulk rename': 'تراجع عن التسمية الجماعية', 'Compress': 'اضغط', 'Open': 'افتح', 'Run': 'شغّل', 'New': 'جديد', 'Connect': 'اتصل', 'Replay': 'إعادة العرض', 'Lock': 'اقفل', 'Scan folder': 'دوّر على مجلد', 'Shell settings (zeroshell)': 'إعدادات الشل (zeroshell)', 'Prompt': 'البرومبت', 'Colors': 'الألوان', 'Options': 'الخيارات', 'Aliases': 'الاختصارات', 'History': 'السجل', 'Prompt symbol': 'رمز البرومبت', 'Duplicate tab': 'كرر التبويب', 'Prompt theme': 'نمط البرومبت', 'Reset colors to defaults': 'إرجاع الألوان للافتراضي', 'Revert to values when opened': 'إرجاع للقيم وقت الفتح', 'Reload from files': 'إعادة القراءة من الملفات', 'Save aliases (applies live)': 'حفظ الاختصارات (بيطبق فورًا)', 'History lives in ~/.zeroshell_history': 'السجل محفوظ في ~/.zeroshell_history', 'Clear history (live shell + file)': 'امسح السجل (الشل الحالي والملف)', 'item': 'العنصر', 'colour': 'اللون', 'value and where it comes from': 'القيمة ومنين جاية', 'when opened': 'لما اتفتح', 'AUTO_CD': 'AUTO_CD — تغيير المجلد من غير ما تكتب cd', 'CORRECT': 'CORRECT — تصحيح غلطات الكتابة في الأوامر', 'HIST_IGNORE_DUPS': 'HIST_IGNORE_DUPS — ميكررش نفس الأمر في السجل', 'EXTENDED_GLOB': 'EXTENDED_GLOB — أنماط توسيع أوسع في الشل', 'DANGER_CONFIRM': 'DANGER_CONFIRM — يسأل قبل الأمر الخطير', 'GHOST_COMPLETION': 'GHOST_COMPLETION — اقتراح باقي الأمر وانته بتكتب', 'yellow': 'أصفر', 'red': 'أحمر', 'green': 'أخضر', 'magenta': 'ماجنتا', 'cyan': 'سماوي', 'white': 'أبيض', 'blue': 'أزرق', 'brightblack': 'أسود فاتح', 'theme default': 'افتراضي الثيم', 'showing the colours zeroshell uses now. Files read: ~/.zeroshell/colors, /etc/zeroshell/zeroshellrc, ~/.zeroshellrc': 'بيعرض الألوان اللي zeroshell بيستخدمها دلوقتي. الملفات المقروءة: ~/.zeroshell/colors، /etc/zeroshell/zeroshellrc، ~/.zeroshellrc', 'SSH profiles': 'بروفايلات SSH', 'No profiles yet - add one below': 'مفيش بروفايلات لسه، ضيف واحد تحت', 'X11 forwarding (ssh -X)': 'تمرير X11 (ssh -X)', 'Scan serial ports': 'دوّر على منافذ السيريال', 'Key file': 'ملف المفتاح', 'Import ~/.ssh/config': 'استورد ~/.ssh/config', 'name': 'الاسم', 'keepalive seconds (optional, e.g. 30)': 'ثواني الـkeepalive (اختياري، مثلًا 30)', 'startup command (optional)': 'أمر يشتغل عند البداية (اختياري)', 'forwards: 8080:localhost:80, R 9090:db:90': 'التمريرات: 8080:localhost:80، R 9090:db:90', 'jump host user@jumphost (optional)': 'جهاز العبور user@jumphost (اختياري)', 'password (optional, not encrypted)': 'كلمة السر (اختياري، مش مشفرة)', 'key file (optional, ssh)': 'ملف المفتاح (اختياري)', 'port (22) / baud for serial': 'البورت (22) / الباود للسيريال', 'user@host or /dev/ttyUSB0': 'user@host أو /dev/ttyUSB0', 'Runbooks': 'دفاتر التشغيل', 'No runbooks yet - record or type commands and Save': 'مفيش دفاتر تشغيل لسه، سجّل أو اكتب الأوامر واضغط حفظ', 'Recorded sessions:': 'الجلسات المسجلة:', 'No recorded sessions yet': 'مفيش جلسات مسجلة لسه', 'Build HTML runbook': 'اعمل دفتر HTML', 'runbook name': 'اسم الدفتر', 'English explanation': 'الشرح بالإنجليزي', 'Save explanation': 'حفظ الشرح', 'Reset to generated': 'إرجاع للمولّد', 'Export PDF': 'تصدير PDF', 'Export Markdown': 'تصدير Markdown', 'Sessions, snippets, output': 'الجلسات والمقتطفات والمخرجات', 'session name': 'اسم الجلسة', 'Save current tabs': 'احفظ التبويبات الحالية', 'Opening a session adds new tabs, your current tabs stay.': 'فتح جلسة بيضيف تبويبات جديدة، والتبويبات الحالية بتفضل زي ما هي.', 'snippet name': 'اسم المقتطف', 'Save snippet': 'حفظ المقتطف', 'Type into terminal': 'اكتبه في الطرفية', 'Type + Enter': 'اكتب + Enter', 'Snippets are typed, never run, unless you press Type + Enter.': 'المقتطفات بتتكتب بس ومش بتتنفذ، إلا لو ضغطت اكتب + Enter.', 'Save output to a file...': 'احفظ المخرجات في ملف...', 'Broadcast input': 'بث الإدخال', 'Output / broadcast': 'المخرجات / البث', 'This pane': 'الجزء ده', 'Text (no colors)': 'نص (من غير ألوان)', 'HTML + CSS (two files)': 'HTML + CSS (ملفين)', 'to ALL panes and tabs': 'لكل الأجزاء والتبويبات', 'Secrets vault': 'خزنة الأسرار', 'passphrase': 'كلمة السر', 'type the passphrase again (new vault)': 'اكتب كلمة السر تاني (خزنة جديدة)', 'Create vault': 'اعمل خزنة', 'no vault yet - unlocking will create one': 'مفيش خزنة لسه، فتحها هيعمل واحدة جديدة', 'Backup vault': 'خد نسخة من الخزنة', 'Restore from backup': 'رجّع من نسخة', 'Forgot passphrase / reset vault': 'نسيت كلمة السر / إعادة ضبط الخزنة', 'secret value (hidden)': 'قيمة السر (مخفية)', 'Save entry': 'حفظ المدخل', 'Copy selected': 'انسخ المحدد', 'Delete selected': 'امسح المحدد', 'Undo delete': 'تراجع عن المسح', 'Virtual machines': 'الأجهزة الوهمية', 'folder with .vmx / .vbox / Vagrantfile (auto-scan also runs)': 'مجلد فيه .vmx / .vbox / Vagrantfile (البحث التلقائي بيشتغل كمان)', 'ssh user (remembered)': 'مستخدم SSH (بيتفتكر)', 'Plugins': 'الإضافات', 'Reload plugins': 'إعادة تحميل الإضافات', 'Open plugins folder': 'افتح مجلد الإضافات'}
 DIALOG_TEXT.update({'default': 'افتراضي', 'grey': 'رمادي',
                     'orange': 'برتقالي', 'purple': 'بنفسجي'})
 TEXT.update(DIALOG_TEXT)
@@ -517,31 +542,31 @@ TEXT.update({
 
 # 0.9.95: workspaces (saved tab groups) and the Termux-style text input bar
 TEXT.update({
-    "Workspaces": "\u0645\u0633\u0627\u062d\u0627\u062a \u0627\u0644\u0639\u0645\u0644",
-    "Save current tabs as workspace...": "\u0627\u062d\u0641\u0638 \u0627\u0644\u062a\u0628\u0648\u064a\u0628\u0627\u062a \u0627\u0644\u062d\u0627\u0644\u064a\u0629 \u0643\u0645\u0633\u0627\u062d\u0629 \u0639\u0645\u0644...",
-    "Manage workspaces...": "\u0625\u062f\u0627\u0631\u0629 \u0645\u0633\u0627\u062d\u0627\u062a \u0627\u0644\u0639\u0645\u0644...",
-    "Rename tab...": "\u0625\u0639\u0627\u062f\u0629 \u062a\u0633\u0645\u064a\u0629 \u0627\u0644\u062a\u0628\u0648\u064a\u0628...",
-    "Rename tab": "\u0625\u0639\u0627\u062f\u0629 \u062a\u0633\u0645\u064a\u0629 \u0627\u0644\u062a\u0628\u0648\u064a\u0628",
-    "Copy on select": "\u0627\u0646\u0633\u062e \u0628\u0645\u062c\u0631\u062f \u0627\u0644\u062a\u062d\u062f\u064a\u062f",
-    "Tab color...": "\u0644\u0648\u0646 \u0627\u0644\u062a\u0628\u0648\u064a\u0628...",
-    "Record this tab...": "\u0633\u062c\u0651\u0644 \u0627\u0644\u062a\u0628\u0648\u064a\u0628 \u062f\u0647...",
-    "Freeze log": "\u0633\u062c\u0644 \u0627\u0644\u062a\u062c\u0645\u062f",
-    "Tab color": "\u0644\u0648\u0646 \u0627\u0644\u062a\u0628\u0648\u064a\u0628",
-    "on": "\u0645\u0641\u062a\u0648\u062d",
-    "off": "\u0645\u0642\u0641\u0648\u0644",
-    "Open workspace: ": "\u0627\u0641\u062a\u062d \u0645\u0633\u0627\u062d\u0629 \u0639\u0645\u0644: ",
-    "Workspace name": "\u0627\u0633\u0645 \u0645\u0633\u0627\u062d\u0629 \u0627\u0644\u0639\u0645\u0644",
-    "Text input bar": "\u0634\u0631\u064a\u0637 \u0643\u062a\u0627\u0628\u0629 \u0627\u0644\u0646\u0635",
-    "Text input bar (F7)": "\u0634\u0631\u064a\u0637 \u0643\u062a\u0627\u0628\u0629 \u0627\u0644\u0646\u0635 (F7)",
-    "Type here, Enter sends it to the focused pane": "\u0627\u0643\u062a\u0628 \u0647\u0646\u0627\u060c \u0648Enter \u064a\u0628\u0639\u062a\u0647 \u0644\u0644\u062c\u0632\u0621 \u0627\u0644\u0646\u0634\u0637",
-    "Send": "\u0625\u0631\u0633\u0627\u0644",
-    "Type only": "\u0627\u0643\u062a\u0628 \u0628\u0633",
-    "Workspace saved": "\u0645\u0633\u0627\u062d\u0629 \u0627\u0644\u0639\u0645\u0644 \u0627\u062a\u062d\u0641\u0638\u062a",
-    "Workspace opened": "\u0645\u0633\u0627\u062d\u0629 \u0627\u0644\u0639\u0645\u0644 \u0627\u062a\u0641\u062a\u062d\u062a",
-    "Could not save the workspace: ": "\u0645\u0642\u062f\u0631\u062a\u0634 \u0623\u062d\u0641\u0638 \u0645\u0633\u0627\u062d\u0629 \u0627\u0644\u0639\u0645\u0644: ",
-    "Could not open the workspace: ": "\u0645\u0642\u062f\u0631\u062a\u0634 \u0623\u0641\u062a\u062d \u0645\u0633\u0627\u062d\u0629 \u0627\u0644\u0639\u0645\u0644: ",
-    "Clear": "\u0627\u0645\u0633\u062d",
-    "a box to type a long line in peace, then send it to the pane you are in": "\u0635\u0646\u062f\u0648\u0642 \u062a\u0643\u062a\u0628 \u0641\u064a\u0647 \u0633\u0637\u0631 \u0637\u0648\u064a\u0644 \u0628\u0631\u0627\u062d\u062a\u0643 \u0648\u0628\u0639\u062f\u064a\u0646 \u062a\u0628\u0639\u062a\u0647 \u0644\u0644\u062c\u0632\u0621 \u0627\u0644\u0644\u064a \u0627\u0646\u062a \u0641\u064a\u0647",
+    "Workspaces": "مساحات العمل",
+    "Save current tabs as workspace...": "احفظ التبويبات الحالية كمساحة عمل...",
+    "Manage workspaces...": "إدارة مساحات العمل...",
+    "Rename tab...": "إعادة تسمية التبويب...",
+    "Rename tab": "إعادة تسمية التبويب",
+    "Copy on select": "انسخ بمجرد التحديد",
+    "Tab color...": "لون التبويب...",
+    "Record this tab...": "سجّل التبويب ده...",
+    "Freeze log": "سجل التجمد",
+    "Tab color": "لون التبويب",
+    "on": "مفتوح",
+    "off": "مقفول",
+    "Open workspace: ": "افتح مساحة عمل: ",
+    "Workspace name": "اسم مساحة العمل",
+    "Text input bar": "شريط كتابة النص",
+    "Text input bar (F7)": "شريط كتابة النص (F7)",
+    "Type here, Enter sends it to the focused pane": "اكتب هنا، وEnter يبعته للجزء النشط",
+    "Send": "إرسال",
+    "Type only": "اكتب بس",
+    "Workspace saved": "مساحة العمل اتحفظت",
+    "Workspace opened": "مساحة العمل اتفتحت",
+    "Could not save the workspace: ": "مقدرتش أحفظ مساحة العمل: ",
+    "Could not open the workspace: ": "مقدرتش أفتح مساحة العمل: ",
+    "Clear": "امسح",
+    "a box to type a long line in peace, then send it to the pane you are in": "صندوق تكتب فيه سطر طويل براحتك وبعدين تبعته للجزء اللي انت فيه",
 })
 
 # 0.9.41: the zeroshell live-tab warning was never in the table, and the prompt
@@ -670,7 +695,7 @@ TEXT.update({
  'paste here (uploads over SFTP)': 'يلزق هنا، وبيرفع الملفات عبر SFTP',
  'pick the private key for this profile': 'تختار المفتاح الخاص للبروفايل ده',
  'power on': 'يشغّل الجهاز الوهمي',
- 'quick jump (Ctrl+J)': 'انتقال سريع بين المجلدات (Ctrl+J)',
+ 'quick jump (Ctrl+Shift+J)': 'انتقال سريع بين المجلدات (Ctrl+Shift+J)',
  'reboot (vagrant reload / provider reset)': 'يعيد تشغيل الجهاز الوهمي (vagrant reload أو reset من المزوّد)',
  'rebuild the recorded session as HTML and show where it went': 'يبني الجلسة المسجلة بصيغة HTML ويقول الملف فين',
  'show/hide hidden files': 'تخفي أو تظهر الملفات المخفية اللي بتبدأ بنقطة',
@@ -762,7 +787,7 @@ def loc(app, en, ar):
 # place. An isolate (FSI ... PDI) around each Latin/digit run makes the run one
 # token: the punctuation stays attached to it and the brackets close where the
 # sentence puts them.
-_BI_AR = re.compile(r"[\u0600-\u06FF]")
+_BI_AR = re.compile(r"[؀-\u06FF]")
 _BI_ALNUM = re.compile(r"[A-Za-z0-9]")
 # 0.9.43: a run carries its internal single spaces, so a path
 # with a space in it ("~/Virtual Machines") stays one token.
@@ -770,7 +795,7 @@ _BI_RUN = re.compile(r"[~/.A-Za-z0-9#][A-Za-z0-9:./@_+\-~*?%$=#,]*"
                      r"(?:[ ][A-Za-z0-9:./@_+\-~*?%$=#][A-Za-z0-9:./@_+\-~*?%$=#,]*)*")
 # 0.9.43: punctuation that belongs to the sentence, not to the
 # token, is never taken inside the isolate.
-_BI_TAIL = "[:,;.!?\u060c\u061b"
+_BI_TAIL = "[:,;.!?،؛"
 _BI_MARKS = "\u2066\u2067\u2068\u2069"
 
 
@@ -1877,12 +1902,20 @@ def notify_scheme(app, leaves=None):
     except Exception:
         return 0
     for leaf in targets:
-        term = getattr(leaf, "term", None)
-        if term is None:
+        # row 100: mode 2031 is a subscription. Sending ?997;n to a program
+        # that never asked corrupts its output (0.9.224 shipped that by
+        # mistake and it was pulled), so the report goes only to a pane whose
+        # program asked for it, and the tap is the only place that request can
+        # be read. No tap (the option is off, so the app does not own the pty)
+        # means nobody can be asked, and nobody is told.
+        tap = getattr(leaf, "_tap", None)
+        if tap is None:
+            continue
+        if not getattr(tap, "subscribed", False):
             continue
         try:
-            term.feed_child(seq)
-            n += 1
+            if tap.send_scheme():
+                n += 1
         except Exception:
             continue
     return n
@@ -1925,6 +1958,10 @@ DEFAULT_SHORTCUTS = {"new-tab": "<Ctrl><Shift>t", "split-h": "<Ctrl><Shift>e",
                      # Ctrl+D (EOF), the shell exited, and the app quit.
                      "duplicate-tab": "<Ctrl><Shift>d",
                      "search": "<Ctrl><Shift>f", "files": "F4", "keys": "F6",
+                     # CTRL-J-FOCUS-1: Ctrl+J is line feed inside the
+                     # terminal, so the quick-jump box gets its own window
+                     # chord and Ctrl+J stays exactly as it was in the panel.
+                     "jump": "<Ctrl><Shift>j",
                      "text-input": "F7",
                      "zoom-in": "<Ctrl>plus", "zoom-out": "<Ctrl>minus",
                      "zoom-reset": "<Ctrl>0",
@@ -1952,6 +1989,10 @@ SHORTCUT_LABELS = {"new-tab": "New tab", "split-h": "Split right",
                    "focus-right": "Focus the pane on the right",
                    "focus-up": "Focus the pane above",
                    "focus-down": "Focus the pane below",
+                   # row 204 added the chord; the settings dialog reads every
+                   # key in DEFAULT_SHORTCUTS out of this table, so a missing
+                   # row was a KeyError that stopped the whole dialog opening.
+                   "jump": "Quick jump to a folder",
                    "toggle-tabs": "Show/hide the tab bar"}
 # 0.9.7: multi-chord shortcuts - prefix chord, then one of these keys
 CHORD_TABLE = {"c": "new-tab", "x": "close-tab", "bar": "split-h",
@@ -1998,6 +2039,8 @@ SHORTCUT_DESC = {
     'focus-right': 'moves the keyboard to the pane on the right, no mouse',
     'focus-up': 'moves the keyboard to the pane above, no mouse',
     'focus-down': 'moves the keyboard to the pane below, no mouse',
+    'jump': 'the quick-jump box: type part of a folder name and go there',
+    'toggle-tabs': 'hides the tab bar when you want the width for the terminal',
 }
 
 CHORD_DESC = {
@@ -2243,7 +2286,9 @@ def build_conn_command(p):
     if p.get("agent_forward"):
         # 0.9.225: agent forwarding (ssh -A). Off unless the profile asks for
         # it: a forwarded agent lets the far side use his keys.
-        parts += ["-A"]
+        # 0.9.314: -Y (trusted) instead of -A when the profile asks for it; -Y
+        # lets the far side also *load* keys into the agent, which -A refuses.
+        parts += ["-Y" if p.get("agent_forward_trusted") else "-A"]
     for fw in (p.get("forwards") or "").split(","):
         fw = fw.strip()
         if not fw:
@@ -3415,8 +3460,18 @@ TEXT.update({
 def pick_shell(conf):
     if conf.get("shell") and os.path.exists(conf["shell"]):
         return conf["shell"]
-    if os.path.exists("/usr/lib/zeroshell/zeroshell.py"):
-        return "/usr/lib/zeroshell/zeroshell.py"
+    # 0.9.316: zeroshell 1.21.x ships both names: /usr/lib/zeroshell/zeroshell
+    # is a launcher that puts the bundled prompt_toolkit (ptk/) on PYTHONPATH,
+    # and zeroshell.py is the script itself. Only the .py name was asked for
+    # here, so the tab ran the script straight and zeroshell came up in
+    # emergency basic mode: "the line editor (prompt_toolkit) is not
+    # installed", no colours, no arrow keys. Ask for the launcher first, then
+    # the older names, then $SHELL.
+    for cand in ("/usr/lib/zeroshell/zeroshell",
+                 "/usr/lib/zeroshell/zeroshell.py",
+                 "/usr/bin/zeroshell"):
+        if os.path.exists(cand):
+            return cand
     return os.environ.get("SHELL") or "/bin/bash"
 
 
@@ -3470,6 +3525,8 @@ class _ZWriter(object):
 class Osc94Tap:
     MARK = b"\x1b]9;4;"
     RX = re.compile(rb"\x1b\]9;4;(\d+)(?:;(\d*))?(?:\x07|\x1b\\)")
+    # row 100: CSI ? 2031 h / l - a program subscribing to light/dark reports
+    SUB_RX = re.compile(rb"\x1b\[\?2031([hl])")
     MAXBUF = 4096
 
     def __init__(self, leaf):
@@ -3483,6 +3540,8 @@ class Osc94Tap:
         self._bidi_timer = 0
         self.zmodem_active = False
         self.zmodem_done = False
+        self.subscribed = False      # row 100: the program asked for 2031
+        self.sub_tail = b""
 
     # -- setup ------------------------------------------------------------
     def start(self, cmd, env):
@@ -3578,8 +3637,45 @@ class Osc94Tap:
                 return False
         return True
 
+    def _scan_2031(self, data):
+        """Row 100: notice a program asking for light/dark reports.
+
+        The request is CSI ? 2031 h in the child's own output, so this tap is
+        the only part of the app that can see it. On subscribe the program
+        gets the current scheme at once (that is what makes the report useful
+        to a program that starts late), and every later change goes through
+        notify_scheme. The request is 9 bytes and can straddle two reads, so a
+        short tail is carried."""
+        b = self.sub_tail + data
+        for m in self.SUB_RX.finditer(b):
+            if m.group(1) == b"h":
+                self.subscribed = True
+                self.send_scheme()
+            else:
+                self.subscribed = False
+        self.sub_tail = b[-8:]
+
+    def send_scheme(self):
+        """Row 100: report the current light/dark scheme to the child.
+
+        It goes to the master side (self.ma), the same fd _in uses for what
+        the user types: a write on the slave reaches the terminal, not the
+        program, which is why the first run of this test read nothing."""
+        if self.ma is None:
+            return False
+        app = getattr(self.leaf, "app", None)
+        conf = getattr(app, "conf", None)
+        if conf is None:
+            return False
+        try:
+            os.write(self.ma, scheme_notify_bytes(conf))
+            return True
+        except OSError:
+            return False
+
     def _scan(self, data):
         """Strip OSC 9;4 reports, hand the state to the leaf, return the rest."""
+        self._scan_2031(data)
         self.buf += data
         out = bytearray()
         b = self.buf
@@ -4269,7 +4365,12 @@ class TermLeaf(Gtk.Box):
                 (st & Gdk.ModifierType.SHIFT_MASK):
             kv = event.keyval
             if kv in (Gdk.KEY_C, Gdk.KEY_c):
-                if term.get_has_selection():
+                # 0.9.320: our own Ctrl+Shift+A is a selection too. libvte can
+                # report get_has_selection() False right after it, and a line of
+                # output clears both the widget selection and _sel_all - so the
+                # intent flag is consulted before falling back to the line
+                # editor, which is what said "Nothing to copy".
+                if term.get_has_selection() or getattr(self, "_sel_all", False):
                     self._copy_term_selection()
                 else:
                     self._copy_from_shell()
@@ -4308,16 +4409,30 @@ class TermLeaf(Gtk.Box):
         # and keep the longer after normalizing; version-independent.
         term = self.term
         cands = []
-        try:
-            got = term.get_text_range(0, 0, 100000, -1, None)
-            cands.append(got[0] if isinstance(got, tuple) else (got or ""))
-        except Exception as e:
-            log_crash_line("get_text_range failed: %r" % (e,))
-        try:
-            got = term.get_text()
-            cands.append(got[0] if isinstance(got, tuple) else (got or ""))
-        except Exception as e:
-            log_crash_line("get_text failed: %r" % (e,))
+        # 0.9.320: on libvte 0.76 (measured on the shipped package) get_text()
+        # and get_text_range() are deprecated and BOTH return None - they assert
+        # with a NULL attributes array. _whole_buffer_text() therefore came back
+        # empty and Ctrl+Shift+A then Ctrl+Shift+C said "Nothing to copy" with a
+        # full screen in front of the user (COPY-AFTER-SELECTALL-1). The format
+        # API is the supported read; the old pair stays as the fallback for
+        # older libvte that has no *_format at all.
+        for _name, _call in (
+                ("get_text_format",
+                 lambda: term.get_text_format(Vte.Format.TEXT)),
+                ("get_text_range_format",
+                 lambda: term.get_text_range_format(
+                     Vte.Format.TEXT, 0, 0, -1, -1)),
+                ("get_text_range",
+                 lambda: term.get_text_range(0, 0, 100000, -1, None)),
+                ("get_text", lambda: term.get_text())):
+            try:
+                got = _call()
+            except Exception as e:
+                log_crash_line("%s failed: %r" % (_name, e))
+                continue
+            _txt = got[0] if isinstance(got, tuple) else got
+            if isinstance(_txt, str) and _txt:
+                cands.append(_txt)
         best = ""
         for txt in cands:
             txt = (txt or "").replace("\r\n", "\n").replace("\r", "\n")
@@ -4340,7 +4455,8 @@ class TermLeaf(Gtk.Box):
         clipboard back and says out loud what happened: copied N chars,
         failed, or nothing to copy. A copy that fails never leaves stale
         clipboard pretending to be new."""
-        if not self.term.get_has_selection():
+        if not (self.term.get_has_selection()
+                or getattr(self, "_sel_all", False)):
             self.app.flash(tr(self.app, "nothing_copy"))
             return
         if getattr(self, "_sel_all", False):
@@ -5088,7 +5204,11 @@ class SearchBar(Gtk.Box):
         pb = glyph_button("up")
         pb.connect("clicked", lambda b: self.search(-1))
         xb = glyph_button("close")
-        xb.connect("clicked", lambda b: self.hide())
+        # 0.9.310: this was self.hide() only, so closing with X left the text in
+        # the field and the keyboard focus in the hidden bar: typing then went
+        # nowhere until the user clicked the terminal. close() is what Esc does -
+        # clear the field, hide the bar, hand the keys back.
+        xb.connect("clicked", lambda b: self.close())
         for w in (nb, pb, xb):
             self.pack_start(w, False, False, 0)
 
@@ -5260,6 +5380,46 @@ def git_status_summary(path):
         return (branch, n)
     except Exception:
         return None
+
+
+def git_file_marks(path):
+    """0.9.314: {filename: mark} for the entries directly inside `path` when it
+    sits inside a git work tree, else {}.
+
+    The folder line already said "⎇ branch · N changed"; the row itself never
+    said which file. Marks are the short letters git prints: M modified,
+    A added, D deleted, R renamed, ? untracked, U conflict. Bounded like
+    git_status_summary so a huge repo cannot freeze the panel."""
+    try:
+        pre = subprocess.run(["git", "-C", path, "rev-parse", "--show-prefix"],
+                             capture_output=True, text=True, timeout=3)
+        if pre.returncode != 0:
+            return {}
+        prefix = (pre.stdout or "").strip()
+        st = subprocess.run(["git", "-C", path, "status", "--porcelain"],
+                            capture_output=True, text=True, timeout=5)
+        if st.returncode != 0:
+            return {}
+        marks = {}
+        for line in (st.stdout or "").splitlines():
+            if len(line) < 4:
+                continue
+            code, rest = line[:2], line[3:]
+            if " -> " in rest:          # a rename prints "old -> new"
+                rest = rest.split(" -> ", 1)[1]
+            if prefix:
+                if not rest.startswith(prefix):
+                    continue
+                rest = rest[len(prefix):]
+            if not rest or "/" in rest:  # a file deeper down, not this row
+                continue
+            if code.strip() == "??":
+                marks[rest] = "?"
+            else:
+                marks[rest] = (code.strip() or "?")[0]
+        return marks
+    except Exception:
+        return {}
 
 
 def fm_is_archive(name):
@@ -5656,7 +5816,7 @@ class FilePanel(Gtk.Box):
         self.bmk.connect("button-press-event", self._bm_menu_refresh)
         top.pack_end(self.bmk, False, False, 0)
         self.jump_btn = glyph_button("jump")
-        self.jump_btn.set_tooltip_text(_tt(self.jump_btn, "quick jump (Ctrl+J)"))
+        self.jump_btn.set_tooltip_text(_tt(self.jump_btn, "quick jump (Ctrl+Shift+J)"))
         self.jump_btn.connect("clicked", lambda _b: self._jump_dialog())
         top.pack_end(self.jump_btn, False, False, 0)
         self.find_btn = glyph_button("find")
@@ -5796,6 +5956,7 @@ class FilePanel(Gtk.Box):
         self.preview_stack = Gtk.Stack()
         self.preview_stack.add_named(pscr, "text")
         self.preview_stack.add_named(self.image, "image")
+        self.preview_stack.add_named(self._pdf_view(), "pdf")
         self.preview_stack.set_visible_child_name("text")
         self.preview_stack.set_size_request(-1, 140)
         self.body_pane.pack2(self.preview_stack, False, True)
@@ -6689,6 +6850,11 @@ class FilePanel(Gtk.Box):
 
     def _populate(self, raw_rows):
         self._show_err("")   # a good listing clears any prior error line
+        # row 210: the model below is only ever appended to, so without this a
+        # failed or empty listing left the previous folder's rows on screen
+        # under a small error line - the user reads them as this folder's
+        # contents and can act on them.
+        self.store.clear()
         rows = fm_sort_rows(fm_filter_rows(raw_rows, self.show_hidden,
                                            self.filter_text), self.sort_mode)
         if not rows and not self._err_active:
@@ -6702,10 +6868,17 @@ class FilePanel(Gtk.Box):
         elif rows and self._note_active:
             self._hide_note()
         pal = effective_palette(self.app.conf)
+        # 0.9.314: one git status per listing, so every row can say its own
+        # state instead of only the folder line saying "N changed".
+        marks = {} if self._remote() else git_file_marks(self.cwd)
         for n, isd, size, mt in rows[:500]:
             full = os.path.join(self.cwd, n)
             exe = (not isd) and not self._remote() and os.access(full, os.X_OK)
-            self.store.append([fm_icon_pixbuf(n, isd, exe), n, isd,
+            label = n
+            mk = marks.get(n) if not isd else None
+            if mk:
+                label = "%s %s" % (mk, n)
+            self.store.append([fm_icon_pixbuf(n, isd, exe), label, isd,
                                ext_color(pal, n, isd, exe), size, mt])
 
     # ---------- find (fd/rg) ----------
@@ -7166,6 +7339,9 @@ class FilePanel(Gtk.Box):
         zt_skin(d)
         d.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Connect", Gtk.ResponseType.OK)
         bx = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin=10)
+        # 0.9.312: 420px is what the longest Arabic placeholder needs at the
+        # smallest window the app runs in; narrower and GTK cuts the text.
+        bx.set_size_request(420, -1)
         proto = Gtk.ComboBoxText()
         for pid, lab in (("sftp", "SFTP (over SSH, port 22)"),
                          ("ftp", "FTP (plain, port 21)"),
@@ -7173,25 +7349,38 @@ class FilePanel(Gtk.Box):
                          ("ftpsi", "FTPS implicit (port 990)")):
             proto.append(pid, lab)
         proto.set_active_id("sftp")
-        host = Gtk.Entry(); host.set_placeholder_text(_tr("user@host", "user@host"))
-        port = Gtk.Entry(); port.set_placeholder_text(_tr("port (22)", "البورت (22)"))
+        # 0.9.310: these four were _tr(...) and _proto wrote raw English, so an
+        # Arabic dialog carried "user@host", "port (22)" and a truncated
+        # "password (optional - empty us...". loc() takes the app explicitly
+        # (no global to be missing) and every string is short enough to fit.
+        host = Gtk.Entry()
+        host.set_placeholder_text(loc(self.app, "user@host",
+                                      "المستخدم@الخادم"))
+        port = Gtk.Entry()
+        port.set_placeholder_text(loc(self.app, "port (22)",
+                                      "البورت (22)"))
         pw = Gtk.Entry(); pw.set_visibility(False)
-        pw.set_placeholder_text(_tr("password (optional - empty uses key/agent)",
-                                  "كلمة السر (اختياري — فاضية = مفتاح/agent)"))
+        pw.set_placeholder_text(loc(self.app, "password (optional)",
+                                    "كلمة السر (اختياري)"))
         keyf = Gtk.Entry()
-        keyf.set_placeholder_text(_tr("key file (optional, SFTP: e.g. ~/.ssh/id_ed25519)",
-                                     "ملف المفتاح (اختياري، SFTP: مثلًا ~/.ssh/id_ed25519)"))
+        keyf.set_placeholder_text(loc(self.app, "key file (optional)",
+                                      "ملف المفتاح (اختياري)"))
         def _proto(c):
             p = c.get_active_id()
             # 0.9.309: a key file is an SFTP thing; on plain FTP and FTPS the
             # row is hidden instead of asking for something the protocol
             # cannot use. (The frame for this one is still owed.)
             keyf.set_visible(p == "sftp")
-            port.set_placeholder_text("port (%s)" % (
-                "22" if p == "sftp" else "990" if p == "ftpsi" else "21"))
-            pw.set_placeholder_text("password (optional - empty uses key/agent)"
-                                    if p == "sftp" else
-                                    "password (leave user+password empty = anonymous)")
+            _pt = "22" if p == "sftp" else "990" if p == "ftpsi" else "21"
+            port.set_placeholder_text(loc(self.app, "port (%s)" % _pt,
+                                          "البورت (%s)" % _pt))
+            if p == "sftp":
+                pw.set_placeholder_text(loc(self.app, "password (optional)",
+                                            "كلمة السر (اختياري)"))
+            else:
+                pw.set_placeholder_text(loc(
+                    self.app, "password (empty = anonymous)",
+                    "كلمة السر (فاضية = مجهول)"))
         proto.connect("changed", _proto)
         _proto(proto)
         bx.pack_start(proto, False, False, 0)
@@ -7204,9 +7393,14 @@ class FilePanel(Gtk.Box):
                 profs = json.load(f)
         except Exception:
             profs = {}
+        # 0.9.312: with no saved profiles this picker had no title and no
+        # items - a blank dropdown the user could only stare at. It is only
+        # built when there is something to pick.
         combo = Gtk.ComboBoxText()
         for n in profs:
             combo.append(n, n)
+        if not profs:
+            combo = None
         pwnote = Gtk.Label(label="", xalign=0, wrap=True)
         bx.pack_start(pwnote, False, False, 0)
         def _pick(c):
@@ -7223,8 +7417,8 @@ class FilePanel(Gtk.Box):
                     keyf.set_text(profs[pid]["key"])
                 if profs[pid].get("password"):
                     pw.set_text(profs[pid]["password"])
-        combo.connect("changed", _pick)
-        if profs:
+        if combo is not None:
+            combo.connect("changed", _pick)
             bx.pack_start(combo, False, False, 0)
         d.get_content_area().pack_start(bx, True, True, 0)
         d.show_all()
@@ -7666,12 +7860,19 @@ class FilePanel(Gtk.Box):
             pass
         return False
 
-    def _preview_expand(self):
-        """0.9.208: a file is selected - open 150 px at the bottom."""
+    def _preview_expand(self, height=150):
+        """0.9.208: a file is selected - open 150 px at the bottom.
+
+        row 205: the PDF viewer asks for more (240 px) because two pages plus
+        the counter need the room; the guard scales with the request so a short
+        panel still opens what it can."""
         try:
             h = self.body_pane.get_allocated_height()
-            if h > 200:
-                self.body_pane.set_position(h - 150)
+            # a short panel still opens a usable band: take the request, but
+            # never more than 60% of the panel, and leave the list 40 px
+            want = min(height, max(60, int(h * 0.6)))
+            if h > want + 40:
+                self.body_pane.set_position(h - want)
         except Exception:
             pass
         return False
@@ -7699,6 +7900,24 @@ class FilePanel(Gtk.Box):
                 return
             except Exception:
                 pass
+        if not self.backend and full.lower().endswith(".pdf"):
+            if self._pdf_load(full):
+                self.preview_stack.set_size_request(-1, 170)
+                self.preview_stack.set_visible_child_name("pdf")
+                self._pdf_band(True)
+                GLib.idle_add(self._preview_expand, 150)
+                return
+            self.preview_stack.set_visible_child_name("text")
+            # row 205: no silent dead button - say what is missing and where
+            buf.set_text(loc(
+                self.app,
+                "PDF preview needs poppler-utils (pdftoppm and pdfinfo), "
+                "which is not installed on this machine. The file is %s",
+                "معاينة PDF محتاجة poppler-utils (pdftoppm) وهو مش مثبّت على "
+                "الجهاز ده. الملف: %s") % full)
+            return
+        self.preview_stack.set_size_request(-1, 140)
+        self._pdf_band(False)
         self.preview_stack.set_visible_child_name("text")
         _name = os.path.basename(full)
         _no = loc(self.app, "no preview for %s (binary or unreadable)",
@@ -7721,6 +7940,169 @@ class FilePanel(Gtk.Box):
                                  "(الملف كبير على المعاينة)"))
         except (OSError, UnicodeDecodeError):
             buf.set_text(_no)
+
+    # ---------- PDF preview (row 205) ----------
+    PDF_DPI = 70
+
+    def _pdf_view(self):
+        """Two pages at a time, prev/next, a page counter and a zoom.
+
+        Rendering is pdftoppm (poppler-utils) run as a child process, so
+        nothing is vendored into the package: when the tool is missing the
+        preview says so in one line instead of showing a dead button."""
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        row = Gtk.Box(spacing=4)
+        self.pdf_prev = Gtk.Button(label="<")
+        self.pdf_next = Gtk.Button(label=">")
+        self.pdf_label = Gtk.Label(label="")
+        self.pdf_zoom_out = Gtk.Button(label="-")
+        self.pdf_zoom_in = Gtk.Button(label="+")
+        self.pdf_prev.set_tooltip_text(t(self.app, "previous pages"))
+        self.pdf_next.set_tooltip_text(t(self.app, "next pages"))
+        self.pdf_zoom_in.set_tooltip_text(t(self.app, "zoom in"))
+        self.pdf_zoom_out.set_tooltip_text(t(self.app, "zoom out"))
+        self.pdf_prev.connect("clicked", lambda _b: self._pdf_step(-2))
+        self.pdf_next.connect("clicked", lambda _b: self._pdf_step(2))
+        self.pdf_zoom_in.connect("clicked", lambda _b: self._pdf_zoom_by(1))
+        self.pdf_zoom_out.connect("clicked", lambda _b: self._pdf_zoom_by(-1))
+        row.pack_start(self.pdf_prev, False, False, 0)
+        row.pack_start(self.pdf_label, False, False, 0)
+        row.pack_start(self.pdf_next, False, False, 0)
+        row.pack_end(self.pdf_zoom_in, False, False, 0)
+        row.pack_end(self.pdf_zoom_out, False, False, 0)
+        box.pack_start(row, False, False, 0)
+        imgs = Gtk.Box(spacing=6)
+        imgs.set_size_request(-1, 70)       # the pages take the room they get
+        self.pdf_imgs = [Gtk.Image(), Gtk.Image()]
+        for im in self.pdf_imgs:
+            imgs.pack_start(im, True, True, 0)
+        box.pack_start(imgs, True, True, 0)
+        self._pdf_path = None
+        self._pdf_first = 1
+        self._pdf_pages = 0
+        self._pdf_dpi = self.PDF_DPI
+        box.show_all()
+        return box
+
+    def _pdf_count(self, path):
+        info = shutil.which("pdfinfo")
+        if not info:
+            return 0
+        try:
+            out = subprocess.run([info, path], stdout=subprocess.PIPE,
+                                 stderr=subprocess.DEVNULL,
+                                 timeout=10).stdout.decode("utf-8", "replace")
+        except Exception:
+            return 0
+        for line in out.splitlines():
+            if line.lower().startswith("pages:"):
+                try:
+                    return int(line.split(":", 1)[1].strip())
+                except ValueError:
+                    return 0
+        return 0
+
+    def _pdf_band(self, open_band):
+        """Give the pages real room: the file list keeps a 200 px minimum, so
+        the preview band could never open past ~40 px in the default window.
+        While a PDF is shown the list minimum drops to 60 px and comes back
+        for every other preview."""
+        sw = self.view.get_parent()
+        while sw is not None and not isinstance(sw, Gtk.ScrolledWindow):
+            sw = sw.get_parent()
+        if sw is None:
+            return
+        try:
+            sw.set_min_content_height(60 if open_band else 200)
+        except Exception:
+            pass
+
+    def _pdf_tools(self):
+        """Both tools come from poppler-utils: pdftoppm renders, pdfinfo counts.
+        A machine with only one of them would render pages and then show a wrong
+        counter, so the viewer asks for both and says so once."""
+        return (shutil.which("pdftoppm"), shutil.which("pdfinfo"))
+
+    def _pdf_load(self, path):
+        if not all(self._pdf_tools()):
+            return False
+        self._pdf_path = path
+        self._pdf_pages = self._pdf_count(path)
+        self._pdf_first = 1
+        self._pdf_dpi = self.PDF_DPI
+        return self._pdf_render()
+
+    def _pdf_render(self):
+        tool, info = self._pdf_tools()
+        path = self._pdf_path
+        if not tool or not info or not path or not os.path.isfile(path):
+            return False
+        tmp = tempfile.mkdtemp(prefix="zt-pdf-")
+        shown = 0
+        try:
+            for slot in range(2):
+                page = self._pdf_first + slot
+                if self._pdf_pages and page > self._pdf_pages:
+                    self.pdf_imgs[slot].clear()
+                    continue
+                out = os.path.join(tmp, "p%d" % page)
+                try:
+                    subprocess.run(
+                        [tool, "-f", str(page), "-l", str(page),
+                         "-r", str(self._pdf_dpi), "-png", "-singlefile",
+                         path, out],
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                        timeout=30)
+                except Exception:
+                    continue
+                png = out + ".png"
+                if not os.path.exists(png):
+                    continue
+                try:
+                    pb = GdkPixbuf.Pixbuf.new_from_file(png)
+                    # the zoom has to show: the rendered height follows
+                    # the dpi, otherwise every zoom looked identical
+                    avail = self.preview_stack.get_allocated_height() or 140
+                    base = max(40, min(200, int(avail) - 40))
+                    h = max(30, int(base * (self._pdf_dpi / float(self.PDF_DPI))))
+                    w = max(1, int(pb.get_width() * (h / float(pb.get_height()))))
+                    self.pdf_imgs[slot].set_from_pixbuf(
+                        pb.scale_simple(w, h, GdkPixbuf.InterpType.BILINEAR))
+                    shown += 1
+                except Exception:
+                    pass
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        total = self._pdf_pages or (self._pdf_first + shown - 1)
+        self.pdf_label.set_text(loc(
+            self.app, "page %d / %d", "صفحة %d / %d")
+            % (self._pdf_first, max(total, self._pdf_first)))
+        self.pdf_prev.set_sensitive(self._pdf_first > 1)
+        self.pdf_next.set_sensitive(bool(total) and self._pdf_first + 2 <= total)
+        return shown > 0
+
+    def _pdf_step(self, delta):
+        if not self._pdf_path:
+            return False
+        total = self._pdf_pages or 1
+        first = self._pdf_first + delta
+        if first < 1:
+            first = 1
+        if total > 1 and first > total - 1:
+            first = max(1, total - 1)
+        if first != self._pdf_first:
+            self._pdf_first = first
+            self._pdf_render()
+        return False
+
+    def _pdf_zoom_by(self, step):
+        if not self._pdf_path:
+            return False
+        # 40 dpi draws an A4 page about 330 px wide: the page is there and the
+        # text is not readable. 60 dpi is the smallest size that still reads.
+        self._pdf_dpi = max(60, min(180, self._pdf_dpi + step * 20))
+        self._pdf_render()
+        return False
 
     def _cd_here(self, b):
         p = self.app.current_page()
@@ -8609,9 +8991,43 @@ def pack_index_entries(raw):
             fname = re.sub(r"[^A-Za-z0-9_.-]", "_", name) + ".py"
         if not fname.endswith(".py"):
             fname += ".py"
+        # row 99: the index may carry a checksum for the file it points at.
+        # A pack manager downloads code and runs it, so a file that does not
+        # match what the index published must never be installed.
+        sha = str(it.get("sha256") or it.get("sha") or "").strip().lower()
+        if sha and not re.match(r"^[0-9a-f]{64}$", sha):
+            sha = ""                      # a malformed checksum is no checksum
         out.append({"name": name, "url": url, "file": fname,
                     "version": str(it.get("version") or ""),
+                    "sha256": sha,
                     "description": str(it.get("description") or "")})
+    # row 99: two entries with one name would install over each other, and the
+    # second would silently replace the first. The first wins; the rest are
+    # marked and refused at install time with a line that says why.
+    seen = {}
+    for e in out:
+        key = e["name"].lower()
+        if key in seen:
+            e["duplicate"] = True
+            e["dup_of"] = seen[key]["url"]
+        else:
+            seen[key] = e
+            e["duplicate"] = False
+    return out
+
+
+def pack_filter_entries(entries, text):
+    """row 99: the search box over the pack list. Case-insensitive, and it
+    looks at the name and the description, because that is what a person
+    remembers about a plugin."""
+    text = (text or "").strip().lower()
+    if not text:
+        return list(entries)
+    out = []
+    for e in entries:
+        hay = ("%s %s" % (e.get("name") or "", e.get("description") or "")).lower()
+        if text in hay:
+            out.append(e)
     return out
 
 
@@ -8649,8 +9065,9 @@ def pack_status(entries, dest):
         else:
             state = "installed"
         row = dict(e)
-        row["state"] = state
+        row["state"] = "duplicate" if e.get("duplicate") else state
         row["installed_version"] = rec.get("version", "")
+        row["verified"] = bool(rec.get("verified"))
         out.append(row)
     return out
 
@@ -8681,10 +9098,20 @@ def pack_install(entry, dest, timeout=15):
     a .part file first, so a failure never leaves half a plugin behind."""
     part = os.path.join(dest, str(entry.get("file") or "") + ".part")
     try:
+        if entry.get("duplicate"):
+            raise ValueError(
+                "another entry in this index is already called %r; only the "
+                "first one can be installed" % (entry.get("name"),))
         os.makedirs(dest, exist_ok=True)
         body = pack_read(entry["url"], timeout)
         if not body.strip():
             raise ValueError("the file is empty")
+        want = (entry.get("sha256") or "").lower()
+        got = hashlib.sha256(body).hexdigest()
+        if want and want != got:
+            raise ValueError(
+                "checksum mismatch: the index says %s and the downloaded file "
+                "is %s - nothing was installed" % (want, got))
         if b"def register" not in body:
             raise ValueError("no register(api) in the file - not a zterminal plugin")
         final = os.path.join(dest, entry["file"])
@@ -8698,6 +9125,10 @@ def pack_install(entry, dest, timeout=15):
         rec = pack_installed(dest)
         rec[entry["name"]] = {"version": entry.get("version", ""),
                               "file": entry["file"], "url": entry["url"],
+                              # row 99: what was checked, kept with the record
+                              # so the list can say "verified" or "no checksum"
+                              "sha256": got,
+                              "verified": bool(want),
                               "installed_at": time.strftime("%Y-%m-%d %H:%M:%S")}
         with open(os.path.join(dest, "packs.json"), "w") as f:
             json.dump(rec, f, indent=1, sort_keys=True)
@@ -8760,8 +9191,21 @@ class PluginManager:
         self.plugins = []
         self.commands = []
         disabled = set(self.app.conf.get("plugins_disabled") or [])
+        # 0.9.320 (PLUGIN-NO-SHADOW-1): dirs() lists the user folder first, so a
+        # file the user copied out of /usr/share/zterminal/plugins shadows the
+        # shipped copy instead of loading beside it. Before this, following
+        # demo.py's own instruction ("copy this file into your own plugins
+        # folder and change it") gave 4 plugins, 4 loaded and "Plugin: say
+        # hello" twice in the menu. Disabling stays by basename, and now names
+        # the one copy that is actually loaded.
+        seen = set()
         for path in self.files():
             base = os.path.basename(path)
+            if base in seen:
+                self.log("plugin %s shadowed by the copy in %s"
+                         % (base, os.path.dirname(path)))
+                continue
+            seen.add(base)
             rec = {"file": base, "path": path, "name": base[:-3],
                    "version": "", "status": "disabled", "error": ""}
             if base in disabled:
@@ -9335,6 +9779,14 @@ class ScrollMenuButton(Gtk.ToggleButton):
                                                 None)
             act = menu.get_item_attribute_value(i, Gio.MENU_ATTRIBUTE_ACTION,
                                                 None)
+            # 0.9.310: Gio keeps the parameter in MENU_ATTRIBUTE_TARGET, and
+            # reading only ACTION lost it: "app.theme::tokyo" came back as
+            # "app.theme", _activate called activate(None) on a string action,
+            # GLib refused it silently, and every Themes row in every menu did
+            # nothing. The parameter is put back on the end, the same "::" form
+            # _activate already splits on.
+            tgt = menu.get_item_attribute_value(i, Gio.MENU_ATTRIBUTE_TARGET,
+                                                None)
             text = lab.get_string() if lab is not None else ""
             if sub is not None:
                 # a real submenu, one level down in the same scrolling list,
@@ -9346,8 +9798,14 @@ class ScrollMenuButton(Gtk.ToggleButton):
                 self._box.pack_start(b, False, False, 0)
                 self._buttons.append(b)
                 continue
-            b = self._mk_button(text,
-                                act.get_string() if act is not None else None)
+            detailed = act.get_string() if act is not None else None
+            if detailed and tgt is not None:
+                try:
+                    if tgt.get_type_string() == "s" and tgt.get_string():
+                        detailed = detailed + "::" + tgt.get_string()
+                except Exception:
+                    pass
+            b = self._mk_button(text, detailed)
             self._texts.append(text)
             self._box.pack_start(b, False, False, 0)
             self._buttons.append(b)
@@ -9878,7 +10336,7 @@ class SSHDialog(ZtDialog):
         box.pack_start(scr, True, True, 0)
         grid = Gtk.Grid(column_spacing=6, row_spacing=6, margin=8)
         self.name = Gtk.Entry(); self.name.set_placeholder_text("name")
-        self.host = Gtk.Entry(); self.host.set_placeholder_text("user@host (or /dev/ttyUSB0 for serial)")
+        self.host = Gtk.Entry(); self.host.set_placeholder_text("user@host or /dev/ttyUSB0")
         self.scan_btn = Gtk.Button(label=_L('Scan serial ports', 'افحص منافذ السيريال'))
         self.scan_btn.set_tooltip_text(_tt(self.scan_btn, "list /dev/ttyUSB*, /dev/ttyACM* and "
                                        "/dev/serial/by-id/* for a serial profile"))
@@ -9935,11 +10393,22 @@ class SSHDialog(ZtDialog):
         self.afwd.set_tooltip_text(_L(
             "let programs on the server use your local ssh keys",
             "خلي البرامج على السيرفر تستخدم مفاتيح SSH بتاعتك"))
+        # 0.9.314: -A lets the server *use* the keys; -Y also lets it add keys
+        # to the agent. Both are off unless the profile asks.
+        self.afwd_y = Gtk.CheckButton(label=_L(
+            "Trusted agent forwarding (ssh -Y)",
+            "تمرير agent موثوق (ssh -Y)"))
+        self.afwd_y.set_tooltip_text(_L(
+            "also let the server add keys to your agent - only for a server you fully trust",
+            "خلي السيرفر كمان يضيف مفاتيح للـagent — للسيرفر اللي بتثق فيه بالكامل بس"))
         self.password = Gtk.Entry()
         self.password.set_visibility(False)
+        # 0.9.312: this was a raw English literal - never translated, and wide
+        # enough that GTK clipped it even in English.
         self.password.set_placeholder_text(
-            "password (optional, saved in ssh.json, mode 0600, NOT encrypted)")
-        self.key_btn = Gtk.Button(label=_L('Key file...', 'ملف مفتاح...'))
+            _tt(self.password, "password (optional, not encrypted)"))
+        # 0.9.313: the "..." was part of the label, so it read as a cut word.
+        self.key_btn = Gtk.Button(label=_L('Key file', 'ملف المفتاح'))
         self.key_btn.set_tooltip_text(_tt(self.key_btn, "pick the private key for this profile"))
         self.key_btn.connect("clicked", self._pick_key)
         grid.attach(self.name, 0, 0, 1, 1); grid.attach(self.ptype, 1, 0, 1, 1)
@@ -9956,6 +10425,7 @@ class SSHDialog(ZtDialog):
         # 0.9.225: its own row. Row 9 is the serial mode row, and a 3-wide
         # attach there drew the checkbox on top of the hex switch.
         grid.attach(self.afwd, 0, 12, 3, 1)
+        grid.attach(self.afwd_y, 0, 13, 3, 1)
         grid.attach(Gtk.Label(label=_L("terminal type (TERM sent to the server)", "نوع الترمنال (TERM اللي بيتبعت للسيرفر)"),
                               xalign=0), 0, 10, 2, 1)
         grid.attach(self.term, 2, 10, 1, 1)
@@ -10090,8 +10560,21 @@ class SSHDialog(ZtDialog):
                   self._lbl_smode, self._lbl_seol):
             w.set_visible(serial)
         for w in (self.key, self.key_btn, self.jump, self.forwards,
-                  self.x11, self.afwd, self.password, self.keepalive):
+                  self.x11, self.afwd, self.afwd_y, self.password, self.keepalive):
             w.set_visible(not serial)
+        # 0.9.318 (row 191): hiding a row is not enough. The entries kept the
+        # previous profile's values, so Save wrote them into the new profile -
+        # and a "startup command" left from an ssh profile ran as a command on
+        # a serial connection. Clear them, but only when the type actually
+        # changes: loading a profile sets the type first and fills after.
+        now = "serial" if serial else "ssh"
+        if getattr(self, "_last_type", None) not in (None, now):
+            for w in (self.key, self.jump, self.forwards, self.keepalive,
+                      self.password, self.startup):
+                w.set_text("")
+            for w in (self.x11, self.afwd, self.afwd_y):
+                w.set_active(False)
+        self._last_type = now
 
     def _row_selected(self, lb, row):
         if row is None:
@@ -10117,6 +10600,7 @@ class SSHDialog(ZtDialog):
         self.keepalive.set_text(str(p.get("keepalive", "")))
         self.x11.set_active(bool(p.get("x11")))
         self.afwd.set_active(bool(p.get("agent_forward")))
+        self.afwd_y.set_active(bool(p.get("agent_forward_trusted")))
         # the type did not necessarily change (clicking a second ssh profile
         # leaves the picker on "ssh"), so the rows are applied here too
         self._apply_type()
@@ -10165,6 +10649,7 @@ class SSHDialog(ZtDialog):
             e.set_text("")
         self.x11.set_active(False)
         self.afwd.set_active(False)
+        self.afwd_y.set_active(False)
         self.ptype.set_active_id("ssh")
         self._say("")
 
@@ -10195,17 +10680,25 @@ class SSHDialog(ZtDialog):
             self.host.set_text(h)
         p = {"type": t, "host": h,
              "port": port or ("115200" if t == "serial" else "22")}
-        for k, e in (("key", self.key), ("jump", self.jump),
-                     ("forwards", self.forwards), ("startup", self.startup),
-                     ("keepalive", self.keepalive)):
+        # row 191: an ssh profile's key file, jump host, forwards and keepalive
+        # are not serial fields, so a serial profile must not save them.
+        fields = ((("startup", self.startup),) if t == "serial" else
+                  (("key", self.key), ("jump", self.jump),
+                   ("forwards", self.forwards), ("startup", self.startup),
+                   ("keepalive", self.keepalive)))
+        for k, e in fields:
             if e.get_text().strip():
                 p[k] = e.get_text().strip()
         if self.term.get_active_id():
             p["term"] = self.term.get_active_id()
-        if self.x11.get_active():
-            p["x11"] = True
-        if self.afwd.get_active():
-            p["agent_forward"] = True
+        if t != "serial":
+            if self.x11.get_active():
+                p["x11"] = True
+            if self.afwd_y.get_active():
+                p["agent_forward"] = True
+                p["agent_forward_trusted"] = True
+            elif self.afwd.get_active():
+                p["agent_forward"] = True
         if t == "serial":
             p["serial_mode"] = self.smode.get_active_id() or "raw"
             _seol = self.seol.get_active_id() or ""
@@ -10215,7 +10708,7 @@ class SSHDialog(ZtDialog):
                 p.pop("serial_eol", None)
             if self.shex.get_active():
                 p["serial_hex"] = True
-        if self.password.get_text():
+        if t != "serial" and self.password.get_text():
             p["password"] = self.password.get_text()
         renamed = self.selected and self.selected != n and self.selected in self.profiles
         self.profiles[n] = p
@@ -10765,7 +11258,7 @@ class ShellSettingsDialog(ZtDialog):
 
     def __init__(self, win):
         super().__init__(title=_tr("Shell settings (zeroshell)",
-                                  "\u0625\u0639\u062f\u0627\u062f\u0627\u062a \u0627\u0644\u0634\u0644 (zeroshell)"),
+                                  "إعدادات الشل (zeroshell)"),
                          transient_for=win,
                          flags=Gtk.DialogFlags.MODAL)
         self.win = win
@@ -10775,7 +11268,7 @@ class ShellSettingsDialog(ZtDialog):
         # at all - no window, no message. The application is taken from the
         # window that owns the dialog, the way _app() already did.
         self.app = self._app()
-        self.add_button(loc(self.app, "Close", "\u0627\u0642\u0641\u0644"),
+        self.add_button(loc(self.app, "Close", "اقفل"),
                         Gtk.ResponseType.CLOSE)
         nb = Gtk.Notebook(margin=8)
         _sc = Gtk.ScrolledWindow()
@@ -10854,9 +11347,19 @@ class ShellSettingsDialog(ZtDialog):
         self.alias_view.get_buffer().set_text(self._read_aliases())
         scr = Gtk.ScrolledWindow(); scr.set_size_request(420, 180); scr.add(self.alias_view)
         ab.pack_start(scr, True, True, 0)
-        sv = Gtk.Button(label=t(self.app, 'Save aliases (applies live)'))
+        sv = Gtk.Button(label=t(self.app, 'Save aliases'))
         sv.connect("clicked", self._aliases_save)
         ab.pack_start(sv, False, False, 0)
+        # row 203: Save used to type every alias line into the running shell
+        # with no word about it. Save now writes the file only, and this
+        # button - which appears once there is something to apply - is the one
+        # that touches the live shell.
+        self.alias_live_btn = Gtk.Button(
+            label=t(self.app, 'Type them into the live shell'))
+        self.alias_live_btn.set_no_show_all(True)
+        self.alias_live_btn.connect("clicked", self._aliases_type_live)
+        ab.pack_start(self.alias_live_btn, False, False, 0)
+        self._pending_aliases = []
         nb.append_page(ab, Gtk.Label(label=t(self.app, 'Aliases')))
         # history tab
         hb2 = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=12)
@@ -11206,7 +11709,22 @@ class ShellSettingsDialog(ZtDialog):
         self._write_conf({"opt_" + opt: "on" if on else "off"})
         self._feed(("setopt " if on else "unsetopt ") + opt)
 
+    def _alias_note(self, text, warn=False):
+        """row 203: the aliases tab says what it did, in its own line."""
+        if warn:
+            self.live_note.set_markup(
+                '<span foreground="#e0a030">%s</span>'
+                % GLib.markup_escape_text(text))
+        else:
+            self.live_note.set_text(text)
+
     def _aliases_save(self, b):
+        """row 203: write the file. Never type into the live shell here.
+
+        The old body wrote the file and then fed every alias line to the
+        focused zeroshell, so a Save quietly executed commands in the user's
+        session and nothing on screen said so. Applying is now its own
+        button, and this one says what it left undone."""
         buf = self.alias_view.get_buffer()
         text = buf.get_text(buf.get_start_iter(), buf.get_end_iter(), True)
         new = [l for l in text.splitlines() if l.strip().startswith("alias ")]
@@ -11219,10 +11737,51 @@ class ShellSettingsDialog(ZtDialog):
         try:
             with open(self.ZS_RC, "w") as f:
                 f.write("\n".join(kept + new) + "\n")
-        except OSError:
+        except OSError as e:
+            self._alias_note(loc(self.app, "Could not write %s (%s). "
+                                           "Nothing changed.",
+                                "مش قادر أكتب %s (%s). مفيش حاجة اتغيرت.")
+                             % (self.ZS_RC, e), warn=True)
             return
-        for ln in new:
-            self._feed(ln)
+        self._pending_aliases = list(new)
+        if new:
+            self.alias_live_btn.show()
+            self._alias_note(loc(
+                self.app,
+                "Saved %d alias line(s) to %s. Nothing was typed into the "
+                "shell yet - the button below applies them to this session; "
+                "other open tabs need their shell restarted, new tabs read "
+                "the file.",
+                "اتحفظ %d سطر اختصار في %s. مفيش حاجة اتكتبت في الشل لسه - "
+                "الزر اللي تحت بيطبقهم على الجلسة دي؛ التبويبات التانية "
+                "محتاجة الشل يترست، والتبويبات الجديدة بتقرا الملف.")
+                % (len(new), self.ZS_RC))
+        else:
+            self.alias_live_btn.hide()
+            self._alias_note(loc(
+                self.app, "Saved %s. It holds no alias lines.",
+                "اتحفظ %s. مفيش فيه سطور اختصارات.") % self.ZS_RC)
+
+    def _aliases_type_live(self, _b=None):
+        """row 203: the explicit second step - type the saved lines in."""
+        lines = list(getattr(self, "_pending_aliases", []) or [])
+        if not lines:
+            self._alias_note(loc(
+                self.app, "Nothing saved to apply. Press Save aliases first.",
+                "مفيش حاجة محفوظة تتطبق. اضغط حفظ الأسماء المستعارة الأول."),
+                warn=True)
+            return
+        sent = sum(1 for ln in lines if self._feed(ln))
+        if sent == 0:
+            self._alias_note(loc(
+                self.app, "No zeroshell tab is open, so nothing was typed. "
+                "The aliases are in %s.",
+                "مفيش تبويب zeroshell مفتوح، فمفيش حاجة اتكتبت. الاختصارات "
+                "محفوظة في %s.") % self.ZS_RC, warn=True)
+            return
+        self._alias_note(loc(self.app,
+                             "Typed %d alias line(s) into the live shell.",
+                             "اتكتب %d سطر اختصار في الشل الحالي.") % sent)
 
     def _hist_clear(self, b):
         self._feed("history -c")
@@ -11339,6 +11898,14 @@ class PluginsDialog(ZtDialog):
         src.pack_start(self.pack_entry, True, True, 0)
         src.pack_start(load, False, False, 0)
         vb.pack_start(src, False, False, 0)
+        # row 99: a search box over the pack list - a name and a description
+        # are what a person remembers, and a long index is unusable without it
+        self.pack_filter = Gtk.Entry()
+        self.pack_filter.set_placeholder_text(
+            loc(self.app, "search packs by name or description",
+                "دوّر في الحزم بالاسم أو الوصف"))
+        self.pack_filter.connect("changed", lambda *a: self._refresh_packs())
+        vb.pack_start(self.pack_filter, False, False, 0)
         self.pack_info = Gtk.Label(label="", xalign=0)
         self.pack_info.set_line_wrap(True)
         vb.pack_start(self.pack_info, False, False, 0)
@@ -11374,6 +11941,11 @@ class PluginsDialog(ZtDialog):
             cb = Gtk.CheckButton()
             cb.set_active(r["status"] != "disabled")
             cb.connect("toggled", self._toggle, r["file"])
+            # 0.9.318 (row 193): the row was 27 px tall and only the 16x17
+            # checkbox toggled, so a click on the row body selected it and did
+            # nothing. The whole row toggles now; a click that lands on the
+            # box itself is left to the box.
+            hb.connect("button-press-event", self._row_clicked, cb)
             hb.pack_start(cb, False, False, 0)
             lab = r["name"] + (" v" + r["version"] if r["version"] else "")
             hb.pack_start(Gtk.Label(label=lab, xalign=0), True, True, 0)
@@ -11385,10 +11957,26 @@ class PluginsDialog(ZtDialog):
                                     "disabled": "مقفول",
                                     "error": "خطأ"}.get(r["status"], st))
             hb.pack_start(Gtk.Label(label=st, xalign=1), False, False, 0)
-            row.add(hb)
+            # 0.9.318 (row 193): a Gtk.Box has no window of its own, so a
+            # click on the row body never reached it - only the 16x17 checkbox
+            # (which has a window) toggled. An EventBox owns a window, so the
+            # whole row is clickable.
+            eb = Gtk.EventBox()
+            eb.add(hb)
+            eb.connect("button-press-event", self._row_clicked, cb)
+            row.add(eb)
             self.listbox.add(row)
         self.listbox.show_all()
         localize_dialog(self)
+
+    def _row_clicked(self, w, ev, cb):
+        """row 193: a click anywhere on the row toggles the plugin."""
+        a = cb.get_allocation()
+        x, y = cb.translate_coordinates(w, 0, 0)
+        if a and x <= ev.x <= x + a.width and y <= ev.y <= y + a.height:
+            return False                      # the checkbox handles its own click
+        cb.set_active(not cb.get_active())
+        return True
 
     def _toggle(self, cb, fname):
         dis = set(self.app.conf.get("plugins_disabled") or [])
@@ -11429,7 +12017,9 @@ class PluginsDialog(ZtDialog):
         for c in self.packbox.get_children():
             self.packbox.remove(c)
         dest = self.app.plugins.dirs()[0]
-        rows = pack_status(self.pack_entries, dest) if self.pack_entries else []
+        found = pack_filter_entries(self.pack_entries,
+                                    self.pack_filter.get_text())
+        rows = pack_status(found, dest) if found else []
         if not rows and not self.pack_info.get_text():
             self.pack_info.set_text(loc(
                 self.app, "No index loaded yet", "مفيش فهرس متقرري لسه"))
@@ -11437,13 +12027,27 @@ class PluginsDialog(ZtDialog):
             row = Gtk.ListBoxRow()
             hb = Gtk.Box(spacing=8, margin=3)
             lab = e["name"] + (" v" + e["version"] if e["version"] else "")
-            hb.pack_start(Gtk.Label(label=lab, xalign=0), True, True, 0)
+            # row 197: a long catalog name made the row 40 px wider than the
+            # dialog, so the scroller cut Remove down to "Rem". The name
+            # ellipsizes instead; the full name stays in the tooltip.
+            nl = Gtk.Label(label=lab, xalign=0)
+            nl.set_ellipsize(Pango.EllipsizeMode.END)
+            nl.set_max_width_chars(26)
+            nl.set_tooltip_text(lab)
+            hb.pack_start(nl, True, True, 0)
             words = {"missing": ("not installed", "مش متثبتة"),
                      "update": ("update available", "فيه تحديث"),
-                     "installed": ("installed", "متثبتة")}
+                     "installed": ("installed", "متثبتة"),
+                     # row 99: a second entry with a name already in this
+                     # index, and an install whose checksum was checked
+                     "duplicate": ("duplicate name", "اسم مكرر"),
+                     "unverified": ("installed, no checksum",
+                                    "متثبتة، من غير تحقق")}
             en, ar = words.get(e["state"], (e["state"], e["state"]))
-            hb.pack_start(Gtk.Label(label=loc(self.app, en, ar), xalign=1),
-                          False, False, 0)
+            sl = Gtk.Label(label=loc(self.app, en, ar), xalign=1)
+            sl.set_ellipsize(Pango.EllipsizeMode.END)
+            sl.set_max_width_chars(16)
+            hb.pack_start(sl, False, False, 0)
             btn = Gtk.Button(label=loc(
                 self.app, "Update" if e["state"] == "update" else "Install",
                 "حدّث" if e["state"] == "update" else "ثبّت"))
@@ -11493,10 +12097,32 @@ class PluginsDialog(ZtDialog):
         d = self.app.plugins.dirs()[0]
         try:
             os.makedirs(d, exist_ok=True)
-            subprocess.Popen(["xdg-open", d], stdout=subprocess.DEVNULL,
-                             stderr=subprocess.DEVNULL, start_new_session=True)
-        except Exception:
+        except OSError:
             pass
+        # row 198: the old code wrapped Popen in try/except pass, so on a
+        # machine with no xdg-open the button looked dead and said nothing.
+        # Say what happened, with the path, either way.
+        opener = shutil.which("xdg-open") or shutil.which("gio")
+        if opener is None:
+            self.pack_info.set_text(loc(
+                self.app,
+                "Nothing on this machine opens a folder (no xdg-open, no "
+                "gio). The plugins folder is:\n%s",
+                "مفيش أداة على الجهاز بتفتح مجلد (لا xdg-open ولا gio). "
+                "مجلد الإضافات:\n%s") % d)
+            return
+        try:
+            args = ([opener, d] if opener.endswith("xdg-open")
+                    else [opener, "open", d])
+            subprocess.Popen(args, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, start_new_session=True)
+            self.pack_info.set_text(loc(
+                self.app, "Opened the plugins folder:\n%s",
+                "اتفتح مجلد الإضافات:\n%s") % d)
+        except Exception as e:
+            self.pack_info.set_text(loc(
+                self.app, "Could not open %s (%s)",
+                "مش قادر أفتح %s (%s)") % (d, e))
 
 
 def zt_confirm(parent, title, message, ok_label, cancel_label=None,
@@ -12198,7 +12824,8 @@ class SettingsDialog(ZtDialog):
                 "المعروفة هي vte-ng. الخيار بيتفتح بس على نظام فيه VTE معدّل."))
         except Exception:
             pass
-        prg = check_row("Terminal progress reports (OSC 9;4: a thin bar above the pane; applies to new tabs)",
+        prg = check_row("Terminal progress reports (OSC 9;4: a thin bar above the pane) and "
+                        "light/dark change reports to programs (CSI 2031); applies to new tabs",
                         active=bool(c.get("progress_osc94", False)), cb=self._osc94_tog)
         zmd = check_row("Receive ZMODEM files inside the terminal (applies to new tabs)",
                         active=bool(c.get("zmodem", True)), cb=self._zmodem_tog)
@@ -12245,7 +12872,7 @@ class SettingsDialog(ZtDialog):
         _pn.set_placeholder_text(t(self.app, "Name"))
         _pn.set_width_chars(14)
         _pc = Gtk.Entry()
-        _pc.set_placeholder_text(t(self.app, "Command (e.g. bash --norc)"))
+        _pc.set_placeholder_text("bash --norc")
         _pc.set_hexpand(True)
         _pb = Gtk.Button(label=t(self.app, "Add profile"))
         _pb.connect("clicked", self._prof_add, _pn, _pc)
@@ -12380,7 +13007,7 @@ class SettingsDialog(ZtDialog):
         self._chord_note.set_line_wrap(True)
         row_full(self._chord_note)
         sacc = merged_shortcuts(c)
-        for key in ("new-tab", "split-h", "split-v", "close-tab", "search", "files", "keys", "text-input",
+        for key in ("new-tab", "split-h", "split-v", "close-tab", "search", "files", "keys", "text-input", "jump",
                     "zoom-in", "zoom-out", "zoom-reset", "ssh-profiles", "palette",
                     "find-files", "focus-left", "focus-right", "focus-up", "focus-down"):
             hb2 = Gtk.Box(spacing=6)
@@ -12916,10 +13543,15 @@ class ReplayDialog(ZtDialog):
         # not exist. Before the first event the line now reads step 1, the step
         # that is about to play.
         _shown = self.idx if self.idx > 0 else (1 if n else 0)
+        # row 86: the counters go through ar_num like every other count in the
+        # app, so the Arabic interface shows Arabic-Indic digits here too. The
+        # crash this line used to have came from adding 1 to ar_num's string;
+        # ar_num_safety_test.py now guards that whole class.
         self.status.set_text(loc(self.app,
-                                 "step %d / %d    %s / %s",
-                                 "خطوة %d / %d    %s / %s") % (
-            _shown, n, RB.fmt_dur(cur), RB.fmt_dur(tot)))
+                                 "step %s / %s    %s / %s",
+                                 "خطوة %s / %s    %s / %s") % (
+            ar_num(self.app, _shown), ar_num(self.app, n),
+            RB.fmt_dur(cur), RB.fmt_dur(tot)))
         self.btn_play.set_label(loc(self.app, "Pause (playing)",
                                     "إيقاف مؤقت (شغّال)") if self.playing
                                 else loc(self.app, "Play", "شغّل"))
@@ -13186,7 +13818,12 @@ class RunbookDialog(ZtDialog):
             self.slist.add(Gtk.Label(label=t(self.app, 'No recorded sessions yet'),
                                      xalign=0, margin=8, sensitive=False))
         for sid, title, rows in self.sessions:
-            _l = Gtk.Label(label=t(self.app, '%s (%d steps)')% (title, len(rows)), xalign=0, margin=4)
+            # 0.9.313: "zterminal session 20261213-001626 (2 خطوة)" was 200px
+            # in a 188px row and got squeezed. The dialog is already the
+            # runbooks list, so the prefix says nothing the place does not.
+            _short = title[len("zterminal session "):] if title.startswith(
+                "zterminal session ") else title
+            _l = Gtk.Label(label=t(self.app, '%s (%d steps)')% (_short, len(rows)), xalign=0, margin=4)
             _l.set_ellipsize(Pango.EllipsizeMode.END)
             _l.set_max_width_chars(24)
             self.slist.add(_l)
@@ -13233,7 +13870,7 @@ class RunbookDialog(ZtDialog):
         self.ex_ar = Gtk.TextView(); self.ex_ar.set_wrap_mode(Gtk.WrapMode.WORD)
         self.ex_ar.set_justification(Gtk.Justification.RIGHT)
         for _tv, _nm in ((self.ex_en, "English explanation"),
-                         (self.ex_ar, "\u0627\u0644\u0634\u0631\u062d \u0628\u0627\u0644\u0639\u0631\u0628\u064a")):
+                         (self.ex_ar, "الشرح بالعربي")):
             right.pack_start(Gtk.Label(label=_nm, xalign=0), False, False, 0)
             _sc = Gtk.ScrolledWindow(); _sc.set_size_request(320, 56); _sc.add(_tv)
             right.pack_start(_sc, False, False, 0)
@@ -15200,6 +15837,8 @@ class ZTerminalApp(Gtk.Application):
                 self.searchbar.entry.grab_focus()
         elif n == "files":
             self.fmbody.set_visible(not self.fmbody.get_visible())
+        elif n == "jump":
+            self._jump_anywhere()
         elif n == "keys":
             self.keysrow.set_visible(not self.keysrow.get_visible())
         elif n == "text-input":
@@ -15310,7 +15949,8 @@ class ZTerminalApp(Gtk.Application):
                 # 0.9.309: the manual's keycap next to "search all commands"
                 # says Ctrl K, and nothing was bound to it. The palette is the
                 # thing that searches every command, so Ctrl K opens it.
-                if name == "palette":
+                if (name == "palette"
+                        and accstr.strip() == DEFAULT_SHORTCUTS["palette"]):
                     accels.append("<Ctrl>k")
                 self.set_accels_for_action("app." + name, accels)
 
@@ -16098,12 +16738,16 @@ class ZTerminalApp(Gtk.Application):
         btn = getattr(self, "theme_btn", None)
         if btn is not None:
             btn.set_label(PALETTES[name].get("label", name))
-        # CSI 2031 is NOT sent from here on purpose. Mode 2031 is a
-        # subscription (the program enables it with CSI ? 2031 h), and VTE
-        # owns the pty, so the app cannot see that the program subscribed.
-        # Sending ?997;1n to a program that never asked can corrupt its
-        # output, so the call was removed rather than shipped. The helpers
-        # above stay for the day the app owns its own pty.
+        # row 100: report the change to the programs that asked for it. The
+        # earlier hang was the test's own child sitting in canonical mode (the
+        # report waited for a newline), not this call - measured, and with the
+        # child in raw mode scheme_notify_test is 7/7. notify_scheme sends only
+        # to a pane whose program subscribed, so a program that never asked
+        # still gets nothing (0.9.224 sent to all of them and was pulled).
+        try:
+            notify_scheme(self)
+        except Exception:
+            log_crash_line("scheme notify failed on a theme change")
         # live-recolor zeroshell panes so shell text follows the theme
         pal = effective_palette(self.conf)
         for i in range(self.nb.get_n_pages()):
@@ -16323,6 +16967,21 @@ class ZTerminalApp(Gtk.Application):
                     "app.startup-toggle")
         menu.append(tr(self, "about"), "app.about")
         gb.set_menu_model(menu)
+
+    def _jump_anywhere(self, *_a):
+        """CTRL-J-FOCUS-1: the quick-jump box from any focus.
+
+        Ctrl+J only reached the panel because _panel_key owns it, so with the
+        cursor in the terminal the same key arrived as a line feed and the box
+        never opened - while the button tooltip promised it everywhere. This
+        window chord (Ctrl+Shift+J by default) opens it without taking Ctrl+J
+        away from the shell."""
+        try:
+            if not self.fmbody.get_visible():
+                self.fmbody.set_visible(True)
+            self.filepanel._jump_dialog()
+        except Exception as e:
+            log_crash_line("quick jump from the window chord failed: %r" % (e,))
 
     def _plugins_dialog(self, _a=None, _p=None):
         d = PluginsDialog(self.win)
@@ -17416,6 +18075,17 @@ class ZTerminalApp(Gtk.Application):
         self.open_profile_tab({"type": "ssh", "host": host, "port": port})
 
     def open_profile_tab(self, p):
+        # 0.9.314: a profile that asks for agent forwarding with no agent
+        # running used to open a tab that failed with ssh's own "no agent".
+        # Say it here, and drop the flag so the connection itself still works.
+        if p.get("agent_forward") and not os.environ.get("SSH_AUTH_SOCK"):
+            p = dict(p)
+            p["agent_forward"] = False
+            p["agent_forward_trusted"] = False
+            self.flash(loc(self, "No SSH agent is running (SSH_AUTH_SOCK is empty): "
+                                 "connecting without agent forwarding",
+                           "مفيش SSH agent شغال (SSH_AUTH_SOCK فاضي): الاتصال هيكمل "
+                           "من غير تمرير الـagent"))
         # 0.9.210: when the program this profile needs is not installed the
         # tab carries a written note instead of a command line, so the user
         # never sees an internal command echoed and then "command not found".
@@ -17755,7 +18425,7 @@ def selftest():
         rows.append((name, bool(ok), detail))
 
     def has_arabic(txt):
-        return bool(txt) and any("\u0600" <= ch <= "\u06ff" for ch in txt)
+        return bool(txt) and any("؀" <= ch <= "ۿ" for ch in txt)
 
     try:
         out = subprocess.run(["dpkg-query", "-W", "-f=${Version}", "zterminal"],
@@ -17854,7 +18524,98 @@ def selftest():
     return 1 if red else 0
 
 
+def gate_selftest(argv=None):
+    """row 200: `zterminal --self-test` runs the shipped gate.
+
+    The gate lives in /usr/lib/zterminal/test (it ships in the package on
+    purpose - the proof is made on the unpacked package itself). Hunting for
+    that folder is the user's problem this removes: one command runs every
+    test the package carries, prints one line per test and a total, and exits
+    non-zero when anything is red.
+
+    A test that skips is reported as SKIP and is neither green nor red: a
+    SKIP means this machine cannot measure that thing (no poppler, no fzf),
+    not that the code is wrong. A display is needed because the tests build
+    real GTK windows; without DISPLAY the run goes through xvfb-run when it
+    exists, and says so plainly when it does not."""
+    import subprocess
+    argv = list(sys.argv[1:] if argv is None else argv)
+    as_json = "--json" in argv
+    tdir = os.environ.get("ZTERMINAL_TEST_DIR") or os.path.join(
+        os.path.dirname(os.path.realpath(__file__)), "test")
+    if not os.path.isdir(tdir):
+        print("No test folder at %s. This package was built without the "
+              "tests, so there is nothing to run." % tdir, file=sys.stderr)
+        return 2
+    tests = sorted(f for f in os.listdir(tdir) if f.endswith("_test.py"))
+    if not tests:
+        print("No *_test.py files in %s." % tdir, file=sys.stderr)
+        return 2
+    head = []
+    if not os.environ.get("DISPLAY"):
+        runner = shutil.which("xvfb-run")
+        if runner:
+            head = [runner, "-a"]
+        else:
+            print("No display and no xvfb-run: the tests open real windows, so "
+                  "they cannot run here. Install xvfb or run inside a desktop "
+                  "session.", file=sys.stderr)
+            return 2
+    green, red, skip = [], [], []
+    rows = []
+    for name in tests:
+        path = os.path.join(tdir, name)
+        cmd = head + [sys.executable, path]
+        out = ""
+        try:
+            pr = subprocess.run(cmd, capture_output=True, text=True,
+                                timeout=300)
+            out = (pr.stdout or "") + (pr.stderr or "")
+            code = pr.returncode
+        except subprocess.TimeoutExpired:
+            out, code = "timeout after 300s", 124
+        except Exception as e:
+            out, code = repr(e), 125
+        lines = [l for l in out.splitlines() if l.strip()]
+        last = lines[-1] if lines else ""
+        if code == 0 and ("SKIP" in last.upper() or
+                          any(l.strip().upper().startswith("SKIP:")
+                              for l in lines)):
+            state = "SKIP"
+            skip.append(name)
+        elif code == 0:
+            state = "PASS"
+            green.append(name)
+        else:
+            state = "FAIL"
+            red.append(name)
+        rows.append({"test": name, "state": state, "exit": code,
+                     "last": last[:200],
+                     "fails": [l for l in lines if l.startswith("FAIL ")][:6]})
+        if not as_json:
+            colour = {"PASS": "\033[32m", "FAIL": "\033[31m",
+                      "SKIP": "\033[33m"}[state]
+            print("%s%s\033[0m %s%s" % (colour, state, name,
+                                         ("  <- " + last) if last and
+                                         state != "PASS" else ""), flush=True)
+    if as_json:
+        import json as _json
+        print(_json.dumps({"version": VERSION, "test_dir": tdir,
+                           "pass": len(green), "fail": len(red),
+                           "skip": len(skip), "tests": rows}, indent=1))
+    else:
+        print("\n%d pass, %d fail, %d skip  (%d tests, zterminal %s)"
+              % (len(green), len(red), len(skip), len(tests), VERSION))
+        if red:
+            print("A failing test names its own check above; nothing was "
+                  "changed by this run.")
+    return 1 if red else 0
+
+
 def main():
+    if "--self-test" in sys.argv or "--gate" in sys.argv:
+        # row 200: the gate, from the shipped package, one command.
+        return gate_selftest()
     if "--selftest" in sys.argv:
         return selftest()
     # v0.8.7: an SSH_ASKPASS_REQUIRE=force/prefer (or bare SSH_ASKPASS)

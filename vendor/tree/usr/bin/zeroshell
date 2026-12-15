@@ -1,6 +1,8 @@
 #!/bin/sh
-# zeroshell launcher - Develop By Zeyad Hossam
+# zeroshell launcher - Developed by Eng. Zeyad Hossam
 # /usr/bin/zeroshell is a symlink managed by update-alternatives, so a
 # standalone install and any bundled copy can coexist without a dpkg
-# file conflict on the same path.
-exec /usr/bin/python3 -B /usr/lib/zeroshell/zeroshell.py "$@"
+# file conflict on the same path. 1.21.259: the real launcher (python-pick +
+# the bundled prompt_toolkit on PYTHONPATH) lives beside the program, so this
+# one only hands over to it.
+exec /usr/lib/zeroshell/zeroshell "$@"

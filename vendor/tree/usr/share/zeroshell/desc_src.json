@@ -1,0 +1,2661 @@
+{
+ "JxrEncApp|-i": {
+  "class": "no-source",
+  "page": "none yet",
+  "release": "none",
+  "verdict": "reads complete (a list of encodings); not page-checked"
+ },
+ "_format": "one entry per row: <family>|<flag> -> class, page, release, verdict. class is one of: 'man-page' (a page on the web), 'tool-help' (the tool's own --help in the build root), 'flag-text' (the option's own line where no page or help carries it, e.g. a V8 flag listed by node --v8-options), 'no-source' (nothing found), 'experiment' (no source carries a description; the effect was measured by running the tool and the command is in the verdict). verdict is one of: 'filled whole', 'verified complete', 'not page-checked', 'OPEN'. Rows filled before 1.21.105 have no entry: absence is not a claim.",
+ "accessdb|--debug": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "accessdb|-d": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "animate|-font": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/graphicsmagick-imagemagick-compat/animate.1.en.html",
+  "release": "bookworm (graphicsmagick-imagemagick-compat 2%&#34;.)",
+  "verdict": "filled whole"
+ },
+ "animate|-foreground": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/graphicsmagick-imagemagick-compat/animate.1.en.html",
+  "release": "bookworm (graphicsmagick-imagemagick-compat 2%&#34;.)",
+  "verdict": "filled whole"
+ },
+ "animate|-iconGeometry": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/graphicsmagick-imagemagick-compat/animate.1.en.html",
+  "release": "bookworm (graphicsmagick-imagemagick-compat 2%&#34;.)",
+  "verdict": "filled whole"
+ },
+ "animate|-mattecolor": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/graphicsmagick-imagemagick-compat/animate.1.en.html",
+  "release": "bookworm (graphicsmagick-imagemagick-compat 2%&#34;.)",
+  "verdict": "filled whole"
+ },
+ "apropos|--sections": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "apropos|-s": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "apt|--allow-change-held-packages": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/apt/apt-get.8.en.html",
+  "release": "trixie (apt 1.1))",
+  "verdict": "filled whole"
+ },
+ "apt|--allow-downgrades": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/apt/apt-get.8.en.html",
+  "release": "trixie (apt 1.1))",
+  "verdict": "filled whole"
+ },
+ "apt|--allow-insecure-repositories": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/apt/apt-get.8.en.html",
+  "release": "trixie (apt 1.1))",
+  "verdict": "filled whole"
+ },
+ "apt|--allow-remove-essential": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/apt/apt-get.8.en.html",
+  "release": "trixie (apt 1.1))",
+  "verdict": "filled whole"
+ },
+ "apt|--allow-unauthenticated": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/apt/apt-get.8.en.html",
+  "release": "trixie (apt 1.1))",
+  "verdict": "filled whole"
+ },
+ "apt|--arch-only": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/apt/apt-get.8.en.html",
+  "release": "trixie (apt 1.1))",
+  "verdict": "filled whole"
+ },
+ "apt|--assume-no": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/apt/apt-get.8.en.html",
+  "release": "trixie (apt 1.1))",
+  "verdict": "filled whole"
+ },
+ "apt|--assume-yes": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/apt/apt-get.8.en.html",
+  "release": "trixie (apt 1.1))",
+  "verdict": "filled whole"
+ },
+ "apt|--auto-remove": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/apt/apt-get.8.en.html",
+  "release": "trixie (apt 1.1))",
+  "verdict": "filled whole"
+ },
+ "apt|--build": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/apt/apt-get.8.en.html",
+  "release": "trixie (apt 1.1))",
+  "verdict": "filled whole"
+ },
+ "apt|--build-profiles": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/apt/apt-get.8.en.html",
+  "release": "trixie (apt 1.1))",
+  "verdict": "filled whole"
+ },
+ "apt|--color": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/apt/apt-get.8.en.html",
+  "release": "trixie (apt 1.1))",
+  "verdict": "filled whole"
+ },
+ "apt|--compile": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/apt/apt-get.8.en.html",
+  "release": "trixie (apt 1.1))",
+  "verdict": "filled whole"
+ },
+ "apt|--diff-only": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/apt/apt-get.8.en.html",
+  "release": "trixie (apt 1.1))",
+  "verdict": "filled whole"
+ },
+ "apt|--download-only": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/apt/apt-get.8.en.html",
+  "release": "trixie (apt 1.1))",
+  "verdict": "filled whole"
+ },
+ "apt|--dry-run": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/apt/apt-get.8.en.html",
+  "release": "trixie (apt 1.1))",
+  "verdict": "filled whole"
+ },
+ "apt|--dsc-only": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/apt/apt-get.8.en.html",
+  "release": "trixie (apt 1.1))",
+  "verdict": "filled whole"
+ },
+ "apt|--fix-broken": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/apt/apt-get.8.en.html",
+  "release": "trixie (apt 1.1))",
+  "verdict": "filled whole"
+ },
+ "apt|--fix-missing": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/apt/apt-get.8.en.html",
+  "release": "trixie (apt 1.1))",
+  "verdict": "filled whole"
+ },
+ "apt|--force-yes": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/apt/apt-get.8.en.html",
+  "release": "trixie (apt 1.1))",
+  "verdict": "filled whole"
+ },
+ "apt|--host-architecture": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/apt/apt-get.8.en.html",
+  "release": "trixie (apt 1.1))",
+  "verdict": "filled whole"
+ },
+ "apt|--ignore-hold": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/apt/apt-get.8.en.html",
+  "release": "trixie (apt 1.1))",
+  "verdict": "filled whole"
+ },
+ "apt|--ignore-missing": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/apt/apt-get.8.en.html",
+  "release": "trixie (apt 1.1))",
+  "verdict": "filled whole"
+ },
+ "apt|--install-suggests": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/apt/apt-get.8.en.html",
+  "release": "trixie (apt 1.1))",
+  "verdict": "filled whole"
+ },
+ "apt|--list-cleanup": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/apt/apt-get.8.en.html",
+  "release": "trixie (apt 1.1))",
+  "verdict": "filled whole"
+ },
+ "apt|--only-source": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/apt/apt-get.8.en.html",
+  "release": "trixie (apt 1.1))",
+  "verdict": "filled whole"
+ },
+ "apt|--only-upgrade": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/apt/apt-get.8.en.html",
+  "release": "trixie (apt 1.1))",
+  "verdict": "filled whole"
+ },
+ "apt|--print-uris": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/apt/apt-get.8.en.html",
+  "release": "trixie (apt 1.1))",
+  "verdict": "filled whole"
+ },
+ "apt|--purge": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/apt/apt-get.8.en.html",
+  "release": "trixie (apt 1.1))",
+  "verdict": "filled whole"
+ },
+ "apt|--reinstall": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/apt/apt-get.8.en.html",
+  "release": "trixie (apt 1.1))",
+  "verdict": "filled whole"
+ },
+ "apt|--show-progress": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/apt/apt-get.8.en.html",
+  "release": "trixie (apt 1.1))",
+  "verdict": "filled whole"
+ },
+ "apt|--simulate": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/apt/apt-get.8.en.html",
+  "release": "trixie (apt 1.1))",
+  "verdict": "filled whole"
+ },
+ "apt|--tar-only": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/apt/apt-get.8.en.html",
+  "release": "trixie (apt 1.1))",
+  "verdict": "filled whole"
+ },
+ "apt|--target-release": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/apt/apt-get.8.en.html",
+  "release": "trixie (apt 1.1))",
+  "verdict": "filled whole"
+ },
+ "apt|--trivial-only": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/apt/apt-get.8.en.html",
+  "release": "trixie (apt 1.1))",
+  "verdict": "filled whole"
+ },
+ "apt|--verbose-versions": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/apt/apt-get.8.en.html",
+  "release": "trixie (apt 1.1))",
+  "verdict": "filled whole"
+ },
+ "awk|--debug": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/gawk/gawk.1.en.html",
+  "release": "trixie (gawk 1.)",
+  "verdict": "filled whole"
+ },
+ "awk|--dump-variables": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/gawk/gawk.1.en.html",
+  "release": "trixie (gawk 1.)",
+  "verdict": "filled whole"
+ },
+ "awk|--exec": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/gawk/gawk.1.en.html",
+  "release": "trixie (gawk 1.)",
+  "verdict": "filled whole"
+ },
+ "awk|--field-separator": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/gawk/gawk.1.en.html",
+  "release": "trixie (gawk 1.)",
+  "verdict": "filled whole"
+ },
+ "awk|--file": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/gawk/gawk.1.en.html",
+  "release": "trixie (gawk 1.)",
+  "verdict": "filled whole"
+ },
+ "awk|--include": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/gawk/gawk.1.en.html",
+  "release": "trixie (gawk 1.)",
+  "verdict": "filled whole"
+ },
+ "awk|--lint": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/gawk/gawk.1.en.html",
+  "release": "trixie (gawk 1.)",
+  "verdict": "filled whole"
+ },
+ "awk|--load": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/gawk/gawk.1.en.html",
+  "release": "trixie (gawk 1.)",
+  "verdict": "filled whole"
+ },
+ "awk|--pretty-print": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/gawk/gawk.1.en.html",
+  "release": "trixie (gawk 1.)",
+  "verdict": "filled whole"
+ },
+ "awk|--profile": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/gawk/gawk.1.en.html",
+  "release": "trixie (gawk 1.)",
+  "verdict": "filled whole"
+ },
+ "awk|--source": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/gawk/gawk.1.en.html",
+  "release": "trixie (gawk 1.)",
+  "verdict": "filled whole"
+ },
+ "bash|--debugger": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/bash/bash.1.en.html",
+  "release": "bookworm (bash 0.)",
+  "verdict": "filled whole"
+ },
+ "bash|--dump-po-strings": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/bash/bash.1.en.html",
+  "release": "bookworm (bash 0.)",
+  "verdict": "filled whole"
+ },
+ "bash|--dump-strings": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/bash/bash.1.en.html",
+  "release": "bookworm (bash 0.)",
+  "verdict": "filled whole"
+ },
+ "bash|--help": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/bash/bash.1.en.html",
+  "release": "bookworm (bash 0.)",
+  "verdict": "filled whole"
+ },
+ "bash|--login": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/bash/bash.1.en.html",
+  "release": "bookworm (bash 0.)",
+  "verdict": "filled whole"
+ },
+ "bash|--noediting": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/bash/bash.1.en.html",
+  "release": "bookworm (bash 0.)",
+  "verdict": "filled whole"
+ },
+ "bash|--noprofile": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/bash/bash.1.en.html",
+  "release": "bookworm (bash 0.)",
+  "verdict": "filled whole"
+ },
+ "bash|--norc": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/bash/bash.1.en.html",
+  "release": "bookworm (bash 0.)",
+  "verdict": "filled whole"
+ },
+ "bash|--posix": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/bash/bash.1.en.html",
+  "release": "bookworm (bash 0.)",
+  "verdict": "filled whole"
+ },
+ "bash|--rcfile": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/bash/bash.1.en.html",
+  "release": "bookworm (bash 0.)",
+  "verdict": "filled whole"
+ },
+ "bash|--restricted": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/bash/bash.1.en.html",
+  "release": "bookworm (bash 0.)",
+  "verdict": "filled whole"
+ },
+ "bash|--verbose": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/bash/bash.1.en.html",
+  "release": "bookworm (bash 0.)",
+  "verdict": "filled whole"
+ },
+ "bash|--version": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/bash/bash.1.en.html",
+  "release": "bookworm (bash 0.)",
+  "verdict": "filled whole"
+ },
+ "bwrap|--dir": {
+  "class": "man-page",
+  "page": "manpages.debian.org/trixie/bubblewrap/bwrap.1.en.html",
+  "release": "Debian trixie (bubblewrap)",
+  "verdict": "filled whole - the row had carried the next option's entry"
+ },
+ "bwrap|--sync-fd": {
+  "class": "man-page",
+  "page": "manpages.debian.org/trixie/bubblewrap/bwrap.1.en.html",
+  "release": "Debian trixie (bubblewrap)",
+  "verdict": "filled whole - the row had carried the next option's entry"
+ },
+ "catman|--manpath": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "catman|-M": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "clusterdb|--version": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "clusterdb|-V": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "corelist|--utils": {
+  "class": "man-page",
+  "page": "manpages.debian.org/trixie/perl/corelist.1p.en.html",
+  "release": "Debian trixie (perl)",
+  "verdict": "verified complete, row unchanged"
+ },
+ "createdb|--version": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "createdb|-V": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "createuser|--no-replication": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "ctest|--script-new-process": {
+  "class": "man-page",
+  "page": "manpages.debian.org/trixie/cmake/ctest.1.en.html",
+  "release": "Debian trixie (cmake)",
+  "verdict": "filled whole - had carried the dashboard-options list"
+ },
+ "debconf-show|--db": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/debconf/debconf-show.1.en.html",
+  "release": "bookworm (debconf 1.5.82)",
+  "verdict": "filled whole"
+ },
+ "debconf-show|--listdbs": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/debconf/debconf-show.1.en.html",
+  "release": "bookworm (debconf 1.5.82)",
+  "verdict": "filled whole"
+ },
+ "debconf-show|--listowners": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/debconf/debconf-show.1.en.html",
+  "release": "bookworm (debconf 1.5.82)",
+  "verdict": "filled whole"
+ },
+ "devlink|--Version": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/iproute2/devlink.8.en.html",
+  "release": "bookworm (iproute2 2016)",
+  "verdict": "filled whole"
+ },
+ "devlink|--json": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/iproute2/devlink.8.en.html",
+  "release": "bookworm (iproute2 2016)",
+  "verdict": "filled whole"
+ },
+ "devlink|--no-nice-names": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/iproute2/devlink.8.en.html",
+  "release": "bookworm (iproute2 2016)",
+  "verdict": "filled whole"
+ },
+ "devlink|--pretty": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/iproute2/devlink.8.en.html",
+  "release": "bookworm (iproute2 2016)",
+  "verdict": "filled whole"
+ },
+ "devlink|--statistics": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/iproute2/devlink.8.en.html",
+  "release": "bookworm (iproute2 2016)",
+  "verdict": "filled whole"
+ },
+ "devlink|--verbose": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/iproute2/devlink.8.en.html",
+  "release": "bookworm (iproute2 2016)",
+  "verdict": "filled whole"
+ },
+ "display|-font": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/graphicsmagick-imagemagick-compat/display.1.en.html",
+  "release": "bookworm (graphicsmagick-imagemagick-compat 2%&#34;.)",
+  "verdict": "filled whole"
+ },
+ "display|-foreground": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/graphicsmagick-imagemagick-compat/display.1.en.html",
+  "release": "bookworm (graphicsmagick-imagemagick-compat 2%&#34;.)",
+  "verdict": "filled whole"
+ },
+ "display|-iconGeometry": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/graphicsmagick-imagemagick-compat/display.1.en.html",
+  "release": "bookworm (graphicsmagick-imagemagick-compat 2%&#34;.)",
+  "verdict": "filled whole"
+ },
+ "display|-mattecolor": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/graphicsmagick-imagemagick-compat/display.1.en.html",
+  "release": "bookworm (graphicsmagick-imagemagick-compat 2%&#34;.)",
+  "verdict": "filled whole"
+ },
+ "dpkg-scanpackages|--medium": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "dpkg-scanpackages|-M": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "dropdb|--if-exists": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "dropuser|--if-exists": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "editor|--afterends": {
+  "class": "flag-text",
+  "page": "not read - nano is absent from the build root",
+  "release": "none verified",
+  "verdict": "cut at the next entry's own flag; had carried --stateflags, --minibar and --zero"
+ },
+ "editor|-y": {
+  "class": "flag-text",
+  "page": "not read - nano is absent from the build root",
+  "release": "none verified",
+  "verdict": "cut at the next entry's own flag; had carried --stateflags, --minibar and --zero"
+ },
+ "elfedit|--input-abiversion": {
+  "class": "man-page",
+  "page": "manpages.debian.org/trixie/binutils-common/elfedit.1.en.html",
+  "release": "Debian trixie (binutils-common)",
+  "verdict": "filled whole - had carried --output-abiversion"
+ },
+ "ffplay|-srtp_in_params": {
+  "class": "man-page",
+  "page": "ffmpeg.org/ffplay-all.html, srtp protocol section",
+  "release": "ffmpeg current docs",
+  "verdict": "filled whole - the row had carried the table's bits column"
+ },
+ "ffplay|-srtp_in_suite": {
+  "class": "man-page",
+  "page": "ffmpeg.org/ffplay-all.html, srtp protocol section",
+  "release": "ffmpeg current docs",
+  "verdict": "filled whole - the row had carried the table's bits column"
+ },
+ "ffprobe|-srtp_in_params": {
+  "class": "man-page",
+  "page": "ffmpeg.org/ffplay-all.html, srtp protocol section",
+  "release": "ffmpeg current docs",
+  "verdict": "filled whole - the row had carried the table's bits column"
+ },
+ "ffprobe|-srtp_in_suite": {
+  "class": "man-page",
+  "page": "ffmpeg.org/ffplay-all.html, srtp protocol section",
+  "release": "ffmpeg current docs",
+  "verdict": "filled whole - the row had carried the table's bits column"
+ },
+ "ffprobe|-view_ids": {
+  "class": "man-page",
+  "page": "ffmpeg.org/ffprobe-all.html, MV-HEVC options",
+  "release": "ffmpeg current docs",
+  "verdict": "filled whole - had carried -view_ids_available"
+ },
+ "gcc-nm-11|--unicode": {
+  "class": "man-page",
+  "page": "manpages.debian.org/trixie/binutils-common/nm.1.en.html",
+  "release": "Debian trixie (binutils-common)",
+  "verdict": "filled whole; same page as nm"
+ },
+ "gcc-nm|--unicode": {
+  "class": "man-page",
+  "page": "manpages.debian.org/trixie/binutils-common/nm.1.en.html",
+  "release": "Debian trixie (binutils-common)",
+  "verdict": "filled whole; same page as nm"
+ },
+ "gencat|--output": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "gencat|-o": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "getent|--service": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "getent|-s": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "iconvconfig|--prefix": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "java|--list-modules": {
+  "class": "man-page",
+  "page": "manpages.debian.org/trixie/openjdk-21-jre-headless/java.1.en.html",
+  "release": "Debian trixie (openjdk-21)",
+  "verdict": "filled whole - had carried -d/--describe-module"
+ },
+ "java|-dcevm": {
+  "class": "no-source",
+  "page": "openjdk-21-jre-headless java(1) read: the option is not there",
+  "release": "Debian trixie (openjdk-21)",
+  "verdict": "OPEN - a JetBrains Runtime / dcevm option, not stock OpenJDK; needs that JVM's own --help before anything is written"
+ },
+ "ldconfig.real|-X": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "ldconfig|-X": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "lexgrog|--encoding": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "lexgrog|-E": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "lsof|-d": {
+  "class": "man-page",
+  "page": "manpages.debian.org/trixie/lsof/lsof.8.en.html",
+  "release": "Debian trixie (lsof)",
+  "verdict": "filled whole - had carried the next option's entry"
+ },
+ "lwp-dump|--agent": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/libwww-perl/lwp-dump.1p.en.html",
+  "release": "bookworm (libwww-perl 6.68-1)",
+  "verdict": "filled whole"
+ },
+ "lwp-dump|--keep-client-headers": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/libwww-perl/lwp-dump.1p.en.html",
+  "release": "bookworm (libwww-perl 6.68-1)",
+  "verdict": "filled whole"
+ },
+ "lwp-dump|--max-length": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/libwww-perl/lwp-dump.1p.en.html",
+  "release": "bookworm (libwww-perl 6.68-1)",
+  "verdict": "filled whole"
+ },
+ "lwp-dump|--method": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/libwww-perl/lwp-dump.1p.en.html",
+  "release": "bookworm (libwww-perl 6.68-1)",
+  "verdict": "filled whole"
+ },
+ "lwp-dump|--parse-head": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/libwww-perl/lwp-dump.1p.en.html",
+  "release": "bookworm (libwww-perl 6.68-1)",
+  "verdict": "filled whole"
+ },
+ "lwp-dump|--request": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/libwww-perl/lwp-dump.1p.en.html",
+  "release": "bookworm (libwww-perl 6.68-1)",
+  "verdict": "filled whole"
+ },
+ "lzcat|--stdout": {
+  "class": "flag-text",
+  "page": "not read - lzcat is absent from the build root",
+  "release": "none verified",
+  "verdict": "cut at the next entry's own flag; reads complete, source not confirmed"
+ },
+ "lzcat|-c": {
+  "class": "flag-text",
+  "page": "not read - lzcat is absent from the build root",
+  "release": "none verified",
+  "verdict": "cut at the next entry's own flag; reads complete, source not confirmed"
+ },
+ "lzma|--stdout": {
+  "class": "flag-text",
+  "page": "not read - lzma is absent from the build root",
+  "release": "none verified",
+  "verdict": "cut at the next entry's own flag; reads complete, source not confirmed"
+ },
+ "lzma|-c": {
+  "class": "flag-text",
+  "page": "not read - lzma is absent from the build root",
+  "release": "none verified",
+  "verdict": "cut at the next entry's own flag; reads complete, source not confirmed"
+ },
+ "man-recode|--to-code": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "man-recode|-t": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "mandb|--user-db": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "mandb|-u": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "manpath|--quiet": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "manpath|-q": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "memusagestat|--y-size": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "memusagestat|-y": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "mysqldumpslow|-h": {
+  "class": "no-source",
+  "page": "none yet",
+  "release": "none",
+  "verdict": "reads complete against the script's own usage line; not page-checked"
+ },
+ "nano|--afterends": {
+  "class": "flag-text",
+  "page": "not read - nano is absent from the build root",
+  "release": "none verified",
+  "verdict": "cut at the next entry's own flag; had carried --stateflags, --minibar and --zero"
+ },
+ "nano|-y": {
+  "class": "flag-text",
+  "page": "not read - nano is absent from the build root",
+  "release": "none verified",
+  "verdict": "cut at the next entry's own flag; had carried --stateflags, --minibar and --zero"
+ },
+ "nm|--unicode": {
+  "class": "man-page",
+  "page": "manpages.debian.org/trixie/binutils-common/nm.1.en.html",
+  "release": "Debian trixie (binutils-common)",
+  "verdict": "filled whole; opening words match the shipped row"
+ },
+ "nodejs|--huge-max-old-generation-size": {
+  "class": "flag-text",
+  "page": "not read - node is absent from the build root, so node --v8-options could not be run; nodejs.org/api/cli.html was read and does not list V8 flags",
+  "release": "none verified",
+  "verdict": "reads complete ('increase default maximum heap size on machines with 16GB memory or more'); source not confirmed"
+ },
+ "node|--huge-max-old-generation-size": {
+  "class": "flag-text",
+  "page": "not read - node is absent from the build root, so node --v8-options could not be run; nodejs.org/api/cli.html was read and does not list V8 flags",
+  "release": "none verified",
+  "verdict": "reads complete ('increase default maximum heap size on machines with 16GB memory or more'); source not confirmed"
+ },
+ "pandoc|--filter": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/pandoc/pandoc.1.en.html",
+  "release": "bookworm (pandoc 1.0))",
+  "verdict": "filled whole"
+ },
+ "pg_basebackup|--no-verify-checksums": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "pg_dumpall|--lock-wait-timeout": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "pg_dump|--no-sync": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "pg_dump|--strict-names": {
+  "class": "man-page",
+  "page": "PostgreSQL pg_dump documentation, options section",
+  "release": "already fetched this session",
+  "verdict": "verified complete, row unchanged"
+ },
+ "pg_isready|--version": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "pg_isready|-V": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "pg_receivewal|--compress": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "pg_receivewal|-Z": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "pg_recvlogical|--version": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "pg_recvlogical|-V": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "pg_restore|--strict-names": {
+  "class": "man-page",
+  "page": "PostgreSQL pg_dump documentation, options section",
+  "release": "already fetched this session",
+  "verdict": "verified complete, row unchanged"
+ },
+ "pg_restore|--version": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "pg_restore|-V": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "pico|--afterends": {
+  "class": "flag-text",
+  "page": "not read - nano is absent from the build root",
+  "release": "none verified",
+  "verdict": "cut at the next entry's own flag; had carried --stateflags, --minibar and --zero"
+ },
+ "pico|-y": {
+  "class": "flag-text",
+  "page": "not read - nano is absent from the build root",
+  "release": "none verified",
+  "verdict": "cut at the next entry's own flag; had carried --stateflags, --minibar and --zero"
+ },
+ "pnpm|--workspace-packages": {
+  "class": "flag-text",
+  "page": "not read - pnpm is absent from the build root and no page was fetched",
+  "release": "none verified",
+  "verdict": "reads complete (ends 'Repeat to add more'); source not confirmed"
+ },
+ "pnpx|--workspace-packages": {
+  "class": "flag-text",
+  "page": "not read - pnpm is absent from the build root and no page was fetched",
+  "release": "none verified",
+  "verdict": "reads complete (ends 'Repeat to add more'); source not confirmed"
+ },
+ "psql|--no-psqlrc": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "psql|-X": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "rbash|--debugger": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/bash/bash.1.en.html",
+  "release": "trixie (bash 1003.1).)",
+  "verdict": "filled whole"
+ },
+ "rbash|--dump-po-strings": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/bash/bash.1.en.html",
+  "release": "trixie (bash 1003.1).)",
+  "verdict": "filled whole"
+ },
+ "rbash|--dump-strings": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/bash/bash.1.en.html",
+  "release": "trixie (bash 1003.1).)",
+  "verdict": "filled whole"
+ },
+ "rbash|--help": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/bash/bash.1.en.html",
+  "release": "trixie (bash 1003.1).)",
+  "verdict": "filled whole"
+ },
+ "rbash|--login": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/bash/bash.1.en.html",
+  "release": "trixie (bash 1003.1).)",
+  "verdict": "filled whole"
+ },
+ "rbash|--noediting": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/bash/bash.1.en.html",
+  "release": "trixie (bash 1003.1).)",
+  "verdict": "filled whole"
+ },
+ "rbash|--noprofile": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/bash/bash.1.en.html",
+  "release": "trixie (bash 1003.1).)",
+  "verdict": "filled whole"
+ },
+ "rbash|--norc": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/bash/bash.1.en.html",
+  "release": "trixie (bash 1003.1).)",
+  "verdict": "filled whole"
+ },
+ "rbash|--posix": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/bash/bash.1.en.html",
+  "release": "trixie (bash 1003.1).)",
+  "verdict": "filled whole"
+ },
+ "rbash|--rcfile": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/bash/bash.1.en.html",
+  "release": "trixie (bash 1003.1).)",
+  "verdict": "filled whole"
+ },
+ "rbash|--restricted": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/bash/bash.1.en.html",
+  "release": "trixie (bash 1003.1).)",
+  "verdict": "filled whole"
+ },
+ "rbash|--verbose": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/bash/bash.1.en.html",
+  "release": "trixie (bash 1003.1).)",
+  "verdict": "filled whole"
+ },
+ "rbash|--version": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/trixie/bash/bash.1.en.html",
+  "release": "trixie (bash 1003.1).)",
+  "verdict": "filled whole"
+ },
+ "reindexdb|--version": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "reindexdb|-V": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "rmt-tar|--debug": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "rmt-tar|-d": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "rmt|--debug": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "rmt|-d": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "rnano|--afterends": {
+  "class": "flag-text",
+  "page": "not read - nano is absent from the build root",
+  "release": "none verified",
+  "verdict": "cut at the next entry's own flag; had carried --stateflags, --minibar and --zero"
+ },
+ "rnano|-y": {
+  "class": "flag-text",
+  "page": "not read - nano is absent from the build root",
+  "release": "none verified",
+  "verdict": "cut at the next entry's own flag; had carried --stateflags, --minibar and --zero"
+ },
+ "scp|-A": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/openssh-client/scp.1.en.html",
+  "release": "bookworm (openssh-client 1:9.2p1-2&#43;deb12u6)",
+  "verdict": "filled whole"
+ },
+ "scp|-B": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/openssh-client/scp.1.en.html",
+  "release": "bookworm (openssh-client 1:9.2p1-2&#43;deb12u6)",
+  "verdict": "filled whole"
+ },
+ "scp|-C": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/openssh-client/scp.1.en.html",
+  "release": "bookworm (openssh-client 1:9.2p1-2&#43;deb12u6)",
+  "verdict": "filled whole"
+ },
+ "scp|-O": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/openssh-client/scp.1.en.html",
+  "release": "bookworm (openssh-client 1:9.2p1-2&#43;deb12u6)",
+  "verdict": "filled whole"
+ },
+ "scp|-R": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/openssh-client/scp.1.en.html",
+  "release": "bookworm (openssh-client 1:9.2p1-2&#43;deb12u6)",
+  "verdict": "filled whole"
+ },
+ "scp|-T": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/openssh-client/scp.1.en.html",
+  "release": "bookworm (openssh-client 1:9.2p1-2&#43;deb12u6)",
+  "verdict": "filled whole"
+ },
+ "scp|-p": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/openssh-client/scp.1.en.html",
+  "release": "bookworm (openssh-client 1:9.2p1-2&#43;deb12u6)",
+  "verdict": "filled whole"
+ },
+ "scp|-q": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/openssh-client/scp.1.en.html",
+  "release": "bookworm (openssh-client 1:9.2p1-2&#43;deb12u6)",
+  "verdict": "filled whole"
+ },
+ "scp|-r": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/openssh-client/scp.1.en.html",
+  "release": "bookworm (openssh-client 1:9.2p1-2&#43;deb12u6)",
+  "verdict": "filled whole"
+ },
+ "scp|-v": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/openssh-client/scp.1.en.html",
+  "release": "bookworm (openssh-client 1:9.2p1-2&#43;deb12u6)",
+  "verdict": "filled whole"
+ },
+ "sensible-editor|--afterends": {
+  "class": "flag-text",
+  "page": "not read - nano is absent from the build root",
+  "release": "none verified",
+  "verdict": "cut at the next entry's own flag; had carried --stateflags, --minibar and --zero"
+ },
+ "sensible-editor|-y": {
+  "class": "flag-text",
+  "page": "not read - nano is absent from the build root",
+  "release": "none verified",
+  "verdict": "cut at the next entry's own flag; had carried --stateflags, --minibar and --zero"
+ },
+ "sfdisk|--json": {
+  "class": "man-page",
+  "page": "manpages.debian.org/trixie/fdisk/sfdisk.8.en.html",
+  "release": "Debian trixie (fdisk)",
+  "verdict": "cut back to its own entry - had carried its neighbours"
+ },
+ "sfdisk|--label": {
+  "class": "man-page",
+  "page": "manpages.debian.org/trixie/fdisk/sfdisk.8.en.html",
+  "release": "Debian trixie (fdisk)",
+  "verdict": "cut back to its own entry - had carried its neighbours"
+ },
+ "sfdisk|--list-types": {
+  "class": "man-page",
+  "page": "manpages.debian.org/trixie/fdisk/sfdisk.8.en.html",
+  "release": "Debian trixie (fdisk)",
+  "verdict": "cut back to its own entry - had carried its neighbours"
+ },
+ "sfdisk|--reorder": {
+  "class": "man-page",
+  "page": "manpages.debian.org/trixie/fdisk/sfdisk.8.en.html",
+  "release": "Debian trixie (fdisk)",
+  "verdict": "cut back to its own entry - had carried its neighbours"
+ },
+ "sfdisk|-J": {
+  "class": "man-page",
+  "page": "manpages.debian.org/trixie/fdisk/sfdisk.8.en.html",
+  "release": "Debian trixie (fdisk)",
+  "verdict": "cut back to its own entry - had carried its neighbours"
+ },
+ "sfdisk|-T": {
+  "class": "man-page",
+  "page": "manpages.debian.org/trixie/fdisk/sfdisk.8.en.html",
+  "release": "Debian trixie (fdisk)",
+  "verdict": "cut back to its own entry - had carried its neighbours"
+ },
+ "sfdisk|-X": {
+  "class": "man-page",
+  "page": "manpages.debian.org/trixie/fdisk/sfdisk.8.en.html",
+  "release": "Debian trixie (fdisk)",
+  "verdict": "cut back to its own entry - had carried its neighbours"
+ },
+ "sfdisk|-r": {
+  "class": "man-page",
+  "page": "manpages.debian.org/trixie/fdisk/sfdisk.8.en.html",
+  "release": "Debian trixie (fdisk)",
+  "verdict": "cut back to its own entry - had carried its neighbours"
+ },
+ "sftp|-A": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/openssh-client/sftp.1.en.html",
+  "release": "bookworm (openssh-client 2001)",
+  "verdict": "filled whole"
+ },
+ "sftp|-C": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/openssh-client/sftp.1.en.html",
+  "release": "bookworm (openssh-client 2001)",
+  "verdict": "filled whole"
+ },
+ "sftp|-N": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/openssh-client/sftp.1.en.html",
+  "release": "bookworm (openssh-client 2001)",
+  "verdict": "filled whole"
+ },
+ "sftp|-a": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/openssh-client/sftp.1.en.html",
+  "release": "bookworm (openssh-client 2001)",
+  "verdict": "filled whole"
+ },
+ "sftp|-f": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/openssh-client/sftp.1.en.html",
+  "release": "bookworm (openssh-client 2001)",
+  "verdict": "filled whole"
+ },
+ "sftp|-p": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/openssh-client/sftp.1.en.html",
+  "release": "bookworm (openssh-client 2001)",
+  "verdict": "filled whole"
+ },
+ "sftp|-q": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/openssh-client/sftp.1.en.html",
+  "release": "bookworm (openssh-client 2001)",
+  "verdict": "filled whole"
+ },
+ "sftp|-r": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/openssh-client/sftp.1.en.html",
+  "release": "bookworm (openssh-client 2001)",
+  "verdict": "filled whole"
+ },
+ "sftp|-v": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/openssh-client/sftp.1.en.html",
+  "release": "bookworm (openssh-client 2001)",
+  "verdict": "filled whole"
+ },
+ "simpdftex|--pdf": {
+  "class": "man-page",
+  "page": "manpages.org/simpdftex (simpdftex(1))",
+  "release": "man page mirror; text is the CTAN simpdftex script's own usage",
+  "verdict": "filled whole - the row had stopped at 'equivalent to'"
+ },
+ "skill|--nslist": {
+  "class": "tool-help",
+  "page": "/usr/bin/skill --help",
+  "release": "Ubuntu 24.04 build root (util-linux)",
+  "verdict": "filled from the tool's own help, joined by parser 0356"
+ },
+ "snice|--nslist": {
+  "class": "tool-help",
+  "page": "/usr/bin/skill --help",
+  "release": "Ubuntu 24.04 build root (util-linux)",
+  "verdict": "filled from the tool's own help, joined by parser 0356"
+ },
+ "ssh|-A": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/openssh-client/ssh.1.en.html",
+  "release": "bookworm (openssh-client 2.)",
+  "verdict": "filled whole"
+ },
+ "ssh|-C": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/openssh-client/ssh.1.en.html",
+  "release": "bookworm (openssh-client 2.)",
+  "verdict": "filled whole"
+ },
+ "ssh|-G": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/openssh-client/ssh.1.en.html",
+  "release": "bookworm (openssh-client 2.)",
+  "verdict": "filled whole"
+ },
+ "ssh|-K": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/openssh-client/ssh.1.en.html",
+  "release": "bookworm (openssh-client 2.)",
+  "verdict": "filled whole"
+ },
+ "ssh|-M": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/openssh-client/ssh.1.en.html",
+  "release": "bookworm (openssh-client 2.)",
+  "verdict": "filled whole"
+ },
+ "ssh|-N": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/openssh-client/ssh.1.en.html",
+  "release": "bookworm (openssh-client 2.)",
+  "verdict": "filled whole"
+ },
+ "ssh|-T": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/openssh-client/ssh.1.en.html",
+  "release": "bookworm (openssh-client 2.)",
+  "verdict": "filled whole"
+ },
+ "ssh|-V": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/openssh-client/ssh.1.en.html",
+  "release": "bookworm (openssh-client 2.)",
+  "verdict": "filled whole"
+ },
+ "ssh|-X": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/openssh-client/ssh.1.en.html",
+  "release": "bookworm (openssh-client 2.)",
+  "verdict": "filled whole"
+ },
+ "ssh|-Y": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/openssh-client/ssh.1.en.html",
+  "release": "bookworm (openssh-client 2.)",
+  "verdict": "filled whole"
+ },
+ "ssh|-a": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/openssh-client/ssh.1.en.html",
+  "release": "bookworm (openssh-client 2.)",
+  "verdict": "filled whole"
+ },
+ "ssh|-f": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/openssh-client/ssh.1.en.html",
+  "release": "bookworm (openssh-client 2.)",
+  "verdict": "filled whole"
+ },
+ "ssh|-g": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/openssh-client/ssh.1.en.html",
+  "release": "bookworm (openssh-client 2.)",
+  "verdict": "filled whole"
+ },
+ "ssh|-k": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/openssh-client/ssh.1.en.html",
+  "release": "bookworm (openssh-client 2.)",
+  "verdict": "filled whole"
+ },
+ "ssh|-n": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/openssh-client/ssh.1.en.html",
+  "release": "bookworm (openssh-client 2.)",
+  "verdict": "filled whole"
+ },
+ "ssh|-q": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/openssh-client/ssh.1.en.html",
+  "release": "bookworm (openssh-client 2.)",
+  "verdict": "filled whole"
+ },
+ "ssh|-s": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/openssh-client/ssh.1.en.html",
+  "release": "bookworm (openssh-client 2.)",
+  "verdict": "filled whole"
+ },
+ "ssh|-t": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/openssh-client/ssh.1.en.html",
+  "release": "bookworm (openssh-client 2.)",
+  "verdict": "filled whole"
+ },
+ "ssh|-v": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/openssh-client/ssh.1.en.html",
+  "release": "bookworm (openssh-client 2.)",
+  "verdict": "filled whole"
+ },
+ "ssh|-x": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/openssh-client/ssh.1.en.html",
+  "release": "bookworm (openssh-client 2.)",
+  "verdict": "filled whole"
+ },
+ "ssh|-y": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/openssh-client/ssh.1.en.html",
+  "release": "bookworm (openssh-client 2.)",
+  "verdict": "filled whole"
+ },
+ "streamzip|-member-name": {
+  "class": "flag-text",
+  "page": "not read - streamzip is absent from the build root",
+  "release": "none verified",
+  "verdict": "cut at the next entry's own flag; reads complete, source not confirmed"
+ },
+ "strings|--unicode": {
+  "class": "man-page",
+  "page": "manpages.debian.org/trixie/binutils-common/strings.1.en.html",
+  "release": "Debian trixie (binutils-common)",
+  "verdict": "filled whole"
+ },
+ "strings|-U": {
+  "class": "man-page",
+  "page": "manpages.debian.org/trixie/binutils-common/strings.1.en.html",
+  "release": "Debian trixie (binutils-common)",
+  "verdict": "unglued from the -s row"
+ },
+ "tsc|--allowJs": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/node-typescript/tsc.1.en.html",
+  "release": "bookworm (node-typescript 2016)",
+  "verdict": "filled whole"
+ },
+ "tsc|--declaration": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/node-typescript/tsc.1.en.html",
+  "release": "bookworm (node-typescript 2016)",
+  "verdict": "filled whole"
+ },
+ "tsc|--help": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/node-typescript/tsc.1.en.html",
+  "release": "bookworm (node-typescript 2016)",
+  "verdict": "filled whole"
+ },
+ "tsc|--init": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/node-typescript/tsc.1.en.html",
+  "release": "bookworm (node-typescript 2016)",
+  "verdict": "filled whole"
+ },
+ "tsc|--jsx": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/node-typescript/tsc.1.en.html",
+  "release": "bookworm (node-typescript 2016)",
+  "verdict": "filled whole"
+ },
+ "tsc|--lib": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/node-typescript/tsc.1.en.html",
+  "release": "bookworm (node-typescript 2016)",
+  "verdict": "filled whole"
+ },
+ "tsc|--module": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/node-typescript/tsc.1.en.html",
+  "release": "bookworm (node-typescript 2016)",
+  "verdict": "filled whole"
+ },
+ "tsc|--noEmit": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/node-typescript/tsc.1.en.html",
+  "release": "bookworm (node-typescript 2016)",
+  "verdict": "filled whole"
+ },
+ "tsc|--outDir": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/node-typescript/tsc.1.en.html",
+  "release": "bookworm (node-typescript 2016)",
+  "verdict": "filled whole"
+ },
+ "tsc|--outFile": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/node-typescript/tsc.1.en.html",
+  "release": "bookworm (node-typescript 2016)",
+  "verdict": "filled whole"
+ },
+ "tsc|--pretty": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/node-typescript/tsc.1.en.html",
+  "release": "bookworm (node-typescript 2016)",
+  "verdict": "filled whole"
+ },
+ "tsc|--project": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/node-typescript/tsc.1.en.html",
+  "release": "bookworm (node-typescript 2016)",
+  "verdict": "filled whole"
+ },
+ "tsc|--removeComments": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/node-typescript/tsc.1.en.html",
+  "release": "bookworm (node-typescript 2016)",
+  "verdict": "filled whole"
+ },
+ "tsc|--sourceMap": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/node-typescript/tsc.1.en.html",
+  "release": "bookworm (node-typescript 2016)",
+  "verdict": "filled whole"
+ },
+ "tsc|--target": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/node-typescript/tsc.1.en.html",
+  "release": "bookworm (node-typescript 2016)",
+  "verdict": "filled whole"
+ },
+ "tsc|--types": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/node-typescript/tsc.1.en.html",
+  "release": "bookworm (node-typescript 2016)",
+  "verdict": "filled whole"
+ },
+ "tsc|--version": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/node-typescript/tsc.1.en.html",
+  "release": "bookworm (node-typescript 2016)",
+  "verdict": "filled whole"
+ },
+ "tsc|--watch": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/node-typescript/tsc.1.en.html",
+  "release": "bookworm (node-typescript 2016)",
+  "verdict": "filled whole"
+ },
+ "tsc|-d": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/node-typescript/tsc.1.en.html",
+  "release": "bookworm (node-typescript 2016)",
+  "verdict": "filled whole"
+ },
+ "tsc|-h": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/node-typescript/tsc.1.en.html",
+  "release": "bookworm (node-typescript 2016)",
+  "verdict": "filled whole"
+ },
+ "tsc|-m": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/node-typescript/tsc.1.en.html",
+  "release": "bookworm (node-typescript 2016)",
+  "verdict": "filled whole"
+ },
+ "tsc|-p": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/node-typescript/tsc.1.en.html",
+  "release": "bookworm (node-typescript 2016)",
+  "verdict": "filled whole"
+ },
+ "tsc|-t": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/node-typescript/tsc.1.en.html",
+  "release": "bookworm (node-typescript 2016)",
+  "verdict": "filled whole"
+ },
+ "tsc|-v": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/node-typescript/tsc.1.en.html",
+  "release": "bookworm (node-typescript 2016)",
+  "verdict": "filled whole"
+ },
+ "tsc|-w": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/node-typescript/tsc.1.en.html",
+  "release": "bookworm (node-typescript 2016)",
+  "verdict": "filled whole"
+ },
+ "udevadm|--action": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm (udev 252)",
+  "verdict": "filled whole"
+ },
+ "udevadm|--attr-match": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm (udev 252)",
+  "verdict": "filled whole"
+ },
+ "udevadm|--attr-nomatch": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm (udev 252)",
+  "verdict": "filled whole"
+ },
+ "udevadm|--attribute-walk": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm (udev 252)",
+  "verdict": "filled whole"
+ },
+ "udevadm|--children-max": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm (udev 252)",
+  "verdict": "filled whole"
+ },
+ "udevadm|--cleanup-db": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm (udev 252)",
+  "verdict": "filled whole"
+ },
+ "udevadm|--device-id-of-file": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm (udev 252)",
+  "verdict": "filled whole"
+ },
+ "udevadm|--dry-run": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm (udev 252)",
+  "verdict": "filled whole"
+ },
+ "udevadm|--exit-if-exists": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm (udev 252)",
+  "verdict": "filled whole"
+ },
+ "udevadm|--export": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm (udev 252)",
+  "verdict": "filled whole"
+ },
+ "udevadm|--export-db": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm (udev 252)",
+  "verdict": "filled whole"
+ },
+ "udevadm|--export-prefix": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm (udev 252)",
+  "verdict": "filled whole"
+ },
+ "udevadm|--help": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm (udev 252)",
+  "verdict": "filled whole"
+ },
+ "udevadm|--name": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm (udev 252)",
+  "verdict": "filled whole"
+ },
+ "udevadm|--name-match": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm (udev 252)",
+  "verdict": "filled whole"
+ },
+ "udevadm|--no-pager": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm (udev 252)",
+  "verdict": "filled whole"
+ },
+ "udevadm|--parent-match": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm (udev 252)",
+  "verdict": "filled whole"
+ },
+ "udevadm|--path": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm (udev 252)",
+  "verdict": "filled whole"
+ },
+ "udevadm|--ping": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm (udev 252)",
+  "verdict": "filled whole"
+ },
+ "udevadm|--property": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm (udev 252)",
+  "verdict": "filled whole"
+ },
+ "udevadm|--property-match": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm (udev 252)",
+  "verdict": "filled whole"
+ },
+ "udevadm|--query": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm (udev 252)",
+  "verdict": "filled whole"
+ },
+ "udevadm|--quiet": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm (udev 252)",
+  "verdict": "filled whole"
+ },
+ "udevadm|--reload": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm (udev 252)",
+  "verdict": "filled whole"
+ },
+ "udevadm|--resolve-names": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm (udev 252)",
+  "verdict": "filled whole"
+ },
+ "udevadm|--root": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm (udev 252)",
+  "verdict": "filled whole"
+ },
+ "udevadm|--settle": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm (udev 252)",
+  "verdict": "filled whole"
+ },
+ "udevadm|--start-exec-queue": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm (udev 252)",
+  "verdict": "filled whole"
+ },
+ "udevadm|--stop-exec-queue": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm (udev 252)",
+  "verdict": "filled whole"
+ },
+ "udevadm|--subsystem-match": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm (udev 252)",
+  "verdict": "filled whole"
+ },
+ "udevadm|--subsystem-nomatch": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm (udev 252)",
+  "verdict": "filled whole"
+ },
+ "udevadm|--sysname-match": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm (udev 252)",
+  "verdict": "filled whole"
+ },
+ "udevadm|--tag-match": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm (udev 252)",
+  "verdict": "filled whole"
+ },
+ "udevadm|--timeout": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm (udev 252)",
+  "verdict": "filled whole"
+ },
+ "udevadm|--type": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm (udev 252)",
+  "verdict": "filled whole"
+ },
+ "udevadm|--udev": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm (udev 252)",
+  "verdict": "filled whole"
+ },
+ "udevadm|--uuid": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm (udev 252)",
+  "verdict": "filled whole"
+ },
+ "udevadm|--wait-daemon": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm (udev 252)",
+  "verdict": "filled whole"
+ },
+ "udevadm|--wait-for-initialization": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm (udev 252)",
+  "verdict": "filled whole"
+ },
+ "unlzma|--stdout": {
+  "class": "flag-text",
+  "page": "not read - unlzma is absent from the build root",
+  "release": "none verified",
+  "verdict": "cut at the next entry's own flag; reads complete, source not confirmed"
+ },
+ "unlzma|-c": {
+  "class": "flag-text",
+  "page": "not read - unlzma is absent from the build root",
+  "release": "none verified",
+  "verdict": "cut at the next entry's own flag; reads complete, source not confirmed"
+ },
+ "unxz|--stdout": {
+  "class": "flag-text",
+  "page": "not read - unxz is absent from the build root",
+  "release": "none verified",
+  "verdict": "cut at the next entry's own flag; reads complete, source not confirmed"
+ },
+ "unxz|-c": {
+  "class": "flag-text",
+  "page": "not read - unxz is absent from the build root",
+  "release": "none verified",
+  "verdict": "cut at the next entry's own flag; reads complete, source not confirmed"
+ },
+ "update-java-alternatives|--jre": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/java-common/update-java-alternatives.8.en.html",
+  "release": "bookworm (java-common 2006)",
+  "verdict": "filled whole"
+ },
+ "update-java-alternatives|--jre-headless": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/java-common/update-java-alternatives.8.en.html",
+  "release": "bookworm (java-common 2006)",
+  "verdict": "filled whole"
+ },
+ "update-java-alternatives|--plugin": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/java-common/update-java-alternatives.8.en.html",
+  "release": "bookworm (java-common 2006)",
+  "verdict": "filled whole"
+ },
+ "update-language-dat|--quiet": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "update-language-dat|-q": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "update-language-def|--quiet": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "update-language-def|-q": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "update-language-lua|--quiet": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "update-language-lua|-q": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "update-language|--quiet": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "update-language|-q": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "updmap-sys|--showoptions": {
+  "class": "man-page",
+  "page": "manpages.debian.org/trixie/texlive-base/updmap.1.en.html",
+  "release": "Debian trixie (texlive-base)",
+  "verdict": "trimmed to its own entry - had carried --setoption"
+ },
+ "updmap-user|--showoptions": {
+  "class": "man-page",
+  "page": "manpages.debian.org/trixie/texlive-base/updmap.1.en.html",
+  "release": "Debian trixie (texlive-base)",
+  "verdict": "trimmed to its own entry - had carried --setoption"
+ },
+ "updmap|--showoptions": {
+  "class": "man-page",
+  "page": "manpages.debian.org/trixie/texlive-base/updmap.1.en.html",
+  "release": "Debian trixie (texlive-base)",
+  "verdict": "trimmed to its own entry - had carried --setoption"
+ },
+ "vacuumdb|--analyze-in-stages": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "whatis|--sections": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "whatis|-s": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "x86_64-linux-gnu-nm|--unicode": {
+  "class": "man-page",
+  "page": "manpages.debian.org/trixie/binutils-common/nm.1.en.html",
+  "release": "Debian trixie (binutils-common)",
+  "verdict": "filled whole; same page as nm"
+ },
+ "x86_64-linux-gnu-strings|--unicode": {
+  "class": "man-page",
+  "page": "manpages.debian.org/trixie/binutils-common/strings.1.en.html",
+  "release": "Debian trixie (binutils-common)",
+  "verdict": "filled whole; same page as strings"
+ },
+ "x86_64-linux-gnu-strings|-U": {
+  "class": "man-page",
+  "page": "manpages.debian.org/trixie/binutils-common/strings.1.en.html",
+  "release": "Debian trixie (binutils-common)",
+  "verdict": "unglued from the -s row"
+ },
+ "xcursorgen|--version": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "xcursorgen|-V": {
+  "class": "flag-text",
+  "page": "not read - the row's own text, cut at the next entry's flag",
+  "release": "none verified",
+  "verdict": "cut back to its own entry - had carried -?, --help"
+ },
+ "xfce4-popup-places|--help": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/xfce4-places-plugin/xfce4-popup-places.1.en.html",
+  "release": "bookworm (xfce4-places-plugin 2019)",
+  "verdict": "filled whole"
+ },
+ "xfce4-popup-places|--pointer": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/xfce4-places-plugin/xfce4-popup-places.1.en.html",
+  "release": "bookworm (xfce4-places-plugin 2019)",
+  "verdict": "filled whole"
+ },
+ "xfce4-popup-places|--version": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/xfce4-places-plugin/xfce4-popup-places.1.en.html",
+  "release": "bookworm (xfce4-places-plugin 2019)",
+  "verdict": "filled whole"
+ },
+ "xfce4-popup-places|-V": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/xfce4-places-plugin/xfce4-popup-places.1.en.html",
+  "release": "bookworm (xfce4-places-plugin 2019)",
+  "verdict": "filled whole"
+ },
+ "xfce4-popup-places|-h": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/xfce4-places-plugin/xfce4-popup-places.1.en.html",
+  "release": "bookworm (xfce4-places-plugin 2019)",
+  "verdict": "filled whole"
+ },
+ "xfce4-popup-places|-p": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/xfce4-places-plugin/xfce4-popup-places.1.en.html",
+  "release": "bookworm (xfce4-places-plugin 2019)",
+  "verdict": "filled whole"
+ },
+ "xfce4-popup-whiskermenu|--help": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/xfce4-whiskermenu-plugin/xfce4-popup-whiskermenu.1.en.html",
+  "release": "bookworm (xfce4-whiskermenu-plugin 2013)",
+  "verdict": "filled whole"
+ },
+ "xfce4-popup-whiskermenu|--pointer": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/xfce4-whiskermenu-plugin/xfce4-popup-whiskermenu.1.en.html",
+  "release": "bookworm (xfce4-whiskermenu-plugin 2013)",
+  "verdict": "filled whole"
+ },
+ "xfce4-popup-whiskermenu|--version": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/xfce4-whiskermenu-plugin/xfce4-popup-whiskermenu.1.en.html",
+  "release": "bookworm (xfce4-whiskermenu-plugin 2013)",
+  "verdict": "filled whole"
+ },
+ "xfce4-popup-whiskermenu|-V": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/xfce4-whiskermenu-plugin/xfce4-popup-whiskermenu.1.en.html",
+  "release": "bookworm (xfce4-whiskermenu-plugin 2013)",
+  "verdict": "filled whole"
+ },
+ "xfce4-popup-whiskermenu|-h": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/xfce4-whiskermenu-plugin/xfce4-popup-whiskermenu.1.en.html",
+  "release": "bookworm (xfce4-whiskermenu-plugin 2013)",
+  "verdict": "filled whole"
+ },
+ "xfce4-popup-whiskermenu|-p": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/xfce4-whiskermenu-plugin/xfce4-popup-whiskermenu.1.en.html",
+  "release": "bookworm (xfce4-whiskermenu-plugin 2013)",
+  "verdict": "filled whole"
+ },
+ "xzcat|--stdout": {
+  "class": "flag-text",
+  "page": "not read - xzcat is absent from the build root",
+  "release": "none verified",
+  "verdict": "cut at the next entry's own flag; reads complete, source not confirmed"
+ },
+ "xzcat|-c": {
+  "class": "flag-text",
+  "page": "not read - xzcat is absent from the build root",
+  "release": "none verified",
+  "verdict": "cut at the next entry's own flag; reads complete, source not confirmed"
+ },
+ "xz|--stdout": {
+  "class": "flag-text",
+  "page": "not read - xz is absent from the build root",
+  "release": "none verified",
+  "verdict": "cut at the next entry's own flag; reads complete, source not confirmed"
+ },
+ "xz|-c": {
+  "class": "flag-text",
+  "page": "not read - xz is absent from the build root",
+  "release": "none verified",
+  "verdict": "cut at the next entry's own flag; reads complete, source not confirmed"
+ },
+ "yt-dlp|--cookies": {
+  "class": "man-page",
+  "page": "yt-dlp README options list",
+  "release": "already fetched this session",
+  "verdict": "verified complete, row unchanged"
+ },
+ "libreoffice|--nstemporarydirectory": {
+  "class": "tool-help",
+  "page": "/usr/bin/libreoffice --help",
+  "release": "build root",
+  "verdict": "filled whole (1.21.196, tool-help)"
+ },
+ "lobase|--nstemporarydirectory": {
+  "class": "tool-help",
+  "page": "/usr/bin/lobase --help",
+  "release": "build root",
+  "verdict": "filled whole (1.21.196, tool-help)"
+ },
+ "localc|--nstemporarydirectory": {
+  "class": "tool-help",
+  "page": "/usr/bin/localc --help",
+  "release": "build root",
+  "verdict": "filled whole (1.21.196, tool-help)"
+ },
+ "lodraw|--nstemporarydirectory": {
+  "class": "tool-help",
+  "page": "/usr/bin/lodraw --help",
+  "release": "build root",
+  "verdict": "filled whole (1.21.196, tool-help)"
+ },
+ "loffice|--nstemporarydirectory": {
+  "class": "tool-help",
+  "page": "/usr/bin/loffice --help",
+  "release": "build root",
+  "verdict": "filled whole (1.21.196, tool-help)"
+ },
+ "lofromtemplate|--nstemporarydirectory": {
+  "class": "tool-help",
+  "page": "/usr/bin/lofromtemplate --help",
+  "release": "build root",
+  "verdict": "filled whole (1.21.196, tool-help)"
+ },
+ "loimpress|--nstemporarydirectory": {
+  "class": "tool-help",
+  "page": "/usr/bin/loimpress --help",
+  "release": "build root",
+  "verdict": "filled whole (1.21.196, tool-help)"
+ },
+ "lomath|--nstemporarydirectory": {
+  "class": "tool-help",
+  "page": "/usr/bin/lomath --help",
+  "release": "build root",
+  "verdict": "filled whole (1.21.196, tool-help)"
+ },
+ "loweb|--nstemporarydirectory": {
+  "class": "tool-help",
+  "page": "/usr/bin/loweb --help",
+  "release": "build root",
+  "verdict": "filled whole (1.21.196, tool-help)"
+ },
+ "lowriter|--nstemporarydirectory": {
+  "class": "tool-help",
+  "page": "/usr/bin/lowriter --help",
+  "release": "build root",
+  "verdict": "filled whole (1.21.196, tool-help)"
+ },
+ "qpdf|--completion-bash": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/qpdf/qpdf.1.en.html",
+  "release": "bookworm",
+  "verdict": "filled whole (1.21.196, man-page)"
+ },
+ "readlink|--quiet": {
+  "class": "tool-help",
+  "page": "/usr/bin/readlink --help",
+  "release": "build root",
+  "verdict": "filled whole (1.21.196, tool-help (same entry as -s, --silent))"
+ },
+ "readlink|-q": {
+  "class": "tool-help",
+  "page": "/usr/bin/readlink --help",
+  "release": "build root",
+  "verdict": "filled whole (1.21.196, tool-help (same entry as -s, --silent))"
+ },
+ "sftp|-4": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/sftp/sftp.1.en.html",
+  "release": "bookworm",
+  "verdict": "filled whole (1.21.196, man-page)"
+ },
+ "sftp|-6": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/sftp/sftp.1.en.html",
+  "release": "bookworm",
+  "verdict": "filled whole (1.21.196, man-page)"
+ },
+ "soffice|--nstemporarydirectory": {
+  "class": "tool-help",
+  "page": "/usr/bin/soffice --help",
+  "release": "build root",
+  "verdict": "filled whole (1.21.196, tool-help)"
+ },
+ "tsc|--all": {
+  "class": "tool-help",
+  "page": "/usr/bin/tsc --help",
+  "release": "build root",
+  "verdict": "filled whole (1.21.196, tool-help)"
+ },
+ "tsc|--build": {
+  "class": "tool-help",
+  "page": "/usr/bin/tsc --help",
+  "release": "build root",
+  "verdict": "filled whole (1.21.196, tool-help)"
+ },
+ "tsc|--checkJs": {
+  "class": "tool-help",
+  "page": "/usr/bin/tsc --help",
+  "release": "build root",
+  "verdict": "filled whole (1.21.196, tool-help)"
+ },
+ "tsc|--declarationMap": {
+  "class": "tool-help",
+  "page": "/usr/bin/tsc --help",
+  "release": "build root",
+  "verdict": "filled whole (1.21.196, tool-help)"
+ },
+ "tsc|--emitDeclarationOnly": {
+  "class": "tool-help",
+  "page": "/usr/bin/tsc --help",
+  "release": "build root",
+  "verdict": "filled whole (1.21.196, tool-help)"
+ },
+ "tsc|--esModuleInterop": {
+  "class": "tool-help",
+  "page": "/usr/bin/tsc --help",
+  "release": "build root",
+  "verdict": "filled whole (1.21.196, tool-help)"
+ },
+ "tsc|--ignoreConfig": {
+  "class": "tool-help",
+  "page": "/usr/bin/tsc --help",
+  "release": "build root",
+  "verdict": "filled whole (1.21.196, tool-help)"
+ },
+ "tsc|--showConfig": {
+  "class": "tool-help",
+  "page": "/usr/bin/tsc --help",
+  "release": "build root",
+  "verdict": "filled whole (1.21.196, tool-help)"
+ },
+ "tsc|--strict": {
+  "class": "tool-help",
+  "page": "/usr/bin/tsc --help",
+  "release": "build root",
+  "verdict": "filled whole (1.21.196, tool-help)"
+ },
+ "tsc|-b": {
+  "class": "tool-help",
+  "page": "/usr/bin/tsc --help",
+  "release": "build root",
+  "verdict": "filled whole (1.21.196, tool-help)"
+ },
+ "udevadm|--debug": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm",
+  "verdict": "filled whole (1.21.196, man-page)"
+ },
+ "udevadm|--exit": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm",
+  "verdict": "filled whole (1.21.196, man-page)"
+ },
+ "udevadm|--kernel": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm",
+  "verdict": "filled whole (1.21.196, man-page)"
+ },
+ "udevadm|--verbose": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm",
+  "verdict": "filled whole (1.21.196, man-page)"
+ },
+ "udevadm|--version": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/udev/udevadm.8.en.html",
+  "release": "bookworm",
+  "verdict": "filled whole (1.21.196, man-page)"
+ },
+ "zegrep|--exclude": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/grep/grep.1.en.html",
+  "release": "bookworm",
+  "verdict": "filled whole (1.21.196, man-page)"
+ },
+ "zegrep|--exclude-dir": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/grep/grep.1.en.html",
+  "release": "bookworm",
+  "verdict": "filled whole (1.21.196, man-page)"
+ },
+ "zegrep|--exclude-from": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/grep/grep.1.en.html",
+  "release": "bookworm",
+  "verdict": "filled whole (1.21.196, man-page)"
+ },
+ "zegrep|--include": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/grep/grep.1.en.html",
+  "release": "bookworm",
+  "verdict": "filled whole (1.21.196, man-page)"
+ },
+ "zegrep|--null": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/grep/grep.1.en.html",
+  "release": "bookworm",
+  "verdict": "filled whole (1.21.196, man-page)"
+ },
+ "zegrep|-Z": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/grep/grep.1.en.html",
+  "release": "bookworm",
+  "verdict": "filled whole (1.21.196, man-page)"
+ },
+ "zfgrep|--exclude": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/grep/grep.1.en.html",
+  "release": "bookworm",
+  "verdict": "filled whole (1.21.196, man-page)"
+ },
+ "zfgrep|--exclude-dir": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/grep/grep.1.en.html",
+  "release": "bookworm",
+  "verdict": "filled whole (1.21.196, man-page)"
+ },
+ "zfgrep|--exclude-from": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/grep/grep.1.en.html",
+  "release": "bookworm",
+  "verdict": "filled whole (1.21.196, man-page)"
+ },
+ "zfgrep|--include": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/grep/grep.1.en.html",
+  "release": "bookworm",
+  "verdict": "filled whole (1.21.196, man-page)"
+ },
+ "zfgrep|--null": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/grep/grep.1.en.html",
+  "release": "bookworm",
+  "verdict": "filled whole (1.21.196, man-page)"
+ },
+ "zfgrep|-Z": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/grep/grep.1.en.html",
+  "release": "bookworm",
+  "verdict": "filled whole (1.21.196, man-page)"
+ },
+ "zgrep|--exclude": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/grep/grep.1.en.html",
+  "release": "bookworm",
+  "verdict": "filled whole (1.21.196, man-page)"
+ },
+ "zgrep|--exclude-dir": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/grep/grep.1.en.html",
+  "release": "bookworm",
+  "verdict": "filled whole (1.21.196, man-page)"
+ },
+ "zgrep|--exclude-from": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/grep/grep.1.en.html",
+  "release": "bookworm",
+  "verdict": "filled whole (1.21.196, man-page)"
+ },
+ "zgrep|--include": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/grep/grep.1.en.html",
+  "release": "bookworm",
+  "verdict": "filled whole (1.21.196, man-page)"
+ },
+ "zgrep|--null": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/grep/grep.1.en.html",
+  "release": "bookworm",
+  "verdict": "filled whole (1.21.196, man-page)"
+ },
+ "zgrep|-Z": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/grep/grep.1.en.html",
+  "release": "bookworm",
+  "verdict": "filled whole (1.21.196, man-page)"
+ },
+ "bash|--debug": {
+  "class": "no-source",
+  "page": "none",
+  "release": "none",
+  "verdict": "OPEN, no text anywhere: bash.1 (bullseye 5.1, bookworm 5.2 and trixie) has no entry for --debug or --pretty-print, and `bash --help` lists both with no text; both flags are accepted by the binary, so the row stays with no description rather than an invented one"
+ },
+ "bash|--init-file": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/bash/bash.1.en.html",
+  "release": "bookworm",
+  "verdict": "filled whole (1.21.198, page entry; the table parser had dropped the sentence)"
+ },
+ "bash|--pretty-print": {
+  "class": "no-source",
+  "page": "none",
+  "release": "none",
+  "verdict": "OPEN, no text anywhere: bash.1 (bullseye 5.1, bookworm 5.2 and trixie) has no entry for --debug or --pretty-print, and `bash --help` lists both with no text; both flags are accepted by the binary, so the row stays with no description rather than an invented one"
+ },
+ "devlink|--Netns": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/iproute2/devlink.8.en.html",
+  "release": "bookworm",
+  "verdict": "filled whole (1.21.198, the page writes this long option as -Netns)"
+ },
+ "devlink|--batch": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/iproute2/devlink.8.en.html",
+  "release": "bookworm",
+  "verdict": "filled whole (1.21.198, the page writes this long option as -batch)"
+ },
+ "devlink|--force": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/iproute2/devlink.8.en.html",
+  "release": "bookworm",
+  "verdict": "filled whole (1.21.198, the page writes this option as -force)"
+ },
+ "gdbus|--i": {
+  "class": "no-source",
+  "page": "none",
+  "release": "none",
+  "verdict": "OPEN, no text anywhere: -i does not appear in gdbus.1 at all; --interactive appears in SYNOPSIS only and carries no sentence"
+ },
+ "gresource|--section": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/glib2.0-tools/gresource.1.en.html",
+  "release": "bookworm",
+  "verdict": "filled whole (1.21.198, DESCRIPTION, not an option table)"
+ },
+ "gsettings|--print-paths": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/glib2.0-tools/gsettings.1.en.html",
+  "release": "bookworm",
+  "verdict": "filled whole (1.21.198, under the list-schemas command)"
+ },
+ "gsettings|--schemadir": {
+  "class": "experiment",
+  "page": "measured: glib-compile-schemas /tmp/sc, then `gsettings --schemadir /tmp/sc list-schemas` lists the schema and the same command without --schemadir does not",
+  "release": "build machine",
+  "verdict": "filled whole (1.21.199, run on the build machine (gsettings 2.80))"
+ },
+ "rbash|--debug": {
+  "class": "no-source",
+  "page": "none",
+  "release": "none",
+  "verdict": "OPEN, no text anywhere: same page as bash; rbash is bash under another name"
+ },
+ "rbash|--init-file": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/bash/bash.1.en.html",
+  "release": "bookworm",
+  "verdict": "filled whole (1.21.198, same page as bash)"
+ },
+ "rbash|--pretty-print": {
+  "class": "no-source",
+  "page": "none",
+  "release": "none",
+  "verdict": "OPEN, no text anywhere: same page as bash; rbash is bash under another name"
+ },
+ "udevadm|--full": {
+  "class": "no-source",
+  "page": "none",
+  "release": "none",
+  "verdict": "OPEN, no text anywhere: udevadm.8 (bookworm and trixie) does not carry --full, --log-priority, --no-legend or --plain anywhere, and udevadm --help prints them with no text"
+ },
+ "udevadm|--log-priority": {
+  "class": "no-source",
+  "page": "none",
+  "release": "none",
+  "verdict": "OPEN, no text anywhere: udevadm.8 (bookworm and trixie) does not carry --full, --log-priority, --no-legend or --plain anywhere, and udevadm --help prints them with no text"
+ },
+ "udevadm|--no-legend": {
+  "class": "no-source",
+  "page": "none",
+  "release": "none",
+  "verdict": "OPEN, no text anywhere: udevadm.8 (bookworm and trixie) does not carry --full, --log-priority, --no-legend or --plain anywhere, and udevadm --help prints them with no text"
+ },
+ "udevadm|--plain": {
+  "class": "no-source",
+  "page": "none",
+  "release": "none",
+  "verdict": "OPEN, no text anywhere: udevadm.8 (bookworm and trixie) does not carry --full, --log-priority, --no-legend or --plain anywhere, and udevadm --help prints them with no text"
+ },
+ "udisksctl|--i": {
+  "class": "no-source",
+  "page": "none",
+  "release": "none",
+  "verdict": "OPEN, no text anywhere: -i is not in udisksctl.1 (its COMMON OPTIONS documents only --no-user-interaction), and udisksctl --help prints it with no text"
+ },
+ "update-java-alternatives|--auto": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/java-common/update-java-alternatives.8.en.html",
+  "release": "bookworm",
+  "verdict": "filled whole (1.21.198, OPTIONS section)"
+ },
+ "update-java-alternatives|--help": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/java-common/update-java-alternatives.8.en.html",
+  "release": "bookworm",
+  "verdict": "filled whole (1.21.198, OPTIONS section)"
+ },
+ "update-java-alternatives|--list": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/java-common/update-java-alternatives.8.en.html",
+  "release": "bookworm",
+  "verdict": "filled whole (1.21.198, OPTIONS section)"
+ },
+ "update-java-alternatives|--set": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/java-common/update-java-alternatives.8.en.html",
+  "release": "bookworm",
+  "verdict": "filled whole (1.21.198, OPTIONS section)"
+ },
+ "update-java-alternatives|--verbose": {
+  "class": "man-page",
+  "page": "https://manpages.debian.org/bookworm/java-common/update-java-alternatives.8.en.html",
+  "release": "bookworm",
+  "verdict": "filled whole (1.21.198, OPTIONS section)"
+ },
+ "xfce4-popup-applicationsmenu|-p": {
+  "class": "man-page",
+  "page": "http://deb.debian.org/debian/pool/main/x/xfce4-panel/xfce4-panel_4.20.8.orig.tar.bz2 -> po/xfce4-panel.pot",
+  "release": "xfce4-panel 4.20.8",
+  "verdict": "filled whole (1.21.199, msgid of the tool's own po file, plugins/applicationsmenu/xfce4-popup-applicationsmenu.sh:31-33)"
+ },
+ "xfce4-popup-applicationsmenu|--pointer": {
+  "class": "man-page",
+  "page": "http://deb.debian.org/debian/pool/main/x/xfce4-panel/xfce4-panel_4.20.8.orig.tar.bz2 -> po/xfce4-panel.pot",
+  "release": "xfce4-panel 4.20.8",
+  "verdict": "filled whole (1.21.199, msgid of the tool's own po file, plugins/applicationsmenu/xfce4-popup-applicationsmenu.sh:31-33)"
+ },
+ "xfce4-popup-applicationsmenu|-h": {
+  "class": "man-page",
+  "page": "http://deb.debian.org/debian/pool/main/x/xfce4-panel/xfce4-panel_4.20.8.orig.tar.bz2 -> po/xfce4-panel.pot",
+  "release": "xfce4-panel 4.20.8",
+  "verdict": "filled whole (1.21.199, msgid of the tool's own po file, plugins/applicationsmenu/xfce4-popup-applicationsmenu.sh:31-33)"
+ },
+ "xfce4-popup-applicationsmenu|--help": {
+  "class": "man-page",
+  "page": "http://deb.debian.org/debian/pool/main/x/xfce4-panel/xfce4-panel_4.20.8.orig.tar.bz2 -> po/xfce4-panel.pot",
+  "release": "xfce4-panel 4.20.8",
+  "verdict": "filled whole (1.21.199, msgid of the tool's own po file, plugins/applicationsmenu/xfce4-popup-applicationsmenu.sh:31-33)"
+ },
+ "xfce4-popup-applicationsmenu|-V": {
+  "class": "man-page",
+  "page": "http://deb.debian.org/debian/pool/main/x/xfce4-panel/xfce4-panel_4.20.8.orig.tar.bz2 -> po/xfce4-panel.pot",
+  "release": "xfce4-panel 4.20.8",
+  "verdict": "filled whole (1.21.199, msgid of the tool's own po file, plugins/applicationsmenu/xfce4-popup-applicationsmenu.sh:31-33)"
+ },
+ "xfce4-popup-applicationsmenu|--version": {
+  "class": "man-page",
+  "page": "http://deb.debian.org/debian/pool/main/x/xfce4-panel/xfce4-panel_4.20.8.orig.tar.bz2 -> po/xfce4-panel.pot",
+  "release": "xfce4-panel 4.20.8",
+  "verdict": "filled whole (1.21.199, msgid of the tool's own po file, plugins/applicationsmenu/xfce4-popup-applicationsmenu.sh:31-33)"
+ },
+ "xfce4-popup-directorymenu|-p": {
+  "class": "man-page",
+  "page": "http://deb.debian.org/debian/pool/main/x/xfce4-panel/xfce4-panel_4.20.8.orig.tar.bz2 -> po/xfce4-panel.pot",
+  "release": "xfce4-panel 4.20.8",
+  "verdict": "filled whole (1.21.199, msgid of the tool's own po file, plugins/directorymenu/xfce4-popup-directorymenu.sh:31-33)"
+ },
+ "xfce4-popup-directorymenu|--pointer": {
+  "class": "man-page",
+  "page": "http://deb.debian.org/debian/pool/main/x/xfce4-panel/xfce4-panel_4.20.8.orig.tar.bz2 -> po/xfce4-panel.pot",
+  "release": "xfce4-panel 4.20.8",
+  "verdict": "filled whole (1.21.199, msgid of the tool's own po file, plugins/directorymenu/xfce4-popup-directorymenu.sh:31-33)"
+ },
+ "xfce4-popup-directorymenu|-h": {
+  "class": "man-page",
+  "page": "http://deb.debian.org/debian/pool/main/x/xfce4-panel/xfce4-panel_4.20.8.orig.tar.bz2 -> po/xfce4-panel.pot",
+  "release": "xfce4-panel 4.20.8",
+  "verdict": "filled whole (1.21.199, msgid of the tool's own po file, plugins/directorymenu/xfce4-popup-directorymenu.sh:31-33)"
+ },
+ "xfce4-popup-directorymenu|--help": {
+  "class": "man-page",
+  "page": "http://deb.debian.org/debian/pool/main/x/xfce4-panel/xfce4-panel_4.20.8.orig.tar.bz2 -> po/xfce4-panel.pot",
+  "release": "xfce4-panel 4.20.8",
+  "verdict": "filled whole (1.21.199, msgid of the tool's own po file, plugins/directorymenu/xfce4-popup-directorymenu.sh:31-33)"
+ },
+ "xfce4-popup-directorymenu|-V": {
+  "class": "man-page",
+  "page": "http://deb.debian.org/debian/pool/main/x/xfce4-panel/xfce4-panel_4.20.8.orig.tar.bz2 -> po/xfce4-panel.pot",
+  "release": "xfce4-panel 4.20.8",
+  "verdict": "filled whole (1.21.199, msgid of the tool's own po file, plugins/directorymenu/xfce4-popup-directorymenu.sh:31-33)"
+ },
+ "xfce4-popup-directorymenu|--version": {
+  "class": "man-page",
+  "page": "http://deb.debian.org/debian/pool/main/x/xfce4-panel/xfce4-panel_4.20.8.orig.tar.bz2 -> po/xfce4-panel.pot",
+  "release": "xfce4-panel 4.20.8",
+  "verdict": "filled whole (1.21.199, msgid of the tool's own po file, plugins/directorymenu/xfce4-popup-directorymenu.sh:31-33)"
+ },
+ "xfce4-popup-windowmenu|-p": {
+  "class": "man-page",
+  "page": "http://deb.debian.org/debian/pool/main/x/xfce4-panel/xfce4-panel_4.20.8.orig.tar.bz2 -> po/xfce4-panel.pot",
+  "release": "xfce4-panel 4.20.8",
+  "verdict": "filled whole (1.21.199, msgid of the tool's own po file, plugins/windowmenu/xfce4-popup-windowmenu.sh:31-33)"
+ },
+ "xfce4-popup-windowmenu|--pointer": {
+  "class": "man-page",
+  "page": "http://deb.debian.org/debian/pool/main/x/xfce4-panel/xfce4-panel_4.20.8.orig.tar.bz2 -> po/xfce4-panel.pot",
+  "release": "xfce4-panel 4.20.8",
+  "verdict": "filled whole (1.21.199, msgid of the tool's own po file, plugins/windowmenu/xfce4-popup-windowmenu.sh:31-33)"
+ },
+ "xfce4-popup-windowmenu|-h": {
+  "class": "man-page",
+  "page": "http://deb.debian.org/debian/pool/main/x/xfce4-panel/xfce4-panel_4.20.8.orig.tar.bz2 -> po/xfce4-panel.pot",
+  "release": "xfce4-panel 4.20.8",
+  "verdict": "filled whole (1.21.199, msgid of the tool's own po file, plugins/windowmenu/xfce4-popup-windowmenu.sh:31-33)"
+ },
+ "xfce4-popup-windowmenu|--help": {
+  "class": "man-page",
+  "page": "http://deb.debian.org/debian/pool/main/x/xfce4-panel/xfce4-panel_4.20.8.orig.tar.bz2 -> po/xfce4-panel.pot",
+  "release": "xfce4-panel 4.20.8",
+  "verdict": "filled whole (1.21.199, msgid of the tool's own po file, plugins/windowmenu/xfce4-popup-windowmenu.sh:31-33)"
+ },
+ "xfce4-popup-windowmenu|-V": {
+  "class": "man-page",
+  "page": "http://deb.debian.org/debian/pool/main/x/xfce4-panel/xfce4-panel_4.20.8.orig.tar.bz2 -> po/xfce4-panel.pot",
+  "release": "xfce4-panel 4.20.8",
+  "verdict": "filled whole (1.21.199, msgid of the tool's own po file, plugins/windowmenu/xfce4-popup-windowmenu.sh:31-33)"
+ },
+ "xfce4-popup-windowmenu|--version": {
+  "class": "man-page",
+  "page": "http://deb.debian.org/debian/pool/main/x/xfce4-panel/xfce4-panel_4.20.8.orig.tar.bz2 -> po/xfce4-panel.pot",
+  "release": "xfce4-panel 4.20.8",
+  "verdict": "filled whole (1.21.199, msgid of the tool's own po file, plugins/windowmenu/xfce4-popup-windowmenu.sh:31-33)"
+ },
+ "yarn|--https-proxy": {
+  "class": "experiment",
+  "page": "measured: `yarn --https-proxy http://127.0.0.1:9 info lodash` reports a network problem while the same command without the flag returns the package",
+  "release": "build machine",
+  "verdict": "filled whole (1.21.199, run on the build machine (yarn 1.22.22))"
+ },
+ "yarn|--proxy": {
+  "class": "experiment",
+  "page": "measured: `yarn --proxy http://127.0.0.1:9 info lodash` fails at the proxy while the same command without the flag returns the package",
+  "release": "build machine",
+  "verdict": "filled whole (1.21.199, run on the build machine (yarn 1.22.22))"
+ },
+ "yarn|--strict-semver": {
+  "class": "no-source",
+  "page": "none",
+  "release": "none",
+  "verdict": "OPEN, no text anywhere: yarn --help prints --proxy, --https-proxy and --strict-semver with no text, and the classic install page (fetched today) does not mention any of the three"
+ },
+ "yarnpkg|--https-proxy": {
+  "class": "experiment",
+  "page": "measured: same binary as yarn",
+  "release": "build machine",
+  "verdict": "filled whole (1.21.199, run on the build machine (yarn 1.22.22))"
+ },
+ "yarnpkg|--proxy": {
+  "class": "experiment",
+  "page": "measured: same binary as yarn",
+  "release": "build machine",
+  "verdict": "filled whole (1.21.199, run on the build machine (yarn 1.22.22))"
+ },
+ "yarnpkg|--strict-semver": {
+  "class": "no-source",
+  "page": "none",
+  "release": "none",
+  "verdict": "OPEN, no text anywhere: same binary as yarn"
+ }
+}

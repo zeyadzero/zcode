@@ -33,6 +33,15 @@ CASES = [
     ("color_scheme", [], "Z Dark"),
     ("bg_dim", "a lot", 0),
     ("copy_on_select", "sure", False),
+    # row 17: a saved null is not a choice, for every key the row lists.
+    # 0.9.319/0.9.320 measured these against the real loader.
+    ("zmodem", None, True),
+    ("show_tabs", None, True),
+    ("language", None, "en"),
+    ("color_scheme", None, "Z Dark"),
+    ("font", None, "Monospace 11"),
+    ("bg_dim", None, 0),
+    ("close_on_exit", None, True),
 ]
 
 DRIVER = (

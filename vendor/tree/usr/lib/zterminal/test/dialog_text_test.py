@@ -47,6 +47,7 @@ ALLOWED = {
     "Close", "OK", "Cancel",
 }
 ALLOWED_PREFIX = ("gsettings ", "sudo ", "ssh ", "virsh ", "vmrun ", "vagrant ",
+                  "bash ",
                   "xdg-", "file://", "http://", "https://", "~/", "/", "-",
                   # the footer is the brand and the version, Latin by design:
                   # "Developed by Eng. Zeyad Hossam   .   v0.9.303"
@@ -60,7 +61,7 @@ ALLOWED_PREFIX = ("gsettings ", "sudo ", "ssh ", "virsh ", "vmrun ", "vagrant ",
 # still finishes.
 ACTIONS = ["main", "settings", "secrets", "ssh", "vms", "runbooks", "workspace",
            "sync", "palette", "tab-color", "rename-tab", "about",
-           "plugins", "shell-settings"]
+           "plugins", "shell-settings", "remote"]
 
 PER_DIALOG_TIMEOUT = 20          # seconds, per dialog process
 TOTAL_TIMEOUT = 40 * len(ACTIONS)  # the whole sweep, in seconds
@@ -89,6 +90,7 @@ def texts(w, out):
 
 
 KEYCHORD = re.compile(r"^(<[^>]+>)+[A-Za-z0-9]*$")
+PLUGINROW = re.compile(r"^[A-Za-z0-9_.\-]+ v[0-9][A-Za-z0-9_.\-]*$")
 PROMPT = re.compile(r"^[\w.-]+@[\w.-]+:.*[$#>]$")
 SWATCH = re.compile(r"^[\u25a0 ]*#[0-9a-fA-F]{3,8}$")
 BRANDV = re.compile(r"^zterminal\s+v?\d")
@@ -118,6 +120,8 @@ def allowed(s):
         return True
     if s in ALLOWED or s.startswith(ALLOWED_PREFIX):
         return True
+    if PLUGINROW.match(s):           # a plugin name with its version: data
+        return True
     if re.fullmatch(r"[0-9%.,:/ +-]+", s):
         return True
     if not LATIN.search(s):
@@ -144,6 +148,10 @@ def child(one):
             with open(cfg, encoding="utf-8") as f:
                 data = _json.load(f) or {}
         data["language"] = "ar"
+        # a disabled plugin shows its bare Latin name (no version), which this
+        # sweep would call an English line. That is config state left by an
+        # earlier run, not text the app got wrong, so start clean.
+        data["plugins_disabled"] = []
         with open(cfg, "w", encoding="utf-8") as f:
             _json.dump(data, f)
     except Exception as e:
@@ -191,6 +199,11 @@ def child(one):
             if one == "plugins":
                 d = ZT.PluginsDialog(app.win)
                 d.show_all()
+            elif one == "remote":
+                # 0.9.310: the remote-browse dialog (SFTP/FTP) is opened from
+                # the file panel, not from an app action, so the sweep never
+                # opened it - and its English placeholders shipped unseen.
+                app.filepanel._connect_remote(None)
             else:
                 app.activate_action(one, None)
         except Exception as e:

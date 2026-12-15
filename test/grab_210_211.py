@@ -26,7 +26,7 @@ while time.time() < deadline:
     app.processEvents()
     time.sleep(0.1)
     txt = t.view.toPlainText() if hasattr(t.view, "toPlainText") else ""
-    if "1.21.258" in txt and "0.9.309" in txt and "====" in txt:
+    if "1.21.272" in txt and "0.9.322" in txt and "====" in txt:
         break
 app.processEvents()
 pm = t.grab()

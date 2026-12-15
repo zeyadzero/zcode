@@ -5,5 +5,9 @@
 # file conflict on the same path.
 # 0325: the bundled prompt_toolkit (3.0.53, under ptk/) runs first, so the
 # UI does not depend on which prompt_toolkit the machine happens to have.
+# 1.21.259: python-pick chooses a 3.10+ interpreter, because that bundled
+# prompt_toolkit cannot be imported on 3.9 (RHEL 9's /usr/bin/python3).
+ZS_PY=$(/usr/lib/zeroshell/python-pick 2>/dev/null) || ZS_PY=
+[ -n "$ZS_PY" ] || ZS_PY=/usr/bin/python3
 PYTHONPATH="/usr/lib/zeroshell/ptk${PYTHONPATH:+:$PYTHONPATH}" \
-    exec /usr/bin/python3 -B /usr/lib/zeroshell/zeroshell.py "$@"
+    exec "$ZS_PY" -B /usr/lib/zeroshell/zeroshell.py "$@"

@@ -1,4 +1,6 @@
 #!/bin/sh
-# zterminal launcher - Develop By Zeyad Hossam
+# zterminal launcher - Developed by Eng. Zeyad Hossam
 # /usr/bin/zterminal is a symlink managed by update-alternatives.
-exec python3 -B /usr/lib/zterminal/zterminal.py "$@"
+# 0.9.322: the real launcher (Vte probe + interpreter choice) lives beside the
+# program, so this one only hands over to it.
+exec /usr/lib/zterminal/zterminal "$@"

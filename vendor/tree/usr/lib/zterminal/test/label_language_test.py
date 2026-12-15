@@ -27,7 +27,7 @@ ALLOWED = {
     "Close", "OK", "Cancel", "|||", "c>", "~", "-", "|",
 }
 ALLOWED_PREFIX = ("gsettings ", "sudo ", "ssh ", "virsh ", "vmrun ",
-                  "vagrant ", "xdg-", "file://", "http://", "https://")
+                  "vagrant ", "bash ", "xdg-", "file://", "http://", "https://")
 
 
 def is_allowed(s):

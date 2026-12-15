@@ -228,6 +228,12 @@ def main(deb):
 
 if __name__ == "__main__":
     if len(sys.argv) < 2:
-        print(__doc__)
-        sys.exit(2)
+        # A package cannot check itself: this test needs the .deb beside it,
+        # and inside an installed copy there is none. That is N/A, not a
+        # failure - `zterminal --self-test` reads a SKIP and never turns a
+        # healthy copy red. Run it as `packaging_test.py <deb>` from the build.
+        print("SKIP: no .deb path given - this test checks a package from the "
+              "outside; run it as packaging_test.py /path/to/zterminal_X.deb")
+        print("SKIP packaging_test")
+        sys.exit(0)
     sys.exit(main(sys.argv[1]))
