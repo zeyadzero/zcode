@@ -10,7 +10,7 @@ from PyQt5.QtWidgets import (
     QPushButton, QPlainTextEdit, QFileDialog, QTreeWidget, QTreeWidgetItem,
     QSplitter, QTableWidget, QTableWidgetItem, QHeaderView,
 )
-from .i18n import T, set_textT
+from .i18n import T, lines_ar, set_textT
 from . import icons
 from . import theme
 
@@ -140,7 +140,7 @@ class FileDiffPage(QWidget):
         added = sum(1 for t, _ in rows if t == "+ ")
         removed = sum(1 for t, _ in rows if t == "- ")
         same = sum(1 for t, _ in rows if t == "  ")
-        set_textT(self.status, "+%d / -%d / %d unchanged lines | +%d / -%d / %d سطر بدون تغيير" % (added, removed, same, added, removed, same))
+        set_textT(self.status, "+%d / -%d / %d unchanged lines | +%d / -%d / %s بدون تغيير" % (added, removed, same, added, removed, lines_ar(same)))
 
 
 class FolderDiffPage(QWidget):

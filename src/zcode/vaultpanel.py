@@ -10,14 +10,14 @@ from PyQt5.QtWidgets import (QApplication, QDialog, QDialogButtonBox,
                              QLineEdit, QMessageBox, QPushButton, QTableWidget,
                              QTableWidgetItem, QVBoxLayout, QWidget)
 
-from .i18n import T, set_textT, plural_pair
+from .i18n import T, items_ar, plural_pair, set_textT
 from .vaultstore import VaultStore, have_crypto
 from . import confirm
 
 def _count_pair(n):
     """'1 entry' / '2 entries', and the Arabic that goes with the number."""
     en = "%d %s" % (n, "entry" if n == 1 else "entries")
-    ar = "عنصر واحد" if n == 1 else "%d عناصر" % n  # arabic-lead-ok: composed as "مفتوحة، 3 عناصر"
+    ar = "%d %s" % (n, items_ar(n))  # arabic-lead-ok: composed as "مفتوحة، 3 عناصر"
     return en, ar
 
 

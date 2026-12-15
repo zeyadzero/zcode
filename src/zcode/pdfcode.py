@@ -14,7 +14,7 @@ from PyQt5.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QLabel, QLineE
                              QPlainTextEdit, QPushButton, QSpinBox, QSplitter, QListWidget,
                              QTabWidget, QTextBrowser, QVBoxLayout, QWidget)
 
-from .i18n import T, set_textT
+from .i18n import T, pages_ar, set_textT
 
 SAMPLE = """# Report
 
@@ -37,14 +37,7 @@ Written as Markdown, exported as a real PDF.
 def _pages(n):
     """English and Arabic number agreement for pages."""
     en = "%d %s" % (n, "page" if n == 1 else "pages")
-    if n == 1:
-        ar = "صفحة واحدة"
-    elif n == 2:
-        ar = "صفحتان"
-    elif 3 <= n <= 10:
-        ar = "%d صفحات" % n  # arabic-lead-ok: composed as "جاهز، 3 صفحات"
-    else:
-        ar = "%d صفحة" % n  # arabic-lead-ok: composed after a word
+    ar = "%d %s" % (n, pages_ar(n))  # arabic-lead-ok: composed as "جاهز، 3 صفحات"
     return en, ar
 
 
@@ -351,8 +344,8 @@ class PdfReadPage(QWidget):
             set_textT(self.status, "فشل الحفظ: %s | save failed: %s" % (e, e))
             return None
         from .savefeedback import saved
-        saved(self, path, note=T("نص %d صفحة | the text of %d pages"
-                                 % (len(parts), len(parts))))
+        saved(self, path, note=T("نص %s | the text of %d pages"
+                                 % (pages_ar(len(parts)), len(parts))))
         return path
 
     def goto_page(self):

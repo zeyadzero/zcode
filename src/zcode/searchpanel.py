@@ -2,7 +2,7 @@
 import os
 import subprocess
 from .hint import need, say
-from .i18n import T
+from .i18n import T, files_ar, sites_ar
 from . import confirm
 from PyQt5.QtCore import QThread, pyqtSignal, Qt
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLineEdit,
@@ -189,8 +189,8 @@ class SearchPanel(QWidget):
         from .danger import ask
         if not ask(self, "replace in files | استبدال في الملفات",
                    "%d occurrences in %d files under %s will be changed. The originals are copied to a backup folder first. | "
-                   "سيُغيَّر %d موضعًا في %d ملفًا داخل %s. تُنسخ الأصول إلى مجلد نسخ احتياطي أولًا."
-                   % (total, len(plan), root, total, len(plan), root)):
+                   "سيُغيَّر %s في %s داخل %s. تُنسخ الأصول إلى مجلد نسخ احتياطي أولًا."
+                   % (total, len(plan), root, sites_ar(total), files_ar(len(plan)), root)):
             return
         import time
         bdir = os.path.join(os.path.expanduser("~"), ".local", "share", "zcode", "replace-backup",

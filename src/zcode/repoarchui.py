@@ -10,7 +10,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLa
 
 from .erdcanvas import BOX_W, ErdScene, ErdView
 from .repoarch import scan_target
-from .i18n import T, set_textT
+from .i18n import T, files_ar, set_textT
 
 
 from .textdir import follow_content  # noqa: E402
@@ -176,15 +176,15 @@ class RepoArchPage(QWidget):
         np_txt = ", ".join("%s %d" % (k, v) for k, v in sorted(m["not_parsed"].items()))
         extra_ar = (" · ملفات غير مقروءة: %s" % np_txt) if np_txt else ""
         extra_en = (" · not parsed: %s" % np_txt) if np_txt else ""
-        cap_ar = (" · اتقرا %d ملف وسيب %d" % (m["files"], m["skipped"])) if m["skipped"] else ""
+        cap_ar = (" · اتقرا %s وسيب %d" % (files_ar(m["files"]), m["skipped"])) if m["skipped"] else ""
         cap_en = (" · %d files read, %d left out" % (m["files"], m["skipped"])) if m["skipped"] else ""
         # row 201: entry points are the modules nothing imports, said on the line
         ent = m.get("entry") or []
         ent_ar = (" · نقاط الدخول: %s" % " · ".join(ent[:4])) if ent else ""
         ent_en = (" · entry points: %s" % " · ".join(ent[:4])) if ent else ""
-        return ("%s: %d موديول · %d ملف · %d علاقة بين موديولات · %d استيراد جوّه الموديول · %d غير محلول%s%s%s | "
+        return ("%s: %d موديول · %s · %d علاقة بين موديولات · %d استيراد جوّه الموديول · %d غير محلول%s%s%s | "
                 "%s: %d modules · %d files · %d cross-module imports · %d inside a module · %d unresolved%s%s%s"
-                % (m["source"], len(m["modules"]), m["files"], len(m["edges"]), m["intra"],
+                % (m["source"], len(m["modules"]), files_ar(m["files"]), len(m["edges"]), m["intra"],
                    len(m["unresolved"]), extra_ar, cap_ar, ent_ar,
                    m["source"], len(m["modules"]), m["files"], len(m["edges"]), m["intra"],
                    len(m["unresolved"]), extra_en, cap_en, ent_en))

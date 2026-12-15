@@ -1365,6 +1365,31 @@ def items_ar(n):
     return plural_word(n, ("عنصر", "عنصران", "عناصر", "عنصرًا"))
 
 
+def files_ar(n):
+    """Counted files in Arabic."""
+    return plural_word(n, ("ملف", "ملفان", "ملفات", "ملفًا"))
+
+
+def pages_ar(n):
+    """Counted pages in Arabic."""
+    return plural_word(n, ("صفحة", "صفحتان", "صفحات", "صفحةً"))
+
+
+def cols_ar(n):
+    """Counted columns in Arabic."""
+    return plural_word(n, ("عمود", "عمودان", "أعمدة", "عمودًا"))
+
+
+def lines_ar(n):
+    """Counted lines in Arabic."""
+    return plural_word(n, ("سطر", "سطران", "أسطر", "سطرًا"))
+
+
+def sites_ar(n):
+    """Counted matches/places in Arabic."""
+    return plural_word(n, ("موضع", "موضعان", "مواضع", "موضعًا"))
+
+
 def plural_ar(n, forms, oblique=False):
     """The full Arabic phrase for a count: '1 ملف', 'ملفان', '3 ملفات', '11 ملفًا'.
     oblique=True gives the dual after a preposition (في ملفين)."""

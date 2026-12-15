@@ -18,7 +18,7 @@ from PyQt5.QtWidgets import (QDialog, QFileDialog, QGraphicsEllipseItem, QGridLa
                              QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from .flowlayout import FlowLayout
-from .i18n import T, set_textT, fill as _fill
+from .i18n import T, cols_ar, fill as _fill, lines_ar, pages_ar, set_textT
 from .localhistory import HistoryStore
 from .mdvault import Vault, split_frontmatter
 from . import ztrash
@@ -885,8 +885,8 @@ class VaultPage(QWidget):
             setup, _b = self.page_setup()
             set_textT(self.status,
                       "the page as it will print: %s, %d page(s) - it redraws as you type | "
-                      "الورقة زي ما هتتطبع: %s، %d صفحة — وبتتحدّث وأنت بتكتب"
-                      % (setup["paper"], n, setup["paper"], n))
+                      "الورقة زي ما هتتطبع: %s، %s — وبتتحدّث وأنت بتكتب"
+                      % (setup["paper"], n, setup["paper"], pages_ar(n)))
         else:
             self.page_scroll.hide()
             self.page_lbl.setText("")
@@ -1312,9 +1312,9 @@ class VaultPage(QWidget):
             return ""
         from .savefeedback import saved
         saved(self, dest, status=self.status,
-              note=T("%s, %d page(s) | %s، %d صفحة"
+              note=T("%s, %d page(s) | %s، %s"
                      % (info.get("paper", "A4"), self.pageview.page_count(),
-                        info.get("paper", "A4"), self.pageview.page_count())),
+                        info.get("paper", "A4"), pages_ar(self.pageview.page_count()))),
               what=T("the page as PDF | الصفحة اتحفظت PDF"))
         return dest
 
@@ -1751,7 +1751,7 @@ class VaultPage(QWidget):
         if not shut:
             # a number is formatted into both sides before the language is picked: fill()
             # wraps its values in LRE/PDF, which %d cannot take
-            set_textT(self.status, "folded %d line(s) | اتقفل %d سطر" % (n, n))
+            set_textT(self.status, "folded %d line(s) | اتقفل %s" % (n, lines_ar(n)))
         else:
             set_textT(self.status, "opened | اتفك")
 
@@ -1802,8 +1802,8 @@ class VaultPage(QWidget):
         # four is where a row stops being readable on this pane; the rest is a page
         chosen = min(chosen, 4)
         if _pages.column_span(lines, start, chosen) is None:
-            set_textT(self.status, "not enough blocks for %d columns | مفيش بلوكات كفاية لـ%d عمود"
-                      % (chosen, chosen))
+            set_textT(self.status, "not enough blocks for %d columns | مفيش بلوكات كفاية لـ%s"
+                      % (chosen, cols_ar(chosen)))
             return
         vaultcols.set_group(data, self.current, anchor, chosen)
         vaultcols.save(self.vault.root, data)
@@ -1812,7 +1812,7 @@ class VaultPage(QWidget):
         else:
             self.render_preview()
         # the number is formatted into both sides before the language is picked
-        set_textT(self.status, "%d columns | %d أعمدة" % (chosen, chosen))
+        set_textT(self.status, "%d columns | %s" % (chosen, cols_ar(chosen)))
 
     def open_note(self, rel):
         self.current = rel
@@ -2275,9 +2275,9 @@ class VaultPage(QWidget):
         set_textT(self.status,
                   "read %d page(s) and %d characters into %s - the text and the page breaks "
                   "came across; columns, fonts, images and exact positions did not | "
-                  "قُرئت %d صفحة و%d حرف في %s — النص وفواصل الصفحات حُفظت، "
+                  "قُرئت %s و%d حرف في %s — النص وفواصل الصفحات حُفظت، "
                   "والأعمدة والخطوط والصور والمواضع لم تُحفظ"
-                  % (report["pages"], report["chars"], rel, report["pages"], report["chars"], rel))
+                  % (report["pages"], report["chars"], rel, pages_ar(report["pages"]), report["chars"], rel))
 
     def delete_note(self):
         """Move the note into the app trash (not os.remove), so it can be put back."""

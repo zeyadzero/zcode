@@ -103,11 +103,11 @@ class RangeDialog(QDialog):
 
     def __init__(self, parent, total, first, last):
         QDialog.__init__(self, parent)
-        from .i18n import T
+        from .i18n import T, lines_ar
         self.setWindowTitle(T("مدى الأسطر | lines to include"))
         lay = QVBoxLayout(self)
-        lay.addWidget(QLabel(T("الملف %d سطر — اختار من سطر لكام | the file has %d lines — pick a range"
-                               % (total, total))))
+        lay.addWidget(QLabel(T("الملف %s — اختار من سطر لكام | the file has %d lines — pick a range"
+                               % (lines_ar(total), total))))
         row = QHBoxLayout()
         row.addWidget(QLabel(T("من السطر | from line")))
         self.a = QSpinBox(); self.a.setRange(1, total); self.a.setValue(max(1, min(first, total)))

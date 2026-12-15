@@ -6,7 +6,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushBut
                              QLineEdit, QFileDialog, QTreeWidget, QTreeWidgetItem)
 from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QColor
-from .i18n import T
+from .i18n import T, files_ar
 
 RULES = [
     ("Dockerfile", re.compile(r"^FROM .*:latest", re.M), "HIGH", "صورة :latest — ثبت نسخة | pin a version"),
@@ -167,8 +167,8 @@ class SecurityScanPanel(QWidget):
 
         def poll():
             if th.is_alive():
-                set_textT(self.status, T("جارٍ المسح… %d ملف | scanning… %d file(s)"
-                                         % (holder.get("walked", 0), holder.get("walked", 0))))
+                set_textT(self.status, T("جارٍ المسح… %s | scanning… %d file(s)"
+                                         % (files_ar(holder.get("walked", 0)), holder.get("walked", 0))))
                 QTimer.singleShot(150, poll)
                 return
             if holder.get("err"):
@@ -192,9 +192,9 @@ class SecurityScanPanel(QWidget):
                  "vendored/bundled folders skipped (%d file(s))" % skipped)
         set_textT(self.status,
                   (T("found %d (%d high) in %d file(s) - checked: %s | "
-                     "تم العثور على %d (%d خطيرة) في %d ملف - المفحوص: %s"
-                     % (len(findings), n_high, checked, scope, len(findings), n_high, checked, scope))
+                     "تم العثور على %d (%d خطيرة) في %s - المفحوص: %s"
+                     % (len(findings), n_high, checked, scope, len(findings), n_high, files_ar(checked), scope))
                    if findings else
                    T("clean in %d file(s) - checked: %s. anything else in this folder was not looked at | "
-                     "نظيف في %d ملف - المفحوص: %s. أي شيء آخر في هذا المجلد لم يُفحص"
-                     % (checked, scope, checked, scope))))
+                     "نظيف في %s - المفحوص: %s. أي شيء آخر في هذا المجلد لم يُفحص"
+                     % (checked, scope, files_ar(checked), scope))))

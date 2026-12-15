@@ -17,7 +17,7 @@ from PyQt5.QtGui import (QPainter, QPen, QColor, QBrush, QFont, QPainterPath, QP
                          QIcon, QLinearGradient, QPixmap)
 from .netsim import Topology, Device, CLI, PORT_NAMES
 from .theme import ui
-from .i18n import T, set_textT
+from .i18n import T, items_ar, set_textT
 
 DEVICES = [
     ("router", "Router | راوتر", "#D8A03C"),
@@ -733,7 +733,7 @@ class NetLabPanel(QWidget):
         from .danger import ask
         if not ask(self, "delete from the topology | حذف من المخطط",
                    "%d selected item(s) will be removed from the topology and there is no undo. | "
-                   "سيُحذف %d عنصرًا محددًا من المخطط ولا رجوع بعدها." % (len(sel), len(sel))):
+                   "سيُحذف %s محددًا من المخطط ولا رجوع بعدها." % (len(sel), items_ar(len(sel)))):
             return
         self.status.setText(T("تم حذف %d | deleted %d" % (len(sel), len(sel))))
         for it in list(self.canvas._scene.selectedItems()):

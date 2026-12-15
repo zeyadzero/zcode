@@ -18,7 +18,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushBut
 from PyQt5.QtCore import Qt, QRect, QRectF, QPointF
 from .theme import ui
 from .hint import need, say
-from .i18n import T, set_textT
+from .i18n import T, cols_ar, items_ar, set_textT
 from PyQt5.QtGui import (QPainter, QPen, QColor, QBrush, QFont, QPainterPath,
                          QPolygonF, QImage, QPdfWriter, QPageSize)
 
@@ -1467,8 +1467,8 @@ class DrawPanel(QWidget):
             for k, n in enumerate(group):
                 n.setPos(QPointF(x0 + d * dx, (k - (len(group) - 1) / 2.0) * dy))
         self.canvas.grow_scene()
-        set_textT(self.status, "ترتيب تلقائي: %d عنصر في %d عمود | auto layout: %d items in %d columns"
-                  % (len(nodes), len(cols), len(nodes), len(cols)))
+        set_textT(self.status, "ترتيب تلقائي: %s في %s | auto layout: %d items in %d columns"
+                  % (items_ar(len(nodes)), cols_ar(len(cols)), len(nodes), len(cols)))
 
     def mind_map(self):
         """A radial map around the selected shape (row 41): its neighbours on the first
@@ -1531,7 +1531,7 @@ class DrawPanel(QWidget):
             placed[id(n)] = ang
             n.setPos(QPointF(cx + R2 * math.cos(ang), cy + R2 * math.sin(ang)))
         self.canvas.grow_scene()
-        set_textT(self.status, "خريطة ذهنية: %d عنصر حوالين المركز | mind map: %d shapes around the centre"
+        set_textT(self.status, "خريطة ذهنية: %s حوالين المركز | mind map: %d shapes around the centre"
                   % (len(placed) - 1, len(placed) - 1))
 
     # ---------- presentation (row 41) ----------

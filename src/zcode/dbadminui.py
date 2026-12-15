@@ -9,7 +9,7 @@ from PyQt5.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, QLa
 from PyQt5.QtCore import Qt
 
 from . import dbstudio, confirm
-from .i18n import pick, set_textT
+from .i18n import items_ar, pick, set_textT
 from .i18n import current_lang as _cur_lang
 from .i18n import T
 
@@ -529,7 +529,7 @@ class RestoreDialog(QDialog):
         except Exception as e:
             confirm.notice(self, "Restore | استعادة", "%s" % e)
             return
-        self.status.setText(T("✓ تم تنفيذ %d عنصر/أمر | restored %d statements/objects" % (n, n)))
+        self.status.setText(T("✓ تم تنفيذ %s | restored %d statements/objects" % (items_ar(n), n)))
 
 
 class RoutineEditDialog(QDialog):

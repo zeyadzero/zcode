@@ -16,7 +16,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushBut
                              QComboBox, QSpinBox, QTabWidget, QPlainTextEdit,
                              QMessageBox, QListWidget, QCheckBox)
 
-from .i18n import T, rows_ar, set_textT
+from .i18n import T, cols_ar, rows_ar, set_textT
 from .dbclient import DBPanel, DBBackend, load_conns, driver_missing
 from . import confirm
 
@@ -388,8 +388,8 @@ class FakeDataPage(QWidget):
             return
         self.table.setText(table)
         self.cols.setText(", ".join("%s:%s" % (c[0], c[1] or "text") for c in cols))
-        self.out.setPlainText(T("-- %d عمودًا من %s | -- %d columns read from %s"
-                                % (len(cols), table, len(cols), table)))
+        self.out.setPlainText(T("-- %s من %s | -- %d columns read from %s"
+                                % (cols_ar(len(cols)), table, len(cols), table)))
 
     def insert_rows(self):
         b = self._get_backends().get(self.conn.currentText())
