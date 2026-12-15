@@ -1380,6 +1380,19 @@ class MainWindow(HubHost, QMainWindow):
         st.sync()
         from PyQt5.QtWidgets import QApplication as _QA
         apply_language(self, self.lang, _QA.instance())
+        # 356: apply_language walks widgets, but a tree item's text is set once when the item
+        # is built, so the explorer's "Databases" node stayed in the old language for ever.
+        try:
+            from .i18n import T as _T
+            _ex = getattr(self, "explorer", None)
+            _conns = getattr(_ex, "conns", None) if _ex is not None else None
+            if _conns is not None and _conns.topLevelItemCount():
+                _conns.topLevelItem(0).setText(0, _T("Databases | قواعد البيانات"))
+            _dbp = getattr(self, "db_panel", None)
+            if _dbp is not None and hasattr(_dbp, "_reload"):
+                _dbp._reload()
+        except Exception:
+            pass
         self._apply_lang_extras()
         for i in range(self.tabs.count()):
             ed = self.tabs.widget(i)
