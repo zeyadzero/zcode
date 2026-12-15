@@ -52,7 +52,7 @@ jobs:
             libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xfixes0 gdb gcc \
             sqlite3 redis-server openssh-client scrot \
             xfwm4 xclip xdotool poppler-utils openssh-server lua5.4 openjdk-17-jdk mariadb-client \
-            python3-gi gir1.2-vte-2.91
+            python3-gi gir1.2-vte-2.91 python3-tk
           # The rest are not in apt on a stock runner. Each one is here because a named test
           # said so in run 49473280335: pwsh (smoke_3690_lint_gaps, smoke_3736_ps_debugger),
           # kubectl (test_rows_117_network_install), dotnet (smoke_3724_csharp_debugger).
