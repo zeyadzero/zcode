@@ -331,6 +331,15 @@ class PtyTerminal(QWidget):
 
     def _spawn_pty(self, argv, env):
         master, slave = pty.openpty()
+        # 3.92.40: a fresh pty is 0x0. The size was set after the fork, so the shell could
+        # read 0 rows on its first paint, draw "Window too small" and stay that way
+        # (measured on Rocky 9.9: the pane's real 153x8 was set a moment too late). The
+        # size goes on the slave before the child exists, so its first read is already right.
+        try:
+            fcntl.ioctl(slave, termios.TIOCSWINSZ,
+                        struct.pack("HHHH", max(3, self.view.rows), max(20, self.view.cols), 0, 0))
+        except Exception:
+            pass
         try:
             self.proc = subprocess.Popen(
                 argv, stdin=slave, stdout=slave, stderr=slave,
@@ -519,14 +528,29 @@ class PtyTerminal(QWidget):
         if getattr(self, "_pending_conpty", None) is not None:
             # A view that has never been laid out still reports the 80x24 default, so the
             # size is only real after the layout has run. Let it settle, then spawn.
-            from PyQt5.QtCore import QTimer
-            QTimer.singleShot(50, self._flush_pending_spawn)
+            self._arm_settle_timer()
+
+    def _arm_settle_timer(self):
+        """Spawn once the dock has stopped moving.
+
+        Measured on Rocky 9.9: the tab is created while the terminal dock is still being
+        laid out - the pane is ~384px for a moment, then ~58px, then its real ~156px. Any
+        single reading is a guess, so the spawn waits for the height to stop changing.
+        """
+        from PyQt5.QtCore import QTimer
+        t = getattr(self, "_settle_timer", None)
+        if t is None:
+            t = QTimer(self)
+            t.setSingleShot(True)
+            t.timeout.connect(self._flush_pending_spawn)
+            self._settle_timer = t
+        t.start(150)
 
     def _flush_pending_spawn(self):
         pend = getattr(self, "_pending_conpty", None)
         if pend is None or not self.view.isVisible():
             return
-        if self.height() <= 0 or self.view.rows < self.MIN_REAL_ROWS:
+        if not getattr(self.view, "_fitted", False) or self.height() <= 0 or self.view.rows < self.MIN_REAL_ROWS:
             self._term_log("still waiting: height=%r rows=%r" % (self.height(), self.view.rows))
             return
         self._pending_conpty = None
@@ -614,7 +638,8 @@ class PtyTerminal(QWidget):
                 pass
             return
         if self.master_fd is None:
-            self._flush_pending_spawn()
+            if getattr(self, "_pending_conpty", None) is not None:
+                self._arm_settle_timer()
             return
         cols, rows = self.view.cols, self.view.rows
         if (cols, rows) == self._last_size:

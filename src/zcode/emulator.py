@@ -247,6 +247,7 @@ class EmulatorView(QWidget):
         self._font = mono_font(10)
         self._metrics()
         self.cols, self.rows = 80, 24
+        self._fitted = False   # True once the widget has computed its own size at least once
         self.screen = EmuScreen(self.cols, self.rows)
         self.screen.write_process_input = lambda d: self.send.emit(d.encode("utf-8", "ignore"))
         self.stream = pyte.ByteStream(self.screen)
@@ -352,6 +353,7 @@ class EmulatorView(QWidget):
 
     # ----- geometry -----
     def _fit(self):
+        self._fitted = True
         cols = max(20, self.width() // self.cw)
         rows = max(3, self.height() // self.ch)
         if (cols, rows) != (self.cols, self.rows):
