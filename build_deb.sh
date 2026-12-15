@@ -1,4 +1,10 @@
 #!/bin/bash
+# THE PUBLISHED SHA COMES FROM A REBUILD ON A KNOWN COMMIT (owner, 15 Dec 22:07).
+# A package sitting in dist/ that was not produced by this script at a named commit is
+# deleted, not shipped: an old package in the distribution folder is worse than none,
+# because its sha256 can never be matched to a rebuild and the frames and tests that
+# were measured against it stop meaning anything. Run this script on the commit you
+# intend to ship, and publish the sha256 it prints together with the version line.
 set -e
 cd "$(dirname "$0")"
 python3 tools/bracket_lint.py || { echo "bracket lint failed"; exit 1; }
