@@ -2,7 +2,8 @@
 
 Run: xvfb-run -a -s "-screen 0 1400x900x24" python3 test/frame_rows_23.py
 """
-import os, socket, subprocess, sys, tempfile, time
+import os
+import shutil, socket, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
@@ -14,7 +15,20 @@ with open(os.path.join(home, ".bashrc"), "w") as f:
     f.write("export PS1='zeyad@zc:~/projects/shop-api$ '\ncd ~/projects/shop-api\n")
 
 PORT = 6397
-srv = subprocess.Popen(["/tmp/redisx/usr/bin/redis-server", "--port", str(PORT), "--save", "",
+def _redis_server():
+    for c in ("/tmp/redisx/usr/bin/redis-server", shutil.which("redis-server")):
+        if c and os.path.exists(c):
+            return c
+    try:
+        import redislite, os as _os
+        cand = _os.path.join(_os.path.dirname(redislite.__file__), "bin", "redis-server")
+        if _os.path.exists(cand):
+            return cand
+    except Exception:
+        pass
+    return "/tmp/redisx/usr/bin/redis-server"
+
+srv = subprocess.Popen([_redis_server(), "--port", str(PORT), "--save", "",
                         "--appendonly", "no", "--dir", tempfile.mkdtemp(prefix="f23-")],
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 for _ in range(100):
