@@ -297,6 +297,12 @@ class PluginManagerWidget(QWidget):
 
     def _enable(self, fn):
         self.errors = [e for e in self.errors if e[0] != fn]
+        # Enabling a plugin that is already enabled must not add its tabs a second time
+        # (row 330, measured 15 Dec 06:19: a second _enable() took the strip 60 -> 61 and left
+        # three "Demo plugin" tabs). The old code appended blindly; the tabs it added before
+        # are dropped first, which is the same undo the disable path uses.
+        if self.api.entries.get(fn):
+            self._tab_drop(fn)
         tabs, err = load_one(self.api, fn)
         if err:
             self.errors.append((fn, err))
