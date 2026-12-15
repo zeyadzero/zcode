@@ -51,6 +51,9 @@ def answer(text_capture):
     return go
 
 
+_TIMERS = []   # a QTimer with no Python reference is collected and never fires
+
+
 def arm(clicker, tries=40, every=100):
     """Keep trying to answer while the action runs: one shot at 300 ms missed dialogs
     that appear later, and a missed dialog hangs the whole test."""
@@ -64,6 +67,7 @@ def arm(clicker, tries=40, every=100):
             t.stop()
     t.timeout.connect(tick)
     t.start()
+    _TIMERS.append(t)
     return t
 
 # ---- file delete, the dialog answered Yes through its own button -----
