@@ -236,6 +236,8 @@ class EmulatorView(QWidget):
     send = pyqtSignal(bytes)          # bytes to write to the PTY
     resized = pyqtSignal(int, int)    # cols, rows
     zoom_request = pyqtSignal(int)
+    metrics_changed = pyqtSignal(int, int)   # cw, ch - the cell changed, so any height asked of
+                                             # the layout from the old cell has to be asked again
 
     def __init__(self, parent=None):
         self._font_cache = {}
@@ -269,9 +271,12 @@ class EmulatorView(QWidget):
     # ----- look -----
     def _metrics(self):
         fm = QFontMetrics(self._font)
+        old = (getattr(self, "cw", None), getattr(self, "ch", None))
         self.cw = max(1, fm.horizontalAdvance("M"))
         self.ch = max(1, fm.height())
         self.asc = fm.ascent()
+        if old != (None, None) and old != (self.cw, self.ch):
+            self.metrics_changed.emit(self.cw, self.ch)
 
     def setFont(self, f):
         self._font = f
@@ -354,8 +359,15 @@ class EmulatorView(QWidget):
     # ----- geometry -----
     def _fit(self):
         self._fitted = True
+        # Row 344: a widget taller than the dock that shows it still reports its own height, so
+        # the pty was told 34 rows while the user could see 10 and the last row (a full-screen
+        # program's status line) fell outside the window. Measure what is on screen.
+        h = self.height()
+        vis = self.visibleRegion().boundingRect().height()
+        if 0 < vis < h:
+            h = vis
         cols = max(20, self.width() // self.cw)
-        rows = max(3, self.height() // self.ch)
+        rows = max(3, h // self.ch)
         if (cols, rows) != (self.cols, self.rows):
             self.cols, self.rows = cols, rows
             self.screen.resize(rows, cols)

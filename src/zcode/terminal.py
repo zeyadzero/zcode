@@ -203,8 +203,14 @@ class PtyTerminal(QWidget):
             # is fully inside the pane (a 2px margin left it clipped at the window edge).
             # The height is asked of the dock too: a minimum on the view alone was honoured
             # by the layout but the dock still clipped the last row.
-            self.view.setMinimumHeight(self.MIN_SHELL_ROWS * self.view.ch + 10)
+            # 344: the minimum is set in _hold_dock_height, from the cell height read at that
+            # moment. Setting it here pinned 9 rows of a 63px placeholder cell (577px) and the
+            # page kept that minimum inside a 260px dock for the rest of the session.
             QTimer.singleShot(0, self._hold_dock_height)
+            # Row 344: the first call runs before the theme font reaches the view, so it read a
+            # 63px cell and pinned a 621px minimum on the dock; the pane stayed 583px tall inside
+            # a 260px dock for the rest of the session. Ask again whenever the cell changes.
+            self.view.metrics_changed.connect(lambda *_: self._hold_dock_height())
         self.view.resized.connect(lambda c, r: self._resize_pty())
         self.view.zoom_request.connect(self.zoom)
         lay.addWidget(self.view, 1)
@@ -374,17 +380,36 @@ class PtyTerminal(QWidget):
 
     def _hold_dock_height(self):
         """Ask the terminal dock for the rows the shell needs, not just the view."""
-        need = self.MIN_SHELL_ROWS * self.view.ch + 10
+        # 344: read the cell height live. `view.ch` can still be the pre-theme placeholder.
+        fm_h = self.view.fontMetrics().height()
+        ch = self.view.ch
+        if fm_h > 0 and abs(fm_h - ch) > 2:
+            ch = fm_h
+        need = self.MIN_SHELL_ROWS * ch + 10
+        if self.view.minimumHeight() != need:
+            self.view.setMinimumHeight(need)
         w = self.parentWidget()
         while w is not None and not hasattr(w, "shell_box"):
             w = w.parentWidget()
         if w is not None:
-            header = 0
-            lay = w.layout()
-            if lay is not None and lay.count():
-                first = lay.itemAt(0).widget() if hasattr(lay.itemAt(0), "widget") else None
-                header = first.sizeHint().height() if first is not None else 0
-            w.setMinimumHeight(need + max(header, 0) + 8)
+            # 344: the header is the tab bar's corner widget, not the first item of this layout -
+            # item 0 is the QTabWidget itself. Reading its sizeHint added the whole tab area to
+            # the minimum (9 rows + 450 + 8 = 621), so the pane stayed 583px tall inside a 260px
+            # dock: the pty got 34 rows, the user saw 10, and a full-screen program's status line
+            # was drawn outside the window.
+            hdr = getattr(w, "_hdr", None)
+            header = hdr.sizeHint().height() if hdr is not None else 0
+            total = need + max(header, 0) + 8
+            if w.minimumHeight() != total:
+                w.setMinimumHeight(total)
+            # 344: the dock is the widget the window's layout sizes. A minimum on the content
+            # alone was honoured by the content and ignored by the dock (163px for a 207px
+            # minimum), so the pane showed 7 rows and the pty was told 3.
+            d = w.parentWidget()
+            while d is not None and not hasattr(d, "setWidget"):
+                d = d.parentWidget()
+            if d is not None and d.minimumHeight() != total:
+                d.setMinimumHeight(total)
 
     def _term_log(self, line):
         """Row 278: when ZCODE_TERM_LOG is set, write what the tab did and when.
