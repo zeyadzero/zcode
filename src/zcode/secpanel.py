@@ -18,7 +18,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushBut
 
 from .i18n import T, set_textT
 from .vaultpanel import VaultPage as LocalVaultPage
-from .panels import CmdRunner, OutputBox
+from .panels import CmdRunner, OutputBox, no_tool_row
 from .securityscan import SecurityScanPanel
 from .securitytools import SecurityTools, trivy_cmd, parse_trivy, severity_counts
 from . import confirm
@@ -146,10 +146,11 @@ class SecretsPage(CmdRunner):
         self._which = which or shutil.which
         lay = QVBoxLayout(self)
         if not self._which("gitleaks"):
-            lay.addWidget(_hint(
-                "gitleaks is not installed. Install it (https://github.com/gitleaks/gitleaks) and reopen, "
-                "or use the built-in SecScan sub-tab. | gitleaks غير مثبّت. ثبّته "
-                "(https://github.com/gitleaks/gitleaks) وأعد فتح التبويب، أو استخدم تبويب SecScan المدمج."))
+            # row 400: the Scan button stays, disabled, instead of a bare hint line
+            no_tool_row(lay, "gitleaks", ("Scan | فحص",),
+                        "Install gitleaks (https://github.com/gitleaks/gitleaks) and reopen this "
+                        "tab, or use the built-in SecScan sub-tab. | ثبّت gitleaks وأعد فتح التبويب، "
+                        "أو استخدم تبويب SecScan المدمج.")
             self.table = None
             return
         lay.addWidget(_hint(
@@ -284,9 +285,10 @@ class SBOMPage(CmdRunner):
         self._which = which or shutil.which
         lay = QVBoxLayout(self)
         if not self._which("syft"):
-            lay.addWidget(_hint(
-                "syft is not installed. Install it (https://github.com/anchore/syft) and reopen this tab. | "
-                "syft غير مثبّت. ثبّته (https://github.com/anchore/syft) وأعد فتح التبويب."))
+            # row 400: the button stays, disabled
+            no_tool_row(lay, "syft", ("Generate SBOM | إنشاء SBOM",),
+                        "Install syft (https://github.com/anchore/syft) and reopen this tab. | "
+                        "ثبّت syft وأعد فتح التبويب.")
             self.table = None
             return
         row = QHBoxLayout()
@@ -418,9 +420,10 @@ class TrivyPage(CmdRunner):
         self._which = which or shutil.which
         lay = QVBoxLayout(self)
         if not self._which("trivy"):
-            lay.addWidget(_hint(
-                "trivy is not installed. Install it (https://github.com/aquasecurity/trivy) and reopen this tab. | "
-                "trivy غير مثبّت. ثبّته (https://github.com/aquasecurity/trivy) وأعد فتح التبويب."))
+            # row 400: the Scan button stays, disabled
+            no_tool_row(lay, "trivy", ("Scan | فحص",),
+                        "Install trivy (https://github.com/aquasecurity/trivy) and reopen this tab. | "
+                        "ثبّت trivy وأعد فتح التبويب.")
             self.table = None
             return
         row = QHBoxLayout()
@@ -483,9 +486,10 @@ class HadolintPage(CmdRunner):
         self._which = which or shutil.which
         lay = QVBoxLayout(self)
         if not self._which("hadolint"):
-            lay.addWidget(_hint(
-                "hadolint is not installed. Install it (https://github.com/hadolint/hadolint) and reopen this tab. | "
-                "hadolint غير مثبّت. ثبّته (https://github.com/hadolint/hadolint) وأعد فتح التبويب."))
+            # row 400: both buttons stay, disabled
+            no_tool_row(lay, "hadolint", ("…", "Lint | فحص"),
+                        "Install hadolint (https://github.com/hadolint/hadolint) and reopen this tab. | "
+                        "ثبّت hadolint وأعد فتح التبويب.")
             self.table = None
             return
         row = QHBoxLayout()

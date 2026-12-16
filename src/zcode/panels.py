@@ -21,6 +21,36 @@ def _which(name):
     return shutil.which(name) is not None
 
 
+def no_tool_row(lay, tool, buttons, install=""):
+    """A panel's own buttons, drawn but disabled, when its tool is missing (row 400).
+
+    Seven panels returned before building their button row, so a machine without the tool
+    showed one sentence and no sign of what the panel does. The row stays, every command
+    button in it, each one disabled with the reason on it, and one visible line saying where
+    the tool comes from. The reference inside this app is the AWS panel (its command buttons
+    disabled plus "Configure in terminal") and cronpanel._no_cron_ui.
+    """
+    reason = T("Needs %s, which is not installed on this machine. | يحتاج %s وهو غير مثبّت على هذا الجهاز."
+               % (tool, tool))
+    row = QHBoxLayout()
+    made = []
+    for label in buttons:
+        b = QPushButton(T(label))
+        b.setObjectName("noToolBtn")
+        b.setEnabled(False)
+        b.setToolTip(reason)
+        b.setProperty("noToolReason", reason)
+        row.addWidget(b)
+        made.append(b)
+    lay.addLayout(row)
+    line = QLabel(T(install or ("Install %s, then reopen this tab. | ثبّت %s ثم أعد فتح هذا التبويب."
+                                % (tool, tool))))
+    line.setObjectName("hint")
+    line.setWordWrap(True)
+    lay.addWidget(line)
+    return made
+
+
 def _is_err_line(line):
     low = line.strip().lower()
     return low.startswith(("fatal:", "error:", "warning:"))
@@ -515,6 +545,12 @@ class GitPanel(CmdRunner):
             self._git(["branch", "-d", name], lambda o, c: (self.out.setPlainText(o), self.refresh()))
 
 
+# row 400: the Docker panel's labels, one place, read by both the real row and the
+# missing-tool row so the two can never disagree
+_DOCKER_CONTAINER_BUTTONS = ("ps", "Start | تشغيل", "Stop | إيقاف", "Logs | السجلات", "Remove | إزالة")
+_DOCKER_IMAGE_BUTTONS = ("Refresh | تحديث", "Remove | إزالة", "Prune | تنظيف")
+
+
 class DockerPanel(CmdRunner):
     """Zeyad Docker Manager inside Z Code: containers, images, prune."""
 
@@ -525,16 +561,12 @@ class DockerPanel(CmdRunner):
         self.acts = ActsOnBar(what="docker")
         lay.addWidget(self.acts)
         if not _which("docker"):
-            _l = QLabel(
-                "Docker is not installed on this machine. Install it from the Tool Installer tab "
-                "in the tools dock (or Ctrl+Shift+P and type Tool Installer), then this panel "
-                "manages containers and images here. | "
-                "Docker غير مثبّت على هذا الجهاز. ثبّته من تبويب «مثبّت الأدوات» داخل لوحة الأدوات "
-                "(أو اضغط Ctrl+Shift+P واكتب Tool Installer)، وبعدها تدير من هنا الحاويات والصور.")
-            set_textT(_l, _l.text())
-            _l.setWordWrap(True)
-            _l.setContentsMargins(10, 8, 10, 8)
-            lay.addWidget(_l)
+            # row 400: every command button the panel has, drawn and disabled with its reason
+            no_tool_row(lay, "docker", list(_DOCKER_CONTAINER_BUTTONS) + list(_DOCKER_IMAGE_BUTTONS),
+                        "Install Docker from the Tool Installer tab in the tools dock "
+                        "(or Ctrl+Shift+P and type Tool Installer), then this panel manages "
+                        "containers and images here. | ثبّت Docker من تبويب «مثبّت الأدوات» داخل "
+                        "لوحة الأدوات، وبعدها تدير من هنا الحاويات والصور.")
             lay.addStretch(1)
             return
         self.tabs = QTabWidget()
@@ -544,9 +576,8 @@ class DockerPanel(CmdRunner):
         containers = QWidget()
         cl = QVBoxLayout(containers)
         row = QHBoxLayout()
-        for label, fn in (("ps", self.refresh), ("Start | تشغيل", self.start),
-                          ("Stop | إيقاف", self.stop), ("Logs | السجلات", self.logs),
-                          ("Remove | إزالة", self.rm)):
+        for label, fn in zip(_DOCKER_CONTAINER_BUTTONS,
+                             (self.refresh, self.start, self.stop, self.logs, self.rm)):
             b = QPushButton(label)
             b.clicked.connect(fn)
             row.addWidget(b)
@@ -572,8 +603,7 @@ class DockerPanel(CmdRunner):
         images = QWidget()
         il = QVBoxLayout(images)
         irow = QHBoxLayout()
-        for label, fn in (("Refresh | تحديث", self.img_refresh), ("Remove | إزالة", self.img_rm),
-                          ("Prune | تنظيف", self.img_prune)):
+        for label, fn in zip(_DOCKER_IMAGE_BUTTONS, (self.img_refresh, self.img_rm, self.img_prune)):
             b = QPushButton(label)
             b.clicked.connect(fn)
             irow.addWidget(b)
@@ -685,6 +715,14 @@ class DockerPanel(CmdRunner):
                  on_done=lambda o, c: (self.out.setPlainText(o), self.img_refresh()))
 
 
+# the labels the Compose panel draws, in one place: the missing-tool row and the real row
+# read the same list, so a button cannot exist in one state and vanish in the other (row 400)
+_COMPOSE_CMDS = (("Up -d | تشغيل", ["up", "-d"]), ("Down | إيقاف", ["down"]),
+                 ("ps", ["ps"]), ("Logs | السجلات", ["logs", "--tail", "100"]),
+                 ("Restart | إعادة تشغيل", ["restart"]), ("Build | بناء", ["build"]))
+_COMPOSE_ENV_BUTTONS = ("Check .env | فحص .env", "Create .env from .env.example | إنشاء .env من .env.example")
+
+
 class ComposePanel(CmdRunner):
     def __init__(self, get_cwd, pick_dir=None):
         super().__init__()
@@ -702,16 +740,17 @@ class ComposePanel(CmdRunner):
         info.setObjectName("hint")
         lay.addWidget(info)
         if not _which("docker"):
-            lay.addWidget(QLabel(T(
-                "Docker is not installed. Compose commands run in the project folder above once Docker is available. | "
-                "Docker غير مثبّت. تعمل أوامر Compose في مجلد المشروع بالأعلى بمجرد تثبيت Docker.")))
+            # row 400: the buttons stay, disabled and named, so the panel says what it does
+            no_tool_row(lay, "docker", [lbl for lbl, _c in _COMPOSE_CMDS] + list(_COMPOSE_ENV_BUTTONS),
+                        "Install Docker from the Tool Installer tab in the tools dock "
+                        "(or https://docs.docker.com/engine/install/), then these buttons run "
+                        "compose in the project folder above. | ثبّت Docker من تبويب «مثبّت الأدوات» "
+                        "في لوحة الأدوات، وبعدها تعمل هذه الأزرار على ملف compose في مجلد المشروع بالأعلى.")
             self.out = OutputBox()      # exists even here: no method may find it missing
             lay.addWidget(self.out, 1)
             return
         row = QHBoxLayout()
-        for label, cmd in (("Up -d | تشغيل", ["up", "-d"]), ("Down | إيقاف", ["down"]),
-                           ("ps", ["ps"]), ("Logs | السجلات", ["logs", "--tail", "100"]),
-                           ("Restart | إعادة تشغيل", ["restart"]), ("Build | بناء", ["build"])):
+        for label, cmd in _COMPOSE_CMDS:
             b = QPushButton(label)
             b.clicked.connect(lambda _=False, c=cmd: self._run(c))
             row.addWidget(b)
@@ -797,6 +836,10 @@ class ComposePanel(CmdRunner):
         self.run(base + args, cwd=cwd, on_done=done)
 
 
+_K8S_GET_BUTTONS = ("Pods", "Services", "Deployments", "Nodes", "Events")
+_K8S_KIND_BUTTONS = ("kind: create", "kind: delete")
+
+
 class K8sPanel(CmdRunner):
     def __init__(self, get_cwd, pick_dir=None):
         super().__init__()
@@ -805,10 +848,16 @@ class K8sPanel(CmdRunner):
         self.acts = ActsOnBar(get_cwd, pick_dir)
         lay.addWidget(self.acts)
         if not _which("kubectl"):
-            lay.addWidget(QLabel(
-                "kubectl is not installed. Install it and configure a cluster (kubeconfig); this panel then reads "
-                "that cluster and applies YAML from the project folder above. | kubectl غير مثبّت. ثبّته واضبط العنقود (kubeconfig)، وبعدها تقرأ هذه اللوحة من العنقود وتطبّق (apply) ملفات YAML من مجلد المشروع بالأعلى."
-                ))
+            # row 400: the get/apply/kind buttons stay, disabled, instead of a bare line
+            no_tool_row(lay, "kubectl",
+                        list(_K8S_GET_BUTTONS) + ["Apply current folder yaml | تطبيق YAML المجلد الحالي"]
+                        + list(_K8S_KIND_BUTTONS),
+                        "Install kubectl (https://kubernetes.io/docs/tasks/tools/) and point "
+                        "KUBECONFIG at a cluster, then this panel reads it and applies YAML from "
+                        "the project folder above. | ثبّت kubectl واضبط kubeconfig على عنقود، "
+                        "وبعدها تقرأ هذه اللوحة من العنقود وتطبّق ملفات YAML من مجلد المشروع بالأعلى.")
+            self.out = OutputBox()
+            lay.addWidget(self.out, 1)
             return
         self.ctx = QLabel()
         self.ctx.setObjectName("hint")
@@ -823,8 +872,7 @@ class K8sPanel(CmdRunner):
         nsrow.addWidget(self.ns, 1)
         lay.addLayout(nsrow)
         row = QHBoxLayout()
-        for label, res in (("Pods", "pods"), ("Services", "svc"), ("Deployments", "deploy"),
-                           ("Nodes", "nodes"), ("Events", "events")):
+        for label, res in zip(_K8S_GET_BUTTONS, ("pods", "svc", "deploy", "nodes", "events")):
             b = QPushButton(label)
             b.clicked.connect(lambda _=False, r=res: self.get(r))
             row.addWidget(b)
@@ -833,8 +881,9 @@ class K8sPanel(CmdRunner):
         ab.clicked.connect(self.apply)
         lay.addWidget(ab)
         krow = QHBoxLayout()
-        for label, args in (("kind: create", ["kind", "create", "cluster", "--name", "zeyad"]),
-                            ("kind: delete", ["kind", "delete", "cluster", "--name", "zeyad"])):
+        for label, args in zip(_K8S_KIND_BUTTONS,
+                               (["kind", "create", "cluster", "--name", "zeyad"],
+                                ["kind", "delete", "cluster", "--name", "zeyad"])):
             b = QPushButton(label)
             b.clicked.connect(lambda _=False, a=args: self.run(a, on_done=lambda o, c: self.out.setPlainText(o)))
             krow.addWidget(b)
