@@ -89,6 +89,24 @@ def _failed_text(rc, nm):
     return T("failed | فشل") + T(" (exit %s): %s |  (كود %s): %s" % (rc, nm, rc, nm))
 
 
+def _empty_state(r, nm):
+    """A non-zero exit that means "you have nothing", not "this is broken" (row 375).
+
+    "crontab -l" exits 1 with "no crontab for <user>" on a user who has never added a job: that is
+    the normal empty state, and the status bar was telling a new user their setup had failed on the
+    first screen they opened. The exit code cannot tell the two apart - the message can.
+    """
+    if not nm.startswith("crontab -l"):
+        return None
+    err = getattr(r, "stderr", "") or ""
+    if isinstance(err, (bytes, bytearray)):
+        err = bytes(err).decode("utf-8", "replace")
+    low = str(err).lower()
+    if "no crontab" in low:
+        return "لا توجد مهام مجدولة بعد | no crontab yet - nothing is scheduled for this user"
+    return None
+
+
 def install_subprocess_feedback(window):
     """Every subprocess.run made on the UI thread says what it runs, shows a wait cursor, and
     ends with 'done (Ns)' when it took over a second, or a visible failure (non-zero exit or
@@ -137,7 +155,7 @@ def install_subprocess_feedback(window):
         if bar is not None:
             rc = getattr(r, "returncode", 0)
             if rc not in (0, None):
-                show_pair(bar, _failed_pair(rc, nm), 10000)
+                show_pair(bar, _empty_state(r, nm) or _failed_pair(rc, nm), 10000)
             elif dt > 1.0:
                 show_pair(bar, "تم ✓ | done: %s (%.1fs)" % (nm, dt), 6000)
         return r
