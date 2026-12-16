@@ -156,6 +156,19 @@ ck(bool(_pdir), "the directory line is in the document", str(_pdir)[:70])
 ck(_pdir and "\u2066/srv/shop\u2069" in _pdir[0],
    "and its path is isolated as one run", repr(_pdir[0][:50]) if _pdir else "")
 
+# b2c) the English half of a bilingual line keeps its word order (row 414)
+_bul = [t for t in _blocks if "line changed" in t]
+ck(bool(_bul), "the point line is in the document", str(_bul)[:80])
+ck(_bul and "one line changed" in _bul[0].replace("\u2066", "").replace("\u2069", "")
+   and "changed line one" not in _bul[0],
+   "its English half keeps its word order ('one line changed', not 'changed line one')",
+   repr(_bul[0][:60]) if _bul else "")
+_ln = [t for t in _blocks if "Lines" in t and "أسطر" in t]
+ck(bool(_ln), "the lines/stat line is in the document")
+ck(_ln and "+2 / -1" in _ln[0].replace("\u2066", "").replace("\u2069", ""),
+   "and its +2 / -1 is not split as if it were the pair separator",
+   repr(_ln[0])[:70] if _ln else "")
+
 # b3) a diff line keeps its marker on the left: the page is RTL, the code is not
 _doc = pdfdoc.document(md, pdfdoc.setup_from_frontmatter({"dir": "rtl"}))
 _dirs = {}

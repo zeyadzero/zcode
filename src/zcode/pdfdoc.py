@@ -149,6 +149,23 @@ def _isolate_latin(source):
             if not re.search(r"[A-Za-z0-9]", run):     # a lone "/" between Arabic words
                 return run
             return "\u2066" + run + "\u2069"
+
+        # a bilingual line is "english / عربي": split only where the right side starts with
+        # Arabic, so a stats pair like "+2 / -1" is not mistaken for the pair separator (that
+        # split is what broke the line the first time this was tried). Inside each half every
+        # Latin run keeps its own island, so a path stays one piece.
+        _m = re.search(r" / (?=[\u0600-\u06ff])", line)
+        if _m:
+            left, right = line[:_m.start()], line[_m.end():]
+            def _half(t):
+                t = t.strip()
+                # an English half is one island: isolating it word by word is what let the
+                # words find their own places and read backwards ("changed line one")
+                if re.search(r"[\u0600-\u06ff]", t):
+                    return "\u2066" + _LATIN_RUN.sub(_wrap, t) + "\u2069"
+                return "\u2066" + t + "\u2069"
+            out.append(_half(left) + " / " + _half(right))
+            continue
         out.append(_LATIN_RUN.sub(_wrap, line))
     return "\n".join(out)
 
