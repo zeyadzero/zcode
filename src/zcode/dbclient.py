@@ -24,7 +24,7 @@ from PyQt5.QtWidgets import QMessageBox, QMenu
 from PyQt5.QtGui import QFont
 from . import drivers
 from . import userfile as _uf
-from .i18n import T, rows_ar, set_textT
+from .i18n import T, rows_ar, set_textT, current_lang
 from . import confirm
 
 
@@ -1769,7 +1769,11 @@ class QueryTab(QWidget):
             total += len(rows)
             if self._last == ([], []) and cols:
                 self._last = (cols, rows)
-        self.count.setText(msg or ((T("%d rows | صفوف %d") % total) + " · " + rows_ar(total)))
+        # the Arabic count is Arabic grammar for the Arabic line; printing it next to the English
+        # one read "3 rows · 3 صفوف" in English mode, which is the same two-language slip row 366
+        # fixed in the headers (guide, 02:41)
+        _cnt = rows_ar(total) if current_lang() == "ar" else (T("%d rows | صفوف %d") % total)
+        self.count.setText(msg or _cnt)
 
     def show_result(self, cols, rows, msg):
         self._last = (cols, rows)
