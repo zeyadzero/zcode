@@ -1017,6 +1017,24 @@ def format_sql(text):
     return s.strip()
 
 
+def json_value(v):
+    """A cell as JSON should carry it (row 10): numbers stay numbers, NULL stays null, and only
+    what JSON cannot hold is converted. The JSON view did this and the JSON export did not - it
+    stringified every cell - so the same result exported as {"id": "1"} what the view showed as 1.
+    """
+    if v is None or isinstance(v, (bool, int, float, str)):
+        return v
+    if isinstance(v, (bytes, bytearray)):
+        return bytes(v).decode("utf-8", "replace")
+    try:
+        import decimal
+        if isinstance(v, decimal.Decimal):
+            return float(v)
+    except Exception:
+        pass
+    return str(v)
+
+
 def write_xlsx(path, cols, rows):
     """A minimal .xlsx (one sheet, header row, numbers kept numeric). Written
     with the standard library only: no third-party Excel package to install."""
@@ -1749,21 +1767,7 @@ class QueryTab(QWidget):
         if not cols:
             self.count.setText(T("لا توجد نتائج | no results"))
             return
-        def conv(v):
-            """Keep the column's real type: numbers stay numbers, NULL stays null.
-            Only what JSON cannot carry (dates, bytes, Decimal) is converted."""
-            if v is None or isinstance(v, (bool, int, float, str)):
-                return v
-            if isinstance(v, (bytes, bytearray)):
-                return v.decode("utf-8", "replace")
-            try:
-                import decimal
-                if isinstance(v, decimal.Decimal):
-                    return float(v)
-            except Exception:
-                pass
-            return str(v)
-        data = [dict(zip([str(c) for c in cols], [conv(v) for v in r])) for r in rows]
+        data = [dict(zip([str(c) for c in cols], [json_value(v) for v in r])) for r in rows]
         view = QPlainTextEdit()
         view.setReadOnly(True)
         view.setPlainText(json.dumps(data, indent=2, ensure_ascii=False, default=str))
@@ -4656,7 +4660,7 @@ class DBPanel(QWidget):
             try:
                 with open(path, "w", encoding="utf-8") as f:
                     json.dump([dict(zip([str(c) for c in cols],
-                                        [None if v is None else str(v) for v in r])) for r in rows],
+                                        [json_value(v) for v in r])) for r in rows],
                               f, indent=2, ensure_ascii=False, default=str)
             except OSError as ex:
                 confirm.notice(self, "JSON", T("الحفظ فشل | save failed: ") + str(ex))
