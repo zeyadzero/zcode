@@ -782,7 +782,11 @@ class MainWindow(HubHost, QMainWindow):
             # row 353: the lazy tool tabs were labelled once and never re-labelled, so a language
             # switch left them in the language they were built in. The pair is kept per tab and
             # re-applied by _apply_lang_extras.
-            self._tool_tab_pairs[_i] = t
+            # row 398: keyed by the page, not by the index it happened to land on. A tab
+            # inserted before this one (a plugin, a deferred tool) moved every index below it,
+            # and the language walk then re-titled a tab with another tab's pair - the label
+            # said one tool and the page behind it was another.
+            self._tool_tab_pairs[self.tools_tabs.widget(_i)] = t
         self.tools_tabs.currentChanged.connect(self._materialize_tool_tab)
         from PyQt5.QtCore import QTimer as _QTimer
         _QTimer.singleShot(0, self._enable_lazy_tools)
@@ -1320,8 +1324,9 @@ class MainWindow(HubHost, QMainWindow):
         # the walk can be called with a language the window has not stored yet (i18n is the one
         # that knows what is being applied), so read the language from i18n, not from self.lang
         from .i18n import current_lang as _cur_lang
-        for _i, _pair in getattr(self, "_tool_tab_pairs", {}).items():
-            if 0 <= _i < self.tools_tabs.count():
+        for _w, _pair in getattr(self, "_tool_tab_pairs", {}).items():
+            _i = self.tools_tabs.indexOf(_w)
+            if _i >= 0:
                 self.tools_tabs.setTabText(_i, pick(_pair, _cur_lang()))
         _stage("lang: titles and docks")
         pa = getattr(self, "_plugin_api", None)
