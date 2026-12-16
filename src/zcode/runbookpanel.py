@@ -8,7 +8,7 @@ from PyQt5.QtCore import Qt, QUrl, QSettings
 from PyQt5.QtGui import QDesktopServices
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QScrollArea,
                              QPushButton, QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QFileDialog,
-                             QApplication, QTreeWidget, QTreeWidgetItem, QSplitter)
+                             QApplication, QTreeWidget, QTreeWidgetItem, QSplitter, QPlainTextEdit)
 from . import zrunbook
 from .hint import need, say
 from .i18n import T
@@ -126,6 +126,18 @@ class RunbookPanel(QWidget):
         xp.setToolTip(T("Save this runbook as a PDF or as Markdown | "
                         "احفظ الرونبوك ده كـ PDF أو Markdown"))
         xp.clicked.connect(self.export_selected)
+        # row 393: walk the recorded steps in the panel. It replays what was recorded -
+        # nothing here runs a command again on the user's machine.
+        self.play_btn = QPushButton(T("▶ Play | تشغيل"))
+        self.play_btn.setObjectName("rbPlay")
+        self.play_btn.setToolTip(T("Walk the recorded steps, in order | امشي الخطوات المسجّلة بالترتيب"))
+        self.play_btn.clicked.connect(self.play_selected)
+        self.next_btn = QPushButton(T("Next step | الخطوة اللي بعدها"))
+        self.next_btn.clicked.connect(self.next_step)
+        self.next_btn.setEnabled(False)
+        self.restart_btn = QPushButton(T("↺ From the top | من الأول"))
+        self.restart_btn.clicked.connect(self.restart_play)
+        self.restart_btn.setEnabled(False)
         dl = QPushButton("Delete session | حذف الجلسة")
         dl.setObjectName("rbDelete")
         dl.clicked.connect(self.delete_session)
@@ -133,6 +145,9 @@ class RunbookPanel(QWidget):
         row2.addWidget(pv)
         row2.addWidget(ex)
         row2.addWidget(xp)
+        row2.addWidget(self.play_btn)
+        row2.addWidget(self.next_btn)
+        row2.addWidget(self.restart_btn)
         row2.addWidget(rb)
         row2.addWidget(rf)
         row2.addWidget(dl)
@@ -159,6 +174,17 @@ class RunbookPanel(QWidget):
         self.tl_note.setWordWrap(False)
         lay.addWidget(split, 1)
         lay.addWidget(self.tl_note)
+        # what the walk shows: the step it is on, and what that step recorded
+        self.play_lbl = QLabel("")
+        self.play_lbl.setObjectName("rbPlayLbl")
+        self.play_lbl.setWordWrap(True)
+        lay.addWidget(self.play_lbl)
+        self.play_view = QPlainTextEdit()
+        self.play_view.setObjectName("rbPlayView")
+        self.play_view.setReadOnly(True)
+        self.play_view.setMinimumHeight(120)
+        self.play_view.setVisible(False)
+        lay.addWidget(self.play_view)
         self.empty = QLabel(
             "No recorded sessions yet. Press ● Start above, run commands in the terminal, "
             "then ■ Stop + Build - your runbooks will be listed here. | "
@@ -271,6 +297,71 @@ class RunbookPanel(QWidget):
         from .savefeedback import saved
         saved(self, dest, status=None,
               what=T("the runbook was exported | اتصدّر الرونبوك"))
+
+    # ---------- row 393: walking the recorded steps ----------
+    def _steps_of_selected(self):
+        it = self.list.currentItem()
+        if it is None:
+            return []
+        log = os.path.join(zrunbook.SESSIONS, self._stamp_of(it) + ".jsonl")
+        if not os.path.exists(log):
+            return []
+        return zrunbook.clean_steps(zrunbook.load(log))
+
+    def play_selected(self):
+        """Start the walk at the first recorded step."""
+        self._walk = self._steps_of_selected()
+        self._walk_i = 0
+        if not self._walk:
+            self._set_state(T("this session has no steps to walk | الجلسة دي مالهاش خطوات تمشيها"))
+            return
+        self._render_walk()
+
+    def next_step(self):
+        """The next recorded step. At the end it stays put and says so."""
+        if not getattr(self, "_walk", None):
+            return
+        if self._walk_i + 1 >= len(self._walk):
+            self._set_state(T("that was the last step | دي كانت آخر خطوة"))
+            return
+        self._walk_i += 1
+        self._render_walk()
+
+    def restart_play(self):
+        """Back to the first recorded step."""
+        if not getattr(self, "_walk", None):
+            return
+        self._walk_i = 0
+        self._render_walk()
+
+    def _render_walk(self):
+        """Draw the step the walk is on: what was recorded, and nothing that runs again."""
+        steps = self._walk
+        i = self._walk_i
+        r = steps[i]
+        total = len(steps)
+        head = T("step %d of %d | الخطوة %d من %d" % (i + 1, total, i + 1, total))
+        body = []
+        if r.get("type") == "edit":
+            body.append(T("edit | تعديل") + ": " + str(r.get("path") or ""))
+            ex = r.get("explain") or {}
+            if ex.get("en"):
+                body.append(T("why | ليه") + ": " + str(ex.get("en")) + " / " + str(ex.get("ar") or ""))
+            if r.get("diff"):
+                body.append(str(r.get("diff")))
+        else:
+            body.append(T("command | الأمر") + ": " + str(r.get("cmd") or ""))
+            if r.get("cwd"):
+                body.append(T("folder | المجلد") + ": " + str(r.get("cwd")))
+            if r.get("exit") is not None:
+                body.append(T("exit code | كود الخروج") + ": " + str(r.get("exit")))
+            if r.get("out"):
+                body.append(T("recorded output | المخرجات المسجّلة") + ":\n" + str(r.get("out")))
+        self.play_lbl.setText(head)
+        self.play_view.setPlainText("\n".join(body))
+        self.play_view.setVisible(True)
+        self.next_btn.setEnabled(total > 1)
+        self.restart_btn.setEnabled(True)
 
     # ---------- the step timeline ----------
     def show_timeline(self):
