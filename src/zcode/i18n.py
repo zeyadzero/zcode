@@ -61,7 +61,12 @@ def isolate(text):
             run = run[:-1]
         return "\u200e" + run + "\u200e" + tail
 
-    return _LTR.sub(wrap, text)
+    # never isolate inside markup: a "<code>" tag was turned into "<\u200ecode\u200e>", which
+    # Qt then drew as literal characters, and a command inside a code span got invisible LRMs
+    # in the middle of it so copying it produced the wrong text (found 16 Dec 17:27).
+    parts = re.split(r"(<code>.*?</code>|<[^>]*>)", text, flags=re.S)
+    return "".join(p if (p.startswith("<") and p.endswith(">")) else _LTR.sub(wrap, p)
+                   for p in parts)
 
 
 def pick(text, lang):

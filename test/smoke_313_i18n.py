@@ -86,7 +86,13 @@ def scan(root, lang, tag):
     apply_language(root, lang)
     bad = []
     for kind, t in collect(root):
-        t = re.sub(r"<[^>]+>", "", t or "").strip()
+        raw = t or ""
+        # a command shown as code is a command, not a prose leak: mark code spans first and
+        # take them out before judging the language (parent, 16 Dec 17:26). A command that is
+        # NOT inside a code span stays in the text and is flagged as a UI defect.
+        _codes = re.findall(r"<code>(.*?)</code>|`([^`]*)`", raw)
+        t = re.sub(r"<code>.*?</code>|`[^`]*`", " ", raw)
+        t = re.sub(r"<[^>]+>", "", t).strip()
         # Arabic labels wrap Latin technical names in bidi control marks ("\u200eZ\u200e \u200eCode\u200e"),
         # and the marks sit between the letters so the allowlist cannot match "Z Code". Strip them
         # before judging: they are invisible formatting, not text the reader sees.
