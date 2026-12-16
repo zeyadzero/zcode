@@ -24,6 +24,12 @@ from PyQt5.QtWidgets import QApplication      # noqa: E402
 app = QApplication([])
 from zcode import vaultui, i18n               # noqa: E402
 
+MUT = os.environ.get("ZC412_MUTATION", "")
+print("mutation: %r" % (MUT or "none",))
+if MUT == "nosave":
+    # the behaviour this row was filed against: delete takes the disk copy, never the editor
+    vaultui.VaultPage.save = lambda self: False
+
 bad = 0
 n = 0
 

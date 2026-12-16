@@ -2350,6 +2350,14 @@ class VaultPage(QWidget):
         if not ask_yes_no(self, T("Delete note | حذف الملاحظة"),
                           T("Move this note to the trash?\n%s\n\nIt can be brought back with «undo delete». | هل تريد نقل هذه الملاحظة إلى سلة المهملات؟\n%s\n\nيمكن استعادتها بـ«تراجع عن الحذف»." % (p, p))):
             return
+        # Row 412: the trash takes the note as it stands on disk, so anything typed and not
+        # saved was gone for good - "undo delete" brought back the version before the typing.
+        # The delete writes the editor first, the way rename already did.
+        try:
+            if self.editor.toPlainText() != self.vault.read(rel):
+                self.save()
+        except OSError:
+            pass
         bdir = self.vault.delete(rel)
         if not bdir:
             set_textT(self.status, "could not move %s to the trash | تعذّر نقل %s إلى السلة"
