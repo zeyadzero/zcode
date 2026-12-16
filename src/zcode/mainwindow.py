@@ -1160,7 +1160,7 @@ class MainWindow(HubHost, QMainWindow):
 
     def _build_statusbar(self):
         self.sb_file = QLabel("—")
-        self.sb_pos = QLabel("سطر ١، عمود ١ | Ln 1, Col 1")
+        self.sb_pos = QLabel("سطر 1، عمود 1 | Ln 1, Col 1")
         self.sb_lang = QLabel("")
         hint = QLabel("Tab: accept suggestion · Alt+←/→: panes · Ctrl+`: terminal · Ctrl+P: quick open · F5: debug · Ctrl+F5: run | "
                       "Tab: يقبل الاقتراح · Alt+←/→: تنقل · Ctrl+`: الطرفية · Ctrl+P: فتح سريع · F5: تتبع · Ctrl+F5: تشغيل")
@@ -3359,7 +3359,7 @@ class MainWindow(HubHost, QMainWindow):
             p = subprocess.run(cmd, capture_output=True, text=True, timeout=20)
         except subprocess.TimeoutExpired:
             self.statusBar().showMessage(
-                "الفاحص ما ردش في ٢٠ ثانية | the linter did not answer in 20s", 4000)
+                "الفاحص ما ردش في 20 ثانية | the linter did not answer in 20s", 4000)
             return
         out = (p.stdout + p.stderr).strip()
         rows = []

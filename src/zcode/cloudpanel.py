@@ -198,7 +198,7 @@ def server_states():
         sql_state = ("no SQL Server on this machine - 127.0.0.1:1433 is closed | "
                      "لا يوجد SQL Server على هذا الجهاز - المنفذ 127.0.0.1:1433 مغلق")
         sql_needs = ("a SQL Server instance to talk to; this machine has none (same reason as row 89) | "
-                     "نسخة SQL Server للاتصال بها؛ لا توجد على هذا الجهاز (نفس سبب صف ٨٩)")
+                     "نسخة SQL Server للاتصال بها؛ لا توجد على هذا الجهاز (نفس سبب صف 89)")
     not_built = ("not in this build - no code for it, so there is nothing to show offline | "
                  "غير موجود في هذا البناء - لا يوجد كود له، فلا شيء يُعرض بدون اتصال")
     return [

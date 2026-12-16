@@ -370,7 +370,7 @@ class BrowserPanel(QWidget):
         lay.addWidget(self.console_note)
 
         once = QLabel(
-            "With WebEngine installed this tab is a real browser: tabs, back/forward/reload, zoom, one isolated profile per console so a login survives a restart, a launcher grid for 14 consoles, and bookmarks. | عند تثبيت WebEngine تصبح هذه اللوحة متصفحًا حقيقيًا: تابات، رجوع/تقدّم/تحميل، تكبير، ملف تعريف منفصل لكل كونسول فيبقى الدخول بعد إعادة التشغيل، شبكة تشغيل لـ١٤ كونسول، وإشارات محفوظة.")
+            "With WebEngine installed this tab is a real browser: tabs, back/forward/reload, zoom, one isolated profile per console so a login survives a restart, a launcher grid for 14 consoles, and bookmarks. | عند تثبيت WebEngine تصبح هذه اللوحة متصفحًا حقيقيًا: تابات، رجوع/تقدّم/تحميل، تكبير، ملف تعريف منفصل لكل كونسول فيبقى الدخول بعد إعادة التشغيل، شبكة تشغيل لـ14 كونسول، وإشارات محفوظة.")
         once.setWordWrap(True)
         once.setObjectName("hint")
         lay.addWidget(once)

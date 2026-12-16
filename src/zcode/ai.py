@@ -379,7 +379,7 @@ def _post_json(url, payload, headers, timeout=60):
                 "The provider is rate limiting this key (HTTP 429): OpenRouter allows "
                 "20 requests a minute and 50 a day on the free tier. Wait a minute and "
                 "send it again. | المزوّد رفض الطلب لأنه فوق الحد (HTTP 429): OpenRouter "
-                "بيسمح بـ٢٠ طلب في الدقيقة و٥٠ في اليوم على الحساب المجاني. استنى دقيقة "
+                "بيسمح بـ20 طلب في الدقيقة و50 في اليوم على الحساب المجاني. استنى دقيقة "
                 "وابعت تاني.")
         if e.code in (401, 403):
             raise AIError(
@@ -519,7 +519,7 @@ def chat_stream(messages, st, on_delta, cancel=None, timeout=120):
                 "The provider is rate limiting this key (HTTP 429): OpenRouter allows "
                 "20 requests a minute and 50 a day on the free tier. Wait a minute and "
                 "send it again. | المزوّد رفض الطلب لأنه فوق الحد (HTTP 429): OpenRouter "
-                "بيسمح بـ٢٠ طلب في الدقيقة و٥٠ في اليوم على الحساب المجاني. استنى دقيقة "
+                "بيسمح بـ20 طلب في الدقيقة و50 في اليوم على الحساب المجاني. استنى دقيقة "
                 "وابعت تاني.")
         if e.code in (401, 403):
             raise AIError(

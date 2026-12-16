@@ -92,7 +92,7 @@ class VaultPage(QWidget):
         self.new1 = QLineEdit()
         self.new1.setEchoMode(QLineEdit.Password)
         self.new1.setPlaceholderText(
-            "master password, at least 8 characters | كلمة السر الرئيسية، ٨ أحرف على الأقل")
+            "master password, at least 8 characters | كلمة السر الرئيسية، 8 أحرف على الأقل")
         self.new2 = QLineEdit()
         self.new2.setEchoMode(QLineEdit.Password)
         self.new2.setPlaceholderText("repeat it | أعد كتابتها")
@@ -214,7 +214,7 @@ class VaultPage(QWidget):
             return
         if len(a) < 8:
             set_textT(self.status,
-                      "the master password needs at least 8 characters | كلمة السر تحتاج ٨ أحرف على الأقل")
+                      "the master password needs at least 8 characters | كلمة السر تحتاج 8 أحرف على الأقل")
             return
         if not have_crypto():
             set_textT(self.status,

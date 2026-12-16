@@ -338,7 +338,7 @@ class CronPanel(QWidget):
         try:
             p = subprocess.run(["crontab", "-l"], capture_output=True, text=True, timeout=10)
         except subprocess.TimeoutExpired:
-            confirm.notice(self, "Cron", T("crontab did not answer in 10s | crontab ما ردش في ١٠ ثواني"))
+            confirm.notice(self, "Cron", T("crontab did not answer in 10s | crontab ما ردش في 10 ثواني"))
             return []
         lines = []
         for l in (p.stdout or "").splitlines():
@@ -368,7 +368,7 @@ class CronPanel(QWidget):
             p = subprocess.run(["crontab", "-"], input="\n".join(out) + "\n",
                                capture_output=True, text=True, timeout=10)
         except subprocess.TimeoutExpired:
-            confirm.notice(self, "Cron", T("crontab did not answer in 10s | crontab ما ردش في ١٠ ثواني"))
+            confirm.notice(self, "Cron", T("crontab did not answer in 10s | crontab ما ردش في 10 ثواني"))
             return
         if p.returncode != 0:
             confirm.notice(self, "Cron", p.stderr)

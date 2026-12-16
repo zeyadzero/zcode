@@ -95,7 +95,7 @@ class JwtStudio(QWidget):
         self.claims.setPlainText('{"sub": "123"}')
         lay.addWidget(self.claims, 2)
         crow = QHBoxLayout()
-        for label, fn in (("exp +15m | exp +١٥ د", lambda: self._set_claim("exp", 900)),
+        for label, fn in (("exp +15m | exp +15 د", lambda: self._set_claim("exp", 900)),
                           ("exp +1h | exp +ساعة", lambda: self._set_claim("exp", 3600)),
                           ("iat now | iat الآن", lambda: self._set_claim("iat", 0)),
                           ("nbf now | nbf الآن", lambda: self._set_claim("nbf", 0))):
@@ -484,7 +484,7 @@ class SshKeysTab(CmdRunner):
                     fp = subprocess.run(["ssh-keygen", "-lf", path + ".pub"],
                                         capture_output=True, text=True, timeout=10).stdout.strip()
                 except subprocess.TimeoutExpired:
-                    fp = T("(no fingerprint in 10s) | (البصمة ما وصلتش في ١٠ ثواني)")
+                    fp = T("(no fingerprint in 10s) | (البصمة ما وصلتش في 10 ثواني)")
                 # one pair for the header and one for the footer; the field lines between
                 # them are file contents, not UI text (row 253)
                 self.out.setPlainText(

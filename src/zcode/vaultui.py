@@ -1102,7 +1102,7 @@ class VaultPage(QWidget):
             return 0
         want, ok = QInputDialog.getInt(
             self, "Z Code",
-            T("page number (1 to %d) | رقم الصفحة (من ١ إلى %d)" % (n, n)),
+            T("page number (1 to %d) | رقم الصفحة (من 1 إلى %d)" % (n, n)),
             self.pageview.current_page(), 1, n, 1)
         if not ok:
             return self.pageview.current_page()
