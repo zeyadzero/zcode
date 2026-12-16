@@ -15,6 +15,7 @@ TABS = [
     ("Workspace", "مساحة العمل", "folder"),
     ("Servers", "الخوادم", "servers"),
     ("Docker", "Docker", "docker"),
+    ("Containers", "حاويات", "docker"),   # row 331: the group tab in GEN_GROUPS says حاويات
     ("Docker build", "Docker build", "hammer"),
     ("Compose", "Compose", "compose"),
     ("Vagrant", "Vagrant", "vagrant"),
@@ -76,6 +77,8 @@ TABS = [
     # the eight core panels, which fell back to a letter badge: they are not
     # "tools" in the pack's sense, so each gets one of the drawn motifs instead
     ("Canvas", "اللوحة", "pen"),
+    ("Canvas", "كانفاس", "pen"),          # row 331: the dock tab says كانفاس, not اللوحة
+    ("Server features", "ميزات السيرفر", "server"),   # row 331: had no entry at all
     ("Terminal", "الطرفية", "terminal"),
     ("Search", "بحث", "search"),
     ("Problems", "المشاكل", "warn"),
