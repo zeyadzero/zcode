@@ -325,6 +325,9 @@ QScrollBar::handle:horizontal:hover {{ background: {accent}; }}
 QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; width: 0; }}
 QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
 QToolTip {{ background: {c['panel2']}; color: {c['text']}; border: 1px solid {c['border']}; padding: 5px 8px; }}
+/* row 383: floating surfaces (completion dropdown, palette popups) get elevation: a lighter
+   fill than the pane and one pixel of border, so the edge is visible on any pane colour. */
+QListWidget#zcFloating, QWidget#zcFloating {{ background: {c['panel2']}; border: 1px solid {c['border']}; border-radius: 6px; padding: 3px; }}
 QHeaderView::section {{ background: {c['panel']}; border: none; padding: 6px; color: {c['dim']}; font-weight: 700; }}
 QTableWidget {{ background: {c['panel']}; gridline-color: {c['border']}; border: none; }}
 QTableCornerButton::section {{ background: {c['panel']}; border: none; }}

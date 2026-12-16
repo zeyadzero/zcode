@@ -26,6 +26,9 @@ class _PaletteBase(QDialog):
     def __init__(self, parent, placeholder):
         super().__init__(parent)
         self.setWindowFlags(Qt.Popup | Qt.FramelessWindowHint)
+        # row 383: same as the completion dropdown - a floating surface needs an edge, or
+        # it reads as part of the pane it sits on.
+        self.setObjectName("zcFloating")
         lay = QVBoxLayout(self)
         lay.setContentsMargins(8, 8, 8, 8)
         self.edit = QLineEdit()

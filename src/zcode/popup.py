@@ -9,6 +9,9 @@ class CompletionPopup(QListWidget):
     def __init__(self, editor):
         super().__init__(editor)
         self.setWindowFlags(Qt.ToolTip | Qt.FramelessWindowHint)
+        # row 383: a floating surface has to stand off the pane behind it. It was filled
+        # with the same colour as the pane, so it had no edge and read as "not painted".
+        self.setObjectName("zcFloating")
         self.editor = editor
         # Row 214: a long flag description is now WRAPPED instead of cut, so the whole text is on
         # screen for a keyboard user too -- a tooltip is only reachable with a mouse. Uniform item
