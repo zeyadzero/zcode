@@ -317,7 +317,11 @@ for label, tabs in combos:
         tl = wid.mapTo(w, wid.rect().topLeft())
         frac = clash_fraction(w.grab().copy(QRect(tl, wid.size())).toImage())
         if frac > 0.08:
-            F("clash", where, "window", "%.0f%% opposite-family pixels" % (frac * 100), int(frac * 100), 8)
+            # the pair was printed backwards (need=<measured percent> have=8, with 8 a constant),
+            # which read as "have 8 pixels, need 84" and made every finding look like a broken
+            # measurement: the real reading is "measured <pct>% against a threshold of 8%"
+            F("clash", where, "window", "%.0f%% opposite-family pixels (threshold 8%%)" % (frac * 100),
+              need=8, have=int(frac * 100))
         if SHOTS:
             safe = re.sub(r"[^A-Za-z0-9]+", "_", tabs.tabText(i))[:40] or "tab%d" % i
             w.grab().save("%s/%s_%s_%s_%s.png"
