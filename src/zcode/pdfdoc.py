@@ -108,9 +108,49 @@ def document(source, setup=None):
     cur.mergeCharFormat(ink)
     if setup["dir"] == "rtl":
         d.setDefaultTextOption(_rtl_option())
+        _code_left_to_right(d, source)
     elif setup["dir"] == "ltr":
         d.setDefaultTextOption(_ltr_option())
     return d
+
+
+def _code_left_to_right(d, source):
+    """Code reads left to right even on a right-to-left page.
+
+    Row 392: the first runbook PDF drew its diff right-aligned, so the markers moved to the
+    end of the line ("a/app.py ---", "print(2)+") - a diff whose sign is on the wrong side is
+    a different diff. Qt's Markdown importer gives a code block no marker of its own (same
+    font family, same block format as the paragraphs), so the code lines are taken from the
+    source itself: the lines between ``` fences, matched in order against the document's
+    blocks. Only those blocks are turned around; the page keeps its RTL paragraphs.
+    """
+    from PyQt5.QtCore import Qt
+    from PyQt5.QtGui import QTextCharFormat, QTextCursor
+    code = []
+    inside = False
+    for line in (source or "").splitlines():
+        if line.strip().startswith("```"):
+            inside = not inside
+            continue
+        if inside:
+            code.append(line)
+    if not code:
+        return
+    i = 0
+    b = d.begin()
+    while b.isValid() and i < len(code):
+        if b.text() == code[i]:
+            cur = QTextCursor(b)
+            bf = b.blockFormat()
+            bf.setLayoutDirection(Qt.LeftToRight)
+            cur.setBlockFormat(bf)
+            # the run's own direction is what decides where a leading '-' or '+' lands
+            cf = QTextCharFormat()
+            cf.setLayoutDirection(Qt.LeftToRight)
+            cur.select(QTextCursor.BlockUnderCursor)
+            cur.mergeCharFormat(cf)
+            i += 1
+        b = b.next()
 
 
 def _rtl_option():

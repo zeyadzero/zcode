@@ -708,6 +708,49 @@ def build(log, title=None, keep_failed=False, out_dir=None):
         o.write(json.dumps(bundle, ensure_ascii=False, indent=1) + "\n")
     return pmd, phtml, psh, pzrb
 
+def export_markdown(log, dest, title=None, keep_failed=False):
+    """Row 392: the runbook's Markdown at the path the user picked.
+
+    Stop + Build writes a folder of files. An export is the same document at a path
+    the user chose, in one format, so it builds in a temporary folder and keeps the
+    .md - the exported text is the built text, not a second renderer that drifts from
+    it the first time either side changes.
+    """
+    import shutil
+    import tempfile
+    tmp = tempfile.mkdtemp(prefix="zc-rb-export-")
+    try:
+        pmd = build(log, title=title, keep_failed=keep_failed, out_dir=tmp)[0]
+        shutil.copyfile(pmd, dest)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    return dest
+
+
+def export_pdf(log, dest, title=None, keep_failed=False):
+    """Row 392: the runbook as a PDF.
+
+    The page is laid out from the built Markdown by Qt's own Markdown engine, so the
+    code blocks keep their own lines and their left-to-right order, and the Arabic
+    paragraphs read right-to-left because the direction is set on the document rather
+    than left to the HTML. A4, 10pt, 20mm margin: a runbook is read on a screen and
+    printed as a page of record.
+    """
+    import shutil
+    import tempfile
+    from . import pdfdoc
+    tmp = tempfile.mkdtemp(prefix="zc-rb-pdf-")
+    try:
+        pmd = build(log, title=title, keep_failed=keep_failed, out_dir=tmp)[0]
+        text = open(pmd, encoding="utf-8").read()
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    setup = pdfdoc.setup_from_frontmatter({"title": title or "", "dir": "rtl",
+                                           "paper": "A4", "font": 10})
+    pdfdoc.export_pdf(text, dest, setup)
+    return dest
+
+
 def load_bundle(path):
     """Read a portable .zrunbook bundle -> (title, events)."""
     with open(path, encoding="utf-8") as f:

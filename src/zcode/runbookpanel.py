@@ -120,12 +120,19 @@ class RunbookPanel(QWidget):
         pv.clicked.connect(self.preview_selected)
         ex = QPushButton("External | متصفح خارجي")
         ex.clicked.connect(self.open_external)
+        # row 392: the runbook leaves the app as a document - PDF or Markdown
+        xp = QPushButton(T("Export… | تصدير…"))
+        xp.setObjectName("rbExport")
+        xp.setToolTip(T("Save this runbook as a PDF or as Markdown | "
+                        "احفظ الرونبوك ده كـ PDF أو Markdown"))
+        xp.clicked.connect(self.export_selected)
         dl = QPushButton("Delete session | حذف الجلسة")
         dl.setObjectName("rbDelete")
         dl.clicked.connect(self.delete_session)
         row2.addWidget(ob)
         row2.addWidget(pv)
         row2.addWidget(ex)
+        row2.addWidget(xp)
         row2.addWidget(rb)
         row2.addWidget(rf)
         row2.addWidget(dl)
@@ -227,6 +234,43 @@ class RunbookPanel(QWidget):
         md, _phtml = self._paths_for(self._stamp_of(it))
         if os.path.exists(md):
             self.open_file(md)
+
+    def export_selected(self):
+        """Row 392: the selected session as a PDF or as Markdown, where the user says.
+
+        The format comes from the dialog's own filter and from the extension the user
+        typed, so a name typed without an extension still lands in a format they chose.
+        """
+        it = self.list.currentItem()
+        if not need(self, it, "Pick a runbook entry first. | اختر سطرًا من runbook أولًا."):
+            return
+        stamp = self._stamp_of(it)
+        log = os.path.join(zrunbook.SESSIONS, stamp + ".jsonl")
+        if not os.path.exists(log):
+            self._set_state(T("this session's log is gone | سجل الجلسة دي مش موجود"))
+            return
+        start = os.path.join(os.path.expanduser("~"), stamp)
+        dest, chosen = QFileDialog.getSaveFileName(
+            self, T("Export runbook | تصدير الرونبوك"), start,
+            "PDF (*.pdf);;Markdown (*.md)")
+        if not dest:
+            return
+        ext = os.path.splitext(dest)[1].lower()
+        if ext not in (".pdf", ".md"):
+            dest += ".pdf" if "PDF" in (chosen or "") else ".md"
+        title = self.title.text().strip() or None
+        try:
+            if dest.lower().endswith(".pdf"):
+                zrunbook.export_pdf(log, dest, title=title)
+            else:
+                zrunbook.export_markdown(log, dest, title=title)
+        except Exception as e:                      # a failed export says why, it never goes quiet
+            self._set_state(T("could not write %s: %s | تعذّرت الكتابة إلى %s: %s"
+                              % (dest, e, dest, e)))
+            return
+        from .savefeedback import saved
+        saved(self, dest, status=None,
+              what=T("the runbook was exported | اتصدّر الرونبوك"))
 
     # ---------- the step timeline ----------
     def show_timeline(self):
