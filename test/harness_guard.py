@@ -37,3 +37,17 @@ def require_lines(stdout, proc, tags, what=""):
     for t in tags:
         require_line(stdout, proc, t, what)
     return stdout
+
+def app_text(pair, lang=None):
+    """The app's own rendering of an 'EN | AR' pair, for a test that asserts on UI text.
+
+    Six of the seven unrepeatable rows failed because the test kept a copy of the app's
+    wording and the wording moved (row 400's audit, 16 Dec). A test compares against this,
+    against the app's constant, or against the text of the widget it just built - never
+    against a literal it typed itself. `test/lint_copied_ui_text.py` finds the copies that
+    are still in the suite.
+    """
+    from zcode.i18n import T, apply_language, current_lang
+    if lang is not None:
+        return pair.split(" | ")[0 if lang == "en" else -1]
+    return T(pair)
