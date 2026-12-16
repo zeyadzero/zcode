@@ -65,6 +65,23 @@ def main():
     QTimer.singleShot(200, app.quit)
     app.exec_()
     print("smoke: OK")
+    # Row 415: a QThread still running when the window goes away aborts the process at exit
+    # ("QThread: Destroyed while thread is still running", exit 134) AFTER the smoke has passed,
+    # so the gate goes red on a passing test and says nothing about why. Name the thread here.
+    import gc
+    from PyQt5.QtCore import QThread
+    live = []
+    for o in gc.get_objects():
+        try:
+            if isinstance(o, QThread) and o.isRunning():
+                live.append(o)
+        except RuntimeError:
+            continue          # a C++ object already deleted under the Python wrapper
+    if live:
+        print("smoke: %d thread(s) still running at exit: %s"
+              % (len(live), ", ".join(sorted({type(o).__name__ for o in live}))))
+    else:
+        print("smoke: no thread left running at exit")
     return 0
 
 
