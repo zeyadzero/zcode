@@ -158,6 +158,15 @@ def main():
             # is not installed). It is NOT a pass: it is counted on its own, so the
             # PASS number stays honest and the skip is visible.
             state = "PASS" if rc == 0 else ("SKIP" if rc == 77 else "FAIL")
+            # The rule (test/harness_guard.py, row 400 lesson): a test that leaves non-zero
+            # WITHOUT printing a measurement line never measured anything - its child died,
+            # or it crashed on import. That is the harness, not the code under test, and it
+            # must not be counted as a failure of the app. smoke_4060 read a dead child as
+            # eight failed checks that way, and a row's proof was written on the strength of it.
+            if state == "FAIL" and not _MEASURED.search(out or ""):
+                state = "HARNESS"
+                tail = ("no measurement line, exit %s | last output: %s"
+                        % (rc, (out or "")[-600:].replace("\n", " ")))
         except _TooLong as e:
             # keep what the test printed before it was killed: "timed out" alone
             # cannot be diagnosed, the last line it reached can
@@ -208,7 +217,7 @@ def main():
             return 1
 
     counts = {"total": len(rows)}
-    for s in ("PASS", "FAIL", "ERROR", "SKIP", "SLOW"):
+    for s in ("PASS", "FAIL", "HARNESS", "ERROR", "SKIP", "SLOW"):
         counts[s] = sum(1 for r in rows if r["state"] == s)
     counts["seconds"] = round(time.time() - t_all, 1)
 
@@ -216,14 +225,20 @@ def main():
     return 0
 
 
+# what a test prints when it actually measured something: "10 checks, 0 failed",
+# "FAILS: none", "PASS ...", "FAIL ...", "N passed". A run with none of these never measured.
+_MEASURED = re.compile(r"(\d+\s+checks?|FAILS?:|^PASS |^FAIL |\bOK\b|\d+\s+passed)",
+                       re.MULTILINE)
+
+
 def _write(a, rows, seconds, done=False):
     counts = {"total": len(rows), "done": done, "seconds": round(seconds, 1)}
-    for s in ("PASS", "FAIL", "ERROR", "SKIP", "SLOW"):
+    for s in ("PASS", "FAIL", "HARNESS", "ERROR", "SKIP", "SLOW"):
         counts[s] = sum(1 for r in rows if r["state"] == s)
     with open(a.out, "w", encoding="utf-8") as f:
         f.write("# full suite\n\n")
-        f.write("total %(total)d | PASS %(PASS)d | FAIL %(FAIL)d | ERROR %(ERROR)d | SKIP %(SKIP)d | SLOW %(SLOW)d | %(seconds)ss\n\n" % counts)
-        for st in ("FAIL", "ERROR", "SKIP", "SLOW"):
+        f.write("total %(total)d | PASS %(PASS)d | FAIL %(FAIL)d | HARNESS %(HARNESS)d | ERROR %(ERROR)d | SKIP %(SKIP)d | SLOW %(SLOW)d | %(seconds)ss\n\n" % counts)
+        for st in ("FAIL", "HARNESS", "ERROR", "SKIP", "SLOW"):
             picked = [r for r in rows if r["state"] == st]
             f.write("## %s (%d)\n\n" % (st, len(picked)))
             for r in picked:
