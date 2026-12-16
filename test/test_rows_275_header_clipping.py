@@ -46,6 +46,11 @@ for page in pages:
         pass
     app.processEvents()
 
+MUT = os.environ.get("ZC275_MUTATION", "")
+print("mutation: %r" % (MUT or "none",))
+cells = 0
+muts = 0
+
 # a header is only measured once its column has a real width; a panel that has not been laid
 # out yet reports 0 and would be a false alarm, so the widget is shown first
 problems = []
@@ -63,11 +68,17 @@ for width in WIDTHS:
               model = h.model()
               if model is None:
                   continue
+              if MUT == "narrow" and h.count() and h.sectionSize(0) > 40:
+                  # the behaviour this row was filed against: a column narrower than its name
+                  h.setSectionResizeMode(0, QHeaderView.Fixed)
+                  h.resizeSection(0, 24)
+                  muts += 1
               fm = h.fontMetrics()
               for i in range(h.count()):
                   text = str(model.headerData(i, Qt.Horizontal) or "")
                   if not text.strip():
                       continue
+                  cells += 1
                   need = fm.horizontalAdvance(text) + 12        # the cell's own padding
                   have = h.sectionSize(i)
                   if have and need > have:
@@ -103,7 +114,11 @@ for panel_w in (700, 1100):
     panel.close()
     dbstudio.UNDO_LOG.clear()
 
+print("mutation applied to %d headers" % muts)
 print("headers measured: %d panels + the side panel at 700 and 1100" % len(pages))
+# a sweep that measured nothing passes on a broken tree, so the count itself is a check
+if len(pages) < 40 or cells < 50:
+    problems.append(("all", "sweep", "measured too little to prove anything", cells, 0))
 for lang, where, text, need, have in problems:
     print("  CUT  [%s] %s: %r needs %dpx, column is %dpx" % (lang, where, text, need, have))
 print("CUT HEADERS: %d" % len(problems))
