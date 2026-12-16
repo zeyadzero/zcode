@@ -913,11 +913,59 @@ class SortItem(QTableWidgetItem):
                 continue
         return (2, 0.0, t.lower())
 
-    def __lt__(self, other):
-        try:
-            return self.key(self.text()) < self.key(other.text())
-        except Exception:
-            return QTableWidgetItem.__lt__(self, other)
+    # no __lt__: QTableWidget::sortItems calls back into Python for every comparison, and on a
+    # text column that killed the process with no traceback (measured 16 Dec 02:21, plain
+    # QTableWidgetItem on the same grid sorted fine). The sort runs in _typed_sort instead,
+    # which keeps this class as the key function only.
+
+
+def _typed_sort(grid, column, order):
+    """Sort the rows by what the cells mean, in Python.
+
+    Handing Qt a Python comparator crashes on a text column, so the rows are taken out, sorted
+    with SortItem.key, and put back. Sorting is switched off for the move so Qt cannot re-sort
+    the grid underneath it, and every cell keeps its own item, so the row payload that Save
+    writes (Qt.UserRole on column 0) travels with the row.
+    """
+    if column < 0 or grid.rowCount() < 2:
+        return
+    # no setSortingEnabled(False) here: it is already off for good, and calling it also hides
+    # the header's arrow, which then reads as "not sorted" right after a sort
+    rows = []
+    for i in range(grid.rowCount()):
+        rows.append([grid.takeItem(i, j) for j in range(grid.columnCount())])
+    rev = order == Qt.DescendingOrder
+    rows.sort(key=lambda r: SortItem.key(r[column].text() if r[column] is not None else ""),
+              reverse=rev)
+    for i, r in enumerate(rows):
+        for j, it in enumerate(r):
+            if it is not None:
+                grid.setItem(i, j, it)
+    # sorting stays OFF: switching it back on lets Qt re-sort the rows with its text comparator
+    # the moment the indicator is set, which undoes the typed order that was just written
+
+
+class TypedSortGrid(QTableWidget):
+    """A grid whose sortByColumn sorts by what the cells mean, and whose arrow is honest.
+
+    Qt's own sort is off: it compares the cell text, and handing it a Python comparator to fix
+    that killed the process on a text column (16 Dec 02:21). A header click and a programmatic
+    sortByColumn both land here, so there is one sort in the app, not two.
+    """
+
+    def sortByColumn(self, column, order=Qt.AscendingOrder):
+        hdr = self.horizontalHeader()
+        hdr.blockSignals(True)
+        hdr.setSortIndicator(column, order)
+        hdr.setSortIndicatorShown(True)
+        hdr.blockSignals(False)
+        _typed_sort(self, column, order)
+
+    def _header_clicked(self, column):
+        hdr = self.horizontalHeader()
+        order = Qt.DescendingOrder if (hdr.sortIndicatorSection() == column
+                                      and hdr.sortIndicatorOrder() == Qt.AscendingOrder) else Qt.AscendingOrder
+        self.sortByColumn(column, order)
 
 
 def _neutral_sort_arrow(grid):
@@ -927,13 +975,16 @@ def _neutral_sort_arrow(grid):
     arrow claimed an order that did not exist. The indicator is hidden on load and comes back
     the first time a header is clicked, which is the moment it starts being true.
     """
+    grid.setSortingEnabled(False)
     hdr = grid.horizontalHeader()
     hdr.setSortIndicatorShown(False)
     if not getattr(grid, "_arrow_wired", False):
         grid._arrow_wired = True
         # a click and a programmatic sortByColumn both make the arrow true, so both bring it back
-        hdr.sectionClicked.connect(lambda _c: hdr.setSortIndicatorShown(True))
-        hdr.sortIndicatorChanged.connect(lambda _s, _o: hdr.setSortIndicatorShown(True))
+        if isinstance(grid, TypedSortGrid):
+            hdr.sectionClicked.connect(grid._header_clicked)
+        else:
+            hdr.sectionClicked.connect(lambda _c: hdr.setSortIndicatorShown(True))
 
 
 def format_sql(text):
@@ -1690,10 +1741,9 @@ class QueryTab(QWidget):
         self.results.clear()
         total = 0
         for title, cols, rows in sets:
-            grid = QTableWidget()
+            grid = TypedSortGrid()
             grid.setAlternatingRowColors(True)
             grid.setEditTriggers(QAbstractItemView.NoEditTriggers)
-            grid.setSortingEnabled(True)
             # 24 px rows: a 15-row grid has to fit in the height the results
             # pane gets at 1280x860 (Qt's 30 px default gave 12)
             grid.verticalHeader().setDefaultSectionSize(24)
@@ -1845,7 +1895,7 @@ class DataTab(QWidget):
         # the same wrap as the buttons above: at 430 px "next" used to sit on the edge
         self.find_row = _ReflowRow([self.find_e, nxt, self.repl_e, allb])
         lay.addWidget(self.find_row)
-        self.grid = QTableWidget()
+        self.grid = TypedSortGrid()
         self.grid.setAlternatingRowColors(True)
         self.grid.itemChanged.connect(self._mark)
         self.grid.setContextMenuPolicy(Qt.CustomContextMenu)
@@ -1933,7 +1983,6 @@ class DataTab(QWidget):
                     item.setData(Qt.UserRole, tuple(r))
                 self.grid.setItem(i, j, item)
         self.grid.blockSignals(False)
-        self.grid.setSortingEnabled(True)
         _neutral_sort_arrow(self.grid)
         self.grid.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         _pk_en = ", ".join(self._pk) or "none, matching on all columns"
