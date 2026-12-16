@@ -98,7 +98,7 @@ _widest = max([max(r.right() for r in v) - min(r.left() for r in v) for v in _li
 ck(_widest <= tab.width(), "the widest line of the row fits the tab (%d px of %d)"
    % (_widest, tab.width()), "%d line(s)" % len(_lines))
 
-for width in (1200, 1100, 1000, 900, 800, 700, 600):
+for width in (1200, 1100, 1000, 900, 800, 700, 600, 500, 430, 400, 360):
     panel.resize(width, 700)
     app.processEvents()
     items = toolbar()

@@ -1764,38 +1764,30 @@ class DataTab(QWidget):
         self.panel, self.backend, self.table = panel, backend, table
         lay = QVBoxLayout(self)
         lay.setContentsMargins(4, 4, 4, 4)
-        top = QHBoxLayout()
         # the table name is data; the word in front of it is UI text and has to follow
         # the chosen language like everything else (i18n audit, 10 Dec 08:03)
         self.title_lb = QLabel("table: %s | الجدول: %s" % (table, table))
-        top.addWidget(self.title_lb)
         rf = QPushButton("تحديث | refresh")
         rf.clicked.connect(self.reload)
-        top.addWidget(rf)
         add = QPushButton("+ صف | row")
         add.clicked.connect(self.add_row)
-        top.addWidget(add)
         dele = QPushButton("− حذف الصف | delete")
         dele.clicked.connect(self.delete_row)
-        top.addWidget(dele)
         sv = QPushButton("حفظ التعديلات | save  Ctrl+S")
         sv.setObjectName("accent")
         sv.clicked.connect(self.save_edits)
-        top.addWidget(sv)
         # undo of the last Save (row 207): the old cell values are kept at write time
         self.undo_b = QPushButton("تراجع | undo last change")
         self.undo_b.setToolTip("يرجّع آخر صف حذفته، أو القيم التي كتب فوقها آخر حفظ | "
                                "puts back the last row you deleted, or the values the last save overwrote")
         self.undo_b.setEnabled(False)
         self.undo_b.clicked.connect(self.undo_last_edit)
-        top.addWidget(self.undo_b)
         # row 207: undo had no way back; the redo sits next to it and is armed only after an undo
         self.redo_b = QPushButton("إعادة | redo")
         self.redo_b.setToolTip("يرجّع التعديل اللي لسه اتلغى بالتراجع | re-applies the change "
                                "the last undo took away")
         self.redo_b.setEnabled(False)
         self.redo_b.clicked.connect(self.redo_last_undo)
-        top.addWidget(self.redo_b)
         # row 207: loaded from the connection's history, so reopening the tab keeps it
         self._hist_key = _hist_key(backend, table)
         self._undo_hist, self._redo_hist = _hist_get(self._hist_key)
@@ -1803,8 +1795,16 @@ class DataTab(QWidget):
         self.redo_b.setEnabled(self._redo is not None)
         self.reload_b, self.add_b, self.del_b, self.save_b = rf, add, dele, sv
         self.msg = QLabel("")
-        top.addWidget(self.msg, 1)
-        lay.addLayout(top)
+        # Row 365 (owner, 02:13): at a 430 px pane this row wrapped but every button in the first
+        # line was clipped to a sliver, because a QHBoxLayout squeezes instead of stacking. The
+        # title and the status line keep their own line and the buttons wrap like the query
+        # toolbar does (_ReflowRow), one per line when the pane is too narrow for two.
+        head = QHBoxLayout()
+        head.addWidget(self.title_lb)
+        head.addWidget(self.msg, 1)
+        lay.addLayout(head)
+        self.top_row = _ReflowRow([rf, add, dele, sv, self.undo_b, self.redo_b])
+        lay.addWidget(self.top_row)
         # find / replace inside the grid (3.92.2)
         # row filter: hides rows that do not match. It never reorders the grid, so the
         # row index still points at the same database row when Save writes.
@@ -1815,21 +1815,18 @@ class DataTab(QWidget):
         self.filter_e.textChanged.connect(self.apply_filter)
         fl.addWidget(self.filter_e)
         lay.addLayout(fl)
-        fr = QHBoxLayout()
         self.find_e = QLineEdit()
         self.find_e.setPlaceholderText("ابحث في الشبكة | find in the grid")
         self.find_e.returnPressed.connect(self.find_next)
-        fr.addWidget(self.find_e)
         nxt = QPushButton(T("التالي | next"))
         nxt.clicked.connect(self.find_next)
-        fr.addWidget(nxt)
         self.repl_e = QLineEdit()
         self.repl_e.setPlaceholderText("استبدل بـ | replace with")
-        fr.addWidget(self.repl_e)
         allb = QPushButton(T("استبدل الكل | replace all"))
         allb.clicked.connect(self.replace_all)
-        fr.addWidget(allb)
-        lay.addLayout(fr)
+        # the same wrap as the buttons above: at 430 px "next" used to sit on the edge
+        self.find_row = _ReflowRow([self.find_e, nxt, self.repl_e, allb])
+        lay.addWidget(self.find_row)
         self.grid = QTableWidget()
         self.grid.setAlternatingRowColors(True)
         self.grid.itemChanged.connect(self._mark)
