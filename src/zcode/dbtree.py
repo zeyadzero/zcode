@@ -192,7 +192,7 @@ def list_triggers(b, schema):
 
 
 def list_events(b):
-    if b.kind == "MySQL":
+    if b.kind in ("MySQL", "MariaDB"):
         try:
             return [r[0] for r in _rows(
                 b, "SELECT EVENT_NAME FROM information_schema.EVENTS "
@@ -660,7 +660,7 @@ def load_children(b, d, hide_system=True):
                 grp("extensions", T("Extensions | الإضافات"), "extensions",
                     database=db, schema=None)
             return out
-        if b.kind == "MySQL" and db:
+        if b.kind in ("MySQL", "MariaDB") and db:
             try:
                 b.execute("USE `%s`" % str(db).replace("`", "``"))
             except Exception:
@@ -675,7 +675,7 @@ def load_children(b, d, hide_system=True):
             groups.append(("routines", T("Routines | الإجراءات")))
             groups.append(("functions", T("Functions | الدوال")))
         groups.append(("triggers", T("Triggers | المشغّلات")))
-        if b.kind == "MySQL":
+        if b.kind in ("MySQL", "MariaDB"):
             groups.append(("events", T("Events | الأحداث")))
         # row 140: users and roles had dialogs but no node, so they were the only objects
         # unreachable from the tree. The group is cluster-wide, so it sits next to the object
@@ -701,7 +701,7 @@ def load_children(b, d, hide_system=True):
                   ("routines", T("Routines | الإجراءات")),
                   ("functions", T("Functions | الدوال")),
                   ("triggers", T("Triggers | المشغّلات"))]
-        if b.kind == "MySQL":
+        if b.kind in ("MySQL", "MariaDB"):
             groups.append(("events", T("Events | الأحداث")))
         if b.kind == "PostgreSQL":
             groups.append(("sequences", T("Sequences | التسلسلات")))

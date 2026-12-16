@@ -72,5 +72,36 @@ mkeys = [(x.get("data") or {}).get("group") for x in mm]
 ck("routines" in mkeys and "functions" in mkeys and "users" in mkeys and "events" in mkeys,
    "MySQL keeps routines, functions, users and events", "groups: %s" % mkeys)
 
+# every engine in the database branch gets exactly the groups it can fill: a node the engine
+# cannot have reads as "you have none" when the truth is "this engine has no such thing"
+class _FakeEngine:
+    def __init__(self, kind):
+        self.kind = kind
+        self.is_sql = True
+    def list_tables(self, schema=None): return []
+    def list_views(self, schema=None): return []
+    def execute(self, q): return [], []
+
+
+WANT = {
+    # kind: (must have, must not have)
+    "SQLite":     ({"tables", "views", "triggers"}, {"routines", "functions", "users", "events"}),
+    "MySQL":      ({"tables", "views", "routines", "functions", "triggers", "events", "users"}, set()),
+    "MariaDB":    ({"tables", "views", "routines", "functions", "triggers", "events", "users"}, set()),
+}
+for kind, (must, mustnot) in WANT.items():
+    got = set((x.get("data") or {}).get("group")
+              for x in dbtree.load_children(_FakeEngine(kind),
+                                            {"conn": "e", "kind": "database", "database": "d"}))
+    ck(must <= got, "%s shows what it can fill" % kind, "missing: %s of %s" % (sorted(must - got), sorted(got)))
+    ck(not (mustnot & got), "%s shows nothing it cannot fill" % kind, "unexpected: %s" % sorted(mustnot & got))
+
+# PostgreSQL and SQL Server take the schema path, so they must never reach this flat list
+for kind in ("PostgreSQL", "SQL Server"):
+    got = [x.get("label") for x in dbtree.load_children(_FakeEngine(kind),
+                                                        {"conn": "e", "kind": "database", "database": "d"})]
+    ck(any("Schemas" in plain(l) or "المخططات" in plain(l) for l in got),
+       "%s opens on schemas, not on a flat object list" % kind, "labels: %s" % got[:4])
+
 print("\n%d checks, %d failed" % (n, bad))
 sys.exit(1 if bad else 0)
