@@ -43,6 +43,22 @@ def steps_status(steps, cmds):
     return ""
 
 
+# row 391: the recorder hooks a POSIX shell script, so a zeroshell tab cannot take it and was
+# counted as "skipped". The refusal then said "busy or has unsent input" - a lie about a tab that
+# was empty. The message now names the real reason and the shell that is running.
+_HOOK_SHELLS = ("bash", "sh", "dash", "zsh", "fish")
+
+
+def refusal_reason(shells):
+    """The honest reason nothing can be recorded, given the shells the tabs are running."""
+    bad = sorted({s for s in shells if s and s not in _HOOK_SHELLS})
+    if bad:
+        return ("recording supports sh/bash/zsh/fish - this tab runs %s; switch the shell or open "
+                "a bash tab | التسجيل بيدعم sh/bash/zsh/fish — التاب شغّال %s؛ بدّل الشِل أو افتح تاب bash"
+                % ("/".join(bad), "/".join(bad)))
+    return ("every terminal tab is busy or holds unsent input | كل تابات الطرفية مشغولة ببرنامج أو بها كتابة غير مرسلة")
+
+
 class RunbookPanel(QWidget):
     def __init__(self, get_terminal, open_file, focus_terminal=None, show_preview=None, parent=None):
         super().__init__(parent)
@@ -421,7 +437,8 @@ class RunbookPanel(QWidget):
             self._log = None
             self.start_btn.setEnabled(True)
             self.stop_btn.setEnabled(False)
-            self._set_state(T("<span style=\"color:#E5484D\">✕</span> لن يُسجَّل أي تاب: كل تابات الطرفية مشغولة ببرنامج أو بها كتابة لم تُرسل. افتح تاب طرفية فارغًا واضغط تسجيل مرة أخرى. | nothing would be recorded: every terminal tab is busy or holds unsent text. Open an idle terminal tab and press Start again."))
+            self._set_state(T("<span style=\"color:#E5484D\">✕</span> " + refusal_reason(
+                [getattr(term.tabs.widget(_i), "shell", "") for _i in range(term.tabs.count())])))
             return
         msg = ('<span style="color:#E5484D">●</span> '
                + T("recording terminal + editor | يسجّل الطرفية والمحرر…"))
