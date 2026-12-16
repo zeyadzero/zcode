@@ -110,6 +110,13 @@ def embed_sentence(text, lang=None):
     t = text or ""
     if not t or t.startswith((LRE, RLE)):
         return t
+    # Row 408, decided 16 Dec 19:07: wrap only when the text really mixes scripts. A
+    # Latin-only body ("done", a sha, a command) has nothing that can be reordered by the
+    # widget's direction, and the marks it used to carry travelled with every copy. Any
+    # control character in text the user reads or copies is a defect, even when the
+    # rendering looks better with it.
+    if not AR_RE.search(t):
+        return t
     if lang == "ar":
         # Measured in a right-to-left widget, three variants of the same line:
         #   plain            -> «قُفلت بعد 5 دقائق بدون استخدام», «github» left to right
