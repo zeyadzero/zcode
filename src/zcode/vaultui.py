@@ -475,6 +475,43 @@ def _write_note_pdf(text, dest):
     return pdfdoc.export_pdf(body, dest, setup)
 
 
+# Row 410 (16 Dec 19:15): the library the user opened is remembered in ~/.zcode, the same
+# place the rest of the program's settings live. Nothing is ever written inside the library
+# itself - the .md files are the user's.
+LIBRARY_SETTINGS = "pages_library.json"
+
+
+def _library_file():
+    try:
+        from . import userfile as _uf
+        return _uf.userfile(LIBRARY_SETTINGS)
+    except Exception:
+        return os.path.expanduser(os.path.join("~", ".zcode", LIBRARY_SETTINGS))
+
+
+def saved_library():
+    """The library this machine opened last, or '' when there is none."""
+    try:
+        import json
+        with open(_library_file(), encoding="utf-8") as f:
+            return (json.load(f) or {}).get("root") or ""
+    except Exception:
+        return ""
+
+
+def save_library(path):
+    """Remember `path` as the library to open next time."""
+    try:
+        import json
+        p = _library_file()
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump({"root": path or ""}, f)
+        return True
+    except Exception:
+        return False
+
+
 class VaultPage(QWidget):
     """Open a folder as a vault and work on its notes."""
 
@@ -499,6 +536,12 @@ class VaultPage(QWidget):
         hb.setContentsMargins(6, 4, 6, 4)
         hb.addWidget(hint)
         lay.addWidget(hint_bar)
+        # 410: say why the page is empty instead of showing an empty page with no reason
+        self.missing_note = QLabel("")
+        self.missing_note.setObjectName("hint")
+        self.missing_note.setWordWrap(True)
+        self.missing_note.hide()
+        lay.addWidget(self.missing_note)
         # a bar of buttons folds onto a second line rather than running off the
         # window edge: at 1250 px the last button was cut to a sliver
         row = FlowLayout()
@@ -781,6 +824,20 @@ class VaultPage(QWidget):
         lay.addWidget(split, 1)
         self._install_shortcuts()
         self.refresh()
+        if not root:
+            self._open_saved_library()
+
+    def _open_saved_library(self):
+        """Open the remembered library, or say why it cannot be opened (row 410)."""
+        saved = saved_library()
+        if not saved:
+            return
+        if os.path.isdir(saved):
+            self.set_root(saved, remember=False)
+            return
+        self.missing_note.setText(
+            T("المكتبة المحفوظة مش موجودة | the saved library is missing") + ": " + saved)
+        self.missing_note.show()
 
     # every action this panel offers answers to a key too; the key is written on
     # the button that does the same thing, so it can be found without a manual
@@ -1358,10 +1415,13 @@ class VaultPage(QWidget):
         if d:
             self.set_root(d)
 
-    def set_root(self, d):
+    def set_root(self, d, remember=True):
         self.vault = Vault(d)
         self.current = None
         self.editor.clear()
+        self.missing_note.hide()
+        if remember:
+            save_library(d)
         self.refresh()
 
     def refresh(self):
