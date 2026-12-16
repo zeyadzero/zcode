@@ -58,7 +58,7 @@ end
   SHELL
 end
 ''',
-    "Multi-machine (web + db) | أكتر من جهاز": '''Vagrant.configure("2") do |config|
+    "Multi-machine (web + db) | أكثر من جهاز": '''Vagrant.configure("2") do |config|
   config.vm.box = "ubuntu/jammy64"
   config.vm.define "web" do |web|
     web.vm.hostname = "web"

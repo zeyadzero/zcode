@@ -33,7 +33,20 @@ WORDS = ["مفيش", "مش", "اللي", "ده", "دي", "دول", "حاجة", "
          "بالظبط", "ينفع", "شوف", "بص", "عايز", "عاوز", "هتبقى", "هيبقى", "هتعمل", "هيعمل",
          "بيتعمل", "بتتعمل", "اتعملت", "اتحفظ", "اتخزن", "اتغيّر", "اتبعت", "اتبعتت",
          "اتمسح", "اتفتح", "اتقفل", "اتحمل", "اتحملت", "اتنقل", "اتنقلت", "بتاعت", "بتوع",
-         "ديال", "حاجات", "مقدرش", "بيفضل", "هيتحذف", "هيتكتب", "هيتبعت"]
+         "ديال", "حاجات", "مقدرش", "بيفضل", "هيتحذف", "هيتكتب", "هيتبعت",
+         # main's list (16 Dec 06:07) after scanning the 119 pairs: the colloquial future and
+         # passive forms that survived the first pass. "هيرجّع" was left glued to a formal
+         # "لن", which is neither register: the rule below catches that shape on its own.
+         "أكتر", "هيرجّع", "هيرجع", "هيبني", "هيعمل", "هيحصل", "هتكون", "هيكون",
+         "يتمسح", "هتمسح", "هيتشال", "هتتشال", "هيتضاف", "هيتغيّر", "هيتغير", "هيفضل",
+         "هيظهر", "هتظهر", "هيتعمل", "هيتقفل", "هيتفتح", "هيشتغل"]
+# A formal particle followed by a word starting with هـ is a half-conversion: nobody writes
+# "لن هيرجّع". This catches the shape whatever the verb is, so the next one fails the guard
+# instead of waiting for someone to read Arabic. Demonstratives and pronouns after the
+# particle are correct MSA ("لا هذا ولا ذاك"), so those words are exempt.
+HALF = re.compile(r"(?<![\u0621-\u064A])(?:لن|لم|لا|سوف)\s+(ه[\u0621-\u064A]+)")
+HALF_OK = {"هذا", "هذه", "هؤلاء", "هناك", "هنا", "هو", "هي", "هم", "هما"}
+
 # words that are ALSO correct MSA in a fixed phrase: "بما فيه/بما فيها" means "including",
 # not "there is". Drop the match when that phrase is what fired.
 MSA_PHRASE = re.compile(r"بما\s+(?:فيه|فيها)")
@@ -75,6 +88,9 @@ for name in sorted(os.listdir(SRC)):
         if MSA_PHRASE.search(text):
             text = MSA_PHRASE.sub(" ", text)
         found = sorted({w for w in WORDS if PAT[w].search(text)})
+        for m in HALF.finditer(text):
+            if m.group(1) not in HALF_OK:
+                found = sorted(set(found) | {"half:" + m.group(1)})
         if found:
             hits.append((name, node.lineno, found, node.value.replace("\n", " ")[:120]))
 

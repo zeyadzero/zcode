@@ -138,7 +138,7 @@ class AISettingsDialog(QDialog):
             "keyring it is stored in the settings file as it is, and this line says so. "
             "It is never written into the code or a log. | المزوّد والمفتاح من اختيارك. "
             "اضغط «حفظ» فيتخزّن المفتاح مشفّرًا، ومفتاح التشفير في keyring الجهاز، "
-            "وتجده في التشغيل التالي؛ ولو مسحت الخانة وضغطت «حفظ» يتمسح. على جهاز "
+            "وتجده في التشغيل التالي؛ ولو مسحت الخانة وضغطت «حفظ» يُمسح. على جهاز "
             "لا يوجد فيه keyring يُخزَّن في ملف الإعدادات كما هو، وهذا السطر يقول ذلك. "
             "ولا يُكتب في الكود ولا في أي سجل."))
         note.setWordWrap(True)

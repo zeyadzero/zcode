@@ -410,7 +410,7 @@ class ToolInstallerPanel(QWidget):
                        ("%s goes into %s, downloaded from the network, no root needed. | "
                         "%s هيتحط في %s، بينزل من النت، وبدون root." % (label, LOCAL_BIN, label, LOCAL_BIN))
                        if action == "install" else
-                       ("%s will be deleted from %s. | %s هيتشال من %s." % (label, LOCAL_BIN, label, LOCAL_BIN))):
+                       ("%s will be deleted from %s. | سيُزال %s من %s." % (label, LOCAL_BIN, label, LOCAL_BIN))):
                 return
             self.jobs[tid] = dict(kind="user", action=action)
             self._paint(tid)

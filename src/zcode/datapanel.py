@@ -720,7 +720,7 @@ class MongoPage(QWidget):
             else:
                 set_textT(self.conn_hint,
                           "no MongoDB connection yet - connect one in Data -> Client and it shows up here | "
-                          "لا يوجد اتصال MongoDB بعد - اوصل واحدًا من Data -> Client وهيظهر هنا")
+                          "لا يوجد اتصال MongoDB بعد - اوصل واحدًا من Data -> Client وسيظهر هنا")
                 self.conn_hint.setVisible(True)
         if [self.conn.itemText(i) for i in range(self.conn.count())] == names:
             return

@@ -645,13 +645,13 @@ class EditTableDialog(QDialog):
         n_ar, n_en = pick(_n, "ar"), pick(_n, "en")
         if restores == "structure+data":
             body_en = "empty %s? Undo puts the rows back: %s" % (self.table, n_en)
-            body_ar = "تفريغ %s؟ التراجع هيرجّع الصفوف: %s" % (self.table, n_ar)
+            body_ar = "تفريغ %s؟ التراجع يعيد الصفوف: %s" % (self.table, n_ar)
         else:
             # promising the rows back and then not delivering them is worse than never
             # offering: past the capture limit the question says so in the same words
             body_en = ("empty %s? Undo will NOT bring the rows back, because the table holds more "
                        "than %d rows." % (self.table, ddlundo.DATA_LIMIT))
-            body_ar = ("تفريغ %s؟ التراجع لن يعيد الصفوف، لأن الجدول فيه أكتر من %s."
+            body_ar = ("تفريغ %s؟ التراجع لن يعيد الصفوف، لأن الجدول يحتوي على أكثر من %s."
                        % (self.table, rows_ar(ddlundo.DATA_LIMIT)))
         body = T(body_en + " | " + body_ar)
         if not confirm.ask(self, "truncate | تفريغ", body):
@@ -692,8 +692,8 @@ class EditTableDialog(QDialog):
             body_en = ("drop table %s? Undo rebuilds the table, its indexes and its constraints, but "
                        "NOT its rows, because the table holds more than %d rows. %s"
                        % (self.table, ddlundo.DATA_LIMIT, x_en))
-            body_ar = ("امسح الجدول %s؟ التراجع سيبني الجدول وفهارسه وقيوده فقط، ولن هيرجّع الصفوف "
-                       "لأن الجدول فيه أكتر من %s. %s"
+            body_ar = ("امسح الجدول %s؟ التراجع سيبني الجدول وفهارسه وقيوده فقط، ولن يُعيد الصفوف "
+                       "لأن الجدول يحتوي على أكثر من %s. %s"
                        % (self.table, rows_ar(ddlundo.DATA_LIMIT), x_ar))
         body = T(body_en + " | " + body_ar)
         if not confirm.ask(self, "drop table | حذف الجدول", body):
@@ -724,7 +724,7 @@ class EditTableDialog(QDialog):
         if restores == "structure+data":
             body_en = ("column %s will be dropped. Undo brings back its type and its values: %s"
                        % (name, n_en))
-            body_ar = ("العمود %s هيتشال، والتراجع هيرجّعه بنوعه وقيمه: %s" % (name, n_ar))
+            body_ar = ("العمود %s سيُزال، والتراجع يعيده بنوعه وقيمه: %s" % (name, n_ar))
         else:
             body_en = ("column %s will be dropped. Undo restores the shape only: the column comes "
                        "back empty and its data does not come back: %s" % (name, n_en))
@@ -830,7 +830,7 @@ class EditTableDialog(QDialog):
             undo, restores, note = [], "structure", "%s" % e
         _n = note if " | " in note else note + " | " + note
         body = T(("drop constraint %s? Undo puts the definition back: %s" % (name, pick(_n, "en"))) + " | " +
-                 ("امسح القيد %s؟ التراجع هيرجّع تعريفه: %s" % (name, pick(_n, "ar"))))
+                 ("امسح القيد %s؟ التراجع يعيد تعريفه: %s" % (name, pick(_n, "ar"))))
         if not confirm.ask(self, "drop constraint | مسح قيد", body):
             return
         self._apply(st, "مسح قيد | drop constraint", undo=undo, restores=restores, note=note)
