@@ -628,14 +628,14 @@ class GitTabsPanel(QWidget):
         self.stash = StashPage(get_cwd, which)
         self.worktrees = WorktreesPage(get_cwd, which)
         self.blame = BlamePage(get_cwd, which)
-        self.tabs.addTab(self.repo, "Repo | المستودع")
-        self.tabs.addTab(self.conflicts, "Conflicts | تعارضات")
-        self.tabs.addTab(self.hooks, "Hooks | الخطافات")
-        self.tabs.addTab(self.changelog, "Changelog | سجل التغييرات")
-        self.tabs.addTab(self.prs, "PRs | طلبات")
-        self.tabs.addTab(self.stash, "Stash | الخزن المؤقت")
-        self.tabs.addTab(self.worktrees, "Worktrees | أشجار العمل")
-        self.tabs.addTab(self.blame, "Blame | من كتب")
+        self.tabs.addTab(self.repo, T("Repo | المستودع"))
+        self.tabs.addTab(self.conflicts, T("Conflicts | تعارضات"))
+        self.tabs.addTab(self.hooks, T("Hooks | الخطافات"))
+        self.tabs.addTab(self.changelog, T("Changelog | سجل التغييرات"))
+        self.tabs.addTab(self.prs, T("PRs | طلبات"))
+        self.tabs.addTab(self.stash, T("Stash | الخزن المؤقت"))
+        self.tabs.addTab(self.worktrees, T("Worktrees | أشجار العمل"))
+        self.tabs.addTab(self.blame, T("Blame | من كتب"))
 
     def __getattr__(self, name):
         # Old callers (and tests) poke repo-panel attributes directly on the wrapper.

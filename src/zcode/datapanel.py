@@ -1269,13 +1269,13 @@ class DataTabsPanel(QWidget):
         self.mq = MQPage()
         self.mongo = MongoPage(lambda: self.client._backends)
         self.redis = RedisPage(lambda: self.client._backends)
-        self.tabs.addTab(self.client, "Client | عميل")
-        self.tabs.addTab(self.qb, "Query builder | بناء الاستعلام")
-        self.tabs.addTab(self.er, "ER diagram | مخطط ER")
-        self.tabs.addTab(self.fake, "Fake data | بيانات تجريبية")
+        self.tabs.addTab(self.client, T("Client | عميل"))
+        self.tabs.addTab(self.qb, T("Query builder | بناء الاستعلام"))
+        self.tabs.addTab(self.er, T("ER diagram | مخطط ER"))
+        self.tabs.addTab(self.fake, T("Fake data | بيانات تجريبية"))
         self.tabs.addTab(self.mq, "Kafka/MQ")
-        self.tabs.addTab(self.mongo, "Mongo | تجميع")
-        self.tabs.addTab(self.redis, "Redis | مفاتيح")
+        self.tabs.addTab(self.mongo, T("Mongo | تجميع"))
+        self.tabs.addTab(self.redis, T("Redis | مفاتيح"))
         # labels built after the startup language pass: split them now so no
         # raw "EN | AR" pair can show while one language is selected
         try:

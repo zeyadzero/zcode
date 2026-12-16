@@ -393,6 +393,6 @@ class PdfCodePage(QWidget):
         self.tabs = QTabWidget()
         self.write = _PdfWritePage()
         self.read = PdfReadPage()
-        self.tabs.addTab(self.write, "write | كتابة")
-        self.tabs.addTab(self.read, "read | قراءة")
+        self.tabs.addTab(self.write, T("write | كتابة"))
+        self.tabs.addTab(self.read, T("read | قراءة"))
         lay.addWidget(self.tabs)

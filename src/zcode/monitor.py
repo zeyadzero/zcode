@@ -354,8 +354,8 @@ class MonitorTabsPanel(QWidget):
         self.tabs = QTabWidget()
         self.local = MonitorPanel(parent)
         self.remote = SSHRemotePage()
-        self.tabs.addTab(self.local, "Local | محلي")
-        self.tabs.addTab(self.remote, "Remote SSH | SSH عن بعد")
+        self.tabs.addTab(self.local, T("Local | محلي"))
+        self.tabs.addTab(self.remote, T("Remote SSH | SSH عن بعد"))
         lay.addWidget(self.tabs)
 
     def __getattr__(self, name):

@@ -346,7 +346,7 @@ class HelmPage(_Base):
             row.addWidget(b)
             self._cluster_btns.append(b)
         v.addLayout(row)
-        self.tabs.addTab(w, "Releases | الإصدارات")
+        self.tabs.addTab(w, T("Releases | الإصدارات"))
 
     def _sel_release(self):
         it = self.rel.currentItem()
@@ -439,7 +439,7 @@ class HelmPage(_Base):
             self._cluster_btns.append(x)
         self._cluster_btns.append(b)
         v.addLayout(row)
-        self.tabs.addTab(w, "Repos | المستودعات")
+        self.tabs.addTab(w, T("Repos | المستودعات"))
 
     def _fill_repos(self, rows):
         self.repos.clear()
@@ -526,7 +526,7 @@ class HelmPage(_Base):
         v.addLayout(row)
         v.addStretch(1)
         self.c_dir.textChanged.connect(self._chart_info)
-        self.tabs.addTab(w, "Chart | المخطط")
+        self.tabs.addTab(w, T("Chart | المخطط"))
 
     def pick_dir(self):
         d = QFileDialog.getExistingDirectory(self, "Chart folder", self.project_root())

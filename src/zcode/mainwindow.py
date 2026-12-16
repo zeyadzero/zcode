@@ -724,6 +724,7 @@ class MainWindow(HubHost, QMainWindow):
         from .vaultcanvas import NotesCanvasPage
         self.notes_canvas = NotesCanvasPage()
         _pt("notes_canvas")
+        self._tool_tab_pairs = {}
         for _name, t in (("git_panel", "Git"),
                      ("docker_panel", "Docker"),
                      ("compose_panel", "Compose"),
@@ -777,7 +778,11 @@ class MainWindow(HubHost, QMainWindow):
                      ("erd_dsl", "ERD from text | رسم ERD من نص"),
                      ("notes_canvas", "Canvas | كانفاس"),
                      ("repo_arch", "Repo architecture | رسم معمارية الريبو")):
-            self.tools_tabs.addTab(self._tool_page(_name), T(t))
+            _i = self.tools_tabs.addTab(self._tool_page(_name), T(t))
+            # row 353: the lazy tool tabs were labelled once and never re-labelled, so a language
+            # switch left them in the language they were built in. The pair is kept per tab and
+            # re-applied by _apply_lang_extras.
+            self._tool_tab_pairs[_i] = t
         self.tools_tabs.currentChanged.connect(self._materialize_tool_tab)
         from PyQt5.QtCore import QTimer as _QTimer
         _QTimer.singleShot(0, self._enable_lazy_tools)
@@ -920,22 +925,22 @@ class MainWindow(HubHost, QMainWindow):
         self._lsp_bridge.started.connect(self._lsp_reopen_docs)
         self.bottom_tabs = LooseTabs()
         _pt("bottom_tabs")
-        self.bottom_tabs.addTab(self.terminal, "Terminal | الطرفية")
-        self.bottom_tabs.addTab(self.search_panel, "Search | البحث")
-        self.bottom_tabs.addTab(self.problems, "Problems | المشكلات")
+        self.bottom_tabs.addTab(self.terminal, T("Terminal | الطرفية"))
+        self.bottom_tabs.addTab(self.search_panel, T("Search | البحث"))
+        self.bottom_tabs.addTab(self.problems, T("Problems | المشكلات"))
         self.errors_panel = ErrorPanel()
         _pt("errors_panel")
         self.errors_panel.jump_requested.connect(self._error_jump)
         self.errors_panel.fix_requested.connect(self._apply_error_fix)
-        self.bottom_tabs.addTab(self.errors_panel, "Errors | الأخطاء")
+        self.bottom_tabs.addTab(self.errors_panel, T("Errors | الأخطاء"))
         from .debugpanel import DebugPanel
         self.debug_panel = DebugPanel(self)
         _pt("debug_panel")
-        self.bottom_tabs.addTab(self.debug_panel, "Debug | التنقيح (Debug)")
+        self.bottom_tabs.addTab(self.debug_panel, T("Debug | التنقيح (Debug)"))
         from .taskpanel import TaskPanel
         self.task_panel = TaskPanel(self)
         _pt("task_panel")
-        self.bottom_tabs.addTab(self.task_panel, "Tasks | المهام")
+        self.bottom_tabs.addTab(self.task_panel, T("Tasks | المهام"))
         # every page of the bottom strip, so "Restore all tools" can put back one that is gone
         self._bottom_pages = [(self.terminal, "Terminal | الطرفية"),
                               (self.search_panel, "Search | البحث"),
@@ -1312,6 +1317,9 @@ class MainWindow(HubHost, QMainWindow):
         for d in (self.explorer_dock, self.tools_dock, self.preview_dock, self.terminal_dock):
             orig = getattr(d, "_i18n_orig", d.windowTitle())
             d.toggleViewAction().setText(pick(orig, self.lang))
+        for _i, _pair in getattr(self, "_tool_tab_pairs", {}).items():
+            if 0 <= _i < self.tools_tabs.count():
+                self.tools_tabs.setTabText(_i, pick(_pair, self.lang))
         _stage("lang: titles and docks")
         pa = getattr(self, "_plugin_api", None)
         if pa is not None:
@@ -3793,7 +3801,7 @@ class MainWindow(HubHost, QMainWindow):
         title = ("دليل Z Code" if lang == "ar" else "Z Code guide")
         viewer = GuideViewer(gdir, title, rtl=(lang == "ar"), parent=self)
         self._guide_tab = viewer
-        i = self.bottom_tabs.addTab(viewer, "Guide | دليل")
+        i = self.bottom_tabs.addTab(viewer, T("Guide | دليل"))
         self.bottom_tabs.setCurrentIndex(i)
         self.terminal_dock.show()
         if self.terminal_dock.height() < 420:

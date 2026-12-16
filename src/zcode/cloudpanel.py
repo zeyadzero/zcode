@@ -296,7 +296,7 @@ class CloudTabsPanel(QWidget):
         self.azure = AzurePage(run_in_terminal=run_in_terminal)
         self.gcloud = GCloudPage(run_in_terminal=run_in_terminal)
         self.server = ServerFeaturesPage()
-        self.tabs.addTab(self.server, "Server features | ميزات السيرفر")
+        self.tabs.addTab(self.server, T("Server features | ميزات السيرفر"))
         # row 76: switching to the tab is also "the user is asking now"
         self.tabs.currentChanged.connect(
             lambda _i: self.server.refresh() if self.tabs.currentWidget() is self.server else None)

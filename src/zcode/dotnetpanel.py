@@ -238,5 +238,5 @@ class DotNetTabs(QWidget):
         lay.addWidget(self.tabs)
         self.toolchain = DotNetPage(run_in_terminal)
         self.deploy = AzureDeployPage(run_in_terminal)
-        self.tabs.addTab(self.toolchain, "Toolchain | سلسلة الأدوات")
-        self.tabs.addTab(self.deploy, "Azure deploy | النشر")
+        self.tabs.addTab(self.toolchain, T("Toolchain | سلسلة الأدوات"))
+        self.tabs.addTab(self.deploy, T("Azure deploy | النشر"))

@@ -94,7 +94,7 @@ class PortsPanel(QWidget):
         killp = QPushButton("Kill selected port PID | إنهاء العملية على المنفذ")
         killp.clicked.connect(lambda: self._kill(self.ptable, 2))
         pl.addWidget(killp)
-        tabs.addTab(pw, "Ports | المنافذ")
+        tabs.addTab(pw, T("Ports | المنافذ"))
 
         # --- processes tab ---
         cw = QWidget()
@@ -115,7 +115,7 @@ class PortsPanel(QWidget):
         killc = QPushButton("Kill selected | إنهاء العملية")
         killc.clicked.connect(lambda: self._kill(self.ctable, 0))
         cl.addWidget(killc)
-        tabs.addTab(cw, "Processes | العمليات")
+        tabs.addTab(cw, T("Processes | العمليات"))
 
         self.refresh_ports()
         self.refresh_procs()

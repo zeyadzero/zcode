@@ -601,15 +601,15 @@ class LinuxTabsPanel(QWidget):
         self.sshconfig = SSHConfigPage()
         from .firewallpanel import FirewallTabs
         self.firewall = FirewallTabs(run_in_terminal=run_in_terminal)
-        self.tabs.addTab(self.overview, "Overview | نظرة عامة")
-        self.tabs.addTab(self.sysadmin, "SysAdmin | نظام")
-        self.tabs.addTab(self.systemd, "systemd | الخدمات")
-        self.tabs.addTab(self.procs, "Processes | العمليات")
-        self.tabs.addTab(self.disks, "Disks | الأقراص")
-        self.tabs.addTab(self.perms, "Perms | الصلاحيات")
-        self.tabs.addTab(self.backup, "Backup | نسخ احتياطي")
-        self.tabs.addTab(self.sshconfig, "SSH config | إعداد SSH")
-        self.tabs.addTab(self.firewall, "Firewall | جدار الحماية")
+        self.tabs.addTab(self.overview, T("Overview | نظرة عامة"))
+        self.tabs.addTab(self.sysadmin, T("SysAdmin | نظام"))
+        self.tabs.addTab(self.systemd, T("systemd | الخدمات"))
+        self.tabs.addTab(self.procs, T("Processes | العمليات"))
+        self.tabs.addTab(self.disks, T("Disks | الأقراص"))
+        self.tabs.addTab(self.perms, T("Perms | الصلاحيات"))
+        self.tabs.addTab(self.backup, T("Backup | نسخ احتياطي"))
+        self.tabs.addTab(self.sshconfig, T("SSH config | إعداد SSH"))
+        self.tabs.addTab(self.firewall, T("Firewall | جدار الحماية"))
 
     def __getattr__(self, name):
         if name.startswith("__"):

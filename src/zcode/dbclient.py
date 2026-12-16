@@ -3115,21 +3115,21 @@ class DBPanel(QWidget):
             ("open .db | فتح .db", "افتح ملف SQLite | open a .db file", self._open_db),
             ("جدول جديد | new table", "افتح مصمّم الجداول | open the table designer", self._designer),
         )))
-        self.left_tabs.addTab(schema_w, "مخطط | Schema")
+        self.left_tabs.addTab(schema_w, T("مخطط | Schema"))
         hist_w = QWidget()
         hl = QVBoxLayout(hist_w)
         self.hist_list = QTreeWidget()
         self.hist_list.setHeaderLabels(["Query | الاستعلام"])
         self.hist_list.itemDoubleClicked.connect(self._hist_reuse)
         hl.addWidget(self.hist_list)
-        self.left_tabs.addTab(hist_w, "السجل | History")
+        self.left_tabs.addTab(hist_w, T("السجل | History"))
         saved_w = QWidget()
         svl = QVBoxLayout(saved_w)
         self.saved_list = QTreeWidget()
         self.saved_list.setHeaderLabels(["Name | الاسم", "Query | الاستعلام"])
         self.saved_list.itemDoubleClicked.connect(self._saved_reuse)
         svl.addWidget(self.saved_list)
-        self.left_tabs.addTab(saved_w, "محفوظة | Saved")
+        self.left_tabs.addTab(saved_w, T("محفوظة | Saved"))
         # A destructive statement in this window records what it removed (dbstudio.UNDO_LOG),
         # and this tab is the way back: every entry it holds, newest first, one press to undo.
         undo_w = QWidget()
@@ -3145,7 +3145,7 @@ class DBPanel(QWidget):
         urow.addWidget(self.undo_btn)
         urow.addWidget(self.undo_note, 1)
         ul.addLayout(urow)
-        self.left_tabs.addTab(undo_w, "التراجع | Undo")
+        self.left_tabs.addTab(undo_w, T("التراجع | Undo"))
         self.left_tabs.currentChanged.connect(lambda _i: self.refresh_undo())
         ll.addWidget(self.left_tabs, 1)
         split.addWidget(left)

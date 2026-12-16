@@ -533,15 +533,15 @@ class NetworkTabsPanel(QWidget):
         self.tools = NetToolsPage()
         from .proxypanel import ProxyTabs
         self.proxy = ProxyTabs()
-        self.tabs.addTab(self.ports, "Ports | المنافذ")
-        self.tabs.addTab(self.lan, "LAN | الشبكة")
-        self.tabs.addTab(self.dns_ssl, "DNS+SSL | DNS والشهادات")
-        self.tabs.addTab(self.uptime, "Uptime | زمن التشغيل")
-        self.tabs.addTab(self.tools, "whois+WoL | whois والإيقاظ")
-        self.tabs.addTab(self.proxy, "Proxy | الوسيط")
+        self.tabs.addTab(self.ports, T("Ports | المنافذ"))
+        self.tabs.addTab(self.lan, T("LAN | الشبكة"))
+        self.tabs.addTab(self.dns_ssl, T("DNS+SSL | DNS والشهادات"))
+        self.tabs.addTab(self.uptime, T("Uptime | زمن التشغيل"))
+        self.tabs.addTab(self.tools, T("whois+WoL | whois والإيقاظ"))
+        self.tabs.addTab(self.proxy, T("Proxy | الوسيط"))
         from .pingmap import PingMapPage
         self.pingmap = PingMapPage()
-        self.tabs.addTab(self.pingmap, "Ping Map | خريطة الاتصال")
+        self.tabs.addTab(self.pingmap, T("Ping Map | خريطة الاتصال"))
 
     def __getattr__(self, name):
         if name.startswith("__"):

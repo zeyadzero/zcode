@@ -490,7 +490,7 @@ class VagrantPanel(QWidget):
         self._btn("Restore | استعادة", self.snap_restore, r3)
         self._btn("Delete | حذف", self.snap_delete, r3)
         v.addLayout(r3)
-        self.tabs.addTab(w, "Machines | الأجهزة")
+        self.tabs.addTab(w, T("Machines | الأجهزة"))
 
     def _build_boxes(self):
         w = QWidget()
@@ -509,7 +509,7 @@ class VagrantPanel(QWidget):
         self._btn("Update box | حدّث الصندوق", self.box_update, r)
         self._btn("Prune | تنظيف", self.box_prune, r)
         v.addLayout(r)
-        self.tabs.addTab(w, "Boxes | حاويات")
+        self.tabs.addTab(w, T("Boxes | حاويات"))
 
     def _build_file(self):
         w = QWidget()
@@ -556,7 +556,7 @@ class VagrantPanel(QWidget):
         v.addWidget(self.scan_tree, 1)
         self._scan_items = {}
         self._scan_thread = None
-        self.tabs.addTab(w, "Scan disk | فحص القرص")
+        self.tabs.addTab(w, T("Scan disk | فحص القرص"))
 
     def _scan_row(self, d):
         it = self._scan_items.get(d["project"])

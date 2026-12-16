@@ -336,7 +336,7 @@ class EditTableDialog(QDialog):
         row3.addWidget(self.trunc)
         row3.addWidget(self.dropt)
         cl.addLayout(row3)
-        tabs.addTab(cw, "الأعمدة | columns")
+        tabs.addTab(cw, T("الأعمدة | columns"))
         # ---- indexes ----
         iw = QWidget()
         il = QVBoxLayout(iw)
@@ -363,7 +363,7 @@ class EditTableDialog(QDialog):
         for w in (self.idx_name, self.idx_cols, self.idx_unique, self.idx_expr, self.idx_method, self.idx_where, icreate, idrop):
             irow.addWidget(w)
         il.addLayout(irow)
-        tabs.addTab(iw, "الفهارس | indexes")
+        tabs.addTab(iw, T("الفهارس | indexes"))
         # ---- constraints (3.90.0) ----
         kw = QWidget()
         kl = QVBoxLayout(kw)
@@ -404,7 +404,7 @@ class EditTableDialog(QDialog):
         for w in (self.con_ref, self.con_refcols, self.con_del, kadd, kdrop, kval):
             krow2.addWidget(w)
         kl.addLayout(krow2)
-        tabs.addTab(kw, "القيود | constraints")
+        tabs.addTab(kw, T("القيود | constraints"))
         row = QHBoxLayout()
         self.undo_btn = QPushButton()
         set_textT(self.undo_btn, "رجّع آخر أمر هدّام | undo the last destructive change")

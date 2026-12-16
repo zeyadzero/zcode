@@ -325,10 +325,10 @@ class LogsTabsPanel(QWidget):
         self.journal = JournalPage(which)
         self.stats = StatsPage()
         self.incidents = IncidentsPage()
-        self.tabs.addTab(self.files, "Files | ملفات")
-        self.tabs.addTab(self.journal, "journalctl | سجل النظام")
-        self.tabs.addTab(self.stats, "Stats | إحصائيات")
-        self.tabs.addTab(self.incidents, "Incidents | المشكلات")
+        self.tabs.addTab(self.files, T("Files | ملفات"))
+        self.tabs.addTab(self.journal, T("journalctl | سجل النظام"))
+        self.tabs.addTab(self.stats, T("Stats | إحصائيات"))
+        self.tabs.addTab(self.incidents, T("Incidents | المشكلات"))
 
     def __getattr__(self, name):
         if name.startswith("__"):

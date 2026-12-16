@@ -639,8 +639,8 @@ class CryptoPanel(QWidget):
         self.ssh = SshKeysTab()
         self.certs = CertInspector()
         self.tabs.addTab(self.jwt, "JWT")
-        self.tabs.addTab(self.ssh, "SSH Keys | مفاتيح")
-        self.tabs.addTab(self.certs, "Certificates | شهادات")
+        self.tabs.addTab(self.ssh, T("SSH Keys | مفاتيح"))
+        self.tabs.addTab(self.certs, T("Certificates | شهادات"))
         from .certpanel import CertbotPage, OpenSSLPage, WireGuardPage
         self.certbot = CertbotPage()
         self.openssl = OpenSSLPage()

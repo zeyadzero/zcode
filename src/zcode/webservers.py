@@ -400,7 +400,7 @@ class ServerPage(QWidget):
         for b in (self.btn_open, self.btn_on, self.btn_off):
             r.addWidget(b)
         v.addLayout(r)
-        self.tabs.addTab(w, "Sites | المواقع")
+        self.tabs.addTab(w, T("Sites | المواقع"))
 
     def _fill_sites(self):
         self.files.clear()
@@ -497,7 +497,7 @@ class ServerPage(QWidget):
             "يظهر الإعداد المولَّد هنا. املأ الحقول أعلاه (أو انقر زر ملء مثال) "
             "ثم انقر زر توليد. التوليد لا يحتاج إلى تثبيت nginx.")
         v.addWidget(self.g_out, 1)
-        self.tabs.addTab(w, "Generator | مولّد")
+        self.tabs.addTab(w, T("Generator | مولّد"))
 
     def fill_example(self):
         self.g_kind.setCurrentIndex(0)
@@ -570,7 +570,7 @@ class ServerPage(QWidget):
         self.log_view.setMaximumBlockCount(6000)
         v.addWidget(self.log_view, 1)
         self._log_lines = []
-        self.tabs.addTab(w, "Logs | السجلات")
+        self.tabs.addTab(w, T("Logs | السجلات"))
 
     def load_log(self):
         path = self.log_file.currentText().strip()
@@ -615,7 +615,7 @@ class ServerPage(QWidget):
         for x in (self.mod_name, on, off, vh):
             r.addWidget(x)
         v.addLayout(r)
-        self.tabs.addTab(w, "Modules | الوحدات")
+        self.tabs.addTab(w, T("Modules | الوحدات"))
 
     def _fill_modules(self, mods):
         self.mods.clear()

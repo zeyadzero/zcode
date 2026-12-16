@@ -178,7 +178,7 @@ class SettingsDialog(QDialog):
         self.ov_token.currentIndexChanged.connect(self._ov_refresh)
         self.theme.currentTextChanged.connect(lambda *_: self._ov_refresh())
         self._ov_refresh()
-        tabs.addTab(gen, "General | عام")
+        tabs.addTab(gen, T("General | عام"))
 
         # ---------- editor (3.56): typography + switchable extras ----------
         from . import editor as _ed
@@ -211,7 +211,7 @@ class SettingsDialog(QDialog):
         rst = QPushButton("reset editor to defaults | استعادة الافتراضي")
         rst.clicked.connect(self._reset_editor)
         ef.addRow(rst)
-        tabs.addTab(edp, "Editor | المحرر")
+        tabs.addTab(edp, T("Editor | المحرر"))
 
         # ---------- shortcuts ----------
         sc_page = QWidget()
@@ -236,7 +236,7 @@ class SettingsDialog(QDialog):
         row.addWidget(reset)
         row.addStretch(1)
         sc_lay.addLayout(row)
-        tabs.addTab(sc_page, "Shortcuts | الاختصارات")
+        tabs.addTab(sc_page, T("Shortcuts | الاختصارات"))
 
         close = QPushButton("close | إغلاق")
         close.clicked.connect(self.accept)

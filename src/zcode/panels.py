@@ -566,7 +566,7 @@ class DockerPanel(CmdRunner):
         cl.addLayout(prow)
         self.out = OutputBox()
         cl.addWidget(self.out, 1)
-        self.tabs.addTab(containers, "Containers | الحاويات")
+        self.tabs.addTab(containers, T("Containers | الحاويات"))
 
         # --- images tab ---
         images = QWidget()
@@ -583,19 +583,19 @@ class DockerPanel(CmdRunner):
         self.img_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         self.img_table.setSelectionBehavior(QTableWidget.SelectRows)
         il.addWidget(self.img_table, 1)
-        self.tabs.addTab(images, "Images | الصور")
+        self.tabs.addTab(images, T("Images | الصور"))
 
         # --- layers + registry tabs (3.36.0) ---
         from .dockerx import LayersPage, RegistryPage
         self.layers_page = LayersPage()
-        self.tabs.addTab(self.layers_page, "Layers | الطبقات")
+        self.tabs.addTab(self.layers_page, T("Layers | الطبقات"))
         self.registry_page = RegistryPage(
             run_pull=lambda img: self.run(["docker", "pull", img],
                                           on_done=lambda o, c: self.out.setPlainText(o)))
-        self.tabs.addTab(self.registry_page, "Registry | السجل")
+        self.tabs.addTab(self.registry_page, T("Registry | السجل"))
         from .registrypanel import RegistriesTabs
         self.registries = RegistriesTabs(run_in_terminal=run_in_terminal)
-        self.tabs.addTab(self.registries, "Registries | السجلات")
+        self.tabs.addTab(self.registries, T("Registries | السجلات"))
 
         self.refresh()
         self.img_refresh()
@@ -1005,7 +1005,7 @@ class SSHPanel(CmdRunner):
         lay.addWidget(self.tabs)
         self._forwards = []  # [{"proc": QProcess, "desc": str, "row": QWidget}]
         self.tabs.addTab(self._build_connect_tab(), "Connect | اتصال")
-        self.tabs.addTab(self.browser, "Files | ملفات")
+        self.tabs.addTab(self.browser, T("Files | ملفات"))
         self.tabs.currentChanged.connect(self._tab_changed)
         self.tabs.addTab(self._build_transfer_tab(), "Transfers | نقل")
         self.tabs.addTab(self._build_tunnels_tab(), "Tunnels | الأنفاق")

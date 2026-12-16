@@ -255,7 +255,7 @@ class BrowserPanel(QWidget):
         self.tabs.tabCloseRequested.connect(self._close)
         lay.addWidget(self.tabs)
         self.launcher = Launcher(self)
-        self.tabs.addTab(self.launcher, "⌂ Launcher | البداية")
+        self.tabs.addTab(self.launcher, T("⌂ Launcher | البداية"))
         # the launcher tab stays pinned: hide its close button
         bar = self.tabs.tabBar()
         bar.setTabButton(0, bar.ButtonPosition.RightSide, None)
@@ -317,7 +317,7 @@ class BrowserPanel(QWidget):
 
     def _new_tab(self, profile_key):
         tab = BrowserTab(self, profile_key)
-        i = self.tabs.addTab(tab, "new | جديد")
+        i = self.tabs.addTab(tab, T("new | جديد"))
         self.tabs.setCurrentIndex(i)
         return tab
 
