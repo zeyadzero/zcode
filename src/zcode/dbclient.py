@@ -7,6 +7,7 @@ import base64
 import csv
 import json
 import os
+import time
 import re
 import socket
 import threading
@@ -884,6 +885,57 @@ _SQL_LINES = ("SELECT", "FROM", "WHERE", "GROUP BY", "ORDER BY", "HAVING", "LIMI
               "RETURNING", "CREATE TABLE", "ALTER TABLE", "DROP TABLE", "WITH")
 
 
+class SortItem(QTableWidgetItem):
+    """A grid cell that sorts by what it holds, not by how it reads.
+
+    Rows 363/364 (owner, 02:05): the grid sorted the cell's text, so a total column came out
+    95.00, 890.00, 75.25, 640.00 ... 1500.00 - 1500 landed below 95 because "1" < "9". For a
+    database tool that is a wrong answer that looks authoritative. Numbers now compare as
+    numbers, dates as dates, text as text, and an empty cell sorts as the smallest value
+    (first ascending, last descending) - one defined place, not a guess per column.
+    """
+
+    _DATE_FORMS = ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M")
+
+    @classmethod
+    def key(cls, text):
+        t = (text or "").strip()
+        if t == "":
+            return (0, float("-inf"), "")
+        try:
+            return (0, float(t.replace(",", "")), "")
+        except ValueError:
+            pass
+        for form in cls._DATE_FORMS:
+            try:
+                return (1, time.mktime(time.strptime(t[:19], form)), "")
+            except Exception:
+                continue
+        return (2, 0.0, t.lower())
+
+    def __lt__(self, other):
+        try:
+            return self.key(self.text()) < self.key(other.text())
+        except Exception:
+            return QTableWidgetItem.__lt__(self, other)
+
+
+def _neutral_sort_arrow(grid):
+    """No arrow until the user picks a column.
+
+    Rows 363/364: the header showed its arrow on a column the rows were not sorted by, so the
+    arrow claimed an order that did not exist. The indicator is hidden on load and comes back
+    the first time a header is clicked, which is the moment it starts being true.
+    """
+    hdr = grid.horizontalHeader()
+    hdr.setSortIndicatorShown(False)
+    if not getattr(grid, "_arrow_wired", False):
+        grid._arrow_wired = True
+        # a click and a programmatic sortByColumn both make the arrow true, so both bring it back
+        hdr.sectionClicked.connect(lambda _c: hdr.setSortIndicatorShown(True))
+        hdr.sortIndicatorChanged.connect(lambda _s, _o: hdr.setSortIndicatorShown(True))
+
+
 def format_sql(text):
     """A small, predictable SQL formatter: upper-cases keywords, one clause per
     line, AND/OR indented. It never reorders or rewrites tokens, and string
@@ -1652,9 +1704,10 @@ class QueryTab(QWidget):
                 grid.setRowCount(min(len(rows), 1000))
                 for i, r in enumerate(rows[:1000]):
                     for j, v in enumerate(r):
-                        it = QTableWidgetItem("" if v is None else str(v))
+                        it = SortItem("" if v is None else str(v))
                         grid.setItem(i, j, it)
                 grid.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+            _neutral_sort_arrow(grid)
             self.results.addTab(grid, T(title))
             total += len(rows)
             if self._last == ([], []) and cols:
@@ -1860,12 +1913,13 @@ class DataTab(QWidget):
         self.grid.setSortingEnabled(False)
         for i, r in enumerate(rows):
             for j, v in enumerate(r):
-                item = QTableWidgetItem(cell_text(v))
+                item = SortItem(cell_text(v))
                 if j == 0:
                     item.setData(Qt.UserRole, tuple(r))
                 self.grid.setItem(i, j, item)
         self.grid.blockSignals(False)
         self.grid.setSortingEnabled(True)
+        _neutral_sort_arrow(self.grid)
         self.grid.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         _pk_en = ", ".join(self._pk) or "none, matching on all columns"
         _pk_ar = ", ".join(self._pk) or "لا يوجد: تتم المطابقة بكل الأعمدة"
