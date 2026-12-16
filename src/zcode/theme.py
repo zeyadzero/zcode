@@ -224,6 +224,17 @@ def ui(theme=None):
         _warn_once(name)
     return THEMES.get(name, THEMES[DEFAULT_THEME])
 
+def _toward(colour, surface, amount):
+    """`colour` moved `amount` of the way to `surface` (0..1). Used for disabled text: the
+    theme's own dim colour is close to the normal text in a couple of themes, so the disabled
+    state is derived from it and always reads fainter than an enabled button (row 411)."""
+    def parts(h):
+        h = h.lstrip("#")
+        return [int(h[i:i + 2], 16) for i in (0, 2, 4)]
+    a, b = parts(colour), parts(surface)
+    return "#%02x%02x%02x" % tuple(int(round(x + (y - x) * amount)) for x, y in zip(a, b))
+
+
 def qss(theme=DEFAULT_THEME):
     if theme not in THEMES:
         _warn_once(theme)
@@ -231,6 +242,7 @@ def qss(theme=DEFAULT_THEME):
     accent = c["accent"]
     accent_dim = c["accent_dim"]
     on_accent = "#10131C" if is_dark(theme) or theme == "High Contrast" else "#FFFDF6"
+    disabled_text = _toward(c["dim"], c["panel"], 0.45)
     # the one colour that says "this button destroys": same rule as editor_colors()
     error = "#E58289" if is_dark(theme) else "#C0392B"
     return f"""
@@ -307,6 +319,9 @@ QPushButton {{
     padding: 7px 14px; font-weight: 600;
 }}
 QPushButton:hover {{ border-color: {accent}; color: {accent}; }}
+QPushButton:disabled {{
+    color: {disabled_text}; background: {c['panel']}; border: 1px solid {c['border']};
+}}
 QPushButton:pressed {{ background: {c['sel']}; }}
 QPushButton#accent {{ background: {accent}; color: {on_accent}; border: none; }}
 QPushButton#accent:hover {{ background: {accent_dim}; color: {on_accent}; }}
