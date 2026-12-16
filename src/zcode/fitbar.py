@@ -21,9 +21,16 @@ from PyQt5.QtWidgets import QTabBar, QToolButton
 
 
 class FitTabBar(QTabBar):
-    def __init__(self, parent=None, min_width=64, paging=False, measure="parent"):
+    def __init__(self, parent=None, min_width=64, paging=False, measure="parent",
+                 cap_width=None, elide=False):
         super().__init__(parent)
         self._min_width = min_width
+        # row 378: a strip that shrinks its labels to a readable floor (five characters) and
+        # pages only what still does not fit. cap_width is that floor's width: a tab wider than
+        # it is cut to it and its label elided, so eleven readable labels show where six whole
+        # names did. elide=True keeps the label visible up to the cap instead of hiding it.
+        self._cap_width = cap_width
+        self._elide = elide
         self._paging = paging
         self._measure = measure
         self._offset = 0
@@ -40,7 +47,7 @@ class FitTabBar(QTabBar):
             # "Se... Li... We..."; with both off the tab keeps its natural width, the tabs
             # that do not fit are hidden by refit() and the arrows carry them.
             self.setExpanding(False)
-            self.setElideMode(Qt.ElideNone)
+            self.setElideMode(Qt.ElideRight if elide else Qt.ElideNone)
         # the strip itself keeps the current tab in view: a tab widget built with this bar
         # directly (the tool and bottom strips) never connected currentChanged to reveal.
         _p = self.parentWidget()
@@ -89,6 +96,8 @@ class FitTabBar(QTabBar):
         if self._paging:
             if s.width() < self._min_width:
                 s.setWidth(self._min_width)   # readable, never a three-letter stub
+            elif self._cap_width and s.width() > self._cap_width:
+                s.setWidth(self._cap_width)   # shrink to the floor, the rest pages
             return s
         avail = self._available()
         n = self.count()
@@ -109,7 +118,10 @@ class FitTabBar(QTabBar):
         sup = super().tabSizeHint
         # The same floor tabSizeHint applies, or the window is measured with widths the
         # tabs do not actually get and the last tab is clipped under the arrow.
-        return [(i, max(self._min_width, sup(i).width())) for i in range(self.count())
+        def _w(i):
+            w = max(self._min_width, sup(i).width())
+            return min(w, self._cap_width) if self._cap_width else w
+        return [(i, _w(i)) for i in range(self.count())
                 if (self.isTabVisible(i) or i in self._mine) and (self.allow is None or self.allow(i))]
 
     def _window(self):

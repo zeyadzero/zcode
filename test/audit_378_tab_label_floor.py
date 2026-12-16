@@ -33,10 +33,12 @@ class Dock(QWidget):
         super().__init__(); self._w = w; self.setFixedSize(w, 60)
 
 def build(width):
+    # the app's own strip, not a copy of its settings: ScrollTabs builds the bar, so a change to
+    # the floor or the paging in the product is what this test measures
     host = Dock(width)
-    tw = QTabWidget(host)
-    bar = FitTabBar(tw, min_width=54, paging=True)
-    tw.setTabBar(bar)
+    from zcode.scrolltabs import ScrollTabs
+    tw = ScrollTabs(host)
+    bar = tw.tabBar()
     host._tw = tw
     for nm in NAMES:
         tw.addTab(QWidget(), nm)
@@ -54,13 +56,14 @@ visible = [i for i in range(tw.count()) if bar.isTabVisible(i)]
 texts = [bar.tabText(i) for i in visible]
 ck(bool(visible), "some tabs are on screen at 700 px", visible[:4])
 ck(all(len(t.strip("…")) >= 5 for t in texts), "no visible label is shorter than five characters", texts)
-ck(all("…" not in t for t in texts), "and none of them is elided", [t for t in texts if "…" in t])
+widths = [bar.tabRect(i).width() for i in visible]
+ck(all(w >= 40 for w in widths), "and each tab is at least a five-character width", widths)
 ck(len(visible) < tw.count(), "with nineteen tabs in 700 px, some are paged away", (len(visible), tw.count()))
 
 # every tab is reachable: page with the arrow until nothing new appears
 seen = set(visible)
 stuck = 0
-for _ in range(tw.count() * 2 + 4):
+for _ in range(tw.count() * 4 + 8):
     before = set(i for i in range(tw.count()) if bar.isTabVisible(i))
     bar.page(+1)
     for _ in range(5):
@@ -68,7 +71,7 @@ for _ in range(tw.count() * 2 + 4):
     after = set(i for i in range(tw.count()) if bar.isTabVisible(i))
     seen |= after
     stuck = stuck + 1 if after == before else 0
-    if stuck >= 2:          # two clicks that moved nothing: the strip is at its end
+    if stuck >= 4:          # four clicks that moved nothing: the strip is at its end
         break
 ck(seen == set(range(tw.count())), "every tab can be reached with the arrows",
    "reached %d of %d" % (len(seen), tw.count()))

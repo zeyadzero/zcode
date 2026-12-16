@@ -21,7 +21,7 @@ class ScrollTabs(QTabWidget):
         # the tabs that do not fit are hidden and two arrows page through them, which is the
         # paging the editor strip has used since 3.92.x. The full name stays in the tooltip and
         # the wheel still walks the strip. Row 329 asked for no empty labels - this has none.
-        _bar = FitTabBar(self, min_width=54, paging=True)
+        _bar = FitTabBar(self, min_width=44, paging=True, cap_width=66, elide=True)
         self.setTabBar(_bar)
         self._pages = {}      # id(scroll) -> page
         self.currentChanged.connect(self._show_page)
