@@ -184,13 +184,20 @@ class _FakeMB(object):
         return QMessageBox.Yes
 _real_mb = _ap.QMessageBox
 _ap.QMessageBox = _FakeMB
+# row 91: the removal goes through confirm.ask, which opens its own modal dialog - the fake
+# QMessageBox above never covered it, so this test sat inside exec_() until the harness killed
+# it. Stubbing confirm.ask is what the test always meant: answer the question, then check.
+_asked_confirm = []
+_real_ask = _ap.confirm.ask
+_ap.confirm.ask = lambda *a, **k: (_asked_confirm.append(a[1] if len(a) > 1 else ""), True)[1]
 try:
     dlg2 = AISettingsDialog(w)
     dlg2.key.setText("")
     dlg2.accept()
 finally:
     _ap.QMessageBox = _real_mb
-check("the removal was confirmed first", len(_FakeMB.asked) == 1, str(_FakeMB.asked))
+    _ap.confirm.ask = _real_ask
+check("the removal was confirmed first", len(_asked_confirm) == 1, str(_asked_confirm))
 check("cleared field + Save removes the saved key", ai.saved_api_key(st) == "")
 check("and the session key is gone with it", not ai.has_api_key())
 
