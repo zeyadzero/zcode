@@ -32,6 +32,11 @@ find "$TOP/SOURCES/z-code-$VER" -name __pycache__ -type d -exec rm -rf {} + 2>/d
 mkdir -p "$TOP/SOURCES/z-code-$VER/assets"
 cp -r assets/icons "$TOP/SOURCES/z-code-$VER/assets/icons"
 cp assets/z-code.png assets/z-code-48.png "$TOP/SOURCES/z-code-$VER/assets/"
+# the same icon set the deb carries (found 16 Dec: the rpm had two sizes, so the desktop icon
+# was visibly worse on Rocky than on Debian)
+cp assets/z-code.svg "$TOP/SOURCES/z-code-$VER/assets/"
+cp -r assets/logo "$TOP/SOURCES/z-code-$VER/assets/logo"
+cp assets/trim_guide_pages.py "$TOP/SOURCES/z-code-$VER/assets/"
 # The deb bundles zeroshell + zterminal as a private copy under /usr/lib/zcode/vendor (Z Code
 # prefers an installed standalone, else this copy). The rpm shipped without it, so a Z Code
 # install on Rocky had no default shell (found 15 Dec 12:07 comparing the two packages).
@@ -113,10 +118,14 @@ mkdir -p %{buildroot}/opt/z-code
 cp -r zcode %{buildroot}/opt/z-code/
 mkdir -p %{buildroot}/opt/z-code/assets
 cp -r assets/icons %{buildroot}/opt/z-code/assets/icons
+cp assets/z-code.svg %{buildroot}/opt/z-code/assets/z-code.svg
 mkdir -p %{buildroot}%{_bindir}
 cat > %{buildroot}%{_bindir}/z-code <<'LAUNCH'
 #!/bin/bash
-# started as a module, as the deb does since 3.92.13: running main.py as a file breaks its relative imports
+# 3.92.13: running main.py as a file made every relative import in it fail
+# ("attempted relative import with no known parent package"), so the launcher could never
+# start the app. It is started as a module, with the package root on PYTHONPATH and the
+# caller's own working directory left alone.
 export PYTHONPATH="/opt/z-code\${PYTHONPATH:+:\$PYTHONPATH}"
 exec python3 -m zcode.main "\$@"
 LAUNCH
@@ -142,23 +151,25 @@ cp assets/z-code-48.png %{buildroot}%{_datadir}/icons/hicolor/48x48/apps/z-code.
 mkdir -p %{buildroot}%{_datadir}/icons/hicolor/scalable/apps
 cp assets/z-code.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/z-code.svg
 for S in 16 32 64 128 512; do
-  mkdir -p %{buildroot}%{_datadir}/icons/hicolor/${S}x${S}/apps
-  cp assets/logo/z-code-$S-dark.png %{buildroot}%{_datadir}/icons/hicolor/${S}x${S}/apps/z-code.png
+  mkdir -p %{buildroot}%{_datadir}/icons/hicolor/\${S}x\${S}/apps
+  cp assets/logo/z-code-\${S}-dark.png %{buildroot}%{_datadir}/icons/hicolor/\${S}x\${S}/apps/z-code.png
 done
 # the in-app guide draws JPG pages only (src/zcode/guideview.py), so the pages are drawn here and
 # the PDFs do not ship - the deb has done this since the guide was added and the rpm had not
 GD=%{buildroot}/opt/z-code/zcode/data/guide
 for L in ar en; do
-  U=$(echo $L | tr a-z A-Z)
-  rm -rf "$GD/$L"; mkdir -p "$GD/$L"
+  U=\$(echo \$L | tr a-z A-Z)
+  rm -rf "\$GD/\$L"; mkdir -p "\$GD/\$L"
   gs -q -dNOPAUSE -dBATCH -sDEVICE=jpeg -dJPEGQ=72 -r96 -dTextAlphaBits=4 -dGraphicsAlphaBits=4 \
-     -sOutputFile="$GD/$L/page-%03d.jpg" "$GD/ZCode-User-Guide-$U.pdf" \
+     -sOutputFile="\$GD/\$L/page-%03d.jpg" "\$GD/ZCode-User-Guide-\$U.pdf" \
      || { echo "GUIDE RENDER FAILED: ghostscript (gs) is needed to draw the guide pages" >&2; exit 1; }
-  NP=$(pdfinfo "$GD/ZCode-User-Guide-$U.pdf" | awk '/^Pages:/{print $2}')
-  NJ=$(ls "$GD/$L"/page-*.jpg | wc -l)
-  [ "$NP" = "$NJ" ] || { echo "BUILD FAILED: guide $L has $NJ pages, source PDF has $NP" >&2; exit 1; }
+  NP=\$(pdfinfo "\$GD/ZCode-User-Guide-\$U.pdf" | awk '/^Pages:/{print \$2}')
+  NJ=\$(ls "\$GD/\$L"/page-*.jpg | wc -l)
+  [ "\$NP" = "\$NJ" ] || { echo "BUILD FAILED: guide \$L has \$NJ pages, source PDF has \$NP" >&2; exit 1; }
 done
-rm -f "$GD"/*.pdf
+python3 assets/trim_guide_pages.py "\$GD/ar" "\$GD/en" \\
+  || echo "guide pages left untrimmed"
+rm -f "\$GD"/*.pdf
 if find %{buildroot}/opt/z-code -path '*data/guide/*' -name '*.pdf' | grep -q .; then
   echo "BUILD FAILED: a guide PDF is still in the payload" >&2; exit 1
 fi
