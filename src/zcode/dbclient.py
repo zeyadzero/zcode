@@ -1128,6 +1128,33 @@ def _split_literals(sql):
     out, buf, i, n = [], "", 0, len(sql)
     while i < n:
         c = sql[i]
+        # row 9: a comment or a dollar-quoted body is not code either. A ":a" in a commented-out
+        # line used to make the dialog ask for a value that has nothing to do with the statement,
+        # and a "$$ ... $$" body would have had its text substituted.
+        if c == "-" and sql[i:i + 2] == "--":
+            if buf:
+                out.append((False, buf)); buf = ""
+            j = sql.find("\n", i)
+            j = n if j < 0 else j
+            out.append((True, sql[i:j])); i = j
+            continue
+        if c == "/" and sql[i:i + 2] == "/*":
+            if buf:
+                out.append((False, buf)); buf = ""
+            j = sql.find("*/", i + 2)
+            j = n if j < 0 else j + 2
+            out.append((True, sql[i:j])); i = j
+            continue
+        if c == "$":
+            m = re.match(r"\$(\w*)\$", sql[i:])
+            if m:
+                tag = m.group(0)
+                j = sql.find(tag, i + len(tag))
+                if j >= 0:
+                    if buf:
+                        out.append((False, buf)); buf = ""
+                    out.append((True, sql[i:j + len(tag)])); i = j + len(tag)
+                    continue
         if c == "'":
             if buf:
                 out.append((False, buf)); buf = ""
