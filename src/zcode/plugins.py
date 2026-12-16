@@ -397,7 +397,12 @@ class PluginManagerWidget(QWidget):
 
     # ----- UI -----
     def rebuild(self):
-        T = lambda t: t   # plain 'EN | AR' pairs; apply_language picks one side
+        # row 376: this used to be T = lambda t: t, on the theory that apply_language picks a side.
+        # It does - but only for widgets that exist when it runs. This page is rebuilt after an
+        # install, long after the walk, so every label here was created as the raw pair and the
+        # page showed "Install | تثبيت" with the language set. The translate handed in by the
+        # window is the one that picks.
+        T = self._T
         from PyQt5.QtWidgets import QApplication
         inner = QWidget()
         lay = QVBoxLayout(inner)
@@ -511,7 +516,12 @@ class PluginManagerWidget(QWidget):
         if old is not None:
             old.deleteLater()
         try:
-            from .i18n import apply_language_soon, current_lang
+            from .i18n import apply_language, apply_language_soon, current_lang
+            # row 376: the rebuild used to rely on apply_language_soon alone, and "soon" is the
+            # next event-loop turn - so between the install and that turn the page showed every
+            # label as the raw "EN | AR" pair, which is what the guide photographed twice. The
+            # walk runs here, before the page is on screen, and the deferred one stays as a net.
+            apply_language(inner, current_lang(), QApplication.instance())
             apply_language_soon(inner, current_lang(), QApplication.instance())
         except Exception:
             pass

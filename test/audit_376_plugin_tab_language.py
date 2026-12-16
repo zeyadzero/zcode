@@ -79,5 +79,19 @@ ck(not [t for t in tabs3 if doubled(t)], "no tool tab shows both languages in En
    [t for t in tabs3 if doubled(t)])
 ck(any("Plugins" in t for t in tabs3), "and the plugins tab says Plugins", [t for t in tabs3 if "Plugins" in t][:2])
 
+
+# the exact path the guide's frame caught: the install rebuilds the page, and the frame was taken
+# before the deferred language walk ran. Assert on the page the moment it is rebuilt, with no event
+# loop turn in between - that window is the defect, and a test that waits for the walk cannot see it.
+page2 = getattr(w, "plugins_info", None)
+if page2 is not None and hasattr(page2, "rebuild"):
+    from PyQt5.QtWidgets import QPushButton
+    page2.rebuild()
+    btns = [b.text() for b in page2.findChildren(QPushButton)]
+    doubled_now = [t for t in btns if " | " in t]
+    ck(not doubled_now, "the rebuilt page is translated before it is on screen", doubled_now[:4])
+    labels_now = [l.text() for l in page2.findChildren(QLabel) if " | " in l.text()]
+    ck(not labels_now, "and so are its labels", labels_now[:3])
+
 print("\n%d checks, %d failed" % (n, bad))
 sys.exit(1 if bad else 0)
