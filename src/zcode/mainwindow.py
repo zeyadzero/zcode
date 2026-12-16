@@ -1317,9 +1317,12 @@ class MainWindow(HubHost, QMainWindow):
         for d in (self.explorer_dock, self.tools_dock, self.preview_dock, self.terminal_dock):
             orig = getattr(d, "_i18n_orig", d.windowTitle())
             d.toggleViewAction().setText(pick(orig, self.lang))
+        # the walk can be called with a language the window has not stored yet (i18n is the one
+        # that knows what is being applied), so read the language from i18n, not from self.lang
+        from .i18n import current_lang as _cur_lang
         for _i, _pair in getattr(self, "_tool_tab_pairs", {}).items():
             if 0 <= _i < self.tools_tabs.count():
-                self.tools_tabs.setTabText(_i, pick(_pair, self.lang))
+                self.tools_tabs.setTabText(_i, pick(_pair, _cur_lang()))
         _stage("lang: titles and docks")
         pa = getattr(self, "_plugin_api", None)
         if pa is not None:
