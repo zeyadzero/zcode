@@ -1768,6 +1768,8 @@ def _localise(widget):
     try:
         from .i18n import apply_language, current_lang
         apply_language(widget, current_lang())
+        for _row in widget.findChildren(_ReflowRow):
+            _row.refresh()
     except Exception:
         pass
 
@@ -2917,6 +2919,19 @@ class _ReflowRow(QWidget):
             self._grid.addWidget(b, i // per, i % per)
         if getattr(self, "on_reflow", None) is not None:
             self.on_reflow(per)
+
+    def refresh(self):
+        """Re-measure after the labels changed language.
+
+        A language switch rewrites every button's text, so each one's natural width changes;
+        the minimum widths taken at construction then no longer match and the grid can overlap.
+        Row 366's own test caught this: the table-data row overlapped and "save" left the pane
+        as soon as the tab was localised after it was built.
+        """
+        for b in self._btns:
+            b.setMinimumWidth(b.sizeHint().width())
+        self._placed = -1
+        self._reflow(self.width())
 
     def resizeEvent(self, ev):
         super().resizeEvent(ev)
