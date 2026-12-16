@@ -690,15 +690,15 @@ class MainWindow(HubHost, QMainWindow):
         self._defer_tool("devcmd_panel",
                          lambda: (_pt("devcmd_panel"),
                                   CommandPanel(self._devcmd_run, term=self._devcmd_term))[1])
-        self.tools_tabs.addTab(self._tool_page("devcmd_panel"), "Commands | الأوامر")
+        self.tools_tabs.addTab(self._tool_page("devcmd_panel"), T("Commands | الأوامر"))
         from .cmdexplain import CmdExplainPanel
         self.cmdexplain_panel = CmdExplainPanel()
         _pt("cmdexplain_panel")
-        self.tools_tabs.addTab(self.cmdexplain_panel, "Explain | اشرح")
+        self.tools_tabs.addTab(self.cmdexplain_panel, T("Explain | اشرح"))
         from .jwtpanel import JWTPanel
         self.jwt_panel = JWTPanel()
         _pt("jwt_panel")
-        self.tools_tabs.addTab(self.jwt_panel, "JWT | توكن")
+        self.tools_tabs.addTab(self.jwt_panel, T("JWT | توكن"))
         from .pdfcode import PdfCodePage
         self._defer_tool("pdfcode_panel",
                          lambda: (_pt("pdfcode_panel"), PdfCodePage())[1])
@@ -773,7 +773,7 @@ class MainWindow(HubHost, QMainWindow):
                      ("erd_dsl", "ERD from text | رسم ERD من نص"),
                      ("notes_canvas", "Canvas | كانفاس"),
                      ("repo_arch", "Repo architecture | رسم معمارية الريبو")):
-            self.tools_tabs.addTab(self._tool_page(_name), t)
+            self.tools_tabs.addTab(self._tool_page(_name), T(t))
         self.tools_tabs.currentChanged.connect(self._materialize_tool_tab)
         from PyQt5.QtCore import QTimer as _QTimer
         _QTimer.singleShot(0, self._enable_lazy_tools)
@@ -4442,10 +4442,10 @@ class MainWindow(HubHost, QMainWindow):
         for title, widget in self._plugin_api.tabs:
             self.tools_tabs.addTab(widget, T(title))
         self.plugins_info = self._build_plugins_info()
-        self.tools_tabs.addTab(self.plugins_info, "Plugins | الإضافات")
+        self.tools_tabs.addTab(self.plugins_info, T("Plugins | الإضافات"))
         from .toolinstaller import ToolInstallerPanel
         self.tool_installer = ToolInstallerPanel(self)
-        self.tools_tabs.addTab(self.tool_installer, "Tool Installer | مثبّت الأدوات")
+        self.tools_tabs.addTab(self.tool_installer, T("Tool Installer | مثبّت الأدوات"))
         self.tool_installer.refresh()
         self._apply_tool_tab_icons()
         # Widgets built after startup's apply_language: translate those, and only
