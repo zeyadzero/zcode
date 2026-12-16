@@ -207,7 +207,7 @@ def user_remove(kind, log):
             if os.path.lexists(p):
                 os.remove(p)
                 # the English side had no trailing space, so the log read "removed/tmp/..."
-                log(T("removed | اتشال") + " " + p)
+                log(T("removed | أُزيل") + " " + p)
             else:
                 log("%s is not in %s (installed another way: remove it with its own package manager)" % (name, LOCAL_BIN))
         return True, "removed"
@@ -473,7 +473,7 @@ class ToolInstallerPanel(QWidget):
         """Say where the file went, in the shared box, like every other save."""
         from .savefeedback import saved
         saved(self, path,
-              what=T("مثبّتة | installed") if installed else T("اتشالت | removed"),
+              what=T("مثبّتة | installed") if installed else T("أُزيلت | removed"),
               note=T("الملف في مجلدك أنت، العملية ما استخدمتش root | "
                      "the file is in your own folder, nothing used root"))
 

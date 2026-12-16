@@ -607,7 +607,7 @@ class VaultPage(QWidget):
         self.props_btn.clicked.connect(self.edit_properties)
         act.addWidget(self.props_btn)
         self.cols_btn = QPushButton("أعمدة | columns")
-        self.cols_btn.setToolTip("ضع البلوك الذي تحت المؤشر والذي بعده جنبًا إلى جنب في المعاينة — الملف نفسه مابيتغيّرش | "
+        self.cols_btn.setToolTip("ضع البلوك الذي تحت المؤشر والذي بعده جنبًا إلى جنب في المعاينة — الملف نفسه لا يتغيّر | "
                                  "put the block under the caret and the ones after it side by side in the preview - the file itself is untouched")
         self.cols_btn.clicked.connect(self.toggle_columns)
         act.addWidget(self.cols_btn)
@@ -628,7 +628,7 @@ class VaultPage(QWidget):
         # another folder is the same vault operation, so it gets its own button and the same
         # link-repointing path.
         self.move_btn = QPushButton(T("نقل | move"))
-        self.move_btn.setToolTip(T("انقل الملاحظة لمجلد تاني وحدّث الروابط | move the note to another folder and repoint the links"))
+        self.move_btn.setToolTip(T("انقل الملاحظة إلى مجلد آخر وحدّث الروابط | move the note to another folder and repoint the links"))
         self.move_btn.clicked.connect(self.move_note)
         act.addWidget(self.move_btn)
         self.export_btn = QPushButton("تصدير | export")
@@ -983,7 +983,7 @@ class VaultPage(QWidget):
                 set_textT(self.status, "some keys were kept as they were (already taken): %s | "
                                        "مفاتيح فضلت زي ما هي لأنها كانت محجوزة: %s" % (bad, bad))
             else:
-                set_textT(self.status, "keys saved | المفاتيح اتحفظت")
+                set_textT(self.status, "keys saved | تم حفظ المفاتيح")
             dlg.accept()
 
         def do_reset():
@@ -1073,7 +1073,7 @@ class VaultPage(QWidget):
                 new[kk] = vv
         self.editor.setPlainText(set_properties(text, new))
         self.save()
-        set_textT(self.status, "properties saved | الخصائص اتحفظت")
+        set_textT(self.status, "properties saved | تم حفظ الخصائص")
         return new
 
     def page_zoom_in(self):
@@ -1315,7 +1315,7 @@ class VaultPage(QWidget):
               note=T("%s, %d page(s) | %s، %s"
                      % (info.get("paper", "A4"), self.pageview.page_count(),
                         info.get("paper", "A4"), pages_ar(self.pageview.page_count()))),
-              what=T("the page as PDF | الصفحة اتحفظت PDF"))
+              what=T("the page as PDF | تم حفظ الصفحة PDF"))
         return dest
 
     def focus_search(self):
@@ -1514,7 +1514,7 @@ class VaultPage(QWidget):
         if self._preview_on:
             self._preview_on = False
             self.preview.hide()
-            set_textT(self.status, "preview closed | المعاينة اتقفلت")
+            set_textT(self.status, "preview closed | تم إغلاق المعاينة")
             return
         if not self.current:
             set_textT(self.status, "pick a note first | اختر ملاحظة أولًا")
@@ -1740,7 +1740,7 @@ class VaultPage(QWidget):
             return
         span = _pages.toggle_span(lines, idx)
         if span is None or span[1] <= span[0]:
-            set_textT(self.status, "this bullet has nothing under it | هذا البند لا شيء تحته")
+            set_textT(self.status, "this bullet has nothing under it | هذا البند لا يحتوي على شيء")
             return
         key = _pages.fold_key(line)
         data = vaultfolds.load(self.vault.root)
@@ -1785,7 +1785,7 @@ class VaultPage(QWidget):
             vaultcols.save(self.vault.root, data)
             if self._preview_on:
                 self.render_preview()
-            set_textT(self.status, "the columns were taken off | الأعمدة اتشالت")
+            set_textT(self.status, "the columns were taken off | أُزيلت الأعمدة")
             return
         bl = _pages.blocks(lines)
         chosen = 0

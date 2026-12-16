@@ -328,7 +328,7 @@ class PluginManagerWidget(QWidget):
         from .danger import ask
         if not ask(self, "remove a plugin | مسح إضافة",
                    "%s will be deleted from %s and its tab closes now. | "
-                   "%s هيتشال من %s والتبويب بتاعه هيتقفل حالًا."
+                   "سيُزال %s من %s وسيُغلق تبويبه حالًا."
                    % (fn, PLUGIN_DIR, fn, PLUGIN_DIR),
                    note="لا توجد سلة للإضافات: يُحذف الملف نهائيًا | "
                         "plugins have no trash: the file is gone for good"):

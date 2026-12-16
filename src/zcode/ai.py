@@ -380,7 +380,7 @@ def _post_json(url, payload, headers, timeout=60):
                 "20 requests a minute and 50 a day on the free tier. Wait a minute and "
                 "send it again. | المزوّد رفض الطلب لأنه فوق الحد (HTTP 429): OpenRouter "
                 "بيسمح بـ20 طلب في الدقيقة و50 في اليوم على الحساب المجاني. استنى دقيقة "
-                "وابعت تاني.")
+                "وأرسل مرة أخرى.")
         if e.code in (401, 403):
             raise AIError(
                 "The provider rejected the key (HTTP %s): %s Check the key in AI Settings. "
@@ -520,7 +520,7 @@ def chat_stream(messages, st, on_delta, cancel=None, timeout=120):
                 "20 requests a minute and 50 a day on the free tier. Wait a minute and "
                 "send it again. | المزوّد رفض الطلب لأنه فوق الحد (HTTP 429): OpenRouter "
                 "بيسمح بـ20 طلب في الدقيقة و50 في اليوم على الحساب المجاني. استنى دقيقة "
-                "وابعت تاني.")
+                "وأرسل مرة أخرى.")
         if e.code in (401, 403):
             raise AIError(
                 "The provider rejected the key (HTTP %s): %s Check the key in AI Settings. "

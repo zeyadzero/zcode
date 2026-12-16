@@ -76,7 +76,7 @@ class _PdfWritePage(QWidget):
         row.addWidget(self.size)
         row.addWidget(QLabel("Header | الهيدر"))
         self.header_edit = QLineEdit()
-        self.header_edit.setPlaceholderText("running header, empty for none | هيدر يتكرر، اتركه فارغًا لعدم وجوده")
+        self.header_edit.setPlaceholderText("running header, empty for none | هيدر يتكرر، اتركه فارغًا عند عدم وجوده")
         row.addWidget(self.header_edit, 1)
         self.render_btn = QPushButton("Render | رسم")
         self.render_btn.clicked.connect(self.render)

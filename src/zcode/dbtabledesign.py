@@ -134,7 +134,7 @@ class UndoLogDialog(QDialog):
                     % (rec.get("table", ""), n_en, rec.get("table", ""), n_ar))
         else:
             msg = T("this puts back the shape only, and the rows stay gone (%s) | "
-                    "هذا يعيد الشكل فقط، والصفوف لن هترجع (%s)" % (n_en, n_ar))
+                    "هذا يعيد الشكل فقط، والصفوف لن ترجع (%s)" % (n_en, n_ar))
         if not confirm.ask(self, "undo | تراجع", msg):
             return False
         try:
@@ -492,7 +492,7 @@ class EditTableDialog(QDialog):
         if not recs:
             confirm.notice(self, T("redo | إعادة"),
                                     T("nothing has been undone, so there is nothing to make again | "
-                                      "لم يتم التراجع عن أي أمر، فلا يوجد ما جة تتكرر"))
+                                      "لم يتم التراجع عن أي أمر، فلا يوجد ما يتكرر"))
             return
         rec = recs[0]
         # `what` is itself an EN | AR pair, so each side is resolved before it goes into
@@ -501,7 +501,7 @@ class EditTableDialog(QDialog):
         table = rec.get("table", "")
         msg_en = ("make it again? this runs the same statement a second time, and after it the "
                   "way back is offered again: %s on %s" % (what_en, table))
-        msg_ar = ("تكرّره؟ هذا ينفّذ نفس الأمر مرة أخرى، وبعدها تقدر ترجّعه تاني بالتراجع: %s على %s"
+        msg_ar = ("تكرّره؟ هذا ينفّذ نفس الأمر مرة أخرى، وبعدها يمكنك إرجاعه مرة أخرى بالتراجع: %s على %s"
                   % (what_ar, table))
         msg = T(msg_en + " | " + msg_ar)
         if not confirm.ask(self, "redo | إعادة", msg):
@@ -729,7 +729,7 @@ class EditTableDialog(QDialog):
             body_en = ("column %s will be dropped. Undo restores the shape only: the column comes "
                        "back empty and its data does not come back: %s" % (name, n_en))
             body_ar = ("العمود %s سيُزال. التراجع سيعيد الشكل فقط — العمود سيرجع فارغًا، "
-                       "والبيانات لن هترجع: %s" % (name, n_ar))
+                       "والبيانات لن ترجع: %s" % (name, n_ar))
         body = T(body_en + " | " + body_ar)
         if not confirm.ask(self, "drop column | مسح عمود", body):
             return

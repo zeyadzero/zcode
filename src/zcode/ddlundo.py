@@ -127,7 +127,7 @@ def capture_drop_column(backend, table, column, limit=DATA_LIMIT):
     note = ""
     pk = _pk_columns(backend, table)
     if not pk:
-        note = ("الجدول بلا مفتاح أساسي، فليست البيانات مضمونة الرجوع | "
+        note = ("الجدول بلا مفتاح أساسي، فالبيانات غير مضمونة الرجوع | "
                 "the table has no primary key, so the data cannot be matched back")
         return undo, "structure", note
     sel = "SELECT %s, %s FROM %s" % (
@@ -151,7 +151,7 @@ def capture_drop_column(backend, table, column, limit=DATA_LIMIT):
         # the key values go in as literals, one statement per row, so the record is
         # readable and can be run by hand if the app is gone
         undo.append(stmt % tuple(_literal(k) for k in keys))
-    note = "%s هيرجع بقيمه | %d row(s) come back with their values" % (rows_ar(len(rows)), len(rows))
+    note = "%s يعود بقيمه | %d row(s) come back with their values" % (rows_ar(len(rows)), len(rows))
     note = note.replace("%d" % len(rows), "%d" % len(rows))
     return undo, "structure+data", note
 
@@ -214,7 +214,7 @@ def capture_truncate(backend, table, limit=DATA_LIMIT):
         vals = ", ".join(_literal(v) for v in row)
         undo.append("INSERT INTO %s (%s) VALUES (%s)" % (
             dbmigrate._t(kind, table), ", ".join(dbmigrate._i(kind, c) for c in cols), vals))
-    note = "%s هيرجع | %d row(s) come back" % (rows_ar(len(rows)), len(rows))
+    note = "%s يعود | %d row(s) come back" % (rows_ar(len(rows)), len(rows))
     return undo, "structure+data", note
 
 
@@ -286,12 +286,12 @@ def capture_table_extras(backend, table, skip=()):
         # SQLite keeps UNIQUE/CHECK/FOREIGN KEY inside the table's own CREATE statement,
         # so the columns alone do not carry them. Say so instead of pretending.
         if con_n == 0:
-            return stmts, ("فهارس اتحفظت: %d؛ القيود في SQLite جوه تعريف الجدول نفسه "
+            return stmts, ("فهارس محفوظة: %d؛ القيود في SQLite داخل تعريف الجدول نفسه "
                            "| %d index(es) kept; SQLite keeps constraints inside the table "
                            "definition itself" % (idx_n, idx_n))
     else:
         return [], "المحرّك لا يعيد تعريفات الفهارس والقيود | this engine does not hand back index and constraint definitions"
-    return stmts, "فهارس %d وقيود %d هيرجعوا | %d index(es) and %d constraint(s) come back" % (
+    return stmts, "فهارس %d وقيود %d تعود | %d index(es) and %d constraint(s) come back" % (
         idx_n, con_n, idx_n, con_n)
 
 def mark_redone(rec):

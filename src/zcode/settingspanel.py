@@ -27,7 +27,7 @@ SHORTCUT_TABLE = [
     # F11: steps into the code while a debug session is stopped, otherwise flips full screen in
     # place (it used to be the shortcut of the Step into button, so outside a debug session it
     # did nothing at all). One key, one handler, rebindable here like every other shortcut.
-    ("step_into_fs", "step into / full screen | خطوة جوه / ملء الشاشة", "F11",
+    ("step_into_fs", "step into / full screen | خطوة داخل / ملء الشاشة", "F11",
      lambda w: (lambda: w._f11())),
     ("tools_max", "maximize tools | تكبير الأدوات", "Ctrl+Alt+M", lambda w: w.toggle_tools_maximized),
     ("tools_grow", "widen tools | وسّع الأدوات", "Ctrl+Alt+=", lambda w: (lambda: w.resize_tools(80))),

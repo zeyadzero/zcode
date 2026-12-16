@@ -627,7 +627,7 @@ def kill_session(backend, sid):
     kind = backend.kind
     _record_irreversible("session %s | الجلسة %s" % (sid, sid),
                          "the work in a killed session is gone; a session cannot be restarted "
-                           "| العمل الذي في الجلسة يضيع معاها، والجلسة مبتترجعش")
+                           "| العمل الذي في الجلسة يضيع معها، والجلسة لا تُسترجَع")
     if kind == "MySQL":
         dbundo.run(backend, "KILL %d" % int(sid))
         return

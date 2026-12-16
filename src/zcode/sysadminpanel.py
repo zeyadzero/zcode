@@ -77,7 +77,7 @@ SECTIONS = [
       ("Kernel | النواة", ["dmesg", "--level=err,warn"]),
       ("Log disk usage | حجم السجلات", ["journalctl", "--disk-usage"])]),
     ("Schedule | الجدولة", "RHCSA RH124/RH134: cron, at, systemd timers | جدولة المهام والمؤقتات",
-     [("My crontab | الكرون تاب بتاعي", ["crontab", "-l"]),
+     [("My crontab | الكرون تاب الخاص بي", ["crontab", "-l"]),
       ("All crontabs | كل الجداول", ["sh", "-c",
        "for u in $(cut -d: -f1 /etc/passwd); do crontab -u $u -l 2>/dev/null | "
        "sed \"s/^/$u: /\"; done"]),
