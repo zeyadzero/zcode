@@ -4006,12 +4006,17 @@ class DBPanel(QWidget):
     def run_query(self, tab):
         b = self._backends.get(tab._conn)
         if not b:
+            # row 368: this used to return in silence. A tab that says nothing and sends
+            # nothing is indistinguishable from a tab that ran and failed, and the user is
+            # left reading the previous message as if it were the answer.
+            set_textT(self.status, T("الاتصال غير متاح لهذا التبويب | no connection for this tab"))
             return
         if tab._bg is not None:
             set_textT(self.status, "استعلام آخر يعمل في هذا التبويب | another statement is still running in this tab")
             return
         q = tab.query_text()
         if not q:
+            set_textT(self.status, T("مفيش استعلام في المحرر | no statement in the editor"))
             return
         if not b.is_sql:
             stmts = None
@@ -4031,6 +4036,15 @@ class DBPanel(QWidget):
             stmts = [bind_params(st, vals, b.kind) for st in stmts]
             tab.count.setText(T("Parameters: | المعاملات: ") + ", ".join(":%s" % n for n in names))
         b._cancelled = False
+        tab._run_state = {"cancelled": False}      # per run, not per connection (row 368)
+        # row 368: a cancelled statement leaves a psycopg2 connection in an aborted transaction,
+        # and the next statement is refused before it is ever sent - the server never sees it and
+        # the tab reported the cancel note as if it were the answer. Clearing the transaction
+        # before the next run is what makes the statement reach the server again.
+        try:
+            b._db.rollback()
+        except Exception:
+            pass
 
         def work():
             if stmts is None:
@@ -4231,6 +4245,9 @@ class DBPanel(QWidget):
         b = self._backends.get(tab._conn)
         if not b or tab._bg is None:
             return
+        state = getattr(tab, "_run_state", None)
+        if isinstance(state, dict):
+            state["cancelled"] = True
         ok, note = b.cancel()
         if ok:
             set_textT(tab.count, "جارٍ الإيقاف… | stopping…")
@@ -4243,6 +4260,13 @@ class DBPanel(QWidget):
         the cancel button has something to cancel (3.92.2)."""
         tab.run_b.setEnabled(False)
         tab.stop_b.setEnabled(True)
+        # row 368: the note about the previous run must not sit in the pane while this one runs -
+        # it described a statement that is over, and it read like an answer to this one
+        try:
+            if tab.results.count() and tab.results.tabText(0).startswith(T("أُلغي | cancelled")):
+                tab.results.clear()
+        except Exception:
+            pass
         set_textT(tab.count, "جارٍ التشغيل… | running…")
         set_textT(self.status, "جارٍ التنفيذ… الإيقاف متاح | running… cancel is available")
         w = _Bg(work, tab)
@@ -4253,17 +4277,19 @@ class DBPanel(QWidget):
             tab.run_b.setEnabled(True)
             tab.stop_b.setEnabled(False)
             kind, data = payload
-            was_cancelled = bool(getattr(b, "_cancelled", False))
+            state = getattr(tab, "_run_state", None)
+            was_cancelled = bool(state.get("cancelled")) if isinstance(state, dict) else bool(getattr(b, "_cancelled", False))
             b._cancelled = False
             if was_cancelled:
                 # the driver reports an interruption as an error; say plainly that
                 # this was the operator's cancel and that the connection survived
                 tab.show_result_sets([(T("أُلغي | cancelled"), ["result"],
-                                       [(T("أوقفت هذا الاستعلام. الاتصال سليم وجاهز للاستعلام التالي. | "
-                                           "you stopped this statement. the connection is fine and ready "
-                                           "for the next query."),)])], "")
+                                       [(T("أوقفت هذا الاستعلام. الملاحظة دي بتخص الاستعلام اللي اتوقف بس — "
+                                           "مش دليل إن اللي بعده اشتغل. | "
+                                           "you stopped this statement. this note is about that statement "
+                                           "only; it is not proof the next one ran."),)])], "")
                 set_textT(tab.count, T("أُلغي ✓ | cancelled"))
-                set_textT(self.status, T("أُلغي الاستعلام والاتصال سليم | statement cancelled, the connection is fine"))
+                set_textT(self.status, T("أُلغي الاستعلام | statement cancelled"))
                 return
             if kind == "err":
                 msg = ("أُلغي | cancelled: %s" % data) if was_cancelled else ("خطأ | error: %s" % data)
