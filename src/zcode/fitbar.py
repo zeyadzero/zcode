@@ -15,7 +15,7 @@ The available width is taken from the tab widget that owns the bar, never from
 the bar itself: the bar's own width would feed its size hint back into the
 layout and collapse it.
 """
-from PyQt5.QtCore import QSize, Qt, QTimer
+from PyQt5.QtCore import QRect, QSize, Qt, QTimer
 from PyQt5.QtGui import QFontMetrics
 from PyQt5.QtWidgets import QTabBar, QToolButton
 
@@ -85,7 +85,9 @@ class FitTabBar(QTabBar):
             w = p.width() if p is not None else self.width()
             if w <= 0:
                 w = self.width()
-        return w - 4 if w > 200 else 0
+        # row 399: the arrows are drawn on the strip, so their width comes out of the room
+        # before the tabs are distributed - otherwise a tab sits under an arrow.
+        return (w - 4 - 44) if (w > 200 and self._paging) else 0
 
     def minimumSizeHint(self):
         return QSize(120, super().minimumSizeHint().height())
@@ -152,14 +154,23 @@ class FitTabBar(QTabBar):
     def refit(self):
         if not self._paging or self._fitting:
             return
+        # row 399: QTabWidget lays the bar out at its size hint, so an inner strip showed the
+        # bar (and its arrows) in the middle of the strip with dead space beside it. The bar
+        # spans the strip; the room it measures is then the room it really has.
+        _p = self.parentWidget()
+        if _p is not None and _p.width() > 0 and self.width() != _p.width():
+            self.setGeometry(0, self.y(), _p.width(), self.height())
         # 3.92.x: whatever this bar hid itself has to come back first, even when Qt's own
         # scroll buttons are on. They were left hidden for good otherwise, which is how a
         # page at the end of a strip (a bottom-strip tab, a tool group) could go missing
         # with no arrow and no menu entry to reach it.
+        # row 399: the decision is the measurement below, never this flag. QTabWidget
+        # re-applies usesScrollButtons=True to the bar after setTabBar, and the early return
+        # that used to sit here then left every label to be squeezed into a fragment ('Sa'
+        # for 'Saved', 'MQ' for 'Kafka/MQ') with no arrow to reach the rest. Turn Qt's own
+        # buttons off here instead of trusting the flag to stay off.
         if self.usesScrollButtons():
-            self._prev.setVisible(False)
-            self._next.setVisible(False)
-            return
+            self.setUsesScrollButtons(False)
         if self._mine:                     # undo our own hiding before measuring again
             self._fitting = True
             try:
@@ -202,6 +213,10 @@ class FitTabBar(QTabBar):
 
     def _place_arrows(self, start, end, total):
         over = start > 0 or end < total
+        # row 399: an arrow that cannot move is dimmed, not left looking alive - a button that
+        # does nothing reads as a frozen app.
+        self._can_prev = bool(start > 0)
+        self._can_next = bool(end < total)
         self._prev.setVisible(over and start > 0)
         self._next.setVisible(over and end < total)
         y = max(0, (self.height() - 18) // 2)
@@ -253,6 +268,54 @@ class FitTabBar(QTabBar):
         super().resizeEvent(e)
         self.refit()
 
+    def _arrow_rects(self):
+        return (QRect(2, 0, 20, self.height()),
+                QRect(max(0, self.width() - 22), 0, 20, self.height()))
+
+    def paintEvent(self, e):
+        """The arrows are painted by the bar itself (row 399).
+
+        The QToolButton arrows are invisible in a grab() of an inner strip however visible
+        they report themselves, so a chevron is drawn on each edge whenever tabs are paged
+        away - painted by the bar, it lands in every frame by construction.
+        """
+        super().paintEvent(e)
+        if not self._paging or not self._mine:
+            return
+        from PyQt5.QtGui import QPainter, QColor, QPen
+        p = QPainter(self)
+        try:   # Qt swallows an exception in paintEvent: the widget just stays blank and every
+               # counter says the paint ran (row 399 - a NameError here cost an hour of
+               # 'the code runs, the frame is empty'). Print it instead.
+            import sys as _sys, traceback as _tb
+            p.setRenderHint(QPainter.Antialiasing, True)
+            p.setPen(QPen(QColor("#d8dee9")))
+            f = p.font()
+            f.setPointSizeF(max(9.0, f.pointSizeF() + 3))
+            p.setFont(f)
+            l, r = self._arrow_rects()
+            p.setPen(QPen(QColor("#d8dee9" if getattr(self, "_can_prev", True) else "#5a616b")))
+            p.drawText(l, Qt.AlignCenter, "\u2039")
+            p.setPen(QPen(QColor("#d8dee9" if getattr(self, "_can_next", True) else "#5a616b")))
+            p.drawText(r, Qt.AlignCenter, "\u203a")
+        except Exception:
+            _tb.print_exc(file=_sys.stderr)
+        finally:
+            p.end()
+
+    def mousePressEvent(self, e):
+        if self._paging and self._mine:
+            l, r = self._arrow_rects()
+            if l.contains(e.pos()):
+                if getattr(self, "_can_prev", True):
+                    self.page(-1)
+                return
+            if r.contains(e.pos()):
+                if getattr(self, "_can_next", True):
+                    self.page(+1)
+                return
+        super().mousePressEvent(e)
+
     def tabInserted(self, i):
         super().tabInserted(i)
         if self._paging:
@@ -270,12 +333,33 @@ class FitTabBar(QTabBar):
 
 
 def fit_tabs(tw, min_width=64):
-    """Give a QTabWidget a paging bar: whole tabs only, arrows for the rest."""
+    """Give a QTabWidget a paging bar: whole tabs only, arrows for the rest.
+
+    measure="self" (row 399): the room is the bar's own width. Measuring the parent made
+    an inner strip believe it had the room of the widest page inside it, so it paged
+    nothing and Qt squeezed the labels into fragments ('Sa' for 'Saved', 'MQ' for
+    'Kafka/MQ').
+    """
     bar = FitTabBar(tw, min_width=min_width, paging=True)
     tw.setTabBar(bar)
     bar.setExpanding(False)
     bar.setElideMode(Qt.ElideNone)
     bar.setUsesScrollButtons(False)
+    # QTabWidget keeps its own flag and re-applies it to the bar (row 399): with it on,
+    # FitTabBar.refit() steps aside for Qt's buttons and nothing is paged.
+    tw.setUsesScrollButtons(False)
+    # row 399: a bar that hides tabs shrinks its own size hint, and the strip then shrinks
+    # with it - the strip went 330 -> 64 -> 215 while paging, so the room it measured was
+    # never the room it had. Expanding keeps the bar as wide as the strip that holds it.
+    from PyQt5.QtWidgets import QSizePolicy as _QSP
+    # row 399: break the feedback loop at the container, not at the bar. The bar's own width
+    # follows the paging decision, so measuring it (or letting it set the strip's width) made
+    # the strip collapse 330 -> 64 -> 215 while paging. The room is the container's width; the
+    # bar expands into it; the container itself may shrink to whatever the layout gives it,
+    # even though its widest page would ask for more (the 917/968/896 px pages of row 389).
+    bar.setSizePolicy(_QSP.Ignored, bar.sizePolicy().verticalPolicy())
+    tw.setMinimumWidth(0)
+    tw.setSizePolicy(_QSP.Ignored, tw.sizePolicy().verticalPolicy())
     tw.currentChanged.connect(bar.reveal)
     return bar
 

@@ -352,7 +352,7 @@ QProgressBar::chunk {{ background: {accent}; border-radius: 5px; }}
 #netBar {{ background: {c['panel']}; border-top: 1px solid {c['border']}; }}
 #netBarLbl {{ color: {c['dim']}; }}
 #netConsole {{ background: {c['term_bg']}; color: {c['term_fg']}; font-family: monospace; border: 1px solid {c['border']}; }}
-#subTabs QTabBar::tab {{ min-width: 100px; min-height: 22px; padding: 7px 16px; }}
+#subTabs QTabBar::tab {{ min-width: 44px; min-height: 22px; padding: 7px 8px; }}   /* row 399: the 100px floor + 32px padding made every sub-tab 134px, so a four-tab strip needed 536px and the last tab was cut at the edge (the guide measured 62 of 132 px of 'Saved'). 44 + 16 lets four tabs fit 264px and keeps whole names from 330px up. */
 #editorTabs QTabBar::tab {{ padding: 7px 12px; }}
 #welcomeCard {{ padding: 8px; border: 1px solid {c['border']}; border-radius: 8px; }}
 #welcomeTip {{ padding: 10px; background: {c['panel2']}; border-radius: 8px; color: {accent}; }}

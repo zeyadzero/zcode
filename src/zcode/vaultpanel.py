@@ -4,8 +4,8 @@ Everything here is local. The password is never stored, the file holds only
 ciphertext, and the vault locks itself after a few idle minutes.
 """
 
-from PyQt5.QtCore import QTimer
-from PyQt5.QtWidgets import (QApplication, QDialog, QDialogButtonBox,
+from PyQt5.QtCore import Qt, QTimer
+from PyQt5.QtWidgets import (QAbstractItemView, QApplication, QDialog, QDialogButtonBox,
                              QFormLayout, QHBoxLayout, QHeaderView, QLabel,
                              QLineEdit, QMessageBox, QPushButton, QTableWidget,
                              QTableWidgetItem, QVBoxLayout, QWidget)
@@ -127,10 +127,15 @@ class VaultPage(QWidget):
             ["Name | الاسم", "Note | ملاحظة", "Value | القيمة"])
         self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
         self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
-        self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeToContents)
-        # a long secret must not stretch the column past the panel: cap it, the
-        # cell elides and the tooltip still carries the whole value
-        self.table.horizontalHeader().setMaximumSectionSize(240)
+        # row 401: the column used to size itself from the MASKED text ('••••••••' = 8 dots,
+        # 94 px), so the first Reveal put a 102 px value into a 93 px cell with no scrollbar to
+        # reach it. The width now comes from the longest REAL value (refresh() sets it), the
+        # header stays interactive so a person can drag it, and a horizontal scrollbar is the
+        # net for a value longer than the cap.
+        self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.Interactive)
+        self.table.horizontalHeader().setMaximumSectionSize(360)
+        self.table.setHorizontalScrollMode(QAbstractItemView.ScrollPerPixel)
+        self.table.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         self.table.setSelectionBehavior(QTableWidget.SelectRows)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
         row = QHBoxLayout()
@@ -177,6 +182,13 @@ class VaultPage(QWidget):
                 cell = QTableWidgetItem(shown)
                 cell.setToolTip(e.get("value", "") if e.get("name") in self._revealed else "")
                 self.table.setItem(i, 2, cell)
+            # row 401: the Value column is as wide as the longest REAL value, never the mask
+            _fm = self.table.fontMetrics()
+            _longest = 0
+            for _e in self.store.entries:
+                _longest = max(_longest, _fm.horizontalAdvance(str(_e.get("value", ""))))
+            if _longest:
+                self.table.setColumnWidth(2, min(360, _longest + 24))
             en, ar = _count_pair(len(self.store.entries))
             set_textT(self.status, "unlocked, %s | مفتوحة، %s" % (en, ar))
             self._touch()
