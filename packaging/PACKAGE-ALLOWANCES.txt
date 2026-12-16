@@ -1,0 +1,8 @@
+# Differences between the deb and the rpm that are deliberate, one per line:
+#   <glob> | <reason>
+# A line without a reason is ignored, and so is a difference nobody wrote down here. Keep this file
+# short: if it grows, the packages have drifted and the drift is the defect.
+#
+# The user guide is NOT allowed to differ: both packages carry page images, because
+# src/zcode/guideview.py reads .jpg pages and nothing else (found 16 Dec, 3.92.39 shipped the rpm
+# with PDFs only and an empty guide).
