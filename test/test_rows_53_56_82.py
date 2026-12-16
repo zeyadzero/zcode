@@ -36,6 +36,23 @@ def check(name, got, want):
 
 
 i18n._CURRENT = "ar"
+MUT = os.environ.get("ZC82_MUTATION", "")
+print("mutation: %r" % (MUT or "none",))
+if MUT == "english":
+    # the behaviour this row was filed against: the panel's own labels took the English side of
+    # the pair, so an Arabic session showed a half-English panel. Every label read below is then
+    # English, and row 82's check goes red.
+    import zcode.tpllib as _tl
+    _orig_I = _tl.I
+
+    def _en_only(key):
+        cur = i18n._CURRENT
+        i18n._CURRENT = "en"
+        try:
+            return _orig_I(key)
+        finally:
+            i18n._CURRENT = cur
+    _tl.I = _en_only
 w = TemplateLibrary()
 w.resize(1100, 700)
 w.show()
