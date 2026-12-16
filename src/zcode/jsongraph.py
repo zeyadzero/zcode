@@ -259,7 +259,7 @@ class JsonGraph(QWidget):
         from PyQt5.QtCore import QRectF, QSize
         from PyQt5.QtGui import QImage, QPainter
         if not self.scene.items():
-            set_textT(self.status, "مفيش رسم يتصدّر | nothing drawn to export")
+            set_textT(self.status, "لا يوجد رسم للتصدير | nothing drawn to export")
             return None
         if not path:
             path, _f = QFileDialog.getSaveFileName(self, T("صدّر الرسم | export the drawing"),

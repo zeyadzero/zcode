@@ -935,7 +935,7 @@ class RedisPage(QWidget):
         self.write_on.toggled.connect(self._write_toggled)
         wrow.addWidget(self.write_on)
         self.warn = QLabel()
-        set_textT(self.warn, "الكتابة على Redis مباشرة — الحذف مش بيرجع. | "
+        set_textT(self.warn, "الكتابة على Redis مباشرة — الحذف لا يمكن التراجع عنه. | "
                              "Writes go straight to Redis - a delete does not come back.")
         self.warn.setObjectName("hint")
         self.warn.setStyleSheet("color:#b3261e;font-weight:700")
@@ -1087,7 +1087,7 @@ class RedisPage(QWidget):
         dbn = self._db_index(b)
         if not confirm.ask(self, T("delete key | حذف المفتاح"),
                            T("Delete the key «%s» from DB %d? This does not come back. | "
-                             "تحذف المفتاح «%s» من قاعدة رقم %d؟ الحذف مش بيرجع." % (key, dbn, key, dbn))):
+                             "أتريد حذف المفتاح «%s» من قاعدة رقم %d؟ الحذف لا يمكن التراجع عنه." % (key, dbn, key, dbn))):
             return
         try:
             gone = b._db.delete(key)
@@ -1110,11 +1110,11 @@ class RedisPage(QWidget):
             return
         dbn = self._db_index(b)
         if n == 0:
-            self.status.setText(T("مفيش مفاتيح مطابقة | nothing matches %s" % pat))
+            self.status.setText(T("لا توجد مفاتيح مطابقة | nothing matches %s" % pat))
             return
         if not confirm.ask(self, T("delete matching | حذف المطابق"),
                            T("Delete %d key(s) matching «%s» from DB %d? This does not come back. | "
-                             "تحذف %d مفتاح مطابق «%s» من قاعدة رقم %d؟ الحذف مش بيرجع."
+                             "أتريد حذف %d مفتاح مطابق «%s» من قاعدة رقم %d؟ الحذف لا يمكن التراجع عنه."
                              % (n, pat, dbn, n, pat, dbn))):
             return
         try:
@@ -1138,14 +1138,14 @@ class RedisPage(QWidget):
             return
         key = item.text()
         if getattr(self, "_cur_type", "") != "string":
-            self.status.setText(T("التعديل للـstring بس — النوع ده معاينة للقراءة | "
+            self.status.setText(T("التعديل للـstring فقط — هذا النوع للقراءة فقط | "
                                   "editing is for strings only - this type is read-only"))
             return
         val = self.value.toPlainText()
         dbn = self._db_index(b)
         if not confirm.ask(self, T("save value | حفظ القيمة"),
                            T("Overwrite «%s» in DB %d with the text in the box? | "
-                             "تستبدل «%s» في قاعدة رقم %d بالنص اللي في الصندوق؟" % (key, dbn, key, dbn))):
+                             "أتستبدل «%s» في قاعدة رقم %d بالنص الذي في الصندوق؟" % (key, dbn, key, dbn))):
             return
         try:
             b._db.set(key, val)
@@ -1154,7 +1154,7 @@ class RedisPage(QWidget):
             return
         self._log_write("SET %s (db %d) <- %d bytes" % (key, dbn, len(val.encode("utf-8"))))
         self.scan()
-        self.status.setText(T("اتحفظ: %s | saved: %s" % (key, key)))
+        self.status.setText(T("تم الحفظ: %s | saved: %s" % (key, key)))
 
     def _fit_columns(self):
         """The key column takes the window's width; the rest keep their own size.

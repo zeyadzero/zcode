@@ -1918,7 +1918,7 @@ class DataTab(QWidget):
         self.undo_b.clicked.connect(self.undo_last_edit)
         # row 207: undo had no way back; the redo sits next to it and is armed only after an undo
         self.redo_b = QPushButton("إعادة | redo")
-        self.redo_b.setToolTip("يرجّع التعديل اللي لسه اتلغى بالتراجع | re-applies the change "
+        self.redo_b.setToolTip("يرجّع التعديل الذي أُلغي بالتراجع | re-applies the change "
                                "the last undo took away")
         self.redo_b.setEnabled(False)
         self.redo_b.clicked.connect(self.redo_last_undo)
@@ -2270,7 +2270,7 @@ class DataTab(QWidget):
             else:
                 # a key the server filled in (serial/identity) cannot be matched here, and
                 # saying so is better than a silent success that removed nothing
-                self._pending_msg = T("الصف اللي اتضاف مش موجود بالمفتاح ده (%d) | "
+                self._pending_msg = T("الصف المضاف غير موجود بهذا المفتاح (%d) | "
                                       "the added row was not found by that key (%d)" % (data, data))
             self.reload()
 
@@ -3193,7 +3193,7 @@ class DBPanel(QWidget):
         # one pair per widget, each side holding its own two lines: a newline inside a
         # joined string splits it into three parts and both languages survive the pick
         # (measured on r139, which read Arabic and English in the same sentence)
-        pair = ("مفيش تاب استعلام مفتوح\n"
+        pair = ("لا يوجد تاب استعلام مفتوح\n"
                 "افتح تاب من الشجرة: دوس مرتين على اتصال أو على جدول، أو افتح ملف .db"
                 " | "
                 "no query tab is open\n"
@@ -3915,7 +3915,7 @@ class DBPanel(QWidget):
         # decision 10 Dec 21:20: maintenance runs and there is no undo for it anywhere,
         # so the screen says it in the same line instead of letting the user find out
         set_textT(self.status, T("تم ✓ | done: ") + sql
-                  + " " + T("— مفيش رجوع للأمر ده | — this command cannot be undone"))
+                  + " " + T("— لا رجوع لهذا الأمر | — this command cannot be undone"))
         dlg = _TableDialog(_pair_suffix("صيانة الجدول | table maintenance", " - " + str(table)),
                            cols or ["result"], rows or [(msg or sql,)], sql, self)
         dlg.exec_()
@@ -4071,7 +4071,7 @@ class DBPanel(QWidget):
             return
         q = tab.query_text()
         if not q:
-            set_textT(self.status, T("مفيش استعلام في المحرر | no statement in the editor"))
+            set_textT(self.status, T("لا يوجد استعلام في المحرر | no statement in the editor"))
             return
         if not b.is_sql:
             stmts = None
@@ -4339,8 +4339,8 @@ class DBPanel(QWidget):
                 # the driver reports an interruption as an error; say plainly that
                 # this was the operator's cancel and that the connection survived
                 tab.show_result_sets([(T("أُلغي | cancelled"), ["result"],
-                                       [(T("أوقفت هذا الاستعلام. الملاحظة دي بتخص الاستعلام اللي اتوقف بس — "
-                                           "مش دليل إن اللي بعده اشتغل. | "
+                                       [(T("أوقفت هذا الاستعلام. هذه الملاحظة تخص الاستعلام الذي أُوقف فقط — "
+                                           "ليس دليلًا على أن ما بعده اشتغل. | "
                                            "you stopped this statement. this note is about that statement "
                                            "only; it is not proof the next one ran."),)])], "")
                 set_textT(tab.count, T("أُلغي ✓ | cancelled"))
@@ -4414,7 +4414,7 @@ class DBPanel(QWidget):
             return _pick(str(v), _lang()) if isinstance(v, str) else v
         # the labels are set here, not once at construction: this tab fills after the window
         # is already in Arabic, and a label built at construction keeps the old language
-        self.undo_list.setHeaderLabels([T("What was dropped | اللي اتحذف"),
+        self.undo_list.setHeaderLabels([T("What was dropped | ما تم حذفه"),
                                         T("State | الحالة")])
         # setHeaderLabels resets the section sizes, so the fit has to run again here or the
         # headers come back cut in the one panel that fills after the language pass
@@ -4433,7 +4433,7 @@ class DBPanel(QWidget):
             what = _now(str(entry.get("what", "")))
             full = " ; ".join(str(x) for x in entry.get("inverse", []))
             irr = _now(entry.get("irreversible"))
-            state = T("cannot be undone | مش قابل للتراجع") if irr else T("can be undone | قابل للتراجع")
+            state = T("cannot be undone | غير قابل للتراجع") if irr else T("can be undone | قابل للتراجع")
             it = QTreeWidgetItem([what, state])
             it.setToolTip(0, what if not full else "%s\n%s" % (what, full))
             if irr:
@@ -4446,9 +4446,9 @@ class DBPanel(QWidget):
         undoable = sum(1 for e in dbstudio.UNDO_LOG if e.get("inverse"))
         # a journal of nothing-but-irreversible lines must not offer a button that can only fail
         self.undo_btn.setEnabled(undoable > 0)
-        self.undo_note.setText(T("nothing dropped here yet | مفيش حاجة اتحذفت من النافذة دي لسه")
+        self.undo_note.setText(T("nothing dropped here yet | لم يُحذف شيء من هذه النافذة بعد")
                                if n == 0 else
-                               T("%d can be undone, %d cannot | قابل للتراجع %d ومش قابل %d"
+                               T("%d can be undone, %d cannot | قابل للتراجع %d وغير قابل %d"
                                  % (undoable, n - undoable, undoable, n - undoable)))
 
     def _undo_details(self, item, _col=0):
@@ -4456,7 +4456,7 @@ class DBPanel(QWidget):
         entry = item.data(0, Qt.UserRole) or {}
         from PyQt5.QtWidgets import QDialog, QPlainTextEdit, QDialogButtonBox
         d = QDialog(self)
-        d.setWindowTitle(T("what comes back | اللي هيرجع"))
+        d.setWindowTitle(T("what comes back | ما سيرجع"))
         lay = QVBoxLayout(d)
         box = QPlainTextEdit()
         box.setReadOnly(True)
@@ -4474,14 +4474,14 @@ class DBPanel(QWidget):
         backend = getattr(self, "backend", None) or getattr(self, "conn", None)
         # the newest line may be one that cannot come back: say so instead of pretending
         if dbstudio.UNDO_LOG and not dbstudio.UNDO_LOG[-1].get("inverse"):
-            set_textT(self.status, T("the newest line cannot be undone: %s | آخر سطر مش قابل للتراجع: %s"
+            set_textT(self.status, T("the newest line cannot be undone: %s | آخر سطر غير قابل للتراجع: %s"
                                      % (dbstudio.UNDO_LOG[-1].get("irreversible", ""),
                                         dbstudio.UNDO_LOG[-1].get("irreversible", ""))))
             self.refresh_undo()
             return
         try:
             n = dbstudio.undo_last_drop(backend)
-            msg = T("restored | رجع") if n else T("nothing to undo | مفيش حاجة تترجع")
+            msg = T("restored | رجع") if n else T("nothing to undo | لا يوجد شيء للتراجع عنه")
         except Exception as e:
             msg = T("failed: %s | فشل: %s" % (e, e))
         set_textT(self.status, msg)

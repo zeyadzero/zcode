@@ -274,7 +274,7 @@ def install(key, log=print):
             log(T("installed | تم تثبيت ") + wrapper)
             rc = 0
         else:
-            return False, T("no installer for | مفيش مثبّت لـ ") + key
+            return False, T("no installer for | لا يوجد مثبّت لـ ") + key
     except Exception as e:  # network, missing asset, disk
         return False, "%s: %s" % (type(e).__name__, e)
     if rc != 0:

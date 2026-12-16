@@ -375,7 +375,7 @@ class PtyTerminal(QWidget):
         except Exception as ex:
             os.close(master)
             os.close(slave)
-            self.feed("\n" + T("[Z Code] failed to start | [Z Code] مقدرش يبدأ ") + f"{self.shell}: {ex}\n")
+            self.feed("\n" + T("[Z Code] failed to start | [Z Code] لم يبدأ ") + f"{self.shell}: {ex}\n")
             return
         os.close(slave)
         self.master_fd = master
@@ -456,7 +456,7 @@ class PtyTerminal(QWidget):
             # the Arabic side leads with a word: a line whose first strong character is Latin renders
             # left-to-right, and the Arabic in it then starts on the wrong side (row 40)
             T("the pane is %d rows tall, drag the divider above it to make the terminal taller"
-              " | اللوحة %d صفوف بس، اسحب الفاصل اللي فوقها وكبّر الترمينال") % rows)
+              " | اللوحة %d صفوف فقط، اسحب الفاصل الذي فوقها وكبّر الطرفية") % rows)
         self.short_pane.show()
         self._term_log("short pane label shown: rows=%r" % rows)
 

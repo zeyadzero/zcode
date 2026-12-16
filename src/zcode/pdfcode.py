@@ -76,7 +76,7 @@ class _PdfWritePage(QWidget):
         row.addWidget(self.size)
         row.addWidget(QLabel("Header | الهيدر"))
         self.header_edit = QLineEdit()
-        self.header_edit.setPlaceholderText("running header, empty for none | هيدر بيتكرر، سيبه فاضي لمفيش")
+        self.header_edit.setPlaceholderText("running header, empty for none | هيدر يتكرر، اتركه فارغًا لعدم وجوده")
         row.addWidget(self.header_edit, 1)
         self.render_btn = QPushButton("Render | رسم")
         self.render_btn.clicked.connect(self.render)
@@ -375,7 +375,7 @@ class PdfReadPage(QWidget):
             if needle.lower() in text.lower():
                 hits.append(i + 1)
         if not hits:
-            set_textT(self.status, "مش موجود في أي صفحة | not found on any page")
+            set_textT(self.status, "غير موجود في أي صفحة | not found on any page")
             return []
         set_textT(self.status, "موجود في صفحة: %s | found on page(s): %s"
                   % (", ".join(str(h) for h in hits), ", ".join(str(h) for h in hits)))

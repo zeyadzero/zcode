@@ -478,7 +478,7 @@ def scan_target(target, exclude=()):
     target = target.strip()
     if not looks_like_url(target):
         if not os.path.isdir(target):
-            raise ValueError(T("not a folder: %s | مش مجلد: %s" % (target, target)))
+            raise ValueError(T("not a folder: %s | ليس مجلدًا: %s" % (target, target)))
         out = scan(target, exclude=exclude)
         out["source"] = os.path.basename(os.path.abspath(target)) or target
         return out

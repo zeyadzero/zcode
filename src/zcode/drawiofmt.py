@@ -103,7 +103,7 @@ def drawio_to_model(text):
     elif root.tag == "mxGraphModel":
         model_el = root
     else:
-        raise ValueError(T("unsupported xml root: | جذر XML مش مدعوم: ") + root.tag)
+        raise ValueError(T("unsupported xml root: | جذر XML غير مدعوم: ") + root.tag)
     cells = model_el.findall("./root/mxCell")
     verts = {}
     for c in cells:

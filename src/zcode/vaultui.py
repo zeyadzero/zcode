@@ -607,7 +607,7 @@ class VaultPage(QWidget):
         self.props_btn.clicked.connect(self.edit_properties)
         act.addWidget(self.props_btn)
         self.cols_btn = QPushButton("أعمدة | columns")
-        self.cols_btn.setToolTip("حُط البلوك اللي تحت المؤشر واللي بعده جنب بعض في المعاينة — الملف نفسه مابيتغيّرش | "
+        self.cols_btn.setToolTip("ضع البلوك الذي تحت المؤشر والذي بعده جنبًا إلى جنب في المعاينة — الملف نفسه مابيتغيّرش | "
                                  "put the block under the caret and the ones after it side by side in the preview - the file itself is untouched")
         self.cols_btn.clicked.connect(self.toggle_columns)
         act.addWidget(self.cols_btn)
@@ -950,7 +950,7 @@ class VaultPage(QWidget):
             grid.addWidget(ed, r, 1)
             edits.append((action, seq, ed))
         lay.addLayout(grid)
-        note = QLabel(T("press the key you want in a box, then Save | دوس المفتاح اللي عايزه في الخانة وبعدين احفظ"))
+        note = QLabel(T("press the key you want in a box, then Save | اضغط المفتاح الذي تريده في الخانة ثم احفظ"))
         note.setObjectName("hint")
         note.setWordWrap(True)
         lay.addWidget(note)
@@ -1740,7 +1740,7 @@ class VaultPage(QWidget):
             return
         span = _pages.toggle_span(lines, idx)
         if span is None or span[1] <= span[0]:
-            set_textT(self.status, "this bullet has nothing under it | البند ده مفيهوش حاجة تحته")
+            set_textT(self.status, "this bullet has nothing under it | هذا البند لا شيء تحته")
             return
         key = _pages.fold_key(line)
         data = vaultfolds.load(self.vault.root)
@@ -1751,7 +1751,7 @@ class VaultPage(QWidget):
         if not shut:
             # a number is formatted into both sides before the language is picked: fill()
             # wraps its values in LRE/PDF, which %d cannot take
-            set_textT(self.status, "folded %d line(s) | اتقفل %s" % (n, lines_ar(n)))
+            set_textT(self.status, "folded %d line(s) | تم طي %s" % (n, lines_ar(n)))
         else:
             set_textT(self.status, "opened | اتفك")
 
@@ -1797,12 +1797,12 @@ class VaultPage(QWidget):
             k = [i for i, (s, _e) in enumerate(bl) if s == start]
             chosen = 2 if k and k[0] + 1 < len(bl) else 0
         if chosen < 2:
-            set_textT(self.status, "a column needs a block beside it | العمود محتاج بلوك جنبه")
+            set_textT(self.status, "a column needs a block beside it | العمود يحتاج بلوكًا بجانبه")
             return
         # four is where a row stops being readable on this pane; the rest is a page
         chosen = min(chosen, 4)
         if _pages.column_span(lines, start, chosen) is None:
-            set_textT(self.status, "not enough blocks for %d columns | مفيش بلوكات كفاية لـ%s"
+            set_textT(self.status, "not enough blocks for %d columns | لا توجد بلوكات كافية لـ%s"
                       % (chosen, cols_ar(chosen)))
             return
         vaultcols.set_group(data, self.current, anchor, chosen)
@@ -2144,7 +2144,7 @@ class VaultPage(QWidget):
         self.fill_tree()
         self.open_note(newrel)
         set_textT(self.status,
-                  "moved to %s - links repointed in %d note(s) | اتنقلت إلى %s — وحُدّثت الروابط في %d ملاحظة"
+                  "moved to %s - links repointed in %d note(s) | نُقلت إلى %s — وحُدّثت الروابط في %d ملاحظة"
                   % (newrel, len(changed), newrel, len(changed)))
         return newrel
 

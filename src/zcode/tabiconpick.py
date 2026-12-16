@@ -23,7 +23,7 @@ class TabIconPicker(QDialog):
         self.setWindowTitle(T("the tab's icon: %s | أيقونة التاب: %s") % tabicons.english_name(label))
         self.resize(560, 420)
         lay = QVBoxLayout(self)
-        head = QLabel(T("pick a motif for this tab | اختر موتيف للتاب ده"))
+        head = QLabel(T("pick a motif for this tab | اختر موتيفًا لهذا التاب"))
         lay.addWidget(head)
         grid_w = QWidget()
         grid = QGridLayout(grid_w)
@@ -40,7 +40,7 @@ class TabIconPicker(QDialog):
                 b.setIcon(ic)
             b.setCheckable(True)
             b.setChecked(name == current)
-            b.setToolTip(T("use this motif | استخدم الموتيف ده"))
+            b.setToolTip(T("use this motif | استخدم هذا الموتيف"))
             b.clicked.connect(lambda _c=False, n=name: self._pick(n))
             grid.addWidget(b, i // 5, i % 5)
             self.buttons[name] = b

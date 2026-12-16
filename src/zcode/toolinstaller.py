@@ -185,7 +185,7 @@ def user_install(kind, log):
             if p.returncode != 0:
                 return False, "rustup exited with code %d" % p.returncode
         else:
-            return False, T("no installer for | مفيش مثبّت لـ ") + kind
+            return False, T("no installer for | لا يوجد مثبّت لـ ") + kind
     except Exception as e:
         return False, "%s: %s" % (type(e).__name__, e)
     return True, "installed"
@@ -434,7 +434,7 @@ class ToolInstallerPanel(QWidget):
             cmd = apt_command(action, pkgs, rc)
             term = self.win.terminal if self.win else None
             if term is None:
-                self._say(T("no terminal available: run this yourself: | مفيش طرفية متاحة، نفّذ الأمر ده بنفسك: ") + cmd)
+                self._say(T("no terminal available: run this yourself: | لا توجد طرفية متاحة، نفّذ هذا الأمر بنفسك: ") + cmd)
                 return
             self.win._focus_terminal()
             t = term.new_tab()

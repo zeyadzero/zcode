@@ -153,7 +153,7 @@ class SqlSession:
         with open(self.prog, "r", encoding="utf-8") as f:
             self.statements = split_statements(f.read())
         if not self.statements:
-            raise RuntimeError(T("no SQL statements found in | مفيش جمل SQL في ") + self.prog)
+            raise RuntimeError(T("no SQL statements found in | لا توجد جمل SQL في ") + self.prog)
         self.db = sqlite3.connect(dbpath)
         self.pos = 0
         # entry stop before the first statement

@@ -42,7 +42,7 @@ class UndoLogDialog(QDialog):
         lay = QVBoxLayout(self)
         head = QLabel()
         set_textT(head, "every destructive change that still has a way back, newest first | "
-                        "كل أمر هدّام لسه له طريق رجوع، الأحدث الأول")
+                        "كل أمر هدّام لا يزال له طريق للرجوع، الأحدث الأول")
         lay.addWidget(head)
         self.tbl = QTableWidget(0, 4)
         # the header labels are handed over as EN | AR pairs, not resolved here: T()
@@ -107,7 +107,7 @@ class UndoLogDialog(QDialog):
         if not recs:
             self.tbl.insertRow(0)
             self.tbl.setItem(0, 0, QTableWidgetItem(T("nothing is waiting for a way back | "
-                                                      "مفيش أمر مستني رجوع")))
+                                                      "لا يوجد أمر بانتظار الرجوع")))
             self.tbl.setSpan(0, 0, 1, 4)
 
     def selected_record(self):
@@ -130,11 +130,11 @@ class UndoLogDialog(QDialog):
         note_pair = rec.get("note", "") or ""
         n_ar, n_en = pick(note_pair, "ar"), pick(note_pair, "en")
         if rec.get("restores") == "structure+data":
-            msg = T("this puts %s back with its values (%s) | ده هيرجّع %s بقيمه (%s)"
+            msg = T("this puts %s back with its values (%s) | هذا يعيد %s بقيمه (%s)"
                     % (rec.get("table", ""), n_en, rec.get("table", ""), n_ar))
         else:
             msg = T("this puts back the shape only, and the rows stay gone (%s) | "
-                    "ده هيرجّع الشكل بس، والصفوف مش هترجع (%s)" % (n_en, n_ar))
+                    "هذا يعيد الشكل فقط، والصفوف لن هترجع (%s)" % (n_en, n_ar))
         if not confirm.ask(self, "undo | تراجع", msg):
             return False
         try:
@@ -166,7 +166,7 @@ class NewTableDialog(QDialog):
         _c = QLabel(); set_textT(_c, "الأعمدة (علّم PK على المفتاح) | columns (tick PK for the primary key):")
         lay.addWidget(_c)
         self.cols = QTableWidget(0, 5)
-        self.cols.setHorizontalHeaderLabels(["PK", T("name | الاسم"), T("type | النوع"), T("NOT NULL | مش فارغ"), T("DEFAULT | الافتراضي")])
+        self.cols.setHorizontalHeaderLabels(["PK", T("name | الاسم"), T("type | النوع"), T("NOT NULL | غير فارغ"), T("DEFAULT | الافتراضي")])
         self.cols.horizontalHeader().setStretchLastSection(True)
         lay.addWidget(self.cols, 1)
         row = QHBoxLayout()
@@ -281,7 +281,7 @@ class EditTableDialog(QDialog):
         cw = QWidget()
         cl = QVBoxLayout(cw)
         self.cols = QTableWidget(0, 4)
-        self.cols.setHorizontalHeaderLabels([T("name | الاسم"), T("type | النوع"), T("NOT NULL | مش فارغ"), "PK"])
+        self.cols.setHorizontalHeaderLabels([T("name | الاسم"), T("type | النوع"), T("NOT NULL | غير فارغ"), "PK"])
         self.cols.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.cols.horizontalHeader().setStretchLastSection(True)
         cl.addWidget(self.cols, 1)
@@ -415,7 +415,7 @@ class EditTableDialog(QDialog):
         self.log_btn.clicked.connect(self._open_log)
         row.addWidget(self.log_btn, 1)
         self.redo_btn = QPushButton()
-        set_textT(self.redo_btn, "make the undone change again | كرّر الأمر اللي اترجع")
+        set_textT(self.redo_btn, "make the undone change again | كرّر الأمر الذي تم التراجع عنه")
         self.redo_btn.clicked.connect(self._redo_last)
         row.addWidget(self.redo_btn, 1)
         close = QPushButton("إغلاق | close")
@@ -462,7 +462,7 @@ class EditTableDialog(QDialog):
         if not recs:
             confirm.notice(self, T("undo | تراجع"),
                                     T("no destructive change is waiting for an undo | "
-                                      "مفيش أمر هدّام مستني رجوع"))
+                                      "لا يوجد أمر هدّام بانتظار الرجوع"))
             return
         rec = recs[0]
         note_pair = rec.get("note", "") or ""
@@ -470,10 +470,10 @@ class EditTableDialog(QDialog):
         table = rec.get("table", "")
         if rec.get("restores") == "structure+data":
             msg_en = "this puts %s back with its values (%s)" % (table, n_en)
-            msg_ar = "ده هيرجّع %s بقيمه (%s)" % (table, n_ar)
+            msg_ar = "هذا يعيد %s بقيمه (%s)" % (table, n_ar)
         else:
             msg_en = "this puts back the shape only, and the column comes back empty (%s)" % (n_en,)
-            msg_ar = "ده هيرجّع الشكل بس، والعمود هيرجع فاضي (%s)" % (n_ar,)
+            msg_ar = "هذا يعيد الشكل فقط، والعمود سيرجع فارغًا (%s)" % (n_ar,)
         msg = T(msg_en + " | " + msg_ar)
         if not confirm.ask(self, "undo | تراجع", msg):
             return
@@ -492,7 +492,7 @@ class EditTableDialog(QDialog):
         if not recs:
             confirm.notice(self, T("redo | إعادة"),
                                     T("nothing has been undone, so there is nothing to make again | "
-                                      "مفيش أمر اترجع، فمفيش حاجة تتكرر"))
+                                      "لم يتم التراجع عن أي أمر، فلا يوجد ما جة تتكرر"))
             return
         rec = recs[0]
         # `what` is itself an EN | AR pair, so each side is resolved before it goes into
@@ -501,7 +501,7 @@ class EditTableDialog(QDialog):
         table = rec.get("table", "")
         msg_en = ("make it again? this runs the same statement a second time, and after it the "
                   "way back is offered again: %s on %s" % (what_en, table))
-        msg_ar = ("تكرّره؟ ده بينفّذ نفس الأمر تاني، وبعدها تقدر ترجّعه تاني بالتراجع: %s على %s"
+        msg_ar = ("تكرّره؟ هذا ينفّذ نفس الأمر مرة أخرى، وبعدها تقدر ترجّعه تاني بالتراجع: %s على %s"
                   % (what_ar, table))
         msg = T(msg_en + " | " + msg_ar)
         if not confirm.ask(self, "redo | إعادة", msg):
@@ -568,7 +568,7 @@ class EditTableDialog(QDialog):
                                undo, restores or "structure", note)
             except Exception as e:
                 confirm.notice(self, "سجل التراجع | undo record",
-                                    "مقدرتش أكتب سجل التراجع فمش هعدّي الأمر: %s | "
+                                    "تعذّرت كتابة سجل التراجع، فلن أُنفّذ الأمر: %s | "
                                     "could not write the undo record, so the change is stopped: %s" % (e, e))
                 return False
         try:
@@ -651,7 +651,7 @@ class EditTableDialog(QDialog):
             # offering: past the capture limit the question says so in the same words
             body_en = ("empty %s? Undo will NOT bring the rows back, because the table holds more "
                        "than %d rows." % (self.table, ddlundo.DATA_LIMIT))
-            body_ar = ("تفريغ %s؟ التراجع مش هيرجّع الصفوف، لأن الجدول فيه أكتر من %s."
+            body_ar = ("تفريغ %s؟ التراجع لن يعيد الصفوف، لأن الجدول فيه أكتر من %s."
                        % (self.table, rows_ar(ddlundo.DATA_LIMIT)))
         body = T(body_en + " | " + body_ar)
         if not confirm.ask(self, "truncate | تفريغ", body):
@@ -670,7 +670,7 @@ class EditTableDialog(QDialog):
         try:
             undo, restores, note = ddlundo.capture_truncate(self.backend, self.table)
             create = ddlundo.capture_create_table(self.backend, self.table)
-            extras, extra_note = ([], "التراجع مش هيرجّع الفهارس والقيود | the way back does not restore indexes or constraints")
+            extras, extra_note = ([], "التراجع لا يعيد الفهارس والقيود | the way back does not restore indexes or constraints")
             if os.environ.get("DDLUNDO_MUTATION") != "no-extras":
                 extras, extra_note = ddlundo.capture_table_extras(self.backend, self.table)
             # order matters on the way back: the table, then its rows, then the things
@@ -692,7 +692,7 @@ class EditTableDialog(QDialog):
             body_en = ("drop table %s? Undo rebuilds the table, its indexes and its constraints, but "
                        "NOT its rows, because the table holds more than %d rows. %s"
                        % (self.table, ddlundo.DATA_LIMIT, x_en))
-            body_ar = ("امسح الجدول %s؟ التراجع هيبني الجدول وفهارسه وقيوده بس، ومش هيرجّع الصفوف "
+            body_ar = ("امسح الجدول %s؟ التراجع سيبني الجدول وفهارسه وقيوده فقط، ولن هيرجّع الصفوف "
                        "لأن الجدول فيه أكتر من %s. %s"
                        % (self.table, rows_ar(ddlundo.DATA_LIMIT), x_ar))
         body = T(body_en + " | " + body_ar)
@@ -728,8 +728,8 @@ class EditTableDialog(QDialog):
         else:
             body_en = ("column %s will be dropped. Undo restores the shape only: the column comes "
                        "back empty and its data does not come back: %s" % (name, n_en))
-            body_ar = ("العمود %s هيتشال. التراجع هيرجّع الشكل بس — العمود هيرجع فاضي، "
-                       "والبيانات مش هترجع: %s" % (name, n_ar))
+            body_ar = ("العمود %s سيُزال. التراجع سيعيد الشكل فقط — العمود سيرجع فارغًا، "
+                       "والبيانات لن هترجع: %s" % (name, n_ar))
         body = T(body_en + " | " + body_ar)
         if not confirm.ask(self, "drop column | مسح عمود", body):
             return

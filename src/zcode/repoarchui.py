@@ -100,16 +100,16 @@ class RepoArchPage(QWidget):
             return False
         said = " · ".join("%s %d" % (k, v) for k, v in sorted(counts.items()))
         set_textT(self.status, "طبقات من أسماء المجلدات: %s · غير مصنّف %d | layers from folder names: %s"
-                  % (said or "مفيش", len(self.scene.boxes) - sum(counts.values()), said or "none"))
+                  % (said or "لا يوجد", len(self.scene.boxes) - sum(counts.values()), said or "none"))
         return True
 
     def save_layout(self):
         """Keep where the boxes are, for this repo and no other."""
         if not self.scene.boxes:
-            set_textT(self.status, "مفيش رسم يتحفظ | nothing drawn to save")
+            set_textT(self.status, "لا يوجد رسم للحفظ | nothing drawn to save")
             return False
         self.scene.save_layout()
-        set_textT(self.status, "التخطيط اتحفظ لهذا الريبو | layout saved for this repo")
+        set_textT(self.status, "تم حفظ التخطيط لهذا الريبو | layout saved for this repo")
         return True
 
     def isolate_selected(self):

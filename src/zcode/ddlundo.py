@@ -127,7 +127,7 @@ def capture_drop_column(backend, table, column, limit=DATA_LIMIT):
     note = ""
     pk = _pk_columns(backend, table)
     if not pk:
-        note = ("الجدول مفيهوش مفتاح أساسي، فالبيانات مش مضمونة الرجوع | "
+        note = ("الجدول بلا مفتاح أساسي، فليست البيانات مضمونة الرجوع | "
                 "the table has no primary key, so the data cannot be matched back")
         return undo, "structure", note
     sel = "SELECT %s, %s FROM %s" % (
@@ -138,7 +138,7 @@ def capture_drop_column(backend, table, column, limit=DATA_LIMIT):
     except Exception as e:
         return undo, "structure", "مقدرتش أقرا القيم: %s | could not read the values: %s" % (e, e)
     if len(rows) > limit:
-        note = ("الصفوف أكتر من %d، فالبيانات مش هترجع — الشكل بس | "
+        note = ("الصفوف أكثر من %d، فلن تعود البيانات — الشكل فقط | "
                 "more than %d rows, so only the shape comes back" % (limit, limit))
         return undo, "structure", note
     where = " AND ".join("%s = %s" % (dbmigrate._i(kind, c), "%s") for c in pk)
@@ -164,15 +164,15 @@ def capture_drop_index(backend, table, name):
             rows = backend.execute("SELECT pg_get_indexdef('%s'::regclass)"
                                    % str(name).replace("'", "''"))[1]
             if rows and rows[0][0]:
-                return [rows[0][0]], "structure+data", "تعريف الفهرس اتحفظ | the index definition is kept"
+                return [rows[0][0]], "structure+data", "تم حفظ تعريف الفهرس | the index definition is kept"
         elif kind == "SQLite":
             rows = backend.execute("SELECT sql FROM sqlite_master WHERE type='index' AND name='%s'"
                                    % str(name).replace("'", "''"))[1]
             if rows and rows[0][0]:
-                return [rows[0][0]], "structure+data", "تعريف الفهرس اتحفظ | the index definition is kept"
+                return [rows[0][0]], "structure+data", "تم حفظ تعريف الفهرس | the index definition is kept"
     except Exception as e:
         return [], "structure", "مقدرتش أقرا تعريف الفهرس: %s | could not read the index definition: %s" % (e, e)
-    return [], "structure", "المحرّك مش بيرجّع تعريف الفهرس | this engine does not hand back the index definition"
+    return [], "structure", "المحرّك لا يعيد تعريف الفهرس | this engine does not hand back the index definition"
 
 
 def capture_drop_constraint(backend, table, name, ctype=""):
@@ -188,10 +188,10 @@ def capture_drop_constraint(backend, table, name, ctype=""):
             if rows and rows[0][0]:
                 stmt = "ALTER TABLE %s ADD CONSTRAINT %s %s" % (
                     dbmigrate._t(kind, table), dbmigrate._i(kind, name), rows[0][0])
-                return [stmt], "structure+data", "تعريف القيد اتحفظ | the constraint definition is kept"
+                return [stmt], "structure+data", "تم حفظ تعريف القيد | the constraint definition is kept"
         except Exception as e:
             return [], "structure", "مقدرتش أقرا تعريف القيد: %s | could not read the constraint definition: %s" % (e, e)
-    return [], "structure", "المحرّك مش بيرجّع تعريف القيد | this engine does not hand back the constraint definition"
+    return [], "structure", "المحرّك لا يعيد تعريف القيد | this engine does not hand back the constraint definition"
 
 
 def capture_truncate(backend, table, limit=DATA_LIMIT):
@@ -207,7 +207,7 @@ def capture_truncate(backend, table, limit=DATA_LIMIT):
     except Exception as e:
         return [], "structure", "مقدرتش أقرا الصفوف: %s | could not read the rows: %s" % (e, e)
     if len(rows) > limit:
-        return [], "structure", ("الصفوف أكتر من %d فمش هتترجع — الشكل بس | "
+        return [], "structure", ("الصفوف أكثر من %d فلن تعود — الشكل فقط | "
                                  "more than %d rows, so they do not come back" % (limit, limit))
     undo = []
     for row in rows:
@@ -290,7 +290,7 @@ def capture_table_extras(backend, table, skip=()):
                            "| %d index(es) kept; SQLite keeps constraints inside the table "
                            "definition itself" % (idx_n, idx_n))
     else:
-        return [], "المحرّك مش بيرجّع تعريفات الفهارس والقيود | this engine does not hand back index and constraint definitions"
+        return [], "المحرّك لا يعيد تعريفات الفهارس والقيود | this engine does not hand back index and constraint definitions"
     return stmts, "فهارس %d وقيود %d هيرجعوا | %d index(es) and %d constraint(s) come back" % (
         idx_n, con_n, idx_n, con_n)
 

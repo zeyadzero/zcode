@@ -3454,7 +3454,7 @@ class MainWindow(HubHost, QMainWindow):
         from PyQt5.QtWidgets import QMenu
         from . import tabicons as _ti
         menu = QMenu(self)
-        menu.addAction(T("pick this tab's icon… | اختيار أيقونة التاب ده…"),
+        menu.addAction(T("pick this tab's icon… | اختيار أيقونة هذا التاب…"),
                        lambda: self._pick_tab_icon(label))
         if _ti.get_choice(label):
             menu.addAction(T("back to the automatic icon | رجّع الأيقونة الأوتوماتيك"),

@@ -67,7 +67,7 @@ def auth_message(err):
     """The line to show for a failed clone, or None when the failure is not about credentials."""
     low = (err or "").lower()
     if any(h in low for h in AUTH_HINTS):
-        return ("ريبو خاص: git مالوش بيانات دخول للعنوان ده. Z Code مش بيخزّن أي بيانات — "
+        return ("ريبو خاص: git ليس له بيانات دخول لهذا العنوان. Z Code لا يخزّن أي بيانات — "
                 "ظبّط git credential helper أو مفتاح SSH وبعدين جرّب تاني | "
                 "private repo: git has no credentials for this URL. Z Code stores none - set up a "
                 "git credential helper or an SSH key, then try again")

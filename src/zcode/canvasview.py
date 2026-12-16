@@ -554,7 +554,7 @@ class Presenter(QDialog):
     def _show(self):
         from .i18n import T
         if not self.slides:
-            self.word.setText(T("nothing to present on this board | مفيش حاجة تتعرض على اللوحة"))
+            self.word.setText(T("nothing to present on this board | لا يوجد شيء لِعرضه على اللوحة"))
             self.count.setText("")
             return
         s = self.slides[self.index]
@@ -631,7 +631,7 @@ class CanvasDialog(QDialog):
         row.addWidget(self.present_btn)
         self.cmt_btn = QPushButton(T("Comment | تعليق"))
         self.cmt_btn.setToolTip(T("comment on the selected card, and read what is on it | "
-                                  "علّق على الكارت المحدَّد واقرا اللي عليه"))
+                                  "علّق على الكارت المحدَّد واقرأ ما عليه"))
         self.cmt_btn.clicked.connect(self.comment_selected)
         row.addWidget(self.cmt_btn)
         self.cmt_view_btn = QPushButton(T("Comments | التعليقات"))
@@ -786,7 +786,7 @@ class CanvasDialog(QDialog):
             # digits and the Arabic sentence were laid out against each other and the
             # comment read scrambled (measured on the frame, 10 Dec 05:26)
             rows.append("%s\n%s" % (c.get("text"), "\u202a%s\u202c" % c.get("at")))
-        view.setPlainText("\n\n".join(rows) if rows else T("no comments on this card | مفيش تعليقات على الكارت ده"))
+        view.setPlainText("\n\n".join(rows) if rows else T("no comments on this card | لا توجد تعليقات على هذا الكارت"))
         lay.addWidget(view)
         close = QPushButton(T("Close | إغلاق"))
         close.clicked.connect(dlg.accept)
@@ -846,7 +846,7 @@ class CanvasDialog(QDialog):
         self.view.doc = self.view.canvas.to_doc(self.view.doc)
         sl = canvasdoc.slides(self.view.doc)
         if not sl:
-            self.hint.setText(T("nothing to present on this board | مفيش حاجة تتعرض على اللوحة"))
+            self.hint.setText(T("nothing to present on this board | لا يوجد شيء لِعرضه على اللوحة"))
             return None
         dlg = Presenter(sl, self)
         dlg.show()

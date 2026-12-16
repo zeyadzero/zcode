@@ -627,7 +627,7 @@ def kill_session(backend, sid):
     kind = backend.kind
     _record_irreversible("session %s | الجلسة %s" % (sid, sid),
                          "the work in a killed session is gone; a session cannot be restarted "
-                           "| الشغل اللي في الجلسة بيروح معاها، والجلسة مبتترجعش")
+                           "| العمل الذي في الجلسة يضيع معاها، والجلسة مبتترجعش")
     if kind == "MySQL":
         dbundo.run(backend, "KILL %d" % int(sid))
         return
@@ -775,7 +775,7 @@ def drop_user(backend, user, host=None):
     if kind == "PostgreSQL":
         try:
             _record_irreversible("role %s | الدور %s" % (user, user),
-                                 "الدور اتشال ومعاه صلاحياته، ومفيش طريق رجوع | "
+                                 "أُزيل الدور مع صلاحياته، ولا طريق للرجوع | "
                                  "the role was dropped with its grants and cannot be restored")
             dbundo.run(backend, "DROP ROLE %s" % qident(kind, user))
         except Exception:
@@ -789,7 +789,7 @@ def drop_user(backend, user, host=None):
                 except Exception:
                     pass
             _record_irreversible("role %s | الدور %s" % (user, user),
-                                 "الدور اتشال ومعاه صلاحياته، ومفيش طريق رجوع | "
+                                 "أُزيل الدور مع صلاحياته، ولا طريق للرجوع | "
                                  "the role was dropped with its grants and cannot be restored")
             dbundo.run(backend, "DROP ROLE %s" % qident(kind, user))
         return
@@ -1264,7 +1264,7 @@ def routine_drop(backend, name, rtype):
             if ddl:
                 _journal({"what": what, "inverse": [ddl]})
             else:
-                _record_irreversible(what, "تعذّر قراءة تعريف الإجراء، فمفيش طريق رجوع | "
+                _record_irreversible(what, "تعذّر قراءة تعريف الإجراء، فلا طريق للرجوع | "
                                            "the routine's definition could not be read, so there is no way back")
         dbundo.run(backend, "DROP %s IF EXISTS %s" % (rt, qident(kind, name)))
         return
@@ -1478,7 +1478,7 @@ def _ensure_journaled(what):
     refuses a destructive statement that has none, and a swallowed read error must not turn
     into a drop that cannot be run at all (15 Dec 11:41: DROP SEQUENCE / TYPE / EVENT)."""
     if not any(e.get("pending") for e in UNDO_LOG):
-        _record_irreversible(what, "تعذّر قراءة التعريف، فمفيش طريق رجوع | "
+        _record_irreversible(what, "تعذّر قراءة التعريف، فلا طريق للرجوع | "
                                    "the definition could not be read, so there is no way back")
 
 
@@ -1503,7 +1503,7 @@ def view_drop(backend, name):
             # cannot be read that way. The drop still has to happen - but it must leave a
             # journal line, or dbundo.run refuses it and the user cannot drop a view at all
             # (run 49483459343, 15 Dec 09:11: DROP VIEW raised "no journal line recorded").
-            _record_irreversible(what, "تعذّر قراءة تعريف العرض، فمفيش طريق رجوع | "
+            _record_irreversible(what, "تعذّر قراءة تعريف العرض، فلا طريق للرجوع | "
                                        "the view's definition could not be read, so there is no way back")
         dbundo.run(backend, "DROP VIEW IF EXISTS %s" % qtable(kind, name))
         return
@@ -1561,7 +1561,7 @@ def trigger_apply(backend, name, sql, old_sql=None, table=None):
                     raise LookupError("no definition")
             except Exception:
                 _record_irreversible("trigger %s | مشغّل %s" % (name, name),
-                                     "تعذّر قراءة تعريف المشغّل، فمفيش طريق رجوع | "
+                                     "تعذّر قراءة تعريف المشغّل، فلا طريق للرجوع | "
                                      "the trigger's definition could not be read, so there is no way back")
             dbundo.run(backend, "DROP TRIGGER IF EXISTS %s ON %s" % (
                 qident(kind, name), qtable(kind, table)))
@@ -1576,7 +1576,7 @@ def trigger_apply(backend, name, sql, old_sql=None, table=None):
                 raise LookupError("no definition")
         except Exception:
             _record_irreversible("trigger %s | مشغّل %s" % (name, name),
-                                 "تعذّر قراءة تعريف المشغّل، فمفيش طريق رجوع | "
+                                 "تعذّر قراءة تعريف المشغّل، فلا طريق للرجوع | "
                                  "the trigger's definition could not be read, so there is no way back")
         dbundo.run(backend, "DROP TRIGGER IF EXISTS %s" % qident(kind, name))
     try:
@@ -1901,7 +1901,7 @@ def _rebuild_journal_entry(backend, table, extra):
     if not orig:
         return {"what": what, "inverse": [],
                 "irreversible": "the original CREATE could not be read, so the old shape cannot be "
-                                "rebuilt | مش قادر أقرأ تعريف الجدول الأصلي، فالشكل القديم مش هيتعاد"}
+                                "rebuilt | تعذّرت قراءة تعريف الجدول الأصلي، فلا يمكن إعادة الشكل القديم"}
     return {"what": what, "inverse":
             ["CREATE TABLE %s AS SELECT * FROM %s" % (qident("SQLite", undo_tbl), qident("SQLite", table)),
              "DROP TABLE %s" % qident("SQLite", table),
@@ -2719,8 +2719,8 @@ def compare_data(backend_a, backend_b, table, key_cols=None, limit=20000):
             key = []
     if not key:
         return (["note"], [[T("no primary key on %s - a row compare needs a key | "
-                             "مفيش مفتاح أساسي على %s — المقارنة محتاجة مفتاح" % (table, table))]],
-                T("no primary key | مفيش مفتاح أساسي"))
+                             "لا يوجد مفتاح أساسي على %s — المقارنة محتاجة مفتاح" % (table, table))]],
+                T("no primary key | لا يوجد مفتاح أساسي"))
     sel = ", ".join(qident(kind_a, c) for c in cols)
     qa = "SELECT %s FROM %s ORDER BY %s LIMIT %d" % (sel, qtable(kind_a, table),
                                                      ", ".join(qident(kind_a, k) for k in key), int(limit))

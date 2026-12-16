@@ -65,7 +65,7 @@ class CmdExplainPanel(QWidget):
                 missing += 1          # the note already says the name is not a command here
             elif r["not_found"]:
                 missing += len(r["not_found"])
-                lines.append("    %s %s" % (T("مش موجود في صفحة المان على الجهاز ده | not found on this machine's page:"), ", ".join(r["not_found"])))
+                lines.append("    %s %s" % (T("غير موجود في صفحة الدليل على هذا الجهاز | not found on this machine's page:"), ", ".join(r["not_found"])))
             if r.get("note"):
                 lines.append("    %s %s" % (T("ملاحظة | note:"), r["note"]))
             lines.append("")

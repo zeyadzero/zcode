@@ -111,7 +111,7 @@ def spawn_rdbg(target):
             proc.terminate()
         except Exception:
             pass
-        raise RuntimeError(T("rdbg failed to start: | rdbg مقدرش يبدأ: ") + (err_tail.decode("utf-8", "replace").strip() or "no output"))
+        raise RuntimeError(T("rdbg failed to start: | rdbg لم يبدأ: ") + (err_tail.decode("utf-8", "replace").strip() or "no output"))
     sock = socket.create_connection(host_port, timeout=10)
     sock.settimeout(None)
     return proc, sock

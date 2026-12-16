@@ -265,14 +265,14 @@ def _embed(vault, name, seen, depth):
                        html.escape(png)))
         if why == "missing":
             return ('<div class="embed missing">%s</div>'
-                    % html.escape(T("no PDF with that name | مفيش ملف PDF بالاسم ده") + ": " + target))
+                    % html.escape(T("no PDF with that name | لا يوجد ملف PDF بهذا الاسم") + ": " + target))
         return ('<div class="embed missing">%s</div>'
-                % html.escape(T("this PDF could not be drawn | الملف ده ماقدرتش أرسَمه كصورة") + ": " + target))
+                % html.escape(T("this PDF could not be drawn | تعذّر رسم هذا الملف كصورة") + ": " + target))
     if low.endswith(AUDIO_EXT):
         path = vault.path_of(target)
         if not os.path.isfile(path):
             return ('<div class="embed missing">%s</div>'
-                    % html.escape(T("sound file not found | ملف الصوت مش موجود") + ": " + target))
+                    % html.escape(T("sound file not found | ملف الصوت غير موجود") + ": " + target))
         return ('<div class="embed"><div class="embedtitle">%s</div><br>'
                 '<a href="file://%s">%s</a></div>'
                 % (html.escape(target), html.escape(path),

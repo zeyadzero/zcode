@@ -420,7 +420,7 @@ class RemotePanel(QWidget):
         self.f_client.clear()
         self.f_client.addItem("auto")
         for c in (RDP_CLIENTS if proto == "rdp" else VNC_CLIENTS):
-            self.f_client.addItem(c if self.found.get(c) else c + T(" (مش متثبت) | (not installed)"))
+            self.f_client.addItem(c if self.found.get(c) else c + T(" (غير مثبّت) | (not installed)"))
         i = self.f_client.findText(cur)
         self.f_client.setCurrentIndex(max(0, i))
         self.f_client.blockSignals(False)

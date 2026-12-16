@@ -309,7 +309,7 @@ class RunbookPanel(QWidget):
         stamp = self._stamp_of(it)
         title = it.text()
         if not confirm.ask(self, "Delete session | حذف الجلسة",
-                           "Delete this recording? | تحذف التسجيل ده؟\n%s\n%s.jsonl · %s.meta.json"
+                           "Delete this recording? | أتريد حذف هذا التسجيل؟\n%s\n%s.jsonl · %s.meta.json"
                            % (title, stamp, stamp)):
             return
         gone = 0
@@ -320,7 +320,7 @@ class RunbookPanel(QWidget):
                     os.remove(f)
                     gone += 1
             except OSError as e:
-                self._set_state("could not delete | مش قادر يحذف: %s" % e)
+                self._set_state("could not delete | تعذّر الحذف: %s" % e)
                 return
         self._log = None
         self.refresh()

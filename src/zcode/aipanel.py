@@ -139,7 +139,7 @@ class AISettingsDialog(QDialog):
             "It is never written into the code or a log. | المزوّد والمفتاح من اختيارك. "
             "اضغط «حفظ» فيتخزّن المفتاح مشفّرًا، ومفتاح التشفير في keyring الجهاز، "
             "وتلاقيه في التشغيل الجاي؛ ولو مسحت الخانة وضغطت «حفظ» يتمسح. على جهاز "
-            "مفيهوش keyring بيتخزّن في ملف الإعدادات زي ما هو، والسطر ده بيقول كده. "
+            "مفيهوش keyring بيتخزّن في ملف الإعدادات زي ما هو، والسطر هذا بيقول كهذا. "
             "ولا يُكتب في الكود ولا في أي سجل."))
         note.setWordWrap(True)
         note.setObjectName("hint")
@@ -561,7 +561,7 @@ class AIPanel(QWidget):
         if not ask(self, "clear conversation | مسح المحادثة",
                    "The conversation on screen is cleared and the saved chat is overwritten with it. "
                    "There is no undo. | "
-                   "تُمسح المحادثة على الشاشة وتُكتب فوق المحفوظة، ولا رجوع بعدها."):
+                   "تُمسح المحادثة على الشاشة وتُكتب فوق المحفوظة، ولا رجوع بعهذاا."):
             return
         self.history.clear()
         self.messages = [{"role": "system", "content": ai.SYSTEM_PROMPT}]
