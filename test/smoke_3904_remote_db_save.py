@@ -316,8 +316,12 @@ it = real_node("B", {"name": "B", "type": "SQLite", "path": tmp})
 wait_real_child(it)
 check("list failure shows a visible error node",
       it is not None and it.childCount() >= 1 and "\u26a0" in it.child(0).text(0))
+# row 370: the app does report the failure on the status line, but its words are
+# "schema error: ..." / "خطأ في المخطط: ..." - the string this test asked for never existed in
+# the source, so the check failed against an app that was doing the right thing twice (the
+# warning node above and this note).
 check("the failure is also reported as a note, not swallowed",
-      any("could not read this level" in n for n in notes))
+      any(("schema error" in n) or ("خطأ في المخطط" in n) for n in notes))
 if "MySQL" in engines:
     mm = DBBackend({"type": "MySQL", "host": "127.0.0.1", "port": "3307", "user": "root", "db": ""}, "").connect()
     it = root_for("M", mm); panel._populate_schema(it, "M")

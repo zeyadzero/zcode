@@ -73,8 +73,12 @@ try:
     check("the view sorts by points, high first",
           [w.table.item(i, 0).text() for i in range(2)] == ["Fix bidi", "Ship 1.0"],
           str([w.table.item(i, 0).text() for i in range(2)]))
+    # the label speaks the chosen language: in Arabic two rows are "صفان" (the dual), which
+    # carries the number without the digit. Asserting the digit alone failed on correct Arabic
+    # (row 369) - the check is that the label names two rows, in either form.
     check("the count says how many rows the view left",
-          "2" in w.count.text(), w.count.text())
+          ("2" in w.count.text()) or ("صفان" in w.count.text()) or ("صفين" in w.count.text()),
+          w.count.text())
 
     # a relation column shows the row it points at by name, and a dead id as deleted
     people = pages.db_create(vault, "People", [{"name": "Title", "type": "text"}])
