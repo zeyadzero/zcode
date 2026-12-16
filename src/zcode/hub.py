@@ -109,6 +109,15 @@ def _tool_icon_raw(title, color, icon=None):
     _named = _tg.glyph_named(icon)
     if _named:
         return icons.icon(_named, color)
+    # row 353: the icon tables are keyed by the English tool name, and the title here is whatever
+    # the language picked - so in Arabic every tab fell through to a letter badge. Match on the
+    # pair's English side, which is the name the tables know.
+    try:
+        from .i18n import _PAIRS, pick as _pick
+        _pair = _PAIRS.get(title, title)
+        title = _pick(_pair, "en") or title
+    except Exception:
+        pass
     _lg = _match(_logos.TOOL, title)
     if _lg:
         _pm = _logos.render(_lg, "#FFFFFF", 32)
