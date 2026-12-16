@@ -34,6 +34,17 @@ def _skin(dlg):
         dark_titlebar(dlg)
     except Exception:
         pass
+    # row 380: the save box was opened non-modally and drew no background of its own - the page
+    # behind it read straight through the labels. The sheet styles what it names; a window still
+    # has to paint its own surface, so give it the theme's window colour and fill it.
+    try:
+        from .theme import app_palette, DEFAULT_THEME
+        pal = dlg.palette()
+        pal.setColor(pal.Window, app_palette(DEFAULT_THEME).color(app_palette(DEFAULT_THEME).Window))
+        dlg.setPalette(pal)
+        dlg.setAutoFillBackground(True)
+    except Exception:
+        pass
     return dlg
 
 
