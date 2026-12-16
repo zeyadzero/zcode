@@ -34,7 +34,7 @@ SITES = [
     ("psadapter.py", 'T("Error: | خطأ: ")', "Error: | خطأ: ", "Error"),
     ("javaadapter.py", 'T("compile failed: | البناء فشل: ")', "compile failed: | البناء فشل: ", "compile failed"),
     ("jsadapter.py", 'T("error: | خطأ: ")', "error: | خطأ: ", "error"),
-    ("sqladapter.py", 'T("ok: | تمام: ")', "ok: | تمام: ", "ok"),
+    ("sqladapter.py", 'T("ok: | موافق: ")', "ok: | موافق: ", "ok"),
     ("sqladapter.py", 'T("line %d: %s | سطر %d: %s" % (line, err, line, err))',
      "line %d: %s | سطر %d: %s", "line"),
 ]

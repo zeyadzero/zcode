@@ -25,7 +25,7 @@ def check(name, cond, extra=""):
 kinds = [k for k, _l, _c, _cat, _b in zdraw.PALETTE]
 check("sticky is in the palette", "sticky" in kinds, str(kinds[-3:]))
 check("with its own size", zdraw.SHAPE_DIMS.get("sticky") == (180, 140), str(zdraw.SHAPE_DIMS.get("sticky")))
-check("and a bilingual label", "ستيكي" in zdraw.KIND_INFO["sticky"][0] and "Sticky" in zdraw.KIND_INFO["sticky"][0])
+check("and a bilingual label", "ملاحظة لاصقة" in zdraw.KIND_INFO["sticky"][0] and "Sticky" in zdraw.KIND_INFO["sticky"][0])
 
 # render one and read the pixels
 s = zdraw.ShapeItem("sticky", "اكتب هنا\nsecond line")

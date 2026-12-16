@@ -99,6 +99,13 @@ def scan(root, lang, tag):
         t_scan = ALLOW.sub(" ", t_scan)  # drop allowlisted phrases (multi-word too)
         latin_words = [w for w in re.findall(r"[A-Za-z][A-Za-z0-9+.#_-]*", t_scan) if len(w) > 1]
         real_latin = [w for w in latin_words if not ALLOW.search(w)]
+        # a filename (package.json, .gitignore, main.rs) or a language/product name is a
+        # technical token the reader expects in Latin, not a prose leak
+        TECH = {"Rust", "HTML5", "JavaScript", "C++", "main", "Jenkinsfile"}
+        real_latin = [w for w in real_latin
+                      if w not in TECH
+                      and ("." + w) not in t          # .gitignore, .dockerignore
+                      and not re.match(r"^\.?[\w-]+(\.[\w-]+)+$", w)]
         if has_ar and real_latin:
             bad.append((kind, t))  # mixed pair leak - forbidden in BOTH modes
         elif lang == "en" and has_ar:

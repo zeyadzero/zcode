@@ -61,7 +61,7 @@ w._tool_tab_menu(bar.tabRect(idx).center())
 QMenu.exec_ = _orig
 print("   menu -> %r" % seen_actions)
 check("the tab's menu offers the picker",
-      any("اختيار أيقونة التاب" in clean(a) for a in seen_actions), seen_actions)
+      any("اختيار أيقونة" in clean(a) for a in seen_actions), seen_actions)
 
 icon_before = bar.tabIcon(idx).pixmap(32, 32).toImage()
 

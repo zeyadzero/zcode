@@ -30,8 +30,8 @@ def check(name, cond, detail=""):
 
 
 SITES = [
-    ("terminal.py", 'T("[Z Code] failed to start | [Z Code] مقدرش يبدأ ")',
-     "[Z Code] failed to start | [Z Code] مقدرش يبدأ ", ["failed to start"]),
+    ("terminal.py", 'T("[Z Code] failed to start | [Z Code] لم يبدأ ")',
+     "[Z Code] failed to start | [Z Code] لم يبدأ ", ["failed to start"]),
     ("toolinstaller.py", 'T("== %s %s (no root) == | == %s %s (من غير روت) ==" % (action, label, action, label))',
      "== %s %s (no root) == | == %s %s (من غير روت) ==", ["no root"]),
     ("toolinstaller.py", 'T("  (apt-get install -y %s) |  (تثبيت بـapt-get -y %s)" % (" ".join(apt), " ".join(apt)))',
@@ -66,7 +66,7 @@ for rel, snippet, pair, words in SITES:
 # the real lines with their values
 i18n._CURRENT = "ar"
 lines = [
-    T("[Z Code] failed to start | [Z Code] مقدرش يبدأ ") + "/bin/zsh: [Errno 2] no such file",
+    T("[Z Code] failed to start | [Z Code] لم يبدأ ") + "/bin/zsh: [Errno 2] no such file",
     T("== %s %s (no root) == | == %s %s (من غير روت) ==" % ("install", "helm", "install", "helm")),
     T("apt, sudo prompt in the Terminal | apt مع طلب sudo في الطرفية") + T("  (apt-get install -y %s) |  (تثبيت بـapt-get -y %s)" % ("helm kubectl", "helm kubectl")),
     "for  " + T("  (snippet) |  (مقتطف)"),

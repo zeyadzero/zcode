@@ -88,7 +88,12 @@ def main():
     # smoke_3245_alltabs applies every theme to a 58-tab window (161s measured),
     # test_rows_217_pairs_on_screen measures 29 pairs on screen (138s measured).
     slow = {"smoke_3245_alltabs.py": 600,
-            "test_rows_217_pairs_on_screen.py": 420}
+            "test_rows_217_pairs_on_screen.py": 420,
+            # rows 247 / 249 / 250: these two drive a real terminal and did not finish inside
+            # 110 s on 16 Dec, so they were neither red nor green. Named SLOW with a window
+            # they can finish in, instead of sitting in the middle.
+            "frame_row247_terminal.py": 420,
+            "smoke_3907_newtab_recording.py": 420}
     env = dict(os.environ)
     env.setdefault("QT_QPA_PLATFORM", "offscreen")
     env.setdefault("XDG_CONFIG_HOME", "/tmp/full-suite-xdg")

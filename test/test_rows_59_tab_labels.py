@@ -83,8 +83,9 @@ for i in range(t.count()):
     was = start.get(id(wdg))
     if was is None:
         continue                      # a tab that appeared later (plugins, installer)
-    if bar.full_text(i) != was:
-        moved.append((i, was, bar.full_text(i)))
+    _now = bar.full_text(i) if hasattr(bar, "full_text") else bar.tabText(i)
+    if _now != was:
+        moved.append((i, was, _now))
 check("59 every tab still carries the name of its own page", moved, [])
 
 dupes = sorted(x for x in set(labels) if labels.count(x) > 1 and x.strip())

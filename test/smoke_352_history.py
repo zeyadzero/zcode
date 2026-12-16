@@ -88,7 +88,19 @@ dlg._restore()
 chk(ed.text() == "one\ntwo\n" and ed.isModified(), "restore replaces the buffer, marked modified")
 
 # menu actions exist
-acts = [a.text() for m in w.menuBar().actions() for a in m.menu().actions()]
+if getattr(w, "lang", "en") != "en":
+    w.toggle_language()          # the menu is built in the app's current language
+    app.processEvents()
+def _all_actions(menu, out):
+    for a in menu.actions():
+        out.append(a.text())
+        if a.menu() is not None:
+            _all_actions(a.menu(), out)   # View -> Document holds the history entries
+    return out
+acts = []
+for m in w.menuBar().actions():
+    if m.menu() is not None:
+        _all_actions(m.menu(), acts)
 chk("Local History" in acts and "Diff with saved file" in acts, "menu entries exist")
 
 print("FAILS: " + (", ".join(fails) if fails else "none"))
