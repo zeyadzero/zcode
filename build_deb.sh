@@ -203,4 +203,12 @@ dpkg-deb -e "$OUTDIR/$PKG.deb" /tmp/_ctl_$$ && grep -q "__pycache__" /tmp/_ctl_$
 # (3.92.25: the deb's relative symlink resolved nowhere inside the vendor layout).
 [ -L dist/$PKG/usr/lib/zcode/vendor/bin/zterminal ] && { echo "BUILD FAILED: vendored zterminal launcher is a symlink"; exit 1; }
 grep -q "python3 -B /usr/lib/zcode/vendor/zterminal/zterminal.py" dist/$PKG/usr/lib/zcode/vendor/zterminal/zterminal || { echo "BUILD FAILED: vendored zterminal does not run python3 -B"; exit 1; }
+# a version is spent once: two different debs under one version number are two programs under one
+# name, and nobody can tell which one a user installed. The manifest refuses the second, and the
+# file is deleted rather than shipped (tools/pack_manifest.py, row 373's rule).
+if ! python3 tools/pack_manifest.py --outdir "$OUTDIR" --deb "$OUTDIR/$PKG.deb" --write; then
+  rm -f "$OUTDIR/$PKG.deb"
+  echo "BUILD FAILED: $PKG already exists with a different sha256 - the deb was deleted, not shipped"
+  exit 2
+fi
 echo BUILT: $(ls -la "$OUTDIR/$PKG.deb")
