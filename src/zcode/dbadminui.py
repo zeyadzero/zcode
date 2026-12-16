@@ -139,9 +139,21 @@ def add_export_buttons(dlg):
         return []
     bar = QHBoxLayout()
     made = []
+    # row 371: a dialog can hold more than one grid (users & roles has the users and the grants),
+    # and every button said "export this table" - two identical buttons exporting two different
+    # tables, so neither said which. Each button now names the grid it writes, from the grid's own
+    # accessible name, and falls back to its position only when the dialog gave it none.
     for idx, t in enumerate(tables):
-        b = QPushButton(T("صدّر هذا الجدول CSV | export this table as CSV"), dlg)
+        name = str(t.accessibleName() or "").strip()
+        if name:
+            label = T("صدّر %s CSV | export %s as CSV" % (name, name))
+        elif len(tables) > 1:
+            label = T("صدّر الجدول %d CSV | export table %d as CSV" % (idx + 1, idx + 1))
+        else:
+            label = T("صدّر هذا الجدول CSV | export this table as CSV")
+        b = QPushButton(label, dlg)
         b.setObjectName("admin_export_%d" % idx)
+        b.setProperty("exports_table", idx)
         b.clicked.connect(lambda _=False, tb=t: _export_and_say(dlg, tb))
         bar.addWidget(b)
         made.append(b)
@@ -241,6 +253,7 @@ class UsersDialog(QDialog):
         lay = QVBoxLayout(self)
         split = QSplitter(Qt.Horizontal)
         self.table = QTableWidget(0, 0)
+        self.table.setAccessibleName(T("المستخدمون | users"))
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.itemSelectionChanged.connect(self._grants)
@@ -250,6 +263,7 @@ class UsersDialog(QDialog):
         rl.setContentsMargins(4, 0, 0, 0)
         rl.addWidget(QLabel("الصلاحيات | grants:"))
         self.grants = QTableWidget(0, 0)
+        self.grants.setAccessibleName(T("الصلاحيات | grants"))
         self.grants.setEditTriggers(QAbstractItemView.NoEditTriggers)
         rl.addWidget(self.grants, 1)
         split.addWidget(right)
