@@ -1780,6 +1780,30 @@ class QueryTab(QWidget):
         self.show_result_sets([("نتيجة | result", cols, rows)], msg)
 
 
+def binary_edit_bytes(orig, text):
+    """What a BLOB cell's edited text must be written back as (row 3).
+
+    cell_text shows bytes that decode as text as that text, and anything else as hex. Encoding
+    the hex back as utf-8 turned b"\xff\x00" into the four ASCII bytes b"ff00" - the cell lost
+    its value on the first edit. So: an edit of a cell that was shown as hex is read as hex, and
+    an edit of a cell that was shown as text is read as that text.
+    """
+    if isinstance(orig, (bytes, bytearray)):
+        try:
+            bytes(orig).decode("utf-8")
+            was_text = True
+        except Exception:
+            was_text = False
+    else:
+        was_text = True
+    if not was_text:
+        try:
+            return bytes.fromhex("".join(str(text).split()))
+        except Exception:
+            pass
+    return str(text).encode("utf-8")
+
+
 def cell_text(v):
     """What a grid cell shows for a database value: text stays text, bytes are
     shown as their text (hex when they are not text), NULL as empty."""
@@ -2066,7 +2090,7 @@ class DataTab(QWidget):
                 if it.text() != old:
                     val = it.text()
                     if j in getattr(self, "_binary_cols", set()):
-                        val = val.encode("utf-8")      # a BLOB column goes back as bytes
+                        val = binary_edit_bytes(orig[j], val)   # a BLOB column goes back as bytes
                     changes.append((c, val))
             if not changes:
                 continue
