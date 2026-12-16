@@ -2,6 +2,7 @@
 from .i18n import T
 import os
 import subprocess
+from PyQt5.QtWidgets import QApplication
 from PyQt5.QtCore import Qt, QThread, pyqtSignal
 from PyQt5.QtGui import QFont
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
@@ -145,6 +146,22 @@ class Dashboard(QWidget):
         self._probe.done.connect(self._fill)
         self._probe.finished.connect(self._probe.deleteLater)
         self._probe.start()
+        # Row 415: a probe still running when the app quits is a QThread destroyed while its
+        # thread is alive, and Qt aborts the process at exit - AFTER the window closed and after
+        # the smoke printed OK, so the gate went red on a passing test. Wait for it, the way the
+        # other panels with a worker do.
+        _app = QApplication.instance()
+        if _app is not None:
+            _app.aboutToQuit.connect(self.shutdown)
+
+    def shutdown(self):
+        """Let the probe finish before the process exits (row 415)."""
+        p = getattr(self, "_probe", None)
+        try:
+            if p is not None and p.isRunning():
+                p.wait(3000)
+        except RuntimeError:
+            pass                      # the C++ object is already gone
 
     def _fill(self, docker, git):
         from .i18n import set_textT
