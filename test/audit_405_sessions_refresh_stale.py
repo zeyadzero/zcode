@@ -10,7 +10,9 @@ took at the start, so the view does not move. After a rollback on the same conne
 row is gone. A normal table read is unaffected - planted rows appear inside the same
 transaction - so this is the sessions view, not the connection.
 
-This test is RED on the 3.92.50 tree: it is the artifact for an open row, not a green one.
+It was RED on the 3.92.50 tree and is green from 3.92.51, where DBBackend.execute_live ends
+the read transaction. Kept as the small, focused proof of row 405; the wider five-section
+proof (live read, dashboard path, script transaction) is audit_405_406_live_read_script_txn.py.
 
     sh /workspace/shoot-env/pg-start.sh
     xvfb-run -a python3 test/audit_405_sessions_refresh_stale.py

@@ -515,6 +515,30 @@ class DBBackend:
         self._db.commit()
         return [], [], "الصفوف المتأثرة: %d | rows affected" % (cur.rowcount if cur.rowcount >= 0 else 0)
 
+    def execute_live(self, query):
+        """A read of the server's own live state, in its own short transaction (row 405).
+
+        The app keeps one transaction open for ordinary reads: harmless for tables (READ
+        COMMITTED gives every statement a fresh snapshot) but not for the server's activity
+        views. Inside an open transaction PostgreSQL keeps the pg_stat_activity snapshot it
+        started with, so a session opened or killed outside the app never appeared in the
+        sessions dialog, the dashboard counters or the running-queries list. Commit whatever
+        is open, read, and end the read's transaction too.
+        """
+        if getattr(self, "_in_script", False):
+            return self.execute(query)
+        with self._lock:
+            try:
+                self._db.commit()
+            except Exception:
+                pass
+            cols, rows, msg = self.execute(query)
+            try:
+                self._db.commit()
+            except Exception:
+                pass
+        return cols, rows, msg
+
     def close(self):
         try:
             if self.kind != "RabbitMQ" and self._db is not None:
@@ -1296,47 +1320,59 @@ def run_statements(b, stmts):
 
 
 def _run_statements_locked(b, stmts):
+    """Run the whole script as ONE transaction (row 406, decided 16 Dec 18:12).
+
+    Until now every statement was committed on its own, so a script was never atomic and a
+    BEGIN / ROLLBACK the user typed was silently defeated: the row was still there after
+    ROLLBACK. Now the statements run in one transaction and only a clean run commits; any
+    failure rolls the whole script back and the error says that nothing was saved.
+    """
     sets = []
     n = 0
     failed = None
-    for k, stmt in enumerate(stmts):
-        try:
-            cur = b._db.cursor()
-            if isinstance(stmt, (tuple, list)):
-                _sql, _args = stmt
-                if _args:
-                    cur.execute(_sql, _args)
-                else:
-                    cur.execute(_sql)
-            else:
-                cur.execute(stmt)
-            while True:
-                if cur.description:
-                    cols = [d[0] for d in cur.description]
-                    rows = cur.fetchmany(1000)
-                    sets.append(("نتيجة %d | result %d" % (n + 1, n + 1), cols, rows))
-                else:
-                    sets.append(("متأثر | affected", ["rows"], [(cur.rowcount,)]))
-                n += 1
-                # psycopg2 HAS nextset() and it raises "not supported by
-                # PostgreSQL", which used to land as a fake error result.
-                _nxt = getattr(cur, "nextset", None)
-                _more = False
-                if _nxt is not None:
-                    try:
-                        _more = bool(_nxt())
-                    except Exception:
-                        _more = False
-                if not _more:
-                    break
-            b._db.commit()
-        except Exception as ex:
+    b._in_script = True
+    try:
+        for k, stmt in enumerate(stmts):
             try:
-                b._db.rollback()
-            except Exception:
-                pass
-            failed = (k + 1, len(stmts), ex)
-            break
+                cur = b._db.cursor()
+                if isinstance(stmt, (tuple, list)):
+                    _sql, _args = stmt
+                    if _args:
+                        cur.execute(_sql, _args)
+                    else:
+                        cur.execute(_sql)
+                else:
+                    cur.execute(stmt)
+                while True:
+                    if cur.description:
+                        cols = [d[0] for d in cur.description]
+                        rows = cur.fetchmany(1000)
+                        sets.append(("نتيجة %d | result %d" % (n + 1, n + 1), cols, rows))
+                    else:
+                        sets.append(("متأثر | affected", ["rows"], [(cur.rowcount,)]))
+                    n += 1
+                    # psycopg2 HAS nextset() and it raises "not supported by
+                    # PostgreSQL", which used to land as a fake error result.
+                    _nxt = getattr(cur, "nextset", None)
+                    _more = False
+                    if _nxt is not None:
+                        try:
+                            _more = bool(_nxt())
+                        except Exception:
+                            _more = False
+                    if not _more:
+                        break
+            except Exception as ex:
+                try:
+                    b._db.rollback()
+                except Exception:
+                    pass
+                failed = (k + 1, len(stmts), ex)
+                break
+        if failed is None:
+            b._db.commit()
+    finally:
+        b._in_script = False
     return sets, failed
 
 

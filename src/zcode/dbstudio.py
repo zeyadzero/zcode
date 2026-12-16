@@ -517,14 +517,14 @@ def list_sessions(backend):
     """(columns, rows) of the server's live sessions / connections."""
     kind = backend.kind
     if kind == "MySQL":
-        cols, rows, _ = backend.execute("SHOW FULL PROCESSLIST")
+        cols, rows, _ = backend.execute_live("SHOW FULL PROCESSLIST")
         return cols, rows
     if kind == "PostgreSQL":
         # 3.92.6: background workers (checkpointer, walwriter, autovacuum launcher...)
         # have NULL user/db/state/query, so the list used to open on rows of blanks
         # with no way to tell what they were. Name the worker type, put real client
         # sessions first, and give the duration in seconds instead of a timedelta.
-        cols, rows, _ = backend.execute(
+        cols, rows, _ = backend.execute_live(
             "SELECT pid, coalesce(usename, '') AS usename, coalesce(datname, '') AS datname, "
             "coalesce(client_addr::text, '') AS client_addr, backend_type, "
             "coalesce(state, '') AS state, "
@@ -535,7 +535,7 @@ def list_sessions(backend):
             "ORDER BY (backend_type = 'client backend') DESC, query_start NULLS LAST, pid")
         return cols, rows
     if kind == "SQL Server":
-        cols, rows, _ = backend.execute(
+        cols, rows, _ = backend.execute_live(
             "SELECT session_id, login_name, host_name, program_name, status "
             "FROM sys.dm_exec_sessions WHERE is_user_process = 1 ORDER BY session_id")
         return cols, rows
@@ -2178,7 +2178,7 @@ def server_status(backend):
     out = []
     def one(q):
         try:
-            return backend.execute(q)[1]
+            return backend.execute_live(q)[1]
         except Exception:
             return []
     if k == "MySQL":
@@ -2262,7 +2262,7 @@ def slow_queries(backend, limit=20):
                         "from pg_stat_statements")
         except Exception:
             pass
-        rows = backend.execute(
+        rows = backend.execute_live(
             "SELECT pid, usename, state, now() - query_start AS running, left(query, 120) AS statement "
             "FROM pg_stat_activity WHERE state <> 'idle' ORDER BY query_start LIMIT %d" % int(limit))[1]
         return (["pid", "user", "state", "running", "statement"], rows,

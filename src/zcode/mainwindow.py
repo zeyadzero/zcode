@@ -130,7 +130,7 @@ from .i18n import apply_language, pick, set_textT, T
 IMG_EXTS = (".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".ico",
             ".tif", ".tiff", ".pbm", ".pgm", ".ppm")
 
-CURRENT_VERSION = "3.92.50"
+CURRENT_VERSION = "3.92.51"
 AUTHOR_EMAIL = "zeyadzero250@gmail.com"
 
 
