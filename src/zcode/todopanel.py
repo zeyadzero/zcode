@@ -1,7 +1,7 @@
 """TODO tree: scan the workspace for TODO/FIXME/HACK/XXX; double-click jumps."""
 import os
 import re
-from PyQt5.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QTreeWidget, QTreeWidgetItem, QLabel
+from PyQt5.QtWidgets import QApplication, QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QTreeWidget, QTreeWidgetItem, QLabel
 from PyQt5.QtCore import Qt, QThread, pyqtSignal
 from .i18n import T, set_textT
 
@@ -82,7 +82,23 @@ class TodoPanel(QWidget):
         lay.addWidget(self.tree, 1)
         self._worker = None
         self._root = None
+        # Row 415: the scan runs in a QThread. An app that quits while it is still walking the
+        # project destroys a live QThread and Qt aborts the process at exit - after the window
+        # closed and after smoke_boot printed OK, so the gate went red on a passing test. The
+        # scan at exit named it: "1 thread(s) still running at exit: _ScanWorker".
+        _app = QApplication.instance()
+        if _app is not None:
+            _app.aboutToQuit.connect(self.shutdown)
         self.scan()   # says "open a project first" or "scanning", never an empty final table
+
+    def shutdown(self):
+        """Wait for the scan so the process can exit cleanly (row 415)."""
+        w = getattr(self, "_worker", None)
+        try:
+            if w is not None and w.isRunning():
+                w.wait(5000)
+        except RuntimeError:
+            pass                      # the C++ object is already gone
 
     def scan(self):
         root = self.get_cwd()

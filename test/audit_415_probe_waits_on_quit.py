@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
 from PyQt5.QtWidgets import QApplication                    # noqa: E402
 
 app = QApplication([])
-from zcode import dashboard                                  # noqa: E402
+from zcode import dashboard, todopanel                       # noqa: E402
 
 bad = 0
 n = 0
@@ -75,7 +75,7 @@ if MUT == "noconnect":
 def _running(probe):
     """True while the thread runs. A C++ object already deleted means the thread is gone."""
     try:
-        return probe.isRunning()
+        return probe is not None and probe.isRunning()
     except RuntimeError:
         return False
 
@@ -90,6 +90,27 @@ ck(not _running(d._probe), "and it is not running once the app says it is quitti
 
 d.shutdown()                    # a second call must not raise on a gone C++ object
 ck(True, "a second shutdown is harmless")
+
+# the thread the smoke's own scan named: the todo panel's project scan
+_orig_scan_run = todopanel._ScanWorker.run
+
+
+def _slow_scan(self):
+    time.sleep(1.2)
+    self.done.emit([])
+
+
+todopanel._ScanWorker.run = _slow_scan
+project = os.path.join(os.environ["HOME"], "proj")
+os.makedirs(project, exist_ok=True)
+open(os.path.join(project, "a.py"), "w").write("# TODO: one\n")
+tp = todopanel.TodoPanel(lambda: project, lambda *a: None)
+pump(30)
+ck(_running(tp._worker), "the todo scan is running right after the panel is built")
+app.aboutToQuit.emit()
+pump(10)
+ck(not _running(tp._worker), "and the todo scan is waited for too when the app quits")
+todopanel._ScanWorker.run = _orig_scan_run
 
 dashboard._Probe.run = _orig_run
 print("\n%d checks, %d failed" % (n, bad))
