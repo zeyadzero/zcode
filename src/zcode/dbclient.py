@@ -1993,6 +1993,13 @@ class DataTab(QWidget):
         self.grid.blockSignals(False)
         _neutral_sort_arrow(self.grid)
         self.grid.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        # Row 367, second half: the reload puts the rows back in primary-key order, so the
+        # hidden flags (which are indices) point at different rows again - the same defect as
+        # the sort, one step later. Re-apply the filter on the new order.
+        try:
+            self.apply_filter()
+        except Exception:
+            pass
         _pk_en = ", ".join(self._pk) or "none, matching on all columns"
         _pk_ar = ", ".join(self._pk) or "لا يوجد: تتم المطابقة بكل الأعمدة"
         self.msg.setText(T("%d rows — PK: %s | الصفوف: %d — PK: %s" % (len(rows), _pk_en, len(rows), _pk_ar)))

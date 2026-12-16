@@ -99,5 +99,27 @@ totals = [grid.item(r, 2).text() for r in range(grid.rowCount()) if not grid.isR
 ck(totals == sorted(totals, key=float, reverse=True),
    "and the visible rows are still in the sorted order", "visible totals: %s" % totals)
 
+# ---- the same defect one step later: save an edit, the grid re-reads into PK order ----
+grid.setSortingEnabled(False)
+for r in range(grid.rowCount()):
+    if not grid.isRowHidden(r) and grid.item(r, 0).text() == "1009":
+        grid.item(r, 2).setText("260.75")
+        break
+for _ in range(3):
+    app.processEvents()
+dtab.save_edits()
+for _ in range(40):
+    app.processEvents()
+    time.sleep(0.05)
+    if dtab._bg is None:
+        break
+after_save = visible()
+ck({i for i, _ in after_save} == WANT,
+   "after saving an edited row (the grid re-reads into PK order) the filter still holds",
+   "visible ids: %s" % sorted(i for i, _ in after_save))
+ck(all("2026-12" in placed for _, placed in after_save),
+   "and no November row is presented as a match after the save",
+   "non matching: %s" % [x for x in after_save if "2026-12" not in x[1]][:3])
+
 print("\n%d checks, %d failed" % (n, bad))
 sys.exit(1 if bad else 0)
