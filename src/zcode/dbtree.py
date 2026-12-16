@@ -665,17 +665,23 @@ def load_children(b, d, hide_system=True):
                 b.execute("USE `%s`" % str(db).replace("`", "``"))
             except Exception:
                 pass
+        # row 357: this list was the MySQL set for every engine, so a SQLite connection showed
+        # Routines, Functions and Users & Roles as (empty) - nodes that say "your engine has
+        # this and it is empty", which is false for SQLite and sends the user looking for a
+        # feature the engine never had. Each engine gets the groups it can actually fill.
         groups = [("tables", T("Tables | الجداول")),
-                  ("views", T("Views | العروض")),
-                  ("routines", T("Routines | الإجراءات")),
-                  ("functions", T("Functions | الدوال")),
-                  ("triggers", T("Triggers | المشغّلات"))]
+                  ("views", T("Views | العروض"))]
+        if b.kind != "SQLite":
+            groups.append(("routines", T("Routines | الإجراءات")))
+            groups.append(("functions", T("Functions | الدوال")))
+        groups.append(("triggers", T("Triggers | المشغّلات")))
         if b.kind == "MySQL":
             groups.append(("events", T("Events | الأحداث")))
         # row 140: users and roles had dialogs but no node, so they were the only objects
         # unreachable from the tree. The group is cluster-wide, so it sits next to the object
-        # groups of whichever database is open.
-        groups.append(("users", T("Users & Roles | المستخدمون والأدوار")))
+        # groups of whichever database is open - and SQLite has no users to list.
+        if b.kind != "SQLite":
+            groups.append(("users", T("Users & Roles | المستخدمون والأدوار")))
         for key, label in groups:
             grp(key, label, key, database=db, schema=None)
         return out
