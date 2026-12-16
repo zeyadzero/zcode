@@ -1312,14 +1312,15 @@ class _Bg(QThread):
             self.done.emit(("err", str(e)))
 
 
-def run_statements(b, stmts):
-    """Run statements one by one on backend b, committing each success.
-    Returns (sets, failed); failed is (index, total, exception) or None."""
+def run_statements(b, stmts, one_transaction=True):
+    """Run a script on backend b. One transaction by default (row 406); one_transaction=False
+    keeps the old statement-by-statement behaviour, and the query tab shows which is on.
+    Returns (sets, failed); failed is (index, total, exception, one_transaction) or None."""
     with b._lock:
-        return _run_statements_locked(b, stmts)
+        return _run_statements_locked(b, stmts, one_transaction)
 
 
-def _run_statements_locked(b, stmts):
+def _run_statements_locked(b, stmts, one_transaction=True):
     """Run the whole script as ONE transaction (row 406, decided 16 Dec 18:12).
 
     Until now every statement was committed on its own, so a script was never atomic and a
@@ -1362,12 +1363,14 @@ def _run_statements_locked(b, stmts):
                             _more = False
                     if not _more:
                         break
+                if not one_transaction:
+                    b._db.commit()
             except Exception as ex:
                 try:
                     b._db.rollback()
                 except Exception:
                     pass
-                failed = (k + 1, len(stmts), ex)
+                failed = (k + 1, len(stmts), ex, one_transaction)
                 break
         if failed is None:
             b._db.commit()
@@ -1477,6 +1480,17 @@ class QueryTab(QWidget):
         exp.setToolTip("تصدير النتائج أو حفظ الاستعلام كملف | "
                        "export the results or save the query to a file")
         row.addWidget(exp)
+        # 406: the script's transaction mode, stated on screen, one transaction by default
+        self.one_txn = QCheckBox(T("معاملة واحدة | one transaction"))
+        self.one_txn.setChecked(True)
+        self.one_txn.setToolTip(T("السكربت كله معاملة واحدة: أي جملة تفشل ترجّع الكل. "
+                                  "شيل العلامة يبقى جملة بجملة | the whole script is one "
+                                  "transaction; unchecked commits statement by statement"))
+        self.one_txn.toggled.connect(
+            lambda on: set_textT(self.one_txn,
+                                 "معاملة واحدة | one transaction" if on
+                                 else "جملة بجملة | statement by statement"))
+        row.addWidget(self.one_txn)
         self.count = QLabel("")
         row.addWidget(self.count, 1)
         # The query toolbar used to set the right pane's minimum width, which capped how wide the
@@ -4126,6 +4140,7 @@ class DBPanel(QWidget):
             vals = known
             stmts = [bind_params(st, vals, b.kind) for st in stmts]
             tab.count.setText(T("Parameters: | المعاملات: ") + ", ".join(":%s" % n for n in names))
+        _one_txn = True if getattr(tab, "one_txn", None) is None else tab.one_txn.isChecked()
         b._cancelled = False
         tab._run_state = {"cancelled": False}      # per run, not per connection (row 368)
         # row 368: a cancelled statement leaves a psycopg2 connection in an aborted transaction,
@@ -4141,7 +4156,7 @@ class DBPanel(QWidget):
             if stmts is None:
                 cols, rows, msg = b.execute(q)
                 return ([(T("نتيجة | result"), cols, rows)], None, msg)
-            sets, failed = run_statements(b, stmts)
+            sets, failed = run_statements(b, stmts, one_transaction=_one_txn)
             return (sets, failed, "")
 
         self.record_history(q)
@@ -4392,6 +4407,12 @@ class DBPanel(QWidget):
                 sets.append(("خطأ | error", ["error"], [("%s -- nothing from this run was saved (rolled back) | "
                                                        "%s -- لم يُحفظ شيء من هذا التشغيل (أُجري rollback)"
                                                        % (failed[2], failed[2]),)]))
+            elif failed and len(failed) > 3 and failed[3]:
+                sets.append(("خطأ | error", ["error"],
+                             [("statement %d of %d failed: %s -- the whole script was rolled back, "
+                               "nothing was saved | الجملة %d من %d فشلت: %s -- السكربت كله اترجّع، "
+                               "مفيش حاجة اتسجلت"
+                               % (failed[0], failed[1], failed[2], failed[0], failed[1], failed[2]),)]))
             elif failed:
                 sets.append(("خطأ | error", ["error"], [("statement %d of %d failed: %s | الجملة %d من %d فشلت: %s"
                                                        % (failed[0], failed[1], failed[2], failed[0], failed[1], failed[2]),)]))

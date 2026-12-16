@@ -148,7 +148,28 @@ ck(psql("select count(*) from s1") == "0",
    "one failing statement rolled the whole script back: zero rows (read with psql)",
    "rows=%s" % psql("select count(*) from s1"))
 
-ck(n >= 10, "the run really made its checks (a test that checks nothing passes on a broken tree)",
+# ---------------------------------------------------------------- f: the mode is on screen
+tab = panel.open_query(DB, "select 1")
+app.processEvents()
+ck(hasattr(tab, "one_txn"), "the query tab carries the transaction switch")
+if hasattr(tab, "one_txn"):
+    ck(tab.one_txn.isChecked(), "it starts in one transaction (the default)")
+    tab.one_txn.setChecked(False)
+    app.processEvents()
+    ck("جملة بجملة" in tab.one_txn.text() or "statement by statement" in tab.one_txn.text(),
+       "turning it off says so on screen", tab.one_txn.text())
+    tab.one_txn.setChecked(True)
+    app.processEvents()
+
+# the opt-in statement-by-statement mode keeps the old behaviour, on purpose
+psql("truncate s1")
+sets, failed = run_statements(be, ["insert into s1 values (20)", "insert into s1 values (21)",
+                                   "insert into zz_no_such_table values (1)"], one_transaction=False)
+ck(failed is not None and psql("select count(*) from s1") == "2",
+   "with the switch off, a failing script keeps what already committed (the old behaviour)",
+   "rows=%s" % psql("select count(*) from s1"))
+
+ck(n >= 14, "the run really made its checks (a test that checks nothing passes on a broken tree)",
    "n=%d" % n)
 print("\n%d checks, %d failed" % (n, bad))
 sys.exit(1 if bad else 0)
