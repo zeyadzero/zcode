@@ -328,6 +328,7 @@ QToolTip {{ background: {c['panel2']}; color: {c['text']}; border: 1px solid {c[
 /* row 383: floating surfaces (completion dropdown, palette popups) get elevation: a lighter
    fill than the pane and one pixel of border, so the edge is visible on any pane colour. */
 QListWidget#zcFloating, QWidget#zcFloating {{ background: {c['panel2']}; border: 1px solid {c['border']}; border-radius: 6px; padding: 3px; }}
+QDialog#zcFloatingDialog {{ background: {c['panel2']}; border: 1px solid {c['border']}; }}
 QHeaderView::section {{ background: {c['panel']}; border: none; padding: 6px; color: {c['dim']}; font-weight: 700; }}
 QTableWidget {{ background: {c['panel']}; gridline-color: {c['border']}; border: none; }}
 QTableCornerButton::section {{ background: {c['panel']}; border: none; }}

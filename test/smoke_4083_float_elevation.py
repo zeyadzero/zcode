@@ -60,6 +60,7 @@ def check(tag, widget):
 
 
 w, ed = pane()
+pane_grab = w.grab().toImage()
 from zcode.popup import CompletionPopup
 
 pop = CompletionPopup(ed)
@@ -85,5 +86,30 @@ app.processEvents()
 app.processEvents()
 ok2 = check("palette", pal)
 
-print("FAILS: none" if (ok1 and ok2) else "FAILS: elevation missing")
-sys.exit(0 if (ok1 and ok2) else 1)
+
+# the save confirmation: the guide measured it at (11,16,32) against panes at (13,20,38) - two
+# levels apart, painted and still invisible. Same treatment, same measurement.
+from zcode.confirm import NoticeDialog
+
+box = NoticeDialog(w, "saved | اتحفظ", "the file was written | الملف اتكتب")
+box.setGeometry(80, 80, 420, 190)
+box.show()
+app.processEvents()
+app.processEvents()
+g = box.grab().toImage()
+fill = tuple(g.pixelColor(g.width() // 2, 8).getRgb()[:3])
+border = tuple(g.pixelColor(0, g.height() // 2).getRgb()[:3])
+page = tuple(pane_grab.pixelColor(20, 300).getRgb()[:3])
+print("%-14s fill=%s border=%s page=%s standoff=%d"
+      % ("save box", fill, border, page, max(abs(a - b) for a, b in zip(fill, page))))
+ok3 = True
+if max(abs(a - b) for a, b in zip(fill, page)) < 3:
+    print("FAIL save box: the fill is within %d levels of the page behind it"
+          % max(abs(a - b) for a, b in zip(fill, page)))
+    ok3 = False
+if border == fill:
+    print("FAIL save box: the outermost pixel equals the fill, so there is no border")
+    ok3 = False
+
+print("FAILS: none" if (ok1 and ok2 and ok3) else "FAILS: elevation missing")
+sys.exit(0 if (ok1 and ok2 and ok3) else 1)

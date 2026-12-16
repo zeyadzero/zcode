@@ -28,6 +28,11 @@ def _skin(dlg):
     platform's light colours - grey chrome on a dark program, which is the first thing a
     person sees when the app fails to start.
     """
+    # row 383: a dialog is a floating surface too. With the window colour alone it sat two
+    # levels off the pane beside it - painted, and still invisible. The name gets it the same
+    # panel2 fill and one-pixel border the popups have.
+    if not dlg.objectName():
+        dlg.setObjectName("zcFloatingDialog")
     try:
         from .theme import restyle_window, dark_titlebar
         restyle_window(dlg)
