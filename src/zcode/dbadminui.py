@@ -177,6 +177,11 @@ class SessionsDialog(QDialog):
 
     def __init__(self, backend, parent=None):
         super().__init__(parent)
+        # row 390: a parentless dialog gets no sheet (the theme is applied per window), so it
+        # painted nothing and the page behind read straight through its rows. _skin gives it the
+        # same fill the compare dialog has - that one was the control case that proved it works.
+        from .confirm import _skin
+        _skin(self)
         self.backend = backend
         self._i18n_title = "sessions - %s | الجلسات - %s" % (backend.kind, backend.kind)
         self.setWindowTitle(pick(self._i18n_title, _cur_lang()))
@@ -762,6 +767,8 @@ class ViewsDialog(QDialog):
 
     def __init__(self, backend, parent=None):
         super().__init__(parent)
+        from .confirm import _skin          # row 390: same fill as the compare dialog
+        _skin(self)
         self.backend = backend
         _title(self, "views - %s | العروض - %s" % (backend.kind, backend.kind))
         self.resize(700, 440)
