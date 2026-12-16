@@ -1757,6 +1757,22 @@ def _hist_put(key, undo, redo):
     _HISTORY[key] = {"undo": list(undo), "redo": list(redo)}
 
 
+def _localise(widget):
+    """Run the language pass over a tab that was built after start-up.
+
+    Row 366 (owner, 02:13): the table-data tab opened from the tree showed
+    "table: customers | الجدول: customers" and "تحديث | refresh" on its buttons, because
+    apply_language() runs once at start-up and a tab created later never goes through it.
+    The page-level panel already does this for itself; every tab it opens needs the same.
+    """
+    try:
+        from .i18n import apply_language, current_lang
+        apply_language(widget, current_lang())
+    except Exception:
+        pass
+
+
+
 class DataTab(QWidget):
     """Editable table data grid: double-click cell, edit, Save writes UPDATEs by PK."""
     def __init__(self, panel, backend, table):
@@ -3878,6 +3894,7 @@ class DBPanel(QWidget):
             tab.seed_autocomplete(words)
         if sql_text:
             tab.sql.setText(sql_text)
+        _localise(tab)
         self.tabs.addTab(tab, conn_name + " #" + str(self.tabs.count() + 1))
         self.tabs.setCurrentWidget(tab)
         return tab
@@ -3894,6 +3911,7 @@ class DBPanel(QWidget):
             return
         tab = DataTab(self, b, table)
         tab.conn_name = conn_name
+        _localise(tab)
         self.tabs.addTab(tab, table)
         self.tabs.setCurrentWidget(tab)
         return tab
