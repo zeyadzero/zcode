@@ -29,7 +29,7 @@ from PyQt5.QtCore import Qt                             # noqa: E402
 from PyQt5.QtWidgets import QApplication, QFileDialog   # noqa: E402
 
 app = QApplication([])
-from zcode import runbookpanel, zrunbook                 # noqa: E402
+from zcode import pdfdoc, runbookpanel, zrunbook       # noqa: E402
 
 bad = 0
 n = 0
@@ -51,6 +51,12 @@ def pump(k=8):
 MUT = os.environ.get("ZC392_MUTATION", "")
 print("mutation: %r" % (MUT or "none",))
 
+if MUT == "noisolate":
+    # the page before the isolation pass: a path's first slash joins the neighbouring Arabic word
+    pdfdoc._isolate_latin = lambda source: source
+if MUT == "rawheading":
+    # the heading before the fix: two halves with no islands, so the number drifted to the middle
+    zrunbook._iso = lambda t: t
 if MUT == "rtlcode":
     # the first runbook PDF, before the fix: code drawn in the page's right-to-left direction
     from zcode import pdfdoc as _pdfdoc
@@ -126,8 +132,31 @@ if shutil.which("pdftotext") and size:
 else:
     print("  pdftotext is not on this box, so the PDF's inner text was not read back")
 
-# b2) a diff line keeps its marker on the left: the page is RTL, the code is not
-from zcode import pdfdoc                                   # noqa: E402
+# b2) the composite heading: number first, path in one piece, on a right-to-left page
+_iso = pdfdoc.document(md, pdfdoc.setup_from_frontmatter({"dir": "rtl"}))
+_blocks = []
+_b = _iso.begin()
+while _b.isValid():
+    _blocks.append(_b.text())
+    _b = _b.next()
+_head = [t for t in _blocks if "/srv/shop/app.py" in t and t.lstrip().startswith("2.")]
+ck(bool(_head), "the step heading is one line and starts with its number", (_head[0][:60] if _head else ""))
+_h = _head[0] if _head else ""
+ck(_h.count("/srv/shop/app.py") == 2,
+   "the path appears once in each half, not split", str(_h.count("/srv/shop/app.py")))
+ck("\u2066Edit file" in _h and "\u2066تعديل ملف" in _h,
+   "each half of the heading is its own island, so the number cannot drift", repr(_h[:40]))
+_para = [t for t in _blocks if "نراجع" in t or "خطوات" in t]
+ck(not _para or all("\u2066" not in t for t in _blocks if t.startswith("2.")),
+   "the heading itself is not run-by-run isolated (that pulled the number out of place)")
+
+# b2b) a path inside a paragraph is one island, so its first slash cannot join the Arabic word
+_pdir = [t for t in _blocks if "المجلد" in t]
+ck(bool(_pdir), "the directory line is in the document", str(_pdir)[:70])
+ck(_pdir and "\u2066/srv/shop\u2069" in _pdir[0],
+   "and its path is isolated as one run", repr(_pdir[0][:50]) if _pdir else "")
+
+# b3) a diff line keeps its marker on the left: the page is RTL, the code is not
 _doc = pdfdoc.document(md, pdfdoc.setup_from_frontmatter({"dir": "rtl"}))
 _dirs = {}
 _b = _doc.begin()

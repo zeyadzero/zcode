@@ -561,6 +561,17 @@ def clean_steps(rows, keep_failed=False):
         i += 1
     return out
 
+def _iso(t):
+    """One half of a bilingual heading as its own direction island.
+
+    Row 392: on the printed page a step heading is "2. Edit file `path` / تعديل ملف `path`".
+    Without islands the bidi put the step number after the English words and split the path
+    at its first slash. The number stays outside, each half is isolated as a whole, and the
+    line stays one line - splitting the heading in two would double the page.
+    """
+    return "\u2066" + t + "\u2069"
+
+
 def build(log, title=None, keep_failed=False, out_dir=None):
     out_dir = out_dir or OUT
     _private_dir(DATA); _private_dir(out_dir)
@@ -586,7 +597,7 @@ def build(log, title=None, keep_failed=False, out_dir=None):
             en = f"{kind_en} `{r['path']}`"
             ar = f"{kind_ar} `{r['path']}`"
             stats = f"+{r.get('added', 0)} / -{r.get('removed', 0)}"
-            md += [f"## {n}. {en} / {ar}", ""]
+            md += [f"## {n}. {_iso(en)} / {_iso(ar)}", ""]
             if ex:
                 md += [f"**Explanation / الشرح:** {ex['en']} / {ex['ar']}", ""]
                 for pe, pa in ex.get("points", []):
@@ -611,7 +622,7 @@ def build(log, title=None, keep_failed=False, out_dir=None):
             dur = fmt_dur(r.get("dur") or 0)
             en = f"Full-screen program `{title_t}` ({dur})"
             ar = f"برنامج ملء الشاشة `{title_t}` ({dur})"
-            md += [f"## {n}. {en} / {ar}", ""]
+            md += [f"## {n}. {_iso(en)} / {_iso(ar)}", ""]
             if r.get("cwd"):
                 md += [f"Directory / المجلد: `{r['cwd']}`", ""]
             if r.get("screen"):
@@ -628,7 +639,7 @@ def build(log, title=None, keep_failed=False, out_dir=None):
         en, ar = describe(r["cmd"])
         ws = warnings(r["cmd"])
         det = None
-        md += [f"## {n}. {en} / {ar}", ""]
+        md += [f"## {n}. {_iso(en)} / {_iso(ar)}", ""]
         if r.get("host") and r.get("host") != prev_host:
             md += [f"Host / الخادم: `{r['host']}`", ""]
             prev_host = r.get("host")

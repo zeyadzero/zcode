@@ -16,6 +16,7 @@ is edited as code here is the file that prints the page:
 `import_pdf` brings an existing PDF in as source once, and says exactly what the
 import kept and what it could not keep.
 """
+import re
 
 import os
 import shutil
@@ -107,11 +108,49 @@ def document(source, setup=None):
     ink.setForeground(QColor("#111111"))
     cur.mergeCharFormat(ink)
     if setup["dir"] == "rtl":
+        source = _isolate_latin(source)
+        d.setMarkdown(source)
         d.setDefaultTextOption(_rtl_option())
         _code_left_to_right(d, source)
     elif setup["dir"] == "ltr":
         d.setDefaultTextOption(_ltr_option())
     return d
+
+
+_LATIN_RUN = re.compile(r"[A-Za-z0-9/][A-Za-z0-9_./:@%?&=+#~\\-]*")
+
+
+def _isolate_latin(source):
+    """Every Latin run in a PARAGRAPH on a right-to-left page is isolated.
+
+    Row 392: a path inside an Arabic sentence was split on the page - "/srv/shop/app.py"
+    put its first slash against the neighbouring Arabic word, so the path read as two
+    things. Each run gets its own direction island (U+2066 ... U+2069), the same rule the
+    master report uses for its own lines.
+
+    Headings and code fences are left alone: a heading is a bilingual pair the generator
+    builds ("2. Edit file `path` / تعديل ملف `path`"), and isolating its runs one by one
+    pulled the step number out of place; the generator isolates each half itself.
+    """
+    out = []
+    inside = False
+    for line in (source or "").split("\n"):
+        st = line.lstrip()
+        if st.startswith("```"):
+            inside = not inside
+            out.append(line)
+            continue
+        if inside or not st or st.startswith("#"):
+            out.append(line)
+            continue
+
+        def _wrap(m):
+            run = m.group(0)
+            if not re.search(r"[A-Za-z0-9]", run):     # a lone "/" between Arabic words
+                return run
+            return "\u2066" + run + "\u2069"
+        out.append(_LATIN_RUN.sub(_wrap, line))
+    return "\n".join(out)
 
 
 def _code_left_to_right(d, source):
