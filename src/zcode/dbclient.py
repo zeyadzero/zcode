@@ -941,6 +941,13 @@ def _typed_sort(grid, column, order):
         for j, it in enumerate(r):
             if it is not None:
                 grid.setItem(i, j, it)
+    # Row 367: the row filter hides by INDEX, so after the rows move every hidden index points
+    # at a different row and the visible set becomes whatever happens to sit there. The filter
+    # has to run again on the new order, or "filtered and sorted" is a wrong answer that looks
+    # right - two November rows shown as December matches, two December rows hidden.
+    hook = getattr(grid, "after_sort", None)
+    if hook is not None:
+        hook()
     # sorting stays OFF: switching it back on lets Qt re-sort the rows with its text comparator
     # the moment the indicator is set, which undoes the typed order that was just written
 
@@ -1896,6 +1903,7 @@ class DataTab(QWidget):
         self.find_row = _ReflowRow([self.find_e, nxt, self.repl_e, allb])
         lay.addWidget(self.find_row)
         self.grid = TypedSortGrid()
+        self.grid.after_sort = self.apply_filter      # keep the filter true after the rows move
         self.grid.setAlternatingRowColors(True)
         self.grid.itemChanged.connect(self._mark)
         self.grid.setContextMenuPolicy(Qt.CustomContextMenu)
