@@ -1,45 +1,43 @@
-# i18n_allow_py.txt - Python UI strings that stay Latin on purpose.
+# i18n_allow_py.txt - Python strings that stay Latin on purpose, each one bound to its file.
 #
-# Hand-reviewed, one entry per line, exact text, with the reason written above each group.
-# Read by tools/i18n_audit.py: a flagged Python literal that matches an entry here is reported
-# as allowlisted and is NOT part of WORK. Nothing goes on this list because the audit happened
-# to flag it: if the string does not belong here, the string gets Arabic instead (row 220).
+# Format, one entry per line, tab-separated:
+#     path:line <TAB> text <TAB> reason
+# Read by tools/i18n_audit.py: a flagged string whose (path, text) matches an entry is reported
+# as allowlisted and is NOT part of WORK. Nothing goes on this list because the audit happened to
+# flag it: if the string does not belong here, the string gets Arabic instead (row 220).
 #
-# Reviewed entry by entry against its call site, 12 Dec 2026 07:25 (Z Code task agent). Six entries
-# were removed in that review because their strings had since been given Arabic pairs (JSON → YAML,
-# YAML → JSON, env → json, json → env, web :80, websecure :443), and two more because the audit's own
-# rules now call them Latin by nature (the tar example is a command, the Ansible collections are
-# sample data) - an allowlist entry that excuses nothing is a decision nobody can check. 11 left.
-
-# progress line; the only translatable word (done) is already a pair at the call site
-%s ✓ %s (%.1fs)
-
-# tool output tooltip (exit code, stdout, stderr) - the text is the tool's own
-exit %s\n%s\n%s
-
-# brand label - brand names stay Latin by the owner's rule
-Docker: …
-⎇ Git: …
-
-# MongoDB built-in role names
-read, readWrite, dbAdmin ...
-
-# MongoDB privilege syntax
-~* +@read
-~pattern +@category ...
-
-# PDF object syntax shown as the file has it
-object %d 0  (%s)
-
-# brand prefix; the title beside it is translated through _tr
-Link —
-
-# tool names and their own reported versions
-trivy: %s   sonar-scanner: %s   vault: %s
-
-# Vault status keys exactly as Vault prints them
-initialized=%s sealed=%s version=%s storage=%s
-
-# SQL assembled from identifiers for the undo journal (row 16): these strings go to the database,
-# not to the screen. Reviewed 12 Dec 2026 16:12 with the drop paths that use them.
-# SQL fragments the undo journal matches against a table's own CREATE statement (row 16)
+# The key is (path, text). The line number is there so a person can go and look at the call site;
+# it is not part of the match, because every edit above a string moves its line and an exception
+# that stops excusing the string it was written for is worse than no exception. A (path, text)
+# that no longer appears in the code is a dead entry and fails --check: an exception that protects
+# a defect that no longer exists hides the next one.
+#
+# Reviewed entry by entry against its call site, 12 Dec 2026 07:25. Re-reviewed 16 Dec 2026 22:20
+# when the composed count went 207 -> 221: 16 strings had arrived and 2 had gone, and each of the
+# 16 was read at its call site and either given Arabic or excused here with its reason.
+src/zcode/busy.py:40	%s ✓ %s (%.1fs)	progress line; the only translatable word (done) is already a pair at the call site
+src/zcode/cronpanel.py:390	exit %s\\n%s\\n%s	tool output tooltip (exit code, stdout, stderr) - the text is the tool's own
+src/zcode/dashboard.py:98	Docker: …	brand label - brand names stay Latin by the owner's rule
+src/zcode/dashboard.py:99	⎇ Git: …	brand label - brand names stay Latin by the owner's rule
+src/zcode/dbadminui.py:335	read, readWrite, dbAdmin ...	MongoDB built-in role names
+src/zcode/dbadminui.py:370	~* +@read	MongoDB privilege syntax
+src/zcode/dbadminui.py:371	~pattern +@category ...	MongoDB privilege syntax
+src/zcode/pdfcode.py:301	object %d 0  (%s)	PDF object syntax shown as the file has it
+src/zcode/linkpanel.py:172	Link —	brand prefix; the title beside it is translated through _tr
+src/zcode/securitytools.py:201	trivy: %s   sonar-scanner: %s   vault: %s	tool names and their own reported versions
+src/zcode/securitytools.py:479	initialized=%s sealed=%s version=%s storage=%s	Vault status keys exactly as Vault prints them
+src/zcode/dbstudio.py:369	 DEFAULT %s	SQL sent to the database (a column default in the table rebuild), never drawn on screen
+src/zcode/dbstudio.py:468	KEY %s 	SQL sent to the database (an index key in the table rebuild), never drawn on screen
+src/zcode/i18n.py:612	i18n PASSES 	measurement line the language walk prints to the console
+src/zcode/mainwindow.py:303	PANELS after first open 	measurement line for the panel-open timing
+src/zcode/mainwindow.py:803	PANELS 	measurement line for the panel-open timing
+src/zcode/ownership.py:32	sudo chown -R root:root 	a shell command the panel offers to run, not a label
+src/zcode/pages.py:699	\ntype: database	frontmatter written into the note file and read back by the page-type check
+src/zcode/repoarch.py:129	mod:	key written into a generated index file
+src/zcode/repoarch.py:238	__all__:	line written into a generated Python export list (two call sites)
+src/zcode/repoarchui.py:158	repoarch:	log prefix on a console line
+src/zcode/startup.py:28	%.3f %s (+%.3fs)\n	startup timing line printed to the console
+src/zcode/terminal.py:524	\n[Z Code] failed to start %s: %s\n	shell output: the terminal stays English by the owner's decision (16 Dec 22:20); the line still names the command and the reason
+src/zcode/terminal.py:275	%.1f tab=%r\n%s\n	measurement line for the terminal's resize timing
+src/zcode/theme.py:209	zcode.theme: no theme %r, using %s\n	warning printed to the console when a saved theme name is unknown
+src/zcode/repoarchui.py:184	 · entry points: %s	not a missing translation: the Arabic half of the same line is ent_ar, built two lines above and joined into one ' | ' line in the same return; the scanner sees the English fragment only

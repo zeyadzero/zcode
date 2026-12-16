@@ -242,7 +242,7 @@ def _str_const(node):
     return ""
 
 
-def scan_composed():
+def scan_composed(apply_allow=True):
     """English UI text GLUED to a variable: "table: " + name, f"... {x}", "%s ..." % y,
     "{} ...".format(z). The literal scan above cannot see these -- the literal is a
     fragment, not a sentence -- and they are exactly what lands on the screen. Main,
@@ -301,9 +301,9 @@ def scan_composed():
                 # the allowlist is the recorded-decision mechanism for a literal that is not
                 # UI text (SQL sent to a server, a command example): it applies here too, or the
                 # same decision has to be made twice and the second time it is made by fudging
-                if text.strip() in load_allow_py():
+                if apply_allow and (rel.replace(os.sep, "/"), text.strip()) in load_allow_py():
                     continue
-                out.append({"file": rel, "line": node.lineno, "shape": shape, "text": text[:90]})
+                out.append({"file": rel, "line": node.lineno, "shape": shape, "text": text})
     return out
 
 def _pair_gap(out, rel, where, en, ar):
@@ -397,20 +397,51 @@ def load_allow():
 
 
 def load_allow_py():
-    """tools/i18n_allow_py.txt: Python UI strings that stay Latin on purpose (row 220)."""
+    """tools/i18n_allow_py.txt: strings that stay Latin on purpose, each bound to its file.
+
+    One entry per line:  path:line <TAB> text <TAB> reason.  The key is (path, text): the line
+    number is there for a person, not for the match, because every edit above a string moves its
+    line and an exception that silently stops excusing the string it was written for is worse
+    than no exception at all. A bare-text line is not an entry any more - an exception that is
+    not bound to a place excuses the next string that happens to read the same.
+    """
     p = os.path.join(ROOT, "tools", "i18n_allow_py.txt")
-    out = set()
+    out = {}
     if not os.path.exists(p):
         return out
-    for line in open(p, encoding="utf-8"):
-        s = line.strip()
-        if s and not s.startswith("#"):
-            out.add(s)
+    for n, line in enumerate(open(p, encoding="utf-8"), 1):
+        s = line.rstrip("\n")
+        if not s.strip() or s.lstrip().startswith("#"):
+            continue
+        parts = s.split("\t")
+        if len(parts) < 3:
+            print("i18n_allow_py.txt:%d is not 'path:line<TAB>text<TAB>reason': %r" % (n, s[:70]))
+            continue
+        where, text, reason = parts[0].strip(), parts[1], parts[2].strip()
+        # the file is one entry per line, so a string that really holds a newline writes it as
+        # \n; anything that needs a literal backslash writes \\n. The text is stripped after
+        # the unescape, because the scanners compare stripped text.
+        text = (text.replace("\\\\", "\x00").replace("\\n", "\n")
+                    .replace("\\t", "\t").replace("\x00", "\\")).strip()
+        path = where.rsplit(":", 1)[0].strip().replace(os.sep, "/")
+        out[(path, text)] = (where, reason)
     return out
 
 
-BASELINE = 207      # 206 when row 81 closed; +1 for row 224's new "no such column" pair (a real
-                    # EN/AR pair built through T(), reviewed when it was added, not an unreviewed growth)
+# What "WORK" is, in one place, because the number travels between the agent and the owner every
+# hour: WORK = (A) pair gaps in the data files whose Arabic side has no Arabic + (B) Python UI
+# literals with no Arabic and no translation call, in the prose/label/format buckets + (C) composed
+# English glued to a variable - minus everything excused on tools/i18n_allow_py.txt. It is the
+# count of strings a person would still have to translate, not a count of every string in the tree.
+#
+# The baseline is an UPPER BOUND and it only moves down. It goes down when coverage improves (a
+# string got Arabic, or a string left the tree); it never goes up, except with a translation that
+# was actually written. A ceiling left above the real count lets that many new untranslated
+# strings through the gate silently, which is the same defect the gate exists to catch.
+BASELINE = 202      # 207 -> 202, 16 Dec 22:28: the 16 strings that arrived since baa15599 were
+                    # read at their call sites and excused with a reason (repoarchui.py:184 is
+                    # already translated two lines above it), and 2 left the tree. Not because
+                    # coverage fell: the ceiling moves down to the measured number, never up to it.
 
 
 def check_only(argv):
@@ -430,6 +461,12 @@ def check_only(argv):
     if not line:
         return 2
     left = int(line[0].rsplit("=", 1)[1].strip())
+    dead = [l for l in buf.getvalue().splitlines() if l.startswith("ALLOWLIST DEAD:")]
+    dead_n = int(dead[0].rsplit(":", 1)[1].split()[0]) if dead else 0
+    if dead_n:
+        print("i18n_audit --check: %d allowlist entries are dead (their file:line and text are "
+              "not in the code any more)" % dead_n)
+        return 1
     if left > BASELINE:
         print("i18n_audit --check: work left is %d, baseline is %d" % (left, BASELINE))
         return 1
@@ -444,8 +481,8 @@ def main():
     work = [r for r in pairs if r not in allowed]
     py = scan_python()
     allow_py = load_allow_py()
-    on_allow = [r for r in py if r["text"] in allow_py]
-    py = [r for r in py if r["text"] not in allow_py]
+    on_allow = [r for r in py if (r["file"].replace(os.sep, "/"), r["text"]) in allow_py]
+    py = [r for r in py if (r["file"].replace(os.sep, "/"), r["text"]) not in allow_py]
     composed = scan_composed()
     counts = {b: [r for r in py if r["kind"] == b] for b in BUCKETS}
     prose = [r for r in py if r["kind"] in WORK_BUCKETS]
@@ -492,6 +529,14 @@ def main():
     print("   %-8s %4d  (%d unique, out of the work count)" % ("token", len(token), summary["python_tokens_unique"]))
     print("   on tools/i18n_allow_py.txt: %d  (stays Latin by a recorded decision, not counted as work)"
           % len(on_allow))
+    # an exception that protects a defect that no longer exists hides the next one
+    _seen = {(r["file"].replace(os.sep, "/"), r["text"].strip())
+             for r in scan_composed(apply_allow=False)}
+    _seen |= {(r["file"].replace(os.sep, "/"), r["text"]) for r in scan_python()}
+    _dead = [v[0] for k, v in sorted(allow_py.items()) if k not in _seen]
+    print("ALLOWLIST DEAD: %d  (entries whose (file, text) is not in the code any more)" % len(_dead))
+    for _w in _dead[:20]:
+        print("   dead entry: %s" % _w)
     _ar = re.compile(u"[\u0600-\u06ff]")
     _leak = [r for r in composed if " | " in r["text"]
              and _ar.search(r["text"]) and not _ar.search(
