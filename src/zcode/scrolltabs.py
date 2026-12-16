@@ -15,12 +15,13 @@ class ScrollTabs(QTabWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        from .fitbar import FitLabelsTabBar
-        from .i18n import T
-        # one row, no arrows: full name, then the current language's side, then the
-        # icon alone with the full name in the tooltip
-        _bar = FitLabelsTabBar(self, min_tab=30)
-        _bar.short_provider = lambda i, full: T(full)
+        from .fitbar import FitTabBar
+        # row 378: one row of names that are cut to a single letter identifies nothing ("E…",
+        # "P…" with nineteen tools open). A tab now never shrinks below a five-character floor;
+        # the tabs that do not fit are hidden and two arrows page through them, which is the
+        # paging the editor strip has used since 3.92.x. The full name stays in the tooltip and
+        # the wheel still walks the strip. Row 329 asked for no empty labels - this has none.
+        _bar = FitTabBar(self, min_width=54, paging=True)
         self.setTabBar(_bar)
         self._pages = {}      # id(scroll) -> page
         self.currentChanged.connect(self._show_page)

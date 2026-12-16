@@ -397,6 +397,10 @@ class MainWindow(HubHost, QMainWindow):
         from .busy import install_subprocess_feedback, install_qprocess_feedback
         install_subprocess_feedback(self)
         install_qprocess_feedback(self)   # 3.90.3: no silent UI-thread command
+        # row 379: every save dialog starts in the folder last used for that kind of save, never in
+        # the process's working directory (a bare "document.pdf" made Qt use it)
+        from .savepaths import install as _install_save_folder
+        _install_save_folder()
         self.mode = DEFAULT_THEME
         _pt("mode")
         self.lang = "en"
