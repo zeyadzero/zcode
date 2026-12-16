@@ -21,8 +21,15 @@ class ScrollTabs(QTabWidget):
         # the tabs that do not fit are hidden and two arrows page through them, which is the
         # paging the editor strip has used since 3.92.x. The full name stays in the tooltip and
         # the wheel still walks the strip. Row 329 asked for no empty labels - this has none.
-        _bar = FitTabBar(self, min_width=44, paging=True, cap_width=66, elide=True)
+        # row 398: the 66 px cap cut every name to a letter or two ('fil', 'ti', '() f') - the
+        # strip showed less than the letter badges row 378 replaced. Whole names, paging for
+        # what does not fit, which is what the editor strip has always done.
+        _bar = FitTabBar(self, min_width=44, paging=True)
         self.setTabBar(_bar)
+        # row 398: QTabWidget keeps its own elide mode (default ElideRight) whatever the bar
+        # is set to, so the label was cut even with the cap gone. Turn it off on the widget.
+        from PyQt5.QtCore import Qt as _Qt
+        self.setElideMode(_Qt.ElideNone)
         self._pages = {}      # id(scroll) -> page
         self.currentChanged.connect(self._show_page)
 
