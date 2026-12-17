@@ -1171,6 +1171,13 @@ def install_guards():
             if ar and en:
                 _orig_set(self, text)
                 return setter(pick(text, _CURRENT))
+        # Row 404: a runtime message replaced the text, and the remembered original stayed
+        # the one from construction - so the next language switch put the stale line back
+        # ("saved: ..." became "idle" on a toggle). Whatever is set at runtime IS the text
+        # now; a widget that must follow the switch passes the pair, as the codebase's own
+        # convention says ("the pair, not T()").
+        if isinstance(text, str) and _orig_get(self) is not None:
+            _orig_set(self, text)
         return setter(text)
 
     from PyQt5.QtWidgets import QLabel, QAbstractButton, QGroupBox, QPlainTextEdit
