@@ -1,6 +1,7 @@
 """Zeyad Runbook inside Z Code: record terminal -> bilingual runbook.
 Secret masking is the vendored engine (zrunbook, 1.0.1)."""
 import datetime
+import itertools
 import json
 import os
 import sys
@@ -58,6 +59,9 @@ def refusal_reason(shells):
                 "a bash tab | التسجيل بيدعم sh/bash/zsh/fish — التاب شغّال %s؛ بدّل الشِل أو افتح تاب bash"
                 % ("/".join(bad), "/".join(bad)))
     return ("every terminal tab is busy or holds unsent input | كل تابات الطرفية مشغولة ببرنامج أو بها كتابة غير مرسلة")
+
+
+_ITEM_SEQ = itertools.count(1)   # row 418: monotonic for the process, never reset
 
 
 class _PaintOnce(QObject):
@@ -151,7 +155,8 @@ class _OrderedTree(QTreeWidget):
         def dump(sig):
             # identity and text together: a rewritten text and a moved row look the same in a
             # list of text(0) values, and they are two different bugs with two different fixes
-            order = [(self.topLevelItem(k).data(0, Qt.UserRole + 1), self.topLevelItem(k).text(0))
+            order = [(self.topLevelItem(k).data(0, Qt.UserRole + 1), self.topLevelItem(k).text(0),
+                      self.topLevelItem(k).data(0, Qt.UserRole + 2))
                      for k in range(self.topLevelItemCount())]
             sys.stderr.write("ZC_RB_TRACE %s from %s -> %s\n%s\n"
                              % (why, sig, order, "".join(traceback.format_stack()[-6:])))
@@ -556,9 +561,10 @@ class RunbookPanel(QWidget):
                 en, ar = zrunbook.describe(str(r.get("cmd", "")))
                 what = T("%s | %s" % (en, ar))
             top = QTreeWidgetItem([str(i), head, what])
-            # a per-creation identity, so a run can tell a moved row from a rewritten one
-            self._item_seq = getattr(self, "_item_seq", 0) + 1
-            top.setData(0, Qt.UserRole + 1, self._item_seq)
+            # a per-creation identity and creation time, so a run can tell a moved row from a
+            # rewritten one: the counter is monotonic for the whole process, not per fill
+            top.setData(0, Qt.UserRole + 1, next(_ITEM_SEQ))
+            top.setData(0, Qt.UserRole + 2, time.monotonic_ns())
             top.setToolTip(1, str(r.get("cmd") or r.get("path") or ""))
             if fix:
                 tops.append(top)
