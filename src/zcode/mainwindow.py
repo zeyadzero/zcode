@@ -2728,6 +2728,14 @@ class MainWindow(HubHost, QMainWindow):
         return True
 
     def open_path(self, path):
+        # Row 298: when an environment is chosen, a file inside it is opened where it lives
+        # (//wsl$/<distro>/...), not copied and not opened from a path that does not exist here.
+        try:
+            from .wslenv import open_target
+            from PyQt5.QtCore import QSettings as _QS
+            path = open_target(_QS("Zeyad", "Z Code"), path)
+        except Exception:
+            pass
         ext = os.path.splitext(path)[1].lower()
         if ext == ".pdf":
             if self._open_pdf_tool(path):

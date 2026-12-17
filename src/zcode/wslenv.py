@@ -410,6 +410,10 @@ def reach_path(env, path):
     env = env or {}
     path = path or ""
     if env.get("kind") == "wsl":
+        # a Windows path stays on the Windows side: the distro reaches it as /mnt/<drive>/...,
+        # not through its own share
+        if len(path) > 2 and path[1] == ":" and path[0].isalpha():
+            return path.replace("\\", "/")
         name = env.get("name", "")
         inner = path.replace("\\", "/")
         if not inner.startswith("/"):
@@ -491,3 +495,35 @@ def vm_route(vm):
     user = vm.get("user") or ""
     target = "%s@%s" % (user, host) if user else host
     return ["ssh", "-p", str(vm.get("port", 22)), target]
+
+
+# --- the chosen environment, for the two things a person does (row 298) --------------------
+def current_environment(settings):
+    """The environment saved as current, as a dict the rest of the app can use."""
+    key = EnvStore(settings).current()
+    if not key or ":" not in key:
+        return {}
+    kind, _, name = key.partition(":")
+    env = {"kind": kind, "name": name}
+    for saved in EnvStore(settings).load():
+        if saved.get("kind") == kind and saved.get("name") == name:
+            env.update(saved)
+            break
+    return env
+
+
+def open_target(settings, path):
+    """Where the file really is: a distro's file is opened through its share, everything else is
+    left alone. With no environment chosen nothing is rewritten."""
+    env = current_environment(settings)
+    if not env:
+        return path
+    return reach_path(env, path)
+
+
+def current_command_argv(settings, command):
+    """The argv for a command in the current environment, or nothing when there is none."""
+    env = current_environment(settings)
+    if not env:
+        return []
+    return exec_argv(env, command)
