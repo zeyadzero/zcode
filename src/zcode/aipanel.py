@@ -257,6 +257,7 @@ class AIPanel(QWidget):
         self.settings_btn.clicked.connect(self.open_settings)
         top.addWidget(self.settings_btn)
         self.status = QLabel("")
+        self.status.setWordWrap(True)   # row 389: the not-ready line set the page floor at 758 px
         self.status.setObjectName("hint")
         top.addWidget(self.status, 1)
         lay.addLayout(top)

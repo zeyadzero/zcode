@@ -351,6 +351,17 @@ class MainWindow(HubHost, QMainWindow):
         icon, tip = tabs.tabIcon(idx), tabs.tabToolTip(idx)
         inner = getattr(self, name)
         inner.zc_tool_name = name
+        # row 389: a tab widget inside a tool page takes its floor from its widest page, so
+        # Network asked for 1091 px and K8s for 879 inside a 606 px dock, with no scrollbar
+        # and no way to reach the right-hand controls. The container is told to ignore that
+        # demand, which is what the outer strip already does (fitbar.py, row 399).
+        try:
+            from PyQt5.QtWidgets import QTabWidget as _QTW, QSizePolicy as _QSP
+            for _tw in inner.findChildren(_QTW):
+                _tw.setSizePolicy(_QSP.Ignored, _tw.sizePolicy().verticalPolicy())
+                _tw.setMinimumWidth(0)
+        except Exception:
+            pass
         real = _scrolled(inner)
         tabs.blockSignals(True)
         try:

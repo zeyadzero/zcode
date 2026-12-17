@@ -298,7 +298,9 @@ class RunbookPanel(QWidget):
         self.tl_note = QLabel("الخط الزمني يعرض كل خطوة مسجّلة، بما فيها أوامر التنقل والمحاولات المتكررة | "
                               "the timeline shows every recorded step, including navigation commands and retries")
         self.tl_note.setObjectName("hint")
-        self.tl_note.setWordWrap(False)
+        # row 389: no wrap made this one line set the page's floor at 511 px inside a
+        # 606 px dock; wrapping keeps the same sentence readable and lets the page fit
+        self.tl_note.setWordWrap(True)
         lay.addWidget(split, 1)
         lay.addWidget(self.tl_note)
         # what the walk shows: the step it is on, and what that step recorded
