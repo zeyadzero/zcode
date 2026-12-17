@@ -24,6 +24,9 @@ def check(name, got, want, extra=""):
         fails.append(name)
 
 
+# the generator writes the matrix on a plain run and only validates with --check, so the test
+# writes it first and then asks --check whether what it wrote is complete (17 Dec, row 74)
+subprocess.run([sys.executable, GEN], capture_output=True, text=True)
 run = subprocess.run([sys.executable, GEN, "--check"], capture_output=True, text=True)
 print("   " + (run.stdout or "").strip().replace("\n", "\n   "))
 check("74 the generator runs and reports", run.returncode, 0, "(rc=%d)" % run.returncode)
