@@ -263,11 +263,20 @@ class StatsBox(QTextEdit):
         self._fit()
 
     def _fit(self):
-        w = self.viewport().width() or self.width()
-        if w > 0:
-            self.document().setTextWidth(w)
-        h = self.document().documentLayout().documentSize().height()
-        self.setFixedHeight(int(h) + 1)
+        # setFixedHeight resizes the widget, which lands back here: without this guard the two
+        # call each other and the window never finishes building (found 17 Dec 18:40)
+        if getattr(self, "_fitting", False):
+            return
+        self._fitting = True
+        try:
+            w = self.viewport().width() or self.width()
+            if w > 0:
+                self.document().setTextWidth(w)
+            h = int(self.document().documentLayout().documentSize().height()) + 1
+            if h != self.height():
+                self.setFixedHeight(h)
+        finally:
+            self._fitting = False
 
     def resizeEvent(self, ev):
         super().resizeEvent(ev)

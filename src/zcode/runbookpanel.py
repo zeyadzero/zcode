@@ -15,6 +15,7 @@ from . import zrunbook
 from .hint import need, say
 from .i18n import T
 from . import confirm
+from .explorer import short_home
 
 
 def count_steps(records):
@@ -217,7 +218,10 @@ class RunbookPanel(QWidget):
         row.addWidget(self.stop_btn)
         lay.addLayout(row)
         orow = QHBoxLayout()
-        self.out_edit = QLineEdit(self._out_dir())
+        # row 432: the save folder is shown the way the rest of the window shows a path
+        # (row 429): the home directory as `~`, so a frame or a shared runbook never
+        # carries the author's absolute home path
+        self.out_edit = QLineEdit(short_home(self._out_dir()))
         self.out_edit.setReadOnly(True)
         self.out_edit.setPlaceholderText("save folder | مجلد الحفظ")
         pick = QPushButton("Save folder… | مجلد الحفظ…")
@@ -391,7 +395,7 @@ class RunbookPanel(QWidget):
         d = QFileDialog.getExistingDirectory(self, "Save folder | مجلد الحفظ", self._out_dir())
         if d:
             QSettings("Zeyad", "Z Code").setValue("runbook/out_dir", d)
-            self.out_edit.setText(d)
+            self.out_edit.setText(short_home(d))
 
     def open_selected(self):
         """Open the built runbook (.md) from the chosen save folder inside the IDE."""
@@ -625,7 +629,10 @@ class RunbookPanel(QWidget):
                     if line.startswith("+") or line.startswith("-"):
                         top.addChild(QTreeWidgetItem(["", "", line[:160]]))
             if r.get("cwd"):
-                top.addChild(QTreeWidgetItem(["", "", T("في %s | in %s" % (r.get("cwd"), r.get("cwd")))]))
+                # row 432: a runbook gets shared, so the step shows `~/projects/demo/MyApp`
+                # instead of the machine-specific absolute home path
+                _cwd = short_home(str(r.get("cwd")))
+                top.addChild(QTreeWidgetItem(["", "", T("في %s | in %s" % (_cwd, _cwd))]))
         if fix:
             # the fix, behind ZC_RB_ORDER_FIX=1 so the same build can be run with it off and on:
             # build the rows apart, put them in once, and keep the wanted order to check against
