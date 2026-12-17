@@ -281,6 +281,11 @@ class RunbookPanel(QWidget):
         self.timeline.setSortingEnabled(False)
         self.timeline.header().setSortIndicator(-1, Qt.AscendingOrder)
         self.timeline.setColumnCount(3)
+        # itemChanged is QTreeWidget's own signal (not the model's) and the handler lives on the
+        # panel, so it is wired here: it names whoever writes the text of a row already in the tree
+        _spec = (os.environ.get("ZC_RB_TRACE") or "").strip()
+        if _spec and (_spec in ("1", "on", "all", "yes") or "itemChanged" in _spec):
+            self.timeline.itemChanged.connect(self._on_item_changed)
         self.timeline.watch_order("build")
         # the pair, not T(): the header must follow a later language switch
         self.timeline.setHeaderLabels(["#", "step | الخطوة", "what it did | ما فعلته"])
@@ -506,6 +511,20 @@ class RunbookPanel(QWidget):
         finally:
             self._fill_depth = depth
 
+    def _on_item_changed(self, item, column):
+        """Row 418: names whoever writes the text of a row that is already in the tree."""
+        import traceback
+        try:
+            dt = (time.monotonic_ns() - getattr(self, "_fill_end_ns", 0)) / 1000000.0
+        except Exception:
+            dt = -1.0
+        try:
+            print("ZC_RB_TRACE itemChanged", item.data(0, Qt.UserRole + 1), column,
+                  repr(item.text(column))[:40], round(dt, 1), file=sys.stderr)
+        except Exception:
+            pass
+        sys.stderr.write("".join(traceback.format_stack()[-8:]))
+
     def _assert_order(self):
         """Row 418: after the fill returns, the view is checked on the next event-loop turn.
         If the rows came out in another order they are put back, and the repair is printed -
@@ -614,6 +633,7 @@ class RunbookPanel(QWidget):
                 pass
         if not os.environ.get("ZC_RB_NO_EXPAND"):
             self.timeline.expandToDepth(0)
+        self._fill_end_ns = time.monotonic_ns()
         if os.environ.get("ZC_RB_EVENTS"):
             if getattr(self, "_order_spy", None) is None:
                 self._order_spy = _OrderSpy(
