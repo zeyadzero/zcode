@@ -1337,7 +1337,7 @@ class MainWindow(HubHost, QMainWindow):
         # (owner, 17 Dec 11:19). Small and last, so it does not compete with the hints.
         self.sb_ver = QLabel(T("Version | النسخة") + " " + CURRENT_VERSION)
         self.sb_ver.setObjectName("sbver")
-        self.sb_ver.setStyleSheet("color: palette(mid); font-size: 10px;")
+        self.sb_ver.setStyleSheet("color: palette(mid); font-size: 10px; padding: 0 6px;")
         self.statusBar().addPermanentWidget(self.sb_ver)
 
     def _mk_action(self, text, fn, sc=None, icon_name=None):
