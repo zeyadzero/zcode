@@ -3,6 +3,7 @@ Secret masking is the vendored engine (zrunbook, 1.0.1)."""
 import datetime
 import json
 import os
+import sys
 import time
 from PyQt5.QtCore import Qt, QUrl, QSettings
 from PyQt5.QtGui import QDesktopServices
@@ -73,6 +74,29 @@ class _OrderedTree(QTreeWidget):
 
     def sortByColumn(self, *a, **k):
         return
+
+    def watch_order(self, why):
+        """Row 418: the order was measured flipping AFTER show_timeline returned, inside the
+        next event-loop turn, with sorting off and the indicator at -1 - so something moves the
+        rows and it is not a sort this widget asked for. With ZC_RB_TRACE=1 every model change
+        prints the order and the stack that caused it, which names the caller instead of
+        guessing at it."""
+        if not os.environ.get("ZC_RB_TRACE"):
+            return
+        import traceback
+
+        def dump(sig):
+            order = [self.topLevelItem(i).text(0) for i in range(self.topLevelItemCount())]
+            sys.stderr.write("ZC_RB_TRACE %s from %s -> %s\n%s\n"
+                             % (why, sig, order, "".join(traceback.format_stack()[-6:])))
+        m = self.model()
+        for sig, name in ((m.rowsMoved, "rowsMoved"), (m.rowsRemoved, "rowsRemoved"),
+                          (m.rowsInserted, "rowsInserted"), (m.layoutChanged, "layoutChanged"),
+                          (m.modelReset, "modelReset")):
+            try:
+                sig.connect(lambda *a, _n=name: dump(_n))
+            except Exception:
+                pass
 
 
 class RunbookPanel(QWidget):
@@ -180,6 +204,7 @@ class RunbookPanel(QWidget):
         self.timeline.setSortingEnabled(False)
         self.timeline.header().setSortIndicator(-1, Qt.AscendingOrder)
         self.timeline.setColumnCount(3)
+        self.timeline.watch_order("build")
         # the pair, not T(): the header must follow a later language switch
         self.timeline.setHeaderLabels(["#", "step | الخطوة", "what it did | ما فعلته"])
         self.timeline.setColumnWidth(0, 44)

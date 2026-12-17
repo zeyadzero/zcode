@@ -24,7 +24,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ["HOME"] = tempfile.mkdtemp(prefix="zc_417_")
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
 
-from PyQt5.QtCore import Qt                                        # noqa: E402
+from PyQt5.QtCore import Qt, QEventLoop, QTimer                     # noqa: E402
 from PyQt5.QtWidgets import QApplication, QVBoxLayout, QWidget     # noqa: E402
 
 app = QApplication([])
@@ -45,6 +45,16 @@ def ck(ok, what, detail=""):
 def pump(k=8):
     for _ in range(k):
         app.processEvents()
+
+
+def settle(ms=60):
+    """Let the event loop turn before reading the tree: the guide measured the order flipping
+    AFTER show_timeline returned, inside the next event-loop turn (row 418). A test that reads
+    the tree on the line after the call proves nothing about what the user sees."""
+    loop = QEventLoop()
+    QTimer.singleShot(ms, loop.quit)
+    loop.exec_()
+    pump()
 
 
 CMDS = ["uname -a", "df -h /", "docker ps"]
@@ -81,7 +91,9 @@ tl = pan.timeline
 ck(tl.topLevelItemCount() == len(CMDS), "the timeline holds the recorded steps",
    "%d rows for %d steps" % (tl.topLevelItemCount(), len(CMDS)))
 
+settle()
 nums = [tl.topLevelItem(i).text(0) for i in range(tl.topLevelItemCount())]
+ck(nums == ["1", "2", "3"], "still 1, 2, 3 after the event loop turns", str(nums))
 ck(nums == ["1", "2", "3"], "the steps are numbered 1, 2, 3 from the top down", str(nums))
 
 heads = [tl.topLevelItem(i).text(1) for i in range(tl.topLevelItemCount())]
@@ -100,6 +112,14 @@ ck(nums2 == ["1", "2", "3"], "a descending sort on the # column does not move a 
 ck(nums2[0] == "1" and CMDS[0] in tl.topLevelItem(0).text(1),
    "step 1 stays on top, so the number and the player agree")
 
+# a second fill (a tab re-show or a Refresh), read after the event loop turns
+pan.show_timeline()
+settle()
+nums3 = [tl.topLevelItem(i).text(0) for i in range(tl.topLevelItemCount())]
+ck(nums3 == ["1", "2", "3"], "a second fill is still 1, 2, 3 after the event loop turns", str(nums3))
+ck(tl.topLevelItem(0).text(1).endswith(CMDS[0]) or CMDS[0] in tl.topLevelItem(0).text(1),
+   "and step 1 is still the command recorded first", tl.topLevelItem(0).text(1))
+
 host.close()
 
 # the frames' own session, first fill only: 1 must be on top without any refresh
@@ -117,10 +137,15 @@ ck(bool(_row), "the frames' session is listed by name", str([pan2.list.item(i).t
 pan2.list.setCurrentRow(_row[0] if _row else 0)
 pump()
 tl2 = pan2.timeline
+settle()
 first = [(tl2.topLevelItem(i).text(0), tl2.topLevelItem(i).text(1)) for i in range(tl2.topLevelItemCount())]
 ck(len(first) == 2, "the frames' session lists its two steps", str(first))
 ck(first and first[0][0] == "1", "on the FIRST fill, step 1 is on top - no refresh needed", str(first))
 ck(first and "uname -a" in first[0][1], "and the row on top is the command recorded first", str(first))
+pan2.show_timeline()          # the re-show the frames' bug appeared on
+settle()
+again = [(tl2.topLevelItem(i).text(0), tl2.topLevelItem(i).text(1)) for i in range(tl2.topLevelItemCount())]
+ck(again and again[0][0] == "1", "and on a second fill of that session, step 1 is still on top", str(again))
 host2.close()
 
 print("\n%d checks, %d failed" % (n, bad))
