@@ -37,9 +37,14 @@ class DotNetPage(CmdRunner):
         super().__init__()
         self._term = run_in_terminal
         lay = QVBoxLayout(self)
-        lay.addWidget(QLabel(
+        # row 389: an unwrapped intro label sets the page's floor from its single line - this
+        # one asked for 1164 px inside a 606 px dock, so the folder field, publish and run sat
+        # outside the frame with no way to reach them
+        self.intro = QLabel(
             "Real dotnet CLI. Run starts your app in the app terminal; the rest run here with output shown. | "
-            "أداة dotnet الحقيقية. زر Run يشغّل التطبيق في الطرفية؛ والباقي يعمل هنا والناتج ظاهر."))
+            "أداة dotnet الحقيقية. زر Run يشغّل التطبيق في الطرفية؛ والباقي يعمل هنا والناتج ظاهر.")
+        self.intro.setWordWrap(True)
+        lay.addWidget(self.intro)
         row = QHBoxLayout()
         row.addWidget(QLabel("project folder | مجلد المشروع:"))
         self.folder = QLineEdit()
@@ -123,11 +128,15 @@ class AzureDeployPage(CmdRunner):
         super().__init__()
         self._term = run_in_terminal
         lay = QVBoxLayout(self)
-        lay.addWidget(QLabel(
+        # row 389: this label's single unwrapped line set the whole tab's floor at 1142 px
+        # inside a 606 px dock - the folder field, publish and run sat outside the frame
+        self.az_intro = QLabel(
             "Deploys a .NET project to Azure App Service with the real az cli. App Service can bill, so the confirm "
             "shows the resource, region and estimated cost before anything runs. Login stays with az. | "
             "ينشر مشروع .NET على Azure App Service بأداة az الحقيقية. النشر قد يكلّف، فالتأكيد يعرض "
-            "المزوّد والمنطقة والتكلفة التقريبية قبل التنفيذ. تسجيل الدخول يبقى عند az."))
+            "المزوّد والمنطقة والتكلفة التقريبية قبل التنفيذ. تسجيل الدخول يبقى عند az.")
+        self.az_intro.setWordWrap(True)
+        lay.addWidget(self.az_intro)
         row = QHBoxLayout()
         row.addWidget(QLabel("app name | اسم التطبيق:"))
         self.appname = QLineEdit("myapp")
