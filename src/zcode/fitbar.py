@@ -264,6 +264,16 @@ class FitTabBar(QTabBar):
         if i in pool and i not in pool[start:end]:
             self._offset = pool.index(i)
             self.refit()
+        # row 213: a tool opened from the Hub must be visible even when the strip is too
+        # narrow to page it in (five tools read as hidden after open_tool, 17 Dec 10:12).
+        # The tab the user just asked for is never the one that stays hidden.
+        if not self.isTabVisible(i) and (self.allow is None or self.allow(i)):
+            self._fitting = True
+            try:
+                self.setTabVisible(i, True)
+                self._mine.discard(i)
+            finally:
+                self._fitting = False
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
