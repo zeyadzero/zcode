@@ -149,14 +149,17 @@ class _OrderedTree(QTreeWidget):
         self._trace_wanted = wanted
 
         def dump(sig):
-            order = [self.topLevelItem(k).text(0) for k in range(self.topLevelItemCount())]
+            # identity and text together: a rewritten text and a moved row look the same in a
+            # list of text(0) values, and they are two different bugs with two different fixes
+            order = [(self.topLevelItem(k).data(0, Qt.UserRole + 1), self.topLevelItem(k).text(0))
+                     for k in range(self.topLevelItemCount())]
             sys.stderr.write("ZC_RB_TRACE %s from %s -> %s\n%s\n"
                              % (why, sig, order, "".join(traceback.format_stack()[-6:])))
         m = self.model()
         attached = []
         for sig, name in ((m.rowsMoved, "rowsMoved"), (m.rowsRemoved, "rowsRemoved"),
                           (m.rowsInserted, "rowsInserted"), (m.layoutChanged, "layoutChanged"),
-                          (m.modelReset, "modelReset")):
+                          (m.modelReset, "modelReset"), (m.dataChanged, "dataChanged")):
             if wanted is not None and name not in wanted:
                 continue
             try:
@@ -553,6 +556,9 @@ class RunbookPanel(QWidget):
                 en, ar = zrunbook.describe(str(r.get("cmd", "")))
                 what = T("%s | %s" % (en, ar))
             top = QTreeWidgetItem([str(i), head, what])
+            # a per-creation identity, so a run can tell a moved row from a rewritten one
+            self._item_seq = getattr(self, "_item_seq", 0) + 1
+            top.setData(0, Qt.UserRole + 1, self._item_seq)
             top.setToolTip(1, str(r.get("cmd") or r.get("path") or ""))
             if fix:
                 tops.append(top)
