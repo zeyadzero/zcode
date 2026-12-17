@@ -376,7 +376,11 @@ class Edge(QGraphicsItem):
                 r = QRectF(q.x() - w / 2, q.y() - h / 2, w, h)
                 if free(r):
                     return r
-            return rect_at(t)
+            # Row 441 (owner, 22:08): "a red test is better than a label on the line". The label
+            # keeps its clearance even when nothing beside the line is free; the drawing shows the
+            # overlap instead of hiding the relationship.
+            q = QPointF(p0.x() + nx * clear, p0.y() + ny * clear)
+            return QRectF(q.x() - w / 2, q.y() - h / 2, w, h)
         # a layout the user dragged can leave a gap narrower than the label. Then the label
         # steps off the line (above or below it) instead of sitting on a table (row 433).
         d = b - a
@@ -399,7 +403,13 @@ class Edge(QGraphicsItem):
                     area += inter.width() * inter.height()
             if best_area is None or area < best_area:
                 best_area, best_i = area, i
-        return rect_at(best_i / float(steps))
+        base = a + (b - a) * (best_i / float(steps))
+        d = b - a
+        n = (d.x() ** 2 + d.y() ** 2) ** 0.5 or 1.0
+        nx, ny = -d.y() / n, d.x() / n
+        clear = (w / 2.0) * abs(nx) + (h / 2.0) * abs(ny) + 5
+        q = QPointF(base.x() + nx * clear, base.y() + ny * clear)
+        return QRectF(q.x() - w / 2, q.y() - h / 2, w, h)
 
     def fk_is_unique(self):
         """True when the FK column is also the primary key: that relationship is one-to-one."""

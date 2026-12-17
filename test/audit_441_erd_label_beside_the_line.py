@@ -32,14 +32,21 @@ def check(name, ok, detail=""):
 
 
 SCHEMA = """Table orgs {
-  id integer [pk]
-  name varchar(120)
+  id integer [pk, increment]
+  name varchar(120) [not null]
 }
 
 Table users {
   id integer [pk]
-  email varchar(255)
+  email varchar(255) [not null, unique]
   org_id integer [ref: > orgs.id]
+}
+
+Table orders {
+  id integer [pk]
+  user_id integer [ref: > users.id]
+  total numeric(10,2)
+  status varchar(20)
 }
 """
 
@@ -50,13 +57,12 @@ page.draw()
 app.processEvents()
 
 scene = page.scene
-check("441 the diagram drew two boxes", len(getattr(scene, "boxes", {})) == 2,
+check("441 the diagram drew the three boxes", len(getattr(scene, "boxes", {})) == 3,
       "%d boxes" % len(getattr(scene, "boxes", {})))
 edges = getattr(scene, "edges", [])
-check("441 it drew the relationship", len(edges) >= 1, "%d edges" % len(edges))
+check("441 it drew both relationships", len(edges) == 2, "%d edges" % len(edges))
 
-if edges:
-    e = edges[0]
+for e in edges:
     a, b = e._ends()
     sc = scene.sceneRect()
     scale = 2.0

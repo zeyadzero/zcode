@@ -13,7 +13,7 @@ from PyQt5.QtGui import QFont
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLabel,
                              QPlainTextEdit, QFileDialog, QSplitter)
 
-from .erdcanvas import ErdScene, ErdView
+from .erdcanvas import ErdScene, ErdView, _label_box_size
 from .erddsl import parse, DslError, to_canvas_model
 from .i18n import T, set_textT
 
@@ -166,7 +166,10 @@ class ErdDslPage(QWidget):
             if box is None:
                 continue
             box.setPos(40, y)
-            y += box.h + 26
+            # Row 441: a 26 px gap left the relationship label no room beside its line, so the
+            # label covered the line. The gap now carries the label's height as well.
+            _lw, _lh = _label_box_size("x -> y", self.scene.font())
+            y += box.h + max(26, int(_lh) + 26)
         self.scene.update_edges()
 
     # ---------- files ----------
