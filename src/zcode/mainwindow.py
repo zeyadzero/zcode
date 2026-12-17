@@ -110,6 +110,79 @@ class _LazyToolPage(QWidget):
         self.zc_lazy_name = name
 
 
+def _strip_button_rows(page, limit=400):
+    """A row of buttons that no longer fits scrolls in its own strip, buttons at full width.
+
+    Row 422 (main, 07:52): row 389 let the buttons shrink to 28 px, so every control sat inside
+    the frame with an unreadable label - the same defect in a different dress. The rule is: a
+    button never gets narrower than its own label, and a row that cannot fit scrolls instead.
+    """
+    from PyQt5.QtWidgets import (QScrollArea, QHBoxLayout, QWidget,
+                                 QPushButton, QToolButton)
+    from PyQt5.QtCore import Qt as _Qt
+    btns = (QPushButton, QToolButton)
+    strips = 0
+    rows = page.findChildren(QHBoxLayout)
+    for row in rows:
+        items = [row.itemAt(i) for i in range(row.count())]
+        ws = [it.widget() for it in items]
+        if any(w is None for w in ws):
+            continue                      # spacers or a nested layout live here: leave it alone
+        bs = [w for w in ws if isinstance(w, btns)]
+        if len(bs) < 2:
+            continue
+        # the buttons must be the tail of the row (Repo architecture: a path field and a skip
+        # field, then nine buttons). Any other order is left alone rather than rearranged.
+        tail = ws[len(ws) - len(bs):]
+        if tail != bs:
+            continue
+        need = sum(w.sizeHint().width() for w in bs) + 6 * (len(bs) - 1)
+        if need <= limit:
+            continue
+        if len(bs) != len(ws):
+            # keep the fields where they are and give the button tail a strip of its own
+            holder = QWidget()
+            h = QHBoxLayout(holder)
+            h.setContentsMargins(0, 0, 0, 0)
+            h.setSpacing(6)
+            for w in bs:
+                row.removeWidget(w)
+                h.addWidget(w)
+            strip = QScrollArea()
+            strip.setWidgetResizable(True)
+            strip.setFrameShape(QScrollArea.NoFrame)
+            strip.setVerticalScrollBarPolicy(_Qt.ScrollBarAlwaysOff)
+            strip.setHorizontalScrollBarPolicy(_Qt.ScrollBarAsNeeded)
+            strip.setWidget(holder)
+            strip.setFixedHeight(holder.sizeHint().height()
+                                 + strip.horizontalScrollBar().sizeHint().height())
+            row.addWidget(strip)
+            strips += 1
+            continue
+        parent = row.parent()
+        idx = parent.indexOf(row) if parent is not None else -1
+        if idx < 0:
+            continue
+        parent.takeAt(idx)
+        holder = QWidget()
+        h = QHBoxLayout(holder)
+        h.setContentsMargins(0, 0, 0, 0)
+        h.setSpacing(6)
+        for w in ws:
+            h.addWidget(w)
+        strip = QScrollArea()
+        strip.setWidgetResizable(True)
+        strip.setFrameShape(QScrollArea.NoFrame)
+        strip.setVerticalScrollBarPolicy(_Qt.ScrollBarAlwaysOff)
+        strip.setHorizontalScrollBarPolicy(_Qt.ScrollBarAsNeeded)
+        strip.setWidget(holder)
+        strip.setFixedHeight(holder.sizeHint().height()
+                             + strip.horizontalScrollBar().sizeHint().height())
+        parent.insertWidget(idx, strip)
+        strips += 1
+    return strips
+
+
 def _scrolled(w):
     """Tools panels live in a short dock: let tall content scroll instead of clipping."""
     from PyQt5.QtWidgets import QScrollArea
@@ -363,13 +436,9 @@ class MainWindow(HubHost, QMainWindow):
             for _tw in inner.findChildren(_QTW):
                 _tw.setSizePolicy(_QSP.Ignored, _tw.sizePolicy().verticalPolicy())
                 _tw.setMinimumWidth(0)
-            # a row of buttons adds its buttons' widths up into the page's floor (Runbook 1007,
-            # Compose 769, Repo architecture 828). When the page still asks for more than a dock
-            # can give, the buttons are allowed to shrink instead of pushing the page wider.
-            from PyQt5.QtWidgets import QPushButton as _QPB, QToolButton as _QTB
-            for _b in inner.findChildren(_QPB) + inner.findChildren(_QTB):
-                _b.setSizePolicy(_QSP.Ignored, _b.sizePolicy().verticalPolicy())
-                _b.setMinimumWidth(28)
+            # row 422: the buttons keep the width their own label needs; a row of them that no
+            # longer fits scrolls in a strip of its own (Runbook 1007, Compose 769, Repo 828).
+            _strip_button_rows(inner)
         except Exception:
             pass
         real = _scrolled(inner)
