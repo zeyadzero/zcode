@@ -46,7 +46,6 @@ app.processEvents()
 
 seen = {}
 dups = []
-unnamed = 0
 for a in w.findChildren(QAction):
     try:
         seq = a.shortcut().toString().replace(" ", "")
@@ -54,17 +53,16 @@ for a in w.findChildren(QAction):
         continue
     if not seq:
         continue
-    if not a.text():
-        # an unnamed action is the same logical action built twice (menu + toolbar); it
-        # carries no label for the user to pick from, so it cannot be a second choice
-        unnamed += 1
-        continue
-    if seq in seen and seen[seq] != a.text():
-        dups.append((seq, seen[seq], a.text()))
-    seen.setdefault(seq, a.text())
+    # identity, not label: the same QAction reachable from the menu and the toolbar is one
+    # action, so it may carry its key twice; two DIFFERENT actions on one key is a conflict,
+    # and skipping unnamed ones would let a real collision through
+    prev = seen.get(seq)
+    if prev is not None and prev[0] is not a:
+        dups.append((seq, prev[1], a.text() or "<unnamed>"))
+    seen.setdefault(seq, (a, a.text()))
 ck(not dups, "no shortcut is bound twice in one window", str(dups[:3]))
 ck(len(seen) > 20, "the window really has shortcuts to compare",
-   "%d bound, %d unnamed skipped" % (len(seen), unnamed))
+   "%d distinct keys" % len(seen))
 
 src = open(os.path.join(os.path.dirname(HERE), "src", "zcode", "mainwindow.py"), encoding="utf-8").read()
 block = src[src.index('("Ctrl+N/O/S/W"'):]

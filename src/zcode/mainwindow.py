@@ -1302,8 +1302,9 @@ class MainWindow(HubHost, QMainWindow):
         self.act_bar.addAction(self.act_lang)
         self.act_side = QAction(self)
         self._icon_actions.append((self.act_side, "split"))
-        self.act_side.setToolTip(T("Collapse the sidebar | اقفل القائمة الجانبية (Ctrl+B)"))
-        self.act_side.setShortcut("Ctrl+B")
+        # Ctrl+B belongs to the explorer toggle (mainwindow.py:1226 and the cheat sheet);
+        # two actions on one key is an ambiguous shortcut, and Qt silently picks one
+        self.act_side.setToolTip(T("Collapse the sidebar | اقفل القائمة الجانبية"))
         self.act_side.triggered.connect(self.toggle_sidebar)
         self.act_bar.addAction(self.act_side)
         self._side_hidden = []
