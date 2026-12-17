@@ -7,6 +7,7 @@ from PyQt5.QtCore import Qt, QProcess, pyqtSignal
 from .gitgraph import CommitGraphView, parse_log
 from .hint import need, say
 from .i18n import set_textT, pick, current_lang, T, plural_pair
+from .pathtext import short_path
 from . import confirm
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel,
                              QPushButton, QLineEdit, QPlainTextEdit, QComboBox,
@@ -242,7 +243,8 @@ class ActsOnBar(QWidget):
         if cwd:
             set_textT(self.lbl,
                       "Project: %s — every button below runs in this folder | "
-                      "المشروع: %s. كل زر بالأسفل يعمل داخل هذا المجلد" % (cwd, cwd))
+                      "المشروع: %s. كل زر بالأسفل يعمل داخل هذا المجلد"
+                      % (short_path(cwd), short_path(cwd)))
         else:
             set_textT(self.lbl,
                       "No project folder open. Open a folder (File > Open Folder or Change…) and this tool works on it. | "

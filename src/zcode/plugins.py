@@ -16,22 +16,10 @@ from PyQt5.QtGui import QDesktopServices
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
                              QPushButton, QCheckBox, QGroupBox, QScrollArea, QSizePolicy)
 
+from .pathtext import short_path  # rows 439 + the sweep: one helper for every path on screen
+
 PLUGIN_DIR = os.path.expanduser("~/.zcode/plugins")
 DISABLED_FILE = os.path.join(PLUGIN_DIR, "_disabled.json")
-
-
-def short_path(p=None):
-    """Row 439: the folder label showed the whole absolute home path (/home/<user>/...), the same
-    shape row 435 fixed in the canvas tab. The label shows ~ instead; the tooltip keeps the real
-    path, so nothing is hidden, only shortened."""
-    p = PLUGIN_DIR if p is None else p
-    home = os.path.expanduser("~")
-    try:
-        if home and home != "/" and os.path.commonpath([os.path.abspath(p), home]) == home:
-            return "~" + os.path.abspath(p)[len(home):]
-    except Exception:
-        pass
-    return p
 
 SAMPLE = '''"""Hello sample: a word counter tab."""
 from PyQt5.QtWidgets import QWidget, QVBoxLayout, QPushButton, QLabel
@@ -438,7 +426,7 @@ class PluginManagerWidget(QWidget):
         top = QVBoxLayout()
         frow = QHBoxLayout()
         frow.addWidget(QLabel("Folder | المجلد:"))
-        path_lbl = QLabel(short_path())
+        path_lbl = QLabel(short_path(PLUGIN_DIR))
         path_lbl.setToolTip(PLUGIN_DIR)
         path_lbl.setTextInteractionFlags(Qt.TextSelectableByMouse)
         path_lbl.setObjectName("hint")

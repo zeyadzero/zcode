@@ -1,6 +1,8 @@
 """Dashboard start tab | لوحة البداية: recent projects, docker/git status, tip of the day."""
 from .i18n import T
 import os
+
+from .pathtext import short_path
 import subprocess
 from PyQt5.QtWidgets import QApplication
 from PyQt5.QtCore import Qt, QThread, pyqtSignal
@@ -134,7 +136,8 @@ class Dashboard(QWidget):
         if not roots:
             self.listlay.addWidget(QLabel("لا توجد مشاريع بعد | no projects yet"))
         for d in roots[:10]:
-            b = QPushButton(" " + d)
+            b = QPushButton(" " + short_path(d))   # the sweep: no /home/<account> on the start page
+            b.setToolTip(d)
             from .fileicons import file_icon
             b.setIcon(file_icon(d, is_dir=os.path.isdir(d), size=18))
             b.setStyleSheet("text-align:left; padding:8px;")
