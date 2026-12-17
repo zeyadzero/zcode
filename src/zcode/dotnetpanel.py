@@ -17,7 +17,23 @@ from .panels import CmdRunner, OutputBox
 from . import confirm
 
 
+def _dotnet_exe():
+    """the dotnet binary this app should run: the PATH first, then where the installer puts it."""
+    found = shutil.which("dotnet")
+    if found:
+        return found
+    for _p in (os.environ.get("DOTNET_ROOT"), os.path.expanduser("~/.dotnet")):
+        if _p:
+            _exe = os.path.join(_p, "dotnet")
+            if os.path.isfile(_exe) and os.access(_exe, os.X_OK):
+                return _exe
+    return "dotnet"
+
+
 def _have(tool):
+    if tool == "dotnet":
+        # the same resolver the commands use, so "found" and "runnable" cannot disagree
+        return _dotnet_exe() != "dotnet" or shutil.which("dotnet") is not None
     if shutil.which(tool) is not None:
         return True
     # dotnet-install.sh, Microsoft's own installer, puts the CLI in ~/.dotnet (or $DOTNET_ROOT)
@@ -113,7 +129,7 @@ class DotNetPage(CmdRunner):
         return self.folder.text().strip() or None
 
     def _dotnet(self, args):
-        full = ["dotnet"] + args
+        full = [_dotnet_exe()] + args
         self.run(full, cwd=self._cwd(), on_done=lambda o, c: self.out.setPlainText(
             "$ " + " ".join(full) + "\n" + o))
 
@@ -129,7 +145,8 @@ class DotNetPage(CmdRunner):
             self.out.setPlainText(T("pick a project folder first | اختر مجلد المشروع أولًا"))
             return
         if self._term:
-            self._term("dotnet run", cwd=self._cwd())
+            # the resolved binary, so a ~/.dotnet install off the PATH runs too (row 442)
+            self._term(" ".join((_dotnet_exe(), "run")), cwd=self._cwd())
         else:
             self._dotnet(["run"])
 

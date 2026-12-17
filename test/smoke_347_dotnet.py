@@ -45,7 +45,9 @@ def main():
     assert "pick a project folder first" in t.out.toPlainText(), "run needs a folder"
     t.folder.setText("/tmp/demo")
     t._run()
-    assert ran[-1] == "dotnet run", ran[-1]
+    # the run command now carries the resolved binary (a ~/.dotnet install off the PATH is
+    # found and run), so the assertion is on the command, not on the bare word
+    assert ran[-1].endswith("dotnet run"), ran[-1]
 
     d = w.deploy
     args = " ".join(d.deploy_args())
@@ -90,7 +92,13 @@ def main():
         assert "aka.ms" in d.note.text(), "absent az needs an install hint"
     # the tab label goes through T() since b6643e46 (settings single-language fix), so it is
     # one language at a time now; asserting the bilingual literal froze the old behaviour
-    assert w.tabs.tabText(0) == T("Toolchain | سلسلة الأدوات")
+    _label = w.tabs.tabText(0)
+    assert _label == T("Toolchain | سلسلة الأدوات")
+    # T() hands the key back when a translation is missing, so asserting equality alone would
+    # pass on the raw bilingual key. The label must be one language, not the key itself.
+    # a raw key is bilingual and therefore carries the separator; a translated label never does
+    assert _label.strip() and "|" not in _label, (
+        "the tab label fell back to the raw bilingual key - the translation is missing: %r" % _label)
     print("smoke_347_dotnet OK")
 
 
