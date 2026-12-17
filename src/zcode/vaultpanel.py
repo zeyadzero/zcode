@@ -5,9 +5,10 @@ ciphertext, and the vault locks itself after a few idle minutes.
 """
 
 from PyQt5.QtCore import Qt, QTimer
+from PyQt5.QtGui import QFont
 from PyQt5.QtWidgets import (QAbstractItemView, QApplication, QDialog, QDialogButtonBox,
                              QFormLayout, QHBoxLayout, QHeaderView, QLabel,
-                             QLineEdit, QMessageBox, QPushButton, QTableWidget,
+                             QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QTableWidget,
                              QTableWidgetItem, QVBoxLayout, QWidget)
 
 from .i18n import T, items_ar, plural_pair, set_textT
@@ -152,6 +153,28 @@ class VaultPage(QWidget):
         # when the dock is short or the Arabic text makes the rows taller
         bl.addLayout(row)
         bl.addWidget(self.table, 1)
+        # Row 402: a long value (a 952 px private key, a 3000-character RSA key) cannot be read
+        # inside a 360 px column, and the horizontal scrollbar moves the table, not the cell.
+        # The parent's decision (15 Dec 15:50) was a detail panel under the table: select a row,
+        # Reveal, and the whole value is there wrapped in a mono font with Copy beside it.
+        self.detail_head = QLabel(T("Value | القيمة"))
+        self.detail = QPlainTextEdit()
+        self.detail.setReadOnly(True)
+        self.detail.setLineWrapMode(QPlainTextEdit.WidgetWidth)
+        _mono = QFont("monospace")
+        _mono.setStyleHint(QFont.Monospace)
+        self.detail.setFont(_mono)
+        self.detail.setMinimumHeight(84)
+        self.detail.setObjectName("vaultDetail")
+        drow = QHBoxLayout()
+        drow.addWidget(self.detail_head)
+        drow.addStretch(1)
+        self.detail_copy = QPushButton(T("Copy | نسخ"))
+        self.detail_copy.clicked.connect(self.copy_entry)
+        drow.addWidget(self.detail_copy)
+        bl.addLayout(drow)
+        bl.addWidget(self.detail, 1)
+        self.table.itemSelectionChanged.connect(self._show_detail)
         lay.addWidget(self.body, 1)
 
         self.timer = QTimer(self)
@@ -166,6 +189,12 @@ class VaultPage(QWidget):
         self.setup_box.setVisible(not exists)
         self.unlock_box.setVisible(exists and locked)
         self.body.setVisible(exists and not locked)
+        # the selection has to survive the rebuild: Reveal calls _refresh, and a lost
+        # selection left the detail panel empty right after the value was revealed
+        try:
+            _keep = self._selected()
+        except Exception:
+            _keep = None
         self.table.setRowCount(0)
         if exists and not locked:
             for e in self.store.entries:
@@ -189,6 +218,13 @@ class VaultPage(QWidget):
                 _longest = max(_longest, _fm.horizontalAdvance(str(_e.get("value", ""))))
             if _longest:
                 self.table.setColumnWidth(2, min(360, _longest + 24))
+            if _keep:
+                for _r in range(self.table.rowCount()):
+                    _it = self.table.item(_r, 0)
+                    if _it is not None and _it.text() == _keep:
+                        self.table.selectRow(_r)
+                        break
+            self._show_detail()
             en, ar = _count_pair(len(self.store.entries))
             set_textT(self.status, "unlocked, %s | مفتوحة، %s" % (en, ar))
             self._touch()
@@ -335,6 +371,21 @@ class VaultPage(QWidget):
         else:
             why = self.store.last_error
             set_textT(self.status, "could not delete: %s | تعذّر الحذف: %s" % (why, why))
+
+    def _show_detail(self):
+        """Row 402: the whole value of the selected entry, once it has been revealed."""
+        try:
+            name = self._selected()
+        except Exception:
+            name = None
+        if not name:
+            self.detail.setPlainText("")
+            return
+        if name not in self._revealed:
+            self.detail.setPlainText(T("press Reveal to read the whole value | اضغط إظهار لقراءة القيمة كاملة"))
+            return
+        cur = self.store.get(name) or {}
+        self.detail.setPlainText(str(cur.get("value", "")))
 
     def reveal_entry(self):
         name = self._selected()
