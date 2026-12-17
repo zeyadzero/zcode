@@ -247,6 +247,34 @@ class Edge(QGraphicsItem):
             b = self.dst.title_center()
         return a, b
 
+    def _clip_to_border(self, p, q, rect):
+        """The point where the segment p->q leaves `rect`, for a p that starts inside it.
+
+        Row 436: the line was drawn from the middle of a row to the middle of another row, so
+        it ran across the table's own text. A relationship is drawn between the tables, so it
+        starts where it leaves the box.
+        """
+        if not rect.contains(p):
+            return p
+        lo, hi = 0.0, 1.0
+        for _ in range(30):
+            mid = (lo + hi) / 2.0
+            if rect.contains(p + (q - p) * mid):
+                lo = mid
+            else:
+                hi = mid
+        return p + (q - p) * lo
+
+    def drawn_ends(self):
+        """The two ends of the line as it is painted: on the box borders, not inside them."""
+        a, b = self._ends()
+        try:
+            a2 = self._clip_to_border(a, b, self.src.sceneBoundingRect())
+            b2 = self._clip_to_border(b, a, self.dst.sceneBoundingRect())
+            return a2, b2
+        except Exception:
+            return a, b
+
     def boundingRect(self):
         a, b = self._ends()
         return QRectF(a, b).normalized().adjusted(-60, -30, 60, 30)
@@ -359,7 +387,7 @@ class Edge(QGraphicsItem):
 
     def paint(self, p, opt, widget=None):
         pal = _pal()
-        a, b = self._ends()
+        a, b = self.drawn_ends()
         p.setPen(QPen(pal["hi"], 1.4))
         p.drawLine(a, b)
         # row 197: the "many" end gets a crow's foot, the "one" end a bar
