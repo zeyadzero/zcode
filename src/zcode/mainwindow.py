@@ -347,6 +347,21 @@ def _ui_base_font():
     return _UI_BASE_FONT
 
 
+def short_home(path):
+    """Row 429: the status bar shows the home directory as `~`, the way an editor does.
+
+    The full path (`/home/<account>/...`) names the machine's account and is what a person
+    sees in every screenshot; `~/projects/demo/main.py` says the same thing to the user.
+    A path outside the home directory is returned unchanged.
+    """
+    if not path:
+        return path
+    home = os.path.expanduser("~")
+    if home and home != "/" and (path == home or path.startswith(home + os.sep)):
+        return "~" + path[len(home):]
+    return path
+
+
 class MainWindow(HubHost, QMainWindow):
     # --- row 313: a tool page is built when it is opened, not in __init__ ----
     def _defer_tool(self, name, factory):
@@ -3021,7 +3036,7 @@ class MainWindow(HubHost, QMainWindow):
             QTimer.singleShot(400, self.tm_notice)
         self.crumbs.setVisible(bool(ed))      # no stray "-" strip on the Start page
         if ed:
-            self.sb_file.setText(ed.file_path or "untitled")
+            self.sb_file.setText(short_home(ed.file_path) or "untitled")
             self.sb_lang.setText(ed.lang)
             self._update_crumbs(ed)
             self.refresh_outline()

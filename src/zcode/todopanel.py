@@ -1,7 +1,8 @@
 """TODO tree: scan the workspace for TODO/FIXME/HACK/XXX; double-click jumps."""
 import os
 import re
-from PyQt5.QtWidgets import QApplication, QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QTreeWidget, QTreeWidgetItem, QLabel
+from PyQt5.QtWidgets import (QApplication, QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QTreeWidget,
+                                QTreeWidgetItem, QLabel, QToolBar, QAction)
 from PyQt5.QtCore import Qt, QThread, pyqtSignal
 from .i18n import T, set_textT
 
@@ -62,14 +63,21 @@ class TodoPanel(QWidget):
         self.get_cwd = get_cwd
         self.open_at_line = open_at_line
         lay = QVBoxLayout(self)
-        row = QHBoxLayout()
-        ref = QPushButton("مسح المشروع | rescan")
-        ref.setObjectName("accent")
-        ref.clicked.connect(self.scan)
-        row.addWidget(ref)
+        # Row 430: the rescan control belongs in the tab's toolbar. As a button in a row with
+        # the count label it sat flush against the right-aligned text and read as if it covered
+        # it (owner, 17 Dec 13:34). The count label keeps a row of its own.
+        bar = QToolBar()
+        bar.setObjectName("todoBar")
+        bar.setMovable(False)
+        bar.setFloatable(False)
+        self.act_rescan = QAction("مسح المشروع | rescan", self)
+        self.act_rescan.setObjectName("todoRescan")
+        self.act_rescan.triggered.connect(self.scan)
+        bar.addAction(self.act_rescan)
+        lay.addWidget(bar)
         self.count = QLabel("")
-        row.addWidget(self.count, 1)
-        lay.addLayout(row)
+        self.count.setContentsMargins(6, 0, 6, 0)
+        lay.addWidget(self.count)
         hint = QLabel("Scans the project for TODO/FIXME comments; double-click a note to jump to it. | "
                       "يفحص المشروع بحثًا عن تعليقات TODO/FIXME؛ انقر مرتين على أي ملاحظة للانتقال إليها.")
         hint.setWordWrap(True)
