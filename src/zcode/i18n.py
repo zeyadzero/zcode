@@ -166,6 +166,9 @@ def set_textT(w, text):
 
 from PyQt5 import sip as _sip
 
+# a role that keeps an item's original text on the item itself (see the tree-items block)
+_ORIG_ROLE = int(Qt.UserRole) + 77
+
 
 def _alive(w):
     """A top-level widget can outlive its C++ object: main.py closes a QSplashScreen before
@@ -784,19 +787,19 @@ def apply_language(root, lang, app=None, walk_tops=True, force=False):
     # tree and list items (library lists, schema trees)
     _t_p = _time.time()
     for tw in _get(_TREE, ()):
-        origs = getattr(tw, "_i18n_items", None)
-        if origs is None:
-            origs = {}
-            for i in range(tw.topLevelItemCount()):
-                it = tw.topLevelItem(i)
-                origs[id(it)] = [it.text(c) for c in range(it.columnCount())]
-            tw._i18n_items = origs
+        # The original text is stored ON the item, column by column, not in a dict keyed by
+        # id(item). PyQt hands a new item the address of a freed one, so an id-keyed cache
+        # gave a freshly built row the text of the row that used to live at that address: a
+        # tree that is cleared and refilled came back with the old rows' texts, swapped onto
+        # the new rows (row 418 - the runbook timeline read 2,1 with the identities unmoved).
         for i in range(tw.topLevelItemCount()):
             it = tw.topLevelItem(i)
-            o = origs.get(id(it))
-            if o:
-                for c in range(min(len(o), it.columnCount())):
-                    it.setText(c, pick(o[c], lang))
+            for c in range(it.columnCount()):
+                o = it.data(c, _ORIG_ROLE)
+                if o is None:
+                    o = it.text(c)
+                    it.setData(c, _ORIG_ROLE, o)
+                it.setText(c, pick(o, lang))
     _tick('tree items', _t_p)
     _mark("i18n: tree items")
     for tw in _get(_TREE, ()):
