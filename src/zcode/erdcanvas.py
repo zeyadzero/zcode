@@ -231,6 +231,35 @@ class GroupFrame(QGraphicsItem):
                    Qt.AlignLeft | Qt.AlignVCenter, self.name)
 
 
+class EdgeLabel(QGraphicsItem):
+    """The relationship's label, drawn above every line (rows 433, 437).
+
+    The label used to be painted inside the Edge item, so it shared the line's z-order: its own
+    line ran through the words, and another edge's line could cross the patch. A separate item
+    at a higher z is the only arrangement where the words are always on top.
+    """
+
+    def __init__(self, edge):
+        super().__init__()
+        self.edge = edge
+        self.setZValue(3)
+        self.setAcceptedMouseButtons(Qt.NoButton)
+
+    def boundingRect(self):
+        r = self.edge.label_rect()
+        return r.adjusted(-2, -2, 2, 2)
+
+    def paint(self, p, opt, widget=None):
+        pal = _pal()
+        r = self.edge.label_rect()
+        if not os.environ.get("ZC437_NOPATCH"):
+            p.fillRect(r, QBrush(pal["bg"]))
+        f = _label_font(p.font())
+        p.setFont(f)
+        p.setPen(pal["hi"])
+        p.drawText(r, Qt.AlignCenter, self.edge.label())
+
+
 class Edge(QGraphicsItem):
     def __init__(self, src_box, col, dst_box, ref_col):
         super().__init__()
@@ -408,8 +437,7 @@ class Edge(QGraphicsItem):
         p2 = QPointF(tip.x() - 10 * ux + 5 * uy, tip.y() - 10 * uy - 5 * ux)
         p.setBrush(pal["hi"])
         p.drawPolygon(QPolygonF([tip, p1, p2]))
-        p.setPen(pal["hi"])
-        p.drawText(self.label_rect(), Qt.AlignCenter, self.label())
+        # the label is a separate item above every line (EdgeLabel, rows 433/437)
 
 
 class M2MEdge(QGraphicsItem):
@@ -539,6 +567,7 @@ class ErdScene(QGraphicsScene):
             if t in self.boxes and rt in self.boxes:
                 e = Edge(self.boxes[t], c, self.boxes[rt], rc)
                 self.addItem(e)
+                self.addItem(EdgeLabel(e))
                 self.edges.append(e)
         self.m2m = []
         try:
