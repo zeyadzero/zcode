@@ -681,6 +681,17 @@ class DBBackend:
                     "JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id "
                     "WHERE i.object_id = OBJECT_ID('%s') AND i.name IS NOT NULL GROUP BY i.name, i.is_unique"
                     % esc(qtable("SQL Server", "%s.%s" % (sch, name))))[1]]
+            if t == "MongoDB":
+                # row 413: a Mongo collection fell through to `return []` below, so the Indexes
+                # tab was empty on a server that had indexes. The server's own list, in the same
+                # (name, detail, unique) shape the SQL backends return.
+                coll = self._db[self.cfg.get("db") or "test"][table]
+                out = []
+                for name, info in coll.index_information().items():
+                    keys = info.get("key") or []
+                    cols = ", ".join("%s %s" % (k, v) for k, v in keys) if keys else "<expr>"
+                    out.append((name, cols, bool(info.get("unique"))))
+                return out
         except Exception:
             pass
         return []
