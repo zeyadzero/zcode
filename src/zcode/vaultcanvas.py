@@ -20,6 +20,7 @@ from PyQt5.QtWidgets import (QFileDialog, QGraphicsItem, QGraphicsPixmapItem, QG
 from .erdcanvas import ErdView
 from .i18n import T, set_textT
 from .mdvault import Vault, strip_code
+from .explorer import short_home
 
 CANVAS_FILE = ".zcode-canvas.json"
 LINK_RE = re.compile(r"\[\[([^\]\|#]+)")
@@ -580,7 +581,10 @@ class NotesCanvasPage(QWidget):
             root = QFileDialog.getExistingDirectory(self, T("اختار مجلد الخزنة | pick the vault folder"))
         if not root:
             return
-        self.path_e.setText(root)
+        # row 435: the field is an input as well as a display, so the two halves are one fix -
+        # `~/vault` has to open, and a real path has to be shown as `~/vault` (rows 429, 432).
+        root = os.path.expanduser(root)
+        self.path_e.setText(short_home(root))
         n, e, u = self.scene.load(root)
         set_textT(self.info, ("notes: %d · links: %d · unresolved: %d | ملاحظات: %d · روابط: %d · غير محلول: %d"
                             % (n, e, u, n, e, u)))
