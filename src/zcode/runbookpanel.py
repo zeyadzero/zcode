@@ -424,6 +424,24 @@ class RunbookPanel(QWidget):
     def show_timeline(self):
         """Every step of the selected session, in order, each with the explanation
         the recorder can give for it: what the command does, its flags, its warnings."""
+        # Row 418: the guide's sampler showed the same two items moved, with no rowsMoved and
+        # no layoutChanged, inside the first event-loop turn after a fill that started from
+        # showEvent -> refresh -> setCurrentRow -> currentItemChanged. This counts how deep
+        # show_timeline is when it runs and prints the stack when it is already inside one, so
+        # the nesting is either shown or ruled out by a run instead of by argument.
+        depth = getattr(self, "_fill_depth", 0)
+        if os.environ.get("ZC_RB_TRACE"):
+            import traceback
+            print("ZC_RB_TRACE fill depth", depth, file=sys.stderr)
+            if depth:
+                sys.stderr.write("".join(traceback.format_stack()[-10:]))
+        self._fill_depth = depth + 1
+        try:
+            self._show_timeline_body()
+        finally:
+            self._fill_depth = depth
+
+    def _show_timeline_body(self):
         self.timeline.clear()
         # the reset has to be before the insert loop as well: a stale indicator is what a first
         # fill sorts by, and the reset at the end of this method is already too late for it
