@@ -260,6 +260,17 @@ def _pt(name):
         _PT[name] = _PT.get(name, 0.0) + (now - last)
 
 
+_UI_BASE_FONT = None
+
+
+def _ui_base_font():
+    """The application font before any zoom, captured once per process (row 341)."""
+    global _UI_BASE_FONT
+    if _UI_BASE_FONT is None:
+        _UI_BASE_FONT = QFont(QApplication.font())
+    return _UI_BASE_FONT
+
+
 class MainWindow(HubHost, QMainWindow):
     # --- row 313: a tool page is built when it is opened, not in __init__ ----
     def _defer_tool(self, name, factory):
@@ -982,8 +993,17 @@ class MainWindow(HubHost, QMainWindow):
         _stage("build: menus toolbar statusbar shortcuts")
         self.editor_zoom = 0
         _pt("editor_zoom")
+        # row 341: one zoom level for the whole interface, not just the editor. The base is
+        # kept once so repeated zooms multiply from it instead of compounding.
+        self._ui_base_font = _ui_base_font()
+        try:
+            self.ui_zoom = max(0.75, min(1.5, float(QSettings("Zeyad", "Z Code").value("ui_zoom", 1.0) or 1.0)))
+        except (TypeError, ValueError):
+            self.ui_zoom = 1.0
         self._restore_settings()
         _stage("build: settings restored")
+        if getattr(self, "ui_zoom", 1.0) != 1.0:
+            QTimer.singleShot(0, lambda: self.set_ui_zoom(self.ui_zoom))
         self.installEventFilter(self)
         # R49: the app-level filter catches popped-out panels and parentless dialogs
         QApplication.instance().installEventFilter(self)
@@ -1150,19 +1170,59 @@ class MainWindow(HubHost, QMainWindow):
                 w.SendScintilla(w.SCI_SETZOOM, self.editor_zoom)
 
     def zoom(self, delta):
-        fw = QApplication.focusWidget()
-        tv = self.terminal.view
-        if fw is not None and tv is not None and (fw is tv or tv.isAncestorOf(fw)):
-            if delta == 0:
-                self.terminal.zoom_reset()
-            else:
-                self.terminal.zoom(delta)
+        """Row 341: the owner's decision (15 Dec 07:41) was one zoom level for the whole
+        interface - a zoom that only moves the editor does not answer his complaint. The
+        first attempt failed because QApplication.setFont alone leaves every widget that
+        carries its own font at its old size; this scales those too, from a base pinned per
+        widget, and then re-runs the layouts so the geometry follows the text."""
+        if delta == 0:
+            self.set_ui_zoom(1.0)
             return
-        self.editor_zoom = max(-8, min(20, 0 if delta == 0 else self.editor_zoom + delta))
-        for w in self._all_editors():
-            w.SendScintilla(w.SCI_SETZOOM, self.editor_zoom)
+        self.set_ui_zoom(self.ui_zoom + 0.1 * delta)
+
+    def set_ui_zoom(self, factor):
+        factor = max(0.75, min(1.5, round(float(factor), 2)))
+        base = getattr(self, "_ui_base_font", None) or QFont(QApplication.font())
+        self._ui_base_font = base
+        self.ui_zoom = factor
+        f = QFont(base)
+        if base.pointSizeF() > 0:
+            f.setPointSizeF(base.pointSizeF() * factor)
+        QApplication.instance().setFont(f)
+        # a widget with a font of its own does not follow the application font: pin its base
+        # the first time it is seen and scale that base, so 150% then 100% lands back exactly
+        for w in [self] + self.findChildren(QWidget):
+            try:
+                pinned = w.property("zc_base_font")
+                if pinned is None:
+                    cur = w.font()
+                    if cur.pointSizeF() <= 0 or abs(cur.pointSizeF() - base.pointSizeF()) < 0.01:
+                        continue          # follows the application font already
+                    pinned = QFont(cur)
+                    w.setProperty("zc_base_font", pinned)
+                nf = QFont(pinned)
+                nf.setPointSizeF(pinned.pointSizeF() * factor)
+                w.setFont(nf)
+            except Exception:
+                continue
+        # the text changed, so the geometry has to be asked for again: invalidate every
+        # layout and re-polish, then let the event loop lay out (measured 17 Dec 06:54:
+        # the label went 21px -> 30px and the panel 1022x674 -> 1371x755)
+        for w in [self] + self.findChildren(QWidget):
+            lay = w.layout()
+            if lay is not None:
+                lay.invalidate()
+            try:
+                w.style().unpolish(w)
+                w.style().polish(w)
+            except Exception:
+                pass
+        try:
+            QApplication.processEvents()
+        except Exception:
+            pass
         _st = QSettings("Zeyad", "Z Code")
-        _st.setValue("editor_zoom", self.editor_zoom)
+        _st.setValue("ui_zoom", factor)
         _st.sync()
 
     # ---------- chrome ----------
@@ -3046,6 +3106,17 @@ class MainWindow(HubHost, QMainWindow):
                 return False
         except Exception:
             pass
+        if ev.type() == QEvent.Wheel and (ev.modifiers() & Qt.ControlModifier):
+            # row 341: Ctrl+wheel used to work inside the editor and the terminal only, so the
+            # gesture did nothing on the panels, the tree or the labels. It now zooms the whole
+            # interface from anywhere, which is the level the owner asked for.
+            try:
+                dy = ev.angleDelta().y()
+            except Exception:
+                dy = 0
+            if dy:
+                self.set_ui_zoom(getattr(self, "ui_zoom", 1.0) + (0.1 if dy > 0 else -0.1))
+            return True
         if ev.type() == QEvent.MouseButtonDblClick and obj is self and ev.button() == Qt.LeftButton:
             if self.childAt(ev.pos()) is None:
                 self.reset_dock_sizes()
