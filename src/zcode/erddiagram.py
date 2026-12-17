@@ -169,7 +169,7 @@ class ErdDslPage(QWidget):
             # Row 441: a 26 px gap left the relationship label no room beside its line, so the
             # label covered the line. The gap now carries the label's height as well.
             _lw, _lh = _label_box_size("x -> y", self.scene.font())
-            y += box.h + max(26, int(_lh) + 26)
+            y += box.h + max(26, int(_lh) + 90)
         self.scene.update_edges()
 
     # ---------- files ----------

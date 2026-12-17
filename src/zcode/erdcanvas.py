@@ -393,17 +393,24 @@ class Edge(QGraphicsItem):
                 r = QRectF(q.x() - w / 2, q.y() - h / 2, w, h)
                 if free(r):
                     return r
-        best_i, best_area = 0, None
+        # last resort: walk the line and try both sides at every step, and keep the position
+        # whose label covers the least of any table -- never one sitting on the line.
+        best_r, best_area = None, None
         for i in range(steps + 1):
-            r = rect_at(i / float(steps))
-            area = 0.0
-            for bx in boxes:
-                inter = r.intersected(bx)
-                if inter.width() > 0 and inter.height() > 0:
-                    area += inter.width() * inter.height()
-            if best_area is None or area < best_area:
-                best_area, best_i = area, i
-        base = a + (b - a) * (best_i / float(steps))
+            base = a + (b - a) * (i / float(steps))
+            for k in (clear, -clear, clear + h, -(clear + h)):
+                q = QPointF(base.x() + nx * k, base.y() + ny * k)
+                r = QRectF(q.x() - w / 2, q.y() - h / 2, w, h)
+                area = 0.0
+                for bx in boxes:
+                    inter = r.intersected(bx)
+                    if inter.width() > 0 and inter.height() > 0:
+                        area += inter.width() * inter.height()
+                if best_area is None or area < best_area:
+                    best_area, best_r = area, r
+        if best_r is not None:
+            return best_r
+        base = a + (b - a) * 0.5
         d = b - a
         n = (d.x() ** 2 + d.y() ** 2) ** 0.5 or 1.0
         nx, ny = -d.y() / n, d.x() / n

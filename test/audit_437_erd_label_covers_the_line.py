@@ -107,7 +107,11 @@ for e in edges:
             checked += 1
             if near(img2.pixelColor(x, y), line):
                 bad.append((e.col, x, y))
-check("the line was sampled where it meets its own label", checked >= 5, "samples inside=%d" % checked)
+# Row 441 moved the label BESIDE the line, so zero samples inside is the good outcome now: the
+# line never reaches the words at all. When it does (a layout that leaves no room), the patch
+# below still has to stop it showing through the text.
+check("the line either misses its label or is covered by its patch", checked == 0 or checked >= 5,
+      "samples inside=%d" % checked)
 check("no line shows through its own label patch", not bad,
       "line pixels inside=%d e.g. %r (ZC437_NOPATCH=1 draws without the patch)" % (len(bad), bad[:3]))
 
