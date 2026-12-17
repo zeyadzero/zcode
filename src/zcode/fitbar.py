@@ -651,6 +651,12 @@ class FitWrapBar(QWidget):
         self._buttons.append(b)
         self._labels.append(text)
         self._tips.append("")
+        if self._cur < 0:
+            # a QTabBar selects its first tab as it is added, and ToolGroups reads
+            # currentIndex() to know which group is showing: with -1 the group looked empty
+            # and every open_tool() read as a failure (smoke_3907, row 213, 17 Dec 10:12)
+            self._cur = i
+            b.setChecked(True)
         self._relayout()
         return i
 
