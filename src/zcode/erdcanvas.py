@@ -217,7 +217,10 @@ class Edge(QGraphicsItem):
     def __init__(self, src_box, col, dst_box, ref_col):
         super().__init__()
         self.src, self.col, self.dst, self.ref_col = src_box, col, dst_box, ref_col
-        self.setZValue(0)
+        # row 433: above the boxes (TableBox is 1), so a label that lands over a table is
+        # readable instead of painted under it - measured 17 Dec 19:23: boxes 1.0, edges 0.0,
+        # and `user_id -> id` was cut by the users box in the frame and in the SVG.
+        self.setZValue(2)
 
     def _ends(self):
         a = self.src.row_center(self.col)
@@ -229,6 +232,27 @@ class Edge(QGraphicsItem):
     def boundingRect(self):
         a, b = self._ends()
         return QRectF(a, b).normalized().adjusted(-60, -30, 60, 30)
+
+    def label_rect(self):
+        """Where the label goes: the first free point along the line, else the midpoint.
+
+        Row 433. The line runs from a column of the source table to a column of the target,
+        so its midpoint is often inside a table box; the label is 40x16 with a patch behind
+        it, and over a box it hides the box's own rows.
+        """
+        a, b = self._ends()
+        sc = self.scene()
+        boxes = []
+        if sc is not None and getattr(sc, "boxes", None):
+            boxes = [bx.sceneBoundingRect() for bx in sc.boxes.values()]
+        for t in (0.5, 0.38, 0.62, 0.28, 0.72, 0.18, 0.82):
+            mid = a + (b - a) * t
+            r = QRectF(mid.x() - 20, mid.y() - 8, 40, 16)
+            if not any(r.intersected(bx).width() > 0 and r.intersected(bx).height() > 0
+                       for bx in boxes):
+                return r
+        mid = (a + b) / 2
+        return QRectF(mid.x() - 20, mid.y() - 8, 40, 16)
 
     def fk_is_unique(self):
         """True when the FK column is also the primary key: that relationship is one-to-one."""
@@ -343,10 +367,11 @@ class M2MEdge(QGraphicsItem):
         pen.setDashPattern([4.0, 3.0])      # explicit: a hairline dash reads as solid
         p.setPen(pen)
         p.drawLine(a, b)
-        mid = (a + b) / 2
-        # the label sits on the line, with its own patch behind it: above the line is the
-        # box header, and under the boxes (this item is behind them) nothing would be seen
-        box = QRectF(mid.x() - 20, mid.y() - 8, 40, 16)
+        # row 433: the label takes the first point along the line whose patch covers no box.
+        # Above the boxes is not enough on its own: a label drawn over a table hides that
+        # table's own text (measured 17 Dec 19:27: both labels' 40x16 patches intersected a
+        # box at the midpoint).
+        box = self.label_rect()
         p.fillRect(box, QBrush(_pal()["bg"] if isinstance(_pal(), dict) and "bg" in _pal()
                                else QColor("#101418")))
         f = p.font()
@@ -468,9 +493,11 @@ class ErdScene(QGraphicsScene):
 
     # ---------- export ----------
     def _target_rect(self):
-        r = QRectF()
-        for b in self.boxes.values():
-            r = r.united(b.sceneBoundingRect())
+        # row 434: every item, not only the boxes. The union of the boxes plus 30px cut a
+        # relationship label that stood further out: on a four-table schema the scene ran
+        # x -20..300 while the export carried viewBox 10 10 260 468, so 30 units were clipped
+        # from each side and the PNG showed a line running into its own edge (17 Dec 19:26).
+        r = self.itemsBoundingRect()
         return r.adjusted(-30, -30, 30, 30) if not r.isNull() else QRectF(0, 0, 400, 300)
 
     def export_png(self, path, scale=2):
