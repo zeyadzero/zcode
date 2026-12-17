@@ -49,7 +49,7 @@ check("a path outside home is unchanged", shown2 == f2, "shown=%r want %r" % (sh
 
 # the explorer's path box shows the same shape (row 429 covers both places)
 shown3 = w.explorer.path_edit.text()
-check("the explorer path box shows ~", shown3.startswith("~"), "shown=%r" % shown3)
+check("the explorer path box shows ~/ (a bare ~ reads as an empty box)", shown3 == "~/", "shown=%r" % shown3)
 check("the explorer path box has no account name", "zc429_home" not in shown3, "shown=%r" % shown3)
 
 print("RESULT:", "PASS" if not fails else "FAIL (%d)" % len(fails))

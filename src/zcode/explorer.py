@@ -27,7 +27,10 @@ def short_home(path):
         return path
     home = os.path.expanduser("~")
     if home and home != "/" and (path == home or path.startswith(home + os.sep)):
-        return "~" + path[len(home):]
+        rest = path[len(home):]
+        # a bare "~" in a wide box reads as an empty field (measured 17 Dec 14:13: the widget
+        # holds "~" and the frame shows a single small glyph) - show it as the folder it is
+        return "~" + (rest if rest else "/")
     return path
 
 
