@@ -76,27 +76,39 @@ class _OrderedTree(QTreeWidget):
         return
 
     def watch_order(self, why):
-        """Row 418: the order was measured flipping AFTER show_timeline returned, inside the
-        next event-loop turn, with sorting off and the indicator at -1 - so something moves the
-        rows and it is not a sort this widget asked for. With ZC_RB_TRACE=1 every model change
-        prints the order and the stack that caused it, which names the caller instead of
-        guessing at it."""
-        if not os.environ.get("ZC_RB_TRACE"):
+        # Row 418: the order was measured flipping AFTER show_timeline returned, inside the
+        # next event-loop turn, with sorting off and the indicator at -1 - so something moves
+        # the rows and it is not a sort this widget asked for.
+        # ZC_RB_TRACE selects what to watch, because the hook itself was measured changing the
+        # behaviour: a name (rowsMoved, rowsRemoved, rowsInserted, layoutChanged, modelReset),
+        # a comma list, or 1/all for every one. Each watched change prints the order and the
+        # stack that caused it, so the signal whose hook alone stops the flip names the culprit.
+        spec = (os.environ.get("ZC_RB_TRACE") or "").strip()
+        if not spec or spec in ("0", "off", "no"):
             return
         import traceback
+        wanted = None if spec in ("1", "on", "all", "yes") else set(
+            x.strip() for x in spec.split(",") if x.strip())
+        self._trace_wanted = wanted
 
         def dump(sig):
-            order = [self.topLevelItem(i).text(0) for i in range(self.topLevelItemCount())]
+            order = [self.topLevelItem(k).text(0) for k in range(self.topLevelItemCount())]
             sys.stderr.write("ZC_RB_TRACE %s from %s -> %s\n%s\n"
                              % (why, sig, order, "".join(traceback.format_stack()[-6:])))
         m = self.model()
+        attached = []
         for sig, name in ((m.rowsMoved, "rowsMoved"), (m.rowsRemoved, "rowsRemoved"),
                           (m.rowsInserted, "rowsInserted"), (m.layoutChanged, "layoutChanged"),
                           (m.modelReset, "modelReset")):
+            if wanted is not None and name not in wanted:
+                continue
             try:
                 sig.connect(lambda *a, _n=name: dump(_n))
+                attached.append(name)
             except Exception:
                 pass
+        if not attached:
+            sys.stderr.write("ZC_RB_TRACE hook attached to nothing\n")
 
 
 class RunbookPanel(QWidget):
