@@ -589,12 +589,19 @@ class RunbookPanel(QWidget):
             self.timeline.addTopLevelItems(tops)
             self._paint_guard = _PaintOnce(self.timeline, self._assert_order)
         # a stale Descending indicator on the # column is what row 417 was filed from: the
-        # order is insertion order, so the arrow must not claim anything else
-        try:
-            self.timeline.header().setSortIndicator(-1, Qt.AscendingOrder)
-        except Exception:
-            pass
-        self.timeline.expandToDepth(0)
+        # order is insertion order, so the arrow must not claim anything else.
+        # Row 418: QHeaderView::sortIndicatorChanged is wired to QTreeModel::sort, which defers
+        # the sort to a 0ms timer - so calling this AFTER the rows exist schedules a sort that
+        # runs on the first event-loop turn, which is exactly where the guide measured the flip.
+        # ZC_RB_NO_TAIL_IND skips this call, ZC_RB_NO_EXPAND skips the expand, so one build can
+        # tell which of the two schedules it.
+        if not os.environ.get("ZC_RB_NO_TAIL_IND"):
+            try:
+                self.timeline.header().setSortIndicator(-1, Qt.AscendingOrder)
+            except Exception:
+                pass
+        if not os.environ.get("ZC_RB_NO_EXPAND"):
+            self.timeline.expandToDepth(0)
         if os.environ.get("ZC_RB_EVENTS"):
             if getattr(self, "_order_spy", None) is None:
                 self._order_spy = _OrderSpy(
