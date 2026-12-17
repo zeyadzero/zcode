@@ -64,6 +64,7 @@ class EnvironmentsPage(QWidget):
         super().__init__(parent)
         self.settings = settings or QSettings("Zeyad", "Z Code")
         self.store = W.EnvStore(self.settings)
+        self.docker_seen = any(W.is_docker_desktop(d.get("name", "")) for d in (distros or []))
         self.distros = [d for d in (distros or []) if not W.is_docker_desktop(d.get("name", ""))]
         self.vms = list(vms or [])
         self.hosts = list(hosts or [])
@@ -78,6 +79,9 @@ class EnvironmentsPage(QWidget):
         self.hint.setWordWrap(True)
         row.addWidget(self.hint, 1)
         self.refresh = QPushButton(T("Scan again | افحص تاني"))
+        # row 281/288: before anything is installed the app says an administrator is needed and
+        # a restart may follow - the sentence is the same one the install flow shows.
+        self.refresh.setToolTip(T(W.MSG["needs_admin_restart"]))
         row.addWidget(self.refresh)
         lay.addLayout(row)
 
@@ -140,6 +144,8 @@ class EnvironmentsPage(QWidget):
         if not self.distros:
             return W.MSG["no_distro"]
         parts = []
+        if getattr(self, "docker_seen", False):
+            parts.append(W.MSG["docker_desktop_note"])
         if not self.vms:
             parts.append(self.vm_note())
         if not self.hosts:
@@ -173,6 +179,7 @@ class EnvironmentsPage(QWidget):
 
     def rescan(self):
         got = discover()
+        self.docker_seen = any(W.is_docker_desktop(d.get("name", "")) for d in got["distros"])
         self.distros = [d for d in got["distros"] if not W.is_docker_desktop(d.get("name", ""))]
         self.vms = got["vms"]
         self.hosts = got["hosts"]
