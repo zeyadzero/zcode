@@ -48,12 +48,24 @@ def pump(k=8):
 
 
 CMDS = ["uname -a", "df -h /", "docker ps"]
+# the exact two-line session the frames were shot from (20261216-190131), kept as a second case
+FRAME_LOG = ('{"t": 1797440494.1242766, "exit": 0, "cwd": "/home/zeyad", "cmd": "uname -a"}\n'
+             '{"t": 1797440495.640846, "exit": 0, "cwd": "/home/zeyad", "cmd": "df -h /"}\n')
 os.makedirs(zrunbook.SESSIONS, exist_ok=True)
 log = os.path.join(zrunbook.SESSIONS, "20261217-0417.jsonl")
 t0 = time.time()
 with open(log, "w", encoding="utf-8") as f:
     for i, c in enumerate(CMDS, 1):
         f.write(json.dumps({"t": t0 + i, "exit": 0, "cwd": "/home/zeyad", "cmd": c}) + "\n")
+
+# the state the FIRST fill starts from: no sorting and no stale indicator (row 417's frames
+# came from a first fill, so a test that only reads the second one proves nothing)
+probe = runbookpanel.RunbookPanel(lambda: None, lambda p: None)
+hdr = probe.timeline.header()
+ck(not probe.timeline.isSortingEnabled(), "a fresh timeline has sorting off")
+ck(hdr.sortIndicatorSection() < 0,
+   "and carries no stale sort indicator before the first fill",
+   "section %d order %d" % (hdr.sortIndicatorSection(), hdr.sortIndicatorOrder()))
 
 host = QWidget()
 lay = QVBoxLayout(host)
@@ -89,5 +101,27 @@ ck(nums2[0] == "1" and CMDS[0] in tl.topLevelItem(0).text(1),
    "step 1 stays on top, so the number and the player agree")
 
 host.close()
+
+# the frames' own session, first fill only: 1 must be on top without any refresh
+log2 = os.path.join(zrunbook.SESSIONS, "20261216-190131.jsonl")
+open(log2, "w", encoding="utf-8").write(FRAME_LOG)
+host2 = QWidget()
+lay2 = QVBoxLayout(host2)
+pan2 = runbookpanel.RunbookPanel(lambda: None, lambda p: None)
+lay2.addWidget(pan2)
+host2.resize(1300, 800)
+host2.show()
+pump()
+_row = [i for i in range(pan2.list.count()) if "20261216-190131" in pan2.list.item(i).text()]
+ck(bool(_row), "the frames' session is listed by name", str([pan2.list.item(i).text()[:40] for i in range(pan2.list.count())])[:120])
+pan2.list.setCurrentRow(_row[0] if _row else 0)
+pump()
+tl2 = pan2.timeline
+first = [(tl2.topLevelItem(i).text(0), tl2.topLevelItem(i).text(1)) for i in range(tl2.topLevelItemCount())]
+ck(len(first) == 2, "the frames' session lists its two steps", str(first))
+ck(first and first[0][0] == "1", "on the FIRST fill, step 1 is on top - no refresh needed", str(first))
+ck(first and "uname -a" in first[0][1], "and the row on top is the command recorded first", str(first))
+host2.close()
+
 print("\n%d checks, %d failed" % (n, bad))
 sys.exit(1 if bad else 0)

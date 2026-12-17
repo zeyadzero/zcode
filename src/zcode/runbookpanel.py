@@ -175,6 +175,10 @@ class RunbookPanel(QWidget):
         split.addWidget(self.list)
         # the timeline: every recorded step, in order, with what it did
         self.timeline = _OrderedTree()
+        # before anything is inserted: no sorting, and no stale indicator for a first fill to
+        # honour (row 417 - the first fill came out 2,1 while a later refresh came out 1,2)
+        self.timeline.setSortingEnabled(False)
+        self.timeline.header().setSortIndicator(-1, Qt.AscendingOrder)
         self.timeline.setColumnCount(3)
         # the pair, not T(): the header must follow a later language switch
         self.timeline.setHeaderLabels(["#", "step | الخطوة", "what it did | ما فعلته"])
@@ -384,6 +388,13 @@ class RunbookPanel(QWidget):
         """Every step of the selected session, in order, each with the explanation
         the recorder can give for it: what the command does, its flags, its warnings."""
         self.timeline.clear()
+        # the reset has to be before the insert loop as well: a stale indicator is what a first
+        # fill sorts by, and the reset at the end of this method is already too late for it
+        try:
+            self.timeline.setSortingEnabled(False)
+            self.timeline.header().setSortIndicator(-1, Qt.AscendingOrder)
+        except Exception:
+            pass
         it = self.list.currentItem()
         if it is None:
             return
