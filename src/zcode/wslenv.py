@@ -162,3 +162,138 @@ class EnvStore:
 
     def key_of(self, env):
         return "%s:%s" % (env.get("kind", ""), env.get("name", ""))
+
+
+# --- virtual machines ---------------------------------------------------------------------
+# Three programs, three shapes: VirtualBox prints "name" {uuid}, vmrun prints .vmx paths, and
+# Hyper-V is asked for JSON because its table is formatted for a person, not a parser.
+def parse_vbox_vms(text):
+    out = []
+    for raw in (text or "").splitlines():
+        line = raw.strip()
+        if not line.startswith('"'):
+            continue
+        end = line.find('"', 1)
+        if end < 0:
+            continue
+        name = line[1:end]
+        rest = line[end + 1:].strip()
+        ident = rest.strip("{}").strip() if rest.startswith("{") else ""
+        if name:
+            out.append({"name": name, "id": ident, "program": "virtualbox", "state": None})
+    return out
+
+
+def parse_vmrun_list(text):
+    out = []
+    for raw in (text or "").splitlines():
+        path = raw.strip()
+        if not path.lower().endswith(".vmx"):
+            continue
+        base = path.replace("\\", "/").rsplit("/", 1)[-1]
+        out.append({"name": base[:-4], "path": path, "program": "vmware", "state": None})
+    return out
+
+
+def parse_hyperv_vms(text):
+    try:
+        data = json.loads(text or "[]")
+    except (ValueError, TypeError):
+        return []
+    if isinstance(data, dict):
+        data = [data]
+    out = []
+    for item in data if isinstance(data, list) else []:
+        if not isinstance(item, dict):
+            continue
+        name = item.get("Name") or item.get("name")
+        if not name:
+            continue
+        state = item.get("State", item.get("state"))
+        try:
+            state = int(state)
+        except (TypeError, ValueError):
+            state = None
+        out.append({"name": name, "state": state, "program": "hyperv"})
+    return out
+
+
+_HYPERV_STATE = {2: "Running", 3: "Stopped", 4: "Saved", 6: "Paused", 9: "Starting", 10: "Stopping"}
+
+
+def vm_state_name(state):
+    return _HYPERV_STATE.get(state, "Unknown")
+
+
+_PROGRAM_NAMES = {"virtualbox": "VirtualBox", "vmware": "VMware", "hyperv": "Hyper-V"}
+
+
+def vm_program_note(programs):
+    """Which VM programs the machine has. None found is a sentence, not an empty list."""
+    if not programs:
+        return MSG["no_vm_program"]
+    names = [_PROGRAM_NAMES.get(p, p) for p in programs]
+    return " | ".join(names)
+
+
+# --- SSH servers --------------------------------------------------------------------------
+def parse_ssh_config(text):
+    """The concrete hosts in ~/.ssh/config. A wildcard pattern is not a host you can pick."""
+    hosts = []
+    cur = None
+    for raw in (text or "").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split(None, 1)
+        key = parts[0].lower()
+        value = parts[1].strip() if len(parts) > 1 else ""
+        if key == "host":
+            if cur:
+                hosts.append(cur)
+            names = value.split()
+            pick = [n for n in names if "*" not in n and "?" not in n and not n.startswith("!")]
+            cur = ({"name": pick[0], "hostname": pick[0], "user": "", "port": 22}
+                   if pick else None)
+            continue
+        if cur is None:
+            continue
+        if key == "hostname" and value:
+            cur["hostname"] = value
+        elif key == "user" and value:
+            cur["user"] = value
+        elif key == "port" and value:
+            try:
+                cur["port"] = int(value)
+            except ValueError:
+                pass
+    if cur:
+        hosts.append(cur)
+    return hosts
+
+
+# --- is the chosen environment usable now --------------------------------------------------
+def env_available(env, distros, vms, ssh_hosts):
+    """(available, reason). Row 303: say what is missing instead of failing at the first command."""
+    kind = (env or {}).get("kind")
+    name = (env or {}).get("name", "")
+    if kind == "wsl":
+        for d in distros or []:
+            if d.get("name") == name:
+                return True, ""
+        return False, MSG["env_unavailable"]
+    if kind == "vm":
+        for v in vms or []:
+            if v.get("name") == name:
+                if v.get("state") in (2, None):
+                    return True, ""
+                return False, MSG["env_unavailable"]
+        return False, MSG["env_unavailable"]
+    if kind == "ssh":
+        for h in ssh_hosts or []:
+            if h.get("name") == name:
+                return True, ""
+        return False, MSG["env_unavailable"]
+    if kind == "windows":
+        return True, ""
+    return False, MSG["env_unavailable"]
