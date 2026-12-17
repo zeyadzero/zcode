@@ -65,7 +65,10 @@ def _edge():
 
 
 def _ink(c):
-    return c.lighter(170) if _dark() else c.darker(170)
+    # Row 438: the fill is base.lighter(185) in BOTH themes, so the ink has to be the darker one in
+    # both too. It used to be base.lighter(170) on the dark theme -- 1.10:1 against the fill, which
+    # is the fill colour to the eye. Measured, not guessed.
+    return c.darker(190)
 
 
 COL = {"object": QColor("#3d6ea8"), "array": QColor("#7a5aa8"), "string": QColor("#2f7d4f"),
