@@ -31,6 +31,8 @@ MSG = {
     "no_vm_program": ("No virtual machine program was found (VirtualBox, VMware or Hyper-V). "
                       "| مفيش برنامج أجهزة وهمية موجود (VirtualBox أو VMware أو Hyper-V)."),
     "no_ssh_hosts": ("No SSH hosts were found in ~/.ssh/config. | مفيش خوادم SSH في ~/.ssh/config."),
+    "pick_windows": ("A folder in Windows | مجلد في ويندوز"),
+    "pick_wsl": ("A folder inside the distro | مجلد جوه التوزيعة"),
 }
 
 _DEB = {"ubuntu", "debian", "kali", "linuxmint", "mint", "pop", "elementary", "raspbian",
@@ -389,3 +391,47 @@ def shell_argv(env):
     if kind == "windows":
         return ["powershell.exe", "-NoLogo"]
     return []
+
+
+# --- reaching the files (rows 292, 293) ----------------------------------------------------
+def reach_path(env, path):
+    """The same folder, named the way Windows reaches it. A distro's files are opened in place
+    through \\\\wsl$\\<distro>\\... - nothing is copied (row 293)."""
+    env = env or {}
+    path = path or ""
+    if env.get("kind") == "wsl":
+        name = env.get("name", "")
+        inner = path.replace("\\", "/")
+        if not inner.startswith("/"):
+            inner = "/" + inner
+        return "//wsl$/%s%s" % (name, inner)
+    return path
+
+
+def same_project(env, inner_path, reached):
+    """True when the two names point at the same folder, so a project is opened once."""
+    return reach_path(env, inner_path) == (reached or "").replace("\\", "/")
+
+
+def open_choices(env):
+    """Row 292: Open and Save ask which side the path is on, and each side starts somewhere real."""
+    env = env or {}
+    choices = [{"kind": "windows", "label": MSG["pick_windows"], "start": "C:/"}]
+    if env.get("kind") == "wsl" and env.get("name"):
+        choices.append({"kind": "wsl", "label": MSG["pick_wsl"],
+                        "start": "//wsl$/%s/home" % env["name"]})
+    return choices
+
+
+# --- startup (row 294) --------------------------------------------------------------------
+def startup_check(found):
+    """What the app knows before the first command: is there an environment to run in?
+
+    A missing distro is discovered here, at startup, and said in words - not at the first
+    command the person types.
+    """
+    found = found or {}
+    distros = [d for d in found.get("distros") or [] if not is_docker_desktop(d.get("name", ""))]
+    if distros:
+        return "ready", ""
+    return "no_distro", MSG["no_distro"]
