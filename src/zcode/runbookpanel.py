@@ -5,7 +5,7 @@ import json
 import os
 import sys
 import time
-from PyQt5.QtCore import Qt, QUrl, QSettings
+from PyQt5.QtCore import Qt, QUrl, QSettings, QObject, QTimer
 from PyQt5.QtGui import QDesktopServices
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QScrollArea,
                              QPushButton, QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QFileDialog,
@@ -58,6 +58,38 @@ def refusal_reason(shells):
                 "a bash tab | التسجيل بيدعم sh/bash/zsh/fish — التاب شغّال %s؛ بدّل الشِل أو افتح تاب bash"
                 % ("/".join(bad), "/".join(bad)))
     return ("every terminal tab is busy or holds unsent input | كل تابات الطرفية مشغولة ببرنامج أو بها كتابة غير مرسلة")
+
+
+class _OrderSpy(QObject):
+    """Row 418: what Qt does to the tree between the end of a fill and the flip.
+
+    The flip happens inside the first event-loop turn after a fill, moves the same two items,
+    and fires neither rowsMoved nor layoutChanged. Every probe put inside show_timeline stopped
+    it, so this one sits outside: it filters the tree's own events and prints the event type and
+    the order at that moment. ZC_RB_EVENTS=1 turns it on for the 400ms after each fill.
+    """
+
+    def __init__(self, tree, order_fn):
+        super().__init__(tree)
+        self._tree = tree
+        self._order_fn = order_fn
+        self.armed = False
+        tree.installEventFilter(self)
+
+    def arm(self, ms=400):
+        self.armed = True
+        QTimer.singleShot(ms, self.disarm)
+
+    def disarm(self):
+        self.armed = False
+
+    def eventFilter(self, obj, ev):
+        if self.armed and obj is self._tree:
+            try:
+                print("ZC_RB_TRACE event", ev.type(), self._order_fn(), file=sys.stderr)
+            except Exception:
+                pass
+        return False
 
 
 class _OrderedTree(QTreeWidget):
@@ -441,6 +473,22 @@ class RunbookPanel(QWidget):
         finally:
             self._fill_depth = depth
 
+    def _assert_order(self):
+        """Row 418: after the fill returns, the view is checked on the next event-loop turn.
+        If the rows came out in another order they are put back, and the repair is printed -
+        a silent re-order would hide the cause instead of naming it."""
+        want = getattr(self, "_want_order", None)
+        if not want:
+            return
+        cur = [self.timeline.topLevelItem(i).text(0) for i in range(self.timeline.topLevelItemCount())]
+        if cur == want:
+            return
+        print("ZC_RB_TRACE order repaired", cur, "->", want, file=sys.stderr)
+        rows = [self.timeline.takeTopLevelItem(0) for _ in range(self.timeline.topLevelItemCount())]
+        by = {it.text(0): it for it in rows if it is not None}
+        self.timeline.clear()
+        self.timeline.addTopLevelItems([by[k] for k in want if k in by])
+
     def _show_timeline_body(self):
         self.timeline.clear()
         # the reset has to be before the insert loop as well: a stale indicator is what a first
@@ -465,6 +513,8 @@ class RunbookPanel(QWidget):
             top = QTreeWidgetItem(["", "-- %s" % e, ""])
             self.timeline.addTopLevelItem(top)
             return
+        fix = bool(os.environ.get("ZC_RB_ORDER_FIX"))
+        tops = []
         for i, r in enumerate(steps, 1):
             kind = r.get("type") or "cmd"
             if kind == "edit":
@@ -479,7 +529,10 @@ class RunbookPanel(QWidget):
                 what = T("%s | %s" % (en, ar))
             top = QTreeWidgetItem([str(i), head, what])
             top.setToolTip(1, str(r.get("cmd") or r.get("path") or ""))
-            self.timeline.addTopLevelItem(top)
+            if fix:
+                tops.append(top)
+            else:
+                self.timeline.addTopLevelItem(top)
             if kind == "cmd":
                 for en, ar in zrunbook.command_details(str(r.get("cmd", ""))):
                     top.addChild(QTreeWidgetItem(["", "", T("%s | %s" % (en, ar))]))
@@ -503,6 +556,13 @@ class RunbookPanel(QWidget):
                         top.addChild(QTreeWidgetItem(["", "", line[:160]]))
             if r.get("cwd"):
                 top.addChild(QTreeWidgetItem(["", "", T("في %s | in %s" % (r.get("cwd"), r.get("cwd")))]))
+        if fix:
+            # the fix, behind ZC_RB_ORDER_FIX=1 so the same build can be run with it off and on:
+            # build the rows apart, put them in once, and keep the wanted order to check against
+            self._want_order = [it.text(0) for it in tops]
+            self.timeline.clear()
+            self.timeline.addTopLevelItems(tops)
+            QTimer.singleShot(0, self._assert_order)
         # a stale Descending indicator on the # column is what row 417 was filed from: the
         # order is insertion order, so the arrow must not claim anything else
         try:
@@ -510,6 +570,12 @@ class RunbookPanel(QWidget):
         except Exception:
             pass
         self.timeline.expandToDepth(0)
+        if os.environ.get("ZC_RB_EVENTS"):
+            if getattr(self, "_order_spy", None) is None:
+                self._order_spy = _OrderSpy(
+                    self.timeline,
+                    lambda: [self.timeline.topLevelItem(k).text(0) for k in range(self.timeline.topLevelItemCount())])
+            self._order_spy.arm()
 
     def showEvent(self, ev):
         super().showEvent(ev)
