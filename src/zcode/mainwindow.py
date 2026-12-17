@@ -1242,7 +1242,7 @@ class MainWindow(HubHost, QMainWindow):
         self.act_quick = A("Quick Open | فتح سريع", self.quick_open, "Ctrl+P", "files")
         self.act_palette = A("Command Palette | قايمة الأوامر", self.command_palette, "Ctrl+Shift+P", "palette")
         self.act_goto = A("Go to Line | انتقال إلى سطر", self.goto_line, "Ctrl+G")
-        self.act_lang_menu = A("Language | اللغة", self.toggle_language, "Ctrl+L")
+        self.act_lang_menu = A("Language | اللغة", self.toggle_language, "Ctrl+Alt+Shift+L")
         self.act_settings = A("Settings | الإعدادات", self.open_settings, "Ctrl+,")
         self.act_history = A("Local History | السجل المحلي", self.open_history)
         self.act_diffdisk = A("Diff with saved file | قارن بالمحفوظ", self.diff_with_disk)
@@ -1955,7 +1955,7 @@ class MainWindow(HubHost, QMainWindow):
             ("Render Whitespace | إظهار المسافات", "", self.toggle_whitespace),
             ("Go to Line | انتقال إلى سطر", "Ctrl+G", self.goto_line),
             ("Next Theme | الثيم التالي", "Ctrl+Shift+T", self.cycle_theme),
-            ("Language AR/EN | اللغة", "Ctrl+L", self.toggle_language),
+            ("Language AR/EN | اللغة", "Ctrl+Alt+Shift+L", self.toggle_language),
             ("Settings | الإعدادات", "Ctrl+,", self.open_settings),  # opens the dialog (not a shortcut)
             ("Shortcuts Cheat Sheet | شيت الاختصارات", "F1", self._shortcuts_help),
             ("Autosave on/off | حفظ تلقائي", "", self.toggle_autosave),
@@ -4143,7 +4143,7 @@ class MainWindow(HubHost, QMainWindow):
             ("Alt+Z", "التفاف السطور · word wrap"),
             ("Ctrl+\\", "تقسيم المحرر · split editor"),
             ("Ctrl+Shift+T", "الثيم التالي · next theme"),
-            ("Ctrl+L", "عربي/إنجليزي · language"),
+            ("Ctrl+Alt+Shift+L", "عربي/إنجليزي · language (كان Ctrl+L — Ctrl+L بقى مسح شاشة الطرفية)"),
             ("Ctrl+Shift+V", "معاينة الويب · web preview"),
             ("Ctrl+= / Ctrl+- / Ctrl+0", "تكبير/تصغير/أصلي · zoom"),
             ("Ctrl+Scroll", "تكبير في المحرر والطرفية · zoom"),
