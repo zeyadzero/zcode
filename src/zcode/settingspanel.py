@@ -237,6 +237,11 @@ class SettingsDialog(QDialog):
         row.addStretch(1)
         sc_lay.addLayout(row)
         tabs.addTab(sc_page, T("Shortcuts | الاختصارات"))
+        # row 284: the runtime environments live in the UI, saved with the app's settings -
+        # no config file to edit and nothing that needs a text editor (owner, 13 Dec 13:52)
+        from .envpanel import EnvironmentsPage
+        self.env_page = EnvironmentsPage(settings=QSettings("Zeyad", "Z Code"), parent=None)
+        tabs.addTab(self.env_page, T("Environments | البيئات"))
 
         close = QPushButton("close | إغلاق")
         close.clicked.connect(self.accept)
