@@ -9,7 +9,7 @@ sys.path.insert(0, SRC)
 
 from PyQt5.QtWidgets import QApplication, QMessageBox
 
-from zcode.i18n import install_guards
+from zcode.i18n import T, install_guards
 
 install_guards()
 from zcode.dotnetpanel import DotNetTabs
@@ -88,7 +88,9 @@ def main():
     assert any(x.startswith("az login") for x in ran), "az login goes to the terminal"
     if not d.deploy.isEnabled():
         assert "aka.ms" in d.note.text(), "absent az needs an install hint"
-    assert w.tabs.tabText(0) == "Toolchain | سلسلة الأدوات"
+    # the tab label goes through T() since b6643e46 (settings single-language fix), so it is
+    # one language at a time now; asserting the bilingual literal froze the old behaviour
+    assert w.tabs.tabText(0) == T("Toolchain | سلسلة الأدوات")
     print("smoke_347_dotnet OK")
 
 

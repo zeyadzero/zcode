@@ -6,6 +6,7 @@ confirm that shows the exact command plus the resource, region and estimated
 monthly cost (App Service can bill). Login/credentials stay with the CLIs -
 Z Code never sees or stores them.
 """
+import os
 import shutil
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
@@ -17,7 +18,19 @@ from . import confirm
 
 
 def _have(tool):
-    return shutil.which(tool) is not None
+    if shutil.which(tool) is not None:
+        return True
+    # dotnet-install.sh, Microsoft's own installer, puts the CLI in ~/.dotnet (or $DOTNET_ROOT)
+    # and only adds it to the PATH when the profile line is sourced. Asking the PATH alone told a
+    # machine with a working SDK to go install the SDK it already had, and disabled every button
+    # on this panel (row: false negative, 18 Dec 00:02).
+    if tool == "dotnet":
+        for _p in (os.environ.get("DOTNET_ROOT"), os.path.expanduser("~/.dotnet")):
+            if _p:
+                _exe = os.path.join(_p, "dotnet")
+                if os.path.isfile(_exe) and os.access(_exe, os.X_OK):
+                    return True
+    return False
 
 
 # approximate Linux App Service monthly prices, for the confirm dialog only;
