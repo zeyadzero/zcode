@@ -15,9 +15,9 @@ The available width is taken from the tab widget that owns the bar, never from
 the bar itself: the bar's own width would feed its size hint back into the
 layout and collapse it.
 """
-from PyQt5.QtCore import QRect, QSize, Qt, QTimer
+from PyQt5.QtCore import QRect, QSize, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QFontMetrics
-from PyQt5.QtWidgets import QTabBar, QToolButton
+from PyQt5.QtWidgets import QTabBar, QToolButton, QWidget, QGridLayout, QHBoxLayout
 
 
 class FitTabBar(QTabBar):
@@ -571,3 +571,227 @@ class FitLabelsTabBar(QTabBar):
     def showEvent(self, e):
         super().showEvent(e)
         QTimer.singleShot(0, self.refit)
+
+
+class FitWrapBar(QWidget):
+    """The group strip on one row when the names fit, on two when they do not.
+
+    Row 388 (main, 08:28): eliding is the defect and hiding is worse - a name cut to "Co..."
+    or a group behind an arrow is a group the user cannot find. So the strip wraps: it picks
+    the widest name that still fits in at most two rows (the full name, else the short one),
+    and every group stays on screen with a whole word. The full name is always in the tooltip.
+    """
+
+    currentChanged = pyqtSignal(int)
+
+    def __init__(self, parent=None, pad=22, min_tab=26, max_rows=2):
+        super().__init__(parent)
+        self.pad, self.min_tab, self.max_rows = pad, min_tab, max_rows
+        self.full_provider = None
+        self.short_provider = None
+        self._labels = []
+        self._tips = []
+        self._hidden = set()
+        self._cur = -1
+        self._mode = None
+        self._buttons = []
+        self._grid = QGridLayout(self)
+        self._grid.setContentsMargins(0, 0, 0, 0)
+        self._grid.setSpacing(2)
+        self._base_font = None
+        # tight padding: the twelve group names have to sit on two rows in a 496 px dock, and
+        # the default button padding is what pushes them onto a third row (row 388)
+        self.setStyleSheet("QToolButton#toolGroup { padding: 2px 6px; margin: 0px; }"
+                           " QToolButton#toolGroup:checked { font-weight: bold; }")
+
+    # ---- the QTabBar surface ToolGroups uses -------------------------------------
+    def count(self):
+        return len(self._buttons)
+
+    def addTab(self, text):
+        i = len(self._buttons)
+        b = QToolButton(self)
+        b.setObjectName("toolGroup")
+        b.setAutoRaise(True)
+        b.setCheckable(True)
+        b.setFocusPolicy(Qt.NoFocus)
+        b.setCursor(Qt.PointingHandCursor)
+        b.setText(text)
+        b.clicked.connect(lambda _=False, k=i: self.setCurrentIndex(k))
+        self._buttons.append(b)
+        self._labels.append(text)
+        self._tips.append("")
+        self._relayout()
+        return i
+
+    def removeTab(self, i):
+        if not (0 <= i < len(self._buttons)):
+            return
+        b = self._buttons.pop(i)
+        b.setParent(None)
+        b.deleteLater()
+        del self._labels[i]
+        del self._tips[i]
+        if self._cur >= len(self._buttons):
+            self._cur = len(self._buttons) - 1
+        self._relayout()
+
+    def tabText(self, i):
+        return self._labels[i] if 0 <= i < len(self._labels) else ""
+
+    def setTabText(self, i, t):
+        if 0 <= i < len(self._labels):
+            self._labels[i] = t
+            self._relayout()
+
+    def tabToolTip(self, i):
+        return self._tips[i] if 0 <= i < len(self._tips) else ""
+
+    def setTabToolTip(self, i, t):
+        if 0 <= i < len(self._tips):
+            self._tips[i] = t
+            self._buttons[i].setToolTip(t)
+
+    def setTabVisible(self, i, on):
+        if not (0 <= i < len(self._buttons)):
+            return
+        if on:
+            self._hidden.discard(i)
+        else:
+            self._hidden.add(i)
+        self._relayout()
+
+    def isTabVisible(self, i):
+        return 0 <= i < len(self._buttons) and i not in self._hidden
+
+    def currentIndex(self):
+        return self._cur
+
+    def setCurrentIndex(self, i):
+        if not (0 <= i < len(self._buttons)) or i == self._cur:
+            return
+        self._cur = i
+        for k, b in enumerate(self._buttons):
+            b.setChecked(k == i)
+        self.currentChanged.emit(i)
+
+    def full_text(self, i):
+        if self.full_provider is not None:
+            return self.full_provider(i)
+        t = self.tabText(i)
+        if " | " in t:
+            from .i18n import current_lang, pick
+            return pick(t, current_lang())
+        return t
+
+    def mode(self):
+        return self._mode
+
+    def refit(self):
+        self._relayout()
+
+    def tabAt(self, pos):
+        for i, b in enumerate(self._buttons):
+            if b.isVisible() and b.geometry().contains(pos):
+                return i
+        return -1
+
+    def tabRect(self, i):
+        if 0 <= i < len(self._buttons):
+            return self._buttons[i].geometry()
+        return QRect()
+
+    def wheelEvent(self, e):
+        d = e.angleDelta().y() or e.angleDelta().x()
+        if d:
+            j = self._cur + (1 if d < 0 else -1)
+            if 0 <= j < len(self._buttons):
+                self.setCurrentIndex(j)
+
+    # QTabBar options ToolGroups sets; the wrapper has no use for them
+    def setExpanding(self, *_a, **_k):
+        pass
+
+    def setUsesScrollButtons(self, *_a, **_k):
+        pass
+
+    def setElideMode(self, *_a, **_k):
+        pass
+
+    def setDrawBase(self, *_a, **_k):
+        pass
+
+    # ---- the two-row layout ------------------------------------------------------
+    def _texts(self, mode):
+        out = []
+        for i in range(len(self._buttons)):
+            if mode == "full":
+                out.append(self.full_text(i))
+            else:
+                f = self.full_text(i)
+                out.append(self.short_provider(i, f) if self.short_provider else f)
+        return out
+
+    def _rows_for(self, texts, avail):
+        fm = self.fontMetrics()
+        rows, used = 1, 0
+        for t in texts:
+            w = fm.horizontalAdvance(t.replace("&", "")) + self.pad
+            w = max(w, self.min_tab)
+            if used == 0:
+                used = w
+            elif used + w + 2 <= avail:
+                used += w + 2
+            else:
+                rows += 1
+                used = w
+        return rows
+
+    def _relayout(self):
+        avail = max(80, self.width() - 4)
+        for mode in ("full", "short"):
+            texts = self._texts(mode)
+            for i, b in enumerate(self._buttons):
+                b.setText(texts[i] if i < len(texts) else self.tabText(i))
+                b.setToolTip(self._tips[i] or self.full_text(i))
+            widths = [max(self.min_tab, b.sizeHint().width()) for b in self._buttons]
+            rows, used = 1, 0
+            for w in widths:
+                if not used:
+                    used = w
+                elif used + w + 2 <= avail:
+                    used += w + 2
+                else:
+                    rows += 1
+                    used = w
+            self._mode = mode
+            if rows <= self.max_rows:
+                break
+        # the button's own sizeHint is the width its style needs for the whole label: a width
+        # this code computes itself came out short and the widget elided the name (row 388).
+        while self._grid.count():
+            self._grid.takeAt(0)
+        rows, used, groups = [], 0, []
+        for b, w in zip(self._buttons, widths):
+            if used and used + w + 2 > avail:
+                groups.append(rows)
+                rows, used = [], 0
+            b.setFixedWidth(w)
+            b.setVisible(self._buttons.index(b) not in self._hidden)
+            rows.append(b)
+            used += w + 2
+        groups.append(rows)
+        for r, bs in enumerate(groups):
+            holder = QWidget(self)
+            h = QHBoxLayout(holder)
+            h.setContentsMargins(0, 0, 0, 0)
+            h.setSpacing(2)
+            for b in bs:
+                b.setParent(holder)
+                h.addWidget(b)
+            h.addStretch(1)
+            self._grid.addWidget(holder, r, 0)
+        self.updateGeometry()
+
+    def sizeHint(self):
+        return QSize(max(120, self.width()), max(26, self.height()))

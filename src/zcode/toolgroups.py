@@ -156,7 +156,7 @@ class ToolGroups(QWidget):
         row = QHBoxLayout()
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(0)
-        from .fitbar import FitLabelsTabBar
+        from .fitbar import FitWrapBar as FitLabelsTabBar
         # 3.92.x (Zeyad's screen): every group on one row, no arrows. The name has
         # three sizes and refit() picks the widest that fits (see fitbar.py).
         self.bar = FitLabelsTabBar()
