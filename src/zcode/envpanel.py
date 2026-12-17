@@ -96,6 +96,11 @@ class EnvironmentsPage(QWidget):
         lay.addWidget(self.table, 1)
 
         row2 = QHBoxLayout()
+        # row 301: a stopped machine can be started from the list, with the command its own
+        # program takes - never a made-up one
+        self.start_btn = QPushButton(T("Start this machine | شغّل الجهاز ده"))
+        self.start_btn.setEnabled(False)
+        row2.addWidget(self.start_btn)
         self.use = QPushButton(T("Use this environment | استخدم البيئة دي"))
         self.use.setObjectName("accent")
         row2.addWidget(self.use)
@@ -107,8 +112,11 @@ class EnvironmentsPage(QWidget):
         lay.addWidget(self.status)
 
         self._rows = []
+        self._vm_rows = []
         self._fill()
         self.refresh.clicked.connect(self.rescan)
+        self.start_btn.clicked.connect(self.start_selected)
+        self.table.itemSelectionChanged.connect(self._update_start)
         self.use.clicked.connect(lambda: self.pick(self.table.currentRow()))
 
     # ---- data -------------------------------------------------------------------------
@@ -122,7 +130,7 @@ class EnvironmentsPage(QWidget):
         for v in vms or []:
             state = W.vm_state_name(v.get("state")) if v.get("state") is not None else ""
             rows.append({"kind": "vm", "name": v.get("name", ""),
-                         "label": v.get("name", ""), "state": state})
+                         "label": v.get("name", ""), "state": state, "vm": v})
         for h in hosts or []:
             rows.append({"kind": "ssh", "name": h.get("name", ""), "label": h.get("name", ""),
                          "state": h.get("hostname", "")})
@@ -185,3 +193,28 @@ class EnvironmentsPage(QWidget):
         self.hosts = got["hosts"]
         self.programs = got["programs"]
         self._fill()
+
+    # ---- row 301 ----------------------------------------------------------------------
+    def start_command(self, i):
+        """The command that starts this machine, or nothing when it is not a stopped machine."""
+        if not (0 <= i < len(self._rows)):
+            return []
+        row = self._rows[i]
+        vm = row.get("vm") or {}
+        if row.get("kind") != "vm":
+            return []
+        if vm.get("state") in (2, None):
+            return []
+        return W.start_vm_argv(vm)
+
+    def _update_start(self):
+        self.start_btn.setEnabled(bool(self.start_command(self.table.currentRow())))
+
+    def start_selected(self):
+        argv = self.start_command(self.table.currentRow())
+        if not argv:
+            return False
+        self.status.setText(T("Starting: %s | جاري التشغيل: %s") % " ".join(argv))
+        if os.name == "nt":
+            subprocess.Popen(argv)
+        return True

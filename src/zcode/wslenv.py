@@ -33,6 +33,9 @@ MSG = {
     "no_ssh_hosts": ("No SSH hosts were found in ~/.ssh/config. | مفيش خوادم SSH في ~/.ssh/config."),
     "pick_windows": ("A folder in Windows | مجلد في ويندوز"),
     "pick_wsl": ("A folder inside the distro | مجلد جوه التوزيعة"),
+    "vm_no_route": ("This virtual machine has no address to reach it at, so Z Code cannot run "
+                    "commands in it yet. | الجهاز الوهمي ده مفيش عنوان نوصل بيه، فـZ Code مش قادر "
+                    "يشغّل أوامر جواه لسه."),
 }
 
 _DEB = {"ubuntu", "debian", "kali", "linuxmint", "mint", "pop", "elementary", "raspbian",
@@ -287,9 +290,13 @@ def env_available(env, distros, vms, ssh_hosts):
     if kind == "vm":
         for v in vms or []:
             if v.get("name") == name:
-                if v.get("state") in (2, None):
-                    return True, ""
-                return False, MSG["env_unavailable"]
+                if v.get("state") not in (2, None):
+                    # stopped first: "open it" is the useful thing to say about a machine that
+                    # is off, whatever its address is (row 303)
+                    return False, MSG["env_unavailable"]
+                if not vm_route(env):
+                    return False, MSG["vm_no_route"]
+                return True, ""
         return False, MSG["env_unavailable"]
     if kind == "ssh":
         for h in ssh_hosts or []:
@@ -331,6 +338,9 @@ def exec_argv(env, command):
         user = env.get("user") or ""
         target = "%s@%s" % (user, host) if user else host
         return ["ssh", "-p", str(env.get("port", 22)), target, command]
+    if kind == "vm":
+        route = vm_route(env)
+        return route + [command] if route else []
     if kind == "windows":
         return list(POWERSHELL) + ["-Command", command]
     return []
@@ -435,3 +445,49 @@ def startup_check(found):
     if distros:
         return "ready", ""
     return "no_distro", MSG["no_distro"]
+
+
+# --- one runtime environment, tools installed once (row 290) --------------------------------
+def runtime_environment(found):
+    """The distro Z Code runs in: the default one, else the first real one. Docker Desktop's own
+    distros are never it, and no distro at all is a sentence, not a guess."""
+    found = found or {}
+    distros = [d for d in found.get("distros") or [] if not is_docker_desktop(d.get("name", ""))]
+    for d in distros:
+        if d.get("default"):
+            return d, ""
+    if distros:
+        return distros[0], ""
+    return None, MSG["no_distro"]
+
+
+def installed_tools(settings, distro):
+    """What was already installed into this distro, so it is installed once and reused."""
+    raw = settings.value("env/installed/%s" % distro, "") or ""
+    try:
+        data = json.loads(raw) if isinstance(raw, str) else raw
+    except (ValueError, TypeError):
+        return []
+    return sorted(x for x in data if isinstance(x, str)) if isinstance(data, list) else []
+
+
+def install_once(settings, distro, tools):
+    """The tools that still have to be installed, and the record updated. A second call with the
+    same list returns nothing - the point of a runtime environment is that setup happens once."""
+    have = set(installed_tools(settings, distro))
+    todo = [t for t in (tools or []) if t not in have]
+    if todo:
+        settings.setValue("env/installed/%s" % distro,
+                          json.dumps(sorted(have.union(todo)), ensure_ascii=False))
+    return todo
+
+
+def vm_route(vm):
+    """How to reach a virtual machine: SSH to the address it was given, or nothing at all."""
+    vm = vm or {}
+    host = vm.get("hostname") or vm.get("ip") or ""
+    if not host:
+        return []
+    user = vm.get("user") or ""
+    target = "%s@%s" % (user, host) if user else host
+    return ["ssh", "-p", str(vm.get("port", 22)), target]

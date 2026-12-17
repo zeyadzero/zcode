@@ -57,7 +57,7 @@ check("the unavailable sentence says to open it first",
       "open" in W.MSG["env_unavailable"], W.MSG["env_unavailable"][:50])
 check("the Docker Desktop sentence says its distros cannot be installed into",
       "install" in W.MSG["docker_desktop_note"], W.MSG["docker_desktop_note"][:60])
-check("the messages count is fixed, so a new one has to be added on purpose", len(W.MSG) == 8,
+check("the messages count is fixed, so a new one has to be added on purpose", len(W.MSG) == 9,
       "count %d" % len(W.MSG))
 
 check("the audit ran every check", checked == 10, "checked %d" % checked)
