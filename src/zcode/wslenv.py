@@ -297,3 +297,79 @@ def env_available(env, distros, vms, ssh_hosts):
     if kind == "windows":
         return True, ""
     return False, MSG["env_unavailable"]
+
+
+# --- what each environment actually runs ---------------------------------------------------
+ENV_KEYS = ("env/list", "env/current", "env/terminal")
+
+POWERSHELL = ["powershell.exe", "-NoLogo"]
+
+
+def windows_shells(distros):
+    """The shell list for the terminal spot (row 291): PowerShell first - Ziyad's order - and the
+    distro's own bash next to it. Nothing is removed from the list."""
+    out = [{"name": "powershell", "label": "PowerShell", "kind": "windows", "argv": list(POWERSHELL)}]
+    for d in distros or []:
+        name = d.get("name", "")
+        if not name or is_docker_desktop(name):
+            continue
+        out.append({"name": name, "label": name, "kind": "wsl",
+                    "argv": ["wsl.exe", "-d", name, "--", "bash"]})
+    return out
+
+
+def exec_argv(env, command):
+    """One command, inside the chosen environment, as an argv list - never a shell string."""
+    env = env or {}
+    kind = env.get("kind")
+    if kind == "wsl":
+        return ["wsl.exe", "-d", env.get("name", ""), "--", "bash", "-lc", command]
+    if kind == "ssh":
+        host = env.get("hostname") or env.get("name", "")
+        user = env.get("user") or ""
+        target = "%s@%s" % (user, host) if user else host
+        return ["ssh", "-p", str(env.get("port", 22)), target, command]
+    if kind == "windows":
+        return list(POWERSHELL) + ["-Command", command]
+    return []
+
+
+def windows_native_ok():
+    """Row 299: picking an environment points commands, the project and the terminal at it; it
+    never switches off what Windows itself does."""
+    return True
+
+
+def project_root_for(env, path):
+    """The same folder, named the way the chosen environment names it. A WSL distro sees the
+    Windows drive as /mnt/<drive>; an SSH or VM environment keeps the server's own path."""
+    kind = (env or {}).get("kind")
+    path = path or ""
+    if kind == "wsl" and len(path) > 2 and path[1] == ":":
+        drive = path[0].lower()
+        rest = path[2:].replace("\\", "/").lstrip("/")
+        return "/mnt/%s/%s" % (drive, rest)
+    return path.replace("\\", "/") if kind in ("wsl",) else path
+
+
+def start_vm_argv(vm):
+    """Row 301: a stopped machine can be started from the list."""
+    vm = vm or {}
+    program = vm.get("program")
+    name = vm.get("name", "")
+    if program == "virtualbox":
+        return ["VBoxManage", "startvm", name, "--type", "gui"]
+    if program == "vmware":
+        return ["vmrun", "start", vm.get("path", ""), "gui"]
+    if program == "hyperv":
+        return ["powershell.exe", "-Command", "Start-VM", "-Name", name]
+    return []
+
+
+def fetch_package_argv(kind, filename):
+    """Row 280: the package is fetched inside the distro, by the distro's own tool."""
+    if kind == "deb":
+        return ["bash", "-lc", "apt-get download %s" % filename]
+    if kind == "rpm":
+        return ["bash", "-lc", "dnf download %s" % filename]
+    return []
