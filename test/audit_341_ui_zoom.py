@@ -64,9 +64,27 @@ def settle(ms=400):
 
 
 def measure(w):
-    lbl = w.runbook_panel.state
-    g = w.runbook_panel.grab()
-    return {"pt": lbl.font().pointSizeF(), "h": lbl.height(), "w": g.width(), "h_panel": g.height()}
+    # row 341, re-cut (main, 07:46): the panel's *width* grew only because the ten-button row
+    # asked for width. That row scrolls now (row 389), so width belongs to the dock the user
+    # set. What must grow with the zoom is the text and everything sized from it.
+    rp = w.runbook_panel
+    lbl = rp.state
+    return {"pt": lbl.font().pointSizeF(), "h": lbl.height(),
+            "btn_h": rp.start_btn.height(), "row_h": rp.list.fontMetrics().height(),
+            "tree_h": rp.timeline.fontMetrics().height(), "h_panel": rp.grab().height()}
+
+
+def measure_stable(w, tries=40):
+    """The heights follow the text one layout pass later, so read until two reads agree."""
+    prev = None
+    for _ in range(tries):
+        pump()
+        settle(60)
+        cur = measure(w)
+        if cur == prev:
+            return cur
+        prev = cur
+    return prev
 
 
 w = MW.MainWindow(tempfile.mkdtemp(prefix="zc341p_"))
@@ -74,21 +92,26 @@ w.resize(1300, 860)
 w.show()
 pump()
 settle(500)
-base = measure(w)
+base = measure_stable(w)
 ck(base["pt"] > 0 and base["h"] > 0, "the panel label is measurable before the zoom", str(base))
 
 w.zoom(1)
 pump()
 settle(600)
-big = measure(w)
+big = measure_stable(w)
 ck(big["pt"] > base["pt"], "zoom(1) grows the interface font", "%.1f -> %.1f" % (base["pt"], big["pt"]))
 ck(big["h"] > base["h"], "and the label's height follows the text", "%d -> %d" % (base["h"], big["h"]))
-ck(big["w"] > base["w"], "and the panel itself gets bigger", "%d -> %d" % (base["w"], big["w"]))
+ck(big["btn_h"] > base["btn_h"], "and the action button gets taller with its text",
+   "%d -> %d" % (base["btn_h"], big["btn_h"]))
+ck(big["row_h"] > base["row_h"], "and a row of the runbook list gets taller",
+   "%d -> %d" % (base["row_h"], big["row_h"]))
+ck(big["tree_h"] > base["tree_h"], "and a row of the timeline gets taller",
+   "%d -> %d" % (base["tree_h"], big["tree_h"]))
 
 w.zoom(0)
 pump()
 settle(600)
-back = measure(w)
+back = measure_stable(w)
 ck(back == base, "zoom(0) comes back to exactly the sizes it started with",
    "%s vs %s" % (back, base))
 

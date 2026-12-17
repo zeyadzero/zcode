@@ -117,6 +117,9 @@ def _scrolled(w):
     sa = QScrollArea()
     sa.setWidgetResizable(True)
     sa.setFrameShape(QScrollArea.NoFrame)
+    # row 389 (main, 07:46): at 150% the interface font makes some pages ask for more than the
+    # dock has again. A page that cannot fit must scroll sideways, never be cut off silently.
+    sa.setHorizontalScrollBarPolicy(_Qt.ScrollBarAsNeeded)
     if w is not None:
         sa.setWidget(w)
     sa._zc_inner = w  # direct ref for tests/panels that reach in
@@ -360,6 +363,13 @@ class MainWindow(HubHost, QMainWindow):
             for _tw in inner.findChildren(_QTW):
                 _tw.setSizePolicy(_QSP.Ignored, _tw.sizePolicy().verticalPolicy())
                 _tw.setMinimumWidth(0)
+            # a row of buttons adds its buttons' widths up into the page's floor (Runbook 1007,
+            # Compose 769, Repo architecture 828). When the page still asks for more than a dock
+            # can give, the buttons are allowed to shrink instead of pushing the page wider.
+            from PyQt5.QtWidgets import QPushButton as _QPB, QToolButton as _QTB
+            for _b in inner.findChildren(_QPB) + inner.findChildren(_QTB):
+                _b.setSizePolicy(_QSP.Ignored, _b.sizePolicy().verticalPolicy())
+                _b.setMinimumWidth(28)
         except Exception:
             pass
         real = _scrolled(inner)

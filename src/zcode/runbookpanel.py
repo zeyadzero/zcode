@@ -268,7 +268,19 @@ class RunbookPanel(QWidget):
         row2.addWidget(rb)
         row2.addWidget(rf)
         row2.addWidget(dl)
-        lay.addLayout(row2)
+        # ten action buttons in one row added their widths into this page's floor: the page asked
+        # for 1007px inside a 606px dock and could not be scrolled sideways to the last button.
+        # The row scrolls instead of the page, and the buttons keep the font-sized width they had.
+        _row2w = QWidget()
+        _row2w.setLayout(row2)
+        _row2sa = QScrollArea()
+        _row2sa.setWidgetResizable(True)
+        _row2sa.setFrameShape(QScrollArea.NoFrame)
+        _row2sa.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        _row2sa.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        _row2sa.setWidget(_row2w)
+        _row2sa.setFixedHeight(_row2w.sizeHint().height() + _row2sa.horizontalScrollBar().sizeHint().height())
+        lay.addWidget(_row2sa)
         split = QSplitter(Qt.Vertical)
         self.list = QListWidget()
         self.list.itemDoubleClicked.connect(lambda _i: self.open_selected())
