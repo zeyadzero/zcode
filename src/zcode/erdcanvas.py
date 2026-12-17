@@ -13,7 +13,8 @@ import json
 import os
 
 from PyQt5.QtCore import Qt, QRectF, QPointF
-from PyQt5.QtGui import QColor, QPainter, QPen, QFont, QPolygonF, QImage, QBrush
+from PyQt5.QtGui import (QColor, QPainter, QPen, QFont, QPolygonF, QImage, QBrush,
+                         QFontMetricsF)
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QComboBox,
                              QGraphicsView, QGraphicsScene, QGraphicsItem, QGraphicsTextItem,
                              QFileDialog, QLabel)
@@ -27,6 +28,23 @@ ROW_H = 18
 NOTE_H = 22          # one elided line for the table note
 IDX_H = 15           # one line per index in the indexes block
 BOX_W = 200
+def _label_font(base=None):
+    """The font a relationship label is drawn with (row 433).
+
+    The size and the painting have to come from the same font: measuring with one and drawing
+    with another is how a 40x16 patch ended up under a 124.8x23 text.
+    """
+    f = QFont(base if base is not None else QFont())
+    f.setBold(True)
+    f.setPointSizeF(max(9.0, f.pointSizeF()))
+    return f
+
+
+def _label_box_size(text, base=None):
+    fm = QFontMetricsF(_label_font(base))
+    return fm.horizontalAdvance(text) + 10, fm.height() + 2
+
+
 def _on_accent():
     from .theme import is_dark, ui, _CURRENT, DEFAULT_THEME
     return QColor("#10131C") if is_dark(_CURRENT or DEFAULT_THEME) else QColor("#FFFDF6")
@@ -233,26 +251,79 @@ class Edge(QGraphicsItem):
         a, b = self._ends()
         return QRectF(a, b).normalized().adjusted(-60, -30, 60, 30)
 
-    def label_rect(self):
-        """Where the label goes: the first free point along the line, else the midpoint.
+    def label(self):
+        """The text of the relationship: `col -> ref_col` (row 433)."""
+        return "%s -> %s" % (self.col, self.ref_col)
 
-        Row 433. The line runs from a column of the source table to a column of the target,
-        so its midpoint is often inside a table box; the label is 40x16 with a patch behind
-        it, and over a box it hides the box's own rows.
+    def _label_size(self):
+        """The label's own box, measured from the font that draws it (row 433).
+
+        A fixed 40x16 patch was the bug: `user_id -> id` is 124.8x23 at this font, so the text
+        ran past its patch and covered the table rows underneath (measured 17 Dec 19:29).
+        """
+        sc = self.scene()
+        return _label_box_size(self.label(), sc.font() if sc is not None else None)
+
+    def label_rect(self):
+        """Where the label goes: the middle of the longest free stretch along the line.
+
+        Row 433, owner's rule (17 Dec 19:31): the label belongs in the gap between the two
+        boxes, not on top of a table. The line runs from a row of the source table to a row of
+        the target, so most of it is inside the two boxes; this walks the line and keeps the
+        widest run where the label's whole box covers no table. When nothing is free the
+        least-covering point is used, and the drawing shows the overlap instead of hiding it.
         """
         a, b = self._ends()
+        w, h = self._label_size()
         sc = self.scene()
         boxes = []
         if sc is not None and getattr(sc, "boxes", None):
             boxes = [bx.sceneBoundingRect() for bx in sc.boxes.values()]
-        for t in (0.5, 0.38, 0.62, 0.28, 0.72, 0.18, 0.82):
-            mid = a + (b - a) * t
-            r = QRectF(mid.x() - 20, mid.y() - 8, 40, 16)
-            if not any(r.intersected(bx).width() > 0 and r.intersected(bx).height() > 0
-                       for bx in boxes):
-                return r
-        mid = (a + b) / 2
-        return QRectF(mid.x() - 20, mid.y() - 8, 40, 16)
+
+        def rect_at(t):
+            p = a + (b - a) * t
+            return QRectF(p.x() - w / 2, p.y() - h / 2, w, h)
+
+        def free(r):
+            return not any(r.intersected(bx).width() > 0 and r.intersected(bx).height() > 0
+                           for bx in boxes)
+
+        steps = 200
+        best, run_start = None, None
+        for i in range(steps + 1):
+            t = i / float(steps)
+            if free(rect_at(t)):
+                if run_start is None:
+                    run_start = t
+                if best is None or (t - run_start) > (best[1] - best[0]):
+                    best = (run_start, t)
+            else:
+                run_start = None
+        if best is not None:
+            return rect_at((best[0] + best[1]) / 2.0)
+        # a layout the user dragged can leave a gap narrower than the label. Then the label
+        # steps off the line (above or below it) instead of sitting on a table (row 433).
+        d = b - a
+        n = (d.x() ** 2 + d.y() ** 2) ** 0.5 or 1.0
+        nx, ny = -d.y() / n, d.x() / n
+        for t in (0.5, 0.42, 0.58, 0.3, 0.7, 0.22, 0.78):
+            base = a + (b - a) * t
+            for k in (h / 2 + 6, h + 8, h * 1.6, -(h / 2 + 6), -(h + 8), -(h * 1.6)):
+                q = QPointF(base.x() + nx * k, base.y() + ny * k)
+                r = QRectF(q.x() - w / 2, q.y() - h / 2, w, h)
+                if free(r):
+                    return r
+        best_i, best_area = 0, None
+        for i in range(steps + 1):
+            r = rect_at(i / float(steps))
+            area = 0.0
+            for bx in boxes:
+                inter = r.intersected(bx)
+                if inter.width() > 0 and inter.height() > 0:
+                    area += inter.width() * inter.height()
+            if best_area is None or area < best_area:
+                best_area, best_i = area, i
+        return rect_at(best_i / float(steps))
 
     def fk_is_unique(self):
         """True when the FK column is also the primary key: that relationship is one-to-one."""
@@ -309,14 +380,8 @@ class Edge(QGraphicsItem):
         p2 = QPointF(tip.x() - 10 * ux + 5 * uy, tip.y() - 10 * uy - 5 * ux)
         p.setBrush(pal["hi"])
         p.drawPolygon(QPolygonF([tip, p1, p2]))
-        # label "col → ref_col" at the middle
-        mid = QPointF((a.x() + b.x()) / 2, (a.y() + b.y()) / 2)
-        f = QFont(p.font())
-        f.setPointSizeF(max(7.0, f.pointSizeF() - 1.5))
-        p.setFont(f)
-        label = "%s -> %s" % (self.col, self.ref_col)
         p.setPen(pal["hi"])
-        p.drawText(mid + QPointF(4, -4), label)
+        p.drawText(self.label_rect(), Qt.AlignCenter, self.label())
 
 
 class M2MEdge(QGraphicsItem):
@@ -419,6 +484,15 @@ class ErdScene(QGraphicsScene):
         self.boxes = {}
         self.edges = []
         saved = _load_layouts().get(self.conn_key, {})
+        # row 433: the space between boxes is sized by the relationship labels, not by a
+        # constant. `user_id -> id` is 129.6x23 at this font and the old 80px column gap was
+        # narrower than the label, so every label had to sit on a table.
+        need_w, need_h = 0.0, 0.0
+        for _t, _c, _rt, _rc in self._fks:
+            _w, _h = _label_box_size("%s -> %s" % (_c, _rc), self.font())
+            need_w, need_h = max(need_w, _w), max(need_h, _h)
+        gap_x = max(80, int(need_w) + 20)
+        step_y = max(220, int(need_h) + 20 + 120)
         fk_cols = {}
         for t, c, rt, rc in self._fks:
             fk_cols.setdefault(t, {})[c] = (rt, rc)
@@ -430,7 +504,7 @@ class ErdScene(QGraphicsScene):
             if t in saved:
                 box.setPos(saved[t][0], saved[t][1])
             else:
-                box.setPos(60 + (i % 4) * (BOX_W + 80), 60 + (i // 4) * 220)
+                box.setPos(60 + (i % 4) * (BOX_W + gap_x), 60 + (i // 4) * step_y)
             self.addItem(box)
             self.boxes[t] = box
         for t, c, rt, rc in self._fks:
