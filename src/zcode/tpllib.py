@@ -8,7 +8,7 @@ from the current language only, and Arabic mirrors the layout.
 import os
 import re
 
-from PyQt5.QtCore import Qt
+from PyQt5.QtCore import Qt, QSettings
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QLineEdit, QSizePolicy,
                              QComboBox, QListWidget, QListWidgetItem, QPlainTextEdit, QFrame,
                              QSplitter, QGridLayout, QTabWidget, QFileDialog, QApplication,
@@ -141,6 +141,36 @@ class TemplateLibrary(QWidget):
         self.retranslate()
         self.fill_list()
 
+    # ---------- the list width the user left (row 61a) ----------
+    def _save_tpl_split(self):
+        """Remember the width the user dragged the list to: widen, close, reopen, same width."""
+        try:
+            QSettings("Zeyad", "Z Code").setValue("tpl/listWidth", int(self.list.width()))
+        except Exception:
+            pass
+
+    def _restore_tpl_split(self):
+        if getattr(self, "_tpl_split_done", False):
+            return
+        self._tpl_split_done = True
+        try:
+            w = QSettings("Zeyad", "Z Code").value("tpl/listWidth")
+            if w:
+                w = int(w)
+                sp = self._tpl_sp
+                total = sp.width() or (w + 600)
+                sp.setSizes([w, max(1, total - w)])
+        except Exception:
+            pass
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        self._restore_tpl_split()
+
+    def hideEvent(self, e):
+        self._save_tpl_split()
+        super().hideEvent(e)
+
     # ---------- templates page ----------
     def _tpl_page(self):
         w = QWidget()
@@ -148,11 +178,16 @@ class TemplateLibrary(QWidget):
         lay.setContentsMargins(12, 10, 12, 12)
         sp = QSplitter(Qt.Horizontal)
         sp.setChildrenCollapsible(False)
+        self._tpl_sp = sp
+        sp.splitterMoved.connect(lambda *_: self._save_tpl_split())
         self.list = QListWidget()
         self.list.setObjectName("tlList")
         self.list._i18n_items = {}   # item text is data, never a translated pair
         self.list.setProperty("i18n_data", True)
-        self.list.setMinimumWidth(230)
+        # row 61a: at 230px 38 of the 89 names were cut (11 at 280px). The elide is the
+        # intended behaviour and the tooltip carries the whole name; the floor moves to 264
+        # so the default list already shows the common names whole.
+        self.list.setMinimumWidth(264)
         self.list.setMaximumWidth(340)
         self.list.currentRowChanged.connect(lambda _r: self.show_tpl())
         sp.addWidget(self.list)
