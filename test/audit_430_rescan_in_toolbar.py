@@ -9,7 +9,7 @@ import os, sys, tempfile
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 
-from PyQt5.QtWidgets import QApplication, QToolBar, QPushButton
+from PyQt5.QtWidgets import QApplication, QToolBar, QPushButton, QToolButton
 app = QApplication.instance() or QApplication([])
 from zcode.todopanel import TodoPanel
 
@@ -27,6 +27,9 @@ check("the panel has a toolbar", len(bars) >= 1, "found %d" % len(bars))
 acts = []
 for b in bars:
     acts += [a.text() for a in b.actions()]
+    for tb in b.findChildren(QToolButton):
+        if tb.defaultAction() is not None:
+            acts.append(tb.defaultAction().text())
 check("the rescan action is in the toolbar", any("مسح" in t or "rescan" in t.lower() for t in acts), "actions=%r" % acts)
 check("no rescan button floats next to the count", not [b for b in p.findChildren(QPushButton) if "مسح" in b.text()],
       "buttons=%r" % [b.text() for b in p.findChildren(QPushButton)])

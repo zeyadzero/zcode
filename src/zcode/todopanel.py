@@ -2,7 +2,7 @@
 import os
 import re
 from PyQt5.QtWidgets import (QApplication, QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QTreeWidget,
-                                QTreeWidgetItem, QLabel, QToolBar, QAction)
+                                QTreeWidgetItem, QLabel, QToolBar, QAction, QSizePolicy, QToolButton)
 from PyQt5.QtCore import Qt, QThread, pyqtSignal
 from .i18n import T, set_textT
 
@@ -68,12 +68,22 @@ class TodoPanel(QWidget):
         # it (owner, 17 Dec 13:34). The count label keeps a row of its own.
         bar = QToolBar()
         bar.setObjectName("todoBar")
+        bar.setStyleSheet("QToolBar{background:transparent;border:none;}")
         bar.setMovable(False)
         bar.setFloatable(False)
         self.act_rescan = QAction("مسح المشروع | rescan", self)
         self.act_rescan.setObjectName("todoRescan")
         self.act_rescan.triggered.connect(self.scan)
-        bar.addAction(self.act_rescan)
+        # a compact tool button, not a stretched bar-wide box (the app stylesheet stretches a
+        # lone toolbar action across the row, which read as a banner over the content)
+        _btn = QToolButton()
+        _btn.setDefaultAction(self.act_rescan)
+        _btn.setToolButtonStyle(Qt.ToolButtonTextOnly)
+        _btn.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        bar.addWidget(_btn)
+        _sp = QWidget()
+        _sp.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        bar.addWidget(_sp)
         lay.addWidget(bar)
         self.count = QLabel("")
         self.count.setContentsMargins(6, 0, 6, 0)

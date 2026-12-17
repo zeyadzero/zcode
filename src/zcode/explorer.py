@@ -16,6 +16,21 @@ from .ztrash import TRASH_ROOT
 from . import confirm
 
 
+def short_home(path):
+    """Show the home directory as `~` (row 429).
+
+    `/home/<account>/projects/demo` names the machine's account and reads like nobody's
+    editor; `~/projects/demo` says the same thing to the user. A path outside the home
+    directory is returned unchanged.
+    """
+    if not path:
+        return path
+    home = os.path.expanduser("~")
+    if home and home != "/" and (path == home or path.startswith(home + os.sep)):
+        return "~" + path[len(home):]
+    return path
+
+
 class _PathEdit(QLineEdit):
     """The path box: the head of a long path is never cut without a mark (row 263).
 
@@ -41,8 +56,11 @@ class _PathEdit(QLineEdit):
             self._apply()
 
     def _apply(self):
+        # Row 429: the box shows the home directory as `~` before eliding, so a project under
+        # home reads "~/projects/demo" instead of a clipped "ome/sandbox/projects/demo".
         fm = self.fontMetrics()
-        super().setText(fm.elidedText(self._full, Qt.ElideMiddle, max(40, self.width())))
+        shown = short_home(self._full)
+        super().setText(fm.elidedText(shown, Qt.ElideMiddle, max(40, self.width())))
 
     def resizeEvent(self, e):
         super().resizeEvent(e)

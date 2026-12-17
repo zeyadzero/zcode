@@ -14,7 +14,7 @@ from PyQt5.QtWidgets import (QMainWindow, QTabWidget, QSplitter, QDockWidget,
                              QListWidget, QListWidgetItem, QPushButton, QFrame)
 from .editor import CodeEditor
 from .lspclient import LSPClient
-from .explorer import FileExplorer
+from .explorer import short_home, FileExplorer
 from .terminal import TerminalTabs
 from .scrolltabs import ScrollTabs, LooseTabs
 from .panels import DockerPanel, ComposePanel, K8sPanel, SSHPanel, AWSPanel, ToolsPanel
@@ -345,21 +345,6 @@ def _ui_base_font():
     if _UI_BASE_FONT is None:
         _UI_BASE_FONT = QFont(QApplication.font())
     return _UI_BASE_FONT
-
-
-def short_home(path):
-    """Row 429: the status bar shows the home directory as `~`, the way an editor does.
-
-    The full path (`/home/<account>/...`) names the machine's account and is what a person
-    sees in every screenshot; `~/projects/demo/main.py` says the same thing to the user.
-    A path outside the home directory is returned unchanged.
-    """
-    if not path:
-        return path
-    home = os.path.expanduser("~")
-    if home and home != "/" and (path == home or path.startswith(home + os.sep)):
-        return "~" + path[len(home):]
-    return path
 
 
 class MainWindow(HubHost, QMainWindow):
