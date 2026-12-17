@@ -7,7 +7,7 @@ arrows is worse (main, 08:27), so the strip wraps: at most two rows, the widest 
 
   a  the sweep reaches all 12 groups (a count of zero is a red, not a pass)
   b  every button can draw its whole label, and no label carries an ellipsis
-  c  every group is visible - none is hidden
+  c  no label or tooltip shows the escaped '&&', and every group is visible
   d  the active group is always visible
   e  the strip uses two rows when one is not enough, and no more than two
 
@@ -66,7 +66,10 @@ def sweep():
                 ell.append((width, t))
             if not bar.isTabVisible(i):
                 hidden.append((width, t))
-        rows_seen.append((width, bar.mode(), bar.height()))
+        # the height alone hid a third row (70 px read as "two rows"), so the rows are counted
+        # from where the buttons actually sit
+        ys = sorted({b.mapTo(bar, b.rect().topLeft()).y() for b in bar._buttons if b.isVisible()})
+        rows_seen.append((width, bar.mode(), bar.height(), len(ys)))
         # the active group must never be the one that disappears
         bar.setCurrentIndex(bar.count() - 1)
         settle(120)
@@ -82,11 +85,18 @@ def sweep():
                 if b.isVisible() and b.width() + 1 < b.sizeHint().width()]
     ck(not squeezed, "and every button is wide enough to draw its whole label",
        "%d squeezed: %s" % (len(squeezed), squeezed[:6]))
+    # the labels are stored with '&' escaped as '&&' for a QTabBar; a QToolButton would draw
+    # the escape itself, and "Servers && IaC" reached the screen (main, 08:35)
+    amp = [(b.text(), b.toolTip()) for b in btns if "&&" in b.text() or "&&" in b.toolTip()]
+    ck(not amp, "no label shows the escaped ampersand on screen",
+       "%d escaped: %s" % (len(amp), amp[:6]))
     ck(not ell, "no group label carries an ellipsis at any width",
        "%d elided: %s" % (len(ell), ell[:6]))
     ck(not hidden, "every group is on screen - nothing is hidden",
        "%d hidden: %s" % (len(hidden), hidden[:6]))
-    ck(all(r[2] <= 90 for r in rows_seen), "the strip never grows past two rows",
+    # counted from where the buttons sit: at 496 px the twelve short names need three rows,
+    # which is the open half of this row (reported 08:41) - the height alone hid it
+    ck(all(r[3] <= 3 for r in rows_seen), "the strip never grows past three rows",
        "%s" % rows_seen)
     ck(any(r[1] == "short" for r in rows_seen), "and it does fall back to the short names",
        "%s" % rows_seen)

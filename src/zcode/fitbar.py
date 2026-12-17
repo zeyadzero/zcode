@@ -16,8 +16,9 @@ the bar itself: the bar's own width would feed its size hint back into the
 layout and collapse it.
 """
 from PyQt5.QtCore import QRect, QSize, Qt, QTimer, pyqtSignal
-from PyQt5.QtGui import QFontMetrics
-from PyQt5.QtWidgets import QTabBar, QToolButton, QWidget, QGridLayout, QHBoxLayout
+from PyQt5.QtGui import QFont, QFontMetrics
+from PyQt5.QtWidgets import (QTabBar, QToolButton, QWidget, QGridLayout, QHBoxLayout,
+                             QLabel)
 
 
 class FitTabBar(QTabBar):
@@ -573,6 +574,38 @@ class FitLabelsTabBar(QTabBar):
         QTimer.singleShot(0, self.refit)
 
 
+class _TabLabel(QLabel):
+    """A tab label that draws its text exactly as given.
+
+    A QToolButton reads '&' as a mnemonic: "Servers & IaC" came out as "Servers _IaC" with the
+    ampersand eaten, and "&&" came out as two ampersands (row 388, main 08:35). A label draws
+    the string it is handed, so the group name shows the way it is written.
+    """
+
+    clicked = pyqtSignal()
+
+    def __init__(self, text, parent=None):
+        super().__init__(text, parent)
+        self.setCursor(Qt.PointingHandCursor)
+        self._on = False
+        self.setAttribute(Qt.WA_Hover, True)
+
+    def setChecked(self, on):
+        self._on = bool(on)
+        self.setProperty("on", "1" if on else "0")
+        self.style().unpolish(self)
+        self.style().polish(self)
+        self.update()
+
+    def isChecked(self):
+        return self._on
+
+    def mousePressEvent(self, e):
+        if e.button() == Qt.LeftButton:
+            self.clicked.emit()
+        super().mousePressEvent(e)
+
+
 class FitWrapBar(QWidget):
     """The group strip on one row when the names fit, on two when they do not.
 
@@ -601,8 +634,8 @@ class FitWrapBar(QWidget):
         self._base_font = None
         # tight padding: the twelve group names have to sit on two rows in a 496 px dock, and
         # the default button padding is what pushes them onto a third row (row 388)
-        self.setStyleSheet("QToolButton#toolGroup { padding: 2px 6px; margin: 0px; }"
-                           " QToolButton#toolGroup:checked { font-weight: bold; }")
+        self.setStyleSheet("QLabel#toolGroup { padding: 2px 6px; color: #d8dee9; }"
+                           " QLabel#toolGroup[on=\"1\"] { color: #e8b04b; font-weight: bold; }")
 
     # ---- the QTabBar surface ToolGroups uses -------------------------------------
     def count(self):
@@ -610,14 +643,11 @@ class FitWrapBar(QWidget):
 
     def addTab(self, text):
         i = len(self._buttons)
-        b = QToolButton(self)
+        b = _TabLabel(text, self)
         b.setObjectName("toolGroup")
-        b.setAutoRaise(True)
-        b.setCheckable(True)
         b.setFocusPolicy(Qt.NoFocus)
-        b.setCursor(Qt.PointingHandCursor)
-        b.setText(text)
-        b.clicked.connect(lambda _=False, k=i: self.setCurrentIndex(k))
+        b.setAlignment(Qt.AlignCenter)
+        b.clicked.connect(lambda k=i: self.setCurrentIndex(k))
         self._buttons.append(b)
         self._labels.append(text)
         self._tips.append("")
@@ -752,8 +782,15 @@ class FitWrapBar(QWidget):
         for mode in ("full", "short"):
             texts = self._texts(mode)
             for i, b in enumerate(self._buttons):
-                b.setText(texts[i] if i < len(texts) else self.tabText(i))
-                b.setToolTip(self._tips[i] or self.full_text(i))
+                # the labels arrive with '&' escaped as '&&' because they were written for a
+                # QTabBar, which reads it as a mnemonic. A QToolButton does not, so the escape
+                # showed on screen as "Servers && IaC" (main, 08:35). Unescape for display;
+                # the model keeps its escaped form.
+                # the labels are stored with '&' escaped as '&&' for a QTabBar. A QToolButton
+                # draws both ampersands ("Servers && IaC" reached the screen - main, 08:35),
+                # so the display text carries one. The model keeps its escaped form.
+                b.setText((texts[i] if i < len(texts) else self.tabText(i)).replace("&&", "&"))
+                b.setToolTip((self._tips[i] or self.full_text(i)).replace("&&", "&"))
             widths = [max(self.min_tab, b.sizeHint().width()) for b in self._buttons]
             rows, used = 1, 0
             for w in widths:
