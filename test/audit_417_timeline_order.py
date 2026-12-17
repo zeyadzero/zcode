@@ -1,0 +1,93 @@
+"""Row 417: the runbook timeline shows step 1 above step 2, and nothing can re-sort it.
+
+Row 417 came from two frames on 3.92.53 / 7f821a0a: the timeline showed `# 2  df -h /`
+above `# 1  uname -a`, and the player under it said "step 2 of 2". The session log was in the
+right order (`uname` t=1797440494.1, `df` t=1797440495.6), sorting was off, and the header's
+sort indicator was still on Descending - a tree that was sorted once and kept the arrow. The
+timeline numbers each row by its position, so any sort makes the number lie about the order.
+
+  a  three steps are listed as 1, 2, 3, in the order they were recorded
+  b  asking the tree to sort descending on the # column does not move a row
+  c  the header carries no Descending indicator after a fill
+  d  the rows themselves are the recorded commands, in order, so a re-order would be visible
+
+    xvfb-run -a python3 test/audit_417_timeline_order.py
+"""
+import json
+import os
+import sys
+import tempfile
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ["HOME"] = tempfile.mkdtemp(prefix="zc_417_")
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
+
+from PyQt5.QtCore import Qt                                        # noqa: E402
+from PyQt5.QtWidgets import QApplication, QVBoxLayout, QWidget     # noqa: E402
+
+app = QApplication([])
+from zcode import zrunbook, runbookpanel                           # noqa: E402
+
+bad = 0
+n = 0
+
+
+def ck(ok, what, detail=""):
+    global bad, n
+    n += 1
+    print(("PASS " if ok else "FAIL ") + what + ("  " + detail if detail else ""))
+    if not ok:
+        bad += 1
+
+
+def pump(k=8):
+    for _ in range(k):
+        app.processEvents()
+
+
+CMDS = ["uname -a", "df -h /", "docker ps"]
+os.makedirs(zrunbook.SESSIONS, exist_ok=True)
+log = os.path.join(zrunbook.SESSIONS, "20261217-0417.jsonl")
+t0 = time.time()
+with open(log, "w", encoding="utf-8") as f:
+    for i, c in enumerate(CMDS, 1):
+        f.write(json.dumps({"t": t0 + i, "exit": 0, "cwd": "/home/zeyad", "cmd": c}) + "\n")
+
+host = QWidget()
+lay = QVBoxLayout(host)
+pan = runbookpanel.RunbookPanel(lambda: None, lambda p: None)
+lay.addWidget(pan)
+host.resize(1300, 800)
+host.show()
+pump()
+pan.list.setCurrentRow(0)
+pump()
+
+tl = pan.timeline
+ck(tl.topLevelItemCount() == len(CMDS), "the timeline holds the recorded steps",
+   "%d rows for %d steps" % (tl.topLevelItemCount(), len(CMDS)))
+
+nums = [tl.topLevelItem(i).text(0) for i in range(tl.topLevelItemCount())]
+ck(nums == ["1", "2", "3"], "the steps are numbered 1, 2, 3 from the top down", str(nums))
+
+heads = [tl.topLevelItem(i).text(1) for i in range(tl.topLevelItemCount())]
+ck(all(CMDS[i] in heads[i] for i in range(len(CMDS))),
+   "and each row is the command recorded at that position", str(heads))
+
+ck(tl.header().sortIndicatorOrder() != Qt.DescendingOrder or tl.header().sortIndicatorSection() < 0,
+   "the header carries no Descending indicator after a fill",
+   "section %d order %d" % (tl.header().sortIndicatorSection(), tl.header().sortIndicatorOrder()))
+
+# the move that produced the frames: a descending sort on the number column
+tl.sortItems(0, Qt.DescendingOrder)
+pump()
+nums2 = [tl.topLevelItem(i).text(0) for i in range(tl.topLevelItemCount())]
+ck(nums2 == ["1", "2", "3"], "a descending sort on the # column does not move a row", str(nums2))
+ck(nums2[0] == "1" and CMDS[0] in tl.topLevelItem(0).text(1),
+   "step 1 stays on top, so the number and the player agree")
+
+host.close()
+print("\n%d checks, %d failed" % (n, bad))
+sys.exit(1 if bad else 0)

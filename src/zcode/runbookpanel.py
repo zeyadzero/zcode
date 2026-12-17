@@ -59,6 +59,22 @@ def refusal_reason(shells):
     return ("every terminal tab is busy or holds unsent input | كل تابات الطرفية مشغولة ببرنامج أو بها كتابة غير مرسلة")
 
 
+class _OrderedTree(QTreeWidget):
+    """A tree filled in a logical order that no click and no stale indicator can re-sort (417).
+
+    The runbook timeline numbers each row by its position, so any sort makes the number
+    disagree with the list: step 2 shows above step 1 while the player says "step 2 of 2".
+    Qt keeps a header's sort indicator across a disable, and a tree sorted once stays sorted,
+    so the guard lives here rather than at every call site.
+    """
+
+    def sortItems(self, *a, **k):
+        return
+
+    def sortByColumn(self, *a, **k):
+        return
+
+
 class RunbookPanel(QWidget):
     def __init__(self, get_terminal, open_file, focus_terminal=None, show_preview=None, parent=None):
         super().__init__(parent)
@@ -158,7 +174,7 @@ class RunbookPanel(QWidget):
         self.list.currentItemChanged.connect(lambda *_: self.show_timeline())
         split.addWidget(self.list)
         # the timeline: every recorded step, in order, with what it did
-        self.timeline = QTreeWidget()
+        self.timeline = _OrderedTree()
         self.timeline.setColumnCount(3)
         # the pair, not T(): the header must follow a later language switch
         self.timeline.setHeaderLabels(["#", "step | الخطوة", "what it did | ما فعلته"])
@@ -421,6 +437,12 @@ class RunbookPanel(QWidget):
                         top.addChild(QTreeWidgetItem(["", "", line[:160]]))
             if r.get("cwd"):
                 top.addChild(QTreeWidgetItem(["", "", T("في %s | in %s" % (r.get("cwd"), r.get("cwd")))]))
+        # a stale Descending indicator on the # column is what row 417 was filed from: the
+        # order is insertion order, so the arrow must not claim anything else
+        try:
+            self.timeline.header().setSortIndicator(-1, Qt.AscendingOrder)
+        except Exception:
+            pass
         self.timeline.expandToDepth(0)
 
     def showEvent(self, ev):
