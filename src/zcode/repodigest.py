@@ -10,8 +10,10 @@ import shutil
 import subprocess
 import tempfile
 
-from PyQt5.QtCore import QThread, pyqtSignal
+from PyQt5.QtCore import QThread, pyqtSignal, Qt
+from PyQt5.QtGui import QTextBlockFormat, QTextCursor, QTextOption
 from PyQt5.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QSpinBox, QProgressBar,
+                             QTextEdit, QFrame,
                              QPlainTextEdit, QPushButton, QVBoxLayout, QWidget)
 
 from .i18n import T, set_textT
@@ -230,6 +232,48 @@ def build_digest(root, name=None, exclude=None, max_file=None, max_total=None):
                  "skipped_names": [rel for rel, _why in skipped[:12]]}
 
 
+class StatsBox(QTextEdit):
+    """The stats line under the digest.
+
+    Row 431 (measured 17 Dec 18:31): the QLabel drew its lines 22px apart while the font itself is
+    23px tall, so a long list of file names came out as lines touching. A QLabel has no line
+    height to set, so this is a read-only text box dressed as a label: no frame, no caret, no
+    scrollbar, transparent, and exactly as tall as its text.
+    """
+    LINE_PERCENT = 130
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setReadOnly(True)
+        self.setFrameShape(QFrame.NoFrame)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.setFocusPolicy(Qt.NoFocus)
+        self.setStyleSheet("background: transparent; border: none;")
+        self.setWordWrapMode(QTextOption.WrapAtWordBoundaryOrAnywhere)
+        self.document().setDocumentMargin(0)
+
+    def setText(self, text):
+        super().setText(text)
+        bf = QTextBlockFormat()
+        bf.setLineHeight(self.LINE_PERCENT, QTextBlockFormat.ProportionalHeight)
+        cur = self.textCursor()
+        cur.select(QTextCursor.Document)
+        cur.mergeBlockFormat(bf)
+        self._fit()
+
+    def _fit(self):
+        w = self.viewport().width() or self.width()
+        if w > 0:
+            self.document().setTextWidth(w)
+        h = self.document().documentLayout().documentSize().height()
+        self.setFixedHeight(int(h) + 1)
+
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        self._fit()
+
+
 class _Bg(QThread):
     done = pyqtSignal(object, object)
 
@@ -301,9 +345,9 @@ class RepoDigest(QWidget):
         self.out.setReadOnly(True)
         self.out.setPlaceholderText("الدايجست بيظهر هنا | the digest appears here")
         lay.addWidget(self.out, 1)
-        self.status = QLabel("")
+        self.status = StatsBox()
         self.status.setObjectName("hint")
-        self.status.setWordWrap(True)
+        # StatsBox already wraps (row 431)
         lay.addWidget(self.status)
         set_textT(self.status, "لا يوجد دايجست بعد | no digest yet")
 
