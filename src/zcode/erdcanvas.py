@@ -357,7 +357,26 @@ class Edge(QGraphicsItem):
             else:
                 run_start = None
         if best is not None:
-            return rect_at((best[0] + best[1]) / 2.0)
+            # Row 441: the label used to sit ON the line, so its own patch hid the line and the
+            # relationship read as text. Try beside the line first (perpendicular offset), and
+            # only sit on the line when nothing beside it is free.
+            t = (best[0] + best[1]) / 2.0
+            if os.environ.get("ZC441_NOPATCH"):   # the label as it was: on the line, patch over it
+                return rect_at(t)
+            p0 = a + (b - a) * t
+            d = b - a
+            n = (d.x() ** 2 + d.y() ** 2) ** 0.5 or 1.0
+            nx, ny = -d.y() / n, d.x() / n
+            # the rect is axis-aligned, so on a diagonal line its corners come closer to the
+            # line than h/2: the clearance has to be the rect's own extent along the
+            # perpendicular, or the line clips a corner (measured: 6 of 201 samples inside).
+            clear = (w / 2.0) * abs(nx) + (h / 2.0) * abs(ny) + 5
+            for k in (clear, -clear, clear + h, -(clear + h)):
+                q = QPointF(p0.x() + nx * k, p0.y() + ny * k)
+                r = QRectF(q.x() - w / 2, q.y() - h / 2, w, h)
+                if free(r):
+                    return r
+            return rect_at(t)
         # a layout the user dragged can leave a gap narrower than the label. Then the label
         # steps off the line (above or below it) instead of sitting on a table (row 433).
         d = b - a
