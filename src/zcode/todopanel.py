@@ -76,7 +76,10 @@ class TodoPanel(QWidget):
         hint.setObjectName("hint")
         lay.addWidget(hint)
         self.tree = QTreeWidget()
-        self.tree.setHeaderLabels(["Tag | الوسم", "File:Ln | ملف:سطر", "Text | النص"])
+        # Row 428: the number comes first and the column is widened to its contents. In an RTL
+        # window Qt elides the TAIL of a cell, and the tail was the line number - the one value
+        # this column exists for (the 17 Dec 13:23 frame showed "...README.md" for line 26).
+        self.tree.setHeaderLabels(["Tag | الوسم", "Ln · File | سطر · ملف", "Text | النص"])
         self.tree.setColumnWidth(0, 60)
         self.tree.itemDoubleClicked.connect(self._jump)
         lay.addWidget(self.tree, 1)
@@ -131,10 +134,17 @@ class TodoPanel(QWidget):
         root = self._root
         self.tree.clear()
         for fp, ln, tag, text in hits:
-            it = QTreeWidgetItem([tag, "%s:%d" % (os.path.relpath(fp, root), ln), text[:140]])
+            it = QTreeWidgetItem([tag, "%d · %s" % (ln, os.path.relpath(fp, root)), text[:140]])
             it.setData(0, Qt.UserRole, (fp, ln))
             self.tree.addTopLevelItem(it)
         if hits:
+            # Row 428: fit the column to what it paints, header included. A fixed 104px column
+            # elided "README.md:26" (needs 133px) and its own header (needs 146px).
+            fm = self.tree.fontMetrics()
+            need = fm.horizontalAdvance(self.tree.headerItem().text(1))
+            for i in range(self.tree.topLevelItemCount()):
+                need = max(need, fm.horizontalAdvance(self.tree.topLevelItem(i).text(1)))
+            self.tree.setColumnWidth(1, max(self.tree.columnWidth(1), need + 16))
             set_textT(self.count, "%d notes | الملاحظات: %d" % (len(hits), len(hits)))
         else:
             set_textT(self.count,
