@@ -373,3 +373,19 @@ def fetch_package_argv(kind, filename):
     if kind == "rpm":
         return ["bash", "-lc", "dnf download %s" % filename]
     return []
+
+
+def shell_argv(env):
+    """The interactive shell for an environment - the argv a terminal tab runs."""
+    env = env or {}
+    kind = env.get("kind")
+    if kind == "wsl":
+        return ["wsl.exe", "-d", env.get("name", ""), "--", "bash"]
+    if kind == "ssh":
+        host = env.get("hostname") or env.get("name", "")
+        user = env.get("user") or ""
+        target = "%s@%s" % (user, host) if user else host
+        return ["ssh", "-p", str(env.get("port", 22)), target]
+    if kind == "windows":
+        return ["powershell.exe", "-NoLogo"]
+    return []

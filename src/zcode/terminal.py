@@ -295,6 +295,13 @@ class PtyTerminal(QWidget):
 
     # ---------- process ----------
     def _argv_env(self):
+        # Rows 282/291: a tab tied to an environment runs that environment's own argv
+        # (wsl.exe -d <distro> -- bash, ssh -p ... , powershell.exe), not the local shell.
+        if getattr(self, "argv_override", None):
+            env = dict(os.environ, TERM="xterm-256color", COLORTERM="truecolor")
+            env.pop("SSH_ASKPASS", None)
+            env["SSH_ASKPASS_REQUIRE"] = "never"
+            return list(self.argv_override), env
         env = dict(os.environ, TERM="xterm-256color", COLORTERM="truecolor")
         # interactive tabs never inherit askpass plumbing (zeroshell 1.20.9 leak class);
         # the SFTP/remote-workspace helpers manage that on their own subprocesses only
@@ -1204,10 +1211,35 @@ class TerminalTabs(QWidget):
         t = self.current()
         return t.view if t else None
 
+    def use_environment(self, env):
+        """Rows 282/291: the chosen environment becomes an entry in the shell list. Nothing is
+        removed, and an environment with no route to a shell is refused instead of added."""
+        from .wslenv import shell_argv
+        argv = shell_argv(env)
+        if not argv:
+            return False
+        key = "%s:%s" % (env.get("kind", ""), env.get("name", ""))
+        for i in range(self.shell_box.count()):
+            data = self.shell_box.itemData(i)
+            if isinstance(data, dict) and data.get("env") == key:
+                self.shell_box.setCurrentIndex(i)
+                return True
+        self.shell_box.addItem(env.get("label") or env.get("name", key), {"env": key})
+        self.shell_box.setCurrentIndex(self.shell_box.count() - 1)
+        return True
+
     def new_tab(self, shell=None):
         name = shell or self.shell_box.currentText()
+        data = self.shell_box.currentData() if shell is None else None
         path = self.shell_box.currentData() if shell is None else dict(available_shells()).get(shell, "/bin/sh")
-        t = PtyTerminal(self.cwd, name, path, self.theme)
+        if isinstance(data, dict) and data.get("env"):
+            from .wslenv import shell_argv
+            kind, _, env_name = data["env"].partition(":")
+            argv = shell_argv({"kind": kind, "name": env_name})
+            t = PtyTerminal(self.cwd, name, argv[0] if argv else "/bin/sh", self.theme)
+            t.argv_override = argv
+        else:
+            t = PtyTerminal(self.cwd, name, path, self.theme)
         idx = self.tabs.addTab(t, name)
         self.tabs.setCurrentIndex(idx)
         if self._rb_hook:
