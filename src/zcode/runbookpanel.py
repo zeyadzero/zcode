@@ -5,7 +5,7 @@ import json
 import os
 import sys
 import time
-from PyQt5.QtCore import Qt, QUrl, QSettings, QObject, QTimer
+from PyQt5.QtCore import Qt, QUrl, QSettings, QObject, QTimer, QEvent
 from PyQt5.QtGui import QDesktopServices
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QScrollArea,
                              QPushButton, QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QFileDialog,
@@ -58,6 +58,31 @@ def refusal_reason(shells):
                 "a bash tab | التسجيل بيدعم sh/bash/zsh/fish — التاب شغّال %s؛ بدّل الشِل أو افتح تاب bash"
                 % ("/".join(bad), "/".join(bad)))
     return ("every terminal tab is busy or holds unsent input | كل تابات الطرفية مشغولة ببرنامج أو بها كتابة غير مرسلة")
+
+
+class _PaintOnce(QObject):
+    """Row 418: the guard has to look after the first paint, not after singleShot(0).
+
+    The guide's event table put the flip at the first Paint event on the tree, after ten events
+    that all still showed the right order - so a check queued with singleShot(0) ran before the
+    thing that moves the rows and always found the order correct. This waits for the paint, then
+    checks once and removes itself.
+    """
+
+    def __init__(self, tree, fn):
+        super().__init__(tree)
+        self._tree = tree
+        self._fn = fn
+        tree.viewport().installEventFilter(self)
+
+    def eventFilter(self, obj, ev):
+        if ev.type() == QEvent.Paint:
+            self._tree.viewport().removeEventFilter(self)
+            try:
+                self._fn()
+            except Exception:
+                pass
+        return False
 
 
 class _OrderSpy(QObject):
@@ -562,7 +587,7 @@ class RunbookPanel(QWidget):
             self._want_order = [it.text(0) for it in tops]
             self.timeline.clear()
             self.timeline.addTopLevelItems(tops)
-            QTimer.singleShot(0, self._assert_order)
+            self._paint_guard = _PaintOnce(self.timeline, self._assert_order)
         # a stale Descending indicator on the # column is what row 417 was filed from: the
         # order is insertion order, so the arrow must not claim anything else
         try:
