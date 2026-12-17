@@ -74,6 +74,8 @@ checked = len(cwd_texts)
 check("every step showed its working directory", checked == 2, "checked=%d texts=%r" % (checked, cwd_texts))
 check("the home directory shows as ~", all("~/projects/demo/MyApp" in t for t in cwd_texts),
       "texts=%r" % (cwd_texts,))
+check("the path is isolated so RTL cannot flip it", all("\u200e" in t and t.endswith("\u200e")
+      for t in cwd_texts), "texts=%r" % (cwd_texts,))
 check("the shooting account name is gone from the step rows",
       not any(home in t for t in cwd_texts), "texts=%r" % (cwd_texts,))
 
@@ -92,6 +94,6 @@ check("the runbook panel uses the same short_home as the rest of the window",
       "panel has %r" % (getattr(runbookpanel, "short_home", None),))
 
 print()
-print("%d checks, %d failed" % (9, len(fails)))
+print("%d checks, %d failed" % (10, len(fails)))
 print("RESULT: " + ("PASS" if not fails else "FAIL (%d)" % len(fails)))
 sys.exit(0 if not fails else 1)

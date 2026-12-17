@@ -631,7 +631,10 @@ class RunbookPanel(QWidget):
             if r.get("cwd"):
                 # row 432: a runbook gets shared, so the step shows `~/projects/demo/MyApp`
                 # instead of the machine-specific absolute home path
-                _cwd = short_home(str(r.get("cwd")))
+                # ... and isolated, because in an Arabic sentence bidi puts the
+                # neutral `~/` on the wrong side and the row read `MyApp/~/` in the frame
+                # (17 Dec 19:12). This Qt build ignores LRI/PDI, so the mark is LRM (i18n.py).
+                _cwd = "\u200e" + short_home(str(r.get("cwd"))) + "\u200e"
                 top.addChild(QTreeWidgetItem(["", "", T("في %s | in %s" % (_cwd, _cwd))]))
         if fix:
             # the fix, behind ZC_RB_ORDER_FIX=1 so the same build can be run with it off and on:
