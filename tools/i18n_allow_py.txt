@@ -41,3 +41,4 @@ src/zcode/terminal.py:524	\n[Z Code] failed to start %s: %s\n	shell output: the 
 src/zcode/terminal.py:275	%.1f tab=%r\n%s\n	measurement line for the terminal's resize timing
 src/zcode/theme.py:209	zcode.theme: no theme %r, using %s\n	warning printed to the console when a saved theme name is unknown
 src/zcode/repoarchui.py:184	 · entry points: %s	not a missing translation: the Arabic half of the same line is ent_ar, built two lines above and joined into one ' | ' line in the same return; the scanner sees the English fragment only
+src/zcode/terminal.py:1169	Shell: | Shell:	his decision, 7 Dec 16:12: «Shell:» stays Latin in both languages - it is a technical name like Docker and Git, and the pair is written with the same Latin text on both sides on purpose
