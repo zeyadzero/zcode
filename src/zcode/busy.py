@@ -60,8 +60,30 @@ def show_pair(bar, pair, ms=10000):
     bar.showMessage(T(pair), ms)
 
 
-def _failed_pair(rc, nm):
+def _work_tree(cwd):
+    """Is this folder inside a Git work tree?
+
+    A git exit 128 means "not a repository" only when the answer here is no. `git rev-parse
+    @{u}` also exits 128 when the branch simply has no upstream, and the status bar was telling
+    a user standing in a real repository that the folder was not one (row 426). Popen, not
+    subprocess.run: run is the function this module patches, and the probe must not feed back
+    into the bar it is deciding the text for."""
+    import subprocess
+    if not cwd:
+        return None
+    try:
+        p = subprocess.Popen(["git", "rev-parse", "--is-inside-work-tree"], cwd=cwd,
+                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        out, _ = p.communicate(timeout=3)
+        return p.returncode == 0 and out.strip() == b"true"
+    except Exception:
+        return None
+
+
+def _failed_pair(rc, nm, cwd=None):
     if rc == 128 and nm.split(" ")[0].endswith("git"):
+        if _work_tree(cwd) is True:
+            return ("this branch has no upstream | الفرع ده مفيش له فرع متتبَّع")
         return "this folder is not a Git repository | هذا المجلد ليس مستودع Git"
     # the exit code and the command sit inside BOTH halves: show_pair hands the pair to T(),
     # which keeps one language, so a tail written after the pair was dropped (the bar said
@@ -69,7 +91,7 @@ def _failed_pair(rc, nm):
     return "failed (exit %s): %s | فشل (exit %s): %s" % (rc, nm, rc, nm)
 
 
-def _failed_text(rc, nm):
+def _failed_text(rc, nm, cwd=None):
     from .i18n import T
     """Status-bar text for a failed command. A git exit 128 is almost always 'not a repository' (a background probe
     in a plain folder): say that, and keep the raw exit code out of the status bar (it goes to the raw log)."""
@@ -85,6 +107,8 @@ def _failed_text(rc, nm):
     except OSError:
         pass
     if rc == 128 and nm.split(" ")[0].endswith("git"):
+        if _work_tree(cwd) is True:
+            return T("this branch has no upstream | الفرع ده مفيش له فرع متتبَّع")
         return T("this folder is not a Git repository | هذا المجلد ليس مستودع Git")
     return T("failed | فشل") + T(" (exit %s): %s |  (كود %s): %s" % (rc, nm, rc, nm))
 
@@ -155,7 +179,7 @@ def install_subprocess_feedback(window):
         if bar is not None:
             rc = getattr(r, "returncode", 0)
             if rc not in (0, None):
-                show_pair(bar, _empty_state(r, nm) or _failed_pair(rc, nm), 10000)
+                show_pair(bar, _empty_state(r, nm) or _failed_pair(rc, nm, k.get("cwd")), 10000)
             elif dt > 1.0:
                 show_pair(bar, "تم ✓ | done: %s (%.1fs)" % (nm, dt), 6000)
         return r
@@ -191,7 +215,7 @@ def install_qprocess_feedback(window):
                 if b is None:
                     return
                 if code != 0:
-                    show_pair(b, _failed_pair(code, nm), 10000)
+                    show_pair(b, _failed_pair(code, nm, k.get("cwd")), 10000)
                 elif time.time() - t0 > 1.0:
                     show_pair(b, "تم ✓ | done: %s (%.1fs)" % (nm, time.time() - t0), 6000)
 
