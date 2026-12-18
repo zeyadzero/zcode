@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""Rows 165, 166, 168, 171: four dialogs read Arabic, title included.
+
+Each of those rows says the same thing in a different dialog: the title was a T()
+pair collapsed to English, or a label kept English inside an Arabic screen. The
+rows were closed by reading a frame; this builds each dialog in Arabic mode and
+reads the title and the texts back from the widgets.
+
+    xvfb-run -a python3 test/audit_165_171_dialog_language.py
+    DLG_MUTATION=english xvfb-run -a python3 test/audit_165_171_dialog_language.py  # must go red
+"""
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ["HOME"] = os.path.join(os.environ.get("TMPDIR", "/tmp"), "zc_165")
+os.makedirs(os.environ["HOME"], exist_ok=True)
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
+
+from PyQt5.QtWidgets import (QApplication, QLabel, QPushButton, QCheckBox, QGroupBox,
+                             QComboBox, QLineEdit)
+app = QApplication([])
+
+from zcode import i18n                                  # noqa: E402
+import zcode.mainwindow as MW                           # noqa: E402
+from zcode.thememanager import ThemeManagerDialog       # noqa: E402
+from zcode.lspmanager import LspManagerDialog           # noqa: E402
+from zcode.panels import SSHKeyGenDialog                # noqa: E402
+from zcode.hub import HubDialog                         # noqa: E402
+
+bad = 0
+n = 0
+
+
+def ck(ok, what, detail=""):
+    global bad, n
+    n += 1
+    print(("PASS " if ok else "FAIL ") + what + ("  " + detail if detail else ""))
+    if not ok:
+        bad += 1
+
+
+AR = re.compile(r"[\u0600-\u06ff]")
+MUT = os.environ.get("DLG_MUTATION", "")
+print("mutation: %r" % (MUT or "none",))
+
+win = MW.MainWindow()
+app.processEvents()
+i18n._CURRENT = "ar"
+i18n.apply_language(win, "ar")
+app.processEvents()
+
+
+def read(dlg, name, row):
+    dlg.show()
+    app.processEvents()
+    title = dlg.windowTitle()
+    if MUT == "english":
+        dlg.setWindowTitle("Theme Manager")
+        title = dlg.windowTitle()
+    ck(bool(AR.search(title)), "row %s · %s: the title is Arabic" % (row, name), repr(title[:60]))
+    texts = [w.text() for w in dlg.findChildren(QLabel)] + \
+            [w.text() for w in dlg.findChildren(QPushButton)] + \
+            [w.title() for w in dlg.findChildren(QGroupBox)]
+    items = [t for t in texts if t and t.strip()]
+    ck(len(items) >= 2, "row %s · %s: the sweep found text to judge" % (row, name), "%d item(s)" % len(items))
+    english = []
+    for t in items:
+        words = re.findall(r"[A-Za-z]{2,}", t)
+        if len(words) >= 3 and not AR.search(t):
+            english.append(t[:50])
+    ck(not english, "row %s · %s: no English sentence left inside the Arabic dialog" % (row, name),
+       str(english[:3]))
+    dlg.close()
+    app.processEvents()
+
+
+for cls, name, row in ((ThemeManagerDialog, "ThemeManagerDialog", "165"),
+                       (LspManagerDialog, "LspManagerDialog", "166"),
+                       (SSHKeyGenDialog, "SSHKeyGenDialog", "168"),
+                       (HubDialog, "HubDialog", "171")):
+    try:
+        read(cls(win), name, row)
+    except Exception as e:
+        ck(False, "row %s · %s: it builds in Arabic mode" % (row, name), "%s: %s" % (type(e).__name__, e))
+
+print()
+print("%d checks, %d failed" % (n, bad))
+sys.exit(0 if bad == 0 else 1)
