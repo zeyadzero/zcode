@@ -1010,6 +1010,19 @@ class TypedSortGrid(QTableWidget):
         self.sortByColumn(column, order)
 
 
+def _fill_width(grid):
+    """Row 386: content-sized columns, with the leftover width given to the last column.
+
+    Measured 18 Dec 11:05: at a 1254 px viewport the four columns held [70, 70, 98, 103] and
+    left a 913 px hole on the right. The fix is one setting, but it has to be re-applied after
+    every reload, because setSectionResizeMode resets the stretch.
+    """
+    hdr = grid.horizontalHeader()
+    hdr.setSectionResizeMode(QHeaderView.ResizeToContents)
+    hdr.setStretchLastSection(True)
+    hdr.setMinimumSectionSize(24)
+
+
 def _neutral_sort_arrow(grid):
     """No arrow until the user picks a column.
 
@@ -2112,7 +2125,10 @@ class DataTab(QWidget):
                 self.grid.setItem(i, j, item)
         self.grid.blockSignals(False)
         _neutral_sort_arrow(self.grid)
-        self.grid.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        # Row 386: every column is sized to its content, and the width left over goes to the
+        # last one. ResizeToContents on its own left a 440 px hole on the right once the page
+        # was detached into a wide window - nothing ever asked a column to take the rest.
+        _fill_width(self.grid)
         # Row 367, second half: the reload puts the rows back in primary-key order, so the
         # hidden flags (which are indices) point at different rows again - the same defect as
         # the sort, one step later. Re-apply the filter on the new order.
