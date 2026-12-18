@@ -172,6 +172,16 @@ class PdfDoc(object):
                     holder = o.dict_text
                     break
         m = re.search(rb"/Font\s*<<(.*?)>>", holder, re.S)
+        if not m:
+            # /Font can point at a dictionary object instead of holding one inline - LibreOffice
+            # writes it that way - and then the page's fonts, and their ToUnicode tables, were
+            # invisible to the reader and the page came out with no text at all (row 443).
+            fr = re.search(rb"/Font\s+(\d+)\s+0\s+R", holder)
+            if fr:
+                for o in self.objects:
+                    if o.num == int(fr.group(1)):
+                        m = re.search(rb"<<(.*?)>>", o.dict_text, re.S)
+                        break
         if m:
             for name, num in re.findall(rb"/([A-Za-z0-9#]+)\s+(\d+)\s+0\s+R", m.group(1)):
                 out[name.decode("latin-1")] = self.font_cmaps.get(int(num), {})
@@ -239,8 +249,15 @@ def _decode_text_string(raw):
 
 
 def _codes_to_text(hex_str, cmap):
-    """A hex string in a subset font is a sequence of 2-byte codes."""
+    """Decode a hex string with the font's own code table.
+
+    A subset font writes one or two bytes per glyph, and which one is a property of the font,
+    not of the file: a Word or LibreOffice PDF whose ToUnicode maps only codes below 256 is
+    writing one byte per glyph, and reading it as two-byte codes turned every glyph into a
+    code that is not in the table - the page then drew no text at all (row 443)."""
     data = bytes.fromhex(hex_str.decode().replace(" ", ""))
+    if cmap and max(cmap) < 256:
+        return "".join(cmap.get(b, "") for b in data)
     out = []
     for i in range(0, len(data) - 1, 2):
         code = (data[i] << 8) | data[i + 1]
