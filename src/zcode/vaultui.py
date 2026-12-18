@@ -308,6 +308,23 @@ class _NoteEditor(QTextEdit):
         return s
 
 
+    def centerCursor(self):
+        """Put the caret's line in the middle of the view (row 387).
+
+        QTextEdit has no centerCursor - that method belongs to QPlainTextEdit -
+        so the notes search jumped the caret and then died on this call with an
+        AttributeError, and the status line under it never ran. The editor is a
+        QTextEdit on purpose (per-block layout, row 227), so the method is added
+        here instead of swapping the widget: move the vertical scrollbar by the
+        caret's distance from the middle of the viewport, then make sure the
+        caret itself is inside it."""
+        cur = self.textCursor()
+        bar = self.verticalScrollBar()
+        view = self.viewport()
+        rect = self.cursorRect(cur)
+        bar.setValue(bar.value() + rect.top() - view.height() // 2)
+        self.ensureCursorVisible()
+
 class _SideTabs(QTabWidget):
     """The links/tags/outline strip, kept short for the same reason."""
 
