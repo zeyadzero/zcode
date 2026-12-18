@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rows 165, 166, 168, 171: four dialogs read Arabic, title included.
+"""Rows 165, 166, 168, 170, 171: five dialogs read Arabic, title included.
 
 Each of those rows says the same thing in a different dialog: the title was a T()
 pair collapsed to English, or a label kept English inside an Arabic screen. The
@@ -29,6 +29,7 @@ from zcode.thememanager import ThemeManagerDialog       # noqa: E402
 from zcode.lspmanager import LspManagerDialog           # noqa: E402
 from zcode.panels import SSHKeyGenDialog                # noqa: E402
 from zcode.hub import HubDialog                         # noqa: E402
+from zcode.projectwizard import ProjectWizardDialog     # noqa: E402
 
 bad = 0
 n = 0
@@ -80,7 +81,8 @@ def read(dlg, name, row):
 for cls, name, row in ((ThemeManagerDialog, "ThemeManagerDialog", "165"),
                        (LspManagerDialog, "LspManagerDialog", "166"),
                        (SSHKeyGenDialog, "SSHKeyGenDialog", "168"),
-                       (HubDialog, "HubDialog", "171")):
+                       (HubDialog, "HubDialog", "171"),
+                       (ProjectWizardDialog, "ProjectWizardDialog", "170")):
     try:
         read(cls(win), name, row)
     except Exception as e:
