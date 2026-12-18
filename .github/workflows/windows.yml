@@ -309,6 +309,70 @@ jobs:
           if (Test-Path $env:ZCODE_TERM_LOG) { "--- the tab's log" | Tee-Object -FilePath $log -Append; Get-Content $env:ZCODE_TERM_LOG | Tee-Object -FilePath $log -Append }
           Get-Process -Id $p.Id -ErrorAction SilentlyContinue | Stop-Process -Force
           if ($bad.Count -gt 0) { $bad | ForEach-Object { "FAIL: $_" | Tee-Object -FilePath $log -Append }; throw ("row 304: " + ($bad -join "; ")) }
+      # Row 338: the owner's screen is at 100% and the window still looks too big,
+      # and zoom in/out do nothing. The runner is a Windows machine with a known
+      # screen, so the sizes are measured there instead of guessed here.
+      - name: row 338 - measure the window, its DPI and its zoom
+        shell: pwsh
+        continue-on-error: true
+        timeout-minutes: 6
+        run: |
+          $log = Join-Path $PWD "row338.txt"
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type @"
+          using System;
+          using System.Runtime.InteropServices;
+          public class W {
+            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+            [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr h);
+            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+            [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+          }
+          "@
+          $proj = Join-Path $PWD "proj"
+          $exe = Join-Path $PWD "dist\ZCode\ZCode.exe"
+          $env:ZCODE_STARTUP_LOG = Join-Path $PWD "startup-338.log"
+          $p = Start-Process -FilePath $exe -ArgumentList $proj -PassThru
+          Start-Sleep -Seconds 35
+          $p.Refresh()
+          $h = $p.MainWindowHandle
+          if (-not $h -or $h -eq [IntPtr]::Zero) {
+            "--- no main window handle after 35s" | Tee-Object -FilePath $log -Append
+            Get-Process -Id $p.Id -ErrorAction SilentlyContinue | Stop-Process -Force
+            exit 0
+          }
+          $r = New-Object W+RECT
+          [void][W]::GetWindowRect($h, [ref]$r)
+          $w = $r.Right - $r.Left
+          $hh = $r.Bottom - $r.Top
+          $dpi = [W]::GetDpiForWindow($h)
+          $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+          "--- screen $($b.Width)x$($b.Height)" | Tee-Object -FilePath $log -Append
+          "--- window ${w}x${hh} at ($($r.Left),$($r.Top))" | Tee-Object -FilePath $log -Append
+          "--- window DPI $dpi (96 = 100%, 120 = 125%, 144 = 150%)" | Tee-Object -FilePath $log -Append
+          "--- the window is $([math]::Round(100*$w/$b.Width,1))% of the screen width and $([math]::Round(100*$hh/$b.Height,1))% of its height" | Tee-Object -FilePath $log -Append
+          $bmp = New-Object System.Drawing.Bitmap $w, $hh
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($r.Left, $r.Top, 0, 0, (New-Object System.Drawing.Size $w, $hh))
+          $bmp.Save((Join-Path $PWD "row338-window.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+          [void][W]::SetForegroundWindow($h)
+          Start-Sleep -Seconds 1
+          foreach ($pair in @(@("+","zoom-in"), @("-","zoom-out"))) {
+            $before = New-Object W+RECT
+            [void][W]::GetWindowRect($h, [ref]$before)
+            [System.Windows.Forms.SendKeys]::SendWait("^$($pair[0])")
+            Start-Sleep -Seconds 3
+            $after = New-Object W+RECT
+            [void][W]::GetWindowRect($h, [ref]$after)
+            "--- ctrl$($pair[0]) ($($pair[1])): window $($before.Right-$before.Left)x$($before.Bottom-$before.Top) -> $($after.Right-$after.Left)x$($after.Bottom-$after.Top)" | Tee-Object -FilePath $log -Append
+          }
+          $bmp2 = New-Object System.Drawing.Bitmap $w, $hh
+          $g2 = [System.Drawing.Graphics]::FromImage($bmp2)
+          $g2.CopyFromScreen($r.Left, $r.Top, 0, 0, (New-Object System.Drawing.Size $w, $hh))
+          $bmp2.Save((Join-Path $PWD "row338-after-zoom.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+          "--- the two pictures are the same size by construction; compare their text with a diff of the window before and after zoom" | Tee-Object -FilePath $log -Append
+          Get-Content $log
+          Get-Process -Id $p.Id -ErrorAction SilentlyContinue | Stop-Process -Force
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -324,6 +388,9 @@ jobs:
             shot-idle.png
             heartbeat.txt
             diag.txt
+            row338.txt
+            row338-window.png
+            row338-after-zoom.png
             console-out.txt
             console-err.txt
             hb-console.txt
