@@ -1166,7 +1166,7 @@ class TerminalTabs(QWidget):
         clear_btn.clicked.connect(self.clear)
         self.title.hide()      # 3.90.3: the dock title and the tab already say "Terminal"
         header.addStretch(1)
-        header.addWidget(QLabel("Shell: | الشل:"))
+        header.addWidget(QLabel("Shell: | Shell:"))
         header.addWidget(self.shell_box)
         # 3.92.x: the picker covers a new local tab and the root tab; an SSH session runs the
         # remote account's own shell. Said on screen, because a tooltip on this combo is

@@ -85,5 +85,34 @@ m = _re.search(r'QLabel\("(Shell:[^"]*)"\)', term)
 ck(bool(m), "5 the terminal's Shell label is one EN | AR pair",
    ("halves=%r" % (m.group(1),)) if m else "no pair found")
 
+# 6. decision (b), applied: Ziyad's own words on 7 Dec 16:12 - «Shell:» stays Latin because it
+#    is a technical name like Docker and Git. The dock's label is read in both languages.
+from zcode import i18n                                          # noqa: E402
+from zcode import terminal                                      # noqa: E402
+from PyQt5.QtWidgets import QLabel as _QL                       # noqa: E402
+
+
+def shell_labels(w):
+    return [x.text() for x in w.findChildren(_QL)
+            if x.text().startswith("Shell") or x.text().startswith("الشل")]
+
+
+tabs = terminal.TerminalTabs()
+app.processEvents()
+if MUT:
+    # the state before the decision was applied: the Arabic half translated
+    for _w in tabs.findChildren(_QL):
+        if _w.text().startswith("Shell:"):
+            _w.setText("Shell: | الشل:")
+i18n.apply_language(tabs, "ar", app, walk_tops=True)
+app.processEvents()
+ar_shell = shell_labels(tabs)
+i18n.apply_language(tabs, "en", app, walk_tops=True)
+app.processEvents()
+en_shell = shell_labels(tabs)
+ck(ar_shell == ["Shell:"] and en_shell == ["Shell:"],
+   "6 the dock's Shell label stays Latin in both languages (decision of 7 Dec 16:12)",
+   "ar=%r en=%r" % (ar_shell, en_shell))
+
 print("\n%d checks, %d failed" % (n, bad))
 sys.exit(1 if bad else 0)
