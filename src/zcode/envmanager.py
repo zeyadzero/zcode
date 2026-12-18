@@ -1,7 +1,7 @@
 """.env manager | إدارة .env: table editor, masked secrets, diff between environments."""
 import os
 from .hint import need, say
-from .i18n import T
+from .i18n import T, fill
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
                              QTableWidget, QTableWidgetItem, QLineEdit, QFileDialog,
@@ -72,7 +72,7 @@ class EnvManager(QWidget):
             with open(self.path.text(), "r", encoding="utf-8") as f:
                 self._values = parse_env(f.read())
         except OSError as ex:
-            self.status.setText(T("خطأ | error: %s" % ex))
+            self.status.setText(fill("خطأ: %s | error: %s", ex))
             return
         self.table.setRowCount(len(self._values))
         for i, (k, v) in enumerate(self._values):
@@ -129,7 +129,7 @@ class EnvManager(QWidget):
             from .savefeedback import saved
             saved(self, target, status=self.status)
         except OSError as ex:
-            self.status.setText(T("خطأ | error: %s" % ex))
+            self.status.setText(fill("خطأ: %s | error: %s", ex))
 
     def compare(self):
         other, _ = QFileDialog.getOpenFileName(self, "قارن مع | compare with",
@@ -140,7 +140,7 @@ class EnvManager(QWidget):
             with open(other, "r", encoding="utf-8") as f:
                 theirs = dict(parse_env(f.read()))
         except OSError as ex:
-            self.status.setText(T("خطأ | error: %s" % ex))
+            self.status.setText(fill("خطأ: %s | error: %s", ex))
             return
         mine = dict(self._row_values())
         lines = []
