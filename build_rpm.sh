@@ -28,6 +28,8 @@ rm -rf "$TOP"
 mkdir -p "$TOP"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
 mkdir -p "$TOP/SOURCES/z-code-$VER"
 cp -r src/zcode "$TOP/SOURCES/z-code-$VER/zcode"
+# the package says which commit it is, inside the package (18 Dec)
+git rev-parse HEAD > "$TOP/SOURCES/z-code-$VER/zcode/BUILD-COMMIT" 2>/dev/null || echo unknown > "$TOP/SOURCES/z-code-$VER/zcode/BUILD-COMMIT"
 find "$TOP/SOURCES/z-code-$VER" -name __pycache__ -type d -exec rm -rf {} + 2>/dev/null || true
 mkdir -p "$TOP/SOURCES/z-code-$VER/assets"
 cp -r assets/icons "$TOP/SOURCES/z-code-$VER/assets/icons"

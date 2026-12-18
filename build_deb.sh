@@ -29,6 +29,9 @@ mkdir -p dist/$PKG/DEBIAN dist/$PKG/opt/z-code dist/$PKG/usr/bin \
   dist/$PKG/usr/share/icons/hicolor/256x256/apps \
   dist/$PKG/usr/share/icons/hicolor/48x48/apps
 cp -r src/zcode dist/$PKG/opt/z-code/
+# the package says which commit it is, inside the package, so a package on a disk
+# can be matched to the tree without trusting the file name (18 Dec).
+git rev-parse HEAD > dist/$PKG/opt/z-code/BUILD-COMMIT 2>/dev/null || echo unknown > dist/$PKG/opt/z-code/BUILD-COMMIT
 # 3.92.0 full build (owner's order 2026-12-06 03:46): nothing is stripped.
 # All three debug adapters ride in the package; codelldb's 101 MB liblldb included.
 # 3.90.1: zeroshell + zterminal are bundled as a PRIVATE copy under /usr/lib/zcode/vendor.
