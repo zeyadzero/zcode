@@ -48,6 +48,34 @@ for g in GENERATORS:
         if not is_placeholder(value):
             problems.append((g["name"], "url password: " + value))
 
+# project templates carry credentials too: the Django settings file shipped one SECRET_KEY for
+# every project ever generated from it
+from zcode.projecttemplates import TEMPLATES  # noqa: E402
+
+for tpl in TEMPLATES:
+    for rel, content in (tpl.get("files") or {}).items():
+        if not isinstance(content, str):
+            continue
+        text = "\n".join(ln for ln in content.split("\n") if not ln.lstrip().startswith("#"))
+        for m in ASSIGN.finditer(text):
+            value = m.group(1)
+            if not is_placeholder(value):
+                problems.append((tpl.get("id", "?"), rel + ": " + m.group(0)[:50]))
+
+# the same file must not carry the same credential twice: two files made from the templates are
+# rendered here and their credentials compared, which is the defect the row is about
+from zcode.gencreds import render as render_creds, TOKENS  # noqa: E402
+
+first = render_creds("pw=${GEN_DB_PASSWORD} key=${GEN_SECRET_KEY}")
+second = render_creds("pw=${GEN_DB_PASSWORD} key=${GEN_SECRET_KEY}")
+print("two renders share no credential: %s" % (first != second))
+if first == second:
+    problems.append(("gencreds", "two generated files share the same credentials"))
+
+left = [t for t in TOKENS if t in render_creds(" ".join(t for t in TOKENS))]
+if left:
+    problems.append(("gencreds", "tokens left unrendered: " + ", ".join(left)))
+
 print("generators scanned: %d" % len(GENERATORS))
 for name, hit in problems:
     print("  CONSTANT CREDENTIAL in %-40s %s" % (name, hit))

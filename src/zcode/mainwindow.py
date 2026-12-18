@@ -4012,7 +4012,10 @@ class MainWindow(HubHost, QMainWindow):
         path = os.path.join(directory, fname.strip())
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:
-            body = g["body"]
+            # row 445: a credential in a generated file is generated here, not copied from the
+            # template - every copy of a template used to share the same password
+            from .gencreds import render as _render_creds
+            body = _render_creds(g["body"])
             if path.lower().endswith((".html", ".htm", ".css")):
                 from .formatter import format_text
                 body = format_text(body, path)[0]

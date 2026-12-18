@@ -314,7 +314,10 @@ def scaffold(tpl_id, name, root, git_init=False):
         p = os.path.join(root, rel)
         os.makedirs(os.path.dirname(p), exist_ok=True)
         with open(p, "w", encoding="utf-8") as f:
-            text = _sub(content, name, modname, raw)
+            # row 445: the same secret must not be written into every project made from a
+            # template - a shared Django SECRET_KEY lets one generated project forge another's
+            from .gencreds import render as _render_creds
+            text = _render_creds(_sub(content, name, modname, raw))
             if rel.lower().endswith((".html", ".htm", ".css")) and not raw:
                 from .formatter import format_text
                 text = format_text(text, rel)[0]  # generated markup/styles come out indented
