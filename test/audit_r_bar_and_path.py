@@ -92,7 +92,12 @@ if elided:
     ck(shown.endswith(os.path.basename(long_root)),
        "the elided path keeps its last segment", shown)
 else:
-    ck(fits and shown == long_root, "an un-elided box holds the whole path and it fits", shown)
+    # The box abbreviates the home directory to "~" on purpose, so the whole path
+    # is what the text expands back to, not what it looks like. Comparing the two
+    # strings directly failed on a path under $HOME while the box was holding it
+    # in full (18 Dec).
+    ck(fits and os.path.abspath(os.path.expanduser(shown)) == os.path.abspath(long_root),
+       "an un-elided box holds the whole path and it fits", shown)
 
 # the elided display must never become the path the box navigates to: an Enter pressed
 # while the box shows "…/shop-api" has to go to the real folder, not to that string
