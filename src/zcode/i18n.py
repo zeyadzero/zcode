@@ -569,6 +569,30 @@ def apply_language(root, lang, app=None, walk_tops=True, force=False):
     except Exception:
         pass
     _tick("tab bar elide", _t_b)
+    # The tool-group strip sizes each name from the text it holds, and the font it measures
+    # with follows the language: re-fit it after this pass instead of leaving widths that were
+    # measured under the previous font - "الويب وواجهات API" needed 104 px and was given 76
+    # (rows 242/243/245, 18 Dec). Deferred and guarded on purpose: the same re-fit run inline
+    # from the font change re-entered itself and hung the window for 110 s.
+    try:
+        from .fitbar import FitWrapBar
+        _wrap_bars = [b for b in root.findChildren(FitWrapBar) if _alive(b)]
+        if _wrap_bars:
+            def _refit(_bars=_wrap_bars):
+                for _b in _bars:
+                    if getattr(_b, "_refitting", False) or not _alive(_b):
+                        continue
+                    _b._refitting = True
+                    try:
+                        _b._relayout()
+                    except Exception:
+                        pass
+                    finally:
+                        _b._refitting = False
+            from PyQt5.QtCore import QTimer
+            QTimer.singleShot(0, _refit)
+    except Exception:
+        pass
     # A dialog that is already open is not a child of the main window, so the widget walk
     # below never reaches it and it would keep the old language until it is closed. Anything
     # that knows how to translate itself gets the new language here.
