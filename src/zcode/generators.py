@@ -20,7 +20,7 @@ GENERATORS = [
         "name": 'docker-compose.yml (app + db)',
         "name_ar": 'docker-compose.yml (تطبيق وقاعدة بيانات)',
         "filename": 'docker-compose.yml',
-        "body": 'services:\n  app:\n    build: .\n    ports:\n      - "8000:8000"\n    environment:\n      - DATABASE_URL=postgres://app:app@db:5432/app\n    depends_on:\n      - db\n    restart: unless-stopped\n\n  db:\n    image: postgres:16-alpine\n    environment:\n      - POSTGRES_USER=app\n      - POSTGRES_PASSWORD=app\n      - POSTGRES_DB=app\n    volumes:\n      - db-data:/var/lib/postgresql/data\n\nvolumes:\n  db-data:\n',
+        "body": '# ${DB_PASSWORD} is a placeholder, not a password: put DB_PASSWORD=... in a .env file\n# beside this one (docker compose reads it) or export it before `docker compose up`,\n# and never commit the real value.\nservices:\n  app:\n    build: .\n    ports:\n      - "8000:8000"\n    environment:\n      - DATABASE_URL=postgres://app:${DB_PASSWORD}@db:5432/app\n    depends_on:\n      - db\n    restart: unless-stopped\n\n  db:\n    image: postgres:16-alpine\n    environment:\n      - POSTGRES_USER=app\n      - POSTGRES_PASSWORD=${DB_PASSWORD}\n      - POSTGRES_DB=app\n    volumes:\n      - db-data:/var/lib/postgresql/data\n\nvolumes:\n  db-data:\n',
     },
     {
         "name": 'K8s Deployment',
@@ -134,7 +134,7 @@ GENERATORS = [
         "name": 'Full-stack compose',
         "name_ar": 'compose لتطبيق كامل',
         "filename": 'docker-compose.yml',
-        "body": 'version: "3.9"\nservices:\n  app:\n    build: .\n    ports: ["8000:8000"]\n    environment:\n      - DATABASE_URL=postgres://app:secret@db:5432/app\n    depends_on: [db]\n  db:\n    image: postgres:16\n    environment:\n      POSTGRES_USER: app\n      POSTGRES_PASSWORD: secret\n    volumes: [dbdata:/var/lib/postgresql/data]\n  nginx:\n    image: nginx:alpine\n    ports: ["80:80"]\n    depends_on: [app]\nvolumes:\n  dbdata:\n',
+        "body": 'version: "3.9"\nservices:\n  app:\n    build: .\n    ports: ["8000:8000"]\n    environment:\n      - DATABASE_URL=postgres://app:${DB_PASSWORD}@db:5432/app\n    depends_on: [db]\n  db:\n    image: postgres:16\n    environment:\n      POSTGRES_USER: app\n      POSTGRES_PASSWORD: ${DB_PASSWORD}\n    volumes: [dbdata:/var/lib/postgresql/data]\n  nginx:\n    image: nginx:alpine\n    ports: ["80:80"]\n    depends_on: [app]\nvolumes:\n  dbdata:\n',
     },
     {
         "name": 'GitHub Actions (Docker deploy)',
