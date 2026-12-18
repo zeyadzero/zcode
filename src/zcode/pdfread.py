@@ -245,6 +245,12 @@ def _utf16(hex_bytes):
 def _decode_text_string(raw):
     if raw.startswith(b"\xfe\xff"):
         return raw[2:].decode("utf-16-be", "replace")
+    # A BOM-less UTF-16BE literal: the writer stores two bytes per character, so
+    # every other byte is zero. Reading those bytes as latin-1 kept the zeros, and
+    # the page's words were there but no search could find them and the saved text
+    # was twice its real length (row 28, 18 Dec).
+    if len(raw) >= 4 and len(raw) % 2 == 0 and raw[0::2].count(0) > len(raw) // 4:
+        return raw.decode("utf-16-be", "replace")
     return raw.decode("latin-1", "replace")
 
 
@@ -257,6 +263,12 @@ def _codes_to_text(hex_str, cmap):
     code that is not in the table - the page then drew no text at all (row 443)."""
     data = bytes.fromhex(hex_str.decode().replace(" ", ""))
     if cmap and max(cmap) < 256:
+        # The table can declare one-byte codes while the stream writes two bytes
+        # per glyph with a zero high byte. Reading it one byte per glyph turned
+        # every other character into U+0000, so the page's words were there and
+        # no search could find them (row 28, 18 Dec).
+        if len(data) >= 2 and len(data) % 2 == 0 and not any(data[0::2]):
+            return "".join(cmap.get(b, "") for b in data[1::2])
         return "".join(cmap.get(b, "") for b in data)
     out = []
     for i in range(0, len(data) - 1, 2):
@@ -271,7 +283,7 @@ def _clean(token):
             return bytes.fromhex(token[1:-1].decode().replace(" ", "")).decode("latin-1")
         except Exception:
             return ""
-    return _unescape(token[1:-1]).decode("latin-1", "replace")
+    return _decode_text_string(_unescape(token[1:-1]))
 
 
 def parse_pdf(path):
