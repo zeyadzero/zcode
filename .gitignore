@@ -8,3 +8,10 @@ src/zcode/data/guide/en/
 # secrets: a .env committed to this repo would be published (repo is public)
 .env
 .env.*
+
+# local state that must never be committed (row 446): an editor's settings file can carry a
+# token, a log can carry a path or a secret, and a sqlite/db file is someone's local data.
+.vscode/settings.json
+*.log
+*.sqlite
+*.db
