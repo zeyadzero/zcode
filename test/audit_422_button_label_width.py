@@ -75,6 +75,10 @@ def sweep():
     app.quit()
 
 
+# the red half: ZC_MUTATE_422=1 leaves the buttons at the 28 px row 389 gave them
+#     ZC_MUTATE_422=1 python3 test/audit_422_button_label_width.py   -> 242 squeezed
+
+
 st = QSettings("Zeyad", "Z Code")
 st.setValue("hub_detached", [])
 st.setValue("pins/list", "[]")
