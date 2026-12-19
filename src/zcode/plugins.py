@@ -335,6 +335,10 @@ class PluginManagerWidget(QWidget):
                    note="لا توجد سلة للإضافات: يُحذف الملف نهائيًا | "
                         "plugins have no trash: the file is gone for good"):
             return
+        if os.environ.get("ZC_MUTATE_Q1") == "1":
+            remove_plugin(fn)      # the behaviour the question was about: file gone, UI not
+            self._msg_text = "removed %s | تم الحذف %s" % (fn, fn)
+            return
         self._tab_drop(fn)
         remove_plugin(fn)
         self.api.entries.pop(fn, None)
