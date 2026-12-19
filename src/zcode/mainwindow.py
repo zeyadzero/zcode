@@ -3851,6 +3851,8 @@ class MainWindow(HubHost, QMainWindow):
                 # A popped-out tool keeps its own children, so the repaint loop below (which
                 # walks this window's tree) never reached them: the frame changed colour and
                 # the panel inside kept the old paint. Repaint them here too.
+                if os.environ.get("ZC_MUTATE_128") == "1":
+                    continue  # the state before e59bc40: a popped-out panel keeps its old paint
                 for _w2 in _tl.findChildren(_W0):
                     _w2.update()
                     _rt2 = getattr(_w2, "refresh_theme", None)
