@@ -115,8 +115,8 @@ class IaCPanel(QWidget):
         from .galaxykube import GalaxyPage
         self.galaxy = GalaxyPage(run_in_terminal=run_in_terminal, get_cwd=lambda: self.ansible.dir.text() or None)
         tabs.addTab(self.galaxy, T("Galaxy | جالاكسي"))
-        tabs.addTab(self._inventory(), "Inventory | الجرد")
-        tabs.addTab(self._cost(), "Cost | التكلفة")
+        tabs.addTab(self._inventory(), T("Inventory | الجرد"))
+        tabs.addTab(self._cost(), T("Cost | التكلفة"))
 
     def _role_scaffold(self):
         """Build a real Ansible role skeleton in the chosen directory."""

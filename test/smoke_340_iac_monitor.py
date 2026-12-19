@@ -44,6 +44,7 @@ os.environ["XDG_CONFIG_HOME"] = os.path.join(tmp, ".config")
 from PyQt5.QtWidgets import QApplication, QInputDialog
 app = QApplication.instance() or QApplication([])
 
+from zcode import i18n
 from zcode.iacpanel import IaCPanel
 from zcode.monitor import MonitorTabsPanel, SSHRemotePage
 
@@ -55,7 +56,24 @@ names = [iac.findChildren(type(iac.ansible))[0]]
 from PyQt5.QtWidgets import QTabWidget
 tw = iac.findChild(QTabWidget)
 titles = [tw.tabText(i) for i in range(tw.count())]
-check("iac: tab set", titles == ["Ansible", "Terraform", "Terraform generate | توليد Terraform", "Ansible generate | توليد Ansible", "Galaxy | Galaxy", "Inventory | الجرد", "Cost | التكلفة"])
+# 19 Dec 14:15: the old list expected the raw "EN | AR" pair, so it called a label correct
+# while a person was reading the pipe. Measured on 53abfa78: four tabs were already split by
+# T() and two ("Inventory | الجرد", "Cost | التكلفة") were not, so one screen showed two
+# languages at once. Both are T() now, and this checks each language on its own.
+check("iac: tab set (en)", titles == ["Ansible", "Terraform", "Terraform generate",
+                                      "Ansible generate", "Galaxy", "Inventory", "Cost"])
+if titles != ["Ansible", "Terraform", "Terraform generate", "Ansible generate", "Galaxy",
+              "Inventory", "Cost"]:
+    print("  tabs were:", repr(titles))
+check("no tab label shows the pair separator", not any(" | " in t for t in titles))
+i18n.apply_language(iac, "ar")
+titles_ar = [tw.tabText(i) for i in range(tw.count())]
+check("iac: tab set (ar)", titles_ar == ["Ansible", "Terraform", "توليد Terraform",
+                                        "توليد Ansible", "جالاكسي", "الجرد", "التكلفة"])
+if titles_ar != ["Ansible", "Terraform", "توليد Terraform", "توليد Ansible", "جالاكسي",
+                 "الجرد", "التكلفة"]:
+    print("  ar tabs were:", repr(titles_ar))
+i18n.apply_language(iac, "en")   # the checks below read the English text
 
 # cost calc with the preset rows
 iac._calc_cost()
