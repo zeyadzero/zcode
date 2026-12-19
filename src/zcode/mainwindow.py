@@ -1280,6 +1280,11 @@ class MainWindow(HubHost, QMainWindow):
 
     def set_ui_zoom(self, factor):
         factor = max(0.75, min(1.5, round(float(factor), 2)))
+        if os.environ.get("ZC_MUTATE_341") == "1":
+            # the state row 341 was written about: the number is remembered, the interface
+            # never changes
+            self.ui_zoom = factor
+            return
         base = getattr(self, "_ui_base_font", None) or QFont(QApplication.font())
         self._ui_base_font = base
         self.ui_zoom = factor
