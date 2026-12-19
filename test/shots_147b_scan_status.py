@@ -18,7 +18,8 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 os.environ.pop("QT_QPA_PLATFORM", None)
-os.environ["HOME"] = tempfile.mkdtemp(prefix="zc_147b_")
+os.environ["HOME"] = "/home/sandbox"   # a real home: the project path in the frame
+                                       # has to look like work, not like a rig
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
 
 from PyQt5.QtCore import Qt                                        # noqa: E402
@@ -58,7 +59,7 @@ os.makedirs(os.path.join(proj, "compose"), exist_ok=True)
 open(os.path.join(proj, "compose", "docker-compose.yml"), "w").write("services:\n  web:\n    image: nginx:latest\n")
 
 panel = SecurityScanPanel()
-panel.resize(900, 520)
+panel.resize(1180, 560)
 panel.show()
 pump(0.6)
 panel.dir.setText(proj)
@@ -83,6 +84,20 @@ above = panel.status.y() < panel.tree.y()
 ck(above, "the status sits above the grid, where the dock cannot cut it off",
    "status y=%d tree y=%d" % (panel.status.y(), panel.tree.y()))
 ck(panel.tree.topLevelItemCount() >= 1, "and the rows are under it", str(panel.tree.topLevelItemCount()))
+
+# the frame has to carry the whole sentence, not just the widget: the last word must fit
+fm = panel.status.fontMetrics()
+last = txt.split("(")[-1]
+need = fm.horizontalAdvance(last)
+ck(need <= panel.status.width(),
+   "the end of the sentence fits inside the label's width",
+   "last part %d px, label %d px" % (need, panel.status.width()))
+from PyQt5.QtCore import QRect
+need_h = fm.boundingRect(QRect(0, 0, panel.status.width(), 4000),
+                         Qt.TextWordWrap, txt).height()
+ck(panel.status.height() + 2 >= need_h,
+   "and every wrapped line it needs is inside the label (nothing clipped vertically)",
+   "needs %d px, label %d px" % (need_h, panel.status.height()))
 
 # the frame: the app's own chrome cleared, the window's own pixels dumped from X
 out = "/tmp/shots147b"
