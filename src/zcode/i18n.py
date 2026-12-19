@@ -32,6 +32,8 @@ def T(text):
     Use for strings built AFTER apply_language ran (status lines, dynamic
     items, dialogs): they must never show both languages."""
     got = pick(text, _CURRENT)
+    if os.environ.get("ZC_MUTATE_59") == "1" and isinstance(text, str) and " | " in text:
+        got = text.split(" | ")[0]      # the state row 59 was about: English prose in the Arabic UI
     if isinstance(text, str) and " | " in text and got != text:
         _PAIRS.setdefault(got, text)
     return got
