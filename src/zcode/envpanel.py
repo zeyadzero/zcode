@@ -98,10 +98,10 @@ class EnvironmentsPage(QWidget):
         row2 = QHBoxLayout()
         # row 301: a stopped machine can be started from the list, with the command its own
         # program takes - never a made-up one
-        self.start_btn = QPushButton(T("Start this machine | شغّل الجهاز ده"))
+        self.start_btn = QPushButton(T("Start this machine | شغّل هذا الجهاز"))
         self.start_btn.setEnabled(False)
         row2.addWidget(self.start_btn)
-        self.use = QPushButton(T("Use this environment | استخدم البيئة دي"))
+        self.use = QPushButton(T("Use this environment | استخدم هذه البيئة"))
         self.use.setObjectName("accent")
         row2.addWidget(self.use)
         row2.addStretch(1)
@@ -182,7 +182,7 @@ class EnvironmentsPage(QWidget):
         self.store.set_current(self.store.key_of(env))
         self.settings.setValue("env/terminal", self.store.key_of(env))
         self.status.setText(T("This environment is the one Z Code runs in. | "
-                              "البيئة دي هي اللي Z Code بيشتغل فيها."))
+                              "هذه هي البيئة التي يعمل فيها Z Code."))
         return True
 
     def rescan(self):

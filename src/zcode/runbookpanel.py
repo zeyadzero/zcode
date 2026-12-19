@@ -245,7 +245,7 @@ class RunbookPanel(QWidget):
         xp = QPushButton(T("Export… | تصدير…"))
         xp.setObjectName("rbExport")
         xp.setToolTip(T("Save this runbook as a PDF or as Markdown | "
-                        "احفظ الرونبوك ده كـ PDF أو Markdown"))
+                        "احفظ هذا الرونبوك بصيغة PDF أو Markdown"))
         xp.clicked.connect(self.export_selected)
         # row 393: walk the recorded steps in the panel. It replays what was recorded -
         # nothing here runs a command again on the user's machine.
@@ -253,7 +253,7 @@ class RunbookPanel(QWidget):
         self.play_btn.setObjectName("rbPlay")
         self.play_btn.setToolTip(T("Walk the recorded steps, in order | امشي الخطوات المسجّلة بالترتيب"))
         self.play_btn.clicked.connect(self.play_selected)
-        self.next_btn = QPushButton(T("Next step | الخطوة اللي بعدها"))
+        self.next_btn = QPushButton(T("Next step | الخطوة التالية"))
         self.next_btn.clicked.connect(self.next_step)
         self.next_btn.setEnabled(False)
         self.restart_btn = QPushButton(T("↺ From the top | من الأول"))
@@ -418,7 +418,7 @@ class RunbookPanel(QWidget):
         stamp = self._stamp_of(it)
         log = os.path.join(zrunbook.SESSIONS, stamp + ".jsonl")
         if not os.path.exists(log):
-            self._set_state(T("this session's log is gone | سجل الجلسة دي مش موجود"))
+            self._set_state(T("this session's log is gone | سجل هذه الجلسة غير موجود"))
             return
         start = os.path.join(os.path.expanduser("~"), stamp)
         dest, chosen = QFileDialog.getSaveFileName(
@@ -458,7 +458,7 @@ class RunbookPanel(QWidget):
         self._walk = self._steps_of_selected()
         self._walk_i = 0
         if not self._walk:
-            self._set_state(T("this session has no steps to walk | الجلسة دي مالهاش خطوات تمشيها"))
+            self._set_state(T("this session has no steps to walk | هذه الجلسة ليس فيها خطوات للسير عليها"))
             return
         self._render_walk()
 
@@ -467,7 +467,7 @@ class RunbookPanel(QWidget):
         if not getattr(self, "_walk", None):
             return
         if self._walk_i + 1 >= len(self._walk):
-            self._set_state(T("that was the last step | دي كانت آخر خطوة"))
+            self._set_state(T("that was the last step | كانت هذه آخر خطوة"))
             return
         self._walk_i += 1
         self._render_walk()

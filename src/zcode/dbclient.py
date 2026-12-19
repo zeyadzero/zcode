@@ -4437,8 +4437,8 @@ class DBPanel(QWidget):
             elif failed and len(failed) > 3 and failed[3]:
                 sets.append(("خطأ | error", ["error"],
                              [("statement %d of %d failed: %s -- the whole script was rolled back, "
-                               "nothing was saved | الجملة %d من %d فشلت: %s -- السكربت كله اترجّع، "
-                               "مفيش حاجة اتسجلت"
+                               "nothing was saved | الجملة %d من %d فشلت: %s -- أُرجِع السكربت كله، "
+                               "ولم يُسجَّل شيء"
                                % (failed[0], failed[1], failed[2], failed[0], failed[1], failed[2]),)]))
             elif failed:
                 sets.append(("خطأ | error", ["error"], [("statement %d of %d failed: %s | الجملة %d من %d فشلت: %s"

@@ -83,7 +83,7 @@ def _work_tree(cwd):
 def _failed_pair(rc, nm, cwd=None):
     if rc == 128 and nm.split(" ")[0].endswith("git"):
         if _work_tree(cwd) is True:
-            return ("this branch has no upstream | الفرع ده مفيش له فرع متتبَّع")
+            return ("this branch has no upstream | هذا الفرع ليس له فرع متتبَّع")
         return "this folder is not a Git repository | هذا المجلد ليس مستودع Git"
     # the exit code and the command sit inside BOTH halves: show_pair hands the pair to T(),
     # which keeps one language, so a tail written after the pair was dropped (the bar said
@@ -108,7 +108,7 @@ def _failed_text(rc, nm, cwd=None):
         pass
     if rc == 128 and nm.split(" ")[0].endswith("git"):
         if _work_tree(cwd) is True:
-            return T("this branch has no upstream | الفرع ده مفيش له فرع متتبَّع")
+            return T("this branch has no upstream | هذا الفرع ليس له فرع متتبَّع")
         return T("this folder is not a Git repository | هذا المجلد ليس مستودع Git")
     return T("failed | فشل") + T(" (exit %s): %s |  (كود %s): %s" % (rc, nm, rc, nm))
 

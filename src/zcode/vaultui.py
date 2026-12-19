@@ -853,7 +853,7 @@ class VaultPage(QWidget):
             self.set_root(saved, remember=False)
             return
         self.missing_note.setText(
-            T("المكتبة المحفوظة مش موجودة | the saved library is missing") + ": " + saved)
+            T("المكتبة المحفوظة غير موجودة | the saved library is missing") + ": " + saved)
         self.missing_note.show()
 
     # every action this panel offers answers to a key too; the key is written on

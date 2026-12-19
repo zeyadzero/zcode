@@ -4323,7 +4323,7 @@ class MainWindow(HubHost, QMainWindow):
             ("Alt+Z", "التفاف السطور · word wrap"),
             ("Ctrl+\\", "تقسيم المحرر · split editor"),
             ("Ctrl+Shift+T", "الثيم التالي · next theme"),
-            ("Ctrl+Alt+Shift+L", "عربي/إنجليزي · language (كان Ctrl+L — Ctrl+L بقى مسح شاشة الطرفية)"),
+            ("Ctrl+Alt+Shift+L", "عربي/إنجليزي · language (كان Ctrl+L — وأصبح Ctrl+L يمسح شاشة الطرفية)"),
             ("Ctrl+Shift+V", "معاينة الويب · web preview"),
             ("Ctrl+= / Ctrl+- / Ctrl+0", "تكبير/تصغير/أصلي · zoom"),
             ("Ctrl+Scroll", "تكبير في المحرر والطرفية · zoom"),

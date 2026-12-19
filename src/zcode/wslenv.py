@@ -18,24 +18,24 @@ import json
 # Ziyad asked to see before it ships (row 288), so it lives here as data, not inline in widgets.
 MSG = {
     "no_distro": ("No WSL distro is installed. Install one from Windows and Z Code will find it "
-                  "on the next start. | مفيش توزيعة WSL متثبتة. ثبّت واحدة من ويندوز، وZ Code "
-                  "هيلاقيها أول ما يفتح تاني."),
+                  "on the next start. | لا توجد توزيعة WSL مثبَّتة. ثبّت واحدة من ويندوز، وسيجدها Z Code "
+                  "عند التشغيل التالي."),
     "needs_admin_restart": ("Installing a distro needs an administrator and may need a restart. "
-                            "Nothing is installed yet. | تثبيت التوزيعة محتاج صلاحية مدير وممكن "
-                            "يحتاج إعادة تشغيل. مفيش حاجة اتثبتت لسه."),
+                            "Nothing is installed yet. | تثبيت التوزيعة يتطلب صلاحية مدير وقد "
+                            "يحتاج إعادة تشغيل. لم يُثبَّت شيء بعد."),
     "env_unavailable": ("This environment is not available now: open it first, then pick it again. "
-                        "| البيئة دي مش متاحة دلوقتي: افتحها الأول وبعدين اختارها تاني."),
+                        "| هذه البيئة غير متاحة الآن: افتحها أولًا ثم اخترها مرة أخرى."),
     "docker_desktop_note": ("Docker Desktop is running on WSL, but its distros are Docker's own "
-                            "and you cannot install into them. | Docker Desktop شغال على WSL، بس "
-                            "التوزيعات بتاعته بتاعة Docker نفسه ومينفعش تثبّت جواها."),
+                            "and you cannot install into them. | Docker Desktop يعمل على WSL، لكن "
+                            "توزيعاته مملوكة لـDocker نفسه ولا يمكن التثبيت داخلها."),
     "no_vm_program": ("No virtual machine program was found (VirtualBox, VMware or Hyper-V). "
-                      "| مفيش برنامج أجهزة وهمية موجود (VirtualBox أو VMware أو Hyper-V)."),
-    "no_ssh_hosts": ("No SSH hosts were found in ~/.ssh/config. | مفيش خوادم SSH في ~/.ssh/config."),
+                      "| لا يوجد برنامج أجهزة وهمية مثبَّت (VirtualBox أو VMware أو Hyper-V)."),
+    "no_ssh_hosts": ("No SSH hosts were found in ~/.ssh/config. | لا توجد خوادم SSH في ~/.ssh/config."),
     "pick_windows": ("A folder in Windows | مجلد في ويندوز"),
-    "pick_wsl": ("A folder inside the distro | مجلد جوه التوزيعة"),
+    "pick_wsl": ("A folder inside the distro | مجلد داخل التوزيعة"),
     "vm_no_route": ("This virtual machine has no address to reach it at, so Z Code cannot run "
-                    "commands in it yet. | الجهاز الوهمي ده مفيش عنوان نوصل بيه، فـZ Code مش قادر "
-                    "يشغّل أوامر جواه لسه."),
+                    "commands in it yet. | هذا الجهاز الوهمي ليس له عنوان نصل إليه، فـZ Code لا يستطيع "
+                    "تشغيل أوامر فيه بعد."),
 }
 
 _DEB = {"ubuntu", "debian", "kali", "linuxmint", "mint", "pop", "elementary", "raspbian",
