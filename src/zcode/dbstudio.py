@@ -637,7 +637,21 @@ def kill_session(backend, sid):
             raise RuntimeError("الخادم رفض ينهي الجلسة | server refused to terminate pid %s" % sid)
         return
     if kind == "SQL Server":
-        dbundo.run(backend, "KILL %d" % int(sid))
+        # SQL Server refuses KILL inside a user transaction, and the undo wrapper runs every
+        # statement in one - so the kill goes out on its own connection, autocommit, the same
+        # way backend.cancel() already does it (row 24, measured 19 Dec).
+        if os.environ.get("ZC_MUTATE_24") == "1":
+            dbundo.run(backend, "KILL %d" % int(sid))
+            return
+        import pytds
+        host, port = backend._conn_args()
+        c = pytds.connect(server=host, port=int(port), user=backend.cfg.get("user") or "sa",
+                          password=backend.password or "", database=backend.cfg.get("db") or "master",
+                          timeout=10, login_timeout=10, autocommit=True)
+        try:
+            c.cursor().execute("KILL %d" % int(sid))
+        finally:
+            c.close()
         return
     if kind == "MongoDB":
         opid = sid
