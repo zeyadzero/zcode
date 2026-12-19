@@ -744,6 +744,8 @@ class PtyTerminal(QWidget):
             self._pending_input.extend(data)
 
     def _resize_pty(self):
+        if os.environ.get("ZC_MUTATE_249") == "1":
+            return          # the state row 249 was written about: the pty never hears a resize
         if self._conpty is not None:
             cols, rows = self.view.cols, self.view.rows
             if (cols, rows) == self._last_size:
