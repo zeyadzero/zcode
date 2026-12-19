@@ -140,7 +140,9 @@ class CodeEditor(QsciScintilla):
         # 1539 px horizontal range (2000 - 461 px viewport) and drew a scrollbar with
         # nothing to scroll to. Setting it to 1 lets tracking size it from the longest
         # line instead (measured: 2000 -> 202 px on /workspace/zeyad/demo/app.py).
-        self.SendScintilla(self.SCI_SETSCROLLWIDTH, 1)
+        import os as _os
+        if _os.environ.get("ZC_MUTATE_336") != "1":     # mutate: the width only ever grows
+            self.SendScintilla(self.SCI_SETSCROLLWIDTH, 1)
         # ghost indicator: draws text in indicator colour
         self.SendScintilla(self.SCI_INDICSETSTYLE, GHOST_INDIC, FULL)
         self.SendScintilla(self.SCI_INDICSETFORE, GHOST_INDIC, QColor("#6E7B9E"))
