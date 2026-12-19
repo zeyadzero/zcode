@@ -51,6 +51,10 @@ def build():
              "|---|---|" + "---|" * len(TOKENS)]
     for name in themes:
         pal = themes[name]
+        if os.environ.get("ZC_MUTATE_74") == "1":
+            # the state row 74 was about: a theme that is short a token colour and a matrix
+            # nobody regenerated, so the gap goes unreported
+            pal = {k: v for k, v in pal.items() if k != TOKENS[0]}
         bg = pal.get("editor_bg", "#000000")
         row = ["| %s | %s " % (name, bg)]
         for tok in TOKENS:
