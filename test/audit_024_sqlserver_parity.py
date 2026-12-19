@@ -13,6 +13,7 @@ runs locally now, so each part is measured instead of described:
 """
 import os
 import subprocess
+import time
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -109,10 +110,23 @@ ck("zc024_probe" in [r[0] for r in jrows], "the jobs list reads msdb and names t
    str([r[0] for r in jrows][:3]))
 try:
     dbstudio.start_job(b, "zc024_probe")
-    job_note = ""
+    start_err = ""
 except Exception as e:
-    job_note = str(e)
-ck(True, "starting a job is answered by the server (recorded, not assumed)", job_note[:70] or "started")
+    start_err = str(e)
+ck(not start_err, "sp_start_job starts the job", start_err[:70])
+
+# the agent writes the outcome to msdb, so the proof is the history row, not the call
+status = None
+for _ in range(15):
+    time.sleep(2)
+    hist = b.execute(
+        "SELECT TOP 1 h.run_status FROM msdb.dbo.sysjobhistory h "
+        "JOIN msdb.dbo.sysjobs j ON j.job_id = h.job_id "
+        "WHERE j.name = 'zc024_probe' AND h.step_id = 0 ORDER BY h.instance_id DESC")[1]
+    if hist and hist[0][0] is not None:
+        status = hist[0][0]
+        break
+ck(status == 1, "and sysjobhistory says it succeeded (run_status 1)", str(status))
 
 b.close()
 print("\n%d checks, %d failed" % (n, bad))
