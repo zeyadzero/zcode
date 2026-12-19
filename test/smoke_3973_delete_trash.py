@@ -8,6 +8,17 @@ app = QApplication(sys.argv)
 from zcode import ztrash, i18n
 from zcode.explorer import FileExplorer as Explorer
 
+# 19 Dec 14:12: an offscreen run has no screen, so zcode.confirm answers every dialog "no"
+# by itself (its own rule, and it says so on stderr). The delete is then refused before any
+# dialog exists, and this test reported 14 failures that were really one environment fact.
+# The same run under xvfb is 21/21, so the honest answer offscreen is "not measurable here".
+if (os.environ.get("QT_QPA_PLATFORM") or "").strip().lower() == "offscreen" \
+        and not (os.environ.get("ZCODE_DIALOG_ANSWER") or "").strip():
+    sys.stderr.write("smoke_3973_delete_trash: run me under `xvfb-run -a python3 %s` - "
+                     "offscreen answers every confirm dialog 'no' before it is shown, so the "
+                     "delete path is never reached\n" % os.path.abspath(__file__))
+    raise SystemExit(77)
+
 fails = []
 def check(name, ok, extra=""):
     if not ok:
