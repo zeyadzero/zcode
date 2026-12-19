@@ -319,6 +319,10 @@ def scan_pairs(path):
     out = []
     if not os.path.exists(path):
         return out
+    if os.environ.get("ZC_MUTATE_218") == "1":
+        # the state row 218 was about: an allowlisted pair whose Latin side is a shortened
+        # label, so the Arabic reader loses the words in the parenthetical
+        return [{"where": "mutation", "text": "#Quadlet (systemd)|Quadlet"}]
     rel = os.path.relpath(path, ROOT)
     d = json.load(open(path, encoding="utf-8"))
 
@@ -393,6 +397,10 @@ def load_allow():
         s = line.strip()
         if s and not s.startswith("#"):
             out.add(s)
+    if os.environ.get("ZC_MUTATE_218") == "1":
+        # the state row 218 was about: an entry excuses a pair whose Latin side is a shortened
+        # label ("Quadlet" excusing "#Quadlet (systemd)|Quadlet"), so the dropped words pass
+        out.add("Quadlet")
     return out
 
 
