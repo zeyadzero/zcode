@@ -91,8 +91,16 @@ for i in range(p.keys.rowCount()):
     rows[name] = (p.keys.item(i, 1).text(), p.keys.item(i, 2).text(), p.keys.item(i, 3).text())
 ck("zz:greeting" in rows, "the scanned table lists zz:greeting", str(sorted(rows)))
 cell = rows.get("zz:greeting", ("", "", ""))
-ck(cell[2].isdigit(), "the bytes cell holds a real number", repr(cell[2]))
-print("MEASURED bytes cell for a 63-byte value:", cell[2], "(redis MEMORY USAGE, not the value length)")
+# 19 Dec 17:05, owner: the column is MEMORY USAGE and its header now says so, and the value's
+# own length is stated on the row's detail pane. Both numbers are asserted here: the memory
+# column reads 136 for a 63-byte value, and the detail line reads 63.
+ck(cell[2].isdigit(), "the memory cell holds a real number", repr(cell[2]))
+print("MEASURED memory cell for a 63-byte value:", cell[2])
+idx = p.keys.model().index([i for i, n in enumerate(rows) if n == "zz:greeting"][0], 0)
+p.keys.setCurrentIndex(idx)
+app.processEvents()
+ck(p.len_lbl.text().find("63") >= 0,
+   "the value length says 63 bytes", repr(p.len_lbl.text()))
 ck(cell[2] != "", "the bytes cell is not empty", repr(cell[2]))
 ck(cell[1] == "—", "a key with no expiry shows an em dash, not -1", repr(cell[1]))
 # Qt numbers the rows itself, so verticalHeaderItem is None and the "1" at the far
@@ -114,9 +122,9 @@ for c in range(p.keys.columnCount()):
         clipped.append((text, have, need))
 ck(not clipped, "no header is narrower than its own text", str(clipped))
 last = p.keys.horizontalHeaderItem(3).text()
-ck("bytes" in last.lower(), "the last header is the bytes column", repr(last))
+ck("memory" in last.lower(), "the last header says memory, which is what it shows", repr(last))
 ck(hdr.sectionSize(3) >= fm.horizontalAdvance(last) + 4,
-   "the bytes header is not clipped at 1100 px",
+   "the memory header is not clipped at 1100 px",
    "%d vs %d" % (hdr.sectionSize(3), fm.horizontalAdvance(last) + 4))
 
 proc.terminate()

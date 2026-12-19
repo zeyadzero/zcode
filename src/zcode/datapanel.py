@@ -964,7 +964,8 @@ class RedisPage(QWidget):
         lay.addWidget(self.err)
         body = QHBoxLayout()
         self.keys = QTableWidget(0, 4)
-        self.keys.setHorizontalHeaderLabels(["key | المفتاح", "type | النوع", "ttl_s | العمر (ثانية)", "bytes | الحجم (بايت)"])
+        self.keys.setHorizontalHeaderLabels(["key | المفتاح", "type | النوع", "ttl_s | العمر (ثانية)",
+                                             "memory | الذاكرة (بايت)"])
         self.keys.setMinimumWidth(480)  # narrow window used to clip the "bytes" header
         self.keys.setEditTriggers(QTableWidget.NoEditTriggers)
         self.keys.setSelectionBehavior(QTableWidget.SelectRows)
@@ -975,6 +976,12 @@ class RedisPage(QWidget):
         self.type_lbl = QLabel("")
         self.type_lbl.setObjectName("hint")
         right.addWidget(self.type_lbl)
+        # 19 Dec 17:05, owner: the table's fourth column is MEMORY USAGE (the key's whole
+        # footprint), so a 63-byte value reads 136 there. The value's own length is what a
+        # person reads a key browser for, so it is stated here, on the row being looked at.
+        self.len_lbl = QLabel("")
+        self.len_lbl.setObjectName("hint")
+        right.addWidget(self.len_lbl)
         self.value = QPlainTextEdit()
         self.value.setReadOnly(True)
         right.addWidget(self.value, 1)
@@ -1191,6 +1198,8 @@ class RedisPage(QWidget):
             return
         self.err.setVisible(False)
         self.type_lbl.setText("%s · %s" % (key, t))
+        _n = len(text.encode("utf-8"))
+        self.len_lbl.setText(T("طول القيمة | value length") + ": %d" % _n)
         self._cur_type = t
         self.value.setPlainText(text)
         # only a string is editable; the other types stay a read-only preview
