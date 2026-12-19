@@ -122,8 +122,11 @@ pump(1.0)
 ck(det.isVisible(), "the detached window is on screen (mapped, not just built)")
 
 # the row's own scenario: switch to Z Light with the detached window already open
-win.hide()          # the detached window is covered by the main window otherwise, and the
-                    # main window's own WebEngine area is what reads black - not the panel
+# the main window stays open: it is the real state, and a popped-out window is its child,
+# so hiding it would also hide the panel and skip its theme refresh.
+win.resize(760, 520)
+win.move(0, 0)
+det.move(800, 300)
 pump(1.0)
 win.apply_theme("Z Light")
 pump(1.0)
@@ -167,6 +170,8 @@ ck(black * 100 < total * 5, "no black inside the detached window",
    "%d black of %d sampled" % (black, total))
 ck(dark * 100 < total * 30, "and no dark paint left in it either (the row's defect)",
    "%d dark of %d sampled" % (dark, total))
+ck(counts.get("111a2e", 0) == 0, "not one pixel of the old dark panel colour (#111a2e)",
+   str(counts.get("111a2e", 0)))
 print("   the window's colours: %s" % (top,))
 
 print("\n%d checks, %d failed" % (n, bad))
