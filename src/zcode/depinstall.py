@@ -62,6 +62,9 @@ def plan_for(text):
     """
     if not text:
         return None
+    import os as _os
+    if _os.environ.get("ZC_MUTATE_71") == "1":
+        return None      # the state row 71 was about: real error text planned nothing
     m = APT_RE.search(text)
     if m:
         return plan_apt(m.group(1))
