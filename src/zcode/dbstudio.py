@@ -517,6 +517,8 @@ def list_sessions(backend):
     """(columns, rows) of the server's live sessions / connections."""
     kind = backend.kind
     if kind == "MySQL":
+        if os.environ.get("ZC_MUTATE_89") == "1":
+            return [], []          # the state the row described: no sessions read at all
         cols, rows, _ = backend.execute_live("SHOW FULL PROCESSLIST")
         return cols, rows
     if kind == "PostgreSQL":
