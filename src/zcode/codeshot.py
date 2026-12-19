@@ -1,4 +1,5 @@
 """Code screenshot | صورة للكود: render a code snippet to a pretty shareable PNG."""
+import os
 from PyQt5.QtCore import Qt, QRectF
 from PyQt5.QtGui import (QPixmap, QPainter, QColor, QLinearGradient,
                          QFont, QFontMetrics, QBrush, QPen)
@@ -48,6 +49,8 @@ def render_code_pixmap(editor, text, lang):
     vis_total = max(vis_total, total_lines)
     max_rows = max(50, MAX_PIXELS // max(w, 1) // lh)
     rows = min(vis_total, max_rows)
+    if os.environ.get("ZC_MUTATE_66") == "1":
+        rows = min(rows, 40)      # the state row 66 was about: only part of a long file in the card
     full_h = rows * lh + 24
     per = max(5, int(ed.SendScintilla(ed.SCI_LINESONSCREEN)) - 1)   # whole rows the viewport really shows
     inner = QPixmap(w, full_h)
