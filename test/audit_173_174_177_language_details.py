@@ -59,9 +59,11 @@ def switch(win, lang):
                 i18n.retranslate_tree(w)
             except Exception:
                 pass
-        # before the fix the direction was a build-time choice: nothing mirrored the tool area
+        # before the fix the direction was a build-time choice: nothing mirrored the tool area,
+        # and the first patch flipped the whole window instead of the tool area (row 175)
         try:
             win.tools_tabs.setLayoutDirection(Qt.LeftToRight)
+            win.setLayoutDirection(Qt.RightToLeft if lang == "ar" else Qt.LeftToRight)
         except Exception:
             pass
         return
@@ -133,6 +135,27 @@ else:
              if " | " in ln and ('QLabel(' in ln or 'setText(' in ln or 'setPlaceholderText(' in ln)]
     ck(not pairs, "4 no constructor carries a raw ' | ' pair (row 177, read from source)",
        "; ".join(pairs)[:120])
+
+# 5. row 175: the chrome deliberately keeps its order - the main window stays LTR in Arabic
+#    while the tool area mirrors and a dialog flips
+switch(win, "ar")
+app.processEvents()
+ck(win.layoutDirection() == Qt.LeftToRight and win.tools_tabs.layoutDirection() == Qt.RightToLeft,
+   "5 the main window stays left to right in Arabic, on purpose (row 175)",
+   "window=%s tool_area=%s" % (win.layoutDirection(), win.tools_tabs.layoutDirection()))
+
+from zcode import dbclient                                      # noqa: E402
+dlg = dbclient._SqlTextDialog("definition | التعريف", "select 1", parent=None)
+dlg.show()
+app.processEvents()
+i18n.apply_language(dlg, "ar", app, walk_tops=True)
+app.processEvents()
+dlg_ar = dlg.layoutDirection()
+i18n.apply_language(dlg, "en", app, walk_tops=True)
+app.processEvents()
+dlg_en = dlg.layoutDirection()
+ck(dlg_ar == Qt.RightToLeft and dlg_en == Qt.LeftToRight,
+   "5b a dialog does flip with the language, both ways", "ar=%s en=%s" % (dlg_ar, dlg_en))
 
 print("\n%d checks, %d failed" % (n, bad))
 sys.exit(1 if bad else 0)
