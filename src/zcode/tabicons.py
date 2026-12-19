@@ -33,6 +33,9 @@ def english_name(label):
 
 def get_choice(label):
     """The motif the user picked for this tab, or '' when they left it automatic."""
+    import os
+    if os.environ.get("ZC_MUTATE_276") == "1":
+        return ""          # the state row 276 was about: the pick is stored and never read back
     name = english_name(label)
     motif = _all().get(name, "")
     return toolicons.glyph_named(motif)
