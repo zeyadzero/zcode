@@ -190,6 +190,8 @@ def find_vagrantfile(folder):
 
 
 def machine_rows(text):
+    if os.environ.get("ZC_MUTATE_33") == "1":
+        return []          # the stand-in state: the panel cannot read a real machine back
     """Parse `vagrant status --machine-readable` -> [(name, state, provider)]."""
     names, state, prov = [], {}, {}
     for line in (text or "").splitlines():
@@ -312,6 +314,11 @@ def machine_console(project, machine, provider, state, which=None):
         if which("vmconnect.exe"):
             return ["vmconnect.exe", "localhost", machine], True, "vmconnect"
         return None, False, "vmconnect not found | vmconnect غير موجود"
+    if prov == "qemu":
+        # vagrant-qemu starts the machine with -display none, so there is no window to open:
+        # say why instead of "no support" (row 33, measured on a real VM 19 Dec).
+        return None, False, ("the qemu provider runs the VM headless (no display) - use SSH | "
+                             "مزوّد qemu بيشغّل الجهاز من غير شاشة - استخدم SSH")
     return None, False, ("no console support for provider %s | لا يوجد دعم للعرض الرسومي مع المزوّد %s" % (prov, prov))
 
 
@@ -813,6 +820,9 @@ class VagrantPanel(QWidget):
         if not self._need_vagrant():
             return
         t = self._target()
+        if os.environ.get("ZC_MUTATE_33") == "1":
+            self.run_in_terminal("vagrant status", self.project())
+            return
         self.run_in_terminal("vagrant ssh" + (" " + t if t else ""), self.project())
 
     def console(self):
