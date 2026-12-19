@@ -102,7 +102,9 @@ for name in sorted(os.listdir(SRC)):
             # a pair that starts after a "#" on the same line is an example in a comment,
             # not a string the app shows: counting it invents a second rendering for a term
             # nobody translates (langregistry's "# \"English | عربي\"" did exactly that).
-            if "#" in line[: _m.start()]:
+            if os.environ.get("ZC_MUTATE_206") == "1":
+                pass           # the state row 206 was about: a comment pair counted as a term
+            elif "#" in line[: _m.start()]:
                 continue
             en, ar = _m.group(1).strip(), _m.group(2).strip()
             ar = _no_placeholders(ar)
