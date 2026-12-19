@@ -669,6 +669,56 @@ def kill_session(backend, sid):
 
 # ---------------- users / roles / grants ----------------
 
+def backup_database_native(backend, path):
+    """BACKUP DATABASE ... TO DISK, then read the file's own header back.
+
+    A backup that is not read back is a claim, not a backup: RESTORE HEADERONLY parses the
+    file the server just wrote and answers with the database name, size and date inside it
+    (row 24, 19 Dec). Returns (columns, rows) of that header.
+    """
+    if backend.kind != "SQL Server":
+        raise RuntimeError("النسخ الاحتياطي ده لـSQL Server | this backup path is SQL Server only")
+    # SQL Server refuses BACKUP inside a user transaction, and the backend runs statements in
+    # one - so the backup goes out on its own autocommit connection, like the KILL fix above.
+    import pytds
+    db = backend.cfg.get("db") or "master"
+    host, port = backend._conn_args()
+    c = pytds.connect(server=host, port=int(port), user=backend.cfg.get("user") or "sa",
+                      password=backend.password or "", database=db,
+                      timeout=120, login_timeout=15, autocommit=True)
+    try:
+        cur = c.cursor()
+        cur.execute("BACKUP DATABASE [%s] TO DISK = N'%s' WITH INIT, FORMAT"
+                    % (db.replace("]", "]]"), path.replace("'", "''")))
+        cur.execute("RESTORE HEADERONLY FROM DISK = N'%s'" % path.replace("'", "''"))
+        cols = [d[0] for d in cur.description]
+        rows = cur.fetchall()
+    finally:
+        c.close()
+    return cols, rows
+
+
+def list_jobs(backend):
+    """(columns, rows) of the agent's jobs with their last run, from msdb."""
+    if backend.kind != "SQL Server":
+        raise RuntimeError("قايمة الـjobs لـSQL Server بس | jobs are SQL Server only")
+    return backend.execute(
+        "SELECT j.name, j.enabled, j.date_created, "
+        "  (SELECT TOP 1 h.run_status FROM msdb.dbo.sysjobhistory h "
+        "   WHERE h.job_id = j.job_id AND h.step_id = 0 ORDER BY h.instance_id DESC) AS last_run_status, "
+        "  (SELECT TOP 1 CONVERT(varchar(19), msdb.dbo.agent_datetime(h.run_date, h.run_time), 120) "
+        "   FROM msdb.dbo.sysjobhistory h WHERE h.job_id = j.job_id AND h.step_id = 0 "
+        "   ORDER BY h.instance_id DESC) AS last_run_at "
+        "FROM msdb.dbo.sysjobs j ORDER BY j.name")[:2]
+
+
+def start_job(backend, name):
+    """Ask the agent to start one job now (sp_start_job)."""
+    if backend.kind != "SQL Server":
+        raise RuntimeError("تشغيل الـjobs لـSQL Server بس | starting jobs is SQL Server only")
+    backend.execute("EXEC msdb.dbo.sp_start_job @job_name = N'%s'" % name.replace("'", "''"))
+
+
 def list_users(backend):
     """(columns, rows) of users / roles known to the server."""
     kind = backend.kind

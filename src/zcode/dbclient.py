@@ -763,12 +763,33 @@ class DBBackend:
             return self.execute("EXPLAIN " + query)
         if t == "MySQL":
             return self.execute("EXPLAIN " + query)
+        if t == "SQL Server":
+            if os.environ.get("ZC_MUTATE_24P") == "1":
+                return [], [], "EXPLAIN not supported for SQL Server"
+            return self._explain_mssql(query)
         if t == "MongoDB":
             # 3.88.0: real explain of the find() JSON against the server
             from . import dbstudio
             cols, rows = dbstudio.explain_mongo(self, query)
             return cols, rows, ""
         return [], [], "EXPLAIN غير مدعوم هنا | EXPLAIN not supported for " + t
+
+    def _explain_mssql(self, query):
+        """SQL Server's own plan, as rows: SET SHOWPLAN_ALL ON, run the statement, read the
+        plan it returns instead of its results, and always turn the switch back off - a
+        session left with SHOWPLAN on stops running statements (row 24, 19 Dec)."""
+        cur = self._db.cursor()
+        try:
+            cur.execute("SET SHOWPLAN_ALL ON")
+            cur.execute(query)
+            cols = [d[0] for d in cur.description]
+            rows = cur.fetchall()
+        finally:
+            try:
+                cur.execute("SET SHOWPLAN_ALL OFF")
+            except Exception:
+                pass
+        return cols, rows, ""
 
     def primary_keys(self, table):
         return [c[0] for c in self.list_columns(table) if c[3]]

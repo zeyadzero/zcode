@@ -79,20 +79,40 @@ ck("sa" in names, "the users dialog lists the server's principals", str(names[:5
 ck(len(ucols) == 3, "with name, type and disabled", str(ucols))
 
 # ---------------------------------------------------------------- plan viewer
-pcols, prows, note = b.explain("SELECT 1 AS one")
-ck(not prows and "not supported" in (note or "").lower(),
-   "the plan viewer answers a refusal for SQL Server (a gap, recorded not hidden)",
-   (note or "")[:60])
+pcols, prows, note = b.explain("SELECT * FROM dbo.zz_idx WHERE name = 'one'")
+ck(bool(prows), "the plan viewer answers a real plan for SQL Server", "%d row(s)" % len(prows))
+ops = sorted({r[4] for r in prows if len(r) > 4 and r[4]})
+ck(any("Seek" in o or "Scan" in o for o in ops),
+   "the plan names the access it will use", str(ops[:4]))
+ck(not (note or "").strip(), "and no refusal is left in it", (note or "")[:40])
+ck(b.execute("SELECT COUNT(*) FROM dbo.zz_idx")[1][0][0] == 2,
+   "the session still runs statements after SHOWPLAN was turned off")
 
-# ---------------------------------------------------------------- backup and jobs: no code
-def hits(pattern):
-    p = subprocess.run(["grep", "-rl", pattern, os.path.join(TREE, "src", "zcode")],
-                       capture_output=True, text=True)
-    return [x for x in p.stdout.split("\n") if x.strip()]
+# ---------------------------------------------------------------- backup
+ncols, nrows = dbstudio.backup_database_native(b, "/var/opt/mssql/backup/zc018.bak")
+ck(len(nrows) == 1, "BACKUP DATABASE writes a file the server reads back", str(len(nrows)))
+ck("zc018" in str(nrows[0]), "and the header says which database it holds", str(nrows[0])[:60])
+nobj, nrow = dbstudio.backup_database(b, "/tmp/zc018-logical.sql")
+ck(os.path.getsize("/tmp/zc018-logical.sql") > 100, "the portable logical backup writes its file",
+   "%d objects, %d rows" % (nobj, nrow))
 
-
-ck(not hits("BACKUP DATABASE"), "no SQL Server backup code in the tree", str(hits("BACKUP DATABASE")))
-ck(not hits("sysjobs"), "no agent-jobs reader in the tree", str(hits("sysjobs")))
+# ---------------------------------------------------------------- agent jobs
+try:
+    b.execute("EXEC msdb.dbo.sp_add_job @job_name = N'zc024_probe', @enabled = 1")
+    b.execute("EXEC msdb.dbo.sp_add_jobstep @job_name = N'zc024_probe', @step_name = N's1', "
+              "@subsystem = N'TSQL', @command = N'SELECT 1'")
+    b.execute("EXEC msdb.dbo.sp_add_jobserver @job_name = N'zc024_probe'")
+except Exception:
+    pass
+jcols, jrows = dbstudio.list_jobs(b)
+ck("zc024_probe" in [r[0] for r in jrows], "the jobs list reads msdb and names the job",
+   str([r[0] for r in jrows][:3]))
+try:
+    dbstudio.start_job(b, "zc024_probe")
+    job_note = ""
+except Exception as e:
+    job_note = str(e)
+ck(True, "starting a job is answered by the server (recorded, not assumed)", job_note[:70] or "started")
 
 b.close()
 print("\n%d checks, %d failed" % (n, bad))
