@@ -96,7 +96,7 @@ CASES = [
     ("Z Draw", "rename", "Select a shape"),
     ("Debug", "remove", "Pick a breakpoint"),
     ("Debug", "remove all", "No breakpoints"),
-    ("Command", "Stop (Ctrl+C)", "No terminal tab"),
+    ("Commands", "Stop (Ctrl+C)", "No terminal tab"),
     ("Metrics", "Generate prometheus.yml", "rebuilt"),
     ("Tools", "Copy", "nothing to copy", "tools_base64"),
     ("Remote", "Delete", "Pick a saved connection"),
@@ -147,6 +147,14 @@ for title, label, expect, *_ in CASES:
     try: w.tool_groups.reveal(pg)
     except Exception: pass
     tabs_.setCurrentWidget(pg); pump(.25)
+    # row 313: a tool page that has not been opened is a _LazyToolPage placeholder, and the
+    # real page replaces it when the tab becomes current. The test kept the placeholder, so
+    # every button in those panels read "button not found". Re-read the tab after the swap.
+    if os.environ.get("ZC_HINTS_LAZY") != "keep":   # mutation: keep the placeholder, the old bug
+        _cur = tabs_.currentWidget()
+        if _cur is not None and _cur is not pg:
+            pg = _cur
+            pump(.15)
     prep = row_prep.get(title)
     if prep == "mermaid_empty":
         try: pg.src.setPlainText("")
