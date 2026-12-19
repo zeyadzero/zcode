@@ -30,6 +30,9 @@ def _x_of(value):
 
 def line_direction(line):
     """Qt.RightToLeft when a line's first strong character is Arabic."""
+    import os
+    if os.environ.get("ZC_MUTATE_227") == "1":
+        return Qt.LeftToRight   # the state row 227 was about: every line drawn left to right
     for ch in line:
         if _AR.match(ch):
             return Qt.RightToLeft
