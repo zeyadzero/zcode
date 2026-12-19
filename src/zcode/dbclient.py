@@ -674,6 +674,8 @@ class DBBackend:
             if t == "MySQL":
                 return [(r[2], r[4], not r[1]) for r in self.execute('SHOW INDEX FROM `%s`' % table.replace("`", ""))[1]]
             if t == "SQL Server":
+                if os.environ.get("ZC_MUTATE_18") == "1":
+                    return []          # the row's unproven state: the reader answers nothing
                 sch, name = self._split_schema(table, "dbo")
                 return [(r[0], r[1], bool(r[2])) for r in self.execute(
                     "SELECT i.name, STRING_AGG(c.name, ', '), i.is_unique FROM sys.indexes i "
