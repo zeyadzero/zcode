@@ -374,6 +374,8 @@ def fill_tab_backgrounds(root):
     here, so no strip in the app depends on its parent repainting that gap.
     """
     from PyQt5.QtWidgets import QTabWidget
+    if os.environ.get("ZC_MUTATE_221") == "1":
+        return 0          # the state row 221 was about: no strip paints the gap it vacates
     n = 0
     try:
         for tw in root.findChildren(QTabWidget):
