@@ -1,5 +1,5 @@
 """3.6.0 smoke: TODO tree, outline, bookmarks, line ops, indent convert."""
-import os, sys, tempfile
+import os, sys, tempfile, time
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 from PyQt5.QtWidgets import QApplication
@@ -23,6 +23,16 @@ check("todo scan finds tags", len(hits) == 2 and {h[2] for h in hits} == {"TODO"
 check("todo skips node_modules", all("node_modules" not in h[0] for h in hits))
 tp = todopanel.TodoPanel(lambda: d, lambda p, l: None)
 tp.scan()
+# Row 308 moved the scan onto a QThread: scan() returns while the walk is still
+# running, and the tree fills when the worker emits `done`. The check used to read
+# the tree on the next line, so it measured the empty panel the thread was about to
+# fill. Wait for the panel to fill (or for the worker to end), then measure.
+_t0 = time.time()
+while time.time() - _t0 < 10:
+    app.processEvents()
+    if tp.tree.topLevelItemCount() >= 2 or tp._worker is None:
+        break
+    time.sleep(0.02)
 check("todo panel fills", tp.tree.topLevelItemCount() == 2)
 
 # outline
