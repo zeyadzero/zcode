@@ -469,7 +469,10 @@ def check_only(argv):
         return 1
     if left > BASELINE:
         print("i18n_audit --check: work left is %d, baseline is %d" % (left, BASELINE))
+        print("VERDICT: FAIL  (work %d, baseline %d)" % (left, BASELINE))
         return 1
+    print("VERDICT: PASS  (work %d, baseline %d, dead allowlist entries %d)"
+          % (left, BASELINE, dead_n))
     return 0
 
 
@@ -548,8 +551,13 @@ def main():
     print("composed English glued to a variable: %d  (%d unique)  %s"
           % (len(composed), summary["composed_unique"],
              " ".join("%s=%d" % (k, v) for k, v in summary["composed_by_shape"].items())))
+    _left = len(prose) + len(work) + len(composed)
     print("WORK = %d to translate + %d pair gaps + %d composed = %d"
-          % (len(prose), len(work), len(composed), len(prose) + len(work) + len(composed)))
+          % (len(prose), len(work), len(composed), _left))
+    # row 57, his decision of 17 Dec 09:42: the scan must print a VERDICT, not only a report
+    # to be read - one line that says pass or fail, and the exit code that goes with it.
+    print("VERDICT: %s  (work %d, baseline %d)"
+          % ("PASS" if _left <= BASELINE else "FAIL", _left, BASELINE))
     by_cfile = {}
     for r in composed:
         by_cfile[r["file"]] = by_cfile.get(r["file"], 0) + 1

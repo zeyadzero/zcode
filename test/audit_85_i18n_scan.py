@@ -57,6 +57,10 @@ ck(any("work left: 0" in l for l in lines), "4 no data-pair work is left",
 ck(any("ALLOWLIST DEAD: 0" in l for l in lines), "5 no allowlist entry is stale",
    next((l for l in lines if "ALLOWLIST DEAD:" in l), ""))
 
+# 5b. row 57, his decision of 17 Dec 09:42: the scan prints a VERDICT, not only a report
+verdict = next((l for l in lines if l.startswith("VERDICT:")), "")
+ck(verdict.startswith("VERDICT: PASS"), "5b the scan prints a pass/fail verdict", verdict or "no verdict line")
+
 # 6. the checklist line says the same thing the scan measures
 chk = open(os.path.join(ROOT, "DONE_CHECKLIST.md"), encoding="utf-8").read()
 ck("0 prose flags" in chk, "6 the checklist asks for what the scan counts (prose, not all flags)")
