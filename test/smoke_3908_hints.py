@@ -177,6 +177,6 @@ for title, label, expect, *_ in CASES:
 
 json.dump(rows, open(os.path.join(OUT, "hints.json"), "w"), ensure_ascii=False, indent=1)
 bad = [r for r in rows if not r["ok"]]
-print("CASES", len(rows), "pass", len(rows) - len(bad), "fail", len(bad))
-for r in bad: print("  FAIL", r["panel"], "|", r["button"], "|", r.get("saw", r.get("why"))[:150])
+print("CASES", len(rows), "pass", len(rows) - len(bad), "fail", len(bad), flush=True)
+for r in bad: print("  FAIL", r["panel"], "|", r["button"], "|", r.get("saw", r.get("why"))[:150], flush=True)
 os._exit(0 if not bad else 1)
