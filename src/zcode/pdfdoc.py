@@ -58,6 +58,9 @@ def setup_from_frontmatter(meta):
     """The page setup a source asks for, with anything missing or unusable filled
     from the defaults. A wrong value never stops a render: it falls back."""
     meta = meta or {}
+    import os
+    if os.environ.get("ZC_MUTATE_27") == "1":
+        return dict(DEFAULTS)   # the state row 27 was about: the source's page setup was not read
     out = dict(DEFAULTS)
     for key in ("title", "author"):
         v = meta.get(key)
