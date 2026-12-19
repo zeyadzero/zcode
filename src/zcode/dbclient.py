@@ -2071,6 +2071,8 @@ class DataTab(QWidget):
         w.start()
 
     def reload(self):
+        if os.environ.get("ZC_MUTATE_7") == "1":
+            return  # the state before 613c3e0: the button existed, the grid was never refilled
         self._dirty = set()
         b = self.backend
 
