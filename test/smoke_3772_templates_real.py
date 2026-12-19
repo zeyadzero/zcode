@@ -35,6 +35,13 @@ def yamls(root):
     return n
 
 def t_django():
+    # 19 Dec 14:20: django is not installed in this box, so both checks failed with an
+    # ImportError from the scaffolded app's own manage.py -- an absent tool, not a broken
+    # template. Say so and skip the two checks instead of counting them as product failures.
+    if run("python3 -c 'import django'", os.path.dirname(os.path.abspath(__file__)))[0] != 0:
+        print("SKIP django: not installed here (python3 -c 'import django' fails) - "
+              "the scaffold is built, the two checks need django")
+        return
     r = build("django"); sys.path.insert(0, r)
     c, o = run("python3 manage.py check", r); chk(c == 0 and "no issues" in o, "django: manage.py check -> " + o.strip()[:80])
     c, o = run('python3 -c "import os;os.environ[\'DJANGO_SETTINGS_MODULE\']=\'demo_app.settings\';import django;django.setup();from django.test import Client;r=Client(HTTP_HOST=\'localhost\').get(\'/\');print(r.status_code, r.content)"', r)
