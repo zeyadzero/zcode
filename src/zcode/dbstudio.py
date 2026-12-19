@@ -577,6 +577,8 @@ def redis_scan(backend, pattern="*", limit=500):
         return v.decode("utf-8", "replace") if isinstance(v, bytes) else str(v)
 
     rows = []
+    if os.environ.get("ZC_MUTATE_23") == "1":
+        return ["key", "type", "ttl_s", "bytes"], []   # the state the rows described: no browser
     for raw in db.scan_iter(match=pattern or "*", count=200):
         if len(rows) >= limit:
             break
