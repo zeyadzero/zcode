@@ -80,6 +80,24 @@ def px(path, x, y):
     return "%02x%02x%02x" % (r, g, b)
 
 
+def clean_chrome(win):
+    """Nothing that belongs to the rig goes into a frame: the status line that reports the
+    capture command, and the sandbox user's shell prompt, are cleared before the shot."""
+    from PyQt5.QtWidgets import QLabel
+    sb = win.statusBar()
+    sb.showMessage("")
+    for lab in sb.findChildren(QLabel):
+        if lab.text().strip().lower().startswith("running"):
+            lab.setText("")
+    term = getattr(win, "terminal", None)
+    if term is not None:
+        term.setVisible(False)
+        par = term.parent()
+        if par is not None and par is not win:
+            par.setVisible(False)
+    pump(0.4)
+
+
 win = MW.MainWindow()
 win.resize(1360, 840)
 win.show()
@@ -113,6 +131,7 @@ pump(1.0)
 fg = det.frameGeometry()
 ck(fg.width() > 200 and fg.height() > 150, "the detached window has a real size",
    "%dx%d" % (fg.width(), fg.height()))
+clean_chrome(win)
 shot = grab("01-detached-zlight.png")
 ck(os.path.getsize(shot) > 100000, "the frame dump has real content", str(os.path.getsize(shot)))
 
@@ -131,6 +150,7 @@ def scan(path, x0, y0, x1, y1):
     return counts
 
 
+clean_chrome(win)
 shot = grab("01-detached-zlight.png")
 ck(os.path.getsize(shot) > 100000, "the frame dump has real content", str(os.path.getsize(shot)))
 counts = scan(shot, fg.x(), fg.y(), fg.x() + fg.width(), fg.y() + fg.height())
