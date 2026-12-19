@@ -300,6 +300,9 @@ def apply_direction(root, lang, app=None):
         # that was reparented into a scroll area keeps the direction it was
         # polished with, so inheriting alone left half the tool area LTR.
         for w in h.findChildren(QWidget):
+            if os.environ.get("ZC_MUTATE_234") == "1":
+                w.setLayoutDirection(d)      # the state row 234 was about: code mirrored too
+                continue
             if _keeps_ltr(w):
                 w.setLayoutDirection(Qt.LeftToRight)
                 continue
