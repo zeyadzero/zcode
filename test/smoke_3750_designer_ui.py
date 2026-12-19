@@ -12,6 +12,15 @@ FAIL = []
 def check(n, c):
     print(("ok  " if c else "FAIL") + " " + n)
     if not c: FAIL.append(n)
+# 19 Dec 14:18: zcode.confirm answers every dialog "no" by itself under the offscreen
+# platform (its own rule, printed on stderr), and that runs BEFORE any exec_() stub, so the
+# QDialog.exec_ patch below never decided anything. The migration preview then said no and
+# three checks failed on a change the operator never refused. ZCODE_DIALOG_ANSWER=yes is the
+# app's own hook for exactly this, and it is what the offscreen run has to use.
+os.environ.setdefault("ZCODE_DIALOG_ANSWER", "yes")
+# the migration preview has its own non-interactive switch (dbmigrate.py:367); the
+# dialog it draws is a plain QDialog, not a confirm, so the exec_ stub is not enough.
+os.environ.setdefault("ZCODE_MIGRATE_PREVIEW", "off")
 from PyQt5.QtWidgets import QApplication, QMessageBox, QInputDialog
 # the migration preview is a modal dialog and nobody can answer it under the
 # offscreen platform, so the test hung at exec_() instead of failing. Accept it.
