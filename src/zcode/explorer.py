@@ -393,6 +393,10 @@ class FileExplorer(QWidget):
             return False
         try:
             import json
+            if os.environ.get("ZC_MUTATE_118") == "1":
+                # the state row 118 was about: the manifest does not name the path it moved
+                json.dump({"when": when, "items": []}, open(os.path.join(bdir, "manifest.json"), "w"), indent=2)
+                return True
             with open(os.path.join(bdir, "manifest.json"), "w") as fh:
                 json.dump({"when": when,
                            "items": [{"path": os.path.abspath(p), "trash": dest}]}, fh, indent=2)

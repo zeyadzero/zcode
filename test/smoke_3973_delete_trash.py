@@ -108,7 +108,10 @@ arm(answer(seen))
 back = ex.undo_last_delete()
 check("undo put one item back", back == 1, repr(back))
 check("the file is back", os.path.exists(target))
-check("with its content", open(target).read() == "محتويات الملف\n")
+# a delete that cannot be undone leaves the file missing, and reading it here used to kill the
+# run before the failures above could be printed: the check reports it instead (20 Dec 01:10)
+check("with its content",
+      os.path.exists(target) and open(target).read() == "محتويات الملف\n")
 check("nothing left in the trash folder",
       not (b0 and os.path.exists(os.path.join(b0, "001__del-me.txt"))))
 
