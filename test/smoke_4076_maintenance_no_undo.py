@@ -5,6 +5,18 @@ honest limit and Ziyad's decision of 10 Dec was (a): they keep asking before the
 run, and the screen says there is no way back. This checks the sentence is on the
 same status line that reports the result, in both languages, and that it is not a
 label somewhere else in the file.
+
+19 Dec 04:11: the row went red on 17 Dec because commit 78b48336 ("382: rewrite
+the 98 colloquial UI strings into MSA") changed the Arabic half from
+"مفيش رجوع للأمر ده" to "لا رجوع لهذا الأمر". The sentence never left the screen --
+the test was reading the old colloquial wording. It now reads the current wording.
+
+The red is kept provable without a second copy of the source: SMOKE_4076_MUTATION
+rewrites the slice the checks read, so the same checks that pass on the real file
+must fail on the mutated one:
+    SMOKE_4076_MUTATION=no-arabic   the Arabic half is missing
+    SMOKE_4076_MUTATION=two-strings the halves are glued by hand instead of one pair
+    SMOKE_4076_MUTATION=label-only  the sentence is not on the status line
 """
 import os, sys
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
@@ -25,9 +37,25 @@ src = open(SRC, encoding="utf-8").read()
 start = src.index("def run_maintenance")
 body = src[start:start + 1400]
 
+# the same slice the checks read, mutated on purpose so the red stays provable
+_mut = os.environ.get("SMOKE_4076_MUTATION", "").strip()
+if _mut:
+    if _mut == "no-arabic":
+        body = body.replace("— لا رجوع لهذا الأمر | ", "")
+    elif _mut == "two-strings":
+        body = body.replace('T("— لا رجوع لهذا الأمر | — this command cannot be undone")',
+                            'T("— لا رجوع لهذا الأمر") + T("— this command cannot be undone")')
+    elif _mut == "label-only":
+        body = body.replace("set_textT(self.status, T(\"تم ✓ | done: \") + sql",
+                            "self.count.setText(T(\"تم ✓ | done: \") + sql")
+    else:
+        print("unknown SMOKE_4076_MUTATION: %s" % _mut)
+        sys.exit(2)
+    print("mutation: %s" % _mut)
+
 ck("cannot be undone" in body, "the English half is on the maintenance path")
-ck("مفيش رجوع للأمر ده" in body, "the Arabic half is there too")
-ck('T("— مفيش رجوع للأمر ده | — this command cannot be undone")' in body,
+ck("لا رجوع لهذا الأمر" in body, "the Arabic half is there too")
+ck('T("— لا رجوع لهذا الأمر | — this command cannot be undone")' in body,
    "the two halves are one pair handed to T(), not two strings glued by hand")
 ck("set_textT(self.status" in body.split("cannot be undone")[0][-400:],
    "it rides the same status call that reports the result, so it cannot be shown without the command")
