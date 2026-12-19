@@ -105,12 +105,21 @@ class SecurityScanPanel(QWidget):
         lay.addLayout(row)
         # the final status line is long: wrap it and keep it above the grid so it is never cut off
         self.status = QLabel("")
-        self.status.setWordWrap(True)
-        self.status.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        lay.addWidget(self.status)
+        _mutate = os.environ.get("ZC_MUTATE_147B") == "1"
+        if _mutate:
+            # the shape before the fix: one clipped line, not selectable, under the grid
+            self.status.setWordWrap(False)
+            self.status.setTextInteractionFlags(Qt.NoTextInteraction)
+        else:
+            self.status.setWordWrap(True)
+            self.status.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        if not _mutate:
+            lay.addWidget(self.status)
         self.tree = QTreeWidget()
         self.tree.setHeaderLabels(["Severity | الخطورة", "File:line | ملف:سطر", "Issue | المشكلة"])
         lay.addWidget(self.tree, 1)
+        if _mutate:
+            lay.addWidget(self.status)
         self._fit_headers()
 
     def _fit_headers(self):
