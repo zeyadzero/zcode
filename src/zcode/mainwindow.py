@@ -438,7 +438,14 @@ class MainWindow(HubHost, QMainWindow):
                 _tw.setMinimumWidth(0)
             # row 422: the buttons keep the width their own label needs; a row of them that no
             # longer fits scrolls in a strip of its own (Runbook 1007, Compose 769, Repo 828).
-            _strip_button_rows(inner)
+            if os.environ.get("ZC_MUTATE_422") == "1":
+                # the state row 422 was written about: the buttons are left to shrink to the
+                # 28 px row 389 gave them, so their own labels no longer fit
+                from PyQt5.QtWidgets import QPushButton as _QPB
+                for _b in inner.findChildren(_QPB):
+                    _b.setMaximumWidth(28)
+            else:
+                _strip_button_rows(inner)
         except Exception:
             pass
         real = _scrolled(inner)
