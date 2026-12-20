@@ -24,9 +24,14 @@ PKG=$(cd "$(dirname "$PKG")" && pwd)/$(basename "$PKG")
 HERE=$(cd "$(dirname "$0")" && pwd)
 HEAD_COMMIT=$(cd "$HERE" && git rev-parse HEAD 2>/dev/null)
 
+# The window is closed the way the app itself is: the event loop runs and a zero-delay timer
+# asks it to quit. Building and destroying the window with no event loop at all segfaults at
+# interpreter exit 20 times out of 26 (measured 20 Dec 16:08), and that crash is a property of
+# the harness, not of the app the user runs - the app always enters app.exec_().
 CHECK='import sys
 sys.path.insert(0, "/opt/z-code")
 from PyQt5.QtWidgets import QApplication
+from PyQt5.QtCore import QTimer
 app = QApplication([])
 from zcode import mainwindow as MW
 print("version:", MW.CURRENT_VERSION)
@@ -34,7 +39,12 @@ w = MW.MainWindow()
 print("window:", w.windowTitle()[:30])
 ed = w.new_tab(content="print(1)")
 print("tab:", type(ed).__name__, "|", ed.text().strip())
-w.close()'
+def _bye():
+    w.close()
+    app.quit()
+QTimer.singleShot(0, _bye)
+app.exec_()
+print("quit clean", flush=True)'
 
 case "$KIND" in
   deb)
