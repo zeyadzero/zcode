@@ -50,6 +50,15 @@ AR = re.compile(r"[\u0600-\u06ff]")
 MUT = os.environ.get("DLG_MUTATION", "")
 print("mutation: %r" % (MUT or "none",))
 
+# MainWindow reads the saved language out of QSettings ("Zeyad", "Z Code") while it builds,
+# and _restore_settings() reads it again on a later event-loop turn (mainwindow.py:522). A
+# fresh Windows runner has nothing saved, so it defaults to "en" and overwrote the "ar" this
+# test set on the module (measured 20 Dec 13:04, run 50612440771: "lang now: en"). The saved
+# setting is the language the app will really run in, so the test writes it before building.
+from PyQt5.QtCore import QSettings     # noqa: E402
+QSettings("Zeyad", "Z Code").setValue("lang", "ar")
+QSettings("Zeyad", "Z Code").sync()
+print("saved setting:", QSettings("Zeyad", "Z Code").value("lang", "en"))
 win = MW.MainWindow()
 app.processEvents()
 i18n._CURRENT = "ar"
@@ -58,6 +67,8 @@ app.processEvents()
 # the runner read the language back as "en" (20 Dec 12:15, run 50600867853), so the test
 # forces it again after the walk and refuses to judge titles in a language it did not set
 if i18n.current_lang() != "ar":
+    QSettings("Zeyad", "Z Code").setValue("lang", "ar")
+    QSettings("Zeyad", "Z Code").sync()
     i18n._CURRENT = "ar"
     i18n.apply_language(win, "ar", force=True)
     app.processEvents()
