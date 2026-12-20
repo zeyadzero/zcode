@@ -318,6 +318,8 @@ jobs:
         run: |
           set +e
           set -u
+          export PYTHONUTF8=1
+          export PYTHONIOENCODING=utf-8
           ran=0
           for t in test/smoke_4045_snippet_menu_ar.py test/smoke_4016_snippet_edit.py; do
             echo "=== $t"
@@ -338,6 +340,8 @@ jobs:
         run: |
           set +e
           set -u
+          export PYTHONUTF8=1
+          export PYTHONIOENCODING=utf-8
           echo "=== test/audit_i_ssh_terminal.py"
           t0=$SECONDS
           timeout 180 python -u test/audit_i_ssh_terminal.py 2>&1 | tail -40
@@ -357,6 +361,8 @@ jobs:
         run: |
           set +e
           set -u
+          export PYTHONUTF8=1
+          export PYTHONIOENCODING=utf-8
           ran=0
           for t in test/audit_165_171_dialog_language.py test/audit_167_169_arabic_dialogs.py test/audit_371_export_buttons.py; do
             echo "=== $t"
