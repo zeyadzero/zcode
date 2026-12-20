@@ -309,6 +309,26 @@ jobs:
           if (Test-Path $env:ZCODE_TERM_LOG) { "--- the tab's log" | Tee-Object -FilePath $log -Append; Get-Content $env:ZCODE_TERM_LOG | Tee-Object -FilePath $log -Append }
           Get-Process -Id $p.Id -ErrorAction SilentlyContinue | Stop-Process -Force
           if ($bad.Count -gt 0) { $bad | ForEach-Object { "FAIL: $_" | Tee-Object -FilePath $log -Append }; throw ("row 304: " + ($bad -join "; ")) }
+      # Rows 22, 260, 261 and 247: the same measurement, second batch (owner, 07:06).
+      - name: rows 22, 260, 261, 247 - the snippet menus and the SSH tab on Windows
+        shell: bash
+        continue-on-error: true
+        timeout-minutes: 8
+        run: |
+          set -u
+          ran=0
+          for t in test/smoke_4045_snippet_menu_ar.py test/smoke_4016_snippet_edit.py test/audit_i_ssh_terminal.py; do
+            echo "=== $t"
+            python -u "$t" 2>&1 | tail -40
+            rc=${PIPESTATUS[0]}
+            ran=$((ran+1))
+            echo "=== $t exit=$rc"
+          done
+          echo "MEASURED $ran of 3"
+          if [ "$ran" -ne 3 ]; then
+            echo "REFUSED: this step ran $ran of 3 tests - the measurement did not happen"
+            exit 1
+          fi
       # Rows 222, 230, 275 were closed on Linux with their Windows side never measured.
       # This step measures them here: it reports each file's result and does not gate the
       # build - a measurement, not a pass (owner, 06:14).
