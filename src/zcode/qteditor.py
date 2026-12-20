@@ -225,6 +225,11 @@ class QtCodeEditor(QPlainTextEdit):
     def lint_mark_rows(self):
         return list(self._lint_marks)
 
+    def set_lexer_for_lang(self):
+        """mainwindow calls this with no argument; the language is already on the widget."""
+        self.set_language(self.language)
+        return self.language
+
 
     # ---- small helpers the panels use --------------------------------
     def current_line_number(self):

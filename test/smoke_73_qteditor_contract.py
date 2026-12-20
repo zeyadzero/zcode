@@ -130,7 +130,35 @@ def main():
     QTest.qWait(250)
     check("clearing the lint takes the tint off", abs(redness(3)) < 5, "%.1f" % redness(3))
 
-    # 5. clearing puts the margin back
+    # 5. set_lexer_for_lang: the colour of a keyword follows the language, measured
+    ed.setPlainText("def f():\n    return 1\n")
+    QTest.qWait(300)
+
+    def keyword_pixels(line_number):
+        img = ed.viewport().grab().toImage()
+        top = row_top(ed, line_number)
+        want = QColor(ed.highlighter.f_kw.foreground().color())
+        n = 0
+        for y in range(top, min(img.height(), top + 18)):
+            for x in range(img.width()):
+                c = QColor(img.pixel(x, y))
+                if (abs(c.red() - want.red()) < 40 and abs(c.green() - want.green()) < 40
+                        and abs(c.blue() - want.blue()) < 40):
+                    n += 1
+        return n
+
+    as_python = keyword_pixels(1)
+    check("witness: python paints its keywords", as_python > 30, "%d px" % as_python)
+    ed.language = "json"
+    told = ed.set_lexer_for_lang()
+    QTest.qWait(350)
+    as_json = keyword_pixels(1)
+    check("set_lexer_for_lang reports the language it rebuilt for", told == "json", "returned %r" % (told,))
+    check("the same word stops being a keyword after the switch", as_json < as_python / 3,
+          "%d -> %d px" % (as_python, as_json))
+    check("the highlighter really is the new one", ed.highlighter.language == "json", ed.highlighter.language)
+
+    # 6. clearing puts the margin back
     ed.set_git_marks()
     QTest.qWait(200)
     check("clearing the marks empties them", ed.git_mark_rows() == {"added": [], "modified": [], "deleted": []})
