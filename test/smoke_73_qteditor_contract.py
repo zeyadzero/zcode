@@ -49,6 +49,22 @@ def main():
     QTest.qWaitForWindowActive(ed, 1500)
     QTest.qWait(300)
 
+    # 0. the pixel counter itself, with its two witnesses (owner, 20 Dec 04:10)
+    def ink_in(top, bottom, x0=0, x1=200):
+        img = ed.viewport().grab().toImage()
+        n = 0
+        for y in range(max(0, top), min(img.height(), bottom)):
+            for x in range(x0, min(img.width(), x1)):
+                c = QColor(img.pixel(x, y))
+                if c.red() + c.green() + c.blue() < 300:
+                    n += 1
+        return n
+
+    ink_row = ink_in(row_top(ed, 1), row_top(ed, 1) + 16)
+    empty_row = ink_in(row_top(ed, 6) + 16, row_top(ed, 6) + 32)
+    check("witness: a row with text measures ink", ink_row > 20, "%d px" % ink_row)
+    check("witness: an empty band measures none", empty_row == 0, "%d px" % empty_row)
+
     # 1. wrap: the call changes the widget, and says which way it went
     check("wrap starts off", ed.lineWrapMode() == QPlainTextEdit.NoWrap)
     on = ed.toggle_wrap()
