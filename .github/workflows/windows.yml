@@ -309,6 +309,19 @@ jobs:
           if (Test-Path $env:ZCODE_TERM_LOG) { "--- the tab's log" | Tee-Object -FilePath $log -Append; Get-Content $env:ZCODE_TERM_LOG | Tee-Object -FilePath $log -Append }
           Get-Process -Id $p.Id -ErrorAction SilentlyContinue | Stop-Process -Force
           if ($bad.Count -gt 0) { $bad | ForEach-Object { "FAIL: $_" | Tee-Object -FilePath $log -Append }; throw ("row 304: " + ($bad -join "; ")) }
+      # Rows 222, 230, 275 were closed on Linux with their Windows side never measured.
+      # This step measures them here: it reports each file's result and does not gate the
+      # build - a measurement, not a pass (owner, 06:14).
+      - name: rows 222, 230, 275 - the dialogs, the labels and the panel headers on Windows
+        continue-on-error: true
+        timeout-minutes: 8
+        run: |
+          set -u
+          for t in test/audit_165_171_dialog_language.py test/audit_167_169_arabic_dialogs.py test/audit_371_export_buttons.py; do
+            echo "=== $t"
+            python -u "$t" 2>&1 | tail -40
+            echo "=== $t exit=$?"
+          done
       # Row 338: the owner's screen is at 100% and the window still looks too big,
       # and zoom in/out do nothing. The runner is a Windows machine with a known
       # screen, so the sizes are measured there instead of guessed here.
