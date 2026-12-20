@@ -1,0 +1,2 @@
+usage: settings_gate.sh <old.deb> <new.deb>
+EXIT=2

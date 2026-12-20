@@ -15,3 +15,6 @@ src/zcode/data/guide/en/
 *.log
 *.sqlite
 *.db
+
+# the gate logs are evidence, not scratch: a row that cites one has to keep it in the tree
+!evidence/logs/*.log
