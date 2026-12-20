@@ -781,6 +781,14 @@ class RunbookPanel(QWidget):
             confirm.notice(self, "Runbook", "فشل بدء التسجيل | could not start recording:\n%s" % e)
 
     def _start_impl(self):
+        if os.environ.get("ZC_MUTATE_403") == "1":
+            # the state row 403 was about: the recording writes the language itself.
+            # window() here is the panel's scroll area, not the main window (measured 20 Dec 02:04).
+            from PyQt5.QtWidgets import QApplication as _QApp
+            _w = _QApp.activeWindow()
+            if _w is None or not hasattr(_w, "toggle_language"):
+                _w = next((c for c in _QApp.topLevelWidgets() if hasattr(c, "toggle_language")), None)
+            _w.toggle_language()
         zrunbook._private_dir(zrunbook.DATA)
         zrunbook._private_dir(zrunbook.SESSIONS)
         stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
