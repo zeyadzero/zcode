@@ -3,8 +3,13 @@
 # works. The sha256 proves the file is not corrupt; it does not prove the file runs
 # (owner, 20 Dec 14:03). This script is the standing gate for every package from now on.
 #
-#   ./package_gate.sh deb dist/z-code_3.92.57_all.deb
-#   ./package_gate.sh rpm dist/z-code-3.92.57-1.el9.x86_64.rpm
+#   ./package_gate.sh deb dist/z-code_3.92.57_all.deb 7157ce83
+#   ./package_gate.sh rpm dist/z-code-3.92.57-1.el9.x86_64.rpm 7157ce83
+#
+# The expected commit is the one the master and the register were built on, not HEAD: a commit
+# that does not touch the product (this script, a document) must never turn a sound package
+# into a failure, and comparing with HEAD did exactly that (owner, 20 Dec 14:05). HEAD is only
+# a warning: "package is behind HEAD by N commits".
 #
 # The install runs inside the prepared root (~/debian-root, ~/rocky-fresh) with unshare -r and
 # chroot, so nothing is installed on the host. The app is started headless (QT_QPA_PLATFORM=
@@ -12,7 +17,8 @@
 set -u
 KIND=${1:-}
 PKG=${2:-}
-[ -n "$KIND" ] && [ -n "$PKG" ] || { echo "usage: package_gate.sh deb|rpm <package>"; exit 2; }
+EXPECT=${3:-}
+[ -n "$KIND" ] && [ -n "$PKG" ] || { echo "usage: package_gate.sh deb|rpm <package> [expected-commit]"; exit 2; }
 [ -f "$PKG" ] || { echo "PACKAGE GATE: FAIL - no such file: $PKG"; exit 2; }
 PKG=$(cd "$(dirname "$PKG")" && pwd)/$(basename "$PKG")
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -56,7 +62,15 @@ TAB=$(printf '%s\n' "$OUT" | grep -c '^tab: ')
 
 fail() { echo "PACKAGE GATE: FAIL $KIND $(basename "$PKG") - $1"; printf '%s\n' "$OUT" | tail -6; exit 2; }
 [ -n "$INSTALLED_COMMIT" ] || fail "no /opt/z-code/BUILD-COMMIT after install"
-[ "$INSTALLED_COMMIT" = "$HEAD_COMMIT" ] || fail "BUILD-COMMIT $INSTALLED_COMMIT is not HEAD $HEAD_COMMIT"
+if [ -n "$EXPECT" ]; then
+  case "$INSTALLED_COMMIT" in
+    "$EXPECT"*) ;;
+    *) fail "BUILD-COMMIT $INSTALLED_COMMIT is not the expected commit $EXPECT" ;;
+  esac
+  [ "$INSTALLED_COMMIT" = "$HEAD_COMMIT" ] || echo "WARN: package is behind HEAD by $(git -C "$HERE" rev-list --count "$INSTALLED_COMMIT"..HEAD 2>/dev/null || echo '?') commits (expected $EXPECT, HEAD ${HEAD_COMMIT:0:8})"
+else
+  [ "$INSTALLED_COMMIT" = "$HEAD_COMMIT" ] || fail "no expected commit given and BUILD-COMMIT $INSTALLED_COMMIT is not HEAD $HEAD_COMMIT"
+fi
 [ -n "$VERSION" ] || fail "the app did not report a version"
 [ "$TAB" = "1" ] || fail "the tab did not open"
 echo "PACKAGE GATE: PASS $KIND $(basename "$PKG") version=$VERSION commit=$INSTALLED_COMMIT (installed, window opened, tab worked)"
