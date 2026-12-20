@@ -173,7 +173,27 @@ def main():
     QTest.qWait(700)
     check("with no listener it stays quiet", True)
 
-    # 7. clearing puts the margin back
+    # 7. the hover hook fires on a tooltip request and hands over the editor
+    from PyQt5.QtCore import QEvent
+    from PyQt5.QtGui import QHelpEvent
+    from PyQt5.QtCore import QPoint
+    from PyQt5.QtWidgets import QApplication as _App
+
+    hovers = []
+    ed.lsp_hover = lambda e: hovers.append(e)
+    ev = QHelpEvent(QEvent.ToolTip, QPoint(30, 10), QPoint(30, 10))
+    _App.sendEvent(ed.viewport(), ev)
+    QTest.qWait(150)
+    check("a tooltip request reaches the hover hook", len(hovers) >= 1, "fired %d times" % len(hovers))
+    check("the hover hook gets the editor", bool(hovers) and hovers[-1] is ed,
+          "got %r" % (type(hovers[-1]).__name__ if hovers else None,))
+    ed.lsp_hover = None
+    hovers.clear()
+    _App.sendEvent(ed.viewport(), QHelpEvent(QEvent.ToolTip, QPoint(30, 10), QPoint(30, 10)))
+    QTest.qWait(150)
+    check("with no listener nothing is called", hovers == [], "%d calls" % len(hovers))
+
+    # 8. clearing puts the margin back
     ed.set_git_marks()
     QTest.qWait(200)
     check("clearing the marks empties them", ed.git_mark_rows() == {"added": [], "modified": [], "deleted": []})

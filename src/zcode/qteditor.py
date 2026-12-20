@@ -13,7 +13,7 @@ What it carries today: line numbers, syntax highlighting, undo/redo, find, and
 opening a large file without hanging. What it does not carry yet is written on the
 register row rather than guessed at here.
 """
-from PyQt5.QtCore import QRect, QSize, Qt, QTimer
+from PyQt5.QtCore import QEvent, QRect, QSize, Qt, QTimer
 from PyQt5.QtGui import (QColor, QFont, QFontDatabase, QPainter, QTextCharFormat,
                          QTextCursor, QTextFormat, QSyntaxHighlighter)
 from PyQt5.QtWidgets import QPlainTextEdit, QTextEdit, QWidget
@@ -232,6 +232,12 @@ class QtCodeEditor(QPlainTextEdit):
 
     def lint_mark_rows(self):
         return list(self._lint_marks)
+
+    def event(self, ev):
+        """A tooltip request is where mainwindow asks for an LSP hover."""
+        if ev.type() == QEvent.ToolTip and callable(getattr(self, "lsp_hover", None)):
+            self.lsp_hover(self)
+        return super().event(ev)
 
     def _emit_lint(self):
         """Ask whoever is listening for lint, the way the old editor did."""
