@@ -55,7 +55,7 @@ esac
 
 run_once() {
   unshare -r --mount --fork --pid chroot "$ROOT" /bin/bash -c \
-    "$INSTALL 2>&1 | tail -3; echo '--- commit:'; cat /opt/z-code/BUILD-COMMIT 2>/dev/null; echo; echo '--- run:'; QT_QPA_PLATFORM=offscreen python3 -c '$CHECK' 2>&1 | tail -4" 2>&1
+    "$INSTALL 2>&1 | tail -3; echo '--- commit:'; cat /opt/z-code/BUILD-COMMIT 2>/dev/null; echo; echo '--- run:'; QT_QPA_PLATFORM=offscreen python3 -u -c '$CHECK' 2>&1 | tail -4" 2>&1
 }
 # the app start on a bare root has produced no output once and passed on the next try
 # (measured 20 Dec 14:07), so the gate retries and says so instead of hiding it
