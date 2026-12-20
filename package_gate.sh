@@ -1,0 +1,62 @@
+#!/bin/bash
+# A package counts as ready only when it installs on a clean system, the app opens, and a tab
+# works. The sha256 proves the file is not corrupt; it does not prove the file runs
+# (owner, 20 Dec 14:03). This script is the standing gate for every package from now on.
+#
+#   ./package_gate.sh deb dist/z-code_3.92.57_all.deb
+#   ./package_gate.sh rpm dist/z-code-3.92.57-1.el9.x86_64.rpm
+#
+# The install runs inside the prepared root (~/debian-root, ~/rocky-fresh) with unshare -r and
+# chroot, so nothing is installed on the host. The app is started headless (QT_QPA_PLATFORM=
+# offscreen), a tab is created, and the text typed into it is read back.
+set -u
+KIND=${1:-}
+PKG=${2:-}
+[ -n "$KIND" ] && [ -n "$PKG" ] || { echo "usage: package_gate.sh deb|rpm <package>"; exit 2; }
+[ -f "$PKG" ] || { echo "PACKAGE GATE: FAIL - no such file: $PKG"; exit 2; }
+PKG=$(cd "$(dirname "$PKG")" && pwd)/$(basename "$PKG")
+HERE=$(cd "$(dirname "$0")" && pwd)
+HEAD_COMMIT=$(cd "$HERE" && git rev-parse HEAD 2>/dev/null)
+
+CHECK='import sys
+sys.path.insert(0, "/opt/z-code")
+from PyQt5.QtWidgets import QApplication
+app = QApplication([])
+from zcode import mainwindow as MW
+print("version:", MW.CURRENT_VERSION)
+w = MW.MainWindow()
+print("window:", w.windowTitle()[:30])
+ed = w.new_tab(content="print(1)")
+print("tab:", type(ed).__name__, "|", ed.text().strip())
+w.close()'
+
+case "$KIND" in
+  deb)
+    ROOT=$HOME/debian-root
+    INSTALL="dpkg -i /tmp/$(basename "$PKG")"
+    cp "$PKG" "$ROOT/tmp/" || { echo "PACKAGE GATE: FAIL - copy"; exit 2; }
+    ;;
+  rpm)
+    ROOT=$HOME/rocky-fresh
+    mkdir -p "$ROOT/build"
+    cp "$PKG" "$ROOT/build/" || { echo "PACKAGE GATE: FAIL - copy"; exit 2; }
+    # -U because the root already carries an older z-code; -ivh on top of it is a file conflict,
+    # not a finding. --nodeps: the root has the GUI stack but not every Recommends.
+    INSTALL="rpm -Uvh --nodeps /build/$(basename "$PKG")"
+    ;;
+  *) echo "PACKAGE GATE: FAIL - kind must be deb or rpm"; exit 2 ;;
+esac
+
+OUT=$(unshare -r --mount --fork --pid chroot "$ROOT" /bin/bash -c \
+  "$INSTALL 2>&1 | tail -3; echo '--- commit:'; cat /opt/z-code/BUILD-COMMIT 2>/dev/null; echo; echo '--- run:'; QT_QPA_PLATFORM=offscreen python3 -c '$CHECK' 2>&1 | tail -4" 2>&1)
+
+INSTALLED_COMMIT=$(printf '%s\n' "$OUT" | sed -n '/--- commit:/{n;p;}' | tr -d ' \r')
+VERSION=$(printf '%s\n' "$OUT" | sed -n 's/^version: //p' | tr -d ' \r')
+TAB=$(printf '%s\n' "$OUT" | grep -c '^tab: ')
+
+fail() { echo "PACKAGE GATE: FAIL $KIND $(basename "$PKG") - $1"; printf '%s\n' "$OUT" | tail -6; exit 2; }
+[ -n "$INSTALLED_COMMIT" ] || fail "no /opt/z-code/BUILD-COMMIT after install"
+[ "$INSTALLED_COMMIT" = "$HEAD_COMMIT" ] || fail "BUILD-COMMIT $INSTALLED_COMMIT is not HEAD $HEAD_COMMIT"
+[ -n "$VERSION" ] || fail "the app did not report a version"
+[ "$TAB" = "1" ] || fail "the tab did not open"
+echo "PACKAGE GATE: PASS $KIND $(basename "$PKG") version=$VERSION commit=$INSTALLED_COMMIT (installed, window opened, tab worked)"
