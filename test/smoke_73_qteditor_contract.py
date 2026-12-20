@@ -76,7 +76,21 @@ def main():
           plain is not None and plain.lower() not in [c.lower() for c in QtCodeEditor.GIT_COLORS.values()],
           "got %s" % (plain,))
 
-    # 3. clearing puts the margin back
+    # 3. apply_prefs really changes the typography, not just a stored number
+    from zcode import editor as _ed
+    before = ed.fontMetrics().height()
+    _old = _ed.PREFS.get("size", 11)
+    _ed.PREFS["size"] = 22
+    used = ed.apply_prefs()
+    QTest.qWait(200)
+    after = ed.fontMetrics().height()
+    check("apply_prefs reports the size it took from the prefs", used == 22, "returned %r" % (used,))
+    check("apply_prefs really grew the type", after > before, "%d -> %d" % (before, after))
+    _ed.PREFS["size"] = _old
+    ed.apply_prefs()
+    QTest.qWait(150)
+
+    # 4. clearing puts the margin back
     ed.set_git_marks()
     QTest.qWait(200)
     check("clearing the marks empties them", ed.git_mark_rows() == {"added": [], "modified": [], "deleted": []})

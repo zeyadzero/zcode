@@ -160,6 +160,22 @@ class QtCodeEditor(QPlainTextEdit):
     def git_mark_rows(self):
         return {k: sorted(v) for k, v in self._git_marks.items()}
 
+    def apply_prefs(self):
+        """Take the editor's font size from the app's own prefs, and say what it used."""
+        size = 11
+        try:
+            from .editor import PREFS as _P
+            size = int(_P.get("size", 11))
+        except Exception:
+            pass
+        f = self.font()
+        f.setPointSize(max(6, size))
+        self.setFont(f)
+        self.setTabStopDistance(4 * self.fontMetrics().horizontalAdvance(" "))
+        self._update_ln_width()
+        self._ln.update()
+        return size
+
     def _mark_for_row(self, number):
         for kind in ("added", "modified", "deleted"):
             if number in self._git_marks[kind]:
