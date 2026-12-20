@@ -38,6 +38,9 @@ n = 0
 def ck(ok, what, detail=""):
     global bad, n
     n += 1
+    # every row carries the language it was judged in: a row without it does not count
+    # (owner, 20 Dec 12:17)
+    what = "[lang=%s] %s" % (i18n.current_lang(), what)
     print(("PASS " if ok else "FAIL ") + what + ("  " + detail if detail else ""))
     if not ok:
         bad += 1
@@ -52,6 +55,12 @@ app.processEvents()
 i18n._CURRENT = "ar"
 i18n.apply_language(win, "ar")
 app.processEvents()
+# the runner read the language back as "en" (20 Dec 12:15, run 50600867853), so the test
+# forces it again after the walk and refuses to judge titles in a language it did not set
+if i18n.current_lang() != "ar":
+    i18n._CURRENT = "ar"
+    i18n.apply_language(win, "ar", force=True)
+    app.processEvents()
 # the dialogs below are judged on their Arabic, so the test proves the language it is judging
 # in, and prints the sample it will compare against (windows read it back as English once)
 print("lang now:", i18n.current_lang(), "| sample:", i18n.T("Hub | المركز"))
