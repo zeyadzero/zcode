@@ -263,7 +263,31 @@ def main():
     check("accepting an empty dialog takes the breakpoint off", ed.breakpoint_meta() == {})
     check("and the dot goes with it", bp_pixels(3) == 0, "%d px" % bp_pixels(3))
 
-    # 10. clearing puts the margin back
+    # 10. merge_lsp: it fills the popup for the live generation and refuses a stale one
+    ed.setPlainText("pri")
+    cur = ed.textCursor()
+    cur.movePosition(QTextCursor.End)
+    ed.setTextCursor(cur)
+    QTest.qWait(200)
+    gen = ed._lsp_gen
+    items = [{"label": "print", "insert": "print", "detail": "builtin"},
+             {"label": "printf", "insert": "printf"},
+             {"label": "zzz", "insert": "zzz"}]
+    took = ed.merge_lsp(gen, 0, 3, items)
+    QTest.qWait(200)
+    check("merge_lsp fills the popup for the live generation", took is True and ed.lsp_count() == 2,
+          "returned %r, count %d" % (took, ed.lsp_count()))
+    check("it drops the entry that does not start with what was typed", ed.lsp_count() == 2,
+          "%d items" % ed.lsp_count())
+    stale = ed.merge_lsp(gen - 1, 0, 3, items)
+    check("a stale generation is refused", stale is False, "returned %r" % (stale,))
+    moved = ed.merge_lsp(gen, 0, 1, items)
+    check("a caret that moved is refused", moved is False, "returned %r" % (moved,))
+    ed.setPlainText("pri")
+    QTest.qWait(200)
+    check("typing makes the answers in flight stale", ed.lsp_count() == 0, "%d items" % ed.lsp_count())
+
+    # 11. clearing puts the margin back
     ed.set_git_marks()
     QTest.qWait(200)
     check("clearing the marks empties them", ed.git_mark_rows() == {"added": [], "modified": [], "deleted": []})

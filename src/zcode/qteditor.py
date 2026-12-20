@@ -96,6 +96,8 @@ class QtCodeEditor(QPlainTextEdit):
         self._lint_marks = []
         self._ws_visible = False
         self._bp_meta = {}
+        self._lsp_gen = 0
+        self._lsp_popup = None
         # the same two hooks mainwindow wires on the old editor
         self.lint_request = None
         self.lsp_hover = None
@@ -104,6 +106,7 @@ class QtCodeEditor(QPlainTextEdit):
         self._lint_timer.setInterval(400)
         self._lint_timer.timeout.connect(self._emit_lint)
         self.textChanged.connect(self._lint_timer.start)
+        self.textChanged.connect(self._bump_lsp)
         self._update_ln_width()
         self._highlight_current_line()
 
@@ -190,6 +193,61 @@ class QtCodeEditor(QPlainTextEdit):
         return size
 
     BP_COLOR = "#ffa726"
+
+    def _bump_lsp(self):
+        """Any edit makes the answers already in flight stale."""
+        self._lsp_gen += 1
+        if self._lsp_popup is not None:
+            self._lsp_popup.hide()
+            self._lsp_popup.clear()
+
+    def lsp_count(self):
+        return 0 if self._lsp_popup is None else self._lsp_popup.count()
+
+    def merge_lsp(self, gen, line, index, items):
+        """Merge language-server completions into the popup; ignore a stale generation
+        or a caret that has moved.  Same contract as the old editor."""
+        if gen != self._lsp_gen or not items:
+            return False
+        cur = self.textCursor()
+        if (cur.blockNumber(), cur.positionInBlock()) != (line, index):
+            return False
+        word = ""
+        tb = cur.block().text()[:index]
+        i = len(tb)
+        while i > 0 and (tb[i - 1].isalnum() or tb[i - 1] in "_$"):
+            i -= 1
+        word = tb[i:]
+        from PyQt5.QtWidgets import QListWidget
+        if self._lsp_popup is None:
+            self._lsp_popup = QListWidget(self.viewport())
+            self._lsp_popup.setObjectName("lspPopup")
+        pop = self._lsp_popup
+        pop.clear()
+        seen = set()
+        for it in items:
+            lab = str(it.get("label", "")).strip()
+            ins = str(it.get("insert", lab)).strip()
+            if not lab:
+                continue
+            if word and not (ins.lower().startswith(word.lower()) or lab.lower().startswith(word.lower())):
+                continue
+            if lab in seen:
+                continue
+            seen.add(lab)
+            tail = ("  " + str(it.get("detail"))[:40]) if it.get("detail") else ""
+            pop.addItem(lab + tail)
+            if pop.count() >= 60:
+                break
+        if pop.count() == 0:
+            pop.hide()
+            return False
+        r = self.cursorRect()
+        pop.move(r.left(), r.bottom())
+        pop.setFixedWidth(320)
+        pop.setFixedHeight(min(160, 18 * pop.count() + 4))
+        pop.show()
+        return True
 
     def set_breakpoint_meta(self, line, condition="", log_message=""):
         """Condition and log message for the breakpoint on this 0-based line."""
