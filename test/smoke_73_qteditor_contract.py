@@ -193,7 +193,36 @@ def main():
     QTest.qWait(150)
     check("with no listener nothing is called", hovers == [], "%d calls" % len(hovers))
 
-    # 8. clearing puts the margin back
+    # 8. whitespace dots: they appear on the spaces and nowhere when switched off
+    ed.setPlainText("alpha beta gamma\nalpha beta gamma\n")
+    QTest.qWait(300)
+
+    def dot_pixels(line_number):
+        img = ed.viewport().grab().toImage()
+        top = row_top(ed, line_number)
+        want = QColor(QtCodeEditor.WS_COLOR)
+        n = 0
+        for y in range(top, min(img.height(), top + 18)):
+            for x in range(img.width()):
+                c = QColor(img.pixel(x, y))
+                if (abs(c.red() - want.red()) < 20 and abs(c.green() - want.green()) < 20
+                        and abs(c.blue() - want.blue()) < 20):
+                    n += 1
+        return n
+
+    off = dot_pixels(1)
+    on = ed.set_whitespace_visible(True)
+    QTest.qWait(350)
+    on_row1, on_row2 = dot_pixels(1), dot_pixels(2)
+    check("set_whitespace_visible returns the state it took", on is True, "returned %r" % (on,))
+    check("witness: with it off there are no dots", off == 0, "%d px" % off)
+    check("the spaces get dots on the first row", on_row1 > off, "%d -> %d px" % (off, on_row1))
+    check("and on the second row too", on_row2 > 0, "%d px" % on_row2)
+    ed.set_whitespace_visible(False)
+    QTest.qWait(300)
+    check("switching it off takes them away", dot_pixels(1) == 0, "%d px" % dot_pixels(1))
+
+    # 9. clearing puts the margin back
     ed.set_git_marks()
     QTest.qWait(200)
     check("clearing the marks empties them", ed.git_mark_rows() == {"added": [], "modified": [], "deleted": []})

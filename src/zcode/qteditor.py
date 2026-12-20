@@ -94,6 +94,7 @@ class QtCodeEditor(QPlainTextEdit):
         # row -> what changed there. 1-based, the same numbering the margin prints
         self._git_marks = {"added": set(), "modified": set(), "deleted": set()}
         self._lint_marks = []
+        self._ws_visible = False
         # the same two hooks mainwindow wires on the old editor
         self.lint_request = None
         self.lsp_hover = None
@@ -238,6 +239,42 @@ class QtCodeEditor(QPlainTextEdit):
         if ev.type() == QEvent.ToolTip and callable(getattr(self, "lsp_hover", None)):
             self.lsp_hover(self)
         return super().event(ev)
+
+    WS_COLOR = "#ff5fd7"
+
+    def set_whitespace_visible(self, on):
+        """Draw a dot where a space is.  Returns the state it took."""
+        self._ws_visible = bool(on)
+        self.viewport().update()
+        return self._ws_visible
+
+    def paintEvent(self, ev):
+        super().paintEvent(ev)
+        if not getattr(self, "_ws_visible", False):
+            return
+        painter = QPainter(self.viewport())
+        painter.setPen(QColor(self.WS_COLOR))
+        block = self.firstVisibleBlock()
+        offset = self.contentOffset()
+        r = self.fontMetrics().height() // 2
+        while block.isValid():
+            geo = self.blockBoundingGeometry(block).translated(offset)
+            if geo.top() > ev.rect().bottom():
+                break
+            layout = block.layout()
+            if layout is not None:
+                text = block.text()
+                for i, ch in enumerate(text):
+                    if ch != " ":
+                        continue
+                    line = layout.lineForTextPosition(i)
+                    if not line.isValid():
+                        continue
+                    x, y = line.cursorToX(i)
+                    painter.fillRect(int(geo.left() + x) - 1, int(geo.top() + y + r) - 1, 2, 2,
+                                     QColor(self.WS_COLOR))
+            block = block.next()
+        painter.end()
 
     def _emit_lint(self):
         """Ask whoever is listening for lint, the way the old editor did."""
