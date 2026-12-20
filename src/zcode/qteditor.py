@@ -214,12 +214,16 @@ class QtCodeEditor(QPlainTextEdit):
         line = self.textCursor().blockNumber()
         cur = self._bp_meta.get(line, {})
         dlg = QDialog(parent or self)
-        dlg.setWindowTitle("Breakpoint")
+        try:
+            from .i18n import T as _T
+            dlg.setWindowTitle(_T("Breakpoint | نقطة توقف"))
+            cond.setPlaceholderText(_T("Condition: stop only when it is true | الشرط: قف بس لما يتحقق"))
+            logm.setPlaceholderText(_T("Log message | رسالة التسجيل"))
+        except Exception:
+            dlg.setWindowTitle("Breakpoint")
         lay = QVBoxLayout(dlg)
         cond = QLineEdit(cur.get("condition", ""))
-        cond.setPlaceholderText("condition")
         logm = QLineEdit(cur.get("logMessage", ""))
-        logm.setPlaceholderText("log message")
         lay.addWidget(cond)
         lay.addWidget(logm)
         box = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
