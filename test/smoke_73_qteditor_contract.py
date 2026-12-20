@@ -90,7 +90,31 @@ def main():
     ed.apply_prefs()
     QTest.qWait(150)
 
-    # 4. clearing puts the margin back
+    # 4. lint marks: a tint really lands on the marked row and nowhere else
+    def redness(line_number):
+        img = ed.viewport().grab().toImage()
+        top = row_top(ed, line_number)
+        r = g = b = n = 0
+        for y in range(top + 2, min(img.height(), top + 16)):
+            for x in range(5, min(img.width(), 70)):
+                c = QColor(img.pixel(x, y))
+                r += c.red(); g += c.green(); b += c.blue(); n += 1
+        if not n:
+            return 0.0
+        return (r / n) - (g / n + b / n) / 2.0
+
+    before = redness(3)
+    used = ed.set_lint_marks([(2, 0, 5)])
+    QTest.qWait(300)
+    after = redness(3)
+    check("set_lint_marks reports how many rows it took", used == 1, "returned %r" % (used,))
+    check("the marked row really turns red", after - before > 5, "%.1f -> %.1f" % (before, after))
+    check("an unmarked row stays neutral", abs(redness(5)) < 5, "%.1f" % redness(5))
+    ed.set_lint_marks([])
+    QTest.qWait(250)
+    check("clearing the lint takes the tint off", abs(redness(3)) < 5, "%.1f" % redness(3))
+
+    # 5. clearing puts the margin back
     ed.set_git_marks()
     QTest.qWait(200)
     check("clearing the marks empties them", ed.git_mark_rows() == {"added": [], "modified": [], "deleted": []})

@@ -93,6 +93,7 @@ class QtCodeEditor(QPlainTextEdit):
         self.highlighter = CodeHighlighter(self.document(), language)
         # row -> what changed there. 1-based, the same numbering the margin prints
         self._git_marks = {"added": set(), "modified": set(), "deleted": set()}
+        self._lint_marks = []
         self._update_ln_width()
         self._highlight_current_line()
 
@@ -182,14 +183,48 @@ class QtCodeEditor(QPlainTextEdit):
                 return kind
         return None
 
-    def _highlight_current_line(self):
-        sel = QTextEdit.ExtraSelection()
-        sel.format.setBackground(QColor(255, 255, 255, 12) if self._dark()
+    LINT_COLOR = "#f85149"
+
+    def _apply_selections(self):
+        """The current-line band and the lint rows share one list: setExtraSelections
+        replaces it whole, so writing one without the other erases it."""
+        sels = []
+        cur = QTextEdit.ExtraSelection()
+        cur.format.setBackground(QColor(255, 255, 255, 12) if self._dark()
                                  else QColor(31, 111, 235, 24))
-        sel.format.setProperty(QTextFormat.FullWidthSelection, True)
-        sel.cursor = self.textCursor()
-        sel.cursor.clearSelection()
-        self.setExtraSelections([sel])
+        cur.format.setProperty(QTextFormat.FullWidthSelection, True)
+        cur.cursor = self.textCursor()
+        cur.cursor.clearSelection()
+        sels.append(cur)
+        for line0, col0, length in self._lint_marks:
+            block = self.document().findBlockByNumber(line0)
+            if not block.isValid():
+                continue
+            c = QTextCursor(block)
+            c.setPosition(block.position() + col0)
+            c.setPosition(block.position() + col0 + max(1, length), QTextCursor.KeepAnchor)
+            sel = QTextEdit.ExtraSelection()
+            sel.cursor = c
+            # a tint, not an underline: the syntax highlighter's formats win over an
+            # underline here (measured 0 pixels on 20 Dec), a background survives it
+            tint = QColor(self.LINT_COLOR)
+            tint.setAlpha(60)
+            sel.format.setBackground(tint)
+            sels.append(sel)
+        self.setExtraSelections(sels)
+
+    def _highlight_current_line(self):
+        self._apply_selections()
+
+    def set_lint_marks(self, rows):
+        """rows: [(line0, col0, length)] — the shape mainwindow already passes."""
+        self._lint_marks = [tuple(r) for r in rows]
+        self._apply_selections()
+        return len(self._lint_marks)
+
+    def lint_mark_rows(self):
+        return list(self._lint_marks)
+
 
     # ---- small helpers the panels use --------------------------------
     def current_line_number(self):
