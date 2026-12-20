@@ -52,6 +52,11 @@ app.processEvents()
 i18n._CURRENT = "ar"
 i18n.apply_language(win, "ar")
 app.processEvents()
+# the dialogs below are judged on their Arabic, so the test proves the language it is judging
+# in, and prints the sample it will compare against (windows read it back as English once)
+print("lang now:", i18n.current_lang(), "| sample:", i18n.T("Hub | المركز"))
+ck(i18n.current_lang() == "ar", "the test is running in Arabic before any dialog is built",
+   i18n.current_lang())
 
 
 def read(dlg, name, row):
