@@ -53,8 +53,19 @@ case "$KIND" in
   *) echo "PACKAGE GATE: FAIL - kind must be deb or rpm"; exit 2 ;;
 esac
 
-OUT=$(unshare -r --mount --fork --pid chroot "$ROOT" /bin/bash -c \
-  "$INSTALL 2>&1 | tail -3; echo '--- commit:'; cat /opt/z-code/BUILD-COMMIT 2>/dev/null; echo; echo '--- run:'; QT_QPA_PLATFORM=offscreen python3 -c '$CHECK' 2>&1 | tail -4" 2>&1)
+run_once() {
+  unshare -r --mount --fork --pid chroot "$ROOT" /bin/bash -c \
+    "$INSTALL 2>&1 | tail -3; echo '--- commit:'; cat /opt/z-code/BUILD-COMMIT 2>/dev/null; echo; echo '--- run:'; QT_QPA_PLATFORM=offscreen python3 -c '$CHECK' 2>&1 | tail -4" 2>&1
+}
+# the app start on a bare root has produced no output once and passed on the next try
+# (measured 20 Dec 14:07), so the gate retries and says so instead of hiding it
+OUT=$(run_once)
+ATTEMPT=1
+while [ "$ATTEMPT" -lt 3 ] && ! printf '%s\n' "$OUT" | grep -q '^version: '; do
+  ATTEMPT=$((ATTEMPT + 1))
+  OUT=$(run_once)
+done
+[ "$ATTEMPT" -gt 1 ] && printf '%s\n' "$OUT" | grep -q '^version: ' && echo "NOTE: the first start produced no output; attempt $ATTEMPT worked (flaky start on a bare root)"
 
 INSTALLED_COMMIT=$(printf '%s\n' "$OUT" | sed -n '/--- commit:/{n;p;}' | tr -d ' \r')
 VERSION=$(printf '%s\n' "$OUT" | sed -n 's/^version: //p' | tr -d ' \r')
