@@ -391,9 +391,10 @@ class FileExplorer(QWidget):
             shutil.move(p, dest)
         except OSError:
             return False
+        _mut118 = os.environ.get("ZC_MUTATE_118") == "1"   # outside the try (owner, 20 Dec 02:07)
         try:
             import json
-            if os.environ.get("ZC_MUTATE_118") == "1":
+            if _mut118:
                 # the state row 118 was about: the manifest does not name the path it moved
                 json.dump({"when": when, "items": []}, open(os.path.join(bdir, "manifest.json"), "w"), indent=2)
                 return True

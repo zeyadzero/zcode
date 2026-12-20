@@ -431,15 +431,17 @@ class MainWindow(HubHost, QMainWindow):
         # Network asked for 1091 px and K8s for 879 inside a 606 px dock, with no scrollbar
         # and no way to reach the right-hand controls. The container is told to ignore that
         # demand, which is what the outer strip already does (fitbar.py, row 399).
+        _mut389 = os.environ.get("ZC_MUTATE_389") == "1"
+        _mut422 = os.environ.get("ZC_MUTATE_422") == "1"   # outside the try (owner, 20 Dec 02:07)
         try:
             from PyQt5.QtWidgets import QTabWidget as _QTW, QSizePolicy as _QSP
-            if os.environ.get("ZC_MUTATE_389") != "1":
+            if not _mut389:
                 for _tw in inner.findChildren(_QTW):
                     _tw.setSizePolicy(_QSP.Ignored, _tw.sizePolicy().verticalPolicy())
                     _tw.setMinimumWidth(0)
             # row 422: the buttons keep the width their own label needs; a row of them that no
             # longer fits scrolls in a strip of its own (Runbook 1007, Compose 769, Repo 828).
-            if os.environ.get("ZC_MUTATE_422") == "1":
+            if _mut422:
                 # the state row 422 was written about: the buttons are left to shrink to the
                 # 28 px row 389 gave them, so their own labels no longer fit
                 from PyQt5.QtWidgets import QPushButton as _QPB
