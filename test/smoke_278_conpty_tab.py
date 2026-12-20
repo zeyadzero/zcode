@@ -63,8 +63,23 @@ try:
     tab.resize(120, 40)
     tab.show()
     app.processEvents()
+    if tab._conpty is None:
+        # "conpty is None" is the result, not the reason: the app writes the reason
+        # into the view, so read it back instead of guessing (owner, 20 Dec 05:04)
+        said = " ".join(text(tab).split())
+        print("DIAGNOSIS: the tab never got a ConPTY backend")
+        print("DIAGNOSIS: what the tab says:", repr(said[-400:]) or "(empty)")
+        print("DIAGNOSIS: argv it tried:", getattr(tab, "_last_argv_env", (None,))[0])
+        for _k in ("WT_SESSION", "TERM", "SHELL", "COMSPEC", "PATH"):
+            _v = os.environ.get(_k)
+            print("DIAGNOSIS: env %s = %r" % (_k, (_v[:120] + "...") if _v and len(_v) > 120 else _v))
+        try:
+            import winpty
+            print("DIAGNOSIS: winpty", getattr(winpty, "__version__", "?"), "at", winpty.__file__)
+        except Exception as _ex:
+            print("DIAGNOSIS: winpty import failed:", type(_ex).__name__, _ex)
     check("the tab has a ConPTY backend on Windows", tab._conpty is not None,
-          "conpty is None: the shell never spawned")
+          "conpty is None: the shell never spawned; see DIAGNOSIS above")
     time.sleep(2.0)
     app.processEvents()
     first = " ".join(text(tab).split())
