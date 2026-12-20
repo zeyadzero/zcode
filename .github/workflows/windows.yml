@@ -316,6 +316,7 @@ jobs:
         continue-on-error: true
         timeout-minutes: 6
         run: |
+          set +e
           set -u
           ran=0
           for t in test/smoke_4045_snippet_menu_ar.py test/smoke_4016_snippet_edit.py; do
@@ -324,7 +325,7 @@ jobs:
             timeout 180 python -u "$t" 2>&1 | tail -40
             rc=${PIPESTATUS[0]}
             echo "=== $t result=$([ "$rc" -eq 0 ] && echo PASS || echo FAIL) exit=$rc seconds=$((SECONDS-t0))"
-            if [ "$rc" -eq 124 ]; then echo "TIMEOUT $t - hung past 180s on windows, not a pass and not a failure"; fi
+            if [ "$rc" -eq 124 ]; then echo "TIMEOUT $t - hung past 180s on windows, not a pass and not a failure"; else echo "RAN $t"; fi
             ran=$((ran+1))
           done
           echo "MEASURED $ran of 2"
@@ -335,13 +336,14 @@ jobs:
         continue-on-error: true
         timeout-minutes: 6
         run: |
+          set +e
           set -u
           echo "=== test/audit_i_ssh_terminal.py"
           t0=$SECONDS
           timeout 180 python -u test/audit_i_ssh_terminal.py 2>&1 | tail -40
           rc=${PIPESTATUS[0]}
           echo "=== test/audit_i_ssh_terminal.py result=$([ "$rc" -eq 0 ] && echo PASS || echo FAIL) exit=$rc seconds=$((SECONDS-t0))"
-          if [ "$rc" -eq 124 ]; then echo "TIMEOUT test/audit_i_ssh_terminal.py - hung past 180s on windows"; fi
+          if [ "$rc" -eq 124 ]; then echo "TIMEOUT test/audit_i_ssh_terminal.py - hung past 180s on windows"; else echo "RAN test/audit_i_ssh_terminal.py"; fi
           echo "MEASURED 1 of 1"
           if [ "$rc" -eq 124 ]; then exit 1; fi
 
@@ -353,6 +355,7 @@ jobs:
         continue-on-error: true
         timeout-minutes: 8
         run: |
+          set +e
           set -u
           ran=0
           for t in test/audit_165_171_dialog_language.py test/audit_167_169_arabic_dialogs.py test/audit_371_export_buttons.py; do
