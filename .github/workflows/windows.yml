@@ -318,11 +318,20 @@ jobs:
         timeout-minutes: 8
         run: |
           set -u
+          ran=0
           for t in test/audit_165_171_dialog_language.py test/audit_167_169_arabic_dialogs.py test/audit_371_export_buttons.py; do
             echo "=== $t"
             python -u "$t" 2>&1 | tail -40
-            echo "=== $t exit=$?"
+            rc=${PIPESTATUS[0]}
+            ran=$((ran+1))
+            echo "=== $t exit=$rc"
           done
+          echo "MEASURED $ran of 3"
+          # a measurement step that measured nothing is a lie, not a pass (owner, 06:30)
+          if [ "$ran" -ne 3 ]; then
+            echo "REFUSED: this step ran $ran of 3 tests - the measurement did not happen"
+            exit 1
+          fi
       # Row 338: the owner's screen is at 100% and the window still looks too big,
       # and zoom in/out do nothing. The runner is a Windows machine with a known
       # screen, so the sizes are measured there instead of guessed here.
