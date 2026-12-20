@@ -222,7 +222,48 @@ def main():
     QTest.qWait(300)
     check("switching it off takes them away", dot_pixels(1) == 0, "%d px" % dot_pixels(1))
 
-    # 9. clearing puts the margin back
+    # 9. breakpoint meta: a dot on the line that carries a condition, and a real dialog
+    ed.setPlainText("\n".join("line %d" % i for i in range(1, 7)))
+    QTest.qWait(250)
+
+    def bp_pixels(line_number):
+        img = ed._ln.grab().toImage()
+        top = row_top(ed, line_number)
+        want = QColor(QtCodeEditor.BP_COLOR)
+        n = 0
+        for y in range(max(0, top), min(img.height(), top + 18)):
+            for x in range(max(0, img.width() - 10), img.width()):
+                c = QColor(img.pixel(x, y))
+                if (abs(c.red() - want.red()) < 25 and abs(c.green() - want.green()) < 25
+                        and abs(c.blue() - want.blue()) < 25):
+                    n += 1
+        return n
+
+    check("witness: no breakpoint dot before one is set", bp_pixels(3) == 0, "%d px" % bp_pixels(3))
+    meta = ed.set_breakpoint_meta(2, "x > 1", "log it")
+    QTest.qWait(250)
+    check("set_breakpoint_meta keeps the condition and the log message",
+          meta == {"condition": "x > 1", "logMessage": "log it"}, str(meta))
+    check("the line draws its dot", bp_pixels(3) > 0, "%d px" % bp_pixels(3))
+    check("a line without a breakpoint draws none", bp_pixels(4) == 0, "%d px" % bp_pixels(4))
+    from PyQt5.QtGui import QTextCursor
+    cur = ed.textCursor()
+    cur.movePosition(QTextCursor.Start)
+    cur.movePosition(QTextCursor.Down, QTextCursor.MoveAnchor, 2)
+    ed.setTextCursor(cur)
+    QTest.qWait(150)
+    dlg = ed.edit_breakpoint()
+    check("edit_breakpoint builds the dialog with the stored values",
+          dlg.condition_edit.text() == "x > 1" and dlg.log_edit.text() == "log it",
+          "%r / %r" % (dlg.condition_edit.text(), dlg.log_edit.text()))
+    dlg.condition_edit.setText("")
+    dlg.log_edit.setText("")
+    dlg.accepted_meta()
+    QTest.qWait(200)
+    check("accepting an empty dialog takes the breakpoint off", ed.breakpoint_meta() == {})
+    check("and the dot goes with it", bp_pixels(3) == 0, "%d px" % bp_pixels(3))
+
+    # 10. clearing puts the margin back
     ed.set_git_marks()
     QTest.qWait(200)
     check("clearing the marks empties them", ed.git_mark_rows() == {"added": [], "modified": [], "deleted": []})

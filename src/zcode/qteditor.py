@@ -95,6 +95,7 @@ class QtCodeEditor(QPlainTextEdit):
         self._git_marks = {"added": set(), "modified": set(), "deleted": set()}
         self._lint_marks = []
         self._ws_visible = False
+        self._bp_meta = {}
         # the same two hooks mainwindow wires on the old editor
         self.lint_request = None
         self.lsp_hover = None
@@ -140,6 +141,8 @@ class QtCodeEditor(QPlainTextEdit):
             if block.isVisible() and bottom >= event.rect().top():
                 painter.drawText(0, top, self._ln.width() - 5, self.fontMetrics().height(),
                                  Qt.AlignRight, str(number))
+                if (number - 1) in self._bp_meta:
+                    painter.fillRect(self._ln.width() - 7, top + 2, 5, 5, QColor(self.BP_COLOR))
                 kind = self._mark_for_row(number)
                 if kind:
                     painter.fillRect(0, top, 3, max(2, self.fontMetrics().height()),
@@ -185,6 +188,48 @@ class QtCodeEditor(QPlainTextEdit):
         self._update_ln_width()
         self._ln.update()
         return size
+
+    BP_COLOR = "#ffa726"
+
+    def set_breakpoint_meta(self, line, condition="", log_message=""):
+        """Condition and log message for the breakpoint on this 0-based line."""
+        meta = {}
+        if (condition or "").strip():
+            meta["condition"] = condition.strip()
+        if (log_message or "").strip():
+            meta["logMessage"] = log_message.strip()
+        if meta:
+            self._bp_meta[line] = meta
+        else:
+            self._bp_meta.pop(line, None)
+        self._ln.update()
+        return meta
+
+    def breakpoint_meta(self):
+        return dict(self._bp_meta)
+
+    def edit_breakpoint(self, parent=None):
+        """Build the condition dialog for the cursor line; apply it when it is accepted."""
+        from PyQt5.QtWidgets import QDialog, QDialogButtonBox, QLineEdit, QVBoxLayout
+        line = self.textCursor().blockNumber()
+        cur = self._bp_meta.get(line, {})
+        dlg = QDialog(parent or self)
+        dlg.setWindowTitle("Breakpoint")
+        lay = QVBoxLayout(dlg)
+        cond = QLineEdit(cur.get("condition", ""))
+        cond.setPlaceholderText("condition")
+        logm = QLineEdit(cur.get("logMessage", ""))
+        logm.setPlaceholderText("log message")
+        lay.addWidget(cond)
+        lay.addWidget(logm)
+        box = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        box.accepted.connect(dlg.accept)
+        box.rejected.connect(dlg.reject)
+        lay.addWidget(box)
+        dlg.condition_edit = cond
+        dlg.log_edit = logm
+        dlg.accepted_meta = lambda: self.set_breakpoint_meta(line, cond.text(), logm.text())
+        return dlg
 
     def _mark_for_row(self, number):
         for kind in ("added", "modified", "deleted"):
