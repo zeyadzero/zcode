@@ -321,6 +321,9 @@ jobs:
           export PYTHONUTF8=1
           export PYTHONIOENCODING=utf-8
           ran=0
+          # row 513: offscreen grab() writes an empty png on windows; the real windows platform
+          # paints the popup, so this step asks for it and the test keeps its own assertion
+          export QT_QPA_PLATFORM=windows
           for t in test/smoke_4045_snippet_menu_ar.py test/smoke_4016_snippet_edit.py; do
             echo "=== $t"
             t0=$SECONDS
