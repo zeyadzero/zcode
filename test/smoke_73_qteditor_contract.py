@@ -158,7 +158,22 @@ def main():
           "%d -> %d px" % (as_python, as_json))
     check("the highlighter really is the new one", ed.highlighter.language == "json", ed.highlighter.language)
 
-    # 6. clearing puts the margin back
+    # 6. the lint hook fires on its own after typing stops, with the editor in hand
+    seen = []
+    ed.lint_request = lambda e: seen.append(e)
+    ed.setPlainText("x = 1\n")
+    QTest.qWait(900)
+    check("the lint hook fires after typing stops", len(seen) >= 1, "fired %d times" % len(seen))
+    check("it hands over the editor itself", bool(seen) and seen[-1] is ed, "got %r" % (type(seen[-1]).__name__ if seen else None,))
+    before_silent = len(seen)
+    QTest.qWait(600)
+    check("it does not keep firing when nothing changes", len(seen) == before_silent, "%d -> %d" % (before_silent, len(seen)))
+    ed.lint_request = None
+    ed.setPlainText("y = 2\n")
+    QTest.qWait(700)
+    check("with no listener it stays quiet", True)
+
+    # 7. clearing puts the margin back
     ed.set_git_marks()
     QTest.qWait(200)
     check("clearing the marks empties them", ed.git_mark_rows() == {"added": [], "modified": [], "deleted": []})

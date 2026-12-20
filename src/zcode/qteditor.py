@@ -13,7 +13,7 @@ What it carries today: line numbers, syntax highlighting, undo/redo, find, and
 opening a large file without hanging. What it does not carry yet is written on the
 register row rather than guessed at here.
 """
-from PyQt5.QtCore import QRect, QSize, Qt
+from PyQt5.QtCore import QRect, QSize, Qt, QTimer
 from PyQt5.QtGui import (QColor, QFont, QFontDatabase, QPainter, QTextCharFormat,
                          QTextCursor, QTextFormat, QSyntaxHighlighter)
 from PyQt5.QtWidgets import QPlainTextEdit, QTextEdit, QWidget
@@ -94,6 +94,14 @@ class QtCodeEditor(QPlainTextEdit):
         # row -> what changed there. 1-based, the same numbering the margin prints
         self._git_marks = {"added": set(), "modified": set(), "deleted": set()}
         self._lint_marks = []
+        # the same two hooks mainwindow wires on the old editor
+        self.lint_request = None
+        self.lsp_hover = None
+        self._lint_timer = QTimer(self)
+        self._lint_timer.setSingleShot(True)
+        self._lint_timer.setInterval(400)
+        self._lint_timer.timeout.connect(self._emit_lint)
+        self.textChanged.connect(self._lint_timer.start)
         self._update_ln_width()
         self._highlight_current_line()
 
@@ -224,6 +232,11 @@ class QtCodeEditor(QPlainTextEdit):
 
     def lint_mark_rows(self):
         return list(self._lint_marks)
+
+    def _emit_lint(self):
+        """Ask whoever is listening for lint, the way the old editor did."""
+        if callable(self.lint_request):
+            self.lint_request(self)
 
     def set_lexer_for_lang(self):
         """mainwindow calls this with no argument; the language is already on the widget."""
