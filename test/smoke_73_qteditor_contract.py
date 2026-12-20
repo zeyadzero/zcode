@@ -1,0 +1,92 @@
+"""Row 73, stage 1: the two contract methods the new editor now has, measured.
+
+Not "the method exists": wrap really changes the widget's mode, and a git mark
+really paints its colour at that row's margin.  Run under Xvfb:
+
+    xvfb-run -a python3 test/smoke_73_qteditor_contract.py
+"""
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"))
+
+from PyQt5.QtGui import QColor
+from PyQt5.QtTest import QTest
+from PyQt5.QtWidgets import QApplication, QPlainTextEdit
+
+CHECKS = []
+FAILED = []
+
+
+def check(name, ok, detail=""):
+    CHECKS.append(name)
+    if not ok:
+        FAILED.append(name)
+    print(("PASS " if ok else "FAIL ") + name + (("  " + detail) if detail else ""))
+
+
+def row_top(ed, line_number):
+    block = ed.document().findBlockByNumber(line_number - 1)
+    return int(ed.blockBoundingGeometry(block).translated(ed.contentOffset()).top())
+
+
+def margin_pixel(ed, line_number):
+    img = ed._ln.grab().toImage()
+    y = row_top(ed, line_number) + 3
+    if y >= img.height():
+        return None
+    return QColor(img.pixel(2, y)).name()
+
+
+def main():
+    app = QApplication([])  # kept alive
+    from zcode.qteditor import QtCodeEditor
+
+    ed = QtCodeEditor()
+    ed.resize(500, 220)
+    ed.setPlainText("\n".join("line %d" % i for i in range(1, 7)))
+    ed.show()
+    QTest.qWaitForWindowActive(ed, 1500)
+    QTest.qWait(300)
+
+    # 1. wrap: the call changes the widget, and says which way it went
+    check("wrap starts off", ed.lineWrapMode() == QPlainTextEdit.NoWrap)
+    on = ed.toggle_wrap()
+    QTest.qWait(150)
+    check("toggle_wrap returns True when it turns wrap on", on is True, "returned %r" % (on,))
+    check("the widget is really wrapping now", ed.lineWrapMode() == QPlainTextEdit.WidgetWidth)
+    off = ed.toggle_wrap()
+    QTest.qWait(150)
+    check("toggle_wrap returns False when it turns wrap off", off is False, "returned %r" % (off,))
+    check("the widget is back to no wrap", ed.lineWrapMode() == QPlainTextEdit.NoWrap)
+
+    # 2. git marks: the colour really lands on the row, not just in a set
+    ed.set_git_marks(added=[2], modified=[3], deleted=[5])
+    QTest.qWait(200)
+    rows = ed.git_mark_rows()
+    check("the marks are recorded where they were asked for",
+          rows == {"added": [2], "modified": [3], "deleted": [5]}, str(rows))
+    for number, kind in ((2, "added"), (3, "modified"), (5, "deleted")):
+        got = margin_pixel(ed, number)
+        want = QtCodeEditor.GIT_COLORS[kind]
+        check("row %d draws the %s colour" % (number, kind),
+              got is not None and got.lower() == want.lower(), "got %s want %s" % (got, want))
+    plain = margin_pixel(ed, 4)
+    check("an unmarked row draws no bar",
+          plain is not None and plain.lower() not in [c.lower() for c in QtCodeEditor.GIT_COLORS.values()],
+          "got %s" % (plain,))
+
+    # 3. clearing puts the margin back
+    ed.set_git_marks()
+    QTest.qWait(200)
+    check("clearing the marks empties them", ed.git_mark_rows() == {"added": [], "modified": [], "deleted": []})
+    check("row 2 no longer draws a bar", margin_pixel(ed, 2).lower() != QtCodeEditor.GIT_COLORS["added"].lower())
+
+    print("\n%d checks, %d failed" % (len(CHECKS), len(FAILED)))
+    if FAILED:
+        print("failed: " + ", ".join(FAILED))
+    return 1 if FAILED else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

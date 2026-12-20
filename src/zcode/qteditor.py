@@ -91,6 +91,8 @@ class QtCodeEditor(QPlainTextEdit):
         self.updateRequest.connect(self._on_update_request)
         self.cursorPositionChanged.connect(self._highlight_current_line)
         self.highlighter = CodeHighlighter(self.document(), language)
+        # row -> what changed there. 1-based, the same numbering the margin prints
+        self._git_marks = {"added": set(), "modified": set(), "deleted": set()}
         self._update_ln_width()
         self._highlight_current_line()
 
@@ -128,6 +130,10 @@ class QtCodeEditor(QPlainTextEdit):
             if block.isVisible() and bottom >= event.rect().top():
                 painter.drawText(0, top, self._ln.width() - 5, self.fontMetrics().height(),
                                  Qt.AlignRight, str(number))
+                kind = self._mark_for_row(number)
+                if kind:
+                    painter.fillRect(0, top, 3, max(2, self.fontMetrics().height()),
+                                     QColor(self.GIT_COLORS[kind]))
             block = block.next()
             top = bottom
             bottom = top + int(self.blockBoundingRect(block).height())
@@ -135,6 +141,30 @@ class QtCodeEditor(QPlainTextEdit):
 
     def _dark(self):
         return self.palette().base().color().lightness() < 128
+
+    # ---- the contract mainwindow.py asks every editor for ----------------
+    GIT_COLORS = {"added": "#2ea043", "modified": "#d29922", "deleted": "#f85149"}
+
+    def toggle_wrap(self):
+        """Turn soft wrap on or off and say which way it went."""
+        on = self.lineWrapMode() == QPlainTextEdit.NoWrap
+        self.setLineWrapMode(QPlainTextEdit.WidgetWidth if on else QPlainTextEdit.NoWrap)
+        self.wrapped = on
+        return on
+
+    def set_git_marks(self, added=(), modified=(), deleted=()):
+        """Mark rows in the margin.  The rows are 1-based line numbers."""
+        self._git_marks = {"added": set(added), "modified": set(modified), "deleted": set(deleted)}
+        self._ln.update()
+
+    def git_mark_rows(self):
+        return {k: sorted(v) for k, v in self._git_marks.items()}
+
+    def _mark_for_row(self, number):
+        for kind in ("added", "modified", "deleted"):
+            if number in self._git_marks[kind]:
+                return kind
+        return None
 
     def _highlight_current_line(self):
         sel = QTextEdit.ExtraSelection()
