@@ -313,6 +313,7 @@ jobs:
       # This step measures them here: it reports each file's result and does not gate the
       # build - a measurement, not a pass (owner, 06:14).
       - name: rows 222, 230, 275 - the dialogs, the labels and the panel headers on Windows
+        shell: bash
         continue-on-error: true
         timeout-minutes: 8
         run: |
