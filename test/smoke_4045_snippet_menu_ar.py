@@ -89,7 +89,19 @@ _dir = "/downloads/reports"
 if not os.path.isdir(_dir):
     _dir = tempfile.mkdtemp(prefix="r73-shot-")   # /downloads does not exist on a runner
 shot = os.path.join(_dir, "r73-snippet-menu-ar.png")
+tab.snip_menu.adjustSize()
 tab.snip_menu.show()
+app.processEvents()
+# windows offscreen hands back an empty pixmap if the menu is grabbed in the same turn it was
+# shown (the runner wrote a 414-byte png and the check read it as "no frame"). Give the widget
+# a real chance to paint, then grab; the assertion below is unchanged, so an empty frame still
+# fails the test.
+try:
+    from PyQt5.QtTest import QTest
+    QTest.qWait(250)
+except Exception:
+    import time as _t
+    _t.sleep(0.25)
 app.processEvents()
 ok = tab.snip_menu.grab().save(shot)
 ck(ok and os.path.getsize(shot) > 1500, "frame written (%s)" % (os.path.getsize(shot) if os.path.exists(shot) else 0))
