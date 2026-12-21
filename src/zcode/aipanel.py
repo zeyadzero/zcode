@@ -269,7 +269,7 @@ class AIPanel(QWidget):
         nr.setContentsMargins(0, 0, 0, 0)
         provs = ", ".join(ai.PROVIDERS)
         self.nr_info = QLabel(
-            "No key yet. Providers: %s - any OpenAI-compatible base URL also works as custom. The key is read from this machine's local settings (ai/api_key) or ZC_AI_KEY; one typed here is used for this session; open Settings and press Save to keep it. | لا يوجد مفتاح بعد. المزوّدون: %s - وأي base URL متوافق مع OpenAI يصلح كمزوّد مخصّص. المفتاح يُقرأ من إعدادات الجهاز المحلية (ai/api_key) أو من ZC_AI_KEY، وأي مفتاح تكتبه هنا يُستخدم لهذه الجلسة فقط؛ لحفظه افتح الإعدادات واضغط «حفظ»."
+            "No key yet. Providers: %s - any OpenAI-compatible base URL also works as custom. The key is read from this machine's local settings (ai/api_key) or ZC_AI_KEY; one typed here is used for this session; open Settings and press Save to keep it. | لا يوجد مفتاح بعد. المزوّدون: %s - وأي عنوان URL أساسي متوافق مع OpenAI يصلح كمزوّد مخصّص. المفتاح يُقرأ من إعدادات الجهاز المحلية (ai/api_key) أو من ZC_AI_KEY، وأي مفتاح تكتبه هنا يُستخدم لهذه الجلسة فقط؛ لحفظه افتح الإعدادات واضغط «حفظ»."
             % (provs, provs))
         self.nr_info.setWordWrap(True)
         self.nr_info.setObjectName("hint")

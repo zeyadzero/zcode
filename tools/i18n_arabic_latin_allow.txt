@@ -58,14 +58,12 @@ UUID	بروتوكول
 VPC	بروتوكول
 Vagrant	منتج
 Vite	منتج
-Web	مصطلح
 WebEngine	منتج
 YAML	امتداد
 Z	منتج
 ZC_AI_KEY	متغير
 alpine	منتج
 api_key	متغير
-base	مصطلح
 context	مصطلح
 crontab	منتج
 curl	منتج
