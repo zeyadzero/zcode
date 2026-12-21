@@ -1,0 +1,7 @@
+red proof for the four preview-row checks in test/audit_529_fonts.py
+code under test: src/zcode/fonts.py at b7279ed8~1 (before the preview rows were written)
+result: 4 failed
+FAIL every preview row carries real code and a real Arabic line - AttributeError: module 'zcode.fonts' has no attribute 'preview_rows'
+FAIL a Latin font that cannot draw Arabic is previewed with an Arabic font beside it - AttributeError
+FAIL a font that draws Arabic previews with itself - AttributeError
+FAIL the preview is capped when a limit is given - AttributeError

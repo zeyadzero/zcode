@@ -54,5 +54,14 @@ check("the choice survives a restart", (back.latin, back.arabic) == ("Liberation
 check("the two sizes survive apart", (back.editor_size, back.terminal_size) == (13, 11), repr(back))
 check("a missing file leaves the defaults", fonts.FontSettings.load(path + ".nope").latin is None)
 
+pv = fonts.preview_rows(["Noto Naskh Arabic", "Liberation Mono"], limit=2)
+check("every preview row carries real code and a real Arabic line",
+      all(r["code"].startswith("def read") and "الملف" in r["arabic_line"] for r in pv), repr(pv[:1]))
+check("a Latin font that cannot draw Arabic is previewed with an Arabic font beside it",
+      pv[1]["arabic"] is False and pv[1]["arabic_family"] and fonts.has_arabic(pv[1]["arabic_family"]), repr(pv[1]["arabic_family"]))
+check("a font that draws Arabic previews with itself",
+      pv[0]["arabic"] is True and pv[0]["arabic_family"] == "Noto Naskh Arabic", repr(pv[0]["arabic_family"]))
+check("the preview is capped when a limit is given", len(pv) == 2, str(len(pv)))
+
 print("checks:", "0 failed" if not fails else "%d failed" % len(fails))
 sys.exit(1 if fails else 0)
