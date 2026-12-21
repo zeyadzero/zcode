@@ -8,8 +8,8 @@ import os
 
 from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QFont
-from PyQt5.QtWidgets import (QComboBox, QFormLayout, QLabel, QSpinBox, QVBoxLayout,
-                             QWidget)
+from PyQt5.QtWidgets import (QComboBox, QFormLayout, QHBoxLayout, QLabel, QSpinBox,
+                             QVBoxLayout, QWidget)
 
 from . import fonts
 
@@ -30,7 +30,7 @@ class FontPanel(QWidget):
         self.latin.setObjectName("font-latin")
         for c in fonts.choices():
             self.latin.addItem(c["family"], c["family"])
-        form.addRow(QLabel("خط الكود | code font:"), self.latin)
+        form.addRow(QLabel("خط الكود"), self.latin)
 
         # only fonts that can draw Arabic are offered here: a list that includes the others is
         # a list that hands the reader empty boxes
@@ -39,25 +39,32 @@ class FontPanel(QWidget):
         self.arabic.addItem("تلقائي | automatic", "")
         for fam in fonts.arabic_families():
             self.arabic.addItem(fam, fam)
-        form.addRow(QLabel("خط العربي | Arabic font:"), self.arabic)
+        form.addRow(QLabel("خط العربي"), self.arabic)
 
         self.editor_size = QSpinBox()
         self.editor_size.setObjectName("font-editor-size")
         self.editor_size.setRange(6, 48)
         self.editor_size.setValue(int(self.settings_.editor_size or 12))
-        form.addRow(QLabel("حجم المحرر | editor size:"), self.editor_size)
+        form.addRow(QLabel("حجم المحرر"), self.editor_size)
 
         self.terminal_size = QSpinBox()
         self.terminal_size.setObjectName("font-terminal-size")
         self.terminal_size.setRange(6, 48)
         self.terminal_size.setValue(int(self.settings_.terminal_size or 11))
-        form.addRow(QLabel("حجم الترمنال | terminal size:"), self.terminal_size)
+        form.addRow(QLabel("حجم الترمنال"), self.terminal_size)
 
+        row = QHBoxLayout()
         self.preview = QLabel()
         self.preview.setObjectName("font-preview")
         self.preview.setWordWrap(True)
         self.preview.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        lay.addWidget(self.preview)
+        self.arabic_preview = QLabel()
+        self.arabic_preview.setObjectName("font-arabic-preview")
+        self.arabic_preview.setWordWrap(True)
+        self.arabic_preview.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        row.addWidget(self.preview, 1)
+        row.addWidget(self.arabic_preview, 1)
+        lay.addLayout(row)
         lay.addStretch(1)
 
         for w in (self.latin, self.arabic):
@@ -84,17 +91,18 @@ class FontPanel(QWidget):
             terminal_size=self.terminal_size.value())
 
     def preview_text(self):
-        return self.preview.text()
+        """Both lines the page shows for the chosen fonts."""
+        return self.preview.text() + "\n" + self.arabic_preview.text()
 
     def _refresh(self, *_):
         s = self.settings()
         code_fam, code_size = fonts.resolve(s, fonts.SAMPLE_CODE)
         ar_fam, ar_size = fonts.resolve(s, fonts.SAMPLE_ARABIC)
-        self.preview.setText(fonts.SAMPLE_CODE + "\n" + fonts.SAMPLE_ARABIC)
+        self.preview.setText(fonts.SAMPLE_CODE)
+        self.arabic_preview.setText(fonts.SAMPLE_ARABIC)
         if code_fam:
-            f = QFont(code_fam, code_size or 12)
-            self.preview.setFont(f)
-        self.preview.setStyleSheet(
+            self.preview.setFont(QFont(code_fam, code_size or 12))
+        self.arabic_preview.setStyleSheet(
             "font-family: '%s'; font-size: %dpt;" % (ar_fam or "sans-serif", ar_size or 12))
 
     def save(self):
