@@ -74,6 +74,10 @@ for e in w._all_editors():
 pump(0.3)
 from PyQt5.QtWidgets import QFileDialog
 QFileDialog.getSaveFileName = staticmethod(lambda *a, **k: ("/tmp/zcode-shot.png", "PNG"))
+# the range picker is modal: under offscreen nobody can answer it and the test
+# hung at exec_() instead of failing. Take the whole file.
+import zcode.codeshot as _codeshot
+_codeshot.pick_range = lambda parent, editor, total: (1, total)
 w.code_shot()
 pump(0.3)
 import shutil; shutil.copy("/tmp/zcode-shot.png", "test/shots/53-code-shot-result.png")

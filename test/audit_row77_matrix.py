@@ -31,8 +31,8 @@ from PyQt5.QtWidgets import (QApplication, QWidget, QLabel, QPushButton, QToolBu
                              QStyleOptionToolButton, QStyleOptionTab,
                              QLineEdit, QAbstractSpinBox, QPlainTextEdit, QTextEdit)
 
-THEME = sys.argv[1]
-LANG = sys.argv[2]
+THEME = sys.argv[1] if len(sys.argv) > 1 else "dark"
+LANG = sys.argv[2] if len(sys.argv) > 2 else "ar"
 SHOTS = "--shots" in sys.argv
 OUT = "/downloads/review/audit77"
 if SHOTS:

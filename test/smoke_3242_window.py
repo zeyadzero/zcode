@@ -1,3 +1,10 @@
+"""Row: the window's first size, the tab on screen, reset layout and the tools panel width.
+
+Three of the four checks are geometry (w.width() <= the screen's width), and the offscreen plugin
+forces its own minimum-size hint - the same thing that made smoke_4059 report width=780 for a
+1234 px window. So this runs on a real display: xvfb-run -a python3 test/smoke_3242_window.py
+If it still fails there, the failure is the app's and not the platform's.
+"""
 import sys, os, tempfile
 os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp()
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
@@ -81,3 +88,5 @@ w.resize(800, 520); pump(.6); chk(w.explorer_dock.isVisible(), "Files dock stays
 chk(w.terminal_dock.isVisible() and w.terminal_dock.height() >= 100, "terminal still visible at 800x520 (h=%d)" % w.terminal_dock.height())
 w.resize(1200, 700); pump(.6); chk(w.explorer_dock.isVisible(), "Files dock returns when wide")
 print("FAILS:", fails or "none")
+# a test that prints its failures and exits 0 cannot fail (row 320 class)
+sys.exit(1 if fails else 0)

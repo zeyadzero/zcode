@@ -7,7 +7,7 @@ app = QApplication(sys.argv)
 w = MainWindow(); w.resize(1400, 900); w.show(); app.processEvents()
 w._lazy_extras(); w._offer_recovery = lambda: None
 for _ in range(30): app.processEvents(); time.sleep(0.02)
-mode = sys.argv[1]
+mode = sys.argv[1] if len(sys.argv) > 1 else "clean"
 if mode == "set":
     w.apply_theme("Dracula"); w.set_language("ar")
     w.current_editor() or w.new_tab(); w.current_editor().setFocus(); [w.zoom(1) for _ in range(3)]
@@ -19,6 +19,9 @@ if mode == "set":
     w.close(); app.processEvents(); os._exit(0)
 else:
     print("CHECK theme=%s lang=%s zoom=%s" % (w.mode, w.lang, getattr(w, "editor_zoom", None)), flush=True)
-    os.makedirs(sys.argv[2], exist_ok=True)
-    w.grab().save(os.path.join(sys.argv[2], "restart_" + sys.argv[3] + ".png"))
+    import tempfile
+    outdir = sys.argv[2] if len(sys.argv) > 2 else tempfile.mkdtemp(prefix="persist-restart-")
+    name = sys.argv[3] if len(sys.argv) > 3 else "check"
+    os.makedirs(outdir, exist_ok=True)
+    w.grab().save(os.path.join(outdir, "restart_" + name + ".png"))
     os._exit(0)

@@ -2,7 +2,8 @@
 """smoke_3904 (3.90.4): (1) SSH file browser actions; (2) Ctrl+S inside database tabs and
 statement-by-statement commit, on SQLite + MariaDB + PostgreSQL. bash /tmp/srv/start.sh first.
 The SSH side uses a stand-in `ssh` on PATH that runs the remote command in a local sh (no sshd here)."""
-import os, sys, tempfile, time, stat
+import os
+import sys, sys, tempfile, time, stat
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 home = tempfile.mkdtemp(); os.environ["HOME"] = home
 shim = tempfile.mkdtemp()
@@ -327,3 +328,5 @@ if "MySQL" in engines:
     labels = [it.child(i).text(0) for i in range(it.childCount())]
     check("double-click on a database loads its tables", "g" in labels)
 print("FAILS:", FAIL or "none")
+# a test that prints its failures and exits 0 cannot fail (row 320 class)
+sys.exit(1 if FAIL else 0)

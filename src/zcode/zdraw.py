@@ -69,7 +69,7 @@ PALETTE = [
     ("vpc", "VPC box", "#8A94B8", "Containers", ""),
     ("subnet", "Subnet box", "#5C6784", "Containers", ""),
     ("sticky", "Sticky note | ملاحظة لاصقة", "#E8C547", "Generic", ""),
-    ("frame", "Frame | إطار", "#7AA2F7", "Generic", ""),
+    ("frame", "Frame | فريم", "#7AA2F7", "Generic", ""),
 ]
 
 SHAPE_DIMS = {"service": (140, 64), "container": (140, 64), "pod": (140, 64),

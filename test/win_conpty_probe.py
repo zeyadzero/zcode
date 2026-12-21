@@ -7,6 +7,13 @@ in a frozen exe, on a real Windows runner.
 """
 import sys
 
+# A Windows-only question, asked on every platform by the suite runner. On anything that is
+# not Windows there is no ConPTY to ask about, so this skips with a reason instead of failing
+# and printing a red line that is not about the product (parent 15 Dec 08:23).
+if sys.platform != "win32":
+    print("SKIP win_conpty_probe: ConPTY is a Windows API and this is %s" % sys.platform)
+    sys.exit(0)
+
 fails = []
 
 

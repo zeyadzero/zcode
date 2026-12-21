@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
 if not os.environ.get("DISPLAY") or subprocess.run(["which", "xdotool"],
                                                    capture_output=True).returncode != 0:
     print("SKIP: this one needs a display and xdotool (run it under xvfb-run)")
-    sys.exit(2)
+    sys.exit(77)   # the suite's "not measured" code: 2 read as a failure on a box with no display
 os.environ["HOME"] = tempfile.mkdtemp(prefix="zc-113-")
 
 from PyQt5.QtWidgets import QApplication

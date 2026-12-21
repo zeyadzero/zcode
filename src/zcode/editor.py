@@ -135,6 +135,12 @@ class CodeEditor(QsciScintilla):
         self.SendScintilla(self.SCI_SETADDITIONALSELECTIONTYPING, 1)
         self.SendScintilla(self.SCI_SETMULTIPASTE, 1)
         self.SendScintilla(self.SCI_SETSCROLLWIDTHTRACKING, 1)
+        # Row 336: Scintilla's scroll width starts at its default 2000 px and
+        # SCROLLWIDTHTRACKING only ever grows it, so a 3-line file still reported a
+        # 1539 px horizontal range (2000 - 461 px viewport) and drew a scrollbar with
+        # nothing to scroll to. Setting it to 1 lets tracking size it from the longest
+        # line instead (measured: 2000 -> 202 px on /workspace/zeyad/demo/app.py).
+        self.SendScintilla(self.SCI_SETSCROLLWIDTH, 1)
         # ghost indicator: draws text in indicator colour
         self.SendScintilla(self.SCI_INDICSETSTYLE, GHOST_INDIC, FULL)
         self.SendScintilla(self.SCI_INDICSETFORE, GHOST_INDIC, QColor("#6E7B9E"))

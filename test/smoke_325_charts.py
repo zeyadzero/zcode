@@ -1,4 +1,5 @@
-import os, sys, tempfile, time, json, stat
+import os
+import sys, sys, tempfile, time, json, stat
 home = tempfile.mkdtemp(prefix="zc-ch-"); os.environ["XDG_CONFIG_HOME"] = home
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -95,3 +96,5 @@ p2 = H.ChartsPanel(lambda: home, None, which=lambda b: None)
 chk("not installed" in p2.helm.status.text() and not p2.helm._cluster_btns[0].isEnabled(), "helm missing state")
 chk("not installed" in p2.kustomize.status.text(), "kustomize missing state")
 print("FAILS:", fails or "none")
+# a test that prints its failures and exits 0 cannot fail (row 320 class)
+sys.exit(1 if fails else 0)

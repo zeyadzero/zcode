@@ -9,7 +9,8 @@ from PyQt5.QtTest import QTest
 app = QApplication([])
 from zcode.mainwindow import MainWindow
 from zcode.theme import THEMES, is_dark
-out = sys.argv[1]; os.makedirs(out, exist_ok=True)
+out = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp(prefix="float-themes-")
+os.makedirs(out, exist_ok=True)
 a, b = (sys.argv[2].split(":") if len(sys.argv) > 2 else ("0", str(len(THEMES))))
 proj = os.path.join(HOME, "projects", "demo-api"); os.makedirs(proj)
 open(os.path.join(proj, "main.py"), "w").write("def add(a, b):\n    return a + b\n\nprint(add(1, 2))\n")

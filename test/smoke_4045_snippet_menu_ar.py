@@ -85,7 +85,10 @@ QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.No)
 subs[0].actions()[2].trigger()
 ck(len(dbclient._load_json(snip, [])) == 2, "No on delete keeps the row")
 
-shot = "/downloads/reports/r73-snippet-menu-ar.png"
+_dir = "/downloads/reports"
+if not os.path.isdir(_dir):
+    _dir = tempfile.mkdtemp(prefix="r73-shot-")   # /downloads does not exist on a runner
+shot = os.path.join(_dir, "r73-snippet-menu-ar.png")
 tab.snip_menu.show()
 app.processEvents()
 ok = tab.snip_menu.grab().save(shot)

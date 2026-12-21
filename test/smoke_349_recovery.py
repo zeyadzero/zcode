@@ -79,11 +79,24 @@ store2.save(gone, "orphan = True\n")
 
 w2 = MainWindow(tempfile.mkdtemp())
 w2.recovery = RecoveryStore(root2)
+# the restore prompt is not a QMessageBox: _offer_recovery goes through
+# i18n.ask_yes_no -> confirm.AskDialog, so patching QMessageBox.exec_ patched a seam
+# nothing calls, and under offscreen the dialog auto-answers 'no' anyway. Patch the
+# seam production actually uses, and record what it was asked.
+import zcode.i18n as _i18n
 seen = {}
-real_exec = QMessageBox.exec_
-QMessageBox.exec_ = lambda self, *a, **k: (seen.setdefault("asked", True), QMessageBox.Yes)[1]
+_real_ask = _i18n.ask_yes_no
+
+
+def _fake_ask(parent, title, text):
+    seen["asked"] = True
+    seen["text"] = text
+    return True
+
+
+_i18n.ask_yes_no = _fake_ask
 w2._offer_recovery()
-QMessageBox.exec_ = real_exec
+_i18n.ask_yes_no = _real_ask
 chk(seen.get("asked") is True, "leftover backups trigger the restore prompt")
 texts = []
 from zcode.editor import CodeEditor
@@ -91,8 +104,10 @@ for ed2 in w2._all_editors():
     texts.append(ed2.text())
 chk(any("recovered = 2" in t for t in texts), "edited content restored for existing file")
 chk(any("orphan = True" in t for t in texts), "orphaned buffer restored as a tab")
-restored_ed = [e for e in w2._all_editors() if "recovered = 2" in e.text()][0]
-chk(restored_ed.isModified(), "restored buffer is marked modified (not silently saved)")
+_restored = [e for e in w2._all_editors() if "recovered = 2" in e.text()]
+chk(bool(_restored), "the restored buffer exists at all")
+restored_ed = _restored[0] if _restored else None
+chk(restored_ed is not None and restored_ed.isModified(), "restored buffer is marked modified (not silently saved)")
 chk(w2.recovery.backups() == [], "backups cleared after restore")
 
 # discard path: answering No clears without restoring
@@ -100,11 +115,11 @@ store2.save(dead, "old = 1\nnope\n")
 # the recovery offer is modal and it runs INSIDE MainWindow.__init__ (mainwindow.py:650),
 # so the answer has to be patched before the window is built, not after: patching it
 # afterwards left a modal box open with nobody to answer it and the test hung here.
-QMessageBox.exec_ = lambda self, *a, **k: QMessageBox.No
+_i18n.ask_yes_no = lambda parent, title, text: False
 w3 = MainWindow(tempfile.mkdtemp())
 w3.recovery = RecoveryStore(root2)
 w3._offer_recovery()
-QMessageBox.exec_ = real_exec
+_i18n.ask_yes_no = _real_ask
 chk(w3.recovery.backups() == [] and not any("nope" in e.text() for e in w3._all_editors()),
     "answering No discards the backups")
 

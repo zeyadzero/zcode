@@ -29,3 +29,5 @@ check("rename repoints links", v.rename("Alpha.md", "Alpha Renamed.md") == ["Ind
 check("link rewritten", "[[Alpha Renamed]]" in v.read("Index.md"))
 check("backlinks follow rename", v.backlinks("Alpha Renamed.md") == ["Index.md"])
 print("FAILS:", fails or "none")
+# a test that prints its failures and exits 0 cannot fail (row 320 class)
+sys.exit(1 if fails else 0)

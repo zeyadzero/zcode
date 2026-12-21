@@ -103,11 +103,39 @@ class ScrollTabs(QTabWidget):
     def currentWidget(self):
         return self.widget(self.currentIndex())
 
-    def indexOf(self, page):
+    @staticmethod
+    def _chain(w):
+        """The wrapper chain of tab i: every QScrollArea down to the real page."""
+        out = []
+        for _ in range(12):
+            if w is None:
+                break
+            out.append(w)
+            if not isinstance(w, QScrollArea):
+                break
+            nxt = getattr(w, "_page", None)
+            if nxt is None:
+                nxt = getattr(w, "_zc_inner", None)
+            if nxt is None or nxt is w:
+                break
+            w = nxt
+        return out
+
+    def page_index(self, page):
+        """Which tab holds `page`, through any number of wrappers (-1 when it is not there).
+
+        One level of unwrapping was not enough: a page that had been wrapped twice answered
+        -1, and the caller's "never lose the tool" fallback then added a second tab for the
+        same page - 26 times in smoke_3671_tools_reopen, 58 -> 83 tabs, then a segfault in
+        setCurrentIndex (measured 15 Dec 05:07).
+        """
         for i in range(self.count()):
-            if super().widget(i) is page or self._inner(super().widget(i)) is page:
+            if page in self._chain(super().widget(i)):
                 return i
         return -1
+
+    def indexOf(self, page):
+        return self.page_index(page)
 
     def setCurrentWidget(self, page):
         i = self.indexOf(page)

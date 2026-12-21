@@ -397,6 +397,12 @@ class FitLabelsTabBar(QTabBar):
                 mode = "short"
             elif tiny <= avail:
                 mode = "tiny"
+            elif True:
+                # Row 329 (Zeyad, 15 Dec 03:55): an empty label is not an option. A tab that
+                # has no room for its short name gets that name elided with an ellipsis, and
+                # the full name stays in the tooltip. Icon-only tabs were the old fallback,
+                # and a strip of bare icons does not tell anyone what the tools are called.
+                mode = "elide"
             elif icons:
                 mode = "icon"
             else:
@@ -406,7 +412,13 @@ class FitLabelsTabBar(QTabBar):
         self._busy = True
         try:
             for k, i in enumerate(idx):
-                txt = "" if mode == "icon" else (full[k] if mode == "full" else short[k])
+                if mode == "elide":
+                    room = max(22, avail // max(1, len(idx)) - self.pad - ip)
+                    txt = fm.elidedText(short[k], Qt.ElideRight, room) or short[k]
+                elif mode == "full":
+                    txt = full[k]
+                else:
+                    txt = short[k]
                 if self.tabText(i) != txt:
                     self.setTabText(i, txt)
                 if self.tabToolTip(i) != full[k]:
@@ -417,7 +429,7 @@ class FitLabelsTabBar(QTabBar):
             self._mode = mode
             self.setFont(tiny_font if mode == "tiny" else self._base_font)
             pad = {"icon": "3px 4px", "tiny": "3px 5px", "short": "7px 8px",
-                   "scroll": "7px 8px"}.get(mode, "7px 10px")
+                   "scroll": "7px 8px", "elide": "7px 6px"}.get(mode, "7px 10px")
             name = self.objectName()
             sel = ("QTabBar#%s::tab { padding: %s; } QTabBar#%s::tab:selected { padding: %s; font-weight: normal; }"
                    % (name, pad, name, pad)) if name else \

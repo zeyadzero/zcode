@@ -44,11 +44,18 @@ long_ar = ("اتفحص ١٢ ملف في ٣ مجلدات: ٤ خطيرة و٢ مت
            "والمجلدات المخفية، والملفات اللي مش نصية — دول محتاجين أداة تانية.")
 p.status.setText(long_ar)
 app.processEvents()
-h_needed = p.status.heightForWidth(p.status.width())
-print("   label width %d, needs %d px for %d lines" % (p.status.width(), h_needed,
-                                                       h_needed // max(1, p.status.fontMetrics().lineSpacing())))
+# the check is about wrapping, not about how wide the screen is: measured at a fixed probe
+# width so it answers the same on offscreen (878 px) and on a real 1366 px display, where the
+# sentence fits one line and the old version of this check failed for the wrong reason
+probe_w = 420
+h_needed = p.status.heightForWidth(probe_w)
+print("   label width %d, probe %d, needs %d px for %d lines" % (p.status.width(), probe_w, h_needed,
+                                                                 h_needed // max(1, p.status.fontMetrics().lineSpacing())))
 check("148 a long sentence needs more than one line", h_needed > p.status.fontMetrics().lineSpacing() * 1.5, True)
-check("148 and the label is tall enough for it", p.status.height() >= h_needed - 2, True)
+# the second half stays on the label's own width: it asks whether the widget is tall enough for
+# the text it is actually showing, which is a different question from whether it can wrap
+h_own = p.status.heightForWidth(p.status.width())
+check("148 and the label is tall enough for it", p.status.height() >= h_own - 2, True)
 
 # the geometry: status above the grid
 grid = p.table if hasattr(p, "table") else None

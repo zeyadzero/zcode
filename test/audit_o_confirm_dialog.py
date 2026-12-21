@@ -58,7 +58,9 @@ for _ in range(5):
 ck("مسح عمود" in d.windowTitle(), "the title is Arabic", d.windowTitle())
 buttons = [b.text() for b in d.findChildren(QPushButton)]
 print("buttons:", buttons)
-ck(any("نعم" in b for b in buttons) and any("لأ" in b for b in buttons),
+# the app's own word for No is "لا" (confirm.SECONDARY = "no | لا"); "لأ" is a
+# different spelling of it, so the check looked for a label the app never draws
+ck(any("نعم" in b for b in buttons) and any(("لا" in b) or ("لأ" in b) for b in buttons),
    "the buttons are the app's own words, in Arabic", str(buttons))
 ck(not d.findChildren(QMessageBox), "no stock message box inside it")
 labels = [l.text() for l in d.findChildren(QLabel)]

@@ -41,7 +41,13 @@ ck("save failed" not in d.body.text() and "الحفظ فشل" in d.body.text(),
    "the body is one language, the one on screen", d.body.text())
 btns = [b for b in d.findChildren(QPushButton)]
 ck(len(btns) == 1, "a notice has exactly one button", str([b.text() for b in btns]))
-ck(btns and btns[0].text() == "تمام", "and it says تمام, the app's word", btns[0].text() if btns else "")
+# the app's word for OK is «موافق», in ten places (confirm.OK_WORD, i18n.py's QMessageBox mapping,
+# codeshot, editor, mainwindow). «تمام» is the app's status word ("done") in four other places, and a
+# button saying it next to a status saying it mixes the act with the result. Decision 15 Dec 01:05.
+ck(btns and btns[0].text() == "موافق", "and it says موافق, the app's word for OK",
+   btns[0].text() if btns else "")
+ck(btns and btns[0].text() != "تمام", "and it is not تمام, which is the status word here",
+   btns[0].text() if btns else "")
 ck(btns and btns[0].x() > d.width() / 2, "the button sits on the reading side, not in a corner",
    "x=%d of %d" % (btns[0].x(), d.width()) if btns else "")
 ck(not d.isSizeGripEnabled(), "no size grip: it is a message, not a window")
@@ -111,7 +117,8 @@ ck(type(box).__name__ == "ActionNoticeDialog", "a save ends in the app's action 
 labels = [b.text() for b in box.action_buttons]
 ck("افتح المجلد" in labels and "افتح ملف" in labels, "it offers the folder and the file", str(labels))
 ck(box.close_btn.isDefault(), "Enter takes the close button, not an action that opens a shell")
-ck(box.close_btn.text() == "تمام", "the way out says تمام", box.close_btn.text())
+ck(box.close_btn.text() == "موافق", "the way out says موافق", box.close_btn.text())
+ck(box.close_btn.text() != "تمام", "and not تمام, the status word", box.close_btn.text())
 ck(all(not b.isDefault() for b in box.action_buttons), "no action button is the default")
 box.action_buttons[0].click()
 ck(done == [] and box.result() == box.Accepted, "an action closes the box after running it")

@@ -5,6 +5,9 @@ QDrag.exec_ runs its own nested loop, so an in-process test cannot drive it: the
 first mouse move starts the loop and the test never gets to send the drop. This
 drives a real X pointer with xdotool from a thread while Qt sits in that loop -
 the gesture a hand makes, not a synthetic event inside the same process.
+
+Run: xvfb-run -a python3 test/smoke_70_tab_drag_real.py
+The drag needs a real X pointer for xdotool and a display that draws the tab strip.
 """
 import os
 import subprocess
@@ -63,12 +66,33 @@ check("the tool strip has at least two tabs", toolbar.count() >= 2, toolbar.coun
 check("there are at least two groups to drop onto", groups.count() >= 2, groups.count())
 
 # only a tab that is actually drawn can be grabbed: the strip hides the ones that
-# do not fit, and a hidden tab's rect sits outside the bar
+# do not fit, and a hidden tab's rect sits outside the bar. At the shipped dock width the
+# strip shows only the selected group, and the first group it opens on can be a one-tool
+# group whose whole strip is hidden - so widen the dock and pick a group with several tools
+# before looking for a tab to grab. (Measured 15 Dec 05:20: without this the test said "no
+# tool tab is drawn" on a perfectly good window.)
+from PyQt5.QtCore import Qt as _Qt
+w.resizeDocks([w.tools_dock], [1500], _Qt.Horizontal)
+t0 = time.time()
+while time.time() - t0 < 0.8:
+    app.processEvents()
+    time.sleep(0.03)
+_wide = [k for k in tg.keys if len(tg.members.get(k, [])) >= 2]
+if _wide:
+    tg.bar.setCurrentIndex(tg.keys.index(_wide[0]))
+    t0 = time.time()
+    while time.time() - t0 < 0.8:
+        app.processEvents()
+        time.sleep(0.03)
 idx = None
 for i in range(toolbar.count()):
     if toolbar.isTabVisible(i):
         idx = i
         break
+if idx is None:
+    print("     strip width=%d visible=%s bar_visible=%s group=%r tabs=%d" % (
+        toolbar.width(), [i for i in range(toolbar.count()) if toolbar.isTabVisible(i)][:5],
+        toolbar.isVisible(), tg.current_key(), toolbar.count()))
 if idx is None:
     raise SystemExit("no tool tab is drawn")
 r1 = toolbar.tabRect(idx)

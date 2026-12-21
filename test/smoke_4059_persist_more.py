@@ -2,6 +2,11 @@
 
 Two processes, no clean close: the first sets the three, then SIGKILLs itself;
 the second starts and reads them back from the live widgets, not the file.
+
+Run under a real display: xvfb-run -a python3 test/smoke_4059_persist_more.py
+The offscreen plugin forces its own minimum-size hint, so a 1234 px window is impossible there and
+the width check cannot pass for the right reason. DISPLAY alone is enough to switch the children off
+offscreen, so the runner's xvfb-run is picked up without another flag.
 """
 import os, sys, tempfile, subprocess, time, signal
 home = tempfile.mkdtemp(prefix="zc_4059_")
@@ -11,7 +16,7 @@ SRC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 
 import PyQt5
 SITE = os.path.dirname(os.path.dirname(PyQt5.__file__))
 env = dict(os.environ, HOME=home, PYTHONPATH=SITE)
-if os.environ.get("ZC_X11"):
+if os.environ.get("ZC_X11") or os.environ.get("DISPLAY"):
     # real X (Xvfb + a window manager): the offscreen plugin forces its own
     # minimum-size hint, so a 1234 px window is impossible there.
     env.pop("QT_QPA_PLATFORM", None)

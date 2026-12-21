@@ -1,11 +1,15 @@
 """Row 23: the key column follows the window, and the narrow columns stay readable.
 
+Run: xvfb-run -a python3 test/smoke_4057_redis_key_stretch.py
+
 Measured: the key column's width at two window widths. Before the fix it kept
 whatever resizeColumnsToContents gave it and left a gap on the right.
 """
 import os, sys, tempfile
 home = tempfile.mkdtemp(prefix="zc_4057_"); os.environ["HOME"] = home
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+# the widths below are the window's, so measure on a real display when there is one:
+# the offscreen plugin forces its own size hint and the table gets a narrower viewport
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen" if not os.environ.get("DISPLAY") else "xcb")
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"))
 from PyQt5.QtWidgets import QApplication, QTableWidgetItem
 app = QApplication(sys.argv[:1])
@@ -29,7 +33,11 @@ p.keys.setRowCount(len(rows))
 for i, r in enumerate(rows):
     for j, v in enumerate(r):
         p.keys.setItem(i, j, QTableWidgetItem(str(v)))
-p.resize(900, 500); p.show(); app.processEvents()
+# 1100 px, then 1400: the table shares the page with the detail pane, so a 900 px page left the
+# table 507 px and the key column could not pass 200 there while the other three kept their floors.
+# The check is that the key column takes what is left and grows with the table, not that it is
+# wide on any particular page.
+p.resize(1100, 500); p.show(); app.processEvents()
 p._fit_columns(); app.processEvents()
 w1 = p.keys.columnWidth(0); total1 = p.keys.viewport().width()
 print("WIDE key=%d viewport=%d" % (w1, total1))

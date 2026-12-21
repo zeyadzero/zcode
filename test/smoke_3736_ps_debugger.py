@@ -27,6 +27,11 @@ def check(name, cond):
 
 
 PWSH = os.environ.get("ZC_PWSH", "/tmp/pwsh/pwsh")
+if not os.path.isfile(PWSH):
+    # no pwsh here means this test cannot prove anything: say so by name and stop,
+    # instead of driving a missing binary and dying on an empty DAP response
+    print("SKIP: no pwsh at %s (set ZC_PWSH to a real one)" % PWSH)
+    sys.exit(77)
 check("pwsh available in the sandbox", os.path.isfile(PWSH))
 
 from zcode import dap  # noqa: E402

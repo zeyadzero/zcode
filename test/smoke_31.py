@@ -90,6 +90,10 @@ ed2 = w.current_editor() or ed
 ed2.setFocus(); app.processEvents()
 from PyQt5.QtWidgets import QFileDialog
 QFileDialog.getSaveFileName = staticmethod(lambda *a, **k: ("/tmp/zcode-shot.png", "PNG (*.png)"))
+# the range picker is a modal dialog: under the offscreen platform nobody can
+# answer it, so the test hung at exec_() instead of failing. Take the whole file.
+import zcode.codeshot as _codeshot
+_codeshot.pick_range = lambda parent, editor, total: (1, total)
 w.code_shot()
 app.processEvents()
 check("code shot file", os.path.exists("/tmp/zcode-shot.png") and os.path.getsize("/tmp/zcode-shot.png") > 5000)
@@ -156,3 +160,5 @@ check("version string", mw.CURRENT_VERSION in inspect.getsource(mw)
       and re.match(r"^\d+\.\d+\.\d+$", mw.CURRENT_VERSION) is not None)
 
 print("FAILS:", fails if fails else "none")
+# a test that prints its failures and exits 0 cannot fail (row 320 class)
+sys.exit(1 if fails else 0)

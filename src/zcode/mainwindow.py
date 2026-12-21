@@ -333,7 +333,11 @@ class MainWindow(HubHost, QMainWindow):
         name = getattr(page, "zc_lazy_name", None)
         if not name:
             return
-        title, icon, tip = tabs.tabText(idx), tabs.tabIcon(idx), tabs.tabToolTip(idx)
+        # not tabs.tabText(idx): the fit bar blanks the label in its icon mode, and the tab then
+        # came back from the swap with no name at all (row 328: K8s, Security, DotNet and Link
+        # disappeared from the Hub and could not be opened again).
+        title = self._tab_title(tabs, idx) if hasattr(self, "_tab_title") else tabs.tabText(idx)
+        icon, tip = tabs.tabIcon(idx), tabs.tabToolTip(idx)
         inner = getattr(self, name)
         inner.zc_tool_name = name
         real = _scrolled(inner)
@@ -344,6 +348,19 @@ class MainWindow(HubHost, QMainWindow):
             tabs.setTabToolTip(idx, tip)
         finally:
             tabs.blockSignals(False)
+        # The swap was done with signals blocked, so ToolGroups still maps this key to the
+        # placeholder that has just been removed: its group filter then treats the real page as
+        # a stranger and hides its tab (row 328: JWT was in "More", the bar said More, and the
+        # tab stayed hidden). Re-scan the pages, then let the filter look at them again.
+        tg = getattr(self, "tool_groups", None)
+        if tg is not None:
+            # Map the key onto the page that is really in the tab now, so the group's own
+            # bookkeeping (_select, group_of) can find it again. Nothing more: a full _scan()
+            # here runs inside currentChanged and re-entering the group model from there is
+            # how a segfault gets made.
+            k = getattr(inner, "zc_tool_name", None)
+            if k and k in tg.pages:
+                tg.pages[k] = tabs.widget(idx)
         tabs.setCurrentIndex(idx)
 
     def _apply_platform_window(self):
@@ -927,10 +944,10 @@ class MainWindow(HubHost, QMainWindow):
         _pt("terminal_dock")
         self.terminal_dock.setObjectName("terminalDock")
         self.terminal_dock.setWidget(self.bottom_tabs)
-        # Row 295 needs a height floor here, but the first attempt (280px on the
-        # dock) is suspected of freezing the window on Windows (row 304), so it is
-        # out of the tree until that is measured. The next attempt puts the floor
-        # on the terminal widget instead of the dock.
+        # Row 295 needs the terminal to be usable at a small window size; a hard
+        # minimum height on the dock is suspected of freezing the window on Windows
+        # (row 304), so this asks for a size instead of imposing a floor: the dock
+        # gets 200px when the window is laid out, and a user can drag it anywhere.
         self.addDockWidget(Qt.BottomDockWidgetArea, self.terminal_dock)
 
         # docks behave like VS Code panels: move, stack, float, close
@@ -1221,6 +1238,15 @@ class MainWindow(HubHost, QMainWindow):
         self.act_guide_en = A("Guide EN | الدليل الإنجليزي", lambda: self.open_guide("en"))
         self.act_zin = A("Zoom In | تكبير الخط", lambda: self.zoom(1), "Ctrl+=")
         self.act_zout = A("Zoom Out | تصغير الخط", lambda: self.zoom(-1), "Ctrl+-")
+        # Row 339: on Windows the key next to Backspace is "=" and reaching "+" needs Shift,
+        # so Ctrl+= only fired when the user pressed Ctrl with the unshifted key. The three
+        # bindings every Windows app answers to (Ctrl+plus, Ctrl+minus and the numeric pad's
+        # own + and -) were not registered at all. Measured on 3.92.39 by the owner: "the
+        # zoom in and out do not work".
+        self.act_zin.setShortcuts([QKeySequence("Ctrl+="), QKeySequence("Ctrl++"),
+                                   QKeySequence("Ctrl+Num++")])
+        self.act_zout.setShortcuts([QKeySequence("Ctrl+-"),
+                                    QKeySequence("Ctrl+Num+-")])
         self.act_zreset = A("Zoom Reset | حجم الخط الأصلي", lambda: self.zoom(0), "Ctrl+0")
         self.act_split = A("Split Editor | تقسيم المحرر", self.split_editor, "Ctrl+\\", "split")
         self.act_unsplit = A("Close Split | قفل التقسيم", self.unsplit_editor)
@@ -2952,7 +2978,11 @@ class MainWindow(HubHost, QMainWindow):
     def reset_dock_sizes(self):
         avail = max(600, self.width())
         self.resizeDocks([self.explorer_dock, self.tools_dock], [max(160, avail // 7), max(360, avail * 9 // 20)], Qt.Horizontal)
-        self.resizeDocks([self.terminal_dock], [max(120, self.height() * 22 // 100)], Qt.Vertical)
+        # Row 295: 168px (22% of 768) left the terminal at 3-5 rows; 260px is the
+        # measured floor for 8 rows at 1024x768, capped so the editor keeps its share.
+        _term = min(max(260, self.height() * 22 // 100),
+                    max(240, self.height() * 40 // 100))
+        self.resizeDocks([self.terminal_dock], [_term], Qt.Vertical)
 
     def toggle_tools_maximized(self):
         if getattr(self, "_tools_saved", None):
@@ -2966,6 +2996,22 @@ class MainWindow(HubHost, QMainWindow):
     def eventFilter(self, obj, ev):
         # double-click on a dock separator (it belongs to the window itself) resets the layout
         from PyQt5.QtCore import QEvent
+        from PyQt5 import sip as _sip
+        # a filter is installed on the whole application, so it is asked about objects whose
+        # C++ side is already gone (a detached window closed a moment ago). Touching one is a
+        # segfault, not an exception.
+        if _sip.isdeleted(obj):
+            return False
+        # A detached window that is no longer in the host's map is a window on its way out:
+        # the filter must not touch it at all. It is installed on the whole application, so it
+        # is asked about it between close() and deleteLater(), and reading windowFlags() on it
+        # is a segfault (smoke_3671_tools_reopen, mainwindow.py:2989).
+        try:
+            from .hub import DetachedWindow as _DW
+            if isinstance(obj, _DW) and obj not in getattr(self, "_detached", {}).values():
+                return False
+        except Exception:
+            pass
         if ev.type() == QEvent.MouseButtonDblClick and obj is self and ev.button() == Qt.LeftButton:
             if self.childAt(ev.pos()) is None:
                 self.reset_dock_sizes()
@@ -3841,11 +3887,21 @@ class MainWindow(HubHost, QMainWindow):
         bridge = self._update_bridge
 
         def work():
+            # the window can close while the check is in flight, and Qt deletes
+            # the bridge with it; emitting on the dead object raises in this
+            # thread and spams the log for a check nobody is waiting for any more.
+            def emit(name, value):
+                # reaching the signal itself is what raises on a deleted object,
+                # so the lookup has to be inside the guard too
+                try:
+                    getattr(bridge, name).emit(value)
+                except RuntimeError:
+                    pass
             try:
                 info = updater.check_for_update(repo, CURRENT_VERSION)
-                bridge.result.emit(info)
+                emit("result", info)
             except Exception as e:
-                bridge.error.emit(str(e))
+                emit("error", str(e))
         threading.Thread(target=work, daemon=True).start()
 
     def _update_later(self):

@@ -271,6 +271,9 @@ class TemplateLibrary(QWidget):
         return out
 
     def fill_list(self):
+        # No horizontal scrollbar: a name that does not fit is cut with dots in place.
+        self.list.setTextElideMode(Qt.ElideRight)
+        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.list.blockSignals(True)
         self.list.clear()
         for i, t in self.visible():
@@ -279,7 +282,13 @@ class TemplateLibrary(QWidget):
             if pair is not None:
                 en, ar = pair
                 name = ar if self.lang == "ar" else en
-            short = name if len(name) <= 34 else name[:33].rstrip() + "\u2026"
+            # Let the list cut the name, not a character count and not a measurement taken
+            # at fill time. The same 34 characters are 232px in one Arabic font and 260px in
+            # another, and a count that fits here is cut on a machine with a different font
+            # and DPI (15 Dec 08:27: the widest Arabic name drew 233px of 236px of room).
+            # ElideRight cuts whatever does not fit at paint time, at any width, in any font,
+            # and the tooltip below still carries the whole name.
+            short = name
             it = QListWidgetItem("%s\n%s" % (bidi(short), bidi(t["f"])))
             it.setData(Qt.UserRole, i)
             it.setToolTip("%s\n%s" % (bidi(name), bidi(t["c"])))

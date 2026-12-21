@@ -68,7 +68,8 @@ def drawn_x(lab, lay, ln, sub):
 
 panel = devcmd.CommandPanel()
 panel.resize(420, 700)
-i18n.apply_direction(panel, "ar")
+# HERO_LTR=1 is the red proof for check 4: the same label with a left-to-right paragraph.
+i18n.apply_direction(panel, "en" if os.environ.get("HERO_LTR") == "1" else "ar")
 panel.show()
 for _ in range(20):
     app.processEvents()
@@ -81,11 +82,18 @@ text = lab.text()
 check("267 the stored title is the logical order", text.startswith("مركز أوامر") and "DevOps" in text, True)
 check("267 the title label follows the Arabic direction", lab.layoutDirection() == Qt.RightToLeft, True)
 
-lay, lns = lines_of(lab)
+# The order question only exists on a line that actually carries both words. On the real
+# display the app font is 9 pt and the label comes out 197 px wide, so the title wraps after
+# «أوامر» and DevOps is not on line 1 at all - the old check compared a number against None
+# and went red on a label whose direction was already right (check 3 above). Measured at the
+# width that holds the whole title instead, which is the only width where the two words can
+# be ordered at all. It still goes red under a left-to-right paragraph: HERO_LTR=1 below.
+one_line = max(lab.width(), int(lab.fontMetrics().horizontalAdvance(text)) + 8)
+lay, lns = lines_of(lab, one_line)
 first = lns[0]
 xc = drawn_x(lab, lay, first, "مركز")
 xd = drawn_x(lab, lay, first, "DevOps")
-print("   drawn on line 1: centre=%s devops=%s  (%r)" % (xc, xd, text[first[0]:first[0] + first[1]]))
+print("   drawn at %d px: centre=%s devops=%s  (%r)" % (one_line, xc, xd, text[first[0]:first[0] + first[1]]))
 check("267 the title draws مركز to the RIGHT of DevOps", xc is not None and xd is not None and xc > xd, True)
 
 # 5. «و Linux» is one unbreakable pair. Two ways to catch the break: the stored string may

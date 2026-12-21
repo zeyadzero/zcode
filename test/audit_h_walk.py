@@ -10,6 +10,7 @@ import os, sys, time, traceback
 # the stubs this file installs. The lambda reads the static at call time, so a later re-stub
 # still applies; without this a check that says "it asks first" passes without anything asked.
 try:
+    from PyQt5.QtWidgets import QMessageBox   # the lambdas below read it at call time
     from zcode import confirm as _zc_confirm
     _zc_confirm.ask = lambda *a, **k: QMessageBox.question(*a) == QMessageBox.Yes
     _zc_confirm.notice = lambda *a, **k: (QMessageBox.warning(*a) if hasattr(QMessageBox, "warning")

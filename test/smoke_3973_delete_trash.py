@@ -42,13 +42,15 @@ check("delete reported success", ok is True)
 check("the file is gone from where it was", not os.path.exists(target))
 bundles = [d for d in os.listdir(trash) if os.path.isdir(os.path.join(trash, d))]
 check("one bundle in the app trash", len(bundles) == 1, repr(bundles))
-man = os.path.join(trash, bundles[0], "manifest.json")
+check("a bundle exists to look inside", bool(bundles), repr(bundles))
+b0 = os.path.join(trash, bundles[0]) if bundles else None
+man = os.path.join(b0, "manifest.json") if b0 else os.path.join(trash, "none", "manifest.json")
 check("a manifest was written", os.path.exists(man), man)
 data = json.load(open(man)) if os.path.exists(man) else {}
 paths = [i.get("path") for i in data.get("items", [])]
 check("the manifest names the exact path", os.path.abspath(target) in paths, repr(paths))
 check("the bytes really moved into the trash",
-      os.path.exists(os.path.join(trash, bundles[0], "001__del-me.txt")))
+      bool(b0) and os.path.exists(os.path.join(b0, "001__del-me.txt")))
 texts = "\n".join(seen.get("texts") or [])
 check("the dialog named the file", target in texts, repr(texts))
 check("the dialog said it can be put back", "تراجع" in texts or "استعاد" in texts, repr(texts))
@@ -62,7 +64,7 @@ check("undo put one item back", back == 1, repr(back))
 check("the file is back", os.path.exists(target))
 check("with its content", open(target).read() == "محتويات الملف\n")
 check("nothing left in the trash folder",
-      not os.path.exists(os.path.join(trash, bundles[0], "001__del-me.txt")))
+      not (b0 and os.path.exists(os.path.join(b0, "001__del-me.txt"))))
 
 # ---- a folder goes the same way --------------------------------------
 QTimer.singleShot(300, answer(seen))

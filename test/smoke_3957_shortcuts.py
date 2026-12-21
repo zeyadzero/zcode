@@ -1,7 +1,7 @@
 """Every action in the note panel answers to a key, and the key is printed on
 the button that does the same thing. The panel's actions were mouse-only."""
 import os, sys, tempfile
-sys.path.insert(0, "/home/sandbox/zcode/zcode-3.56.0-wip/src")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"))
 from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QKeySequence
 from PyQt5.QtTest import QTest

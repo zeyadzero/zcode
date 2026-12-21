@@ -18,6 +18,13 @@ env = dict(os.environ, HOME=home, PYTHONPATH=SITE, QT_QPA_PLATFORM="offscreen")
 
 CHILD = r'''
 import os, sys, time
+# the first thing the child says: on the runner it exited 1 with empty stdout and stderr, and an
+# empty log cannot tell "never started" from "died before its first check" (run 49416157001)
+print("CHILD START", sys.version.split()[0], os.environ.get("QT_QPA_PLATFORM"), flush=True)
+# a C-level crash (Qt, VTE) prints nothing on stderr and leaves only the exit code: faulthandler
+# writes the stack of whatever kills it, signal or segfault
+import faulthandler as _fh
+_fh.enable()
 sys.path.insert(0, %r)
 from PyQt5.QtWidgets import (QWidget, QComboBox, QStyle, QApplication, QTreeWidget, QTableWidget, QTreeView, QMenu, QAbstractButton, QAbstractScrollArea, QLabel, QTabBar)
 from PyQt5.QtCore import Qt
@@ -40,13 +47,21 @@ def _hook(t, v, tb):
         pass
     _QT_ERRORS.append("".join(_tb.format_exception_only(t, v)).strip()[:120] + where)
 sys.excepthook = _hook
+def _mark(m):
+    print("MARK " + m, flush=True)
+_mark("qt imported")
 app = QApplication([])
+_mark("qapplication")
 from zcode import i18n, theme
 theme.set_current("Z Light"); app.setStyleSheet(theme.qss("Z Light"))
+_mark("theme")
 from zcode.mainwindow import MainWindow
+_mark("mainwindow imported")
 
 w = MainWindow(); w.resize(1400, 900)
+_mark("window built")
 w.show(); app.processEvents()
+_mark("window shown")
 
 bad = []
 checked = 0
@@ -422,10 +437,15 @@ for b in bad[:12]:
 ''' % SRC
 
 p = os.path.join(home, "drive.py"); open(p, "w").write(CHILD)
-r = subprocess.run([sys.executable, p], env=env, capture_output=True, text=True, timeout=110)
+# -u: the child died with rc=1 and printed only the one line that used flush=True, so its
+# buffered output was lost. Unbuffered, the last line it reached survives whatever kills it.
+r = subprocess.run([sys.executable, "-u", p], env=env, capture_output=True, text=True, timeout=110)
 out = r.stdout or ""
 print(out.strip()[:1200])
-if r.returncode: print("STDERR", (r.stderr or "")[-500:])
+if r.returncode:
+    # the code, not only the text: a child killed by a signal prints nothing on stderr and
+    # an empty STDERR line cannot tell "died" from "said nothing" (runner 49416157001)
+    print("STDERR rc=%r" % r.returncode, (r.stderr or "")[-500:])
 
 bad = 0
 def ck(ok, what, detail=""):
@@ -437,8 +457,12 @@ ch = next((l for l in out.splitlines() if l.startswith("CHECKED")), "")
 bd = next((l for l in out.splitlines() if l.startswith("BAD")), "")
 cases = [l for l in out.splitlines() if l.startswith("CASE")]
 ck(ch and int(ch.split()[1]) > 20, "the window was walked and the headers were measured", ch)
-ck(len(_QT_ERRORS) == 0, "no exception was raised and swallowed inside an event handler",
-   str(len(_QT_ERRORS)) + " swallowed")
+# the count comes from the child's own EXCEPTIONS line: _QT_ERRORS lives in the child script,
+# and reading it here raised NameError on the last check, so this test never reached its verdict
+ex = next((l for l in out.splitlines() if l.startswith("EXCEPTIONS")), "")
+n_ex = int(ex.split()[1]) if ex else -1
+ck(n_ex == 0, "no exception was raised and swallowed inside an event handler",
+   "%d swallowed" % n_ex if n_ex >= 0 else "the child printed no EXCEPTIONS line")
 ck(bd == "BAD 0", "no header or menu entry is wider than the space it is given", "; ".join(cases[:4]))
-print("%d checks, %d failed" % (2, bad))
+print("%d checks, %d failed" % (3, bad))
 sys.exit(1 if bad else 0)

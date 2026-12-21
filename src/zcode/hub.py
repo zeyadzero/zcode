@@ -6,7 +6,7 @@ be detached into its own external window and re-docked back; detached
 state and window geometry persist via QSettings. Bilingual EN | AR.
 """
 from PyQt5.QtCore import Qt, QSettings, QByteArray
-from PyQt5.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLineEdit,
+from PyQt5.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLineEdit, QTabWidget,
                              QListWidget, QListWidgetItem, QPushButton,
                              QMainWindow, QToolBar, QLabel, QShortcut,
                              QApplication)
@@ -270,6 +270,13 @@ def pop_out_page(host, page, win_title=None, maximize=True):
     title = tw.tabText(idx)
     tw.removeTab(idx)
     win = PageWindow(host, target, tw, idx, title, win_title, maximize, owner=page)
+    # Row 337: a popped window could be dragged narrower than the page inside it needs,
+    # so the page's own layout collapsed (the Data panel's empty state became a 104 px
+    # column of single letters). The window now carries the page's minimum width, capped
+    # at 640 px so a page that asks for more cannot make its window unshrinkable.
+    _hint = target.minimumSizeHint().width()
+    if _hint > 0:
+        win.setMinimumWidth(max(win.minimumWidth(), min(_hint, 640)))
     reg[id(page)] = win
     # Row 221: the popped window owns its strips from the first paint, so it fills their
     # background the same way apply_language does for the strips inside the main window.
@@ -287,6 +294,28 @@ def pop_out_page(host, page, win_title=None, maximize=True):
 class HubHost:
     """Owns detach/re-dock state. Mixed into use from MainWindow."""
 
+    def _tab_title(self, tabs, i):
+        """The stable name of tab i.
+
+        The label is not stable: the fit bar blanks it when the strip is in its icon mode, and a
+        tool with a blank label vanished from the Hub - open_tool could not find it, so it could
+        not be brought forward. The full label the bar keeps for itself is the real name, and the
+        page's own zc_tool_name is the last resort.
+        """
+        w = tabs.widget(i)
+        bar = tabs.tabBar()
+        full = bar.full_text(i) if hasattr(bar, "full_text") else ""
+        # the bar's own full label first: the painted label is now elided with an ellipsis
+        # when the strip is narrow (row 329), and "E…" is not a name anything can be found by
+        return (full or tabs.tabText(i)
+                or getattr(w, "zc_tool_name", "") or getattr(w, "zc_lazy_name", ""))
+
+    def _tab_index_of_title(self, tabs, title):
+        for i in range(tabs.count()):
+            if self._tab_title(tabs, i) == title:
+                return i
+        return -1
+
     def hub_collect(self):
         """[(title, tabwidget, widget, dock)] for every tool tab."""
         out = []
@@ -294,7 +323,7 @@ class HubHost:
                  (self.bottom_tabs, self.terminal_dock)]
         for tabs, dock in pairs:
             for i in range(tabs.count()):
-                out.append((tabs.tabText(i), tabs, tabs.widget(i), dock))
+                out.append((self._tab_title(tabs, i), tabs, tabs.widget(i), dock))
         out.append(("Files | الملفات", None, self.explorer, self.explorer_dock))
         out.append(("Web preview | معاينة الويب", None, self.preview,
                     self.preview_dock))
@@ -307,20 +336,61 @@ class HubHost:
             out.append((title, tabs, getattr(win, "_page", None), dock or self.tools_dock))
         return out
 
+    def _tabs_holding(self, widget):
+        """The tab widget that holds `widget` right now (kept for callers outside open_tool)."""
+        p = widget.parentWidget()
+        while p is not None:
+            if isinstance(p, QTabWidget) and p.indexOf(widget) >= 0:
+                return p
+            p = p.parentWidget()
+        for tw in self.findChildren(QTabWidget):
+            if tw.indexOf(widget) >= 0:
+                return tw
+        return None
+
     def open_tool(self, title):
+        """Bring a tool forward and return the page that is now current (None when it cannot).
+
+        Three things had to be fixed here (row 328, measured 15 Dec 03:44):
+        1. The group has to be selected FIRST. While another group is selected this page's tab
+           is hidden, and setCurrentWidget() on a hidden tab does nothing at all - no error, no
+           change - so Git/SSH/Remote/Workspace never came forward while the group bar already
+           said they were selected.
+        2. A lazily built tool replaces its placeholder page the first time its tab is shown, so
+           the widget hub_collect() handed out is gone by then. The page is found by its title,
+           not by that object.
+        3. Nothing may fail silently: a tool that cannot be brought forward says so, and the
+           return value tells the caller whether it worked.
+        """
         if title in getattr(self, "_detached", {}):
             w = self._detached[title]
             w.show()
             w.raise_()
             w.activateWindow()
-            return
+            return getattr(w, "_page", None)
         for t, tabs, widget, dock in self.hub_collect():
             if t == title:
                 dock.show()
                 dock.raise_()
-                if tabs is not None:
-                    tabs.setCurrentWidget(widget)
-                return
+                tg = getattr(self, "tool_groups", None)
+                gid = tg.group_of(widget) if (tg is not None and widget is not None) else None
+                if gid and gid in tg.keys and gid != tg.current_key():
+                    tg.bar.setCurrentIndex(tg.keys.index(gid))
+                if tabs is None:
+                    return widget            # Files / Web preview: the dock is the whole answer
+                idx = self._tab_index_of_title(tabs, title)
+                if idx < 0:
+                    print("open_tool: %r has no tab, it cannot be brought forward" % title,
+                          flush=True)
+                    return None
+                tabs.setCurrentIndex(idx)
+                if tabs.currentIndex() != idx:
+                    print("open_tool: %r stayed behind in %s" % (title, type(tabs).__name__),
+                          flush=True)
+                    return None
+                return tabs.currentWidget()
+        print("open_tool: %r is not in the Hub at all" % title, flush=True)
+        return None
 
     def detach_tool(self, title):
         if not hasattr(self, "_detached"):
@@ -345,8 +415,17 @@ class HubHost:
             win.show()
             # R56: a window that never appears (or loses its page) must not leave the
             # tool invisible. Check shortly after showing and dock it back if so.
+            # The timer used to carry the title only, so when the tool was detached again
+            # within 1.5 s it woke up and found the NEW window under that title, judged it
+            # (still not visible) and redocked - killing a window it was never armed for.
+            # Measured 15 Dec 04:05: smoke_3671_tools_reopen, 98 restyles then a segfault in
+            # eventFilter on a window whose C++ side was already gone.
             from PyQt5.QtCore import QTimer
-            QTimer.singleShot(1500, lambda t=title: self._verify_detached(t))
+            tmr = QTimer(self)
+            tmr.setSingleShot(True)
+            tmr.timeout.connect(lambda t=title, w=win: self._verify_detached(t, w))
+            win._verify_timer = tmr
+            tmr.start(1500)
             st = QSettings("Zeyad", "Z Code")
             cur = list(st.value(SET_DETACHED, []) or [])
             if title not in cur:
@@ -377,16 +456,47 @@ class HubHost:
             win.deleteLater()
             return
         if tabs is not None:
+            # Never a silent fallback here (row 324): the old `if indexOf < 0: addTab(...)` added
+            # a SECOND tab for the same page 26 times in smoke_3671_tools_reopen - the strip
+            # grew from 58 to 83 and Qt finally segfaulted inside setCurrentIndex. The page is
+            # taken out of any tab that already holds it, put back at its saved index, and if
+            # that still leaves it out of the strip the run stops and says which tool it was.
+            _idx_of = getattr(tabs, "page_index", None) or tabs.indexOf
+            already = _idx_of(widget)
+            if already >= 0:
+                tabs.removeTab(already)
             tabs.insertTab(min(idx, tabs.count()), widget, title)
             tabs.setCurrentWidget(widget)
-            if tabs.indexOf(widget) < 0:      # R56: never lose the tool
-                tabs.addTab(widget, title)
+            if _idx_of(widget) < 0:
+                # The placeholder is swapped for the real panel the moment its tab is shown
+                # (mainwindow._materialize_tool_tab), so the object we handed in can be gone by
+                # now while the tool itself is right there - measured 15 Dec 05:09: the tab held
+                # [QScrollArea, QScrollArea, SSHPanel] and `widget` was the placeholder that
+                # SSHPanel replaced. What has to hold is that the tab has a page at the index we
+                # put it in; an empty one is a real failure and says which tool it was.
+                at = min(idx, tabs.count() - 1)
+                if at < 0 or tabs.widget(at) is None:
+                    raise RuntimeError(
+                        "redock(%r): the tool strip has no page at index %d after insertTab "
+                        "(%d tabs)" % (title, at, tabs.count()))
         elif dock is not None:
             dock.setWidget(widget)
             dock.show()
             dock.raise_()
         else:
             self.tools_tabs.addTab(widget, title)   # R56: no known source, give it a tab
+        # Stop the pending "did it open?" check before the window goes: a timer that fires
+        # after deleteLater() is a Show event on a dead window, which is the segfault.
+        tmr = getattr(win, "_verify_timer", None)
+        if tmr is not None:
+            try:
+                tmr.stop()
+            except RuntimeError:
+                pass
+        try:
+            win.removeEventFilter(self)
+        except (RuntimeError, TypeError):
+            pass
         win.hide()
         win.deleteLater()
 
@@ -404,10 +514,23 @@ class HubHost:
         from PyQt5.QtCore import QTimer
         QTimer.singleShot(0, lambda: self.redock(title))
 
-    def _verify_detached(self, title):
-        """R56: dock a popped-out tool back in place if its window did not really open."""
-        win = getattr(self, "_detached", {}).get(title)
-        if win is None:
+    def _verify_detached(self, title, win=None):
+        """R56: dock a popped-out tool back in place if its window did not really open.
+
+        `win` is the window this check was armed for. A title alone is not enough: detach,
+        close and detach again inside 1.5 s leaves a different window under the same title,
+        and the old check then redocked (and deleted) the new one.
+        """
+        cur = getattr(self, "_detached", {}).get(title)
+        if cur is None:
+            return
+        if win is not None and cur is not win:
+            return
+        win = cur
+        try:
+            if not win.isVisible():      # not shown yet is not the same as broken
+                return
+        except RuntimeError:
             return
         page = getattr(win, "_page", None)
         try:

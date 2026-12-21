@@ -282,7 +282,22 @@ class ToolGroups(QWidget):
         k = self._attr_map().get(id(w))
         if k:
             return k
-        return "t:" + (self.tabs.tabText(i) if i >= 0 else type(w).__name__)
+        # The label can be blank while the strip is in its icon mode, and "t:" alone gave four
+        # different pages the same key (row 328): the group then listed keys no page answered to
+        # and their tabs stayed hidden. The bar's own full label is the name the key was made
+        # from in the first place, so the same page always lands on the same key.
+        name = ""
+        if i >= 0:
+            bar = self.tabs.tabBar()
+            full = bar.full_text(i) if hasattr(bar, "full_text") else ""
+            painted = self.tabs.tabText(i)
+            # The painted label is not a name: it is elided with an ellipsis when the strip is
+            # narrow (row 329) and it used to be blank in the icon fallback. The bar's own full
+            # label is the name the key has to be built from, so it never depends on the width.
+            name = full or painted or self.tabs.tabToolTip(i) or ""
+        if not name:
+            name = (w.objectName() if hasattr(w, "objectName") else "") or type(w).__name__
+        return "t:" + name
 
     def _default_entries(self):
         return [{"id": i, "label": l, "tools": list(n)} for i, l, n in DEFAULTS]
@@ -340,11 +355,47 @@ class ToolGroups(QWidget):
             out += e["tools"]
         return out
 
+    def _heal_keys(self):
+        """Give an entry back the page that its dead key was made from (row 328).
+
+        An older key scheme fell back to the tab's label, and a label can change (a language
+        switch, or the strip blanking it in icon mode). The entry then held a key no page
+        answers to, and the tool stayed hidden in its group with nothing on the strip to click.
+        Only keys that already have no page are touched, and only when a page's title matches
+        the label the key was built from.
+        """
+        by_title = {}
+        for i in range(self.tabs.count()):
+            w = self.tabs.widget(i)
+            t = self.tabs.tabText(i)
+            if not t:
+                bar = self.tabs.tabBar()
+                t = bar.full_text(i) if hasattr(bar, "full_text") else ""
+            if t and w is not None:
+                # the stored label may be the "English | العربية" pair or just one side, and
+                # the key was made from whichever was on the tab at the time
+                for part in [t] + t.split(" | "):
+                    if part.strip():
+                        by_title.setdefault(part.strip(), self.key_of(w))
+        taken = set(self.all_keys())
+        for e in self.entries:
+            for j, k in enumerate(list(e["tools"])):
+                if k in self.pages or not k.startswith("t:"):
+                    continue
+                label = k[2:]
+                for part in [label] + label.split(" | "):
+                    new = by_title.get(part.strip())
+                    if new and new in self.pages and new not in taken:
+                        e["tools"][j] = new
+                        taken.add(new)
+                        break
+
     def _scan(self):
         self.pages = {}
         for i in range(self.tabs.count()):
             w = self.tabs.widget(i)
             self.pages[self.key_of(w)] = w
+        self._heal_keys()
         # pages nobody mentions go to More (never lost, never duplicated)
         known = set(self.all_keys())
         extra = [k for k in self.pages if k not in known]
@@ -453,13 +504,17 @@ class ToolGroups(QWidget):
             return False
         if self.is_alone(e):
             return False
-        show = set(id(self.pages[k]) for k in self.present(e))
-        return id(self.tabs.widget(i)) in show
+        show = set(self.present(e))
+        return self.key_of(self.tabs.widget(i)) in show
 
     def _apply_visibility(self):
         _mark("vis: start")
         e = self.current_entry()
-        show = set(id(self.pages[k]) for k in self.present(e)) if e else set()
+        # By key, not by page identity (row 328): a lazily built tool swaps its placeholder for
+        # the real panel on first show, and a set of page ids still holding the placeholder
+        # treated the real page as a stranger and hid its tab - the bar said "More" while three
+        # of its tools were not on the strip and could not be reached.
+        show = set(self.present(e)) if e else set()
         alone = bool(e) and self.is_alone(e)
         bar = self.tabs.tabBar()
         # Row 310: ask before telling. Each setTabVisible() makes the bar lay itself
@@ -468,7 +523,7 @@ class ToolGroups(QWidget):
         # state it already has is the same answer with no work.
         can_ask = hasattr(bar, "isTabVisible")
         for i in range(self.tabs.count()):
-            want = (id(self.tabs.widget(i)) in show) and not alone
+            want = (self.key_of(self.tabs.widget(i)) in show) and not alone
             if can_ask and bar.isTabVisible(i) == want:
                 continue
             bar.setTabVisible(i, want)

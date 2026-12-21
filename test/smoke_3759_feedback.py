@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """smoke_3759: subprocess.run and QProcess feedback reaches the status bar: running / done / failed."""
-import os, sys, tempfile, time
+import os
+import sys, sys, tempfile, time
 os.environ["QT_QPA_PLATFORM"] = "offscreen"; os.environ["HOME"] = tempfile.mkdtemp()
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"))
 F = []
@@ -31,3 +32,5 @@ msgs.clear(); p3 = QProcess(); p3.start("/nonexistent/zz", []);
 for _ in range(20): app.processEvents(); time.sleep(0.02)
 check("QProcess that cannot start shows an error", any("failed to start" in m for m in msgs))
 print("FAILS:", F or "none")
+# a test that prints its failures and exits 0 cannot fail (row 320 class)
+sys.exit(1 if F else 0)

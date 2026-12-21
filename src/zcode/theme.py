@@ -187,17 +187,46 @@ def is_dark(theme):
 
 _CURRENT = DEFAULT_THEME
 
+_WARNED = set()
+
+
+def theme_by_name(name):
+    """The theme dict for an exact name, or ValueError naming the valid ones.
+
+    A tool or a test that is told a theme name has to be told when the name is
+    not a theme: is_dark("dark") is False, so a silent fallback measures the
+    wrong polarity and reports a clash that is not there (row 320).
+    """
+    if name in THEMES:
+        return THEMES[name]
+    raise ValueError("no theme %r - valid: %s" % (name, ", ".join(sorted(THEMES))))
+
+
+def _warn_once(name):
+    if name not in _WARNED:
+        _WARNED.add(name)
+        import sys
+        sys.stderr.write("zcode.theme: no theme %r, using %s\n" % (name, DEFAULT_THEME))
+
+
 def set_current(theme):
     global _CURRENT
+    if theme not in THEMES:
+        _warn_once(theme)
     _CURRENT = theme
 
 def current():
     return _CURRENT
 
 def ui(theme=None):
-    return THEMES.get(theme or _CURRENT, THEMES[DEFAULT_THEME])
+    name = theme or _CURRENT
+    if name not in THEMES:
+        _warn_once(name)
+    return THEMES.get(name, THEMES[DEFAULT_THEME])
 
 def qss(theme=DEFAULT_THEME):
+    if theme not in THEMES:
+        _warn_once(theme)
     c = THEMES.get(theme, THEMES[DEFAULT_THEME])
     accent = c["accent"]
     accent_dim = c["accent_dim"]
