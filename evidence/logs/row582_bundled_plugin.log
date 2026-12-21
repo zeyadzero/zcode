@@ -1,0 +1,17 @@
+row 582 / card 82 - the bundled word-count plugin
+tree: 42ef157a at 15:22:41 EET
+
+--- RED: the plugin file moved out of the tree
+FAIL  word_counter.py is in the tree
+FAIL  bundled_catalog lists word_counter.py - ['json_pretty.py','quick_commands.py','uuid_time.py']
+RESULT: 2 failed
+
+--- GREEN: restored
+PASS  word_counter.py is in the tree
+PASS  it calls api.add_tab
+PASS  it counts words
+PASS  bundled_catalog lists word_counter.py
+PASS  the catalog entry has a description
+PASS  the installed package ships word_counter.py
+PASS  tree and installed copies are the same bytes
+RESULT: 0 failed
