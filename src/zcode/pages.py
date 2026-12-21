@@ -478,6 +478,23 @@ def block_kind(line):
     return "paragraph"
 
 
+_HEADING_KEYS = {"1": "heading1", "2": "heading2", "3": "heading3", "0": "paragraph"}
+
+
+def apply_heading_key(text, pos, key):
+    """Ctrl+1/2/3 makes the block a heading of that level, Ctrl+0 makes it a paragraph.
+
+    The words never change - only the prefix - and the caret stays on the same
+    line, so pressing the same key twice is not a way to lose a sentence
+    (row 520). Returns (new_text, new_pos), or None for a key that is not a
+    heading key.
+    """
+    kind = _HEADING_KEYS.get(str(key))
+    if kind is None:
+        return None
+    return convert_block(text, pos, kind)
+
+
 def convert_block(text, pos, kind):
     """Change the kind of the block under `pos` without retyping it.
 
