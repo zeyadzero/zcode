@@ -1,0 +1,4 @@
+FAIL ZCode-User-Guide-AR.pdf prints version 3.91.0, this build is 3.92.57
+FAIL ZCode-User-Guide-EN.pdf prints version 3.91.0, this build is 3.92.57
+guide gate: 2 failed
+exit 1

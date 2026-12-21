@@ -1,0 +1,15 @@
+{
+ "build_version_at_write": "3.92.57",
+ "sources": {
+  "ZCode-User-Guide-AR.pdf": {
+   "bytes": 8233798,
+   "sha256": "c1e7717ce8350041e937c4089733c9055d0860506c2beb8dbcb116c2885aadd7",
+   "version": "3.91.0"
+  },
+  "ZCode-User-Guide-EN.pdf": {
+   "bytes": 2168938,
+   "sha256": "7e689db778622a25d87db29c1d67ad77a0c450d327a819d74906015c7d7933e2",
+   "version": "3.91.0"
+  }
+ }
+}
