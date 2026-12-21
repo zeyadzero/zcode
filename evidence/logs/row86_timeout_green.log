@@ -1,0 +1,16 @@
+QStandardPaths: XDG_RUNTIME_DIR not set, defaulting to '/tmp/runtime-sandbox'
+86 the default timeout is 900 seconds                      OK   got=900 want=900
+86 a command that outlives the timeout comes back          OK   got=True want=True
+86 with no exit code                                       OK   got=None want=None
+86 and the error says it timed out after 3s                OK   got='timeout after 3s' want='timeout after 3s'
+86 after roughly the timeout, not the command's own length OK   got=True want=True
+86 nothing from the killed command is reported as output   OK   got='' want=''
+86 a command inside its timeout keeps its exit code        OK   got=0 want=0
+86 and its output                                          OK   got='hi' want='hi'
+86 and no timeout error                                    OK   got='' want=''
+86 a record carries the wall time it took                  OK   got=True want=True
+86 and the moment it started                               OK   got=19 want=19
+86 a failing command keeps its exit code                   OK   got=3 want=3
+86 and is not called a timeout                             OK   got=False want=False
+
+ALL GREEN  (0 failures)

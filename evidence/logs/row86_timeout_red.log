@@ -1,0 +1,10 @@
+red proof for test/test_rows_86_cron_timeout.py
+
+A. the capability did not exist: src/zcode/cronpanel.py at 7d798e1a~1
+   ImportError: cannot import name '_CronRunner' from 'zcode.cronpanel'
+
+B. mutation: the timeout branch removed from the current file
+   except subprocess.TimeoutExpired: rec['err'] = 'timeout after %ss' % self.timeout  ->  deleted
+   result:
+86 and the error says it timed out after 3s                FAIL  got="Command '['bash', '-lc', 'sleep 10']' timed out after 3 seconds" want='timeout after 3s'
+FAILED (1): 86 and the error says it timed out after 3s
