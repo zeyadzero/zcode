@@ -1,0 +1,9 @@
+FAIL the code element carries the fence language - <pre><code>for i in range(3):
+    print(i)</code></pre>
+<p dir=rtl align=right>ب
+ok   the code itself is still escaped and intact
+ok   the paragraph before and after are still there
+FAIL another language rides too - <pre><code>let x = 1;</code></pre>
+ok   a fence with no language gets no class, not a guess - <pre><code>x = 1</code></pre>
+ok   and its code still renders
+checks: 2 failed

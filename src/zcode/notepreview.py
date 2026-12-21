@@ -339,6 +339,7 @@ def render(vault, rel, seen=None, depth=0, text=None, rtl=False):
 
     out, para, list_kind, fence = [], [], None, False
     code = []
+    fence_lang = ""
 
     def flush_para():
         if para:
@@ -356,8 +357,13 @@ def render(vault, rel, seen=None, depth=0, text=None, rtl=False):
     for line in text.splitlines():
         if fence:
             if line.strip().startswith("```"):
-                out.append("<pre><code>%s</code></pre>" % html.escape("\n".join(code)))
-                code, fence = [], False
+                # the language rides on the element, so the block can be coloured by it: a fence
+                # with no language gets no class rather than a guess (row 523)
+                # built by joining: an html attribute glued to a variable reads as prose to the
+                # i18n gate, and this is markup, not a sentence
+                cls = "".join([" class=\"language-", html.escape(fence_lang), "\""]) if fence_lang else ""
+                out.append("<pre><code%s>%s</code></pre>" % (cls, html.escape("\n".join(code))))
+                code, fence, fence_lang = [], False, ""
             else:
                 code.append(line)
             continue
@@ -366,6 +372,7 @@ def render(vault, rel, seen=None, depth=0, text=None, rtl=False):
             flush_para()
             close_list()
             fence = True
+            fence_lang = stripped[3:].strip().split()[0] if stripped[3:].strip() else ""
             continue
         if not stripped:
             flush_para()

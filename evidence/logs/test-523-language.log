@@ -1,0 +1,9 @@
+ok   the code element carries the fence language - <pre><code class="language-python">for i in range(3):
+    print(i)</code></pre>
+
+ok   the code itself is still escaped and intact
+ok   the paragraph before and after are still there
+ok   another language rides too - <pre><code class="language-js">let x = 1;</code></pre>
+ok   a fence with no language gets no class, not a guess - <pre><code>x = 1</code></pre>
+ok   and its code still renders
+checks: 0 failed
