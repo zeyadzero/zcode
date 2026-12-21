@@ -1,4 +1,7 @@
 #!/bin/bash
+# a check's exit status must survive the pipe that trims its output: without this, the
+# status comes from tail, and a failed install reads as success (owner, 21 Dec 12:04)
+set -o pipefail
 # Row 517: a user's settings have to survive an upgrade. The package gate installs, opens and
 # types in a tab - it does not check that the config the user built up is still there
 # afterwards. This script does: install the OLD package, write a probe setting, upgrade to the

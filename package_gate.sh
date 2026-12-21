@@ -1,4 +1,7 @@
 #!/bin/bash
+# a check's exit status must survive the pipe that trims its output: without this, the
+# status comes from tail, and a failed install reads as success (owner, 21 Dec 12:04)
+set -o pipefail
 # A package counts as ready only when it installs on a clean system, the app opens, and a tab
 # works. The sha256 proves the file is not corrupt; it does not prove the file runs
 # (owner, 20 Dec 14:03). This script is the standing gate for every package from now on.
