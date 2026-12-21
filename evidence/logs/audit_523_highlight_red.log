@@ -1,0 +1,14 @@
+red proof for test/audit_523_highlight.py
+code under test: src/zcode/notepreview.py at 302548dc (before the fence is coloured by its language)
+FAIL python keywords are coloured
+FAIL a python comment is coloured
+FAIL a called name is coloured as a call
+FAIL a js fence is coloured as javascript - <pre><code class="language-js">// note
+FAIL a js string is coloured
+FAIL a js reserved word is coloured
+FAIL sql words are coloured
+FAIL a number in sql is coloured
+FAIL the stylesheet carries the token colours - quote{border-left:3px solid #2b2b2b;margin:6px 0;padding-left:8px;color:#8b949e}
+FAIL the colour is visible on screen for python - changed_px 0
+FAIL the colour is visible on screen for sql - changed_px 0
+checks: 11 failed

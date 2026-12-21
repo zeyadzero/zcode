@@ -1,0 +1,23 @@
+QStandardPaths: XDG_RUNTIME_DIR not set, defaulting to '/tmp/runtime-sandbox'
+ok   a python fence carries its language on the element
+ok   python keywords are coloured
+ok   a python comment is coloured
+ok   a called name is coloured as a call
+ok   a js fence is coloured as javascript - <pre><code class="language-js"><span class="c" style="color:#6a9955;font-style:i
+ok   a js string is coloured
+ok   a js reserved word is coloured
+ok   sql words are coloured
+ok   a number in sql is coloured
+ok   a fence with no language stays plain - <pre><code>def read(p):
+    return p</code></pre>
+ok   an unknown language is not guessed at - <pre><code class="language-brainfuck">+++[&gt;+&lt;-]</code>
+ok   code is escaped, never markup
+ok   a closing tag inside code cannot end the block
+ok   Arabic inside a code string survives
+ok   colouring never changes the text - 'def read(p):\n    # c\n    return 12'
+ok   the stylesheet carries the token colours - r:#6a9955;font-style:italic}pre code .n{color:#b5cea8}pre code .f{color:#dcdcaa}
+ok   the light theme has its own colours
+ok   an alias is understood
+ok   the colour is visible on screen for python - changed_px 1924
+ok   the colour is visible on screen for sql - changed_px 780
+checks: 0 failed

@@ -362,7 +362,9 @@ def render(vault, rel, seen=None, depth=0, text=None, rtl=False):
                 # built by joining: an html attribute glued to a variable reads as prose to the
                 # i18n gate, and this is markup, not a sentence
                 cls = "".join([" class=\"language-", html.escape(fence_lang), "\""]) if fence_lang else ""
-                out.append("<pre><code%s>%s</code></pre>" % (cls, html.escape("\n".join(code))))
+                from . import syntax as _syntax
+                out.append("<pre><code%s>%s</code></pre>"
+                           % (cls, _syntax.colour("\n".join(code), fence_lang)))
                 code, fence, fence_lang = [], False, ""
             else:
                 code.append(line)
@@ -482,4 +484,5 @@ def stylesheet(dark=True):
             "th,td{border:1px solid %s;padding:4px 8px}"
             "th{background:%s}"
             "blockquote{border-left:3px solid %s;margin:6px 0;padding-left:8px;color:#8b949e}"
-            % (fg, bg, fg, box, box, edge, edge, box, edge, edge, box))
+            % (fg, bg, fg, box, box, edge, edge, box, edge, edge, box)
+            + __import__("zcode.syntax", fromlist=["css"]).css(dark))
