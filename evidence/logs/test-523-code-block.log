@@ -1,0 +1,17 @@
+ok   the fence carries the language - 'مقدمة\n\n```python\nfor i in range(3):\n    '
+ok   the code lines are untouched - "print('سطر ' + str(i))\n```\n\nبعد الكود"
+ok   the paragraph around it is untouched
+ok   the fence line reads as a code block
+ok   the caret stays on the same code line - 'for i in'
+ok   changing the language leaves the code alone - 'مقدمة\n\n```js\nfor i in range(3)'
+ok   changing the language drops the old one
+ok   copy returns the code without the fences - "for i in range(3):\n    print('سطر ' + str(i))"
+ok   copy keeps the Arabic and the English in place
+ok   a fence with no language is still a code block - '```\nx = 1\n``'
+ok   copy works on a fence with no language - 'x = 1'
+ok   wrapping a code block again only sets its language - 2
+ok   an unclosed fence is not a code block
+ok   a paragraph with no fence is not a code block
+ok   the fence is still in the file
+ok   and it reads back as code with its language
+checks: 0 failed

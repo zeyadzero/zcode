@@ -468,6 +468,95 @@ def todo_toggle(text, pos):
     return text[:ls] + new_line + text[le:], min(pos, ls + len(new_line))
 
 
+_FENCE = re.compile(r"^(\s*)```(\S*)\s*$")
+
+
+def _rows_with_offsets(text):
+    """Every line with the offset it starts at, so a fence can be found and cut by position."""
+    out, off = [], 0
+    for ln in text.split("\n"):
+        out.append((off, ln))
+        off += len(ln) + 1
+    return out
+
+
+def code_fence(text, pos):
+    """(start, end, language, code) for the fenced block under `pos`, or None.
+
+    A fence carries its language on its own opening line, so the language travels
+    with the note and survives the file. An opening fence with no closing one is
+    not a code block - it is half-typed text - and returns None instead of
+    swallowing the rest of the page (row 523).
+    """
+    pos = min(max(pos, 0), len(text))
+    rows = _rows_with_offsets(text)
+    opened = None
+    lang = ""
+    for i, (off, ln) in enumerate(rows):
+        m = _FENCE.match(ln)
+        if not m:
+            continue
+        if opened is None:
+            opened, lang = i, m.group(2)
+            continue
+        start = rows[opened][0]
+        end = off + len(ln)
+        if start <= pos <= end:
+            code = "\n".join(l for _o, l in rows[opened + 1:i])
+            return (start, end, lang, code)
+        opened = None
+    return None
+
+
+def code_copy(text, pos):
+    """The code inside the fence under `pos`, exactly as written, without the fences.
+
+    What the copy button puts on the clipboard: the lines a person would run, not
+    the markdown around them (row 523).
+    """
+    f = code_fence(text, pos)
+    return None if f is None else f[3]
+
+
+def code_set_language(text, pos, lang):
+    """Set the language on the fence under `pos`, leaving every code line alone.
+
+    Only the opening fence changes, so choosing a language never touches the code
+    and the caret stays on the line it was on (row 523). Returns (new_text,
+    new_pos), or None when the caret is not inside a fenced block.
+    """
+    f = code_fence(text, pos)
+    if f is None:
+        return None
+    start, _end, _old, _code = f
+    first_end = text.find("\n", start)
+    first_end = len(text) if first_end < 0 else first_end
+    new_first = "```" + (lang or "")
+    delta = len(new_first) - (first_end - start)
+    newpos = pos + delta if pos >= first_end else min(pos, start + len(new_first))
+    return text[:start] + new_first + text[first_end:], max(start, newpos)
+
+
+def code_block(text, pos, lang=""):
+    """Make the block under `pos` a code block in that language, without retyping it.
+
+    A paragraph becomes fenced code with its lines untouched, and a block that is
+    already code only has its language set - wrapping it twice would put a fence
+    inside a fence (row 523). Returns (new_text, new_pos) with the caret on the
+    same code line, or None when there is nothing to convert.
+    """
+    start, end = block_bounds(text, pos)
+    body = text[start:end]
+    if not body.strip():
+        return None
+    if code_fence(text, pos) is not None:
+        return code_set_language(text, pos, lang)
+    fence = "```" + (lang or "")
+    new_body = fence + "\n" + body + "\n```"
+    newpos = min(max(pos, start) + len(fence) + 1, start + len(new_body))
+    return text[:start] + new_body + text[end:], newpos
+
+
 def list_enter(text, pos):
     """Enter inside a list item: the next item starts below, at the same indent and kind.
 
@@ -536,6 +625,7 @@ INDENT = "  "
 
 
 _PREFIXES = [
+    ("code", re.compile(r"^\s*```")),
     ("heading1", re.compile(r"^#{1}\s+")),
     ("heading2", re.compile(r"^#{2}\s+")),
     ("heading3", re.compile(r"^#{3}\s+")),
