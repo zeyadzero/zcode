@@ -1,0 +1,12 @@
+ok   listdir over real sshd sees the files (['alpha.txt', 'sub'])
+ok   the size is the real size (512)
+ok   the date is the real date (2026-12-21 12:02)
+ok   a file is not reported as a directory
+ok   a directory is reported as one
+ok   write_file then read_file round-trips
+ok   the file really exists on disk
+ok   make_dir created a real directory
+ok   remove_path deleted a real file
+ok   a dead server raises an honest error (ssh: connect to host 127.0.0.1 port 46561: Connection refuse)
+
+FAILS: 0

@@ -1,0 +1,6 @@
+red proof for test/test_rows_88_real_sshd.py (row 88: stock OpenSSH interop)
+the row asked for a local red, since the CI run is not evidence in either direction
+
+mutation: remove_path in src/zcode/remotefs.py no longer sends the delete
+FAIL remove_path deleted a real file  
+FAILS: 1
