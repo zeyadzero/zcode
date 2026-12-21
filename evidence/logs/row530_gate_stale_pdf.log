@@ -1,0 +1,2 @@
+FAIL Old-Guide-3.91.0.pdf is older than guide_manifest.json: the export is 2026-12-21 14:05, this file is 2026-12-20 14:11
+guide gate: 1 failed

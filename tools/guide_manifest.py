@@ -15,6 +15,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GDIR = os.path.join(HERE, "src", "zcode", "data", "guide")
@@ -123,9 +124,27 @@ def check_exported(data, cv, fails):
 
 
 
+def stale_pdfs(fails):
+    """Any PDF still sitting in data/guide must not be older than the export manifest: an old
+    guide next to the new one is the exact defect this row is about, and it would make the gate
+    read the wrong cover the day the manifest goes missing (owner, 21 Dec 14:10)."""
+    if not os.path.exists(MANIFEST_EXPORT):
+        return
+    stamp = os.path.getmtime(MANIFEST_EXPORT)
+    for name in sorted(os.listdir(GDIR)):
+        if not name.lower().endswith(".pdf"):
+            continue
+        path = os.path.join(GDIR, name)
+        if os.path.getmtime(path) < stamp - 1:
+            fails.append("%s is older than guide_manifest.json: the export is %s, this file is %s"
+                         % (name, time.strftime("%Y-%m-%d %H:%M", time.localtime(stamp)),
+                            time.strftime("%Y-%m-%d %H:%M", time.localtime(os.path.getmtime(path)))))
+
+
 def check():
     fails = []
     cv = current_version()
+    stale_pdfs(fails)
     if check_exported(exported(), cv, fails):
         for line in fails:
             print("FAIL " + line)
