@@ -66,8 +66,58 @@ def write():
         print("  %-28s version %s  sha %s" % (name, s["version"], s["sha256"][:8]))
 
 
+MANIFEST_EXPORT = os.path.join(GDIR, "guide_manifest.json")
+
+
+def exported():
+    """The manifest the guide export writes next to the pages: the version it printed on the
+    cover and how many page images it produced. A folder with fewer images than the manifest
+    promises is a failure, not a warning (owner, 21 Dec 13:23)."""
+    if not os.path.exists(MANIFEST_EXPORT):
+        return None
+    try:
+        return json.load(open(MANIFEST_EXPORT, encoding="utf-8"))
+    except Exception as exc:
+        return {"_error": str(exc)}
+
+
+def check_exported(data, cv, fails):
+    if data is None:
+        return False
+    if "_error" in data:
+        fails.append("guide_manifest.json cannot be read: %s" % data["_error"])
+        return True
+    ver = str(data.get("version", "")).strip()
+    if not ver:
+        fails.append("guide_manifest.json carries no version")
+    elif ver != cv:
+        fails.append("guide_manifest.json says version %s, this build is %s" % (ver, cv))
+    langs = data.get("languages") or {}
+    if not langs and data.get("image_pages"):
+        langs = {"ar": {"image_pages": data.get("image_pages")}}
+    for lang, info in sorted(langs.items()):
+        want = info.get("image_pages") if isinstance(info, dict) else None
+        if want is None:
+            continue
+        folder = os.path.join(GDIR, "zcode-%s" % lang)
+        if not os.path.isdir(folder):
+            fails.append("%s: no image folder at %s" % (lang, folder))
+            continue
+        got = len([f for f in os.listdir(folder) if f.lower().endswith((".jpg", ".jpeg"))])
+        if got != int(want):
+            fails.append("%s: the manifest promises %s page images, the folder has %d"
+                         % (lang, want, got))
+    return True
+
+
 def check():
     fails = []
+    cv = current_version()
+    if check_exported(exported(), cv, fails):
+        for line in fails:
+            print("FAIL " + line)
+        print("guide gate: %s" % ("0 failed" if not fails else "%d failed" % len(fails)))
+        return 1 if fails else 0
     if not os.path.exists(MANIFEST):
         fails.append("no manifest: the guide has never been checked against this build")
         data = None

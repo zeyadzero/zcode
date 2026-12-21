@@ -4025,7 +4025,15 @@ class MainWindow(HubHost, QMainWindow):
             from .i18n import current_lang
             lang = current_lang()
         path = self.guide_pdf_path(lang)
-        gdir = os.path.join(os.path.dirname(path), lang)
+        # the guide ships as page images of this product's own section, in zcode-<lang>
+        # (owner, 21 Dec 13:23). The old <lang> folder is still read when it is the only one
+        # there, so a package built before the section existed keeps opening its guide.
+        _base = os.path.dirname(path)
+        gdir = os.path.join(_base, "zcode-%s" % lang)
+        if not (os.path.isdir(gdir) and any(f.endswith(".jpg") for f in os.listdir(gdir))):
+            _legacy = os.path.join(_base, lang)
+            if os.path.isdir(_legacy) and any(f.endswith(".jpg") for f in os.listdir(_legacy)):
+                gdir = _legacy
         if not os.path.isdir(gdir) or not any(f.endswith(".jpg") for f in os.listdir(gdir)):
             self.statusBar().showMessage(
                 T("the guide is missing from this install | الدليل غير موجود في هذا التثبيت"), 6000)
