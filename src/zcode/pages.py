@@ -436,6 +436,83 @@ def move_block_to(text, pos, target):
     start = sum(len(b) + 2 for b in blocks[:j])
     return new, start + min(pos - rs[i][0], len(moved))
 
+def list_line_marks(line):
+    """(indent, kind, body) for a list line, or None when the line is not a list item."""
+    m = re.match(r"^(\s*)([-*]\s+(?:\[[ xX]\]\s+)?|\d+[.)]\s+)(.*)$", line)
+    if not m:
+        return None
+    indent, mark, body = m.group(1), m.group(2), m.group(3)
+    if re.match(r"^\d+[.)]\s+$", mark):
+        return indent, "number", body
+    if mark.startswith("- [") or mark.startswith("* ["):
+        return indent, "todo", body
+    return indent, "bullet", body
+
+
+def list_enter(text, pos):
+    """Enter inside a list item: the next item starts below, at the same indent and kind.
+
+    On an empty item it ends the list instead of adding one more empty bullet - the
+    way a person expects to get out (row 521). Returns (new_text, new_pos), or None
+    when the caret is not on a list line.
+    """
+    ls = text.rfind("\n", 0, pos) + 1
+    le = text.find("\n", pos)
+    le = len(text) if le < 0 else le
+    got = list_line_marks(text[ls:le])
+    if got is None:
+        return None
+    indent, kind, body = got
+    if not body.strip():
+        new = text[:ls] + text[le + 1:] if le < len(text) else text[:ls]
+        return new, min(ls, len(new))
+    mark = {"bullet": "- ", "todo": "- [ ] ", "number": "1. "}[kind]
+    new_item = "\n" + indent + mark
+    return text[:le] + new_item + text[le:], le + len(new_item)
+
+
+def list_indent(text, pos, direction=1):
+    """Tab indents a list item one level, Shift+Tab takes a level off."""
+    ls = text.rfind("\n", 0, pos) + 1
+    le = text.find("\n", pos)
+    le = len(text) if le < 0 else le
+    if list_line_marks(text[ls:le]) is None:
+        return None
+    if direction > 0:
+        return text[:ls] + INDENT + text[ls:], pos + len(INDENT)
+    for _ in range(len(INDENT)):
+        if text[ls:ls + 1] == " ":
+            text = text[:ls] + text[ls + 1:]
+            pos = max(ls, pos - 1)
+    return text, pos
+
+
+def list_renumber(text):
+    """Numbers run 1..n again after an item is removed, and each indent level counts alone."""
+    out, counters, last_kind = [], {}, None
+    for line in text.split("\n"):
+        got = list_line_marks(line)
+        if got is None:
+            counters, last_kind = {}, None
+            out.append(line)
+            continue
+        indent, kind, body = got
+        if kind != "number":
+            # a bullet between numbered items interrupts the list: the next number starts at one
+            counters, last_kind = {}, kind
+            out.append(line)
+            continue
+        if last_kind != "number":
+            counters = {}
+        last_kind = kind
+        n = counters.get(indent, 0) + 1
+        counters[indent] = n
+        for deeper in [k for k in counters if len(k) > len(indent)]:
+            del counters[deeper]
+        out.append("%s%d. %s" % (indent, n, body))
+    return "\n".join(out)
+
+
 INDENT = "  "
 
 
