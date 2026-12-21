@@ -1,0 +1,23 @@
+[
+ {
+  "frame": "frame-529-fonts-ar-1.png",
+  "row": 529,
+  "face": "Noto Kufi Arabic",
+  "zcode_version": "3.92.57",
+  "terminal_text": true
+ },
+ {
+  "frame": "frame-529-fonts-ar-2.png",
+  "row": 529,
+  "face": "Noto Naskh Arabic",
+  "zcode_version": "3.92.57",
+  "terminal_text": true
+ },
+ {
+  "frame": "frame-529-fonts-ar-3.png",
+  "row": 529,
+  "face": "Noto Sans Arabic",
+  "zcode_version": "3.92.57",
+  "terminal_text": true
+ }
+]
