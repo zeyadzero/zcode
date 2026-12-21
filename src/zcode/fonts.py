@@ -46,6 +46,19 @@ def arabic_families():
     return _fc_list(":lang=ar")
 
 
+def monospace_families():
+    """The families whose glyphs are all the same width.
+
+    Code in a proportional font stops lining up, so the page can leave them out - and the
+    user can ask for them back when he wants a font that is not for code (row 529).
+    """
+    return _fc_list(":spacing=mono")
+
+
+def is_monospace(family):
+    return family in monospace_families()
+
+
 def has_arabic(family):
     """Whether this family can draw Arabic on this machine."""
     return family in arabic_families()
@@ -144,3 +157,27 @@ def resolve(settings, text, terminal=False):
         fam = settings.arabic or default_arabic()
         return fam, size
     return settings.latin, size
+
+
+SAMPLE_CODE = "def read(path):\n    return open(path).read()"
+SAMPLE_ARABIC = "الملف اتقرا، والسطر العربي بيتكتب من غير ما يتقلب."
+SAMPLE_TERM = "$ zcode --version\n3.92.57  ·  sandbox@zcode:~/notes$ "
+
+
+def preview_rows(families=None, limit=None):
+    """One row per font for the settings list: the font's name, whether it draws Arabic,
+    and the two lines it will be shown with - real code and a real Arabic sentence, not a
+    name in a dropdown.
+
+    A Latin font that cannot draw Arabic is previewed with the Arabic line in the chosen
+    Arabic font beside it, so what the user sees is what he will get (row 529).
+    """
+    arabic = default_arabic()
+    rows = []
+    for f in (families if families is not None else system_families()):
+        can = has_arabic(f)
+        rows.append({"family": f, "arabic": can, "code": SAMPLE_CODE,
+                     "arabic_line": SAMPLE_ARABIC, "arabic_family": f if can else arabic})
+        if limit is not None and len(rows) >= limit:
+            break
+    return rows

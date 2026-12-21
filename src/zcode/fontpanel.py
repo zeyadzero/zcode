@@ -8,8 +8,8 @@ import os
 
 from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QFont
-from PyQt5.QtWidgets import (QComboBox, QFormLayout, QHBoxLayout, QLabel, QSpinBox,
-                             QVBoxLayout, QWidget)
+from PyQt5.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QHBoxLayout, QLabel,
+                             QLineEdit, QSpinBox, QVBoxLayout, QWidget)
 
 from . import fonts
 
@@ -26,10 +26,19 @@ class FontPanel(QWidget):
         form = QFormLayout()
         lay.addLayout(form)
 
+        # 1652 fonts in a dropdown is not a list, it is a wall: a box to type in and a switch
+        # for monospace only, because code in a proportional font stops lining up (owner 06:32)
+        self.filter = QLineEdit()
+        self.filter.setObjectName("font-filter")
+        self.filter.setPlaceholderText("اكتب اسم الخط…")
+        form.addRow(QLabel("بحث"), self.filter)
+        self.mono_only = QCheckBox("ثابت العرض بس (monospace)")
+        self.mono_only.setObjectName("font-mono-only")
+        form.addRow(QLabel(""), self.mono_only)
+
         self.latin = QComboBox()
         self.latin.setObjectName("font-latin")
-        for c in fonts.choices():
-            self.latin.addItem(c["family"], c["family"])
+        self._all = fonts.choices()
         form.addRow(QLabel("خط الكود"), self.latin)
 
         # only fonts that can draw Arabic are offered here: a list that includes the others is
@@ -51,7 +60,7 @@ class FontPanel(QWidget):
         self.terminal_size.setObjectName("font-terminal-size")
         self.terminal_size.setRange(6, 48)
         self.terminal_size.setValue(int(self.settings_.terminal_size or 11))
-        form.addRow(QLabel("حجم الترمنال"), self.terminal_size)
+        form.addRow(QLabel("حجم الطرفية"), self.terminal_size)
 
         row = QHBoxLayout()
         self.preview = QLabel()
@@ -65,13 +74,21 @@ class FontPanel(QWidget):
         row.addWidget(self.preview, 1)
         row.addWidget(self.arabic_preview, 1)
         lay.addLayout(row)
+
+        self.term_preview = QLabel()
+        self.term_preview.setObjectName("font-term-preview")
+        self.term_preview.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        lay.addWidget(self.term_preview)
         lay.addStretch(1)
 
+        self.filter.textChanged.connect(self._fill_latin)
+        self.mono_only.toggled.connect(self._fill_latin)
         for w in (self.latin, self.arabic):
             w.currentIndexChanged.connect(self._refresh)
         for w in (self.editor_size, self.terminal_size):
             w.valueChanged.connect(self._refresh)
 
+        self._fill_latin()
         if self.settings_.latin:
             i = self.latin.findData(self.settings_.latin)
             if i >= 0:
@@ -80,6 +97,26 @@ class FontPanel(QWidget):
             i = self.arabic.findData(self.settings_.arabic)
             if i >= 0:
                 self.arabic.setCurrentIndex(i)
+        self._fill_latin()
+
+    def _fill_latin(self, *_):
+        """Fill the code font list from what was typed and from the monospace switch."""
+        want = (self.filter.text() or "").strip().lower()
+        keep = self.latin.currentData()
+        mono = set(fonts.monospace_families()) if self.mono_only.isChecked() else None
+        self.latin.blockSignals(True)
+        self.latin.clear()
+        for c in self._all:
+            if want and want not in c["family"].lower():
+                continue
+            if mono is not None and c["family"] not in mono:
+                continue
+            self.latin.addItem(c["family"], c["family"])
+        self.latin.blockSignals(False)
+        if keep:
+            i = self.latin.findData(keep)
+            if i >= 0:
+                self.latin.setCurrentIndex(i)
         self._refresh()
 
     def settings(self):
@@ -92,9 +129,13 @@ class FontPanel(QWidget):
 
     def preview_text(self):
         """Both lines the page shows for the chosen fonts."""
-        return self.preview.text() + "\n" + self.arabic_preview.text()
+        return self.preview.text() + "\n" + self.arabic_preview.text() + "\n" + self.term_preview.text()
 
     def _refresh(self, *_):
+        # the code-font list is filled before the Arabic box exists, so nothing here may assume
+        # it does until the page is built
+        if not hasattr(self, "arabic") or not hasattr(self, "term_preview"):
+            return
         s = self.settings()
         code_fam, code_size = fonts.resolve(s, fonts.SAMPLE_CODE)
         ar_fam, ar_size = fonts.resolve(s, fonts.SAMPLE_ARABIC)
@@ -104,6 +145,12 @@ class FontPanel(QWidget):
             self.preview.setFont(QFont(code_fam, code_size or 12))
         self.arabic_preview.setStyleSheet(
             "font-family: '%s'; font-size: %dpt;" % (ar_fam or "sans-serif", ar_size or 12))
+        # the terminal size is only a number until it is shown as a terminal line
+        self.term_preview.setText(fonts.SAMPLE_TERM)
+        if code_fam:
+            self.term_preview.setStyleSheet(
+                "font-family: '%s'; font-size: %dpt; background:#0d1117; color:#c9d1d9; padding:4px;"
+                % (code_fam, s.terminal_size or 11))
 
     def save(self):
         if self.path:

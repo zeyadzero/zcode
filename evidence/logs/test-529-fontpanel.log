@@ -4,7 +4,7 @@ ok   the Arabic list only has fonts that draw Arabic - 49 fonts
 ok   the Arabic list has a real choice in it - 50
 ok   the preview shows a real code line
 ok   the preview shows a real Arabic line
-ok   the preview is not a font name in a dropdown - 95
+ok   the preview is not a font name in a dropdown - 149
 ok   the chosen Latin font is the one on the page - 'Liberation Mono'
 ok   the Arabic font is a choice of its own - 'Noto Naskh Arabic'
 ok   Arabic text takes the Arabic font
@@ -13,4 +13,9 @@ ok   the two sizes are separate and survive a restart - FontSettings(latin='Libe
 ok   the page comes back with the saved choice - FontSettings(latin='Liberation Mono', arabic='Noto Naskh Arabic', editor=14, terminal=10)
 ok   and with the saved sizes - FontSettings(latin='Liberation Mono', arabic='Noto Naskh Arabic', editor=14, terminal=10)
 ok   a page with no saved choice changes nothing - None
+ok   the monospace switch leaves only fonts whose glyphs line up - 10
+ok   and every one of them really is monospace
+ok   typing narrows the list to what was typed - 1
+ok   every remaining name matches what was typed
+ok   the terminal size is shown as a terminal line, not just a number - 'sion\n3.92.57  ·  sandbox@zcode:~/notes$ '
 checks: 0 failed

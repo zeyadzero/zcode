@@ -50,5 +50,19 @@ check("and with the saved sizes", (p2.settings().editor_size, p2.settings().term
 plain = FontPanel()
 check("a page with no saved choice changes nothing", plain.settings().arabic is None, repr(plain.settings().arabic))
 
+# the list is 1652 fonts: without a filter it is a wall, not a list
+p3 = FontPanel()
+p3.mono_only.setChecked(True)
+mono_items = p3.latin.count()
+check("the monospace switch leaves only fonts whose glyphs line up", mono_items < 50 and mono_items > 0, str(mono_items))
+check("and every one of them really is monospace",
+      all(fonts.is_monospace(p3.latin.itemData(i)) for i in range(mono_items)), "")
+p3.filter.setText("dejavu")
+check("typing narrows the list to what was typed", p3.latin.count() > 0 and p3.latin.count() < mono_items, str(p3.latin.count()))
+check("every remaining name matches what was typed",
+      all("dejavu" in (p3.latin.itemData(i) or "").lower() for i in range(p3.latin.count())), "")
+check("the terminal size is shown as a terminal line, not just a number",
+      "zcode --version" in p3.preview_text(), repr(p3.preview_text()[-40:]))
+
 print("checks:", "0 failed" if not fails else "%d failed" % len(fails))
 sys.exit(1 if fails else 0)
