@@ -1129,7 +1129,7 @@ class MainWindow(HubHost, QMainWindow):
         _dash = getattr(self, "dash", None)      # its two status lines come from a probe
         if _dash is not None and hasattr(_dash, "_i18n_retranslate"):
             _dash._i18n_retranslate(self.lang)
-        self._apply_lang_extras()
+        self._apply_lang_extras(defer=True)
         _stage("build: language applied")
         self._latin_digits()
         self.new_tab()
@@ -1486,7 +1486,24 @@ class MainWindow(HubHost, QMainWindow):
         self._side_hidden = []
         self.addToolBar(Qt.LeftToolBarArea, self.act_bar)
 
-    def _apply_lang_extras(self):
+    def _apply_lang_extras(self, defer=False):
+        # row 311: the menu, dock and plugin-tab titles are not needed before the first paint.
+        # Deferring them keeps the window build shorter; the cheap tab text stays immediate so
+        # nothing reads an empty title. A caller that needs everything now passes defer=False.
+        if defer:
+            self._lang_extras_pending = True
+            try:
+                from PyQt5.QtCore import QTimer
+                QTimer.singleShot(0, lambda: self._apply_lang_extras(False))
+            except Exception:
+                pass
+            dash0 = getattr(self, "dash", None)
+            if dash0 is not None:
+                i0 = self.tabs.indexOf(dash0)
+                if i0 >= 0:
+                    self.tabs.setTabText(i0, T("البداية | Start"))
+            return
+        self._lang_extras_pending = False
         _stage("lang: start")
         dash = getattr(self, "dash", None)
         if dash is not None:
