@@ -1,0 +1,3 @@
+FAIL the first page is loaded
+
+exit 1

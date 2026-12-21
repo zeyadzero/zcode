@@ -1,0 +1,11 @@
+ok   the first page is loaded
+ok   the page fills the width it is drawn in - page 1162 in label 1166
+ok   a narrower dock gets a narrower page - 1162 then 662
+ok   and it still fills that width - page 662 in label 666
+ok   the page is painted, not a blank rectangle - 1890 non-white samples
+FAIL each page keeps the page's own height - label 60, page would be 1060
+ok   the guide scrolls to the last page - range 0 - 6629
+ok   scrolling moves what the reader sees - 12375 changed samples
+checks: 1 failed
+
+exit 1

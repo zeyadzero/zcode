@@ -71,6 +71,14 @@ _page = g.labels[0].grab().toImage()
 check("the page is painted, not a blank rectangle", non_white(_page) > 200,
       "%d non-white samples" % non_white(_page))
 
+# a page drawn as a strip is not a page: the label has to keep the page's own proportions,
+# otherwise the reader scrolls through 101 slices and never sees one whole page
+_pw, _ph = g.dims[0]
+_expect = int(_ph * g.labels[0].width() / _pw)   # the page's own proportions at the label's width
+_tol = max(4, _expect // 100)
+check("each page keeps the page's own height", abs(g.labels[0].height() - _expect) <= _tol,
+      "label %d, page would be %d" % (g.labels[0].height(), _expect))
+
 sb = g.scroll.verticalScrollBar()
 check("the guide scrolls to the last page", sb.maximum() > sb.minimum(),
       "range %d - %d" % (sb.minimum(), sb.maximum()))
