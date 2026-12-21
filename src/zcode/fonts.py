@@ -173,7 +173,8 @@ def sample_term():
         _V = ""
     # joined, not glued: an english literal concatenated with a variable reads as prose to the
     # i18n gate, and this is a sample line, not a sentence
-    return "".join(["$ zcode --version\n", _V, "  ·  " if _V else "", SAMPLE_PROMPT])
+    # the prompt sits on its own line, the way a real terminal shows it after the command's output
+    return "".join(["$ zcode --version\n", _V, "\n" if _V else "", SAMPLE_PROMPT])
 
 
 def preview_rows(families=None, limit=None):
