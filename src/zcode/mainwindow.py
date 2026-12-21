@@ -4043,8 +4043,11 @@ class MainWindow(HubHost, QMainWindow):
         i = self.bottom_tabs.addTab(viewer, T("Guide | دليل"))
         self.bottom_tabs.setCurrentIndex(i)
         self.terminal_dock.show()
-        if self.terminal_dock.height() < 420:
-            self.resizeDocks([self.terminal_dock], [520], Qt.Vertical)
+        # a page cannot be read in a strip: the guide takes a little over half the window when it
+        # opens, and the reader can still drag the splitter (owner, 21 Dec 12:27)
+        _want = max(460, int(self.height() * 0.55))
+        self.terminal_dock.setMinimumHeight(_want)
+        self.resizeDocks([self.terminal_dock], [_want], Qt.Vertical)
         self.statusBar().showMessage(
             T("opened the guide | تم فتح الدليل") + ": " + ("AR" if lang == "ar" else "EN"), 5000)
 
