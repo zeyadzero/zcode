@@ -509,16 +509,22 @@ PARTICLE = u"\u0648\u0641\u0628\u0644\u0643"
 ALLOW_FILE = os.path.join(ROOT, "tools", "i18n_arabic_latin_allow.txt")
 
 
-def load_arabic_latin_allow():
-    out = set()
+CLASSES = ("امتداد", "بروتوكول", "منتج", "مفتاح", "ملف", "متغير", "مصطلح", "أمر")
+
+
+def load_arabic_latin_allow(with_reason=False):
+    """word -> class. A word with no class line is not a word: the owner's rule, 22 Dec 00:36."""
+    out = {}
     try:
         for line in open(ALLOW_FILE, encoding="utf-8"):
-            if line.startswith("#"):
+            if line.startswith("#") or not line.strip():
                 continue
-            out.update(line.split())
+            bits = line.rstrip("\n").split("\t")
+            if len(bits) == 2 and bits[1].strip() in CLASSES:
+                out[bits[0].strip()] = bits[1].strip()
     except OSError:
         pass
-    return out
+    return out if with_reason else set(out)
 
 
 def arabic_side_problem(t, allow=None):

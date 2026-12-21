@@ -307,7 +307,7 @@ class RepoDigest(QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(6, 6, 6, 6)
         hint = QLabel(
-            "ضع مسار مجلد على جهازك، أو رابط ريبو عام: يخرج لك نص واحد يحتوي على شجرة المجلدات ثم محتوى كل ملف نصي، دون الملفات الثنائية، ودون lock files و node_modules و .git — جاهز للّصق في أي أداة. لا يُرفع أي شيء من الكود الخاص بك. | A local folder or a public repo URL becomes one text: the directory tree, then every text file's contents, without binaries, lock files, node_modules or .git. Nothing of yours is uploaded.")
+            "ضع مسار مجلد على جهازك، أو رابط ريبو عام: يخرج لك نص واحد يحتوي على شجرة المجلدات ثم محتوى كل ملف نصي، دون الملفات الثنائية، ودون ملفات القفل و node_modules و .git — جاهز للّصق في أي أداة. لا يُرفع أي شيء من الكود الخاص بك. | A local folder or a public repo URL becomes one text: the directory tree, then every text file's contents, without binaries, lock files, node_modules or .git. Nothing of yours is uploaded.")
         hint.setWordWrap(True)
         lay.addWidget(hint)
         row = QHBoxLayout()

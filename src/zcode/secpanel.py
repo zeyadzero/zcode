@@ -435,7 +435,7 @@ class TrivyPage(CmdRunner):
         row.addWidget(self.sev)
         self.target = QLineEdit()
         self.target.setPlaceholderText(
-            "target: folder, or image for image mode | الهدف: مجلد، أو صورة في وضع image")
+            "target: folder, or image for image mode | الهدف: مجلد، أو صورة في وضع الصور")
         row.addWidget(self.target, 1)
         go = QPushButton("Scan | فحص")
         go.setObjectName("accent")

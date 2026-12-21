@@ -1,20 +1,113 @@
 # English words that stay inside the ARABIC side of a pair on purpose.
 # Owner, 22 Dec 00:31: "قيمة عربية ممنوع تحتوي كلمة لاتينية كاملة (٣ حروف+) من غير ما تكون
-# علامة تقنية مقصودة - وأي حاجة مش في القايمة تفشل." The class is the reason.
-# --- formats and file types: the extension IS the name of the format
-JSON YAML yml TOML CSV SVG HTML Markdown PDF PEM JWK JWT SBOM TXT
-# --- protocols, record types and network vocabulary: no Arabic name is in use
-HTTP POST SSH ssh SSL TLS SQL DNS ARP MAC CIDR RDAP VPC UUID URL SDK
-# --- products and tools the user runs by that name
-Code Z zeroshell zssh Docker Dockerfile docker Podman Pod pod Hub
-nginx alpine ubuntu vagrant Vagrant github GitHub git Git Commit
-sudo root crontab curl gdb lldb delve dotnet php python3-pyqt5.qtwebengine
-jsonschema OpenAI WebEngine DevOps Epoch Vite Token Role Collection
-# --- keys on the keyboard, named on the keycap
-Enter Ctrl+Enter Ctrl+S Ctrl+A Ctrl+D Esc
-# --- identifiers that are written, not read: file names, env names, config keys
-env env.example wg0.conf requirements requirements.yml docker-compose.yml
-kubeadm-config.yaml kustomization.yaml prometheus.yml id_ed25519 example.com
-node_modules README.md api_key ZC_AI_KEY key=value password schema context
-regex base dev server Web image run extern third_party docs lock files
-NOT NULL key value
+# علامة تقنية مقصودة - وأي حاجة مش في القايمة تفشل."
+# Owner, 22 Dec 00:36: "أي كلمة في القايمة لازم يكون معاها سطر بيقول هي إيه بالظبط.
+# كلمة من غير سطر = تتحول لترجمة."
+# format: <word> <TAB> <class>   classes: امتداد بروتوكول منتج مفتاح ملف متغير مصطلح أمر
+
+ARP	بروتوكول
+CIDR	بروتوكول
+CSV	امتداد
+Code	منتج
+Collection	منتج
+Commit	منتج
+Ctrl+A	مفتاح
+Ctrl+D	مفتاح
+Ctrl+Enter	مفتاح
+Ctrl+S	مفتاح
+DNS	بروتوكول
+DevOps	منتج
+Docker	منتج
+Dockerfile	منتج
+Enter	مفتاح
+Epoch	منتج
+Esc	مفتاح
+Git	منتج
+GitHub	منتج
+HTML	امتداد
+HTTP	بروتوكول
+Hub	منتج
+JSON	امتداد
+JWK	امتداد
+JWT	امتداد
+MAC	بروتوكول
+Markdown	امتداد
+NOT	مصطلح
+NULL	مصطلح
+OpenAI	منتج
+PDF	امتداد
+PEM	امتداد
+POST	بروتوكول
+Pod	منتج
+Podman	منتج
+RDAP	بروتوكول
+README.md	ملف
+Role	منتج
+SBOM	امتداد
+SDK	بروتوكول
+SQL	بروتوكول
+SSH	بروتوكول
+SSL	بروتوكول
+SVG	امتداد
+TLS	بروتوكول
+TOML	امتداد
+TXT	امتداد
+Token	منتج
+URL	بروتوكول
+UUID	بروتوكول
+VPC	بروتوكول
+Vagrant	منتج
+Vite	منتج
+Web	مصطلح
+WebEngine	منتج
+YAML	امتداد
+Z	منتج
+ZC_AI_KEY	متغير
+alpine	منتج
+api_key	متغير
+base	مصطلح
+context	مصطلح
+crontab	منتج
+curl	منتج
+delve	منتج
+docker	منتج
+docker-compose.yml	ملف
+docs	مصطلح
+dotnet	منتج
+env	ملف
+env.example	ملف
+example.com	ملف
+extern	مصطلح
+gdb	منتج
+git	منتج
+github	منتج
+id_ed25519	ملف
+jsonschema	منتج
+key	متغير
+key=value	متغير
+kubeadm-config.yaml	ملف
+kustomization.yaml	ملف
+lldb	منتج
+nginx	منتج
+node_modules	ملف
+password	متغير
+php	منتج
+pod	منتج
+prometheus.yml	ملف
+python3-pyqt5.qtwebengine	منتج
+regex	مصطلح
+requirements	ملف
+requirements.yml	ملف
+root	منتج
+run	أمر
+schema	مصطلح
+ssh	بروتوكول
+sudo	منتج
+third_party	مصطلح
+ubuntu	منتج
+vagrant	منتج
+value	متغير
+wg0.conf	ملف
+yml	امتداد
+zeroshell	منتج
+zssh	منتج
