@@ -1356,7 +1356,11 @@ class MainWindow(HubHost, QMainWindow):
         # (owner, 17 Dec 11:19). Small and last, so it does not compete with the hints.
         self.sb_ver = QLabel(T("Version | النسخة") + " " + CURRENT_VERSION)
         self.sb_ver.setObjectName("sbver")
-        self.sb_ver.setStyleSheet("color: palette(mid); font-size: 10px; padding: 0 6px;")
+        # Row 535: palette(mid) on the status bar measured 1.47:1 - the version was there and
+        # unreadable, and at 827 px (the guide page width) it disappeared. The guide rests on
+        # the build being readable in the pixels, so the label takes the theme's text colour at
+        # 11 px. test/audit_535_version_contrast.py fails below 4.5:1.
+        self.sb_ver.setStyleSheet("color: palette(text); font-size: 11px; font-weight: 600; padding: 0 8px;")
         self.statusBar().addPermanentWidget(self.sb_ver)
 
     def _mk_action(self, text, fn, sc=None, icon_name=None):
