@@ -475,12 +475,17 @@ def check_only(argv):
         print("i18n_audit --check: %d allowlist entries are dead (their file:line and text are "
               "not in the code any more)" % dead_n)
         return 1
+    # the gate's own rules get a hash on the verdict line (owner, 21 Dec 14:34): BASELINE is a
+    # fixed number, so weakening a rule lowers `work` and the gate still passes. A hash of this
+    # file changes the moment a rule changes, so a quieter gate shows up in the diff.
+    import hashlib as _hl
+    _rules = _hl.sha256(open(os.path.abspath(__file__), "rb").read()).hexdigest()[:8]
     if left > BASELINE:
         print("i18n_audit --check: work left is %d, baseline is %d" % (left, BASELINE))
-        print("VERDICT: FAIL  (work %d, baseline %d)" % (left, BASELINE))
+        print("VERDICT: FAIL  (work %d, baseline %d, rules %s)" % (left, BASELINE, _rules))
         return 1
-    print("VERDICT: PASS  (work %d, baseline %d, dead allowlist entries %d)"
-          % (left, BASELINE, dead_n))
+    print("VERDICT: PASS  (work %d, baseline %d, dead allowlist entries %d, rules %s)"
+          % (left, BASELINE, dead_n, _rules))
     return 0
 
 
