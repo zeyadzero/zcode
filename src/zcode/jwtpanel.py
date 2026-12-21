@@ -114,7 +114,7 @@ class JWTPanel(QWidget):
         row.addWidget(self.secret, 1)
         self.claims = QPlainTextEdit()
         self.claims.setMaximumHeight(70)
-        self.claims.setPlaceholderText('claims as JSON, e.g. {"sub": "zeyad"} | الحمولة كـJSON')
+        self.claims.setPlaceholderText('claims as JSON, e.g. {"sub": "zeyad"} | الحمولة كـ JSON')
         lay.addWidget(self.claims)
         self.pubkey = QPlainTextEdit()
         self.pubkey.setMaximumHeight(64)

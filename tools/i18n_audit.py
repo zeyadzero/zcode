@@ -489,6 +489,95 @@ def check_only(argv):
     return 0
 
 
+# --- the Arabic side of a pair (owner, 22 Dec 00:31) -------------------------------------
+# The count above says a string HAS a translation. It cannot say the translation is Arabic:
+# "Shell: | Shell:" counts as a pair and reads English on both sides, and "محلي وroot" is
+# Arabic with an English word run into it. Two conditions, both measured:
+#   1. a pair whose English half is prose/label and whose Arabic half has no Arabic letter
+#      (the frame on zeroshell 1.21.311 showed "Shell: | Shell:" in the terminal header);
+#   2. an Arabic half carrying a Latin word of 3+ letters that is not on
+#      tools/i18n_arabic_latin_allow.txt - the list is explicit, and every entry says why.
+LATIN_WORD3 = re.compile(r"[A-Za-z][A-Za-z0-9_+.-]{2,}")
+# Arabic letters only: U+060C is the Arabic COMMA, and a comma after a Latin word is not a
+# glued word (it flagged "ZC_AI_KEY،" as one).
+AR_LETTER = u"\u0621-\u063a\u0641-\u064a\u0671-\u06d3\u06fa-\u06ff"
+GLUED_LATIN = re.compile(u"[%s][A-Za-z]|[A-Za-z][%s]" % (AR_LETTER, AR_LETTER))
+# A Latin word has to be its own token. "وGit" and "كـJSON" are Arabic style, but this
+# renderer is a cell grid with no bidi engine: the frame on zeroshell 1.21.311 showed
+# "محلي وroot" drawn as "و محمليroot". A space costs nothing and removes the ambiguity.
+PARTICLE = u"\u0648\u0641\u0628\u0644\u0643"
+ALLOW_FILE = os.path.join(ROOT, "tools", "i18n_arabic_latin_allow.txt")
+
+
+def load_arabic_latin_allow():
+    out = set()
+    try:
+        for line in open(ALLOW_FILE, encoding="utf-8"):
+            if line.startswith("#"):
+                continue
+            out.update(line.split())
+    except OSError:
+        pass
+    return out
+
+
+def arabic_side_problem(t, allow=None):
+    """Why this literal's Arabic half is not Arabic, or None when it is fine."""
+    allow = load_arabic_latin_allow() if allow is None else allow
+    t = t.strip()
+    if " | " not in t:
+        return None
+    if not re.search(r"[A-Za-z]{3,}|[%s]{2,}" % AR_LETTER, t):
+        return None                 # "%s %s | %s" and friends are formats, not two languages
+    parts = t.split(" | ")
+    ar = [p for p in parts if AR.search(p)]
+    en = [p for p in parts if not AR.search(p)]
+    if not ar:
+        # not a pair at all: a shell pipe, a format, a dotted sample
+        if en and classify(t) in WORK_BUCKETS:
+            return "both halves read English - no Arabic side"
+        return None
+    a = " ".join(ar)
+    glued = []
+    for m in GLUED_LATIN.finditer(a):
+        i = m.start()
+        before = a[max(0, i - 1):i]
+        before2 = a[max(0, i - 2):i - 1]
+        glued.append(m.group(0))
+    if glued:
+        return "Latin glued to Arabic: %s" % ", ".join(glued[:3])
+    bad = sorted({w for w in LATIN_WORD3.findall(a) if w not in allow})
+    if bad:
+        return "English word(s) not on the list: %s" % ", ".join(bad[:4])
+    return None
+
+
+def scan_arabic_sides(allow=None):
+    """Every 'EN | AR' UI literal whose Arabic half is not Arabic, or carries English."""
+    allow = load_arabic_latin_allow() if allow is None else allow
+    out = []
+    for path in sorted(py_files()):
+        rel = os.path.relpath(path, ROOT)
+        try:
+            src = open(path, encoding="utf-8", errors="replace").read()
+        except OSError:
+            continue
+        hits = []
+        for m in CALL_RE.finditer(src):
+            hits.append((m.start(2), m.group(2)))
+        for m in CTOR_RE.finditer(src):
+            hits.append((m.start(3), m.group(3)))
+        for m in MSGBOX_RE.finditer(src):
+            hits.append((m.start(2), m.group(2)))
+            hits.append((m.start(4), m.group(4)))
+        for pos, raw in hits:
+            why = arabic_side_problem(raw, allow)
+            if why:
+                out.append({"file": rel, "line": src.count("\n", 0, pos) + 1,
+                            "text": raw.strip(), "why": why})
+    return out
+
+
 def main():
     pairs = scan_pairs(os.path.join(DATA, "devops_command.json")) + \
         scan_pairs(os.path.join(DATA, "devops_command_ui.json"))
@@ -564,6 +653,11 @@ def main():
     print("composed English glued to a variable: %d  (%d unique)  %s"
           % (len(composed), summary["composed_unique"],
              " ".join("%s=%d" % (k, v) for k, v in summary["composed_by_shape"].items())))
+    _arabic_bad = scan_arabic_sides()
+    print("the Arabic side: %d pair(s) whose Arabic half is not Arabic, or carries an English "
+          "word that is not on tools/i18n_arabic_latin_allow.txt" % len(_arabic_bad))
+    for _r in _arabic_bad[:20]:
+        print("   %s:%d %r  <- %s" % (_r["file"], _r["line"], _r["text"][:70], _r["why"]))
     _left = len(prose) + len(work) + len(composed)
     print("WORK = %d to translate + %d pair gaps + %d composed = %d"
           % (len(prose), len(work), len(composed), _left))
@@ -571,8 +665,9 @@ def main():
     # to be read - one line that says pass or fail, and the exit code that goes with it.
     import hashlib as _hl2
     _rules2 = _hl2.sha256(open(os.path.abspath(__file__), "rb").read()).hexdigest()[:8]
-    print("VERDICT: %s  (work %d, baseline %d, rules %s)"
-          % ("PASS" if _left <= BASELINE else "FAIL", _left, BASELINE, _rules2))
+    _ok = _left <= BASELINE and not _arabic_bad
+    print("VERDICT: %s  (work %d, baseline %d, arabic side %d, rules %s)"
+          % ("PASS" if _ok else "FAIL", _left, BASELINE, len(_arabic_bad), _rules2))
     by_cfile = {}
     for r in composed:
         by_cfile[r["file"]] = by_cfile.get(r["file"], 0) + 1

@@ -350,7 +350,7 @@ class BrowserPanel(QWidget):
         lay.addWidget(self.pkg_note)
 
         works = QLabel(
-            "Without it Z Code cannot draw a web page anywhere - the preview window needs it too. What still works: the terminal (curl, ssh, git), the Web tool's dev server reached from your own browser, and the console links below, copied and pasted into it. | بدونها لا يستطيع Z Code رسم صفحة ويب في أي مكان - ونافذة المعاينة تحتاجها أيضًا. ما يظل يعمل: الطرفية (curl وssh وgit)، وdev server الخاص بأداة Web تصل إليه من متصفحك، وروابط الكونسولات أدناه، تنسخها وتلصقها في المتصفح.")
+            "Without it Z Code cannot draw a web page anywhere - the preview window needs it too. What still works: the terminal (curl, ssh, git), the Web tool's dev server reached from your own browser, and the console links below, copied and pasted into it. | بدونها لا يستطيع Z Code رسم صفحة ويب في أي مكان - ونافذة المعاينة تحتاجها أيضًا. ما يظل يعمل: الطرفية (curl و ssh و git)، و dev server الخاص بأداة Web تصل إليه من متصفحك، وروابط الكونسولات أدناه، تنسخها وتلصقها في المتصفح.")
         works.setWordWrap(True)
         works.setObjectName("hint")
         lay.addWidget(works)

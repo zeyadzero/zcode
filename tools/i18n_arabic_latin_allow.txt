@@ -1,0 +1,20 @@
+# English words that stay inside the ARABIC side of a pair on purpose.
+# Owner, 22 Dec 00:31: "قيمة عربية ممنوع تحتوي كلمة لاتينية كاملة (٣ حروف+) من غير ما تكون
+# علامة تقنية مقصودة - وأي حاجة مش في القايمة تفشل." The class is the reason.
+# --- formats and file types: the extension IS the name of the format
+JSON YAML yml TOML CSV SVG HTML Markdown PDF PEM JWK JWT SBOM TXT
+# --- protocols, record types and network vocabulary: no Arabic name is in use
+HTTP POST SSH ssh SSL TLS SQL DNS ARP MAC CIDR RDAP VPC UUID URL SDK
+# --- products and tools the user runs by that name
+Code Z zeroshell zssh Docker Dockerfile docker Podman Pod pod Hub
+nginx alpine ubuntu vagrant Vagrant github GitHub git Git Commit
+sudo root crontab curl gdb lldb delve dotnet php python3-pyqt5.qtwebengine
+jsonschema OpenAI WebEngine DevOps Epoch Vite Token Role Collection
+# --- keys on the keyboard, named on the keycap
+Enter Ctrl+Enter Ctrl+S Ctrl+A Ctrl+D Esc
+# --- identifiers that are written, not read: file names, env names, config keys
+env env.example wg0.conf requirements requirements.yml docker-compose.yml
+kubeadm-config.yaml kustomization.yaml prometheus.yml id_ed25519 example.com
+node_modules README.md api_key ZC_AI_KEY key=value password schema context
+regex base dev server Web image run extern third_party docs lock files
+NOT NULL key value

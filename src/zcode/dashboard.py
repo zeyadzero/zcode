@@ -93,7 +93,7 @@ class Dashboard(QWidget):
         title.setFont(f)
         title.setWordWrap(True)
         root.addWidget(title)
-        sub = QLabel("آخر مشاريعك، وحالة Docker وGit، ونصيحة اليوم | your projects at a glance")
+        sub = QLabel("آخر مشاريعك، وحالة Docker و Git، ونصيحة اليوم | your projects at a glance")
         sub.setObjectName("hint")
         sub.setWordWrap(True)
         root.addWidget(sub)
