@@ -1746,7 +1746,17 @@ class MainWindow(HubHost, QMainWindow):
         for g in GENERATORS:
             # the label is a pair so the menu reads Arabic; the grouping key stays the
             # English name, which is what generator_group() matches on
-            a = QAction(T(g["name"] + " | " + g["name_ar"]) if g.get("name_ar") else g["name"], self)
+            # one name per tool: when the Arabic name is the same technical token, printing both
+            # gave "HTML5 page | HTML5" - two names for one action (row 315, 21 Dec 02:26)
+            # one name per tool, in the language on screen: the pair form printed
+            # "HTML5 page | HTML5" - two names for one action (row 315, 21 Dec 02:26)
+            try:
+                from .i18n import current_lang as _cur_lang
+                _ar = _cur_lang() == "ar"
+            except Exception:
+                _ar = False
+            _lbl = (g.get("name_ar") or g["name"]) if _ar else g["name"]
+            a = QAction(_lbl, self)
             a.triggered.connect(lambda _=False, gg=g: self.run_generator(gg))
             self._gen_groups[generator_group(g["name"])].addAction(a)
         m_guide = _menu("Guide | دليل")

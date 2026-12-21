@@ -66,7 +66,7 @@ GENERATORS = [
     },
     {
         "name": 'Jenkinsfile',
-        "name_ar": 'Jenkinsfile: خط Jenkins',
+        "name_ar": 'Jenkinsfile',
         "filename": 'Jenkinsfile',
         "body": "pipeline {\n    agent any\n    stages {\n        stage('Test') {\n            steps { sh 'pytest -q' }\n        }\n        stage('Build') {\n            steps { sh 'docker build -t my-app:$BUILD_NUMBER .' }\n        }\n        stage('Deploy') {\n            when { branch 'main' }\n            steps { sh 'echo deploy step' }\n        }\n    }\n}\n",
     },
@@ -102,19 +102,19 @@ GENERATORS = [
     },
     {
         "name": 'Rust main.rs',
-        "name_ar": 'Rust: ملف main.rs',
+        "name_ar": 'Rust',
         "filename": 'main.rs',
         "body": 'fn main() {\n    println!("hello from rust");\n}\n',
     },
     {
         "name": '.gitignore (DevOps)',
-        "name_ar": '.gitignore (ديفوبس)',
+        "name_ar": '.gitignore',
         "filename": '.gitignore',
         "body": '__pycache__/\n*.pyc\n.venv/\nnode_modules/\ntarget/\n.env\n.env.*\n*.tfstate\n*.tfstate.*\n.terraform/\n.terraform.lock.hcl\n*.pem\n*.key\n.kube/\nconfig\n.DS_Store\n*.log\n',
     },
     {
         "name": '.dockerignore',
-        "name_ar": '.dockerignore (استثناءات Docker)',
+        "name_ar": '.dockerignore',
         "filename": '.dockerignore',
         "body": '.git\n.gitignore\nDockerfile\ndocker-compose.yml\n__pycache__/\n*.pyc\n.venv/\nnode_modules/\n*.md\n.env\n',
     },
@@ -162,7 +162,7 @@ GENERATORS = [
     },
     {
         "name": 'HTML5 page',
-        "name_ar": 'صفحة HTML5',
+        "name_ar": 'HTML5',
         "filename": 'index.html',
         "body": '<!DOCTYPE html>\n<html lang="en">\n<head>\n  <meta charset="UTF-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1.0">\n  <title>My page</title>\n  <link rel="stylesheet" href="style.css">\n</head>\n<body>\n  <header><h1>Hello</h1></header>\n  <main>\n    <p>Edit me, then open the Web preview (View | عرض).</p>\n  </main>\n  <script src="app.js"></script>\n</body>\n</html>\n',
     },
@@ -174,14 +174,14 @@ GENERATORS = [
     },
     {
         "name": 'JavaScript module',
-        "name_ar": 'وحدة JavaScript',
+        "name_ar": 'JavaScript',
         "filename": 'app.js',
         "body": '// app.js\nexport function init() {\n  console.log("ready");\n}\n\ndocument.addEventListener("DOMContentLoaded", init);\n',
     },
 
     {
         "name": 'C++ main',
-        "name_ar": 'C++: ملف main',
+        "name_ar": 'C++',
         "filename": 'main.cpp',
         "body": '#include <iostream>\n#include <string>\n\nint main() {\n    std::cout << "Hello from Z Code" << std::endl;\n    return 0;\n}\n',
     },
@@ -193,7 +193,7 @@ GENERATORS = [
     },
     {
         "name": 'Go main',
-        "name_ar": 'Go: ملف main',
+        "name_ar": 'Go',
         "filename": 'main.go',
         "body": 'package main\n\nimport "fmt"\n\nfunc main() {\n    fmt.Println("Hello from Z Code")\n}\n',
     },
@@ -205,7 +205,7 @@ GENERATORS = [
     },
     {
         "name": 'package.json (web app)',
-        "name_ar": 'package.json (تطبيق ويب)',
+        "name_ar": 'package.json',
         "filename": 'package.json',
         "body": '{\n  "name": "my-app",\n  "version": "1.0.0",\n  "private": true,\n  "scripts": {\n    "start": "node app.js",\n    "dev": "node app.js"\n  }\n}\n',
     },

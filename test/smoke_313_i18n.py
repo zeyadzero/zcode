@@ -107,7 +107,7 @@ def scan(root, lang, tag):
         real_latin = [w for w in latin_words if not ALLOW.search(w)]
         # a filename (package.json, .gitignore, main.rs) or a language/product name is a
         # technical token the reader expects in Latin, not a prose leak
-        TECH = {"Rust", "HTML5", "JavaScript", "C++", "main", "Jenkinsfile"}
+        TECH = set()  # row 315: the tool-name allowlist hid nine mixed labels; filenames are still dropped by the pattern below
         real_latin = [w for w in real_latin
                       if w not in TECH
                       and ("." + w) not in t          # .gitignore, .dockerignore
