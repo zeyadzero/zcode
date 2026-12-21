@@ -8,9 +8,26 @@ import os, sys, tempfile, subprocess, threading, time
 
 ROOT = os.environ.get("ZC_INSTALL_ROOT", "/home/sandbox/debian-root")
 PKG = os.path.join(ROOT, "opt", "z-code")
-WANT = os.environ.get("ZC_WANT_VERSION", "3.92.58")
+WANT = os.environ.get("ZC_WANT_VERSION", "3.92.59")
 
-home = tempfile.mkdtemp(prefix="zcf_")
+# Owner, 21 Dec 18:04: HOME was a mkdtemp path, so every tab that prints an absolute path
+# printed a builder path (/tmp/zcf_...) and the frame was rejected. A real run has a real
+# user home. Shot inside `unshare -r --mount` with a tmpfs on /home (evidence/zc56-plan.md),
+# /home/zeyad can be created and the paths are real. Outside that, we fall back to a temp
+# home and SAY it, so a frame shot that way is never mistaken for a clean one.
+_home = os.environ.get("ZC_HOME") or "/home/zeyad"
+try:
+    os.makedirs(_home, exist_ok=True)
+    if not os.access(_home, os.W_OK):
+        raise OSError("not writable")
+    home = _home
+    print("HOME", home, "real")
+except OSError:
+    home = tempfile.mkdtemp(prefix="zcf_")
+    print("HOME", home, "TEMP - every absolute path in this frame is a builder path")
+    if os.environ.get("ZC_REQUIRE_CLEAN_HOME") == "1":
+        print("REFUSED: ZC_REQUIRE_CLEAN_HOME=1 and /home/zeyad is not writable")
+        raise SystemExit(4)
 os.environ["HOME"] = home
 os.environ["XDG_CONFIG_HOME"] = os.path.join(home, ".config")
 os.environ["USER"] = "zeyad"
