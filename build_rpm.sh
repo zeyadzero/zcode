@@ -160,17 +160,13 @@ done
 # the PDFs do not ship - the deb has done this since the guide was added and the rpm had not
 GD=%{buildroot}/opt/z-code/zcode/data/guide
 for L in ar en; do
-  U=\$(echo \$L | tr a-z A-Z)
-  rm -rf "\$GD/\$L"; mkdir -p "\$GD/\$L"
-  gs -q -dNOPAUSE -dBATCH -sDEVICE=jpeg -dJPEGQ=72 -r96 -dTextAlphaBits=4 -dGraphicsAlphaBits=4 \
-     -sOutputFile="\$GD/\$L/page-%03d.jpg" "\$GD/ZCode-User-Guide-\$U.pdf" \
-     || { echo "GUIDE RENDER FAILED: ghostscript (gs) is needed to draw the guide pages" >&2; exit 1; }
-  NP=\$(pdfinfo "\$GD/ZCode-User-Guide-\$U.pdf" | awk '/^Pages:/{print \$2}')
-  NJ=\$(ls "\$GD/\$L"/page-*.jpg | wc -l)
-  [ "\$NP" = "\$NJ" ] || { echo "BUILD FAILED: guide \$L has \$NJ pages, source PDF has \$NP" >&2; exit 1; }
+  rm -rf "\$GD/zcode-\$L"; mkdir -p "\$GD/zcode-\$L"
+  cp "%{_sourcedir}/src/zcode/data/guide/zcode-\$L/page-"*.jpg "\$GD/zcode-\$L"/ \
+    || { echo "GUIDE COPY FAILED: no exported page images for \$L" >&2; exit 1; }
+  NS=\$(ls "%{_sourcedir}/src/zcode/data/guide/zcode-\$L/page-"*.jpg | wc -l)
+  NJ=\$(ls "\$GD/zcode-\$L"/page-*.jpg | wc -l)
+  [ "\$NS" = "\$NJ" ] || { echo "BUILD FAILED: guide \$L has \$NJ pages in the payload, \$NS in the tree" >&2; exit 1; }
 done
-python3 assets/trim_guide_pages.py "\$GD/ar" "\$GD/en" \\
-  || echo "guide pages left untrimmed"
 rm -f "\$GD"/*.pdf
 _gpdf=$(find %{buildroot}/opt/z-code -path '*data/guide/*' -name '*.pdf')
 if [ -n "$_gpdf" ]; then

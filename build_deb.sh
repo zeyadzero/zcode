@@ -65,14 +65,15 @@ else
   echo "WARNING: vendor/tree missing - suite siblings NOT bundled" >&2
 fi
 cp -r assets/icons dist/$PKG/opt/z-code/assets/icons 2>/dev/null || { mkdir -p dist/$PKG/opt/z-code/assets && cp -r assets/icons dist/$PKG/opt/z-code/assets/icons; }
-# guide pages are drawn here from the bundled guide PDFs (not kept in git)
+# guide pages are the exported section images, copied here as they are (21 Dec 15:08).
+# The build used to draw them from a bundled PDF with ghostscript; that PDF was the 3.91.0
+# book inside a 3.92.x package, and rendering it kept the old guide alive. The pages now
+# come from the section export, at the width the shipped guide already used (793 px).
 for L in ar en; do
-  U=$(echo $L | tr a-z A-Z)
-  OUT=dist/$PKG/opt/z-code/zcode/data/guide/$L
+  OUT=dist/$PKG/opt/z-code/zcode/data/guide/zcode-$L
   rm -rf "$OUT"; mkdir -p "$OUT"
-  gs -q -dNOPAUSE -dBATCH -sDEVICE=jpeg -dJPEGQ=72 -r96 -dTextAlphaBits=4 -dGraphicsAlphaBits=4 \
-     -sOutputFile="$OUT/page-%03d.jpg" "dist/$PKG/opt/z-code/zcode/data/guide/ZCode-User-Guide-$U.pdf" \
-     || { echo "GUIDE RENDER FAILED: ghostscript (gs) is needed to draw the guide pages" >&2; exit 1; }
+  cp src/zcode/data/guide/zcode-$L/page-*.jpg "$OUT"/ \
+    || { echo "GUIDE COPY FAILED: src/zcode/data/guide/zcode-$L has no page images" >&2; exit 1; }
 done
 python3 assets/trim_guide_pages.py \
   dist/$PKG/opt/z-code/zcode/data/guide/ar dist/$PKG/opt/z-code/zcode/data/guide/en \
@@ -80,11 +81,11 @@ python3 assets/trim_guide_pages.py \
 # the in-app guide draws JPG pages only: the page count of each set must equal the
 # source PDF's, then no PDF ships (nothing in the app opens one)
 for L in ar en; do
-  U=$(echo $L | tr a-z A-Z)
   GD=dist/$PKG/opt/z-code/zcode/data/guide
-  NP=$(pdfinfo "$GD/ZCode-User-Guide-$U.pdf" | awk '/^Pages:/{print $2}')
-  NJ=$(ls "$GD/$L"/page-*.jpg | wc -l)
-  [ "$NP" = "$NJ" ] || { echo "BUILD FAILED: guide $L has $NJ pages, source PDF has $NP" >&2; exit 1; }
+  NS=$(ls src/zcode/data/guide/zcode-$L/page-*.jpg | wc -l)
+  NJ=$(ls "$GD/zcode-$L"/page-*.jpg | wc -l)
+  [ "$NS" = "$NJ" ] || { echo "BUILD FAILED: guide $L has $NJ pages in the payload, $NS in the tree" >&2; exit 1; }
+  [ "$NS" -gt 0 ] || { echo "BUILD FAILED: guide $L has no pages at all" >&2; exit 1; }
 done
 rm -f dist/$PKG/opt/z-code/zcode/data/guide/*.pdf
 _gpdf=$(find dist/$PKG -path '*data/guide/*' -name '*.pdf')
