@@ -1,0 +1,12 @@
+row 73: the test does not bite (21 Dec 11:10) - three mutations, all green
+
+the claim: the direction of every line comes from its first strong character, and no LTR is forced
+
+mutation A: self.setLayoutDirection(Qt.LeftToRight) in QtCodeEditor.__init__  -> FAILS: 0
+mutation B: document().defaultTextOption().setTextDirection(Qt.LeftToRight)  -> FAILS: 0
+mutation C (first attempt, wrong class): the line landed in CodeHighlighter -> AttributeError, not a measurement
+
+so the test proves the Arabic line is drawn and the buffer is unchanged, but it does not
+prove the per-line direction. The row stays OPEN until the test measures the direction
+it claims (for example the first glyph's x against the line's right edge, with the LTR
+forced and without it, and the two must differ).
