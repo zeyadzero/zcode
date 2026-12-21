@@ -1,0 +1,34 @@
+QStandardPaths: XDG_RUNTIME_DIR not set, defaulting to '/tmp/runtime-sandbox'
+zcode.theme: no theme 'z-dark', using Z Dark
+Qt WebEngine seems to be initialized from a plugin. Please set Qt::AA_ShareOpenGLContexts using QCoreApplication::setAttribute before constructing QGuiApplication.
+This plugin does not support propagateSizeHints()
+ok   the machine's fonts are discovered - 1645
+ok   the discovery is a real list, not a stub - ['Bitstream Charter', 'C059', 'Caladea', 'Carlito']
+ok   the Arabic fonts are found on their own - 49
+ok   a known Arabic font is in that list - ['DejaVu Sans', 'DejaVu Sans Condensed', 'DejaVu Sans Mono', 'Noto Kufi Arabic']
+ok   a font that draws Arabic says so
+ok   a font that cannot draw Arabic says so - False
+ok   the fonts shipped inside the package are found - ['/home/sandbox/zcode/zcode-3.56.0-wip/src/zcode/assets/fonts/DejaVuSans-Bold.ttf', '/home/sandbox/zcode/zcode-3.56.0-wip/src/zcode/assets/fonts/DejaVuSans.ttf', '/home/sandbox/zcode/zcode-3.56.0-wip/src/zcode/assets/fonts/NotoKufiArabic-Regular.ttf']
+ok   the seven programming fonts are named - ('JetBrains Mono', 'Fira Code', 'Cascadia Code', 'Source Code Pro', 'IBM Plex Mono', 'Hack', 'Victor Mono')
+ok   the Arabic fonts are named
+ok   every choice carries whether it can draw Arabic - [{'family': 'Bitstream Charter', 'arabic': False, 'source': 'system'}]
+ok   every system choice is a family the machine really has
+ok   the extra choices are only the shipped programming fonts
+ok   Arabic text takes the Arabic font
+ok   Latin text takes the Latin font
+ok   the editor size is the editor's
+ok   a Latin font with no Arabic never draws Arabic itself - ('Noto Naskh Arabic', 13)
+ok   and the fallback can actually draw it
+ok   the default changes nothing
+ok   the default sizes are the app's own
+ok   the choice survives a restart - FontSettings(latin='Liberation Mono', arabic='Noto Naskh Arabic', editor=13, terminal=11)
+ok   the two sizes survive apart - FontSettings(latin='Liberation Mono', arabic='Noto Naskh Arabic', editor=13, terminal=11)
+ok   a missing file leaves the defaults
+ok   every preview row carries real code and a real Arabic line - [{'family': 'Noto Naskh Arabic', 'arabic': True, 'code': 'def read(path):\n    return open(path).read()', 'arabic_line': 'الملف اتقرا، والسطر العربي بيتكتب من غير ما يتقلب.', 'arabic_family': 'Noto Naskh Arabic'}]
+ok   a Latin font that cannot draw Arabic is previewed with an Arabic font beside it - 'Noto Naskh Arabic'
+ok   a font that draws Arabic previews with itself - 'Noto Naskh Arabic'
+ok   the preview is capped when a limit is given - 2
+ok   three Arabic faces are offered to measure with - ['Noto Kufi Arabic', 'Noto Naskh Arabic', 'Noto Sans Arabic']
+ok   changing the Arabic face repaints the Arabic preview: Noto Kufi Arabic vs Noto Naskh Arabic - md5 c3aae145ec1d vs 6387f04f0067, changed_px 2922
+ok   changing the Arabic face repaints the Arabic preview: Noto Naskh Arabic vs Noto Sans Arabic - md5 6387f04f0067 vs f22b61c66c1d, changed_px 2490
+checks: 0 failed

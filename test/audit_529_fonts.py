@@ -63,5 +63,56 @@ check("a font that draws Arabic previews with itself",
       pv[0]["arabic"] is True and pv[0]["arabic_family"] == "Noto Naskh Arabic", repr(pv[0]["arabic_family"]))
 check("the preview is capped when a limit is given", len(pv) == 2, str(len(pv)))
 
+# the choice has to reach the pixels. Three Arabic faces are chosen in the page, the preview row
+# is grabbed under the app's own window sheet, and the three grabs must differ inside the
+# preview area: the same md5 on all three is what the owner found on 21 Dec 09:18, and it means
+# the choice never arrived (owner, 21 Dec 09:18)
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+import hashlib
+from PyQt5.QtWidgets import QApplication, QDialog, QVBoxLayout
+_app = QApplication.instance() or QApplication([])
+from zcode.theme import qss
+from zcode.fontpanel import FontPanel
+_dlg = QDialog()
+_dlg.setStyleSheet(qss("z-dark"))
+_lay = QVBoxLayout(_dlg)
+_panel = FontPanel()
+_lay.addWidget(_panel)
+_dlg.resize(900, 600)
+_dlg.show()
+for _ in range(10):
+    _app.processEvents()
+
+
+def _grab(fam):
+    _panel.arabic.setCurrentIndex(_panel.arabic.findData(fam))
+    for _ in range(10):
+        _app.processEvents()
+    _img = _panel.arabic_preview.grab().toImage()
+    return hashlib.md5(_img.bits().asstring(_img.byteCount())).hexdigest(), _img
+
+
+_faces = [f for f in ("Noto Kufi Arabic", "Noto Naskh Arabic", "Noto Sans Arabic")
+          if _panel.arabic.findData(f) >= 0]
+_grabs = [_grab(f) for f in _faces]
+check("three Arabic faces are offered to measure with", len(_faces) >= 2, str(_faces))
+
+
+def _changed(a, b):
+    n = 0
+    for y in range(min(a.height(), b.height())):
+        for x in range(min(a.width(), b.width())):
+            if a.pixel(x, y) != b.pixel(x, y):
+                n += 1
+    return n
+
+
+for _i in range(len(_grabs) - 1):
+    _same = _grabs[_i][0] == _grabs[_i + 1][0]
+    _px = _changed(_grabs[_i][1], _grabs[_i + 1][1])
+    check("changing the Arabic face repaints the Arabic preview: %s vs %s"
+          % (_faces[_i], _faces[_i + 1]), (not _same) and _px > 500,
+          "md5 %s vs %s, changed_px %d" % (_grabs[_i][0][:12], _grabs[_i + 1][0][:12], _px))
+
 print("checks:", "0 failed" if not fails else "%d failed" % len(fails))
 sys.exit(1 if fails else 0)

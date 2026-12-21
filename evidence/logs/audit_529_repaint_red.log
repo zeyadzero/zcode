@@ -1,0 +1,5 @@
+red proof for the repaint checks in test/audit_529_fonts.py
+code under test: src/zcode/fontpanel.py at 616c6158 (before the widget sheet)
+FAIL changing the Arabic face repaints the Arabic preview: Noto Kufi Arabic vs Noto Naskh Arabic - md5 0f421b6dfcb0 vs 0f421b6dfcb0, changed_px 0
+FAIL changing the Arabic face repaints the Arabic preview: Noto Naskh Arabic vs Noto Sans Arabic - md5 0f421b6dfcb0 vs 0f421b6dfcb0, changed_px 0
+checks: 2 failed

@@ -17,6 +17,12 @@ SETTINGS_KEYS = {"latin": "fonts/latin", "arabic": "fonts/arabic",
                  "editor_size": "fonts/editor_size", "terminal_size": "fonts/terminal_size"}
 
 
+def _face(widget, family, size):
+    """Put a family and size on one preview widget, over any sheet the window sets."""
+    widget.setFont(QFont(family, int(size)))
+    widget.setStyleSheet("font-family: \"%s\"; font-size: %dpt" % (family, int(size)))
+
+
 class FontPanel(QWidget):
     """The font settings: what to pick, and what it will look like before you pick it."""
 
@@ -144,15 +150,16 @@ class FontPanel(QWidget):
         ar_fam, ar_size = fonts.resolve(s, fonts.SAMPLE_ARABIC)
         self.preview.setText(fonts.SAMPLE_CODE)
         self.arabic_preview.setText(fonts.SAMPLE_ARABIC)
+        # the font goes on the widget's own sheet as well as on the font: the app's window
+        # sheet sets a family for labels and wins over setFont, so a preview that only called
+        # setFont kept the same pixels whatever was chosen (owner, 21 Dec 09:18)
         if code_fam:
-            self.preview.setFont(QFont(code_fam, code_size or 12))
-        # the font is set on the widget itself: no stylesheet string, and the size follows the
-        # same choice the editor uses
-        self.arabic_preview.setFont(QFont(ar_fam or "sans-serif", ar_size or 12))
+            _face(self.preview, code_fam, code_size or 12)
+        _face(self.arabic_preview, ar_fam or "sans-serif", ar_size or 12)
         # the terminal size is only a number until it is shown as a terminal line
         self.term_preview.setText(fonts.sample_term())
         if code_fam:
-            self.term_preview.setFont(QFont(code_fam, s.terminal_size or 11))
+            _face(self.term_preview, code_fam, s.terminal_size or 11)
             self.term_preview.setStyleSheet("background:#0d1117; color:#c9d1d9; padding:4px;")
 
     def save(self):

@@ -4,20 +4,23 @@
   "row": 529,
   "face": "Noto Kufi Arabic",
   "zcode_version": "3.92.57",
-  "terminal_text": true
+  "terminal_text": true,
+  "preview_md5": "ef39996ce0e5"
  },
  {
   "frame": "frame-529-fonts-ar-2.png",
   "row": 529,
   "face": "Noto Naskh Arabic",
   "zcode_version": "3.92.57",
-  "terminal_text": true
+  "terminal_text": true,
+  "preview_md5": "9ca52bd13442"
  },
  {
   "frame": "frame-529-fonts-ar-3.png",
   "row": 529,
   "face": "Noto Sans Arabic",
   "zcode_version": "3.92.57",
-  "terminal_text": true
+  "terminal_text": true,
+  "preview_md5": "26cc06415aec"
  }
 ]
