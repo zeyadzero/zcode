@@ -1,0 +1,256 @@
+[
+ {
+  "frame": "book-profile-frame.png",
+  "terminal_text": false,
+  "env_paths": []
+ },
+ {
+  "frame": "deb-vi-49b292ae.png",
+  "terminal_text": false,
+  "env_paths": [
+   "/tmp/"
+  ]
+ },
+ {
+  "frame": "e396-1000.png",
+  "terminal_text": false,
+  "env_paths": [
+   "/tmp/",
+   "sandbox"
+  ]
+ },
+ {
+  "frame": "e396-1348.png",
+  "terminal_text": false,
+  "env_paths": [
+   "/tmp/",
+   "sandbox"
+  ]
+ },
+ {
+  "frame": "f-digest5.png",
+  "terminal_text": true,
+  "env_paths": []
+ },
+ {
+  "frame": "f-erd1.png",
+  "terminal_text": true,
+  "env_paths": []
+ },
+ {
+  "frame": "f-erd2.png",
+  "terminal_text": true,
+  "env_paths": []
+ },
+ {
+  "frame": "f-erd3.png",
+  "terminal_text": true,
+  "env_paths": []
+ },
+ {
+  "frame": "f-erd4.png",
+  "terminal_text": true,
+  "env_paths": []
+ },
+ {
+  "frame": "f-runbook3.png",
+  "terminal_text": true,
+  "env_paths": []
+ },
+ {
+  "frame": "float-edge-060919-e3b0c442.png",
+  "terminal_text": false,
+  "env_paths": []
+ },
+ {
+  "frame": "frame_443.png",
+  "terminal_text": false,
+  "env_paths": []
+ },
+ {
+  "frame": "frame_zc_first_window.png",
+  "terminal_text": false,
+  "env_paths": []
+ },
+ {
+  "frame": "frame_zc_install_deb.png",
+  "terminal_text": true,
+  "env_paths": [
+   "zeyad@zcode"
+  ]
+ },
+ {
+  "frame": "frame_zc_rpm.png",
+  "terminal_text": true,
+  "env_paths": [
+   "/tmp/",
+   "zeyad@zcode"
+  ]
+ },
+ {
+  "frame": "notice-compare-0413.png",
+  "terminal_text": false,
+  "env_paths": []
+ },
+ {
+  "frame": "qbar_900.png",
+  "terminal_text": false,
+  "env_paths": []
+ },
+ {
+  "frame": "r113-drag-real.png",
+  "terminal_text": true,
+  "env_paths": []
+ },
+ {
+  "frame": "r152-wide-before.png",
+  "terminal_text": false,
+  "env_paths": []
+ },
+ {
+  "frame": "r66-adapter-ar.png",
+  "terminal_text": false,
+  "env_paths": []
+ },
+ {
+  "frame": "rb393-panel.png",
+  "terminal_text": false,
+  "env_paths": [
+   "/home/sandbox"
+  ]
+ },
+ {
+  "frame": "rb414c-1.png",
+  "terminal_text": false,
+  "env_paths": []
+ },
+ {
+  "frame": "rb417f1-1.png",
+  "terminal_text": false,
+  "env_paths": [
+   "/tmp/"
+  ]
+ },
+ {
+  "frame": "rb417f2-1.png",
+  "terminal_text": false,
+  "env_paths": [
+   "/tmp/"
+  ]
+ },
+ {
+  "frame": "rocky-first-tab-dock-height.png",
+  "terminal_text": false,
+  "env_paths": [
+   "/tmp/"
+  ]
+ },
+ {
+  "frame": "rocky-vi-49b292ae.png",
+  "terminal_text": false,
+  "env_paths": [
+   "/home/sandbox"
+  ]
+ },
+ {
+  "frame": "row334-connlabel-before-after.png",
+  "terminal_text": false,
+  "env_paths": []
+ },
+ {
+  "frame": "row334-connlabel-in-panel.png",
+  "terminal_text": false,
+  "env_paths": []
+ },
+ {
+  "frame": "row337-window-min-670.png",
+  "terminal_text": false,
+  "env_paths": []
+ },
+ {
+  "frame": "row389-worst-36b69c8d.png",
+  "terminal_text": false,
+  "env_paths": []
+ },
+ {
+  "frame": "row55-tpl-arabic-before-after.png",
+  "terminal_text": false,
+  "env_paths": []
+ },
+ {
+  "frame": "row57-command-center-ar.png",
+  "terminal_text": false,
+  "env_paths": []
+ },
+ {
+  "frame": "tip-code-span.png",
+  "terminal_text": false,
+  "env_paths": []
+ },
+ {
+  "frame": "vault402b.png",
+  "terminal_text": false,
+  "env_paths": []
+ },
+ {
+  "frame": "x_shot.png",
+  "terminal_text": true,
+  "env_paths": [
+   "/tmp/"
+  ]
+ },
+ {
+  "frame": "z341-100.png",
+  "terminal_text": false,
+  "env_paths": [
+   "/tmp/"
+  ]
+ },
+ {
+  "frame": "z341-150.png",
+  "terminal_text": false,
+  "env_paths": [
+   "/tmp/"
+  ]
+ },
+ {
+  "frame": "z386-data-cols-fill-1280.png",
+  "terminal_text": false,
+  "env_paths": []
+ },
+ {
+  "frame": "z388-groups-1000.png",
+  "terminal_text": false,
+  "env_paths": []
+ },
+ {
+  "frame": "z388-groups-496.png",
+  "terminal_text": false,
+  "env_paths": []
+ },
+ {
+  "frame": "z389-DotNet-719.png",
+  "terminal_text": false,
+  "env_paths": []
+ },
+ {
+  "frame": "z389-Network-719.png",
+  "terminal_text": false,
+  "env_paths": []
+ },
+ {
+  "frame": "z444-shell-picker-zeroshell.png",
+  "terminal_text": true,
+  "env_paths": []
+ },
+ {
+  "frame": "z444-zeroshell-runs.png",
+  "terminal_text": false,
+  "env_paths": []
+ },
+ {
+  "frame": "zc-popout-cols-551afea7.png",
+  "terminal_text": false,
+  "env_paths": []
+ }
+]
