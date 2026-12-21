@@ -241,11 +241,12 @@ class SettingsDialog(QDialog):
         from PyQt5.QtCore import QSettings as _QS
         _st = _QS("Zeyad", "Z Code")
         self.fonts = FontPanel()
+        from .fontpanel import SETTINGS_KEYS as _FK
         for _k, _set in (("latin", lambda v: self.fonts.latin.setCurrentIndex(self.fonts.latin.findData(v))),
                          ("arabic", lambda v: self.fonts.arabic.setCurrentIndex(self.fonts.arabic.findData(v))),
                          ("editor_size", lambda v: self.fonts.editor_size.setValue(int(v))),
                          ("terminal_size", lambda v: self.fonts.terminal_size.setValue(int(v)))):
-            _v = _st.value("fonts/" + _k)
+            _v = _st.value(_FK[_k])
             if _v not in (None, ""):
                 _set(_v)
         self.fonts.latin.currentIndexChanged.connect(lambda *_: apply_font_settings(mainwindow, self.fonts.settings()))

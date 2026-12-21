@@ -13,6 +13,9 @@ from PyQt5.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QHBoxLayout, QLa
 
 from . import fonts
 
+SETTINGS_KEYS = {"latin": "fonts/latin", "arabic": "fonts/arabic",
+                 "editor_size": "fonts/editor_size", "terminal_size": "fonts/terminal_size"}
+
 
 class FontPanel(QWidget):
     """The font settings: what to pick, and what it will look like before you pick it."""
@@ -143,14 +146,14 @@ class FontPanel(QWidget):
         self.arabic_preview.setText(fonts.SAMPLE_ARABIC)
         if code_fam:
             self.preview.setFont(QFont(code_fam, code_size or 12))
-        self.arabic_preview.setStyleSheet(
-            "font-family: '%s'; font-size: %dpt;" % (ar_fam or "sans-serif", ar_size or 12))
+        # the font is set on the widget itself: no stylesheet string, and the size follows the
+        # same choice the editor uses
+        self.arabic_preview.setFont(QFont(ar_fam or "sans-serif", ar_size or 12))
         # the terminal size is only a number until it is shown as a terminal line
         self.term_preview.setText(fonts.SAMPLE_TERM)
         if code_fam:
-            self.term_preview.setStyleSheet(
-                "font-family: '%s'; font-size: %dpt; background:#0d1117; color:#c9d1d9; padding:4px;"
-                % (code_fam, s.terminal_size or 11))
+            self.term_preview.setFont(QFont(code_fam, s.terminal_size or 11))
+            self.term_preview.setStyleSheet("background:#0d1117; color:#c9d1d9; padding:4px;")
 
     def save(self):
         if self.path:
@@ -168,7 +171,7 @@ def apply_font_settings(mw, settings):
     for key, val in (("latin", settings.latin), ("arabic", settings.arabic),
                      ("editor_size", settings.editor_size), ("terminal_size", settings.terminal_size)):
         if val is not None:
-            st.setValue("fonts/" + key, val)
+            st.setValue(SETTINGS_KEYS[key], val)
     st.sync()
     if settings.latin:
         mw.set_editor_pref("family", settings.latin)
