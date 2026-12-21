@@ -449,6 +449,25 @@ def list_line_marks(line):
     return indent, "bullet", body
 
 
+def todo_toggle(text, pos):
+    """Tick or untick the to-do under the caret.
+
+    The words of the item never change - only the box - and the caret stays where it
+    was relative to the text, so ticking a line does not move the reader's place
+    (row 522). Returns (new_text, new_pos), or None when the line is not a to-do.
+    """
+    ls = text.rfind("\n", 0, pos) + 1
+    le = text.find("\n", pos)
+    le = len(text) if le < 0 else le
+    line = text[ls:le]
+    m = re.match(r"^(\s*[-*]\s+)\[([ xX])\](\s+.*)$", line)
+    if not m:
+        return None
+    box = "x" if m.group(2) == " " else " "
+    new_line = m.group(1) + "[" + box + "]" + m.group(3)
+    return text[:ls] + new_line + text[le:], min(pos, ls + len(new_line))
+
+
 def list_enter(text, pos):
     """Enter inside a list item: the next item starts below, at the same indent and kind.
 
