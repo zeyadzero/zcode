@@ -1,0 +1,3 @@
+row 531 - the net lab hint clipped its last line
+red  : text needs 201 px (incl. margin), label has 158 -> RESULT: FAIL
+green: font shrinks to fit -> text needs 137, label has 137 -> RESULT: PASS

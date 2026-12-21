@@ -502,7 +502,23 @@ class NetLabPanel(QWidget):
                 gw = min(self.guide.width(), max(120, _cv.viewport().width() - 24))
                 # the height the wrapped text actually needs at this width,
                 # not whatever height adjustSize() happened to leave behind
-                gh = min(self.guide.heightForWidth(gw), max(60, _cv.viewport().height() - 24))
+                # row 531: heightForWidth is the text alone. The label also carries its own
+                # margin on both sides, so a geometry built from the text height alone clipped
+                # the last line by exactly that margin (measured: 158 px for 201 px of text).
+                _room = max(60, _cv.viewport().height() - 24)
+                _need = self.guide.heightForWidth(gw) + 2 * self.guide.margin()
+                # row 531: when the canvas is shorter than the hint, the hint used to be cut
+                # off mid-line and the reader could not tell text was missing. Shrink the font
+                # until the whole text fits, down to a floor, instead of clipping it.
+                if _need > _room:
+                    _f = self.guide.font()
+                    _size = _f.pointSizeF() if _f.pointSizeF() > 0 else 9.0
+                    while _need > _room and _size > 7.0:
+                        _size -= 0.5
+                        _f.setPointSizeF(_size)
+                        self.guide.setFont(_f)
+                        _need = self.guide.heightForWidth(gw) + 2 * self.guide.margin()
+                gh = min(_need, max(_room, _need)) if _need <= _room else _need
                 self.guide.setGeometry(12, 12, gw, gh)
             except Exception:
                 pass
