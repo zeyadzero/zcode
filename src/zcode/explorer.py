@@ -217,6 +217,10 @@ class FileExplorer(QWidget):
             self.set_root(parent)
 
     def set_root(self, path):
+        # PROJ-OPEN-TILDE-1 (21 Dec 16:06): the same string the terminal choked on. A project
+        # handed over as "~/proj" was stored with the tilde in it, so the tree had no root to
+        # show and the TODO panel said "open a project first" while the path was right there.
+        path = os.path.expanduser(path)
         self.root_path = path
         self.tree.setRootIndex(self.model.index(path))
         self.path_edit.setText(path)
