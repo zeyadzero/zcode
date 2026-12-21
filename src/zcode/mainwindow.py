@@ -258,6 +258,10 @@ DEBUG_CMD = {
     ".cpp": "g++ -g '{f}' -o /tmp/zcode-dbg && gdb -q -iex 'set pagination off' /tmp/zcode-dbg",
     ".cc": "g++ -g '{f}' -o /tmp/zcode-dbg && gdb -q -iex 'set pagination off' /tmp/zcode-dbg",
     ".cs": "dotnet run",
+    # row 318: a .m/.mm opened in the editor had no debugger at all, and neither did .php
+    ".m": "lldb -- '{f}'",
+    ".mm": "lldb -- '{f}'",
+    ".php": "php -dxdebug.mode=debug -dxdebug.start_with_request=yes '{f}'",
 }
 
 
@@ -3421,6 +3425,12 @@ class MainWindow(HubHost, QMainWindow):
             self.statusBar().showMessage("delve غير مثبّت. تم التشغيل بشكل عادي | dlv missing, plain run", 4000)
         if ext == ".cs" and not shutil.which("dotnet"):
             self.statusBar().showMessage("dotnet SDK غير مثبّت | dotnet SDK missing", 4000)
+            return
+        if ext in (".m", ".mm") and not shutil.which("lldb"):
+            self.statusBar().showMessage("lldb غير مثبّت | lldb missing", 4000)
+            return
+        if ext == ".php" and not shutil.which("php"):
+            self.statusBar().showMessage("php غير مثبّت | php missing", 4000)
             return
         if ext in (".c", ".cpp", ".cc") and not shutil.which("gdb"):
             self.statusBar().showMessage("gdb غير مثبّت | gdb missing", 4000)
