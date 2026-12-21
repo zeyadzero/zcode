@@ -27,6 +27,21 @@ PKG=$(cd "$(dirname "$PKG")" && pwd)/$(basename "$PKG")
 HERE=$(cd "$(dirname "$0")" && pwd)
 HEAD_COMMIT=$(cd "$HERE" && git rev-parse HEAD 2>/dev/null)
 
+# The guide that ships inside the package has to be the guide of this build (owner, 21 Dec
+# 13:09). A 3.92.43 package carried a 3.91.0 guide and nothing refused it, because the old
+# check only asked whether a guide file existed. This reads the version the guide prints on its
+# own cover and refuses the package when it is not this build's - so a package that reaches him
+# can never carry someone else's guide. It sits in the package gate, not the commit gate: the
+# commit does not reach him, the package does.
+GUIDE_OUT=$(python3 "$HERE/tools/guide_manifest.py" --check 2>&1)
+GUIDE_RC=$?
+if [ "$GUIDE_RC" -ne 0 ]; then
+  printf '%s\n' "$GUIDE_OUT" | tail -6
+  echo "PACKAGE GATE: FAIL - the guide is not this build's guide (tools/guide_manifest.py --check)"
+  exit 2
+fi
+echo "PACKAGE GATE: guide is this build's guide ($(printf '%s' "$GUIDE_OUT" | tail -1))"
+
 # The window is closed the way the app itself is: the event loop runs and a zero-delay timer
 # asks it to quit. Building and destroying the window with no event loop at all segfaults at
 # interpreter exit 20 times out of 26 (measured 20 Dec 16:08), and that crash is a property of
