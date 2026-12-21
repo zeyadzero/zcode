@@ -156,6 +156,15 @@ def _child_setup(slave_fd):
     return fn
 
 
+def _ui_lang():
+    """The language Z Code is drawing in, as ZEROSHELL_LANG wants it: "ar" or "en"."""
+    try:
+        from .i18n import current_lang
+        return "ar" if current_lang() == "ar" else "en"
+    except Exception:
+        return "en"
+
+
 class PtyTerminal(QWidget):
     """One terminal tab: view + real PTY behind it."""
 
@@ -307,6 +316,11 @@ class PtyTerminal(QWidget):
             env["SSH_ASKPASS_REQUIRE"] = "never"
             return list(self.argv_override), env
         env = dict(os.environ, TERM="xterm-256color", COLORTERM="truecolor")
+        # 22 Dec 00:25 (owner): the shell's language follows the app's UI language, so the
+        # Arabic help is Arabic because Z Code is, not because the desktop session happened
+        # to launch it with LANG=ar_EG. zeroshell prefers ZEROSHELL_LANG and falls back to
+        # LANG when it is absent. LANG itself is inherited untouched.
+        env["ZEROSHELL_LANG"] = _ui_lang()
         # interactive tabs never inherit askpass plumbing (zeroshell 1.20.9 leak class);
         # the SFTP/remote-workspace helpers manage that on their own subprocesses only
         env.pop("SSH_ASKPASS", None)

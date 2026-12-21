@@ -3,6 +3,7 @@ with Qt. Handles colours (16/256/truecolor), the alternate screen (vim, less,
 htop), application cursor keys, bracketed paste, scrollback, selection,
 copy/paste, clickable links and resize. Theme colours come from theme.py."""
 import copy
+import unicodedata
 import os
 import re
 import sys
@@ -10,6 +11,7 @@ import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "_vendor"))
 import pyte  # noqa: E402  (vendored, MIT)
+from wcwidth import wcwidth  # noqa: E402  (pyte's own dependency)
 
 from PyQt5.QtCore import Qt, QRect, QTimer, QEvent, QUrl, QPointF, pyqtSignal
 from PyQt5.QtGui import (QColor, QFont, QFontMetrics, QPainter, QGuiApplication, QDesktopServices,
@@ -86,6 +88,40 @@ class EmuScreen(pyte.HistoryScreen):
         super().reset()
         self._rows()
 
+    # 22 Dec 00:27: pyte's Screen.draw ends its loop at a zero-width character that is not
+    # combining ("else: break  # Unprintable character or doesn't advance the cursor"), so
+    # everything after the first mark in that call is lost. Measured: "setopt  \u2068<arabic>"
+    # drew 6 cells of 24 and the Arabic never reached the screen, and zeroshell's Arabic help
+    # carries 29 FSI/PDI pairs in `help setopt` alone. These marks say nothing to this
+    # renderer - the row's direction is decided from its first strong character - so dropping
+    # them loses no information; a bidi terminal (Vte) still gets them from the shell itself.
+    _BIDI_MARKS = dict.fromkeys(map(ord, "\u200e\u200f\u2061\u2062\u2063\u2064"
+                                           "\u2066\u2067\u2068\u2069"))
+
+    def _pieces(self, data):
+        """The printable runs of one draw() call, with the marks taken out between them.
+
+        The bidi marks are dropped; any other zero-width character is kept on the cell
+        before it (a ZWNJ inside a word) so it neither cuts the row nor leaves the text.
+        The runs are yielded separately because pyte writes each one where the cursor is:
+        batching them would redraw the cell a mark had just been attached to.
+        """
+        data = data.translate(self._BIDI_MARKS)
+        buf = []
+        for ch in data:
+            if wcwidth(ch) == 0 and not unicodedata.combining(ch):
+                if buf:
+                    yield "".join(buf)
+                    buf = []
+                y, x = self.cursor.y, self.cursor.x - 1
+                if x >= 0:
+                    cell = self.buffer[y][x]
+                    self.buffer[y][x] = cell._replace(data=cell.data + ch)
+                continue
+            buf.append(ch)
+        if buf:
+            yield "".join(buf)
+
     def draw(self, data):
         """pyte's draw, plus one fact it throws away: which rows it wrapped.
 
@@ -98,7 +134,12 @@ class EmuScreen(pyte.HistoryScreen):
         y0 = self.cursor.y
         h0 = len(self.history.top)
         before = [self.buffer[y] for y in range(self.lines)]
-        super().draw(data)
+        drew = False
+        for piece in self._pieces(data):   # lazily: a mark is placed after its own text
+            super().draw(piece)
+            drew = True
+        if not drew:
+            return
         moved = (self.cursor.y - y0) + (len(self.history.top) - h0)
         for row in before[y0:y0 + max(0, moved)]:
             row.wrapped = True
