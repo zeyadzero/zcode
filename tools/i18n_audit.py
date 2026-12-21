@@ -569,8 +569,10 @@ def main():
           % (len(prose), len(work), len(composed), _left))
     # row 57, his decision of 17 Dec 09:42: the scan must print a VERDICT, not only a report
     # to be read - one line that says pass or fail, and the exit code that goes with it.
-    print("VERDICT: %s  (work %d, baseline %d)"
-          % ("PASS" if _left <= BASELINE else "FAIL", _left, BASELINE))
+    import hashlib as _hl2
+    _rules2 = _hl2.sha256(open(os.path.abspath(__file__), "rb").read()).hexdigest()[:8]
+    print("VERDICT: %s  (work %d, baseline %d, rules %s)"
+          % ("PASS" if _left <= BASELINE else "FAIL", _left, BASELINE, _rules2))
     by_cfile = {}
     for r in composed:
         by_cfile[r["file"]] = by_cfile.get(r["file"], 0) + 1
