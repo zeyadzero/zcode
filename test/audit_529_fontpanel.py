@@ -64,5 +64,24 @@ check("every remaining name matches what was typed",
 check("the terminal size is shown as a terminal line, not just a number",
       "zcode --version" in p3.preview_text(), repr(p3.preview_text()[-40:]))
 
+# the page has to reach the editors, not just hold a value
+class _MW(object):
+    def __init__(self):
+        self.calls = []
+    def set_editor_pref(self, k, v):
+        self.calls.append((k, v))
+
+from zcode.fontpanel import apply_font_settings
+mw = _MW()
+p4 = FontPanel()
+p4.latin.setCurrentIndex(p4.latin.findData("DejaVu Sans Mono"))
+p4.editor_size.setValue(15)
+apply_font_settings(mw, p4.settings())
+check("choosing a font reaches the editor", ("family", "DejaVu Sans Mono") in mw.calls, repr(mw.calls))
+check("choosing a size reaches the editor", ("size", 15) in mw.calls, repr(mw.calls))
+mw2 = _MW()
+apply_font_settings(mw2, fonts.FontSettings())
+check("a page nobody touched changes nothing in the editor", mw2.calls == [], repr(mw2.calls))
+
 print("checks:", "0 failed" if not fails else "%d failed" % len(fails))
 sys.exit(1 if fails else 0)

@@ -236,6 +236,23 @@ class SettingsDialog(QDialog):
         row.addWidget(reset)
         row.addStretch(1)
         sc_lay.addLayout(row)
+        # ---------- fonts (row 529) ----------
+        from .fontpanel import FontPanel, apply_font_settings
+        from PyQt5.QtCore import QSettings as _QS
+        _st = _QS("Zeyad", "Z Code")
+        self.fonts = FontPanel()
+        for _k, _set in (("latin", lambda v: self.fonts.latin.setCurrentIndex(self.fonts.latin.findData(v))),
+                         ("arabic", lambda v: self.fonts.arabic.setCurrentIndex(self.fonts.arabic.findData(v))),
+                         ("editor_size", lambda v: self.fonts.editor_size.setValue(int(v))),
+                         ("terminal_size", lambda v: self.fonts.terminal_size.setValue(int(v)))):
+            _v = _st.value("fonts/" + _k)
+            if _v not in (None, ""):
+                _set(_v)
+        self.fonts.latin.currentIndexChanged.connect(lambda *_: apply_font_settings(mainwindow, self.fonts.settings()))
+        self.fonts.arabic.currentIndexChanged.connect(lambda *_: apply_font_settings(mainwindow, self.fonts.settings()))
+        self.fonts.editor_size.valueChanged.connect(lambda *_: apply_font_settings(mainwindow, self.fonts.settings()))
+        self.fonts.terminal_size.valueChanged.connect(lambda *_: apply_font_settings(mainwindow, self.fonts.settings()))
+        tabs.addTab(self.fonts, T("Fonts | الخطوط"))
         tabs.addTab(sc_page, T("Shortcuts | الاختصارات"))
         # row 284: the runtime environments live in the UI, saved with the app's settings -
         # no config file to edit and nothing that needs a text editor (owner, 13 Dec 13:52)

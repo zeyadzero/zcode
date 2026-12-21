@@ -155,3 +155,23 @@ class FontPanel(QWidget):
     def save(self):
         if self.path:
             self.settings().save(self.path)
+
+
+def apply_font_settings(mw, settings):
+    """Put the chosen fonts on the editors and keep them for the next start.
+
+    Nothing is written when nothing was chosen: the app's own default stays exactly as it
+    was for a user who never opened this page (row 529).
+    """
+    from PyQt5.QtCore import QSettings
+    st = QSettings("Zeyad", "Z Code")
+    for key, val in (("latin", settings.latin), ("arabic", settings.arabic),
+                     ("editor_size", settings.editor_size), ("terminal_size", settings.terminal_size)):
+        if val is not None:
+            st.setValue("fonts/" + key, val)
+    st.sync()
+    if settings.latin:
+        mw.set_editor_pref("family", settings.latin)
+    if settings.editor_size:
+        mw.set_editor_pref("size", int(settings.editor_size))
+    return True
