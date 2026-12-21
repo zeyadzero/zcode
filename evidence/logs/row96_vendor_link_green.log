@@ -1,0 +1,21 @@
+QStandardPaths: XDG_RUNTIME_DIR not set, defaulting to '/tmp/runtime-sandbox'
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+96 AzurePage: the tool is really absent                  OK   got=False want=False
+   note: ‎Azure‎ ‎CLI‎ (‎az‎) غير مثبّت. ثبّته (‎https://aka.ms/installazurecli‎)، ثم سجّل الدخول من الطرفية - البيانات تبقى عند 
+96 AzurePage: the note is the honest missing-tool line   OK   got=True want=True
+96 AzurePage: the note names the vendor download place   OK   got=True want=True
+96 AzurePage: the note is Arabic in Arabic mode          OK   got=True want=True
+96 AzurePage: no command button is offered               OK   got=0 want=0
+96 AzurePage: a login-via-terminal button is there       OK   got=1 want=1
+96 AzurePage: and it is enabled                          OK   got=True want=True
+96 GCloudPage: the tool is really absent                 OK   got=False want=False
+   note: ‎Google‎ ‎Cloud‎ ‎CLI‎ (‎gcloud‎) غير مثبّت. ثبّته (‎https://cloud.google.com/sdk/docs/install‎)، ثم سجّل الدخول من الطر
+96 GCloudPage: the note is the honest missing-tool line  OK   got=True want=True
+96 GCloudPage: the note names the vendor download place  OK   got=True want=True
+96 GCloudPage: the note is Arabic in Arabic mode         OK   got=True want=True
+96 GCloudPage: no command button is offered              OK   got=0 want=0
+96 GCloudPage: a login-via-terminal button is there      OK   got=1 want=1
+96 GCloudPage: and it is enabled                         OK   got=True want=True
+
+ALL GREEN  (0 failures)

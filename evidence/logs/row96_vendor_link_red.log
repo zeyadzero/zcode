@@ -1,0 +1,5 @@
+red proof for test/test_rows_96.py (row 96: the honest line names the vendor download place)
+mutation: the vendor urls removed from the honest line in src/zcode/cloudpanel.py (both languages, 4 occurrences)
+96 AzurePage: the note names the vendor download place   FAIL  got=False want=True
+96 GCloudPage: the note names the vendor download place  FAIL  got=False want=True
+FAILED: 96 AzurePage: the note names the vendor download place, 96 GCloudPage: the note names the vendor download place  (2 failures)
