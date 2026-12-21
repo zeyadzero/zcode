@@ -452,6 +452,24 @@ _MARKS = {"heading1": "# ", "heading2": "## ", "heading3": "### ",
           "quote": "> ", "todo": "- [ ] ", "bullet": "- ", "number": "1. ", "paragraph": ""}
 
 
+def block_at_offset(text, pos):
+    """The block under a character offset, as (start, end, kind, body).
+
+    A paragraph is one block like any other: a note mixing Arabic and English in
+    the same paragraph has to come back as that same paragraph, with its words in
+    order and its offset unchanged, so an editor can put the caret back where it
+    was (row 519). Returns None when the text has no blocks at all.
+    """
+    rs = block_ranges(text)
+    if not rs:
+        return None
+    for a, b in rs:
+        if a <= pos <= b:
+            return (a, b, block_kind(text[a:b].splitlines()[0] if text[a:b] else ""), text[a:b])
+    a, b = rs[-1]
+    return (a, b, block_kind(text[a:b].splitlines()[0] if text[a:b] else ""), text[a:b])
+
+
 def block_kind(line):
     """What kind of block this line is, read off its own prefix."""
     for name, rx in _PREFIXES:
