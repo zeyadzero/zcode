@@ -1,7 +1,7 @@
 {
  "sections": {
   "zcode": {
-   "version": "3.92.59",
+   "version": "3.92.60",
    "page_width_px": 793,
    "page_width_source": "z-code_3.92.43_all.deb -> data/guide/ (main, 21 Dec 13:23)",
    "languages": {

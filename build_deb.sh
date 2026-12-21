@@ -75,9 +75,13 @@ for L in ar en; do
   cp src/zcode/data/guide/zcode-$L/page-*.jpg "$OUT"/ \
     || { echo "GUIDE COPY FAILED: src/zcode/data/guide/zcode-$L has no page images" >&2; exit 1; }
 done
+# 22 Dec 01:04: the paths here said guide/ar and guide/en, and the copy above writes
+# guide/zcode-ar and guide/zcode-en - so this step trimmed two folders that do not exist,
+# raised FileNotFoundError, and the "|| echo" let the package through with every page
+# untrimmed (measured in the 3.92.59 build). The right paths, and a failure that stops it.
 python3 assets/trim_guide_pages.py \
-  dist/$PKG/opt/z-code/zcode/data/guide/ar dist/$PKG/opt/z-code/zcode/data/guide/en \
-  || echo "guide pages left untrimmed"
+  dist/$PKG/opt/z-code/zcode/data/guide/zcode-ar dist/$PKG/opt/z-code/zcode/data/guide/zcode-en \
+  || { echo "GUIDE TRIM FAILED: pages would ship untrimmed" >&2; exit 1; }
 # the in-app guide draws JPG pages only: the page count of each set must equal the
 # source PDF's, then no PDF ships (nothing in the app opens one)
 for L in ar en; do
