@@ -51,7 +51,7 @@ class FontPanel(QWidget):
         self.arabic.addItem("تلقائي | automatic", "")
         for fam in fonts.arabic_families():
             self.arabic.addItem(fam, fam)
-        form.addRow(QLabel("خط العربي"), self.arabic)
+        form.addRow(QLabel("خط النص العربي"), self.arabic)
 
         self.editor_size = QSpinBox()
         self.editor_size.setObjectName("font-editor-size")
@@ -150,7 +150,7 @@ class FontPanel(QWidget):
         # same choice the editor uses
         self.arabic_preview.setFont(QFont(ar_fam or "sans-serif", ar_size or 12))
         # the terminal size is only a number until it is shown as a terminal line
-        self.term_preview.setText(fonts.SAMPLE_TERM)
+        self.term_preview.setText(fonts.sample_term())
         if code_fam:
             self.term_preview.setFont(QFont(code_fam, s.terminal_size or 11))
             self.term_preview.setStyleSheet("background:#0d1117; color:#c9d1d9; padding:4px;")

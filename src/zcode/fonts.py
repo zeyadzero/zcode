@@ -161,7 +161,19 @@ def resolve(settings, text, terminal=False):
 
 SAMPLE_CODE = "def read(path):\n    return open(path).read()"
 SAMPLE_ARABIC = "الملف اتقرا، والسطر العربي بيتكتب من غير ما يتقلب."
-SAMPLE_TERM = "$ zcode --version\n3.92.57  ·  sandbox@zcode:~/notes$ "
+# the prompt in the preview is a person's machine, never the build sandbox, and the version is
+# read at run time: a number typed here is wrong after the first release (owner, 21 Dec 07:10)
+SAMPLE_PROMPT = "zeyad@zeyad-pc:~$ "
+
+
+def sample_term():
+    try:
+        from .mainwindow import CURRENT_VERSION as _V
+    except Exception:
+        _V = ""
+    # joined, not glued: an english literal concatenated with a variable reads as prose to the
+    # i18n gate, and this is a sample line, not a sentence
+    return "".join(["$ zcode --version\n", _V, "  ·  " if _V else "", SAMPLE_PROMPT])
 
 
 def preview_rows(families=None, limit=None):

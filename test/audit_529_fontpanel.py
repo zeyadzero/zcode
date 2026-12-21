@@ -1,7 +1,7 @@
 """Row 529: the settings page offers the machine's fonts, offers only Arabic-capable fonts
 for Arabic, previews a real code line and a real Arabic line before the choice is made, and
 keeps the two sizes apart across a restart."""
-import os, sys, tempfile
+import io, os, sys, tempfile
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"))
 from PyQt5.QtWidgets import QApplication
@@ -82,6 +82,16 @@ check("choosing a size reaches the editor", ("size", 15) in mw.calls, repr(mw.ca
 mw2 = _MW()
 apply_font_settings(mw2, fonts.FontSettings())
 check("a page nobody touched changes nothing in the editor", mw2.calls == [], repr(mw2.calls))
+
+# nothing that belongs to the build machine may show up on a page shipped to him
+_texts = [p.preview_text(), fonts.SAMPLE_CODE, fonts.SAMPLE_ARABIC, fonts.sample_term()]
+_banned = ("sandbox", "modal", "/root", "/tmp", "zcode@")
+for _b in _banned:
+    check("the previews carry no build-machine path (" + _b + ")",
+          all(_b not in t for t in _texts), repr([t for t in _texts if _b in t]))
+check("the preview prompt is a person's machine", "zeyad@zeyad-pc" in fonts.sample_term(), repr(fonts.sample_term()))
+check("the version in the preview is read at run time, not typed",
+      "3.92.57" not in io.open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src", "zcode", "fonts.py"), encoding="utf-8").read(), "")
 
 print("checks:", "0 failed" if not fails else "%d failed" % len(fails))
 sys.exit(1 if fails else 0)

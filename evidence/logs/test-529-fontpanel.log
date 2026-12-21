@@ -1,10 +1,11 @@
 QStandardPaths: XDG_RUNTIME_DIR not set, defaulting to '/tmp/runtime-sandbox'
+Qt WebEngine seems to be initialized from a plugin. Please set Qt::AA_ShareOpenGLContexts using QCoreApplication::setAttribute before constructing QGuiApplication.
 ok   the page lists the machine's fonts - 1652
 ok   the Arabic list only has fonts that draw Arabic - 49 fonts
 ok   the Arabic list has a real choice in it - 50
 ok   the preview shows a real code line
 ok   the preview shows a real Arabic line
-ok   the preview is not a font name in a dropdown - 149
+ok   the preview is not a font name in a dropdown - 144
 ok   the chosen Latin font is the one on the page - 'Liberation Mono'
 ok   the Arabic font is a choice of its own - 'Noto Naskh Arabic'
 ok   Arabic text takes the Arabic font
@@ -17,8 +18,15 @@ ok   the monospace switch leaves only fonts whose glyphs line up - 10
 ok   and every one of them really is monospace
 ok   typing narrows the list to what was typed - 1
 ok   every remaining name matches what was typed
-ok   the terminal size is shown as a terminal line, not just a number - 'sion\n3.92.57  ·  sandbox@zcode:~/notes$ '
+ok   the terminal size is shown as a terminal line, not just a number - '--version\n3.92.57  ·  zeyad@zeyad-pc:~$ '
 ok   choosing a font reaches the editor - [('family', 'DejaVu Sans Mono'), ('size', 15)]
 ok   choosing a size reaches the editor - [('family', 'DejaVu Sans Mono'), ('size', 15)]
 ok   a page nobody touched changes nothing in the editor - []
+ok   the previews carry no build-machine path (sandbox) - []
+ok   the previews carry no build-machine path (modal) - []
+ok   the previews carry no build-machine path (/root) - []
+ok   the previews carry no build-machine path (/tmp) - []
+ok   the previews carry no build-machine path (zcode@) - []
+ok   the preview prompt is a person's machine - '$ zcode --version\n3.92.57  ·  zeyad@zeyad-pc:~$ '
+ok   the version in the preview is read at run time, not typed
 checks: 0 failed
