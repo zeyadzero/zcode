@@ -1,0 +1,5 @@
+QStandardPaths: XDG_RUNTIME_DIR not set, defaulting to '/tmp/runtime-sandbox'
+Traceback (most recent call last):
+  File "/home/sandbox/zcode/zcode-3.56.0-wip/test/audit_529_fontpanel.py", line 10, in <module>
+    from zcode.fontpanel import FontPanel
+ModuleNotFoundError: No module named 'zcode.fontpanel'

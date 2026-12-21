@@ -1,0 +1,16 @@
+QStandardPaths: XDG_RUNTIME_DIR not set, defaulting to '/tmp/runtime-sandbox'
+ok   the page lists the machine's fonts - 1652
+ok   the Arabic list only has fonts that draw Arabic - 49 fonts
+ok   the Arabic list has a real choice in it - 50
+ok   the preview shows a real code line
+ok   the preview shows a real Arabic line
+ok   the preview is not a font name in a dropdown - 95
+ok   the chosen Latin font is the one on the page - 'Liberation Mono'
+ok   the Arabic font is a choice of its own - 'Noto Naskh Arabic'
+ok   Arabic text takes the Arabic font
+ok   code text takes the code font
+ok   the two sizes are separate and survive a restart - FontSettings(latin='Liberation Mono', arabic='Noto Naskh Arabic', editor=14, terminal=10)
+ok   the page comes back with the saved choice - FontSettings(latin='Liberation Mono', arabic='Noto Naskh Arabic', editor=14, terminal=10)
+ok   and with the saved sizes - FontSettings(latin='Liberation Mono', arabic='Noto Naskh Arabic', editor=14, terminal=10)
+ok   a page with no saved choice changes nothing - None
+checks: 0 failed
