@@ -82,32 +82,45 @@ def exported():
 
 
 def check_exported(data, cv, fails):
+    """The export manifest is the authority when it is there. It carries sections.zcode:
+    the version printed on the cover, the page width, and how many images each language
+    produced. Only sections.zcode is read: an app-wide width field once carried another
+    product's 827 px and would have compared the wrong number (owner, 21 Dec 14:04)."""
     if data is None:
         return False
     if "_error" in data:
         fails.append("guide_manifest.json cannot be read: %s" % data["_error"])
         return True
-    ver = str(data.get("version", "")).strip()
+    sec = ((data.get("sections") or {}).get("zcode") or {})
+    if not sec:
+        fails.append("guide_manifest.json has no sections.zcode")
+        return True
+    ver = str(sec.get("version", "")).strip()
     if not ver:
-        fails.append("guide_manifest.json carries no version")
+        fails.append("sections.zcode carries no version")
     elif ver != cv:
-        fails.append("guide_manifest.json says version %s, this build is %s" % (ver, cv))
-    langs = data.get("languages") or {}
-    if not langs and data.get("image_pages"):
-        langs = {"ar": {"image_pages": data.get("image_pages")}}
-    for lang, info in sorted(langs.items()):
-        want = info.get("image_pages") if isinstance(info, dict) else None
-        if want is None:
+        fails.append("sections.zcode says version %s, this build is %s" % (ver, cv))
+    width = sec.get("page_width_px")
+    for lang, info in sorted((sec.get("languages") or {}).items()):
+        if not isinstance(info, dict):
             continue
         folder = os.path.join(GDIR, "zcode-%s" % lang)
         if not os.path.isdir(folder):
             fails.append("%s: no image folder at %s" % (lang, folder))
             continue
-        got = len([f for f in os.listdir(folder) if f.lower().endswith((".jpg", ".jpeg"))])
-        if got != int(want):
+        files = [f for f in os.listdir(folder) if f.lower().endswith((".jpg", ".jpeg"))]
+        want = info.get("image_pages")
+        if want is None:
+            fails.append("%s: sections.zcode promises no image count" % lang)
+        elif len(files) != int(want):
             fails.append("%s: the manifest promises %s page images, the folder has %d"
-                         % (lang, want, got))
+                         % (lang, want, len(files)))
+        iw = info.get("image_width_px")
+        if iw is not None and width is not None and int(iw) != int(width):
+            fails.append("%s: image_width_px %s disagrees with page_width_px %s"
+                         % (lang, iw, width))
     return True
+
 
 
 def check():

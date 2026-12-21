@@ -1,0 +1,35 @@
+{
+ "sections": {
+  "zcode": {
+   "version": "3.92.57",
+   "page_width_px": 793,
+   "page_width_source": "z-code_3.92.43_all.deb -> data/guide/ (main, 21 Dec 13:23)",
+   "languages": {
+    "ar": {
+     "pdf_pages": 69,
+     "pdf_bytes": 8358646,
+     "pdf_mb": 7.97,
+     "image_pages": 69,
+     "image_width_px": 793,
+     "image_format": "jpeg",
+     "image_quality": 85,
+     "image_bytes": 6829845,
+     "image_mb": 6.51,
+     "image_dir": "/downloads/guide/out/section-images/zcode-ar"
+    },
+    "en": {
+     "pdf_pages": 71,
+     "pdf_bytes": 7875994,
+     "pdf_mb": 7.51,
+     "image_pages": 71,
+     "image_width_px": 793,
+     "image_format": "jpeg",
+     "image_quality": 80,
+     "image_bytes": 7344775,
+     "image_mb": 7.0,
+     "image_dir": "/downloads/guide/out/section-images/zcode-en"
+    }
+   }
+  }
+ }
+}
