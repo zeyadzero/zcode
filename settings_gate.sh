@@ -38,7 +38,7 @@ print(\"read back:\", s.value(\"lang\"), s.value(\"'"$PROBE"'\"))
 " 2>&1 | tail -1' 2>&1)
 
 printf '%s\n' "$OUT"
-if printf '%s\n' "$OUT" | grep -q "read back: ar $VALUE"; then
+if [[ "$OUT" == *"read back: ar $VALUE"* ]]; then
   echo "SETTINGS GATE: PASS - lang and $PROBE survived the upgrade"
 else
   echo "SETTINGS GATE: FAIL - the settings did not survive"; exit 2

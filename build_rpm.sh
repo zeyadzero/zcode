@@ -172,7 +172,8 @@ done
 python3 assets/trim_guide_pages.py "\$GD/ar" "\$GD/en" \\
   || echo "guide pages left untrimmed"
 rm -f "\$GD"/*.pdf
-if find %{buildroot}/opt/z-code -path '*data/guide/*' -name '*.pdf' | grep -q .; then
+_gpdf=$(find %{buildroot}/opt/z-code -path '*data/guide/*' -name '*.pdf')
+if [ -n "$_gpdf" ]; then
   echo "BUILD FAILED: a guide PDF is still in the payload" >&2; exit 1
 fi
 

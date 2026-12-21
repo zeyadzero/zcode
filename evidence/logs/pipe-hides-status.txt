@@ -1,30 +1,30 @@
-the pipe can hide a check's exit status (owner, 21 Dec 12:04)
-scan: rg -n '\| *(tail|head|grep|tee)' over every .sh in the zcode tree and over machinery/*.sh in clipnotes
+the SIGPIPE trap and the fix (owner, 21 Dec 12:06)
 
-hits in the zcode tree:
-build-install.sh:1
-tools/commit.sh:1
-tools/gate_alt.sh:9
-tools/verify_packages.sh:4
-tools/run_suite.sh:1
-tools/gate_install5.sh:3
-package_gate.sh:5
-settings_gate.sh:5
-test/check_maintainer.sh:1
-build_deb.sh:4
-build_rpm.sh:3
+the trap, measured:
+  seq 1 200000 | grep -q 5   (the pattern IS there)
+seq 1 200000 | grep -q 5  (the pattern IS there)
+  without pipefail: status 0
+  with pipefail:    status 141
+  read into a variable: status 141
 
-hits in clipnotes:
-pg-fixture.sh:2
+so with pipefail a grep -q at the end of a pipeline can read as FAILED when the pattern was found,
+and a gate that reads it the other way (if ! ...) reads as passed. Both directions are wrong.
 
-of those, the ones where a CHECK's exit status is read through the pipe:
-  1. package_gate.sh:68  - the package install is piped to tail -3, so the install status came from tail
-  2. settings_gate.sh:21 and :30 - dpkg -i is piped to grep | tail -1, same
-both compensated by parsing the output text afterwards, which is why no row has flipped - but the
-verdict rested on a text parse, not on a status: a failed install that still printed the right line would pass.
+sites found in a checked pipeline (rg over every .sh in the zcode tree):
+  build_deb.sh:90 · build_rpm.sh:175 · package_gate.sh:77,81 · settings_gate.sh:41
+  tools/verify_packages.sh:10,16,26,27 · test/check_maintainer.sh:6   = 10 sites
 
-the rest are not status reads: a grep -q in an if (its status is the intent), a text capture into a
-variable, or a display-only head -1.
+all ten now read the output into a variable and match it with a bash test - no pipe, no SIGPIPE:
+  build_deb/build_rpm: _gpdf=$(find ...); [ -n "$_gpdf" ]
+  package_gate:        [[ "$OUT" == *"version: "* ]]
+  settings_gate:       [[ "$OUT" == *"read back: ar $VALUE"* ]]
+  verify_packages:     [[ "${_sig,,}" != *"signed by"* ]] and three more
+  check_maintainer:    _hdr=$(dpkg-deb -I "$1"); [[ "$_hdr" == *"$WANT"* ]]
 
-fix: set -o pipefail added at the top of both scripts; bash -n clean on both.
-no existing row changes verdict: both gates' rows cite the parsed line, which is unchanged.
+a gate still fails when broken - measured, not assumed:
+  check_maintainer with the real Maintainer  -> 'maintainer OK'      exit 0
+  the same script with WANT set to a wrong address -> 'FAIL: build_deb.sh Maintainer missing email'  exit 1
+
+NOT done in this run, and why: package_gate.sh and settings_gate.sh were not run end to end -
+there is no package in dist/ and building one takes longer than the window. bash -n only says the
+file parses. They stay open until they are run on a real package and the exit code is read.

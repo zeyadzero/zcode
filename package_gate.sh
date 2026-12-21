@@ -74,11 +74,11 @@ run_once() {
 # (measured 20 Dec 14:07), so the gate retries and says so instead of hiding it
 OUT=$(run_once)
 ATTEMPT=1
-while [ "$ATTEMPT" -lt 3 ] && ! printf '%s\n' "$OUT" | grep -q '^version: '; do
+while [ "$ATTEMPT" -lt 3 ] && [[ "$OUT" != *"version: "* ]]; do
   ATTEMPT=$((ATTEMPT + 1))
   OUT=$(run_once)
 done
-[ "$ATTEMPT" -gt 1 ] && printf '%s\n' "$OUT" | grep -q '^version: ' && echo "NOTE: the first start produced no output; attempt $ATTEMPT worked (flaky start on a bare root)"
+[ "$ATTEMPT" -gt 1 ] && [[ "$OUT" == *"version: "* ]] && echo "NOTE: the first start produced no output; attempt $ATTEMPT worked (flaky start on a bare root)"
 
 INSTALLED_COMMIT=$(printf '%s\n' "$OUT" | sed -n '/--- commit:/{n;p;}' | tr -d ' \r')
 VERSION=$(printf '%s\n' "$OUT" | sed -n 's/^version: //p' | tr -d ' \r')
