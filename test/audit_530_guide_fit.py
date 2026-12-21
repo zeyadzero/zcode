@@ -54,5 +54,36 @@ check("a narrower dock gets a narrower page", pm2.width() < _wide,
 check("and it still fills that width", abs(pm2.width() - g.labels[0].width()) <= 8,
       "page %d in label %d" % (pm2.width(), g.labels[0].width()))
 
+# ---- the page has to be painted, and the reader has to be able to move down it ----
+# A blank rectangle where the page should be is not a page. These two measure the pixels
+# the reader actually sees, so a build that draws nothing or cannot scroll fails here.
+g.resize(1200, 700)
+for _ in range(40):
+    app.processEvents()
+
+
+def non_white(img):
+    return sum(1 for y in range(0, img.height(), 4) for x in range(0, img.width(), 4)
+               if img.pixel(x, y) & 0xFFFFFF != 0xFFFFFF)
+
+
+_page = g.labels[0].grab().toImage()
+check("the page is painted, not a blank rectangle", non_white(_page) > 200,
+      "%d non-white samples" % non_white(_page))
+
+sb = g.scroll.verticalScrollBar()
+check("the guide scrolls to the last page", sb.maximum() > sb.minimum(),
+      "range %d - %d" % (sb.minimum(), sb.maximum()))
+_before = g.scroll.viewport().grab().toImage()
+sb.setValue(max(sb.minimum(), 560))
+for _ in range(30):
+    app.processEvents()
+_after = g.scroll.viewport().grab().toImage()
+_changed = sum(1 for y in range(0, min(_before.height(), _after.height()), 4)
+               for x in range(0, min(_before.width(), _after.width()), 4)
+               if _before.pixel(x, y) != _after.pixel(x, y))
+check("scrolling moves what the reader sees", _changed > 50,
+      "%d changed samples" % _changed)
+
 print("checks:", "0 failed" if not fails else "%d failed" % len(fails))
 sys.exit(1 if fails else 0)
