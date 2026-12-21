@@ -1,0 +1,4 @@
+Traceback (most recent call last):
+  File "/home/sandbox/zcode/zcode-3.56.0-wip/test/audit_529_fonts.py", line 6, in <module>
+    from zcode import fonts
+ImportError: cannot import name 'fonts' from 'zcode' (/home/sandbox/zcode/zcode-3.56.0-wip/src/zcode/__init__.py)
