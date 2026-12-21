@@ -7,7 +7,7 @@ set -o pipefail
 # afterwards. This script does: install the OLD package, write a probe setting, upgrade to the
 # NEW package, read the probe back.
 #
-#   ./settings_gate.sh dist/z-code_3.92.55_all.deb dist/z-code_3.92.57_all.deb
+#   ./settings_gate.sh dist/z-code_3.92.55_all.deb dist/z-code_3.92.58_all.deb
 #
 # Both installs run inside ~/debian-root with unshare -r and chroot, so the host is untouched.
 set -u

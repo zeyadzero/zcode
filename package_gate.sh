@@ -6,8 +6,8 @@ set -o pipefail
 # works. The sha256 proves the file is not corrupt; it does not prove the file runs
 # (owner, 20 Dec 14:03). This script is the standing gate for every package from now on.
 #
-#   ./package_gate.sh deb dist/z-code_3.92.57_all.deb 7157ce83
-#   ./package_gate.sh rpm dist/z-code-3.92.57-1.el9.x86_64.rpm 7157ce83
+#   ./package_gate.sh deb dist/z-code_3.92.58_all.deb 7157ce83
+#   ./package_gate.sh rpm dist/z-code-3.92.58-1.el9.x86_64.rpm 7157ce83
 #
 # The expected commit is the one the master and the register were built on, not HEAD: a commit
 # that does not touch the product (this script, a document) must never turn a sound package
