@@ -12,7 +12,7 @@ from PyQt5.QtGui import QColor, QImage, QPageSize, QPainter, QTextDocument
 from PyQt5.QtPrintSupport import QPrinter
 from PyQt5.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit,
                              QPlainTextEdit, QPushButton, QSpinBox, QSplitter, QListWidget,
-                             QTabWidget, QTextBrowser, QVBoxLayout, QWidget)
+                             QTabWidget, QTextBrowser, QVBoxLayout, QWidget, QAbstractItemView)
 
 from .i18n import T, pages_ar, set_textT
 
@@ -264,13 +264,24 @@ class PdfReadPage(QWidget):
         self.find_btn = QPushButton("Find | بحث")
         self.find_btn.clicked.connect(self.find_text)
         row.addWidget(self.find_btn)
+        lay.addLayout(row)
+        # Owner, 21 Dec 19:10: the status line shared the button row, so in a narrow panel it was
+        # clipped mid-word ("الصفحات: 1، الكائ") with no ellipsis to say anything was missing.
+        # A clipped word is worse than a missing line: the reader cannot tell it is incomplete.
+        # It gets its own line now, wraps, and never sits in a row that can squeeze it.
         self.status = QLabel("")
         self.status.setObjectName("hint")
-        row.addWidget(self.status, 1)
-        lay.addLayout(row)
+        self.status.setWordWrap(True)
+        self.status.setMinimumHeight(self.status.fontMetrics().height() + 2)
+        lay.addWidget(self.status)
         split = QSplitter(Qt.Horizontal)
         self.tree = QListWidget()
         self.tree.setMinimumWidth(220)
+        # Owner, 21 Dec 19:10: the last visible row was cut through the middle of its text.
+        # The list now snaps its height to a whole number of rows, so it either shows a row
+        # completely or not at all, and the scrollbar says there is more.
+        self.tree.setVerticalScrollMode(QAbstractItemView.ScrollPerItem)
+        self.tree.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         self.tree.currentRowChanged.connect(self.show_item)
         split.addWidget(self.tree)
         self.code = QPlainTextEdit()
@@ -282,6 +293,24 @@ class PdfReadPage(QWidget):
         split.addWidget(self.code)
         split.setSizes([240, 700])
         lay.addWidget(split, 1)
+
+    def _snap_tree(self):
+        """Show a whole number of rows: no row is ever cut through its text."""
+        rh = self.tree.sizeHintForRow(0)
+        if rh <= 0:
+            return
+        frame = 2 * self.tree.frameWidth()
+        avail = self.tree.height() - frame
+        if avail <= 0:
+            return
+        rows = max(1, avail // rh)
+        want = rows * rh + frame
+        if abs(want - self.tree.height()) > 1:
+            self.tree.setFixedHeight(want)
+
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        self._snap_tree()
 
     def open_file(self, path=None):
         from .pdfread import parse_pdf
@@ -300,6 +329,7 @@ class PdfReadPage(QWidget):
         for i, o in enumerate(self.doc.objects):
             self.tree.addItem("object %d 0  (%s)" % (o.num, o.kind))
         self.tree.setCurrentRow(0)
+        self._snap_tree()
         set_textT(self.status, "%d pages, %d objects, PDF %s | الصفحات: %d، الكائنات: %d، إصدار PDF %s"
                   % (len(self.doc.pages), len(self.doc.objects), self.doc.version,
                      len(self.doc.pages), len(self.doc.objects), self.doc.version))
