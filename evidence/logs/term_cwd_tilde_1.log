@@ -1,0 +1,3 @@
+TERM-CWD-TILDE-1 - a ~/ project path killed the shell (Errno 2)
+red  : cwd after construction: ~/projects/shop-api  -> RESULT: FAIL
+green: cwd after construction: /tmp/til_xxx/projects/shop-api -> RESULT: PASS

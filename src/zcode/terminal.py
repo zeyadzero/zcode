@@ -177,7 +177,11 @@ class PtyTerminal(QWidget):
 
     def __init__(self, cwd=None, shell="bash", shell_path="/bin/bash", theme=DEFAULT_THEME, parent=None):
         super().__init__(parent)
-        self.cwd = cwd or os.path.expanduser("~")
+        # TERM-CWD-TILDE-1 (21 Dec 15:52): a project path typed as "~/proj" was handed to
+        # Popen(cwd=...) with the tilde still in it, so the shell never started and the pane
+        # printed Errno 2. The explorer expanded it and the terminal did not - same string, two
+        # answers. Expanded here, at the one place the child is started from.
+        self.cwd = os.path.expanduser(cwd) if cwd else os.path.expanduser("~")
         if os.name == "nt" and (not shell_path or shell_path.startswith("/")):
             # Row 278: a Windows tab defaults to a Windows shell, not to /bin/bash
             _name, shell_path = available_shells()[0]
@@ -1117,6 +1121,7 @@ class PtyTerminal(QWidget):
         self.write(cmd.encode("utf-8") + b"\r")
 
     def set_cwd(self, path):
+        path = os.path.expanduser(path)   # the check below has to see the real path, not "~/..."
         if os.path.isdir(path):
             self.cwd = path
             self.run_command("cd '" + path.replace("'", "'\\''") + "'")
@@ -1135,7 +1140,11 @@ class TerminalTabs(QWidget):
 
     def __init__(self, cwd=None, theme=DEFAULT_THEME, parent=None):
         super().__init__(parent)
-        self.cwd = cwd or os.path.expanduser("~")
+        # TERM-CWD-TILDE-1 (21 Dec 15:52): a project path typed as "~/proj" was handed to
+        # Popen(cwd=...) with the tilde still in it, so the shell never started and the pane
+        # printed Errno 2. The explorer expanded it and the terminal did not - same string, two
+        # answers. Expanded here, at the one place the child is started from.
+        self.cwd = os.path.expanduser(cwd) if cwd else os.path.expanduser("~")
         self.theme = theme
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
