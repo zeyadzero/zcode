@@ -1,0 +1,7 @@
+red proof for test/audit_530_guide_fit.py (row 530: the guide page fills the width)
+code under test: src/zcode/guideview.py before the resize refill
+ok   the first page is loaded
+FAIL the page fills the width it is drawn in - page 602 in label 1166
+FAIL a narrower dock gets a narrower page - 602 then 602
+FAIL and it still fills that width - page 602 in label 666
+checks: 3 failed

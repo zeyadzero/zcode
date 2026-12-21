@@ -74,6 +74,29 @@ class GuideViewer(QWidget):
         self._heights()
         self._fill()
 
+    def resizeEvent(self, ev):
+        """Pages are laid out for the width they will be drawn at.
+
+        They were filled once, before the dock had a width, so the page kept the size it was
+        first scaled to and sat small in the corner of a much wider label - which reads as an
+        empty page (owner, 21 Dec 12:22). Every width change refills.
+        """
+        super().resizeEvent(ev)
+        self._heights()
+        self._later()
+
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        self._heights()
+        self._later()
+        # the dock's width is final only after the first layout pass, so the fill is asked for
+        # once more when the event loop turns
+        QTimer.singleShot(0, self._fill_once)
+
+    def _fill_once(self):
+        self._heights()
+        self._fill()
+
     # ---------- page loading ----------
     def _later(self, *_):
         self._timer.start()
@@ -107,6 +130,8 @@ class GuideViewer(QWidget):
         lo = max(0, cur - self.KEEP)
         hi = min(len(self.pages) - 1, cur + self.KEEP)
         for i in range(lo, hi + 1):
+            if i in self._pix and self._pix[i].width() != w:
+                self._pix.pop(i)          # the width changed: the cached page is the old size
             if i not in self._pix:
                 pm = QPixmap(os.path.join(self.gdir, self.pages[i]))
                 if not pm.isNull():

@@ -60,6 +60,11 @@ if hasattr(w, "_guide_tab"):
         gv.scroll.viewport().repaint()
         if gv.labels:
             gv.labels[0].repaint()
+        # scroll to where the cover carries its text, so the frame shows a page and not its margin
+        gv.scroll.verticalScrollBar().setValue(int(gv.labels[0].height() * 0.42))
+        for _ in range(30):
+            app.processEvents(); time.sleep(0.02)
+        gv._fill()
         pm = gv.labels[0].pixmap()
         print("page pixmap:", "null" if (pm is None or pm.isNull()) else "%dx%d" % (pm.width(), pm.height()),
               "| pos:", gv.pos_lbl.text(), "| viewport:", gv.scroll.viewport().width())

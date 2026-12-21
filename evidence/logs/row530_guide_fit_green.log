@@ -1,0 +1,7 @@
+QStandardPaths: XDG_RUNTIME_DIR not set, defaulting to '/tmp/runtime-sandbox'
+This plugin does not support propagateSizeHints()
+ok   the first page is loaded
+ok   the page fills the width it is drawn in - page 1162 in label 1166
+ok   a narrower dock gets a narrower page - 1162 then 662
+ok   and it still fills that width - page 662 in label 666
+checks: 0 failed
