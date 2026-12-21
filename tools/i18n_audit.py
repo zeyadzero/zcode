@@ -539,6 +539,10 @@ def arabic_side_problem(t, allow=None):
     ar = [p for p in parts if AR.search(p)]
     en = [p for p in parts if not AR.search(p)]
     if not ar:
+        # a pair whose two sides are the SAME English words: pick() then returns English in
+        # Arabic mode too ("Root | Root" was on the terminal header, 22 Dec 00:41)
+        if len(parts) >= 2 and len({p.strip() for p in parts}) == 1 and LATIN_WORD3.search(t):
+            return "both sides are the same English words - the Arabic side is missing"
         # not a pair at all: a shell pipe, a format, a dotted sample
         if en and classify(t) in WORK_BUCKETS:
             return "both halves read English - no Arabic side"

@@ -25,6 +25,8 @@ expect("Shell: | Shell:", True, "both halves English")
 expect("local + root | محلي وroot", True, "Latin run into the Arabic word")
 # and the same two, fixed
 expect("Shell: | شل:", False, "fixed shell label")
+expect("Root | Root", True, "both sides the same English words")
+expect("Root | روت", False, "fixed root label")
 expect("local + root | محلي + روت", False, "fixed scope label")
 # an English word with a space around it is still an English word
 expect("ترمينال SSH | SSH terminal", False, "allowlisted technical word")

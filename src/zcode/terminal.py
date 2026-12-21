@@ -1180,7 +1180,7 @@ class TerminalTabs(QWidget):
             self.shell_box.setCurrentIndex(i)
         new_btn = QToolButton(text="New tab | تبويب جديد")
         new_btn.clicked.connect(lambda: self.new_tab())
-        root_btn = QToolButton(text="Root | Root")
+        root_btn = QToolButton(text="Root | روت")
         root_btn.setToolTip("Enter as root with sudo -i: in an SSH tab the current session "
                             "elevates, otherwise a new tab opens. The password is asked in the "
                             "terminal and never stored. | ادخل بصلاحية root عبر sudo -i: في تبويب SSH "
