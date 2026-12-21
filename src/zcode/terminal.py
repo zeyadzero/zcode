@@ -1191,12 +1191,12 @@ class TerminalTabs(QWidget):
         clear_btn.clicked.connect(self.clear)
         self.title.hide()      # 3.90.3: the dock title and the tab already say "Terminal"
         header.addStretch(1)
-        header.addWidget(QLabel("Shell: | Shell:"))
+        header.addWidget(QLabel("Shell: | شل:"))
         header.addWidget(self.shell_box)
         # 3.92.x: the picker covers a new local tab and the root tab; an SSH session runs the
         # remote account's own shell. Said on screen, because a tooltip on this combo is
         # cleared by the startup language pass and never shows.
-        self.shell_scope = QLabel("local + root | محلي وroot")   # static pair, the language pass picks the side
+        self.shell_scope = QLabel("local + root | محلي + روت")   # static pair, the language pass picks the side
         self.shell_scope.setObjectName("hint")
         self.shell_scope.setToolTip("")
         header.addWidget(self.shell_scope)
