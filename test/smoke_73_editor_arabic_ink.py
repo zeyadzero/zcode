@@ -34,11 +34,22 @@ def ink(widget, width, height):
         widget.setCursorPosition(0, 0)
     target = widget.viewport() if hasattr(widget, "viewport") else widget
     img = target.grab().toImage()
+    # count pixels that differ from the frame's OWN background: an absolute brightness threshold
+    # read a lightened background as ink three times tonight (65 = caret, 6217 = margin,
+    # 30880 = a yellow background), and each time the frame showed no Arabic at all.
+    from collections import Counter
+    counts = Counter()
+    for y in range(img.height()):
+        for x in range(img.width()):
+            counts[img.pixel(x, y) & 0xFFFFFF] += 1
+    bg = counts.most_common(1)[0][0]
+    b = ((bg >> 16) & 255, (bg >> 8) & 255, bg & 255)
     n = 0
     for y in range(img.height()):
         for x in range(img.width()):
             px = img.pixel(x, y)
-            if ((px >> 16) & 255) + ((px >> 8) & 255) + (px & 255) > 300:
+            p = ((px >> 16) & 255, (px >> 8) & 255, px & 255)
+            if max(abs(p[0] - b[0]), abs(p[1] - b[1]), abs(p[2] - b[2])) > 60:
                 n += 1
     return n
 
