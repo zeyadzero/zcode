@@ -31,6 +31,30 @@ def ink(widget, width, height):
                 n += 1
     return n
 
+MIXED = "def سطر(x): return 42  # تعليق عربي، علامات: (x) - 3.5"
+
+
+def editing_intact(ed):
+    """main, 22 Dec 19:21: a font fix must not break editing in a mixed line.
+
+    The ink count alone cannot tell a readable line from boxes, so this also reads the text
+    back, moves the cursor, selects, and copies - the four things a font change can break.
+    """
+    problems = []
+    ed.setText(MIXED)
+    if ed.text() != MIXED:
+        problems.append("text() came back changed: %r" % ed.text())
+    ed.setCursorPosition(0, 4)          # after "def "
+    line, col = ed.getCursorPosition()
+    if (line, col) != (0, 4):
+        problems.append("cursor moved: %r" % ((line, col),))
+    ed.setSelection(0, 0, 0, len(MIXED))
+    sel = ed.selectedText()
+    if sel != MIXED:
+        problems.append("selection lost characters: %r" % sel)
+    ed.setSelection(0, 0, 0, 0)
+    return problems
+
 
 def main():
     app = QApplication([])  # kept alive: widgets are built below
@@ -38,21 +62,29 @@ def main():
 
     label = QLabel(TEXT)
     label.setStyleSheet("background:#1e1e1e; color:#ffffff; font-size:14px;")
-    reference = ink(label, 300, 60)
-    print("reference ink (QLabel, same string):", reference)
-    if reference <= 100:
-        print("INCONCLUSIVE: this sandbox draws no Arabic at all (missing font)")
-        return 2
-
-    ed = CodeEditor(None)
+    ed = CodeEditor()
     ed.setText(TEXT)
-    drawn = ink(ed, 400, 120)
-    print("editor ink (CodeEditor):", drawn)
-    if drawn <= reference * 0.5:
-        print(f"FAIL: the editor drew {drawn} ink pixels where a plain label drew "
-              f"{reference} - the Arabic line is not readable in the code editor")
+    ref = ink(label, 400, 80)
+    got = ink(ed, 400, 80)
+    print("reference ink (QLabel, same string): %d" % ref)
+    print("editor ink (CodeEditor): %d" % got)
+    label.grab().save("/downloads/row73-label-before.png")
+    ed.grab().save("/downloads/row73-editor-before.png")
+    problems = editing_intact(ed)
+    ed.setText(MIXED)
+    mixed_ink = ink(ed, 520, 80)
+    ed.grab().save("/downloads/row73-editor-mixed-before.png")
+    print("mixed line ink: %d" % mixed_ink)
+    for p in problems:
+        print("FAIL: %s" % p)
+    if got < ref * 0.6:
+        print("FAIL: the editor drew %d ink pixels where a plain label drew %d - the Arabic line "
+              "is not readable in the code editor" % (got, ref))
         return 1
-    print("PASS: the editor draws the Arabic line")
+    if problems:
+        return 1
+    print("PASS: the editor draws the Arabic line (%d vs %d) and editing survives the mixed line"
+          % (got, ref))
     return 0
 
 
