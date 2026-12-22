@@ -16,9 +16,10 @@ import io
 import os
 import re
 
-from PyQt5.QtCore import QRect, QSize, Qt
-from PyQt5.QtGui import QColor, QFont, QPainter, QTextOption
-from PyQt5.QtWidgets import QPlainTextEdit, QWidget
+from PyQt5.QtCore import QRect, QSize, Qt, pyqtSignal
+from PyQt5.QtGui import QColor, QFont, QPainter, QTextDocument, QTextOption
+from PyQt5.QtWidgets import (QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit,
+                             QPushButton, QToolButton, QWidget)
 
 from .theme import DEFAULT_THEME, editor_colors
 
@@ -36,18 +37,27 @@ def is_arabic_char(ch):
     return any(lo <= o <= hi for lo, hi in ARABIC_RANGES)
 
 
-def looks_arabic(text):
-    """True when the file's letters are mostly Arabic.
+def line_starts_arabic(line):
+    """True when the first letter on the line is Arabic.
 
-    Letters only: a Python file with one Arabic string is still code and stays in
-    the code editor. A file whose letters are half or more Arabic is text the code
-    editor cannot draw, so it opens here.
+    Punctuation and digits before it do not count - they have no direction of their
+    own - so "# تعليق عربي" starts Arabic and "msg = 'مرحبا'" does not.
     """
-    letters = [c for c in text if c.isalpha()]
-    if not letters:
-        return False
-    arabic = sum(1 for c in letters if is_arabic_char(c))
-    return arabic * 2 >= len(letters)
+    for ch in line:
+        if ch.isalpha():
+            return is_arabic_char(ch)
+    return False
+
+
+def looks_arabic(text):
+    """True when any line's first letter is Arabic.
+
+    The code editor draws nothing for a line that is entirely Arabic, so a file with
+    even one such line loses it there - a Python file with one Arabic comment is the
+    case Zeyad meets every day. The price of opening it here is no syntax colouring,
+    and the switch button is how he gets the editor back (main, 22 Dec 21:18).
+    """
+    return any(line_starts_arabic(line) for line in text.splitlines())
 
 
 def arabic_font(size=13):
@@ -93,6 +103,8 @@ class _LineNumbers(QWidget):
 class ArabicTextEdit(QPlainTextEdit):
     """A plain text view that draws Arabic, dressed as the editor."""
 
+    switch_requested = pyqtSignal()
+
     def __init__(self, parent=None, theme=DEFAULT_THEME):
         super().__init__(parent)
         self.colors = editor_colors(theme)
@@ -102,6 +114,8 @@ class ArabicTextEdit(QPlainTextEdit):
         self.setLineWrapMode(QPlainTextEdit.WidgetWidth)
         self.setWordWrapMode(QTextOption.WrapAtWordBoundaryOrAnywhere)
         self._numbers = _LineNumbers(self)
+        self.find_bar = self._build_find()
+        self.switch_button = self._build_switch()
         self.blockCountChanged.connect(self._update_width)
         self.updateRequest.connect(self._update_numbers)
         self._apply_colors()
@@ -130,6 +144,106 @@ class ArabicTextEdit(QPlainTextEdit):
         super().resizeEvent(event)
         cr = self.contentsRect()
         self._numbers.setGeometry(QRect(cr.left(), cr.top(), self._numbers.width(), cr.height()))
+        self._place_find()
+        self._place_switch()
+
+    def keyPressEvent(self, event):
+        if event.key() == Qt.Key_Escape and self.find_bar.isVisible():
+            self.hide_find()
+            return
+        if event.key() == Qt.Key_F and event.modifiers() & Qt.ControlModifier:
+            self.show_find()
+            return
+        if self.find_bar.isVisible() and event.key() in (Qt.Key_Return, Qt.Key_Enter):
+            self.find_next(not (event.modifiers() & Qt.ShiftModifier))
+            return
+        super().keyPressEvent(event)
+
+    # -- find -------------------------------------------------------------
+    def _build_find(self):
+        bar = QWidget(self)
+        lay = QHBoxLayout(bar)
+        lay.setContentsMargins(6, 4, 6, 4)
+        lay.setSpacing(6)
+        self.find_edit = QLineEdit(bar)
+        self.find_edit.setPlaceholderText("بحث في الملف | find")
+        self.find_count = QLabel("", bar)
+        prev = QPushButton("↑", bar)
+        nxt = QPushButton("↓", bar)
+        close = QPushButton("×", bar)
+        for b in (prev, nxt, close):
+            b.setFixedWidth(28)
+        lay.addWidget(self.find_edit, 1)
+        lay.addWidget(self.find_count)
+        lay.addWidget(prev)
+        lay.addWidget(nxt)
+        lay.addWidget(close)
+        c = self.colors
+        bar.setStyleSheet(
+            "QWidget { background: %s; } QLineEdit { background: %s; color: %s;"
+            " border: 1px solid %s; padding: 2px 4px; } QPushButton { color: %s; }"
+            " QLabel { color: %s; }" % (c["panel"], c["paper"], c["text"],
+                                        c["border"], c["text"], c["margin_fg"]))
+        bar.hide()
+        self.find_edit.textChanged.connect(lambda _t: self.find_next(False, first=True))
+        self.find_edit.returnPressed.connect(lambda: self.find_next(True))
+        prev.clicked.connect(lambda: self.find_next(False))
+        nxt.clicked.connect(lambda: self.find_next(True))
+        close.clicked.connect(self.hide_find)
+        return bar
+
+    def show_find(self):
+        self.find_bar.show()
+        self.find_bar.raise_()
+        self.find_bar.adjustSize()
+        self._place_find()
+        self.find_edit.setFocus()
+        self.find_edit.selectAll()
+
+    def hide_find(self):
+        self.find_bar.hide()
+
+    def _place_find(self):
+        w = max(320, min(460, self.width() - 24))
+        self.find_bar.setGeometry(self.width() - w - 8, 6, w, 34)
+
+    def find_next(self, forward=True, first=False):
+        term = self.find_edit.text()
+        if not term:
+            self.find_count.setText("")
+            return False
+        flags = QTextDocument.FindFlags() if forward else QTextDocument.FindBackward
+        if first:
+            # a fresh search starts at the beginning, not after the caret: find() skips a
+            # match that begins exactly at the current position (measured 22 Dec 21:19)
+            cur = self.textCursor()
+            cur.movePosition(cur.Start if forward else cur.End)
+            self.setTextCursor(cur)
+        found = self.find(term, flags)
+        if not found and not first:
+            # wrap around: start again from the top, or from the bottom when going back
+            cur = self.textCursor()
+            cur.movePosition(cur.Start if forward else cur.End)
+            self.setTextCursor(cur)
+            found = self.find(term, flags)
+        total = self.toPlainText().count(term)
+        if total == 0:
+            self.find_count.setText("مفيش | none")
+        else:
+            self.find_count.setText(("✓ " if found else "✗ ") + str(total))
+        return found
+
+    # -- switch -----------------------------------------------------------
+    def _build_switch(self):
+        b = QToolButton(self)
+        b.setText("</>")
+        b.setToolTip("افتح الملف في محرر الكود | open in the code editor")
+        b.setFixedSize(30, 22)
+        b.clicked.connect(self.switch_requested.emit)
+        return b
+
+    def _place_switch(self):
+        self.switch_button.move(self.width() - 38, 6)
 
     # -- file -------------------------------------------------------------
     def load(self, path):

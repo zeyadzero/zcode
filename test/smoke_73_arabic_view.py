@@ -100,10 +100,37 @@ chk("the document is not left modified", not view2.document().isModified())
 chk("the saved file has no BOM the original did not have", not disk.startswith("\ufeff"))
 
 # detection
-chk("a pure Arabic file is text", looks_arabic("سطر عربي كامل\nسطر تاني"))
-chk("code with one Arabic string stays code",
+chk("a pure Arabic file opens here", looks_arabic("سطر عربي كامل\nسطر تاني"))
+chk("one Arabic comment line is enough - the editor would lose that line",
+    looks_arabic("x = 1\n# تعليق عربي\nprint(x)\n"))
+chk("a line starting with an Arabic letter after punctuation counts",
+    looks_arabic("- سطر عربي\n"))
+chk("code with an Arabic string but Latin line starts stays code",
     not looks_arabic("msg = 'مرحبا'\nprint(msg)\n"))
 chk("code with no Arabic stays code", not looks_arabic("x = 1\nprint(x)\n"))
+
+# find: forward, backward, count, and no-match
+f = ArabicTextEdit()
+f.resize(700, 140)
+f.show()
+QTest.qWaitForWindowActive(f, 1000)
+f.setPlainText("سطر عربي\nسطر تاني\nسطر عربي تاني\n")
+QTest.qWait(200)
+f.show_find()
+f.find_edit.setText("سطر")
+QTest.qWait(100)
+chk("find opens with a count", "3" in f.find_count.text())
+chk("find selects a match", f.textCursor().selectedText() == "سطر")
+first = f.textCursor().position()
+f.find_next(True)
+chk("find forward moves to the next match", f.textCursor().position() != first)
+f.find_next(False)
+chk("find backward comes back", f.textCursor().position() == first)
+f.find_edit.setText("مش موجود")
+QTest.qWait(100)
+chk("no match says so", "مفيش" in f.find_count.text() or "none" in f.find_count.text())
+f.hide_find()
+chk("escape closes the find bar", not f.find_bar.isVisible())
 
 print("FAILS", fails)
 sys.exit(1 if fails else 0)

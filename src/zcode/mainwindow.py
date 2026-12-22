@@ -2849,8 +2849,35 @@ class MainWindow(HubHost, QMainWindow):
         sc = QShortcut(QKeySequence.Save, view)
         sc.setContext(Qt.WidgetShortcut)
         sc.activated.connect(lambda v=view: self._save_arabic_view(v))
+        view.switch_requested.connect(lambda v=view: self._switch_to_editor(v))
         self._push_recent(path)
         return view
+
+    def _switch_to_editor(self, view):
+        """Row 73: the explicit way back. The text and the cursor come across, and an
+        unsaved edit stays unsaved - switching views must not save anything."""
+        path = view.path
+        text = view.toPlainText()
+        line, col = view.textCursor().blockNumber(), view.textCursor().positionInBlock()
+        g = self._group_of(view)
+        idx = g.indexOf(view) if g is not None else -1
+        # the editor is opened from disk and then given the view's text: setText on a live
+        # editor leaves it modified, which is what an unsaved edit in the view should become.
+        # (setModified(True) on a fresh tab does not stick - measured 22 Dec 21:19.)
+        ed = self.new_tab(path)
+        if ed is None:
+            return
+        if ed.text() != text:
+            ed.setText(text)
+        ed.setModified(view.document().isModified())
+        try:
+            ed.setCursorPosition(line, col)
+        except Exception:
+            pass
+        if g is not None and idx >= 0:
+            g.removeTab(idx)
+            view.deleteLater()
+        ed.setFocus()
 
     def _update_arabic_tab_title(self, view):
         g = self._group_of(view)

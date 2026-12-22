@@ -65,8 +65,37 @@ with open(code, "w", encoding="utf-8") as f:
     f.write("msg = 'مرحبا'\nprint(msg)\n")
 w.open_path(code)
 app.processEvents()
-chk("code with one Arabic string stays in the code editor", isinstance(w.current_editor(), CodeEditor))
+chk("code with an Arabic string but Latin line starts stays in the code editor",
+    isinstance(w.current_editor(), CodeEditor))
 chk("and no text view was opened for it", w._current_arabic_view() is None)
+
+commented = os.path.join(d, "app2.py")
+with open(commented, "w", encoding="utf-8") as f:
+    f.write("x = 1\n# تعليق عربي\nprint(x)\n")
+w.open_path(commented)
+app.processEvents()
+chk("a code file with one Arabic comment line opens in the text view",
+    isinstance(w._current_arabic_view(), ArabicTextEdit))
+chk("and that file keeps its text", w._current_arabic_view().toPlainText() == "x = 1\n# تعليق عربي\nprint(x)\n")
+
+# the explicit switch: text, cursor and the unsaved state come across
+w.open_path(arabic)
+app.processEvents()
+view = w._current_arabic_view()
+view.moveCursor(QTextCursor.End)
+view.insertPlainText("سطر جديد\n")
+app.processEvents()
+before = view.toPlainText()
+modified_before = view.document().isModified()
+view.switch_requested.emit()
+app.processEvents()
+ed = w.current_editor()
+chk("the switch lands in the code editor", isinstance(ed, CodeEditor))
+chk("the text came across", isinstance(ed, CodeEditor) and ed.text() == before)
+chk("the unsaved edit is still unsaved", isinstance(ed, CodeEditor) and ed.isModified() == modified_before)
+with open(arabic, encoding="utf-8") as f:
+    chk("switching views saved nothing to disk", f.read() != before)
+chk("the text view tab is gone", w._current_arabic_view() is None)
 
 print("FAILS", fails)
 sys.exit(1 if fails else 0)
