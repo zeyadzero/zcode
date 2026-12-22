@@ -15,6 +15,7 @@ from collections import Counter
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"))
 
+from PyQt5.QtGui import QTextCursor
 from PyQt5.QtWidgets import QApplication
 from PyQt5.QtTest import QTest
 from PyQt5.Qsci import QsciScintilla
@@ -131,6 +132,38 @@ QTest.qWait(100)
 chk("no match says so", "مفيش" in f.find_count.text() or "none" in f.find_count.text())
 f.hide_find()
 chk("escape closes the find bar", not f.find_bar.isVisible())
+
+# wrapping: a line longer than the view is one line, wrapped visually only
+LONG = ("سطر عربي طويل جدا " * 12).strip()
+wl = ArabicTextEdit()
+wl.resize(400, 300)
+wl.show()
+QTest.qWaitForWindowActive(wl, 1200)
+wl.setPlainText(LONG)
+QTest.qWait(300)
+chk("a long Arabic line is still one line", wl.blockCount() == 1)
+chk("its height is more than one row, so it wrapped visually",
+    wl.blockBoundingRect(wl.document().firstBlock()).height() > wl.fontMetrics().height() * 2)
+cur = wl.textCursor()
+cur.movePosition(QTextCursor.End)
+wl.setTextCursor(cur)
+chk("the cursor stays on line 1 at the end of the text",
+    wl.textCursor().blockNumber() == 0 and wl.textCursor().positionInBlock() == len(LONG))
+
+# selection and copy: the text comes back in the same order, not mirrored
+wl.selectAll()
+wl.copy()
+QTest.qWait(100)
+wp = ArabicTextEdit()
+wp.resize(400, 200)
+wp.show()
+QTest.qWaitForWindowActive(wp, 800)
+QTest.qWait(200)
+wp.paste()
+QTest.qWait(200)
+chk("copy and paste return the Arabic text identical", wp.toPlainText() == LONG)
+chk("and in the same order, not reversed",
+    wp.toPlainText()[:6] == LONG[:6] and wp.toPlainText()[-6:] == LONG[-6:])
 
 print("FAILS", fails)
 sys.exit(1 if fails else 0)
