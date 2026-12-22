@@ -25,6 +25,13 @@ def ink(widget, width, height):
     # measure the TEXT area, not the whole widget: the line-number margin is light and counted
     # as ink, which turned a font experiment that only lightened the margin into a false green
     # (22 Dec 19:35 - 6286 "ink" pixels while the frame showed no Arabic at all)
+    # main, 22 Dec 19:41: the margin and the caret are not text. Hide the caret line and the
+    # caret itself, and measure only the text area, so the count answers one question: did the
+    # letters get drawn on the same background the label uses?
+    if hasattr(widget, "setCaretLineVisible"):
+        widget.setCaretLineVisible(False)
+        widget.setCaretWidth(0)
+        widget.setCursorPosition(0, 0)
     target = widget.viewport() if hasattr(widget, "viewport") else widget
     img = target.grab().toImage()
     n = 0
