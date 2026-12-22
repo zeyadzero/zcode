@@ -69,7 +69,7 @@ def run_kind(idx, setup, expect_log):
     chk("%s: client called as expected" % rp.kind.currentData(), expect_log in log)
 
 run_kind(0, lambda: (rp.host.setText("box.example"), rp.user.setText("zed"), rp.port.setText("2222"), rp.key.setText("/k/id")),
-         "ssh -o ConnectTimeout=8 -o BatchMode=yes -p 2222 -i /k/id zed@box.example")
+         "ssh -o ConnectTimeout=8 -o StrictHostKeyChecking=accept-new -o BatchMode=yes -p 2222 -i /k/id zed@box.example")
 run_kind(1, lambda: (rp.refresh_targets(), wait(lambda: rp.cont.count() == 2), rp.cont.setCurrentText("web")), "docker exec -i web sh -c")
 run_kind(2, lambda: (rp.refresh_targets(), wait(lambda: rp.cont.count() == 2), rp.cont.setCurrentText("db")), "podman exec -i db sh -c")
 run_kind(3, lambda: (rp.ns.setText("prod"), rp.refresh_targets(), wait(lambda: rp.pod.count() == 2), rp.pod.setCurrentText("api-2"), rp.kc.setText("app")),
@@ -101,5 +101,5 @@ chk("a refused connection shows the reason and stays disconnected", "refused" in
 # terminal command is built safely
 tt = remotefs.Target("k8s", pod="api-1", namespace="prod")
 chk("shell command for a pod", tt.shell_command() == "kubectl exec -it -n prod api-1 -- sh")
-chk("shell command for ssh quotes the target", remotefs.Target("ssh", host="h", user="u", port="22").shell_command() == "ssh -p 22 u@h")
+chk("shell command for ssh quotes the target", remotefs.Target("ssh", host="h", user="u", port="22").shell_command() == "ssh -o StrictHostKeyChecking=accept-new -p 22 u@h")
 print("FAILS", len(fails)); sys.exit(1 if fails else 0)
