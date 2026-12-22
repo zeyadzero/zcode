@@ -22,7 +22,11 @@ def ink(widget, width, height):
     widget.show()
     QTest.qWaitForWindowActive(widget, 1500)
     QTest.qWait(300)
-    img = widget.grab().toImage()
+    # measure the TEXT area, not the whole widget: the line-number margin is light and counted
+    # as ink, which turned a font experiment that only lightened the margin into a false green
+    # (22 Dec 19:35 - 6286 "ink" pixels while the frame showed no Arabic at all)
+    target = widget.viewport() if hasattr(widget, "viewport") else widget
+    img = target.grab().toImage()
     n = 0
     for y in range(img.height()):
         for x in range(img.width()):
@@ -77,6 +81,17 @@ def main():
     print("mixed line ink: %d" % mixed_ink)
     for p in problems:
         print("FAIL: %s" % p)
+    # 22 Dec 19:36: ink is not a trustworthy signal here - a font change that only lightened the
+    # margin read as 6217 "ink" while the frame showed no Arabic and the line's width stayed zero.
+    # The width is the measurement: Scintilla lays an Arabic-only line out at zero width.
+    SCI_POINTXFROMPOSITION = 2164
+    w0 = ed.SendScintilla(SCI_POINTXFROMPOSITION, 0, 0)
+    w1 = ed.SendScintilla(SCI_POINTXFROMPOSITION, 0, ed.length() - 1)
+    print("line width: %d (first character at x=%d, last at x=%d)" % (w1 - w0, w0, w1))
+    if w1 <= w0:
+        print("FAIL: the Arabic line has zero width in the editor (%d to %d) - it cannot be drawn "
+              "at all; a plain label draws the same string" % (w0, w1))
+        return 1
     if got < ref * 0.6:
         print("FAIL: the editor drew %d ink pixels where a plain label drew %d - the Arabic line "
               "is not readable in the code editor" % (got, ref))
