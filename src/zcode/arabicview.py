@@ -130,7 +130,8 @@ class ArabicTextEdit(QPlainTextEdit):
         self._numbers.update()
 
     def _update_width(self, *_):
-        self.setViewportMargins(self._numbers.width(), 0, 0, 0)
+        # a 26 px strip at the top holds the switch button, so it never covers line 1
+        self.setViewportMargins(self._numbers.width(), 26, 0, 0)
 
     def _update_numbers(self, rect, dy):
         if dy:
@@ -204,8 +205,10 @@ class ArabicTextEdit(QPlainTextEdit):
         self.find_bar.hide()
 
     def _place_find(self):
+        # at the bottom of the view: at the top it covered the first line of the file,
+        # which the frame showed on 22 Dec 21:20
         w = max(320, min(460, self.width() - 24))
-        self.find_bar.setGeometry(self.width() - w - 8, 6, w, 34)
+        self.find_bar.setGeometry(self.width() - w - 8, self.height() - 42, w, 34)
 
     def find_next(self, forward=True, first=False):
         term = self.find_edit.text()
@@ -238,12 +241,16 @@ class ArabicTextEdit(QPlainTextEdit):
         b = QToolButton(self)
         b.setText("</>")
         b.setToolTip("افتح الملف في محرر الكود | open in the code editor")
-        b.setFixedSize(30, 22)
+        b.setFixedSize(34, 22)
+        c = self.colors
+        b.setStyleSheet(
+            "QToolButton { color: %s; background: %s; border: 1px solid %s;"
+            " border-radius: 3px; font-size: 10px; }" % (c["text"], c["panel"], c["border"]))
         b.clicked.connect(self.switch_requested.emit)
         return b
 
     def _place_switch(self):
-        self.switch_button.move(self.width() - 38, 6)
+        self.switch_button.move(self.width() - 42, 2)
 
     # -- file -------------------------------------------------------------
     def load(self, path):
