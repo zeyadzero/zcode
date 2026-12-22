@@ -13,6 +13,7 @@ from PyQt5.QtWidgets import (QMainWindow, QTabWidget, QSplitter, QDockWidget,
                              QGridLayout, QTreeWidget, QTreeWidgetItem,
                              QListWidget, QListWidgetItem, QPushButton, QFrame)
 from .editor import CodeEditor
+from .arabicview import ArabicTextEdit, looks_arabic
 from .lspclient import LSPClient
 from .explorer import short_home, FileExplorer
 from .terminal import TerminalTabs
@@ -2807,7 +2808,71 @@ class MainWindow(HubHost, QMainWindow):
             if w.file_path == path:
                 self._group_of(w).setCurrentWidget(w)
                 return
+        for g in (self.tabs, self.tabs2):
+            for i in range(g.count()):
+                w = g.widget(i)
+                if isinstance(w, ArabicTextEdit) and w.path == path:
+                    g.setCurrentWidget(w)
+                    return
+        if self._is_arabic_file(path):
+            if self.open_arabic_tab(path):
+                return
         self.new_tab(path)
+
+    def _is_arabic_file(self, path):
+        """Row 73: the code editor does not draw a line that is entirely Arabic, so a file
+        whose letters are mostly Arabic opens in the text view that does. Read, not guessed
+        from the extension: the same .txt can be either."""
+        try:
+            if os.path.getsize(path) > 4_000_000:
+                return False
+            with open(path, "r", encoding="utf-8", errors="strict") as f:
+                return looks_arabic(f.read())
+        except Exception:
+            return False
+
+    def open_arabic_tab(self, path, group=None):
+        view = ArabicTextEdit(theme=self.mode)
+        try:
+            view.load(path)
+        except Exception as ex:
+            confirm.notice(self, "Z Code", T("تعذر فتح الملف | cannot open:") + "\n" + str(ex))
+            view.deleteLater()
+            return None
+        g = group or self.tabs
+        idx = g.addTab(view, os.path.basename(path))
+        from .fileicons import file_icon
+        g.setTabIcon(idx, file_icon(path, theme=self.mode))
+        g.setCurrentIndex(idx)
+        view.setFocus()
+        view.modificationChanged.connect(lambda _m, v=view: self._update_arabic_tab_title(v))
+        sc = QShortcut(QKeySequence.Save, view)
+        sc.setContext(Qt.WidgetShortcut)
+        sc.activated.connect(lambda v=view: self._save_arabic_view(v))
+        self._push_recent(path)
+        return view
+
+    def _update_arabic_tab_title(self, view):
+        g = self._group_of(view)
+        if g is None:
+            return
+        name = os.path.basename(view.path or T("untitled | بدون اسم"))
+        g.setTabText(g.indexOf(view), ("* " if view.document().isModified() else "") + name)
+
+    def _save_arabic_view(self, view):
+        try:
+            view.save()
+        except Exception as ex:
+            confirm.notice(self, "Z Code", T("تعذر الحفظ | cannot save:") + "\n" + str(ex))
+            return
+        self._update_arabic_tab_title(view)
+
+    def _current_arabic_view(self):
+        for g in (self.tabs, self.tabs2):
+            w = g.currentWidget()
+            if isinstance(w, ArabicTextEdit):
+                return w
+        return None
 
     def open_at_line(self, path, line):
         self.open_path(path)
@@ -2865,6 +2930,10 @@ class MainWindow(HubHost, QMainWindow):
         return None
 
     def save_current(self):
+        av = self._current_arabic_view()
+        if av is not None:
+            self._save_arabic_view(av)
+            return
         t = self._db_save_target()
         if t is not None:
             if hasattr(t, "ctrl_s"):
